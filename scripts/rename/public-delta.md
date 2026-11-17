@@ -725,3 +725,99 @@ for the site and the editor to follow in the same merge.
 | `volumetricLightmapVisualize` | `bakedLightVolumeVisualize` |
 | `volumetricLightmapVisualizeMinScreenFraction` | `bakedLightVolumeVisualizeMinScreenFraction` |
 | `volumetricLightmapVisualizeRadiusScale` | `bakedLightVolumeVisualizeRadiusScale` |
+
+## object field (17)
+
+| Old | New |
+| --- | --- |
+| `contactShadowBendMaxLights` | `contactShadowMaxLights` |
+| `contactShadowBendSurfaceThickness` | `contactShadowSurfaceThickness` |
+| `distanceFieldShadowDistance` | `fieldShadowDistance` |
+| `distanceFieldShadowRayStartOffsetDepthScale` | `fieldShadowRayStartOffsetDepthScale` |
+| `distanceFieldShadows` | `fieldShadowCascade` |
+| `distanceFieldShadowTraceDistance` | `fieldShadowTraceDistance` |
+| `inReflectionCaptures` | `inCubeCaptures` |
+| `lightFunction` | `lightPattern` |
+| `lightFunctionConeAngle` | `lightPatternConeAngle` |
+| `lightFunctionDisabledBrightness` | `lightPatternDisabledBrightness` |
+| `lightFunctionFadeDistance` | `lightPatternFadeDistance` |
+| `lightFunctionScale` | `lightPatternScale` |
+| `lightingChannels` | `lightGroups` |
+| `renderCustomDepth` | `renderMarkedDepth` |
+| `customDepthStencilValue` | `markedDepthStencilValue` |
+| `customDepthStencilWriteMask` | `markedDepthStencilWriteMask` |
+| `translucencyLighting` | `litFrom` |
+
+## setting value (13)
+
+A value is read under its field's new name: `field: old value` becomes `field: new value`.
+
+| Old | New |
+| --- | --- |
+| `litFrom: forward` | `litFrom: lights` |
+| `litFrom: volume` | `litFrom: volumeSurface` |
+| `litFrom: volumetric` | `litFrom: volumeMedium` |
+| `litFrom: volumetricNonDirectional` | `litFrom: volumeAmbient` |
+| `shadingModel: singleLayerWater` | `shadingModel: thinWater` |
+| `finalGatherMethod: screenProbes` | `finalGatherMethod: viewProbes` |
+| `finalGatherMethod: irradianceField` | `finalGatherMethod: diffuseGrid` |
+| `hardwareRayTracingLightingMode: surfaceCache` | `hardwareRayTracingLightingMode: surfaceAtlas` |
+| `hardwareRayTracingLightingMode: hitLighting` | `hardwareRayTracingLightingMode: hitShading` |
+| `hardwareRayTracingLightingMode: hitLightingForReflections` | `hardwareRayTracingLightingMode: hitShadingForReflections` |
+| `probeCacheIrradianceProbeOffsetMode: globalDistanceField` | `probeCacheIrradianceProbeOffsetMode: worldField` |
+| `sampledLightsShadowMethod: virtualShadowMap` | `sampledLightsShadowMethod: pagedShadowMap` |
+| `pathTracingVisualize: LightingChannelMask` | `pathTracingVisualize: LightGroupMask` |
+
+## material kind and graph domain (1)
+
+| Old | New |
+| --- | --- |
+| `lightFunction` | `lightPattern` |
+
+## scene texture (1)
+
+| Old | New |
+| --- | --- |
+| `customDepth` | `markedDepth` |
+
+## collision profile (3)
+
+| Old | New |
+| --- | --- |
+| `IgnoreOnlyPawn` | `IgnoreOnlyAvatar` |
+| `OverlapOnlyPawn` | `OverlapOnlyAvatar` |
+| `Pawn` | `Avatar` |
+
+## collision channel (1)
+
+| Old | New |
+| --- | --- |
+| `pawn` | `avatar` |
+
+## output only (21)
+
+Nothing translates an output: a page reading one of these must change its code to the new name.
+
+| Old | New |
+| --- | --- |
+| `reflectionCaptured` | `cubeCaptured` |
+| `shadowVsm` | `shadowPagedMap` |
+| `shadowVsmFreePages` | `shadowPagedMapFreePages` |
+| `shadowVsmInvalidationMs` | `shadowPagedMapInvalidationMs` |
+| `shadowVsmLights` | `shadowPagedMapLights` |
+| `shadowVsmLodBias` | `shadowPagedMapLodBias` |
+| `shadowVsmMaps` | `shadowPagedMapCount` |
+| `shadowVsmMarkingMs` | `shadowPagedMapMarkingMs` |
+| `shadowVsmOverflowFlags` | `shadowPagedMapOverflowFlags` |
+| `shadowVsmPageManagementMs` | `shadowPagedMapPageManagementMs` |
+| `shadowVsmPagesAllocated` | `shadowPagedMapPagesAllocated` |
+| `shadowVsmPagesCached` | `shadowPagedMapPagesCached` |
+| `shadowVsmPagesEmpty` | `shadowPagedMapPagesEmpty` |
+| `shadowVsmPagesRendered` | `shadowPagedMapPagesRendered` |
+| `shadowVsmPagesRequested` | `shadowPagedMapPagesRequested` |
+| `shadowVsmPagesWpoConsidered` | `shadowPagedMapPagesWpoConsidered` |
+| `shadowVsmProjectionMs` | `shadowPagedMapProjectionMs` |
+| `shadowVsmProjectionPasses` | `shadowPagedMapProjectionPasses` |
+| `shadowVsmRenderMs` | `shadowPagedMapRenderMs` |
+| `shadowVsmRootsBoxed` | `shadowPagedMapRootsBoxed` |
+| `shadowVsmRootsNoted` | `shadowPagedMapRootsNoted` |
