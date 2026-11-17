@@ -2,7 +2,7 @@ import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { retireOrDestroy } from '../../gpu/core/frameRetire.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { screenPassReady } from '../../diagnostic/see/screenPass.ts'
-import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { boundGroups } from '../../gpu/bind/boundGroups.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -94,9 +94,12 @@ const boxGroups = () =>
 const countWords = new Uint32Array(4)
 
 /** Empties the lines the GPU writes and has each kernel of `boxes` write its boxes, in a compute pass each. A kind
- *  with no box asks no kernel: a view's text draws none (`NO_BOXES`), and compiles nothing of them. */
+ *  with no box asks no kernel: a view's text draws none (`NO_BOXES`), and compiles nothing of them. A kernel is
+ *  swapped in (`swappedPipeline`): a kind turned on after the first image holds no frame, its boxes drawn from the
+ *  image it landed, which its landing tells `gate`. */
 function encodeGpuBoxes(
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   { lines, counts }: LineBuffers,
   groups: ReturnType<typeof boxGroups>,
@@ -108,7 +111,7 @@ function encodeGpuBoxes(
     const kind = BOXES[at]!
     const box = boxes[kind[0]]
     if (!box?.count) continue
-    const stage = KERNELS[kind[0]](device).get()
+    const stage = swappedPipeline(device, KERNELS[kind[0]](device), gate)
     if (!stage) continue
     countWords[0] = box.count
     device.queue.writeBuffer(counts[at]!, 0, countWords)
@@ -158,7 +161,7 @@ export function createDebugLinesGpu(device: GPUDevice, gate: LandingGate) {
       if (!draw) return
       writeViews(device, buffers, viewWords, viewProjection, size)
       device.queue.writeBuffer(buffers.lines, 0, drawn.data, 0, drawn.count * DEBUG_LINE_FLOATS)
-      encodeGpuBoxes(device, encoder, buffers, boxes, gpuBoxes)
+      encodeGpuBoxes(device, gate, encoder, buffers, boxes, gpuBoxes)
       target.view = display
       const pass = encoder.beginRenderPass(over)
       pass.setPipeline(draw)
