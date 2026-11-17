@@ -180,7 +180,7 @@ function displayApply(
   ) => {
     // The tint then the added value are one composition: none is drawn, and no share written,
     // while one of the pair compiles (`prepareDisplayProgram`, asked once layers are reached),
-    // swapped in, no frame held (`listSwapped`, over the pair held: nothing allocated).
+    // swapped in, no frame held (`listSwapped`).
     const pipelines = presentation ? present : draw
     if (!listSwapped(device, pipelines, gate)) return false
     // Compared as stored, a 32-bit float: a ratio that holds is not written again.

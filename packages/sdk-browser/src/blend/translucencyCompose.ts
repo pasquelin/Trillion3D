@@ -3,12 +3,7 @@ import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
-import {
-  fullscreenDescriptor,
-  listSwapped,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../lighting/deferred/fullscreen.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
@@ -116,21 +111,6 @@ const composePrograms = (
       ),
     ),
   ]
-}
-
-/** The draws of each composition `composeSet` encodes, by the pipeline it starts at, held for a set of pipelines (`composePrograms`):
- *  the pair of one target (at 0), the pair of two (at 2), the one dual-source draw (at 4, where granted). */
-const composeDraws = new WeakMap<object, (readonly PreparedPipeline<GPURenderPipeline>[])[]>()
-
-/** The `draws` pipelines of `pipelines` from `first` on, the same list at each image (`listSwapped`). */
-function drawsAt(
-  pipelines: readonly PreparedPipeline<GPURenderPipeline>[],
-  first: number,
-  draws: number,
-) {
-  let held = composeDraws.get(pipelines)
-  if (!held) composeDraws.set(pipelines, (held = []))
-  return (held[first] ??= pipelines.slice(first, first + draws))
 }
 
 const composePipelines = oncePerDevice((device: GPUDevice) =>
@@ -308,8 +288,13 @@ function composeSet(
     first = count === 1 && pipelines[4] ? 4 : (count - 1) * 2,
     draws = first === 4 ? 1 : 2
   // The two draws of a pair are one composition (the scale, then the add): none is encoded, and the
-  // layers stay unsettled, while one compiles — swapped in, no frame held (`listSwapped`, over the draws held).
-  if (count && !listSwapped(device, drawsAt(pipelines, first, draws), run.gate)) return 0
+  // layers stay unsettled, while one compiles — swapped in, no frame held, each asked whatever the
+  // other answers.
+  if (count) {
+    let landed = programSwapped(device, pipelines[first], run.gate)
+    if (draws === 2) landed = programSwapped(device, pipelines[first + 1], run.gate) && landed
+    if (!landed) return 0
+  }
   settle(set)
   if (!count) return 0
   const colour = composeColour[count - 1]

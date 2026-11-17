@@ -291,8 +291,7 @@ export function listSwapped(
 
 /** One stage of a chain (`listSwapped`): whether `stage` is compiled, swapped in on `device` while
  *  it is not (`programSwapped`), its landing told `gate`; an absent one counts as compiled. A caller
- *  of many with no list held from image to image ANDs them in turn, each asked whatever the others
- *  answered (`ready = stageSwapped(…) && ready`): nothing allocated. */
+ *  of many with no list held ANDs them in turn (`ready = stageSwapped(…) && ready`). */
 export const stageSwapped = (
   device: GPUDevice,
   stage: Parameters<typeof programSwapped>[1] | undefined,

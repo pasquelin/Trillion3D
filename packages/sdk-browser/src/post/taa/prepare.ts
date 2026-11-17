@@ -183,16 +183,11 @@ export async function temporalAside(
       made.push({ view, replaced, held, velocity, temporal: undefined })
     }
     // Every view's pass made together, not view after view; one that fails leaves those that landed to `drop`.
+    const execution = executionOf(rt, device),
+      packed = readTemporalSetting(rt, 'temporalHistoryPacked')
     const passes = await Promise.allSettled(
       made.map(({ held, velocity }) =>
-        held
-          ? createTemporalAntialiasing(
-              device,
-              velocity,
-              executionOf(rt, device),
-              readTemporalSetting(rt, 'temporalHistoryPacked'),
-            )
-          : undefined,
+        held ? createTemporalAntialiasing(device, velocity, execution, packed) : undefined,
       ),
     )
     let failed: PromiseRejectedResult | undefined

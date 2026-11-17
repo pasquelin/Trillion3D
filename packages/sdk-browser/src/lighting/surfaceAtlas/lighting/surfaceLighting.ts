@@ -27,7 +27,6 @@ import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
-import { allSwapped } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import {
   sceneMaskProgramsOf,
@@ -537,15 +536,12 @@ function allReady(kernels: Record<string, { readonly ready: boolean }>) {
 /** A kernel swapped in (`Kernel.swapped`). */
 type SwappedKernel = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
 
-/** Each record of kernels' members as a list, made at its first ask: the records are made once a device and set. */
-const kernelLists = new WeakMap<object, readonly SwappedKernel[]>()
-
-/** Whether every one of `kernels` has compiled, each swapped in while it is not (`allSwapped`) under `gate`, the hold's:
- *  read at each image, it makes nothing past a record's first. */
+/** Whether every one of `kernels` has compiled, each swapped in while it is not (`Kernel.swapped`) under `gate`, the hold's:
+ *  every one asked, whatever the others answer; read at each image, it makes nothing. */
 function kernelsSwapped(kernels: Record<string, SwappedKernel>, gate: LandingGate) {
-  let list = kernelLists.get(kernels)
-  if (!list) kernelLists.set(kernels, (list = Object.values(kernels)))
-  return allSwapped(list, gate)
+  let landed = true
+  for (const name in kernels) if (!kernels[name]!.swapped(gate)) landed = false
+  return landed
 }
 
 /** `kernels` where every one of them has compiled, else none. */

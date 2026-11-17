@@ -2,14 +2,10 @@ import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { zeroImage } from '../../gpu/core/standIns.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
-import {
-  fullscreenDescriptor,
-  preparedPipeline,
-  type PreparedPipeline,
-} from '../../lighting/deferred/fullscreen.ts'
+import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
   askedWhileLoading,
-  programsSwapped,
+  programSwapped,
   type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import {
@@ -27,12 +23,6 @@ type Entry = 'halve' | 'halveWide' | 'blurTaps'
 
 /** The pipelines a reader of the filters needs: each filter's entry and the format it writes. */
 export type FilterPairs = readonly (readonly [Entry, GPUTextureFormat])[]
-
-/** The pipeline a pair names among a device's tables (`filterPrograms`): what its swap asks of each pair (`programsSwapped`). */
-const pairProgram = (
-  tables: Record<Entry, { of(format: GPUTextureFormat): PreparedPipeline<GPURenderPipeline> }>,
-  [entry, format]: FilterPairs[number],
-) => tables[entry].of(format)
 
 /** The layouts of the filters' groups: the downsample's — an image, its sampler, the uniform — and
  *  the blur's, which reads a second image besides. */
@@ -110,8 +100,12 @@ export const filterPrograms = oncePerDevice((device: GPUDevice) => {
      *  it, no frame held — the image drawn without what reads it —, a page's read waiting for it and
      *  its landing telling `gate`, so a view at rest is drawn again with it. Every one followed,
      *  whatever the others answer; compiled ones are only read. */
-    swapped: (pairs: FilterPairs, gate: LandingGate) =>
-      programsSwapped(device, tables, pairs, pairProgram, gate),
+    swapped(pairs: FilterPairs, gate: LandingGate) {
+      let ready = true
+      for (const [entry, format] of pairs)
+        ready = programSwapped(device, tables[entry].of(format), gate) && ready
+      return ready
+    },
     /** Whether the pipelines `pairs` name are compiled. */
     ready(pairs: FilterPairs) {
       for (const [entry, format] of pairs) if (!tables[entry].of(format).ready) return false

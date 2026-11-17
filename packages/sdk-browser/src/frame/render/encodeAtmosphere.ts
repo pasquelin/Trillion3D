@@ -106,7 +106,7 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
       dropAside(gpu)
       gpu.atmosphereAside = atmosphereOver(rt, device, wanted)
     }
-    if (airSwapped(rt, gpu.atmosphereAside, gate)) {
+    if (airSwapped(rt, state.requests, gpu.atmosphereAside, gate)) {
       // Retired with the image that may still bind it: this image's clouds read its frame before
       // the air is encoded (`encodeAir`).
       const replaced = gpu.atmosphere
@@ -120,15 +120,19 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     gpu.atmosphere ??= atmosphereOver(rt, device, wanted)
     takeNextAirShape(state)
   }
-  airSwapped(rt, gpu.atmosphere, gate)
+  airSwapped(rt, state.requests, gpu.atmosphere, gate)
 }
 
 /** Whether every program of `air` this image draws with is compiled, each not swapped in: its own
  *  (`AtmosphereGpu.swapped`), the variants the clouds ask (`variantSwapped`) and the sky's draw that
  *  holds its light out where the image holds it out (`holdoutSwapped`) — those of work made aside
  *  all landed before it replaces the work in place, whose image had them. */
-function airSwapped(rt: WebgpuPagesRuntime, air: AtmosphereGpu, gate: LandingGate) {
-  const { requests } = airStateOf(rt)
+function airSwapped(
+  rt: WebgpuPagesRuntime,
+  requests: ReturnType<typeof airStateOf>['requests'],
+  air: AtmosphereGpu,
+  gate: LandingGate,
+) {
   let landed = air.swapped(gate)
   if (requests.separate) landed = air.variantSwapped(gate, 'hazeSeparate') && landed
   if (requests.capture360) landed = air.variantSwapped(gate, 'capture360') && landed
