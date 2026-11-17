@@ -6,7 +6,6 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { deviceOwner } from '../../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 import { claimGpuDevice } from '../../../gpu/core/deviceOwners.ts'
-import { holdDeviceTenure } from '../../../gpu/core/deviceTenure.ts'
 import { ownRoundGroup } from './traceHardwareGroups.ts'
 
 installGpuGlobals()
@@ -21,7 +20,6 @@ const uniformOf = (group: GPUBindGroup) => {
 // another round's is another. Mutant: made on the session's device, each session makes its own, which its close lists as forgotten.
 test('a round’s uniform is one buffer in a device’s tenure, the one every session’s group of that round binds; another round’s is another', () => {
   const gpu = fakeDevice()
-  const world = holdDeviceTenure(gpu.device)
   const claims = [
     claimGpuDevice(gpu.device, deviceOwner()),
     claimGpuDevice(gpu.device, deviceOwner()),
@@ -30,5 +28,4 @@ test('a round’s uniform is one buffer in a device’s tenure, the one every se
   assert.equal(first, second, 'one uniform for both sessions')
   assert.notEqual(uniformOf(ownRoundGroup(claims[0]!.device, 2)), first, 'another round’s another')
   for (const claim of claims) claim.release()
-  world()
 })
