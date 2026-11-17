@@ -1,6 +1,7 @@
 import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
 import type { WebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
 import { createWebgpuTileReduce } from './reduce.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { createTileEvictions } from '../../materials/virtual/evictSort.ts'
 
 /**
@@ -30,10 +31,11 @@ export function createTilePublish(
       target: GPUTextureView | undefined,
       size: [number, number],
       every: boolean,
+      gate: LandingGate,
     ) {
       // The reduction and its gather stamp the places the ranking and the readback follow: none
-      // runs, nor the clock moves, while one is not compiled.
-      if (target && !reduce.ready()) return
+      // runs, nor the clock moves, while one is not compiled (swapped in, no frame held).
+      if (target && !reduce.ready(gate)) return
       if (target) reduce.encode(encoder, target, feedback, size, feedback.phaseWord(every), stamp)
       // A queue rides the feedback's readback: none is cut when no buffer is free to carry it.
       const cut = feedback.available()
