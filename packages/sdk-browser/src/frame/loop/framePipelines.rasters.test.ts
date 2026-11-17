@@ -15,6 +15,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import {
   followGraphRasters,
+  GRAPHS_REFUSED,
   graphRastersHeld,
   graphRastersJoined,
   wornWhileJoining,
@@ -274,10 +275,11 @@ function refuseModules(device: GPUDevice, count = Infinity) {
 }
 
 // A set the device refuses to make modules of is kept (`rastersRefused`): a record written in place
-// whose programs it holds is let go — drawn without the cutout the set in place lacks, as before
-// the record waited —, no rebuild started again at each frame's follow; a later set swapped in
-// clears the mark.
-test('a set the device refused is not made again: the record held for it is let go, until a later set swaps in', async () => {
+// whose programs it holds stays held — its surface drawn whole with its last graph, where letting it
+// go drew it without the cutout the set in place lacks —, no rebuild started again at each frame's
+// follow, and an object wearing them is refused its entry rather than entering without its cutout;
+// a later set swapped in clears the mark.
+test('a set the device refused is not made again: the record held for it stays held, an object wearing it refused, until a later set swaps in', async () => {
   const armedRt = armed(),
     { rt, device } = armedRt
   const refusals: unknown[] = []
@@ -302,9 +304,16 @@ test('a set the device refused is not made again: the record held for it is let 
   assert.equal(rt.vis.rasters, before, 'the set in place draws on')
   assert.equal(rt.vis.rastersAside, undefined)
   for (let frame = 0; frame < 3; frame++) {
-    assert.equal(graphRastersHeld(rt, [surface]), true, 'the record let go')
+    assert.equal(graphRastersHeld(rt, [surface]), false, 'the record stays held')
     assert.equal(rt.vis.rasterRebuild, undefined, 'no rebuild started again')
   }
+  assert.equal(
+    await graphRastersJoined(rt, device, { surfaces: [surface] }),
+    GRAPHS_REFUSED,
+    'an object wearing it is refused its entry',
+  )
+  assert.equal(rt.vis.rasters, before, 'never entering over the set lacking its cutout')
+  assert.equal(rt.vis.rasterRebuild, undefined)
   restore()
   const later: { graph: MaterialGraph } = { graph: cutOut(15) }
   assert.equal(graphRastersHeld(rt, [later]), false, 'a graph beyond the refused set makes one')

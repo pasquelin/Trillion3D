@@ -1,11 +1,14 @@
 // An object enters the GPU scene once the pipelines of its classes are compiled, the image's and the
 // imprints' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compiledClasses, joiningClasses, objectClassesCompiled } from './classGate.ts'
 import { createMaterialTable } from '../../materials/table/materialTable.ts'
 import { landWhenTold, settledNow } from '../../materials/table/materialTable.fixture.ts'
-import { NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import { graphRastersOf, NO_RASTERS } from '../../materials/graph/graphRasters.ts'
+import { GRAPHS_REFUSED } from '../../frame/prepare/lateGraphs.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
@@ -163,4 +166,43 @@ test('a source wearing a record a value written in place holds reads its classes
   // The gate itself: it opens once the hold ended and its classes compiled.
   await gate
   assert.ok(asked.length > 0, 'its classes compiled after the hold')
+})
+
+// A source wearing a graph whose program the device refused to make the rasters' modules of is
+// refused its entry before it waits on anything (`graphsRefused`): a record held for that program
+// stays held for ever (`graphRastersHeld`), and a join waiting on its hold never ended.
+test('a source wearing a graph the device refused is refused its entry, never waiting on its record’s hold', async () => {
+  const table = createMaterialTable()
+  const layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const graph = material.graph('surface')
+  graph.output('baseColor', graph.constant(1, 0, 0))
+  graph.output('opacityMask', graph.frac(graph.componentMask(graph.texCoord(0), 'r')))
+  const cut = surfaceOf(G.standardSurface({ graph }))
+  table.surface(cut, layers)
+  table.follow(layers)
+  // Its record held for ever, as a hold waiting on the refused program is.
+  Object.assign(table, { holdEnds: () => new Promise<void>(() => {}) })
+  const attributes = {}
+  const pages = [{ material: cut, attributes, transparent: false } as unknown as PageRec]
+  const block = { ...emptyGeometryBlock(), count: 3, hasNormal: true, hasColor: true }
+  const shadeClasses = {
+    of: () => ({ prepare: () => Promise.resolve() }),
+    displaced: () => ({ prepare: () => Promise.resolve() }),
+  }
+  const vis = {
+    ...layers,
+    shadeClasses,
+    materialTable: table,
+    rasters: NO_RASTERS,
+    // The set holding its program, refused.
+    rastersRefused: graphRastersOf([cut]),
+  }
+  assert.ok(vis.rastersRefused.pixelPrograms.length, 'its graph cuts')
+  const rt = {
+    vis: { ...vis, geometryBlocks: new Map([[attributes, block]]), writesEmissiveAo: false },
+    ...{ gpu: { device: {} }, context: {} },
+  } as unknown as WebgpuPagesRuntime
+  const gate = objectClassesCompiled(rt, pages)
+  assert.equal(await settledNow(gate), true, 'it never waits on the hold')
+  assert.equal(await gate, GRAPHS_REFUSED, 'refused its entry, by name')
 })
