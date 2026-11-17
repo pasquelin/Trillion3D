@@ -17,6 +17,7 @@ import {
   REFLECTION_OWN_ROUND,
   REFLECTION_TRACE_BINDINGS,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
+import { oncePerSharedDeviceKey } from '../../../gpu/core/deviceTenure.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import type { TraceInputs, TraceResources } from './traceGroups.ts'
@@ -45,16 +46,24 @@ export type HardwareGroups = {
   closures: (ClosureHardwareGroups | undefined)[]
 }
 
-/** The group of the round `round` of the own rays (`REFLECTION_OWN_ROUND`, `ownRaysWgsl.ts`), once a device and a round, made by the first
- *  image that runs it: the round in a uniform of its own, written once. */
-export const ownRoundGroup = oncePerDeviceKey((device: GPUDevice, round: number) => {
+/** The round `round` of the own rays in a uniform of its own, written once: a constant every session on a device binds alike, made once in
+ *  the device's tenure and given back at its end — no session's to give back at its close. */
+const ownRound = oncePerSharedDeviceKey((device: GPUDevice, round: number) => {
   const buffer = uniformBuffer(device, `Trillion3D reflection own rays round ${round}`, 16)
   device.queue.writeBuffer(buffer, 0, new Uint32Array([round]))
-  return device.createBindGroup({
-    layout: hardwareOwnRoundLayout(device),
-    entries: [{ binding: REFLECTION_OWN_ROUND.binding, resource: { buffer } }],
-  })
+  return buffer
 })
+
+/** The group of the round `round` of the own rays (`REFLECTION_OWN_ROUND`, `ownRaysWgsl.ts`), once a device and a round, made by the first
+ *  image that runs it over the round's uniform (`ownRound`). */
+export const ownRoundGroup = oncePerDeviceKey((device: GPUDevice, round: number) =>
+  device.createBindGroup({
+    layout: hardwareOwnRoundLayout(device),
+    entries: [
+      { binding: REFLECTION_OWN_ROUND.binding, resource: { buffer: ownRound(device, round) } },
+    ],
+  }),
+)
 
 /** The textures of a surface's pixels both groups of a surface bind. */
 type SurfacePixels = { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView }

@@ -112,8 +112,8 @@ function resolvedOver(coord: number[], went: number[][], scope: object, listed =
 }
 
 /** The pixel `coord` of a checkerboard (blocks two pixels across, one down, each block's jitter pixel its left one), a true mirror's,
- *  which reconstructs nothing. */
-const checker = (coord: number[], went: number[][], listed = true) =>
+ *  which reconstructs nothing; `over`, what an image says otherwise. */
+const checker = (coord: number[], went: number[][], listed = true, over: object = {}) =>
   resolvedOver(
     coord,
     went,
@@ -123,6 +123,7 @@ const checker = (coord: number[], went: number[][], listed = true) =>
       reflectionBlock: () => [2, 1],
       reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]!],
       reflectionDone: () => false,
+      ...over,
     },
     listed,
   )
@@ -139,6 +140,17 @@ test('a pixel is told so where its own ray went through a place a mover left, or
   // Pixel (5, 3) borrows a quarter of (2, 3), (3, 3), (2, 2) and (2, 4).
   assert.equal(checker([5, 3], [[3, 3]]).left, true, 'a neighbour’s ray it borrows')
   assert.equal(checker([5, 3], [[2, 4]]).left, true)
+})
+
+// Behaviour: seven pixels across, the last block holds the pixel 6 alone; its jitter pixel (7) falls past the image, so its ray is cast from
+// the pixel 6 (`reflectionPickedPixel`), which then weighs it alone as any pixel a ray is cast from. Mutant: told by the jitter itself, the
+// pixel 6 is taken for a borrower and blurs its own ray with its neighbours' — the accumulation holding it for the ray's own pixel.
+test('the last pixel of an odd-width checkerboard, its block’s ray cast from it where the jitter pixel falls past the image, weighs that ray alone', () => {
+  const edge = checker([6, 3], [], true, {
+    reflectionJitter: () => [1, 0],
+    reflectionPickedPixel: (g: number[]) => [Math.min(g[0]! * 2 + 1, 6), g[1]!],
+  })
+  assert.deepEqual(edge.reads, [[3, 3]])
 })
 
 test('where the list is not this image’s, no pixel is told so and no ray is read for it', () => {
