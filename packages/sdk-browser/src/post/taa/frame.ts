@@ -471,8 +471,10 @@ export function encodeTaaPass(
   writeImageUniform(rt, device, temporal, cam, terms)
   readSharedInputs(rt, inputs, current, responsive)
   // The motion blur flattens its motion in the nearest velocity, which dilates it: the blur's
-  // targets and uniform are set up here, ahead of the dispatch.
+  // targets and uniform are set up here, ahead of the dispatch. Its program swapped in: until it
+  // lands the blur flattens its own motion, as where the device cannot bind it, no frame held.
   inputs.flatten = fuseMotionBlur(rt, cam, velocity)
+  if (inputs.flatten) temporal.fusedSwapped(inputs.flatten.variant, run.gate)
   const output = temporal.encode(
     encoder,
     inputs,
