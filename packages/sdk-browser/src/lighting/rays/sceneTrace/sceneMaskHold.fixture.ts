@@ -1,6 +1,9 @@
 // Shared program sets and the pass maker of the mask hold tests.
 import type { SceneMaskPrograms } from './sceneMaskPrograms.ts'
 
+/** Whether a kernel (or a stage) that compiles off the frame has finished: the tests' hold reads its kernels so. */
+export const isReady = <K extends { readonly ready: boolean }>(kernel: K) => kernel.ready
+
 export const old = [{ key: 'old' }] as unknown as SceneMaskPrograms
 export const next = [{ key: 'next' }] as unknown as SceneMaskPrograms
 

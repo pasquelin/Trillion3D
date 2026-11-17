@@ -2,7 +2,8 @@
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMaskHold, isPending, isReady } from './sceneMaskHold.ts'
+import { createMaskHold, isPending } from './sceneMaskHold.ts'
+import { isReady } from './sceneMaskHold.fixture.ts'
 import { NO_SCENE_MASKS } from './sceneMaskPrograms.ts'
 
 // A pass that asks its kernels of the held set each image (the traced reflections three times an

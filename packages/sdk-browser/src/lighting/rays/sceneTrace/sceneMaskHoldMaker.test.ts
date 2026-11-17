@@ -2,9 +2,9 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMaskHold, isReady } from './sceneMaskHold.ts'
+import { createMaskHold } from './sceneMaskHold.ts'
 import type { SceneMaskPrograms } from './sceneMaskPrograms.ts'
-import { next, old, pass } from './sceneMaskHold.fixture.ts'
+import { isReady, next, old, pass } from './sceneMaskHold.fixture.ts'
 
 test('the maker of a pass is released when the last pass naming it is forgotten, not before', () => {
   const hold = createMaskHold()
