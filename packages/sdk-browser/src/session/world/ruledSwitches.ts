@@ -13,21 +13,22 @@ import {
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
-import { currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { currentKey, currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
 
-/** What is said of `name`, a field of a family's object at `place` that none of its `rules` hold: the world member that writes it where
- *  it is a world option placed in the family (`placed`). A renamed setting never comes here: its object is read under its new names
- *  (`currentKeys`). */
-function unknownSetting(place: string, name: string, placed: readonly string[]) {
+/** What is said of `written`, a field of a family's object at `place` read as `name` (`currentKey`), that none of its `rules` hold:
+ *  the name the page wrote, with the one it took where it was renamed, and the world member that writes it where it is a world option
+ *  placed in the family (`placed`). */
+function unknownSetting(place: string, written: string, name: string, placed: readonly string[]) {
+  const field = written === name ? `"${name}"` : `"${written}" (now "${name}")`
   if (placed.includes(name))
-    return `[trillion3d] "${name}" is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`
-  return `[trillion3d] unknown setting "${name}" in ${place}; the object's other settings are taken`
+    return `[trillion3d] ${field} is not a setting of ${place}: it is written through world.${name}; the object's other settings are taken`
+  return `[trillion3d] unknown setting ${field} in ${place}; the object's other settings are taken`
 }
 
-/** Says once by name each of `options`' names none of `rules` holds (`unknownSetting`), never
- *  thrown: `said` holds the names said already, a world and a family, so a later write of one
- *  allocates nothing. */
+/** Says once by the name the page wrote each of `options`' fields that none of `rules` holds under
+ *  the name it took (`currentKey`, `unknownSetting`), never thrown: `said` holds the names said
+ *  already, a world and a family, so a later write of one allocates nothing. */
 function sayUnknown(
   options: object,
   rules: Rules,
@@ -35,11 +36,13 @@ function sayUnknown(
   place: string,
   placed: readonly string[],
 ) {
-  for (const name in options)
-    if (!Object.hasOwn(rules, name) && !said.has(name)) {
-      said.add(name)
-      console.warn(unknownSetting(place, name, placed))
+  for (const written in options) {
+    const name = currentKey(written)
+    if (!Object.hasOwn(rules, name) && !said.has(written)) {
+      said.add(written)
+      console.warn(unknownSetting(place, written, name, placed))
     }
+  }
 }
 
 /** The values of the family of rules `R`, by field. */
@@ -147,8 +150,8 @@ function ruledSwitches<R extends Rules>(
       // A setting written under the name it had before it was renamed is read under its new one.
       const given = currentKeys(options)
       for (const field of fields) if (field in given) setOne(field, given[field])
-      // A field no rule holds is said by name, once a world and a family, never thrown: the others are taken.
-      sayUnknown(given, rules, unknown, place, placed)
+      // A field no rule holds is said by the name the page wrote, once a world and a family, never thrown: the others are taken.
+      sayUnknown(options, rules, unknown, place, placed)
     },
   }
 }

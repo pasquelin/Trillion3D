@@ -1,7 +1,8 @@
 // A family's object written with a field none of its rules hold (`world.cut = { … }`, `ruledSwitches`'s `set`): the field is said by name,
 // once a world and a family, never thrown — the object's other fields are taken —, with the world member a placed option is
 // written through. `Fields.settings.set` refuses the same name, a `TypeError`. A setting written under the name it had before
-// it was renamed is no unknown one: it is read under its new name (`api/renamedSettings.test.ts`).
+// it was renamed is no unknown one: it is read under its new name (`api/renamedSettings.test.ts`); one the family holds under
+// neither is said by the name the page wrote.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldSwitches } from './switches.ts'
@@ -36,6 +37,21 @@ test('a field none of a family’s rules hold is said once by name, a world, the
   assert.equal(said().length, 2, 'another name: said')
   familiesOfAWorld().cut.set({ cutFog: 1 })
   assert.equal(said().length, 3, 'another world: said there')
+})
+
+test('a renamed field none of a family’s rules hold is said by the name the page wrote, with the one it took', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const said = () =>
+    warned.mock.calls
+      .map(({ arguments: [text] }) => String(text))
+      .filter((text) => text.includes(CUT))
+  const { cut } = familiesOfAWorld()
+  cut.set({ contactShadowBendMaxLights: 4 })
+  assert.deepEqual(said(), [
+    `[trillion3d] unknown setting "contactShadowBendMaxLights" (now "contactShadowMaxLights") in ${CUT}; the object's other settings are taken`,
+  ])
+  cut.set({ contactShadowBendMaxLights: 5 })
+  assert.equal(said().length, 1, 'said once a world')
 })
 
 test('a world option placed in a family, written in its object, is told the world member that writes it', (t) => {
