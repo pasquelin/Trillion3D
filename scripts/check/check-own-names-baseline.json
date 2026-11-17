@@ -459,9 +459,6 @@
   "packages/sdk-browser/src/frame/render/encodeBlend.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/frame/slots/census.golden.json": {
-    "UE": 2
-  },
   "packages/sdk-browser/src/geometry/cluster/sidecarFile.ts": {
     "mesh card": 1,
     "volumetric lightmap": 1

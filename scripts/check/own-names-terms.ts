@@ -179,6 +179,9 @@ export const ALLOWED: readonly Allowed[] = [
   // and the editor.
   { file: 'scripts/rename/own-names-map.json' },
   { file: 'scripts/rename/public-delta.md' },
+  // The delta's writer, whose lists of the names only written and of the SDK exports spell the old
+  // names it writes beside the new.
+  { file: 'scripts/rename/rename-report.ts' },
   { file: 'scripts/rename/rename-own-names.test.ts' },
   { file: 'scripts/rename/rename-text.ts' },
   // The engine reads what a page or a saved file still writes under a name the rename replaced: its
