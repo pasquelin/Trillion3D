@@ -211,7 +211,8 @@ export async function graphRastersJoined(
  *   alone (`refusedAlone`). Those refused alone are marked for good; where none is — they pass alone
  *   but not together —, all of them are marked together, until a set swapped in brings a program the
  *   set in place lacked (`forgetTogether`). Said once, and left out of the set aside, which goes on
- *   without them (`refusedFor`);
+ *   without them (`refusedFor`). Where the set brought no program the set in place lacks, none is
+ *   blamed: the set dropped, said by its own name (`dropped`);
  * - for a cause that may pass: nothing marked, the set aside made again once the engine's one
  *   retry waited it out (`retried`), off the frame, no image waiting for it.
  * A close or a lost device ends it at once, no set kept aside. The rebuild leaves `rasterRebuild`
@@ -235,6 +236,7 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
           : undefined
         if (ended(rt, device)) break
         if (!alone) await retried(rt, device, row, error)
+        else if (!added.length) dropped(rt, error)
         else if (alone.length) refusedFor(rt, alone, true, error)
         else refusedFor(rt, added, false, error)
       }
@@ -292,6 +294,21 @@ async function refusedAlone(
   return alone
 }
 
+/** The set aside the next round makes: the one put aside now, where it brings a program the set in
+ *  place lacks (`rastersAdded`) — one that only leaves out programs no surface wears makes no
+ *  module again, and swaps nothing in. */
+function asideLeft(vis: WebgpuPagesRuntime['vis'], aside = vis.rastersAside) {
+  vis.rastersAside = aside && rastersAdded(aside, vis.rasters).length ? aside : undefined
+}
+
+/** A round refused for good that brought no program the set in place lacks — it only left out
+ *  programs no surface wears —: no program to blame, nothing marked; its set dropped, said by its
+ *  own name, the set in place drawing on (`asideLeft`). */
+function dropped(rt: WebgpuPagesRuntime, error: unknown) {
+  asideLeft(rt.vis)
+  rt.diag.diagnosticFailure('material-graph-rebuild-dropped', error)
+}
+
 /** A round refused for good, said once: each of `marked` named refused — `forGood`, or together over
  *  the set in place (`forgetTogether`) —, and left out of the set aside, made in the next round
  *  unless nothing of it is left that the set in place lacks (`rastersAdded`): a rest that only
@@ -305,8 +322,7 @@ function refusedFor(
   const { vis } = rt
   for (const one of marked)
     refuseRasters(vis.rastersRefused, one, forGood ? undefined : vis.rasters)
-  const aside = vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused)
-  vis.rastersAside = aside && rastersAdded(aside, vis.rasters).length ? aside : undefined
+  asideLeft(vis, vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused))
   rt.diag.diagnosticFailure(
     forGood ? 'material-graph-rebuild-refused' : 'material-graph-rebuild-refused-together',
     error,
