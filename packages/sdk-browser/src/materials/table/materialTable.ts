@@ -283,16 +283,30 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
   }
 }
 
+/** `entry`'s hold ended on a program the rasters will never hold (`TableClasses.refused`): the
+ *  record and its wearers' rows keep the values they wore — the last graph, drawn whole —, the write
+ *  that moved them taken as read, none released; a later write is read anew. */
+function acceptHold(p: MaterialRecords, entry: MaterialEntry) {
+  holdEnded(p, entry)
+  for (const worn of entry.wornBy) {
+    const mat = worn.deref(),
+      seen = mat && p.seen.get(mat)
+    if (seen && seen.version !== undefined) seen.version = mat.version
+  }
+}
+
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those
  *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`);
- *  then the held records, each released once nothing its wearers move into still compiles: a
- *  surface written again since is then not written twice. */
+ *  then the held records, each released once nothing its wearers move into still compiles, or kept
+ *  as worn where they move onto a program refused: a surface written again since is then not
+ *  written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
   if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
-    if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
+    if (p.classes!.refused(entry.waits!)) acceptHold(p, entry)
+    else if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
     else at++
   }
   const journal = (p.journal ??= surfaceJournals.open())

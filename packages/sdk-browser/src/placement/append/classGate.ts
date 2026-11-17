@@ -93,7 +93,8 @@ export function joiningClasses(
  *  and again where one came to be held while its classes compiled: its rows never carry values
  *  ahead of a record laid out for the classes worn. `undefined` once they are, else what ended the
  *  wait by name, no class compiled: the session closed, or the device refused a program its graphs
- *  wear (`GRAPHS_REFUSED`) — asked before any hold, which a program refused keeps for ever. */
+ *  wear (`GRAPHS_REFUSED`) — asked before any hold, which ends on it only at the table's next
+ *  `follow`. */
 export async function objectClassesCompiled(
   rt: WebgpuPagesRuntime,
   pages: readonly PageRec[],

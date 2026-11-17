@@ -35,6 +35,7 @@ export function landWhenTold(table: Pick<MaterialTable, 'takeClassesBy'>) {
       if (!waits.keys.includes(1)) waits.keys.push(1)
     },
     landed: () => (told.landedAsked++, told.compiled),
+    refused: () => false,
   })
   return told
 }

@@ -52,6 +52,26 @@ const losses = new WeakSet<object>()
 /** Whether `device`, or the handle of a session on it, was lost: heard by the one listener of the device (`claimGpuDevice`), so a device nobody claimed is never said lost. What it refused is then refused for good. */
 export const deviceLost = (device: GPUDevice) =>
   typeof device.lost === 'object' && losses.has(device.lost)
+
+/** Each device's signal of its loss, by its `lost` promise (`lostSignal`). */
+const lossSignals = new WeakMap<object, AbortSignal>()
+/** A signal that never aborts: a device that says no loss. */
+const NEVER = new AbortController().signal
+
+/** A signal aborted once `device`, or the device behind a session's handle, is lost: what a wait a
+ *  loss ends listens to, and leaves once over — one per device, whatever the waits. */
+export function lostSignal(device: GPUDevice) {
+  const { lost } = device
+  if (typeof lost !== 'object') return NEVER
+  let signal = lossSignals.get(lost)
+  if (!signal) {
+    const loss = new AbortController()
+    const abort = () => loss.abort()
+    lost.then(abort, abort)
+    lossSignals.set(lost, (signal = loss.signal))
+  }
+  return signal
+}
 /** One sequence for every device: a tag never names two claims. */
 let lastId = 0
 
