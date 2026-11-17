@@ -16,6 +16,7 @@ import { materialEntries } from '../clouds/materialEntries.fixture.ts'
 import { createSkyLightCapture } from './capture.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
+import { CUBE_FACES, TIME_SLICE_COUNT } from './layout.ts'
 
 /** A turn of the loop the programs compile in. */
 const settle = () => new Promise((done) => setImmediate(done))
@@ -208,7 +209,7 @@ test('over the backdrop, clouds that stand or that the capture keeps out are cap
 
 // A sun slider dragged over a backdrop whose clouds drift: each image owes the cubes, and the drift
 // renews the debt at each. A page's read right after the drag stops waits for the cube begun after
-// the last position (`awaited`: two swaps, the cube under way and the next), and no more: the drift
+// the last position (`awaited`: the cube under way where it was begun at it, else the next), and no more: the drift
 // alone raises nothing a barrier draws for. Before, a move made while a debt was paid raised nothing,
 // and the drift never let the debt fall to none: the read ended on a cube of an earlier position.
 test('over drifting clouds, a page read after a drag waits for the cube that holds its last position, and no more', async () => {
@@ -242,8 +243,39 @@ test('over drifting clouds, a page read after a drag waits for the cube that hol
     swapped()
   }
   assert.equal(capture.awaited, false, `ended as the clouds drift: ${images} images`)
-  assert.equal(swaps, 2, 'until the cube begun after the last position is the ready one')
+  // The cube under way when the drag stopped, or the next where that one was begun before it.
+  assert.ok(
+    swaps >= 1 && swaps <= 2,
+    `until a cube begun at the last position is the ready one: ${swaps} swaps`,
+  )
   capture.dispose()
+})
+
+/** The images two cubes take at a face a frame: the most a barrier draws for one read. */
+const TWO_CUBES = 2 * (TIME_SLICE_COUNT + 2 * CUBE_FACES)
+
+// A page moving the sun at each image, or a video playing behind the capture (a film's frame, the
+// same picture written again): what the faces read moves at every image, and the world's loop draws
+// images during a barrier's own waits on the device. A page's read ends on the cube that holds the
+// sky as it was when the read began. Before, each move raised the cubes a barrier draws for again,
+// and a page's flush never ended.
+test('a barrier under a sun moved or a film written at each image ends on the cube of its first answer', async () => {
+  for (const moving of ['sun', 'film'] as const) {
+    const { capture, shown, frame } = capturing({ realTimeCapture: true })
+    for (let tries = 0; tries < 40 && !capture.ready; tries++) await frame()
+    for (let at = 0; at < 60; at++) await frame()
+    assert.equal(capture.owed, false, `${moving}: its cubes made whole`)
+    let at = 1
+    const image = () =>
+      moving === 'sun' ? frame(undefined, { lit: ++at }) : frame({ ...shown, version: ++at })
+    await image()
+    assert.equal(capture.awaited, true, `${moving}: the read begins on a sky that moved`)
+    let images = 0
+    for (; capture.awaited && images < 200; images++) await image()
+    assert.ok(images <= TWO_CUBES, `${moving}: ended within two cubes, ${images} images`)
+    assert.equal(capture.owed, true, `${moving}: still moving, the view at rest drawn on`)
+    capture.dispose()
+  }
 })
 
 test('a film written into a specified cubemap given no cube is made again on the slices, the ready cube read meanwhile', async () => {

@@ -8,9 +8,15 @@ import { createSkyLook } from './captureLook.ts'
 import { createSceneCapture, type SceneCaptureHost } from './captureScene.ts'
 import { createFilterStage } from './captureFilter.ts'
 import { encodeRealTime } from './captureRealTime.ts'
-import type { SkyLightInputs } from './captureInputs.ts'
+import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
-import { newCaptureState, oweCubes, restartCube, type CaptureState } from './schedule.ts'
+import {
+  cubesAwaited,
+  newCaptureState,
+  oweCubes,
+  restartCube,
+  type CaptureState,
+} from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { readCaptured } from './readCaptured.ts'
 
@@ -118,7 +124,8 @@ export function createSkyLightCapture(
     get owed() {
       return owedOf(held)
     },
-    /** Whether the next image steps a cube a barrier draws for (`awaitedOf`). */
+    /** Whether the next image steps a cube a barrier draws for (`awaitedOf`): a barrier's answer,
+     *  its first noting what it waits for (`cubesAwaited`). */
     get awaited() {
       return awaitedOf(held)
     },
@@ -240,16 +247,30 @@ function owedOf(held: CaptureHeld) {
   return (held.state.owed > 0 && held.stepped) || held.parts.cubemap.owed || compiling
 }
 
-/** Whether the next image of the view steps a cube a barrier draws for (`CaptureState.awaited`,
- *  the real-time one's or the backdrop's picture's), the landings heard first as `owedOf` does:
- *  one an image makes whole within the cubes of one debt, never one renewed by the images
- *  themselves. None while the capture cannot step — a program of it held or refused —, nor for a
- *  program that compiles: the ledger waits for that (`swapsSettled`), then its landing begins the
- *  cube the barrier draws for (`restartCube`). */
+/** Whether the next image of the view steps a cube a barrier draws for (`cubesAwaited`, the
+ *  real-time one's or the backdrop's picture's), the landings heard first as `owedOf` does: the
+ *  cube that holds what was counted at the barrier's first answer, never a move made after it. None
+ *  while the capture cannot step — a program of it held or refused —, nor for a program that
+ *  compiles: the ledger waits for that (`swapsSettled`), then its landing begins the cube the
+ *  barrier draws for (`restartCube`). Both asked, each noting its count at the same answer. */
 function awaitedOf(held: CaptureHeld) {
   heard(held)
-  return (held.state.awaited > 0 && held.stepped) || held.parts.cubemap.awaited
+  const drawn = cubesAwaited(held.state, held.stepped),
+    copied = held.parts.cubemap.awaited
+  return drawn || copied
 }
+
+/** Whether `now` is a new frame of the picture `before` showed — a film's: the same chain, turn and
+ *  intensity, written again (`version`) —, a debt the images themselves renew (`CubeDebt`), as a
+ *  specified cubemap's film is (`capturePicture.ts`). */
+const refilled = (before: SkyLightBackdrop | undefined, now: SkyLightBackdrop | undefined) =>
+  !!before &&
+  !!now &&
+  before.view === now.view &&
+  before.version !== now.version &&
+  before.scale === now.scale &&
+  before.turn[0] === now.turn[0] &&
+  before.turn[1] === now.turn[1]
 
 /** Makes the program the light of `part` reads the backdrop's picture with — a real-time capture's
  *  face, a specified cubemap's copy —, compiled while its picture goes up, held only before the
@@ -271,7 +292,8 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
   // drops the slices owed, and makes whole in this image the cube that holds what they owed.
   const owed = held.state.owed > 0
   const { t, now } = held.followed.follow(input)
-  const handed = input.backdrop !== held.pictured
+  const before = held.pictured,
+    handed = input.backdrop !== before
   held.pictured = input.backdrop
   // What a cube made whole tells: what was owed before this image's look — a move told (`owe`), a
   // landing heard, the slices under way — or the backdrop handed, written, turned, scaled or taken
@@ -283,8 +305,8 @@ function encodeCapture(held: CaptureHeld, encoder: GPUCommandEncoder, input: Sky
     // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
     const moved = input.backdrop !== undefined ? held.look.moved(input) : 'still'
     // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds
-    // it whole; a barrier draws for it but where the images renew it (`CubeDebt`).
-    if (handed) oweCubes(held.state, 'change')
+    // it whole; a barrier draws for it but where the images renew it (`CubeDebt`: a film's frame).
+    if (handed) oweCubes(held.state, refilled(before, input.backdrop) ? 'renewed' : 'change')
     else if (moved !== 'still') oweCubes(held.state, moved)
     // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
     // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).

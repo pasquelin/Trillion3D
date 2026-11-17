@@ -50,14 +50,16 @@ export interface CaptureState {
   ready: 0 | 1
   /** The cubes still to complete before the ready one shows what the capture reads: `oweCubes`. */
   owed: number
-  /** The cubes of `owed` a barrier draws images for (`SkyLightCapture.awaited`): those a change
-   *  owes as it is made — the cube under way and the next, which holds it —, those a renewed debt
-   *  owes as it is made while none is owed (`oweCubes`), or as a landing begins its cube again
-   *  (`restartCube`), made whole as `owed` falls. A renewed debt made again while they are paid
-   *  raises none — a look that moves at each image, as the clouds' drift under the real clock does,
-   *  owes the cubes at each —, so the images a barrier draws for it end within the cubes one debt
-   *  owes. At most `owed`. */
-  awaited: number
+  /** The moves a barrier draws images for, counted: a change, a renewed debt made while none is
+   *  owed (`oweCubes`), a landing that begins its cube again (`restartCube`). A renewed debt made
+   *  again while one is paid counts none — a look that moves at each image, as the clouds' drift
+   *  under the real clock does, owes the cubes at each. */
+  changes: number
+  /** The count of `changes` each filtered cube was begun at: the moves it holds whole. */
+  stamps: [number, number]
+  /** The count the barrier under way waits for the ready cube to hold, noted at its first answer
+   *  (`cubesAwaited`); none between two barriers. */
+  target: number | undefined
   /** The intensity of the sky module's backdrop the faces of each filtered cube were drawn at, 0
    *  where none was: the ready cube's light carried to the intensity of now (`readCaptured`). */
   scales: [number, number]
@@ -70,7 +72,9 @@ export const newCaptureState = (): CaptureState => ({
   subStep: 0,
   ready: 0,
   owed: 0,
-  awaited: 0,
+  changes: 0,
+  stamps: [0, 0],
+  target: undefined,
   scales: [0, 0],
 })
 
@@ -80,22 +84,40 @@ export const newCaptureState = (): CaptureState => ({
 export type CubeDebt = 'renewed' | 'change'
 
 /** What the capture reads moved, for `why`: the cube under way was begun before it, and the next one
- *  holds it whole; a quiet view is drawn until then (`skyCaptureOwed`), a barrier for both where
- *  it is a change — a page's read right after a slider stops ends on the cube that holds its last
- *  position —, and for a renewed debt only where none was owed (`awaited`). */
+ *  holds it whole; a quiet view is drawn until then (`skyCaptureOwed`). Counted for a barrier
+ *  (`changes`) where it is a change — a page's read right after a slider stops ends on the cube
+ *  that holds its last position —, and for a renewed debt only where none was owed. */
 export function oweCubes(state: CaptureState, why: CubeDebt) {
-  if (why === 'change' || state.owed === 0) state.awaited = 2
+  if (why === 'change' || state.owed === 0) state.changes++
   state.owed = 2
 }
 
 /** A program the capture draws with landed: the cube under way, begun without it, is begun again —
  *  its first step at the next frame, the ready one read meanwhile — and the capture owes that one
  *  cube (its 16 slices and the swap with the defaults, 17 frames; one where the capture is not
- *  sliced): one landing, one cube, which holds every move before it, and a barrier draws for it. */
+ *  sliced): one landing, one cube, which holds every move before it, and a barrier draws for it —
+ *  one under way too: a program lands once, so it is never a chase (`cubesAwaited`). */
 export function restartCube(state: CaptureState) {
   state.step = -1
   state.subStep = 0
-  state.owed = state.awaited = 1
+  state.owed = 1
+  state.changes++
+  if (state.target !== undefined) state.target = state.changes
+}
+
+/**
+ * Whether a barrier draws one more image for the capture: a barrier's answer, asked once before
+ * each of its images. Its first answer notes the moves counted then (`target`); it ends once the
+ * ready cube was begun past them (`stamps`), and the answer that ends it forgets the count. A move
+ * made while it waits — a sun or a picture moved at each image — is never chased: the image it
+ * ends on holds the state as it was when the read began. None while the capture cannot step
+ * (`steps` false).
+ */
+export function cubesAwaited(state: CaptureState, steps: boolean) {
+  const target = steps ? (state.target ??= state.changes) : undefined
+  const waits = target !== undefined && state.stamps[state.ready] < target
+  state.target = waits ? target : undefined
+  return waits
 }
 
 /** The settings the schedule reads. */
@@ -159,7 +181,8 @@ function startSlicing(state: CaptureState, timeSlice: boolean) {
 }
 
 /** The step after this one: the faces of the sky and clouds steps take `perFrame` at a time, and the
- *  steps after the last start the other filtered cube. */
+ *  steps after the last start the other filtered cube. A cube begun — after a swap, or begun again
+ *  (`restartCube`) — holds the moves counted before it (`stamps`). */
 function moveStep(state: CaptureState, perFrame: number) {
   const lastEnd = clamp(state.subStep + perFrame, 0, CUBE_FACES)
   let done = true
@@ -172,8 +195,8 @@ function moveStep(state: CaptureState, perFrame: number) {
     state.step = 0
     state.subStep = 0
     state.owed = Math.max(0, state.owed - 1)
-    state.awaited = Math.max(0, state.awaited - 1)
   }
+  if (done && state.step === 0) state.stamps[workIndex(state)] = state.changes
 }
 
 /**
@@ -188,7 +211,8 @@ export function advanceCapture(state: CaptureState, options: ScheduleOptions): C
     state.step = -1
     state.subStep = 0
     // All of it drawn in this frame, from what it reads now.
-    state.owed = state.awaited = 0
+    state.owed = 0
+    state.stamps[0] = state.changes
     return { kind: 'whole' }
   }
   const perFrame = clamp(facesPerFrame, 1, CUBE_FACES)
