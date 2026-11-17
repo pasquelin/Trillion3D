@@ -113,6 +113,11 @@ export function createCubemapCapture(
     get owed() {
       return (source.sliced?.owed ?? 0) > 0
     },
+    /** Whether those owed cubes are ones a barrier draws for (`CaptureState.awaited`): a film whose
+     *  every frame writes the picture owes them at each image, which no barrier waits out. */
+    get awaited() {
+      return (source.sliced?.awaited ?? 0) > 0
+    },
     ...copyPrograms(shared),
     get done() {
       return source.done

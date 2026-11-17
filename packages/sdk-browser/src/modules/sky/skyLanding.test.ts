@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
-import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
+import { drawLanded } from '../../frame/io/captureAside.ts'
+import { skyCaptureOwed, skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../shadows/kit.fixture.ts'
 import { skyShown } from './shown.ts'
@@ -156,6 +157,37 @@ test("hidden, the sky's readers show nothing of a part already ready: the sky li
     assert.equal(backdropDrawn(session), true, 'the backdrop drawn with the rest')
   } finally {
     land()
+    await session.close()
+    served.restore()
+  }
+})
+
+test("a barrier over clouds that drift across a backdrop ends: the sky light's capture, owed again at every image, draws it the cubes of one debt at most", async () => {
+  const { served, gate, session } = skySession()
+  const { rt } = session
+  try {
+    await session.backend.prepare()
+    await draw(session.backend, 2)
+    start(session, gate, { skyLight: true, clouds: true, backdrop: { map: picture() } })
+    await untilShown(session)
+    assert.equal(skyShown(rt), true, 'landed')
+    // More images than two cubes take: what the capture was started without landed and its cubes
+    // made whole, the debt left is the one the clouds' drift renews at each image (`captureLook.ts`).
+    for (let image = 0; image < 40; image++) {
+      session.backend.render(cameraAt(0.5 + image * 0.01, 5))
+      await turn()
+    }
+    assert.equal(skyCaptureOwed(rt), true, 'the view at rest draws on for the drifting clouds')
+    // The barrier a page's read and a capture of the image draw through (`barrierAnswer`); its own
+    // bound (`drawLanded`) refuses an answer that never ends, rather than drawing for ever.
+    let images = 0
+    await drawLanded(rt, async () => {
+      images++
+      session.backend.render(cameraAt(0.9, 5))
+      await turn()
+    })
+    assert.ok(images <= 2 * 17, `ended within the cubes of one debt: ${images} images`)
+  } finally {
     await session.close()
     served.restore()
   }
