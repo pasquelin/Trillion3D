@@ -427,6 +427,7 @@ function leaveWithImage(
       run.feedbackWritten ? gpu.feedbackView : undefined,
       gpu.targetSize,
       run.textureConverging,
+      run.gate,
     )
 }
 

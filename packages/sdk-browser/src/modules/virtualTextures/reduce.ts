@@ -15,7 +15,8 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { feedbackStrideOf, type WebgpuTileFeedback } from '../../materials/virtual/feedback.ts'
 import type { WebgpuTileAtlas } from '../../materials/virtual/atlas/atlasTypes.ts'
 import { GATHER_WGSL, REDUCE_WGSL, REDUCE_WORKGROUP } from './reduceWgsl.ts'
-import { chainReady, started } from '../../lighting/deferred/fullscreen.ts'
+import { chainSwapped, started } from '../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { TEXTURE_FEEDBACK_REDUCE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
@@ -47,9 +48,10 @@ export type WebgpuTileReduce = {
     stamp: TileStamp,
   ): void
 
-  /** Whether the reduction and the gather are compiled (asked now where not): an image whose
-   *  reduction cannot run posts, ranks and stamps nothing (`createTilePublish`). */
-  ready(): boolean
+  /** Whether the reduction and the gather are compiled, swapped in where not (`chainSwapped`: no frame
+   *  held, their landing told `gate`): an image whose reduction cannot run posts, ranks and stamps
+   *  nothing (`createTilePublish`). */
+  ready(gate: LandingGate): boolean
   destroy(): void
 }
 
@@ -212,7 +214,7 @@ function encodeGather(st: ReduceState, pass: GPUComputePassEncoder, feedback: Re
 export function createWebgpuTileReduce(device: GPUDevice): WebgpuTileReduce {
   const st = createReduceState(device)
   return {
-    ready: () => chainReady(st.pipeline, st.gathering),
+    ready: (gate) => chainSwapped(device, gate, st.pipeline, st.gathering),
     encode(encoder, target, feedback, size, phaseWord, stamp) {
       bindReduce(st, target, feedback, size, phaseWord, stamp)
       const stride = feedbackStrideOf(phaseWord)
