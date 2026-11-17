@@ -67,7 +67,7 @@ export function layReducedFeedback(
   const set = rt.gpu.translucency!
   if (!layersApart(set) || !set.reduced!.feedbackPosted) return 0
   set.reduced!.feedbackPosted = false
-  return layFeedback(device, encoder, set, feedbackAttachment(rt), rt.gpu.targetSize)
+  return layFeedback(device, rt.run.gate, encoder, set, feedbackAttachment(rt), rt.gpu.targetSize)
 }
 
 /** The colour attachments of the blend pass on every target (`drawBlendPass`): the translucency

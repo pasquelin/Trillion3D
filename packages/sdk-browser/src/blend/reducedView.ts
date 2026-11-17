@@ -5,6 +5,7 @@ import { drawnSide, runtimeTranslucencyFraction } from './translucencyScale.ts'
 import { writeChanged } from '../gpu/core/writeChanged.ts'
 import { wordsOf } from '../gpu/core/wordViews.ts'
 import { downsampleTranslucencyDepth } from './translucencyDepth.ts'
+import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
 /**
@@ -105,6 +106,7 @@ export const layersDepth = (gpu: Parameters<typeof layersTarget>[0]) => layersTa
 export function layersReady(
   gpu: Pick<WebgpuPagesRuntime['gpu'], 'translucency' | 'depthView' | 'targetSize'>,
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
 ) {
   const set = gpu.translucency
@@ -113,6 +115,7 @@ export function layersReady(
   if (!owner.depthReady)
     owner.depthReady = downsampleTranslucencyDepth(
       device,
+      gate,
       encoder,
       set!,
       gpu.depthView!,
