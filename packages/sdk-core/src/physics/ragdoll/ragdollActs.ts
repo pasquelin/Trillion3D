@@ -324,30 +324,38 @@ export const RAGDOLL_ACTS = {
     lasts: 'once',
     takes: ['push', 'side'],
   },
+  /** Stands on one leg, the other held up, its arms spread; a shove past what its ankle and hips
+   *  hold puts the foot down. */
   oneLeg: {
     summary:
       'Stands on one leg — the side named, else the one its weight is over —, the other held up: its weight brought over the foot first, its arms spread; a shove past what its ankle and hips hold puts the foot down, lifted again once it is steady; let go of, it stands on both again.',
     lasts: 'held',
     takes: ['side'],
   },
+  /** Hops again and again, in place or along a way, on both feet or on the side named. */
   hop: {
     summary:
       'Hops again and again, in place or along a way, on both feet or on the side named, the other held up: crouched, pushed off by its legs, its legs gathered in the air, landed on giving knees.',
     lasts: 'held',
     takes: ['side', 'way'],
   },
+  /** Walks along a way with no clip, its weight led ahead and its steps catching it: a drunk's
+   *  gait, a limp on a weaker leg. */
   staggerWalk: {
     summary:
       'Walks along a way with no clip, its gait its tuning’s (`gait`): its weight led ahead and its steps catching it — a drunk’s, a worn-out body’s; on a leg weaker than the other (`injuredLeg`), a limp.',
     lasts: 'held',
     takes: ['way'],
   },
+  /** Balances as on a narrow beam, its feet in line heel to toe and its arms spread. */
   beam: {
     summary:
       'Balances as on a narrow beam: its feet brought in line, heel to toe, its steps landing in line, its arms spread, its support what stands under its soles.',
     lasts: 'held',
     takes: [],
   },
+  /** Hanging by its hands, stills its swing by drawing its legs up and letting them down; its value
+   *  is how long its legs kick once its feet have left the ground. */
   dangle: {
     summary:
       'Hanging by its hands from what holds them — a bar, a hook, what carries them —, stills its swing as a person does: its legs drawn up while it swings down, let down while it swings up, its body as tense as `dangle.tone`; just off its feet, its legs kick.',
@@ -355,12 +363,16 @@ export const RAGDOLL_ACTS = {
     takes: [],
     value: value('how long its legs kick once its feet have left the ground', [0, 0, 5], 'seconds'),
   },
+  /** Hanging by both hands from a ledge, pulls itself up, sets a leg on the top and stands up
+   *  there. */
   mantle: {
     summary:
       'Hanging by both hands from a ledge, pulls itself up — its arms pulling its chest to its hands as strongly as `grab.hang` gives, then pressing over them —, sets a leg on the top — the side named, else the right —, then the other, and stands up there; too weak for its weight, it rises short, gives up and hangs.',
     lasts: 'held',
     takes: ['side'],
   },
+  /** Climbs the ladder whose foot is the point given, one limb at a time onto the next rung; its
+   *  value is the speed of the climb. */
   ladder: {
     summary:
       'Climbs the ladder whose foot is the point given — a point under its lowest rung’s middle —, its rungs found as it goes: one limb at a time onto the next rung, three on the rungs, its trunk close; up it stops at the top, down it steps off onto the ground.',
@@ -371,30 +383,37 @@ export const RAGDOLL_ACTS = {
       [1, -2, 2],
     ),
   },
+  /** Driven back against a wall, slides down it with its back on it and sits there. */
   wallSlide: {
     summary:
       'Driven back against a wall, takes it with its back and lets its legs give under it: it slides down the wall — its back on it, its head kept off it — and sits there, its knees up, or its legs out where its feet slip.',
     lasts: 'held',
     takes: [],
   },
+  /** Staggering toward a wall, puts its hands on it, stops itself and pushes back onto its feet. */
   wallPush: {
     summary:
       'Staggering toward a wall, puts its hands on it a reaction later, its elbows giving, stops itself on them and pushes back onto its feet; met faster than its arms take, it takes the wall on its forearms, its head turned away.',
     lasts: 'held',
     takes: [],
   },
+  /** Lying, gets up with no clip by its own muscles against the ground, then stands. */
   rise: {
     summary:
       'Lying, gets up with no clip by its own muscles against the ground — over onto its front, up on its arms, its knees under it, its trunk up on them, then a foot, the side named, else the right —, and stands, as `getUp` does with no clip for the side it lies on; too weak for it, it lies back, and tries no more while it lies.',
     lasts: 'held',
     takes: ['side'],
   },
+  /** Lying, crawls along a way on its front, an arm pulling on the ground as the opposite knee
+   *  pushes. */
   crawl: {
     summary:
       'Lying, a limp or active body crawls along a way on its front — turned onto it first —: an arm reaching and pulling on the ground as the other side’s knee pushes, its trunk low; a hurt limb drags.',
     lasts: 'held',
     takes: ['way'],
   },
+  /** Takes up the object given in both hands and holds it before its chest at the height its value
+   *  gives; a height of none sets it down. */
   carry: {
     summary:
       'Takes up the object given in both hands — walked to, come down to from a crouch for a heavy one or stooped for a light one —, lifts it with its legs and back and holds it before its chest at the height asked, carried as it walks; at a height of none it sets it down and lets go; too heavy, it strains, then lets go; let go of, it drops it; thrown (`throwObject`), the throw takes it over, the carry held on with nothing to carry until let go of.',
@@ -406,6 +425,8 @@ export const RAGDOLL_ACTS = {
       'heights',
     ),
   },
+  /** Puts both hands on the object given and walks it along, pushing it away or pulling it back by
+   *  the sign of its value. */
   pushPull: {
     summary:
       'Puts both hands on the object given — on its near face to push, at its top to pull — and walks it along, away from itself or back toward itself, leaning into what it takes: a crate that will not move, it strains on, its feet sliding only past their grip.',
@@ -417,24 +438,32 @@ export const RAGDOLL_ACTS = {
       'legsPerSecond',
     ),
   },
+  /** Throws what its hands hold at a point, an object or along a way, one hand for a light thing
+   *  and both for a heavy one. */
   throwObject: {
     summary:
       'Throws what its hands hold at a point, an object or along a way — one hand for a light thing, both for a heavy one —: drawn back, its trunk turned and its weight back, driven through by its joints alone, let go once what it throws goes as fast as the point asks — or at its release point, as fast as its arm gave it —, and followed through.',
     lasts: 'once',
     takes: ['push', 'side'],
   },
+  /** Watches the object given come, brings its hands to where it comes within reach and gives with
+   *  it toward its chest. */
   catchObject: {
     summary:
       'Watches the object given come and, a reaction later, brings its hands to where it comes within reach, closes them on it as it strikes them and gives with it toward its chest; too fast or too heavy, it is knocked back or drops it.',
     lasts: 'held',
     takes: ['object'],
   },
+  /** Swings what a hand holds, a bat or a sword, at a point, an object or along a way, its arm
+   *  driven through the blow by its joints alone. */
   swing: {
     summary:
       'Swings what a hand holds — a bat, a sword — at a point, an object or along a way: drawn back, its trunk and hips leading, its arm driven through the blow by its joints alone and on through; a blow that lands stops it and jars its arm — held by its grip, its grip past what it holds.',
     lasts: 'once',
     takes: ['push', 'side'],
   },
+  /** Borne by what carries it, as awake as its value: limp, its head and limbs hang and swing with
+   *  each step; awake, it holds on. */
   carried: {
     summary:
       'Borne by what carries it — another’s arms, a strap, a stretcher that moves — as awake as its value: limp, its head and limbs hang and swing with each step, damped; awake, it holds its head, gathers its limbs and holds on round what carries it. It fights for no balance off its feet and is not fallen while borne; set down, it lies, or, awake and set on its feet, stands.',
@@ -442,12 +471,16 @@ export const RAGDOLL_ACTS = {
     takes: [],
     value: value('how awake it is: 0 limp, 1 holding on', [1, 0, 1]),
   },
+  /** Takes a part of another ragdoll with a hand and keeps hold, both bodies feeling the pull,
+   *  until it lets go past what its grip holds. */
   holdHands: {
     summary:
       'Takes the part given of another ragdoll — its hand, its wrist, an arm, a shoulder — with the hand named, else the nearer, and keeps hold: both bodies feel the pull through the joined hands, its arm giving as an arm does; a partner falling hangs on it as far as its footing holds, and past what its hand holds (`RAGDOLL_TUNING.grip`, as the page sets it) it lets go.',
     lasts: 'held',
     takes: ['ragdoll', 'point', 'side'],
   },
+  /** Takes another ragdoll that is down by the part given and walks with it, lifted ahead or
+   *  dragged backwards. */
   carryBody: {
     summary:
       'Takes another ragdoll that is down by the part given — a hand or forearm: its wrists; a foot or calf: its ankles; its pelvis or a thigh: up in its arms when its strength allows; else under its arms — and walks with it: lifted, ahead; dragged, backwards, leaning away from it; too heavy, it strains on.',
@@ -455,24 +488,32 @@ export const RAGDOLL_ACTS = {
     takes: ['ragdoll'],
     value: value('how fast it walks with it, its legs a second', [0.3, 0, 1], 'legsPerSecond'),
   },
+  /** Seizes another ragdoll by its collar and belt, pulls it off its feet and throws it toward the
+   *  side named. */
   grabAndThrow: {
     summary:
       'Seizes another ragdoll by its collar and belt, pulls it off its feet as its hips turn back, then turns through with a step toward the side named — else its right — and lets go as the other’s momentum goes that way: a heavier or braced body is only shoved, or drags it down.',
     lasts: 'once',
     takes: ['ragdoll', 'side'],
   },
+  /** Pressed in a crowd, its forearms before its chest and a shoulder turned into the press, small
+   *  quick steps with the flow. */
   crowd: {
     summary:
       'Pressed in a crowd: its forearms held before its chest, a shoulder — the side named, else the nearer — turned into the press, small quick steps with the flow — along a way asked, it presses itself —; down, it guards its head.',
     lasts: 'held',
     takes: ['side', 'way'],
   },
+  /** Afloat in the world's water, swims along a way or treads water with none, its arms pulling and
+   *  its legs kicking. */
   swim: {
     summary:
       'Afloat in the world’s water (`world.physics.water`) — enough of it under, it floats —, swims along a way — up with none: it treads water, its head up to breathe —: its arms pulling and its legs kicking, the water’s drag on its own limbs carrying it, as well as it has learnt (`swim.skill`); one that cannot swim, or too weak or worn out, pushes nothing on: it struggles where the water leaves it, and in water it is heavier than it sinks, where a trained swimmer’s strokes hold it up.',
     lasts: 'held',
     takes: ['up'],
   },
+  /** Bounces on what gives under its feet, a trampoline's bed, landing on its feet; its value is
+   *  how high it bounces. */
   bounce: {
     summary:
       'Bounces on what gives under its feet — a trampoline’s bed — as well as it has learnt to land (`roll.skill`): upright, its arms out, its legs driving the bed at the bottom to go higher, giving to it to come lower, landed on its feet by the landing law; a landing missed, it falls; at a height of none, it lands and stands on it.',
@@ -484,6 +525,8 @@ export const RAGDOLL_ACTS = {
       'heights',
     ),
   },
+  /** Rides seated in what it is about, its seat the point given, borne off its feet and shaken by
+   *  what moves it; its value is how braced it rides. */
   ride: {
     summary:
       'Rides seated in what it is about — a vehicle, any body —, its seat the point given on it (its origin with none): it lets itself down into it, its hips and knees bent and its hands on its thighs, borne off its feet — no balance, never fallen while seated —, shaken by what moves its seat, as relaxed or braced as its value; thrown out of its seat past `ride.seat`, its fall’s own reflexes take it.',
@@ -491,6 +534,8 @@ export const RAGDOLL_ACTS = {
     takes: ['point', 'object'],
     value: value('how braced it rides: 0 unaware, its muscles relaxed; 1 braced, tense', [0, 0, 1]),
   },
+  /** Straps its pelvis and its chest to what it is about, as a lap and a shoulder belt hold a
+   *  passenger. */
   belt: {
     summary:
       'Straps its pelvis and its chest to what it is about — the seat it rides in, a stretcher; the world at the point given —, as a lap and a shoulder belt hold a passenger: each strap as long as it lies plus its slack, stretching past it as webbing does and paying out past its strength, holding the body back and never pushing it.',

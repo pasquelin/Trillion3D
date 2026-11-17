@@ -77,7 +77,8 @@ export type GraphTextureWire = {
   wrapT: GraphWrap
   /** Whether its rows are read from the last. */
   flipY: boolean
-  /** The affine 2 × 3 part of `Texture.transform`, by columns: the linear part's two, then the offset. */
+  /** The affine 2 × 3 part of `Texture.transform`, by columns: the linear part's two, then the
+   *  offset. */
   transform: number[]
 }
 /** A node of a graph its bake reads at a fixed value — the time, the camera, the pixel normal —,
@@ -96,11 +97,17 @@ export type FrozenNodeWire = {
  *  mesh it is worn by — it reads a place, a normal, a vertex colour or a texture set past the
  *  first —, which a merged atlas then bakes it on; `frozen`, the nodes it reads at a fixed value. */
 export type GraphVariantWire = {
+  /** The WGSL of the compile: its values, its outputs and `entry`. */
   code: string
+  /** The name of the function the bake calls at a point of a surface wearing the graph. */
   entry: string
+  /** The words of the graph's values. */
   values: number[]
+  /** What each of the graph's texture slots reads, in the order of the slots. */
   textures: GraphTextureWire[]
+  /** Whether the graph's look needs the mesh it is worn by, which a merged atlas then bakes it on. */
   mesh: boolean
+  /** The nodes the bake reads at a fixed value. */
   frozen: FrozenNodeWire[]
 }
 /**

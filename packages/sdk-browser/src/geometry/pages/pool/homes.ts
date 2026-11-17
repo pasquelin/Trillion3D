@@ -20,7 +20,12 @@ export type PageHome = {
   bytes: number
 }
 /** Bytes no home holds any more, within the homes' span: `bytes` from `offset`. */
-export type HomeHole = { offset: number; bytes: number }
+export type HomeHole = {
+  /** Where the hole starts, in bytes from the start of the span. */
+  offset: number
+  /** The hole's width, in bytes. */
+  bytes: number
+}
 
 /** Every streaming page's home by name, the bytes they span together, and the holes the homes let
  *  go left in that span. */
