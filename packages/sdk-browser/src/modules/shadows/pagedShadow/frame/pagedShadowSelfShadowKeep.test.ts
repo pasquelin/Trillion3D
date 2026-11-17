@@ -31,7 +31,8 @@ test('images without a self shadow give none, keep the kit through the window an
   for (let frame = IDLE_KEEP_IMAGES + 1; frame <= 2 * IDLE_KEEP_IMAGES - 1; frame++) image(frame)
   assert.equal(destroyed, 0)
   image(2 * IDLE_KEEP_IMAGES)
-  assert.equal(destroyed, 4)
+  // The grid's three textures: the downsample's, the traced shadow and the filtered one.
+  assert.equal(destroyed, 3)
 })
 
 // Fails where the grid keeps what its last downsample read past the image: the finished encoder,

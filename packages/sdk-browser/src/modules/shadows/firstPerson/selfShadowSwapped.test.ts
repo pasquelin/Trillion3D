@@ -14,6 +14,7 @@ import {
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
+import { DESKTOP } from '../../../session/world/programsAhead.fixture.ts'
 import { runSelfShadow } from './selfShadowKit.ts'
 
 /** The settings the kernels are chosen by: the half resolution, the farthest depth, no polyfill. */
@@ -51,7 +52,7 @@ function runtime(device: GPUDevice) {
 }
 
 test("the self shadow's kernels made after the session's first image hold no frame: no self shadow until they land, a page's read waiting for them and their landing drawing the view again", async () => {
-  const { device, land } = gatedDevice()
+  const { device, land } = gatedDevice({ limits: DESKTOP })
   const { image, told } = runtime(device)
   noteFirstImage(device)
   // Was: each kernel asked by `get` at every image, the frames held on them.
@@ -65,11 +66,33 @@ test("the self shadow's kernels made after the session's first image hold no fra
 })
 
 test("the session's first image waits for the self shadow's kernels", async () => {
-  const { device, land } = gatedDevice()
+  const { device, land } = gatedDevice({ limits: DESKTOP })
   const { image, told } = runtime(device)
   assert.equal(image(), false)
   assert.equal(pipelinesCompiling(device), true, 'the first image is built with the self shadow')
   await land()
   assert.equal(pipelinesCompiling(device), false)
   assert.equal(told.length, 0, 'no image drew without them: nothing to draw again')
+})
+
+// Fails where the kernels' group bound five storage textures: a device granted WebGPU's four (the
+// most it guarantees a stage) refused the group's layout, and the image threw.
+test("a device granted WebGPU's four storage textures a stage runs the same self shadow", async () => {
+  const { device, land } = gatedDevice({ limits: { maxStorageTexturesPerShaderStage: 4 } })
+  const layouts: GPUBindGroupLayoutDescriptor[] = []
+  const makeLayout = device.createBindGroupLayout.bind(device)
+  device.createBindGroupLayout = (descriptor) => (
+    layouts.push(descriptor), makeLayout(descriptor)
+  )
+  const { image, told } = runtime(device)
+  noteFirstImage(device)
+  // Was: the group's layout refused, the image threw.
+  assert.equal(image(), false, 'drawn without the self shadow while it compiles')
+  const own = layouts.find(({ label }) => label === 'Trillion3D first person self shadow')
+  assert.ok(own, "the kernels' group is made")
+  const storage = [...own.entries].filter((entry) => entry.storageTexture).length
+  assert.equal(storage, 4, 'the downsample keeps its two words in one texture')
+  await land()
+  assert.ok(told.length > 0, 'the same kernels land, and the view is drawn again with them')
+  assert.equal(swapsSettled(device), undefined, 'none refused nor left waiting')
 })

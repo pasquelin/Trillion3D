@@ -24,6 +24,7 @@ import { selfShadowLowWindow, type SelfShadowRect } from './selfShadowWindow.ts'
 import { FLAGS_VIEW, viewOf } from '../../../materials/surface/surfaceOutputs.ts'
 import {
   SELF_SHADOW_BINDINGS as B,
+  SELF_SHADOW_DOWN_LAYERS,
   SELF_SHADOW_ENTRIES,
   SELF_SHADOW_GROUP,
   SELF_SHADOW_MAX_LIGHTS,
@@ -63,8 +64,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     computeUniformEntry(B.params),
     computeTextureEntry(B.normals, 'unfilterable-float'),
     computeTextureEntry(B.flags, 'uint'),
-    computeStorageTextureEntry(B.downInputs, 'r32uint', 'read-write'),
-    computeStorageTextureEntry(B.downDepth, 'r32float', 'read-write'),
+    computeStorageTextureEntry(B.down, 'r32uint', 'read-write', '2d-array'),
     computeStorageTextureEntry(B.raw, 'r32float', 'read-write', '2d-array'),
     computeStorageTextureEntry(B.blurred, 'r32float', 'read-write', '2d-array'),
     computeStorageTextureEntry(B.lightMask, 'r32float', 'read-write', '2d-array'),
@@ -147,17 +147,11 @@ const gridTexture = (
 const grids = perViewLayers<Grid>({
   make(layers, _also, device, width, height) {
     const list = [
-      gridTexture(device, 'inputs', 'r32uint', width, height, 1),
-      gridTexture(device, 'depth', 'r32float', width, height, 1),
+      gridTexture(device, 'downsample', 'r32uint', width, height, SELF_SHADOW_DOWN_LAYERS),
       gridTexture(device, 'shadow', 'r32float', width, height, layers),
       gridTexture(device, 'filtered', 'r32float', width, height, layers),
     ]
-    const views = [
-      list[0]!.createView(),
-      list[1]!.createView(),
-      arrayView(list[2]!),
-      arrayView(list[3]!),
-    ]
+    const views = list.map(arrayView)
     return { list, views, down: { width: 0, height: 0, frame: -1, mode: -1 } }
   },
   ended({ down }) {
@@ -255,10 +249,9 @@ const boundEntries = (): GPUBindGroupEntry[] => [
   { binding: B.params, resource: { buffer: bound.params } },
   { binding: B.normals, resource: bound.normals },
   { binding: B.flags, resource: bound.flags },
-  { binding: B.downInputs, resource: bound.grid[0]! },
-  { binding: B.downDepth, resource: bound.grid[1]! },
-  { binding: B.raw, resource: bound.grid[2]! },
-  { binding: B.blurred, resource: bound.grid[3]! },
+  { binding: B.down, resource: bound.grid[0]! },
+  { binding: B.raw, resource: bound.grid[1]! },
+  { binding: B.blurred, resource: bound.grid[2]! },
   { binding: B.lightMask, resource: bound.output },
   { binding: B.lights, resource: { buffer: bound.lights } },
 ]
