@@ -31,7 +31,7 @@ import { deformsAny, type SessionDeformation } from './session.ts'
 import { markWebgpuLost, stopped } from '../../frame/io/lost.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
-import { outcomeApart, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { trackOutcome } from '../../lighting/deferred/compileLedger.ts'
 import { later } from '../../frame/scheduling.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 
@@ -165,7 +165,7 @@ function followAfterPause(rt: WebgpuPagesRuntime) {
 }
 
 /** The start's restart of `rt` (`restartDeformation`), held where a page's read waits for it
- *  (`trackSwapped`): the image it reads deforms. Refused, it is said, the session left at rest, and
+ *  (`trackOutcome`): the image it reads deforms. Refused, it is said, the session left at rest, and
  *  asked again after the families' pause (`followAfterPause`): never left at rest until the
  *  module's word next moves. */
 function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
@@ -174,14 +174,25 @@ function askRestart(rt: WebgpuPagesRuntime, asked: SessionDeformation) {
     if (restarting.get(rt) === asked) restarting.delete(rt)
   }
   // The restart itself on the ledger, its outcome apart: a refused one is no landing, and owes a
-  // page's read no image (`outcomeApart`).
-  const made = outcomeApart(restartDeformation(rt, asked), over, (error: unknown) => {
-    rt.diag.diagnosticFailure('deformation-unavailable', error)
-    followAfterPause(rt)
-    over()
-  })
-  if (rt.gpu.device) trackSwapped(rt.gpu.device, made, 'the deformation stage')
+  // page's read no image (`trackOutcome`). Over and asked again before it is said: a throw in what
+  // says the refusal leaves no restart under way, nor the session at rest for good.
+  trackOutcome(
+    rt.gpu.device,
+    restartDeformation(rt, asked),
+    'swapped',
+    'the deformation stage',
+    over,
+    (error: unknown) => {
+      over()
+      followAfterPause(rt)
+      rt.diag.diagnosticFailure('deformation-unavailable', error)
+    },
+  )
 }
+
+/** Whether a restart of `rt` is under way (`askRestart`): a follow asks none meanwhile.
+ *  @internal Read by deformationStop.test.ts. */
+export const restartUnderWay = (rt: WebgpuPagesRuntime) => restarting.has(rt)
 
 /**
  * The deformation module's word followed by the open session `rt` (`Engine.followDeformation`),

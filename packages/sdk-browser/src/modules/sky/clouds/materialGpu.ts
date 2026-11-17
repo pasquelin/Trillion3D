@@ -5,11 +5,7 @@ import { cloudSampler, createCloudTextures } from './textures.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import {
-  outcomeApart,
-  trackSwapped,
-  type LandingGate,
-} from '../../../lighting/deferred/compileLedger.ts'
+import { trackOutcome, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 
 /**
  * THE CLOUD MATERIAL ON THE GPU, one for a world's clouds part: the material's block, its five
@@ -58,10 +54,13 @@ export function createCloudMaterialGpu(
   const owned: GPUTexture[] = []
   const own = (texture: GPUTexture) => void (disposed ? texture.destroy() : owned.push(texture))
   const bind = () => sequentialEntries([{ buffer: block }, ...views, sampler])
-  // The ledger follows the generation itself, its outcome handled apart (`outcomeApart`): a failed
+  // The ledger follows the generation itself, its outcome handled apart (`trackOutcome`): a failed
   // one is no landing, and owes a page's read no image.
-  const generated = outcomeApart(
+  trackOutcome(
+    device,
     createCloudTextures(device, own),
+    'swapped',
+    'Trillion3D cloud material',
     (made) => {
       if (disposed) return
       views.push(
@@ -84,7 +83,6 @@ export function createCloudMaterialGpu(
       failed(error)
     },
   )
-  trackSwapped(device, generated, 'Trillion3D cloud material')
   return {
     get entries() {
       return entries

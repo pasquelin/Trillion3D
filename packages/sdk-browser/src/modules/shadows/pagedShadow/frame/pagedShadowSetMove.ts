@@ -25,11 +25,7 @@ import {
   type SetMove,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
-import {
-  firstImageShown,
-  outcomeApart,
-  trackSwapped,
-} from '../../../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, trackOutcome } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { layoutCompiles } from './pagedShadowPipelines.ts'
 import { pagedShadowVisualizeCompiles } from '../projection/visualizePass.ts'
@@ -116,10 +112,13 @@ export function setMoveHeld(
   if (!compiles) return false
   const made: SetMove = { from: pagedShadow, maps, asked, landed: false }
   holdSetMove(lights, made)
-  // The compiles' end apart (`outcomeApart`), and each compile itself on the ledger: a refused one
-  // is no landing, and owes a page's read no image.
-  outcomeApart(
-    Promise.allSettled(compiles),
+  // Each compile itself on the ledger, their end apart (`trackOutcome`): a refused one is no
+  // landing, and owes a page's read no image.
+  trackOutcome(
+    device,
+    compiles,
+    'swapped',
+    MOVE_LABEL,
     () => {
       if (setMoveOf(lights) !== made) return
       made.landed = true
@@ -127,6 +126,5 @@ export function setMoveHeld(
     },
     (error: unknown) => rt.diag.diagnosticFailure(MOVE_FAILED, error),
   )
-  for (const compile of compiles) trackSwapped(device, compile, MOVE_LABEL)
   return true
 }
