@@ -22,7 +22,7 @@ test('a sliced capture owes the cube under way and the next: no less than a whol
   // A few steps into a cube: it holds faces drawn before the move.
   for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
   const ready = state.ready
-  oweCubes(state)
+  oweCubes(state, 'change')
   assert.equal(state.owed, 2)
   let frames = 0
   while (state.owed > 0 && frames < 100) {
@@ -53,12 +53,12 @@ test('a program landing begins the cube under way again: one cube of frames, swa
 test('a debt the images renew — a look that moves at each, the clouds drifting — is awaited by a barrier for the cubes of one debt at most', () => {
   const state = sliced()
   for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
-  oweCubes(state)
+  oweCubes(state, 'renewed')
   assert.equal(state.awaited, 2, 'a debt made while none is owed: its two cubes awaited')
   let frames = 0
   while (state.awaited > 0 && frames < 100) {
     // Owed again before each step, as the look of a drifting sky tells it (`encodeCapture`).
-    oweCubes(state)
+    oweCubes(state, 'renewed')
     advanceCapture(state, SLICED)
     frames++
   }
@@ -67,23 +67,71 @@ test('a debt the images renew — a look that moves at each, the clouds drifting
   // The swap that made the last awaited cube whole lowered the debt too, to the cube after it.
   assert.equal(state.owed, 1, 'the view at rest owes it still: what it reads moves at each image')
   // The next image renews the debt, owed while one is: no cube a barrier draws for.
-  oweCubes(state)
+  oweCubes(state, 'renewed')
   assert.equal(state.owed, 2, 'renewed whole for the view at rest')
   assert.equal(state.awaited, 0, 'never for a barrier')
   restartCube(state)
   assert.equal(state.awaited, 1, 'a landing begins a cube a barrier draws for')
   while (state.awaited > 0 && frames < 200) {
-    oweCubes(state)
+    oweCubes(state, 'renewed')
     advanceCapture(state, SLICED)
     frames++
   }
   assert.equal(state.awaited, 0, 'made whole in its cube')
 })
 
+// A sun or backdrop slider dragged owes the cubes at each image; a page's read right after the drag
+// stops must end on the cube that holds the last position. Before, a change made while a debt was
+// paid raised nothing: the barrier ended on what was left of the old debt, a cube begun before the
+// change, so the image read showed a sky light of an earlier position.
+test('a change made while a debt is paid is awaited whole: the barrier ends on the cube that holds it', () => {
+  const state = sliced()
+  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  oweCubes(state, 'change')
+  // One swap: the debt is paid down to the cube that holds that first change.
+  let frames = 0
+  while (state.owed === 2 && frames < 100) {
+    advanceCapture(state, SLICED)
+    frames++
+  }
+  assert.equal(state.owed, 1)
+  assert.equal(state.awaited, 1)
+  // A few steps into that cube, begun before the change that comes now.
+  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  oweCubes(state, 'change')
+  assert.equal(state.awaited, 2, 'the cube under way and the next, which holds the change')
+  let swaps = 0
+  frames = 0
+  while (state.awaited > 0 && frames < 100) {
+    const ready = state.ready
+    advanceCapture(state, SLICED)
+    if (state.ready !== ready) swaps++
+    frames++
+  }
+  assert.equal(swaps, 2, 'awaited until a cube begun after the change is the ready one')
+  assert.ok(frames > 17, `past the cube begun before it: ${frames} frames`)
+  assert.equal(state.owed, 0, 'nothing left owed of it')
+})
+
+test('a renewed debt — the clouds drifting — after a change still ends within the cubes of one debt', () => {
+  const state = sliced()
+  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  oweCubes(state, 'change')
+  let frames = 0
+  while (state.awaited > 0 && frames < 200) {
+    // The clouds drift at each image: renewed, never raising what a barrier draws for.
+    oweCubes(state, 'renewed')
+    advanceCapture(state, SLICED)
+    frames++
+  }
+  assert.equal(state.awaited, 0)
+  assert.ok(frames <= 2 * 17, `within the cubes of the change's debt: ${frames} frames`)
+})
+
 test('a capture drawn whole in a frame owes nothing past that frame', () => {
   const state = newCaptureState()
   advanceCapture(state, { ...SLICED, timeSlice: false })
-  oweCubes(state)
+  oweCubes(state, 'change')
   advanceCapture(state, { ...SLICED, timeSlice: false })
   assert.equal(state.owed, 0)
 })

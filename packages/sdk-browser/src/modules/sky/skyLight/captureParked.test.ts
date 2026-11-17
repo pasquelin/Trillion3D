@@ -206,6 +206,46 @@ test('over the backdrop, clouds that stand or that the capture keeps out are cap
   }
 })
 
+// A sun slider dragged over a backdrop whose clouds drift: each image owes the cubes, and the drift
+// renews the debt at each. A page's read right after the drag stops waits for the cube begun after
+// the last position (`awaited`: two swaps, the cube under way and the next), and no more: the drift
+// alone raises nothing a barrier draws for. Before, a move made while a debt was paid raised nothing,
+// and the drift never let the debt fall to none: the read ended on a cube of an earlier position.
+test('over drifting clouds, a page read after a drag waits for the cube that holds its last position, and no more', async () => {
+  const { kit, capture, frame, base } = capturing({ realTimeCapture: true })
+  const over = cloudsOver(kit.device, base)
+  const clouds = cloudsOf({})
+  let time = 0
+  /** An image of the drifting clouds, the world's clock moved by an image, the sun at `lit`. */
+  const image = (lit: number) =>
+    frame(undefined, { ...(over(clouds, (time += 1 / 60)) as object), lit })
+  for (let tries = 0; tries < 40 && !capture.ready; tries++) await image(1)
+  for (let at = 0; at < 120; at++) await image(1)
+  assert.equal(capture.owed, true, 'the drift owes the view at rest at each image')
+  assert.equal(capture.awaited, false, 'the drift alone: no barrier image')
+  // The drag: a sun moved at each image.
+  for (let at = 0; at < 5; at++) await image(2 + at)
+  let layer = capture.read()!.layer,
+    swaps = 0
+  const swapped = () => {
+    const now = capture.read()!.layer
+    if (now !== layer) swaps++
+    layer = now
+  }
+  // Its last position, then the drag stopped, the clouds drifting on.
+  await image(7)
+  swapped()
+  assert.equal(capture.awaited, true, 'the last position awaited by a barrier')
+  let images = 0
+  for (; capture.awaited && images < 200; images++) {
+    await image(7)
+    swapped()
+  }
+  assert.equal(capture.awaited, false, `ended as the clouds drift: ${images} images`)
+  assert.equal(swaps, 2, 'until the cube begun after the last position is the ready one')
+  capture.dispose()
+})
+
 test('a film written into a specified cubemap given no cube is made again on the slices, the ready cube read meanwhile', async () => {
   const { kit, capture, shown, frame } = capturing({
     sourceType: 'specifiedCubemap',
