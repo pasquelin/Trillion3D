@@ -9,13 +9,13 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { swapsSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { createCloudMaterialGpu } from './materialGpu.ts'
+import { tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 test("the cloud textures' landing draws a view at rest again, once, and a page's read waits for it", async () => {
   const { device } = fakeDevice()
-  const told: number[] = []
-  const material = createCloudMaterialGpu(device, () => {}, 8, {
-    resourcesChanged: (cause) => void told.push(cause),
-  })
+  const gate = tellingGate()
+  const { told } = gate
+  const material = createCloudMaterialGpu(device, () => {}, 8, gate)
   try {
     assert.equal(material.entries, undefined, 'generated off the frame')
     const waited = swapsSettled(device)

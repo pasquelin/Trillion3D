@@ -22,15 +22,12 @@ import {
   pipelinesCompiling,
   pipelinesSettled,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-
-/** A gate no landing is heard by: these images are drawn before the session's first. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 // The guides' code, which a frame that draws them waits for (`familyUse.ts`), arrived.
 await families.guides.load()
@@ -111,8 +108,8 @@ test('guides draw over the display target, depth read and never written', async 
 test("a guide shown after the session's first image holds no frame while its program compiles: the image drawn without it, a page's read waiting for it, its landing drawing the view again", async () => {
   const { device, encoder } = recorder()
   noteFirstImage(device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(device, gate)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })

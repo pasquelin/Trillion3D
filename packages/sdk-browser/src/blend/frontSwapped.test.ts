@@ -9,7 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { noteFirstImage, swapsSettled } from '../lighting/deferred/compileLedger.ts'
-import { gatedDevice } from '../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE } from '../lighting/deferred/gatedDevice.fixture.ts'
 import { triangle } from '../lighting/deferred/fullscreen.fixture.ts'
 import { stageOfCulls } from './radianceMarkStage.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
@@ -71,7 +71,7 @@ const frontRt = (set: object, gate: object) =>
 test("before the session's first image the front stage is asked, the first image waiting for it", () => {
   const { device } = fakeDevice()
   const { set } = compilingSet()
-  encodeFrontPass(frontRt(set, { resourcesChanged() {} }), device, unusedEncoder())
+  encodeFrontPass(frontRt(set, NO_GATE), device, unusedEncoder())
   assert.deepEqual([set.asked, set.started], [1, 0])
 })
 

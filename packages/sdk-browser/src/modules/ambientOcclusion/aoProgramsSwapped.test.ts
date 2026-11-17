@@ -7,19 +7,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { heldCompiles, noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { discMethod } from './discFrame.ts'
 import { createHorizonHistory, horizonMethod } from './horizon/frame.ts'
 import { settingsOf } from './scene.fixture.ts'
 import type { AoMethod } from './method.ts'
-
-/** A gate that keeps the causes it is told. */
-const tellingGate = () => {
-  const told: number[] = []
-  return { told, resourcesChanged: (cause: number) => void told.push(cause) }
-}
 
 const METHODS: Record<string, () => AoMethod> = {
   disc: () => discMethod(settingsOf()),

@@ -8,7 +8,7 @@ import { createCompositions } from './compositions.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from './shaders.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { askToneBake, createToneLut } from '../toneLut.ts'
-import { pipelinesSettled, type LandingGate } from './compileLedger.ts'
+import { pipelinesSettled } from './compileLedger.ts'
 import { BAKE_LAYOUT } from '../toneBakeWgsl.ts'
 import {
   COLOR_GRADING_RULES,
@@ -17,9 +17,7 @@ import {
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { TONE_MAPPING_RANK } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-
-/** A gate no landing is heard by: the bake is asked before the session's first image. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from './gatedDevice.fixture.ts'
 
 test('a composition binds the flags and base colour of the as-is pixels, a lit one the tone table after them', async () => {
   installGpuGlobals()

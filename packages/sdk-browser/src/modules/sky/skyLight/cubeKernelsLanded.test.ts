@@ -9,12 +9,11 @@ import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { convertCubeHalf } from './cubeHalf.ts'
@@ -23,13 +22,6 @@ import { cubePeakKernel } from './cubePeak.fixture.ts'
 import { CUBE_FACES } from './layout.ts'
 
 installGpuGlobals()
-
-/** A gate that counts what it is told. */
-function countingGate() {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
-  return { told, gate }
-}
 
 /** A cube of one texel a side, its brightest channel 7. */
 function cubeOfOne() {
@@ -47,7 +39,8 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   })
   const { device, land } = gpu
   noteFirstImage(device)
-  const { told, gate } = countingGate()
+  const gate = tellingGate()
+  const { told } = gate
   const cube = cubeOfOne()
   // The faces go up over the images; the reduction waits for its kernels.
   for (let image = 0; image < CUBE_FACES; image++)
@@ -77,7 +70,7 @@ test("the peak's readback holds no frame, and a page's read and a flush wait for
   })
   const { device } = gpu
   noteFirstImage(device)
-  const { gate } = countingGate()
+  const gate = tellingGate()
   const cube = cubeOfOne()
   // The images that put the faces up and reduce them, until the float is copied back: none waits.
   for (let image = 0; image < 100 && gpu.copies.length === 0; image++) {
@@ -96,7 +89,8 @@ test("the peak's readback holds no frame, and a page's read and a flush wait for
 test("the half cube's kernel, compiling after the first image, holds no frame: a page's read waits for it and its landing draws the view again, once", async () => {
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const { told, gate } = countingGate()
+  const gate = tellingGate()
+  const { told } = gate
   const cube = cubeOfOne()
   const texture = (format: GPUTextureFormat) =>
     device.createTexture({

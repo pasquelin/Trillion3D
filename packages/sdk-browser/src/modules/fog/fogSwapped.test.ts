@@ -6,25 +6,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { createFogStandIns } from '../../lighting/fog/read.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createFogVolumeGpu } from './gpu.ts'
 import { localCullOf } from './localCull.ts'
 import { localSkyOf } from './localSky.ts'
-
-/** A frame gate that keeps what it is told. */
-const telling = () => {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
-  return { told, gate }
-}
 
 /** Diagnostics that keep the refusals said. */
 const said = () => {
@@ -35,7 +27,8 @@ const said = () => {
 
 test("the volume's programs made after the session's first image hold no frame: no volume built until they land, a page's read waiting for them and their landing drawing the view again", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   noteFirstImage(device)
   const failed: unknown[] = []
   const none = createFogStandIns(device).read
@@ -58,7 +51,8 @@ test("the volume's programs made after the session's first image hold no frame: 
 
 test("the session's first image waits for the volume's programs", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const volume = createFogVolumeGpu(device, () => {}, createFogStandIns(device).read, gate)
   assert.equal(pipelinesCompiling(device), true, 'the first image is built with the volume')
   for (let tries = 0; tries < 5 && !volume.ready; tries++) await land()
@@ -68,7 +62,8 @@ test("the session's first image waits for the volume's programs", async () => {
 
 test("the fog spheres' kernels made after the session's first image hold no frame: the spheres untiled and unlit by the sky until they land, a page's read waiting for them and their landing drawing the view again", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const { failures, diag } = said()
   noteFirstImage(device)
   const cull = localCullOf(device, diag)

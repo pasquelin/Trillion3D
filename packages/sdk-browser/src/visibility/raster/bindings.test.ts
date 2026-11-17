@@ -28,6 +28,7 @@ import {
   swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** What the tessellation's programs are made of: each one's text, plain and over the offsets of a
  *  session (`offsetting`), and the group its kernels read. */
@@ -104,10 +105,9 @@ test('the shadow maps’ programs declare the tessellation’s group as their la
   )
   const { f, device } = rasterOf(true)
   const programs = createShadowPrograms(device, layout)
-  const gate = { resourcesChanged() {} }
-  assert.equal(programs.ready(gate), false, 'compiled off the frame, not ready at once')
+  assert.equal(programs.ready(NO_GATE), false, 'compiled off the frame, not ready at once')
   await new Promise((done) => setTimeout(done, 0))
-  assert.equal(programs.ready(gate), true)
+  assert.equal(programs.ready(NO_GATE), true)
   assert.deepEqual(
     f.computePipelines
       .flatMap((p) => p.compute.entryPoint ?? [])

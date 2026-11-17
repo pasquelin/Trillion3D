@@ -7,12 +7,11 @@ import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -25,8 +24,8 @@ test("the path tracer's denoiser compiling holds no frame: the samples shown und
   installGpuGlobals()
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const rt = {
     context: { pathTracing: true },
     gpu: { viewKey: {} },

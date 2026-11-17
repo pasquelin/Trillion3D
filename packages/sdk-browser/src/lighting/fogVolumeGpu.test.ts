@@ -23,6 +23,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { createDeferredPlaceholders } from './deferred/setup.ts'
 import { pagedShadowOrStandIns } from './shadows/pagedShadow/frame/pagedShadowConsumers.ts'
 import { projectedMaps } from './shadows/pagedShadow/frame/pagedShadowConsumers.fixture.ts'
+import { NO_GATE } from './deferred/gatedDevice.fixture.ts'
 
 /** What an image gives the volume's passes on the kit's device: the image of the test camera at
  *  the settings `settings` names, a depth texture, the pyramid where `hiz`, the light buffer, its
@@ -75,7 +76,7 @@ async function started(gpu = fakeDevice({ timed: true })) {
     gpu.device,
     (e) => failed.push(e),
     createFogStandIns(gpu.device).read,
-    { resourcesChanged() {} },
+    NO_GATE,
   )
   await new Promise((r) => setTimeout(r, 20))
   assert.ok(volume.ready && failed.length === 0)

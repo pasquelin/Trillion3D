@@ -7,12 +7,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  gatedDevice,
+  NO_GATE,
+  tellingGate,
+} from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -21,8 +24,6 @@ import { probeCacheKernels } from './kernels.ts'
 import { probeCacheStage, releaseProbeCacheStage } from './stage.ts'
 
 installGpuGlobals()
-
-const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A view that reads the probe cache on `device`, its landings told `gate`: the stage's arguments. */
 function cacheView(device: GPUDevice, gate = NO_GATE) {
@@ -68,8 +69,9 @@ test("the module's stop forgets the probe cache's group and stage of the view; t
 test("the probe cache's kernels, compiling after the first image, hold no frame: a page's read waits for them and their landing draws the view again", async () => {
   const { device, land } = gatedDevice()
   noteFirstImage(device)
-  const told: number[] = []
-  const { stage } = cacheView(device, { resourcesChanged: (cause) => void told.push(cause) })
+  const gate = tellingGate()
+  const { told } = gate
+  const { stage } = cacheView(device, gate)
   assert.equal(stage(), undefined, 'compiling: the image drawn without the cache')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
   assert.ok(swapsSettled(device), "a page's read waits for them")

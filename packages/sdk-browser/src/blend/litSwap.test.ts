@@ -17,6 +17,7 @@ import {
 import { CAUSE } from '../diagnostic/why/names.ts'
 import { litBlendPipelines } from './draw.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { tellingGate } from '../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The scene before: a sun casting its shadow, no local light shadowed. */
 const SUN = { ...FULL_CONTRACT, localless: true, lobeless: true }
@@ -46,8 +47,8 @@ async function translucentLayers(
     { precompile: true, key: SUN, onFailure: (error) => void said.push(error) },
     device,
   )
-  const told: number[] = []
-  const gate = { resourcesChanged: (cause: number) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const tick = (key: typeof SUN) => {
     compiledOrSwapped(device, programs.swapped(key, false), gate, CAUSE.blendPipelines)
     return { held: pipelinesCompiling(device), drawnWith: programs.drawnWith(key, false) }

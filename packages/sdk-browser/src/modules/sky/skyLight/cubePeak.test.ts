@@ -18,10 +18,7 @@ import {
   cubeMaxLuminanceShader,
 } from './cubePeakWgsl.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
-import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
-
-/** A frame gate that hears nothing: what the kernels tell as they land is not what is tested here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** A mip of `side` texels a face: four channels a texel, six faces, row by row. */
 type Mip = { side: number; texels: number[][] }

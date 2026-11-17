@@ -14,10 +14,8 @@ import { installGpuDeviceLedger } from '../gpu/core/deviceLedger.ts'
 import { destroyRetired } from '../gpu/core/frameRetire.ts'
 import { toneBakeShader, toneTableFormat } from './toneBakeWgsl.ts'
 import { askToneBake, createToneLut, toneTableMetrics } from './toneLut.ts'
-import { pipelinesSettled, type LandingGate } from './deferred/compileLedger.ts'
-
-/** A gate no landing is heard by: the bake is asked before the session's first image. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { pipelinesSettled } from './deferred/compileLedger.ts'
+import { NO_GATE } from './deferred/gatedDevice.fixture.ts'
 
 installGpuGlobals()
 

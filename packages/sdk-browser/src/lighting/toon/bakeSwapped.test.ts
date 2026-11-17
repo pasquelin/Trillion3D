@@ -8,20 +8,15 @@ import {
   TOON_PROFILE_RESOLUTION,
   toonLayout,
 } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
-import { gatedDevice } from '../deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-  type LandingGate,
-} from '../deferred/compileLedger.ts'
+import { gatedDevice, tellingGate } from '../deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { bakeToonPatterns } from './bake.ts'
 
 /** A bake of no slot on `device`, its frame gate keeping what it is told: whether it ran. */
 function baker(device: GPUDevice) {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const buffer = device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE })
   const bake = () =>
     bakeToonPatterns(

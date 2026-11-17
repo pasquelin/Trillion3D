@@ -9,11 +9,12 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import { pipelinesSettled, type LandingGate } from '../../deferred/compileLedger.ts'
+import { pipelinesSettled } from '../../deferred/compileLedger.ts'
 import { lightingSettings } from './params.fixture.ts'
 import { shapeOf } from './params.ts'
 import { ensureStochastic } from './resources.ts'
 import { createSurfaceLighting, stochasticOf } from './surfaceLighting.ts'
+import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 
 const LIMITS = {
   maxStorageBuffersPerShaderStage: 64,
@@ -30,9 +31,6 @@ const settings = {
   surfaceAtlasDirectLightingStochastic: true,
   surfaceAtlasDirectLightingStochasticTemporal: true,
 } as SurfaceAtlasSettings
-
-/** The frame gate the kernels' landing tells: nothing to draw again here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 test('the stochastic light an image hands its passes is the state’s record, written in place: it allocates nothing', async () => {
   const device = fakeDevice({ limits: LIMITS }).device as unknown as GPUDevice

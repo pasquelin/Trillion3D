@@ -18,9 +18,7 @@ import { createDebugPanelsGpu } from './debugPanelsPass.ts'
 import { createHairMarkedDepth } from './markedDepthPass.ts'
 import type { HairNodes } from './compactionPass.ts'
 import type { HairTiles } from './tilesPass.ts'
-
-/** The frame gate the passes' landings are told to: none here draws again. */
-const NO_GATE = { resourcesChanged() {} }
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 test("the debug views' panels and the marked depth's rule are retired with the image that may name them", () => {
   installGpuGlobals()

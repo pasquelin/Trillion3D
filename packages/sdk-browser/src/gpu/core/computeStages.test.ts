@@ -5,12 +5,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { startedComputeStages } from './computeStages.ts'
@@ -24,17 +23,10 @@ function twoStages(device: GPUDevice, label: string) {
   return startedComputeStages(device, label, layout, module, ['a', 'b'])
 }
 
-/** A gate that counts what it is told. */
-function countingGate() {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
-  return { told, gate }
-}
-
 test("started stages wanted before the session's first image hold it until they land", async () => {
   const { device, land } = gatedDevice()
   const stages = twoStages(device, 'first image stages')
-  const { gate } = countingGate()
+  const gate = tellingGate()
   assert.equal(pipelinesCompiling(device), false, 'started: no frame waits for them yet')
   assert.equal(stages.swapped(gate), false, 'compiling: the pass waits')
   assert.equal(pipelinesCompiling(device), true, 'the first image waits for them')
@@ -47,7 +39,8 @@ test("started stages compiling after the first image hold no frame: a page's rea
   const { device, land } = gatedDevice()
   noteFirstImage(device)
   const stages = twoStages(device, 'swapped stages')
-  const { told, gate } = countingGate()
+  const gate = tellingGate()
+  const { told } = gate
   assert.equal(stages.swapped(gate), false, 'compiling: the image drawn without them')
   assert.equal(stages.swapped(gate), false, 'asked again by the next image')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')

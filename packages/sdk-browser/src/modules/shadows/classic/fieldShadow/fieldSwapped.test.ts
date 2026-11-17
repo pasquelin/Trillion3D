@@ -4,12 +4,11 @@
 // page's read waits for them and their landing draws the view again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gatedDevice } from '../../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -23,8 +22,8 @@ const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 16 } }
 /** A runtime whose run holds a frame gate that keeps what it is told, its forward sun the second of
  *  a run of two (`forwardFieldSun`). */
 function runtime() {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const rt = {
     gpu: {},
     run: { frame: 5, gate },
