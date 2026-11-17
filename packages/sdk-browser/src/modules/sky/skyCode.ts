@@ -21,7 +21,12 @@ import { followGivenSky, releaseSky, releaseViewSky } from './life.ts'
 export { backdropInPass } from './backdrop/pass.ts'
 export { encodeCloudShadow } from './clouds/encodeShadowMaps.ts'
 export { cloudsMoved, encodeClouds, requestSkyAir } from './clouds/encodeViewClouds.ts'
-export { applySkyToRuntime, skyCubemapsPending, skyStateOf } from './frame/encodeCloudsSky.ts'
+export {
+  applySkyToRuntime,
+  skyCubemapsPending,
+  skyCubesPending,
+  skyStateOf,
+} from './frame/encodeCloudsSky.ts'
 export { encodeSkyMeshFace } from './frame/encodeSkyMeshFace.ts'
 export { encodeSkyOcclusion } from './frame/encodeSkyOcclusion.ts'
 export { disposeSkyMeshes, renderSkyMeshes } from './frame/encodeSkyMeshes.ts'
