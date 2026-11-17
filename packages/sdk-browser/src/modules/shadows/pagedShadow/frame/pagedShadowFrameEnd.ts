@@ -112,6 +112,7 @@ function endFrameScratch(
   frame.cam = undefined as never
   frame.plan = undefined as never
   context.device = undefined as never
+  context.gate = undefined as never
   context.hizDepth = undefined as never
   context.camera.view = undefined as never
   for (let k = 0; k < drawn.length; k++) drawn[k] = undefined as never

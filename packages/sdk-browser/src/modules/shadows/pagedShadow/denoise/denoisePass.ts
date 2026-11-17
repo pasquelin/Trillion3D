@@ -36,7 +36,8 @@ import {
   PAGED_SHADOW_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { chainReady, preparedComputePipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import { chainSwapped, preparedComputePipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import {
   DENOISE_BINDING,
@@ -75,6 +76,8 @@ export interface DenoiseView {
   /** The image's depth (depth32float) and normals (xyz = world normal). */
   depth: GPUTextureView
   normals: GPUTextureView
+  /** The session's frame gate: what the denoise's kernels swapped in tell as they land (`denoiseReady`). */
+  gate: LandingGate
 }
 
 /** @internal The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
@@ -398,11 +401,12 @@ export const denoiseStages = (device: GPUDevice, kind: DenoiseKind) => {
   return [pipeline, stats, mark, args]
 }
 
-/** Whether the kernels of `kind` (the filter and the tile pass) are compiled (the denoise waits for them; the masks stay as written meanwhile). */
-const denoiseReady = (device: GPUDevice, kind: DenoiseKind) => {
+/** Whether the kernels of `kind` (the filter and the tile pass) are compiled, swapped in while they are not (`chainSwapped`): the
+ *  masks stay as written meanwhile, no frame held, and their landing tells `gate`. */
+const denoiseReady = (device: GPUDevice, gate: LandingGate, kind: DenoiseKind) => {
   const { pipeline, stats } = pipesOf(device, kind)
   const { mark, args } = markPipesOf(device)
-  return chainReady(pipeline, stats, mark, args)
+  return chainSwapped(device, gate, pipeline, stats, mark, args)
 }
 
 /** Opens the compute pass a part of the denoise is encoded in (the part's descriptor), and ends it if the opener ends them. */
@@ -489,7 +493,7 @@ function dispatchPasses(
   const count = denoisePasses(iterations)
   const state = stateOf(device)
   if (!count || state.slot + count > RING_SLOTS) return false
-  if (!denoiseReady(device, target.kind)) return false
+  if (!denoiseReady(device, view.gate, target.kind)) return false
   const { layout, pipeline } = pipesOf(device, target.kind)
   const tilesX = ceilDiv(rect[2] - rect[0], DENOISE_GROUP),
     tilesY = ceilDiv(rect[3] - rect[1], DENOISE_GROUP)
@@ -621,7 +625,7 @@ export function denoiseLayer(
   rect: readonly [number, number, number, number],
 ) {
   if (rect[2] <= rect[0] || rect[3] <= rect[1]) return
-  if (!denoiseReady(device, 'light')) return
+  if (!denoiseReady(device, view.gate, 'light')) return
   const opened: GPUComputePassEncoder[] = []
   const open: OpenPass = (descriptor) => {
     // One pass is open on an encoder at a time: the tile pass ends before the filter's begins.

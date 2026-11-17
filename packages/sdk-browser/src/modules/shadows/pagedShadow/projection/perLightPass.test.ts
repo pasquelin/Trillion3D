@@ -52,6 +52,7 @@ function perLightKit(
   const kit = projectionKit()
   const frame: PagedShadowProjectionFrame = {
     device: kit.device,
+    gate: { resourcesChanged() {} },
     hizDepth: fakeHizDepth,
     width: 64,
     height: 32,

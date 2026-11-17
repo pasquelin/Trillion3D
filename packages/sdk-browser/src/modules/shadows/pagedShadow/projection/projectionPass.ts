@@ -9,7 +9,8 @@
  * reverse-Z in both. Shifted = world + originShift (default −camera position), the
  * same split double the projection data carries.
  */
-import { chainReady } from '../../../../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../../../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { namedEntries } from '../../../../gpu/core/computeBindings.ts'
@@ -68,6 +69,8 @@ interface PagedShadowProjectionCamera {
  *  (`writePagedShadowProjectionFrame`). */
 export interface PagedShadowProjectionFrame {
   device: GPUDevice
+  /** The session's frame gate: what a pass's pipelines swapped in tell as they land (`chainSwapped`). */
+  gate: LandingGate
   /** The depth pyramid of the image (`GpuHiz.depth`, its nearest layer built): the screen ray
    *  marches it (`visibility/hiz/gpu/screenMarch.ts`). */
   hizDepth: HizDepth
@@ -494,7 +497,7 @@ export function encodeOpaqueShadowProjection(
   const mine = locals
     ? localsPipeline(p, target.localFormat, 'gbuffer', !!target.capsule, hair)
     : undefined
-  if (!chainReady(sunsStage, mine?.pipeline)) return false
+  if (!chainSwapped(device, frame.gate, sunsStage, mine?.pipeline)) return false
   const pass = steps.pass(PROJECTION_PASS)
   pass.setBindGroup(0, pagedShadowGroup)
   if (sunsStage)
