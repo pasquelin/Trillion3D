@@ -7,7 +7,7 @@ import { before, test } from 'node:test'
 import { RENAMED } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import type { Kind } from '../../../sdk-core/src/world/fields/fieldCheck.ts'
 import { FIELD_KINDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
-import type { FieldOwner } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
+import type { FieldOwner, FieldTarget } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../sdk-core/src/world/light/light.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -19,9 +19,18 @@ before(async () => {
   byName = await fields()
 })
 
+/** `byName` called as a page's untyped code calls it: with any name, an old one too, which the
+ *  types no longer offer. */
+const untyped = () =>
+  byName as unknown as {
+    get(target: FieldTarget, name: string): unknown
+    set(target: FieldTarget, name: string, value: unknown): void
+    defaultOf(target: FieldTarget, name: string): unknown
+  }
+
 /** The makers of each type whose fields were renamed: a light of each kind a field may be one's
  *  alone (a directional light's shadow cascade, a rectangle's pattern cone). */
-const MAKERS: Partial<Record<FieldOwner, readonly (() => object)[]>> = {
+const MAKERS: Partial<Record<FieldOwner, readonly (() => FieldTarget)[]>> = {
   Material: [() => material.meshStandard()],
   Light: [() => light.directional(), () => light.rectArea(), () => light.point()],
   Mesh: [() => new Mesh(geometry.box(1, 1, 1), material.meshStandard())],
@@ -44,7 +53,7 @@ function another(kind: Kind, now: unknown): unknown {
 
 /** A twin made by the first of `makers` whose field `name` takes `another` value written by name,
  *  and that value. */
-function twinOf(makers: readonly (() => object)[], kind: Kind, name: string) {
+function twinOf(makers: readonly (() => FieldTarget)[], kind: Kind, name: string) {
   for (const make of makers) {
     const twin = make()
     const now = byName.get(twin, name)
@@ -58,16 +67,17 @@ function twinOf(makers: readonly (() => object)[], kind: Kind, name: string) {
 test('every renamed field of a material, a light and a mesh, written and read by its old name, is its new one', (t) => {
   t.mock.method(console, 'warn', () => {})
   let written = 0
-  for (const [type, makers] of Object.entries(MAKERS) as [FieldOwner, (() => object)[]][]) {
+  for (const [type, makers] of Object.entries(MAKERS) as [FieldOwner, (() => FieldTarget)[]][]) {
     const kinds: Readonly<Record<string, Kind>> = FIELD_KINDS[type]
     for (const [old, name] of Object.entries(RENAMED.key)) {
       if (!Object.hasOwn(kinds, name)) continue
       const { make, twin, value } = twinOf(makers, kinds[name]!, name)
       const made = make()
-      assert.deepEqual(byName.defaultOf(made, old), byName.defaultOf(made, name), `${old}'s default`)
-      byName.set(made, old, value)
-      assert.deepEqual(byName.get(made, name), byName.get(twin, name), `${type}.${old} as ${name}`)
-      assert.deepEqual(byName.get(made, old), byName.get(twin, name), `${type}.${old} read back`)
+      const page = untyped()
+      assert.deepEqual(page.defaultOf(made, old), page.defaultOf(made, name), `${old}'s default`)
+      page.set(made, old, value)
+      assert.deepEqual(page.get(made, name), page.get(twin, name), `${type}.${old} as ${name}`)
+      assert.deepEqual(page.get(made, old), page.get(twin, name), `${type}.${old} read back`)
       written++
     }
   }
