@@ -191,7 +191,7 @@ fn traceOwnAnswer(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
  *   marking has read —; the answer reads it, before the next round's trace writes it again, and writes the ray's answer in the texel of the grid's
  *   textures that pixel owns (`reflectionOwnSlot`: the textures hold a texel a pixel, the grid using a block's share of them).
  * - Where the image lights hits again (the hit lighting), each round LIGHTS ITS HITS after its answer, before the next round's trace: the hit
- *   lighting's passes over the round's list (`encodeHitLighting` with the own rays' kernels, `../hitLighting/stage.ts`) — the list's head
+ *   lighting's passes over the round's list (`encodeOwnHitLighting`, the surface's hit lighting readied once for its rounds, `ownHitLighting`: `../hitLighting/stage.ts`) — the list's head
  *   emptied (`litReset`), the blocks whose record the round's trace or answer marked collected (`litCompact` over the marking's list), sorted by
  *   material or handed on, lit and finished as the block's ray was (`litDirectOwn`, `litFinishOwn`: the same path, light, translucent rule and
  *   masks, the round's pixel and its own texel in place of the block's, `litOwnTexel`). The record, the list, its sorted copy, the radiance and

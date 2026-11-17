@@ -1,7 +1,7 @@
 // The own rays of the outlines under the hit lighting (`ownRaysWgsl.ts`): each round's hits lit as the block's ray's are, by the hit lighting's
 // own passes over the round's list (`litDirectOwn`, `litFinishOwn`, `litOwnTexel`, the shipped WGSL run in JavaScript by `shaderRun`), compiled
 // with the own rays on the scene stage's program (`hardwareOwnRayKernels`), and encoded in each round between its answer and the next round's
-// trace (`dispatchOwnRays`, `encodeHitLighting`): the four pixels of a block under one light law.
+// trace (`dispatchOwnRays`, `encodeOwnHitLighting`): the four pixels of a block under one light law.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -160,7 +160,7 @@ test('a round’s lit passes bind what their text reaches: the hit lighting’s 
 })
 
 // Mutants: the round's hit lighting left out (its pixel's ray keeps the cards' light beside its block's lit one); the round's compaction over
-// the rays sent whole (`compactOver(own.triangleRays)`): the block's rays lit again, its pixels' not.
+// the rays sent whole (`grids.pending` → `grids.triangleRays` in the round's `litCompactGroup`, `ownHitLighting`): the block's rays lit again, its pixels' not.
 test('under the hit lighting each round lights its hits after its answer and before the next round’s trace, over the blocks it serves; elsewhere the rounds are as before', () => {
   const round = ['trace pending', 'answer pending']
   const lighting = [

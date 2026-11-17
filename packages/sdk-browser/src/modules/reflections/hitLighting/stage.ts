@@ -4,7 +4,7 @@ import {
   isReady,
   REFLECTION_HIT_GROUP,
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { namedEntries } from '../../../gpu/core/computeBindings.ts'
+import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { surfaceHitCardsEntries } from '../../../lighting/surfaceCache/hitWgsl.ts'
@@ -189,7 +189,6 @@ export interface LitSide {
 /** The parameters' words, written from when the grid's width changes. */
 const PARAMS = new Uint32Array(4)
 
-const buffer = (b: GPUBuffer) => ({ buffer: b })
 const listed = (binding: number, resource: GPUBindingResource) => ({ binding, resource })
 
 /** Everything a surface's groups are made over, listed in `next`: a change of one makes them again (`surfaceOf`). */
@@ -243,10 +242,10 @@ const litCompactGroup = (
   device.createBindGroup({
     layout: litCompactLayout(device),
     entries: [
-      listed(C.params, buffer(lit.params)),
-      listed(C.pending, buffer(over)),
-      listed(C.hits, buffer(hits)),
-      listed(C.list, buffer(lit.list)),
+      listed(C.params, wholeBuffer(lit.params)),
+      listed(C.pending, wholeBuffer(over)),
+      listed(C.hits, wholeBuffer(hits)),
+      listed(C.list, wholeBuffer(lit.list)),
       listed(C.materials, materials),
     ],
   })
@@ -266,17 +265,17 @@ function litPassGroups(
   const { views, sceneTrace } = rays
   // The three textures by name: the opaque surface's pixels are the image's inputs whole, whose other members name no binding.
   const { flags, normals, lobes } = pixels
-  const seen = { flags, normals, lobes, rays: own.rays, lights: buffer(inputs.lights) }
+  const seen = { flags, normals, lobes, rays: own.rays, lights: wholeBuffer(inputs.lights) }
   const lists = [
-    listed(B.litList, buffer(lit.list)),
-    listed(B.litSorted, buffer(lit.sorted)),
-    listed(B.litRadiance, buffer(lit.radiance)),
+    listed(B.litList, wholeBuffer(lit.list)),
+    listed(B.litSorted, wholeBuffer(lit.sorted)),
+    listed(B.litRadiance, wholeBuffer(lit.radiance)),
   ]
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
   return {
     direct: group(hardwareLitLayout(device), [
-      ...namedEntries(B, { ...seen, hits: buffer(hits) }),
+      ...namedEntries(B, { ...seen, hits: wholeBuffer(hits) }),
       ...dagReadGroupEntries(views),
       ...lists,
       listed(B.litFunction, inputs.lightFunction),
@@ -292,11 +291,11 @@ function litPassGroups(
       }),
       ...surfaceHitCardsEntries(REFLECTION_INDIRECT_BINDINGS, inputs.hit),
       ...rayFogBindEntries(REFLECTION_FOG_BINDINGS, true, inputs.fog),
-      listed(B.hits, buffer(hits)),
+      listed(B.hits, wholeBuffer(hits)),
       ...lists,
     ]),
     finishScene: group(hardwareFinishSceneLayout(device), [
-      listed(REFLECTION_HARDWARE_SCENE.first, buffer(sceneTrace.params)),
+      listed(REFLECTION_HARDWARE_SCENE.first, wholeBuffer(sceneTrace.params)),
     ]),
   }
 }
