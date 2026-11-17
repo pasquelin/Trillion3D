@@ -91,7 +91,7 @@ test('the translucent light volume’s noise and the feedback’s place in its t
   )
   assert.match(
     read('../../../modules/reflections/traceFrame.ts'),
-    /feedback\.begin\(writes\.cache, gpu\.targetSize, rt\.surfaceAtlas\?\.lighting\?\.begunFeedback\)/,
+    /feedback\.begin\(\s*writes\.cache,\s*gpu\.targetSize,\s*rt\.run\.gate,\s*rt\.surfaceAtlas\?\.lighting\?\.begunFeedback,?\s*\)/,
   )
 })
 
