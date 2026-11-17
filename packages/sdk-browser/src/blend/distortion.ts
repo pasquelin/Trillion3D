@@ -1,6 +1,6 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { heldColour } from '../gpu/core/heldAttachment.ts'
-import { chainReady } from '../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../lighting/deferred/fullscreen.ts'
 import { drawBlendRuns } from './draw.ts'
 import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
@@ -56,8 +56,8 @@ export function encodeDistortion(
   // The opaque depth, tested and read at once: a read-only attachment.
   distortionDepth.view = gpu.depthView!
   // The accumulation, the scene copy and the application are one chain: none runs while a program
-  // of it compiles, the frames waiting for it.
-  if (!chainReady(...transmission.distortionChain())) return 0
+  // of it compiles, swapped in, no frame held (`chainSwapped`).
+  if (!chainSwapped(device, rt.run.gate, ...transmission.distortionChain())) return 0
   const applying = transmission.apply.get()!
   const pass = encoder.beginRenderPass(DISTORTION)
   pass.setViewport(0, 0, width, height, 0, 1)

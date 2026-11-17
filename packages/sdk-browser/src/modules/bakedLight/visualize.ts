@@ -13,7 +13,7 @@ import {
   SURFACE_WORDS_FORMAT,
   viewOf,
 } from '../../materials/surface/surfaceOutputs.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../../lighting/deferred/fullscreen.ts'
 import {
   askSpheresPipeline,
   beginSpheresPass,
@@ -102,7 +102,7 @@ export function encodeBakedLightVolumeVisualize(
     // Mid-encode: an image still open may name the viewer's block, retired with it.
     return disposeBakedLightVolumeVisualize(rt, device)
   const { viewer, lightmap: lightmapLayout, pipeline, indexBuffer, indexCount } = spheres(device)
-  if (!chainReady(pipeline)) return
+  if (!chainSwapped(device, rt.run.gate, pipeline)) return
   const { data } = lightmap
   const cells = cellsOf(data.indirectionSize, data.brickSize)
   if (cells <= 0) return
