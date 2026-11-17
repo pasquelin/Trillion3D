@@ -42,8 +42,8 @@ import {
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
 import {
-  chainSwapped,
   fullscreenDescriptor,
+  listSwapped,
   preparedPipeline,
 } from '../../../lighting/deferred/fullscreen.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -345,9 +345,8 @@ function readyTrace(
   let denoised = true
   for (let at = 0; at < denoise.length; at++)
     if (!denoise[at]!.stages.swapped(gate)) denoised = false
-  // Both draws compiled: nothing asked, no list made; else swapped in, whatever the trace answers (`chainSwapped`).
-  const composed =
-    (compose[0].ready && compose[1].ready) || chainSwapped(device, gate, compose[0], compose[1])
+  // Both draws, held for the device: swapped in where not compiled, whatever the trace answers.
+  const composed = listSwapped(device, compose, gate)
   const ready = trace?.stages.ready && denoised && composed
   return ready ? trace : undefined
 }

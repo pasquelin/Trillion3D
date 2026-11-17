@@ -180,7 +180,7 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
         if (!compiledOrSwapped(device, all[at]!, gate, cause)) landed = false
       return (compiledAll = landed)
     },
-    /** The stages of `pass`'s decode, for `chainSwapped`: the same list at each frame. */
+    /** The stages of `pass`'s decode, for `listSwapped`: the same list at each frame. */
     chain: (pass: RasterPass) => chains[pass]!,
     /** Settles once every stage is compiled; rejects when the device refuses one. */
     prepare: () => Promise.all(all.map((stage) => stage.prepare())),

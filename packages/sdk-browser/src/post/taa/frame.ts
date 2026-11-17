@@ -461,7 +461,7 @@ export function encodeTaaPass(
     viewed = viewCode !== 0
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program
   // leaves the histories, the flags and the counts as the last image left them, swapped in, no frame
-  // held (`chainSwapped`).
+  // held (`listSwapped`).
   if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined
   keepAnalysis(state, work, restart)
   state.slices = slices
