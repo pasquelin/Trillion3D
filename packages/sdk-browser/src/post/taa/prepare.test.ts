@@ -6,9 +6,10 @@ import { taaShape } from './frame.fixture.ts'
 import { inertTaaDevice } from './device.fixture.ts'
 import {
   prepareTemporalAntialiasing,
-  rigTemporalAgain,
   setWebgpuTemporalAntialiasing,
+  temporalAside,
 } from './prepare.ts'
+import { destroyRetired, retireBacklog } from '../../gpu/core/frameRetire.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { TAA_CAPABILITIES } from './capability.ts'
@@ -178,23 +179,57 @@ test('temporal antialiasing rigged during a capture lands on the main view', asy
   assert.equal(rt.gpu.temporal, undefined, 'the capture view holds none')
 })
 
-// A graph with an offset joins the session: the pass, its history and the velocity stage it reads are
-// made again over the offsets, once; a session whose offsets stand keeps them.
-test('the temporal pass is rigged again over the offsets of a session that gained one', async () => {
+// A graph with an offset joins the session: the pass and the velocity stage it reads are made aside
+// over the offsets, the view drawing with those in place meanwhile, then swapped in, those it
+// replaced retired with the image that may still bind them; a session whose offsets stand makes none.
+test('the temporal pass is made aside over the offsets a session gained, swapped in, the old retired', async () => {
   const { rt } = runtime(true)
-  await prepareTemporalAntialiasing(rt, rt.gpu.device!)
+  const device = rt.gpu.device!
+  await prepareTemporalAntialiasing(rt, device)
   const { temporal, velocity } = rt.gpu
   assert.ok(temporal && velocity)
-  await rigTemporalAgain(rt, rt.gpu.device!)
+  const reach = { displaced: false, strands: false }
+  ;(await temporalAside(rt, device, rt.vis.rasters.offsets, reach)).swap()
   assert.ok(rt.gpu.temporal === temporal && rt.gpu.velocity === velocity, 'the offsets stand')
   const g = material.graph('surface')
   g.output('worldPositionOffset', g.multiply(g.time(), g.constant(1, 0, 0)))
-  rt.vis.rasters = graphRastersOf([{ graph: g }], rt.vis.rasters)
-  await rigTemporalAgain(rt, rt.gpu.device!)
+  const next = graphRastersOf([{ graph: g }], rt.vis.rasters)
+  const aside = await temporalAside(rt, device, next.offsets, reach)
+  assert.ok(
+    rt.gpu.temporal === temporal && rt.gpu.velocity === velocity,
+    'drawn with those in place while the set is made aside',
+  )
+  const disposed: string[] = []
+  for (const [name, part] of [['pass', temporal], ['stage', velocity]] as const)
+    Object.defineProperty(part, 'dispose', { value: () => void disposed.push(name) })
+  const retired = retireBacklog(device).retired
+  rt.vis.rasters = next
+  aside.swap()
   assert.ok(rt.gpu.temporal && rt.gpu.temporal !== temporal, 'a pass of its own')
   assert.ok(rt.gpu.velocity && rt.gpu.velocity !== velocity)
-  assert.equal(rt.gpu.velocity.wpo.programs, rt.vis.rasters.offsets)
+  assert.equal(rt.gpu.velocity.wpo.programs, next.offsets)
+  assert.deepEqual(disposed, [], 'retired, not destroyed under an image that may bind them')
+  assert.ok(retireBacklog(device).retired > retired, 'retired with the image')
+  destroyRetired(device)
+  assert.deepEqual(disposed.sort(), ['pass', 'stage'], 'let go once no image may bind them')
   const again = rt.gpu.temporal
-  await rigTemporalAgain(rt, rt.gpu.device!)
+  ;(await temporalAside(rt, device, next.offsets, reach)).swap()
   assert.equal(rt.gpu.temporal, again, 'once')
+})
+
+// A set made aside and dropped — its offsets moved again while it was made — leaves the view's
+// stage and pass as they were, those made for it retired.
+test('a temporal pass made aside for a set dropped is retired, the view keeping its own', async () => {
+  const { rt } = runtime(true)
+  const device = rt.gpu.device!
+  await prepareTemporalAntialiasing(rt, device)
+  const { temporal, velocity } = rt.gpu
+  const g = material.graph('surface')
+  g.output('worldPositionOffset', g.multiply(g.time(), g.constant(0, 1, 0)))
+  const next = graphRastersOf([{ graph: g }], rt.vis.rasters)
+  const retired = retireBacklog(device).retired
+  const aside = await temporalAside(rt, device, next.offsets, { displaced: false, strands: false })
+  aside.drop()
+  assert.ok(rt.gpu.temporal === temporal && rt.gpu.velocity === velocity, 'its own kept')
+  assert.equal(retireBacklog(device).retired, retired + 1, 'the one made aside retired')
 })

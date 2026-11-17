@@ -10,7 +10,8 @@
 // (`bendStages`, `bendSettingsOf`, `encodeBendContactShadow`), the transparents' and the water's
 // layers drawn before the marking (`drawsFrontBeforeMarking`, `drawsWaterBeforeMarking`), the frame's
 // end, an image submitted or dropped (`finishPagedShadowFrame`, `pagedShadowSubmitted`, `pagedShadowImageDropped`), the
-// programs asked ahead (`askPerLightLights`, `startOnePassVariants`) and the maps' debug view
+// programs asked ahead (`askPerLightLights`, `startOnePassVariants`), the maps' raster compiled over
+// a set of graph outputs made aside (`rastersCompiles`) and the maps' debug view
 // (`encodePagedShadowVisualizeView`) —, the maps' programs a session asks after its first image and all a
 // session holds given back at the module's stop (`./life.ts`) —, the water's and the strands' share of the suns' shadows — the
 // water's sun projected and traced over its tiles (`waterSunLayer`, `encodeWaterSun`,
@@ -35,7 +36,7 @@ export { encodePagedShadowFrame } from './pagedShadow/frame/pagedShadowEncode.ts
 export { finishPagedShadowFrame, pagedShadowImageDropped, pagedShadowSubmitted } from './pagedShadow/frame/pagedShadowFrameEnd.ts'
 export { drawsFrontBeforeMarking, drawsWaterBeforeMarking } from './pagedShadow/frame/pagedShadowFrontLayer.ts'
 export { planPagedShadowFrame } from './pagedShadow/frame/pagedShadowPlan.ts'
-export { prepareReservePagedShadowPipelines, preparePagedShadowPipelines } from './pagedShadow/frame/pagedShadowPipelines.ts'
+export { prepareReservePagedShadowPipelines, preparePagedShadowPipelines, rastersCompiles } from './pagedShadow/frame/pagedShadowPipelines.ts'
 export { encodeHeldPagedShadowProjection } from './pagedShadow/frame/pagedShadowProject.ts'
 export { encodeWaterSun, waterSunLayer } from './pagedShadow/frame/pagedShadowWaterSun.ts'
 export { pagedShadowHairMasks } from './pagedShadow/projection/hairProjectionPass.ts'
