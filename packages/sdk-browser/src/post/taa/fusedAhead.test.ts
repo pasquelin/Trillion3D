@@ -5,7 +5,7 @@
 // (`startTaaReach`), on the grid step the targets are made for, none before they are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
@@ -156,7 +156,7 @@ test('the steps that read translucency drawn smaller than the image are started 
   )
   plain.temporal.dispose()
   const inputs = taaInputs({ reducedTranslucency: true })
-  assert.equal(temporal.ready(inputs, taaSlices(), FULL_ANALYSIS, false, run), true)
+  assert.equal(temporal.ready(NO_GATE, inputs, taaSlices(), FULL_ANALYSIS, false, run), true)
   assert.equal(pipelinesCompiling(gpu.device), false, 'the image that binds them finds them made')
   temporal.dispose()
 })
@@ -185,7 +185,7 @@ test('the steps that read translucency drawn smaller are started on the grid ste
     for (const resurrects of [false, true]) {
       const slices = { ...taaSlices(), resurrects }
       const said = `step ${step}, ${resurrects ? '' : 'not '}resurrecting`
-      assert.equal(temporal.ready(inputs, slices, work, false, run), true, `${said}: made`)
+      assert.equal(temporal.ready(NO_GATE, inputs, slices, work, false, run), true, `${said}: made`)
     }
     assert.equal(gpu.compiled.async, started, `step ${step}: the programs bound are those started`)
     assert.equal(pipelinesCompiling(gpu.device), false, `step ${step}: no frame waits`)

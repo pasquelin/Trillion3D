@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { FULL_ANALYSIS, TAA_LEVEL_KNOBS, analysisStepOf } from './levels.ts'
 import { analysisBytes, gridBytesPerTexel, gridSizeOf } from './analysisTargets.ts'
-import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
@@ -60,7 +60,7 @@ async function rejectionGroups(work: typeof FULL_ANALYSIS, step: 1 | 2) {
   }
   // The step 1's programs are made at their first ask, off the frame.
   encode()
-  for (let i = 0; i < 100 && !temporal.ready(taaInputs(), taaSlices(), work, false); i++)
+  for (let i = 0; i < 100 && !temporal.ready(NO_GATE, taaInputs(), taaSlices(), work, false); i++)
     await new Promise((done) => setImmediate(done))
   encode()
   const groups = computePasses.flatMap(({ commands }) => {

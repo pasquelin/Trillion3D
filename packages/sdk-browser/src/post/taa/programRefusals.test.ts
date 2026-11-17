@@ -2,7 +2,7 @@
 // programs, the packed formats' — and the form of the LDR luma the device's features choose.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -72,7 +72,7 @@ async function rejectionsBound(
       work,
     )
   await untilAsked(device, encode)
-  const ready = temporal.ready(taaInputs(), taaSlices(shape), work, false)
+  const ready = temporal.ready(NO_GATE, taaInputs(), taaSlices(shape), work, false)
   computePasses.length = 0
   encode()
   const rejections = computePasses.flatMap(({ commands }) =>

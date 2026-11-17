@@ -15,7 +15,8 @@ import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
-import { chainCompiled, chainPending, chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled, chainPending, chainSwapped } from '../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -194,13 +195,16 @@ const layersOf = ({ filterHistory, resolve }: Targets) => ({
   },
 })
 
-/** The pass's `ready`: whether every program of its chain is compiled (`chainReady`), each missing
- *  one asked, as `execution` runs it by default; a diagnostic view's (`viewed`) never waited for. */
+/** The pass's `ready`: whether every program of its chain is compiled, each missing one swapped in
+ *  (`chainSwapped`: no frame held, its landing told `gate`), as `execution` runs it by default; a
+ *  diagnostic view's (`viewed`) never waited for. */
 function createChainReady(
+  device: GPUDevice,
   { analysis, update }: Pick<Targets, 'analysis' | 'update'>,
   execution: TaaExecution,
 ) {
   return (
+    gate: LandingGate,
     inputs: TaaInputs,
     slices: FrameSlices,
     work: AnalysisWork,
@@ -208,7 +212,9 @@ function createChainReady(
     run: TaaExecution = execution,
     viewed = false,
   ) =>
-    chainReady(
+    chainSwapped(
+      device,
+      gate,
       ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
       ...update.stages(inputs, half, run, viewed),
     )
@@ -275,9 +281,9 @@ function passMembers(
     /** Compiles them, its caller waiting for them (`TaaAnalysis.prepareReduced`). */
     prepareReduced: analysis.prepareReduced,
     /** Whether every program of the pass's chain is compiled — the analysis of `work`, the update
-     *  and the resolve (`encode`'s arguments) —, each missing one asked: a pass whose steps read
-     *  what the ones before wrote runs whole or not at all. */
-    ready: createChainReady(targets, execution),
+     *  and the resolve (`encode`'s arguments) —, each missing one swapped in, its landing told the
+     *  gate: a pass whose steps read what the ones before wrote runs whole or not at all. */
+    ready: createChainReady(device, targets, execution),
     /** How the programs an image of the analysis `work` asks of the history made stand, each started
      *  where it was not and none asked, no frame waiting for them: those its targets ask where they
      *  are made for its step (`shapeStages`) settled — a twin the image never runs may be refused,

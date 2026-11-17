@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TAA_LEVEL_KNOBS } from './levels.ts'
-import { runtime, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { NO_GATE, runtime, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { ensureTaaTargets } from './prepare.ts'
@@ -54,7 +54,7 @@ test('the analysis made at a step has its programs asked with its targets: its f
     temporal.resize(shape, 8, 4, step)
     await turns(5)
     const made = fineMade(computePipelines)
-    assert.ok(temporal.ready(taaInputs(), taaSlices(shape), work, false), `step ${step}: ready`)
+    assert.ok(temporal.ready(NO_GATE, taaInputs(), taaSlices(shape), work, false), `step ${step}: ready`)
     assert.equal(made > 0, step === 1, `step ${step}: the render texels' programs made before`)
     assert.equal(fineMade(computePipelines), made, `step ${step}: none made at its first image`)
     // The grid's rejection of a history that resurrects, bound at the step 2 alone: made there only.
