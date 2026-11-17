@@ -140,7 +140,7 @@ Irradiance field probes need not stay on cell centre (`radianceCacheIrradiancePr
   within 1/4 cell and moves to the one farthest from surfaces.
 - `'none'`: every probe on cell centre.
 - Offset lasts with probe slot; adaptive probes move like others.
-- Reference differences: with `'globalDistanceField'` found place is added to the offset the probe
+- With `'globalDistanceField'` found place is added to the offset the probe
   already had, and the sum is held within 1/4 cell of cell centre, as `'gbuffer'` votes are.
 
 A probe ray leaving the scene reaches sky (`lighting/atmosphere/skyReadWgsl.ts`): share of ray scene
@@ -151,13 +151,13 @@ below, black default), only where a sky light gives it (sky module's `skyLight` 
   light's own unoccluded irradiance (`bounce/applyWgsl.ts`).
 - Scene with no sky light: environment (ambient, hemisphere) is the pixel's own term.
 - Sky light capturing in real time: probes wait for its first capture.
-- A lamp or a sky light that lights the world rigs the probes, as Lumen has no lamp term. Bounce off,
+- A lamp or a sky light that lights the world rigs the probes: they hold no lamp term. Bounce off,
   or the sky's first capture not there yet: sky light lights with unoccluded irradiance everywhere.
 - Last lamp gone: rigged probes keep working, on sky light and emissive surfaces, and lamp's light
   leaves. A world with neither lamp nor sky light rigs none, casts no screen probe, and its emissive
   surfaces bounce no light.
-- A capture of the scene that lights it, no lamp in the world: no global illumination in its view,
-  as Lumen allows none there. With a lamp it still reads the probes and its eye moves them.
+- A capture of the scene that lights it, no lamp in the world: no global illumination in its view.
+  With a lamp it still reads the probes and its eye moves them.
 - Sky light's colour changes, or a cube it was given or captured lands: probes restart, as for a
   lamp. The same colour given again at a relight changes nothing.
 
@@ -190,7 +190,7 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
   with, which the world's probes only approach. A still hit is read in the last lit image at the
   pixel it was found at, the change of sub-pixel jitter between the two images taken out
-  (`spHitHistory`, the reference's `GetHistoryScreenPosition`): a hit stands on the edge of the
+  (`spHitHistory`): a hit stands on the edge of the
   pixel its ray enters, and the change would move it back, one image in two, onto the surface the
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
@@ -232,8 +232,8 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
   the wall. Each read as standing in the surface's plane: the trilinear shares balance the probes'
   offsets from the point, which one side alone no longer does along the normal. A probe's map is
-  read as it holds the light, no factor of solid angle (a radiance is the same along a ray; the
-  reference's factor averages to one over the sphere only, and a point between probes in an even
+  read as it holds the light, no factor of solid angle (a radiance is the same along a ray; a
+  solid-angle factor averages to one over the sphere only, and a point between probes in an even
   light read up to `(1 ± offset / radius)²` of it). A probe the cell does not hold is left out, the
   others' weights renormalised.
 - The level a probe's rays trace to and read is drawn by the probe's number this image
@@ -252,10 +252,10 @@ a thin double-sided transmitting sheet; open-sky direction short-range occlusion
 amount. Lighting's one binding (`screenIndirect`) reads it, the young history's filter's words laid
 over it where the temporal pass set a pixel aside.
 
-The memory of the light, as the reference keeps it:
+The memory of the light:
 
 1. The light keeps its memory in one place, each pixel's history (`temporalWgsl.ts`); the probes
-   keep none of theirs (the reference's temporal filter of the probes is off by default).
+   keep none of theirs.
 2. A pixel blends this image's read of the probes with its history at `1 / (1 + N)`, `N` the images
    its history holds and this one, `screenProbeMaxFramesAccumulated` at most (10); at `1 / (1 + 4N)`
    where it read no probe. The light, the rough specular and the back alike.
@@ -498,21 +498,25 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   where its lobe traces, draws its ray (direction, cone angle, inverse ray pdf at least 10⁻⁵,
   negative for first-person object pixel) into the ray texture beside pixel depth (negated where it
   casts none). Ray goes as far as longest ray whatever pixel roughness.
-- A ray the screen missed marches the global distance field, which melts what is thin. One of the
-  opaque layer whose pixel roughness is at most 0.1 (none past 0.15, drawn by the noise between), and whose march came within a voxel of a
-  surface after leaving its own, or met one, is then traced through the scene's triangles from
-  there where the project asks (`reflectionHardwareRayTracing`, off; the view's `REFLECTION_FIELD_TRIANGLES`), and by default
-  the one the meshes' fields stage answered, from its start, where the scene holds its acceleration structures without a read
-  (`rayTracingHeld`: the meshes cut at run time always, a compiled scene's file only once the page or the level read it; nothing
-  is fetched for it): its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
-  toward the sky, spares the walk of the scene. The share of such rays falls with the noise from 50 m to 150 m from the eye,
-  where a mirror is a few pixels. Every other ray stays the field's: on WebGPU a ray through the
-  triangles is a tree walked by a compute program. A pass lasts as long as its slowest ray, and a
-  ray grazing a street would walk the trees of every block along it: one that has tested 512 boxes
-  of them stops (`ST_SHORT_WALK`) and leaves the field's answer.
+- A ray the screen missed marches the global distance field, which melts what is thin.
+- A sharp ray goes whole to the scene's triangles where this image traces them (`REFLECTION_SCENE_TRIANGLES`: the scene holds its
+  acceleration structures without a read — `rayTracingHeld`, the meshes cut at run time always, a compiled scene's file only once
+  the page or the level read it, nothing fetched — and the meshes' fields are traced, or the project asks, `reflectionHardwareRayTracing`;
+  and their program is compiled): a ray of the opaque layer whose pixel roughness is at most 0.1 (none past 0.15), its pixel within
+  50 m of the eye (none past 150 m), drawn by the noise between (`reflectionShownSharp`, `reflectionTrianglesWhole`). The screen
+  marches none of it, the meshes' fields stage leaves it, the triangles answer it from its start, their walk whole; its light is
+  the lit image's where the image shows the point they met (on the screen, its depth there within the threshold, facing the eye,
+  shown by the last image), else the cards' (`reflectionLitHolds`, `reflectionHardwareHit`). The outline of what a mirror
+  shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its
+  samples, a ray passing behind an edge within the thickness taken for a hit, one clipping it between two samples sent past it —
+  no longer takes turns with the triangles along an edge, which toothed a moving block's reflection where the block seen
+  directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
+  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
+  projection, one depth read and the last image's test for its light, in place of the screen's march; the cards are read only
+  where the lit image does not show the point whole.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
-  for `reflectionFrontLayerDownsample` pixels a side over opaque block (1, as reference).
+  for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
   Without it a transparent surface reflects, along mirror direction, screen probes' radiance cache
   where it covers its point (`reflectionTranslucencyRadianceCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
@@ -532,20 +536,12 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
 A hit the screen cannot vouch for — the ray comes out in front of the nearest depth within four texels of the pyramid's first
-level past it (`reflectionHitCertain`, the reference's certainty steps, which its reflections leave out) — on a surface the fields
+level past it (`reflectionHitCertain`) — on a surface the fields
 hold, the scene traced, is handed on told at the point it met (`reflectionHitHanded`, as `reflectionSceneAnswers`'s): the
 thickness is taken along the eye's line, a millimetre across a face seen edge-on, and a mirror's ray skimming such a face's plane
 past its edge took the face's light, a horn of a block's colour off its reflected corner. The meshes' fields stage traces such a
 ray from twice the screen's thickness short of that point, so a plate thinner than it is met; where no stage vouches for what the
 screen met its light stands (`reflectionMetAnswers`); a surface no field holds stays the screen's. +4 nearest-depth loads a hit.
-Where the image's scene stage goes on through the triangles (`REFLECTION_SCENE_TRIANGLES`), a hit of a ray they show sharp
-(`reflectionShownSharp`, the rule the scene stage lists them by) that stands at a silhouette — the depth breaks across its tile, along
-a row, a column or a diagonal, by more than the thickness (`reflectionHitOnSilhouette`; a plane's device depth is affine on the screen,
-so an oblique face does not break): its surface's edge, or the edge of one covering it — is handed on as well: the screen draws an
-outline by its raster, a pixel off the shape from image to image as the jitter moves the samples, takes for a hit a ray that passes
-the edge behind it within the thickness, and sends past it one that clips it where a pixel's sample missed; screen and triangles
-taking turns along one edge toothed a moving block's reflected outline by two pixels and more, where the block seen directly had
-none. The outline is the triangles' whole. +8 depth loads a sharp hit the screen keeps.
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
 a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). Each texel a
@@ -689,12 +685,12 @@ true mirror whose hit's light carries no noise of the image — its one ray is i
 reach for one whose hit lighting draws soft shadows or paths past a bounce (`bilateralHitNoisy`: hit
 lighting on, shadow mode soft or bounces past one); taps twice the setting's over images + 1 while
 young, never fewer; a quiet pixel's neighbours weighed by the share's square (and by the share for
-luminance), fading out as its history fills; edge weight and tonemap of the law. The composition is the
-reference's spatial filter's, not the screen probes': the pixel's own sample weighs one, the taps a
+luminance), fading out as its history fills; edge weight and tonemap of the law. The composition is not the
+screen probes': the pixel's own sample weighs one, the taps a
 2 × 2-seeded disc. A settled pixel whose footprint is under a pixel keeps its own. The traced
 translucency's filter takes the same law over its own lobe's term (the radius times saturate(8 r)), a
 smooth front's path kept as it is. Rays, resolve, accumulation and filter read top-layer roughness pulled
-toward a mirror under `reflectionSmoothBias` (0.1, a declared deviation: the reference has none; 0 turns
+toward a mirror under `reflectionSmoothBias` (0.1; 0 turns
 it off) — the lobe the rays are drawn from (`reflectionCastRay`). A pixel whose lobe casts no ray
 (rougher than `reflectionMaxRoughnessToTrace`) reflects surroundings through its lobe and, where
 screen probes read it, their rough specular, which opaque resolve adds (`resolvedIndirect`), and
@@ -704,8 +700,7 @@ answers transparents and the part of a ray scene did not settle, sky light's whe
 
 A hit's history under jitter: a still hit is read in the last lit image at the pixel it was found
 at, carried there by the camera's motion alone, the change of sub-pixel jitter between the two
-images taken out (`stillPast`, `bounce/screen/vectorsWgsl.ts`; the reference's
-`GetHistoryScreenPosition` and `ReprojectHit`, whose `ClipToPrevClip` holds no jitter); a hit on a
+images taken out (`stillPast`, `bounce/screen/vectorsWgsl.ts`); a hit on a
 surface that moves by itself, at its own position (where it lies in its pixel, not the pixel's
 centre) less its vector, drawn without jitter. The screen probes take that position back to the
 world point it stood at with the last image's own jitter on, as the last view-projection drew it
@@ -735,13 +730,10 @@ trilinear filter over voxels of 10 cm for a block of 50 cm), a ray that came fro
 that rounding left the box unanswered, and a mirror under a floating block showed its far edge and corners cut by a few
 centimetres, the scene stage filling the gap with the wall behind. Seeded, a box mesh is met on its own box (its faces lie on its
 voxels' planes); a ray leaving a mesh's own surface begins within its box and starts at none. About ten operations a mesh a ray
-crosses, no read. A sharp ray the stage leaves unanswered though it went through the box of a mesh its cell lists is marked
-(`REFLECTION_MESH_NEAR`, the distance's second lowest bit) and settled on the scene's triangles from its start where they are held:
-a ray that began within centimetres of a face had no room to expand it, and the outline a mirror shows is the triangles' everywhere.
-A ray the screen met a surface with (`reflectionScreenMet`) that the box of no listed mesh holds — a landscape, a stand-in, what the
+crosses, no read. A ray the screen met a surface with (`reflectionScreenMet`) that the box of no listed mesh holds — a landscape, a stand-in, what the
 meshes' fields do not hold — goes on as the screen told it, so the scene stage meets that surface or keeps the screen's light; one
 whose met point a mesh's box holds skimmed past what that mesh's field holds, and the miss stands. A box test a listed mesh, for
-the rays the stage leaves unanswered.
+the met rays the stage leaves unanswered.
 
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where

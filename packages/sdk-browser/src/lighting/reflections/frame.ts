@@ -29,10 +29,7 @@ import { waterFrontOf } from '../../modules/water/engine.ts'
 import { layersOwnMotion } from '../../blend/layerMotionHeld.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
-import {
-  castsSceneRays,
-  type ReflectionSettings,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
 import { moverListRun } from '../movers/moverList.ts'
 import { reflectionViewAsked } from '../../modules/instruments/engine.ts'
@@ -80,7 +77,7 @@ export function reflectionSceneRays(
  * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `../../modules/reflections/trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
  * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
  * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where
- * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
+ * the scene stage does not march it (`marched` false).
  */
 export function fieldBandOf(
   field: GlobalDistanceFieldSettings | undefined,
@@ -150,17 +147,13 @@ function writeFrame(
   frame.cardDepthBias = mirrorRaysOf(rt.surfaceCache?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceCache ? litFieldReach(rt, rt.surfaceCache) / CM : 0
   frame.background = backgroundOf(rt)
-  // Whether the scene stage goes on through the scene's triangles this image (`reflectionSceneRays`): the screen then hands them the
-  // silhouettes of what the fields hold (`REFLECTION_SCENE_TRIANGLES`).
-  const triangles = !!reflectionSceneRays(rt, reflection.device, settings)
-  frame.sceneTriangles = triangles
-  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
-  // where every ray the march came near a surface with goes on through the scene's triangles (`castsSceneRays`). The sharp rays the meshes'
-  // fields stage answers going through them alone, a ray it leaves is still the field's march's.
-  const marched = settings.marchesField && !(castsSceneRays(settings) && triangles)
-  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
+  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every
+  // ray the stage is given, but those the triangles answer whole, which the meshes' fields stage never sees.
+  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
+  // Whether the triangles answer this image's sharp rays whole: told by the trace once their stage is known to run (`traceReflections`).
+  frame.sceneTriangles = false
   stageReflectionImage(reflection, frame)
   reflection.stagedFrame = run.frame
 }

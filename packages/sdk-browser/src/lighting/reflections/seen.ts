@@ -86,42 +86,19 @@ fn reflectionHitCertain(ray:ReflectionRay,t:f32)->bool{
 /** Whether the surface point \`P\` of top roughness \`rough\`, whose ray lies at grid texel \`g\`, is smooth and near enough the eye for the
  *  scene's triangles to show: under ${TRIANGLE_RAYS_SMOOTH} of roughness and ${TRIANGLE_RAYS_SHARP} m every ray, past ${TRIANGLE_RAYS_ROUGHEST} or ${TRIANGLE_RAYS_NONE} m none, the
  *  pixel's noise drawing between them so that no seam follows a roughness map or a distance: a mirror shows the shape of what it meets,
- *  a rough lobe its light, and a mirror further off covers a few pixels, which the field's answer fills as well. The rule the scene stage
- *  lists a ray for the triangles by (\`reflectionAskTriangles\`) and the screen hands its silhouettes on by (\`reflectionHitHanded\`). */
+ *  a rough lobe its light, and a mirror further off covers a few pixels, which the field's answer fills as well. Where this image's
+ *  triangles are traced (\`REFLECTION_SCENE_TRIANGLES\`), a ray it shows sharp goes to them whole and never marches the screen
+ *  (\`reflectionTrianglesWhole\`, \`modules/reflections/trace/trace.ts\`). */
 fn reflectionShownSharp(P:vec3f,rough:f32,g:vec2u)->bool{
  let far=(viewEyeDistance(P)-${TRIANGLE_RAYS_SHARP})/(${TRIANGLE_RAYS_NONE}-${TRIANGLE_RAYS_SHARP});
  let dull=(rough-${TRIANGLE_RAYS_SMOOTH})/(${TRIANGLE_RAYS_ROUGHEST}-${TRIANGLE_RAYS_SMOOTH});
  return max(far,dull)<reflectionEdgeNoise(g);
 }
-/** Whether the depth image breaks across the pixel \`cell\` of depth \`tile\` along \`axis\`: the two pixels on either side of it, against the
- *  line through it, by more than \`band\`. A plane's device depth is affine on the screen, whatever its slope, so a face seen however
- *  obliquely does not break; an edge does. */
-fn reflectionDepthBreaks(cell:vec2i,axis:vec2i,tile:f32,band:f32)->bool{
- return abs(hizFrontDepth(cell+axis)+hizFrontDepth(cell-axis)-2.0*tile)>band;
-}
-/** Whether the screen's hit \`marched\` stands at a silhouette on the depth image: across its tile, along a row, a column or a diagonal, the
- *  depth breaks by more than the march's thickness there (\`screenRelativeBack\`, the depth past which the march gives a ray up) — the
- *  edge of the surface it met, or of one that covers it there. The raster decides which side of that edge a ray meets — its pixels'
- *  samples, moved by the jitter from image to image —: a ray behind the edge by less than the thickness, passing the shape by, is taken
- *  for a hit, and one that clips the shape where its pixel's sample missed it goes on to what lies past it. The outline is not the
- *  screen's to draw. 8 depth loads. */
-fn reflectionHitOnSilhouette(marched:ScreenHit)->bool{
- let cell=vec2i(floor(marched.pixel));
- let tile=marched.plane.x;
- let band=tile-screenRelativeBack(tile,reflectionView.thickness,reflectionView.slab);
- return reflectionDepthBreaks(cell,vec2i(1,0),tile,band)||reflectionDepthBreaks(cell,vec2i(0,1),tile,band)||reflectionDepthBreaks(cell,vec2i(1,1),tile,band)||reflectionDepthBreaks(cell,vec2i(1,-1),tile,band);
-}
-/** Whether the screen hands its hit \`marched\` along the ray \`ray\`, on the surface of flags \`flags\`, to the next stages to meet, where the
- *  fields hold that surface and the scene is traced: one it cannot vouch for (\`reflectionHitCertain\`) — they meet that surface, or what lies
- *  past it, and where they vouch for nothing there the screen's light stands (\`reflectionMetAnswers\`) —; and, where this image's scene
- *  stage goes on through the triangles (\`REFLECTION_SCENE_TRIANGLES\`), one they show sharp (\`reflectionShownSharp\`, from the point \`P\` of
- *  roughness \`rough\` at the grid texel \`coord\`) whose hit stands at a silhouette (\`reflectionHitOnSilhouette\`): the triangles
- *  draw that outline exactly, the same at every image, where the screen's follows its raster by a pixel, and the two taking turns along
- *  one edge toothed it. One no field holds stays the screen's: nothing else could show it. */
-fn reflectionHitHanded(P:vec3f,rough:f32,ray:ReflectionRay,marched:ScreenHit,flags:u32,coord:vec2u)->bool{
- if(!reflectionDone(REFLECTION_SCENE_TRACES)||!hasDistanceFieldRepresentation(flags)){return false;}
- if(!reflectionHitCertain(ray,marched.t)){return true;}
- return reflectionDone(REFLECTION_SCENE_TRIANGLES)&&reflectionShownSharp(P,rough,coord)&&reflectionHitOnSilhouette(marched);
+/** Whether the screen hands its hit at \`t\` on the surface of flags \`flags\` to the next stages to meet (\`reflectionHitCertain\`): one it
+ *  cannot vouch for on a surface the fields hold, the scene traced — they meet that surface, or what lies past it, and where they vouch for
+ *  nothing there the screen's light stands (\`reflectionMetAnswers\`). One no field holds stays the screen's: nothing else could show it. */
+fn reflectionHitHanded(ray:ReflectionRay,t:f32,flags:u32)->bool{
+ return reflectionDone(REFLECTION_SCENE_TRACES)&&hasDistanceFieldRepresentation(flags)&&!reflectionHitCertain(ray,t);
 }
 struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
 /** The march of the screen along a ray (\`reflectionRaySpan\`), \`live\` false for a thread with no ray to march, which still takes part in it (\`screenMarchLanes.ts\`). */
@@ -136,8 +113,8 @@ fn reflectionSeen(P:vec3f,N:vec3f,lobe:ReflectionLobe,cone:f32,ray:ReflectionRay
  if(marched.t<0.0){return out;}
  let H=ray.o+ray.d*marched.t;
  // A hit the scene is asked for first: it is told where, to say whether its field and its cards hold what the screen met; so is one the
- // screen cannot vouch for, or whose outline is the triangles' (reflectionHitHanded).
- if(marched.plane.x>0.0&&(reflectionSceneAnswers(P,worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy,cone)||reflectionHitHanded(P,lobe.rough,ray,marched,surfaceFlagsAt(vec2i(H.xy)),coord))){
+ // screen cannot vouch for (reflectionHitHanded).
+ if(marched.plane.x>0.0&&(reflectionSceneAnswers(P,worldAt(H.xy,reflectionPlaneDepth(H.xy,marched.pixel,marched.plane)),H.xy,cone)||reflectionHitHanded(ray,marched.t,surfaceFlagsAt(vec2i(H.xy))))){
   reflectionScreenMet=true;
   out.left=reflectionRayDistance(ray,marched.t);
   return out;
@@ -196,7 +173,7 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)
  * THE SCREEN'S ANSWER to a ray (`reflectionSeen`, the far trace's `reflectionDistant`), from the view's depth and its last
  * lit image.
  *
- * `reflectionSeen`: the march (`screenMarch`, `visibility/hiz/gpu/screenMarch.ts`: by default the reference's walk, which gives a ray up behind a surface) of the ray along the lobe's
+ * `reflectionSeen`: the march (`screenMarch`, `visibility/hiz/gpu/screenMarch.ts`: by default the walk over the closest depth, which gives a ray up behind a surface) of the ray along the lobe's
  * centre from the surface to the longest ray, in `ReflectionView.scene.x` iterations, over surfaces as thick as
  * `ReflectionView.march.x` of their depth (`reflectionThickness`, in pixels of footprint: under a perspective the share of
  * the depth over the pixel's own, under an orthographic projection the constant `REFLECTION_THICKNESS`). It answers what the lit
@@ -207,18 +184,13 @@ fn reflectionDistant(P:vec3f,N:vec3f,lobe:ReflectionLobe,walked:f32,coord:vec2u)
  * shows there (`reflectionSceneAnswers`: its voxel no wider than the footprint of the ray's cone `cone` at the hit), so that a rough
  * reflection does not follow what the camera sees; a mirror's hit, which the field's voxels would draw as blocks, is the screen's: the
  * surface itself, flipped, in place, lit. So is a hit the screen cannot vouch for on a surface the fields hold (`reflectionHitHanded`,
- * `reflectionHitCertain`, the reference's certainty steps, which its own reflections leave out): the ray comes out in front of the
+ * `reflectionHitCertain`): the ray comes out in front of the
  * depth within four texels of the pyramid's first level past it. A mirror's ray skimming past the edge of a block's face seen edge-on
  * took that face's light — a horn of the block's colour standing off its reflected corner —; handed on, the meshes' fields meet the
  * block, or the surface past it; a thin plate the screen shows is met by them too, and where no stage vouches for what the screen met
- * its light stands, so no reflection of a thin thing is lost. +4 nearest-depth loads a screen hit, none a miss. Where this image's scene
- * stage goes on through the triangles (`REFLECTION_SCENE_TRIANGLES`), a sharp ray's hit on such a surface that stands at a silhouette on
- * the depth image (`reflectionHitOnSilhouette`: the depth breaks across its tile by more than the thickness — its surface's edge, or the
- * edge of one covering it) is handed on too: the screen draws an outline by its raster, a pixel off the shape from image to image as the
- * jitter moves the samples, takes for a hit a ray that passes the edge behind it by less than the thickness, and sends past it one that
- * clips it where a pixel's sample missed; the triangles draw it exactly. Taking turns along one edge, the two
- * toothed a moving block's reflected outline by two pixels and more where the block itself, seen directly, had none; now the
- * whole outline is the triangles'. +8 depth loads a sharp hit the screen vouches for, where the triangles answer.
+ * its light stands, so no reflection of a thin thing is lost. +4 nearest-depth loads a screen hit, none a miss. A ray the scene's
+ * triangles answer whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionShownSharp`) is never marched: its hit is the triangles', its light the
+ * lit image's where the image shows that point (`reflectionLitHolds`).
  * `reflectionSeenAnswer`: the hit at the screen point `H` on the plane `plane` of the depth cell `cell` — the hit on its
  * plane, the lit image's texel it lands in (`reflectionPast`, `past.ts`: where the point stood in the last image, a surface that moves by
  * itself by its own vector), read as one point of its level 0 (the denoiser averages the rays). It is a hit, or a miss that

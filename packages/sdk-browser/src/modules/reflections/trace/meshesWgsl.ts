@@ -19,11 +19,13 @@ import { REFLECTION_STAGE_VIEW_WGSL } from '../../../lighting/reflections/stageV
  *  pattern no distance has (a NaN). */
 export const REFLECTION_MESH_ANSWERED = '0xffffffffu'
 
-/** The mark an entry's distance takes in its second lowest bit where the meshes' fields stage left the ray unanswered though it went through
- *  the box of a mesh: the scene stage lists it for the scene's triangles from its start (`trace.ts`). The lowest is the screen's
- *  (`reflectionScreenMet`); both are marks, not the distance (`REFLECTION_ENTRY_MARKS`), which loses two units of its last place. */
-export const REFLECTION_MESH_NEAR = '2u'
-export const REFLECTION_ENTRY_MARKS = '3u'
+/** The word a ray's entry takes where the screen stage sends the ray whole to the scene's triangles (`reflectionTrianglesWhole`, `trace.ts`): this
+ *  stage leaves it, and the scene stage lists it for them from its start. Another pattern no distance has. */
+export const REFLECTION_TRIANGLES_WHOLE = '0xfffffffeu'
+
+/** The mark an entry's distance takes in its lowest bit where the screen met a surface at that distance (`reflectionScreenMet`): a mark, not the
+ *  distance, which loses a unit of its last place. */
+export const REFLECTION_SCREEN_MET = '1u'
 
 /** The threads of a workgroup of the meshes' fields stage. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
@@ -83,7 +85,8 @@ fn compactReflectionMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_
  if(at<pendingSeen.count){
   let entry=pendingSeen.entries[at];
   let depth=bitcast<f32>(textureLoad(surfaceRays,vec2i(vec2u(entry.x&0xffffu,entry.x>>16u)),REFLECTION_RAY_DEPTH).r);
-  wants=viewDepthCmOfDevice(msdf.depth,depth)<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
+  // A ray the triangles answer whole is none of this stage's.
+  wants=entry.y!=${REFLECTION_TRIANGLES_WHOLE}&&viewDepthCmOfDevice(msdf.depth,depth)<msdf.distances.x&&bitcast<f32>(entry.y)*100.0<=msdf.distances.y;
  }
  let slot=spCompactRank(wants,lane);
  workgroupBarrier();
@@ -187,20 +190,13 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
    return;
   }
  }
- // A ray left unanswered though it went through the box of a mesh the cell lists — the field rounds that mesh's edges and melts what is
- // thinner than its voxels — is marked for the scene's triangles (REFLECTION_MESH_NEAR), which settle it from its start where they are held.
- let near=reflectionMeshBoxMet(cell,start+R*(begin*100.0),start+R*(farthest*100.0),0.0);
- let mark=select(0u,${REFLECTION_MESH_NEAR},near);
  // A ray the screen met a surface with that the box of no mesh of the cell holds, grown by the screen's thickness there — a landscape, a
  // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's
  // light (\`reflectionMetAnswers\`). One that met a mesh's box and that mesh's field left skimmed past it: the miss stands.
  let at=(own.P+R*told)*100.0;
- if(met&&!reflectionMeshBoxMet(cell,at,at,back*100.0)){
-  pendingMesh.entries[slot]=vec2u(entry.x,entry.y|mark);
-  return;
- }
+ if(met&&!reflectionMeshBoxMet(cell,at,at,back*100.0)){return;}
  // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
- pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~${REFLECTION_ENTRY_MARKS},entry.y,left==told)|mark);
+ pendingMesh.entries[slot]=vec2u(entry.x,select(bitcast<u32>(left)&~${REFLECTION_SCREEN_MET},entry.y,left==told));
 }`
 
 /**

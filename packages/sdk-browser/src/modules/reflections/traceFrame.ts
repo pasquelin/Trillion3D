@@ -121,11 +121,13 @@ function hitLightingOf(
     rt.lights.store,
     rt.run.frame,
   )
-  // The scene stage made with the hit lighting's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
-  if (lit && hardware && !hitRun) {
-    reflection.frame.hitUnlit = true
-    reflection.writeView(reflection.frame, reflection.lit.held)
-  }
+  // The view, staged before the triangles' stage was asked, is told what it does this image: whether it runs, so that the sharp rays go to it
+  // whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionTrianglesWhole`) — never on an image it does not run, which would leave them unanswered —;
+  // and, made with the hit lighting's code while its kernels compile, that nothing is lit, so that it meets no translucent surface and marks no hit.
+  const frame = reflection.frame
+  frame.sceneTriangles = !!hardware
+  frame.hitUnlit = lit && !!hardware && !hitRun
+  if (frame.sceneTriangles) reflection.writeView(frame, reflection.lit.held)
   return { lit, hardware, hitRun }
 }
 

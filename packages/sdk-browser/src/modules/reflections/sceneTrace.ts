@@ -81,7 +81,6 @@ fn reflectionMetAnswer(answer:ptr<function,RadianceAnswer>,P:vec3f,N:vec3f,R:vec
   return false;
  }
  *answer=RadianceAnswer(reflectionClampRay(held.rgb),true,begin);
- reflectionNearAt=-1.0;
  return true;
 }
 fn reflectionMarchVouches(marched:GdfTraceResult,begin:f32,distanceOf:f32)->bool{
@@ -95,9 +94,7 @@ fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
 }`
 
 /** The scene stage: the march, the hit's answer and the fate the trace's census counts. */
-const STAGE_WGSL = `/** Where the march of this thread's ray first came near a surface or met one, metres from its point; below zero where it did neither. */
-var<private> reflectionNearAt:f32=-1.0;
-fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
+const STAGE_WGSL = `fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  let none=ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false);
  reflectionFate=REFLECTION_FATE_NO_FIELD;
  reflectionWork=0u;
@@ -123,8 +120,6 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
   let start=reflectionMarchStart(P,lobe.R,begin);
   let marched=reflectionMarch(P,lobe.R,start,reach,coord,cone);
   reflectionWork=marched.steps;
-  let nearest=select(marched.hitTime,marched.nearTime,marched.nearTime>=0.0&&(marched.hitTime<0.0||marched.nearTime<marched.hitTime));
-  reflectionNearAt=select(-1.0,bias+nearest/REFLECTION_CENTIMETRES,nearest>=0.0);
   // @cut march -> ReflectionSceneTrace(answer,open) keep: if(f32(marched.hitTime)+f32(marched.steps)+f32(marched.clipmap)+f32(start)+f32(bias)+f32(P.x)+f32(lobe.R.x)+f32(begin)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(marched.hitTime>=0.0){
    // The march met a surface: the cache gives its light; one it holds none of is lit all the same (reflectionUncarded).
