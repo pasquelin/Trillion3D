@@ -10,7 +10,12 @@ import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { skyTableStagesOf } from '../../../lighting/skyTable/skyTableStages.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  fullscreenDescriptor,
+  listSwapped,
+  preparedPipeline,
+} from '../../../lighting/deferred/fullscreen.ts'
 import { SUBSURFACE_FORMAT } from '../../../materials/surface/subsurface.ts'
 import { hizLevelZeroEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { skyLightDiffuseLayoutEntries } from '../skyLight/read.ts'
@@ -21,10 +26,8 @@ import {
   REFLECTION_VIEW_BINDING,
   REFLECTION_VIEW_BYTES,
 } from '../../../lighting/rays/view/viewLayout.ts'
-import {
-  sceneMaskKey,
-  type SceneMaskPrograms,
-} from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import type { SceneMaskPrograms } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { sceneMaskStageOf } from '../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
 import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { SKY_MODEL_BINDINGS as M } from './skyLightTracedModelWgsl.ts'
@@ -145,24 +148,18 @@ export const skyLightTracedKit = oncePerDevice((device: GPUDevice) => {
       computeBufferEntry(H.voxels, 'read-only-storage'),
     ],
   })
-  /** The stage of each set of graph masks the rays cut by, started once, for the trace without the strands' voxels and for the one with them: no frame waits for a candidate, the one the image binds is asked by `get`. */
-  const stageMaker = (hairVoxel: boolean) => {
-    const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
-    return (programs: SceneMaskPrograms) => {
-      let stage = stages.get(programs)
-      if (!stage) {
-        stage = startedComputeStage(
-          device,
-          hairVoxel ? [trace, view, scene, voxels] : [trace, view, scene],
-          skyTraceProgram(programs, hairVoxel),
-          SKY_TRACE_ENTRY,
-          `Trillion3D sky light trace ${hairVoxel ? 'hair voxels ' : ''}${sceneMaskKey(programs)}`,
-        )
-        stages.set(programs, stage)
-      }
-      return stage
-    }
-  }
+  /** The stage of each set of graph masks the rays cut by, started once, for the trace without the strands' voxels and for the one with them: one set swapped in as the hold asks (`isSwapped`) —
+   *  the session's first image waits for it; after it no frame is held, a page's read waits for it and its landing draws a view at rest again (`sceneMaskStageOf`). */
+  const stageMaker = (hairVoxel: boolean) =>
+    sceneMaskStageOf(
+      device,
+      () => (hairVoxel ? [trace, view, scene, voxels] : [trace, view, scene]),
+      (programs: SceneMaskPrograms) => skyTraceProgram(programs, hairVoxel),
+      SKY_TRACE_ENTRY,
+      `Trillion3D sky light trace${hairVoxel ? ' hair voxels' : ''}`,
+    )
+  /** The stages an image's rays go through beside the trace's: the directions', the composite's and the sky table's build (`skyTableStagesOf`), one list kept from image to image. */
+  const chain = [directions, additive, ...Object.values(skyTableStagesOf(device).stages)]
   return {
     rays,
     trace,
@@ -172,9 +169,9 @@ export const skyLightTracedKit = oncePerDevice((device: GPUDevice) => {
     voxels,
     directions,
     additive,
-    /** The stages an image's rays wait for beside the trace's: the directions', the composite's and
-     *  the sky table's build (`skyTableStagesOf`), one list kept from image to image (`stagesReady`). */
-    chain: [directions, additive, ...Object.values(skyTableStagesOf(device).stages)],
+    /** Whether every stage of the chain the rays go through beside the trace's is compiled, each missing one swapped in (`listSwapped`): the session's first image waits for it; after it no
+     *  frame is held, a page's read waits for it and its landing tells `gate`, so a view at rest is drawn again with it. */
+    chainSwapped: (gate: LandingGate) => listSwapped(device, chain, gate),
     stageOf: stageMaker(false),
     hairStageOf: stageMaker(true),
     sceneGroup: sceneTraceGroupBinder(device),

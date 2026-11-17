@@ -12,7 +12,6 @@ import { skyLightReadOf, skyLightStateOf } from '../../../frame/render/skyLightS
 import { groupFor } from '../../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../../gpu/core/computeStages.ts'
 import { preExposureOf } from '../../../post/exposure/pre.ts'
-import { stagesReady } from '../../../lighting/deferred/fullscreen.ts'
 import { skyTableSize } from '../../../lighting/skyTable/skyTableWgsl.ts'
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import { reflectionLightView } from '../../../lighting/rays/view/group.ts'
@@ -27,7 +26,7 @@ import {
   REFLECTION_SKY_LIGHT,
   REFLECTION_VIEW_BINDING,
 } from '../../../lighting/rays/view/viewLayout.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { SkyTable } from '../../../lighting/skyTable/skyTable.ts'
 import { encodeSkyTable } from '../../../lighting/skyTable/skyTableEncode.ts'
 import {
@@ -63,6 +62,7 @@ import {
   SKY_RAYS_SIDE,
   SKY_TRACE_BINDINGS as T,
   SKY_TRACE_GROUP,
+  SKY_TRACE_ENTRY,
   SKY_TRACE_HAIR as H,
   SKY_TRACE_SCENE,
 } from './skyLightTracedWgsl.ts'
@@ -114,21 +114,23 @@ function skyLightTracedPlan(rt: WebgpuPagesRuntime): SkyLightTracedPlan | undefi
   if (!lights || !toonTables) return undefined
   const kit = skyLightTracedKit(device)
   const hair = skyLightHairVoxels(rt, device, settings)
-  const pipeline = rays.sceneTrace.maskHold
-    .use(
-      'ray traced sky light',
-      hair ? 'hair voxels' : '',
-      hair ? kit.hairStageOf : kit.stageOf,
-      isReady,
-      isPending,
-    )
-    ?.kernel.get()
-  if (!pipeline || !stagesReady(kit.chain)) return undefined
+  // The trace's stage over the held set and the chain beside it, swapped in together whatever either answers (`isSwapped`,
+  // `chainSwapped`): the session's first image waits for them; after it the sky is lit by the harmonics while one compiles, no
+  // frame held, a page's read waiting for it and its landing drawing a view at rest again.
+  const stage = rays.sceneTrace.maskHold.use(
+    'ray traced sky light',
+    hair ? 'hair voxels' : '',
+    hair ? kit.hairStageOf : kit.stageOf,
+    isSwapped,
+    isPending,
+  )?.kernel
+  const chain = kit.chainSwapped(rt.run.gate)
+  if (!stage?.ready || !chain) return undefined
   const plan = held ?? ({} as SkyLightTracedPlan)
   if (!held) plans.set(key, plan)
   plan.frame = rt.run.frame
   plan.rays = rays
-  plan.pipeline = pipeline
+  plan.pipeline = stage.pipelineOf(SKY_TRACE_ENTRY)
   plan.hair = hair
   plan.hdrView = hdrView
   plan.lightView = lightView
