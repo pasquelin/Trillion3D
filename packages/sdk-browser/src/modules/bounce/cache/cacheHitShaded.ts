@@ -19,7 +19,7 @@ import { deviceRefusal, retryDue, type Refusal } from '../../../gpu/core/refusal
 import { lightProfileBindEntries } from '../../../lighting/lightProfile/profileBindings.ts'
 import type { LightProfileResources } from '../../../lighting/lightProfile/profileBindings.ts'
 import type { LightGridHolder } from '../../../lighting/rays/lightGrid/lightGridFrame.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
@@ -91,7 +91,7 @@ export function cacheLitKernelsOf(
     'probe cache hit shading',
     light,
     cacheLitMaker(device, light),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
 }
@@ -108,7 +108,7 @@ export const cacheTracedKernelOf = (
     'probe cache',
     light,
     tracedCacheMaker(device, light),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
 

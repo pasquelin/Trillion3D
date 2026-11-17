@@ -4,6 +4,8 @@ import {
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
+import { allSwapped } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
 import {
@@ -103,6 +105,7 @@ const kernelsOver = oncePerDeviceOverPrograms((device: GPUDevice, key: string, p
       entries: ['spLitFinish'],
     },
   })
+  const parts = [traced, passes]
   return {
     traced,
     get ready() {
@@ -111,6 +114,8 @@ const kernelsOver = oncePerDeviceOverPrograms((device: GPUDevice, key: string, p
     get pending() {
       return traced.pending || passes.pending
     },
+    /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
+    swapped: (gate: LandingGate) => allSwapped(parts, gate),
     // Read once `ready`.
     get compact() {
       return passes.compact.pipelineOf('spLitCompact')
