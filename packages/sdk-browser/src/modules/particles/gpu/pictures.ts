@@ -25,16 +25,11 @@ type Picture = {
 }
 
 /** Whether the program that draws the pictures' levels on `device` is compiled, swapped in where it
- *  is not under the image's frame gate `gate` (`filterPrograms`, `swapped`): started after the
- *  session's first image, no frame held, a page's read waiting for it and its landing drawing a view
- *  at rest again. An image without a gate (a test's) knows it ahead (`filterPrograms`, `ahead`) and
- *  reads whether it is compiled alone. */
-function levelsSwapped(device: GPUDevice, gate: LandingGate | undefined) {
-  const filters = filterPrograms(device)
-  if (gate) return filters.swapped(HALVE, gate)
-  filters.ahead(HALVE)
-  return filters.ready(HALVE)
-}
+ *  is not under the image's frame gate `gate` (`filterPrograms`, `swapped`): asked for the session's
+ *  first image, which waits for it; started after it, no frame held, a page's read waiting for it
+ *  and its landing drawing a view at rest again. */
+const levelsSwapped = (device: GPUDevice, gate: LandingGate) =>
+  filterPrograms(device).swapped(HALVE, gate)
 
 /**
  * The pools' pictures on `device`: `of` brings a pool's hold to the picture its flipbook names now
@@ -68,7 +63,7 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
     picture: Picture,
     image: HostImage,
     encoder: GPUCommandEncoder,
-    gate: LandingGate | undefined,
+    gate: LandingGate,
   ) => {
     if (picture.view) return picture.view
     if (!levelsSwapped(device, gate)) return undefined
@@ -84,7 +79,7 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
       pool: ParticlePool,
       kept: PictureHold,
       encoder: GPUCommandEncoder,
-      gate: LandingGate | undefined,
+      gate: LandingGate,
     ) {
       const image = pool.spawn.flipbook?.image
       if (image !== kept.pictureOf) {

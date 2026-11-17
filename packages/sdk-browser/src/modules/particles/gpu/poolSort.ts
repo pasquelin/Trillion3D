@@ -188,19 +188,19 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
     listed = sortList()
   const eye = new Float64Array(3),
     forward = new Float64Array(3)
-  let seeing = false
-  /** The image's frame gate (`SeenView.gate`), which a key's program swapped in tells as it lands. */
+  /** The image's frame gate (`SeenView.gate`), which a key's program swapped in tells as it lands,
+   *  while the image has a camera to sort along; none, it sorts nothing. */
   let gate: LandingGate | undefined
   return {
     /** Starts the image's list, the last image's pools and states let go, its view the eye
      *  `seen.eye` and the camera's `seen.world`. */
-    begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number>; gate?: LandingGate }) {
+    begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number>; gate: LandingGate }) {
       ;(listed.pools as unknown[]).fill(undefined, 0, listed.count)
       ;(listed.states as unknown[]).fill(undefined, 0, listed.count)
       listed.count = 0
-      seeing = !!seen?.world
-      gate = seen?.gate
+      gate = undefined
       if (!seen?.world) return
+      gate = seen.gate
       eye.set(seen.eye)
       cameraForward(forward, seen.world)
     },
@@ -208,7 +208,7 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
     take(pool: ParticlePool, kept: PoolState) {
       // A ribbon's order is its particles' birth, whatever its sort says.
       const key = pool.spawn.ribbon ? 'birth' : pool.spawn.sort
-      if (!seeing || pool.refused || !(pool.liveFor > 0)) return
+      if (!gate || pool.refused || !(pool.liveFor > 0)) return
       if (key !== 'viewDepth' && key !== 'viewDistance' && key !== 'birth') return
       const kit = kitOf(device, kits, key)
       // Swapped in: the pool waits meanwhile, the program's landing draws the image again with it, a page's read waits for it.

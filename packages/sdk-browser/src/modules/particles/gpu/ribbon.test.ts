@@ -24,6 +24,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const HOST = [
@@ -128,7 +129,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
     step = createWebgpuParticles(gpu.device, (e) => assert.fail(`${e}`))
   const pool = new ParticleEmitter({ capacity: 8, lifetime: 2, ribbon: {} }).pool
   pool.birth(4)
-  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY }
+  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY, gate: NO_GATE }
   const frame = () => {
     const encoder = gpu.device.createCommandEncoder()
     pool.advance(0.01)
@@ -141,6 +142,7 @@ test('on the device a ribbon is ordered after the steps, by birth, and drawn fro
       viewProj: IDENTITY,
       world: IDENTITY,
       eye: [0, 0, 0],
+      gate: NO_GATE,
     })
     return { dispatches, draws }
   }

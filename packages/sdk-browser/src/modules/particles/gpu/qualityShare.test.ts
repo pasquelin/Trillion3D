@@ -19,6 +19,7 @@ import { STEP } from './stepLayout.ts'
 import { shareInto } from './qualityShare.ts'
 import { ringOf } from './poolStep.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { WorldClock } from '../../../session/world/frames/worldClock.ts'
 
 /** A share of each level but `max`'s. */
@@ -32,7 +33,11 @@ async function birthsOver(spec: Partial<ParticleEmitterSpec>, effects: QualityLe
     step = createWebgpuParticles(gpu.device, (error) => told.push(String(error)))
   const { pool } = new ParticleEmitter({ capacity: 1000, rate: 100, lifetime: 9, ...spec })
   pool.effects = effects
-  const view = { viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], eye: [0, 0, 0] }
+  const view = {
+    viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    eye: [0, 0, 0],
+    gate: NO_GATE,
+  }
   let total = 0
   // Twenty images of a twentieth of a second: an image steps a fifteenth at the most.
   for (let i = 0; i < 24; i++, await tick()) {

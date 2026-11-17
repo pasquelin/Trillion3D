@@ -9,6 +9,7 @@ import type { DisplayFilter } from '../../../blend/display/displayFilter.ts'
 import { BAKE_LAYOUT } from '../../../lighting/toneBakeWgsl.ts'
 import type { SeenView } from './stepPlan.ts'
 import type { ParticleView } from './webgpuParticleDraw.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { busy, world, type World } from '../batched/batchedWorld.fixture.ts'
 
 /** The image's view: a camera turned about the vertical and moved off the origin, a projection
@@ -20,6 +21,7 @@ export const SEEN: SeenView = {
   world: [0.8, 0, -0.6, 0, 0, 1, 0, 0, 0.6, 0, 0.8, 0, 0.75, 1.5, 4.25, 1],
   depth: {} as GPUTextureView,
   drawn: [8, 8],
+  gate: NO_GATE,
 }
 
 /** Whether `a` and `b`, a word read back and the number it was written from, are within a
@@ -74,6 +76,7 @@ export const drawView = (
   viewProj: SEEN.viewProj,
   world: SEEN.world!,
   eye: SEEN.eye,
+  gate: NO_GATE,
   ...more,
 })
 

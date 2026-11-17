@@ -21,10 +21,11 @@ import { createWebgpuParticles } from '../gpu/webgpuParticles.ts'
 import { ARENA_HEAD_BYTES, WINDOW_BYTES } from '../gpu/stateWgsl.ts'
 import { PARTICLE_BYTES } from '../gpu/arena.ts'
 import { STEP } from '../gpu/stepLayout.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** The view every image of the world sees: the identity, from the origin. */
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-const SEEN = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY }
+const SEEN = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY, gate: NO_GATE }
 
 /** Emitters of several sets of modules — a drag and a wind, a curl noise, a speed curve, a mesh
  *  shape —, rates, bursts and a warm-up of many steps; their slots fit one arena's first room. */
@@ -83,7 +84,7 @@ export function world(
     particles.run(order, encoder, SEEN)
     const draws = particles.draw(order, {
       ...{ encoder, target, depth: target, size: [8, 8] },
-      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 0] },
+      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 0], gate: NO_GATE },
     })
     gpu.device.queue.submit([encoder.finish()])
     return draws

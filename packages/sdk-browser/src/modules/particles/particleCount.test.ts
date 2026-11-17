@@ -13,6 +13,7 @@ import { lastEntries } from './batched/batchedWorld.fixture.ts'
 import { NO_TALLY } from './gpu/stateWgsl.ts'
 import { particleSetOf } from './particleSet.fixture.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** Two pools stepping on the fake device, the first counted, their pipelines landed. */
 async function counting() {
@@ -156,6 +157,7 @@ test('WebGPU: an effect made past its culling distance is culled before its firs
     viewProj: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
     eye: [0, 0, 50],
     time: 0,
+    gate: NO_GATE,
   }
   for (let i = 0; i < 3; i++, await tick())
     particles.run([near], gpu.device.createCommandEncoder(), seen)

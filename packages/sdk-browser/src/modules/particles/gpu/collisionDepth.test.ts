@@ -12,6 +12,7 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { SIGHT, STEP } from './stepLayout.ts'
 import { poolClip } from '../drawWords.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 const viewProj = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
@@ -54,15 +55,15 @@ test('WebGPU: a colliding pool’s pipelines read the scene’s depth from a sec
 test('WebGPU: a colliding pool waits for an image with a depth, its time kept', async () => {
   const { pools, frame } = await colliding()
   assert.equal(frame().dispatches, 4, 'the free pool alone: no image, no depth')
-  assert.equal(frame({ viewProj, eye: [0, 0, 0], time: 0 }).dispatches, 4, 'an image without depth')
+  assert.equal(frame({ viewProj, eye: [0, 0, 0], time: 0, gate: NO_GATE }).dispatches, 4, 'an image without depth')
   assert.ok(near(pools[0].pending, 6 / 60), 'its time waits')
   const depth = {} as GPUTextureView
   assert.equal(
-    frame({ viewProj, eye: [0, 0, 0], time: 0, depth }).dispatches,
+    frame({ viewProj, eye: [0, 0, 0], time: 0, depth, gate: NO_GATE }).dispatches,
     4,
     'a depth without the size the image is drawn in',
   )
-  const { dispatches, groups } = frame({ viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4] })
+  const { dispatches, groups } = frame({ viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4], gate: NO_GATE })
   assert.equal(pools[0].pending, 0, 'taken at the first image with a depth, as a stalled frame’s')
   assert.equal(dispatches, 6, 'both pools step: one plan, a window and births each set, one bound')
   assert.equal(groups.length, 2, 'the colliding set alone binds a second group: window and births')
@@ -72,7 +73,7 @@ test('WebGPU: a colliding pool waits for an image with a depth, its time kept', 
 test('WebGPU: the depth’s group is made once a view; its steps carry the clip from the pool’s frame', async () => {
   const { gpu, pools, frame } = await colliding()
   const depth = {} as GPUTextureView,
-    seen = { viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4] }
+    seen = { viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4], gate: NO_GATE }
   const made = () => gpu.bindGroups.filter(({ entries }) => [...entries][0]?.resource === depth)
   const [first] = frame(seen).groups
   const [again] = frame(seen).groups
