@@ -78,21 +78,6 @@ export const stageOver = (
     label,
   )
 
-/** The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled
- *  `label`, asked now, off the frame; `failed` hears a failure to compile. */
-export function askedComputeStage(
-  device: GPUDevice,
-  layouts: readonly GPUBindGroupLayout[],
-  code: string,
-  entry: string,
-  label: string,
-  failed: (error: unknown) => void,
-) {
-  const stage = stageOver(device, layouts, code, entry, label).ask()
-  stage.prepare().catch(failed)
-  return stage
-}
-
 /**
  * The stage `entry` of `code` on the bind-group layouts `layouts`, group by group, labelled `label`,
  * started now off the thread and held by no frame (`started`), `failed` hearing a refusal to compile
@@ -126,20 +111,6 @@ export function startedComputeProgram(
 ) {
   const layout = device.createBindGroupLayout({ entries })
   return { layout, pipeline: startedComputeStage(device, [layout], code, entry, label, failed) }
-}
-
-/** The stage `entry` of `code` on one bind-group layout made from `entries`, asked as
- *  `askedComputeStage` asks it; the layout comes with it, for the groups the stage runs over. */
-export function askedComputeProgram(
-  device: GPUDevice,
-  failed: (error: unknown) => void,
-  label: string,
-  entries: GPUBindGroupLayoutEntry[],
-  code: string,
-  entry: string,
-) {
-  const layout = device.createBindGroupLayout({ entries })
-  return { layout, pipeline: askedComputeStage(device, [layout], code, entry, label, failed) }
 }
 
 /** Runs `stage` on `group`, over `x` × `y` workgroups, in the compute pass `pass`: the dispatches of
