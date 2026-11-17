@@ -158,6 +158,8 @@ export const REFLECTION_RESOLVE_WGSL = wgslBlock(
     REFLECTION_MOVERS_WGSL,
     ndcToPixel,
     surfaceReflects,
+    // A pixel's own ray, which reads the fresh grid and the ray of a texel this block declares.
+    RESOLVE_OWN_RAY_WGSL,
   ],
   `/** The world point a traced texel \`g\`'s ray left, from its pixel \`source\` of depth \`depth\`, its direction and its pdf. */
 struct ReflectionRayData{Q:vec3f,d:vec3f,pdf:f32,}
@@ -180,7 +182,6 @@ fn resolveCentreWeight(centred:bool,centreTexel:vec2i,N:vec3f,V:vec3f,frame:Refl
  let ray=reflectionRayAt(centreTexel);
  return max(reflectionRayWeight(N,V,frame,widths,ray.xyz,reflectionPdfOfCone(ray.w)),1e-3);
 }
-${RESOLVE_OWN_RAY_WGSL}
 fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let flags=surfaceFlagsAt(coord);
  if(!surfaceReflects(flags)){return vec4u(0u);}

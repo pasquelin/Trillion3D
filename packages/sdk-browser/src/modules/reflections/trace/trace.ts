@@ -513,7 +513,7 @@ export const reflectionTraceShader = (
     [
       traceDeclarations(statistics),
       ...(hardware
-        ? [traceSceneHitWgsl(lit !== 'none'), REFLECTION_OWN_RAYS_WGSL]
+        ? [traceSceneHitWgsl(lit !== 'none')]
         : [TILE_LISTED_WGSL, generateRaysWgsl(), traceScreenWgsl(statistics, lanes)]),
       traceSceneWgsl(statistics, hardware),
     ].join('\n'),
@@ -555,6 +555,8 @@ export const reflectionTraceShader = (
       REFLECTION_EMPTY_TILES_WGSL,
       ...(statistics ? [reflectionCensusWgsl(B.census)] : []),
       ...traceListsWgsl(),
+      // The own rays' kernels, in the program through the scene's triangles alone (`ownRaysWgsl.ts`).
+      ...(hardware ? [REFLECTION_OWN_RAYS_WGSL] : []),
     ],
   )
 
