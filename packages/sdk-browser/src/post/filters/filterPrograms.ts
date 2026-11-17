@@ -4,6 +4,11 @@ import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import {
   computeSamplerEntry,
   computeTextureEntry,
   computeUniformEntry,
@@ -46,7 +51,8 @@ function filterLayouts(device: GPUDevice) {
  * sampler, clamping to the edge, and the engine's zero image they share (`zeroImage`) — the image
  * an unused slot reads.
  * Both the bloom (`../../modules/effects/webgpuBloom.ts`) and the local exposure (`../finish/local.ts`)
- * filter through them, asking, preparing and waiting for their pipelines by `FilterPairs`.
+ * filter through them, asking, preparing and waiting for their pipelines by `FilterPairs`; the local
+ * exposure and the particles' pictures swap theirs in (`ahead`, `swapped`).
  */
 export const filterPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = filterLayouts(device)
@@ -82,6 +88,23 @@ export const filterPrograms = oncePerDevice((device: GPUDevice) => {
     /** Asks the pipelines `pairs` name off the thread, the frames held until they landed. */
     ask(pairs: FilterPairs) {
       for (const [entry, format] of pairs) tables[entry].of(format).ask()
+    },
+    /** The pipelines `pairs` name, known ahead of the image that draws through them: each asked
+     *  while `device`'s session has not shown its first image, which waits for it, started after
+     *  it, no frame held (`askedWhileLoading`). */
+    ahead(pairs: FilterPairs) {
+      for (const [entry, format] of pairs) askedWhileLoading(device, tables[entry].of(format))
+    },
+    /** Whether the pipelines `pairs` name are compiled, each missing one swapped in
+     *  (`programSwapped`): asked for the session's first image, which waits for it; started after
+     *  it, no frame held — the image drawn without what reads it —, a page's read waiting for it and
+     *  its landing telling `gate`, so a view at rest is drawn again with it. Every one followed,
+     *  whatever the others answer; compiled ones are only read. */
+    swapped(pairs: FilterPairs, gate: LandingGate) {
+      let ready = true
+      for (const [entry, format] of pairs)
+        ready = programSwapped(device, tables[entry].of(format), gate) && ready
+      return ready
     },
     /** Whether the pipelines `pairs` name are compiled. */
     ready(pairs: FilterPairs) {

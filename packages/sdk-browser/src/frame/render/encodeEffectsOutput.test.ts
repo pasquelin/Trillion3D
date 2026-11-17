@@ -8,7 +8,14 @@ import { encodeEffects, encodeOverlayEffects } from './encodeEffects.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { computePasses, drawing, encoder, framed, input, passes } from './encodeEffects.fixture.ts'
-import { askLocalPrograms, localProgramsReady } from '../../post/finish/local.ts'
+import { askLocalPrograms } from '../../post/finish/local.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { finishAnimated, finishedGroup, finishMoving } from '../../post/finish/frame.ts'
 import { FINISH } from '../../post/finish/finishLayout.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
@@ -75,7 +82,8 @@ test('the local exposure draws its layers before the chain, and the bloom sets u
   const { device } = fakeDevice()
   const rt = drawing(new EffectChain().add(effect.bloom()))
   askLocalPrograms(device)
-  while (!localProgramsReady(device)) await new Promise((resolve) => setTimeout(resolve))
+  // Asked before the session's first image: the first image waits for them.
+  await pipelinesSettled(device, true)
   encodeEffects(rt, device, encoder, input, framed(rt, device), rt.gpu.displaySize)
   await rt.gpu.effects!.settled()
   passes.length = computePasses.length = 0
@@ -92,6 +100,26 @@ test('the local exposure draws its layers before the chain, and the bloom sets u
   const groups = commandArgs(setup.commands, 'setBindGroup')
   assert.equal(groups[1][1], post?.layers, 'the finishing’s group, with the layers, at 1')
   assert.notEqual(post?.layers, post?.bare)
+})
+
+test("the local exposure's programs compiling after the session's first image hold no frame: the image finished without it, a page's read waiting for them, their landing drawing the view again", async () => {
+  const { device } = fakeDevice()
+  const rt = drawing(new EffectChain().add(effect.bloom()))
+  const told: number[] = []
+  Object.assign(rt.run.gate, { resourcesChanged: (cause: number) => void told.push(cause) })
+  noteFirstImage(device)
+  askLocalPrograms(device)
+  assert.equal(pipelinesCompiling(device), false, "the entry's ask holds no frame")
+  assert.equal(framed(rt, device)?.local, false, 'compiling: finished without it, as with it off')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for them')
+  const read = swapsSettled(device)
+  assert.ok(read, "a page's read waits for them")
+  await read
+  assert.ok(told.length > 0, 'their landing draws the view again')
+  assert.ok(told.every((cause) => cause === CAUSE.programLanded))
+  const landings = told.length
+  assert.equal(framed(rt, device)?.local, true, 'drawn with it')
+  assert.equal(told.length, landings, 'compiled programs are only read')
 })
 
 test('the finishing’s group is made for an image that shows a film effect, with the grain’s texture only where the grain is drawn', () => {

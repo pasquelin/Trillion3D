@@ -32,7 +32,7 @@ import { createFinish, GREY_BYTE, SCALES_BYTE, type Finish, type PostFrame } fro
 import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import { grainOn } from './filmParams.ts'
 import type { FinishInput } from './finishParams.ts'
-import { askLocalPrograms, localProgramsReady } from './local.ts'
+import { askLocalPrograms, localProgramsSwapped } from './local.ts'
 import { filmSettings } from './settings.ts'
 import { askToneTable, toneMoving } from './toneFrame.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
@@ -67,9 +67,10 @@ export function composesFinish(rt: WebgpuPagesRuntime) {
   return !!rt.gpu.deferred?.composesFinish(rt.diag.diagnosticFailure)
 }
 
-/** Asks the programs an image needs of `device` off the frame: the tone table's baking once a lit
- *  image reads it, the local exposure's once its settings ask for it, the frame held until they
- *  landed (`../../frame/loop/framePipelines.ts`); and the compositions that finish the lit image,
+/** Asks the programs an image needs of `device` off the frame: the tone table's baking once the
+ *  lighting is made (`askToneTable`), the local exposure's once its settings ask for it, known
+ *  ahead — the session's first image waits for them, after it they are swapped in, no frame held
+ *  (`askedWhileLoading`, `../../frame/loop/framePipelines.ts`) —; and the compositions that finish the lit image,
  *  once its program is composed: at prepare (`held`) the first image waits for them, drawn whole,
  *  never without its dither or vignette and then again; at a frame's entry — a lit program composed
  *  since — started, the image drawn without the finishing until they land (`finishedGroup`). */
@@ -193,8 +194,11 @@ export function beginFinishScene(
   const meter = basic ? (gpu.exposure ??= createExposureMeter(device, true)) : undefined
   finish.scene.begin(encoder, image, size[0], size[1], half, wide, meter?.logLuma)
   // The local exposure's grid and blurred luminance are drawn here, before the exposure is metered: they read the chain, never the exposure.
+  // Its programs swapped in: until they land the image is finished without it, as with it off, no frame held.
   finish.localDrawn =
-    wanted(rt) && localExposureOn(settings, localCurvesSet(rt)) && localProgramsReady(device)
+    wanted(rt) &&
+    localExposureOn(settings, localCurvesSet(rt)) &&
+    localProgramsSwapped(device, rt.run.gate)
   if (finish.localDrawn)
     finish.local.encode(
       encoder,
