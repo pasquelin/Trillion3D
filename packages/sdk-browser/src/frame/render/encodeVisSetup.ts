@@ -30,6 +30,7 @@ import {
   VISIBILITY_SECONDARY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { frameRecord } from '../frameRecord.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 
 const emptyDepth: GPURenderPassDepthStencilAttachment = frameRecord({
   view: undefined as never,
@@ -86,10 +87,11 @@ function graphInput(input: GpuRasterInput, vis: WebgpuPagesRuntime['vis'], devic
 
 /**
  * Creates the visibility raster — its buffer and the software raster —, made again when the targets
- * grow past it or a graph joined the session (`../prepare/lateGraphs.ts`); its lists follow the
- * room of the cut's list of visible clusters (`./visibleTables.ts`). A frame's entry makes it, its
- * pipelines compiled off the thread while the frame is held (`../loop/framePipelines.ts`); the
- * image's encode finds it.
+ * grow past it or a set of graph outputs was swapped in (`../prepare/lateGraphs.ts`, which compiled
+ * its pipelines aside first: a set swapped in holds no frame); its lists follow the room of the
+ * cut's list of visible clusters (`./visibleTables.ts`). A frame's entry makes it, its pipelines
+ * compiled off the thread while the frame is held (`../loop/framePipelines.ts`); the image's encode
+ * finds it. The raster it replaces is retired with the image that may still bind it (`retire`).
  */
 export function ensureGpuRaster(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
@@ -102,7 +104,8 @@ export function ensureGpuRaster(rt: WebgpuPagesRuntime, device: GPUDevice) {
     raster.height !== height ||
     raster.rasters !== vis.rasters
   ) {
-    raster?.dispose()
+    const replaced = raster
+    if (replaced) retire(device, { destroy: () => replaced.dispose() })
     raster = vis.gpuRaster = createGpuRaster(
       device,
       width,
