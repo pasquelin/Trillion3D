@@ -97,11 +97,8 @@ fn kept(p: Pixel) -> Pixel {
 // pixel's centre, past the near plane, each surface's properties filtered over the pixel's
 // footprint there: the first surface the ray meets, a face met from behind showing its other side;
 // where a translucent one is seen through (`seen_through`), the layers it meets composed front to
-// back until an opaque one (`shade.wgsl`'s `Seen`, `../seen.rs`) — each channel but the normal
-// summed at the share each layer covers of what the layers before it left (`Shade::covers`), the
-// last layer standing for what lies behind where nothing opaque does, the normal the first's —, as
-// the view's buffers keep it (`kept`); zero where the ray meets nothing, as the view's image is
-// cleared.
+// back until an opaque one (`shade.wgsl`'s `Seen`), the normal the first's, as the view's buffers
+// keep it (`kept`); zero where the ray meets nothing, as the view's image is cleared.
 fn view_pixel(v: View, px: i32, py: i32) -> Pixel {
     let side = image_side();
     let u = (f32(px) + 0.5) / side * 2.0 - 1.0;

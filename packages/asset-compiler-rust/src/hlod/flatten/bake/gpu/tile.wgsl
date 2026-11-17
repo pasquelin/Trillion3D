@@ -113,10 +113,8 @@ fn coverage_byte(s: u32, alpha: f32, composed: bool) -> u32 {
 // `front`, a translucent texel's own layer at `origin` on its surface, laid over what lies behind
 // it along `ray`, the texel's sides on its surface `across_a` and `across_b`: each surface the ray
 // stops at past the one before by the layer gap, read over the footprint carried along the ray onto
-// it, composed front to back as a capture's view composes a pixel (`shade.wgsl`'s `Seen`) — each
-// channel but the normal summed at the share each layer covers of what the layers before it left —
-// until an opaque surface or `LAYERS` layers, the last layer met standing for what lies behind
-// where nothing opaque does (`../seen.rs`).
+// it, composed front to back as a capture's view composes a pixel (`shade.wgsl`'s `Seen`) until an
+// opaque surface or `LAYERS` layers.
 fn seen_behind(front: Shade, origin: vec3f, ray: vec3f) -> Seen {
     var seen = laid_behind(nothing_seen(), front);
     var last = front;

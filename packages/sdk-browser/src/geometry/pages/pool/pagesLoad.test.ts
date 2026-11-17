@@ -1,9 +1,11 @@
 // A load's life in the GPU page cache: aborted by its caller or by dispose, failed by its read,
-// or answered by a page already resident — the source is asked only for what a load needs.
+// refused for a page naming a streaming page its list lacks, or answered by a page already
+// resident — the source is asked only for what a load needs.
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGpuPageCache } from './pages.ts'
+import { diskPage, dispatched, nextTask } from '../install/installer.fixture.ts'
 
 const LIMITS = { maxBufferSize: 1024 }
 test('dispose aborts an in-flight load and does not write after destroy', async () => {
@@ -85,5 +87,25 @@ test('a load of a resident page reads nothing; one that left by its turn reads i
   ])
   assert.equal(again.key, 'a')
   assert.deepEqual(reads, ['a', 'b', 'a'])
+  await cache.dispose()
+})
+test('a geometry page naming a streaming page past the list it is loaded with is refused by name, before it takes a place', async () => {
+  // Its passes run by no double: the page names the first streaming page of its list.
+  const gpu = fakeDevice({ kernel: () => () => {} })
+  const read = async (key: string) => (key === 'named' ? diskPage(256, 1) : new Uint8Array(4))
+  const cache = createGpuPageCache(gpu.device, { read }, { pageBytes: 1024, slots: 2 })
+  await cache.prepare()
+  await assert.rejects(cache.load('named'), /PAGE_DEPENDENCY_UNLISTED: named names 1 of 0/)
+  assert.equal(cache.get('named'), undefined)
+  // Refused before it took a slot: both are free for the next two.
+  await cache.load('parent')
+  await cache.load('other')
+  // Its list given, it is installed after the streaming page it names, in the slot of another:
+  // the streaming pages its load read it names reach its install, whose second pass copies the
+  // vertices it names there.
+  await cache.load('named', undefined, false, undefined, 'other', ['parent'])
+  assert.ok(cache.get('named'))
+  await nextTask()
+  assert.deepEqual(dispatched(gpu, 'link'), [1], 'linked as a page that names vertices')
   await cache.dispose()
 })

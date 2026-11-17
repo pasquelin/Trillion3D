@@ -48,8 +48,10 @@ export type WorldRootsDagTable = {
    *  share one (`geometryPageAddress`). */
   url: string
   chain: Pick<WorldRoots['chain'], 'parent' | 'level' | 'actorLevel' | 'actor'>
-  /** Each bundle's offset in the binary: where its pages lie (`geometryPageAddress`). */
-  bundles: readonly Pick<WorldRootsBundle, 'offset'>[]
+  /** Each bundle's offset in the binary — where its pages lie (`geometryPageAddress`) — and the
+   *  bundles it is installed after, in the order the cook lists them: its pages name the vertices
+   *  of another bundle by its place there (`WorldRootsBundle.dependencies`). */
+  bundles: readonly Pick<WorldRootsBundle, 'offset' | 'dependencies'>[]
   /** Each HLOD cell's root pages (`WorldRoots.hlod`): what it holds while its actor is loaded. */
   hlod: WorldRoots['hlod']
   /** How many rows each HLOD cell's actor places (`WorldRoots.rows`): what its readiness counts
@@ -62,7 +64,8 @@ export type WorldRootsDagTable = {
 type WorldPages = ReturnType<typeof worldRootPages>['pages']
 
 /** The world DAG as the one cut reads it: a `DagRoot` over its pages, each rank's HLOD cell,
- *  the roots each bundle holds for its cell, and each rank's bundle. */
+ *  the roots each bundle holds for its cell, each rank's bundle, and what each bundle is installed
+ *  after. */
 export type WorldDagRoot = Omit<DagRoot, 'pages' | 'culling' | 'hlod'> & {
   pages: WorldPages
   /** Its hierarchy with the bounds and links made once (`worldRootDag`). */
@@ -71,6 +74,8 @@ export type WorldDagRoot = Omit<DagRoot, 'pages' | 'culling' | 'hlod'> & {
   held: ReadonlyMap<number, readonly number[]>
   /** Each rank's bundle, -1 for a rank without a page (`worldRootPages.ts`). */
   bundleOf: Int32Array
+  /** The table's bundles: what each is installed after (`worldRecords.ts`). */
+  bundles: WorldRootsDagTable['bundles']
 }
 
 /**
@@ -122,6 +127,7 @@ export function worldRootDag(
     },
     held,
     bundleOf,
+    bundles: table.bundles,
   }
 }
 
