@@ -121,8 +121,7 @@ function frameOf(rt: WebgpuPagesRuntime): HeldFrame {
 export const forgetVolumeFrame = (rt: WebgpuPagesRuntime) => frames.delete(rt)
 
 /** The record of `rt` the frame writes what it gives the volumes into, made at its first image. */
-export const volumeFrameInputsOf = (rt: WebgpuPagesRuntime): VolumeFrameInputs =>
-  frameOf(rt).inputs
+export const volumeFrameInputsOf = (rt: WebgpuPagesRuntime): VolumeFrameInputs => frameOf(rt).inputs
 
 /** The device's programs, made at their first image. */
 function programsOf(rt: WebgpuPagesRuntime, device: GPUDevice) {

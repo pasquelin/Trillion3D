@@ -13,10 +13,7 @@ import {
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imageTimeMs } from '../../materials/graph/clocks.ts'
-import {
-  occlusionDistances,
-  sizeForTraces,
-} from '../../../../sdk-core/src/lighting/worldField.ts'
+import { occlusionDistances, sizeForTraces } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'

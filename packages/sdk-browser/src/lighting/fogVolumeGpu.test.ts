@@ -34,11 +34,8 @@ function volumeInput(
 ): FogVolumeInputs {
   const buffer = () =>
     gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM })
-  const { previous, grid, resource, rebuildSamples, skipHidden, translucentBounce, ...rest } = image(
-    CAM,
-    true,
-    settings,
-  )
+  const { previous, grid, resource, rebuildSamples, skipHidden, translucentBounce, ...rest } =
+    image(CAM, true, settings)
   void [previous, grid, resource, rebuildSamples, skipHidden, translucentBounce]
   return {
     ...rest,

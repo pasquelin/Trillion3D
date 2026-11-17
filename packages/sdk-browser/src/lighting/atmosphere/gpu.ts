@@ -95,11 +95,8 @@ function airVariants(resources: AirResources) {
      *  waits for it; started after it, no frame held — the image builds the air as the last one did
      *  until it landed, the plain haze in place of the one apart, the capture's volume left as the
      *  last build wrote it —, its landing telling `gate`. */
-    variantSwapped: (
-      device: GPUDevice,
-      gate: LandingGate,
-      name: 'hazeSeparate' | 'capture360',
-    ) => programSwapped(device, resources.pass(name).pipeline, gate),
+    variantSwapped: (device: GPUDevice, gate: LandingGate, name: 'hazeSeparate' | 'capture360') =>
+      programSwapped(device, resources.pass(name).pipeline, gate),
     /** The pipeline of the variant `name`, its compile started now off the frame where it was not,
      *  no frame waiting for it: what a sky not shown yet warms before any image asks it
      *  (`variantSwapped`), and what an image reads to build it. */

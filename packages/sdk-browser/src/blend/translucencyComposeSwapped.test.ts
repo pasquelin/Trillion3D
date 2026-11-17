@@ -31,12 +31,19 @@ test("the translucency's composition compiling holds no frame: nothing composed,
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.ok(swapsSettled(device), "a page's read waits for it")
   assert.equal(compose(), 0)
-  assert.equal(pipelinesCompiling(device), false, 'asked again by the next image: still no frame held')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
   const [, , scale, add] = composePipelinesOf(device, false)
   for (let tries = 0; tries < 5 && !(scale!.ready && add!.ready); tries++) await land()
   await land()
   assert.ok(scale!.ready && add!.ready, 'the pair landed')
   assert.ok(told.length > 0, 'its landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })

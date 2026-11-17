@@ -79,7 +79,8 @@ test('a scene saved under the names before the rename reads back as its twin sav
     OLD_VALUE.get('litFrom')?.get('volumeSurface'),
     OLD_DOMAIN.get('lightPattern'),
   ]
-  for (const old of olds) assert.ok(old && changed.includes(old), `the scene saved before holds ${old}`)
+  for (const old of olds)
+    assert.ok(old && changed.includes(old), `the scene saved before holds ${old}`)
   const again = sceneWithLoads([])
   await again.fromJSON(before)
   assert.deepEqual(JSON.parse(JSON.stringify(again.toJSON())), saved)

@@ -13,7 +13,10 @@ import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { HairShadowSource } from '../../../hair/view/engine.ts'
 import { HAIR_ALL_TILES_DISPATCH } from '../../../hair/visibility/engine.ts'
-import { pagedShadowPerFrameSet, type PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowPerFrameSet,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   onePassMaskFormat,
   PAGED_SHADOW_SUN_MASK_FORMAT,
@@ -27,7 +30,10 @@ import {
 } from './projectionPipelines.ts'
 import { pagedShadowProjectionReserve } from './projectionStore.ts'
 import { sunCount } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
-import { HAIR_STATES, releasePagedShadowHairProjection } from '../../../../lighting/shadows/pagedShadow/setHeld.ts'
+import {
+  HAIR_STATES,
+  releasePagedShadowHairProjection,
+} from '../../../../lighting/shadows/pagedShadow/setHeld.ts'
 import {
   groupExtras,
   passGroupFor,
@@ -254,7 +260,10 @@ export function encodePagedShadowHairProjection(
   const masks = ensureHairMasks(device, held, target, width, height, sunLayers, format)
   if (!masks) return undefined
   const pass = steps.pass(PASS_DESCRIPTOR)
-  pass.setBindGroup(0, pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout))
+  pass.setBindGroup(
+    0,
+    pagedShadowPerFrameSet(state.tables, res, tablesGroup, p, p.pagedShadowLayout),
+  )
   const common = { device, state, held, p, frame, source, hair, pass }
   const sunsCompiled = suns?.get()
   if (sunsCompiled && masks.suns) encodeHairSuns(common, sunsCompiled, masks.suns, res)

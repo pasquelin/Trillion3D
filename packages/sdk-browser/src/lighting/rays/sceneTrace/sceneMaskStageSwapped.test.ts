@@ -18,7 +18,13 @@ import { NO_SCENE_MASKS } from './sceneMaskPrograms.ts'
 import { sceneMaskStageOf } from './sceneMaskStage.ts'
 
 const stageOn = (device: GPUDevice) =>
-  sceneMaskStageOf(device, () => [], () => '', 'mainCs', 'test traced stage')(NO_SCENE_MASKS)
+  sceneMaskStageOf(
+    device,
+    () => [],
+    () => '',
+    'mainCs',
+    'test traced stage',
+  )(NO_SCENE_MASKS)
 
 test("a traced stage compiling after the session's first image holds no frame: a page's read waits for it, its landing draws the view again", async () => {
   installGpuGlobals()

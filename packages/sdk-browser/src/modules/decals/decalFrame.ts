@@ -258,11 +258,7 @@ function shapesHeld(walk: Walk) {
  *  names a uniform and a program the store may have let go. */
 function walkOf(gpu: DecalGpu, store: NonNullable<ReturnType<typeof drawnDecals>>): Walk {
   const held = walks.get(gpu)
-  if (
-    held?.revision === store.revision &&
-    !(held.waits && !compilerAbsent()) &&
-    shapesHeld(held)
-  )
+  if (held?.revision === store.revision && !(held.waits && !compilerAbsent()) && shapesHeld(held))
     return held
   const decals = [...store.values].sort(bySortOrder),
     programs: (DecalProgram | undefined)[] = [],

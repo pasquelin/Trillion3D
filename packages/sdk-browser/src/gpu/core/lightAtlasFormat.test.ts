@@ -70,10 +70,7 @@ test('the setting and the device choose the format: native 11-11-10 with the tie
 
 test('the word format writes the text the passes held before the setting existed (golden digests of the programs, layouts and sizes)', () => {
   const shape = { resolution: 16, mipmaps: 3, skyVisibility: true, light: WORD_LIGHT_FORMAT }
-  const formats = [
-    probeCacheFormats(WORD_LIGHT_FORMAT),
-    probeCacheTempFormats(WORD_LIGHT_FORMAT),
-  ]
+  const formats = [probeCacheFormats(WORD_LIGHT_FORMAT), probeCacheTempFormats(WORD_LIGHT_FORMAT)]
   const got = {
     fixup: digest(cacheFixupProgram(WORD_LIGHT_FORMAT)),
     filter: digest(cacheFilterProgram(WORD_LIGHT_FORMAT)),

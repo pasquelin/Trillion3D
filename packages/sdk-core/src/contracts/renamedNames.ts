@@ -58,8 +58,10 @@ export const RENAMED = {
     globalDistanceFieldClipmaps: 'worldFieldClipmaps',
     globalDistanceFieldCoveredExpandSurfaceScale: 'worldFieldCoveredExpandSurfaceScale',
     globalDistanceFieldDebugShowStats: 'worldFieldDebugShowStats',
-    globalDistanceFieldDitheredTransparencyStepThreshold: 'worldFieldDitheredTransparencyStepThreshold',
-    globalDistanceFieldDitheredTransparencyTraceThreshold: 'worldFieldDitheredTransparencyTraceThreshold',
+    globalDistanceFieldDitheredTransparencyStepThreshold:
+      'worldFieldDitheredTransparencyStepThreshold',
+    globalDistanceFieldDitheredTransparencyTraceThreshold:
+      'worldFieldDitheredTransparencyTraceThreshold',
     globalDistanceFieldFastCameraMode: 'worldFieldFastCameraMode',
     globalDistanceFieldForceFullUpdate: 'worldFieldForceFullUpdate',
     globalDistanceFieldForceRecacheOnStreaming: 'worldFieldForceRecacheOnStreaming',
@@ -89,18 +91,23 @@ export const RENAMED = {
     hardwareRayTracingHitLightingForceOpaque: 'hardwareRayTracingHitShadingForceOpaque',
     hardwareRayTracingHitLightingReflectionCaptures: 'hardwareRayTracingHitShadingCubeCaptures',
     hardwareRayTracingHitLightingShadowMode: 'hardwareRayTracingHitShadingShadowMode',
-    hardwareRayTracingHitLightingShadowTranslucencyMode: 'hardwareRayTracingHitShadingShadowTranslucencyMode',
+    hardwareRayTracingHitLightingShadowTranslucencyMode:
+      'hardwareRayTracingHitShadingShadowTranslucencyMode',
     hardwareRayTracingHitLightingSkylight: 'hardwareRayTracingHitShadingSkylight',
     heterogeneousVolumes: 'densityVolumes',
     heterogeneousVolumesAllowed: 'densityVolumesAllowed',
     heterogeneousVolumesAmbientOcclusion: 'densityVolumesAmbientOcclusion',
-    heterogeneousVolumesAmbientOcclusionDownsampleFactor: 'densityVolumesAmbientOcclusionDownsampleFactor',
+    heterogeneousVolumesAmbientOcclusionDownsampleFactor:
+      'densityVolumesAmbientOcclusionDownsampleFactor',
     heterogeneousVolumesAmbientOcclusionMaxStepCount: 'densityVolumesAmbientOcclusionMaxStepCount',
-    heterogeneousVolumesAmbientOcclusionMaxTraceDistance: 'densityVolumesAmbientOcclusionMaxTraceDistance',
+    heterogeneousVolumesAmbientOcclusionMaxTraceDistance:
+      'densityVolumesAmbientOcclusionMaxTraceDistance',
     heterogeneousVolumesAmbientOcclusionRayCountX: 'densityVolumesAmbientOcclusionRayCountX',
     heterogeneousVolumesAmbientOcclusionRayCountY: 'densityVolumesAmbientOcclusionRayCountY',
-    heterogeneousVolumesBottomLevelGridHomogeneousAggregation: 'densityVolumesBottomLevelGridHomogeneousAggregation',
-    heterogeneousVolumesBottomLevelGridHomogeneousAggregationThreshold: 'densityVolumesBottomLevelGridHomogeneousAggregationThreshold',
+    heterogeneousVolumesBottomLevelGridHomogeneousAggregation:
+      'densityVolumesBottomLevelGridHomogeneousAggregation',
+    heterogeneousVolumesBottomLevelGridHomogeneousAggregationThreshold:
+      'densityVolumesBottomLevelGridHomogeneousAggregationThreshold',
     heterogeneousVolumesBottomLevelGridResolution: 'densityVolumesBottomLevelGridResolution',
     heterogeneousVolumesCLOD: 'densityVolumesCLOD',
     heterogeneousVolumesCLODBias: 'densityVolumesCLODBias',
@@ -115,7 +122,8 @@ export const RENAMED = {
     heterogeneousVolumesFrustumGrid: 'densityVolumesFrustumGrid',
     heterogeneousVolumesFrustumGridDepthSliceCount: 'densityVolumesFrustumGridDepthSliceCount',
     heterogeneousVolumesFrustumGridFarPlaneDistance: 'densityVolumesFrustumGridFarPlaneDistance',
-    heterogeneousVolumesFrustumGridMaxBottomLevelMemoryInMegabytes: 'densityVolumesFrustumGridMaxBottomLevelMemoryInMegabytes',
+    heterogeneousVolumesFrustumGridMaxBottomLevelMemoryInMegabytes:
+      'densityVolumesFrustumGridMaxBottomLevelMemoryInMegabytes',
     heterogeneousVolumesFrustumGridNearPlaneDistance: 'densityVolumesFrustumGridNearPlaneDistance',
     heterogeneousVolumesFrustumGridShadingRate: 'densityVolumesFrustumGridShadingRate',
     heterogeneousVolumesHardwareRayTracing: 'densityVolumesHardwareRayTracing',
@@ -127,7 +135,8 @@ export const RENAMED = {
     heterogeneousVolumesJitter: 'densityVolumesJitter',
     heterogeneousVolumesLightDirectional: 'densityVolumesLightDirectional',
     heterogeneousVolumesLightingCache: 'densityVolumesLightingCache',
-    heterogeneousVolumesLightingCacheDownsampleFactor: 'densityVolumesLightingCacheDownsampleFactor',
+    heterogeneousVolumesLightingCacheDownsampleFactor:
+      'densityVolumesLightingCacheDownsampleFactor',
     heterogeneousVolumesLightPoint: 'densityVolumesLightPoint',
     heterogeneousVolumesLightRect: 'densityVolumesLightRect',
     heterogeneousVolumesLightSpot: 'densityVolumesLightSpot',
@@ -137,9 +146,11 @@ export const RENAMED = {
     heterogeneousVolumesMaxStepCount: 'densityVolumesMaxStepCount',
     heterogeneousVolumesMaxTraceDistance: 'densityVolumesMaxTraceDistance',
     heterogeneousVolumesMinimumVoxelSizeInFrustum: 'densityVolumesMinimumVoxelSizeInFrustum',
-    heterogeneousVolumesMinimumVoxelSizeOutsideFrustum: 'densityVolumesMinimumVoxelSizeOutsideFrustum',
+    heterogeneousVolumesMinimumVoxelSizeOutsideFrustum:
+      'densityVolumesMinimumVoxelSizeOutsideFrustum',
     heterogeneousVolumesOrthoGrid: 'densityVolumesOrthoGrid',
-    heterogeneousVolumesOrthoGridMaxBottomLevelMemoryInMegabytes: 'densityVolumesOrthoGridMaxBottomLevelMemoryInMegabytes',
+    heterogeneousVolumesOrthoGridMaxBottomLevelMemoryInMegabytes:
+      'densityVolumesOrthoGridMaxBottomLevelMemoryInMegabytes',
     heterogeneousVolumesOrthoGridShadingRate: 'densityVolumesOrthoGridShadingRate',
     heterogeneousVolumesPreshading: 'densityVolumesPreshading',
     heterogeneousVolumesPreshadingCLOD: 'densityVolumesPreshadingCLOD',
@@ -147,8 +158,10 @@ export const RENAMED = {
     heterogeneousVolumesPreshadingPixelFormat: 'densityVolumesPreshadingPixelFormat',
     heterogeneousVolumesScalability: 'densityVolumesScalability',
     heterogeneousVolumesShadows: 'densityVolumesShadows',
-    heterogeneousVolumesShadowsAbsoluteErrorThreshold: 'densityVolumesShadowsAbsoluteErrorThreshold',
-    heterogeneousVolumesShadowsCameraDownsampleFactor: 'densityVolumesShadowsCameraDownsampleFactor',
+    heterogeneousVolumesShadowsAbsoluteErrorThreshold:
+      'densityVolumesShadowsAbsoluteErrorThreshold',
+    heterogeneousVolumesShadowsCameraDownsampleFactor:
+      'densityVolumesShadowsCameraDownsampleFactor',
     heterogeneousVolumesShadowsDebugTweak: 'densityVolumesShadowsDebugTweak',
     heterogeneousVolumesShadowsJitter: 'densityVolumesShadowsJitter',
     heterogeneousVolumesShadowsLightDirectional: 'densityVolumesShadowsLightDirectional',
@@ -157,16 +170,19 @@ export const RENAMED = {
     heterogeneousVolumesShadowsLightSpot: 'densityVolumesShadowsLightSpot',
     heterogeneousVolumesShadowsMaxSampleCount: 'densityVolumesShadowsMaxSampleCount',
     heterogeneousVolumesShadowsNearClippingDistance: 'densityVolumesShadowsNearClippingDistance',
-    heterogeneousVolumesShadowsOutOfFrustumShadingRate: 'densityVolumesShadowsOutOfFrustumShadingRate',
+    heterogeneousVolumesShadowsOutOfFrustumShadingRate:
+      'densityVolumesShadowsOutOfFrustumShadingRate',
     heterogeneousVolumesShadowsPipeline: 'densityVolumesShadowsPipeline',
     heterogeneousVolumesShadowsPrecision: 'densityVolumesShadowsPrecision',
-    heterogeneousVolumesShadowsRelativeErrorThreshold: 'densityVolumesShadowsRelativeErrorThreshold',
+    heterogeneousVolumesShadowsRelativeErrorThreshold:
+      'densityVolumesShadowsRelativeErrorThreshold',
     heterogeneousVolumesShadowsResolution: 'densityVolumesShadowsResolution',
     heterogeneousVolumesShadowsShadingRate: 'densityVolumesShadowsShadingRate',
     heterogeneousVolumesShadowsStepSize: 'densityVolumesShadowsStepSize',
     heterogeneousVolumesShadowStepSize: 'densityVolumesShadowStepSize',
     heterogeneousVolumesShadowsType: 'densityVolumesShadowsType',
-    heterogeneousVolumesShadowsUseAvsmCompression: 'densityVolumesShadowsUseAdaptiveVolumeShadowCompression',
+    heterogeneousVolumesShadowsUseAvsmCompression:
+      'densityVolumesShadowsUseAdaptiveVolumeShadowCompression',
     heterogeneousVolumesSparseVoxel: 'densityVolumesSparseVoxel',
     heterogeneousVolumesSparseVoxelGenerationMipBias: 'densityVolumesSparseVoxelGenerationMipBias',
     heterogeneousVolumesSparseVoxelPerTileCulling: 'densityVolumesSparseVoxelPerTileCulling',
@@ -182,14 +198,16 @@ export const RENAMED = {
     heterogeneousVolumesVolumeResolutionZ: 'densityVolumesVolumeResolutionZ',
     heterogeneousVolumesVolumetricFog: 'densityVolumesVolumetricFog',
     irradianceFieldAdaptivePlacement: 'diffuseGridAdaptivePlacement',
-    irradianceFieldAdaptivePlacementFeedbackTileSize: 'diffuseGridAdaptivePlacementFeedbackTileSize',
+    irradianceFieldAdaptivePlacementFeedbackTileSize:
+      'diffuseGridAdaptivePlacementFeedbackTileSize',
     irradianceFieldClipmapDistributionBase: 'diffuseGridClipmapDistributionBase',
     irradianceFieldClipmapWorldExtent: 'diffuseGridClipmapWorldExtent',
     irradianceFieldGridResolution: 'diffuseGridResolution',
     irradianceFieldInterpolateDownsampleFactor: 'diffuseGridInterpolateDownsampleFactor',
     irradianceFieldIrradianceProbeResolution: 'diffuseGridIrradianceProbeResolution',
     irradianceFieldMarkProbesDownsampleFactor: 'diffuseGridMarkProbesDownsampleFactor',
-    irradianceFieldMaxRoughnessToEvaluateRoughSpecular: 'diffuseGridMaxRoughnessToEvaluateRoughSpecular',
+    irradianceFieldMaxRoughnessToEvaluateRoughSpecular:
+      'diffuseGridMaxRoughnessToEvaluateRoughSpecular',
     irradianceFieldNumClipmaps: 'diffuseGridNumClipmaps',
     irradianceFieldNumMipmaps: 'diffuseGridNumMipmaps',
     irradianceFieldNumProbesToTraceBudget: 'diffuseGridNumProbesToTraceBudget',
@@ -233,9 +251,11 @@ export const RENAMED = {
     meshDistanceFieldTraceCullGridPixelSize: 'meshFieldTraceCullGridPixelSize',
     meshDistanceFieldTraceCullGridZScale: 'meshFieldTraceCullGridZScale',
     meshDistanceFieldTraceDistance: 'meshFieldTraceDistance',
-    meshDistanceFieldTraceDitheredTransparencyStepThreshold: 'meshFieldTraceDitheredTransparencyStepThreshold',
+    meshDistanceFieldTraceDitheredTransparencyStepThreshold:
+      'meshFieldTraceDitheredTransparencyStepThreshold',
     meshDistanceFieldTraceEndDistance: 'meshFieldTraceEndDistance',
-    meshDistanceFieldTraceNotCoveredExpandSurfaceScale: 'meshFieldTraceNotCoveredExpandSurfaceScale',
+    meshDistanceFieldTraceNotCoveredExpandSurfaceScale:
+      'meshFieldTraceNotCoveredExpandSurfaceScale',
     meshDistanceFieldTraceNotCoveredMinStepScale: 'meshFieldTraceNotCoveredMinStepScale',
     meshDistanceFieldTraceRadiusThreshold: 'meshFieldTraceRadiusThreshold',
     meshDistanceFieldUploadKiB: 'meshFieldUploadKiB',
@@ -262,11 +282,15 @@ export const RENAMED = {
     reflectionRadianceCacheStochasticInterpolation: 'reflectionProbeCacheStochasticInterpolation',
     reflectionTranslucencyRadianceCache: 'reflectionTranslucencyProbeCache',
     reservoirGatherBilateralFilter: 'resampledGatherBilateralFilter',
-    reservoirGatherBilateralFilterDepthWeightScale: 'resampledGatherBilateralFilterDepthWeightScale',
-    reservoirGatherBilateralFilterNormalAngleThresholdScale: 'resampledGatherBilateralFilterNormalAngleThresholdScale',
+    reservoirGatherBilateralFilterDepthWeightScale:
+      'resampledGatherBilateralFilterDepthWeightScale',
+    reservoirGatherBilateralFilterNormalAngleThresholdScale:
+      'resampledGatherBilateralFilterNormalAngleThresholdScale',
     reservoirGatherBilateralFilterNumSamples: 'resampledGatherBilateralFilterNumSamples',
-    reservoirGatherBilateralFilterSpatialKernelRadius: 'resampledGatherBilateralFilterSpatialKernelRadius',
-    reservoirGatherBilateralFilterStrongBlurVarianceThreshold: 'resampledGatherBilateralFilterStrongBlurVarianceThreshold',
+    reservoirGatherBilateralFilterSpatialKernelRadius:
+      'resampledGatherBilateralFilterSpatialKernelRadius',
+    reservoirGatherBilateralFilterStrongBlurVarianceThreshold:
+      'resampledGatherBilateralFilterStrongBlurVarianceThreshold',
     reservoirGatherClearHistoryEveryFrame: 'resampledGatherClearHistoryEveryFrame',
     reservoirGatherDownsampleFactor: 'resampledGatherDownsampleFactor',
     reservoirGatherFixedJitterIndex: 'resampledGatherFixedJitterIndex',
@@ -274,12 +298,14 @@ export const RENAMED = {
     reservoirGatherResamplingAngleThreshold: 'resampledGatherResamplingAngleThreshold',
     reservoirGatherResamplingDepthErrorThreshold: 'resampledGatherResamplingDepthErrorThreshold',
     reservoirGatherShortRangeAO: 'resampledGatherNearOcclusion',
-    reservoirGatherShortRangeAOMaxScreenTraceFraction: 'resampledGatherNearOcclusionMaxScreenTraceFraction',
+    reservoirGatherShortRangeAOMaxScreenTraceFraction:
+      'resampledGatherNearOcclusionMaxScreenTraceFraction',
     reservoirGatherSpatialResampling: 'resampledGatherSpatialResampling',
     reservoirGatherSpatialResamplingKernelRadius: 'resampledGatherSpatialResamplingKernelRadius',
     reservoirGatherSpatialResamplingNumPasses: 'resampledGatherSpatialResamplingNumPasses',
     reservoirGatherSpatialResamplingNumSamples: 'resampledGatherSpatialResamplingNumSamples',
-    reservoirGatherSpatialResamplingOcclusionScreenTraceDistance: 'resampledGatherSpatialResamplingOcclusionScreenTraceDistance',
+    reservoirGatherSpatialResamplingOcclusionScreenTraceDistance:
+      'resampledGatherSpatialResamplingOcclusionScreenTraceDistance',
     reservoirGatherTemporal: 'resampledGatherTemporal',
     reservoirGatherTemporalDistanceThreshold: 'resampledGatherTemporalDistanceThreshold',
     reservoirGatherTemporalMaxFramesAccumulated: 'resampledGatherTemporalMaxFramesAccumulated',
@@ -288,16 +314,20 @@ export const RENAMED = {
     reservoirGatherUpsampleKernelSize: 'resampledGatherUpsampleKernelSize',
     reservoirGatherUpsampleMethod: 'resampledGatherUpsampleMethod',
     reservoirGatherUpsampleNumSamples: 'resampledGatherUpsampleNumSamples',
-    reservoirGatherValidateTemporalReservoirsEveryNFrames: 'resampledGatherValidateTemporalReservoirsEveryNFrames',
+    reservoirGatherValidateTemporalReservoirsEveryNFrames:
+      'resampledGatherValidateTemporalReservoirsEveryNFrames',
     runtimeMeshCards: 'runtimeMeshImprints',
     runtimeMeshDistanceFields: 'runtimeMeshFields',
     sampledLightsLightingChannels: 'sampledLightsLightGroups',
     sampledLightsPowerDeltaLightFunctions: 'sampledLightsPowerDeltaLightPatterns',
     sampledLightsTranslucencyVolume: 'sampledLightsTranslucentLightVolume',
     sampledLightsTranslucencyVolumeDownsample: 'sampledLightsTranslucentLightVolumeDownsample',
-    sampledLightsTranslucencyVolumeGuideByHistory: 'sampledLightsTranslucentLightVolumeGuideByHistory',
-    sampledLightsTranslucencyVolumeMinSampleWeight: 'sampledLightsTranslucentLightVolumeMinSampleWeight',
-    sampledLightsTranslucencyVolumeSamplesPerVoxel: 'sampledLightsTranslucentLightVolumeSamplesPerVoxel',
+    sampledLightsTranslucencyVolumeGuideByHistory:
+      'sampledLightsTranslucentLightVolumeGuideByHistory',
+    sampledLightsTranslucencyVolumeMinSampleWeight:
+      'sampledLightsTranslucentLightVolumeMinSampleWeight',
+    sampledLightsTranslucencyVolumeSamplesPerVoxel:
+      'sampledLightsTranslucentLightVolumeSamplesPerVoxel',
     sampledLightsVsmMarkPages: 'sampledLightsPagedShadowMarkPages',
     screenProbeAdaptiveFraction: 'viewProbeAdaptiveFraction',
     screenProbeBentNormal: 'viewProbeBentNormal',
@@ -347,7 +377,8 @@ export const RENAMED = {
     screenProbeMaxRayDirections: 'viewProbeMaxRayDirections',
     screenProbeMaxRayIntensity: 'viewProbeMaxRayIntensity',
     screenProbeMaxRoughnessToEvaluateRoughSpecular: 'viewProbeMaxRoughnessToEvaluateRoughSpecular',
-    screenProbeMaxRoughnessToEvaluateRoughSpecularForFoliage: 'viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage',
+    screenProbeMaxRoughnessToEvaluateRoughSpecularForFoliage:
+      'viewProbeMaxRoughnessToEvaluateRoughSpecularForFoliage',
     screenProbeMaxTraceDistance: 'viewProbeMaxTraceDistance',
     screenProbeMeshDistanceFieldTrace: 'viewProbeMeshFieldTrace',
     screenProbeMinPdfToTrace: 'viewProbeMinPdfToTrace',
@@ -382,8 +413,10 @@ export const RENAMED = {
     screenProbeRadianceCacheSpatialFilter: 'viewProbeCacheSpatialFilter',
     screenProbeRadianceCacheStats: 'viewProbeCacheStats',
     screenProbeRadianceCacheSupersampleDistance: 'viewProbeCacheSupersampleDistance',
-    screenProbeRadianceCacheSupersampleTileBrdfThreshold: 'viewProbeCacheSupersampleTileBrdfThreshold',
-    screenProbeRadianceCacheTemporaryAtlasDownsampleFactor: 'viewProbeCacheTemporaryAtlasDownsampleFactor',
+    screenProbeRadianceCacheSupersampleTileBrdfThreshold:
+      'viewProbeCacheSupersampleTileBrdfThreshold',
+    screenProbeRadianceCacheTemporaryAtlasDownsampleFactor:
+      'viewProbeCacheTemporaryAtlasDownsampleFactor',
     screenProbeRadianceCacheTraceTiles: 'viewProbeCacheTraceTiles',
     screenProbeRadianceCacheUpdate: 'viewProbeCacheUpdate',
     screenProbeReferenceMode: 'viewProbeExactMode',
@@ -398,9 +431,11 @@ export const RENAMED = {
     screenProbeShortRangeAOApplyDuringIntegration: 'viewProbeNearOcclusionApplyDuringIntegration',
     screenProbeShortRangeAODownsampleFactor: 'viewProbeNearOcclusionDownsampleFactor',
     screenProbeShortRangeAOHardwareRayTracing: 'viewProbeNearOcclusionHardwareRayTracing',
-    screenProbeShortRangeAOHardwareRayTracingNormalBias: 'viewProbeNearOcclusionHardwareRayTracingNormalBias',
+    screenProbeShortRangeAOHardwareRayTracingNormalBias:
+      'viewProbeNearOcclusionHardwareRayTracingNormalBias',
     screenProbeShortRangeGI: 'viewProbeNearBounce',
-    screenProbeShortRangeGIHistoryDepthTestRelativeThickness: 'viewProbeNearBounceHistoryDepthTestRelativeThickness',
+    screenProbeShortRangeGIHistoryDepthTestRelativeThickness:
+      'viewProbeNearBounceHistoryDepthTestRelativeThickness',
     screenProbeShortRangeGIMaxRayIntensity: 'viewProbeNearBounceMaxRayIntensity',
     screenProbeShortRangeGIMaxScreenFraction: 'viewProbeNearBounceMaxScreenFraction',
     screenProbeShortRangeOcclusion: 'viewProbeNearOcclusion',
@@ -421,13 +456,17 @@ export const RENAMED = {
     screenProbeThicknessScaleWithoutField: 'viewProbeThicknessScaleWithoutField',
     screenProbeTileDebugMode: 'viewProbeTileDebugMode',
     screenProbeTracingResolution: 'viewProbeTracingResolution',
-    screenProbeTranslucencyReflectionsClipmapFadeSize: 'viewProbeTranslucencyReflectionsClipmapFadeSize',
-    screenProbeTranslucencyReflectionsHizOcclusionTest: 'viewProbeTranslucencyReflectionsHizOcclusionTest',
-    screenProbeTranslucencyReflectionsMarkDownsampleFactor: 'viewProbeTranslucencyReflectionsMarkDownsampleFactor',
+    screenProbeTranslucencyReflectionsClipmapFadeSize:
+      'viewProbeTranslucencyReflectionsClipmapFadeSize',
+    screenProbeTranslucencyReflectionsHizOcclusionTest:
+      'viewProbeTranslucencyReflectionsHizOcclusionTest',
+    screenProbeTranslucencyReflectionsMarkDownsampleFactor:
+      'viewProbeTranslucencyReflectionsMarkDownsampleFactor',
     screenProbeTranslucencyReflectionsRadianceCache: 'viewProbeTranslucencyReflectionsProbeCache',
     screenProbeTwoSidedFoliageBackfaceDiffuse: 'viewProbeTwoSidedFoliageBackfaceDiffuse',
     screenProbeUpdateSpeed: 'viewProbeUpdateSpeed',
-    shadowDynamicResolutionPerVsmBiasHistoryWeight: 'shadowDynamicResolutionPerPagedShadowBiasHistoryWeight',
+    shadowDynamicResolutionPerVsmBiasHistoryWeight:
+      'shadowDynamicResolutionPerPagedShadowBiasHistoryWeight',
     shadowMaxPhysicalPages: 'shadowMaxPoolPages',
     shadowSmrtExtrapolateMaxSlopeDirectional: 'shadowMarchExtrapolateMaxSlopeDirectional',
     shadowSmrtExtrapolateMaxSlopeLocal: 'shadowMarchExtrapolateMaxSlopeLocal',
@@ -452,7 +491,8 @@ export const RENAMED = {
     singleLayerWaterRefractionDepthCulling: 'thinWaterRefractionDepthCulling',
     singleLayerWaterRefractionDepthCullingFadeRange: 'thinWaterRefractionDepthCullingFadeRange',
     singleLayerWaterRefractionDistanceCulling: 'thinWaterRefractionDistanceCulling',
-    singleLayerWaterRefractionDistanceCullingFadeRange: 'thinWaterRefractionDistanceCullingFadeRange',
+    singleLayerWaterRefractionDistanceCullingFadeRange:
+      'thinWaterRefractionDistanceCullingFadeRange',
     singleLayerWaterRefractionDownsample: 'thinWaterRefractionDownsample',
     singleLayerWaterRefractionFresnelCulling: 'thinWaterRefractionFresnelCulling',
     singleLayerWaterRefractionFresnelCullingFadeRange: 'thinWaterRefractionFresnelCullingFadeRange',
@@ -460,7 +500,8 @@ export const RENAMED = {
     singleLayerWaterShadersSupportVsmFiltering: 'thinWaterShadersSupportPagedShadowFiltering',
     singleLayerWaterTiledComposite: 'thinWaterTiledComposite',
     singleLayerWaterTiledSceneColorCopy: 'thinWaterTiledSceneColorCopy',
-    singleLayerWaterUnderwaterFogWhenCameraIsAboveWater: 'thinWaterUnderwaterFogWhenCameraIsAboveWater',
+    singleLayerWaterUnderwaterFogWhenCameraIsAboveWater:
+      'thinWaterUnderwaterFogWhenCameraIsAboveWater',
     singleLayerWaterUnderwaterPreciseTraceDistance: 'thinWaterUnderwaterPreciseTraceDistance',
     singleLayerWaterUnderwaterTest: 'thinWaterUnderwaterTest',
     singleLayerWaterUnderwaterTraceDistance: 'thinWaterUnderwaterTraceDistance',
@@ -489,22 +530,33 @@ export const RENAMED = {
     surfaceCacheDirectLighting: 'surfaceAtlasDirectLighting',
     surfaceCacheDirectLightingBatchShadows: 'surfaceAtlasDirectLightingBatchShadows',
     surfaceCacheDirectLightingCloudTransmittance: 'surfaceAtlasDirectLightingCloudTransmittance',
-    surfaceCacheDirectLightingCullToTileDepthRange: 'surfaceAtlasDirectLightingCullToTileDepthRange',
-    surfaceCacheDirectLightingGlobalSdfShadowRayBias: 'surfaceAtlasDirectLightingGlobalSdfShadowRayBias',
+    surfaceCacheDirectLightingCullToTileDepthRange:
+      'surfaceAtlasDirectLightingCullToTileDepthRange',
+    surfaceCacheDirectLightingGlobalSdfShadowRayBias:
+      'surfaceAtlasDirectLightingGlobalSdfShadowRayBias',
     surfaceCacheDirectLightingHardwareRayTracing: 'surfaceAtlasDirectLightingHardwareRayTracing',
-    surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing: 'surfaceAtlasDirectLightingHardwareRayTracingAdaptiveShadowTracing',
-    surfaceCacheDirectLightingHardwareRayTracingEndBias: 'surfaceAtlasDirectLightingHardwareRayTracingEndBias',
-    surfaceCacheDirectLightingHardwareRayTracingForceTwoSided: 'surfaceAtlasDirectLightingHardwareRayTracingForceTwoSided',
-    surfaceCacheDirectLightingHardwareRayTracingShadowRayBias: 'surfaceAtlasDirectLightingHardwareRayTracingShadowRayBias',
+    surfaceCacheDirectLightingHardwareRayTracingAdaptiveShadowTracing:
+      'surfaceAtlasDirectLightingHardwareRayTracingAdaptiveShadowTracing',
+    surfaceCacheDirectLightingHardwareRayTracingEndBias:
+      'surfaceAtlasDirectLightingHardwareRayTracingEndBias',
+    surfaceCacheDirectLightingHardwareRayTracingForceTwoSided:
+      'surfaceAtlasDirectLightingHardwareRayTracingForceTwoSided',
+    surfaceCacheDirectLightingHardwareRayTracingShadowRayBias:
+      'surfaceAtlasDirectLightingHardwareRayTracingShadowRayBias',
     surfaceCacheDirectLightingMaxLightsPerTile: 'surfaceAtlasDirectLightingMaxLightsPerTile',
-    surfaceCacheDirectLightingMeshSdfShadowRayBias: 'surfaceAtlasDirectLightingMeshSdfShadowRayBias',
-    surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs: 'surfaceAtlasDirectLightingOffscreenShadowingTraceMeshSdfs',
+    surfaceCacheDirectLightingMeshSdfShadowRayBias:
+      'surfaceAtlasDirectLightingMeshSdfShadowRayBias',
+    surfaceCacheDirectLightingOffscreenShadowingTraceMeshSdfs:
+      'surfaceAtlasDirectLightingOffscreenShadowingTraceMeshSdfs',
     surfaceCacheDirectLightingStochastic: 'surfaceAtlasDirectLightingStochastic',
     surfaceCacheDirectLightingStochasticMinWeight: 'surfaceAtlasDirectLightingStochasticMinWeight',
-    surfaceCacheDirectLightingStochasticSamplePerTexel: 'surfaceAtlasDirectLightingStochasticSamplePerTexel',
+    surfaceCacheDirectLightingStochasticSamplePerTexel:
+      'surfaceAtlasDirectLightingStochasticSamplePerTexel',
     surfaceCacheDirectLightingStochasticTemporal: 'surfaceAtlasDirectLightingStochasticTemporal',
-    surfaceCacheDirectLightingStochasticTemporalMaxFramesAccumulated: 'surfaceAtlasDirectLightingStochasticTemporalMaxFramesAccumulated',
-    surfaceCacheDirectLightingStochasticTemporalNeighborhoodClampScale: 'surfaceAtlasDirectLightingStochasticTemporalNeighborhoodClampScale',
+    surfaceCacheDirectLightingStochasticTemporalMaxFramesAccumulated:
+      'surfaceAtlasDirectLightingStochasticTemporalMaxFramesAccumulated',
+    surfaceCacheDirectLightingStochasticTemporalNeighborhoodClampScale:
+      'surfaceAtlasDirectLightingStochasticTemporalNeighborhoodClampScale',
     surfaceCacheDirectLightingUpdateFactor: 'surfaceAtlasDirectLightingUpdateFactor',
     surfaceCacheFastCameraMode: 'surfaceAtlasFastCameraMode',
     surfaceCacheFeedback: 'surfaceAtlasFeedback',
@@ -517,16 +569,23 @@ export const RENAMED = {
     surfaceCacheFreeze: 'surfaceAtlasFreeze',
     surfaceCacheFreezeUpdateFrame: 'surfaceAtlasFreezeUpdateFrame',
     surfaceCacheGpuDrivenUpdate: 'surfaceAtlasGpuDrivenUpdate',
-    surfaceCacheHardwareRayTracingAvoidSelfIntersections: 'surfaceAtlasHardwareRayTracingAvoidSelfIntersections',
+    surfaceCacheHardwareRayTracingAvoidSelfIntersections:
+      'surfaceAtlasHardwareRayTracingAvoidSelfIntersections',
     surfaceCacheHardwareRayTracingMaxIterations: 'surfaceAtlasHardwareRayTracingMaxIterations',
-    surfaceCacheHardwareRayTracingMeshSectionVisibilityTest: 'surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest',
-    surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache: 'surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas',
-    surfaceCacheHardwareRayTracingSkipBackFaceHitDistance: 'surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance',
-    surfaceCacheHardwareRayTracingSkipTwoSidedHitDistance: 'surfaceAtlasHardwareRayTracingSkipTwoSidedHitDistance',
-    surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias: 'surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias',
+    surfaceCacheHardwareRayTracingMeshSectionVisibilityTest:
+      'surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest',
+    surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache:
+      'surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas',
+    surfaceCacheHardwareRayTracingSkipBackFaceHitDistance:
+      'surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance',
+    surfaceCacheHardwareRayTracingSkipTwoSidedHitDistance:
+      'surfaceAtlasHardwareRayTracingSkipTwoSidedHitDistance',
+    surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias:
+      'surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias',
     surfaceCacheLightingFeedback: 'surfaceAtlasLightingFeedback',
     surfaceCacheLightingForceFullUpdate: 'surfaceAtlasLightingForceFullUpdate',
-    surfaceCacheLightingMaxDistanceFromFrustumToPrioritize: 'surfaceAtlasLightingMaxDistanceFromFrustumToPrioritize',
+    surfaceCacheLightingMaxDistanceFromFrustumToPrioritize:
+      'surfaceAtlasLightingMaxDistanceFromFrustumToPrioritize',
     surfaceCacheLightingQuality: 'surfaceAtlasLightingQuality',
     surfaceCacheLightingStats: 'surfaceAtlasLightingStats',
     surfaceCacheLightingUpdateSpeed: 'surfaceAtlasLightingUpdateSpeed',
@@ -537,26 +596,33 @@ export const RENAMED = {
     surfaceCachePropagateGlobalLightingChange: 'surfaceAtlasPropagateGlobalLightingChange',
     surfaceCacheRadiosity: 'surfaceAtlasRadiosity',
     surfaceCacheRadiosityDistanceFieldSurfaceBias: 'surfaceAtlasRadiosityDistanceFieldSurfaceBias',
-    surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias: 'surfaceAtlasRadiosityDistanceFieldSurfaceSlopeBias',
+    surfaceCacheRadiosityDistanceFieldSurfaceSlopeBias:
+      'surfaceAtlasRadiosityDistanceFieldSurfaceSlopeBias',
     surfaceCacheRadiosityHardwareRayTracing: 'surfaceAtlasRadiosityHardwareRayTracing',
     surfaceCacheRadiosityHardwareRayTracingBias: 'surfaceAtlasRadiosityHardwareRayTracingBias',
-    surfaceCacheRadiosityHardwareRayTracingNormalBias: 'surfaceAtlasRadiosityHardwareRayTracingNormalBias',
-    surfaceCacheRadiosityHemisphereProbeResolution: 'surfaceAtlasRadiosityHemisphereProbeResolution',
+    surfaceCacheRadiosityHardwareRayTracingNormalBias:
+      'surfaceAtlasRadiosityHardwareRayTracingNormalBias',
+    surfaceCacheRadiosityHemisphereProbeResolution:
+      'surfaceAtlasRadiosityHemisphereProbeResolution',
     surfaceCacheRadiosityMaxRayIntensity: 'surfaceAtlasRadiosityMaxRayIntensity',
     surfaceCacheRadiosityProbeOcclusion: 'surfaceAtlasRadiosityProbeOcclusion',
     surfaceCacheRadiosityProbeOcclusionStrength: 'surfaceAtlasRadiosityProbeOcclusionStrength',
     surfaceCacheRadiosityProbePlaneWeighting: 'surfaceAtlasRadiosityProbePlaneWeighting',
-    surfaceCacheRadiosityProbePlaneWeightingDepthScale: 'surfaceAtlasRadiosityProbePlaneWeightingDepthScale',
+    surfaceCacheRadiosityProbePlaneWeightingDepthScale:
+      'surfaceAtlasRadiosityProbePlaneWeightingDepthScale',
     surfaceCacheRadiosityProbeSpacing: 'surfaceAtlasRadiosityProbeSpacing',
     surfaceCacheRadiositySpatialFilterProbes: 'surfaceAtlasRadiositySpatialFilterProbes',
-    surfaceCacheRadiositySpatialFilterProbesKernelSize: 'surfaceAtlasRadiositySpatialFilterProbesKernelSize',
+    surfaceCacheRadiositySpatialFilterProbesKernelSize:
+      'surfaceAtlasRadiositySpatialFilterProbesKernelSize',
     surfaceCacheRadiosityTemporal: 'surfaceAtlasRadiosityTemporal',
     surfaceCacheRadiosityTemporalFixedJitterIndex: 'surfaceAtlasRadiosityTemporalFixedJitterIndex',
-    surfaceCacheRadiosityTemporalMaxFramesAccumulated: 'surfaceAtlasRadiosityTemporalMaxFramesAccumulated',
+    surfaceCacheRadiosityTemporalMaxFramesAccumulated:
+      'surfaceAtlasRadiosityTemporalMaxFramesAccumulated',
     surfaceCacheRadiosityUpdateFactor: 'surfaceAtlasRadiosityUpdateFactor',
     surfaceCacheRadiosityVisualizeProbeRadius: 'surfaceAtlasRadiosityVisualizeProbeRadius',
     surfaceCacheRadiosityVisualizeProbes: 'surfaceAtlasRadiosityVisualizeProbes',
-    surfaceCacheRadiosityVisualizeProbesShowInvalid: 'surfaceAtlasRadiosityVisualizeProbesShowInvalid',
+    surfaceCacheRadiosityVisualizeProbesShowInvalid:
+      'surfaceAtlasRadiosityVisualizeProbesShowInvalid',
     surfaceCacheRecaptureEveryFrame: 'surfaceAtlasRecaptureEveryFrame',
     surfaceCacheRemovesPerFrame: 'surfaceAtlasRemovesPerFrame',
     surfaceCacheResampleLighting: 'surfaceAtlasResampleLighting',
@@ -572,7 +638,8 @@ export const RENAMED = {
     surfaceCacheVisualizePrimitiveGroups: 'surfaceAtlasVisualizePrimitiveGroups',
     translucencyGi: 'translucentBounce',
     translucencyGiEndDistance: 'translucentBounceEndDistance',
-    translucencyGiGridCenterOffsetFromDepthBuffer: 'translucentBounceGridCenterOffsetFromDepthBuffer',
+    translucencyGiGridCenterOffsetFromDepthBuffer:
+      'translucentBounceGridCenterOffsetFromDepthBuffer',
     translucencyGiGridDistributionLogZOffset: 'translucentBounceGridDistributionLogZOffset',
     translucencyGiGridDistributionLogZScale: 'translucentBounceGridDistributionLogZScale',
     translucencyGiGridDistributionZScale: 'translucentBounceGridDistributionZScale',
@@ -580,17 +647,22 @@ export const RENAMED = {
     translucencyGiHardwareRayTracing: 'translucentBounceHardwareRayTracing',
     translucencyGiLightingDataFormat: 'translucentBounceLightingDataFormat',
     translucencyGiMaxRayIntensity: 'translucentBounceMaxRayIntensity',
-    translucencyGiOffsetThresholdToAcceptDepthBufferOffset: 'translucentBounceOffsetThresholdToAcceptDepthBufferOffset',
+    translucencyGiOffsetThresholdToAcceptDepthBufferOffset:
+      'translucentBounceOffsetThresholdToAcceptDepthBufferOffset',
     translucencyGiRadianceCache: 'translucentBounceProbeCache',
     translucencyGiRadianceCacheClipmapBias: 'translucentBounceProbeCacheClipmapBias',
-    translucencyGiRadianceCacheClipmapDistributionBase: 'translucentBounceProbeCacheClipmapDistributionBase',
+    translucencyGiRadianceCacheClipmapDistributionBase:
+      'translucentBounceProbeCacheClipmapDistributionBase',
     translucencyGiRadianceCacheClipmapWorldExtent: 'translucentBounceProbeCacheClipmapWorldExtent',
     translucencyGiRadianceCacheGridResolution: 'translucentBounceProbeCacheGridResolution',
     translucencyGiRadianceCacheNumMipmaps: 'translucentBounceProbeCacheNumMipmaps',
-    translucencyGiRadianceCacheNumProbesToTraceBudget: 'translucentBounceProbeCacheNumProbesToTraceBudget',
-    translucencyGiRadianceCacheProbeAtlasResolutionInProbes: 'translucentBounceProbeCacheProbeAtlasResolutionInProbes',
+    translucencyGiRadianceCacheNumProbesToTraceBudget:
+      'translucentBounceProbeCacheNumProbesToTraceBudget',
+    translucencyGiRadianceCacheProbeAtlasResolutionInProbes:
+      'translucentBounceProbeCacheProbeAtlasResolutionInProbes',
     translucencyGiRadianceCacheProbeResolution: 'translucentBounceProbeCacheProbeResolution',
-    translucencyGiRadianceCacheReprojectionRadiusScale: 'translucentBounceProbeCacheReprojectionRadiusScale',
+    translucencyGiRadianceCacheReprojectionRadiusScale:
+      'translucentBounceProbeCacheReprojectionRadiusScale',
     translucencyGiShareRadianceCacheWithOpaque: 'translucentBounceShareProbeCacheWithOpaque',
     translucencyGiSpatialFilter: 'translucentBounceSpatialFilter',
     translucencyGiSpatialFilterSampleCount: 'translucentBounceSpatialFilterSampleCount',
@@ -680,7 +752,8 @@ export const RENAMED = {
     'heterogeneous-volumes-tracking-majorant-dda': 'density-volumes-tracking-majorant-dda',
     'radiance-cache-probes': 'probe-cache-probes',
     'radiance-cache-stats': 'probe-cache-stats',
-    'sampled-lights-complexity-translucency-volume': 'sampled-lights-complexity-translucent-light-volume',
+    'sampled-lights-complexity-translucency-volume':
+      'sampled-lights-complexity-translucent-light-volume',
     'screen-probe-gather-debug': 'view-probe-gather-debug',
     'screen-probe-history-frames': 'view-probe-history-frames',
     'screen-probe-placement': 'view-probe-placement',

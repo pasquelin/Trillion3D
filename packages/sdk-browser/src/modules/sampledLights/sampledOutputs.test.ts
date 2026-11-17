@@ -45,7 +45,11 @@ test("the blend reads the layer's light only at an image that packed it", () => 
   holdFrontPacked(rt, 4)
   assert.equal(frontLightPacked(rt), true, 'packed this image: read')
   run.frame = 5
-  assert.equal(frontLightPacked(rt), false, 'the next image packed none: walked, not the last light')
+  assert.equal(
+    frontLightPacked(rt),
+    false,
+    'the next image packed none: walked, not the last light',
+  )
   holdFrontPacked(rt, 5)
   forgetSampled(rt)
   assert.equal(frontLightPacked(rt), false, "the module's stop forgets it")

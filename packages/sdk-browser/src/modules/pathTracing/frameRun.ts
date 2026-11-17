@@ -85,7 +85,8 @@ export function followRun(
 /** The uniform of the sky light (`SkyLightState.uniform`) copied into the state's kept list, made again only where its length moved. */
 function skyOf(state: PathTracingState, uniform: ArrayLike<number>) {
   let kept = state.inputs.skyValues
-  if (kept.length !== uniform.length) kept = state.inputs.skyValues = new Float64Array(uniform.length)
+  if (kept.length !== uniform.length)
+    kept = state.inputs.skyValues = new Float64Array(uniform.length)
   for (let at = 0; at < uniform.length; at++) kept[at] = uniform[at]!
   return kept
 }

@@ -33,10 +33,21 @@ export { encodePagedShadowVisualizeView } from './pagedShadow/debug/visualizeVie
 export { startOnePassVariants } from './pagedShadow/frame/onePassAhead.ts'
 export { askPerLightLights } from './pagedShadow/frame/pagedShadowAskProjection.ts'
 export { encodePagedShadowFrame } from './pagedShadow/frame/pagedShadowEncode.ts'
-export { finishPagedShadowFrame, pagedShadowImageDropped, pagedShadowSubmitted } from './pagedShadow/frame/pagedShadowFrameEnd.ts'
-export { drawsFrontBeforeMarking, drawsWaterBeforeMarking } from './pagedShadow/frame/pagedShadowFrontLayer.ts'
+export {
+  finishPagedShadowFrame,
+  pagedShadowImageDropped,
+  pagedShadowSubmitted,
+} from './pagedShadow/frame/pagedShadowFrameEnd.ts'
+export {
+  drawsFrontBeforeMarking,
+  drawsWaterBeforeMarking,
+} from './pagedShadow/frame/pagedShadowFrontLayer.ts'
 export { planPagedShadowFrame } from './pagedShadow/frame/pagedShadowPlan.ts'
-export { prepareReservePagedShadowPipelines, preparePagedShadowPipelines, rastersCompiles } from './pagedShadow/frame/pagedShadowPipelines.ts'
+export {
+  prepareReservePagedShadowPipelines,
+  preparePagedShadowPipelines,
+  rastersCompiles,
+} from './pagedShadow/frame/pagedShadowPipelines.ts'
 export { encodeHeldPagedShadowProjection } from './pagedShadow/frame/pagedShadowProject.ts'
 export { encodeWaterSun, waterSunLayer } from './pagedShadow/frame/pagedShadowWaterSun.ts'
 export { pagedShadowHairMasks } from './pagedShadow/projection/hairProjectionPass.ts'

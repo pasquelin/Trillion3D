@@ -33,7 +33,10 @@ test('a material let go while its kernels compile gives back the textures made, 
   const clouds = () => textures.filter(({ label }) => label?.startsWith('Trillion3D cloud'))
   for (let at = 0; at < 2000 && !clouds().some(({ label }) => label === NOISE); at++) await turn()
   const early = clouds()
-  assert.ok(early.some(({ label }) => label === NOISE), 'the noise volume made, the kernels held')
+  assert.ok(
+    early.some(({ label }) => label === NOISE),
+    'the noise volume made, the kernels held',
+  )
   material.dispose()
   assert.equal(material.entries, undefined)
   assert.ok(
@@ -41,7 +44,10 @@ test('a material let go while its kernels compile gives back the textures made, 
     'retired, never destroyed under an image',
   )
   destroyRetired(device)
-  assert.ok(early.every((texture) => destroyed.includes(texture)), 'given back at the drain')
+  assert.ok(
+    early.every((texture) => destroyed.includes(texture)),
+    'given back at the drain',
+  )
   land()
   const standing = () => clouds().filter((texture) => !destroyed.includes(texture))
   const allMade = () => FIVE.every((label) => clouds().some((texture) => texture.label === label))

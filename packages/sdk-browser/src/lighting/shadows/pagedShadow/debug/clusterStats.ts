@@ -37,7 +37,9 @@ export function clusterStatsRows(
   lightOf: (id: number) => string,
   timers: Map<number, number>,
 ) {
-  const rows = [`${'PAGED_SHADOW Id'.padStart(6)} | ${'Light'.padStart(100)} | ${'# Clusters'.padStart(10)}`]
+  const rows = [
+    `${'PAGED_SHADOW Id'.padStart(6)} | ${'Light'.padStart(100)} | ${'# Clusters'.padStart(10)}`,
+  ]
   for (let id = 0; id < Math.min(counts.length, MOST_LISTED); id++) {
     let listed = counts[id]! > 0
     if (listed) timers.set(id, CLUSTER_STATS_HOLD)
@@ -71,7 +73,11 @@ const states = new WeakMap<WebgpuPagesRuntime, ClusterStatsState>()
 const makeRing = (device: GPUDevice, state: () => ClusterStatsState, mapSlots: number) =>
   createReadbackRing<number>(
     device,
-    { label: 'pagedShadow.clusterStats', bytes: 4 * pagedShadowFeedbackWords(mapSlots), count: READBACKS },
+    {
+      label: 'pagedShadow.clusterStats',
+      bytes: 4 * pagedShadowFeedbackWords(mapSlots),
+      count: READBACKS,
+    },
     (mapped, _staging, mapCount) => {
       state().counts = mapClusterCounts(new Uint32Array(mapped), mapCount)
     },
@@ -103,7 +109,12 @@ export function encodeClusterStats(
   const { gpu } = rt
   const pagedShadow = rt.lights?.pagedShadow
   const feedback = pagedShadow?.res.throttle?.feedback[pagedShadowFrameParity(pagedShadow.res)]
-  if (!pagedShadow?.plan || !feedback || !gpu.displayView || !pagedShadowCountsClusters(rt, pagedShadow.state.maps.shadows))
+  if (
+    !pagedShadow?.plan ||
+    !feedback ||
+    !gpu.displayView ||
+    !pagedShadowCountsClusters(rt, pagedShadow.state.maps.shadows)
+  )
     return void disposeClusterStats(rt)
   const mapSlots = pagedShadow.res.throttle!.mapSlots
   let state = states.get(rt)

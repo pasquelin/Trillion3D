@@ -15,10 +15,7 @@ import {
 } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { resolveSurfaceAtlasSettings } from '../../../../sdk-core/src/lighting/surfaceAtlas/levelSettings.ts'
 import type { SurfaceAtlasFrameMetrics } from '../../../../sdk-core/src/contracts/surfaceAtlasMetrics.ts'
-import {
-  clipmapExtent,
-  numClipmaps,
-} from '../../../../sdk-core/src/lighting/worldField.ts'
+import { clipmapExtent, numClipmaps } from '../../../../sdk-core/src/lighting/worldField.ts'
 import {
   atlasPages,
   captureAtlasPages,
@@ -327,8 +324,7 @@ export const surfaceHitOf = (
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   light = surfaceAtlasLightOf(rt, device),
-): SurfaceHitReads['hit'] =>
-  (rt.surfaceAtlas?.hit ?? hitStandIns(device).hit).resources(rt, light)
+): SurfaceHitReads['hit'] => (rt.surfaceAtlas?.hit ?? hitStandIns(device).hit).resources(rt, light)
 
 /** Whether the cache has work left or an atlas view is shown: a frame that is still is not held. The view
  *  follows the cache's own clocks — the age of a page —, which an image advances. */
@@ -382,8 +378,7 @@ export function surfaceAtlasWhy(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'r
 /** The settings of the world field the cache's sizes follow: the scene's, or the options' where it has none, read
  *  again only after a write (`resolveSettingsStamped`): an image asks them five times. */
 export const fieldSettingsOf = (rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) =>
-  rt.distanceFields?.settings ??
-  resolveSettingsStamped(WORLD_FIELD_RULES, rt.context, state.field)
+  rt.distanceFields?.settings ?? resolveSettingsStamped(WORLD_FIELD_RULES, rt.context, state.field)
 
 /** @internal The distance the imprints are kept to, in centimetres: as far as a reflected ray can meet a surface, at least the half side of the world field's outermost clipmap, as a ray that meets a surface with no imprint answers black. A ray marched through the field ends at that
  *  clipmap's box, whose corner is the farthest it meets one; a mirror ray through the scene's triangles — the scene has acceleration structures
@@ -416,8 +411,7 @@ export const imprintsKeptTo = (rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameS
 export function litFieldReach(rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) {
   const settings = fieldSettingsOf(rt, state)
   const clipmaps = numClipmaps(settings)
-  return clipmaps === 0 ||
-    !rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField
+  return clipmaps === 0 || !rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField
     ? 0
     : Math.min(clipmapExtent(settings, clipmaps - 1), imprintsKeptTo(rt, state))
 }

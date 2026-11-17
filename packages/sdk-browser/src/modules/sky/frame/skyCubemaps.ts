@@ -113,8 +113,7 @@ export function followSkyCubemaps(
   // No picture to hold — a light of another source, or one given none —: what is held is let go
   // once, and every image after allocates nothing.
   if (!source && !destinationData) {
-    if (held.source || held.destination || held.measuring?.length)
-      releaseSkyCubemaps(device, held)
+    if (held.source || held.destination || held.measuring?.length) releaseSkyCubemaps(device, held)
     return NO_CUBES
   }
   const wanted = [source, destinationData].filter((cube) => cube !== undefined)

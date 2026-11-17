@@ -29,7 +29,11 @@ import {
   ambientCubemapReady,
   ambientCubemapResources,
 } from '../../lighting/deferred/ambientCubemapFrame.ts'
-import { cubePeakKernel, followSkyCubemaps, type SkyCubemaps } from '../../modules/sky/kit.fixture.ts'
+import {
+  cubePeakKernel,
+  followSkyCubemaps,
+  type SkyCubemaps,
+} from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cubeStepsOwed } from './cubeStepsOwed.ts'
 

@@ -289,7 +289,9 @@ export async function printPlan(
   say(`3. Paths: relative ${sum('specs')}; rooted ${sum('repoPaths')}; partial ${sum('partial')}.`)
   const { paths, keys } = plan.map.exclude
   const scoped = keys.filter((key) => typeof key !== 'string').length
-  say(`Kept for the cooked formats: ${paths.length} paths, ${plan.kept.size} names, ${scoped} scoped.`)
+  say(
+    `Kept for the cooked formats: ${paths.length} paths, ${plan.kept.size} names, ${scoped} scoped.`,
+  )
   say(`Map entries this tree gives nothing to rename, skipped: ${plan.unmatched.length}.`)
   for (const line of plan.unmatched) say(`   ${line}`)
   const repeat = plan.repeat.slice(0, 20).join(', ')

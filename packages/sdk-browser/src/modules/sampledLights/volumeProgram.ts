@@ -402,8 +402,7 @@ export function encodeVolumePass(
   volume: SampledVolumeBinding,
 ) {
   encodeVolumeSamples(device, pass, programs, groups, inputs, volume)
-  if (inputs.field)
-    encodeVolumeTraces(device, pass, programs, groups, inputs, inputs.field, volume)
+  if (inputs.field) encodeVolumeTraces(device, pass, programs, groups, inputs, inputs.field, volume)
   encodeVolumeSets(device, pass, programs, groups, volume)
   volume.drawn = volume.image
 }
