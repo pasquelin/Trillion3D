@@ -183,7 +183,7 @@ export function ambientCubemapResources(rt: Rt, lit: boolean) {
     measure(frame, device)
   }
   const held = frame.held!
-  const whole = advanceCubeBuild(device, held.data, held.build, held.cube)
+  const whole = advanceCubeBuild(device, held.data, held.build, held.cube, rt.run.gate)
   frame.pending = !whole
   const colour = (frame.colour ??= device.createBuffer({
     label: 'Trillion3D ambient cubemap colour',
