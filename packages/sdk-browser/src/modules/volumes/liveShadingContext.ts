@@ -1,5 +1,6 @@
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { frameRecord } from '../../frame/frameRecord.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import {
   readDensityVolumeSetting,
