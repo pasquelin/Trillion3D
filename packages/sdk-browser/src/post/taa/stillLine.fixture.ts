@@ -123,21 +123,11 @@ function analysisReadOf(step: number, words: readonly number[][]) {
   return analysisAt
 }
 
-/** Where a run of `lineSeries` stands after its last image: the history the update wrote last, each
- *  render texel's still witness, and the images run, the index of the next. */
-export interface LineState {
-  readonly history: HistoryFrame
-  readonly witnesses: readonly number[]
-  readonly images: number
-}
-
 /** A run of `lineSeries`: the analysis grid's step (1 or 2, `analysisStepOf`), over a band of the
  *  rejection's tile, `TILE` grid texels across; the lines' left sides (`lines`) and their width in
  *  render texels; whether a witnessed grid texel is settled (none where false); the images; the
- *  history pixels of row 3 read; the layers' word (`TaaView.layers`: none, a still image, by
- *  default); the light falling on the wall and the lines at each image, a factor of both (1 by
- *  default); and where it starts (`start`, a run's `state`: from a wall's history, none witnessed,
- *  at the image 0 by default). */
+ *  history pixels of row 3 read; and the layers' word (`TaaView.layers`: none, a still image, by
+ *  default). The run starts from a wall's history, none witnessed, at the image 0. */
 export interface LineRun {
   readonly step: number
   readonly lines: readonly number[]
@@ -146,30 +136,24 @@ export interface LineRun {
   readonly images: number
   readonly pixels: readonly (readonly [number, number])[]
   readonly layers?: readonly number[]
-  readonly light?: (image: number) => number
-  readonly start?: LineState
 }
 
 /** The series of `run`: each image after the first, the largest change of a pixel since the image
- *  before and the largest fall of a validity; each image's colours of the pixels read; and where the
- *  run stands after its last image (`state`). */
+ *  before and the largest fall of a validity; and each image's colours of the pixels read. */
 export function lineSeries(run: LineRun) {
   const render = run.step * TILE
   const phases = phasesOf(run.step)
   const lit = (s: number) => run.lines.some((from) => s >= from && s < from + run.width)
-  let light = 1
-  const shade = (s: number) => (lit(s) ? WIRE : WALL) * light
+  const shade = (s: number) => (lit(s) ? WIRE : WALL)
   const scene = (x: number) => [shade(x), shade(x), shade(x), 1]
-  let witnesses = [...(run.start?.witnesses ?? Array<number>(render).fill(0))]
-  let from = run.start?.history
-  const first = run.start?.images ?? 0
+  let witnesses = Array<number>(render).fill(0)
+  let from: HistoryFrame | undefined
   let colour: number[] | undefined, validity: number[] | undefined
   const steps: number[] = [],
     drops: number[] = [],
     colours: number[][] = []
   const jitter = new Float64Array(2)
-  for (let n = first; n < first + run.images; n++) {
-    light = run.light?.(n) ?? 1
+  for (let n = 0; n < run.images; n++) {
     taaJitter(n, jitter, phases)
     const samples = Array.from({ length: render }, (_, t) => t + 0.5 - jitter[0])
     const told = witnessesAfter(samples.map(lit), witnesses, phases)
@@ -214,6 +198,5 @@ export function lineSeries(run: LineRun) {
     colour = now
     validity = valid
   }
-  const state: LineState = { history: from!, witnesses, images: first + run.images }
-  return { steps, drops, colours, state }
+  return { steps, drops, colours }
 }
