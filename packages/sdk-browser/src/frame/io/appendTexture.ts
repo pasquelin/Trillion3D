@@ -247,19 +247,22 @@ function slotGone(rt: WebgpuPagesRuntime, kind: 'color' | 'data') {
  *  (`Texture.dispose`) — the one it is linked to, or one it left for another while a record pinned
  *  it (`reseatWebgpuTexture`) —: a release a record deferred no longer stands
  *  (`MaterialTable.dropsRelease`), the slot no longer this world's to give back; where it is
- *  linked, this world draws its material without it, said by name. */
+ *  linked, its link goes, and where the world still wears it — not let go of while a record
+ *  pinned it (`releaseWebgpuTexture`) —, it draws its material without it, said by name. */
 export function forgetDisposedTexture(
   rt: WebgpuPagesRuntime,
   kind: 'color' | 'data',
   texture: Texture,
   slot: number,
 ) {
-  const slots = slotsOf(rt, kind),
-    linked = slots.get(texture) === slot
-  rt.vis.materialTable.dropsRelease(kind, slot)
+  const table = rt.vis.materialTable,
+    slots = slotsOf(rt, kind),
+    linked = slots.get(texture) === slot,
+    worn = linked && !table.releaseDeferred(kind, slot)
+  table.dropsRelease(kind, slot)
   if (linked) slots.delete(texture)
   slotGone(rt, kind)
-  if (!linked) return
+  if (!worn) return
   rt.diag.engineDiagnostic('texture-disposed-worn', 'A disposed texture is drawn without it', {
     kind: 'warning',
     texture: texture.name || texture.id,

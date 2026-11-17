@@ -305,3 +305,20 @@ test('a slot a texture left under a held record, the texture then disposed, is n
   assert.equal(failures(a), 0)
   await a.close()
 })
+
+// A texture the session let go of while a held record pinned its slot, its link kept for the record
+// (`releaseWebgpuTexture`), then disposed: the session wears it no more, so nothing is drawn without
+// it. Before, the world found the link kept and said `texture-disposed-worn` all the same.
+test('a texture let go of under a held record, then disposed, is not said worn', async () => {
+  installGpuGlobals()
+  const map = picture()
+  const { a, slot, atlas } = await heldWorld(fakeDevice(BACKEND), map)
+  releaseWebgpuTexture(a.rt, map, 'color')
+  map.dispose()
+  await a.draw(1)
+  assert.ok(atlas.textures[slot].retired, 'its slot given back')
+  assert.equal(a.slot(map), undefined, 'and its link')
+  assert.deepEqual(a.said('texture-disposed-worn'), [], 'let go of before: not worn')
+  assert.equal(failures(a), 0)
+  await a.close()
+})
