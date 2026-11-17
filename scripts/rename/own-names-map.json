@@ -195,7 +195,7 @@
       "a-see-through-surface-lit-from-the-translucent-light-volume.md"
     ]
   ],
-  "keep": ["ImpostorCard", "impostorCard", "impostor card"],
+  "keep": ["ImpostorCard", "impostorCard", "impostor card", "leaf card", "grass card", "hair card"],
   "identifiers": [
     {
       "term": "copied rotator arithmetic (tests and one engine helper)",
