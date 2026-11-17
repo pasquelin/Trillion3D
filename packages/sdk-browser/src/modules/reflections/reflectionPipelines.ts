@@ -81,7 +81,7 @@ const sceneStagesOf = <E extends string>(
  * The scene stage that casts its rays through the scene's triangles (`reflectionTraceShader` with `hardware`), made once for the device when
  * a scene has acceleration structures and its reflections are traced that way: for the opaque surface, two kernels over the sharp rays the
  * ray generation listed, compiled off the frame and not waited for by the reflections' own kernels — until they are `ready` the sharp rays go
- * through the screen and the field (`hardwareGroupLayouts`).
+ * through the screen and the field (`hardwareReflections`, `hardware.ts`).
  */
 const hardwareKernelsOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: `${LightAtlasFormat} ${boolean}`, programs) => {

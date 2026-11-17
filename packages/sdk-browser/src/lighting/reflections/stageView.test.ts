@@ -71,29 +71,27 @@ test('the screen, the scene and the radiance cache write their answer through th
   )
 })
 
+/** Both layers' flags the view writes for an image staged with the frame's fields `frame`: the opaque layer's, then the front's. */
+const layerFlags = (frame: object) =>
+  lanesOf({ settings: reflections({}), ...frame })
+    .words('scene')
+    .slice(2, 4)
+
 test('the view’s flag rides both layers’ flags of an image that draws the view, neither’s elsewhere', () => {
-  const flags = (drawn: boolean) =>
-    lanesOf({ settings: reflections({}), stageView: drawn })
-      .words('scene')
-      .slice(2, 4)
   const bit = REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
-  for (const word of flags(true)) assert.equal(word & bit, bit)
-  for (const word of flags(false)) assert.equal(word & bit, 0)
+  for (const word of layerFlags({ stageView: true })) assert.equal(word & bit, bit)
+  for (const word of layerFlags({ stageView: false })) assert.equal(word & bit, 0)
 })
 
 // Mutant: the word not written — the resolve would read no own ray an image cast.
 test('the own rays’ word rides the opaque layer’s flags of an image that casts them, the front layer’s never, no image’s that casts none', () => {
-  const flags = (cast: boolean) =>
-    lanesOf({ settings: reflections({}), ownRays: cast })
-      .words('scene')
-      .slice(2, 4)
   const bit = REFLECTION_COUNTS.REFLECTION_OWN_RAYS
   assert.deepEqual(
-    [...flags(true)].map((word) => word & bit),
+    [...layerFlags({ ownRays: true })].map((word) => word & bit),
     [bit, 0],
   )
   assert.deepEqual(
-    [...flags(false)].map((word) => word & bit),
+    [...layerFlags({ ownRays: false })].map((word) => word & bit),
     [0, 0],
   )
 })
