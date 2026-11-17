@@ -34,6 +34,10 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { takeFloatCube } from '../../modules/sky/read/engine.ts'
 import type { SkyLightInputs, SkyLightTargets } from '../../modules/sky/kit.fixture.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+
+/** A frame gate that hears nothing: what these cubes' kernels tell as they land is not what is tested here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
 
@@ -82,7 +86,7 @@ function recordingDevice() {
   /** The images it takes for the peaks to be back and the first faces written, the compile and readbacks awaited between two. */
   async function follow(held: SkyCubemaps, part: SkyLightPart) {
     for (let image = 0; image < 10_000; image++) {
-      const cubes = followSkyCubemaps(device, held, part)
+      const cubes = followSkyCubemaps(device, NO_GATE, held, part)
       if (held.source) return cubes
       await new Promise((resolve) => setTimeout(resolve))
     }
@@ -101,7 +105,7 @@ const converted = (gpu: ReturnType<typeof fakeDevice>) =>
 /** Takes the float cube of `cube` away as the ambient cubemap does, once its peak is back: the light has to write the cube from the CPU. */
 async function takeFloats(device: GPUDevice, cube: SkyLightCubemap) {
   for (let image = 0; image < 10_000; image++) {
-    if (cubePeak(device, cube, TAKER, true) !== undefined) return takeFloatCube(device, cube)
+    if (cubePeak(device, NO_GATE, cube, TAKER, true) !== undefined) return takeFloatCube(device, cube)
     await new Promise((resolve) => setTimeout(resolve))
   }
   throw new Error('the peak never came back')
@@ -161,9 +165,9 @@ test('a big cube whose float cube is gone is written face by face over the image
   // 512 texels a side: a face holds 786432 channels, the budget of an image 1048576: two faces, once the peak is back.
   assert.equal((await follow(held, part)).cubemap, undefined)
   assert.deepEqual([faces(), held.pending], [2, true])
-  assert.equal(followSkyCubemaps(device, held, part).cubemap, undefined)
+  assert.equal(followSkyCubemaps(device, NO_GATE, held, part).cubemap, undefined)
   assert.deepEqual([faces(), held.pending], [4, true])
-  const whole = followSkyCubemaps(device, held, part)
+  const whole = followSkyCubemaps(device, NO_GATE, held, part)
   assert.ok(whole.cubemap, 'the sixth face lands: the light has its cube')
   assert.deepEqual([faces(), held.pending], [6, false])
   assert.deepEqual(
@@ -175,7 +179,7 @@ test('a big cube whose float cube is gone is written face by face over the image
     'one buffer for every face',
   )
   // Nothing more is written once whole.
-  followSkyCubemaps(device, held, part)
+  followSkyCubemaps(device, NO_GATE, held, part)
   assert.equal(faces(), 6)
 })
 
@@ -195,6 +199,7 @@ test('both cubes of a pair start their reduction in the same image, none waiting
   const destination = { size: 4, texels: new Float32Array(6 * 16 * 3).fill(2) }
   followSkyCubemaps(
     device,
+    NO_GATE,
     {},
     skyLightOf(4, () => 1, destination),
   )
@@ -213,6 +218,7 @@ test('while a peak is pending the cubes already held are kept, the image drawn a
   const kept = held.source
   const next = followSkyCubemaps(
     device,
+    NO_GATE,
     held,
     skyLightOf(1, () => 3),
   )
@@ -221,7 +227,7 @@ test('while a peak is pending the cubes already held are kept, the image drawn a
   assert.equal(held.pending, true)
   // The whole old configuration is kept, the share of a blend that is new included, until the new pair is ready.
   const blending = skyLightOf(1, () => 3, { size: 1, texels: new Float32Array(18).fill(4) })
-  assert.deepEqual(followSkyCubemaps(device, held, blending), first, 'no new blend meanwhile')
+  assert.deepEqual(followSkyCubemaps(device, NO_GATE, held, blending), first, 'no new blend meanwhile')
 })
 
 test('a picture given up before its peak is back destroys its measure at once', () => {
@@ -229,6 +235,7 @@ test('a picture given up before its peak is back destroys its measure at once', 
   const held: SkyCubemaps = {}
   followSkyCubemaps(
     device,
+    NO_GATE,
     held,
     skyLightOf(1, () => 1),
   )
@@ -238,6 +245,7 @@ test('a picture given up before its peak is back destroys its measure at once', 
   const given = () =>
     followSkyCubemaps(
       device,
+      NO_GATE,
       held,
       skyLightOf(1, () => 0, undefined, texels),
     )
@@ -258,12 +266,12 @@ test('a part written again over its texels keeps its cube; given again, written 
   const held: SkyCubemaps = {}
   const first = await follow(held, part())
   const halves = () => gpu.dispatches.filter((d) => d.entryPoint === CUBE_HALF_ENTRY).length
-  followSkyCubemaps(device, held, part())
+  followSkyCubemaps(device, NO_GATE, held, part())
   assert.deepEqual([cubeTextures().length, halves()], [1, 1], 'a blend’s write: the cube kept')
   texels.fill(3)
   renewSkyLightCubemap({ size: 1, texels })
   for (let image = 0; image < 10_000; image++) {
-    if (followSkyCubemaps(device, held, part()).cubemap !== first.cubemap) break
+    if (followSkyCubemaps(device, NO_GATE, held, part()).cubemap !== first.cubemap) break
     await new Promise((resolve) => setTimeout(resolve))
   }
   assert.deepEqual([cubeTextures().length, halves()], [2, 2], 'measured and converted again')

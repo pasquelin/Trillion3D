@@ -259,7 +259,7 @@ export function followSkyModule(rt: WebgpuPagesRuntime, device: GPUDevice) {
   else if (state.material) dropMaterial(state)
   const entries = state.material?.entries
   const backdrop = followSkyBackdrop(rt, device, sky.backdrop)
-  const cubes = followSkyCubemaps(device, state.cubemaps, sky.skyLight)
+  const cubes = followSkyCubemaps(device, rt.run.gate, state.cubemaps, sky.skyLight)
   const same = state.entries === entries && state.backdrop === backdrop
   if (!state.dirty && same && sameSkyCubes(state.cubes, cubes)) return
   state.dirty = false
