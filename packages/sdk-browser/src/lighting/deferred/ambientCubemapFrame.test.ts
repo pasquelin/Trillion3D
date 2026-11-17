@@ -8,6 +8,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import type { LandingGate } from './compileLedger.ts'
 import { cubePeakKernel } from '../../modules/sky/kit.fixture.ts'
 import { CUBE_FILTER } from './ambientCubemapFilterText.ts'
 import {
@@ -23,6 +24,8 @@ const cube = (value = 0.5) => ({
   texels: new Float32Array(6 * SIZE * SIZE * 3).fill(value),
 })
 const LABEL = 'Trillion3D ambient cubemap'
+/** The frame gate the kernels' landing tells (`advanceCubeBuild`): nothing to draw again here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A runtime of the parts the frame reads: the context's cube and settings, the device. */
 function runtime(settings: Parameters<typeof resolveSettings>[1], data?: ReturnType<typeof cube>) {
@@ -34,6 +37,7 @@ function runtime(settings: Parameters<typeof resolveSettings>[1], data?: ReturnT
     context: { ...resolveSettings(AMBIENT_CUBEMAP_RULES, settings), ambientCubemap: data },
     lights: {},
     gpu: { device: gpu.device },
+    run: { gate: NO_GATE },
   } as unknown as WebgpuPagesRuntime
   return { rt, gpu }
 }
