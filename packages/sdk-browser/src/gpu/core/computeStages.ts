@@ -243,6 +243,17 @@ export interface ComputeStages<E extends string> {
   swapped(gate: LandingGate): boolean
 }
 
+/** Whether every one of `stages` is compiled, each swapped in while it is not (`ComputeStages.swapped`): every one asked,
+ *  whatever the first answers — they compile together —; nothing allocated. What a kernel made of several sets answers. */
+export function allSwapped(
+  stages: readonly { swapped(gate: LandingGate): boolean }[],
+  gate: LandingGate,
+) {
+  let landed = true
+  for (let at = 0; at < stages.length; at++) if (!stages[at]!.swapped(gate)) landed = false
+  return landed
+}
+
 /** The stages `startedComputeStages` makes. A class: its reads on its prototype — an object
  *  literal holding a getter is a dictionary, every read of it a lookup by name. */
 class StartedStages<E extends string> implements ComputeStages<E> {
