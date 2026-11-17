@@ -12,11 +12,9 @@ exact name; regex = `{ "regex": source, "flags": "i" }`. CLI: `trillion3d-compil
 form's `default` other than `none`, `levels` beside `layers`.
 
 Simple form `{ levels }`: HLOD 0 is `instanced`, coarser levels `merge` layers with the reference's
-default settings, each mesh given a cluster DAG (`clusterDag`, a `merge` layer's default): every
-level merges every object under its cell, the same triangles at each, and a coarser level, first
-drawn twice as far, draws a coarser cut of them; the last is streamed (`spatiallyLoaded: false`
-keeps it loaded). Unmarked objects go to the first rule of `assign` that matches them, else to
-`hlod0`; a mark (`"extras": { "hlod": "hlod1" }`) names another layer:
+default settings; the last is streamed (`spatiallyLoaded: false` keeps it loaded). Unmarked objects
+go to the first rule of `assign` that matches them, else to `hlod0`; a mark
+(`"extras": { "hlod": "hlod1" }`) names another layer:
 
 ```ts
 await prepare(source, cache, 'slice', 150000, {

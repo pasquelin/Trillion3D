@@ -8,10 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use trillion3d_geometry::testing::{on_line, sphere, tile, two_tiles};
 use trillion3d_page_codec::edges::position_key;
 
-/// Under the simple form, the actors of two HLOD 0 cells side by side, one tile each, the west
-/// cell holding `beside` too, merged with its tile: each actor's DAG uses at every level, the roots
-/// too, every vertex of the row the tiles meet along, at its position bit for bit, and no position
-/// off it; its triangles per level printed (`--nocapture`).
+/// Under the simple form's chain, its merged levels each given a cluster DAG (`simple`), the actors
+/// of two HLOD 0 cells side by side, one tile each, the west cell holding `beside` too, merged with
+/// its tile: each actor's DAG uses at every level, the roots too, every vertex of the row the tiles
+/// meet along, at its position bit for bit, and no position off it; its triangles per level printed
+/// (`--nocapture`).
 fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
     let (n, size) = (16, 12.0);
     let (west, east, row) = two_tiles(n, size);
@@ -33,7 +34,7 @@ fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
         .collect();
     instances.extend(beside.map(|cover| placed(0, cover, [12.6, 2.0, 6.0], 1)));
     let chain = tree(2);
-    let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
+    let hlod = simple(4, true);
     let (world, _, _, failures, _) = built_with(&instances, hlod, |builder| {
         let jobs = prepared(&instances, &chain, builder);
         world_dag(&instances, &chain, builder, jobs)
@@ -107,13 +108,13 @@ fn on_north(positions: &[f32], indices: &[u32]) -> BTreeSet<[u32; 3]> {
 }
 
 // Behaviour: one HLOD 0 cell of `TILES` tiles along x, a stone reaching past its north face, every
-// actor of its chain merging them: each level of each actor's DAG, the roots too, draws every
-// position of the row the tiles lie along that face, at its position bit for bit as the engine keys
-// it (`on_north`) — the row its neighbour's actor meets it along. A tile a tenth of the mesh holds
-// no cut on its own box, and the stone carries the mesh's box past the row: only the cell's box,
-// whose face it lies on, holds it (`HlodNode::cell`, `dag::cut_border`). Mutant: the merged
-// actor's DAG given no cell (`build`'s `cell: None`, as it was) frees the row, its levels thin it,
-// each actor its own way, the crack back at a distance, and this fails.
+// actor of its chain merging them into a mesh given a cluster DAG: each level of each actor's DAG,
+// the roots too, draws every position of the row the tiles lie along that face, at its position bit
+// for bit as the engine keys it (`on_north`) — the row its neighbour's actor meets it along. A tile
+// a tenth of the mesh holds no cut on its own box, and the stone carries the mesh's box past the
+// row: only the cell's box, whose face it lies on, holds it (`HlodNode::cell`, `dag::cut_border`).
+// Mutant: the merged actor's DAG given no cell (`build`'s `cell: None`, as it was) frees the row,
+// its levels thin it, each actor its own way, the crack back at a distance, and this fails.
 #[test]
 fn a_cell_of_many_tiles_keeps_the_row_along_its_face_past_an_object_reaching_over_it() {
     let tiles: Vec<(Vec<f32>, Vec<u32>)> = (0..TILES)
@@ -143,7 +144,7 @@ fn a_cell_of_many_tiles_keeps_the_row_along_its_face_past_an_object_reaching_ove
     for node in &mut chain {
         node.cell = [0.0, -1e10, 0.0, reach, 1e10, f64::from(SIZE)];
     }
-    let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
+    let hlod = simple(4, true);
     let (world, _, _, failures, _) = built_with(&instances, hlod, |builder| {
         let jobs = prepared(&instances, &chain, builder);
         world_dag(&instances, &chain, builder, jobs)

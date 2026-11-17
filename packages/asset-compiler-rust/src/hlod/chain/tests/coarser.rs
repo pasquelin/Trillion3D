@@ -1,7 +1,7 @@
-//! A chain's merged levels on a world of many small repeated objects, the simple form's or a host's
-//! own: each coarser level, first drawn twice as far, draws fewer triangles where it is first drawn
-//! — its actor's cluster DAG (`clusterDag`, a merged layer's default) cut at the error a pixel of
-//! the reference view spans there.
+//! Merged levels on a world of many small repeated objects: drawn whole, as a merged mesh is by
+//! default, every level draws every triangle under its cells; where its layer asks for a cluster DAG
+//! (`clusterDag`), each coarser level, first drawn twice as far, draws fewer where it is first
+//! drawn — its actor's DAG cut at the error a pixel of the reference view spans there.
 use super::super::builds::world_dag;
 use super::*;
 use crate::hlod::flatten::pixel_at;
@@ -60,19 +60,19 @@ fn bushes(cover: &SourceCover) -> Vec<Instance<'_>> {
         .collect()
 }
 
-/// That the actors of the bushes' chain under `hlod` draw, where they are first drawn, fewer
-/// triangles level after level, and some at the coarsest.
-fn draws_fewer_level_after_level(hlod: crate::Hlod) {
+/// Per HLOD level of the simple form's four, the triangles its actors draw where they are first
+/// drawn, each merged level's mesh given a cluster DAG or not (`dags`).
+fn drawn_by_level(dags: bool) -> [usize; 4] {
     let cover = merged_cover(bush());
     let instances = bushes(&cover);
     let chain = tree(TILES * TILES);
+    let hlod = simple(4, dags);
     let (world, _, _, failures, _) = built_with(&instances, hlod, |builder| {
         let jobs = prepared(&instances, &chain, builder);
         world_dag(&instances, &chain, builder, jobs)
     })
     .expect("the world");
     assert!(failures.is_empty(), "{failures:?}");
-    // Per HLOD level, the triangles its actors draw where they are first drawn.
     let mut drawn = [0usize; 4];
     for (slot, cluster) in world.clusters.iter().enumerate() {
         let cell = &chain[world.hlod(slot)];
@@ -80,28 +80,20 @@ fn draws_fewer_level_after_level(hlod: crate::Hlod) {
             drawn[cell.actor_level] += cluster.indices.len() / 3;
         }
     }
-    assert!(drawn[3] > 0, "{drawn:?}");
-    assert!(drawn[1] > drawn[2] && drawn[2] > drawn[3], "{drawn:?}");
+    drawn
 }
 
-// Behaviour: under the simple form, every merged level merges every bush under its cell — the same
-// triangles at each level —, and each coarser level, its cut at the error a pixel spans where it
-// is first drawn, twice the one below's, draws fewer: the cards that share no edge go, the small
-// first, the DAG climbing over them. Drawn whole, as a merged mesh without a cluster DAG is, every
-// level would draw them all.
+// Behaviour: every merged level merges every bush under its cell — the same triangles at each
+// level. Drawn whole, as the simple form's levels are, every level draws them all; where the layers
+// ask for a cluster DAG, each coarser level, its cut at the error a pixel spans where it is first
+// drawn, twice the one below's, draws fewer: the cards that share no edge go, the small first, the
+// DAG climbing over them.
 #[test]
-fn each_coarser_merged_level_draws_fewer_triangles_where_it_is_first_drawn() {
-    let hlod = crate::Hlod::read(Some(&json!({"levels": 4}))).expect("the simple form reads");
-    draws_fewer_level_after_level(hlod);
-}
-
-// Behaviour: a host's own chain of merged layers naming no cluster DAG draws fewer triangles level
-// after level as the simple form's does: a merged layer's mesh gets one unless the layer refuses
-// it (`clusterDag: false`), where the full form's merged layers were drawn whole, every level the
-// same triangles.
-#[test]
-fn a_full_form_chain_of_merged_layers_draws_fewer_triangles_level_after_level() {
-    draws_fewer_level_after_level(merged_levels(
-        |level| json!({"name": format!("hlod{level}"), "builder": "merge", "lodSelection": "lowest"}),
-    ));
+fn a_coarser_merged_level_draws_fewer_triangles_only_where_its_layer_asks_for_a_cluster_dag() {
+    let whole = drawn_by_level(false);
+    assert!(whole[3] > 0, "{whole:?}");
+    assert!(whole[1] == whole[2] && whole[2] == whole[3], "{whole:?}");
+    let cut = drawn_by_level(true);
+    assert!(cut[3] > 0, "{cut:?}");
+    assert!(cut[1] > cut[2] && cut[2] > cut[3], "{cut:?}");
 }
