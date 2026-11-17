@@ -1,4 +1,5 @@
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
@@ -79,11 +80,13 @@ export function reflectionMeshKernel(
       get ready() {
         return stages.ready
       },
+      swapped: (gate: LandingGate) => stages.swapped(gate),
       pipeline: () => stages.pipelineOf(entry),
     }
   }
   const compact = half(true),
-    trace = half(false)
+    trace = half(false),
+    halves = [compact, trace]
   return {
     group,
     paramsGroup,
@@ -92,6 +95,7 @@ export function reflectionMeshKernel(
     get ready() {
       return compact.ready && trace.ready
     },
+    swapped: (gate: LandingGate) => allSwapped(halves, gate),
   }
 }
 

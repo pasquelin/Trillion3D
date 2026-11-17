@@ -5,7 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
+
+/** The frame gate the kernels' landing tells: nothing to draw again here. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A fake device, the culling pass's bound buffers and views on it, and its groups. */
 function cullPass() {
@@ -23,7 +27,7 @@ function cullPass() {
 test('the words and the boxes are written each image, none before the kernel lands', async () => {
   const { gpu, device, bound, groups } = cullPass()
   const encode = (placements = 3) =>
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements)
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements, NO_GATE)
   assert.equal(encode(), false, 'the first call starts the compile, no pass until it lands')
   await new Promise((done) => setTimeout(done, 0))
   assert.equal(encode(0), false, 'no placement, no pass')
@@ -37,7 +41,7 @@ test('a table that holds the copies’ words is culled by the copies’ kernel o
   let swaps = 0
   const swapped = () => void swaps++
   const encode = (copies: boolean) =>
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 3, copies, swapped)
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 3, NO_GATE, copies, swapped)
   // The groups the last pass set: made again for the pipeline it runs.
   const groupsSet = () =>
     gpu.computePasses

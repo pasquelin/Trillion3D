@@ -72,7 +72,7 @@ export function pathTracingRays(
   own.sceneTrace = sceneTrace
   noteTraceRefusal(rt, why)
   if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(encoder, cut.views, rt.vis.fadesCopies)
+  sceneTrace.cullPlacements(encoder, cut.views, rt.run.gate, rt.vis.fadesCopies)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
 

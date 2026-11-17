@@ -11,6 +11,7 @@ import {
   resolveSettingsStamped,
 } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { noiseFrame } from '../../../frame/render/noiseFrame.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import {
@@ -81,6 +82,9 @@ export interface MeshStageKernel {
   compact: MeshStageHalf
   trace: MeshStageHalf
   readonly ready: boolean
+  /** Whether both stages are compiled, each swapped in while it is not (`ComputeStages.swapped`): their landing tells
+   *  `gate`, a page's read waits for them. */
+  swapped(gate: LandingGate): boolean
 }
 
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
@@ -88,6 +92,7 @@ export interface MeshStageKernel {
 interface MeshStageHalf {
   list: GPUBindGroupLayout
   readonly ready: boolean
+  swapped(gate: LandingGate): boolean
   pipeline(): GPUComputePipeline
 }
 
@@ -198,7 +203,7 @@ export function meshStageOf(
 ): MeshStageRun | undefined {
   const scene = rt.distanceFields?.scene
   const depth = rt.vis.gpuHiz?.depth()
-  if (!scene || !depth || !kernel.ready) return undefined
+  if (!scene || !depth || !kernel.swapped(rt.run.gate)) return undefined
   const objects = scene.meshes
   const inputs = gridInputsOf(rt, viewProjection, depth, objects, settings)
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)

@@ -13,7 +13,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from './compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { arrayLevelView, arrayView } from '../../gpu/core/textureViews.ts'
@@ -98,6 +99,7 @@ const kernels = oncePerDevice((device: GPUDevice) => {
     }),
     [CUBE_AVERAGE_ENTRY],
   )
+  const both = [filter, average]
   return {
     filterLayout,
     averageLayout,
@@ -106,6 +108,9 @@ const kernels = oncePerDevice((device: GPUDevice) => {
     get ready() {
       return filter.ready && average.ready
     },
+    /** Whether both are compiled, each swapped in while it is not (`allSwapped`): their landing tells `gate`, a page's
+     *  read waits for them. */
+    swapped: (gate: LandingGate) => allSwapped(both, gate),
   }
 })
 
@@ -325,12 +330,13 @@ export function advanceCubeBuild(
   data: SkyLightCubemap,
   build: CubeBuild,
   scale: number,
+  gate: LandingGate,
 ) {
   const { scratch } = build
   if (!scratch) return true
   if (scratch.uploaded < CUBE_FACES && !uploadCubeFloats(device, scratch.source, data, scratch))
     return false
-  if (!kernels(device).ready) return false
+  if (!kernels(device).swapped(gate)) return false
   if (!scratch.averaged) average(device, data.size, scratch)
   filter(device, data, build, scale)
   if (build.level < cubemapMipCount(data.size)) return false

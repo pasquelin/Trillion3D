@@ -5,6 +5,7 @@ import {
   type DagReadTables,
 } from '../../../geometry/dag/shader/bindings.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { composeGroup, heldGroup } from '../../../gpu/bind/bindIdentity.ts'
 import { bufferEntry } from '../../../gpu/bind/liveEntries.ts'
@@ -73,7 +74,8 @@ export function createCullGroups() {
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
  * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
  * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
- * table's words begin at zero); the compile starts at the first call. `copies`: the table holds the copies' words of a session
+ * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`): the
+ * session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
  * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the
  * last one did — the copies' landed: the placements it leaves out may change at once, which an accumulation over the traced
  * image restarts at. Returns whether the words were written.
@@ -84,14 +86,15 @@ export function encodeSceneCull(
   groups: ReturnType<typeof createCullGroups>,
   bound: SceneCullBound,
   placements: number,
+  gate: LandingGate,
   copies = false,
   swapped?: () => void,
 ) {
   // A session that draws copies culls a copy that fades at its whole copy's centre once that kernel is compiled, off the frame;
   // until then, as a session of no copy does.
   const asked = copies ? copiesKernel(device) : undefined
-  const kernel = asked?.ready ? asked : cullKernel(device)
-  if (!kernel.ready || placements === 0) return false
+  const kernel = asked?.swapped(gate) ? asked : cullKernel(device)
+  if (!kernel.swapped(gate) || placements === 0) return false
   const pipeline = kernel.pipelineOf(SCENE_CULL_ENTRY)
   if (groups.kernel !== undefined && groups.kernel !== kernel) swapped?.()
   groups.kernel = kernel

@@ -23,6 +23,7 @@ import {
   type TracedSurface,
 } from './materialWords.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import type { SceneMaskResources } from './sceneMaskWgsl.ts'
@@ -674,15 +675,22 @@ function makeSceneTrace(
      * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
      * image, before any ray is cast. Until the kernel is compiled none is left out. `fades`: the session draws copies of models'
      * instances that fade (`WebgpuVisState.fadesCopies`), measured at their whole copy's centre where the table holds their
-     * words, the cutouts' revision taken again when that kernel lands. Whether the words were written.
+     * words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the words
+     * were written.
      */
-    cullPlacements(encoder: GPUCommandEncoder, views: DagReadTables, fades = false) {
+    cullPlacements(
+      encoder: GPUCommandEncoder,
+      views: DagReadTables,
+      gate: LandingGate,
+      fades = false,
+    ) {
       return encodeSceneCull(
         device,
         encoder,
         cullGroups,
         { params, table, views },
         placed.placements,
+        gate,
         fades && shape.copies > 0,
         placed.moved,
       )

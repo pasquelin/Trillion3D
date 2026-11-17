@@ -1,6 +1,8 @@
 import { startedTracedKernel } from '../cache/cacheKernels.ts'
 import { raysKey, type CastKernels, type KernelShape } from './kernels.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
+import { allSwapped } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { traceMeshSceneLayout } from './traceSceneWgsl.ts'
 import { compactMeshShader, traceMeshShader } from './traceMeshWgsl.ts'
 import { reflectionSceneLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -57,11 +59,13 @@ export function meshStageKernel(
       get ready() {
         return started.ready
       },
+      swapped: started.swapped,
       pipeline: started.pipeline,
     }
   }
   const compact = stage(true),
-    trace = stage(false)
+    trace = stage(false),
+    stages = [compact, trace]
   return {
     group,
     paramsGroup,
@@ -70,5 +74,6 @@ export function meshStageKernel(
     get ready() {
       return compact.ready && trace.ready
     },
+    swapped: (gate: LandingGate) => allSwapped(stages, gate),
   }
 }
