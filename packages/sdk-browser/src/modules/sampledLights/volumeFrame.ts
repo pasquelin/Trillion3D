@@ -268,7 +268,7 @@ function encodeFogSamples(
   const inputs = passInputs(rt, held, settings.sampledLightsVolumeWorldSpaceTraces)
   if (!inputs) return
   inputs.hiz = settings.sampledLightsVolumeHzbOcclusionTest ? opaquePyramidOf(rt) : undefined
-  if (!volumePassReady(programs, inputs)) return
+  if (!volumePassReady(device, programs, inputs, rt.run.gate)) return
   const outer = readSetting(
     TRANSLUCENT_LIGHT_VOLUME_RULES,
     rt.context,
@@ -308,7 +308,7 @@ export function sampleTranslucencyCells(
   // None before the frame gave the volumes what it owns (`encodeSampledVolume`).
   const held = frames.get(rt)
   const inputs = held && passInputs(rt, held, settings.sampledLightsVolumeWorldSpaceTraces)
-  if (!held || !inputs || !volumePassReady(programs, inputs)) return undefined
+  if (!held || !inputs || !volumePassReady(device, programs, inputs, rt.run.gate)) return undefined
   const { cellsImage, cascades: cascadesIn } = held
   writeImage(cellsImage, rt, held, cam, false)
   cellsImage.dim = dim

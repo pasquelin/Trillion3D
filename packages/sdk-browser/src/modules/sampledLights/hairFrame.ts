@@ -3,7 +3,8 @@
  * (`modules/hair/lighting.ts`), which reads them in place of the walk of the cell's lights.
  */
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
-import { askedComputeProgram } from '../../gpu/core/computeStages.ts'
+import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
+import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import {
   createProgramGroups,
   heldProgramGroup,
@@ -45,8 +46,8 @@ import { directLightResources } from '../../frame/prepare/contractLight.ts'
 const ro = (binding: number) => computeBufferEntry(binding, 'read-only-storage')
 
 interface DeviceHair {
-  sample: ReturnType<typeof askedComputeProgram>
-  masks: Map<boolean, ReturnType<typeof askedComputeProgram>>
+  sample: ReturnType<typeof startedComputeProgram>
+  masks: Map<boolean, ReturnType<typeof startedComputeProgram>>
   params: GPUBuffer
   draws?: GPUBuffer
   capacity: number
@@ -59,7 +60,7 @@ function deviceOf(rt: WebgpuPagesRuntime, device: GPUDevice): DeviceHair {
   const failed = (error: unknown) =>
     rt.diag.diagnosticFailure('sampled-lights-program-failed', error)
   held = {
-    sample: askedComputeProgram(
+    sample: startedComputeProgram(
       device,
       failed,
       `${HAIR_STRANDS_PASS_PREFIX}sampled draws`,
@@ -98,7 +99,7 @@ const maskStage = (
       rt.diag.diagnosticFailure('sampled-lights-program-failed', error)
     held.masks.set(
       mipmap,
-      (made = askedComputeProgram(
+      (made = startedComputeProgram(
         device,
         failed,
         `${HAIR_STRANDS_PASS_PREFIX}sampled masks`,
@@ -123,7 +124,9 @@ const maskStage = (
   return made
 }
 
-/** Whether the strands are lit by the sampled lighting this image: it is on with the strands among its inputs, and its passes are compiled (asked now). */
+/** Whether the strands are lit by the sampled lighting this image: it is on with the strands among its inputs, and its passes are compiled,
+ *  each swapped in while it is not (`programSwapped`): asked for the session's first image, which waits for them, started after it, no frame
+ *  held — the strands walk the cell's lights meanwhile —, a page's read waiting for them and their landing drawing a view at rest again. */
 export function sampledHairReady(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -133,7 +136,9 @@ export function sampledHairReady(
   if (!values.sampledLights || !values.sampledLightsHairStrands) return false
   const held = deviceOf(rt, device)
   const masks = voxel ? maskStage(rt, device, held, voxel.mipTraversal) : undefined
-  return held.sample.pipeline.ready && (!masks || masks.pipeline.ready)
+  const { gate } = rt.run,
+    sampled = programSwapped(device, held.sample.pipeline, gate)
+  return (!masks || programSwapped(device, masks.pipeline, gate)) && sampled
 }
 
 /** The buffer of draws, grown where the samples of the strands outgrow it (the one it replaces retired). */
