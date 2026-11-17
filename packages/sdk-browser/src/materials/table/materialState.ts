@@ -6,9 +6,8 @@ import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import { emptySurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { createDisplacementRecords } from './displacementRecord.ts'
 import type { GraphBlock } from './graphRecord.ts'
-import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
 import type { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
-import { createHolds } from './materialHold.ts'
+import { createHolds, type HoldWaits } from './materialHold.ts'
 import { aheadRecord } from './materialSummary.ts'
 
 /**
@@ -30,7 +29,7 @@ export type MaterialEntry = {
   /** The classes its wearers' rows move into while the record and their rows keep what they wore
    *  (`materialHold.ts`), which the hold waits on: made at the record's first hold, kept and
    *  refilled after. */
-  waits: ClassKeys | undefined
+  waits: HoldWaits | undefined
   /** What a source joining while the record is held waits on (`holdEnds`): made at the first
    *  join that asks, settled as this hold ends, never as another's. */
   ended: ReturnType<typeof createDeferred<void>> | undefined
