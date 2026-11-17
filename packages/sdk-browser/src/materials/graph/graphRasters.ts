@@ -84,6 +84,48 @@ export type RefusedRasters = { readonly pixels: Set<number>; readonly offsets: S
 /** No output refused. */
 export const noRefusals = (): RefusedRasters => ({ pixels: new Set(), offsets: new Set() })
 
+/** What an output's key is asked (`someOutput`): `held` and `refused` as its caller hands them,
+ *  `pixel` whether the key is a pixel program's, else an offset's. */
+type OutputTest = (
+  held: GraphRasters,
+  refused: RefusedRasters | undefined,
+  key: number,
+  pixel: boolean,
+) => boolean
+
+/** Whether an output of a program `surfaces` wear passes `test` — its pixel program's key, then its
+ *  offset's, read as a vertex stage reads it where `textures` says it may read the atlas
+ *  (compiling them where not yet) —: one walk from a surface to its keys, read without making a
+ *  list. */
+function someOutput(
+  surfaces: Iterable<GraphSurface>,
+  closures: number | undefined,
+  textures: boolean,
+  held: GraphRasters,
+  refused: RefusedRasters | undefined,
+  test: OutputTest,
+) {
+  for (const surface of surfaces) {
+    const program = surface.graph && programOf(surface, undefined, closures)
+    if (!isProgram(program)) continue
+    const pixel = pixelKeyOf(program)
+    if (pixel !== undefined && test(held, refused, pixel, true)) return true
+    const offset = wpoOf(program, textures)
+    if (offset && test(held, refused, offset.key, false)) return true
+  }
+  return false
+}
+
+/** Whether `key` is neither held by `held` nor named by `refused`. */
+const unheld: OutputTest = (held, refused, key, pixel) =>
+  pixel
+    ? !holdsKey(held.pixelPrograms, key) && !refused?.pixels.has(key)
+    : !holdsKey(held.offsets, key) && !refused?.offsets.has(key)
+
+/** Whether `refused` names `key`. */
+const named: OutputTest = (_held, refused, key, pixel) =>
+  !!(pixel ? refused?.pixels : refused?.offsets)?.has(key)
+
 /**
  * Whether `held` holds the outputs of every program `surfaces` wear (compiling them where not yet),
  * one `refused` names left aside: `graphRastersOf(surfaces, held, closures) === held`, read without
@@ -96,39 +138,20 @@ export function holdsPrograms(
   closures = held.closures,
   refused?: RefusedRasters,
 ) {
-  for (const surface of surfaces) {
-    const program = surface.graph && programOf(surface, undefined, closures)
-    if (!isProgram(program)) continue
-    const pixel = pixelKeyOf(program),
-      offset = wpoOf(program, held.textures)
-    if (pixel !== undefined && !holdsKey(held.pixelPrograms, pixel) && !refused?.pixels.has(pixel))
-      return false
-    if (offset && !holdsKey(held.offsets, offset.key) && !refused?.offsets.has(offset.key))
-      return false
-  }
-  return true
+  return !someOutput(surfaces, closures, held.textures, held, refused, unheld)
 }
 
 /** Whether a program `surfaces` wear has an output `refused` names (`RefusedRasters`), its offset
  *  read as a vertex stage reads it where `textures` says it may read the atlas; read without making
  *  a list. */
-export function wearsRefused(
+export const wearsRefused = (
   refused: RefusedRasters,
   surfaces: Iterable<GraphSurface>,
   closures: number | undefined,
   textures: boolean,
-) {
-  if (!refused.pixels.size && !refused.offsets.size) return false
-  for (const surface of surfaces) {
-    const program = surface.graph && programOf(surface, undefined, closures)
-    if (!isProgram(program)) continue
-    const pixel = pixelKeyOf(program),
-      offset = wpoOf(program, textures)
-    if (pixel !== undefined && refused.pixels.has(pixel)) return true
-    if (offset && refused.offsets.has(offset.key)) return true
-  }
-  return false
-}
+) =>
+  (refused.pixels.size > 0 || refused.offsets.size > 0) &&
+  someOutput(surfaces, closures, textures, NO_RASTERS, refused, named)
 
 /** `programs` without those `refused` names: the same list where it holds none. */
 const keptOf = <P extends RasterProgram>(programs: readonly P[], refused: Set<number>) =>
