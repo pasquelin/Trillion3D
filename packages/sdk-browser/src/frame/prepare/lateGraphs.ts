@@ -34,7 +34,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
-/** The name each round of the rebuild is tracked under (`heldCompiles`). */
+/** The name each stretch of the rebuild's rounds is tracked under (`heldCompiles`). */
 const REBUILD = 'material graph rebuild'
 
 /** What a join answers whose graphs wear a program the device refused to make the rasters' modules
@@ -207,8 +207,11 @@ export async function graphRastersJoined(
 
 /**
  * The set aside made and swapped in, round after round while it moved, until none is aside
- * (`roundOver`), each round tracked while the session loads: the first image waits for it, none
- * after. A round the device refused:
+ * (`roundOver`). Each stretch of rounds is tracked as one compile while the session loads
+ * (`roundsOver`), from its first round to its end or to the refusal that may pass it ends on, the
+ * refusals for good handled and their rest swapped in among it: the first image waits for it, a
+ * page's read after it (`swapsSettled`) — never for the wait of a refusal that may pass. A round
+ * the device refused:
  * - for good (`refusedFinal`): the programs the set in place lacks added onto it one by one, what
  *   holds each made (`blamed`). One that passes is kept for the next; one that fails is marked —
  *   for good where it failed joined to the set in place alone, else together, until a set swapped in
@@ -225,25 +228,12 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt,
     row = new RetryRow()
   try {
-    for (let next = vis.rastersAside; next && !ended(rt, device); next = vis.rastersAside) {
-      try {
-        const round = roundOver(rt, device, next)
-        trackWhileLoading(device, round, REBUILD)
-        await round
-        row.landed()
-      } catch (error) {
-        if (ended(rt, device)) break
-        const added = rastersAdded(next, vis.rasters),
-          final = refusedFinal(error, device)
-        if (final && !added.length) {
-          dropped(rt, error)
-          continue
-        }
-        const verdict = final ? await blamed(rt, device, added) : undefined
-        if (ended(rt, device)) break
-        if (verdict) refusedFor(rt, verdict, error)
-        else await retried(rt, device, row, error)
-      }
+    for (;;) {
+      const stretch = roundsOver(rt, device, row)
+      trackWhileLoading(device, landing(stretch), REBUILD)
+      const { retry, error } = await stretch
+      if (!retry) return
+      await retried(rt, device, row, error)
     }
   } finally {
     vis.rasterRebuild = undefined
@@ -251,19 +241,69 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
+/** What a stretch of rounds ended on (`roundsOver`): whether it swapped a set in, and whether on a
+ *  refusal that may pass (`retry`, its `error`), waited out before the next stretch. */
+type Stretch = { readonly swapped: boolean; readonly retry: boolean; readonly error?: unknown }
+
+/** What the compile ledger follows of a stretch (`trackWhileLoading`): landed where it swapped a set
+ *  in — a page's read that waited for it is owed an image (`swapsLanded`) —, refused where it
+ *  swapped none, which changes nothing an image shows. */
+const landing = (stretch: Promise<Stretch>) =>
+  stretch.then(({ swapped }) => {
+    if (!swapped) throw new Error('no set of graph outputs swapped in')
+  })
+
+/**
+ * The rounds of a rebuild (`rebuildRasters`) from now until none is aside, the session ended, or a
+ * round is refused for a cause that may pass — or for good with nothing proven (`blamed`) —, which
+ * the stretch ends on (`Stretch.retry`). A round refused for good is handled in it: the set it
+ * brought dropped (`dropped`), or the programs to blame marked (`refusedFor`) and the rest made in
+ * the next round of the stretch.
+ */
+async function roundsOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  row: RetryRow,
+): Promise<Stretch> {
+  const { vis } = rt
+  let swapped = false
+  for (let next = vis.rastersAside; next && !ended(rt, device); next = vis.rastersAside) {
+    try {
+      if (await roundOver(rt, device, next)) swapped = true
+      row.landed()
+    } catch (error) {
+      if (ended(rt, device)) break
+      const added = rastersAdded(next, vis.rasters),
+        final = refusedFinal(error, device)
+      if (final && !added.length) {
+        dropped(rt, error)
+        continue
+      }
+      const verdict = final ? await blamed(rt, device, added) : undefined
+      if (ended(rt, device)) break
+      if (!verdict) return { swapped, retry: true, error }
+      refusedFor(rt, verdict, error)
+    }
+  }
+  return { swapped, retry: false }
+}
+
 /** One round over `next` (`rebuildRasters`): every reader's programs made aside (`rastersOver`),
- *  swapped in where `next` is still the set aside, let go where it moved. Rejects with the making's
- *  refusal alone: what the swap, its telling or the letting go throws is no refusal (`contained`). */
+ *  swapped in where `next` is still the set aside — true then —, let go where it moved. Rejects
+ *  with the making's refusal alone: what the swap, its telling or the letting go throws is no
+ *  refusal (`contained`). */
 async function roundOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRasters) {
   const { vis } = rt
   const made = await rastersOver(rt, device, next)
+  const swaps = vis.rastersAside === next
   contained(rt, () => {
-    if (vis.rastersAside !== next) return made.drop()
+    if (!swaps) return made.drop()
     vis.rastersAside = undefined
     forgetTogether(vis.rastersRefused, next)
     made.swap()
     rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
   })
+  return swaps
 }
 
 /** `act` run, what it throws said under its own name and contained: a swap, its telling or a
