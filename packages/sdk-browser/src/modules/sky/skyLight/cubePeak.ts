@@ -6,7 +6,8 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { createReadbackRing, type ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { arrayLevelView } from '../../../gpu/core/textureViews.ts'
@@ -87,14 +88,14 @@ const kernels = oncePerDevice((device: GPUDevice) => {
     }),
     [CUBE_MAX_LUMINANCE_ENTRY],
   )
+  const both = [downsample, last]
   return {
     downsampleLayout,
     lastLayout,
     downsample,
     last,
-    get ready() {
-      return downsample.ready && last.ready
-    },
+    /** Whether both kernels are compiled, swapped in while they are not (`allSwapped`): a page's read waits for them, their landing tells `gate`. */
+    swapped: (gate: LandingGate) => allSwapped(both, gate),
   }
 })
 
@@ -225,9 +226,16 @@ const measureOf = (device: GPUDevice, cube: SkyLightCubemap) => measures.get(cub
 /**
  * The brightest channel of `cube`, none until the GPU has reduced and returned it: each call takes the measure one step further (the next
  * faces up, then the reduction once its kernels are compiled) and is asked again the next image. Found once for the cube on a
- * device. A readback the device refused is not waited for: the measure starts again from the faces, with the same owners.
+ * device. A readback the device refused is not waited for: the measure starts again from the faces, with the same owners. The kernels
+ * are swapped in while they compile: a page's read waits for them, and their landing tells `gate`.
  */
-export function cubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object, keep = false) {
+export function cubePeak(
+  device: GPUDevice,
+  gate: LandingGate,
+  cube: SkyLightCubemap,
+  owner: object,
+  keep = false,
+) {
   let measure = measureOf(device, cube)
   if (measure?.ring && measure.peak === undefined && measure.ring.held() === 0) {
     release(measure)
@@ -247,7 +255,7 @@ export function cubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object
   } else if (measure.texture && !measure.reduced) {
     const up =
       measure.uploaded === CUBE_FACES || uploadCubeFloats(device, measure.texture, cube, measure)
-    if (up && kernels(device).ready) reduce(device, measure, cube.size)
+    if (up && kernels(device).swapped(gate)) reduce(device, measure, cube.size)
   }
   return measure.peak
 }
