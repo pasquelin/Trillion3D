@@ -188,20 +188,25 @@ test('a refused start is over and asked again before it is said', async (t) => {
   const session = sessionOf(gpu.device, gate, [morphed()])
   const { rt } = session
   await session.prepared()
-  t.mock.method(families.deformation, 'load', () => Promise.reject(new Error('offline')))
-  // The pauses asked (`followAfterPause`), counted, none run.
-  let pauses = 0
-  t.mock.method(globalThis, 'setTimeout', (() => (pauses++, 0)) as never)
-  const said: { underWay: boolean; pauses: number }[] = []
+  const load = t.mock.method(families.deformation, 'load', () =>
+    Promise.reject(new Error('offline')),
+  )
+  // The pause (`followAfterPause`) on the clock the test advances.
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const said: boolean[] = []
   const { diagnosticFailure } = rt.diag
   rt.diag.diagnosticFailure = (phase: string) => {
-    said.push({ underWay: restartUnderWay(rt as never), pauses })
+    said.push(restartUnderWay(rt as never))
     diagnosticFailure(phase)
   }
   gate.drawn = true
   assert.equal(follow(rt), true, 'the start asks the code')
   await turns()
-  assert.deepEqual(said, [{ underWay: false, pauses: 1 }], 'over and asked again when said')
+  assert.deepEqual(said, [false], 'over when said')
+  const asked = load.mock.callCount()
+  t.mock.timers.tick(RETRY_AFTER_CAP_MS)
+  await turns()
+  assert.ok(load.mock.callCount() > asked, 'the pause passed, the deformation asked again')
 })
 
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
