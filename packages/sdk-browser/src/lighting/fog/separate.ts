@@ -18,8 +18,8 @@ import { KEEP_ALPHA, LIGHT_THROUGH } from '../../materials/surface/materialBlend
 import { primedExtent as mipSide } from '../../frame/render/primedExtent.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
-  chainSwapped,
   fullscreenDescriptor,
+  listSwapped,
   preparedPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
@@ -156,6 +156,18 @@ export function createFogSeparateGpu(
     blend: makeStage('blend', blurModule, blendEntry, blurEntries),
   }
   for (const { pipeline } of Object.values(stages)) pipeline.prepare().catch(failed)
+  // The pipelines an image's swap walks (`ready`) on each fog layout, held from image to image:
+  // nothing allocated at each.
+  const chains = new WeakMap<GPUBindGroupLayout, readonly PreparedPipeline<unknown>[]>()
+  const chainFor = (fogLayout: GPUBindGroupLayout) => {
+    let chain = chains.get(fogLayout)
+    if (!chain) {
+      const { downsample, filter, blend } = stages
+      chain = [composeFor(fogLayout), upsample, downsample.pipeline, filter.pipeline, blend.pipeline]
+      chains.set(fogLayout, chain)
+    }
+    return chain
+  }
 
   const composeAttachments: GPURenderPassColorAttachment[] = [
     {
@@ -213,17 +225,9 @@ export function createFogSeparateGpu(
 
   return {
     /** Whether the pipelines of an image are compiled, each swapped in otherwise, no frame held, their landing told `gate`
-     *  (`chainSwapped`); `fogLayout`, the fog pass's. */
+     *  (`listSwapped`, over the chain held for `fogLayout`, the fog pass's: `chainFor`). */
     ready: (fogLayout: GPUBindGroupLayout, gate: LandingGate) =>
-      chainSwapped(
-        device,
-        gate,
-        composeFor(fogLayout),
-        upsample,
-        stages.downsample.pipeline,
-        stages.filter.pipeline,
-        stages.blend.pipeline,
-      ),
+      listSwapped(device, chainFor(fogLayout), gate),
     /** The textures for targets allocated at `width` × `height` with the scattering's blur chain or none. */
     allocate: (width: number, height: number, scattering: boolean) =>
       allocate(width, height, blurMipCount(width, height, scattering)),
