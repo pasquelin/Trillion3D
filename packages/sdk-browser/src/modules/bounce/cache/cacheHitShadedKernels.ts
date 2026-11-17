@@ -73,6 +73,46 @@ const directStages = oncePerDeviceOverPrograms((device: GPUDevice, _: string, pr
 )
 
 /**
+ * THE KERNELS OF A PROBE HOST'S HIT SHADING as the list's passes read them (`LitListKernels`) — the probe cache's and the view
+ * probes': the trace that marks the hits to light (`startedTracedKernel`) and the passes that light them (`litListKernels`),
+ * ready, pending and swapped in together; each pass's pipeline read once `ready` by its entry in `entries`, the emptying of the
+ * list (`reset`) only where the host's compaction runs one.
+ */
+export function tracedLitKernels<C extends string, D extends string, F extends string>(
+  traced: ReturnType<typeof startedTracedKernel>,
+  passes: ReturnType<typeof litListKernels<C, D, F>>,
+  entries: { readonly reset?: C; readonly compact: C; readonly direct: D; readonly finish: F },
+) {
+  const parts = [traced, passes]
+  const { reset } = entries
+  return {
+    traced,
+    get ready() {
+      return traced.ready && passes.ready
+    },
+    get pending() {
+      return traced.pending || passes.pending
+    },
+    /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
+    swapped: (gate: LandingGate) => allSwapped(parts, gate),
+    // Read once `ready`.
+    get reset() {
+      return reset === undefined ? undefined : passes.compact.pipelineOf(reset)
+    },
+    get compact() {
+      return passes.compact.pipelineOf(entries.compact)
+    },
+    list: passes.list,
+    get direct() {
+      return passes.direct.pipelineOf(entries.direct)
+    },
+    get finish() {
+      return passes.finish.pipelineOf(entries.finish)
+    },
+  }
+}
+
+/**
  * THE KERNELS OF THE PROBE CACHE'S HIT SHADING for the maps' light format `light` over a set of graph masks, compiled together off the frame (`ready`): the trace through the triangles that marks the hits to light, the compaction of the marks (and the emptying of
  * the list before each slice), the list's passes shared with the reflections (the arguments, the unsorted hand-over, the sort by material), the first pass and the second. One consumer of the mask hold, so that the trace that marks and the passes that light always run on the
  * same set of programs.
@@ -103,32 +143,12 @@ const kernelsOver = oncePerDeviceOverPrograms(
         entries: ['cacheLitFinish'],
       },
     })
-    const parts = [traced, passes]
-    return {
-      traced,
-      get ready() {
-        return traced.ready && passes.ready
-      },
-      get pending() {
-        return traced.pending || passes.pending
-      },
-      /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
-      swapped: (gate: LandingGate) => allSwapped(parts, gate),
-      // Read once `ready`.
-      get reset() {
-        return passes.compact.pipelineOf('cacheLitReset')
-      },
-      get compact() {
-        return passes.compact.pipelineOf('cacheLitCompact')
-      },
-      list: passes.list,
-      get direct() {
-        return passes.direct.pipelineOf('cacheLitDirect')
-      },
-      get finish() {
-        return passes.finish.pipelineOf('cacheLitFinish')
-      },
-    }
+    return tracedLitKernels(traced, passes, {
+      reset: 'cacheLitReset',
+      compact: 'cacheLitCompact',
+      direct: 'cacheLitDirect',
+      finish: 'cacheLitFinish',
+    })
   },
 )
 

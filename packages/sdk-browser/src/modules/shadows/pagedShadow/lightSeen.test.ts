@@ -22,6 +22,28 @@ import { pagedShadowLightSeen } from '../../../lighting/shadows/pagedShadow/seen
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { HEIGHT, WIDTH, lamp, lampAt, planes, projection, view } from './lightSeen.fixture.ts'
 
+/** A frame state on a device of the tests, and its frame for the lights asked from the fixture's
+ *  view: planned, committed, its maps rendered and finished. */
+function framed() {
+  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
+  const state = createPagedShadowFrameState(device, res)
+  const camera = { view, projection, eye: [0, 0, 0], perspective: true }
+  const viewport = { width: WIDTH, height: HEIGHT }
+  const planned = (lights: Parameters<typeof planPagedShadowMaps>[1]) => {
+    const frame = planPagedShadowMaps(state, lights, camera, viewport)
+    commitPagedShadowMaps(state, frame)
+    markPagedShadowMapsRendered(frame, frame.lights)
+    finishPagedShadowMaps(state, frame)
+    return frame
+  }
+  return { state, planned }
+}
+
 test('a lamp behind the eye is not seen; a sun always is', () => {
   assert.equal(pagedShadowLightSeen(lamp([0, 0, 20], 5), 0, planes), false)
   assert.equal(
@@ -48,29 +70,10 @@ test('a sphere that touches the view one pixel wider is seen, one past it is not
 })
 
 test('a lamp not visible takes no map and marks no page: its entry waits unreferenced', () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const state = createPagedShadowFrameState(device, res)
-  const camera = { view, projection, eye: [0, 0, 0], perspective: true }
-  const viewport = { width: WIDTH, height: HEIGHT }
+  const { state, planned } = framed()
   const seen = lamp([0, 0, -10], 5),
     behind = { ...lamp([0, 0, 20], 5), id: 'behind' }
-  const plan = (visible: boolean) => {
-    const frame = planPagedShadowMaps(
-      state,
-      [{ light: seen }, { light: behind, visible }],
-      camera,
-      viewport,
-    )
-    commitPagedShadowMaps(state, frame)
-    markPagedShadowMapsRendered(frame, frame.lights)
-    finishPagedShadowMaps(state, frame)
-    return frame
-  }
+  const plan = (visible: boolean) => planned([{ light: seen }, { light: behind, visible }])
   const first = plan(true).lights
   assert.deepEqual(
     first.map((l) => l.id),
@@ -96,15 +99,7 @@ test('a lamp not visible takes no map and marks no page: its entry waits unrefer
 })
 
 test('a rectangle that casts takes the six faces of a point light’s cube, its rotation keying its cache', () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const state = createPagedShadowFrameState(device, res)
-  const camera = { view, projection, eye: [0, 0, 0], perspective: true }
-  const viewport = { width: WIDTH, height: HEIGHT }
+  const { state, planned } = framed()
   const panel: SceneLight = {
     ...lamp([0, 0, -10], 5),
     ...{ id: 'panel', kind: 'rect', direction: [0, 0, 1], right: [1, 0, 0], size: [2, 1] },
@@ -114,11 +109,7 @@ test('a rectangle that casts takes the six faces of a point light’s cube, its 
   let scene = 0
   const plan = (light: SceneLight) => {
     state.maps = { ...PAGED_SHADOW_DEFAULT_MAPS, frame: scene, sceneFrame: scene++ }
-    const frame = planPagedShadowMaps(state, [{ light }, { light: point }], camera, viewport)
-    commitPagedShadowMaps(state, frame)
-    markPagedShadowMapsRendered(frame, frame.lights)
-    finishPagedShadowMaps(state, frame)
-    return frame.lights.find((l) => l.id === light.id)!
+    return planned([{ light }, { light: point }]).lights.find((l) => l.id === light.id)!
   }
   const first = plan(panel)
   assert.deepEqual([first.kind, first.count, !!first.local], ['rect', 6, true])
@@ -147,15 +138,7 @@ test('a rectangle that casts takes the six faces of a point light’s cube, its 
 })
 
 test('a spot’s map is as wide as the outer cone the lighting lights it by, whatever its inner cone', () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const state = createPagedShadowFrameState(device, res)
-  const camera = { view, projection, eye: [0, 0, 0], perspective: true }
-  const viewport = { width: WIDTH, height: HEIGHT }
+  const { planned } = framed()
   for (const outerConeAngle of [0.3, 0.7, 0.9, 1.1])
     for (const innerConeAngle of [undefined, 0.5 * outerConeAngle, outerConeAngle]) {
       const spot = {
@@ -164,11 +147,8 @@ test('a spot’s map is as wide as the outer cone the lighting lights it by, wha
         outerConeAngle,
         innerConeAngle,
       } as SceneLight
-      const frame = planPagedShadowMaps(state, [{ light: spot }], camera, viewport)
-      commitPagedShadowMaps(state, frame)
-      markPagedShadowMapsRendered(frame, frame.lights)
-      finishPagedShadowMaps(state, frame)
-      const scale = frame.lights[0].entry.mapCaches[0].projectionData.lightViewToClip[0]
+      const { lights } = planned([{ light: spot }])
+      const scale = lights[0].entry.mapCaches[0].projectionData.lightViewToClip[0]
       assert.equal(
         scale,
         Math.fround(1 / Math.tan(spotConesOf(spot)[1])),

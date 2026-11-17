@@ -138,8 +138,8 @@ test('a session closed while a join waits for the compiler: the join answers it 
   }
 })
 
-test('a world DAG’s roots whose actor wears a graph wait for the compiler before anything of them is read; a session closed meanwhile is answered closed', async () => {
-  const served = servedFamily('materialGraph', graphCode)
+/** A session a world DAG's roots join, and what closes it. */
+function rootsSession() {
   const closer = new AbortController()
   const rt = {
     context: {},
@@ -148,6 +148,12 @@ test('a world DAG’s roots whose actor wears a graph wait for the compiler befo
     run: { lost: false },
     signal: closer.signal,
   } as unknown as WebgpuPagesRuntime
+  return { closer, rt }
+}
+
+test('a world DAG’s roots whose actor wears a graph wait for the compiler before anything of them is read; a session closed meanwhile is answered closed', async () => {
+  const served = servedFamily('materialGraph', graphCode)
+  const { closer, rt } = rootsSession()
   const hold = {
     dag: {},
     surfaces: [G.standardSurface({ graph: tinted() })],
@@ -168,14 +174,7 @@ test('a world DAG’s roots whose actor wears a graph wait for the compiler befo
 
 test('two world DAGs that join together: the second waits for the first’s join before it reads the place, never both joined', async () => {
   const served = servedFamily('materialGraph', graphCode)
-  const closer = new AbortController()
-  const rt = {
-    context: {},
-    layout: { selectionRoots: [] },
-    gpu: { device: {}, cache: {} },
-    run: { lost: false },
-    signal: closer.signal,
-  } as unknown as WebgpuPagesRuntime
+  const { closer, rt } = rootsSession()
   // The first's actor wears a graph: it waits for the compiler. The second's wears none and would
   // answer at once (its DAG passes the pages a key names) were it not to wait for the first.
   const first = {

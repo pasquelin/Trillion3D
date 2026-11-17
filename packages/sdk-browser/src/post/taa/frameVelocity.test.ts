@@ -21,6 +21,12 @@ import { velocityShader } from './nearestVelocityWgsl.ts'
 // which an image whose scene holds a displaced surface may draw from then on (`tessellationArrived`).
 await loadDisplacementCode()
 
+/** The constants of each surface velocity stage of `made`, in the order they were made. */
+const surfaceStages = (made: ReturnType<typeof runtime>['computePipelines']) => () =>
+  made
+    .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
+    .map(({ compute }) => compute.constants)
+
 test("the frame's tessellation picks the velocity stage's program and the pass's: decided once", () => {
   const { rt, temporal, velocity, frame } = runtime()
   frame(false)
@@ -36,10 +42,7 @@ test("the frame's tessellation picks the velocity stage's program and the pass's
 
 test('an image that draws displaced surfaces asks the velocity program that solves their flat points, any other asks none', () => {
   const { rt, device, computePipelines } = runtime()
-  const stages = () =>
-    computePipelines
-      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
-      .map(({ compute }) => compute.constants)
+  const stages = surfaceStages(computePipelines)
   askVelocity(rt, device)
   assert.deepEqual(stages(), [undefined], 'the flat program only')
   Object.assign(rt.vis.materialTable.displaced, { count: 1 })
@@ -51,10 +54,7 @@ test('an image that draws displaced surfaces asks the velocity program that solv
 
 test('an image that may tessellate but draws flat while its displaced programs are swapped in swaps the flat velocity program in, no frame held', () => {
   const { rt, device, computePipelines } = runtime()
-  const stages = () =>
-    computePipelines
-      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
-      .map(({ compute }) => compute.constants)
+  const stages = surfaceStages(computePipelines)
   // After the session's first image, a displaced surface joined: the image's word off while the
   // displacement's own programs compile (`followTessellationReady`), which count none of the stage's.
   noteFirstImage(device)
@@ -67,10 +67,7 @@ test('an image that may tessellate but draws flat while its displaced programs a
 
 test('a velocity stage that starts after the first image on an image that draws displaced surfaces swaps its displaced program in, no frame held', () => {
   const { rt, device, computePipelines } = runtime()
-  const stages = () =>
-    computePipelines
-      .filter(({ compute }) => compute.entryPoint === 'surfaceVelocity')
-      .map(({ compute }) => compute.constants)
+  const stages = surfaceStages(computePipelines)
   // The session showed its first image, its displaced surfaces tessellated: the image's word on,
   // its own programs landed (`followTessellationReady`), none of the stage's among them.
   noteFirstImage(device)
