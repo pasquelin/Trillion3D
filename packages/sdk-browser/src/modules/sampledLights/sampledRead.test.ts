@@ -9,6 +9,7 @@ import {
   followSampledLights,
   lightsFrontLayer,
   sampledLightsKey,
+  unlitSampledCutsOff,
 } from './sampledRead.ts'
 import { forgetSampled, holdLit } from './sampledOutputs.ts'
 import { sampledLightsWanted } from './wanted.ts'
@@ -85,4 +86,22 @@ test('a gate shut takes the cuts off at once, before the code says anything', ()
   gate.drawn = true
   sampledLightsKey(rt, false, translucent)
   assert.equal(translucent.sampled, false, 'the translucent passes walk their lights')
+})
+
+test('the lit pass turns the cuts off where its image could not light, and never on', () => {
+  const gate = createSampledLightsGate()
+  gate.drawn = true
+  const rt = runtimeOf({ sampledLightsDirectional: true }, gate)
+  holdLit(rt, true)
+  const key = keyOf(rt)
+  assert.deepEqual(key, { sampled: true, sampledSun: true }, 'resolved from the last image')
+  assert.equal(unlitSampledCutsOff(rt, key), false, 'this image lit too: kept')
+  holdLit(rt, false)
+  // Was: the cut kept, the local lights' pass adding the black stand-in of a light never left.
+  assert.equal(unlitSampledCutsOff(rt, key), true)
+  assert.deepEqual(key, { sampled: false, sampledSun: false }, 'its lights walked')
+  holdLit(rt, true)
+  const walked = { sampled: false, sampledSun: false }
+  assert.equal(unlitSampledCutsOff(rt, walked), false)
+  assert.deepEqual(walked, { sampled: false, sampledSun: false }, 'the program it was asked for')
 })

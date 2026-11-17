@@ -89,6 +89,51 @@ test('a view that comes to want it draws on without it, its lights walked, and l
   }
 })
 
+// Fails where the lit pass took the sampled cuts from the last image: the first image a lighting
+// that was ready could not light bound the program that adds its light, over the black stand-in.
+// Its local lights walked instead, by a lit program: the image is never drawn unlit either.
+test('an image the sampled lighting could not light walks its local lights, never draws them black', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  const session = sampledSession()
+  session.gate.drawn = true
+  const { rt, backend } = session
+  try {
+    await backend.prepare()
+    await draw(backend, 3)
+    const deferred = rt.gpu.deferred!
+    // What each draw of the lit image binds: a lit program, its cut, and the light the image left.
+    const drawn: { lit: boolean; cut: boolean; light: boolean }[] = []
+    const light = deferred.light
+    deferred.light = (...args) => {
+      const program = deferred.litProgram
+      const left = heldDirectLightResources().sampledLight !== undefined
+      drawn.push({ lit: !!program, cut: !!program?.hair.key.sampled, light: left })
+      return light(...args)
+    }
+    // The light power's pass makes no ratios for one image, as while its kernel compiles: the
+    // sampled lighting, ready the image before, lights nothing that image.
+    const { power } = findRecord(rt.gpu, rt.gpu.device!)!.power!
+    const measure = power.encode
+    let skip = true
+    power.encode = (...args) => (skip ? ((skip = false), undefined) : measure.apply(power, args))
+    backend.render(cameraAt(0.3, 5))
+    await backend.flush()
+    assert.equal(skip, false, 'the image ran the light power pass')
+    const [unlit] = drawn
+    assert.deepEqual(unlit, { lit: true, cut: false, light: false }, 'its local lights walked')
+    await draw(backend, 3)
+    assert.ok(
+      drawn.every(({ cut, light }) => !cut || light),
+      'no image binds the cut without the light',
+    )
+    assert.ok(drawn.at(-1)!.cut, 'lit with it again once it lights an image')
+  } finally {
+    session.close()
+    served.restore()
+  }
+})
+
 test('a code refused keeps the view drawing with its lights walked, the refusal told once per round', async () => {
   const served = servedFamily('sampledLights', () => new Promise(() => {}), HTTP_ATTEMPTS)
   served.open()

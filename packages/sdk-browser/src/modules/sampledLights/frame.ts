@@ -88,7 +88,8 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * Encodes the first lot of the sampled lighting for the image about to be lit (`createSampledLights`): the tiles of its surfaces by mode, the
  * lights drawn for each downsampled pixel, the hash of the lights each tile saw. Nothing while the view does not light with it, or while the
  * frame lacks the resources (the device, the surfaces, the depth, the lights, the blue noise) or a pipeline compiles. Returns the samples the
- * later passes trace and shade. `direct` is what the lit image binds (`directLightResources`), after `deferred.bind`.
+ * later passes trace and shade. `direct` is what the lit image binds (`directLightResources`), resolved before `deferred.bind`, which
+ * follows the `litPass` point (`imageSampledCuts`).
  */
 function sampledInputs(
   rt: WebgpuPagesRuntime,
