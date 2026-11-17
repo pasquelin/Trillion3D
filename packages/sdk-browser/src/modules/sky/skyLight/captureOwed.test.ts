@@ -64,7 +64,12 @@ test('a debt the images renew — a look that moves at each, the clouds drifting
   }
   assert.equal(state.awaited, 0, `the cubes a barrier draws for made whole: ${frames} frames`)
   assert.ok(frames <= 2 * 17, `within the cubes of one debt: ${frames} frames`)
-  assert.equal(state.owed, 2, 'the view at rest owes it still: what it reads moves at each image')
+  // The swap that made the last awaited cube whole lowered the debt too, to the cube after it.
+  assert.equal(state.owed, 1, 'the view at rest owes it still: what it reads moves at each image')
+  // The next image renews the debt, owed while one is: no cube a barrier draws for.
+  oweCubes(state)
+  assert.equal(state.owed, 2, 'renewed whole for the view at rest')
+  assert.equal(state.awaited, 0, 'never for a barrier')
   restartCube(state)
   assert.equal(state.awaited, 1, 'a landing begins a cube a barrier draws for')
   while (state.awaited > 0 && frames < 200) {
