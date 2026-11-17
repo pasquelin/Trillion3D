@@ -47,8 +47,9 @@ import type * as catalogueCode from './catalogueCode.ts'
  *  the closed lists their rows name, the acts (`RAGDOLL_ACTS`), the asset's closed lists and
  *  controls (`RAGDOLL_ROLES`, `RAGDOLL_CONTROLS`), the staging of a showing (`RAGDOLL_STAGING`,
  *  `stagingValues`) and the tuning (`RAGDOLL_TUNING`, `defaultTuning`, `scaledTuning`) —, each the
- *  very object the synchronous export is, so a gallery, an editor or a form reads the same rows
- *  either way.
+ *  very object the synchronous export is — the closed lists the main entry's, the tables and
+ *  their helpers the LLM kit's (`trillion3d/llm`) —, so a gallery, an editor or a form reads the
+ *  same rows either way.
  *  @property RAGDOLL_ACT_NAMES - The names of the acts, in the module's order.
  *  @property RAGDOLL_ACTS - Every act a ragdoll takes, by name: what it does, whether it is held or over by itself, what it is about and its own number.
  *  @property RAGDOLL_BEHAVIOURS - Every behaviour a ragdoll has, by family.

@@ -9,6 +9,25 @@ export { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 export { RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
 export { ARM_CAMERA_SCHEMA } from './armCameraSchema.ts'
 export { checkRagdollAsset, type RagdollProblem } from '../physics/llm.ts'
+// The ragdoll catalogue's tables, out of the main entry (`../physics/index.ts`): what a page
+// downloads before its first image holds none. A page that runs a ragdoll reads them through
+// `ragdoll.catalogue()`, the very same objects.
+export {
+  defaultTuning,
+  patchTuning,
+  RAGDOLL_ACTS,
+  RAGDOLL_BEHAVIOURS,
+  RAGDOLL_PROPORTIONS,
+  RAGDOLL_REFERENCE_BODY,
+  RAGDOLL_STAGING,
+  RAGDOLL_TUNING,
+  RAGDOLL_TUNING_NAMES,
+  ragdollBehaviour,
+  scaledTuning,
+  stagingValues,
+  tuningScale,
+  tuningSpec,
+} from '../physics/llm.ts'
 export { FILM_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from './particleEmitterSchema.ts'
 export { WORLD_SETTINGS_SCHEMA, type WorldSettingSchema } from './worldSettingsSchema.ts'
