@@ -18,7 +18,8 @@ cells found around every source's eye:
 
 - `hashSet`, default: bounds within or on the radius, sector around the view axis; on non-flat grids
   a sphere, sector = cone that the box's bounding sphere meets. Load order: higher source priority
-  (the highest of the sources meeting it), higher level, lower grid priority (main grid's, each HLOD grid's 0), lower distance ratio: squared eye-to-box distance over
+  (the highest of the sources meeting it), higher level, lower grid priority (main grid's, each HLOD grid's 0), lower distance ratio: squared eye-to-box distance (on the
+  ground for a flat grid, as its cells are wished: the cell under a view high above ranks first) over
   squared radius, at most 1, times half the cosine of view axis with box-to-eye way, plus a half
   (0 from within), the least of the sources meeting it. `sortByExtent`, `sortByPriority`,
   `angleWeight` rank nothing here.
@@ -45,7 +46,23 @@ A cell is visible once wished and loaded (`geometry/dag/worlds/worldFollow.ts`);
 while its cell is visible and the cell it stands for is not.
 
 - Cell file = a main grid cell's part of an HLOD 0 cell: rows draw while its main cell is visible
-  (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded.
+  (`geometry/dag/worlds/worldFiles.ts`) or while its HLOD 0 cell is, all its files loaded. A file
+  loaded while an actor is drawn over its HLOD 0 cell (the cell's own or one above it, built and
+  resident, the cell wished and not yet visible) waits for that cell and shows in the image the
+  cell does: its sources never draw under an actor that stands for the whole cell. Under no actor,
+  it shows once loaded. Its `shown` event (`partition().onCell`) and `isStreamingComplete` come
+  then, with its cell's swap, not as its own placements land. A file shown before such an actor
+  came (its roots landing after the file's, `hlodEnabled` turned on again) is hidden again as it
+  comes (`hidden` event) and shows with its cell. No hold outlasts what can come: a cell waiting
+  on an actor that does not come (its hold failed for good, or its rows waiting for room the
+  session refused, `geometry/hlod/hlodRows.ts`) or on a file refused for good waits for nothing,
+  and its files show at once, their events and `isStreamingComplete` with them. Nor is a file
+  held under an actor that draws nothing, every root of it refused for good and no row; one with
+  a part of its roots refused holds it. While held, its placements in view ask their geometry as
+  a warming actor does (`frame/prepare/heldWarm.ts`: a primitive once, pages of its first 16
+  bundles past the root cover, coarsest first, in turn — those asked longest ago first, then the
+  nearest —, 16 bundles asked at once at most for all held files), so the swap draws them finer
+  than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
@@ -65,14 +82,16 @@ while its cell is visible and the cell it stands for is not.
 
 A main grid compiled to block on slow streaming (`blockOnSlowStreaming`,
 [COMPILER.md](../COMPILER.md)) waits for near cells after the first image
-(`geometry/partition/slowStreaming.ts`): a wished unshown cell file blocks when its ratio (square
+(`geometry/partition/slowStreaming.ts`): a wished unshown cell file — one held under an actor too —
+blocks when its ratio (square
 grid: content distance from eye less half side over grid loading range; loose grid: distance to
 streamed bounds over view radius) is at most 0 or under `worldStreamingBlockOnSlowStreamingRatio`; a
 view radius under 10⁻¹⁰ m blocks nothing. While one blocks, no image is presented; every wished cell
-loads at once, no HLOD cell turns visible, no other file shows, no switch waits on a warm-up. HLOD
-grids never block. With `hlodEnabled` off — or the world grid module's part `hlod` off, a switch
-over it ([Streaming sources](#streaming-sources)) —: no HLOD cell held or told, none draws its actor
-or HLOD 0 actor, every cell file streams on its own main grid alone.
+loads at once, the HLOD cells swap as they load, no switch waits on a warm-up, no other file shows
+(a held one shows with its cell): the first image after the block draws the sources of the files
+it waited for. HLOD grids never block. With `hlodEnabled` off — or the world grid module's
+part `hlod` off, a switch over it ([Streaming sources](#streaming-sources)) —: no HLOD cell held or
+told, none draws its actor or HLOD 0 actor, every cell file streams on its own main grid alone.
 
 **A model of one cell, copied.** A model a world reads (`scene.load`) whose partition holds one
 cell and no HLOD cell — a small model compiled with the defaults — is that cell at every copy of it
@@ -251,7 +270,7 @@ world.worldStreaming = { worldStreamingTargetState: 'loaded' }
 | `hlodWarmupTextures`                      | Asks textures                                                                                                                                                                                                                                            | `true`      |
 | `hlodWarmupTextureScale`                  | From 0                                                                                                                                                                                                                                                   | `2`         |
 | `hlodWarmupTextureClamp`                  | Whole from 1                                                                                                                                                                                                                                             | `2048`      |
-| `worldStreamingCameraSource`              | The camera is a streaming source; `false`: the page's sources alone, a terrain's too                                                                                                                               | `true`      |
+| `worldStreamingCameraSource`              | The camera is a streaming source; `false`: the page's sources alone, a terrain's too                                                                                                                                                                     | `true`      |
 
 ## Streaming sources
 
@@ -302,10 +321,10 @@ member, `null` giving a member back its default:
 | `name`           | A page's own label                                                                          | node's name |
 | `enabled`        | Whether it streams                                                                          | `true`      |
 | `priority`       | 0 (highest) to 255 (lowest): a cell ranks by the highest priority of the sources meeting it | `128`       |
-| `targetState` | `activated` or `loaded` | `activated` |
+| `targetState`    | `activated` or `loaded`                                                                     | `activated` |
 | `targetGrids`    | Names of the grids it streams (`StreamingGrid.name`), any case, read by `targetBehavior`    | `[]`        |
 | `targetBehavior` | `include`: the grids named, every grid when none; `exclude`: every grid but those           | `include`   |
-| `shapes` | each; none: one sphere of each grid's range at the node | `[]` |
+| `shapes`         | each; none: one sphere of each grid's range at the node                                     | `[]`        |
 
 A shape: `useGridRange` (`true`: each grid's range times `rangeScale`, default 1; `false`: `radius`
 metres, default 100), `sector` and `sectorAngle` (degrees, default 360), `location` (its centre in
@@ -377,11 +396,11 @@ grid that lies flat, `[level, x, y, z]` otherwise, as the compile writes them
 `shown` while the cut shows it as its main cell (its rows drawn, without a world DAG), `hidden`
 while its HLOD 0 actor stands for it or its placement is hidden, `unloaded` once it leaves. An
 `hlod` cell is the HLOD actor standing for a chain cell: `loaded` once held and read, `shown` while
-the cut draws it, its coordinates `null` (the chain names a cell by its rank).  A placement
+the cut draws it, its coordinates `null` (the chain names a cell by its rank). A placement
 closed tells each of its cells hidden then unloaded. While no listener hears, no frame compares,
 keeps nor makes anything.
 
-**Streaming complete.** `isStreamingComplete(sources?)` 
+**Streaming complete.** `isStreamingComplete(sources?)`
 answers from the last frame of the session that draws (`geometry/partition/cellsStreamed.ts`):
 every cell the sources asked — every source, the camera's among them, when none are given — meet is
 in the state they ask (a cell file shown, or placed where they ask only to load; a wished HLOD 0

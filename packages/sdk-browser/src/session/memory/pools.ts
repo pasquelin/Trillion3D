@@ -189,7 +189,7 @@ export function geometryRoomBytes(
 ) {
   const { budgetSlots, roots, pageBytes } = pool
   const slotted = poolBytes(pageBytes, budgetSlots, undefined, roots)
-  return Math.max(pool.allocatedBytes, Math.min(slotted, storageBufferCap(limits)))
+  return clampLowWins(slotted, pool.allocatedBytes, storageBufferCap(limits))
 }
 
 /** What a host can change mid-session; a missing field keeps its value. */

@@ -23,6 +23,7 @@ import { encodeTileScatter, tileScatterTargets } from '../tileScatter.ts'
 import { ensureDfaoView, type DfaoShape, type DfaoView } from './view.ts'
 import { objectCapacity } from '../../rays/meshTrace/gridPasses.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import type { DfaoState } from './state.ts'
 
 const LABEL = 'Trillion3D field-sky occlusion'
 const GRID_PASS: GPUComputePassDescriptor = { label: `${LABEL} grid` }
@@ -34,16 +35,6 @@ const PACK_PASS: GPUComputePassDescriptor = { label: `${LABEL} pack` }
 const SCATTER = frameRecord(tileScatterTargets(LABEL))
 /** The image's compute passes that follow one another, one pass but on a frame timed per pass. */
 const steps = new ComputeRun()
-
-/** What the host holds of a view's occlusion between images: its resources. */
-export interface DfaoState {
-  view: DfaoView | undefined
-  /** Why the occlusion was not drawn, where the budget refused it. */
-  why: string | undefined
-}
-
-/** A state with nothing drawn. */
-export const createDfaoState = (): DfaoState => ({ view: undefined, why: undefined })
 
 /** What an image gives the occlusion to draw. */
 export interface DfaoInputs extends Omit<DfaoSources, 'vectors'> {
@@ -334,8 +325,8 @@ function encodeDfaoChain(
  * meshes culled to the view, their tiles listed and the cones traced against them; the cones traced against the global
  * field; the visibilities combined into bent normals; the bent normals upsampled and filtered over time; the image
  * packed into the buffer the lit pass reads (`view.packed`). It returns the view that holds the image, at the grid's
- * resolution, or nothing — and states why — where it cannot be drawn: no field to trace, the programs still compiling,
- * or the memory budget.
+ * resolution, or nothing — and states why — where it cannot be drawn: no field to trace, the programs still compiling
+ * (swapped in after the first image, `dfaoProgramsReady`), or the memory budget.
  */
 export function encodeFieldSkyOcclusion(
   state: DfaoState,
@@ -348,8 +339,9 @@ export function encodeFieldSkyOcclusion(
   const traced = settings.objects && !!objects && objects.count > 0
   if (!global && !traced) return undefined
   const programs = dfaoPrograms(device)
-  // Every pipeline of the chain asked here, before the view, the params or the history move.
-  if (!dfaoProgramsReady(programs, global, traced, settings.traverseMips)) return undefined
+  // Every pipeline of the chain asked or swapped in here, before the view, the params or the history move.
+  if (!dfaoProgramsReady(device, programs, global, traced, settings.traverseMips, state.gate))
+    return undefined
   const view = dfaoViewOf(state, device, inputs)
   if (!view) return undefined
   const reading = settings.useHistory && view.historyValid && !inputs.historyCut

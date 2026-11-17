@@ -7,6 +7,7 @@
 // in metres, a frame one fixed step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
@@ -49,7 +50,7 @@ async function hung(sides: readonly (-1 | 1)[], seconds: number) {
       was[k] = now
       return speed
     })
-    if (Math.max(...speeds) > STILL) continue
+    if (maxOf(speeds) > STILL) continue
     still.frames++
     for (const k of joined) {
       const gap = gapOf(ragdoll, joints, k)

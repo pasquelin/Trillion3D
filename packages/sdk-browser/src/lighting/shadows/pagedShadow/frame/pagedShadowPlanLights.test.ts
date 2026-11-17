@@ -36,6 +36,8 @@ function runtimeOf(lights: SceneLight[]) {
     },
     gpu: { targetSize: [1000, 1000] },
     context: {},
+    // The cut's roots, which say whether a mesh made by code asks the scene a field (`hasDistanceFields`).
+    layout: { selectionRoots: [] },
     run: { frame: 0 },
     // The session's views, whose main images count the scene frames the maps' settings read (`pagedShadowMapSettings`).
     views: { mainImages: 0 },

@@ -8,7 +8,8 @@ import {
   reflectionHitGroup,
 } from '../../lighting/rays/view/group.ts'
 import { readableCache } from '../../lighting/reflections/hitImprints.ts'
-import { hardwareReflections } from './hardware.ts'
+import { hardwareOwnRays, hardwareReflections } from './hardware.ts'
+import { ownRaysRun } from './trace/ownRaysWgsl.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { rayFogReadOf } from '../../lighting/rays/view/rayFog.ts'
 import { vectorsReach } from '../../lighting/reflections/litImage.ts'
@@ -23,6 +24,7 @@ import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { layerMotionTarget, noLayerMotion } from '../../blend/layerMotionHeld.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { blueNoiseNow, noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
+import { moverListBuffer } from '../../lighting/movers/moverList.ts'
 import { hitShadingFits, hitShadingRun } from './hitShading/stage.ts'
 import { lightGridOf } from '../../lighting/rays/lightGrid/lightGridFrame.ts'
 import { lightPatternResources } from '../lightPatterns/engine.ts'
@@ -85,6 +87,8 @@ function bindTraceInputs(
   const reach = vectorsReach(reflection.lit.held, reflection.frame.image ?? NEVER_SEEN)
   inputs.vectors = (reach && viewProbeVectors(rt)) || reflection.noVectors
   inputs.layerMotion = layerMotionTarget(rt) ?? noLayerMotion(reflection.device)
+  // The movers' list the accumulation binds, the runtime's one whoever reads it; read only where the view says this image listed it.
+  inputs.movers = moverListBuffer(rt, reflection.device)
   // The blue noise a ray's direction is drawn from (`blueNoiseNow`): the device's texture, holding
   // the stand-in until its file lands.
   blueNoiseNow(reflection.device)
@@ -105,19 +109,23 @@ const hitShading = frameRecord({
   lit: false,
   hardware: undefined,
   hitRun: undefined,
+  own: undefined,
 } as {
   lit: boolean
   hardware: ReturnType<typeof hardwareReflections>
   hitRun: ReturnType<typeof hitShadingRun>
+  own: ReturnType<typeof hardwareOwnRays>
 })
 
-/** This image's hit shading where it runs, over the grid `grid` it uses: the scene trace and the
- *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
- *  marched through the field; `lit`, whether the hit shading is asked and fits the device. One
+/** This image's hit shading where it runs, over the opaque blocks `block` and the grid `grid` it uses: the
+ *  scene trace and the compiled scene stage its rays are cast through (`hardwareReflections`), none where
+ *  they are marched through the field; `lit`, whether the hit shading is asked and fits the device; and
+ *  the kernels of the own rays of the outlines where the image casts them (`hardwareOwnRays`, of the stage's key). One
  *  record written in place, read within the image. */
 function hitShadingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
+  block: readonly [number, number],
   grid: readonly [number, number],
 ) {
   const { reflection, stages, depth, lightView, settings, sceneRays } = staged
@@ -137,14 +145,26 @@ function hitShadingOf(
     rt.lights.store,
     rt.run.frame,
   )
-  // The scene stage made with the hit shading's code while its kernels compile: the view tells it nothing is lit this image, so it meets no translucent surface and marks no hit.
-  if (lit && hardware && !hitRun) {
-    reflection.frame.hitUnlit = true
-    reflection.writeView(reflection.frame, reflection.lit.held)
-  }
+  // The own rays of the outlines (`ownRaysRun`: the opaque blocks larger than a pixel), once their kernels landed: those of the scene stage's
+  // key, which light each round's hits as the stage's are where the hit shading runs (`hitRun`). While its kernels compile nothing is lit
+  // (`hitUnlit`), the own rays' hits no more than the grid's.
+  const own =
+    hardware && ownRaysRun(block, settings.frontBlock)
+      ? hardwareOwnRays(hardware.rays, reflection.device, stages.light, lit)
+      : undefined
+  // The view, staged before the triangles' stage was asked, is told what it does this image: whether it runs, so that the sharp rays go to it
+  // whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionTrianglesWhole`) — never on an image it does not run, which would leave them unanswered —;
+  // made with the hit shading's code while its kernels compile, that nothing is lit, so that it meets no translucent surface and marks no hit;
+  // and whether it casts own rays, which the resolve reads only then (`REFLECTION_OWN_RAYS`).
+  const frame = reflection.frame
+  frame.sceneTriangles = !!hardware
+  frame.hitUnlit = lit && !!hardware && !hitRun
+  frame.ownRays = !!own
+  if (frame.sceneTriangles) reflection.writeView(frame, reflection.lit.held)
   hitShading.lit = lit
   hitShading.hardware = hardware
   hitShading.hitRun = hitRun
+  hitShading.own = own
   return hitShading
 }
 
@@ -186,7 +206,7 @@ export function traceReflections(
   grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
   reconstructs[0] = settings.reconstruction
   reconstructs[1] = settings.frontReconstruction
-  const { lit, hardware, hitRun } = hitShadingOf(rt, staged, grid)
+  const { lit, hardware, hitRun, own } = hitShadingOf(rt, staged, blocks, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
   // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
@@ -213,6 +233,7 @@ export function traceReflections(
     reconstructs,
     !!reflection.frame.front,
     hardware?.stage,
+    own,
     meshes,
     probeCacheStage(rt, traced, traced.inputs, settings),
     hitRun,

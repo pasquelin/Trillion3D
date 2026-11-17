@@ -3,7 +3,7 @@
  * own loop or the page (`world.render`) —, and the frame a page asks, drawn once nothing it waits
  * for is on its way.
  */
-import { reportUncaught } from '../../../diagnostic/events/thrown.ts'
+import { reportUncaught } from '../../thrown.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { askedFrame } from './askedFrame.ts'
 import { NOT_DRAWN } from './frames.ts'

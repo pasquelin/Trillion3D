@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { engineErrorOf, moduleOff, type EngineErrorCode } from './errorCodes.ts'
 import { EngineError } from './cache.ts'
+import { memoryRefusal } from './allocation.ts'
 
 const FALLBACK = 'INTERNAL'
 /** A code the table does not list, as a page or a worker of another copy could carry it. */
@@ -23,6 +24,19 @@ test('an error becomes a named engine error, its cause kept', () => {
   // A code not documented, or any other text, is the fallback's.
   assert.equal(engineErrorOf(new Error('PAGE_HTTP_404'), FALLBACK, 'x').code, FALLBACK)
   assert.equal(engineErrorOf('boom', FALLBACK, 'x').code, FALLBACK)
+})
+
+test("a refusal is the engine's where it allocates; a foreign error's words are never read", () => {
+  const refused = memoryRefusal('A table', 32)
+  assert.equal(engineErrorOf(refused, FALLBACK, 'x'), refused, "the door's refusal as it is")
+  // Cloned from a worker: its name, code and facts.
+  const { name, code, message, details } = refused
+  const cloned = engineErrorOf({ name, code, message, details }, FALLBACK, 'x')
+  assert.deepEqual([cloned.code, cloned.details.bytes], ['MEMORY_REFUSED', 32])
+  // A browser's words on an error the engine did not throw where it allocates: the fallback.
+  for (const words of ['Array buffer allocation failed', 'Cannot allocate Wasm memory'])
+    for (const foreign of [new RangeError(words), { name: 'RangeError', message: words }])
+      assert.equal(engineErrorOf(foreign, FALLBACK, 'x').code, FALLBACK, words)
 })
 
 test('an engine error of a code no page can test is the fallback, the original its cause', () => {
@@ -90,7 +104,8 @@ const published = `
   SCENE_ROOT_PARENT SCENE_ROOT_DESTROY SCENE_ROOT_MISMATCH SCENE_COPY_OVERLAP
   UNSUPPORTED_SCENE_UPDATE BATCHED_WORLD_VIEW RAYCAST_NO_VIEW INVALID_RAYCAST_REACH INVALID_RAYCAST
   INVALID_TRANSFORM_HANDLES INVALID_INSTANCES INVALID_TERRAIN TERRAIN_GRAIN
-  VERTICES_NOT_LOADED WEBGPU_LOST SESSION_OPEN_FAILED FAMILY_LOAD_FAILED UNSUPPORTED_SCENE_FORMAT
+  VERTICES_NOT_LOADED WEBGPU_LOST SESSION_OPEN_FAILED FAMILY_LOAD_FAILED MEMORY_REFUSED
+  UNSUPPORTED_SCENE_FORMAT
   SCENE_NOT_SAVABLE PHYSICS_BUDGET PHYSICS_NESTED PHYSICS_FAILED PHYSICS_DIVERGED PHYSICS_FORMAT
   PHYSICS_OFF NO_VEHICLE GUIDE_CEILING REFERENCE_SHADOWS_REDUCED REFERENCE_NOT_HELD REFERENCE_SAMPLE_NOT_DRAWN
   REFERENCE_CANVAS_RESIZED REFERENCE_CAPTURE_BUSY INVALID_REFERENCE CAPTURE_SIZE
@@ -100,7 +115,7 @@ const published = `
   INVALID_SCENE_PLANAR_REFLECTION DUPLICATE_SCENE_PLANAR_REFLECTION
   UNKNOWN_SCENE_PLANAR_REFLECTION INVALID_SCENE_CUBE_CAPTURE
   DUPLICATE_SCENE_CUBE_CAPTURE UNKNOWN_SCENE_CUBE_CAPTURE PAGE_TASK_FAILED
-  COMPILER_LINE_LIMIT COMPILER_NOT_READY
+  COMPILER_LINE_LIMIT COMPILER_NOT_READY COMPILER_MEMORY
   CANCELLED COMPILER_EXECUTABLE_MISSING COMPILER_EXECUTABLE_NOT_EXECUTABLE
   COMPILER_PLATFORM_UNSUPPORTED COMPILER_EXIT COMPILER_NO_POINTER INVALID_OPTIONS
 `

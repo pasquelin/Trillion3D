@@ -1,7 +1,7 @@
 // K — THE IMAGES A VIEW MAY DRAW AFTER A CHANGE BEFORE IT RESTS — composed of what each subsystem that
 // keeps a still view drawing declares, read for each view from the engine's own bounds: the
 // histories a view runs side by side, the slowest bounding them — the temporal pass and its noise
-// cycle, the view probes, the translucent light volume, the translucency's global illumination,
+// cycle, the view probes, the reflections, the translucent light volume, the translucency's global illumination,
 // the fog's volume, the near occlusion —; then, after them, the confirming image and the late
 // cut, the shadow maps' settle, each distant lamp's turn. A subsystem whose settle the engine bounds by
 // nothing has no term here: a row it keeps drawing stays red, its reason named.
@@ -9,6 +9,7 @@ import { viewGpu, type WebgpuView } from './backend/state/view.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
 import { imagesToForget } from '../lighting/bounce/screen/historyReady.ts'
+import { reflectionImagesToForget } from '../lighting/reflections/frame.ts'
 import { historyImages } from '../lighting/translucency/history.ts'
 import { historyHorizon } from '../lighting/fog/layout.ts'
 import {
@@ -68,10 +69,14 @@ function viewHistories(grid: Grid, view: WebgpuView): [string, number][] {
   const held: [string, number][] = [
     ['temporal pass', temporalImages(gpu)],
     ['view probes', probeImages(grid, gpu)],
+    ['reflections', reflectionImagesToForget(gpu.reflection)],
   ]
   if (gpu.translucentLightVolume?.gpu) {
     const weight = s.translucentLightVolumeHistoryWeight
-    held.push(['translucent light volume', s.translucentLightVolumeTemporal ? historyImages(weight) : 1])
+    held.push([
+      'translucent light volume',
+      s.translucentLightVolumeTemporal ? historyImages(weight) : 1,
+    ])
   }
   const gi = gpu.translucentBounce
   if (gi?.published.volume) held.push(['translucent bounce', gi.horizon])

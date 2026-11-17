@@ -3,7 +3,8 @@
 // build, server or browser.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readSitePlayOptions } from './options.ts'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { pageAddress, readSitePlayOptions } from './options.ts'
 
 /** The options of `argv` on a machine whose only directory is `/checkout`. */
 const read = (...argv: string[]) =>
@@ -120,4 +121,45 @@ test('the machine refusals are lifted by name, the lock and the turn asked', () 
   assert.deepEqual([options.turnHeights, options.reload, options.isolation], [2, true, false])
   assert.equal(options.warmSeconds, 0)
   assert.equal(read('--page', 'p', '--alloc-gap', '30').allocGapGb, 30)
+})
+
+// Mutant: a set path's second setting dropped, red on its settings.
+test('a set path gives the page settings by their keys, named by them, read 10 s by default', () => {
+  const { paths } = read('--page', 'p', '--paths', 'set:gpuLoad=64+cpuLoad=8:12,set:speed=fast')
+  assert.deepEqual(paths, [
+    {
+      name: 'gpuLoad=64+cpuLoad=8',
+      kind: 'set',
+      seconds: 12,
+      settings: [
+        ['gpuLoad', '64'],
+        ['cpuLoad', '8'],
+      ],
+    },
+    { name: 'speed=fast', kind: 'set', seconds: 10, settings: [['speed', 'fast']] },
+  ])
+  for (const wrong of ['set:gpuLoad', 'set:gpu load=1', 'set:a=1=2', 'set:a=1:2:3'])
+    assert.throws(() => read('--page', 'p', '--paths', wrong), /is no set:<key>=<value>/)
+  assert.throws(() => read('--page', 'p', '--paths', 'set:a=1:0'), /a=1 is read for 0 s/)
+  assert.throws(() => read('--page', 'p', '--paths', 'set:a=1,set:a=1'), /a=1 is named twice/)
+})
+
+// Mutant: a chart served under `examples/`, red on its address.
+test("a chart is played over this checkout's engine by default, never the site's built tree", () => {
+  const options = read('--chart', 'cadence')
+  assert.deepEqual([options.page, options.chart], ['cadence', true])
+  assert.deepEqual(options.engine, { kind: 'checkout', dir: REPOSITORY_ROOT, dirty: false })
+  assert.equal(pageAddress(options), 'engine-charts/cadence.html')
+  assert.equal(pageAddress(read('--page', 'p')), 'examples/p.html')
+  assert.equal(read('--chart', 'cadence', '--engine', '/checkout').engine.kind, 'checkout')
+  assert.throws(() => read('--chart', 'cadence', '--engine', 'site'), /built over the runtime/)
+  assert.throws(() => read('--chart', 'cadence', '--page', 'p'), /plays one page/)
+})
+
+// Mutant: every id refused under `--page`, red on the chart's.
+test('an id that names no page is refused under the flag that gave it', () => {
+  assert.throws(() => read('--chart', 'a chart?'), { message: '--chart: a chart? names no chart' })
+  assert.throws(() => read('--page', 'a page?'), {
+    message: '--page: a page? names no example page',
+  })
 })

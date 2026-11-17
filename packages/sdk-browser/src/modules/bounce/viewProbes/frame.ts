@@ -5,7 +5,6 @@ import {
 } from '../../../lighting/bounce/screen/meshStage.ts'
 import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
-import { INDIRECT_DIFFUSE_LIGHT_VIEW, lightViewCode } from '../../../visibility/shader/shadeMode.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
@@ -54,7 +53,7 @@ import {
   tellLighting,
 } from '../../../lighting/bounce/screen/indirectWords.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { encodeOcclusionOnly } from './encode.ts'
+import { encodeOcclusionOnly } from './encodePixels.ts'
 import { OCCLUSION_BINDINGS } from './occlusionWgsl.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
 import {
@@ -71,13 +70,10 @@ import {
   imagesToForget,
   probeInputsReady,
 } from '../../../lighting/bounce/screen/historyReady.ts'
-import {
-  encodeProbePlacement,
-  encodeProbeTrace,
-  type CastRun,
-  type ViewProbeRun,
-} from './encode.ts'
+import { encodeProbePlacement, encodeProbeTrace } from './encode.ts'
+import type { CastRun, ViewProbeRun } from './encodeRun.ts'
 import { createViewProbeGroups, type ViewProbeGroups } from './groups.ts'
+import { moverListBuffer, moverListRun } from '../../../lighting/movers/moverList.ts'
 import { passRanks, type ViewProbeInputs } from './groupParts.ts'
 import type { ViewProbeStore } from '../../../lighting/bounce/screen/store.ts'
 import { viewProbeKernelsOf, type ViewProbeKernelStore } from './kernelStore.ts'
@@ -223,6 +219,7 @@ function inputsOf(
   const selection = rt.run.gpuSelection
   inputs.worlds = selection?.worlds ?? store.noPoses(device)
   inputs.previous = selection?.previous ?? store.noPoses(device)
+  inputs.movers = moverListBuffer(rt, device)
   return inputs
 }
 
@@ -288,8 +285,15 @@ interface PlacedProbes {
   /** The run of the probes placed (`encodeProbePlacement`). */
   cast: CastRun
   geometry: ViewProbeGeometry
-  /** What the image read of the last one, and whether its rays went through the scene's triangles, for its metrics. */
-  read: { history: boolean; screen: boolean; velocity: boolean; traced: boolean }
+  /** What the image read of the last one, whether its rays went through the scene's triangles and whether the movers' list was listed this
+   *  image (`moverListRun`), for its metrics. */
+  read: {
+    history: boolean
+    screen: boolean
+    velocity: boolean
+    traced: boolean
+    movers: boolean
+  }
 }
 
 /** Writes the parameters of an image: the stochastic phase, what the image reads of the last one (`read`),
@@ -300,7 +304,7 @@ function writeImageParameters(
   geometry: ViewProbeGeometry,
   settings: ViewProbeSettings,
   reflection: Needed['reflection'],
-  { history, screen, velocity }: PlacedProbes['read'],
+  { history, screen, velocity, movers }: PlacedProbes['read'],
   lobes: ReflectionSettings,
   traced: ReturnType<typeof tracedSceneOf>,
 ) {
@@ -311,7 +315,6 @@ function writeImageParameters(
   invertMatrix4(state.previousInverse, held.viewProjection)
   const image = IMAGE
   image.frame = phase
-  image.previousFrame = Math.max(phase - 1, 0)
   image.history = history
   image.screen = screen
   image.cache = !!cacheViews && settings.probeCache
@@ -326,6 +329,7 @@ function writeImageParameters(
   image.skylightLeak = lobes.skylightLeakColor
   image.roughSpecularFoliage = lobes.maxRoughnessEvaluateFoliage
   image.posesMoving = !!rt.run.gpuSelection?.posesMoving
+  image.movers = movers
   image.eye = rt.run.gate.cam.eye
   image.exactLight = settings.cache.light !== 'r11g11b10'
   image.rays = traced?.rays
@@ -339,7 +343,6 @@ function writeImageParameters(
 /** What an image tells its kernels (`writeImageParameters`), written over at each image: the writer reads it at once. */
 const IMAGE: ViewProbeImage = {
   frame: 0,
-  previousFrame: 0,
   history: false,
   screen: false,
   cache: false,
@@ -352,6 +355,7 @@ const IMAGE: ViewProbeImage = {
   skylightLeak: undefined!,
   roughSpecularFoliage: 0,
   posesMoving: false,
+  movers: false,
   eye: undefined!,
   exactLight: false,
   rays: undefined,
@@ -500,9 +504,10 @@ function runOf(
   return run
 }
 
-/** What the image reads of the last: its geometry, its history where one is kept (`historyKept`), the screen where it is traced — the
- *  depth drawn and the lit image held of this view, no cut since (`screenTraceable`); the view of the indirect diffuse light alone traces
- *  no screen: the rays all go to the scene stage —, and the surfaces' `vectors` where the history is read. */
+/** What the image reads of the last: its geometry, its history where one is kept (`historyKept`),
+ *  the screen where it is traced — the depth drawn and the lit image held of this view, no cut since (`screenTraceable`); under a
+ *  view of one lighting term the held image is still lit as beauty lights it (`litFirst.ts`), so every view traces the screen —,
+ *  and the surfaces' `vectors` where the history is read. */
 function imageReads(
   rt: WebgpuPagesRuntime,
   state: ViewProbeView,
@@ -514,9 +519,7 @@ function imageReads(
   const { held } = reflection.lit
   const geometry = imageGeometry(state, rt.gpu.targetSize, settings)
   read.history = historyKept(rt, state, settings, geometry, reflection)
-  read.screen =
-    screenTraceable(reflection.frame, held) &&
-    lightViewCode(rt.run.diagnostic) !== INDIRECT_DIFFUSE_LIGHT_VIEW
+  read.screen = screenTraceable(reflection.frame, held)
   read.velocity = read.history && !!vectors
   return geometry
 }
@@ -560,9 +563,14 @@ function placeProbes(
     reflection.frame.viewProjection,
     state.resources.meshRays,
   )
+  // The movers' list of the image (`moverList.ts`, every reader's), where the rays are cast through the triangles: their reach past the cache
+  // is traced through its clusters (`spMoversReach`). The march reads none: its hits are told moving by their placement's pose.
+  const movers = traced ? moverListRun(rt, device) : undefined
   read.traced = !!traced
+  read.movers = !!movers
   writeImageParameters(rt, state, geometry, settings, reflection, read, lobes, traced)
   const run = runOf(rt, store, state, kernels, settings, needed, bound, traced, meshes)
+  run.movers = movers
   // The turn the records are marked from is this image's: the hand-over, after the trace, moves it on.
   placed.cast = encodeProbePlacement(encoder, run)
   placed.marks = probesOf(state, geometry, state.turn)
@@ -663,6 +671,7 @@ const TILE_READ: PlacedProbes['read'] = {
   screen: false,
   velocity: false,
   traced: false,
+  movers: false,
 }
 
 /**

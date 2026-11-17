@@ -27,6 +27,7 @@ import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { createUnitParents } from './queueHold.ts'
+import { createCoverKeys } from './coverKeys.ts'
 
 /** The placements, by primitive: the first placed three times, the second twice, interleaved. */
 const PLACED = [0, 1, 0, 0, 1]
@@ -74,15 +75,17 @@ export function requestWorld() {
   packed.forEach((rec, id) => void (firstRank.has(rec) || firstRank.set(rec, id)))
   const rankOf = (rec: PageRec) => firstRank.get(rec) ?? -1
   const parentsOf = createPageParents(roots, placement, rankOf)
-  // The root cover by holders, as the residency sets keep it: the first primitive's coarsest level.
-  const coverHolders = new Uint8Array(tracking.keyCount)
-  for (const rec of records[0]) if (rec.level === top[0]) coverHolders[tracking.keyOf(rec)] = 1
+  // The root cover by holders, as the residency sets keep it: the first primitive's coarsest level,
+  // its holders read through their owner at each use as every reader of the cover's keys does.
+  const coverHolders = createCoverKeys(tracking.keyCount)
+  for (const rec of records[0])
+    if (rec.level === top[0]) coverHolders.holders[tracking.keyOf(rec)] = 1
   const followers: ((key: number, on: boolean) => void)[] = []
   /** Page `rec` joins the cover (`on`) or leaves it, its followers told as the sets tell them. */
   const holdCover = (rec: PageRec, on: boolean) => {
     const key = tracking.keyOf(rec)
-    if (coverHolders[key] === (on ? 1 : 0)) return
-    coverHolders[key] = on ? 1 : 0
+    if (coverHolders.holders[key] === (on ? 1 : 0)) return
+    coverHolders.holders[key] = on ? 1 : 0
     for (const follow of followers) follow(key, on)
   }
   /** What a request table is made of (`createPageRequests`), each its own closure. */
@@ -91,7 +94,7 @@ export function requestWorld() {
     keyOf: tracking.keyOf,
     units: tracking.units,
     parents: createUnitParents(parentsOf, tracking),
-    covers: (key: number) => coverHolders[key] > 0,
+    covers: (key: number) => coverHolders.holders[key] > 0,
     coverHolders,
     filed: () => tracking.filed,
     followCover: (follow: (key: number, on: boolean) => void) => void followers.push(follow),

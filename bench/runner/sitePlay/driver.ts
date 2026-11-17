@@ -9,10 +9,11 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Browser, Page } from 'playwright'
 import { onFreshPage } from '../harness/chrome.ts'
-import type { SitePlayOptions } from './options.ts'
+import { pageAddress, type SitePlayOptions } from './options.ts'
 import * as inPage from './pageSide.ts'
 import { playPath, type PathContext, type PathRead } from './path.ts'
 import { BLANK_PATH } from './server.ts'
+import { settingsNow } from './settings.ts'
 
 /** How often the page side looks for a new time window of the panel, ms. */
 const WINDOW_POLL_MS = 20
@@ -161,9 +162,9 @@ async function passes(
  */
 export async function playPage(
   options: SitePlayOptions,
-  { origin, ...where }: { origin: string } & Omit<PathContext, 'page' | 'id' | 'wait'>,
+  { origin, ...where }: { origin: string } & Omit<PathContext, 'page' | 'id' | 'start' | 'wait'>,
 ): Promise<PlayResult> {
-  const url = `${origin}/examples/${options.page}.html?workbench&lang=${options.lang}`
+  const url = `${origin}/${pageAddress(options)}?workbench&lang=${options.lang}`
   const blank = `${origin}${BLANK_PATH}`
   const result: PlayResult = { url, chrome: null, reads: [], stopped: null, console: [] }
   const stopper = makeStopper()
@@ -172,13 +173,15 @@ export async function playPage(
     options.timeoutSeconds * 1000,
   )
   const run = async (page: Page) => {
-    const context: PathContext = { ...where, page, id: options.page, wait: stopper.wait }
+    const context: PathContext = { ...where, page, id: options.page, start: [], wait: stopper.wait }
     const load = async () => {
       await page.goto(url, { waitUntil: 'load' })
       await ready(page, stopper)
       // The window `?workbench` opened is closed as a viewer closes it, and the panel read again.
       if (!options.details && (await page.evaluate(inPage.closeDetails))) await ready(page, stopper)
       await page.evaluate(inPage.keepWindows, WINDOW_POLL_MS)
+      // The page's settings as it loaded: every path starts from them (`settleSettings`).
+      context.start = await page.evaluate(settingsNow)
     }
     try {
       await passes(page, options, [context, stopper], { load, reads: result.reads })

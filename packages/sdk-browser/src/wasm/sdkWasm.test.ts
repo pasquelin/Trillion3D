@@ -5,6 +5,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
+import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
 
@@ -19,6 +22,13 @@ test('valid bytes instantiate the module and its kernels', async () => {
   const { requireSdkWasm } = await fresh()
   const wasm = await requireSdkWasm(MODULE)
   assert.equal(typeof wasm.arena_alloc, 'function')
+})
+
+test('bytes handed as a view into a larger buffer are read where they lie', async () => {
+  const { requireSdkWasm } = await fresh()
+  const padded = new Uint8Array(MODULE.length + 8)
+  padded.set(MODULE, 8)
+  assert.equal(typeof (await requireSdkWasm(padded.subarray(8))).arena_alloc, 'function')
 })
 
 test('bytes that are not a valid WebAssembly module are refused by name', async () => {
@@ -60,4 +70,92 @@ test('a module the server refuses once is asked again, as every engine file is',
   const { requireSdkWasm } = await fresh()
   assert.ok(await requireSdkWasm(), 'the second answer instantiates')
   assert.equal(asked, 2)
+})
+
+test('a module whose file the server failed is read again at the next call', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () =>
+    ++asked <= 2 ? new Response(null, { status: 503 }) : new Response(MODULE),
+  )
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(
+    requireSdkWasm(),
+    (error: EngineError) => error.code === 'RESOURCE_HTTP_ERROR' && error.details.status === 503,
+  )
+  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
+  assert.equal(asked, 3)
+})
+
+test('a read the network failed is kept by no holder: the digest, then the cut, read it again', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++asked <= 2) throw new TypeError('network down')
+    return new Response(MODULE)
+  })
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  await assert.rejects(sdkWasmIdentity(), { code: 'RESOURCE_HTTP_ERROR' })
+  assert.ok(await requireSdkWasm(), "the cut's module, its bytes read again")
+  assert.equal(await sdkWasmIdentity(), await sha256Hex(MODULE), 'the digest, of those bytes')
+  assert.equal(asked, 3)
+})
+
+test('a body cut on its way is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
+  let asked = 0
+  const cut = new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
+  t.mock.method(globalThis, 'fetch', async () => new Response(++asked === 1 ? cut : MODULE))
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(requireSdkWasm(), /cut on its way/)
+  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
+})
+
+test('a file the server refuses (a 4xx) stays refused: another request would meet it again', async (t) => {
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', async () => (asked++, new Response(null, { status: 404 })))
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  for (const ask of [requireSdkWasm, requireSdkWasm, sdkWasmIdentity])
+    await assert.rejects(ask(), (error: EngineError) => error.details.status === 404)
+  assert.equal(asked, 1, 'asked once')
+})
+
+test("the module's digest is taken of its bytes, never by instantiating it", async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(MODULE))
+  const instantiate = t.mock.method(WebAssembly, 'instantiate')
+  const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  const named = await sdkWasmIdentity()
+  assert.equal(named, await sha256Hex(MODULE))
+  assert.equal(instantiate.mock.callCount(), 0, 'a worker answering from the cut store holds none')
+  await requireSdkWasm()
+  assert.equal(instantiate.mock.callCount(), 1)
+  assert.equal(await sdkWasmIdentity(), named, 'the bytes it was instantiated from')
+})
+
+test('a memory the browser refuses is MEMORY_REFUSED, and the next ask instantiates again', async (t) => {
+  const original = WebAssembly.instantiate
+  let refusals = 1
+  // Refused with words no browser says: the door decides by where it asked, never by words.
+  t.mock.method(WebAssembly, 'instantiate', (...args: Parameters<typeof original>) => {
+    if (refusals-- > 0) return Promise.reject(new RangeError('any words'))
+    return original(...args)
+  })
+  const { requireSdkWasm } = await fresh()
+  const bytes = ownMemoryPages(MODULE) * PAGE_BYTES
+  assert.ok(bytes > 0, 'the module defines its memory')
+  await assert.rejects(
+    requireSdkWasm(MODULE),
+    (error: EngineError) =>
+      error.code === 'MEMORY_REFUSED' &&
+      error.details.bytes === bytes &&
+      error.message.startsWith(
+        `The memory of the SDK module (kernels.wasm): the browser refused its ${bytes} bytes;`,
+      ),
+  )
+  assert.equal(typeof (await requireSdkWasm(MODULE)).arena_alloc, 'function')
+})
+
+test('a module that cannot run here is no refusal of memory', async (t) => {
+  t.mock.method(WebAssembly, 'instantiate', () =>
+    Promise.reject(new WebAssembly.CompileError('not a module')),
+  )
+  const { requireSdkWasm } = await fresh()
+  await assert.rejects(requireSdkWasm(MODULE), /SDK_WASM_UNAVAILABLE/)
 })

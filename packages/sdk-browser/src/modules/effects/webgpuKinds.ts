@@ -107,7 +107,8 @@ export type ResolveFrame = {
   /** The camera the image was drawn with: its projection, column-major, whether it is a perspective
    *  one, its nearest distance drawn and the exposure the image is shown at. */
   camera: { projection: ArrayLike<number>; perspective: boolean; near: number; exposure: number }
-  /** When the image is drawn, ms: the motion is its change since the one drawn before. */
+  /** When the image is drawn, ms of the image's own clock (`imageTimeMs`): the motion is its change
+   *  since the one drawn before. */
   now: number
   /** Whether the image shows what the one before did: no motion, so nothing to blur (the stage's
    *  `still`). */

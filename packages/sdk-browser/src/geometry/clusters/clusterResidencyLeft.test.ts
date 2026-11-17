@@ -8,9 +8,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { createClusterState, shadowCasterCount } from './clusterState.ts'
-import { createClusterResidency } from './clusterResidency.ts'
+import { residencyOf } from './clusterResidency.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
-import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
+import { CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
 
 const page = (url: string) =>
   ({ url, geometryPage: { url: 'shared' }, attributes: {}, material: {} }) as unknown as PageRec
@@ -25,31 +25,12 @@ test('a page let go for good leaves the counts and its record, its slot kept', (
   const classes = createPresentClasses(),
     imprintClasses = createPresentClasses()
   const clusters = createClusterState(PAGES, undefined, () => 0)
-  const residency = createClusterResidency({
-    clusters,
-    packedPages: PAGES,
-    roots: [{ pages: PAGES }],
-    follower: { sync() {}, dirty: false },
-    cacheReady: () => true,
-    target: () => ({
-      device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
-      buffer: { size: PAGES.length * CLUSTER_INFO_BYTES } as GPUBuffer,
-      infoShift: new Uint32Array(1),
-      placement: { baseOfRoot: new Int32Array([0]), packedCount: PAGES.length },
-      measure() {},
-    }),
-    write: (rec) => ({
-      words: new Uint32Array(CLUSTER_INFO_WORDS),
-      classKey: CLASS.get(rec.url)!,
-      clocks: 0,
-    }),
-    classes,
-    drawnClasses: createPresentClasses(),
-    imprintClasses,
-    displacedClasses: createPresentClasses(),
-    casterClocks: createPresentClasses(),
-    onResidenceChange() {},
+  const write = (rec: PageRec) => ({
+    words: new Uint32Array(CLUSTER_INFO_WORDS),
+    classKey: CLASS.get(rec.url)!,
+    clocks: 0,
   })
+  const residency = residencyOf(PAGES, clusters, write, { classes, imprintClasses })
   PAGES.forEach((_, i) => clusters.touchPage(i))
   residency.sync()
   assert.deepEqual([...classes.counts.keys()].sort(), [3, 5])

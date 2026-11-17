@@ -15,6 +15,7 @@ export const isHeldSource = (path: string) => ENGINE.test(path) && !NOT_ENGINE.t
  *  —: a change to one can report a write or a stale name where no engine source changed. */
 const GATE = new Set([
   'scripts/check/check-held.ts',
+  'scripts/check/held-states.ts',
   'scripts/check/held-sources.ts',
   'scripts/check/ts-projects.ts',
   'tsconfig.browser.json',

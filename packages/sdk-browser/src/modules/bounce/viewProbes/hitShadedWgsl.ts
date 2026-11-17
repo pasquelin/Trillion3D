@@ -35,7 +35,7 @@ import {
   tracedImprintLightWgsl,
   tracedLitImprintsWgsl,
 } from '../../../lighting/bounce/tracedHitWgsl.ts'
-import { SP_RAY_CONE, SP_FAR_PENDING, spListedRays } from './traceSceneWgsl.ts'
+import { SP_RAY_CONE, SP_FAR_PENDING, spListedRays } from './listedRaysWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { rayFogWgsl } from '../../../lighting/bounce/screen/rayFogWgsl.ts'
 import {

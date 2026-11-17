@@ -731,6 +731,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'reflection ray',
     'The reflection ray of the pixel under the cursor, with its distance and light.',
   ),
+  'view.reflection-stages': word(
+    'reflection: stages',
+    'Which stage answered each reflection ray — red: the screen, green: the meshes, blue: the scene, cyan: the probe cache, white: the screen past the scene, yellow: nothing met, magenta: unsettled.',
+  ),
+  'view.reflection-history': word(
+    'reflection: history',
+    'The state of each pixel’s reflection history — red: restarted, magenta: marked as reflecting a mover, blue: handed on, green: settled; else grey, dark young and white full.',
+  ),
   'view.probe-cache-probes': word(
     'probe cache: probes',
     'A sphere at each light probe, coloured by the light it holds.',
@@ -1271,6 +1279,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'pass.reflection clear': word(
     'reflection clear',
     'Empties the reflection image where no ray is traced; rises with the render size.',
+  ),
+  'pass.reflection own rays': word(
+    'reflection own rays',
+    'Traces a ray of its own for each pixel on the outlines of what a sharp reflection shows, where a ray stands for a block of pixels; rises with those outlines.',
   ),
   'pass.reflection resolve': word(
     'reflection resolve',
@@ -2587,6 +2599,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'noise phase',
     'The image is one of the noise phases the temporal history needs to settle.',
   ),
+  'reason.fieldsBuilding': word(
+    'fields building',
+    'A mesh made at run time still has its distance field built, a chunk an image.',
+  ),
 
   'term.taaConverging': word(
     'TAA converging',
@@ -2772,6 +2788,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.rayTracing': word(
     'ray tracing',
     "The scene's acceleration structures were read, or their read failed.",
+  ),
+  'cause.distanceFieldBuilt': word(
+    'distance field built',
+    "A mesh made at run time had its distance field built: the scene's traces meet it.",
   ),
   'cause.bakedLightVolume': word(
     'baked light volume',

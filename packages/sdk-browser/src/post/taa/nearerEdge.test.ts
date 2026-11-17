@@ -46,9 +46,11 @@ test("the reprojection writes the bit from the velocity pass's offset mark, and 
     /let hasOffset=\(mark\.r&0x80u\)!=0u;[\s\S]*\|select\(0u,64u,hasOffset\);/,
   )
   assert.match(REJECT, /nearMoves\[r\]=nearerMoves\(word\[r\],followed\.vector\);/)
-  const kept = REJECT.indexOf('keptEdge[r]=select(guide[r].a,f32(0.0),nearMoves[r]);')
-  const least = REJECT.indexOf('let historyEdge=min3x3W1(keptEdge);')
+  const kept = REJECT.indexOf('let keptEdge=select(guide[r].a,f32(0.0),nearMoves[r]);')
+  const least = REJECT.indexOf('let leastKept=min3x3W2(kept);')
   assert.ok(kept > 0 && least > kept, 'the edge given before the minimum takes it')
+  assert.match(REJECT, /kept\[r\]=vec2f\(keptEdge,[^;]*\);/)
+  assert.match(REJECT, /historyEdge\[r\]=leastKept\[r\]\.x;/)
   // The lift is the least of the edges and the clamp's blend, as it was.
   assert.match(
     REJECT,

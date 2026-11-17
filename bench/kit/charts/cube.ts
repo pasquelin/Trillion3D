@@ -28,7 +28,6 @@ export const cube: Chart = {
   right:
     'One cube holds the display’s top rate. The time an image takes grows with the count of cubes, not before.',
   proof: 'tests/gpu/cost/cube-budget.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: { count: [1, MOST, 1, 1], pause: false },
   stats: true,
   dress(world, engine) {

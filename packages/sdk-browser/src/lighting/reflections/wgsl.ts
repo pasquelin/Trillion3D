@@ -14,7 +14,7 @@
  *   (`REFLECTION_FIELD_WGSL`, `REFLECTION_SURFACE_HIT_WGSL`); or, where the scene has acceleration structures, the scene's triangles traced
  *   instead (`sceneTraceHardware.ts`, the scene stage's other program: its group binds the cut's tables and the surface atlas, its third the
  *   scene trace); a forward fragment reads the trace's front layer, or the environment;
- * - the environment (`reflectionEnvironment`, `reflectionField`): the sky the scene shows along the ray, or else the
+ * - the environment (`reflectionMiss`, `reflectionField`): the sky the scene shows along the ray, or else the
  *   background the screen draws around the scene, as radiance, the last word — for a ray whose fate the scene did not settle, and
  *   for the share of a lobe too rough to trace, which the last pass (`bilateralWgsl.ts`) blends with the ray's answer by the lobe's share
  *   (`reflectionTraceShare`) and the opaque resolve takes from the view probes instead (`resolvedIndirect`).
@@ -33,19 +33,24 @@
  */
 import { wgslBlock, type WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { LOBE_AXIS_WGSL } from '../lobeAxisWgsl.ts'
-import { REFLECTION_CLAMP_WGSL, REFLECTION_ENVIRONMENT_WGSL } from './field.ts'
+import {
+  REFLECTION_CLAMP_WGSL,
+  REFLECTION_ENVIRONMENT_WGSL,
+  REFLECTION_MET_SHARE_WGSL,
+  REFLECTION_MISS_WGSL,
+} from './field.ts'
 import { reflectionSeenWgsl } from './seen.ts'
 import type { MarchLanes } from '../../visibility/hiz/gpu/screenMarchLanes.ts'
 
 import { REFLECTION_CONSTANTS_WGSL } from './constantsWgsl.ts'
 import { REFLECTION_LOBE_RAY_WGSL } from './sampleWgsl.ts'
 import { REFLECTION_FIRST_PERSON_WGSL } from './firstPerson.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from './stageViewWgsl.ts'
 
-/** The chain's last stage (`reflectionField`), what a lobe reflects where neither the screen nor the scene answered: the radiance
- *  around the scene through the lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray — what a
- *  ray the scene did not settle reaches, and what the share of a lobe too rough to trace reflects of the environment: its light bounced
- *  is the view probes' (`resolvedIndirect`). The trace's rays end on it, and a forward fragment that is not the front surface reads
- *  it alone (`forwardTrace`, `weight.ts`). */
+/** What the share of a lobe too rough to trace reflects of the environment (`reflectionField`): the radiance around the scene through the
+ *  lobe (`reflectionEnvironment`), the sky light's where one shines, held to the ceiling of a ray; its light bounced is the view probes'
+ *  (`resolvedIndirect`). A forward fragment that is not the front surface reads it alone (`forwardTrace`, `weight.ts`). A traced ray the
+ *  scene did not settle ends on what a camera ray along it shows (`reflectionMiss`, `reflectionSceneStage`). */
 export const REFLECTION_FIELD_STAGE_WGSL = wgslBlock(
   'REFLECTION_FIELD_STAGE_WGSL',
   [REFLECTION_ENVIRONMENT_WGSL, REFLECTION_CLAMP_WGSL],
@@ -88,25 +93,38 @@ fn reflectionScreenEnd(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,cone:f32,aimed:Ref
  return ended;
 }`
 
-const SCENE_STAGE_TEXT = `/** The scene stage of a ray the screen missed, which begins at \`begin\` metres: a hit of the scene, or else a miss that looks at the screen
+const SCENE_STAGE_TEXT = `/** The stage's end \`ended\` with the screen's share \`share\` of the ray blended in (\`reflectionMetShare\`, \`REFLECTION_MET_SHARE_WGSL\`):
+ *  the screen's light \`light\` by its share, a hit, at the screen's point \`at\` where it answers the more of the ray or the stage met
+ *  nothing; the end as it is where the screen holds no share. */
+fn reflectionMetBlend(ended:ReflectionEnd,share:f32,light:vec3f,at:f32)->ReflectionEnd{
+ if(!(share>0.0)){return ended;}
+ return ReflectionEnd(mix(ended.radiance,light,share),true,select(ended.distance,at,share>=0.5||!ended.hit));
+}
+/** The scene stage of a ray the screen missed, which begins at \`begin\` metres: a hit of the scene, or else a miss that looks at the screen
  *  once more past the field where the ray left the scene, then at the environment. \`firstPerson\`: the ray is cast from a pixel of a
  *  first-person object (\`reflectionSceneTrace\` then leaves out the stand-ins of first-person objects). */
 fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionEnd{
  let traced=reflectionSceneTrace(P,N,reflectionRayLobe(lobe),begin,coord,cone,firstPerson);
  // @cut traced -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(traced.answer.color.x)+f32(traced.answer.distance)+select(0.0,1.0,traced.answer.hit)+select(0.0,1.0,traced.open)+f32(P.x)+f32(N.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
+ // The stage that ends the ray, which the view of the stages paints (\`reflectionAnswered\`, \`stageViewWgsl.ts\`): the scene where it hit.
+ reflectionAnswered=REFLECTION_STAGE_SCENE;
  if(traced.answer.hit){return ReflectionEnd(traced.answer.color,true,traced.answer.distance);}
  if(traced.open){
   let far=reflectionDistant(P,N,reflectionRayLobe(lobe),begin,coord);
   // @cut distant -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
   if(far.hit){
+   reflectionAnswered=REFLECTION_STAGE_DISTANT;
    reflectionFate=select(reflectionFate,REFLECTION_FATE_DISTANT,reflectionFate==REFLECTION_FATE_OPEN);
    return ReflectionEnd(reflectionClampRay(far.color+reflectionSkylightLeak(vec3f(0.0))),true,reflectionView.march.w);
   }
-  let sky=reflectionFogged(reflectionEnvironment(lobe.R,0.0)+reflectionSkylightLeak(vec3f(0.0)),P,lobe.R*max(reflectionView.light.w,reflectionView.march.w));
+  let sky=reflectionFogged(reflectionMiss(lobe.R,0.0)+reflectionSkylightLeak(vec3f(0.0)),P,lobe.R*max(reflectionView.light.w,reflectionView.march.w));
   // @cut sky -> ReflectionEnd(vec3f(0.0),false,0.0) keep: if(f32(sky.x)+f32(sky.y)+f32(far.color.x)+select(0.0,1.0,far.hit)+f32(traced.answer.color.x)+f32(traced.answer.distance)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
+  reflectionAnswered=REFLECTION_STAGE_NOTHING;
   return ReflectionEnd(reflectionClampRay(sky),false,reflectionFar());
  }
- return ReflectionEnd(reflectionField(reflectionRayLobe(lobe)),false,reflectionFar());
+ // A ray the scene did not settle reaches what a camera ray along it shows (\`reflectionMiss\`): never black over a world whose background is not.
+ reflectionAnswered=REFLECTION_STAGE_UNSETTLED;
+ return ReflectionEnd(reflectionClampRay(reflectionMiss(lobe.R,reflectionRayLobe(lobe).rough)),false,reflectionFar());
 }`
 
 /**
@@ -124,7 +142,7 @@ fn reflectionSceneStage(P:vec3f,N:vec3f,lobe:ReflectionLobeRay,begin:f32,coord:v
  *   screen stopped knowing it, then, where the march saw the ray leave the scene (`open`), what the screen shows past the field
  *   (`reflectionDistant`, where the setting is on, told how far the screen walked the ray, `begin`: none for a ray that reads the
  *   probe cache, nor for one the screen walked as far) and the environment's, fogged over the sky's length and held to the ceiling of a ray;
- *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no imprint lights takes the lit image where it holds the point, else the sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
+ *   the environment through the lobe for the ray no stage settled. A ray that meets a surface no imprint lights takes the lit image where it holds the point, else the light every surface takes at its face (the environment's irradiance over π, the sky light's diffuse light) by the average albedo (`reflectionUncarded`), never black; a ray, a hit or a miss, that ends in the far trace or the sky is told at the longest ray (`ReflectionView.march.w`).
  *
  * `stored`: the depth the last image kept is bound as a read-only storage texture (`reflectionPastWgsl`), as the scene stage through the scene's triangles reads it.
  *
@@ -144,9 +162,12 @@ export const reflectionStagesWgsl = (
       reflectionSeenWgsl(group, stored, lanes, probe),
       REFLECTION_FIRST_PERSON_WGSL,
       REFLECTION_CONSTANTS_WGSL,
-      REFLECTION_FIELD_STAGE_WGSL,
+      REFLECTION_CLAMP_WGSL,
+      REFLECTION_MISS_WGSL,
       REFLECTION_LOBE_RAY_WGSL,
       LOBE_AXIS_WGSL,
+      REFLECTION_MET_SHARE_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
       sceneTrace,
     ],
     `${SCREEN_STAGE_TEXT}\n${SCENE_STAGE_TEXT}`,

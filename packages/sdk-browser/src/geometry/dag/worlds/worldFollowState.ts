@@ -8,6 +8,7 @@ import { createChangedRuns } from '../../residency/ranges.ts'
 import { CELL_DRAW, LINK_WORDS, cellChildren, type PackedWorld } from './worldLinks.ts'
 import { createMarkStack } from './worldMarks.ts'
 import { createWorldFiles } from './worldFiles.ts'
+import { heldBack } from './worldHeld.ts'
 import { createWorldPlacements } from './worldPlacements.ts'
 import { createCellReadiness, toldAt } from './worldReady.ts'
 import { createSwitchedPages } from './worldSwitched.ts'
@@ -16,13 +17,17 @@ import { createVisibilityMoves } from './worldMoves.ts'
 import { createUnshown } from './worldUnshown.ts'
 import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo.ts'
 
-/** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
- *  cell placed, its actor's hold failed for good — it never comes: the cell it lies in shows only
- *  along with it, wished and loaded, drawing its area itself, or stays on its own coarser actor
- *  (`worldReady.ts`) —, a file of it refused
- *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed, and
- *  only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it switches
- *  as ever, and nothing in it is drawn, neither its content nor its children's actors. */
+/** What the partition tells of a cell (`show`), bit by bit:
+ *  - wished, and every cell file of an HLOD 0 cell placed;
+ *  - `failed`, its actor does not come: its hold failed for good, or its rows wait for room the
+ *    session refused (`../../hlod/hlodRows.ts`, `roomless`) — the cell it lies in shows only along
+ *    with it, wished and loaded, drawing its area itself, or stays on its own coarser actor
+ *    (`worldReady.ts`);
+ *  - `lost`, a file of it refused for good — never placed whole: nothing waits for its content
+ *    (`shown`);
+ *  - its rows placed;
+ *  - only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it
+ *    switches as ever, and nothing in it is drawn, neither its content nor its children's actors. */
 export const CELL_TOLD = {
   wished: 1,
   placed: 2,
@@ -107,8 +112,14 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
   const warmth = createSwitchWarmth(actor, cells)
   const marks = createMarkStack(slots)
   markAll(marks, slots)
-  // A cell shown alone draws no file (`alongside`).
-  const files = createWorldFiles(world.files, instances, () => warmth.drawn && alongside(s.solo))
+  // A cell shown alone draws no file (`alongside`); a file wished is held as `heldBack` says.
+  const files = createWorldFiles(
+    world.files,
+    instances,
+    slots,
+    () => warmth.drawn && alongside(s.solo),
+    (g, shown) => heldBack(s, g, shown),
+  )
   const placed = createWorldPlacements(packed, world, files, {
     mark: marks.mark,
     markWithParent: (at: number) => markWithParent(marks, world, at),
@@ -139,6 +150,7 @@ export function createFollowState(packed: PackedDag, world: PackedWorld): Follow
       told,
       visible,
       missing: placed.missing,
+      refused: placed.refused,
       unready: placed.unready,
       warmth,
       bits: CELL_TOLD,
@@ -178,7 +190,9 @@ function childLeaving(s: Follow, base: number, cell: number) {
  *  loaded and warmed up — the visible it was, otherwise. A swap is one image for both sides: a cell
  *  shows once its parent, wished, has shown, and hides once its children wished no more have hidden,
  *  so its parent's actor never stands over what it draws, nor its own over its children's. A parent
- *  wished no more stays as it is, its actor drawn over a child still wished (`writeState`). */
+ *  wished no more stays as it is, its actor drawn over a child still wished (`writeState`). While a
+ *  load blocks on slow streaming, the cells swap as they load, no warm-up waited for: the first
+ *  image after it draws what the load waited for. */
 function nextVisible(s: Follow, at: number, wished: boolean) {
   const cell = at % s.world.cells,
     base = at - cell
@@ -190,7 +204,6 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   if (
     wished &&
     !parentPending(s, base, cell) &&
-    !s.warmth.blocking &&
     s.ready.loaded(base, cell) &&
     s.ready.warmedIn(base, cell)
   )
@@ -198,30 +211,14 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   return was
 }
 
-/** Whether cell slot `slot` draws what lies in it: visible, and not only loaded
- *  (`CELL_TOLD.dormant`). */
-const drawsIn = (s: Follow, slot: number) =>
-  s.visible[slot] === 1 && !toldAt(s.told, slot, CELL_TOLD.dormant)
-
-/** Cell slot `at`'s draw word written — the distance rule's, the cell shown drawing its stand-in
- *  (`soloWord`) —, its pages told to move, if it moved. */
+/** Cell slot `at`'s draw word written — the distance rule's (`worldReady.ts`: `actorDrawn`, its
+ *  placements while it is shown, `drawsIn`, none with the HLOD actors off), the cell shown drawing
+ *  its stand-in (`soloWord`) —, its pages told to move, if it moved. */
 function writeState(s: Follow, at: number) {
-  const { states, layer, parent, cells } = s.world
-  const cell = at % cells,
-    base = at - cell,
-    up = parent[cell]
-  // The HLOD actors off, no cell draws its actor, nor its placements as its HLOD 0 actor. The
-  // cells only loaded — all of them, or this one or its parent alone (`CELL_TOLD.dormant`) —, it is
-  // not shown: the actors always loaded (`up < 0`) draw over it, and one a cell holds has no cell
-  // shown to be drawn in. A cell only loaded whose child is activated — an activating source whose
-  // grids leave out the parent's, or a parent's range below its child's — draws its actor over the
-  // child's content.
-  const held = s.warmth.drawn,
-    shown = held && drawsIn(s, at),
-    within = up < 0 || (held && drawsIn(s, base + up)),
-    on = s.warmth.hlodOn
-  const stands = on && !shown && within ? CELL_DRAW.hlod : 0
-  const own = on && layer[cell] === 0 && shown ? CELL_DRAW.placements : 0
+  const { states, layer, cells } = s.world
+  const cell = at % cells
+  const stands = s.ready.actorDrawn(at - cell, cell) ? CELL_DRAW.hlod : 0
+  const own = s.warmth.hlodOn && layer[cell] === 0 && s.ready.drawsIn(at) ? CELL_DRAW.placements : 0
   const word = soloWord(s.solo, cell, stands | own)
   if (states[at] === word) return
   const moved = states[at] ^ word
@@ -249,8 +246,11 @@ function settle(s: Follow, at: number) {
   // wished that waits for nothing, waits for nothing; its children follow what it waits for.
   const above = !pending || s.unshown.has(base + up)
   const waits = !toldAt(s.told, at, CELL_TOLD.lost) && !s.ready.waitsOnFailed(base, cell) && above
-  if (s.unshown.set(at, wished && !s.visible[at] && waits))
+  // Its children, and its files, follow what it waits for: an actor may come over them now.
+  if (s.unshown.set(at, wished && !s.visible[at] && waits)) {
     for (const child of s.below[cell]) s.marks.mark(base + child)
+    s.files.markCell(at)
+  }
   if (s.visible[at] === was) {
     // Hidden and wished no more, it lets the actors in it go.
     if (!s.visible[at] && !wished) releaseIn(s, base, cell)
@@ -266,14 +266,15 @@ function settle(s: Follow, at: number) {
   if (up >= 0) s.marks.mark(base + up)
 }
 
-/** The cells and files waiting switched, the links and words that moved ready to go up: whether
- *  any moved. */
-export function settleAll(s: Follow, heldBack: (key: number) => boolean) {
+/** The cells and files waiting switched — the cells first, then each file wished as its hold says
+ *  (`FILE_HOLD`, `worldHeld.ts`), the cells as they stand —, the links and words that moved ready
+ *  to go up: whether any moved. */
+export function settleAll(s: Follow) {
   s.warmth.again(s.marks.mark)
   s.marks.drain(s.visit)
   const redo = s.refile
   s.refile = false
-  if (s.files.settle(s.warmth.blocking ? heldBack : undefined, redo)) {
+  if (s.files.settle(redo)) {
     s.switchedPages.fileMoved()
     s.revision++
   }

@@ -4,8 +4,6 @@ import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { ditherLight, packLight } from '../../../gpu/core/smallFloatWgsl.ts'
-import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
-import { listWgsl } from '../../../gpu/dispatch/list.ts'
 import { DIRECT_LIGHT_WGSL } from '../../../lighting/direct/lightWgsl.ts'
 import {
   surfaceHitBindingsFrom,
@@ -22,6 +20,8 @@ import { atlasEntry } from '../../../lighting/bounce/atlas.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
 import { BOUNCE_CM_WGSL } from '../../../lighting/bounce/tracedHitWgsl.ts'
 import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
+import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
+import { SP_FAR_PENDING, SP_MESH_HIT, SP_RAY_CONE, spListedRays } from './listedRaysWgsl.ts'
 import { SP_TARGET_DITHER, spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spProbeRecords, spReach } from './probesWgsl.ts'
 import { rayFogLayoutEntries, type RayFogBindings } from '../../../lighting/rays/view/rayFog.ts'
@@ -38,7 +38,7 @@ import {
 
 /** The scene stage's bindings: the probes' records and pixels, the ray words, the radiance and ends written (the ends read and
  *  written in place), the cascades' uniform, the lights (the sky they hold), the list of the rays the screen left, the engine's blue
- *  noise, and the probe cache's maps. */
+ *  noise, the probe cache's maps and the gather of it each probe's rays share (`SP_CACHE_RECORD`, the rays' pass's). */
 export const TRACE_SCENE_BINDINGS = bindingTable({
   params: [0, 'uniform'],
   info: [1, { store: F.info, access: 'read-only' }],
@@ -54,6 +54,7 @@ export const TRACE_SCENE_BINDINGS = bindingTable({
   cacheFinal: [18, 'uint'],
   cacheRaw: [19, 'uint'],
   cacheSky: [20, 'float'],
+  cacheRecord: [21, 'uint'],
 })
 /** Where the stage reads the poses a hit's placement is carried by (`stHitVelocity`): the cut's worlds and the poses the last drawn frame drew, in group 0 after the fog's reads. */
 export const TRACE_SCENE_POSES = { worlds: 40, previous: 41 } as const
@@ -117,71 +118,12 @@ export const traceMeshSceneLayout = (device: GPUDevice, fog: boolean, light: Lig
 
 const C = TRACE_SCENE_BINDINGS.at
 
-/** The mark the hit word (`spHitWord`) of a ray holds when the traced stage (`traceTracedWgsl.ts`) left it to the probe cache: `SP_FAR_PENDING`, all its bits set — a
- *  value no distance word holds, its exponent whole —, until `traceFar` answers it. */
-export const SP_FAR_PENDING = wgslBlock(
-  'SP_FAR_PENDING',
-  [],
-  'const SP_FAR_PENDING:u32=0xffffffffu;',
-)
-
-/** The bit of a ray's hit word (`spHitWord`: the distance in the bits under the sign, the moving flag in the lowest) that says a hit of the meshes' fields answered the ray (`traceMeshWgsl.ts`): the scene stage leaves it. */
-export const SP_MESH_HIT = wgslBlock('SP_MESH_HIT', [], 'const SP_MESH_HIT:u32=0x80000000u;')
-
-/** The width of the cone of a ray of the scene stage (`spRayCone`): the texels a side of the grid the ray's trace texel is a texel of. A program
- *  that names it declares the rays (`spRays`) and `SP_TRACE`. */
-export const SP_RAY_CONE = wgslBlock(
-  'SP_RAY_CONE',
-  [],
-  `fn spRayCone(atlas:vec2u,t:vec2u)->f32{
- if(!spFlag(SP_FLAG_IMPORTANCE)){return f32(SP_TRACE);}
- return f32(spRayMip(spRayLevel(spRayWordAt(vec2i(atlas*SP_TRACE+t))),SP_TRACE));
-}`,
-)
-
-/** The ray a thread of a list stands for (`spListedRays`). */
-const SP_LISTED = wgslBlock(
-  'SP_LISTED',
-  [],
-  'struct SpListed{ok:bool,at:vec2u,atlas:vec2u,probe:SpProbe,}',
-)
-
-/**
- * A LIST OF RAYS as a stage is dispatched over it, a `list` (the rays the screen left, `sceneRays`, at `binding` of group 0; the scene stage's, the meshes' stage's before it
- * reads the first compaction's, `meshRays`, `TRACE_MESH_LIST`): the function of its name (`spListed` for the rays the screen left) is the ray a thread stands for, its texel (the entry), its probe's atlas coordinate and
- * record, `ok` false for a thread past the list or whose probe stands on no lit surface. A program that names it declares the probes' records (`spProbeRecords`) and `SP_TRACE`.
- */
-export const spListedRays = (
-  binding: number,
-  list = { name: 'sceneRays', group: 0, fn: 'spListed' },
-) =>
-  wgslBlock(
-    `spListedRays(${binding}, ${list.name}, ${list.group}, ${list.fn})`,
-    [
-      listWgsl({ name: list.name, group: list.group, binding, entry: 'u32', append: false }),
-      FLAT_INDEX_WGSL,
-      WORKGROUP_THREADS_WGSL,
-      SP_LISTED,
-    ],
-    `fn ${list.fn}(id:vec3u,groups:vec3u)->SpListed{
- var out=SpListed(false,vec2u(0u),vec2u(0u),SpProbe(vec3f(0.0),0.0,vec3f(0.0),0.0,false,false));
- let rank=flatIndex(id,groups,WORKGROUP_THREADS);
- if(rank>=${list.name}.count){return out;}
- let entry=${list.name}.entries[rank];
- out.at=vec2u(entry&0xffffu,entry>>16u);
- out.atlas=out.at/SP_TRACE;
- out.probe=spReadProbe(out.atlas);
- out.ok=out.probe.depth>0.0;
- return out;
-}`,
-  )
-
 /**
  * ONE RAY MARCHED THROUGH THE WORLD FIELD (`spMarchRay`), from `start` (metres) along a direction over `[begin, reach]`, its
  * light read where it meets a surface: the march is the field's (`gdfTrace`: its step the distance read, its surface expanded by the
  * ray's time, and, where `dithered`, a ray stopped on a sample no mesh covers by noise, drawn at the ray's texel `coord` and the image's turn). The
  * light of a hit is the surface atlas's final lighting (`scGlobalHit`, `../../../lighting/surfaceAtlas/hitWgsl.ts`), the footprint of the ray's
- * cone at the hit — the cone the equal-area octahedron gives a texel of `side` texels a side (`scConeTangent`) — its radius. A hit also names its point (metres) and the object of the grid whose imprints lit it (`instance`, all ones for none), which the scene stage tells the speed of (`spMarchMoving`). Lengths are metres for the
+ * cone at the hit — the cone the equal-area octahedron gives a texel of `side` texels a side (`scConeTangent`) — its radius. A hit also names its point (metres) and the object of the grid whose imprints lit it (`instance`, all ones for none), which the scene stage tells the speed of (`spHitPlacementMoving`). Lengths are metres for the
  * probes, centimetres for the field and the cache. `spMarch` is a probe's ray: it leaves a point the bias (`sp.scene.x`) off the probe's
  * surface along its normal (turned toward the ray on a probe with backface diffuse light) and again along itself, `begin` and `reach` are measured from there, and it is dithered.
  * `filterableMip`: the field's coarse mip is read through the hardware's filter, on a device with `float32-filterable`; the layout says the same (`traceSceneEntries`).
@@ -245,20 +187,33 @@ const SCENE_POSES = sceneHitVelocityAt(TRACE_SCENE_POSES.worlds, TRACE_SCENE_POS
  * the sky light that leaks onto it weighed at the distance of the hit from where the march began —, then, for a ray the march left (the cache's eight probes gathered for it alone, none for a ray that hit), the light the probe cache holds along it and its distance as the
  * end (`spFarOf`: the environment's light and the furthest a ray looks where the cache covers none; a ray the cache's probes met no surface along keeps the furthest a ray looks too). The sky light that leaks onto what the ray found joins its light (`spSkyLeak`,
  * at the ray's end), and, where `fog`, the height fog (`spRayFogged`, `rayFogWgsl.ts`) is laid over the whole from the probe's own point over the end the ray reached — the
- * distance of the hit of a march, the cache's distance or the furthest a ray looks for a ray that hit nothing —, the light written once (`spRayLit`). A hit of the field's march moves as a hit of the scene's triangles does (`spMarchMoving`): the field holds no velocity, so the hit takes the speed of the placement whose imprints lit it, and keeps in the ray's word, as its end, the reach it
+ * distance of the hit of a march, the cache's distance or the furthest a ray looks for a ray that hit nothing —, the light written once (`spRayLit`). A hit of the field's march moves as a hit of the scene's triangles does (`spHitPlacementMoving`): the field holds no velocity, so the hit takes the speed of the placement whose imprints lit it, and keeps in the ray's word, as its end, the reach it
  * was marched to, not the distance it hit at: a grazing hit's distance is noise the filters cannot remove.
  */
 const sceneRay = (fog: boolean, light: LightAtlasFormat, filterableMip: boolean) =>
   wgslBlock(
     `SP_SCENE_RAY(${fog},${light},${filterableMip})`,
     fog
-      ? [spMarchWgsl(light, filterableMip), SCENE_POSES, rayFogWgsl(TRACE_SCENE_FOG)]
-      : [spMarchWgsl(light, filterableMip), SCENE_POSES],
+      ? [
+          spMarchWgsl(light, filterableMip),
+          SCENE_POSES,
+          rayFogWgsl(TRACE_SCENE_FOG),
+          SP_CACHE_RECORD,
+        ]
+      : [spMarchWgsl(light, filterableMip), SCENE_POSES, SP_CACHE_RECORD],
     `struct SpScene{radiance:vec3f,word:u32,}
-/** What the probe cache answers along \`d\` from the probe: its eight probes gathered for the ray alone, in the level the probe's number
- *  \`dither\` draws (\`spCacheDither\`), those on the side it leaves by kept, then what lies past the near scene. */
-fn spFarRay(probe:SpProbe,d:vec3f,side:f32,dither:f32)->SpFar{
- if(spFlag(SP_FLAG_CACHE)){spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),dither);}
+@group(0) @binding(${C.cacheRecord}) var cacheRecord:texture_2d<u32>;
+/** What the probe cache answers along \`d\` from the probe at the atlas place \`atlas\`: its eight probes round it, in the level the probe's
+ *  number \`dither\` draws (\`spCacheDither\`), those on the side the ray leaves by kept, then what lies past the near scene. A probe on a
+ *  surface reads the gather its rays share, which the rays' pass kept where it ran (\`SP_FLAG_IMPORTANCE\`, \`SP_CACHE_RECORD\`); a leaf's
+ *  ray, which leaves by either face, and every ray where the rays' pass did not run, gathers its own. */
+fn spFarRay(probe:SpProbe,d:vec3f,side:f32,dither:f32,atlas:vec2u)->SpFar{
+ if(spFlag(SP_FLAG_CACHE)){
+  if(spFlag(SP_FLAG_IMPORTANCE)&&!probe.foliage){
+   let at=vec2i(atlas*vec2u(2u,1u));
+   spCacheFromRecord(array<vec4u,2>(textureLoad(cacheRecord,at,0),textureLoad(cacheRecord,at+vec2i(1,0),0)),probe.P,probe.N);
+  }else{spCacheGatherFacing(probe.P,spLeavingNormal(probe,d),dither);}
+ }
  return spFarOf(probe.P,d,side);
 }
 /** The light of a ray of \`probe\` along \`d\` that reached \`end\` metres, whether it \`hit\` a surface: the \`radiance\` it found, the sky light that leaks onto it and, where the stage lays it, the height fog over the whole. */
@@ -266,14 +221,16 @@ fn spRayLit(radiance:vec3f,probe:SpProbe,d:vec3f,end:f32,hit:bool)->vec3f{
  let light=radiance+spSkyLeak(d,end);
 ${fog ? ' return spRayFogged(light,probe.P,d,end,hit);' : ' return light;'}
 }
-/** Whether the hit of the field's march moves: the object whose imprints lit it is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a still image, never moves), and the speed of the probe's surface and the speed that placement went at since the last
- *  drawn frame (\`stHitVelocity\`, the hit's point from the eye) differ as a hit of the scene's triangles tells (\`spHitMoving\`). */
-fn spMarchMoving(probe:SpProbe,march:SpMarch)->bool{
- if(!march.hit||march.instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
- let speed=length(stHitVelocity(march.instance,march.point-view.display.yzw,sp.eyeXY,sp.eyeZ));
+/** Whether what a ray of \`probe\` met at the world point \`point\` (metres) on the object of the grid \`instance\` (all ones for none) moves against
+ *  it: that object is a placement the poses moved (\`SP_FLAG_POSES_MOVING\`; none, or a still image, never moves), at the speed it went at since
+ *  the last drawn frame (\`stHitVelocity\`, the point from the eye) against the probe's (\`spHitMoving\`). Neither the global field nor a mesh's
+ *  holds a velocity: a hit of either takes its placement's (\`traceMeshes\`); a march's miss names no object. */
+fn spHitPlacementMoving(probe:SpProbe,instance:u32,point:vec3f)->bool{
+ if(instance==0xffffffffu||!spFlag(SP_FLAG_POSES_MOVING)){return false;}
+ let speed=length(stHitVelocity(instance,point-view.display.yzw,sp.eyeXY,sp.eyeZ));
  return spHitMoving(probe,speed);
 }
-fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)->SpScene{
+fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32,atlas:vec2u)->SpScene{
  let reach=spLocalReachBiased(probe.P,0u,dither);
  var march=SpMarch(vec3f(0.0),false,0.0,vec3f(0.0),0xffffffffu,vec3f(0.0),0.0,false);
  if(spFlag(SP_FLAG_SCENE_TRACES)){march=spMarch(probe,d,max(sp.motion.w,missed-2.0*sp.scene.x),reach,coord,side);}
@@ -281,12 +238,13 @@ fn spSceneRay(probe:SpProbe,d:vec3f,missed:f32,coord:vec2u,side:f32,dither:f32)-
  var end=march.distance;
  var stored=reach;
  if(!march.hit){
-  let far=spFarRay(probe,d,side,dither);
+  let far=spFarRay(probe,d,side,dither,atlas);
   radiance+=far.radiance;
   end=far.distance;
   stored=far.stored;
  }
- return SpScene(spRayLit(radiance,probe,d,end,march.hit),spHitWord(stored,spMarchMoving(probe,march)));
+ // The march keeps its reach as the hit's end: the moving bit alone tells a ray that met a mover.
+ return SpScene(spRayLit(radiance,probe,d,end,march.hit),spHitWord(stored,spHitPlacementMoving(probe,march.instance,march.point)));
 }`,
   )
 
@@ -320,7 +278,7 @@ fn traceScene(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) g
  if((textureLoad(hitIo,texel).r&SP_MESH_HIT)!=0u){return;}
  let t=ray.at%SP_TRACE;
  let index=spIndexOf(ray.atlas);
- let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index));
+ let scene=spSceneRay(ray.probe,spRayDirection(ray.atlas,t,index),spHitDistance(textureLoad(hitIo,texel).r),spRayNoiseTexel(index,t),spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
  textureStore(radianceOut,texel,vec4u(spTraceLight(scene.radiance,texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(scene.word,0u,0u,0u));
 }
@@ -333,7 +291,7 @@ fn traceFar(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) gro
  let t=ray.at%SP_TRACE;
  let index=spIndexOf(ray.atlas);
  let direction=spRayDirection(ray.atlas,t,index);
- let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index));
+ let far=spFarRay(ray.probe,direction,spRayCone(ray.atlas,t),spCacheDither(index),ray.atlas);
  textureStore(radianceOut,texel,vec4u(spTraceLight(spRayLit(far.radiance,ray.probe,direction,far.distance,false),texel),0u,0u,0u));
  textureStore(hitIo,texel,vec4u(spHitWord(far.stored,false),0u,0u,0u));
 }`,

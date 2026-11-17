@@ -40,7 +40,7 @@ import { stand } from './ghost.ts'
 import { switchPasses } from './room.ts'
 
 /** The movers' speed by default, metres a second. */
-const SPEED = 1.2
+export const SPEED = 1.2
 
 /** What tells one colour bounce's chart from another: its words, the lot that owes its proof while
  *  it is not on disk, its situation made in the chart's world, and its walk. */

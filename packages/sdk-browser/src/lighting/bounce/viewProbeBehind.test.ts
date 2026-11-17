@@ -11,12 +11,12 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { integrateShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The weights before the term, as they were written (`spInterpolation`, `spAdaptiveWeight`). */
-const OLD = `fn spInterpolationOld(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{
+const OLD = `fn spInterpolationOld(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool)->SpWeights{
  let size=vec2f(sp.size.xy);
- let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x))+noise,vec2f(0.0),size-vec2f(1.0)));
+ let full=floor(clamp(vec2f(pixel)-vec2f(spTileJitter(sp.mode.x)),vec2f(0.0),size-vec2f(1.0)));
  let last=max(sp.grid.xy,vec2u(2u))-vec2u(2u);
  let tile=min(vec2u(full/f32(sp.size.z)),last);
- let bilinear=(full-vec2f(tile*sp.size.z)+vec2f(1.0))/f32(sp.size.z+2u);
+ let bilinear=saturate((full-vec2f(tile*sp.size.z))/f32(sp.size.z));
  let edge=sp.grid.xy-vec2u(1u);
  let a=spCornerProbe(tile);
  let b=spCornerProbe(min(tile+vec2u(1u,0u),edge));
@@ -31,7 +31,7 @@ const OLD = `fn spInterpolationOld(pixel:vec2u,noise:vec2f,P:vec3f,N:vec3f,depth
   bilinear.y*(1.0-bilinear.x),bilinear.y*bilinear.x);
  let depthWeights=select(vec4f(0.0),exp2(spDepthWeight(foliage)*relative),valid);
  let fallbackWeights=select(vec4f(0.0),exp2(sp.weights.y*relative),valid);
- return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),tile);
+ return SpWeights(blend*depthWeights,blend*fallbackWeights,select(vec4f(0.0),blend,valid),blend,tile);
 }
 fn spAdaptiveWeightOld(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probePixel:vec2u,probe:vec3f)->vec2f{
  let away=abs(dot(probe,N)-dot(P,N))/depth;
@@ -41,7 +41,7 @@ fn spAdaptiveWeightOld(pixel:vec2u,P:vec3f,N:vec3f,depth:f32,foliage:bool,probeP
  return vec2f(exp2(spDepthWeight(foliage)*relative),exp2(sp.weights.y*relative))*corner;
 }`
 
-type Weights = { w: number[]; fallback: number[]; near: number[]; tile: number[] }
+type Weights = { w: number[]; fallback: number[]; near: number[]; blend: number[]; tile: number[] }
 type Weigh = (...args: unknown[]) => Weights
 type WeighOne = (...args: unknown[]) => number[]
 
@@ -77,8 +77,8 @@ function weighing(probes: number[][]) {
 function weightsOf(P: number[], N: number[], depth: number, seen: number[], probes: number[][]) {
   const run = weighing(probes)
   return {
-    seen: run.spInterpolation([10, 8], [0, 0], P, N, depth, false, seen),
-    none: run.spInterpolation([10, 8], [0, 0], P, N, depth, false, [0, 0, 0]),
+    seen: run.spInterpolation([10, 8], P, N, depth, false, seen),
+    none: run.spInterpolation([10, 8], P, N, depth, false, [0, 0, 0]),
   }
 }
 
@@ -175,8 +175,8 @@ test('without the image’s normal every weight is the old one, bit for bit: the
     const foliage = random() < 0.3
     const pixel = [Math.floor(random() * 60), Math.floor(random() * 60)]
     assert.deepEqual(
-      run.spInterpolation(pixel, [0, 0], P, N, depth, foliage, [0, 0, 0]),
-      run.spInterpolationOld(pixel, [0, 0], P, N, depth, foliage),
+      run.spInterpolation(pixel, P, N, depth, foliage, [0, 0, 0]),
+      run.spInterpolationOld(pixel, P, N, depth, foliage),
       `case ${k}`,
     )
     const at = [Math.floor(random() * 60), Math.floor(random() * 60)]
@@ -205,16 +205,17 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
     {
       sp: SP,
       spInterpolation: (...args: unknown[]) => {
-        asked.push(args[6])
+        asked.push(args[5])
         return {
           w: [0.004, 0.5, 0.5, 0.5],
           fallback: [1, 1, 1, 1],
           near: [1, 1, 1, 1],
+          blend: [1, 1, 1, 1],
           tile: [0, 0],
         }
       },
       spAdaptiveCorner: (...args: unknown[]) => {
-        asked.push(args[5])
+        asked.push(args[3])
         return { place: args[0], weight: [0, 0], found: false }
       },
       spEyeNormal: () => {
@@ -232,7 +233,7 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
     foliage: false,
     backface: false,
   }
-  run.spPickProbes([10, 8], [0, 0], s, 47)
+  run.spPickProbes([10, 8], s, 47)
   // The uniform corners' weights and the corner under the minimum's adaptive search, both by the image's normal.
   assert.deepEqual(asked, [
     [0, 0, 1],
@@ -240,7 +241,7 @@ test('the pick reads the image’s normal turned to the eye for every probe it w
   ])
   assert.equal(looked.count, 1, 'made once for the pixel')
   asked.length = 0
-  run.spPickProbes([10, 8], [0, 0], { ...s, foliage: true }, 47)
+  run.spPickProbes([10, 8], { ...s, foliage: true }, 47)
   assert.deepEqual(
     asked,
     [

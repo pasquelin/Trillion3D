@@ -19,6 +19,8 @@ type State = () => {
 function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.rafIntervalMs = from.rafIntervalMs ?? null
   into.displayRefreshMs = from.displayRefreshMs ?? null
+  into.cadenceTicks = from.cadenceTicks ?? null
+  into.missedRefreshes = from.missedRefreshes ?? null
   into.renderWidth = from.renderWidth ?? null
   into.renderHeight = from.renderHeight ?? null
   into.coverageReady = from.coverageReady ?? null
@@ -44,6 +46,8 @@ function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frame = from.frame ?? null
   into.image = from.image ?? null
   into.imageAtMs = from.imageAtMs ?? null
+  into.stepToCanvasMs = from.stepToCanvasMs ?? null
+  into.stepToDoneMs = from.stepToDoneMs ?? null
   into.drawnBecause = from.drawnBecause ?? null
   into.imagesHeldEmpty = from.imagesHeldEmpty ?? null
   into.heldEmptyByAnswer = from.heldEmptyByAnswer ?? null

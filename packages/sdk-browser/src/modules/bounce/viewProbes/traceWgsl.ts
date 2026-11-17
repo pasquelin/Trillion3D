@@ -167,7 +167,8 @@ fn spFixedRay(P:vec3f,d:vec3f,reach:f32,slope:f32)->SsRay{
 /** The screen's cast of a probe's ray (its begin and its march): the ray's span and where it crosses the framebuffer, and the march along it. */
 const screenCastText = (lanes: MarchLanes) => `const SP_CLEAN_MISS_OFFSET:f32=0.02;
 @group(0) @binding(${S.flags}) var sceneFlags:texture_2d<u32>;
-/** What the screen answers: whether it did, whether what it met moves, the radiance of the last image at the hit, the distance. */
+/** What the screen answers: whether it did, whether what it met moves against the probe (\`spHitMoving\`), the radiance of the last image
+ *  at the hit, the distance. */
 struct SpSeen{hit:bool,moving:bool,radiance:vec3f,distance:f32,}
 /** A probe's ray before its march: whether the screen is traced along it at all (\`live\`), where it leaves the probe, its clip positions, the span it may go, the way it
  *  crosses the framebuffer (\`S0\`, \`delta\`, \`end\`) and the scale and thickness of the surface it is marched against. */
@@ -178,9 +179,14 @@ fn spScreenNone()->SpScreenCast{
 /** The begin of the screen stage: the ray's cast (\`aimed\`), not live where the screen is not traced along it. */
 fn spScreenBegin(probe:SpProbe,pixel:vec2u,d:vec3f)->SpScreenCast{
  var aimed=spScreenNone();
- // A pixel with backface diffuse light casts no ray toward its own backface, which would meet it at once; hair, where the setting keeps
- // it out of the screen trace, casts none.
- if((probe.foliage&&dot(probe.N,d)<0.0)||(probe.hair&&spFlag(SP_FLAG_SKIP_HAIR_HITS))){return aimed;}
+ // A RAY INTO THE PROBE'S OWN SURFACE (below its plane) is not the screen's: it meets that surface at once, a crossing the march's
+ // untested first step hides (#1598). Marched, it was taken by the face the image shows behind it — its own a few pixels from a
+ // convex edge, the face across the edge a pixel or two from it — whose light the pixels across the edge, which read the probe within
+ // their plane's tolerance (\`spBehind\`), took into their own hemisphere: a tall box's lit side bled into its dark front, for ever (the
+ // importance sampling drew the bright direction again). The scene stage answers it from its own start, a bias off along the
+ // normal and the ray (\`spMarch\`): the surface there, or, near a convex edge, what lies past the edge. A sheet lit through its back
+ // casts its back rays to the scene as before; hair, whose normal bounds no solid, keeps its rays unless the setting keeps it out.
+ if(((probe.foliage||!probe.hair)&&dot(probe.N,d)<0.0)||(probe.hair&&spFlag(SP_FLAG_SKIP_HAIR_HITS))){return aimed;}
  let flags=textureLoad(sceneFlags,vec2i(pixel),0).r;
  let z=hizOpaqueDepth(vec2i(pixel));
  let corner=worldAt(vec2f(pixel)+vec2f(1.0),z);
@@ -303,10 +309,10 @@ const screenTraceEntryText = (lanes: MarchLanes, hierarchical: boolean) =>
  * against the one expected within `sp.tuning.z`, widened or narrowed by the noise), or on a thin
  * sheet that transmits light (`SUBSURFACE_FLAG`, the surface buffer's mark of backface diffuse light, or the subsurface shading model, by the setting `viewProbeSkipFoliageHits`), on hair (`viewProbeSkipHairHits`) or on an unlit surface (`viewProbeSkipUnlitHits`), or one with a thin feature in front of it (`spThinFeature`, `viewProbeThicknessCertaintySteps` samples, taken only where foliage hits are kept), is a miss, the next
  * stage's. A ray the screen answers keeps the radiance the last image lit its hit with, and is moving when what it met moves
- * against the probe (`sp.motion.x`: their speeds' difference over the probe's depth, a metre at least); every ray keeps its
+ * against the probe (`spHitMoving`: their speeds' difference over the probe's depth, a metre at least); every ray keeps its
  * distance: to the hit, even a dropped one, or, a miss, to where the march stopped (the last place it proved the ray clear, `above`)
- * and two centimetres past it: the scene trace starts there. A pixel with backface diffuse light casts no ray toward its own backface; a hair pixel's ray starts
- * `viewProbeScreenTracesHairBias` along itself, and casts none where hair hits are skipped.
+ * and two centimetres past it: the scene trace starts there. A probe casts no ray into its own surface (below its plane, hair excepted): the scene stage answers it
+ * (`spScreenBegin`); a hair pixel's ray starts `viewProbeScreenTracesHairBias` along itself, and casts none where hair hits are skipped.
  */
 const spScreenTraceBlock = (lanes: MarchLanes, hierarchical: boolean) =>
   wgslBlock(
@@ -353,9 +359,10 @@ fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_inde
  let atlas=group.xy;
  let index=spIndexOf(atlas);
  let probe=spProbeOrDead(atlas);
- let live=probe.depth>0.0;
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  let at=atlas*SP_TRACE+t;
+ // A ray the importance casts nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) is neither marched nor listed for the scene.
+ let live=probe.depth>0.0&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
  if(lane==0u){
   spCompactBegin();
  }

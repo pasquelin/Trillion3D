@@ -4,7 +4,8 @@
 // and the clouds' shadow maps encoded before the atmosphere, the sky light's capture after it
 // (`requestSkyAir`, `encodeCloudShadow`, `encodeSkyCapture`), the view's clouds and their drift
 // (`encodeClouds`, `cloudsMoved`), the backdrop in the sky pass
-// (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`), the captured scene
+// (`backdropDrawOf`, `backdropInPass`, `drawSkyBackdrop`, `encodeSkyBackdrop`; whether one is shown,
+// `skyBackdropWanted`, which the reflections' background reads), the captured scene
 // due between two frames (`skySceneDue`), the sky meshes' capture drawn aside
 // (`renderSkyMeshes`, `encodeSkyMeshFace`, `disposeSkyMeshes`), the sky light's field-sky
 // occlusion (`encodeSkyOcclusion`) and its light traced by rays (`encodeSkyLightTraced`,
@@ -30,7 +31,12 @@ export {
 export { encodeSkyMeshFace } from './frame/encodeSkyMeshFace.ts'
 export { encodeSkyOcclusion } from './frame/encodeSkyOcclusion.ts'
 export { disposeSkyMeshes, renderSkyMeshes } from './frame/encodeSkyMeshes.ts'
-export { backdropDrawOf, drawSkyBackdrop, encodeSkyBackdrop } from './frame/skyBackdrop.ts'
+export {
+  backdropDrawOf,
+  drawSkyBackdrop,
+  encodeSkyBackdrop,
+  skyBackdropWanted,
+} from './frame/skyBackdrop.ts'
 export { encodeSkyCapture, skySceneDue } from './skyLight/encodeCapture.ts'
 export {
   encodeSkyLightTraced,

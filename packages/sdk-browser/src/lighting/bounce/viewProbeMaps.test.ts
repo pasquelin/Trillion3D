@@ -1,5 +1,5 @@
-// The view probes' maps and words as the shaders run them: the equal-area map of the sphere, a ray's end word,
-// a hit’s gap in device depth.
+// The view probes' maps and words as the shaders run them: the equal-area map of the sphere, a ray's end word and
+// whether it moves, a hit’s gap in device depth.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spHistoryDepth } from './screen/historyWgsl.ts'
@@ -76,9 +76,28 @@ test("a ray's end word keeps its distance to a few millionths, and whether what 
   ] as const) {
     const packed = word.spHitWord(distance, moving)
     assert.ok(Math.abs(word.spHitDistance(packed) - distance) <= distance * 4e-7, `${distance}`)
-    assert.equal(word.spHitMoves(packed), moving)
+    assert.equal(word.spHitMoves(packed), moving, `${distance}`)
   }
   assert.equal(word.spHitDistance(word.spHitWord(-5, true)), 0, 'a distance is never negative')
+})
+
+test('a ray moves by the speed test alone: what it met and its probe differ in speed by more than the share of the probe’s depth, a metre at least', () => {
+  type Probe = { depth: number; speed: number }
+  const { spHitMoving } = shaderRun<{ spHitMoving: (probe: Probe, speed: number) => boolean }>(
+    wgslModule(spCommon([4, 2]), spProbeRecords(1, 2)),
+    ['spHitMoving'],
+    { sp: { motion: [0.005, 0, 0, 0] } },
+  )
+  const still = { depth: 10, speed: 0 }
+  assert.equal(spHitMoving(still, 0), false, 'nothing moves')
+  assert.equal(spHitMoving(still, 0.04), false, '4 cm an image at 10 m: under the share, still')
+  assert.equal(spHitMoving(still, 0.06), true, '6 cm an image at 10 m: past it')
+  const carried = { depth: 10, speed: 0.5 }
+  assert.equal(spHitMoving(carried, 0.5), false, 'a probe on the mover goes as it goes')
+  assert.equal(spHitMoving(carried, 0), true, 'a probe on a mover meets the still world moving')
+  // Nearer than a metre, the share is a metre's.
+  assert.equal(spHitMoving({ depth: 0.2, speed: 0 }, 0.004), false)
+  assert.equal(spHitMoving({ depth: 0.2, speed: 0 }, 0.006), true)
 })
 
 test('a hit of the screen trace is kept by its gap in device depth, as the depth buffer holds it: a distance does not loosen the test a relative one would', () => {

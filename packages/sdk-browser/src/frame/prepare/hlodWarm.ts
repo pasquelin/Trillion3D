@@ -15,13 +15,14 @@
  * (`ActorWarmth.release`, `../../geometry/dag/worlds/worldFollow.ts`).
  *
  * Each image (`warmWorldActors`), every actor warming whose bounds the drawn view's frustum meets
- * asks its geometry — as its count starts, for `HlodWarmup.frames` updates of the streaming; while
- * it stands at zero, for one: the pages of its first `PREFETCH_BUNDLES` bundles past its root page,
- * the coarsest, ahead of the views' requests, the nearer the switch the higher
- * (`../../geometry/residency/pageRequests.ts`, `prefetch`) —, and the textures of each material
- * its clusters wear at the pixels its bounds cover — the diameter of the sphere around them over
- * their distance, at the view's scale, twice — times `textureScale`, `textureClamp` texels at
- * most, a texture several ask at the most of theirs, beside the feedback
+ * asks its geometry once no ask of its own runs — for as many updates of the streaming as its count
+ * has left, `HlodWarmup.frames` as it starts; while it stands at zero, for one: the pages of its
+ * first `PREFETCH_BUNDLES` bundles past its root page (`hlodWarmBundles.ts`), the coarsest, ahead
+ * of the views' requests, the nearer the switch the higher
+ * (`../../geometry/residency/pageRequests.ts`, `prefetch`) —, and the textures of each
+ * material its clusters wear at the pixels its bounds cover (`hlodWarmView.ts`) — the diameter of
+ * the sphere around them over their distance, at the view's scale, twice — times `textureScale`,
+ * `textureClamp` texels at most, a texture several ask at the most of theirs, beside the feedback
  * (`../../materials/virtual/streamer/streamer.ts`, `warm`). Every view drawn is an image of its
  * own, its uniforms and its size the runtime's while it is drawn: each asks at the size it sees.
  * Those asks hold nothing: the count alone holds the switch.
@@ -37,26 +38,25 @@ import { forEachMaterialTexture } from '../../materials/classes/materialTextures
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { placementWorld } from '../../placement/rows/rows.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
-import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
-import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
 import {
   resolveHlodWarmup,
   type HlodWarmup,
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-
-/** The nearest distance, metres, the pixels a warming actor covers are measured from: a
- *  centimetre. */
-const NEAREST = 0.01
-/** The bundles past an actor's root page whose pages its warm-up asks: its first, the coarsest. */
-const PREFETCH_BUNDLES = 16
+import { firstBundles } from './hlodWarmBundles.ts'
+import { createViewPixels } from './hlodWarmView.ts'
 
 /** A map of an actor's material: its atlas and its texture, its slot there read as it stands. */
 type ActorMap = { kind: 'color' | 'data'; texture: Texture }
 
-/** An actor warming: the frames its switch still waits, the frame it was last asked at, and the
- *  bounds its geometry and textures are asked by, in the world. */
-type Warming = { left: number; askedAt: number; bounds: Float64Array }
+/** An actor warming: the frames its switch still waits, the frame it was last asked at, the
+ *  bounds its geometry and textures are asked by, in the world, and the last ask of its geometry —
+ *  spent once its `left` is 0. */
+type Warming = {
+  left: number
+  askedAt: number
+  bounds: Float64Array
+  ask: { readonly left: number } | undefined
+}
 
 /** A runtime's warm-up: what its cut's world cells ask (`warmth`), and each image's asks for the
  *  geometry and the textures of the actors warming (`ask`). */
@@ -69,7 +69,7 @@ const warmUps = new WeakMap<object, WarmUp>()
 const read = new WeakMap<object, HlodWarmup>()
 /** The warm-up settings of `rt`'s session as they stand (`EngineContext`), read by their resolvers
  *  (`resolveHlodWarmup`) into the runtime's one object: no reading allocates. */
-function settingsOf(rt: WebgpuPagesRuntime) {
+export function settingsOf(rt: WebgpuPagesRuntime) {
   let settings = read.get(rt)
   if (!settings) read.set(rt, (settings = {} as HlodWarmup))
   return resolveHlodWarmup(rt.context, settings)
@@ -135,7 +135,7 @@ function createWarmth(
         frame = rt.views.mainImages
       let state = actors.get(slot)
       if (!state || state.askedAt + 1 < frame) {
-        state ??= { left: 0, askedAt: frame, bounds: new Float64Array(BOX_VALUES) }
+        state ??= { left: 0, askedAt: frame, bounds: new Float64Array(BOX_VALUES), ask: undefined }
         state.left = settingsOf(rt).frames
         contentOf(hold, instance, cell, state.bounds)
         actors.set(slot, state)
@@ -149,92 +149,45 @@ function createWarmth(
   }
 }
 
-/** Each cell's actor's ranks its warm-up asks: those of its first `PREFETCH_BUNDLES` bundles past
- *  its root page — the coarsest: the bundles lie coarsest first —, made at the first ask. */
+/** Each cell's actor's ranks its warm-up asks: those of its first bundles past its root page
+ *  (`firstBundles`) — the coarsest: the bundles lie coarsest first —, made at the first ask. */
 function createPrefetchOf(dag: Dag, cells: number) {
   let prefetchRanks: number[][] | undefined
   return (cell: number) => {
     if (prefetchRanks) return prefetchRanks[cell]
     const { bundleOf, pages } = dag,
       cellOf = dag.hlod.cells
-    const streamed: number[] = []
+    const streamed: number[][] = Array.from({ length: cells }, () => [])
     bundleOf.forEach((bundle, rank) => {
-      if (bundle >= 0 && pages[rank].holder === undefined) streamed.push(rank)
+      if (bundle >= 0 && pages[rank].holder === undefined) streamed[cellOf[rank]].push(rank)
     })
-    streamed.sort((a, b) => bundleOf[a] - bundleOf[b])
-    const lists: number[][] = Array.from({ length: cells }, () => []),
-      taken = new Uint8Array(cells),
-      last = new Int32Array(cells).fill(-1)
-    for (const rank of streamed) {
-      const own = cellOf[rank],
-        bundle = bundleOf[rank]
-      if (bundle !== last[own]) {
-        if (taken[own] === PREFETCH_BUNDLES) continue
-        taken[own]++
-        last[own] = bundle
-      }
-      lists[own].push(rank)
-    }
-    return (prefetchRanks = lists)[cell]
+    const bundle = (rank: number) => bundleOf[rank],
+      byBundle = (a: number, b: number) => bundle(a) - bundle(b)
+    prefetchRanks = streamed.map((ranks) => firstBundles(ranks.sort(byBundle), bundle).ranks)
+    return prefetchRanks[cell]
   }
 }
 
-/** The actor of cell slot `slot`, in view, asks its geometry (`HlodWarmup.geometry`): as its
- *  count starts, for as many updates as the count; standing at zero, for one. */
+/** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry once no
+ *  ask of its own runs: for as many updates as its count has left, one while it stands at zero — a
+ *  count past the updates an ask lasts at most asked again as each is spent. */
 function createPrefetch(
   rt: WebgpuPagesRuntime,
   cells: number,
   prefetchOf: (cell: number) => number[],
 ) {
-  return (slot: number, left: number) => {
-    const { geometry, frames } = settingsOf(rt),
-      world = rt.run.gpuSelection?.world
-    const updates = left === frames ? frames : left === 0 ? 1 : 0
-    if (!geometry || !world || !updates) return
+  return (slot: number, state: Warming) => {
+    const world = rt.run.gpuSelection?.world
+    if (!world || (state.ask?.left ?? 0) > 0) return
     const actor = slot % cells,
       ranks = prefetchOf(actor)
     if (!ranks.length) return
     const base = world.pageBase((slot - actor) / cells)
-    rt.services.residency.prefetch(
+    state.ask = rt.services.residency.prefetch(
       ranks.map((rank) => base + rank),
-      updates,
+      Math.max(state.left, 1),
     )
   }
-}
-
-/** The drawn view as `pixelsOf` reads it, taken once an image (`seeView`): its eye in the render
- *  frame, its frustum, and half the projection's scale per axis (`multiple`) and the view's pixels
- *  per unit of it (`scale`). */
-function createViewPixels(rt: WebgpuPagesRuntime) {
-  const planes = new Float64Array(FRUSTUM_PLANE_VALUES)
-  let eye: readonly number[] = [0, 0, 0],
-    multiple = 0,
-    scale = 0
-  const seeView = () => {
-    const uniforms = rt.run.selectionUniforms,
-      { pixelScale } = uniforms,
-      [width, height] = rt.setup.viewport
-    eye = uniforms.cameraWorld
-    planes.set(rt.run.gate.cam.planesRelative) // the camera's own, never the cut's: no jitter
-    multiple = Math.max(pixelScale[0] / width, pixelScale[1] / height)
-    scale = Math.max(pixelScale[0], pixelScale[1])
-  }
-  /** The pixels the drawn view sees world bounds `box` cover: the diameter of the sphere around
-   *  them, projected at their centre's distance — a centimetre at least —, at the view's scale,
-   *  twice; none out of its frustum. Read in the render frame, the eye at its origin. */
-  const pixelsOf = (box: Float64Array) => {
-    const x0 = box[0] - eye[0],
-      y0 = box[1] - eye[1],
-      z0 = box[2] - eye[2],
-      x1 = box[3] - eye[0],
-      y1 = box[4] - eye[1],
-      z1 = box[5] - eye[2]
-    if (frustumExcludesBox(planes, x0, y0, z0, x1, y1, z1)) return 0
-    const radius = length3(x1 - x0, y1 - y0, z1 - z0) / 2,
-      distance = length3(x0 + x1, y0 + y1, z0 + z1) / 2
-    return ((2 * multiple * radius) / Math.max(NEAREST, distance)) * scale * 2
-  }
-  return { seeView, pixelsOf }
 }
 
 /**
@@ -260,12 +213,13 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
     const frame = rt.run.frame,
       streamer = rt.vis.textures,
       settings = settingsOf(rt)
-    sizes.clear()
+    if (sizes.size) sizes.clear()
     if (actors.size) seeView()
-    for (const [slot, { left, bounds }] of actors) {
-      const seen = pixelsOf(bounds)
+    for (const [slot, state] of actors) {
+      const seen = pixelsOf(state.bounds)
       if (!(seen > 0)) continue
-      prefetch(slot, left)
+      // Its geometry, when the warm-up asks it (`HlodWarmup.geometry`).
+      if (settings.geometry) prefetch(slot, state)
       const own = materials.get(slot % cells)
       if (!settings.textures || !own) continue
       const pixels = Math.min(seen * settings.textureScale, settings.textureClamp)

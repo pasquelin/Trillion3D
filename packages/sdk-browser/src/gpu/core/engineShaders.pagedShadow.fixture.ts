@@ -1,12 +1,18 @@
+import { CASTER_COLOR_WGSL } from '../../lighting/shadows/pagedShadow/debug/casterColorWgsl.ts'
 import {
+  ACCUMULATE_WGSL,
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
   FROXEL_ARGS_WGSL,
   froxelBuildWgsl,
   PAGED_SHADOW_RENDER_ARGS_WGSL,
+  PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
   PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
   PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
+  PAGED_SHADOW_VIEW_PROGRAM,
+  pagedShadowAtlasBinWgsl,
   pagedShadowAtlasCopyInWgsl,
+  pagedShadowAtlasCopyOutWgsl,
   pagedShadowAtlasRasterWgsl,
   pagedShadowBuildPyramidTopWgsl,
   pagedShadowBuildPyramidWgsl,
@@ -80,7 +86,12 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_MARKING_FROXELS: pagedShadowFroxelPageMarkingWgsl(layout),
     // The compute throttle's programs: the marking reading each map's own bias, the cull counting the
     // clusters in each map, and the two kernels.
-    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, false, false, true),
+    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(
+      layout,
+      false,
+      false,
+      true,
+    ),
     PAGED_SHADOW_MARKING_FROXELS_THROTTLED: pagedShadowFroxelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_THROTTLE_PROCESS: PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
     PAGED_SHADOW_THROTTLE_UPDATE: PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
@@ -105,9 +116,23 @@ export function pagedShadowVariants() {
     // The software half of the raster: plain, masked, and with the lanes' subgroup vote, reading the
     // maps' views the bin laid and, on a device with a ninth storage buffer, their records.
     PAGED_SHADOW_RENDER_SOFTWARE: pagedShadowRenderSoftwareWgsl(layout),
-    PAGED_SHADOW_RENDER_SOFTWARE_MASKED: pagedShadowRenderSoftwareWgsl(layout, maskGraphSets().shadow),
-    PAGED_SHADOW_RENDER_SOFTWARE_SUBGROUPS: pagedShadowRenderSoftwareWgsl(layout, undefined, undefined, true),
-    PAGED_SHADOW_RENDER_SOFTWARE_BOUND: pagedShadowRenderSoftwareWgsl(layout, undefined, undefined, false, true),
+    PAGED_SHADOW_RENDER_SOFTWARE_MASKED: pagedShadowRenderSoftwareWgsl(
+      layout,
+      maskGraphSets().shadow,
+    ),
+    PAGED_SHADOW_RENDER_SOFTWARE_SUBGROUPS: pagedShadowRenderSoftwareWgsl(
+      layout,
+      undefined,
+      undefined,
+      true,
+    ),
+    PAGED_SHADOW_RENDER_SOFTWARE_BOUND: pagedShadowRenderSoftwareWgsl(
+      layout,
+      undefined,
+      undefined,
+      false,
+      true,
+    ),
     // Both layers' records in one kernel, binding both pool slices, without and with the projection data.
     PAGED_SHADOW_RENDER_SOFTWARE_MERGED: pagedShadowRenderSoftwareWgsl(
       layout,
@@ -148,24 +173,34 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_TESSELLATION_ARGS: pagedShadowTessArgsSource(),
     PAGED_SHADOW_TESSELLATION_WINDOWS: pagedShadowWindowFillSource(layout),
     PAGED_SHADOW_TESSELLATION_DICE: pagedShadowTessDiceWgsl(layout),
-    PAGED_SHADOW_TESSELLATION_DICE_MASKED_GRAPH: pagedShadowTessDiceWgsl(layout, maskGraphSets().shadowVertex),
+    PAGED_SHADOW_TESSELLATION_DICE_MASKED_GRAPH: pagedShadowTessDiceWgsl(
+      layout,
+      maskGraphSets().shadowVertex,
+    ),
     CAST_DIFF_WGSL,
   }
   // The projection's two passes: the suns', and the local lights' for each format of its mask.
   variants.PAGED_SHADOW_PROJECTION_SUNS = pagedShadowSunsProjectionWgsl(layout)
   for (const format of ['r32uint', 'rg32uint', 'rgba32uint'] as const)
-    variants[`PAGED_SHADOW_PROJECTION_LOCALS_${format.toUpperCase()}`] = pagedShadowLocalsProjectionWgsl(
-      layout,
-      format,
-    )
+    variants[`PAGED_SHADOW_PROJECTION_LOCALS_${format.toUpperCase()}`] =
+      pagedShadowLocalsProjectionWgsl(layout, format)
   // The per-light path's projection (`shadowOnePassProjection` false).
   variants.PAGED_SHADOW_PROJECTION_PER_LIGHT = pagedShadowPerLightProjectionWgsl(layout)
   // The marking's clears (`pagedShadowMarkingClears`): every map's requests, a receiver mask of the suns', every
   // map's tables and flags; and the raster marks'.
   const suns = pagedShadowMarkingClears({ ...layout, coverMode: 'suns' })
-  variants.PAGED_SHADOW_MARKING_CLEAR_REQUESTS = pagedShadowResetPageTableWgsl(suns.requests.targets, layout)
-  variants.PAGED_SHADOW_MARKING_CLEAR_RECEIVER = pagedShadowResetPageTableWgsl(suns.receiver.targets, layout)
-  variants.PAGED_SHADOW_MARKING_CLEAR_TABLES = pagedShadowResetPageTableWgsl(suns.tables.targets, layout)
+  variants.PAGED_SHADOW_MARKING_CLEAR_REQUESTS = pagedShadowResetPageTableWgsl(
+    suns.requests.targets,
+    layout,
+  )
+  variants.PAGED_SHADOW_MARKING_CLEAR_RECEIVER = pagedShadowResetPageTableWgsl(
+    suns.receiver.targets,
+    layout,
+  )
+  variants.PAGED_SHADOW_MARKING_CLEAR_TABLES = pagedShadowResetPageTableWgsl(
+    suns.tables.targets,
+    layout,
+  )
   variants.PAGED_SHADOW_MARKING_CLEAR_RASTER_MARKS = pagedShadowClearRasterMarksWgsl(layout)
   // The prefiltered distant shadow: its filters, and the suns' projection that reads their merged pool.
   const prefiltered = pagedShadowLayout({ ...layoutOptions, prefilteredDistant: true })
@@ -176,7 +211,14 @@ export function pagedShadowVariants() {
   const classic = pagedShadowLayout({ ...layoutOptions, classic: true })
   variants.PAGED_SHADOW_ATLAS_RASTER = pagedShadowAtlasRasterWgsl(classic)
   variants.PAGED_SHADOW_ATLAS_COPY_IN = pagedShadowAtlasCopyInWgsl(classic)
+  variants.PAGED_SHADOW_ATLAS_COPY_OUT = pagedShadowAtlasCopyOutWgsl(classic)
+  variants.PAGED_SHADOW_ATLAS_BIN = pagedShadowAtlasBinWgsl()
   variants.PAGED_SHADOW_CLIPMAP_VIRTUAL_SPACE = clipmapVirtualSpaceWgsl(layout)
+  // The throttle's clear, the stats' accumulation, and the debug views' false colours.
+  variants.PAGED_SHADOW_THROTTLE_CLEAR = PAGED_SHADOW_THROTTLE_CLEAR_WGSL
+  variants.PAGED_SHADOW_STATS_ACCUMULATE = ACCUMULATE_WGSL
+  variants.PAGED_SHADOW_CASTER_COLOR = CASTER_COLOR_WGSL
+  variants.PAGED_SHADOW_VIEW = PAGED_SHADOW_VIEW_PROGRAM
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
     variants[`PAGED_SHADOW_DENOISE_${kind.toUpperCase()}`] = pagedShadowDenoiseWgsl(kind)
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
@@ -204,9 +246,16 @@ export function pagedShadowVariants() {
   variants.PAGED_SHADOW_VISUALIZE_LOCALS_OVERDRAW = pagedShadowVisualizeLocalsWgsl(overdraw)
   variants.PAGED_SHADOW_VISUALIZE_PER_LIGHT_OVERDRAW = pagedShadowVisualizePerLightWgsl(overdraw)
   variants.PAGED_SHADOW_PROJECTION_SUNS_CLASSIC = pagedShadowSunsProjectionWgsl(classic)
-  variants.PAGED_SHADOW_PROJECTION_LOCALS_CLASSIC = pagedShadowLocalsProjectionWgsl(classic, 'rg32uint')
+  variants.PAGED_SHADOW_PROJECTION_LOCALS_CLASSIC = pagedShadowLocalsProjectionWgsl(
+    classic,
+    'rg32uint',
+  )
   // The same, under the shadow the hair strands cast on the surfaces (the `hair` cut).
-  variants.PAGED_SHADOW_PROJECTION_SUNS_CLASSIC_HAIR = pagedShadowSunsProjectionWgsl(classic, 'gbuffer', true)
+  variants.PAGED_SHADOW_PROJECTION_SUNS_CLASSIC_HAIR = pagedShadowSunsProjectionWgsl(
+    classic,
+    'gbuffer',
+    true,
+  )
   variants.PAGED_SHADOW_PROJECTION_LOCALS_CLASSIC_HAIR = pagedShadowLocalsProjectionWgsl(
     classic,
     'rg32uint',

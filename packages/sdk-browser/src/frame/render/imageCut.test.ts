@@ -22,7 +22,7 @@ import { cutAtFill, shadowsFill } from './imageCut.ts'
 import { heldFrame } from '../loop/holdMetrics.fixture.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { presentAtSlot, sendImage } from '../loop/slot.ts'
-import { createFlight } from '../framePace.ts'
+import { createFlight } from '../framePaceFlight.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -52,7 +52,12 @@ test('an image cut at its fills leaves in its parts, one submit each, in the ord
   assert.deepEqual(sent, [], 'nothing leaves before the image is whole')
   submitColorCopy(rt, device, imagePart(rt, first), 1, 1, true)
   assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'])
-  assert.deepEqual(committed, ['geometry and field', 'lists and imprints', 'shadow maps', 'lighting'])
+  assert.deepEqual(committed, [
+    'geometry and field',
+    'lists and imprints',
+    'shadow maps',
+    'lighting',
+  ])
   assert.deepEqual(settled, [true], 'the selection of the first part left')
   assert.deepEqual(counted(rt), [1, 4], 'one image cut, four parts')
   assert.equal(rt.timing.frameEncoder, undefined)
@@ -65,7 +70,7 @@ test('a cut image held for the last image’s slot leaves there from its last pa
   const loop = rt as unknown as WebgpuPagesRuntime
   // The image before owed at refresh 2, this frame drawn at refresh 1 (`presentAtSlot`), its own
   // image owed at refresh 3: its submit is held (`sendImage`). The main view's scale keeps the dues
-  // of the main images the device takes, as the loop's does (`../framePace.ts` `createFlight`).
+  // of the main images the device takes, as the loop's does (`../framePaceFlight.ts` `createFlight`).
   Object.assign(rt.views.main, { scale: { flight: createFlight() } })
   Object.assign(rt.run, { presentDue: 1.5 * HZ120, lost: false })
   Object.assign(rt.gpu, { displaySize: [1, 1] })
@@ -78,7 +83,12 @@ test('a cut image held for the last image’s slot leaves there from its last pa
   assert.notEqual(imagePart(rt, first), last, 'no frame goes on in its parts meanwhile')
   presentAtSlot(loop, 2 * HZ120, true, true, true)
   assert.deepEqual(sent, ['part 0', 'part 1', 'part 2', 'part 3'], 'at the slot, from its last')
-  assert.deepEqual(committed, ['geometry and field', 'lists and imprints', 'shadow maps', 'lighting'])
+  assert.deepEqual(committed, [
+    'geometry and field',
+    'lists and imprints',
+    'shadow maps',
+    'lighting',
+  ])
   assert.deepEqual(settled, [true], 'its selection left with it')
   assert.deepEqual(counted(rt), [1, 4])
   assert.equal(nothingOpen(device), true)
@@ -189,7 +199,9 @@ function drawViews(
   cache: PagedShadowCacheManager,
   views: readonly string[],
 ) {
-  const pagedShadow = { state: { cache }, plan: DRAWS } as unknown as Parameters<typeof shadowsFill>[0]
+  const pagedShadow = { state: { cache }, plan: DRAWS } as unknown as Parameters<
+    typeof shadowsFill
+  >[0]
   for (const view of views) {
     cache.beginFrame(cache.frameStamp + 1, view)
     const first = openFrameEncoder(rt, device)
@@ -251,7 +263,10 @@ test('a field composited whole ends its part, shadow maps that fill are cut on e
     after = inPages(shadows, 'return cutAtFill(rt, device, encoder, filling)')
   assert.ok(fields >= 0 && afterFields > fields, 'the field’s fill ends its part')
   assert.ok(afterFields < lists, 'before the light lists')
-  assert.ok(step > lists && step > imprints && step < lit, 'the plan read once made, after the imprints')
+  assert.ok(
+    step > lists && step > imprints && step < lit,
+    'the plan read once made, after the imprints',
+  )
   assert.ok(
     planRead >= 0 && before > planRead && before < shadows,
     'the part closes before the maps',

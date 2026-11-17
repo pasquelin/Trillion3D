@@ -198,6 +198,16 @@ test('a word the rename would write twice is written once; one the text held twi
   assert.equal(renamed('type GlobalDistanceFieldField = 1'), 'type WorldFieldField = 1')
 })
 
+test('a term kept to some folders renames a file its move takes there, in the same pass', () => {
+  const scoped = compileMatcher([{ term: 'uniform', only: ['new/'], forms: [['tv', 'lv']] }])
+  const text = "const eye = 'tv.eye.xyz'"
+  const at = (file: string, next?: string) => renameText(scoped, text, { file, next }).text
+  assert.equal(at('old/a.ts', 'new/a.ts'), "const eye = 'lv.eye.xyz'", 'moved into the folder')
+  assert.equal(at('new/a.ts'), "const eye = 'lv.eye.xyz'", 'already there')
+  assert.equal(at('new/a.ts', 'old/a.ts'), "const eye = 'lv.eye.xyz'", 'moved out of it')
+  assert.equal(at('old/a.ts', 'other/a.ts'), text, 'never under it')
+})
+
 test("a folder moved among the GPU proofs takes their folders' kebab name", () => {
   // The proofs' convention (`bench/dawn/proofs.test.ts`): `tests/gpu/<area>/`, the area in kebab
   // case.

@@ -8,7 +8,7 @@
  * an option is read once where neither a family nor a member takes it.
  */
 import { SETTING_FAMILIES, type FamilyName } from '../runtime/settingFamilies.ts'
-import { PLACED_IN } from '../world/fields/placedOption.ts'
+import { PLACED_IN } from '../runtime/placedOptions.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 
 /** Where a world option lives: the family of `Fields.settings` that writes it live, the member of

@@ -16,8 +16,9 @@ export async function shippedBytes(url: string, priority?: RequestPriority): Pro
   return await response.arrayBuffer()
 }
 
-/** The bytes `source` gives, as a byte view. */
-export async function sourceBytes(source: ByteSource): Promise<Uint8Array> {
+/** The bytes `source` gives, as a byte view of their own buffer, which a module's compilation and
+ *  a digest take as they take the source. */
+export async function sourceBytes(source: ByteSource): Promise<Uint8Array<ArrayBuffer>> {
   const data = typeof source === 'function' ? await source() : source
   return ArrayBuffer.isView(data)
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)

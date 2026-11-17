@@ -14,7 +14,7 @@ import { taaJitter, upscalePhases } from '../../post/taa/jitter.ts'
 import { REFLECTION_TEMPORAL_WGSL } from './temporalWgsl.ts'
 import { REFLECTION_NOISE_TURNS } from '../../lighting/reflections/constants.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
 const DEPTH = 10
@@ -69,8 +69,8 @@ function images(run: Run): Stored[] {
     const HISTORY = {}
     const last = held
     const texel = last
-      ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover]
-      : [0, 0, 0, 0, 0, false]
+      ? [last.light[0], 1, last.moment, last.count, DEPTH, last.mover, last.settled]
+      : [0, 0, 0, 0, 0, false, 0]
     const scale = light(k)
     const scope = {
       ...runScope(HISTORY, orthoView(moved, DEPTH), run.word ?? 0),
@@ -128,14 +128,14 @@ test('in motion, as before: the short law, whatever the history held', () => {
 
 test('at rest, a hit whose motion is not known settles as a still one; a hit followed moving keeps the short law', () => {
   const unknown = { known: false, shift: [0, 0, 0], moves: false }
-  assert.equal(images({ rough: 0, images: 120, motion: unknown }).at(-1)!.count, 96)
+  assert.equal(images({ rough: 0, images: 200, motion: unknown }).at(-1)!.count, 96)
   const followed = { known: true, shift: [0, 0, 0], moves: true }
   assert.ok(images({ rough: 0, images: 60, motion: followed }).every((one) => one.count <= 2))
 })
 
 test('the front surface settles where no see-through surface moves by itself, though something else in the image does; where one may, it keeps its law (#1598)', () => {
   // The view's third bit (`reflectionFrontStill`): a car drives below the glass, whose panes stand.
-  assert.equal(images({ rough: 0, images: 120, layer: 1, word: 4 }).at(-1)!.count, 96)
+  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 4 }).at(-1)!.count, 96)
   const unsaid = images({ rough: 0, images: 60, layer: 1 })
   assert.ok(
     unsaid.every((one) => one.count <= 2),
@@ -145,7 +145,7 @@ test('the front surface settles where no see-through surface moves by itself, th
 
 test('the front surface settles where its layer drew no motion of its own, though a car’s window beside it drives; a pane that moves keeps its law (#1598)', () => {
   // The view's fourth bit alone (`frontStillAt`): the layers' motion the last image drew is their own, a see-through surface moves.
-  assert.equal(images({ rough: 0, images: 120, layer: 1, word: 8 }).at(-1)!.count, 96)
+  assert.equal(images({ rough: 0, images: 200, layer: 1, word: 8 }).at(-1)!.count, 96)
   const moving = images({ rough: 0, images: 60, layer: 1, word: 8, drawn: [0.5, 0] })
   assert.ok(
     moving.every((one) => one.count <= 2),

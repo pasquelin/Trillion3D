@@ -4,6 +4,7 @@ import { TAU } from '../../../../../math/src/constants.ts'
 import { BOUNDING_SPHERE_RINGS } from './cones.ts'
 import { dotVector3 } from '../../../../../math/src/vector/vector.ts'
 import { cross } from '../../../../../math/src/vector/vectorTuple.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 
 /** The sides of the low-poly sphere that bounds a mesh (`stencilSphere`). */
 const BOUNDING_SPHERE_SIDES = 4
@@ -57,20 +58,24 @@ function windsOutward(vertices: Float32Array, indices: readonly number[]) {
   return true
 }
 
-/** The bounding sphere's vertex and index buffers (`stencilSphere`), uploaded once, labelled `label`. */
-export function sphereBuffers(device: GPUDevice, label: string) {
+/** The bounding sphere's vertex and index buffers (`stencilSphere`), uploaded once in the device's tenure (`oncePerSharedDevice`): the
+ *  occlusion's scatter and the meshes' trace's draw it alike, in every session, and none writes it after, so no session's ledger counts it and no
+ *  session's close sweeps it — made on a session's handle, every close named it forgotten, a preparation that failed and tore nothing down
+ *  included —; the tenure's end destroys it. */
+export const boundingSphere = oncePerSharedDevice((device: GPUDevice) => {
   const sphere = stencilSphere()
   const vertices = device.createBuffer({
-    label: `${label} sphere vertices`,
+    label: 'Trillion3D bounding sphere vertices',
     size: sphere.vertices.byteLength,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   })
   const indices = device.createBuffer({
-    label: `${label} sphere indices`,
+    label: 'Trillion3D bounding sphere indices',
     size: ceilDiv(sphere.indices.byteLength, 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   })
   device.queue.writeBuffer(vertices, 0, sphere.vertices)
   device.queue.writeBuffer(indices, 0, sphere.indices)
   return { vertices, indices, indexCount: sphere.indices.length }
-}
+})
+export type BoundingSphere = ReturnType<typeof boundingSphere>

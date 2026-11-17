@@ -1,7 +1,4 @@
-import {
-  ALL_LIGHT_GROUPS_MASK,
-  storedLightGroups,
-} from '../../contracts/lightGroupsAbi.ts'
+import { ALL_LIGHT_GROUPS_MASK, storedLightGroups } from '../../contracts/lightGroupsAbi.ts'
 import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { AXIS_DIRECTIONS } from './imprintResolution.ts'
 import {
@@ -24,7 +21,9 @@ export interface ImprintWords {
 }
 
 /** The words of an imprint's record. */
-export const IMPRINT_WORDS = 28
+export const IMPRINT_WORDS = 29
+/** The word of an imprint's record that holds the update clock its mesh imprints last moved at (`MeshImprintsInstance.movedAt`). */
+export const IMPRINT_MOVED_WORD = 28
 /** The bit of the imprint's flags word (word 3) its object's light groups start at, three bits, stored
  *  (`storedLightGroups`: zero is the default). */
 export const IMPRINT_CHANNELS_SHIFT = 20
@@ -56,7 +55,8 @@ function writeMipRecord(u32: Uint32Array, at: number, imprint: Imprint, resLevel
 
 /**
  * Writes the record of `imprint` at word `at` of `words`, `IMPRINT_WORDS` words, zero for an imprint not
- * there (`undefined`); `lightGroups` is the mask of its object's light groups. In order:
+ * there (`undefined`); `lightGroups` is the mask of its object's light groups and `movedAt`
+ * the update clock its mesh imprints last moved at, 0 never. In order:
  *
  * - 0..2 the centre's high part; 3 flags: the width's and the height's bias (bits 0-7 and 8-15), the
  *   direction (16-19), its object's light groups, stored (`IMPRINT_CHANNELS_SHIFT`, 20-22), and bit 24 when the law
@@ -67,13 +67,15 @@ function writeMipRecord(u32: Uint32Array, at: number, imprint: Imprint, resLevel
  *   finest (the page counts are `X | Y << 16`);
  * - 20..22 the centre in the space of the mesh imprints, 23 its axes packed (`packObjectAxes`);
  * - 24..26 the half sides in that space, by object axis, 27 the mean size of a texel of the
- *   coarsest mip in the world, 100 where the imprint is not in the atlas.
+ *   coarsest mip in the world, 100 where the imprint is not in the atlas;
+ * - 28 (`IMPRINT_MOVED_WORD`) `movedAt`.
  */
 export function writeImprintWords(
   words: ImprintWords,
   at: number,
   imprint: Imprint | undefined,
   lightGroups: number,
+  movedAt: number,
 ) {
   const { f32, u32 } = words
   if (!imprint) {
@@ -89,8 +91,7 @@ export function writeImprintWords(
     (imprint.resBiasX & 0xff) |
     ((imprint.resBiasY & 0xff) << 8) |
     ((imprint.direction & 0xf) << 16) |
-    ((storedLightGroups(lightGroups) & ALL_LIGHT_GROUPS_MASK) <<
-      IMPRINT_CHANNELS_SHIFT) |
+    ((storedLightGroups(lightGroups) & ALL_LIGHT_GROUPS_MASK) << IMPRINT_CHANNELS_SHIFT) |
     (imprint.visible && allocated ? 1 << 24 : 0)
   f32[at + 4] = axisX[0]
   f32[at + 5] = axisX[1]
@@ -114,6 +115,7 @@ export function writeImprintWords(
   f32[at + 27] = desc
     ? 0.5 * (imprint.extent[0] / desc.resolutionX + imprint.extent[1] / desc.resolutionY)
     : 100
+  u32[at + IMPRINT_MOVED_WORD] = movedAt
 }
 
 /**

@@ -3,6 +3,10 @@
 // sky in each shape the quality settings make of them, and the light shafts.
 import {
   CLOUD_SHADOW_DEBUG_WGSL,
+  CLOUD_SHADOW_FILTER_PROGRAM,
+  CLOUD_SHADOW_TEMPORAL_PROGRAM,
+  CLOUD_SHADOW_TRACE_PROGRAM,
+  SKY_OCCLUSION_FILTER_PROGRAM,
   emptySpaceProgram,
   LIGHTNING_CODE,
   cloudHazeProgram,
@@ -203,4 +207,9 @@ export const SKY_SHADERS: Record<string, string> = {
   lightShaftTemporalProgram,
   // The clouds' shadow and sky occlusion maps drawn over the image.
   CLOUD_SHADOW_DEBUG_WGSL,
+  // The clouds' shadow map — its march, its filter, its blend over time — and the sky occlusion's filter.
+  CLOUD_SHADOW_TRACE_CODE: CLOUD_SHADOW_TRACE_PROGRAM.code,
+  CLOUD_SHADOW_FILTER_PROGRAM,
+  CLOUD_SHADOW_TEMPORAL_PROGRAM,
+  SKY_OCCLUSION_FILTER_PROGRAM,
 }

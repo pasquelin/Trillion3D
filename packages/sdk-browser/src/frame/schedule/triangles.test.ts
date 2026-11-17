@@ -25,6 +25,7 @@ function harness(options: {
     id: 'test-backend',
     cpuStep() {},
     frameCpuMs() {},
+    frameStepped() {},
     foreseeImage: () => note('foresee'),
   } as unknown as Engine
   const metricsScratch = { drawCalls: 0, totalSubmittedTriangles: null } as unknown as FrameMetrics

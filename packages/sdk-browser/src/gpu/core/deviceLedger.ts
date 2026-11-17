@@ -14,11 +14,13 @@ import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/join
 import {
   BUDGET_EXCEEDED,
   checkAllocation,
+  declareHeld,
   ledgerSnapshot,
   ledgerSweep,
   ledgerTransaction,
   observeCreates,
   type Admission,
+  type Forgotten,
   type GpuBudgetExceeded,
   type GpuDeviceLedgerSnapshot,
   type LedgerBooks,
@@ -28,7 +30,8 @@ import {
 export interface GpuDeviceLedger extends JoinedObject {
   snapshot(): GpuDeviceLedgerSnapshot
   readonly bytes: number
-  /** Bytes the limit still admits beside `bytes` (negative past it, none when it is not finite);
+  /** Bytes the limit still admits beside `bytes`, those counted as gone though still live
+   *  (`replacing`, `retiring`) given back (negative past it, none when it is not finite);
    *  unbounded without a limit, or while the limit answers none. A caller with a smaller fallback
    *  asks no more than this, and its allocation is never refused. */
   readonly room: number
@@ -55,12 +58,23 @@ export interface GpuDeviceLedger extends JoinedObject {
   /** A retirement of `bytes` (`retiring`) destroyed: they are live no more. */
   retired(bytes: number): void
   transaction(): { commit(): void; rollback(): void }
-  /** Destroys every allocation this ledger still counts — never its base's — and returns their
-   *  labels: a session's handle closing gives back what it holds, and its leaks are named. */
-  sweep(): string[]
+  /** `resource`, one this ledger counts, is held by design between its holder's uses
+   *  (`heldBuffers.ts`) while `held` (true by default): the close's sweep frees it as what it is
+   *  there for, never as a leak; out of the hold, a sweep names it forgotten. */
+  declareHeld(resource: object, held?: boolean): void
+  /** Destroys every allocation this ledger still counts — never its base's — and returns those a
+   *  teardown forgot, by label and bytes: all but what is held by design (`declareHeld`), which a
+   *  session's handle closing gives back as its purpose. They are tallied in `forgotten`, its own
+   *  and its base's. */
+  sweep(): Forgotten[]
+  /** What the teardowns of the sessions over this ledger forgot since it was installed, bytes by
+   *  label (`sweep`): a session's own, or every session's on the device whose base it is. */
+  readonly forgotten: ReadonlyMap<string, number>
 }
 
 const ledgers = new WeakMap<LedgerDevice, GpuDeviceLedger>()
+/** The books behind each ledger: a sweep tallies what it found forgotten in its base's too. */
+const booksOf = new WeakMap<GpuDeviceLedger, LedgerBooks>()
 
 /** Installs the ledger on the device — a session's handle, above its tags: it counts by the labels
  *  the engine wrote — or returns the one already there. `counts` keeps the allocations it counts
@@ -79,6 +93,7 @@ export function installGpuDeviceLedger(
   const books: LedgerBooks = {
     ...options,
     live: new Map(),
+    forgotten: new Map(),
     unknownFormats: 0,
     liveBytes: 0,
     refusal: undefined,
@@ -96,6 +111,7 @@ export function installGpuDeviceLedger(
   observeCreates(device, books)
   const ledger = ledgerOver(books, base, unobserve)
   ledgers.set(device, ledger)
+  booksOf.set(ledger, books)
   return ledger
 }
 
@@ -113,7 +129,9 @@ function ledgerOver(
     get room() {
       const ceiling = limit?.()
       if (ceiling === undefined) return Infinity
-      return Number.isFinite(ceiling) ? ceiling - ledger.bytes + books.retiring : 0
+      return Number.isFinite(ceiling)
+        ? ceiling - ledger.bytes + books.replacing + books.retiring
+        : 0
     },
     get refusal() {
       return books.refusal ?? base?.refusal
@@ -155,7 +173,11 @@ function ledgerOver(
       books.retiring -= bytes
     },
     transaction: () => ledgerTransaction(books),
-    sweep: () => ledgerSweep(books),
+    declareHeld: (resource, held) => declareHeld(books, resource, held),
+    sweep: () => ledgerSweep(books, base && booksOf.get(base)),
+    get forgotten() {
+      return books.forgotten
+    },
     snapshot: () => ledgerSnapshot(books),
   })
   return ledger

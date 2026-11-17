@@ -22,7 +22,7 @@ const meshTraceDeclarations = (
 ) => `@group(${group}) @binding(${first + MESH_TRACE_BINDING.grid}) var<storage,read> msdfGrid:array<u32>;
 struct MsdfRay{start:vec3f,dir:vec3f,minTrace:f32,maxTrace:f32,expandByTime:bool,initialMax:f32,dithered:bool,ditherCoord:vec2f}
 struct MsdfHit{distance:f32,object:u32}
-struct MsdfDerived{normal:vec3f,instance:u32}`
+struct MsdfDerived{normal:vec3f,instance:u32,reach:f32}`
 
 /** The march of a ray through the field of one mesh. */
 const MESH_TRACE_MARCH_WGSL = `fn msdfTraceMesh(ray:MsdfRay,object:u32,current:MsdfHit)->MsdfHit{
@@ -44,7 +44,10 @@ const MESH_TRACE_MARCH_WGSL = `fn msdfTraceMesh(ray:MsdfRay,object:u32,current:M
  let expandScale=mix(msdf.trace.x,1.0,coverage);
  let minStep=${MIN_STEP}*mix(msdf.trace.y,1.0,coverage);
  var time=first;
- var maxDistance=ray.initialMax;
+ // The largest distance read starts at the distance the ray stood from the mesh's box where its march begins: the mesh lies within
+ // its box, so a sample there would have read at least that. The march begins on the box's face, where the field reads about none.
+ let outside=max(abs(volumeStart+volumeDir*volumeMin)-data.extent,vec3f(0.0));
+ var maxDistance=max(ray.initialMax,length(outside));
  var surface=false;
  var exhausted=true;
  for(var taken=0u;taken<${MESH_TRACE_STEPS}u;taken++){
@@ -98,7 +101,8 @@ fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
  let inVolume=select(vec3f(0.0),gradient/size,size>0.0);
  let inWorld=inVolume.x*data.rows[0].xyz+inVolume.y*data.rows[1].xyz+inVolume.z*data.rows[2].xyz;
  let worldSize=length(inWorld);
- return MsdfDerived(select(vec3f(0.0),inWorld/worldSize,worldSize>0.0),data.instance);
+ let reach=2.0*voxel*data.toWorldScale;
+ return MsdfDerived(select(vec3f(0.0),inWorld/worldSize,worldSize>0.0),data.instance,max(max(reach.x,reach.y),reach.z));
 }`
 
 /**
@@ -108,15 +112,25 @@ fn msdfTraceDerived(ray:MsdfRay,hit:MsdfHit)->MsdfDerived{
  * that is mostly two-sided traced by a dithered ray, whose surface is a chance). Along it, at most
  * `MESH_TRACE_STEPS` steps, the finest mip is read; the surface is expanded by the bias times the share of the time
  * (or of the largest distance read, `expandByTime` false) over twice the bias, times the expansion scale of a mesh not
- * covered (a mostly two-sided mesh traced dithered), and the ray is on it where the field is under that: the ray goes
- * on to the surface, less the expansion, within the box, and (dithered) is stopped by the noise of the step only where
+ * covered (a mostly two-sided mesh traced dithered), and the ray is on it where the field is under that. The largest
+ * distance read starts at the distance from the box of the point the ray's range begins at, the least the field reads
+ * there, the mesh lying within its box: the march begins on the box's face, where the field of a one-sided mesh reads
+ * about none — the byte's half step, an edge or a corner rounded inward by the trilinear filter over voxels a fifth of a
+ * small mesh's side —, and a ray that came from afar expanded no surface there. A ray that crossed only that rounding left
+ * the box unanswered: a mirror under a block of 50 cm showed its edges and corners cut by centimetres. Seeded, it meets
+ * the surface expanded by its bias, within the box: a box mesh whose faces lie on its voxels' planes is met on its own
+ * box. A ray whose range begins within the box, leaving that mesh's surface, starts at none, so meets no surface of its
+ * own it left. The ray goes on to the surface, less the expansion, within the box, and (dithered) is stopped by the noise of the step only where
  * the mesh is not covered, under the step threshold. The step is the field, at least a sixteenth of a step's share of the
  * volume times the scale of the least step of a mesh not covered. A ray that goes through all its steps is a hit at the
  * place it reached. The hit's distance is the world's, through the mesh's scale.
  *
  * `msdfTraceDerived`: from the hit, the normal of the mesh there (the gradient of the field at the finest mip, six reads half a
- * voxel either side, through the transpose of the world-to-volume rows, so that a non-uniform scale is handled) and the
- * mesh's instance, which the caller finds the surface atlas's imprints and the motion by.
+ * voxel either side, through the transpose of the world-to-volume rows, so that a non-uniform scale is handled), the
+ * mesh's instance, which the caller finds the surface atlas's imprints and the motion by, and how far off the mesh the hit may
+ * stand (`reach`, centimetres): a voxel of that mip in the world, its longest side — the hit stands on the surface expanded by
+ * its bias, outside the mesh by up to the bias (under half a voxel), and the field read there errs by less than half a voxel
+ * more —, so a caller that tells the hit's mesh by a box round the mesh grows it by that much.
  *
  * A cell's list holds the entries `limits.x` bounds (the lists' room), no more are read. The caller finds the cell (`msdfCellIndex`) of the pixel's position and depth, and the bindings of the fields, the
  * uniform and the lists are `MESH_TRACE_BINDING` from the offset `first` of the group.

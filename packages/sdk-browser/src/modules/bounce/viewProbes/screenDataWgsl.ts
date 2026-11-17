@@ -6,6 +6,7 @@ import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.t
 import { spHistory } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { spProbes, spSurface } from './probesWgsl.ts'
 import {
+  PDF_BALL_WORD,
   PDF_LOBE_WORDS,
   PROBE_PIXEL_BINDINGS,
   bindingTable,
@@ -28,8 +29,8 @@ export const SCREEN_DATA_BINDINGS = bindingTable({
 
 const B = SCREEN_DATA_BINDINGS.at
 /** The values a thread of the data kernel sums: the nine coefficients, the pixels counted, the pixels
- *  without history. */
-const SUMS = 11
+ *  without history, the three components of the normals counted, the pixels that ask every direction. */
+const SUMS = 15
 /** The pixels of a probe's footprint, a thread each. */
 const FOOTPRINT = 64
 
@@ -54,7 +55,10 @@ const SP_PDF_LOBE_WGSL = wgslBlock(
  * plane (`exp2(scale · (distance / depth)²)` over `0.01`) adds the nine coefficients of its lobe
  * (`spPdfLobe`: in the probes' basis, so its sum is read by `spBasis`) to the probe's mean, kept as nine half floats
  * (`PDF_LOBE_WORDS`), which says how much of the light from every direction the pixels will want — the probability the rays are drawn by
- * (`genRays`, `importanceWgsl.ts`). A probe whose pixels mostly held no history last image
+ * (`genRays`, `importanceWgsl.ts`) —, and the ball round those pixels' normals (`spPdfBallWords`: their mean rounded to halves, the
+ * farthest of them from it rounded up; a radius of two where one asks every direction), by which the rays give a direction below
+ * the horizon of every one of them none (`spPdfWanted`): the nine coefficients' lobe spills under a pixel's horizon, which the ball
+ * cuts (#1598). A probe whose pixels mostly held no history last image
  * (`sp.tuning.y` of them under `sp.tuning.x` frames) is flagged: its neighbours' light is welcome in the
  * spatial filter with a looser angle (`spatialWgsl.ts`).
  */
@@ -86,8 +90,27 @@ fn spFootprint(lane:u32,probe:SpProbe,own:vec2f)->array<f32,${SUMS}>{
   for(var k=0u;k<9u;k++){mine[k]=lobe[k];}
   mine[9]=1.0;
   mine[10]=select(0.0,1.0,spFlag(SP_FLAG_DISOCCLUSION)&&spDisoccluded(pixel,s));
+  mine[11]=s.N.x;
+  mine[12]=s.N.y;
+  mine[13]=s.N.z;
+  mine[14]=select(0.0,1.0,s.hair||s.foliage);
  }
  return mine;
+}
+/** The centre of the ball of the normals of a probe's pixels, their mean \`m\`, rounded to the halves its record holds. */
+fn spPdfCentre(m:vec3f)->vec3f{
+ return vec3f(unpack2x16float(pack2x16float(m.xy)),unpack2x16float(pack2x16float(vec2f(m.z,0.0))).x);
+}
+/** The half float at or above \`x\`: a radius rounded down would let a normal out of its ball. */
+fn spHalfUp(x:f32)->f32{
+ let bits=pack2x16float(vec2f(x,0.0));
+ let near=unpack2x16float(bits).x;
+ return select(near,unpack2x16float(bits+1u).x,near<x);
+}
+/** The two words of the ball (\`PDF_BALL_WORD\`): its centre \`centre\` (\`spPdfCentre\`), and its radius, the distance \`farthest\` of
+ *  the normal farthest from it rounded up — two, which holds every direction, where a pixel asks every direction (\`spherical\`). */
+fn spPdfBallWords(centre:vec3f,farthest:f32,spherical:bool)->vec2u{
+ return vec2u(pack2x16float(centre.xy),pack2x16float(vec2f(centre.z,select(spHalfUp(farthest),2.0,spherical))));
 }
 @compute @workgroup_size(8,8)
 fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -100,14 +123,23 @@ fn screenData(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  }
  for(var k=0u;k<SP_SUMS;k++){partial[lane][k]=mine[k];}
  ${workgroupSumLoop(FOOTPRINT, 'for(var k=0u;k<SP_SUMS;k++){partial[lane][k]+=partial[lane+stride][k];}')}
+ // Every lane keeps the sums, and the ball's centre, before the farthest normal from it is sought in their place.
+ var totals=partial[0];
+ let count=max(totals[9],1.0);
+ let centre=spPdfCentre(vec3f(totals[11],totals[12],totals[13])/count);
+ workgroupBarrier();
+ partial[lane][0]=select(0.0,distance(vec3f(mine[11],mine[12],mine[13]),centre),mine[9]>0.0);
+ ${workgroupSumLoop(FOOTPRINT, 'partial[lane][0]=max(partial[lane][0],partial[lane+stride][0]);')}
  if(lane!=0u||probe.depth<=0.0){return;}
- let count=max(partial[0][9],1.0);
- for(var w=0u;w<${PDF_LOBE_WORDS}u;w++){
-  let low=partial[0][2u*w]/count;
-  let high=select(0.0,partial[0][2u*w+1u]/count,w<${PDF_LOBE_WORDS - 1}u);
+ for(var w=0u;w<${PDF_BALL_WORD}u;w++){
+  let low=totals[2u*w]/count;
+  let high=select(0.0,totals[2u*w+1u]/count,w<${PDF_BALL_WORD - 1}u);
   brdf[index*${PDF_LOBE_WORDS}u+w]=pack2x16float(vec2f(low,high));
  }
- disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&partial[0][10]>=count*sp.tuning.y);
+ let ball=spPdfBallWords(centre,partial[0][0],totals[14]>0.0);
+ brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD}u]=ball.x;
+ brdf[index*${PDF_LOBE_WORDS}u+${PDF_BALL_WORD + 1}u]=ball.y;
+ disocclusion[index]=select(0u,1u,spFlag(SP_FLAG_DISOCCLUSION)&&totals[10]>=count*sp.tuning.y);
 }`,
 )
 

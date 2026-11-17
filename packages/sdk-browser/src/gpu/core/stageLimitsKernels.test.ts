@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createReflectionPipelines,
+  hardwareOwnRayKernels,
   hardwareReflectionKernels,
   hitShadingKernels,
 } from '../../modules/reflections/kit.fixture.ts'
@@ -60,11 +61,29 @@ test("the reflections' and the depth pyramid's kernels fit WebGPU's defaults", a
   withinDefaults(layouts, 'the reflections and the depth pyramid')
 })
 
+/** The entries of the compute pipelines a fake device was asked for. */
+const entriesOf = (pipelines: GPUComputePipelineDescriptor[]) =>
+  pipelines.map(({ compute }) => compute.entryPoint)
+
+// Mutant: the own rays' kernels compiled with the scene stage (it is ready only once they are, and they compile where no own ray runs).
 test("the reflections' scene stage through the scene's triangles fits WebGPU's defaults: the trace of its rays (the cut's tables, the reflection group, the scene trace with its any-hit test) and its answer (the cache, the fog, the reflection group, the scene trace)", () => {
-  const { device, pipelineLayouts: layouts } = fakeDevice()
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
   hardwareReflectionKernels(device, WORD_LIGHT_FORMAT)
   assert.equal(layouts.length, 2)
+  assert.deepEqual(entriesOf(computePipelines), ['traceSceneHit', 'traceScene'], 'its two alone')
   withinDefaults(layouts, 'the reflection scene stage through the scene triangles')
+})
+
+// Mutant: the round's group left out of the own rays' trace (its layout then holds no binding of the round it reads).
+test("the own rays of the outlines fit WebGPU's defaults apart from the scene stage: the marking on the trace's groups, their trace and their answer on the trace's and the answer's with the round's group", () => {
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
+  hardwareOwnRayKernels(device, WORD_LIGHT_FORMAT)
+  assert.deepEqual(entriesOf(computePipelines), ['markOwnRays', 'traceOwnHit', 'traceOwnAnswer'])
+  assert.deepEqual(
+    layouts.map(({ bindGroupLayouts }) => [...bindGroupLayouts].length),
+    [3, 4, 4],
+  )
+  withinDefaults(layouts, 'the own rays of the outlines')
 })
 
 test("the reflections' hit shading fits WebGPU's defaults: the scene stage with its marking, the compaction, the sort and the two lit passes (eight storage buffers each at most)", () => {
@@ -79,6 +98,20 @@ test("the reflections' hit shading fits WebGPU's defaults: the scene stage with 
       (storageBufferCount(layout) ?? 0) <= 8,
       'a lit pass binds at most eight storage buffers',
     )
+})
+
+// Mutant: a second group of the round bound by a round's lit passes (`extra: [round, round]`) — a fifth group, past the four a device grants.
+test("the own rays' rounds under the hit shading fit WebGPU's defaults: past their marking, trace and answer, a round's list passes and its two lit passes on the hit shading's groups with the round's (four groups, eight storage buffers each at most)", () => {
+  const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
+  hardwareOwnRayKernels(device, WORD_LIGHT_FORMAT, undefined, true)
+  assert.deepEqual(entriesOf(computePipelines).slice(-2), ['litDirectOwn', 'litFinishOwn'])
+  assert.deepEqual(
+    layouts.map(({ bindGroupLayouts }) => [...bindGroupLayouts].length),
+    [3, 4, 4, 1, 1, 1, 1, 1, 1, 4, 4],
+  )
+  withinDefaults(layouts, 'the own rays under the hit shading')
+  for (const layout of layouts.slice(-2))
+    assert.ok((storageBufferCount(layout) ?? 0) <= 8, 'a round’s lit pass binds at most eight')
 })
 
 test("the cut's programs fit WebGPU's default limits, whatever the world", () => {
@@ -208,7 +241,6 @@ test("every kernel of the view probes fits WebGPU's default limits at the levels
         viewProbeSettings({
           viewProbes,
           viewProbeExtraAmbientOcclusion: true,
-          viewProbeTemporalFilterProbes: true,
           viewProbeGatherNumMips: 2,
           viewProbeHeightFogOnGI: true,
           viewProbeIntegrateDownsampleFactor,
@@ -241,7 +273,7 @@ test("every kernel of the view probes fits WebGPU's default limits at the levels
     }
 })
 
-test("the view probes' temporal pass binds four storage textures, the integration reduced or not (its light's short memory written, a reduced integration's offsets read as sampled), seven with the short-range illumination, the young history's filter two and its copy one", () => {
+test("the view probes' temporal pass binds three storage textures, the integration reduced or not (a reduced integration's offsets read as sampled), six with the short-range illumination, the young history's filter two and its copy one", () => {
   const storageTextures = (entries: readonly GPUBindGroupLayoutEntry[]) =>
     entries.filter((entry) => entry.storageTexture).length
   for (const bentNormal of [false, true])
@@ -249,7 +281,7 @@ test("the view probes' temporal pass binds four storage textures, the integratio
       [false, true].flatMap((gi) =>
         [1, 2].map((integrate) => storageTextures(temporalEntries(bentNormal, integrate, gi))),
       ),
-      [4, 4, 7, 7],
+      [3, 3, 6, 6],
       `the bent normal ${bentNormal}`,
     )
   assert.equal(

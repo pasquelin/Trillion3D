@@ -28,7 +28,7 @@ export function bundleSources(metafile: Metafile, dist: string): BundleSources {
 }
 
 /** Whether one of `prefixes` covers `source`. */
-const covers = (prefixes: readonly string[], source: string) =>
+export const covers = (prefixes: readonly string[], source: string) =>
   prefixes.some((prefix) => source.startsWith(prefix))
 
 /** The folder a source is listed under: its package's own `src/` and the folder below it. */
@@ -68,5 +68,5 @@ export function coreSources(
   const stale = groups.flatMap(({ name, held: kept }) =>
     kept.filter((source) => !held.has(source)).map((source) => `${name} (${source})`),
   )
-  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden, stale }
+  return { folders: [...folders].sort((a, b) => b[1] - a[1]), forbidden, stale, holds: held }
 }

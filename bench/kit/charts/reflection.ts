@@ -90,7 +90,6 @@ export function reflectionChart({ roughness, blur, ...words }: Floor): Chart<Gho
   return {
     ...words,
     proof: `tests/gpu/ghost/${words.id}.gpu.ts`,
-    owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
     controls: GHOST_CONTROLS,
     dress(world, engine) {
       const { geometry, material, object } = engine

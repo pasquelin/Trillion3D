@@ -140,6 +140,8 @@ function probeApi(
     bytes: tableBytes(rig.extent),
     /** After the image's submit: its pool statistics. */
     submitted: () => pool.submitted(),
+    /** The pool statistics in flight, landed (`BouncePool.settled`): what a flush waits for. */
+    settled: () => pool.settled(),
     /** Destroys the pool, the cache and the cell table at once. */
     dispose: () => (pool.dispose(), cache.dispose(), rig.release()),
   }

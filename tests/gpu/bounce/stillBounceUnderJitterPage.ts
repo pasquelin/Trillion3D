@@ -1,24 +1,25 @@
 // The page of `still-bounce-under-jitter.gpu.ts`: the reference proof's emitter world with its bounce on (`lampWorld`, a small bright
-// lamp before a dim wall), its view probes at their own settings, their probes filtered in time too (`viewProbeTemporalFilterProbes`),
-// so that every history they read is read: the pixels' (`spReproject`), the probes' light the directions are drawn by
+// lamp before a dim wall), its view probes at their own settings: every history they read is
+// read: the pixels' (`spReproject`), the probes' light the directions are drawn by
 // (`spHistoryLighting`) and the probes' own (`spHistoryRadiance`). Its rays meet the lamp a few at a time: the probes' output (the
 // history the lighting reads, before any antialiasing) holds a grain, which the history smooths over the images and a still view keeps
 // in place. That output is read on the far wall (`wallRegions`) over `BATCHES` batches of drawn frames held steady, then as many drawn
 // with the temporal antialiasing's own sub-pixel jitter: each frame's grain, the mean step of light between a pixel and its right and
 // lower neighbours over their mean light, and each batch's mean.
-import { openWorld, flat, held } from '../frame/referenceWorld.ts'
+import { openWorld, held } from '../frame/referenceWorld.ts'
+import { heldReading } from '../frame/heldReading.ts'
 import { H, W } from '../frame/referenceReads.ts'
 import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
-import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { VIEW_PROBE_CONSTANTS } from '../../../packages/sdk-core/src/bounce/viewProbeLevels.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
+import { computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The frames of a batch: two of the longest history a pixel holds (`maxFramesAccumulated`), so that two batches share little of
  *  it, in whole turns of the probes' tile jitter (`tileJitters`); and the batches each run reads. */
 const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = VIEW_PROBE_CONSTANTS
-const BATCH = Math.ceil((2 * LONGEST) / TURN) * TURN
+const BATCH = alignUp(2 * LONGEST, TURN)
 const BATCHES = 12
 /** The verdicts of a frame drawn and shown. */
 const DRAWN = new Set(['drawn', 'noiseFinal'])
@@ -58,14 +59,8 @@ function grainOf(words: number[], pairs: readonly [number, number][]) {
 }
 
 export async function run() {
-  const lit = await openWorld(undefined, lampWorld(true), { viewProbeTemporalFilterProbes: true })
-  flat(lit.world)
-  const steadyHeld = await held(lit.world)
-  const { gpuDevice, engine } = sessionOf(lit.world)
-  const device = gpuDevice as GPUDevice
-  const kernel = device.createComputePipeline(
-    autoKernel(device.createShaderModule({ code: KERNEL })),
-  )
+  const lit = await openWorld(undefined, lampWorld(true))
+  const { steadyHeld, device, engine, pipeline: kernel } = await heldReading(lit, KERNEL)
   const pairs = pairsOf(wallRegions().far)
   /** `batches` batches of drawn frames, each frame's grain read where `read`: the batches' means and theirs, the frames read and the
    *  jitters they were drawn with. */

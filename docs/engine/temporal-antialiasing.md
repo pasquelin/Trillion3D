@@ -8,7 +8,9 @@ its pose — its eye past 100 m (across its axis for an orthographic one) or an 
 since the last frame entry (`camera/cameraJump.ts`) —, which drops every history of the view at once.
 
 A still view is drawn until every history pixel holds its most samples, 16 at the display's
-resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), then held (`taaConverging`,
+resolution and 4 at twice it (`taaConverged`, `historySampleLaws`), and its history has forgotten
+the view before as a history of one does (`taaForgettingImages`: a still image weighs one whole
+history, [A still pixel's longer reach](#a-still-pixels-longer-reach)), then held (`taaConverging`,
 `frame/loop/hold.ts`); a session opened with `drawConverged` keeps drawing. An image whose offsets
 sway with a moving clock is not still (`imageStill`): its history converges on nothing while that
 clock runs, and each of its images is drawn for the clock (`graphsAnimated`), not for the history
@@ -54,6 +56,14 @@ temporal sequences. A history moves a step of its format toward the image only w
 one less the image's share of that step; a pixel meeting the same eight draws every eight images
 stopped short of a still image — at the image's whole weight, 1/16, six pixels in ten a step or more
 — and stayed there (`historyDraws.test.ts`).
+
+A history pixel that slides under `OWN_TEXEL_SLIDE` (2⁻²¹ of a pixel an image; a still vector
+decodes to some 1e-10 of one) and is not resurrected reads its own texel of the last frame, one load
+of colour and one of validity (`historyAt`), where the five-tap Catmull-Rom took ten filtered taps:
+at a texel's centre its other taps weigh none and its centre tap is the texel, the same read bit for
+bit where that centre is exact (`historyAt.test.ts`). The Catmull-Rom took it at the centre the
+screen's coordinate came back to, some ulps off on a side that is no power of two, and leaked up to
+some 2.5e-4 of a neighbour a read, by derivation at 4112 pixels; that leak is gone.
 
 The frames follow a sequence (`frameSequenceOf`):
 
@@ -109,6 +119,39 @@ cubic gives. Three things follow:
 - reading the validity with one tap, which would pay for nine colour taps, buys no sharpness and
   is not done.
 
+## A moving silhouette's box
+
+(`kernelText`, `otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`, #1598.) The history update
+clamps a pixel's history to the box of the five samples of its kernel. On an image where surfaces
+may move apart, a sample that shows another surface than the one the pixel follows — a far texel
+that took a nearer surface's motion, the pixel following the nearer — is boxed toward the kernel's
+centre sample. Boxed as the centre whole, it held a moving silhouette's pixels to this image's
+samples alone: the edge was the jitter's, a staircase of render pixels that changed every image,
+where at rest it is the history's. A light background's history passing on a dark mover's border —
+the rim that rule was made for — is no truth either. Between the two lies the pixel's own coverage:
+the centre sample shows the pixel's surface and the other sample the other, so a straight edge runs
+between them, and the box lets the history keep of the other surface the most of the pixel, a square
+a history pixel wide, such an edge can give it. With `a` and `b` how far the pixel's centre lies past
+the centre sample toward the near sample on each axis, in history pixels, the share is:
+
+| What the other samples show                                                                                      | Share of the pixel                                                   |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| a near sample alone                                                                                              | `1/2 + a`                                                            |
+| both near samples                                                                                                | `1 − 2(1/2 − a)(1/2 − b)`                                            |
+| a near sample, the corner and the other near one the pixel's, the pixel wholly past the centre sample on an axis | no more than past the diagonal through the centre and corner samples |
+| a far sample                                                                                                     | `1/2 − a`                                                            |
+| the corner alone                                                                                                 | `(a + b + 1 − ratio)²/2`                                             |
+
+A history holding the edge's coverage, brought along the exact motion, is never clipped, so a moving
+edge accumulates as a still one does; one holding more of the other surface than any such edge allows
+is clipped at once, none of it kept where no such edge reaches the pixel — half a history pixel or
+more behind the mover's outermost sample. The bound is exact at a history twice the render's side
+but beside a corner and a far sample of the pixel's surface, where the diagonal bounds the line
+through those two. The shares hold a straight edge: a corner of the mover, or a mover thinner than a
+texel, can cover more of a pixel than they allow. Where nothing moves apart every label is none, the
+box the five's, bit for bit (`movingEdge.test.ts`, `movingSilhouette.test.ts`). Cost: one compare of
+the four labels a pixel; where one shows another surface, about eighty operations, no read.
+
 ## A still pixel's longer reach
 
 At half the display's side the jitter's 37 phases reach a display pixel with about a quarter of a
@@ -118,13 +161,38 @@ a wire's against the sky, a mullion's against the glass. That is one shimmer of 
 still view, the history update's, not the lighting's; the other, the shading rejection's cut of
 detail under a render texel, is under "A still quad's history".
 
-On an image where something moves (`TaaView.layers.z`; a still image's view is held once its history
-is whole, `taaConverged`), a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
+On an image where something moves under a camera that stood — the velocity stage's verdict
+`Velocity.still` false: a placement, a deformation, an offset on a moving clock, the scene or its
+resources, the verdict the still images are counted by (`TaaFrameState.accumulated`) and the hold
+reads (`taaConverged`) —, a pixel whose history is whole, that slides under `STILL_SLIDE` (a 1024th
 of a pixel an image) and is no pixel animation weighs up to `STILL_HISTORIES`, four, whole histories
 (`stillReach`, `view.layers.w`): its colour keeps accumulating toward the cycle's mean, moved four
 times less an image. The reach grows as the camera stands (`TaaFrameState.stood`, `stillReachOf`):
 none until a history has filled (`taaHistoryImages`), four once one has forgotten the view before
-(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before. What
+(`taaForgettingImages`), so the softer samples the camera's motion left fade as fast as before.
+
+A still image weighs one whole history (`layersOf`, `frame.ts`): a still view forgets the view
+before as a history of one does, in `imagesToForget` samples (370 images at half the display's side,
+99 at its side), whatever reach the images before it had, and is held then. A sample at a reach of
+`R` forgets `ln(1 + 1/(16R)) / ln(1 + 1/16)` of what one of a history of one forgets: a still view
+at the full reach would take four times as long to forget, drawn for some 25 s at half the display's
+side, which the rest law refuses. So a view drawn for ever because something moves has its still
+pixels' shimmer cut; a wholly still view shimmers as a history of one while it converges, then holds
+an image that moves no more.
+
+Where the motion stops the reach falls to one on the next image, and nothing steps: the blend is the
+same, the image's share alone grows from about 1/65 to 1/17. On a wire whose contrast is `C`, met
+by four of the ten samples a cycle at half the display's side, its pixel's swing over a cycle grows
+fourfold (by derivation), to `0.03 C` where its samples alternate with the wall's and `0.13 C` where
+they come in a row, within some sixteen samples, two cycles;
+the view is then held at a cycle's end, whose level differs from the one at the full reach by the
+two histories' weights over the cycle: `0.02 C` where the wire's samples are spread, `0.05 C` where
+they gather at its end. A still line under a render texel keeps its lift through the change: its
+witness is the reprojection's (`stillWitness`), not the reach's (`witnessedLine.test.ts` runs that
+still view at a history of one). Where something moves again, the reach is the one the camera's
+standing grew: the first image moves the wire by `C/65` at most, and its level drifts by those few
+hundredths toward the full reach's over some sixty samples. Showing nothing at the stop would ask a
+reach past one while the still view converges, which the rest law refuses with one history. What
 stays:
 
 - a moving pixel, a pixel animation, a history still filling and a still image: updated as before,
@@ -137,8 +205,8 @@ stays:
   contrast).
 
 It costs a few operations a pixel. A change the analysis does not reject — under its clamp error,
-within a textured surface's box — is followed up to four times slower at a still pixel of such an
-image.
+within a textured surface's box — is followed up to four times slower at a still pixel of an image
+where something moves.
 
 ## The passes
 
@@ -286,6 +354,65 @@ In order:
    reprojection of the resurrected pixels: each render texel of a resurrected quad, at its own
    depth.
 
+The rejection measures the history held onto the image and the image onto it, each within the 3 × 3
+box of the other held within its own, so detail one holds and the other does not is not taken for a
+change. The clamp's lift — how far the history update keeps the history past its box — is measured
+alike, but on the history as it stands (`measureRejection`, #1598). Held first, a dark band two texels
+wide or less over a floor the image shows lit is the image's value in the held history: measured on
+it, the lift would be whole and the update would keep the band past its box until it faded, a contact
+shadow printed where a block stood. As it stands, the history keeps its lift where the image spans
+it: its value in the image's filtered 3 × 3 box (an edge or a line shifted by a texel), within the
+flicker error's spread, or where the thin geometry relaxes the box toward it. The flicker measure
+holds its own luma pair the same way, so it counts no swing two texels wide or less: a still line
+under a render texel is, on each image whose jitter misses it in every texel around, darker in the
+history than every input texel there, as a band that left is — the two are one in an image. They
+differ in time: a band leaves on an image where something moved; the line comes back within the
+jitter's cycle. So where the view has been still as many images in a row as its history takes to
+forget the view before (`viewSettled`, `TaaView.draws.z`), whose history can hold nothing that left,
+every value of it an image showed at some phase, a still quad's lift is measured on its history held
+onto the image (`settled`); measured as it stands there, the lift was lost on those images, the
+update held the line to the wall and dropped its validity, and the next image that met the line drew
+it again: the line blinked at rest (`staleLift.test.ts`, `settledLift.test.ts`). It costs, a texel,
+the second offset's blur — the same exchange in 16 bits, one more in 32 —, its box test and a
+select.
+
+A view settled so is the hold's last images alone: a view still that long is held. What keeps a still
+line while anything moves elsewhere is the depth: a band of shading over a floor leaves no trace in
+it, a line of geometry under two texels wide is a ridge — nearer than both its neighbours across an
+axis by three pixel depth errors, the parallax test's six pixel radii (`thinRidge`, the nearest
+velocity's `RIDGE_MARK`) — at each phase that meets it. The reprojection keeps in its word's top byte
+the texel's still witness (`stillWitness`): the jitter's phases at a sighting, one less each image
+after, read back from the texel's own last word, none where the texel's history restarts or the
+vector it follows slides it; the rejection pools it by a quad's most (`quadWord`) and measures the
+lift of a still quad it witnesses on the history held onto the image, as at a settled view
+(`stillWitnessed`). A settled texel, witnessed or of a settled view, also holds the input in its
+history's box over the 5 × 5 texels around, not the 3 × 3 (`holdText`): the history update carries a
+render texel's sample into the history pixels up to a texel and a half from it, so a line under a
+render texel darkens the history where both its neighbours sample at some phases, and on an image
+whose jitter misses it the history's 3 × 3 was darker than the input everywhere — a band that left,
+by the 3 × 3 —, its rejection and lift lost though witnessed: a line half a texel wide lost its
+validity within the first cycle, a quarter of a texel wide in the third. The 5 × 5 reaches the wall's
+history past the line's reach; a change of the light leaves the wall's history too and is held as
+before. A still line seen at some phase of each cycle keeps its lift on every image; a band that
+leaves a still floor is cut the image it leaves, as before. It costs a 4-byte load a render texel
+(the texel's last word), a few operations in the three passes, nothing stored more, and in a tile of
+the rejection that holds a settled texel one exchange of the history's boxes. Left: a line
+of texture under a render texel while something moves elsewhere (no depth tells it from a band), a
+band of shading over a still line's own texels, and a still line that leaves on an image whose
+jitter misses it, unseen by the parallax test, kept where it stood for the images its witness had
+left (`stillWitness.test.ts`, `witnessedLine.test.ts`).
+
+The validity's drop is the clamp's measure too, the 3 × 3 least of the lift's medians; but where the
+update holds a history whole to its box — its lift none —, a texel around it that restarts gives it
+none of its measure (`outputsText`). That texel's history is a surface no texel takes, and a history
+held whole to its box carries none of it. Taken, it dropped the far texel of a trailing edge, beside
+the texels the mover uncovered and its lift none at the moving edge, to an eighth of a history at
+most: the edge its history brought along the mover's motion gave way to the image's samples, a
+render pixel's stairs. Where the update keeps some of the history past its box, and in the lift
+wherever, the restart's measure is taken as before: what the box lets past is held no longer for it
+(`restartDrop.test.ts`). It costs, a texel, one value more in the edges' 3 × 3 exchange, its eight
+minima, and three selects; no read.
+
 It binds four storage textures and fifteen sampled ones, of the sixteen WebGPU guarantees a stage.
 The spatial anti-aliaser browses a render texel whose history is
 rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
@@ -372,7 +499,7 @@ rejects may take its history from a kept frame. Resurrected when:
   texel's 3×3, for more than four of the nine texels around it;
 - the texel does not fall off that frame's screen;
 - its rejection is better by more than 0.1, the frame's history measured as it stands against the
-  image's own 3 × 3.  The frame's 3 × 3 is of another time, and a frame whose
+  image's own 3 × 3. The frame's 3 × 3 is of another time, and a frame whose
   neighbours span the image's value — a kerb's lines, the edge of a shadow since gone — measured as
   the image there whatever its texel held, so that disoccluded under the car that cast it, a kerb took
   back the shadow of an older image, image after image.
@@ -538,19 +665,19 @@ holds, as one that moves (`scaleOfImage`, `frame/backend/state/renderScale.ts`).
 would draw the screen-space lighting at another density, and the image would jump as the camera
 stops.
 
-| Field                                        | Meaning                                                                                                 | Default                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0` |
-| `dynamicResolutionThrottlingMaxPercent`      | Greatest render scale, percent of display, 0 to 100; 0, none                                            | `0`                       |
-| `dynamicResolutionHeadroomPercent`           | Budget share left free, 0 to 99                                                                         | `10`                      |
-| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99                                                      | `0`                       |
-| `dynamicResolutionHistorySize`               | GPU times kept, whole 1 to 4096                                                                         | `16`                      |
-| `dynamicResolutionFrameWeightExponent`       | Weight per frame back, 0 or more                                                                        | `0.9`                     |
-| `dynamicResolutionChangePeriod`              | Fewest GPU times between changes, whole, at least 0                                                     | `8`                       |
-| `dynamicResolutionIncreaseAmortization`      | How far a rise goes at once, 0 to 1                                                                     | `0.9`                     |
-| `dynamicResolutionChangePercentThreshold`    | Change under which the scale does not move, percent 0 to 100                                            | `2`                       |
-| `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`                       |
-| `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false`                   |
+| Field                                        | Meaning                                                                                                 | Default |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| `dynamicResolutionFrameTimeBudgetMs`         | GPU time budget, ms; 0 is the page's frame cap interval, or the aim's where slower                      | `0`     |
+| `dynamicResolutionThrottlingMaxPercent`      | Greatest render scale, percent of display, 0 to 100; 0, none                                            | `0`     |
+| `dynamicResolutionHeadroomPercent`           | Budget share left free, 0 to 99                                                                         | `10`    |
+| `dynamicResolutionOverBudgetHeadroomPercent` | Budget share a frame must take to be over, 0 to 99                                                      | `0`     |
+| `dynamicResolutionHistorySize`               | GPU times kept, whole 1 to 4096                                                                         | `16`    |
+| `dynamicResolutionFrameWeightExponent`       | Weight per frame back, 0 or more                                                                        | `0.9`   |
+| `dynamicResolutionChangePeriod`              | Fewest GPU times between changes, whole, at least 0                                                     | `8`     |
+| `dynamicResolutionIncreaseAmortization`      | How far a rise goes at once, 0 to 1                                                                     | `0.9`   |
+| `dynamicResolutionChangePercentThreshold`    | Change under which the scale does not move, percent 0 to 100                                            | `2`     |
+| `dynamicResolutionMaxOverBudgetFrames`       | Frames in a row over budget past which older ones do not count; whole, at least 0, read no lower than 2 | `2`     |
+| `dynamicResolutionUseCpuTimeLogic`           | A frame whose CPU time passes the budget (or budget less headroom) is not over budget by GPU time       | `false` |
 
 The eleven settings are each also a `createWorld` option, set by `world.dynamicResolution`,
 `explorer.setDynamicResolution(field, value)` and tool `trillion3d_set_dynamic_resolution`, applied
@@ -558,7 +685,7 @@ from the next GPU time; `null` restores a default. Examples:
 [Render scale](../sdk/canvas-camera-and-teardown/render-scale-and-frame-rate.md#render-scale-dynamic-resolution-and-frame-rate).
 
 A number out of range, or not a number, is refused with the field named; no quality level writes
-them. With a numeric render scale none does anything. 
+them. With a numeric render scale none does anything.
 
 ## What the layers give the history to follow
 

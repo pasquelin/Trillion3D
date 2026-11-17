@@ -3,15 +3,16 @@
  * beside the same body left alone — or, for a row that does something to the body, the same body
  * given it and asked otherwise —, one number of the showing that the behaviour moves and nothing
  * else does; the row shown as it says is checked as the catalogue's runner checks it too (its
- * events, its end). The measures, a proof (`proof`) and the test each proof of a table runs
- * (`prove`); the tables are each family's (`ragdollBehaviourProofs*.fixture.ts`), and
+ * events, its end). The measures — those of how a body comes down in
+ * `ragdollBehaviourProofLanding.fixture.ts` —, a proof (`proof`) and the test each proof of a table
+ * runs (`prove`); the tables are each family's (`ragdollBehaviourProofs*.fixture.ts`), and
  * `ragdollBehaviourProofs.test.ts` checks that every row they owe is in one of them.
  * Lengths in metres, measured on the test humanoid, its front -z and its right +x.
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
-import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   ragdollBehaviour,
@@ -19,7 +20,7 @@ import {
   type RagdollState,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { angleOf, dot, lineOf, STEP, UP, WAYS } from './ragdollBehaviour.fixture.ts'
+import { angleOf, dot, lineOf, STEP, WAYS } from './ragdollBehaviour.fixture.ts'
 import { otherSeen } from './ragdollBehaviourBodies.fixture.ts'
 import { n, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import {
@@ -39,10 +40,10 @@ const along = (v: Vector3, way: Way) => dot(v, new Vector3(...WAYS[way]))
 
 /** What a measure reads of a showing: all but the events it told, which `prove` checks itself — and
  *  which another body's showing (`otherSeen`) never heard. */
-type Shown = Omit<Seen, 'told'>
+export type Shown = Omit<Seen, 'told'>
 /** One number of a showing, greater the more the behaviour shows; `lines` when it reads each part's
  *  capsule line frame by frame (`Seen.lines`), which a showing records only when asked. */
-interface Measure {
+export interface Measure {
   readonly what: string
   readonly of: (seen: Shown) => number
   readonly lines?: true
@@ -176,45 +177,6 @@ export const apart = (role: RagdollRole): Measure => ({
     return Math.abs(right - left)
   },
 })
-/** How near the ground — its top at 0 — a part's capsule centre comes as the body lands on it, m:
- *  some capsule's radius. */
-const LANDS = 0.15
-/** The frame the body first comes down on the ground: a part's centre within `LANDS` of it; its
- *  last, if never. */
-function landing(s: Shown) {
-  const at = s.frames.findIndex((f) => minOf(f.map((centre) => centre.y)) < LANDS)
-  return at < 0 ? s.frames.length - 1 : at
-}
-/** How far its trunk — from its pelvis to its chest, rank `chest` — tilts from upright in frame `f`,
- *  rad. */
-const tiltIn = (f: readonly Vector3[], chest: number) => angleOf(f[chest].clone().sub(f[0]), UP)
-/** How far its trunk tilts from upright as it comes down, rad. */
-export const tiltsLanding: Measure = {
-  what: 'its trunk tilts as it lands',
-  of: (s) => tiltIn(s.frames[landing(s)], rankOf(s.ragdoll, 'chest')),
-}
-/** The most its trunk tilts from upright over the showing, rad: a body that keeps upright, little. */
-export const tilts: Measure = {
-  what: 'its trunk tilts at most',
-  of(s) {
-    const chest = rankOf(s.ragdoll, 'chest')
-    return maxOf(s.frames.map((f) => tiltIn(f, chest)))
-  },
-}
-/** The fastest its head moves within `LANDS` of the ground — as it strikes it —, m/s; 0 if it never
- *  comes there. */
-export const headStrikes: Measure = {
-  what: 'its head strikes the ground',
-  of(s) {
-    const k = rankOf(s.ragdoll, 'head')
-    let most = 0
-    for (let f = 1; f < s.frames.length; f++) {
-      const [now, before] = [s.frames[f][k], s.frames[f - 1][k]]
-      if (now.y < LANDS) most = Math.max(most, now.distanceTo(before) / STEP)
-    }
-    return most
-  },
-}
 /** How far across the ground its part of `role` ends from where it began, m: where it went, not
  *  how much it moved on the way. */
 export const goes = (role: RagdollRole): Measure => ({

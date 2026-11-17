@@ -11,12 +11,13 @@ import {
   withoutBindings,
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { chainCompiled } from '../../deferred/fullscreen.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
-import { sphereBuffers } from '../../distanceField/ao/sphere.ts'
+import { boundingSphere } from '../../distanceField/ao/sphere.ts'
 import { encodeTileScatter, tileScatterPipeline } from '../../distanceField/tileScatter.ts'
 import type { MeshFieldScene } from '../../distanceField/meshFieldScene.ts'
 import { MESH_FIELD_BOUNDS, sceneObjectEntries } from '../../distanceField/sceneBindings.ts'
@@ -90,7 +91,7 @@ type Program = keyof typeof LAYOUTS
 /**
  * THE TRACE'S PIPELINES, once a device, each prepared off the thread (`PreparedPipeline`): a layout for every program, the
  * culling, the start offsets and the compaction as compute stages, the scatter's draw of the bounding sphere's faces
- * into a stand-in target no colour is written to, back faces kept, and the sphere's buffers.
+ * into a stand-in target no colour is written to, back faces kept, and the sphere's buffers, the device's tenure's (`boundingSphere`).
  */
 const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = layoutsOf(device, LABEL, LAYOUTS)
@@ -103,7 +104,6 @@ const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
     code: MESH_GRID_SCATTER_WGSL,
     label: label('scatter'),
   })
-  const sphere = sphereBuffers(device, LABEL)
   return {
     layouts,
     cull: stage(
@@ -133,7 +133,7 @@ const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
       format: MESH_GRID_STAND_IN_FORMAT,
       sphere: true,
     }),
-    sphere,
+    sphere: boundingSphere(device),
   }
 })
 type MeshGridPrograms = ReturnType<typeof meshGridPrograms>
@@ -149,6 +149,13 @@ export function meshGridProgramsReady(
   const compact = programs.compact.ask().ready
   const scatter = programs.scatter.ask().ready
   return cull && offsets && compact && scatter
+}
+
+/** Starts the pipelines the trace draws with off the frame, none asked — no frame waits on them —, for the image that first culls the grid
+ *  (`meshGridProgramsReady`) to find them compiled: the trace made ahead (`startReflectionMeshes`). */
+export function startMeshGridPrograms(device: GPUDevice) {
+  const { cull, startOffsets, compact, scatter } = meshGridPrograms(device)
+  chainCompiled(cull, startOffsets, compact, scatter)
 }
 
 /** What decides the size of a view's resources: the cells and entries of the largest grid its buffers are made at, and the

@@ -65,7 +65,7 @@ test('a screen hit stands against the noise of its pixel at the frame index modu
   // light of the texel that showed them; the far trace's do not.
   for (const line of [
     'if(tested){',
-    'let shown=reflectionPastShown(past,noise,reflectionView.historyThickness);',
+    'let shown=reflectionPastShown(past,noise,reflectionView.historyThickness,plane.yz);',
     'if(!shown.shown){return seen;}',
     'seen.color=reflectionClampRay(reflectionLitAt(texel));',
   ])
@@ -160,12 +160,12 @@ function stages(options: {
         return { answer: answer(traced ?? { hit: false }), open: !!traced?.open }
       },
       reflectionDistant: () => answer(far ?? { hit: false }),
-      reflectionEnvironment: (_: Vec3, rough: number) =>
-        rough === 0 ? [0.5, 0.5, 0.5] : [0.25, 0.25, 0.25],
+      // What a camera ray along the lobe shows (`reflectionMiss`, `miss.test.ts`): the sharp sky, or through the lobe's roughness (none said).
+      reflectionMiss: (_: Vec3, rough: number) =>
+        rough === 0 ? [0.5, 0.5, 0.5] : [0.125, 0.125, 0.125],
       reflectionSkylightLeak: () => [0, 0, 0],
       reflectionFogged: (rgb: Vec3) => rgb,
       reflectionClampRay: (rgb: Vec3) => rgb,
-      reflectionField: () => [0.125, 0.125, 0.125],
       reflectionFate: 0,
     },
   )
@@ -260,7 +260,7 @@ test('the scene stage tells the scene trace whether the ray is cast from a first
   }
 })
 
-test('the scene stage ends a ray in the scene’s hit, else the screen’s far hit where the ray left the scene, else the sky; a ray no imprint lit is the environment’s', () => {
+test('the scene stage ends a ray in the scene’s hit, else the screen’s far hit where the ray left the scene, else the sky; a ray no imprint lit is what a camera ray along its lobe shows', () => {
   const P = origin
   const N: Vec3 = [0, 1, 0]
   const end = (options: Parameters<typeof stages>[0]) =>

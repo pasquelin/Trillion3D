@@ -210,8 +210,8 @@ ${tileKernel(
 }
 
 /**
- * THE FIRST PASS (`cacheLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `rays/hit/pathWgsl.ts`), from its probe's centre, with no face culled and the translucent primitives passed
- * as the trace cast it; the hit's material, the lights and their shadow rays make its light, a hit on the back of a surface that is not two-sided ending the path with none. The cache's rays have one bounce and no refraction, no cube captures, and a shadow ray
+ * THE FIRST PASS (`cacheLitDirect`, a thread a hit of the sorted list): the ray of the hit's texel is cast again from just short of the hit (`litPath`, `rays/hit/pathWgsl.ts`), from its probe's centre, with no face culled and the translucent primitives and the
+ * placements that moved since the last drawn frame passed as the trace cast it (`probeRayTracedWgsl.ts`); the hit's material, the lights and their shadow rays make its light, a hit on the back of a surface that is not two-sided ending the path with none. The cache's rays have one bounce and no refraction, no cube captures, and a shadow ray
  * toward the sun runs as far as the probes' reach.
  */
 export const cacheLitDirectProgram = (programs: SceneMaskPrograms = NO_SCENE_MASKS) =>
@@ -227,7 +227,7 @@ fn cacheLitDirect(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
  ${LIT_ENTRY}
  let ray=cacheLitRayAt(place);
  let rng=ptRandCreateDiffused(ray.coord,bounce.frame.x,directLights.count,directLights.count+1u);
- litPath(at*LIT_FIRST_VECS,LitStart(ray.direction,LitRay(queuedPosition(ray.queued),found+0.01,ST_SKIP_TRANSLUCENT)),found,rng);
+ litPath(at*LIT_FIRST_VECS,LitStart(ray.direction,LitRay(queuedPosition(ray.queued),found+0.01,ST_SKIP_TRANSLUCENT|ST_SKIP_MOVING)),found,rng);
 }`,
     ),
     [

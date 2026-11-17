@@ -165,7 +165,10 @@ test('a stack deeper than the layers is held at the last and counted, a line lyi
     line = layers.at(-1)!
   const top = DEEPEST_PLACED_LAYER
   assert.deepEqual(faces.slice(0, top + 1), [...Array(top + 1).keys()])
-  assert.ok(faces.slice(top + 1).every((layer) => layer === top), 'the others share the last')
+  assert.ok(
+    faces.slice(top + 1).every((layer) => layer === top),
+    'the others share the last',
+  )
   assert.deepEqual([w.last().deepest, w.last().clamped], [top, faces.length - top - 1])
   // The layer the decode draws a cluster on: its own and its placement's, capped at the deepest.
   const drawn = (layer: number, own: number) => Math.min(own + layer, MAX_DEPTH_LAYER)

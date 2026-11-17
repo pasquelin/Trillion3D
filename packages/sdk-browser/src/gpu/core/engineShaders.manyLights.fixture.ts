@@ -33,8 +33,12 @@ import {
   tileBitmaskWgsl,
   tileListsWgsl,
   VISUALIZE_WGSL,
+  volumeCompactArgsText,
+  volumeCompactResetText,
+  volumeCompactText,
   volumeHashText,
   volumeSampleText,
+  volumeTraceText,
   pagedShadowTraceSamplesWgsl,
 } from '../../modules/sampledLights/kit.fixture.ts'
 import { SUNS_LAYOUT } from '../../lighting/shadows/pagedShadow/layout.fixture.ts'
@@ -85,6 +89,12 @@ export const SAMPLED_LIGHTS_SHADERS: Record<string, string> = {
   SAMPLED_VOLUME_SAMPLE: volumeSampleText(false),
   SAMPLED_VOLUME_SAMPLE_PYRAMID: volumeSampleText(true),
   SAMPLED_VOLUME_HASH: volumeHashText(),
+  // The volume's traced shadows, with and without a filterable mip of the field, and their compaction.
+  SAMPLED_VOLUME_TRACE: volumeTraceText(false),
+  SAMPLED_VOLUME_TRACE_FILTERED_MIP: volumeTraceText(true),
+  SAMPLED_VOLUME_COMPACT_RESET: volumeCompactResetText(),
+  SAMPLED_VOLUME_COMPACT: volumeCompactText(),
+  SAMPLED_VOLUME_COMPACT_ARGS: volumeCompactArgsText(),
   SAMPLED_HAIR_SURFACE_TRACE: hairSurfaceTraceWgsl(),
   SAMPLED_HAIR_DRAWS: hairSampleWgsl(),
   SAMPLED_HAIR_MASKS: hairMaskWgsl(false),

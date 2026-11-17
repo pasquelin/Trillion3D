@@ -24,6 +24,12 @@ export { MIP_CODE } from './clouds/mipsWgsl.ts'
 export { PROFILE_CODE } from './clouds/profileWgsl.ts'
 export { reconstructProgram } from './clouds/reconstructWgsl.ts'
 export { CLOUD_SHADOW_DEBUG_WGSL } from './clouds/shadowDebugWgsl.ts'
+export {
+  CLOUD_SHADOW_FILTER_PROGRAM,
+  CLOUD_SHADOW_TEMPORAL_PROGRAM,
+  CLOUD_SHADOW_TRACE_PROGRAM,
+} from './clouds/shadowWgsl.ts'
+export { SKY_OCCLUSION_FILTER_PROGRAM } from './clouds/skyOcclusionWgsl.ts'
 export { captureCloudKey } from './clouds/traceExtraLayout.ts'
 export { cloudHazeProgram } from './clouds/traceHazeProgram.ts'
 export { cloudTraceProgram } from './clouds/traceWgsl.ts'

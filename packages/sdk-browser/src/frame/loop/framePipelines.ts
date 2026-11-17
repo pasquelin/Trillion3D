@@ -40,6 +40,7 @@ import {
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
+import { startDistanceFieldPrograms } from '../../lighting/distanceField/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
 
@@ -312,7 +313,8 @@ function askEach(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) 
  * of their object shadows, the sorted translucency's combination where the project sorts it, the
  * temporal pass's steps over smaller translucency, the kernels of the tree the cut follows, the
  * root boxes kernel and the composition's kernels whatever the scene
- * holds, the one-pass shadow projection's variant the per-light path falls back to —, started after every program a frame binds was asked: by each frame entry, and by prepare
+ * holds, the one-pass shadow projection's variant the per-light path falls back to, the distance
+ * fields' passes and their run-time kernel where the session's scene will be one of fields —, started after every program a frame binds was asked: by each frame entry, and by prepare
  * once those the first image binds landed (`finishPreparation`), so they never delay it; the image
  * that first needs one finds it made.
  */
@@ -333,4 +335,7 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   sortedTranslucencyCode()?.startOitStages(rt, device)
   startTaaReach(rt, device)
   shadowsCode()?.startOnePassVariants(rt)
+  // The distance fields' (`startDistanceFieldPrograms`): the image that makes the scene of fields — the first, or the one a mesh made
+  // by code first joins — finds them made; the object grid's where the surface atlas that reads it holds imprints.
+  startDistanceFieldPrograms(rt, device, sceneHoldsImprints)
 }

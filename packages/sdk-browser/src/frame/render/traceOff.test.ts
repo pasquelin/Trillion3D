@@ -7,6 +7,7 @@ import { submitColorCopy } from './encoder.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 
 /** The runtime slice the trace sites read, counting the records they emit. */
 function runtime(traceEnabled: boolean) {
@@ -23,7 +24,7 @@ function runtime(traceEnabled: boolean) {
     setup: {
       tracking: { traceSet: () => ({}), traceRecs: () => ({}) },
       bootstrap: [],
-      bootstrapKey: new Uint8Array(64),
+      bootstrapKey: createCoverKeys(64),
       slots: 4,
     },
     layout: { clusters: { surfaces: createResidentSurfaces(), candidateCount: 0 } },

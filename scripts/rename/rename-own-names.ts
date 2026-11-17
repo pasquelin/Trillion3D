@@ -129,7 +129,7 @@ export function transformFile(context: Context, text: string, file: string, next
     ...keep.spans(file, moved.text, prose),
   ]
   frozen.sort((a, b) => a[0] - b[0])
-  const named = renameText(matcher, moved.text, { file }, prose, frozen)
+  const named = renameText(matcher, moved.text, { file, next }, prose, frozen)
   return {
     from: file,
     to: next,

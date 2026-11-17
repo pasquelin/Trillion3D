@@ -232,6 +232,12 @@ function viewSetters(state: LightingState, view: DeferredView) {
       state.lightView = code
       view.writeLightView(code)
     },
+    /** The same from this point of `encoder` on, what it drew before reading the term the image was
+     *  set to (`showLightView`): a view's term over the lit image drawn first. */
+    showLightView(encoder: GPUCommandEncoder, code: number) {
+      state.lightView = code
+      view.showLightView(encoder, code)
+    },
     /** The shading models' switches (`writeModelSwitches`). */
     setModelSwitches: view.writeModelSwitches,
     /** The subsurface model's transmittance distance (`writeSubsurfaceDistance`). */
@@ -688,7 +694,8 @@ function composeDescriptors() {
 
 /** What an image composed onto the canvas alone keeps, the view's own, to be composed again into
  *  the display colour (`recompose`): the background, the image the chain left and its finishing,
- *  whether it held as-is pixels and whether it was drawn below the display's size (`upscales`), the
+ *  whether it held as-is pixels, whether it was drawn below the display's size (`upscales`) and
+ *  whether its lit chain sharpens (`sharpens`), the
  *  composer it was composed with, the lit image and the surfaces that composer was bound to, and
  *  the view's own copy of the view uniform it read (`viewUniformCopy`). The composer is the
  *  lighting's one, which another view's image binds to its own: what it is bound to is kept
@@ -698,6 +705,7 @@ export interface KeptComposition {
   composed: ComposedImage | undefined
   asIs: boolean
   upscales: boolean
+  sharpens: boolean
   composer: Composer
   hdr: GPUTextureView
   surface: SurfaceBuffer
@@ -749,14 +757,36 @@ function composePass(
     const composer = composerOf(),
       copy = presentation && own
     const composition = composer.composition(composed, asIs, copy)
-    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface),
+      sharpens = uniform.sharpens()
     if (!composition) throw new Error('SURFACE_NOT_BOUND')
     // The canvas alone: the lighting's words copied into the view's own first, which it reads.
     if (copy) uniform.copyInto(encoder, copy)
-    draw(encoder, composer, composition, view, clear, composed, upscales, presentation, !!copy)
+    draw(
+      encoder,
+      composer,
+      composition,
+      view,
+      clear,
+      composed,
+      upscales,
+      sharpens,
+      presentation,
+      !!copy,
+    )
     if (!copy) return undefined
     const { hdr, surface } = state
-    return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own: copy }
+    return {
+      clear,
+      composed,
+      asIs,
+      upscales,
+      sharpens,
+      composer,
+      hdr: hdr!,
+      surface: surface!,
+      own: copy,
+    }
   }
 }
 
@@ -774,10 +804,21 @@ function keepPass(composerOf: () => Composer, uniform: DeferredView, state: Ligh
   ): KeptComposition => {
     const composer = composerOf()
     if (!composer.composition(composed, asIs, own)) throw new Error('SURFACE_NOT_BOUND')
-    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface)
+    const upscales = uniform.writeSource(source.drawn, source.shown, source.surface),
+      sharpens = uniform.sharpens()
     uniform.copyInto(encoder, own)
     const { hdr, surface } = state
-    return { clear, composed, asIs, upscales, composer, hdr: hdr!, surface: surface!, own }
+    return {
+      clear,
+      composed,
+      asIs,
+      upscales,
+      sharpens,
+      composer,
+      hdr: hdr!,
+      surface: surface!,
+      own,
+    }
   }
 }
 
@@ -806,6 +847,7 @@ function recomposePass(draw: ReturnType<typeof composeDraw>) {
       kept.clear,
       composed,
       kept.upscales,
+      kept.sharpens,
       canvas,
       !!canvas,
     )
@@ -814,7 +856,9 @@ function recomposePass(draw: ReturnType<typeof composeDraw>) {
 
 /** The draw of `composition` by `composer`'s pipelines into `view`, and the canvas `presentation`
  *  with it (`compose`): the canvas alone where `alone` says, until its pipeline lands both, through
- *  what is compiled already. */
+ *  what is compiled already — the one that drops the tests the image answers false, its source at
+ *  the display's size (`upscales`), its colour fringe (`ComposedImage.fringes`) and its sharpening
+ *  (`sharpens`), once compiled (`compositions.ts`). */
 function composeDraw() {
   const { target, shown, plain, presented, canvasOnly } = composeDescriptors()
   const groups: GPUBindGroup[] = []
@@ -826,6 +870,7 @@ function composeDraw() {
     clear: GPUColor,
     composed: ComposedImage | undefined,
     upscales: boolean,
+    sharpens: boolean,
     presentation?: GPUTextureView,
     alone = false,
   ) => {
@@ -839,10 +884,12 @@ function composeDraw() {
       finish = compositions.finishes(!!composed?.finish) ? composed?.finish : undefined,
       fringes = composed?.fringes ?? true,
       { input } = composition
-    const canvas = alone ? compositions.canvas(input, !!finish, upscales, fringes) : undefined
+    const canvas = alone
+      ? compositions.canvas(input, !!finish, upscales, fringes, sharpens)
+      : undefined
     const kind = presentation ? 'present' : 'draw'
     const pipeline =
-      canvas ?? compositions.pipeline(input, !!finish, kind, upscales, fringes, !alone)
+      canvas ?? compositions.pipeline(input, !!finish, kind, upscales, fringes, sharpens, !alone)
     // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
     // next write made one, at each image.
     groups[0] = composition.group

@@ -3,7 +3,10 @@
 // (`sunCascadesOf`), and moves no cached page.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PAGED_SHADOW_CM_PER_UNIT, PAGED_SHADOW_MAP_UNCACHED } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_CM_PER_UNIT,
+  PAGED_SHADOW_MAP_UNCACHED,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { createPagedShadowClipmap } from './clipmap.ts'
 import { sunCascadesOf } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { cascadeMapCount, sunCascadesOf as classicCascadesOf } from './frame/classicSunCascades.ts'
@@ -68,10 +71,14 @@ test("a sun's far-shadow distance is the edge of its shadow distance, its settin
     intensity: 1,
     castsShadow: true,
   }
-  // The scene has distance fields, the project's setting that makes the cascade after the near levels.
+  // The scene has distance fields, the project's setting that makes the cascade after the near levels;
+  // its cut holds no mesh made by code, which would ask one (`hasDistanceFields`).
   const edge = (context: object, light: SceneLight) =>
     sunCascadesOf(
-      { context: { distanceFields: [{}], ...context } } as unknown as WebgpuPagesRuntime,
+      {
+        context: { distanceFields: [{}], ...context },
+        layout: { selectionRoots: [] },
+      } as unknown as WebgpuPagesRuntime,
       light,
       0,
       resolveSettings(SHADOW_RULES, context),

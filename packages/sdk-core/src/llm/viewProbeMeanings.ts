@@ -13,7 +13,7 @@ const PLACEMENT_AND_FILTER_MEANINGS = /* @__PURE__ */ (() =>
   ({
     viewProbes: `How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels, each tracing the screen, then the scene, then the world's bounce probes, filtered in space and time. A level sets the tile, the rays and the probes' format: ${levelRow('high')}; ${levelRow('ultra')}; ${levelRow('cinematic')}. off lights nothing the view probes do (the pixels' indirect light is then black while the bounce is on), and the smooth quality preset writes the bounce off with it; the balanced preset is the high level with the diffuse grid gathering the light (finalGatherAlgorithm). true is the default level, false is off.`,
     viewProbeQuality:
-      "Scale on the view probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes a pixel reads is.",
+      "Scale on the view probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved.",
     viewProbeUpdateSpeed:
       "Scale on how fast the indirect light follows a change: the frames a pixel's history holds follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it; the probes' budget follows it up to 4).",
     viewProbeAdaptiveFraction:
@@ -37,15 +37,13 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeMaxRayIntensity:
       "The most radiance a ray adds to its probe: a brighter ray is scaled down to it, so that a lit pixel's glare does not flicker in the probes. A number of the pre-exposed light (the light as the camera's exposure scales it), so a darker exposure holds a brighter scene radiance to it. Held to 100000 at most.",
     viewProbeTemporal:
-      "Whether a pixel's indirect light is blended with its history, reprojected through the last image's view; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
+      "Whether the indirect light keeps a memory: each pixel's light and near occlusion are blended with its own history, reprojected through the last image's view, the light's history shortened where the light moves; false, each image stands alone — and, holding no image of history, every pixel is shown through the young history's filter, its neighbours' mean, never its raw noise.",
     viewProbeDownsampleFactor:
       "Pixels along a side of the tile one probe is placed on, used from 4 to 64 (a value below 4 is raised to 4, and the rule takes up to 64); -1 takes the level's row.",
     viewProbeTracingResolution:
       "Rays along a side of a probe's octahedron before the quality scales them, used from 4 to 16 (rounded up to a power of two; a value below 4 is raised to 4, and the rule takes up to 16); -1 takes the level's row.",
     viewProbeNumAdaptiveProbes:
       "Adaptive probes a tile may add (4 takes a 2 by 2 sample grid, 8 a 4 by 2, 16 or more a 4 by 4); a negative value takes the level's row.",
-    viewProbeFullResolutionJitterWidth:
-      "The width, in tiles, the point a pixel reads its probes from is jittered by (halved from quality 4); a negative value takes the level's row.",
     viewProbeOcclusionSlices:
       "View-space slices the near occlusion searches a pixel along; a value under 1 takes the level's row.",
     viewProbeOcclusionForegroundPower:
@@ -174,13 +172,9 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
     viewProbeClearHistoryEveryFrame:
       "Whether the probes' history is cleared at every image, for debugging: each image then stands alone, as after a camera cut, every pixel shown through the young history's filter (its neighbours' mean, never its raw noise).",
     viewProbeMaxFramesAccumulated:
-      "The frames a pixel's history holds at most, from 1 (scaled by viewProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the frames held.",
+      "The images the light of a probe's direction, and a pixel's near occlusion, hold at most, from 1 (scaled by viewProbeUpdateSpeed, and a count past 15 is kept in four bits as a share of it): each new image enters at one over one plus the images held.",
     viewProbeMaxRayDirections:
       "The directions a probe's rays turn through before they come round, from 1: each image traces each texel of the probe's octahedron through one of this many points of it, so that the history averages them. Should follow viewProbeMaxFramesAccumulated.",
-    viewProbeTemporalFilterProbes:
-      "Whether the radiance a probe's rays gathered is blended with the last image's before the spatial filter (false by default): the probe's texels read the last image's probes round where its surface stood (those on its plane, within two percent of its depth), weighed by viewProbeTemporalFilterProbesHistoryWeight. A smoother light for a lag in it; needs the last image's history to read.",
-    viewProbeTemporalFilterProbesHistoryWeight:
-      "The share of its radiance history a settled temporal filter of the probes keeps (0.5 by default), where the last image's probes were found round the probe: the history holds 1 / (1 − weight) images at most, rounded (two by default), and a younger one weighs the images it holds; 0 is the new radiance alone, 1 or more the longest history the filter counts (2048 images); used only with viewProbeTemporalFilterProbes; changed meaning (#1598): a weight was the history's share at every image, the new radiance's the rest, and 1 or more kept the history alone; it now gives the images counted, 1 / (1 − weight) — 0.5, the default, the same two.",
     viewProbeExtraAmbientOcclusion:
       "Whether the probes keep an ambient occlusion of their own (false by default): each texel of a probe's octahedron holds how near the nearest hit its rays found there lies (its distance over viewProbeExtraAmbientOcclusionMaxDistance, to the power viewProbeExtraAmbientOcclusionExponent), filtered with the radiance, folded into the octahedron the irradiance is read from, and read by each pixel at its normal; at the integration the pixel's diffuse light is cut to the cone of open sky it leaves, with the multiple bounces of its albedo, and the directions of its rough specular are weighed by it, before the temporal pass blends them.",
     viewProbeExtraAmbientOcclusionMaxDistance:
@@ -219,7 +213,7 @@ const OCCLUSION_AND_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeNearOcclusionDownsampleFactor:
       "The reduction, 1 or 2, the near occlusion is searched at (the pixels of the image over a texel of it): 2 searches a fourth of the pixels and rebuilds the others from their neighbours. -1 (the default) takes the level's own (high 2, ultra and cinematic 1). It is 1 where the occlusion is applied during the integration (viewProbeNearOcclusionApplyDuringIntegration) and the integration is asked another reduction (viewProbeIntegrateDownsampleFactor), or where it is not blended with its history (viewProbeOcclusionTemporal false).",
     viewProbeIntegrateDownsampleFactor:
-      'The reduction, 1 (the default) or 2, the integration of the probes runs at (the pixels of the image over a texel of it): 2 integrates a fourth of the pixels, one of each two by two block taken in turn over four images, which makes the pass faster but can blur some of the fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the four texels round it, picked stochastically by their depth and normal. It is 1 where the near occlusion is applied during the integration (viewProbeNearOcclusionApplyDuringIntegration) at another reduction than this one (viewProbeNearOcclusionDownsampleFactor), and where its tiles are not classified (viewProbeIntegrationTileClassification false). With both at 2 the occlusion is searched at the same reduction.',
+      'The reduction, 1 (the default) or 2, the integration of the probes runs at (the pixels of the image over a texel of it): 2 integrates a fourth of the pixels, the same one of each two by two block every image, which makes the pass faster but can blur some of the fine indirect light of a normal map; the temporal pass then rebuilds each pixel from the one of the four texels round it that its depth and normal weigh most. It is 1 where the near occlusion is applied during the integration (viewProbeNearOcclusionApplyDuringIntegration) at another reduction than this one (viewProbeNearOcclusionDownsampleFactor), and where its tiles are not classified (viewProbeIntegrationTileClassification false). With both at 2 the occlusion is searched at the same reduction.',
     viewProbeIntegrationTileClassification:
       "Whether the integration of the probes is dispatched over lists of tiles of eight by eight pixels, one list for each of its three modes (true, the default): the simple mode takes the diffuse light over pi for the rough specular and samples nothing, the sampled mode samples the pixel's BRDF over the probes' radiance for its diffuse light where viewProbeDiffuseIntegralMethod asks it and samples the lobe of the rough specular, and the complete mode (any tile with a hair pixel) samples the whole sphere for hair; a tile with no lit pixel is cleared and integrated by none. A tile takes the most complete mode of its pixels. false, one dispatch over every pixel runs every branch for each of them (slower), and the integration is not downsampled (viewProbeIntegrateDownsampleFactor is then 1).",
     viewProbeDiffuseIntegralMethod:
@@ -252,9 +246,9 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeRelativeSpeedThreshold:
       "The speed difference, over the probe's depth (a metre at least), from which the end of a ray counts as moving against its probe.",
     viewProbeFastUpdateFraction:
-      "The share of a pixel's light that must move (rays ending on moving surfaces) for its history to give way entirely (taken as 0.001 at least).",
+      "The share of a pixel's light that must move (rays ending on moving surfaces) for the histories it keeps beside its light — its near occlusion where no clamp holds it, its short-range illumination — to give way entirely (taken as 0.001 at least).",
     viewProbeMaxFastUpdate:
-      'The most the history gives way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
+      'The most those histories give way by where the light moves, from 0 to 1: nearer 1, faster to follow the change and noisier.',
     viewProbeImportanceIncomingLighting:
       "Whether the importance sampling also follows the light that reaches the probe: each direction's probability is the cosine lobes' times the light's; false, the cosine lobes alone (with viewProbeImportanceSampling on).",
     viewProbeRadianceHistory:
@@ -276,11 +270,11 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeMaxIterations:
       "The most steps the screen trace's march takes through the depth pyramid.",
     viewProbeFixedJitterIndex:
-      "From 0 on, the temporal index of the probes' jitter, of the directions of their rays and of the history they read is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image). When -1, randomLightingFrozenFrame holds it if that is set, else viewProbeFixedStateFrameIndex.",
+      "From 0 on, the temporal index of the directions of the probes' rays is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image; the probes' places are held whatever it is). When -1, randomLightingFrozenFrame holds it if that is set, else viewProbeFixedStateFrameIndex.",
     viewProbeFixedStateFrameIndex:
-      "From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the last blend of the light is drawn at is this index held, for debugging (-1 by default: it moves with the image; randomLightingFrozenFrame wins over it). It also holds the probes' jitter while viewProbeFixedJitterIndex and randomLightingFrozenFrame are -1.",
+      "From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the rounding of the light a pixel keeps is drawn at is this index held, for debugging (-1 by default: it moves with the image; randomLightingFrozenFrame wins over it). It also holds the directions of the probes' rays while viewProbeFixedJitterIndex and randomLightingFrozenFrame are -1.",
     randomLightingFrozenFrame:
-      "From 0 on, the frame index the noise of the stochastic lighting is drawn at is this index held, for debugging (-1 by default: it moves with the image): the pixels' history test and the texel of the occlusion each pixel reads. It also holds the noise viewProbeFixedStateFrameIndex holds, and the probes' jitter while viewProbeFixedJitterIndex is -1.",
+      "From 0 on, the frame index the noise of the stochastic lighting is drawn at is this index held, for debugging (-1 by default: it moves with the image): the pixels' history test and the texel of the occlusion each pixel reads. It also holds the noise viewProbeFixedStateFrameIndex holds, and the directions of the probes' rays while viewProbeFixedJitterIndex is -1.",
   }) satisfies Partial<Record<ViewProbeField, string>>)()
 
 /** The probe cache of the world's probes, the thickness of the surfaces and the foliage. */

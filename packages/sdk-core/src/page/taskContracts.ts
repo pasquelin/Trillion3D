@@ -130,10 +130,9 @@ export type PageTaskSidecar = {
 export type PageTaskField = {
   /** Whether its material is double-sided: its triangles are two-sided. */ doubleSided: boolean
   /** `fieldFinish`: the mesh number the field takes. */ mesh?: number
-  /** `fieldFinish`: the voxels the device measured, a byte each. */ voxels?: ArrayBuffer
-  /** `fieldFinish`: the voxels to measure again, their ranks (`u32`) and the distance the device settled (`f64`, NaN for none). */
-  doubtfulAt?: ArrayBuffer
-  doubtfulSettled?: ArrayBuffer
+  /** `fieldFinish`: the device's results for every voxel, two words each (`u32`: the distance's bits, then the back faces met, the
+   *  echo of the point and the doubt), read in the worker (`landVoxels`). */
+  results?: ArrayBuffer
 }
 /** The surface a `blocks` task decodes. */
 export type PageTaskBlocks = {
@@ -181,7 +180,8 @@ export type PageTaskBlocks = {
   cellPage?: ReturnType<typeof readCellPage>
   /** `blocks`: the RGBA8 texels, whole blocks wide (`decodeBcLevel`), transferred. */
   texels?: ArrayBuffer
-  /** `fieldPlan`: what the device is sent and reads the voxels by, none for a mesh with no triangle to measure; its buffer transferred. */
+  /** `fieldPlan`: what the device is sent, the scene and the voxels' points, none for a mesh with no triangle to measure; its buffers
+   *  transferred. */
   fieldPlan?: PreparedField | null
   /** `fieldFinish`: the field, none for a mesh with no triangle to measure; its buffers transferred. */
   distanceField?: MeshField | null

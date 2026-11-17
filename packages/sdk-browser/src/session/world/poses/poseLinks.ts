@@ -4,6 +4,7 @@ import type { Seat } from '../batches.ts'
 import { placementIndex, placementRows, type LoadedModel } from '../models/loadedModel.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
 import { families } from '../../host/families.ts'
+import { frameRecord } from '../../../frame/frameRecord.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
@@ -142,18 +143,20 @@ function writeEveryCopy(
   return copies.draws
 }
 
-/** The frame's `follow` while `sendCopyMoves` tells the rows a copy took of its model's one cell,
- *  and the one pair it tells at a time: scratches, never made per call. */
-let cellFollow: RowFollowSend | undefined
+/** The frame's `follow` `sendCopyMoves` tells the rows a copy took of its model's one cell through
+ *  (`send`): one record each call writes before its walk reads it, put back at a session's close
+ *  (`frameRecord`), so a closed session's follow is let go; and the one pair it tells at a time:
+ *  scratches, never made per call. */
+const cellFollow = frameRecord({ send: undefined as RowFollowSend | undefined })
 const cellMove = new Int32Array(2)
 
 /** Row `row` of `owner`'s rows, of a copy's cell, holds the instance row `was` held — -1, one new
  *  to it —: told alone. */
 function followCellRow(owner: RowsOwner, row: number, was: number) {
-  if (!owner.rows || !cellFollow) return
+  if (!owner.rows) return
   cellMove[0] = row
   cellMove[1] = was
-  cellFollow(owner.rows, cellMove, 1)
+  cellFollow.send!(owner.rows, cellMove, 1)
 }
 
 /**
@@ -177,13 +180,9 @@ export function sendCopyMoves(
   if (draws.world) sendSlotMoves(follow, draws.world.rows, first, moves)
   const copies = families.modelCopies.get()
   if (!copies) return
-  cellFollow = follow
-  try {
-    for (let i = 0; i < moves.count; i++)
-      copies.eachCellRowMoved(model, moves.pairs[2 * i], moves.pairs[2 * i + 1], followCellRow)
-  } finally {
-    cellFollow = undefined
-  }
+  cellFollow.send = follow
+  for (let i = 0; i < moves.count; i++)
+    copies.eachCellRowMoved(model, moves.pairs[2 * i], moves.pairs[2 * i + 1], followCellRow)
 }
 
 /** `model`'s rows at its rank, in each of its record's sources and the world DAG's poses, were

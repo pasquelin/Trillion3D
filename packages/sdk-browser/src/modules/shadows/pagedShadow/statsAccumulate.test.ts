@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  PAGED_SHADOW_ACCUMULATE_MAX_FRAMES,
   PAGED_SHADOW_STAT_NAMES,
   accumulateStep,
   pagedShadowStatsCsv,
   type PagedShadowAccumulation,
 } from './statsAccumulate.ts'
+import { PAGED_SHADOW_ACCUMULATE_MAX_FRAMES } from './statsAccumulateWgsl.ts'
 import { PAGED_SHADOW_STATS_WORDS } from '../../../lighting/shadows/pagedShadow/constants.ts'
 
 const run = (setting: number, frames: number) => {

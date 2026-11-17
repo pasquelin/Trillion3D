@@ -27,9 +27,11 @@ import {
   pagedShadowComputePipe,
   type PagedShadowComputePipe,
 } from '../../../lighting/shadows/pagedShadow/passKit.ts'
-
-/** @internal The most frames one accumulation holds; the frames past it are not kept. */
-export const PAGED_SHADOW_ACCUMULATE_MAX_FRAMES = 512 * 1024
+import {
+  ACCUMULATE_ENTRY,
+  ACCUMULATE_WGSL,
+  PAGED_SHADOW_ACCUMULATE_MAX_FRAMES,
+} from './statsAccumulateWgsl.ts'
 
 /** @internal The names of the stats buffer's words, in their order, for the CSV's header. The pages
  *  cleared to be drawn are two words, those of the maps drawn cached and those of the maps drawn
@@ -49,19 +51,6 @@ export const PAGED_SHADOW_STAT_NAMES = (() => {
 })()
 
 const PASS_LABEL = `${PAGED_SHADOW_PASS_PREFIX}accumulateStats`
-const ENTRY = 'pagedShadowAccumulateStats'
-
-/** One thread takes the next row, and copies the frame's stats into it where the row is in room. */
-const ACCUMULATE_WGSL = `
-@group(0) @binding(0) var<storage,read> frameStats:array<u32>;
-@group(0) @binding(1) var<storage,read_write> accumulated:array<atomic<u32>>;
-@compute @workgroup_size(1)
-fn ${ENTRY}(){
- let slot=atomicAdd(&accumulated[0],1u);
- if(slot>=${PAGED_SHADOW_ACCUMULATE_MAX_FRAMES}u){return;}
- let base=1u+slot*${PAGED_SHADOW_STATS_WORDS}u;
- for(var k=0u;k<${PAGED_SHADOW_STATS_WORDS}u;k++){atomicStore(&accumulated[base+k],frameStats[k]);}
-}`
 
 /** @internal The accumulation's progress: the setting last seen, the frames still to take (negative: no end). */
 export interface PagedShadowAccumulation {
@@ -95,7 +84,11 @@ export function accumulateStep(
 
 /** @internal The CSV of the accumulated words `words` (the row count, then the rows): the stat names, then a line a frame. */
 export function pagedShadowStatsCsv(words: Uint32Array) {
-  const rows = Math.min(words[0], PAGED_SHADOW_ACCUMULATE_MAX_FRAMES, (words.length - 1) / PAGED_SHADOW_STATS_WORDS)
+  const rows = Math.min(
+    words[0],
+    PAGED_SHADOW_ACCUMULATE_MAX_FRAMES,
+    (words.length - 1) / PAGED_SHADOW_STATS_WORDS,
+  )
   const lines = [PAGED_SHADOW_STAT_NAMES.join(',')]
   for (let row = 0; row < rows; row++) {
     const at = 1 + row * PAGED_SHADOW_STATS_WORDS
@@ -126,7 +119,7 @@ export function createStatsAccumulator(device: GPUDevice) {
       size: 4 * (1 + PAGED_SHADOW_STATS_WORDS * PAGED_SHADOW_ACCUMULATE_MAX_FRAMES),
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     })
-    pipe ??= pagedShadowComputePipe(device, PASS_LABEL, ACCUMULATE_WGSL, ENTRY, GROUPS)
+    pipe ??= pagedShadowComputePipe(device, PASS_LABEL, ACCUMULATE_WGSL, ACCUMULATE_ENTRY, GROUPS)
     const group = pagedShadowBufferGroup(device, pipe.groups[0], [stats, buffer])
     return (held = { buffer, group, rows: 0, stats })
   }

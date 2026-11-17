@@ -16,6 +16,7 @@ import {
   type ReflectionSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { REFLECTION_COUNTS, REFLECTION_NOISE_TURNS } from './constants.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
 
 /** The frames the noise of the view repeats over. */
 const NOISE_FRAMES = REFLECTION_NOISE_TURNS
@@ -58,18 +59,34 @@ export type ReflectionFrame = {
    *  (`layersOwnMotion`; `ReflectionView.temporal.w`'s fourth bit, which the accumulation tells the front surface's stillness by,
    *  pixel by pixel, `frontStillAt`): none when absent. */
   layersOwn?: boolean
+  /** Whether the movers' list holds this image's movers, made before the trace reads it (`moverListRun`; `ReflectionView.temporal.w`'s fifth
+   *  bit, `reflectionMoversListed`, by which the meshes' fields stage tells a mover's light and the accumulation whether the mover a marked
+   *  history reflected moved, `temporalMoverMoved`): none when absent, and nothing of it is read. */
+  moversListed?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   imprintDepthBias?: number
+  /** Whether the view of the stages is drawn (`'reflection-stages'`, `REFLECTION_STAGE_VIEW` in both layers' flags, `stageViewWgsl.ts`): each
+   *  stage writes its colour in place of its ray's light. Not when absent. */
+  stageView?: boolean
   /** Whether the hit shading does not run in this image although its settings ask for it (its kernels are still compiling): the view then tells the scene stage so, and it meets the translucent surfaces no more than it lights. */
   hitUnlit?: boolean
+  /** Whether this image's triangles stage runs (its program compiled, the scene's rays made: `hardwareReflections`; the opaque layer's
+   *  `REFLECTION_SCENE_TRIANGLES`): the sharp rays then go to it whole. Not when absent. */
+  sceneTriangles?: boolean
+  /** Whether this image casts the own rays of the pixels of the blocks on an outline (their kernels compiled, `ownRaysRun`; the opaque layer's
+   *  `REFLECTION_OWN_RAYS`), which the resolve reads only then. Not when absent. */
+  ownRays?: boolean
   /** The sphere that holds the stand-ins of the first-person objects (`ReflectionView.firstPerson`, `firstPersonBounds.ts`): its centre in the world, then its radius; none
    *  when absent or its radius is 0. */
   firstPerson?: ArrayLike<number>
   /** The metres from the eye along an axis a ray through the fields can meet a surface the imprints light (`litFieldReach`): a screen hit on a surface the fields hold within them is the scene trace's (`ReflectionView.fieldReach`); none when absent. */
   fieldReach?: number
+  /** The world's background as scene radiance, `rgb`, where no sky is drawn (`ReflectionView.background`): what a ray that meets no surface reaches
+   *  where no sky light shines; black when absent. */
+  background?: ArrayLike<number>
   /** The half voxel of the global field's finest clipmap, metres, and the half voxel of the clipmap that holds a point at most per metre of its distance
    *  from the eye (`fieldBandOf`, `ReflectionView.fieldVoxel`, `fieldSlope`): the meshes' fields stage traces a ray through the band they make over its
    *  surface for a hit; none when absent. */
@@ -158,6 +175,7 @@ function putTraceLanes(
     t.fogSkyDistance,
   )
   putLane(staged, 'denoise', t.historyFrames, t.clampScale, t.historyDistance, t.tonemapRange)
+  staged[REFLECTION_VIEW_AT.forgetImages] = imagesToForget(t.historyFrames)
   putLane(
     staged,
     'spread',
@@ -259,12 +277,14 @@ function createTraceWriter(staged: Float32Array) {
 
 /** The velocity stage's words of the image, a bit each (`ReflectionView.temporal.w`): it is still (1);
  *  nothing in it moves by itself (2, a still image's too); no see-through surface does (4); the layers'
- *  motion the last image drew is their own at this image's pixels (8). A word unsaid sets none. */
-const stillnessOf = ({ still, movers, layerMovers, layersOwn }: ReflectionFrame) =>
+ *  motion the last image drew is their own at this image's pixels (8); and the movers' list holds this image's movers (16). A word
+ *  unsaid sets none. */
+const stillnessOf = ({ still, movers, layerMovers, layersOwn, moversListed }: ReflectionFrame) =>
   (still ? 1 : 0) |
   (still || movers === false ? 2 : 0) |
   (layerMovers === false ? 4 : 0) |
-  (layersOwn ? 8 : 0)
+  (layersOwn ? 8 : 0) |
+  (moversListed ? 16 : 0)
 
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the
@@ -283,6 +303,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   const traced = lanesOf(staged, 'traced')
   const front = lanesOf(staged, 'front')
   const temporal = lanesOf(staged, 'temporal')
+  const scene = lanesOf(staged, 'scene')
   const writeTrace = createTraceWriter(staged)
   /** The inverse of the lit image's view-projection, made again at each call into the same doubles. */
   const inverse = new Float64Array(16)
@@ -310,6 +331,13 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
       frame.preExposure ?? 1,
       frame.hitUnlit ?? false,
     )
+    if (frame.stageView) {
+      scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
+      scene[3] = scene[3]! | REFLECTION_COUNTS.REFLECTION_STAGE_VIEW
+    }
+    // The opaque layer's alone: it is the one whose rays the ray generation sends whole to the triangles (`reflectionTrianglesWhole`).
+    if (frame.sceneTriangles) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_SCENE_TRIANGLES
+    if (frame.ownRays) scene[2] = scene[2]! | REFLECTION_COUNTS.REFLECTION_OWN_RAYS
     stageTraceDepths(staged, m, trace, frame)
     writeChanged(device, buffer, words, 0, REFLECTION_VIEW_WORDS)
   }
@@ -337,7 +365,7 @@ function stageHeldImage(
 }
 
 /** The jitters of `frame`'s image and of the lit image `held`, then the first-person view's lanes
- *  (none said, 0). */
+ *  (none said, 0) and the world's background (none said, black). */
 function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldImage) {
   staged[REFLECTION_VIEW_AT.jitter] = frame.jitter?.[0] ?? 0
   staged[REFLECTION_VIEW_AT.jitter + 1] = frame.jitter?.[1] ?? 0
@@ -345,6 +373,7 @@ function stageJitters(staged: Float32Array, frame: ReflectionFrame, held: HeldIm
   staged[REFLECTION_VIEW_AT.jitter + 3] = held.jitter[1]
   for (let k = 0; k < 4; k++)
     staged[REFLECTION_VIEW_AT.firstPerson + k] = frame.firstPerson?.[k] ?? 0
+  for (let k = 0; k < 3; k++) staged[REFLECTION_VIEW_AT.background + k] = frame.background?.[k] ?? 0
 }
 
 /** The depths the rays of `trace` test against, at the view-projection `m`'s scale, the scale of

@@ -1,14 +1,7 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import {
-  createFlight,
-  paceTick,
-  paced,
-  presentsAfter,
-  slotPace,
-  timesEvery,
-  wantsCosts,
-} from '../framePace.ts'
+import { paceTick, paced, presentsAfter, slotPace, timesEvery, wantsCosts } from '../framePace.ts'
+import { createFlight } from '../framePaceFlight.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -101,6 +94,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get rising() {
     return cap.pace.trend.slope > 0
   },
+  /** The whole refreshes the loop begins its frames apart: the pace's cadence, the page cap's at
+   *  least (`FrameMetrics.cadenceTicks`). */
+  get cadence() {
+    return Math.max(cap.floor, cap.pace.spacing)
+  },
 })
 
 /**
@@ -162,7 +160,7 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * costs rising (`../framePace.ts` `Trend.slope`), the frames begun before it first does shown as
  * the costs before the rise read; `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
- * (`../framePace.ts` `createFlight`).
+ * (`../framePaceFlight.ts` `createFlight`).
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),

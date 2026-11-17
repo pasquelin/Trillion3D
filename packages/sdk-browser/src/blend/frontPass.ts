@@ -110,7 +110,10 @@ export async function prepareLayerStages(
       (set, { surface }) => set | translucencyPassBit(surface.translucencyPass),
       0,
     )
-  return Promise.all([prepareGrantedTranslucency(rt, passes), translucentLightVolumeAhead(rt, drawn)])
+  return Promise.all([
+    prepareGrantedTranslucency(rt, passes),
+    translucentLightVolumeAhead(rt, drawn),
+  ])
 }
 
 /**
@@ -274,7 +277,6 @@ function drawFrontRuns(
     frontRuns.water = 'only'
     rt.run.gpuDrawCalls += drawBlendRuns(rt, device, pass, cutSet, frontRuns)
   }
-  frontRuns.group = undefined
   pass.end()
 }
 

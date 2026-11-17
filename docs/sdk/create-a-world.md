@@ -313,9 +313,26 @@ Once it closes the view settles back to the image it holds with no reader, and i
 (the record's numbers), `quantumNs` (the GPU timer's grid, 100000 where the browser rounds to 100 µs),
 `cpuClockMs`, `refreshMs`; `frame`: the drawn images' `intervalMs`, the `rate` (1000 over the mean),
 `cpuMs` (the main thread), `held` (frames whose verdict drew no image), `waitMs` (the mean interval
-less the busier processor's mean), the median interval explained (`refreshes`, `bound` `gpu`, `cpu`
-or `pacing`, `toNextRefreshMs` and the `rateAtNextRefresh` it buys), the `shares` of images at each
-refresh count and the `stutters`; `images`, the last 512, each explained the same way with its
+less the busier processor's mean: a difference, not a measured wait), the median interval explained
+(`refreshes`; `bound` `gpu` or `cpu` where that processor alone passes the refreshes before the last —
+the GPU's time with the work outside the images (`gpu.outside`, an image's `outsideMs`) —,
+`display` at one refresh, else what `cadence` counted leaving the most refreshes out — `pace`,
+`drain`, `saturated`, `cap`, `browser` —, `null` with nothing counted; `toNextRefreshMs` and the
+`rateAtNextRefresh` it buys), the `shares` of images at each refresh count and the `stutters`;
+`cadence` (`null` across two sessions): the display `ticks` the main view's loop read, the refreshes
+the browser gave no tick for (`missed`), the frames `drawn`, the ticks left out by what left each out
+(`leftOut`: `drain`, waiting for the device to run out after a late image; `saturated`, two images on
+the device; `pace`, the frame pace's interval; `cap`, the page's frame cap; `measuring`, held while
+the refresh is measured), and the `pace` at
+the window's last frame — its `spacing` and its range (`spacingLow`, `spacingHigh`), its `delay`,
+its `lateShare`, whether its images go at their slot (`slotted`) and are the only ones drawn
+(`alone`), the `reading` it sized on (the GPU's `gpuMean` and high `gpu`, the CPU's, the mean
+`work`) and its
+`refusal` of one refresh fewer:
+the `rule` of its own law that refuses it, at the latest `delay` that could show it (`mean`, `script`,
+`serial` — one frame's CPU then GPU read high, in series —, `chained` — the GPU of `frames` frames read
+high in a row —, `late` and `kept` where the law holds it and the pace keeps its schedule), `needMs`
+passing `haveMs`; `images`, the last 512, each explained the same way with its
 `frame` (`FrameMetrics.frame`), `verdict` (`FrameMetrics.frameVerdict`), `intervalMs` (to the next frame of its session: a read leaves
 each session's frame last filed for the next read), `cpuMs`, `gpuMs` and `outsideMs` (`null` for an image or a round
 of work outside the images not sampled or of copies alone, each at its own cadence; `outsideMs` is 0 for a sampled round with none); `cpu` by

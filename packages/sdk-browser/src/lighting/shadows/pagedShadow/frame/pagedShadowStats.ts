@@ -24,6 +24,7 @@ import {
   pagedShadowRenderContextBytes,
   pagedShadowThrottleBytes,
 } from '../setHeld.ts'
+import { denoiseHeldBytes } from '../denoise/denoiseHeld.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 
 /** The diagnostics of a set's last frame (`EnginePagedShadow.stats`). */
@@ -74,17 +75,19 @@ export const resetPagedShadowEngineStats = (stats: PagedShadowEngineStats) =>
   void Object.assign(stats, NO_STATS)
 
 /** Bytes freeing `pagedShadow` gives back (`destroyEnginePagedShadow`): its set, mask, projection views and blue
- *  noise and raster lists, each as the device ledger counted it. */
+ *  noise, raster lists and its mask denoise's ring, tile lists and images (`denoiseHeldBytes`),
+ *  each as the device ledger counted it. */
 export const enginePagedShadowBytes = (pagedShadow: EnginePagedShadow) =>
   pagedShadow.res.bytes +
   pagedShadowProjectionHeldBytes(pagedShadow.res) +
   pagedShadowHairProjectionBytes(pagedShadow.res) +
   heldMaskBytes(pagedShadow) +
   pagedShadowRenderContextBytes(pagedShadow.res) +
-  pagedShadowThrottleBytes(pagedShadow.res)
+  pagedShadowThrottleBytes(pagedShadow.res) +
+  denoiseHeldBytes(pagedShadow)
 
-/** GPU bytes the shadows hold: the paged shadow maps — their set, mask and raster lists
- *  (`enginePagedShadowBytes`, what freeing them gives back). The shadows' term of the
+/** GPU bytes the shadows hold: the paged shadow maps — their set, mask, mask denoise and raster
+ *  lists (`enginePagedShadowBytes`, what freeing them gives back). The shadows' term of the
  *  budget's admission (`fundFrameTargets`) and the stats' shadow memory: one count, disjoint from
  *  the screen images (`gpuFrameTargetBytes`). */
 export const shadowHeldBytes = ({ lights }: WebgpuPagesRuntime) =>

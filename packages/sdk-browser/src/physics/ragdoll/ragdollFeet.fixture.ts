@@ -1,8 +1,9 @@
 /**
- * The fixture humanoid on real feet (`ragdoll.fixture.ts` BONES' `footL` and `footR`): a foot a
- * part on each calf, a person's — a quarter of a metre from heel to toes, its sole flat at the
- * model's own place, its ankle a person's. What a body with feet balances on: their footprints,
- * where the footless humanoid stands on its calves' ends, 0.05 m over its model's place.
+ * The fixture humanoid on real feet (`ragdollHumanoid.fixture.ts` BONES' `footL` and `footR`): a
+ * foot a part on each calf, a person's — a quarter of a metre from heel to toes, its sole flat at
+ * the model's own place, its ankle a person's. What a body with feet balances on: their
+ * footprints, where the footless humanoid stands on its calves' ends, 0.05 m over its model's
+ * place.
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { RagdollMeasures } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'

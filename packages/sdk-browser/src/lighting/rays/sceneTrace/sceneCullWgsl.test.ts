@@ -1,4 +1,3 @@
-
 // The scene trace's culling of the placements (`sceneCullWgsl.ts`): the program assembles and binds what its layout
 // describes; the shipped WGSL, run in JavaScript, culls a placement by two tests — the primitive's
 // bounds then the instance's — which a twin written from their formulas states
@@ -7,15 +6,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { assertProgramAssembles, topLevelNames } from '../../../gpu/core/wgslNames.fixture.ts'
-import { dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
+import { DAG_BINDING, dagReadLayoutEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { placement, poseOf } from '../../../geometry/dag/shader/drawDistance.fixture.ts'
 import {
   SCENE_CULL_ENTRY,
   SCENE_CULL_MODE,
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
+  sceneCullTablesLayoutEntries,
 } from './sceneCullWgsl.ts'
-import { SCENE_CULL_UNDRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_MOVED, SCENE_CULL_UNDRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
@@ -47,15 +47,19 @@ test('the program assembles and names the pass’s entry, its group and its bind
     entries.map((e) => e.buffer?.type),
     ['uniform', 'storage'],
   )
-  // The cut's tables are group 0, at the culling's bindings; the pass writes the table, so it declares it writable.
+  // The cut's tables are group 0, at the culling's bindings, the poses the previous image drew beside them; the pass writes the table, so it declares it writable.
   assert.deepEqual(
     declared
       .filter(([group]) => group === 0)
       .map(([, binding]) => binding)
       .sort(),
-    dagReadLayoutEntries()
+    sceneCullTablesLayoutEntries()
       .map(({ binding }) => binding)
       .sort(),
+  )
+  assert.deepEqual(
+    sceneCullTablesLayoutEntries().map(({ binding }) => binding),
+    [...dagReadLayoutEntries().map(({ binding }) => binding), DAG_BINDING.previous],
   )
   assert.match(SCENE_CULL_WGSL, /var<storage,read_write> stCulled:array<u32>/)
   assert.doesNotMatch(SCENE_CULL_WGSL, /stTable/)
@@ -217,4 +221,27 @@ test('an object no traced ray meets is left out of every ray’s walk, whatever 
     assert.equal(kept(near, { ...DEFAULTS, mode }).word, SCENE_CULL_UNDRAWN, `mode ${mode}`)
   node.visibleInRayTracing = true
   assert.equal(kept({ ...near, mark: nodeCasting(node) }, DEFAULTS).word, 0, 'met again')
+})
+
+test('a placement the previous image drew elsewhere is told moved beside its word, kept or culled, whatever the mode; a still one keeps its word, one no ray meets and a parked one tell nothing', () => {
+  const still = cube(10, 1)
+  const moved = { ...still, before: cube(10.25, 1).m }
+  const far = cube(1000, 0.01)
+  const farMoved = { ...far, before: cube(999, 0.01).m }
+  for (const mode of [0, 1, 2, 3]) {
+    const c = { ...DEFAULTS, mode }
+    assert.equal(kept(still, c).word, 0, `still, mode ${mode}`)
+    assert.equal(kept(moved, c).word, SCENE_CULL_MOVED, `moved, mode ${mode}`)
+    assert.equal(kept(farMoved, c).word, kept(far, c).word | SCENE_CULL_MOVED, `far, mode ${mode}`)
+    assert.deepEqual(
+      [kept(moved, c).low, kept(moved, c).high],
+      [kept(still, c).low, kept(still, c).high],
+      'its box is where it stands now',
+    )
+  }
+  assert.equal(kept(far, DEFAULTS).word, 1, 'culled far and small under the defaults')
+  const node = object.mesh(geometry.box(1, 1, 1))
+  node.visibleInRayTracing = false
+  assert.equal(kept({ ...moved, mark: nodeCasting(node) }, DEFAULTS).word, SCENE_CULL_UNDRAWN)
+  assert.equal(kept(moved, DEFAULTS, true).word, 0, 'parked')
 })

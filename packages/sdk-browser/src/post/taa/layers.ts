@@ -55,8 +55,9 @@ const PARTS = {
     `\n@group(0) @binding(${LAYER_OUTPUT_BINDINGS[n]}) var ${n}Out:texture_storage_2d<${FILTER_FORMAT},write>;`,
   vars: (n, _, __, V4) =>
     ` var ${n}=${V4}(0.0);var ${n}Lo=${V4}(1.0);var ${n}Hi=${V4}(0.0);var ${n}Centre=${V4}(0.0);\n`,
-  // A sample of another surface than the one the pixel follows boxes as the centre (`other`,
-  // `otherSurface`, `resolveWgsl.ts`): the kernel's first sample, held by `centre`.
+  // A sample of another surface than the one the pixel follows boxes toward the centre by `other`,
+  // the share of the pixel its own surface cannot cover (`boxedTowardCentre`, `resolveWgsl.ts`):
+  // the centre the kernel's first sample, held by `centre`.
   tap: (n, now, _, V4) =>
     `  let ${n}At=${V4}(textureLoad(${now},at,0));${n}+=${n}At*weight;let ${n}Boxed=mix(${n}At,${n}Centre,other);${n}Lo=min(${n}Lo,${n}Boxed);${n}Hi=max(${n}Hi,${n}Boxed);\n`,
   centre: (n) => `  ${n}Centre=${n}At;\n`,

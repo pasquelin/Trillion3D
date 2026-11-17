@@ -11,10 +11,9 @@ import { SECOND_MS } from './scale/scaleTargets.ts'
  * refresh the cap leaves it (`pace`, `framePace.ts`): the loop draws on every `spans`-th refresh,
  * the larger of the two.
  *
- * The frame time budget the dynamic resolution fits to is the frame interval the page's cap gives
- * (`frameTimeBudget`), never the pace's: an image that fits the interval is shown on time, one that
- * does not is shown a refresh late, so the interval is the whole budget a frame has, and the pace
- * slows only what the resolution could not bring under it.
+ * The frame time budget an automatic scale fits to is the interval of the cadence it aims at
+ * (`scale/scaleAim.ts`): the page cap's at first, the pace's where the scale at its least could not
+ * hold it, a refresh fewer where a small step of the scale holds that.
  *
  * State in an object's fields, stored in place: a frame boxes no number.
  */
@@ -51,10 +50,6 @@ export function resetFrameCap(c: FrameCap, period: number, followed = false) {
 
 /** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */
 export const spans = (c: FrameCap) => Math.max(c.floor, c.pace.interval)
-
-/** The frame time budget on a refresh of `period` ms: the interval the cap draws at — the refresh,
- *  or the refreshes the cap spans. */
-export const frameTimeBudget = (c: FrameCap, period: number) => c.floor * period
 
 /** Whether a frame `since` ms after the last drawn one is too soon for a cap of `floor` refreshes
  *  of `period` ms: under `floor − ½` of them — the half takes the timestamps' jitter. */

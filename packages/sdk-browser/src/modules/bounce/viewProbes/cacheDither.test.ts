@@ -65,10 +65,10 @@ test('a probe’s number is its tile’s blue noise at the image, held under the
   )
   assert.equal(spCacheDither(3), CACHE_DITHER_MOST, 'a mask of one held under the most')
   assert.deepEqual(seen, [[[3, 7], 13]], 'the tile of the probe, the frame of its rays')
-  assert.match(program, /spRayCone\(ray\.atlas,t\),spCacheDither\(index\)\);/)
+  assert.match(program, /spRayCone\(ray\.atlas,t\),spCacheDither\(index\),ray\.atlas\);/)
   assert.match(
     program,
-    /let far=spFarRay\(ray\.probe,direction,spRayCone\(ray\.atlas,t\),spCacheDither\(index\)\);/,
+    /let far=spFarRay\(ray\.probe,direction,spRayCone\(ray\.atlas,t\),spCacheDither\(index\),ray\.atlas\);/,
   )
   assert.match(
     traceMeshShader(8, [4, 4], false),

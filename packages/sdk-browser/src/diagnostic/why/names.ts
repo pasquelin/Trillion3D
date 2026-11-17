@@ -51,6 +51,7 @@ export const UNSETTLED_REASONS = [
   'occlusion',
   'casterSettling',
   'noisePhase',
+  'fieldsBuilding',
 ] as const
 /** One reason of `UNSETTLED_REASONS`. */
 export type UnsettledReason = (typeof UNSETTLED_REASONS)[number]
@@ -188,6 +189,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   occlusion: false,
   casterSettling: false,
   noisePhase: false,
+  fieldsBuilding: false,
   firstImage: false,
   scene: false,
   view: false,
@@ -320,6 +322,7 @@ export const WHY_CAUSES = [
   'volumeGrid',
   'hairStrands',
   'rayTracing',
+  'distanceFieldBuilt',
   // The baked light's lightmap read again once its module started: the image is drawn with it.
   'bakedLightVolume',
   // A program an image was drawn without while it compiled landed: the image is drawn with it.

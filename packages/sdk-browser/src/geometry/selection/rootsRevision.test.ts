@@ -184,6 +184,7 @@ const WRITES = [
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.mark',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.moving',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.parked',
+  'sdk-browser/src/lighting/distanceField/runtime/buildClock.ts clock.mark',
   'sdk-browser/src/modules/shadows/pagedShadow/froxel/froxelMarking.ts st.mark',
   'sdk-browser/src/modules/stats/panel/details/details.ts button.hidden',
   'sdk-browser/src/modules/stats/panel/details/details.ts pane.hidden',

@@ -1,100 +1,26 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { VIEW_PROBE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
-import type { ProbeCache } from '../cache/probeCache.ts'
-import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
-import type { ViewProbeGroups } from './groups.ts'
-import type { CastKernels, ViewProbeKernels } from './kernels.ts'
-import type { ViewProbeResources } from './resources.ts'
-import type { ViewProbeGeometry } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
-import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
 import {
-  INTEGRATE_TILE_SIDE,
-  PIXEL_TILE_SIDE,
-  VIEW_PROBE_ARGS,
   adaptiveWorkgroups,
   gatherMipSide,
-  integrateArgsAt,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import type { MeshStageRun } from '../../../lighting/bounce/screen/meshStage.ts'
-import type { ClosureTiles } from '../../../visibility/closureTiles/closureTiles.ts'
-import { closureArgsAt } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
+import type { ViewProbeResources } from './resources.ts'
 import { TRACE_MESH_GROUP, TRACE_MESH_LIST } from '../../../lighting/rays/meshTrace/stageLayout.ts'
-import type { TracedSceneGroups } from './traceGroups.ts'
 import { resetProbeHitShading } from './hitShadedStage.ts'
-import type { LitListRun } from '../../../lighting/rays/hit/listPasses.ts'
-import type { ProbeLitKernels } from './hitShadedKernels.ts'
 import { encodeLitList } from '../../../lighting/rays/hit/listPasses.ts'
 import { TRACE_TRACED_SCENE } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import type { OcclusionTrianglesStage } from './occlusionTriangles.ts'
-import { OCCLUSION_TRIANGLES_SCENE } from './occlusionTrianglesWgsl.ts'
-
-/** What a frame's dispatches are made of. */
-export interface ViewProbeRun {
-  kernels: ViewProbeKernels
-  resources: ViewProbeResources
-  groups: ViewProbeGroups
-  /** The reflection group: the depth pyramid, the last lit image and the lighting's view. */
-  reflection: GPUBindGroup
-  /** The part of it the scene stages read: the view, the lighting's view and the sky light (`reflectionSceneLayout`). */
-  sceneReflection: GPUBindGroup
-  settings: ViewProbeSettings
-  /** The closures the image shades: those the record holds, held to the most any surface of the scene has (`mostClosures`); below two, the passes of the closures past the first (the occlusion, the integration, the temporal blend) are not run. */
-  closures: number
-  /** The probe cache, whose update the probes' importance is added to before: none where the cache is none. */
-  cache?: Pick<ProbeCache, 'encode' | 'clearLobes'>
-  /** The scene stage that casts the rays through the scene's triangles, where this image has it (`tracedSceneOf`): none, the rays are marched. */
-  traced?: TracedSceneGroups
-  /** The hit shading of the probes' rays, where the stage above marks their hits to light where they stand (`probeHitShadedOf`): dispatched after it. */
-  hitShaded?: LitListRun<ProbeLitKernels>
-  /** The near occlusion cast through the scene's triangles, where this image has it (`occlusionTrianglesStageOf`): it takes the place of the occlusion's pass of the horizon search. */
-  occlusionTriangles?: OcclusionTrianglesStage
-  /** The tiles that hold the closures past the first (`closureTilesOf`), where the view holds several: the classified integration of those closures runs over them. */
-  closureTiles?: ClosureTiles
-  /** The meshes' fields stage (`meshStageOf`), where this image traces them for the probes the scene stage marches through the global field: dispatched before it. */
-  meshes?: MeshStageRun
-  /** A stage a pass of the frame adds once the rays are traced and filtered (`ViewProbeStage`), where its kernel is compiled: dispatched over the scene stage's group 0. */
-  stage?: { pipeline: GPUComputePipeline; encode(pass: GPUComputePassEncoder): void }
-}
-
-/** What the passes over the probes are made of: the run, its kernels and groups over the probes. */
-export type CastRun = Omit<ViewProbeRun, 'kernels' | 'groups'> & {
-  kernels: CastKernels
-  groups: ViewProbeGroups['cast']
-}
-
-/** The descriptor of the view probes' compute passes: one, never one an image. */
-const PASS: GPUComputePassDescriptor = { label: VIEW_PROBE_PASS }
-
-/** The bytes at which the arguments of the kernels over the probes in use and over their texels start. */
-const PROBES_AT = VIEW_PROBE_ARGS.probes * 4
-const TEXELS_AT = VIEW_PROBE_ARGS.texels * 4
-
-/** A dispatch of a kernel `pipeline` over `group` in group 0, `x` by `y` workgroups. */
-function dispatch(
-  pass: GPUComputePassEncoder,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  x: number,
-  y: number,
-) {
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(Math.max(1, x), Math.max(1, y))
-}
-
-/** A dispatch over `group` of the workgroups `args` holds at byte `at`, written by the GPU (`probeArgs`) or a list's head. */
-function dispatchOver(
-  pass: GPUComputePassEncoder,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  args: GPUBuffer,
-  at: number,
-) {
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroupsIndirect(args, at)
-}
+import { encodeMoverList } from '../../../lighting/movers/moverList.ts'
+import {
+  type CastRun,
+  type ViewProbeRun,
+  PASS,
+  PROBES_AT,
+  TEXELS_AT,
+  dispatch,
+  dispatchOver,
+} from './encodeRun.ts'
+import { resetYoungTiles, shadePixels } from './encodePixels.ts'
 
 /** The placement: the uniform probes, then the adaptive ones — the samples a tile's uniform probes do not
  *  cover marked, each kept unless a sample of a lower rank covers it, then numbered in the order of the tiles and of the ranks (`placeWgsl.ts`) —, then the arguments of the kernels over the
@@ -155,13 +81,16 @@ function dispatchMeshStage(
   pass.dispatchWorkgroupsIndirect(rays, 0)
 }
 
-/** The scene's stage over the list of the rays the screen left: the march through the world field, the probe cache answering
- *  the rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), that trace — group 2 the scene trace — and
- *  then the probe cache's answer to the rays it left (`traceFar`, over the march's group). The scene stages read the part of the reflection group
+/** The scene's stage over the list of the rays the screen left: the march through the world field, the probe cache answering the
+ *  rays it leaves; or, where the image casts them through the scene's triangles (`run.traced`), the movers' listing where a pose moved
+ *  (`../../movers/moverList.ts`), that trace — group 2 the scene trace, the rays traced through the movers' clusters past their reach — and then
+ *  the probe cache's answer to the rays it left (`traceFar`, over the march's group). The scene stages read the part of the reflection group
  *  that is theirs (`run.sceneReflection`), set before them and the whole group set back after, for the kernels that follow. */
 function traceScene(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, resources, traced, meshes } = run
   const { sceneRays } = resources
+  // The movers' list the traced stage reads (`spMoversReach`).
+  if (run.movers) encodeMoverList(pass, run.movers)
   pass.setBindGroup(REFLECTION_GROUP, run.sceneReflection)
   if (traced) {
     pass.setPipeline(traced.pipeline)
@@ -192,7 +121,13 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
   const { fixup } = kernels
   const { geometry: g } = r
   let side = gatherMipSide(g.gather, settings.gatherMips, 0)
-  dispatch(pass, fixup.pipelines.fixup, groups.fixup, ceilDiv(g.tilesX * side, 8), ceilDiv(g.rows * side, 8))
+  dispatch(
+    pass,
+    fixup.pipelines.fixup,
+    groups.fixup,
+    ceilDiv(g.tilesX * side, 8),
+    ceilDiv(g.rows * side, 8),
+  )
   for (let at = 0; at < kernels.mips.length; at++) {
     side = gatherMipSide(g.gather, settings.gatherMips, at + 1)
     dispatch(
@@ -206,195 +141,18 @@ function gatherLevels(pass: GPUComputePassEncoder, run: CastRun) {
 }
 
 /** The trace of the rays — the screen's stage, which lists the rays it left, the scene's over that list: the near trace, then the probe
- *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the temporal filter of the probes, the spatial passes, the
- *  conversion to what the pixels read and the levels of the filtered radiance. */
+ *  cache for the share of a ray it leaves —, then the filter: the composite into the octahedron, the spatial passes, the conversion to
+ *  what the pixels read and the levels of the filtered radiance. */
 function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   const { groups, kernels, settings, resources } = run
   const { args } = resources
   dispatchOver(pass, kernels.traceScreen.pipelines.traceScreen, groups.traceScreen, args, PROBES_AT)
   traceScene(pass, run)
   dispatchOver(pass, kernels.composite.pipelines.composite, groups.composite, args, PROBES_AT)
-  dispatchOver(pass, kernels.probeFilter.pipelines.probeFilter, groups.probeFilter, args, TEXELS_AT)
   for (let k = 0; k < settings.spatialFilterPasses; k++)
     dispatchOver(pass, kernels.spatial.pipelines.spatialFilter, groups.spatial[k], args, TEXELS_AT)
   dispatchOver(pass, kernels.convert.pipelines.convert, groups.convert, args, PROBES_AT)
   gatherLevels(pass, run)
-}
-
-/** The integration of the probes the pixels read: where the tiles are classified, the tiles of cells (pixels, or one in each two by two block where the integration is downsampled) classified
- *  by the most complete mode their pixels need (a tile with no lit pixel cleared), then the integration of the tiles of each mode, dispatched over the workgroups the classification counted;
- *  else one integration over every cell. For the closure `closure` past the first the tiles classified are its overflow tiles, the dispatch of the classification the closure tiles' own;
- *  where its region is not there, none. */
-function integratePixels(
-  pass: GPUComputePassEncoder,
-  run: ViewProbeRun,
-  cast: CastRun,
-  { tile, integrate }: PixelGroups,
-  closure = 0,
-) {
-  const { geometry: g, tileArgs } = run.resources
-  if (!integrate) return
-  const { integrateEvery } = cast.kernels
-  const classify = closure ? cast.kernels.tileOverflow : cast.kernels.tile
-  const modes = closure ? cast.kernels.integrateOverflow : cast.kernels.integrate
-  const reduction = run.settings.integrateDownsample
-  const cellsX = ceilDiv(ceilDiv(g.width, reduction), INTEGRATE_TILE_SIDE),
-    cellsY = ceilDiv(ceilDiv(g.height, reduction), INTEGRATE_TILE_SIDE)
-  if (classify && modes) {
-    // A closure past the first whose overflow region is not bound yet (`regionBinding`) integrates none this image.
-    if (!tile || (closure && !run.closureTiles)) return
-    dispatch(pass, classify.pipelines.tileInit, tile, 1, 1)
-    if (closure) {
-      dispatchOver(
-        pass,
-        classify.pipelines.tileClassify,
-        tile,
-        run.closureTiles!.args,
-        closureArgsAt(closure),
-      )
-    } else dispatch(pass, classify.pipelines.tileClassify, tile, cellsX, cellsY)
-    dispatch(pass, classify.pipelines.tileFinish, tile, 1, 1)
-    for (let mode = 0; mode < CLASSIFIED_POINTS.length; mode++)
-      dispatchOver(
-        pass,
-        modes.pipelines[CLASSIFIED_POINTS[mode]!],
-        integrate,
-        tileArgs,
-        integrateArgsAt(mode),
-      )
-  } else if (integrateEvery) {
-    dispatch(pass, integrateEvery.pipelines.integrateEvery, integrate, cellsX, cellsY)
-  }
-}
-
-/** The near occlusion's pass over an image of the geometry `g`, a thread a texel of the image over `downsample`. */
-function dispatchOcclusion(
-  pass: GPUComputePassEncoder,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  g: Pick<ViewProbeGeometry, 'width' | 'height'>,
-  downsample: number,
-) {
-  dispatch(
-    pass,
-    pipeline,
-    group,
-    ceilDiv(ceilDiv(g.width, downsample), 8),
-    ceilDiv(ceilDiv(g.height, downsample), 8),
-  )
-}
-
-/** The near occlusion alone, in a compute pass of its own with the reflection group `reflection` set: the diffuse grid's (`encodeFieldOcclusion`). */
-export function encodeOcclusionOnly(
-  encoder: GPUCommandEncoder,
-  reflection: GPUBindGroup,
-  pipeline: GPUComputePipeline,
-  group: GPUBindGroup,
-  g: Pick<ViewProbeGeometry, 'width' | 'height'>,
-  downsample: number,
-) {
-  const pass = encoder.beginComputePass(PASS)
-  pass.setBindGroup(REFLECTION_GROUP, reflection)
-  dispatchOcclusion(pass, pipeline, group, g, downsample)
-  pass.end()
-}
-
-/** The groups of a closure's pixels: the first closure's are the run's own, those of each closure past it are `ViewProbeGroups.closures`' (the same kernels over the closure's textures). */
-type PixelGroups = Pick<ViewProbeGroups, 'occlusion' | 'temporal' | 'young' | 'scatter'> &
-  Pick<ViewProbeGroups, 'tile' | 'stochastic' | 'integrate'>
-
-/** The list of the young tiles of the closure `closure` (0 the first): its own where it is past the first. */
-const youngTilesOf = (resources: ViewProbeResources, closure: number) =>
-  closure ? resources.closures!.sets[closure - 1]!.young : resources.young
-
-/** @internal The lists of the young tiles of every closure, each emptied by a copy of the head `listHead` holds, before the temporal passes append to them. */
-export function resetYoungTiles(
-  encoder: Pick<GPUCommandEncoder, 'copyBufferToBuffer'>,
-  resources: Pick<ViewProbeResources, 'listHead' | 'young' | 'closures'>,
-) {
-  encoder.copyBufferToBuffer(resources.listHead, 0, resources.young, 0, 16)
-  const sets = resources.closures?.sets
-  if (sets)
-    for (let at = 0; at < sets.length; at++)
-      encoder.copyBufferToBuffer(resources.listHead, 0, sets[at]!.young, 0, 16)
-}
-
-/** The near occlusion of the pixels of the closure `closure`: the first closure's over the view, the pass through the scene's triangles where this image has it, else the horizon search; the closures
- *  past the first over their overflow tiles (`closureTilesOf`), the pass through the triangles where its overflow pass is compiled, else the horizon search's;
- *  where the closure's region of the closure tiles is not there yet, none. */
-function searchOcclusion(
-  pass: GPUComputePassEncoder,
-  run: ViewProbeRun,
-  cast: CastRun,
-  groups: PixelGroups,
-  closure: number,
-) {
-  const { geometry: g } = run.resources
-  const { kernels, settings } = run
-  const stage = run.occlusionTriangles
-  if (!closure) {
-    if (stage) {
-      pass.setBindGroup(OCCLUSION_TRIANGLES_SCENE.group, stage.groups[1])
-      dispatchOcclusion(pass, stage.pipeline, stage.groups[0], g, settings.occlusionDownsample)
-    } else if (settings.occlusion)
-      dispatchOcclusion(
-        pass,
-        kernels.occlusion.pipelines.occlusion,
-        groups.occlusion!,
-        g,
-        settings.occlusionDownsample,
-      )
-    return
-  }
-  const { closureTiles } = run
-  if (!closureTiles) return
-  const triangles = stage?.overflow?.closures[closure - 1]
-  if (stage?.overflow && triangles) {
-    pass.setBindGroup(OCCLUSION_TRIANGLES_SCENE.group, triangles[1])
-    dispatchOver(
-      pass,
-      stage.overflow.pipeline,
-      triangles[0],
-      closureTiles.args,
-      closureArgsAt(closure),
-    )
-  } else if (settings.occlusion && groups.occlusion && cast.kernels.occlusionOverflow)
-    dispatchOver(
-      pass,
-      cast.kernels.occlusionOverflow.pipelines.occlusion,
-      groups.occlusion,
-      closureTiles.args,
-      closureArgsAt(closure),
-    )
-}
-
-/** The pixels of the closure `closure` (0 the first): the near occlusion is searched, the probes they read integrated, the texel each reads of that integration picked where it is downsampled, the temporal pass blends
- *  the light with its history, writing what the lighting reads, and the young history's filter writes over it where the history is young, over the tiles the temporal pass listed.
- *  A closure past the first is the overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
- *  the overflow tiles of the closure tiles, and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
- *  texel picks, the temporal pass and the young history's filter are over the view for every closure (the view's dispatch, with a layer of the
- *  words for each closure), as the integration where the tiles are not classified; a pixel that holds no closure is not lit and its layer is cleared. */
-function shadePixels(pass: GPUComputePassEncoder, run: ViewProbeRun, cast: CastRun, closure = 0) {
-  const { geometry: g } = run.resources
-  const { kernels } = run
-  const groups: PixelGroups = closure ? run.groups.closures[closure - 1]! : run.groups
-  const imageX = ceilDiv(g.width, PIXEL_TILE_SIDE),
-    imageY = ceilDiv(g.height, PIXEL_TILE_SIDE)
-  searchOcclusion(pass, run, cast, groups, closure)
-  integratePixels(pass, run, cast, groups, closure)
-  if (cast.kernels.stochastic && groups.stochastic)
-    dispatch(
-      pass,
-      cast.kernels.stochastic.pipelines.stochasticOffsets,
-      groups.stochastic,
-      imageX,
-      imageY,
-    )
-  dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, imageX, imageY)
-  // The young history's filter, then its words over the history the lighting reads, both over the tiles the temporal pass listed.
-  const young = youngTilesOf(run.resources, closure)
-  dispatchOver(pass, kernels.young.pipelines.youngFilter, groups.young, young, 0)
-  dispatchOver(pass, kernels.youngCopy.pipelines.youngCopy, groups.scatter, young, 0)
 }
 
 /** The compute pass of the view probes, its reflection group set: the group is group 1 of every kernel, set once a pass. */
@@ -423,6 +181,7 @@ function castOf(run: ViewProbeRun): CastRun {
   cast.closureTiles = run.closureTiles
   cast.meshes = run.meshes
   cast.stage = run.stage
+  cast.movers = run.movers
   cast.kernels = run.kernels.cast
   cast.groups = run.groups.cast
   return cast

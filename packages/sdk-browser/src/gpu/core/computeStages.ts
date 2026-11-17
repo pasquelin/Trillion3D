@@ -228,6 +228,9 @@ export interface ComputeStages<E extends string> {
   readonly ready: boolean
   /** Whether a stage's compile is in flight. */
   readonly pending: boolean
+  /** Settles once every stage is compiled; rejects where the device refused one: what follows
+   *  their landing waits for it (`followLanding`). */
+  readonly prepare: () => Promise<unknown>
   /**
    * Whether every stage is compiled — what a frame that runs them reads. While one is not, the
    * stages are swapped in as one set (`programSwapped`): asked for the session's first image, which
@@ -285,6 +288,8 @@ class StartedStages<E extends string> implements ComputeStages<E> {
     for (const stage of this.#stages.values()) if (stage.pending) return true
     return false
   }
+  /** Settles once every stage is compiled; rejects where the device refused one. */
+  prepare = () => Promise.all(Array.from(this.#stages.values(), (stage) => stage.prepare()))
 }
 
 /** The kernel `entryPoint` of `code` on its own layout ('auto'), labelled `label`, its overrides

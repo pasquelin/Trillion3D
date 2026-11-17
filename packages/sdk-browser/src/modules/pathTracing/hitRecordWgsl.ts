@@ -28,11 +28,15 @@ const ATTRIBUTED_BIT = 8
 const COPY_BIT = 16
 const CLASS_SHIFT = 8
 
+/** @internal The copy's two values the copies' hit record adds to the struct, floats both
+ *  (`hitRecordText`). Read by name by `programIdentity.test.ts`. */
+export const PT_HIT_COPY_FIELDS = ['random', 'fadeOut'] as const
+
 /** The text of `PT_HIT_WGSL`, or with `copies` that of `PT_COPY_HIT_WGSL`, which adds the copy's two values to the struct, packs the
  *  bit that says the hit carries them and reads that bit (`ptHitCopies`). */
 const hitRecordText = (
   copies: boolean,
-) => `struct PtHit{kind:u32,position:vec3f,distance:f32,geoNormal:vec3f,normal:vec3f,uv:vec2f,edge1:vec3f,edge2:vec3f,colour:vec4f,uvEdge1:vec2f,uvEdge2:vec2f,bary:vec2f,material:u32,flags:u32,classKey:u32,front:bool,attributed:bool,${copies ? 'random:f32,fadeOut:f32,' : ''}}
+) => `struct PtHit{kind:u32,position:vec3f,distance:f32,geoNormal:vec3f,normal:vec3f,uv:vec2f,edge1:vec3f,edge2:vec3f,colour:vec4f,uvEdge1:vec2f,uvEdge2:vec2f,bary:vec2f,material:u32,flags:u32,classKey:u32,front:bool,attributed:bool,${copies ? PT_HIT_COPY_FIELDS.map((field) => `${field}:f32,`).join('') : ''}}
 fn ptPackHit(h:PtHit)->array<vec4u,6>{
 ${copies ? ' let copy=h.random!=0.0||h.fadeOut!=0.0;\n' : ''} let word=h.kind|select(0u,${FRONT_BIT}u,h.front)|select(0u,${ATTRIBUTED_BIT}u,h.attributed)|${copies ? `select(0u,${COPY_BIT}u,copy)|` : ''}(h.classKey<<${CLASS_SHIFT}u);
  return array<vec4u,6>(

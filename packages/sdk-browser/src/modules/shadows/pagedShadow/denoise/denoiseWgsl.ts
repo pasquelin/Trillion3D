@@ -20,36 +20,17 @@
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-
-/** The side of a group of the filter's kernels, and of a tile of the penumbra tile list in pixels (the filter's groups are one tile each). */
-export const DENOISE_GROUP = 8
-
-/** The masks the filter runs on: the suns' array, a per-light layer, and the one-pass projection's packed
- *  mask by the format its words make; and the suns' array again for the penumbra their disk spreads where they trace no
- *  ray (`penumbra`, `penumbraWgsl.ts`), which no denoise is. */
-export type DenoiseKind = 'sun' | 'light' | 'r32uint' | 'rg32uint' | 'rgba32uint' | 'penumbra'
+import {
+  DENOISE_FORMAT,
+  DENOISE_GROUP,
+  type DenoiseKind,
+} from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 
 /** The words of a packed mask's texel, by its kind. */
 export const PACKED_WORDS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 
-/** The format of the storage texture each kind is written in. */
-export const DENOISE_FORMAT: Record<DenoiseKind, GPUTextureFormat> = {
-  sun: 'r32float',
-  light: 'rgba8unorm',
-  r32uint: 'r32uint',
-  rg32uint: 'rg32uint',
-  rgba32uint: 'rgba32uint',
-  penumbra: 'r32float',
-}
-
-/** Whether a kind's mask is the suns' array, a layer a sun. */
-export const sunsArray = (kind: DenoiseKind) => kind === 'sun' || kind === 'penumbra'
-
 /** The suns whose penumbra the uniform carries (`DenoiseParams.suns`): a sun past them keeps the filtered read's edge. */
 export const PENUMBRA_SUNS = 4
-
-/** The words of the filter's uniform (`DenoiseParams`): twelve vectors of four. */
-export const DENOISE_PARAM_WORDS = 48
 
 /** The tiles of a row of the dispatch the marked tiles are dispatched in (the indirect arguments split a long list into rows). */
 const DENOISE_LIST_ROW = 1024

@@ -130,9 +130,21 @@ pattern with no atlas slot, else 0.
 
 ## Contact shadows
 
-(`lighting/contactShadow/`.) Lit passes cast a short ray from each pixel toward each light through
-scene depth: eight steps, first jittered by interleaved gradient noise at the temporal phase, depth
-margin twice a step's depth. Own-texel steps skipped, off-screen hit = miss, first hit decides.
+(`lighting/contactShadow/`, `contactMarchWgsl.ts`.) Lit passes cast a short ray from each pixel toward
+each light through scene depth, with no noise: the same answer in every image. Eight even reads to a
+sixteenth past the ray; where one shows the ray behind the depth and the one before did not, halvings
+down to a pixel find where it first went behind. Through a surface (both ends of the last bracket one
+surface, `SURFACE_EDGE`), the hit is at the crossing, interpolated; over a caster's edge (a jump
+toward the eye), it is where the ray comes into the caster's first pixel (`contactEntryInto`), and the
+margin is weighed there, not at the point the halvings stopped. It meets the thing where it is no
+deeper than the margin (four steps' depth: twice the tolerance of the edge test) and the thing still holds
+it a step further: the pixel's own depth a step past where the ray came into the thing's first pixel,
+what the reads a step apart see from every start. A ray passing far behind an object, or behind one
+whose pixels hold it for less than a step (a rod under a pixel wide it crosses), meets nothing, from
+every start; method 1 is the exact one for thin casters. Own-texel reads never behind, off-screen hit
+= miss, two crossings weighed at most; the occlusion fades from 15/16 of the ray to the reach. Reads
+per ray: the pixel's depth and up to eight, and per crossing up to six halvings and one read past it;
+the hit's flags.
 
 - Share passing = `1 − intensity`: `contactShadowCastingIntensity` (1) where the hit casts contact
   shadows (all but eyes), `contactShadowNonCastingIntensity` (0) where not.
@@ -144,6 +156,43 @@ margin twice a step's depth. Own-texel steps skipped, off-screen hit = miss, fir
   view switch.
 - Thin subsurface, subsurface, skin: light passes `e^(−density · distance)`, density from opacity
   (`subsurfaceDensity`); profile, hair, eye: first hit blocks.
+
+**Wavefront** (`contactShadowMethod` 1; `bendWgsl.ts`, `bendPass.ts`, `bendDispatches.ts`,
+`frame/render/encodeBendContact.ts`): before the lighting, each light that casts a ray of its own
+(`contactShadowMaxLights` at most, suns first, then local lights nearest the eye) is marched into a
+layer of an image-size `r32float` array; its lit term reads the layer at the pixel (`contactBendWgsl`)
+in place of the ray. Waves of 64 lanes lie on rings about the light's pixel;
+each workgroup a line toward it, each lane a pixel.
+
+- Point of the line: pixel centre on the major axis; across it, the pixel's depth carried toward the
+  point along the plane through it and its neighbour on the point's side, where its two neighbours across
+  lie on one plane with it (second difference within a quarter of their span); else the pixel's own, an
+  object's side never mixed with what lies behind it however near (`bendPointAt`): exact on a plane, the
+  depth image's at an edge, whatever the line's phase.
+- Ray constant: (depth − light depth) / distance to the light's pixel; every point of a pixel's ray
+  shares it. An entry stops the constants from twice the thickness behind its surface
+  (`contactShadowSurfaceThickness`, a share of that surface's depth) to its surface; where the line's
+  surface runs on from the entry before (the step between them lies between the steps before and after,
+  within a quarter of itself: a plane, a crease; never an edge, `bendRunsOn`) and is farther there,
+  every ray in front of it there (it went through between them) (`bendBound`). A ray behind an object's
+  side by more than the thickness passed behind it, however near the floor behind stands. A pixel takes
+  its ray's first entry so met (`bendMeet`); no average of samples.
+- Reach: the light's own ray from the pixel (`OWN_LENGTH`'s length, toward the light's centre), its
+  end projected: μ · distance to the light's pixel, μ = share of the way to the light (the sun: the
+  length) · w(light) / w(end) (`bendReach`); an end behind the eye's plane, 512 steps (the cap).
+  Occlusion fades from 15/16 of the reach to 17/16 (`contactFade`, the march's).
+- Intensity by `contactShadowIntensityMode`: 0 the hit's flags, 1 the pixel's depth, 2 casting.
+- Every pixel of the light's rectangle is written (sun: the screen; local: its sphere's box): no clear.
+  Only the lights encoded get a rank in the layers' uniform.
+- Per pixel and light: 4 depth reads for its own wavefront (the pixel, its two neighbours across, the
+  one past the neighbour on the point's side: a point is mixed where either three-pixel run is one
+  plane); 4 more for each 64 steps the line's farthest ray needs (none where no ray of the line reaches
+  a step: sky, off the image), and a line's entries about those held 4 each, by one lane; over a
+  caster's edge entered across its side behind the point, its pixel's own depth unless the pixel behind
+  lies on its plane (`BendPoint.edge`); one test per block of 8 entries
+  its ray spans (the least and greatest ray its entries stop, `bendBlock`, drawn by 16 lanes, then 8 a
+  later wavefront, after one barrier more) and one per entry of a block whose range holds the ray,
+  stopping at the first hit — the whole list's answer; the hit's flags in mode 0; one write.
 
 A hit casts unless eye model or its object sets `castContactShadow = false`
 (`offsetSwitches.ts` → `PLACEMENT_NO_CONTACT_SHADOW` in the placement record → page `PageInfo.marks`,

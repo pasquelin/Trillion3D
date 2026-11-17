@@ -1,11 +1,27 @@
-// The face pixel's pick as the integration makes it (#1598), its pure part: the words the entry
-// `vanPick` writes decoded, and the lines — the probes the pixel reads, uniform or adaptive, and the
+// The face pixel's pick as the integration makes it (#1598), its pure part: the entry `vanPick`
+// assembling on the integration's own program (every name it calls the engine's at hand), the words
+// it writes decoded, and the lines — the probes the pixel reads, uniform or adaptive, and the
 // indexing checked end to end: a listed probe's pixel against its sample's, its record against the
-// surface at that pixel, the readback's block against the integration's record.
+// surface at that pixel, the readback's block against the integration's record. Mutant, red here:
+// the entry calling a function the engine no longer holds (`spJitterOffset`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { assertProgramAssembles } from '../../../packages/sdk-browser/src/gpu/core/wgslNames.fixture.ts'
+import { integrateShader } from '../../../packages/sdk-browser/src/modules/bounce/kit.fixture.ts'
+import { PICK_WGSL } from './vanPick.ts'
 import { PICK_HEAD, PICK_SLOT, pickLines, pickOf, pickWords } from './vanPickReport.ts'
 import { probeWindow, type AdaptiveBlock } from './vanProbesReport.ts'
+
+test('the entry assembles on the integration’s own program, classified or not, reduced or not', () => {
+  for (const [integrate, classified] of [
+    [1, true],
+    [2, true],
+    [1, false],
+  ] as const) {
+    const code = integrateShader(1, integrate, 0, [4, 2], false, false, 1, classified)
+    assertProgramAssembles(`${code}\n${PICK_WGSL}`, 'vanPick', `integrate ${integrate}`)
+  }
+})
 
 const GEOMETRY = { width: 1497, height: 1007, tile: 32, tilesX: 47, tilesY: 32 }
 const SAMPLES = { samplesX: 2, samplesY: 1 }
@@ -24,7 +40,8 @@ function pickWordsOf() {
   const words = new Uint32Array(pickWords(WINDOW))
   const floats = new Float32Array(words.buffer)
   words.set([pack(352, 170), 1], 0)
-  floats.set([0, 0, -47, 0, 0, 1, 0.0213, 47, 1.5, -2], 2)
+  floats.set([0, 0, -47, 0, 0, 1, 0.0213, 47], 2)
+  words[10] = 120
   floats.set([0, 0.18, 0, 0, 0.1, 0.3, 0, 0, 0.25, 0.25, 0.25, 0.25], 12)
   words[24] = pack(25, 16)
   words.set([pack(3, 32)], 25)
@@ -33,8 +50,8 @@ function pickWordsOf() {
   words.set([pack(3, 32), pack(26, 16), pack(25, 17), pack(26, 17)], 41)
   floats.set([0.8, 0.2, 0, 0], 45)
   words[49] = 1
-  floats.set([0.04, 0.008, -1, -1, 0.0336, 0.0003], 50)
-  words.set([120, 0, 1504, 451, 47, 2], 56)
+  floats.set([0.04, 0.008, -1, -1, 0.4, 0.3, 0.2, 0.1], 50)
+  words.set([1504, 451, 47, 2], 58)
   floats.set([0.5, 0.11], 62)
   const slot = (q: number, at: number[], record: number[], now: number[]) => {
     const o = PICK_HEAD + q * PICK_SLOT
@@ -76,6 +93,10 @@ test('the pick decodes where the entry writes it: the pixel, its corners, what i
     Math.abs(pick.picked[1].weight - 0.2) < 1e-6 && pick.best[0].found && !pick.best[1].found,
   )
   assert.deepEqual([pick.placed, pick.uniform, pick.most, pick.gridX], [120, 1504, 451, 47])
+  assert.ok(
+    pick.weights.blend.every((v, k) => Math.abs(v - [0.4, 0.3, 0.2, 0.1][k]!) < 1e-6),
+    `the place whatever the probe: ${pick.weights.blend}`,
+  )
   assert.deepEqual(
     pick.slots.map((s) => [s.tile, s.rank, s.beyond, s.number]),
     [
@@ -94,7 +115,7 @@ test('the lines name what the pixel reads, uniform or adaptive, and the indexing
     read,
     /reads a measure: 0 adaptive #3 at \(3,32\) ×0\.800, light 0\.040; 1 uniform \(26,16\) ×0\.200,/,
   )
-  assert.match(read, /2 -; 3 -; Σ 0\.034,/)
+  assert.match(read, /2 -; 3 -; Σ 0\.034; their irradiance/)
   assert.match(
     read,
     /irradiance along it 0\.110, extra occlusion 0\.50; adaptive probes placed 120 of 451$/,
@@ -110,7 +131,10 @@ test('the lines name what the pixel reads, uniform or adaptive, and the indexing
     first,
     /number 3, index 1507 at \(3,32\); pixel \(330,170\); record 0\.0 cm along n,/,
   )
-  assert.match(first, /now 0\.0 cm from it, N·n 1\.00; weight for the face pixel 0\.900\/0\.950;/)
+  assert.match(
+    first,
+    /now 0\.0 cm from it, N·n 1\.00; weight by the plane for the face pixel 0\.900\/0\.950;/,
+  )
   const second = lines.find((l) => l.includes('adaptive (11,5)#0:'))!
   assert.match(second, /pixel \(360,170\) \(its sample \(361,170\)\); record -50\.0 cm along n,/)
   assert.match(second, /the surface at its pixel now 50\.0 cm from it/)

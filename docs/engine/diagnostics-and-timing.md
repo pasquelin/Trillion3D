@@ -135,10 +135,24 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   on a 120 Hz display is a third of the images at 2 refreshes and two thirds at 3; GPU 16.93 ms is 0.26 ms
   from 2 refreshes, 60 i/s. The window's `waitMs` is the mean interval less the busier processor's mean, so
   the frame, the CPU and the GPU shown by one statistic add up; its `refreshes`, `bound` and
-  `toNextRefreshMs` are the median interval's, so where neither processor passes the refreshes before the
-  last the window's `bound` is `pacing`, the display's own pacing. The stats panel's "Limited by" and its
-  details window's Overview both say that `bound` (`details.bound`), one answer; `diagnoseBottleneck` feeds
-  the frame profile alone.
+  `toNextRefreshMs` are the median interval's. Where neither processor alone passes them, the window's
+  `bound` is what the loop counted leaving the most refreshes out (`countedCause`, below), never the display's
+  cadence as what is left; none counted, `null`. The stats panel's "Limited by" and its details window's
+  Overview both say that `bound` (the report's `summary.details.bound`), the pace's rule beside it, one
+  answer; `diagnoseBottleneck` feeds the frame profile alone.
+- **The cadence counted** (`frame/loop/cadenceTally.ts`, read by `time/window.ts` into `cadence`): the main
+  view's loop keeps running totals in one typed array on its scale control — each display tick it reads
+  (`skipsWebgpuFrame`), the refreshes the browser gave no tick for (a gap of `n` refreshes counts `n − 1`),
+  each tick left out by what left it out, in the loop's order (`drain`: waiting for the device to run out
+  after an image a refresh late; `saturated`: two of its images on the device; `pace`: the pace's interval
+  spans more refreshes than the cap; `cap`: the page's frame cap; `measuring`: held while the refresh is
+  measured) and the frames that held their submit for their slot (`slot.ts`). A tick adds integers, nothing
+  made. Each frame's row files the totals and the pace as it stands (spacing, delay, its window's late share,
+  its reading: the GPU's mean and high, the CPU's, the mean work, its slots); a window reads the totals as
+  differences over its frames (`tallyOf`, `null` across two sessions), the pace at its last frame, and why the pace shows no schedule of one refresh fewer (`refusalOf` in `framePaceLaw.ts`, the
+  law's own checks at the latest delay that can show it: `mean`, `script`, `serial` — the frame's CPU then
+  GPU read high, in series —, `chained` — the GPU of `frames` frames read high in a row —, else `late` or
+  `kept` where the law holds it and the pace keeps its own schedule).
 - **Work outside the images** (`diagnostic/time/gpu/outside.ts`): every encoder a session makes goes through its
   handle's `createCommandEncoder` and every submit through its queue (`gpu/core/sessionHandle.ts`). From the
   session's first frame one hook on that handle times each pass of every encoder of a round admitted (below)
@@ -177,7 +191,8 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   frame's present (`Trillion3D held present`: a held frame draws no image, and its present is shown as the
   cost of a still frame), the toon bake, the translucent shadow profiles, sky captures and their cube
   filters, the cube captures and their filters, cloud generation, the ambient cube, the distance-field
-  kernels, the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
+  kernels (a run-time field's chunk excepted on a device with timestamps: its pass carries its own, which its
+  build's pace reads, `lighting/distanceField/runtime/voxelKernel.ts`, so it stays in the idle), the ray queue, the previous poses, table and shadow-table growth, the distance-field atlas carry,
   the held readbacks, the display read and the surface capture: what of these is copies alone reads no time
   (the previous poses, table growth, the texture tail). Not timed: the hardware benchmark's encoders
   (`modules/benchmark/gpu/`, on the world's device, no session's handle), an encoder made before the session's

@@ -28,7 +28,7 @@ function fitted(
 ) {
   const h = createDynamicResolution(),
     f = {
-      ...{ s: 1, bounds: { min: 0.5, max: 1 }, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
+      ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
       ...noPagedShadow(),
       rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
       cpuMs: cpu,
@@ -89,7 +89,14 @@ test('the change period, the threshold and the amortization decide how a rise go
   const rise = (options: SettingOptions<typeof DYNAMIC_RESOLUTION_RULES>, since = 8) => {
     const h = createDynamicResolution(),
       f = {
-        ...{ s: 0.6, bounds: { min: 0.5, max: 1 }, edge: 1, edgeBudgetMs: 0, edgeMin: 0.3 },
+        ...{
+          s: 0.6,
+          bounds: { min: 0.5, max: 1 },
+          floor: 0,
+          edge: 1,
+          edgeBudgetMs: 0,
+          edgeMin: 0.3,
+        },
         ...noPagedShadow(),
         rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, options),
         cpuMs: 0,
@@ -152,7 +159,14 @@ test('a frame time budget the page names replaces the frame cap’s interval; th
 test('each GPU time pairs with the edge fraction in force when it is recorded', () => {
   const h = createDynamicResolution(),
     f = {
-      ...{ s: 1, bounds: { min: 0.5, max: 1 }, edge: 0.7, edgeBudgetMs: 10, edgeMin: 0.3 },
+      ...{
+        s: 1,
+        bounds: { min: 0.5, max: 1 },
+        floor: 0,
+        edge: 0.7,
+        edgeBudgetMs: 10,
+        edgeMin: 0.3,
+      },
       ...noPagedShadow(),
       rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
       cpuMs: 3,
@@ -166,7 +180,7 @@ test('a budget not asked for records 0 whatever time it is handed, so its histor
   const record = (edgeBudgetMs: number, pagedShadowBudgetMs: number) => {
     const h = createDynamicResolution(),
       f = {
-        ...{ s: 1, bounds: { min: 0.5, max: 1 }, edge: 1, edgeBudgetMs, edgeMin: 0.3 },
+        ...{ s: 1, bounds: { min: 0.5, max: 1 }, floor: 0, edge: 1, edgeBudgetMs, edgeMin: 0.3 },
         ...{ pagedShadow: 1, pagedShadowBudgetMs },
         rules: resolveSettings(DYNAMIC_RESOLUTION_RULES, {}),
         cpuMs: 0,

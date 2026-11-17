@@ -2,9 +2,9 @@
 // `module-doors.test.ts`): its two folders, its own files the importers name, and the crossings.
 import { moduleBorders } from './check-module-borders.ts'
 
+export { FAMILIES } from './module-doors.ts'
 export const BROWSER = 'packages/sdk-browser/src/physics/'
 export const CORE = 'packages/sdk-core/src/physics/'
-export const FAMILIES = 'packages/sdk-browser/src/session/host/families.ts'
 const PHYSICS = [{ name: 'physics', folders: [BROWSER, CORE], held: true }]
 
 /** The module's own files, which the importers below name: its two doors and two inside files. */

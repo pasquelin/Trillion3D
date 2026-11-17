@@ -65,9 +65,9 @@ fn spCosine(n:vec3f)->array<f32,9>{return ${cosineLobeShader('n')};}`,
 
 /**
  * THE PLACES: the tile's jitter, the atlas's addresses and the parameters' flag. The probes' tiles are cut from the image's
- * corner, and the pixel a tile's uniform probe stands on moves by a Hammersley point of the tile's side every frame
- * (`spTileJitter`), `tileJitters` of them coming round; the adaptive probes of a tile stand on pixels of the tile's own
- * (`spAdaptivePixel`), each sample a Hammersley point of a seed the tile and the frame's jitter give.
+ * corner, and the pixel a tile's uniform probe stands on is a Hammersley point of the tile's side at the jitter index the
+ * parameters hold (`spTileJitter`, `tileJitters` of them; held at the first, `params.ts`); the adaptive probes of a tile
+ * stand on pixels of the tile's own (`spAdaptivePixel`), each sample a Hammersley point of a seed the tile and that jitter give.
  */
 const SP_PLACES = wgslBlock(
   'SP_PLACES',
@@ -167,9 +167,10 @@ const SP_SKY_LEAK = wgslBlock(
 )
 
 /**
- * A RAY'S END AS THE TRACE STORES IT, and the ray word: the distance it reached (its bits but one, whether what the ray
- * met moves against the probe), the texel of the octahedron a ray is traced through
- * and its level (`spPackRay`; 6, 6 and 4 bits), the size of that level's grid (`spRayMip`).
+ * A RAY'S END AS THE TRACE STORES IT (`spHitWord`), and the ray word. The end: the distance it reached in its bits but the lowest, which
+ * says whether what it met moves against the probe (`spHitMoving`, the one test of a moving ray). The ray word: the texel of the octahedron a
+ * ray is traced through and its level (`spPackRay`; 6, 6 and 4 bits; bit 16 a ray cast nowhere, `spRayNone`), the size of that level's grid
+ * (`spRayMip`).
  */
 export const SP_HITS = wgslBlock(
   'SP_HITS',
@@ -181,6 +182,9 @@ fn spHitWord(distance:f32,moving:bool)->u32{
 fn spHitDistance(word:u32)->f32{return bitcast<f32>(word&0x7ffffffeu);}
 fn spHitMoves(word:u32)->bool{return (word&1u)!=0u;}
 fn spPackRay(coord:vec2u,level:u32)->u32{return (coord.x&63u)|((coord.y&63u)<<6u)|((level&15u)<<12u);}
+/** The bit of a ray word that casts no ray: a direction no pixel of the probe asks, left over by the importance's merges (\`genRays\`). */
+const SP_RAY_NONE:u32=0x10000u;
+fn spRayNone(word:u32)->bool{return (word&SP_RAY_NONE)!=0u;}
 fn spRayCoord(word:u32)->vec2u{return vec2u(word&63u,(word>>6u)&63u);}
 fn spRayLevel(word:u32)->u32{return (word>>12u)&15u;}
 /** Texels a side of the grid a ray of level \`level\` is a texel of, for probes tracing \`trace\` rays a side. */

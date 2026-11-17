@@ -1,8 +1,9 @@
 // The shadow maps' pipelines: those the preparation makes for the scene's first set, those the
 // code's ask makes after a session's first image, and those a frame of the plan (`pagedShadowPlan.ts`)
 // waits for or swaps in over a set's layout.
-import { denoiseStages, maskDenoiseIterations, prepareDenoise } from '../denoise/denoisePass.ts'
-import type { DenoiseKind } from '../denoise/denoiseWgsl.ts'
+import { denoiseStages, prepareDenoise } from '../denoise/denoisePass.ts'
+import { maskDenoiseIterations } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import type { DenoiseKind } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   maskLightsOf,

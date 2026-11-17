@@ -6,11 +6,9 @@ import { VIEW_PROBE_FLAGS as F } from '../../../lighting/bounce/screen/viewProbe
 /** What an image tells its kernels beside its settings and its probes' shapes: its rank, and what
  *  this image has to read. */
 export interface ViewProbeImage {
-  /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its tile jitter, its ray directions' turn, its noise, which
-   *  a fixed index may move for some of the passes (`createViewProbeParams`). It advances on every image drawn. */
+  /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its ray directions' turn, its noise, which a fixed index
+   *  may move for some of the passes (`createViewProbeParams`). It advances on every image drawn. */
   frame: number
-  /** The phase of the image the history holds: `frame` less one, none before the first. */
-  previousFrame: number
   /** The last image's history is there to read (its view-projection is the one the reflection's radiance holds). */
   history: boolean
   /** The screen is traced (the depth and the last lit image are there). */
@@ -37,6 +35,9 @@ export interface ViewProbeImage {
   roughSpecularFoliage: number
   /** A placement's pose moved since the poses the last drawn frame drew were kept (`GpuSelection.posesMoving`): the placement a ray's hit met has a speed to measure; else it has none. */
   posesMoving: boolean
+  /** The movers' list was listed this image (`../../movers/moverList.ts`: a pose moved, the cut has its tables, the listing's kernels made — where the
+   *  rays are cast through the triangles): what the rays past their reach are traced through (`SP_FLAG_MOVERS`). */
+  movers?: boolean
   /** The eye the poses of a hit's placement are taken at, three doubles (`stHitVelocity`): the camera's. */
   eye: ArrayLike<number>
   /** The light is kept unrounded to the 11-11-10 floats' precision (`lightDataPacking` is not `r11g11b10`): the filtered radiance keeps what the half floats of its texture hold. */
@@ -66,7 +67,6 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(sampled && settings.importanceLighting, F.importanceLighting) |
     flagIf(sampled && image.history && values.viewProbeRadianceHistory, F.radianceHistory) |
     flagIf(image.history && values.viewProbeTemporal, F.temporal) |
-    flagIf(settings.stochasticInterpolation, F.stochastic) |
     flagIf(image.cache, F.cache) |
     flagIf(settings.irradianceFormat === 'octahedral', F.octahedral) |
     flagIf(settings.occlusion, F.occlusion) |
@@ -81,13 +81,12 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(image.cache && settings.cache.skyVisibility, F.cacheSky) |
     flagIf(settings.backfaceDiffuse, F.backfaceDiffuse) |
     flagIf(values.viewProbeNearOcclusionApplyDuringIntegration, F.occlusionInIntegration) |
-    flagIf(settings.temporalFilterProbes && image.history, F.probeTemporal) |
     flagIf(values.viewProbeMaterialAO, F.materialAo) |
     flagIf(image.posesMoving, F.posesMoving) |
     flagIf(image.exactLight, F.exactLight) |
     flagIf(values.viewProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
     flagIf(!!image.youngHistory, F.youngHistory) |
-    flagIf(image.history, F.movingHistory)
+    flagIf(!!image.movers, F.movers)
   )
 }

@@ -8,7 +8,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { REFLECTION_COUNTED_STORAGE } from '../../../lighting/reflections/constants.ts'
+import { limitOf } from '../../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { REFLECTION_RAY_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { reflectionTraceShader } from './trace.ts'
 import {
@@ -34,7 +34,8 @@ for (const statistics of [false, true]) {
   })
 }
 
-test('the field’s scene stage holds the guarantee’s storage buffers, and one more to count', () => {
+// Seven: the rays sent whole to the triangles are listed by the ray generation, not by this stage. Mutant: the list bound here again.
+test('the field’s scene stage holds one storage buffer under the guarantee, and the guarantee’s to count: every device counts', () => {
   const buffers = (statistics: boolean) => {
     const { scene } = traceLayouts(device, statistics) as unknown as Record<
       string,
@@ -42,8 +43,10 @@ test('the field’s scene stage holds the guarantee’s storage buffers, and one
     >
     return scene.entries.filter(({ buffer }) => buffer?.type?.endsWith('storage')).length
   }
-  assert.equal(buffers(false), 8)
-  assert.equal(buffers(true), REFLECTION_COUNTED_STORAGE)
+  // WebGPU's guarantee, from the specification's table, not from the code under test.
+  const guarantee = limitOf('maxStorageBuffersPerShaderStage')
+  assert.equal(buffers(false), guarantee - 1)
+  assert.equal(buffers(true), guarantee)
 })
 
 test('the scene stage reads the cache’s depth, direct, indirect and final layers, the feedback and the tables, and no other layer', () => {
@@ -72,7 +75,9 @@ test('the scene stage reads the cache’s depth, direct, indirect and final laye
     reads.every((binding) => held.includes(binding)),
     'what a hit reads is bound',
   )
-  assert.ok(![B.imprints + 2, B.imprints + 3, B.imprints + 4].some((binding) => held.includes(binding)))
+  assert.ok(
+    ![B.imprints + 2, B.imprints + 3, B.imprints + 4].some((binding) => held.includes(binding)),
+  )
 })
 
 test('the ray generation alone draws a ray’s direction, from the blue noise at the grid texel and the image’s turn, and no other kernel reads it', () => {

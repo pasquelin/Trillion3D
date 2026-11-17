@@ -32,7 +32,7 @@ const ORTHOGRAPHIC = [0.001, 0, 0, 0]
 const hitsRead: number[] = []
 /** The radius of the pixel (32, 16), 10 m deep, whose lobe has the roughness `rough` and whose ray met the scene `hit` metres on,
  *  its history of `frames` images, young (half way to the images its law holds) where `young`, under the projection `slab`, the
- *  setting's radius 8. */
+ *  setting's radius 8; its resolved hit not read before (`bilateralShare`'s negative). */
 const radius = (
   rough: number,
   hit: number,
@@ -48,6 +48,7 @@ const radius = (
       depth: number,
       share: number,
       frames: number,
+      hit: number,
     ) => number
   }>(wgslModule(REFLECTION_BILATERAL_WGSL, BILATERAL_HIT_NOISY_LIT), ['bilateralRadius'], {
     // The hit shading's switches and mode word (`translucent.zw`): none by default.
@@ -55,7 +56,7 @@ const radius = (
     temporalIn: {},
     textureLoad: () => [0, 0],
     freshHit: () => (hitsRead.push(hit), hit),
-  }).bilateralRadius([32, 16], { top: rough }, 10, young ? 0.5 : 0, frames)
+  }).bilateralRadius([32, 16], { top: rough }, 10, young ? 0.5 : 0, frames, -1)
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`)
 

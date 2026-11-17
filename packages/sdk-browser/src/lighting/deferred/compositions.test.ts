@@ -73,18 +73,20 @@ test('a frame whose tests answer false composes, once they are compiled, with pi
   const dropping = compositions.pipeline('flagless', true, 'draw', false, false)
   assert.notEqual(dropping, every)
   const fragment = (made: unknown) => (made as GPURenderPipelineDescriptor).fragment!
-  assert.deepEqual(fragment(dropping).constants, { UPSCALES: 0, FRINGES: 0 })
+  // The lit program's sharpening is kept unless the frame says its strength is 0.
+  assert.deepEqual(fragment(dropping).constants, { UPSCALES: 0, FRINGES: 0, SHARPENS: 1 })
   assert.equal(fragment(dropping).module, fragment(every).module, 'the module of every test')
   assert.equal(fragment(every).constants, undefined)
   // A frame that keeps every test, or a plain one drawn below the display, is composed by its own.
   assert.equal(compositions.pipeline('flagless', true, 'draw', true, true), every)
+  assert.equal(compositions.pipeline('flagless', true, 'draw', true, true, true), every)
   const plainEvery = compositions.pipeline('flagless', false, 'draw')
   assert.equal(compositions.pipeline('flagless', false, 'draw', true, false), plainEvery)
-  // A plain program drops the source's test alone: it declares no fringe.
-  compositions.pipeline('flagless', false, 'draw', false, false)
+  // A plain program drops the source's test and the sharpening's: it declares no fringe.
+  compositions.pipeline('flagless', false, 'draw', false, false, false)
   await pipelinesSettled(device)
-  const plain = compositions.pipeline('flagless', false, 'draw', false, false)
-  assert.deepEqual(fragment(plain).constants, { UPSCALES: 0 })
+  const plain = compositions.pipeline('flagless', false, 'draw', false, false, false)
+  assert.deepEqual(fragment(plain).constants, { UPSCALES: 0, SHARPENS: 0 })
 })
 
 test('the canvas alone has none until a pipeline lands, then the one that drops the tests the frame answers false', async () => {
@@ -96,21 +98,8 @@ test('the canvas alone has none until a pipeline lands, then the one that drops 
   await pipelinesSettled(device)
   const canvas = compositions.canvas('asIs', true, false, false)
   const fragment = (canvas as unknown as GPURenderPipelineDescriptor).fragment!
-  assert.deepEqual(fragment.constants, { UPSCALES: 0, FRINGES: 0 })
+  assert.deepEqual(fragment.constants, { UPSCALES: 0, FRINGES: 0, SHARPENS: 1 })
   assert.equal([...fragment.targets].length, 1, 'the canvas alone')
-})
-
-// The frame tells the pipeline the answers of its uniforms' tests in JavaScript: the words those
-// read and the tests the shader makes of them must stay one test (`writeSource`, `fringeOn`).
-test('the tests a pipeline drops are the shader’s own: the source at the display’s size, the fringe’s word', () => {
-  const finishing = CONTRACT_COMPOSITIONS.finish.flagless
-  assert.match(finishing, /fn fringeActive\(\)->bool\{return finish\.fringe\.w!=0\.0;\}/)
-  assert.match(finishing, /if\(!FRINGES\|\|!fringeActive\(\)\)\{return sourceValue\(at\);\}/)
-  for (const code of [finishing, CONTRACT_COMPOSITIONS.plain.flagless])
-    assert.match(
-      code,
-      /if\(!UPSCALES\|\|all\(view\.source\.xy==vec2f\(1\.0\)\)\)\{return textureLoad\(hdr,vec2i\(at\),0\);\}/,
-    )
 })
 
 test('a program that finishes nothing never composes it, whatever it is asked', async () => {

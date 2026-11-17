@@ -19,6 +19,9 @@ test('a paced frame drawn through the composition takes no canvas texture: the l
   assert.equal(takes.length, 0, 'its frame takes no canvas texture')
   for (let k = 1; k < 4; k++) assert.equal(tick(k, true).length, 0, `nothing at refresh ${k}`)
   assert.equal(tick(4, true).length, 1, 'put on the canvas at refresh 4, the last of its slot')
+  // The device ran its work before its refresh: its answer lands (the kit's device answers at once),
+  // else the loop reads a miss at refresh 5 and leaves it out (`../framePaceFlight.ts` `behind`).
+  await new Promise((done) => setImmediate(done))
   assert.equal(tick(5, false).length, 0, 'once')
   // Two images on the device: the loop begins no third, whatever the pace (`deviceSaturated`).
   rt.run.gpuFramesInFlight = 2
@@ -40,6 +43,9 @@ test('a frame drawn before the last image went on the canvas holds its submit ti
   assert.deepEqual(tick(2, true), [sent], 'the owed image on the canvas at refresh 2, ahead of it')
   assert.ok(!holdsImage(rt), 'the held frame sent there')
   assert.equal(rt.run.gpuFramesInFlight, sent + 1, 'behind that present')
+  // The device ran the image of refresh 0 by its refresh 3: its answer lands, else the loop reads a
+  // miss there and moves the next slot a refresh on (`../framePaceFlight.ts` `behind`).
+  await new Promise((done) => setImmediate(done))
   assert.equal(tick(3, true).length, 1, 'its own image on the canvas at its slot, refresh 3')
 })
 

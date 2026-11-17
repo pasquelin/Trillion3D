@@ -18,7 +18,7 @@ import { runShots } from './trackFrames.ts'
 import { depthShots, imagesPlayed, shotFrames, strided } from './shots.ts'
 import { readDepth } from '../capture/depth.ts'
 import { openInstrument } from '../capture/vanPose.ts'
-import { openGlassPixel } from '../capture/glassPixel.ts'
+import { watchGlassPixel } from '../capture/glassPixel.ts'
 import { openTaaPixel } from '../capture/taaPixel.ts'
 import { openBouncePixel } from '../capture/bouncePixel.ts'
 import { cameraRecord } from '../capture/cameraRecord.ts'
@@ -62,7 +62,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const { instrument: asked } = options
   const opens = {
     'bounce-pixel': openBouncePixel,
-    'glass-pixel': openGlassPixel,
+    'glass-pixel': watchGlassPixel,
     'taa-pixel': openTaaPixel,
     'van-pose': openInstrument,
   }

@@ -16,6 +16,8 @@ import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 const SIZE = [64, 32]
 /** A history texel's four words, as the last image left them. */
 const TEXEL = [7, 8, 9, 10]
+/** The same texel told it reflected a mover (`historyMover`, the count's sign bit). */
+const MARKED = [7, 8, 9, 10 | 0x8000]
 const NONE = [0, 0, 0, 0]
 /** The layers' motion the last image drew (`frontMotion`), loaded as the run says it was drawn at the pixel. */
 const MOTION = {}
@@ -30,7 +32,8 @@ function lastView(moved: boolean) {
 /** How the pixel (20, 10) runs: its view `moved` half a texel since the last image, its surface moving by itself (`own`), whether it
  *  reflects at all, whether the history is read (`traced`), on the surface `layer`, on an image where something moves by itself
  *  (`movers`, the default) or none does, where no see-through surface does (`layersStill`, the view's third bit), and where the layers'
- *  motion the last image drew is their own (`layersOwn`, its fourth), the motion drawn at the pixel (`drawn`, none). */
+ *  motion the last image drew is their own (`layersOwn`, its fourth), the motion drawn at the pixel (`drawn`, none); where the movers'
+ *  list is this image's (`listed`, its fifth), whether a ray round the pixel went through a place a mover left (`left`). */
 interface Run {
   moved?: boolean
   own?: boolean
@@ -41,6 +44,9 @@ interface Run {
   layersStill?: boolean
   layersOwn?: boolean
   drawn?: number[]
+  texel?: number[]
+  listed?: boolean
+  left?: boolean
 }
 
 /** What the pixel writes, a resolve that gave it nothing (its lobe traces no ray this image), and the history texels it loaded. */
@@ -53,7 +59,8 @@ function written(run: Run = {}) {
     layer = 0,
     movers = true,
   } = run
-  const word = (movers ? 0 : 2) | (run.layersStill ? 4 : 0) | (run.layersOwn ? 8 : 0)
+  const word =
+    (movers ? 0 : 2) | (run.layersStill ? 4 : 0) | (run.layersOwn ? 8 : 0) | (run.listed ? 16 : 0)
   const HISTORY = {}
   const loads: number[][] = []
   const out = shaderRun<{
@@ -68,16 +75,19 @@ function written(run: Run = {}) {
     },
     reflectionDone: () => true,
     temporalShare: () => [0, 0, 0, 0],
+    temporalLeftAround: () => run.left === true,
     surfaceFlagsAt: () => 0,
     surfaceReflects: () => reflects,
     temporalVectorsAt: () => [own ? 1 : 0, 0, 0, 0],
     hasOwnMotion: (word: number) => word !== 0,
     surfacePointAt: () => [0, 0, 0],
+    surfaceTopAt: () => [0, 0, 1, 0],
+    viewToEye: () => [0, 0, 1],
     historyIn: HISTORY,
     frontMotion: MOTION,
     textureLoad: (texture: object, at: number[]) => {
       if (texture === MOTION) return [...(run.drawn ?? [0, 0]), 0, 1]
-      return texture === HISTORY ? (loads.push([at[0]!, at[1]!]), TEXEL) : NONE
+      return texture === HISTORY ? (loads.push([at[0]!, at[1]!]), run.texel ?? TEXEL) : NONE
     },
   }).temporalPixel([20, 10], [0, 0], layer)
   return { out: Array.from(out), loads }
@@ -100,6 +110,18 @@ test('in motion, on a surface that moves by itself, on a pixel that reflects not
     assert.deepEqual(none.out, NONE, JSON.stringify(run))
     assert.deepEqual(none.loads, [], JSON.stringify(run))
   }
+})
+
+test('a history told it reflected a mover is handed on where nothing moves, its mark with it, and dropped where its mover may have moved (no list, something moving by its vectors): no light of this image would keep it', () => {
+  assert.deepEqual(written({ texel: MARKED, movers: false }).out, MARKED)
+  assert.deepEqual(written({ texel: MARKED }).out, NONE)
+  assert.deepEqual(written().out, TEXEL, 'one no mark tells, handed on as before')
+})
+
+test('where the movers’ list is this image’s, a marked history is handed on unless a ray round its pixel went through a place a mover left; one no mark tells whatever the rays (#1598)', () => {
+  assert.deepEqual(written({ texel: MARKED, listed: true }).out, MARKED, 'a mover elsewhere')
+  assert.deepEqual(written({ texel: MARKED, listed: true, left: true }).out, NONE)
+  assert.deepEqual(written({ listed: true, left: true }).out, TEXEL)
 })
 
 test('the transparents’ front surface, which has no vector to tell its motion, hands on its history only where nothing in the image moves by itself', () => {

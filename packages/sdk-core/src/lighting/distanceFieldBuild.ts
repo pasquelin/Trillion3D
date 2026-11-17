@@ -4,6 +4,7 @@ import {
   prepareField,
   remeasure,
   voxelJobOf,
+  voxelReaderOf,
   type Doubtful,
   type Measured,
   type PreparedField,
@@ -58,34 +59,39 @@ export function prepareDistanceField(
   return prepareField(plan.scene, plan.grid.mips, plan.directions, touchedBricks(plan))
 }
 
-/** The voxels `prepared` names measured by `kernel` — the compiler's program on a device —: their bytes, and the ones to measure again. A
- *  `VoxelKernelRefused` when the kernel cannot walk the mesh, whatever the kernel rejects with otherwise: the field is not built another way. */
+/** The voxels `prepared` names measured by `kernel` — the compiler's program on a device —: its results, copied as they come, read by
+ *  `finishDistanceField`. A `VoxelKernelRefused` when the kernel cannot walk the mesh, whatever the kernel rejects with otherwise: the
+ *  field is not built another way. */
 export async function measureField(
   kernel: VoxelKernel,
   prepared: PreparedField,
 ): Promise<Measured> {
   const job = voxelJobOf(prepared)
-  const into = { voxels: new Uint8Array(job.count), doubtful: [] as Doubtful[] }
-  if (job.count) await kernel(job, (first, results) => landVoxels(job, first, results, into))
-  return into
+  const results = new Uint32Array(2 * job.count)
+  if (job.count) await kernel(job, (first, run) => results.set(run, 2 * first))
+  return { results }
 }
 
 /**
- * The second half, on the CPU again: the voxels the kernel was in doubt of, or dropped, measured in double precision, and the bricks that
- * hold a surface's band kept in the order of their cells as the compiled mesh `mesh`'s field. The plan is made again from the triangles,
- * which `prepareDistanceField` made from the same; none where the mesh holds no triangle to measure.
+ * The second half, on the CPU again: the kernel's results read — the byte of each voxel, and the voxels it was in doubt of, or dropped,
+ * measured in double precision (`landVoxels`, the echo of each voxel's point made again from the plan) —, and the bricks that hold a
+ * surface's band kept in the order of their cells as the compiled mesh `mesh`'s field. The plan is made again from the triangles, which
+ * `prepareDistanceField` made from the same; none where the mesh holds no triangle to measure.
  */
 export function finishDistanceField(
   mesh: number,
   positions: ArrayLike<number>,
   indices: ArrayLike<number>,
-  { voxels, doubtful }: Measured,
+  { results }: Measured,
   options: BuildOptions = {},
 ): MeshField | undefined {
   const plan = planOf(positions, indices, options)
   if (!plan) return undefined
   const { scene, grid, directions } = plan
   const touched = touchedBricks(plan)
+  const voxels = new Uint8Array(touched.length * BRICK_VOXELS)
+  const doubtful: Doubtful[] = []
+  landVoxels(voxelReaderOf(scene, grid.mips, touched), 0, results, { voxels, doubtful })
   remeasure(scene, grid.mips, directions, touched, doubtful, voxels)
   // The bricks measured, per mip by their cell's rank; the others are the band's far end all through.
   const measured = grid.mips.map(() => new Map<number, Uint8Array>())

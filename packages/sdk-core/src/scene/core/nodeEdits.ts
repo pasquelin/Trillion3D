@@ -22,7 +22,7 @@ let edits = 0
  * that behind reads every node it watches once.
  */
 const JOURNAL_CAP = 4096
-const journal = new Int32Array(JOURNAL_CAP)
+const journal = /* @__PURE__ */ new Int32Array(JOURNAL_CAP)
 let journalCount = 0
 
 /** The current count: compare it with the one an answer was built under. */

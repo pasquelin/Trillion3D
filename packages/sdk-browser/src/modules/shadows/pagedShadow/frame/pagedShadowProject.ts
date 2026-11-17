@@ -19,11 +19,7 @@ import {
   PER_LIGHT_MASK_LAYERS,
   onePassMaskFormat,
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import {
-  beginDenoiseFrame,
-  denoiseProjected,
-  maskDenoiseIterations,
-} from '../denoise/denoisePass.ts'
+import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import {
   encodePagedShadowVisualize,
@@ -91,7 +87,10 @@ import {
   ensureMask,
   type PagedShadowPerLightMask,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
-import { pagedShadowSunOccluders } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
+import {
+  pagedShadowSunOccluders,
+  writeDenoiseIterations,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { sunPenumbraOf } from './sunPenumbra.ts'
 import { pagedShadowProjectionReserve } from '../projection/projectionStore.ts'
 import {
@@ -501,7 +500,7 @@ function takePerLightPath(
     hairShadow,
     // The shadow mask denoise (`shadowDenoise`): the layer filtered once its light's shadow is complete; the contributors' shadows, which need
     // none, laid after it.
-    afterLayer: perLightAfterLayer(device, mask, denoise, contributors),
+    afterLayer: perLightAfterLayer(device, pagedShadow, mask, denoise, contributors),
   })
 }
 
@@ -678,30 +677,17 @@ function chooseProjectionPass(
   image.forced = image.onePass && !shadowsOnePass(rt)
 }
 
-/** @internal The image's denoise passes, the suns' and the local lights', written in place into its record of them — where each
- *  image made it —, its frame begun, its resources let go where neither kind has passes and the suns' disk spreads no penumbra
- *  (`image.penumbra`, `sunPenumbraOf`). */
+/** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`), written in place into its record of them
+ *  (`writeDenoiseIterations`) — where each image made it —, its frame begun, its resources let go where neither kind has passes and
+ *  the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
-  {
-    device,
-    pagedShadow,
-  }: { device: GPUDevice; pagedShadow: { state: { maps: { shadows: ShadowValues } } } },
+  { device, pagedShadow }: Pick<PagedShadowFrame, 'device' | 'pagedShadow'>,
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
 ) {
-  const { shadows } = pagedShadow.state.maps
   const { iterations } = image
-  iterations.suns = maskDenoiseIterations(
-    shadows,
-    'shadowRayCountDirectional',
-    'shadowDenoiseIterationsDirectional',
-  )
-  iterations.locals = maskDenoiseIterations(
-    shadows,
-    'shadowRayCountLocal',
-    'shadowDenoiseIterations',
-  )
-  beginDenoiseFrame(device)
-  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device)
+  writeDenoiseIterations(pagedShadow.state.maps.shadows, iterations)
+  beginDenoiseFrame(pagedShadow)
+  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device, pagedShadow)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
@@ -852,7 +838,7 @@ function encodeLaidShadows(
 
 /** Every shadow in the masks, they are denoised once, before the lighting reads them (a held projection keeps the result). */
 function denoiseMasks(
-  { device }: PagedShadowFrame,
+  { device, pagedShadow }: PagedShadowFrame,
   steps: ComputeRun,
   image: ProjectionImage,
   target: PagedShadowProjectionTarget,
@@ -861,6 +847,7 @@ function denoiseMasks(
   if (!denoise) return
   denoiseProjected(
     device,
+    pagedShadow,
     steps,
     denoise.view,
     denoise.iterations,

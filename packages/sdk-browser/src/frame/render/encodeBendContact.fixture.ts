@@ -41,7 +41,11 @@ export function bendScene(maxLights: number) {
         plan: {
           projected: [
             { id: 'far', kind: 'point' },
-            { id: 'sun lane', kind: 'directional', clipmap: { light: LIGHTS.sun } },
+            {
+              id: 'sun lane',
+              kind: 'directional',
+              clipmap: { light: LIGHTS.sun, lightDirection: [0, -1, 0] },
+            },
             { id: 'near', kind: 'point' },
             { id: 'mid', kind: 'point' },
           ],
@@ -61,6 +65,8 @@ export function bendScene(maxLights: number) {
   const cam = {
     viewProjection: IDENTITY,
     projection: IDENTITY,
+    world: IDENTITY,
+    viewPoint: new Float64Array(4),
     eye: [0, 0, 0],
     perspective: 1,
   } as unknown as EngineCamera

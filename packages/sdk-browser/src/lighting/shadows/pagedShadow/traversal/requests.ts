@@ -1,7 +1,8 @@
 /**
  * THE SHADOW VIEWS' REQUESTS, TO THE ENGINE'S ONE REQUEST PATH (`../../../../geometry/residency/descentRequests.ts`):
- * the descent asks for each leaf a view keeps (`traversalWgsl.ts`, `requestPage`) in its readout. The next
- * frame copies the requests at its start, before its descent clears them, and the streaming takes them
+ * the descent asks for each leaf a view keeps (`traversalWgsl.ts`, `requestPage`) in its readout. The frame
+ * copies the requests behind its descent, in the same encoder and at the list size the descent wrote
+ * with (`renderPass.ts`), and the streaming takes them
  * beside the views' readbacks (`pagedShadowMapRequestCuts`): every streaming page a shadow view needs is
  * asked, at the priority its category gives it, below the camera's.
  */
@@ -37,7 +38,8 @@ export function pagedShadowDescentRequestsSubmitted(res: PagedShadowResources | 
   if (res) requests.submitted(res)
 }
 
-export const releasePagedShadowDescentRequests = (res: PagedShadowResources) => requests.release(res)
+export const releasePagedShadowDescentRequests = (res: PagedShadowResources) =>
+  requests.release(res)
 
 /** The most nodes the descent of `res` asked past its budget, a few frames late: what its next budget holds. */
 export const pagedShadowDescentPeakNodes = (res: PagedShadowResources) => requests.peakNodes(res)
@@ -85,7 +87,8 @@ export function followPeak(
 type Session = { readonly run: object }
 
 /** `session` draws its shadows with the set `res`: the streaming reads its requests. */
-export const notePagedShadowRequestSet = ({ run }: Session, res: PagedShadowResources) => void sets.set(run, res)
+export const notePagedShadowRequestSet = ({ run }: Session, res: PagedShadowResources) =>
+  void sets.set(run, res)
 
 /** The shadow views' requests of the set `session` noted, landed or on their way, let go at a compaction of its ranks: they
  *  name the packed ranks before (`descentRequests`, `forget`). */

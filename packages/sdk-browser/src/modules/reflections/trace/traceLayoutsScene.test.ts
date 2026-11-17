@@ -32,8 +32,19 @@ test('the scene stage is cast from the grid texel like the screen stage, and onl
         'reflectionSceneStage(own.P,own.topN,stored.ray,bitcast<f32>(missed.y),g,stored.cone,stored.firstPerson)',
       ),
     )
-  assert.ok(field.includes('freshPack(b.radiance,b.distance)'))
-  assert.ok(hardware.includes('freshPack(makeFinite3(b.radiance),b.distance)'))
+  // The light written is the stage's answer, shown by the stage that answered it where the view of the stages is drawn (`reflectionShownBy`).
+  const written = (radiance: string) =>
+    `freshPack(reflectionShownBy(${radiance},reflectionAnswered),b.distance,moves)`
+  assert.ok(field.includes(written('b.radiance')))
+  assert.ok(field.includes('let moves=reflectionAnswerMoves(b.hit);'))
+  assert.ok(!field.includes('makeFinite3(b.radiance)'))
+  assert.ok(hardware.includes(written('makeFinite3(b.radiance)')))
+  // A triangle met on a placement that moved is a mover's light, as the meshes' fields stage told the ray it answers again.
+  assert.ok(
+    hardware.includes(
+      'let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,0.001));',
+    ),
+  )
 })
 
 test('a coat’s biased roughness takes its width with it, the pixel’s lobes carrying one lobe', () => {

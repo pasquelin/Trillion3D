@@ -112,6 +112,10 @@ export interface MeshImprintsInstance {
   /** The mask of the light groups of the placement's object (`../../contracts/lightGroupsAbi.ts`): a light
    *  lights its imprints only where it shares one. */
   lightGroups: number
+  /** The update clock (`SurfaceAtlas.frame`) of the image whose update last told its matrix changed, 0 while it never moved:
+   *  told before that image's lighting, which runs at the clock's next tick (`advanceFrame`), so a page of its imprints last lit
+   *  at this clock or before was lit where the imprints no longer stand (`imprintRecords.ts`, the lighting's moved queue). */
+  movedAt: number
   /** For each direction, the bit mask of its imprints: bit `i` is its i-th imprint. */
   readonly lookup: Uint32Array
   /** What the law's last asking of its imprints left (`planMemo.ts`): the eyes in its space, three numbers each; the
@@ -157,7 +161,8 @@ export const servesFinePage = (imprint: Imprint, resLevel: number) =>
   imprint.visible && resLevel > imprint.minResLevel
 
 /** The mip of `imprint` at `resLevel`, from 3 to 11. */
-export const mipOf = (imprint: Imprint, resLevel: number) => imprint.mips[resLevel - MIN_IMPRINT_LEVEL]
+export const mipOf = (imprint: Imprint, resLevel: number) =>
+  imprint.mips[resLevel - MIN_IMPRINT_LEVEL]
 
 /** Sets the coarsest and the finest level of `imprint` from the mips made. */
 export function updateLevelRange(imprint: Imprint) {

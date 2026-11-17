@@ -294,11 +294,14 @@ inline void easeMuscle(RagdollPartState &part, float muscle, float w) { part.dri
 
 /// Brings the muscles of a two-bone limb's parts `upper` and `lower`, `upperLength` and
 /// `lowerLength` long, `w` of the way to what a limb bearing `weight` N gives: that weight on each
-/// bone's own length at its joint (`bearOn`, `bearArm`).
+/// bone's own length at its joint (`bearOn`, `bearArm`) — and its joints bearing it by `w`, their
+/// motors giving that within `muscle.give` of their targets (`RagdollPartState::bearing`).
 inline void bearLimb(Rig &rig, int upper, int lower, float upperLength, float lowerLength, float weight, float w) {
   RagdollPartState &a = rig.parts[size_t(upper)], &b = rig.parts[size_t(lower)];
   easeMuscle(a, muscleFor(rig, a, weight * upperLength), w);
   easeMuscle(b, muscleFor(rig, b, weight * lowerLength), w);
+  a.bearing = std::max(a.bearing, w);
+  b.bearing = std::max(b.bearing, w);
 }
 
 /// Brings `leg`'s muscles `w` of the way to what a leg bearing `share` of the body's weight gives:

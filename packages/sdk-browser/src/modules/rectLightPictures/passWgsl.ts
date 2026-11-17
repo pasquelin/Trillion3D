@@ -91,3 +91,13 @@ struct ClearFigures{size:vec2u,}
 @compute @workgroup_size(8,8,1) fn mainCs(@builtin(global_invocation_id) id:vec3u){
  if(all(id.xy<clearFigures.size)){textureStore(level,id.xy,vec4f(1.0,0.0,1.0,1.0));}
 }`
+
+/** A mip level of a picture, before it is drawn into the atlas, from the level above (`pictures.ts`). */
+export const PICTURE_MIP_WGSL = `
+@group(0) @binding(0) var above:texture_2d<f32>;
+@group(0) @binding(1) var aboveSampler:sampler;
+@vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32(i32(i&1u)*4-1),f32(i32(i>>1u)*4-1),0.0,1.0);}
+@fragment fn halve(@builtin(position) p:vec4f)->@location(0) vec4f{
+ // The pixel of the level under, read at the centre of the 2 by 2 texels over it.
+ return textureSampleLevel(above,aboveSampler,p.xy/vec2f(max(textureDimensions(above)>>vec2u(1u),vec2u(1u))),0.0);
+}`

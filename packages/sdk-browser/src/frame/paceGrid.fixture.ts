@@ -1,17 +1,13 @@
 // The frame loop's own code played on a display and one GPU queue that owe nothing to it
-// (`paceGridQueue.fixture.ts`), for the pace grid: the kit's settled runtime (`settledRt`) and
-// device, as the slot's units run them (`loop/holdPresent.test.ts`). At each tick the display gives
-// — late as the main thread frees, none once it is busy past the next refresh —, the scheduler's
-// calls: admission, pace and slot (`skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the
-// entry's tick of the scale control (`countMainImage`, GPU timestamps), its target
-// (`waitsForSlot`), the loop's submit (`sendImage`, `submitColorCopy`) once its CPU lead is spent.
-// A frame costs what the load says, its GPU time filed as the engine's timer does at a fixed scale
-// — one image in `READER_EVERY` and the next while the pace wants costs, a refresh after its work.
-// Each canvas texture taken puts on the image the engine's slot names as it takes it (`named`).
-import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
-import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createGpuPresenter } from '../gpu/core/presentation.ts'
-import { pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
+// (`paceGridQueue.fixture.ts`), for the pace grid, on the grid's stage (`paceGridStage.fixture.ts`):
+// the kit's settled runtime (`settledRt`) and device, as the slot's units run them
+// (`loop/holdPresent.test.ts`). At each tick the display gives — late as the main thread frees,
+// none once it is busy past the next refresh —, the scheduler's calls: admission, pace and slot
+// (`skipsWebgpuFrame`, `holdsWebgpuFrame`), then a frame — the entry's tick of the scale control
+// (`countMainImage`, GPU timestamps), its target (`waitsForSlot`), the loop's submit (`sendImage`,
+// `submitColorCopy`) once its CPU lead is spent. A frame costs what the load says, its GPU time
+// filed as the engine's timer does at a fixed scale — one image in `READER_EVERY` and the next
+// while the pace wants costs, a refresh after its work.
 import { settledRt } from './loop/hold.fixture.ts'
 import {
   drawsApartWebgpuFrame,
@@ -25,140 +21,13 @@ import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
   createQueue,
   inFlight,
-  periodAt,
-  PRESENT_MS,
-  put,
   RECENT,
-  run,
   sampled,
   shotOf,
   showAll,
   type Display,
-  type Shot,
 } from './paceGridQueue.fixture.ts'
-
-/** The side of the images the loop draws, texels. */
-const SIDE = 4
-
-/** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms. */
-export type Load = { gpu: (i: number, t: number) => number; lead: (i: number, t: number) => number }
-
-/** The kit's device, its presenter and the display colour; the run the queue's submits and the
- *  canvas's takes are heard for. */
-export type Stage = {
-  device: GPUDevice
-  presenter: ReturnType<typeof createGpuPresenter>
-  image: GPUTexture
-  heard: { sim?: Sim }
-}
-
-/** What a canvas texture taken puts on the canvas: an image the slot names, the frame's own image
- *  (`'own'`), or none the slot names (the last image again). */
-type Taken = Shot | 'own' | undefined
-
-type Sim = {
-  rt: ReturnType<typeof settledRt>
-  stage: Stage
-  pacer: ScaleControl
-  load: Load
-  shots: Shot[]
-  /** The frame each command buffer was finished from. */
-  tags: WeakMap<GPUCommandBuffer, Shot>
-  queue: ReturnType<typeof createQueue>
-  /** The canvas textures taken since the last submit, each named (`named`). */
-  takes: Taken[]
-  /** The owed image's due as the phase began (`OwedImage.due`), NaN once its present was heard;
-   *  whether the phase is a frame's (its submit) or a tick's (its slot). */
-  owed: number
-  inFrame: boolean
-  /** The images whose GPU time the timer read and has not handed over, and when each lands, ms. */
-  samples: { at: number; frame: Shot }[]
-  /** The images put on the canvas in the task under way. */
-  handed: Shot[]
-  vsyncs: Float64Array
-  failures: string[]
-  /** The model's time of the submit under way and its refresh's task; when the main thread is
-   *  free; the last image sampled and the last put on the canvas. */
-  clock: { at: number; task: number; busy: number; sampled: number; last?: Shot }
-}
-
-/** The kit's device with a presenter on a canvas whose every take is named, its program compiled,
- *  the display colour made, and its queue heard. */
-export async function createStage(): Promise<Stage> {
-  installGpuGlobals()
-  const { device } = fakeDevice(),
-    heard: Stage['heard'] = {}
-  const take = () => {
-    if (heard.sim) heard.sim.takes.push(named(heard.sim))
-    return { createView: () => ({}) }
-  }
-  const context = { configure() {}, unconfigure() {}, getCurrentTexture: take }
-  const canvas = { width: SIDE, height: SIDE, getContext: () => context } as unknown
-  const presenter = createGpuPresenter(device, canvas as HTMLCanvasElement)
-  await pipelinesSettled(device)
-  const usage =
-    GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC
-  const image = device.createTexture({ size: [SIDE, SIDE], format: 'rgba8unorm', usage })
-  const submit = device.queue.submit.bind(device.queue)
-  device.queue.submit = (buffers: Iterable<GPUCommandBuffer>) => {
-    const list = Array.from(buffers)
-    if (heard.sim) heardSubmit(heard.sim, list)
-    submit(list)
-  }
-  return { device, presenter, image, heard }
-}
-
-/** The owed image's due on the engine's slot record, NaN with none owed. */
-const owedDue = ({ run }: Sim['rt']) => run.owed?.due ?? NaN
-
-/** The image the slot names for a canvas texture taken now: the owed image whose record the slot
- *  has just cleared to present it (`release`), else at a tick the image whose slot is due
- *  (`presentDue`, cleared after its present), else the frame's own (its submit takes the canvas). */
-function named(s: Sim): Taken {
-  if (Number.isFinite(s.owed) && owedDue(s.rt) !== s.owed) {
-    const due = s.owed
-    s.owed = NaN
-    return dueOf(s, due)
-  }
-  const { presentDue } = s.rt.run
-  return s.inFrame || !Number.isFinite(presentDue) ? 'own' : dueOf(s, presentDue)
-}
-
-/** The image whose slot was due at `due` ms: the oldest not yet on the canvas, else the last. */
-function dueOf(s: Sim, due: number) {
-  let last: Shot | undefined
-  for (let i = Math.max(0, s.shots.length - RECENT); i < s.shots.length; i++) {
-    const shot = s.shots[i]
-    if (!(Math.abs(shot.due - due) <= 1e-6)) continue
-    if (shot.presents === 0) return shot
-    last = shot
-  }
-  return last
-}
-
-/** A submit the queue takes: a frame's work where one of its buffers is a frame's; where a canvas
- *  texture was taken since the last submit, the image it was named for put on the canvas — the
- *  frame's own with its work, or one the slot named —, the last again where none was named. */
-function heardSubmit(s: Sim, buffers: readonly GPUCommandBuffer[]) {
-  const { clock } = s,
-    took = s.takes.length > 0,
-    name = s.takes[s.takes.length - 1]
-  s.takes.length = 0
-  let frame: Shot | undefined
-  for (const buffer of buffers) frame = s.tags.get(buffer) ?? frame
-  const end = run(s.queue, clock.at, frame ? frame.gpu : took ? PRESENT_MS : 0)
-  if (frame) {
-    frame.workAt = clock.at
-    frame.workEnd = end
-    frame.heldMs = clock.at - frame.cpuEnd
-    if (frame.sampled) s.samples.push({ at: end + periodAt(s.vsyncs, clock.task), frame })
-  }
-  if (!took) return
-  const shot = (name === 'own' ? frame : name) ?? clock.last
-  if (!shot) return
-  clock.last = shot
-  if (put(s.queue, shot, clock.task, end)) s.handed.push(shot)
-}
+import { owedDue, SIDE, type Load, type Sim, type Stage } from './paceGridStage.fixture.ts'
 
 /** `load` played on `shown` through the loop, its pace the engine's own (the main view's scale
  *  control) or `pacer`'s. */
@@ -242,12 +111,31 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   rt.run.gpuFramesInFlight = inFlight(s.shots, now)
   s.owed = owedDue(rt)
   s.inFrame = false
-  if (!skipsWebgpuFrame(rt) && !holdsWebgpuFrame(rt)) {
+  const waiting = rt.run.presentDue,
+    missed = s.pacer.flight.missed,
+    skips = skipsWebgpuFrame(rt)
+  follow(s, waiting, missed)
+  if (!skips && !holdsWebgpuFrame(rt)) {
     // The tick put a paced image on the canvas: its frame drawn in a task of its own, after it.
     if (drawsApartWebgpuFrame(rt)) handOver(s)
     frame(s, k, ts, now)
   }
   handOver(s)
+}
+
+/** The image waiting for its slot at `waiting` ms, its slot moved by the refreshes the main images
+ *  missed since `missed` were counted (`loop/interactiveFrame.ts` `waitsForDevice`): its shot's due
+ *  follows, so that its present is named for it (`paceGridStage.fixture.ts` `dueOf`) — named by the
+ *  due its frame recorded, it was taken for none, the last image put on again in its place and it
+ *  never shown. A tick that moves a slot puts none: the slot moves past it. */
+function follow(s: Sim, waiting: number, missed: number) {
+  const { flight, refreshMs } = s.pacer,
+    by = (flight.missed - missed) * (refreshMs ?? Number.NaN)
+  if (!(by > 0) || !Number.isFinite(waiting)) return
+  for (let i = Math.max(0, s.shots.length - RECENT); i < s.shots.length; i++) {
+    const shot = s.shots[i]
+    if (shot.presents === 0 && Math.abs(shot.due - waiting) <= 1e-6) shot.due += by
+  }
 }
 
 /** What the task put on the canvas handed over as it ends (`clock.busy`), shown from then. */

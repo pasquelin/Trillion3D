@@ -79,12 +79,14 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
     /let lit=spTracedLit\(ray,probe,direction\);[^]*packLight\(ditherLight\(lit,noise\)\)/,
   )
   assert.match(entry, /spHitWord\(end,moving\),0u,0u,0u/)
-  // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share.
+  // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share:
+  // the speed test alone, as every stage tells its hits.
   assert.match(entry, /let moving=spHitMoving\(probe,ray\.speed\);/)
   assert.match(
     PROGRAM,
     /fn spHitMoving\(probe:SpProbe,speed:f32\)->bool\{return abs\(probe\.speed-speed\)\/max\(probe\.depth,1\.0\)>sp\.motion\.x;\}/,
   )
+  assert.doesNotMatch(PROGRAM, /spPoseHitMoving/)
   assert.match(
     PROGRAM,
     /out\.speed=length\(stHitVelocity\(hit\.placement,origin-view\.display\.yzw\+d\*hit\.distance,stParams\.eyeXY,stEyeZ\(\)\)\);/,

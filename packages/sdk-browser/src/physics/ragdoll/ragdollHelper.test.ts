@@ -8,7 +8,8 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { helper } from '../../api/helperFamily.ts'
 import { families } from '../../session/host/families.ts'
 import { fillRagdollHelper } from './ragdollHelper.ts'
-import { ragdollPage, ragdollWorld, withoutPart } from './ragdoll.fixture.ts'
+import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import type { Ragdoll, RagdollGuides } from './ragdollTypes.ts'
 
 /** Guides of `ragdoll`, filled at once. */

@@ -10,6 +10,10 @@ import { createWorldModels } from './models.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { createWorldRanks } from '../ranks.ts'
 
+/** A model of `count` meshes (`loadedModel`). */
+export const model = (count: number, partitions: object[] = []) =>
+  loadedModel(meshLinks(count), { partitions }).loaded
+
 /** The joins of a world on a scene, and a session that records what it is handed, in order. */
 export function joinWorld(refusal?: string) {
   const scene = new Object3D()
@@ -70,7 +74,7 @@ export function cells() {
 /** A world holding one model of one mesh with a partition, joined (`joinWorld`). */
 export async function joined() {
   const world = joinWorld()
-  const first = loadedModel(meshLinks(1), { partitions: [cells()] }).loaded
+  const first = model(1, [cells()])
   world.add(first)
   world.joins.opened([])
   world.joins.reconcile(world.members, world.session)

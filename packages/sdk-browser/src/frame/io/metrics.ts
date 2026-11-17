@@ -11,6 +11,8 @@ import { disposeOitDebug } from '../../blend/oit/oitDebug.ts'
 import { disposeMeshEdges } from '../../visibility/passes/meshEdges.ts'
 import { disposePagedShadowVisualizeView } from '../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
 import { releaseAmbientCubemap } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { disposeSurfaceRewrite } from '../../lighting/deferred/surfaceOverride.ts'
+import { releaseMoverList } from '../../lighting/movers/moverList.ts'
 import { releaseLightShapes } from '../../lighting/lightShape/frame.ts'
 import { releaseToonTables } from '../../lighting/toon/buffer.ts'
 import { disposeRootWorlds } from '../../placement/roots/rootWorlds.ts'
@@ -37,7 +39,6 @@ import { SLOT_METRIC_KEYS } from '../slots/passSlot.ts'
 import { toneTableMetrics } from '../../lighting/toneLut.ts'
 import { pagedShadowFrameMetrics } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { releaseEnginePagedShadow } from '../../lighting/shadows/pagedShadow/frame/pagedShadowRelease.ts'
-import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { disposeViewPasses, releaseWebgpuView, useWebgpuView } from '../backend/state/viewSwitch.ts'
 import type { WebgpuView } from '../backend/state/view.ts'
@@ -62,6 +63,8 @@ import { releaseUnlitLights } from '../render/captureLights.ts'
 import { disposeHzbOcclusion } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
 import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
+import type { ImageDelay } from '../loop/imageDelay.ts'
+import type { ScaleControl } from '../scale/scaleControl.ts'
 
 /** Geometry bytes beside the page pool: the float pool's three lists. */
 export function vertexBytesOf(
@@ -150,12 +153,29 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.frame = timing.mainFrame
   out.image = timing.mainImage
   out.imageAtMs = timing.mainAtMs
+  writeDelayMetrics(run.delay, out)
   out.drawnBecause = run.drawnBecause
-  out.rafIntervalMs = rt.views.main.scale.frameIntervalMs
-  out.displayRefreshMs = rt.views.main.scale.refreshMs
+  writeCadenceMetrics(rt.views.main.scale, out)
   out.renderWidth = gpu.targetSize[0]
   out.renderHeight = gpu.targetSize[1]
   writeHeldMetrics(rt, out)
+}
+
+/** The display's cadence from the clock the render-scale budget reads, and the frame pace's: the
+ *  whole refreshes it begins the frames apart (`ScaleControl.cadence`, null till the refresh is
+ *  measured) and the refreshes the main images missed (`../framePaceFlight.ts` `behind`). */
+function writeCadenceMetrics(scale: ScaleControl, out: PublishedMetrics) {
+  out.rafIntervalMs = scale.frameIntervalMs
+  out.displayRefreshMs = scale.refreshMs
+  out.cadenceTicks = scale.refreshMs === null ? null : scale.cadence
+  out.missedRefreshes = scale.flight.missed
+}
+
+/** The time the last image put on the canvas took from its world's step, and the last the device
+ *  answered for (`../loop/imageDelay.ts`): `null` where none is known. */
+function writeDelayMetrics({ toCanvas, toDone }: ImageDelay, out: PublishedMetrics) {
+  out.stepToCanvasMs = Number.isNaN(toCanvas) ? null : toCanvas
+  out.stepToDoneMs = Number.isNaN(toDone) ? null : toDone
 }
 
 /** The main view's images held empty, in all and by answer, and the answer holding it now
@@ -276,6 +296,7 @@ function writeTileMetrics(pool: TilePoolMetrics, out: PublishedMetrics) {
  *  every view's own passes (`disposeViewPasses`), the guides, the particles, the frame difference
  *  and the atmosphere, with the one made aside. The sampled lighting's are its code's (`releaseSlotsHeld`). */
 function disposeImagePasses(gpu: WebgpuPagesRuntime['gpu']) {
+  if (gpu.device) disposeSurfaceRewrite(gpu.device)
   gpu.deferred?.dispose()
   disposeViewPasses(gpu, gpu.device)
   gpu.guides?.dispose()
@@ -345,11 +366,10 @@ function disposeLighting(rt: WebgpuPagesRuntime) {
     ({ gpu }) => disposeImagePasses(gpu),
     ({ lights }) => lights.tiles?.dispose(),
     releaseEnginePagedShadow,
-    // The shadow masks' denoise holds its ring, tile lists and scratch by the session's handle.
-    ({ gpu }) => gpu.device && disposeDenoise(gpu.device),
     ({ lights }) => releaseShadowCasters(lights),
     // The probes and the bounce's own caches are its code's, given back with it (`releaseSlotsHeld`).
     ({ bounce }) => releaseViewProbes(bounce),
+    releaseMoverList,
     (rt) => rt.compose?.gpu?.dispose(),
     disposeRootWorlds,
     disposeRootBoxes,

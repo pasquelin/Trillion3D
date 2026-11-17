@@ -62,7 +62,7 @@ test("a primitive refused for an address another primitive's page holds forgets 
     assert.equal(await joinOf(rt, twin), 'an address of two pages')
     assert.deepEqual(forgotten, [], "nothing out of the streamer's catalogue")
     const [opened] = rt.layout.selectionRoots[0].pages
-    const holders = setup.bootstrapKey[setup.tracking.keyOf(opened)]
+    const holders = setup.bootstrapKey.holders[setup.tracking.keyOf(opened)]
     assert.ok(setup.coverUrls.has('held') && holders === 1, 'the opened page covered still')
     assert.ok(setup.sourceBytes.has('held'), 'its bytes held still')
   } finally {

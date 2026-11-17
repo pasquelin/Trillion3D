@@ -1,7 +1,6 @@
 // The frame's shadow-map plan on the CPU: the lights it reads, and each shadowed light's mask
 // channel and first map, before the light buffer goes up.
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
-import { LIGHT_SETTINGS } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   spotConesInto,
   writeSourceRadius,
@@ -49,6 +48,7 @@ import { growEnginePagedShadow } from './pagedShadowRegrow.ts'
 import {
   castingLights,
   frameLights,
+  sunSourceRadius,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
@@ -109,11 +109,7 @@ export function writeProjectionLight(
   into.shadowSharpen = light.shadowSharpen
   if (light.kind === 'directional') {
     into.firstPersonMapId = firstPersonId
-    // A sun without its own disk takes the engine's published one, each branch written apart: the
-    // light's angle merged with the setting was boxed.
-    if (light.angularRadius === undefined)
-      into.sourceRadius = Math.sin(LIGHT_SETTINGS.sunAngularRadius)
-    else into.sourceRadius = Math.sin(light.angularRadius)
+    into.sourceRadius = sunSourceRadius(light)
     into.position = NOWHERE
     into.radius = 0
     into.coneAngle = 0

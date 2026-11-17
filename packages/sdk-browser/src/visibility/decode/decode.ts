@@ -38,6 +38,10 @@ const KINDS = [
   'storage',
   'read-only-storage',
 ] as const satisfies readonly GPUBufferBindingType[]
+/** @internal The decode's layout: its buffers, the copies' fade groups past them in the copies'
+ *  variant alone (`copies`). Read by name by `visibility/programIdentity.test.ts`. */
+export const decodeLayoutEntries = (copies = false) =>
+  computeBufferEntries(KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1))
 /** The plan's: the list read, the work buffer and the arguments written. */
 const PLAN_KINDS = [
   'read-only-storage',
@@ -50,8 +54,8 @@ const PLAN_KINDS = [
  *  made once (`chains`), and every one (`all`), which a frame's reads walk, never make. Made once a
  *  device and variant (`decodeStagesOf`). */
 function createDecodeStages(device: GPUDevice, copies: boolean) {
-  const kinds = KINDS.slice(0, copies ? KINDS.length : KINDS.length - 1)
-  const layout = device.createBindGroupLayout({ entries: computeBufferEntries(kinds) })
+  const entries = decodeLayoutEntries(copies)
+  const layout = device.createBindGroupLayout({ entries })
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
   const constants = groupWidthConstants(groupWidth(device.limits))
   const planModule = device.createShaderModule({
@@ -83,7 +87,7 @@ function createDecodeStages(device: GPUDevice, copies: boolean) {
   // variant has the plain decode drawing the copies in its stead (`decodeOf`): its owner swaps it in
   // (`GpuDecode.compiled`).
   if (!copies) for (const pipeline of all) pipeline.ask()
-  return { kinds: kinds.length, layout, planLayout, stages, chains, all }
+  return { kinds: entries.length, layout, planLayout, stages, chains, all }
 }
 
 /** The decode's stages of `device` and variant (`createDecodeStages`), one set every decode of it

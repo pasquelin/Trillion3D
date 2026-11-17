@@ -10,12 +10,14 @@ export const REFLECTION_CONSTANTS = {
   /** The thickness of a surface the march assumes, in pixels of its footprint: a ray behind a
    *  pixel's surface by more passes behind it and goes on (a pole, a fence), by less is inside it
    *  and hits. The same thickness at every depth and under every projection (`screenBack`). The
-   *  planes' march (`hizTrace` `'planes'`) reads it. */
+   *  planes' march (`hizTrace` `'planes'`) reads it; the walk over the closest depth takes
+   *  a share of the surface's depth instead (`reflectionRelativeDepthThickness`). */
   REFLECTION_THICKNESS: 4,
   /** The roughness of the top layer under which a lobe is a mirror: the resolve reconstructs it from no neighbour's ray, and
    *  the history of a pixel traced at full resolution is lerped down to two images (`reflectionMaxFrames`, the short law), but for
-   *  a near mirror's history read at rest from a hit whose motion is known, a still view's one texel (`temporalMostImages`); from it
-   *  up, the history has all the images the setting gives it. Under it, a history settled at rest holds more, up to the setting's for
+   *  a near mirror's history read at rest from a hit whose motion is known, a still view's one texel (`temporalMostImages`), and down
+   *  to one where its light is a mover's; from it up, the history has all the images the setting gives it. Under it, a history
+   *  settled at rest holds more, up to the setting's for
    *  each turn of the view's noise at a roughness of zero (`temporalRestImages`). */
   REFLECTION_MIRROR_ROUGHNESS: 0.05,
   /** The least value of a divisor of radiance and of a weight that scales it (the denoiser's tonemap, the history's clamp): 2⁻¹¹, under half
@@ -64,6 +66,11 @@ export const REFLECTION_CONSTANTS = {
   REFLECTION_STEP_DITHER_CONE: HALF_PI / 128,
   /** The least angle of the cone of a ray, whatever its lobe's sampling density says. */
   REFLECTION_MIN_CONE: 0.00001,
+  /** The share of their distance apart by which two neighbouring hits through the scene's triangles may stand off each other's plane and
+   *  still show one surface (`reflectionOneSurface`, `../../modules/reflections/trace/ownRaysWgsl.ts`): the sine of about 14.5°. Two hits on a
+   *  surface whose normal turns by α between them stand off by sin(α / 2) of their distance apart where they lie alike about the turn — a
+   *  curve's, or a crease's —, by up to sin α where one lies at a crease's edge: one surface under a turn of 14.5° to 29°, two past it. */
+  REFLECTION_ONE_SURFACE: 0.25,
 } as const
 
 /** The images the view's noise turns over before it repeats: the frame index modulo it (`ReflectionView.temporal.y`, `viewWrite.ts`),
@@ -72,9 +79,6 @@ export const REFLECTION_CONSTANTS = {
  *  them (`temporalRestImages`, `temporalWgsl.ts`, the one program that reads it): its rays' answers, which those draws turn between,
  *  averaged over every turn as often as the setting asks. */
 export const REFLECTION_NOISE_TURNS = 8
-
-/** The storage buffers the field's scene stage holds where it counts its rays (`reflectionStatistics`), one past WebGPU's guarantee. */
-export const REFLECTION_COUNTED_STORAGE = 9
 
 /**
  * The integer constants of the reflection's shaders, one table, printed as `u32` (`REFLECTION_COUNTS_WGSL`).
@@ -85,7 +89,11 @@ export const REFLECTION_COUNTS = {
   /** The bits of the view's flags (`ReflectionView.scene.z`, `reflectionOptions.ts`): the scene is traced, the screen
    *  looked at again past the field, the screen traced, the history accumulated, the neighbours' rays read, the
    *  last filter run, a scene hit taking the lit image, the lighting fogged along its ray, a scene hit read on the finest
-   *  page of the cache. */
+   *  page of the cache; and the view of the stages drawn (`'reflection-stages'`, `stageViewWgsl.ts`): each stage writes its colour
+   *  in place of its ray's light; and this image's triangles stage runs (the opaque layer's flags alone): a ray whose lobe they show sharp
+   *  goes to them whole (`reflectionTrianglesWhole`, `../../modules/reflections/trace/trace.ts`); and this image casts the own rays of the
+   *  pixels of the blocks on an outline of what they show (the opaque layer's flags alone, `ownRaysRun`,
+   *  `../../modules/reflections/trace/ownRaysWgsl.ts`), which the resolve reads only then (`resolveOwnRay`). */
   REFLECTION_SCENE_TRACES: 1,
   REFLECTION_DISTANT_TRACES: 2,
   REFLECTION_SCREEN_TRACES: 4,
@@ -95,6 +103,9 @@ export const REFLECTION_COUNTS = {
   REFLECTION_SCENE_COLOR: 64,
   REFLECTION_HEIGHT_FOG: 128,
   REFLECTION_HI_RES_SURFACE: 256,
+  REFLECTION_STAGE_VIEW: 512,
+  REFLECTION_SCENE_TRIANGLES: 1024,
+  REFLECTION_OWN_RAYS: 2048,
 } as const
 
 /** Threads per side of a reflection workgroup: one pixel or one texel each. */

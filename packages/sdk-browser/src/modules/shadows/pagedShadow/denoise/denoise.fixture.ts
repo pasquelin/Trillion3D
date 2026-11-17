@@ -18,6 +18,17 @@ export const SHADOW_MAP_DEFAULTS_FOR_TEST = {
 export const SIZE = 12
 export const NEAR = 0.1
 export const depthAt = (distance: number) => NEAR / distance
+/** The denoise's parameters (`DenoiseParams`) over a `size` × `size` target of that wall seen by a
+ *  camera of a quarter turn, reverse-Z with the near plane `NEAR`, for the pass `phase`. */
+export const wallParams = (size: number, phase: number[]) => ({
+  rect: [0, 0, size, size],
+  depthMap: [0, NEAR, -1, 0],
+  scale: [1, 1, 2 / size, 2 / size],
+  row0: [1, 0, 0, 0],
+  row1: [0, 1, 0, 0],
+  row2: [0, 0, 1, 0],
+  phase,
+})
 /** The scalar filter of mask `kind` over `mask`, its texels at `distanceAt`, pass `phase`, run in JavaScript. */
 export const filterOf = (
   mask: (x: number, y: number) => number,
@@ -25,15 +36,7 @@ export const filterOf = (
   phase = [1, 0, 0, 0],
   kind: 'sun' | 'light' = 'sun',
 ) => {
-  const dn = {
-    rect: [0, 0, SIZE, SIZE],
-    depthMap: [0, NEAR, -1, 0],
-    scale: [1, 1, 2 / SIZE, 2 / SIZE],
-    row0: [1, 0, 0, 0],
-    row1: [0, 1, 0, 0],
-    row2: [0, 0, 1, 0],
-    phase,
-  }
+  const dn = wallParams(SIZE, phase)
   // A sun's value in red; a per-light layer's in every channel, as the projection writes it.
   const scalar = (value: (x: number, y: number) => number) => ({
     load: ([x, y]: number[]) =>

@@ -66,6 +66,9 @@ export interface CompilerEvent {
   /** Units of work done. */ completed?: number
   /** Units of work in all. */ total?: number
   /** Bytes written or read. */ bytes?: number
+  /** In the page, an allocation refused (`memoryRefused`): the bytes it asked. */ asked?: number
+  /** In the page, an allocation refused: the alignment it asked its bytes at. */ align?: number
+  /** In the page, an allocation refused: the bytes the memory had reached. */ reached?: number
   /** Primitives handled. */ primitives?: number
   /** Cache entries the prune removed. */ removedKeys?: number
   /** Bytes the prune freed. */ removedBytes?: number

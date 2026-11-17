@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWriteJournals } from './writeJournals.ts'
+import { collectUntil } from './collect.fixture.ts'
 
 test('a hearer is told the writes of its record alone, until it stops', () => {
   const journals = createWriteJournals<object>()
@@ -32,4 +33,22 @@ test('two hearers of one record are each told; one stopping leaves the other', (
   stopFirst()
   journals.written(record)
   assert.deepEqual([first, second], [1, 2])
+})
+
+test('a journal whose holder went unclosed is let go, the others filled on; a closed one is not', async () => {
+  const journals = createWriteJournals<object>()
+  const kept = journals.open(),
+    closed = journals.open()
+  let dropped: WeakRef<Set<object>> | undefined
+  ;(() => {
+    const journal = journals.open()
+    dropped = new WeakRef(journal)
+    journals.written({})
+  })()
+  journals.close(closed)
+  assert.ok(await collectUntil(() => dropped!.deref() === undefined), 'its journal collected')
+  const record = {}
+  journals.written(record)
+  assert.ok(kept.has(record), 'an open journal filled on')
+  assert.ok(!closed.has(record), 'a closed one told nothing since its close')
 })

@@ -179,6 +179,15 @@ export const hasRayTracing = ({
 }: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
   !!context.rayTracingFile || rootsPlaceTree(layout)
 
+/** Whether the scene's acceleration structures are held at no cost of a read: the compiled file already read, or, with no file to read, a
+ *  run-time primitive placed with its tree. A rule that casts rays through the triangles only where they cost no download reads this, and
+ *  never asks for the file (`askRayTracing`): the page or the level chose whether to read it. */
+export const rayTracingHeld = ({
+  context,
+  layout,
+}: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
+  context.rayTracing !== undefined || (!context.rayTracingFile && rootsPlaceTree(layout))
+
 /** Whether `held` holds `trees`, each with its flags. A loop of its own: a closure in `rayTracingOf` that read one of its locals would make
  *  its context at every call, the held path's too. */
 function sameTrees(held: Held['trees'], trees: readonly RuntimeTree[]) {

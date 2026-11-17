@@ -15,6 +15,17 @@ import {
   openEncoder,
   submitCommands,
 } from '../../gpu/core/frameRetire.ts'
+import { SURFACE_ATLAS_RULES } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
+import { resolveSettingsInto } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { meshImprintsFromBounds } from '../../../../sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts'
+import {
+  IMPRINT_MOVED_WORD,
+  IMPRINT_WORDS,
+} from '../../../../sdk-core/src/lighting/surfaceAtlas/imprintRecords.ts'
+import {
+  addMeshImprints,
+  setPlacement,
+} from '../../../../sdk-core/src/lighting/surfaceAtlas/placements.ts'
 import { NO_MESH_IMPRINTS, TABLE_AT } from './layout.ts'
 import { createSurfaceTables } from './tables.ts'
 
@@ -133,4 +144,41 @@ test('the updates of an image past the tables’ own size have their own buffer,
   // Six of the whole table (64 KB) an image, the tables 96 KB: two fit the 128 KB of their power
   // of two, the last four have theirs.
   assert.equal(uploads(gpu) - made, 4, 'their own buffers, the others none')
+})
+
+test('an imprint’s record carries the clock its mesh imprints last moved at: a move sends it with the imprints it lists, a placement told again at the very matrix keeps it', () => {
+  const settings = {} as SurfaceAtlasSettings
+  resolveSettingsInto(SURFACE_ATLAS_RULES, {}, settings)
+  const gpu = fakeDevice({ deferred: true })
+  const cache = createSurfaceAtlas(settings)
+  const tables = createSurfaceTables(gpu.device)
+  const imprints = meshImprintsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
+  // A box of 4 metres, `x` metres along.
+  const at = (x: number) => [4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, x, 0, 0, 1]
+  assert.ok(setPlacement(cache, 0, { world: at(2), imprints }))
+  addMeshImprints(cache, cache.placements.get(0)!)
+  const instance = cache.meshImprints.at(cache.placements.get(0)!.meshImprints)
+  assert.ok(instance.numImprints > 0)
+  /** The clock each imprint's record holds once an image sent what the cache changed. */
+  const sent = () => {
+    const image = imageOf(gpu, tables, cache)
+    image.update()
+    image.submit()
+    const all = words((tables.buffer as unknown as { data: Uint8Array }).data)
+    const first = all[TABLE_AT.imprintsAt] + instance.firstImprint * IMPRINT_WORDS
+    return Array.from(
+      { length: instance.numImprints },
+      (_, k) => all[first + k * IMPRINT_WORDS + IMPRINT_MOVED_WORD],
+    )
+  }
+  const clock = (value: number) => new Array<number>(instance.numImprints).fill(value)
+  assert.deepEqual(sent(), clock(0), 'imprints that never moved')
+  cache.frame = 7
+  setPlacement(cache, 0, { world: at(2), imprints, lightGroups: 2 })
+  assert.deepEqual(sent(), clock(0), 'told again at its matrix, its channels changed: no move')
+  setPlacement(cache, 0, { world: at(3), imprints })
+  assert.deepEqual(sent(), clock(7), 'moved by the update of clock 7')
+  cache.frame = 9
+  setPlacement(cache, 0, { world: at(3), imprints })
+  assert.deepEqual(sent(), clock(7), 'told again where it stands at clock 9')
 })

@@ -56,8 +56,13 @@ import {
 } from './encodeBlend.ts'
 import { encodeFrontPass } from '../../blend/frontPass.ts'
 import { effectsShown } from '../../modules/effects/engine.ts'
-import { holdReflectionImage } from '../../lighting/reflections/frame.ts'
+import {
+  holdReflectionImage,
+  keepsLitImage,
+  reflectionDebugDrawn,
+} from '../../lighting/reflections/frame.ts'
 import { adoptLitImage } from '../../lighting/reflections/litImage.ts'
+import { drawLit, litFirstOf } from './litFirst.ts'
 import { viewProj } from '../backend/helpers.ts'
 import { beginCamera } from '../backend/state/previousCamera.ts'
 import { encodeSeeThroughBackground, encodeXray } from '../../visibility/passes/xray.ts'
@@ -147,14 +152,15 @@ function encodeImageChain(
 }
 
 /** Whether the image is composed onto the canvas, not offscreen: a capture, a diagnostic variant,
- *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`) — or a
- *  view placed at a canvas rectangle composes offscreen; an image withheld — till the view has
- *  loaded, or while a load blocks on slow streaming — composes offscreen and is never shown
- *  (`../loop/firstImage.ts`). */
+ *  what is drawn over the composed image — a guide (`guided`), mesh edges (`meshEdgesOf`), a view
+ *  of the reflections' state (`reflectionDebugDrawn`) — or a view placed at a canvas rectangle
+ *  composes offscreen; an image withheld — till the view has loaded, or while a load blocks on
+ *  slow streaming — composes offscreen and is never shown (`../loop/firstImage.ts`). */
 const composesOnCanvas = (rt: WebgpuPagesRuntime, guided: boolean) =>
   !rt.capture.capturing &&
   !guided &&
   !meshEdgesOf(rt) &&
+  !reflectionDebugDrawn(rt) &&
   !rt.views.active.rect &&
   !rt.run.imageWithheld &&
   !composesOffscreen(rt.context.diagnosticGpuVariant)
@@ -195,7 +201,12 @@ function targetOf(rt: WebgpuPagesRuntime, device: GPUDevice, guided: boolean) {
 
 /** The surfaces lit into the HDR target: the lighting passes bound to the image's resources, its jitter, its
  *  view and its uniforms, then drawn. The view of the lit image is the diagnostic mode's, or — where the host
- *  asks for the irradiance the probes bounced and the frame is lit with the program that reads them — that. */
+ *  asks for the irradiance the probes bounced and the frame is lit with the program that reads them — that.
+ *  Under a view, where the view keeps a lit image for the next image's stages (`keepsLitImage`), the image is
+ *  first lit as beauty lights it, into that lit image, held there (`holdReflectionImage`, `LitImage.written`):
+ *  the stages that read it — the reflections', the view probes', the screen-space tracing — read the lit
+ *  surfaces, never the view's term; then the view's term is drawn into the HDR target, which the image goes
+ *  on from (`showLightView`). Returns whether the lit image is held so. */
 function lightSurfaces(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -232,17 +243,24 @@ function lightSurfaces(
   // The jitter the raster drew this image with: the shadow level reads it.
   deferred.setJitter(taaRenderJitter(rt, drawnJitter), lightingPhase(rt))
   // The bounced light's view and the toon choice are one decision (`bounceViewOf`).
-  deferred.setLightView(
-    bounceViewOf(rt, resources) ? BOUNCE_LIGHT_VIEW : lightViewCode(run.diagnostic),
-  )
+  const view = bounceViewOf(rt, resources) ? BOUNCE_LIGHT_VIEW : lightViewCode(run.diagnostic)
+  const first = draw
+    ? litFirstOf(view, () => (keepsLitImage(rt) ? gpu.reflection!.lit : undefined))
+    : undefined
+  deferred.setLightView(first ? 0 : view)
   deferred.setModelSwitches(run.shading[SHADING.switches] | slotSwitches(rt))
   deferred.setSubsurfaceDistance(subsurfaceTransmittanceDistance(rt))
   deferred.update(inverseViewProj, cameraWorldArray, width, height, clear, raw, direct)
   if (draw) {
     // The size of the lit image's target, which the toon data's targets share (`ContractKey.toonData`).
     const { width: targetWidth, height: targetHeight } = gpu.hdrTexture!
-    run.gpuDrawCalls += deferred.light(encoder, gpu.hdrView!, [targetWidth, targetHeight])
+    // Beauty into the kept image after every pass of the image that reads the one the image before
+    // held (`drawLit`).
+    const hold = () => holdReflectionImage(rt)
+    const size = [targetWidth, targetHeight]
+    run.gpuDrawCalls += drawLit(deferred, encoder, gpu.hdrView!, size, view, first, hold)
   }
+  return !!first
 }
 
 /** What is drawn over the lit surfaces, in its order: the sky surfaces, the sky, the fog over the whole image, the haze on the
@@ -255,10 +273,7 @@ function drawOverLit(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  overrides: ViewOverrides,
-  clear: ReturnType<typeof clearValueOf>,
-  air: boolean,
-  blendKey: ReturnType<typeof bindBlend> | undefined,
+  { overrides, clear, air, blendKey, held }: OverLit,
 ) {
   // The backdrop and the sky surfaces over it, over the lit surfaces and ahead of everything that is laid over the image, on the groups over the lights the lit pass
   // resolved (`lightSurfaces` made its resources after the first binding): they read nothing the sky, the fog and the volumes make.
@@ -297,8 +312,9 @@ function drawOverLit(
   // The light shafts' bloom, added onto the lit image the translucency is composed onto, before the
   // temporal pass and the effects read it.
   encodeLightShaftBloom(rt)
-  // The lit image whole, before its resolve: the next image's reflections read it.
-  if (reflects(overrides)) holdReflectionImage(rt)
+  // The lit image whole, before its resolve: the next image's reflections read it — but a view's
+  // term, the lit image being held already as beauty lights it (`lightSurfaces`).
+  if (reflects(overrides) && !held) holdReflectionImage(rt)
   return { responsive, filter }
 }
 
@@ -471,6 +487,17 @@ function prepareLighting(
   return { air, direct, blendKey }
 }
 
+/** What is laid over the lit surfaces reads (`drawOverLit`): the view's overrides, the background,
+ *  the air the direct lights leave, the transparents' key, and whether the lit image the next image
+ *  reads is held already (`lightSurfaces`). */
+type OverLit = {
+  overrides: ViewOverrides
+  clear: ReturnType<typeof clearValueOf>
+  air: boolean
+  blendKey: ReturnType<typeof bindBlend> | undefined
+  held: boolean
+}
+
 /** The transparents drawn over the lit image (`drawOverLit`, `over` what it reads besides), then
  *  the passes of the `overTransparents` point (`../slots/table.ts`) over them — the density
  *  volumes in their default composition, after the translucency, then the translucent light volume's
@@ -480,15 +507,9 @@ function drawOverLitAndAbove(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  over: {
-    overrides: ViewOverrides
-    clear: ReturnType<typeof clearValueOf>
-    air: boolean
-    blendKey: ReturnType<typeof bindBlend> | undefined
-  },
+  over: OverLit,
 ) {
-  const { overrides, clear, air, blendKey } = over
-  const drawn = drawOverLit(rt, device, encoder, cam, overrides, clear, air, blendKey)
+  const drawn = drawOverLit(rt, device, encoder, cam, over)
   encodePoint(rt, 'overTransparents', device, encoder, cam)
   return drawn
 }
@@ -530,7 +551,16 @@ export function encodeSurfaceLighting(
   // A row may draw its own lit image (the path tracer's): the lighting is set up all the same, and
   // drawn only where none stands in for it.
   encodePoint(rt, 'litImage', device, encoder, cam)
-  lightSurfaces(rt, device, encoder, cam, clear, raw, direct, !slotsReplaceLighting(rt))
+  const held = lightSurfaces(
+    rt,
+    device,
+    encoder,
+    cam,
+    clear,
+    raw,
+    direct,
+    !slotsReplaceLighting(rt),
+  )
   // The rows' images over the lit surfaces: the decals' emissions added, then the path tracer's,
   // where it stands in for them.
   encodePoint(rt, 'overLitImage', device, encoder, cam)
@@ -544,7 +574,7 @@ export function encodeSurfaceLighting(
   // translucent light volume built over the same shadow maps (the blends lit from it read it), first by
   // the table's order, then the subsurface-profile pixels' diffuse light scattered over the image.
   encodePoint(rt, 'beforeSky', device, encoder, cam)
-  const over = { overrides, clear, air, blendKey }
+  const over = { overrides, clear, air, blendKey, held }
   const { responsive, filter } = drawOverLitAndAbove(rt, device, encoder, cam, over)
   // The light shapes are laid over the lit image once the scene is on it, and the shading furnace test replaces it after them.
   encodeLightShapes(rt, device, encoder, cam)

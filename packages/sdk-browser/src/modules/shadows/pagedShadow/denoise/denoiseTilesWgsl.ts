@@ -18,20 +18,15 @@ import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { ONE_PASS_MASK_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
+import { DENOISE_PARAMS_WGSL, PACKED_WORDS, TILE_BINDING } from './denoiseWgsl.ts'
 import {
   DENOISE_GROUP,
-  DENOISE_PARAMS_WGSL,
-  PACKED_WORDS,
-  TILE_BINDING,
   type DenoiseKind,
-} from './denoiseWgsl.ts'
+} from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 
 /** The tiles a filter of `iterations` passes (n) has to reach: the sum of the probes of its passes, 2 + 4 + .. + 2^n pixels, in tiles of `DENOISE_GROUP`. */
 export const denoiseTileReach = (iterations: number) =>
   iterations <= 0 ? 0 : ceilDiv(2 * (2 ** iterations - 1), DENOISE_GROUP)
-
-/** The stats of a tile are two words: the bits of what is above 0 and of what is below 1. */
-export const TILE_STAT_WORDS = 2
 
 /** The kernel that marks and counts, shared by the kinds: it reads the stats, not the mask. */
 const DENOISE_MARK_WGSL = wgslBlock(

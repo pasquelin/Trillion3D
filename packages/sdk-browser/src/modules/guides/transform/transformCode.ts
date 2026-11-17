@@ -7,7 +7,7 @@
  * control itself, its options checked, its state and its events, is the core's (`transform.ts`).
  */
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
-import { reportUncaught } from '../../../diagnostic/events/thrown.ts'
+import { reportUncaught } from '../../../session/thrown.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'

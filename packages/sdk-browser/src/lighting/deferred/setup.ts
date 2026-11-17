@@ -7,7 +7,10 @@ import { arrayView } from '../../gpu/core/textureViews.ts'
 import { BOUNCE_ATLAS_FORMAT } from '../bounce/atlas.ts'
 import { BOUNCE_GRID_BYTES } from '../bounce/uniform.ts'
 import { BEND_MAX_LAYERS } from '../contactShadow/bendDispatches.ts'
-import { PAGED_SHADOW_PROJECTION_RECORD_BYTES, PAGED_SHADOW_UNIFORMS_BYTES } from '../shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_PROJECTION_RECORD_BYTES,
+  PAGED_SHADOW_UNIFORMS_BYTES,
+} from '../shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_SUN_MASK_FORMAT } from '../shadows/pagedShadow/projection/maskFormat.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_BYTES } from '../shadows/pagedShadow/projection/projectionView.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
@@ -204,10 +207,14 @@ function createLightInputStandIns(device: GPUDevice) {
   // (`twinOf`): a lane of 0 never reads it.
   const lightProfile = standInTexture(device, 'Trillion3D empty light profile', 'r16float')
   // One texel: the screen-space contact shadows' array where the image marched none (`contactBendWgsl` takes no layer from a one-texel texture).
-  const contactBend = standInTexture(device, 'Trillion3D empty contact shadow march', 'r32float')
+  const contactBend = standInTexture(
+    device,
+    'Trillion3D empty contact shadow wavefront',
+    'r32float',
+  )
   const contactBendRanks = standInBuffer(
     device,
-    'Trillion3D empty contact shadow march ranks',
+    'Trillion3D empty contact shadow wavefront ranks',
     BEND_MAX_LAYERS * 4,
     GPUBufferUsage.UNIFORM,
   )
@@ -345,7 +352,12 @@ function pagedShadowStandInBuffers(device: GPUDevice) {
     PAGED_SHADOW_UNIFORMS_BYTES,
     GPUBufferUsage.UNIFORM,
   )
-  const pagedShadowPool = standInBuffer(device, 'Trillion3D empty paged shadow map pool', 16, GPUBufferUsage.STORAGE)
+  const pagedShadowPool = standInBuffer(
+    device,
+    'Trillion3D empty paged shadow map pool',
+    16,
+    GPUBufferUsage.STORAGE,
+  )
   const pagedShadowProjectionView = standInBuffer(
     device,
     'Trillion3D empty paged shadow map projection view',
@@ -365,7 +377,11 @@ function pagedShadowStandInBuffers(device: GPUDevice) {
 /** The textures that stand in for the paged shadow maps'. */
 function pagedShadowStandInTextures(device: GPUDevice) {
   // The local lights' mask, read by no pixel: no light holds a slice without the maps.
-  const pagedShadowMask = standInTexture(device, 'Trillion3D empty paged shadow map mask', 'r32uint')
+  const pagedShadowMask = standInTexture(
+    device,
+    'Trillion3D empty paged shadow map mask',
+    'r32uint',
+  )
   // The suns' mask, read as storage (`pagedShadowSunMask`): a share of 1, which lights.
   const pagedShadowSunMask = device.createTexture({
     label: 'Trillion3D empty paged shadow map sun mask',
@@ -394,9 +410,16 @@ function pagedShadowStandInTextures(device: GPUDevice) {
  *  (lit); the projection's view and blue noise a forward pass traces with
  *  (`pagedShadowTraceFactor`): zeros. */
 function createPagedShadowPlaceholders(device: GPUDevice) {
-  const { pagedShadowPageTable, pagedShadowProjectionData, pagedShadowLightGrid, pagedShadowUniforms, pagedShadowPool, pagedShadowProjectionView } =
-    pagedShadowStandInBuffers(device)
-  const { pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise } = pagedShadowStandInTextures(device)
+  const {
+    pagedShadowPageTable,
+    pagedShadowProjectionData,
+    pagedShadowLightGrid,
+    pagedShadowUniforms,
+    pagedShadowPool,
+    pagedShadowProjectionView,
+  } = pagedShadowStandInBuffers(device)
+  const { pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise } =
+    pagedShadowStandInTextures(device)
   const textures = [pagedShadowMask, pagedShadowSunMask, pagedShadowBlueNoise]
   return {
     views: {

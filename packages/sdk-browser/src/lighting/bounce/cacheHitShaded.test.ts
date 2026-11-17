@@ -62,9 +62,12 @@ test('the compaction lists the marked rays of the slice’s tiles with the dista
   assert.match(text, /litList\.entries\[slot\]=vec2u\(place\.x\|\(place\.y<<16u\),mark\.y\);/)
 })
 
-test('the first pass casts the ray again from its probe’s centre with no face culled, a sun shadow ray runs the probes’ reach and a back face ends the path', () => {
+test('the first pass casts the ray again from its probe’s centre with no face culled, passing the translucent and the movers by as the trace did, a sun shadow ray runs the probes’ reach and a back face ends the path', () => {
   const text = cacheLitDirectProgram()
-  assert.match(text, /LitRay\(queuedPosition\(ray\.queued\),found\+0\.01,ST_SKIP_TRANSLUCENT\)/)
+  assert.match(
+    text,
+    /LitRay\(queuedPosition\(ray\.queued\),found\+0\.01,ST_SKIP_TRANSLUCENT\|ST_SKIP_MOVING\)/,
+  )
   assert.ok(!text.includes('ST_CULL_BACK|') && !/flags\|=ST_CULL_BACK/.test(text))
   assert.match(text, /fn litSunReach\(\)->f32\{return bounce\.reach\.x;\}/)
   assert.match(

@@ -15,7 +15,8 @@ export type Form = readonly [from: string, to: string]
 export type Group = { term: string; forms: readonly Form[]; only?: readonly string[] }
 
 /** Where a text stands: its file, and the separator a path segment's words take (`-`, `_`). */
-export type Place = { file: string; style?: '-' | '_' }
+/** `file` the text's path, `next` the one a move gives it: a term's `only` holds at either. */
+export type Place = { file: string; next?: string; style?: '-' | '_' }
 
 type Kind = 'camel' | 'pascal' | 'screaming' | 'prose' | 'keep'
 type Term = { term: string; only?: readonly string[]; prose?: Form; acronym: boolean }
@@ -287,11 +288,16 @@ function articleBefore(
   return { at, length: article.length, spelled: agreedArticle(article, vowel, tick ? '' : to) }
 }
 
+/** Whether `place`, where it is or where a move takes it, lies under `prefix`. */
+function inScope(place: Place, prefix: string) {
+  return place.file.startsWith(prefix) || (place.next?.startsWith(prefix) ?? false)
+}
+
 /** The first candidate of `matcher` that matches `text` at `start` in `place`, `inProse` whether
  *  that place is prose, and its hit. */
 function matchAt(matcher: Matcher, text: string, start: number, place: Place, inProse: boolean) {
   for (const c of matcher.byKey.get(text.slice(start, start + 2).toLowerCase()) ?? []) {
-    if (c.term.only && !c.term.only.some((prefix) => place.file.startsWith(prefix))) continue
+    if (c.term.only && !c.term.only.some((prefix) => inScope(place, prefix))) continue
     c.re.lastIndex = start
     const hit = c.re.exec(text)
     // Outside prose, words parted by a space or a line's break are two tokens of code (`Material`

@@ -24,7 +24,6 @@ function interpolationOf() {
   const { spInterpolation } = shaderRun<{
     spInterpolation: (
       pixel: number[],
-      noise: number[],
       P: number[],
       N: number[],
       depth: number,
@@ -49,10 +48,7 @@ function interpolationOf() {
   return {
     at,
     pixel: (x: number, z: number, foliage = false) =>
-      spInterpolation([x, z], [0, 0], [x, 0, z], [0, 1, 0], 10, foliage, [0, 0, 0]),
-    /** The same pixel read from a place moved by `noise`. */
-    moved: (x: number, z: number, noise: number[]) =>
-      spInterpolation([x, z], noise, [x, 0, z], [0, 1, 0], 10, false, [0, 0, 0]),
+      spInterpolation([x, z], [x, 0, z], [0, 1, 0], 10, foliage, [0, 0, 0]),
   }
 }
 
@@ -83,12 +79,12 @@ test('the four probes round a pixel weigh by their place in the tile and by how 
   at([2, 2], { depth: -1 })
   assert.equal(pixel(20, 20).w[3], 0)
   assert.equal(pixel(20, 20).near[3], 0)
-  // Just off the plane the first test leaves little and the gentler one leaves most: the fallback.
+  // Just off the plane the first test leaves little of the probe's place weight and the gentler one leaves most: the fallback.
   at([2, 2], { P: [32, 0.2, 32] })
   const near = pixel(20, 20)
   assert.ok(
-    near.fallback[3] > 10 * near.w[3] && near.fallback[3] > 0.05,
-    `${near.w[3]} against ${near.fallback[3]}`,
+    near.fallback[3] > 10 * near.w[3] && near.fallback[3] > 0.5 * near.near[3],
+    `${near.w[3]} against ${near.fallback[3]}, of ${near.near[3]}`,
   )
 })
 
@@ -106,17 +102,4 @@ test('a pixel that lights its backface weighs a probe off its plane by the folia
   assert.ok(bilinear > 0)
   assert.ok(Math.abs(pixel(20, 20, true).w[3] / bilinear - Math.pow(2, -2500 * 1e-4)) < 1e-5)
   assert.ok(pixel(20, 20, true).w[3] > pixel(20, 20).w[3])
-})
-
-test('the place a pixel reads its probes from is cut to a whole pixel once the noise is added, as an unsigned coordinate cuts it', () => {
-  const { at, pixel, moved } = interpolationOf()
-  for (const tile of [
-    [1, 1],
-    [2, 1],
-    [1, 2],
-    [2, 2],
-  ])
-    at(tile)
-  assert.deepEqual(moved(20, 20, [0.75, 0.75]).w, pixel(20, 20).w, 'a fraction above is lost')
-  assert.deepEqual(moved(20, 20, [-0.25, -0.25]).w, pixel(19, 19).w, 'a fraction below is a pixel')
 })

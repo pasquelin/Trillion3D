@@ -24,10 +24,15 @@
 //!    stays as the DAG's cut made it, which holds that border, as each neighbour's does.
 //! 4. What remains is the fallback: its vertices compacted, each carrying every attribute the
 //!    source carries, those the simplifier weighs as it solved them.
+//! 5. How far it stands off its source is measured (`deviation`): the error the simplifier
+//!    publishes is a cost — a small piece goes as cheaply as it is small —, no bound on that
+//!    distance, and an actor merging the fallback records it as the least error of its every
+//!    coarser level (`chain::builds::build`).
 use super::Geometry;
 use crate::dag::attributes::{group_weighted, key, row_offset};
 use crate::dag::{clusters_area, cut_border, find_cut, relative_size, HeldCut};
 use crate::dag::{DagAttributes, DagCluster, DagGroup};
+use crate::physics_cook::hausdorff::Level0;
 use crate::simplify::region::{Region, SolvedRegion};
 use crate::simplify::{self, compact_region, push_vertex, SolveRules};
 use crate::Result;
@@ -51,12 +56,13 @@ const LIMIT: usize = 256;
 
 /// The fallback of the source whose clusters are `dag`, made by `groups`, over `pos` and the
 /// attributes `carried` (one value set per vertex of `pos`), simplified under `rules`: its
-/// vertices, the attributes it carries on them, in the order of `carried`, and its triangles.
+/// vertices, the attributes it carries on them, in the order of `carried`, and its triangles; and
+/// how far it stands off the source's level 0 (`deviation`).
 pub(super) fn of(
     (dag, groups): (&[DagCluster], &[DagGroup]),
     (pos, carried): (&[f32], &[&Attribute]),
     rules: SolveRules,
-) -> Result<Geometry> {
+) -> Result<(Geometry, f64)> {
     let level0 = || dag.iter().filter(|c| c.level == 0);
     let area = clusters_area(pos, level0());
     let corners = (dag.iter().flat_map(|c| c.indices.iter()))
@@ -93,7 +99,17 @@ pub(super) fn of(
 
     let (positions, indices, used) = compact_region(&solved.positions, &solved.indices);
     let attributes = carried_on(&solved, (&weighted, carried), &used);
-    Ok((positions, attributes, indices))
+    let deviation = deviation((pos, &source), (&positions, &indices));
+    Ok(((positions, attributes, indices), deviation))
+}
+
+/// How far the fallback `positions` and `indices` stands off the source's level 0, the triangles
+/// `source` over `pos`, in object space: the sampled distance both ways between them, the
+/// collision level's measure (`physics_cook::hausdorff`), its vertices laid after the source's.
+fn deviation((pos, source): (&[f32], &[u32]), (positions, indices): (&[f32], &[u32])) -> f64 {
+    let first = (pos.len() / 3) as u32;
+    let fallback: Vec<u32> = indices.iter().map(|&v| v + first).collect();
+    Level0::new(&[pos, positions].concat(), source).distance(&fallback, 0.0)
 }
 
 /// Each attribute of `carried` on the vertices `used` of the solve `solved`, in its region's

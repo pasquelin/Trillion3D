@@ -2,7 +2,15 @@
 // the probe that casts one ray through it compiles (`sceneTraceProbe.fixture.ts`), and the programs
 // that cast through the scene's triangles: the reflections' scene stage (`reflectionHardwareKernels`)
 // and the probe cache's traced rays, and the pass that culls the placements for the image.
-import { cacheTracedProgramOf } from '../../modules/bounce/kit.fixture.ts'
+import {
+  cacheTracedProgramOf,
+  compactMeshShader,
+  kernelShapeOf,
+  occlusionTrianglesProgram,
+  traceGiTrianglesProgram,
+} from '../../modules/bounce/kit.fixture.ts'
+import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
+import { MOVER_LIST_WGSL } from '../../lighting/movers/moverListWgsl.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
   MESH_GRID_CULL_WGSL,
@@ -14,6 +22,7 @@ import {
   RTT_RESOLVE_ENTRY,
   RTT_SPATIAL_ENTRY,
   RTT_TEMPORAL_ENTRY,
+  TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   tracedTranslucencyDenoiseProgram,
   tracedTranslucencyProgram,
 } from '../../modules/reflections/kit.fixture.ts'
@@ -27,6 +36,18 @@ import { VISUALIZE_MODE } from '../../lighting/surfaceAtlas/visualizeModes.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
+const SETTINGS = viewProbeSettings()
+const SHAPE = kernelShapeOf(SETTINGS)
+/** The occlusion through the triangles at the settings' rays and bias, with its list's overflow or not. */
+const occlusionTriangles = (overflow: boolean) =>
+  occlusionTrianglesProgram(
+    SHAPE.occlusion,
+    SHAPE.samples,
+    SETTINGS.occlusionTriangleRays,
+    SETTINGS.occlusionTriangleBias,
+    undefined,
+    overflow,
+  )
 
 export const SCENE_TRACE_SHADERS: Record<string, string> = {
   SCENE_TRACE_PROBE,
@@ -53,9 +74,12 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   TRACED_TRANSLUCENCY_RESOLVE_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_RESOLVE_ENTRY),
   TRACED_TRANSLUCENCY_TEMPORAL_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_TEMPORAL_ENTRY),
   TRACED_TRANSLUCENCY_SPATIAL_PROGRAM: tracedTranslucencyDenoiseProgram(RTT_SPATIAL_ENTRY),
+  TRACED_TRANSLUCENCY_COMPOSE_WGSL,
   SCENE_CULL_WGSL,
   // The culling of a session that draws copies of models' instances, from their words (`copies`).
   SCENE_CULL_COPIES_WGSL: sceneCullWgsl(true),
+  // The movers' list every reader shares — the view probes, the reflections —, listed from the cut's tables (`lighting/movers/moverList.ts`).
+  MOVER_LIST_WGSL,
   // The scene view traced through the triangles (`lighting/surfaceAtlas/sceneDebug/hardware/`): the lists of tiles and rays, the trace, the shading of the scene and of the coverage, and the dedicated reflection rays view.
   SCENE_VIEW_RAY_LIST: rayListWgsl,
   SCENE_VIEW_TRACE: hardwareTraceWgsl(),
@@ -68,4 +92,11 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
   MESH_GRID_COMPACT_WGSL,
+  // The view probes' near occlusion through the scene's triangles (with the overflow of its
+  // list, and without), the compaction of the probes' mesh rays in both forms, and the translucent light volume's trace through the triangles, at the settings' defaults.
+  VIEW_PROBE_OCCLUSION_TRIANGLES: occlusionTriangles(false),
+  VIEW_PROBE_OCCLUSION_TRIANGLES_OVERFLOW: occlusionTriangles(true),
+  VIEW_PROBE_COMPACT_MESHES: compactMeshShader(SHAPE.side, SHAPE.samples, 'native'),
+  VIEW_PROBE_COMPACT_MESHES_POLYFILL: compactMeshShader(SHAPE.side, SHAPE.samples, 'polyfill'),
+  TRANSLUCENT_BOUNCE_TRIANGLES: traceGiTrianglesProgram('rgba16float'),
 }

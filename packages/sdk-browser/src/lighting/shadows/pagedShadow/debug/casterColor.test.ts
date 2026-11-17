@@ -10,7 +10,7 @@ import {
   MOBILITY_OFTEN_MOVING,
   MOBILITY_SHADOWLESS,
 } from '../../mobilityBits.ts'
-import { CASTER_COLOR_WGSL } from './casterColor.ts'
+import { CASTER_COLOR_WGSL } from './casterColorWgsl.ts'
 
 test('the false colour is a program a device takes, with none of the names of a host', () => {
   assertProgramAssembles(CASTER_COLOR_WGSL, 'fsCasterColor', 'the shadow casters false colour')

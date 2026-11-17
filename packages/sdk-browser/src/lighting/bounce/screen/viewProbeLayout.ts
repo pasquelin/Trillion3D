@@ -55,6 +55,9 @@ export const VIEW_PROBE_FORMATS = {
   /** A coarser level of the probes' filtered radiance (`viewProbeGatherNumMips`): the mean of two by two texels of the level before, in the octahedron with its
    *  border (`spMipSide`). */
   radianceMip: 'rgba16float',
+  /** The gather of the probe cache a probe's rays share (`SP_CACHE_RECORD`), two texels a probe along x: the eight world probes' slots plus one, the
+   *  level held plus one in the high byte of the last. */
+  cacheRecord: 'rgba32uint',
   /** What the lighting reads of a pixel (`SCREEN_INDIRECT_WGSL`), four words accumulated over the images: its irradiance, its rough
    *  specular light and the irradiance of its backface (each `packLight`), and its near occlusion with the direction of the
    *  open sky, the bent normal times the amount (`spBentPack`). A pixel on no lit surface, or that read nothing and held nothing, is zero. */
@@ -66,15 +69,10 @@ export const VIEW_PROBE_FORMATS = {
   /** The device depth the pixel was found at, as the depth buffer held it (zero for none): what a history texel is told from another surface's by, and
    *  what the screen trace's hits are kept by (`spDeviceGap`); beside the shading, which only a texel of the depth's surface reads. */
   keptDepth: 'r32float',
-  /** The light's short memory beside its history (`spLightChanged`): the luminance of the light the integration left the pixel the image it
-   *  was written, and the noise its light shows from image to image (the mean of how far each image's lay from the history, over the
-   *  history), two half floats in a word (`pack2x16float`); none where the pixel held nothing. */
-  short: 'r32uint',
   /** What the integration of a pixel's probes leaves for the temporal pass, a texel a pixel each, four words: the light as an 11-11-10 word (`packLight`,
-   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and the relative deviation of the four probes it read (`noise`) as
+   *  which it is already, `spStored`), the share of it that moves (an eight-bit number) and, below zero, that its probes only estimated it (`noise`) as
    *  two half floats (`pack2x16float`), then the rough specular light and the light at the back, each an 11-11-10 word. One texel, one of the temporal
-   *  pass's sixteen sampled textures where they were three: the light's short memory and, where the integration is downsampled, the offsets read as a
-   *  sampled texture take the two left, the stage's storage textures held to WebGPU's four. */
+   *  pass's sampled textures where they were three; where the integration is downsampled, the offsets are read as a sampled texture. */
   integrated: 'rgba32uint',
   /** Where a pixel reads the integration's texels where it runs at a reduction (`viewProbeIntegrateDownsampleFactor`), a word a pixel: the stochastic offset in the
    *  four texels round the pixel (`x` in bit 0, `y` in bit 1) and, in bit 2, whether the four could stand for the pixel at all (`stochasticWgsl.ts`). */
@@ -258,13 +256,13 @@ export const VIEW_PROBE_FLAGS = {
   importanceLighting: 1 << 2,
   radianceHistory: 1 << 3,
   temporal: 1 << 4,
-  stochastic: 1 << 5,
   cache: 1 << 6,
   octahedral: 1 << 7,
   occlusion: 1 << 8,
   sceneTraces: 1 << 9,
   skipHairHits: 1 << 10,
   velocity: 1 << 11,
+  movers: 1 << 12,
   disocclusion: 1 << 13,
   occlusionTemporal: 1 << 14,
   fullResDepth: 1 << 15,
@@ -273,14 +271,12 @@ export const VIEW_PROBE_FLAGS = {
   backfaceDiffuse: 1 << 18,
   skipUnlitHits: 1 << 20,
   occlusionInIntegration: 1 << 21,
-  probeTemporal: 1 << 22,
   materialAo: 1 << 23,
   posesMoving: 1 << 24,
   forceMoving: 1 << 25,
   exactLight: 1 << 26,
   historyView: 1 << 27,
   youngHistory: 1 << 28,
-  movingHistory: 1 << 29,
 } as const
 
 /**
@@ -288,11 +284,10 @@ export const VIEW_PROBE_FLAGS = {
  * are drawn from: `size`, the image's size in pixels, the tile's side and the view's frame index (the noise of the passes the view's own frame
  * draws); `grid`, the uniform
  * probes along and across, the atlas's rows, the most adaptive probes; `mode`, the tile's jitter this
- * image and the last, the flags (`VIEW_PROBE_FLAGS`) and the ray directions' turn; `counts`, the frames the
- * history keeps at most, the uniform probes and the screen trace's iterations; `weights`, the depth weights of the interpolation (the plane's,
+ * image and the last (held), the flags (`VIEW_PROBE_FLAGS`) and the ray directions' turn; `counts`, the images the
+ * histories keep at most, the uniform probes and the screen trace's iterations; `weights`, the depth weights of the interpolation (the plane's,
  * then the fallback's, as exponents), the probability under which a ray is not traced and the intensity a ray is
- * held to; `spatial`, the spatial filter's position scale and its angle, the width the probes a pixel reads are
- * jittered and the furthest a ray looks; `occlusion`, the horizon search's slices, steps and foreground fraction and the scale of
+ * held to; `spatial`, the spatial filter's position scale and its angle, none (`z`) and the furthest a ray looks; `occlusion`, the horizon search's slices, steps and foreground fraction and the scale of
  * the neighbourhood the history's occlusion is held to; `scene`, the bias off a surface a ray starts at, the history's relative
  * depth threshold, the cosine of the angle past which a history texel's normal is another surface's and the history's relative depth
  * threshold on the pixels that light their backface; `cache`, the probe cache's radius scale (the
@@ -306,10 +301,10 @@ export const VIEW_PROBE_FLAGS = {
  * (`viewProbeMaxRoughnessToEvaluateRoughSpecular`, then the thin double-sided sheets'); `foliage`, the most the near occlusion applies on a thin double-sided sheet's pixels (`viewProbeOcclusionFoliageStrength`, `x`) and the occlusion's intensity
  * (`viewProbeOcclusionIntensity`, `y`), which the rough specular's directions are weighed by, the plane's depth weight of the pixels that
  * have backface diffuse light (`z`, in the exponent like `weights.x`) and the albedo the occlusions' multiple bounces are capped at (`viewProbeOcclusionMaxAlbedo`, `w`); `screen`, the screen trace's start off a hair pixel along its ray, metres
- * (`viewProbeScreenTracesHairBias`, `x`), the images the probes' radiance history holds at most (`y`, `probeHistoryMost`), and the extra ambient
+ * (`viewProbeScreenTracesHairBias`, `x`), none (`y`), and the extra ambient
  * occlusion's furthest hit, metres, and exponent (`z`, `w`); `leak`, the sky light's share that leaks onto the surfaces the rays find, by channel (`xyz`), and the
  * roughness it is read at (`w`); `frames`, the frame indices the noise of three families of passes is drawn at, which a fixed index may move apart: the view probes'
- * gather state (`x`: the probes' screen trace, the near occlusion and the light's last blend), the probes' jitter (`y`: the pixels' jitter and the probe they pick) and the stochastic
+ * gather state (`x`: the probes' screen trace, the near occlusion and the words' dither), none (`y`) and the stochastic
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`viewProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`viewProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the imprints' depth bias and the nearest hit that lights anything, centimetres), the way a ray
@@ -348,9 +343,12 @@ export const VIEW_PROBE_PARAMS_BYTES = VIEW_PROBE_PARAMS.words * 4
 /** The indirect arguments the placement writes for the kernels over the probes in use (`probeArgs`): the workgroups
  *  of a kernel a probe a group at word `probes`, of one over the trace texels in groups of 8 × 8 at word `texels`. */
 export const VIEW_PROBE_ARGS = { probes: 0, texels: 3, words: 6 } as const
-/** Words a probe's nine coefficients of the directions its pixels face hold, each a half float, two to a word (`spPdfLobes`): the tenth
- *  half is empty, so that no word is shared by the groups of two probes. */
-export const PDF_LOBE_WORDS = 5
+/** Words a probe's record of the directions its pixels face holds (`spPdfLobes`): its nine coefficients, each a half float, two to a word,
+ *  the tenth half empty, from word 0; from word `PDF_BALL_WORD`, the ball round its pixels' normals, its centre and radius as four
+ *  halves (`spPdfBallWords`), which tells the directions below the horizon of every one of them. */
+export const PDF_LOBE_WORDS = 7
+/** The first word of a probe's ball of normals in its record (`PDF_LOBE_WORDS`). */
+export const PDF_BALL_WORD = 5
 /** Words an entry of the scene rays' list holds: the ray's texel (`x | y << 16`). */
 export const SCENE_RAY_WORDS = 1
 
@@ -370,10 +368,7 @@ export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>) =>
 export const SCREEN_CLOSURES_GATHERED = 8
 
 /** The tiles of a view of the geometry's size whose integration runs at the reduction `downsample`: a list of the integration holds that many for each of its three modes. */
-export const integrateTiles = (
-  g: Pick<ViewProbeGeometry, 'width' | 'height'>,
-  downsample = 1,
-) => {
+export const integrateTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downsample = 1) => {
   const [along, across] = integrateTileGrid(g, downsample)
   return along * across
 }

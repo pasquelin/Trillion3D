@@ -84,8 +84,10 @@ const newClock = (): Clock => ({
   drew: false,
 })
 
-/** The clocks of the profiles running: the one patched `requestAnimationFrame` feeds them all. */
-const clocks = new Set<Clock>()
+/** The clocks of the profiles running, each held by its profile alone (the world's hook that files
+ *  its frames, the handle `startProfile` gives): the one patched `requestAnimationFrame` feeds them
+ *  all, and lets go of the handle of one whose profile went without stopping. */
+const clocks = new Set<WeakRef<Clock>>()
 
 /**
  * The frames' clock: every animation-frame callback timed for each running profile. An engine
@@ -100,8 +102,10 @@ function windClock() {
   const request = requestAnimationFrame.bind(globalThis)
   globalThis.requestAnimationFrame = (callback) =>
     request((time) => {
-      for (const clock of clocks) {
-        if (time === clock.stamp) continue
+      for (const ref of clocks) {
+        const clock = ref.deref()
+        if (!clock) clocks.delete(ref)
+        if (!clock || time === clock.stamp) continue
         if (clock.drew) {
           keep(clock.frameMs, clock.tick)
           keep(clock.hooksMs, clock.hooks)
@@ -115,7 +119,10 @@ function windClock() {
         callback(time)
       } finally {
         const elapsed = msSince(start)
-        for (const clock of clocks) clock.tick += elapsed
+        for (const ref of clocks) {
+          const clock = ref.deref()
+          if (clock) clock.tick += elapsed
+        }
       }
     })
 }
@@ -166,12 +173,13 @@ function wrap(world: ProfiledWorld): Wrapping {
  * life, so the hooks the page added meanwhile are timed again by the next profile.
  */
 export function startProfile(world: ProfiledWorld) {
-  const clock = newClock()
+  const clock = newClock(),
+    ref = new WeakRef(clock)
   const wrapping = wrappings.get(world) ?? wrap(world)
   wrappings.set(world, wrapping)
   const { users } = wrapping
   users.add(clock)
-  clocks.add(clock)
+  clocks.add(ref)
   const unhook = wrapping.onFrame(({ metrics }) => {
     // A held frame drew no image: it files nothing, neither a frame nor a worker step.
     if (metrics.frameHeld) return
@@ -188,7 +196,7 @@ export function startProfile(world: ProfiledWorld) {
     }),
     stop() {
       unhook()
-      clocks.delete(clock)
+      clocks.delete(ref)
       users.delete(clock)
     },
   }

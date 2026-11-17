@@ -2646,6 +2646,22 @@
       "message": "A scene that places models is placed as a model of another.",
       "cause": "A world or a Unity scene, given directly or held in an archive (a `.unitypackage`, a zip), is a model of a world or a Unity scene: each places models, and they would place each other",
       "action": "Place its models themselves, or compile that scene on its own."
+    },
+    {
+      "id": "T3D-E112",
+      "code": "MEMORY_REFUSED",
+      "level": "error",
+      "message": "The browser refused the memory a part of the engine asked for; the message names what asked and the bytes it asked, the browser's own error is in `details.cause`.",
+      "cause": "The page's process holds too much memory or address space: a WebAssembly memory reserves gigabytes of address space whatever bytes it holds, and a renderer refuses WebAssembly memories once its reservations pass about a terabyte; the frames and tabs of one site may share a renderer, and a page left keeps what it held until the browser collects it",
+      "action": "Close the engine's other pages and frames of this site, or reload the page; the engine asks again at its next use."
+    },
+    {
+      "id": "T3D-E113",
+      "code": "COMPILER_MEMORY",
+      "level": "error",
+      "message": "A compilation in the page spent the memory its budget gives it, so it stopped.",
+      "cause": "The compiler run in the page (`prepareInBrowser`, `listNodesInBrowser`, a ragdoll's fit) asked an allocation its memory could not hold: the memory made for a job ends at its `ramBudgetMb` and the room no budget counts, its code's data and its threads' stacks; the message names the memory, the allocation refused and the budget",
+      "action": "Raise `ramBudgetMb`, at most `MAX_WASM_RAM_BUDGET_MB` (3584), give the job fewer `threads`, or compile the model on a machine with `prepare`."
     }
   ]
 }

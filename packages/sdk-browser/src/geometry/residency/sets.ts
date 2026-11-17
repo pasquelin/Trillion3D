@@ -4,6 +4,7 @@ import { createDenseKeySet, type KeyWords } from '../cut/adoption/denseKeys.ts'
 import { createKeyUnion } from '../cut/adoption/keyUnion.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { createCoverHolders } from './coverHolders.ts'
+import type { CoverKeys } from './coverKeys.ts'
 import { createStreamedPages } from './streamedPages.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -100,21 +101,20 @@ function createSetsState(options: SetsOptions): Sets {
   const desired = createDenseKeySet()
   const requested = createKeyUnion({
     members: desired,
-    keyCount,
     covered: bootstrapKey,
     onListed: (key, page) => {
       if (streamed.has(units.of(key))) takeKey(s, key, page)
     },
     onUnlisted: (key) => dropKey(s, key),
   })
-  const keep = createKeyUnion({ members: tracking.keep, keyCount })
+  const keep = createKeyUnion({ members: tracking.keep })
   for (let key = 0; key < keyCount; key++)
-    if (bootstrapKey[key]) {
+    if (bootstrapKey.holders[key]) {
       keep.retain(key)
       coverEntering.add(key)
     }
   const cover = createCoverHolders({
-    ...{ holders: bootstrapKey, keyOf, unitOf: units.of, requested, keep },
+    ...{ keys: bootstrapKey, keyOf, unitOf: units.of, requested, keep },
     joined: (key) => {
       coverLeaving.remove(key)
       coverEntering.add(key)
@@ -152,8 +152,9 @@ function setsQueries(s: Sets) {
       return s.streamed.revision
     },
     /** True for a key of the pinned root cover, which no budget weighs. */
-    covers: (key: number) => bootstrapKey[key] > 0,
-    /** The cover's holders per key, `covers` read by a union of keys (`../cut/adoption/keyUnion.ts`). */
+    covers: (key: number) => bootstrapKey.holders[key] > 0,
+    /** The cover's holders per key, `covers` read by a union of keys
+     *  (`../cut/adoption/keyUnion.ts`): the owner, its table read at each use (`./coverKeys.ts`). */
     coverHolders: bootstrapKey,
     /** Keys this image asks the cache for, the pinned cover included. */
     get requestedCount() {
@@ -183,7 +184,7 @@ function setsQueries(s: Sets) {
      *  awaited. */
     accepts: (page: PageRec) => {
       const key = keyOf(page)
-      return bootstrapKey[key] > 0 || wanted.has(key)
+      return bootstrapKey.holders[key] > 0 || wanted.has(key)
     },
     /** The pool slots the root cover takes now, a streaming page each (`coverHolders.ts`). */
     get coverSlots() {
@@ -249,7 +250,7 @@ function setsMoves(s: Sets) {
 type SetsOptions = {
   tracking: WebgpuPageTracking
   /** Holders per key of the root cover, the session's set at open; `holdCover` moves the rest. */
-  bootstrapKey: Uint8Array
+  bootstrapKey: CoverKeys
   packedPages: PageList
   /** The packed page a record is placed at first (`clusters.pageIndexOf`): a page the pool takes
    *  on is one the cut asks, placed. The records of an address share their request rank, so the

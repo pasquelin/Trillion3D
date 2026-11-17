@@ -9,6 +9,7 @@
 // stay and 64 more. The engine's own session over the mock device (`engineWorld`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -17,6 +18,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 
 /** A display frame's span, and the most frames a wait gives what it waits for. */
@@ -24,8 +26,6 @@ const FRAME_MS = 16
 const MOST_FRAMES = 300
 /** The meshes added and removed, one after the other. */
 const CYCLES = 4
-
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 test('meshes of geometries of their own added and removed leave the manifest and their geometries', async (t) => {
   const camera = new Camera('perspective')
@@ -76,7 +76,7 @@ test('meshes of geometries of their own added and removed leave the manifest and
   const stay = () => rt.layout.selectionRoots.length - rt.layout.rootsLeft
   const opened = stay()
   const refs: WeakRef<object>[] = []
-  for (let k = 0; k < CYCLES; k++) refs.push(...(await cycle()))
+  for (let k = 0; k < CYCLES; k++) appendAll(refs, await cycle())
   assert.equal(stay(), opened, 'the roots that stay, those the world draws')
   const collected = await collectUntil(() => refs.every((ref) => ref.deref() === undefined))
   assert.ok(collected, 'nothing reaches the geometries of the meshes removed')

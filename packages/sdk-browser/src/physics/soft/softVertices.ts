@@ -13,10 +13,11 @@ import type { TickRecords } from '../protocol.ts'
 import { createTwoSteps, drawEach, eachRecord } from '../step/twoSteps.ts'
 import { lerpArray } from '../../../../math/src/scalar/reals.ts'
 
-/** The soft body drawing now (`drawSoft`), if any. */
-let drawing: Mesh | null = null
-/** Whether `node`'s change is its soft body drawn where it is: no new shape to simulate. */
-export const drawnBySoft = (node: object) => node === drawing
+/** Whether a soft body is drawn now (`drawSoft`): a guard of the draw's own call, which names no
+ *  body — the draw writes its one mesh's attributes alone, so a change heard meanwhile is its. */
+let drawingSoft = false
+/** Whether a change heard now is a soft body drawn where it is: no new shape to simulate. */
+export const drawnBySoft = () => drawingSoft
 
 /** Draws `mesh` where its soft body is: its geometry's positions, and its float normals
  *  when it carries some, rewritten in place from `vertices`, one simulated place per vertex; the
@@ -25,7 +26,7 @@ function drawSoft(mesh: Mesh, vertices: Float32Array) {
   const { geometry } = mesh,
     { position, normal } = geometry.attributes
   if (position?.kind !== 'attribute' || position.array.length !== vertices.length) return
-  drawing = mesh
+  drawingSoft = true
   try {
     position.array.set(vertices)
     position.needsUpdate = true
@@ -35,7 +36,7 @@ function drawSoft(mesh: Mesh, vertices: Float32Array) {
     computeNormals(vertices, normalCorners(geometry), normals)
     normal!.needsUpdate = true
   } finally {
-    drawing = null
+    drawingSoft = false
   }
 }
 

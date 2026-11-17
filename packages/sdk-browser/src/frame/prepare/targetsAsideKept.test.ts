@@ -150,7 +150,9 @@ test('a step the budget holds only once the display goes, while a read keeps it,
     // Room for the step in place of those in place — the pyramid in place held beside it till its frames are done —, with half the
     // display's bytes to spare: it fits only where the display goes too.
     s.box.limit = s.ledger.bytes + asked - (released - pyramid) + Math.floor(display / 2)
-    capture.capturePending = new Promise<Uint8Array>((done) => (land = () => done(new Uint8Array())))
+    capture.capturePending = new Promise<Uint8Array>(
+      (done) => (land = () => done(new Uint8Array())),
+    )
     await keptInPlace(s, half, asked)
   } finally {
     land()

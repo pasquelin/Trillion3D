@@ -15,6 +15,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { CubeBarrier } from '../../modules/sky/engine.ts'
 import { transparentCounts } from '../backend/state/transparentCounts.ts'
 import { sendCoverageBudget } from '../../diagnostic/events/engineDiagnostic.ts'
+import { distanceFieldsSettled } from '../../lighting/distanceField/frame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 function reportProgress(rt: WebgpuPagesRuntime) {
@@ -182,6 +183,11 @@ async function settleFlushed(
   } while (answer)
   await services.bootstrapState.ensure()
   await services.residency.pending
+  // The step of a runtime field's build the images let go — its plan, its chunk, its assembly —
+  // lands before the next image, which a build waits for (`distanceFieldsSettled`).
+  await distanceFieldsSettled(rt)
+  // The bounce pools' statistics in flight land before the next image, which holds or draws on as they count (`working`).
+  await Promise.all([rt.bounce.probes?.settled(), rt.bounce.translucency?.probes?.settled()])
   if (run.coverageBudgetEvent) {
     sendCoverageBudget(rt.context.onDiagnostic, run.coverageBudgetEvent)
     run.coverageBudgetEvent = undefined

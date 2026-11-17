@@ -10,7 +10,6 @@ import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
 import { trackOutcome } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
-import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { dropBendTarget } from '../../lighting/contactShadow/bendTarget.ts'
 import { disposePagedShadowVisualizeView } from '../../lighting/shadows/pagedShadow/debug/visualizeHeld.ts'
 import { releaseEnginePagedShadow } from '../../lighting/shadows/pagedShadow/frame/pagedShadowRelease.ts'
@@ -117,7 +116,7 @@ export function releaseShadowsView(gpu: { viewKey?: object }) {
  * share (`releaseShadowsView`) with its per-object depth pass's buffers, the light profiles' table
  * the blends read kept where it folds them, as the per-object shadows off keep it; the maps with
  * their pool, tables, mask and readbacks — a pool refused forgotten —, the casters' words, diff and
- * feed, each retired with the image that may still name it, the translucent casters' nodes let go; the denoise's scratch, tile lists and uniform ring, the contact
+ * feed, each retired with the image that may still name it — the denoise's scratch, tile lists and uniform ring with the maps' set —, the translucent casters' nodes let go; the contact
  * shadows' march, the body shadows' view, layers and factors, the maps' debug view —; and
  * the maps' programs forgotten, an ask under way with them and a move of the maps' set
  * (`setMoveHeld`), so the module's next start asks them again (`askShadowPrograms`). Whether it held
@@ -143,7 +142,6 @@ export function releaseShadows(rt: WebgpuPagesRuntime) {
   releaseShadowCasters(lights, device ? (buffer) => retire(device, buffer) : undefined)
   releaseTranslucentCasters(rt)
   if (device) {
-    disposeDenoise(device)
     dropBendTarget(rt, device)
     releaseBodyShadows(rt, device)
   }

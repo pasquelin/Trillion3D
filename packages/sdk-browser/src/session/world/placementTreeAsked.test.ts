@@ -20,7 +20,8 @@ import { viewWord } from '../../geometry/dag/viewLayout.ts'
 import { TREE_SPAN, treeLevelCapacity } from '../../geometry/dag/placement/placementTree.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { engineWorld } from './engineWorld.fixture.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
+import { answeringLate, engineWorld } from './engineWorld.fixture.ts'
 
 /** A display frame's span. */
 const FRAME_MS = 16
@@ -46,8 +47,6 @@ const asksTree = (held: number, live: number) => grownLength(held, live) > TREE_
 
 type World = ReturnType<typeof engineWorld>
 
-const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
-
 /** One frame led as a page leads it, its cut asked whatever moved (`invalidate`): whether the
  *  display shows the image it drew. */
 async function frame(world: World) {
@@ -55,18 +54,6 @@ async function frame(world: World) {
   const metrics = world.runtime.render() as FrameMetrics | null
   await Promise.all([pause(FRAME_MS), world.runtime.settled()])
   return !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
-}
-
-/** `world`'s device answering its validation scopes two display frames after it is asked, as a
- *  loaded browser's answers from its GPU process: what waits on one — a cut's making — outlasts the
- *  gap between two frames. */
-function answeringLate({ gpu }: World) {
-  const device = gpu.device as { popErrorScope: () => Promise<GPUError | null> }
-  const pop = device.popErrorScope.bind(device)
-  device.popErrorScope = () => {
-    const answer = pop()
-    return pause(2 * FRAME_MS).then(() => answer)
-  }
 }
 
 /** The cuts made so far: their uniform blocks. */
@@ -125,7 +112,8 @@ test("a world gaining meshes past its first cut's room holds each in the image o
   let shown = false
   for (let k = 0; k < 60 && !shown; k++) shown = await frame(world)
   assert.ok(shown, 'its first image is shown')
-  answeringLate(world)
+  // Two display frames late: a cut's making outlasts the gap between two frames.
+  answeringLate(world, 2 * FRAME_MS)
   const opened = cutsMade(world),
     paint = material.meshStandard()
   for (let k = 0; k < BURSTS; k++) {

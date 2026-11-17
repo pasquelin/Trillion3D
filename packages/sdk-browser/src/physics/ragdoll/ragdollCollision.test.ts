@@ -25,8 +25,8 @@ import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
 
 type World = Awaited<ReturnType<typeof ragdollWorld>>
 
-/** The humanoid's nodes (`ragdoll.fixture.ts`): its hips, a bone, and its body, drawn through its
- *  skin, after its sixteen bones. */
+/** The humanoid's nodes (`ragdollHumanoid.fixture.ts`): its hips, a bone, and its body, drawn
+ *  through its skin, after its sixteen bones. */
 const HIPS_NODE = 0,
   SKIN_NODE = 16
 /** Where the collider over the skin stands level: across the hips, through the pelvis and the

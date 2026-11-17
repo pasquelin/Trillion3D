@@ -1,7 +1,8 @@
 // The repository's own Rust crates, listed once: `native.ts` tests, lints and formats them (and
-// `../check/check-changed.ts` through it), `../lint/format-staged.ts` formats the staged ones, `../check/check-helpers.ts`
-// reads each as a unit and `../build/build-wasm.ts` compiles the WebAssembly one. `native-crates.test.ts`
-// holds the list to every `Cargo.toml` of `packages/` but the third-party Jolt sources.
+// `../check/check-changed.ts` through it), the commit hook's `../lint/check-staged-format.ts` checks
+// the format of their staged files, each alone, `../check/check-helpers.ts` reads each as a unit and
+// `../build/build-wasm.ts` compiles the WebAssembly one. `native-crates.test.ts` holds the list to
+// every `Cargo.toml` of `packages/` but the third-party Jolt sources and the vendored crates.
 
 export interface NativeCrate {
   /** The crate's folder, from the repository root. */

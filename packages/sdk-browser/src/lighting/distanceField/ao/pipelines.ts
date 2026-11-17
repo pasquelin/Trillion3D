@@ -2,15 +2,16 @@ import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { layoutsOf } from '../../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { standInTexture } from '../../../gpu/core/standIns.ts'
+import { zeroImage } from '../../../gpu/core/standIns.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
+import { programSwapped, type LandingGate } from '../../deferred/compileLedger.ts'
 import type { ConeObjectsShape } from './coneObjectsWgsl.ts'
 import { DFAO_STAND_IN_FORMAT } from './layout.ts'
 import { dfaoLayoutsOf, type DfaoProgram } from './layouts.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { coneObjectsKey, DFAO_SHADERS, dfaoShadersOf } from './shaders.ts'
 import { tileScatterPipeline } from '../tileScatter.ts'
-import { sphereBuffers } from './sphere.ts'
+import { boundingSphere } from './sphere.ts'
 
 const LABEL = 'Trillion3D field-sky occlusion'
 
@@ -85,10 +86,10 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
   /** Each shape's program, found by its place (`global` 1, `traverseMips` 2): no key's name made at an image. */
   const byShape: ReturnType<typeof coneObjects.of>[] = []
   const scatter = scatterPipeline(device, pipelineLayout('scatter'))
-  const sphere = sphereBuffers(device, LABEL)
   return {
     layouts,
-    noVectors: standInTexture(device, `${LABEL} no vectors`, 'r32uint').createView(),
+    // The engine's zero image, the device's tenure's: made on the session's handle, its close named it forgotten.
+    noVectors: zeroImage(device, 'r32uint').createView(),
     single,
     coneGlobal: (objects: boolean) => coneGlobal.of(objects),
     coneObjects: (global: boolean, traverseMips: boolean) =>
@@ -98,7 +99,7 @@ export const dfaoPrograms = oncePerDevice((device: GPUDevice) => {
       })),
     countTiles: scatter('dfaoObjectCullCount'),
     writeTiles: scatter('dfaoObjectCullWrite'),
-    sphere,
+    sphere: boundingSphere(device),
     sampler: postSamplers(device).clamped,
   }
 })
@@ -116,24 +117,29 @@ const OBJECT_STAGES: readonly (keyof DfaoPrograms['single'])[] = [
   'startOffsets',
 ]
 
-/** Asks the pipelines an image of `use` draws with, off the frame, and whether all are compiled: the frames wait for them
- *  (`PreparedPipeline.ask`), so that none is compiled on the frame that binds it. */
+/** Whether every pipeline an image of `global` and `objects` (the meshes' fields, `traverseMips` their cones' walk) draws with is
+ *  compiled, each that is not swapped in (`programSwapped`): asked before the session's first image, which waits for it, so none is
+ *  compiled on the frame that binds it; started after it, no frame held — the image draws no occlusion meanwhile —, `gate` told
+ *  once it lands, which draws the view again. Where they were asked after it too, the first field that landed after the first
+ *  image — the global field's passes, a mesh made at run time — held the frames while the whole chain compiled: the view stood
+ *  frozen. Every pipeline is read, whatever the first answers; nothing made (`SINGLE_NAMES`). */
 export function dfaoProgramsReady(
+  device: GPUDevice,
   programs: DfaoPrograms,
   global: boolean,
   objects: boolean,
   traverseMips: boolean,
+  gate: LandingGate,
 ) {
-  // Every one asked, none left unasked behind one that is not ready; nothing made (`SINGLE_NAMES`).
   let ready = true
   for (let k = 0; k < SINGLE_NAMES.length; k++) {
-    const name = SINGLE_NAMES[k]
+    const name = SINGLE_NAMES[k]!
     if (!objects && OBJECT_STAGES.includes(name)) continue
-    if (!programs.single[name].ask().ready) ready = false
+    if (!programSwapped(device, programs.single[name], gate)) ready = false
   }
-  if (global && !programs.coneGlobal(objects).ask().ready) ready = false
+  if (global && !programSwapped(device, programs.coneGlobal(objects), gate)) ready = false
   if (!objects) return ready
-  if (!programs.coneObjects(global, traverseMips).ask().ready) ready = false
-  if (!programs.countTiles.ask().ready) ready = false
-  return programs.writeTiles.ask().ready && ready
+  if (!programSwapped(device, programs.coneObjects(global, traverseMips), gate)) ready = false
+  if (!programSwapped(device, programs.countTiles, gate)) ready = false
+  return programSwapped(device, programs.writeTiles, gate) && ready
 }

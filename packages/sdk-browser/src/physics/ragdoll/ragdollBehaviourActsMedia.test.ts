@@ -10,11 +10,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { block, centreOf, HUMANOID, lowestOf, statusOf } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf, reader } from './ragdollBehaviourBody.fixture.ts'
-import { goes, prove, tilts } from './ragdollBehaviourProof.fixture.ts'
+import { goes, prove } from './ragdollBehaviourProof.fixture.ts'
+import { tilts } from './ragdollBehaviourProofLanding.fixture.ts'
 import { HELD, MEDIA_PROOFS } from './ragdollBehaviourProofsMedia.fixture.ts'
 import { seen, staged, type Seen } from './ragdollBehaviourStand.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
@@ -92,7 +93,7 @@ test('left alone in water over its head a little denser than it, it is borne up 
   const { world, ragdoll } = await staged(ragdollBehaviour('buoyancy'))
   const told = heard(ragdoll)
   const calves = [rankOf(ragdoll, 'calf', -1), rankOf(ragdoll, 'calf', 1)]
-  const soles = () => Math.min(...calves.map((k) => lowestOf(ragdoll, k)))
+  const soles = () => minOf(calves.map((k) => lowestOf(ragdoll, k)))
   const from = soles()
   world.run(frames(3))
   const rose = soles() - from

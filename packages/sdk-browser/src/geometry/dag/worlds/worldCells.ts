@@ -36,6 +36,10 @@ export type WorldCells = {
   /** Whether cell file `file` of instance `instance` was shown as its main cell at the last cut
    *  (`worldFiles.ts`). */
   fileShown(instance: number, file: number): boolean
+  /** Each placement of a cell file held back under the actor drawn over its HLOD 0 cell, as it
+   *  stands, told to `visit` by its index in the cut: what asks its pages while it waits, so that
+   *  its sources show fine in the image its cell swaps in (`../../../frame/prepare/heldWarm.ts`). */
+  heldPlacements(visit: (w: number) => void): void
   /** The slot of the word of cell file `file` of instance `instance`, -1 while no placement of the
    *  cut lies in it. */
   fileSlot(instance: number, file: number): number
@@ -73,7 +77,8 @@ export type WorldCells = {
   solo(cell: number, draw: number, over: boolean): boolean
   /** The cell files of instance `instance` a load blocking on slow streaming waits for, read as
    *  they stand at each cut, none once it blocks no more (`../../partition/slowStreaming.ts`):
-   *  meanwhile no HLOD cell turns visible, no other file shows and no switch waits on a warm-up. */
+   *  meanwhile the HLOD cells swap as they load, no switch waiting on a warm-up, and no other file
+   *  shows — one held under an actor shows with its cell. */
   blockingLoad(instance: number, waits: ReadonlySet<number>): void
   /** Advanced whenever a cell's or a file's visibility moved. */
   readonly revision: number

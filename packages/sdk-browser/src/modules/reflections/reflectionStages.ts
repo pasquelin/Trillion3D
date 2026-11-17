@@ -17,6 +17,7 @@ import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { reflectionTraceShader } from './trace/trace.ts'
 import { traceLayouts } from '../../lighting/reflections/trace/traceBindings.ts'
 import { createTraceStages } from './trace/traceEncode.ts'
+import { startReflectionMeshes } from './trace/meshes.ts'
 
 /** The reflection's kernels — the tiles' classification, the trace, reuse, accumulation and filter of
  *  both surfaces — compiled once a device under one validation scope, refused with the compiler's or the device's words, with the counting of the rays
@@ -60,6 +61,9 @@ const kernelsOf = (statistics: boolean) =>
       throw new Error(
         `WEBGPU_REFLECTIONS_UNAVAILABLE: ${failed ?? made.refused ?? 'the device made no kernel'}`,
       )
+    // The meshes' fields stage, on by default, started beside them and not waited for: out of the scope, a stage the reflections run without
+    // never refuses them.
+    startReflectionMeshes(device, made.value.layouts, light)
     return made.value
   })
 const counting = kernelsOf(true),

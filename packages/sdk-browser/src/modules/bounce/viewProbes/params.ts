@@ -15,14 +15,6 @@ import { type ViewProbeImage, viewProbeFlags } from './modeFlags.ts'
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
 const MAX_RAY_INTENSITY_CEILING = 100000
 
-/** @internal The images the probes' radiance history holds at most for the history weight `weight` (`viewProbeTemporalFilterProbesHistoryWeight`, the share
- *  of its history a settled filter keeps): the engine's accumulation keeps `(most − 1) / most` of a settled history, so `most` is `1 / (1 − weight)`,
- *  a whole number from one (the new radiance alone) to the most a half float counts exactly (`probeHistoryMostFrames`, a weight of one or more). */
-export const probeHistoryMost = (weight: number) =>
-  weight < 1
-    ? clamp(Math.round(1 / (1 - weight)), 1, C.probeHistoryMostFrames)
-    : C.probeHistoryMostFrames
-
 /** The words of the parameters that are the image's and the probes' shapes: the size, the grid, the mode, the counts. */
 function putWords(
   words: Uint32Array,
@@ -33,9 +25,11 @@ function putWords(
   const at = P.at
   const { values } = settings
   // The passes drawn at the view's frame index take it. A fixed index moves three families apart, each with a word of `frames`:
-  // the probes' gather state (the probes' screen trace, the near occlusion, the light's last blend: the fixed state frame index, over
+  // the probes' gather state (the probes' screen trace, the near occlusion, the words' dither: the fixed state frame index, over
   // which the stochastic lighting's wins), the probes' jitter (the fixed jitter index, else the stochastic lighting's, else the fixed state
-  // frame index: also the tile jitter and the ray directions' turn) and the stochastic lighting's (the history test, the occlusion texel).
+  // frame index: the ray directions' turn) and the stochastic lighting's (the history test, the occlusion texel). The tile's jitter is
+  // held, this image's and the last's (`mode.xy`): no history of the pixels' light averages the probes' placement, and a grid that stays
+  // where it stood shows a still view still, its probes' memory read where each stood.
   const view = image.frame
   const { viewProbeFixedJitterIndex: jitterIndex, viewProbeFixedStateFrameIndex: stateIndex } =
     values
@@ -48,7 +42,7 @@ function putWords(
     words,
     at.frames,
     lighting >= 0 ? lighting : stateIndex >= 0 ? stateIndex : view,
-    jitter,
+    0,
     lighting >= 0 ? lighting : view,
     values.viewProbeScreenTracesMinimumOccupancy,
   )
@@ -57,8 +51,8 @@ function putWords(
   putVec4(
     words,
     at.mode,
-    jitter % C.tileJitters,
-    (fixed >= 0 ? fixed : image.previousFrame) % C.tileJitters,
+    0,
+    0,
     viewProbeFlags(settings, image),
     jitter % values.viewProbeMaxRayDirections,
   )
@@ -83,7 +77,7 @@ function putWeights(staged: Float32Array, settings: ViewProbeSettings) {
   staged[at.weights + 3] = Math.min(v.viewProbeMaxRayIntensity, MAX_RAY_INTENSITY_CEILING)
   staged[at.spatial] = v.viewProbeSpatialFilterPositionWeightScale
   staged[at.spatial + 1] = v.viewProbeSpatialFilterMaxHitAngle * DEG2RAD
-  staged[at.spatial + 2] = settings.jitterWidth
+  staged[at.spatial + 2] = 0
   staged[at.spatial + 3] = v.viewProbeMaxTraceDistance
   staged[at.occlusion] = settings.occlusionSlices
   staged[at.occlusion + 1] = v.viewProbeOcclusionSteps
@@ -122,7 +116,7 @@ function putMotion(staged: Float32Array, settings: ViewProbeSettings, image: Vie
   staged[at.foliage + 2] = C.depthWeightScale * v.viewProbeInterpolationDepthWeightForFoliage
   staged[at.foliage + 3] = v.viewProbeOcclusionMaxAlbedo
   staged[at.screen] = v.viewProbeScreenTracesHairBias
-  staged[at.screen + 1] = probeHistoryMost(v.viewProbeTemporalFilterProbesHistoryWeight)
+  staged[at.screen + 1] = 0
   staged[at.screen + 2] = v.viewProbeExtraAmbientOcclusionMaxDistance
   staged[at.screen + 3] = v.viewProbeExtraAmbientOcclusionExponent
   // Read by index: a destructuring made an iterator and its three results at each image.

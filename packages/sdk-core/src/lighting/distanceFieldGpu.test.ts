@@ -4,11 +4,17 @@ import { length3 } from '../../../math/src/vector/vector.ts'
 import { cross } from '../../../math/src/vector/vectorTuple.ts'
 import { DISTANCE_FIELD_BRICK } from '../contracts/distanceFieldAbi.ts'
 import { buildDistanceField, buildDistanceFieldOnGpu, sphere } from './distanceFieldCpu.fixture.ts'
-import { distanceFieldDirections } from './distanceFieldSamples.ts'
+import { measureField } from './distanceFieldBuild.ts'
+import { kernelPlanOf, stubKernel } from './distanceFieldGpu.fixture.ts'
 import type { MeshField } from './distanceFieldFile.ts'
-import { prepareField, voxelJobOf, type VoxelJob, type VoxelKernel } from './distanceFieldGpu.ts'
-import { cellOf, frameOf, gridOf, reached, volumeOf } from './distanceFieldGrid.ts'
-import { sceneOf, signedDistance } from './distanceFieldScene.ts'
+import {
+  echoOfBits,
+  prepareField,
+  voxelJobOf,
+  voxelReaderOf,
+  type VoxelKernel,
+} from './distanceFieldGpu.ts'
+import { cellOf, frameOf, volumeOf, voxelAt } from './distanceFieldGrid.ts'
 import {
   DISTANCE_FIELD_KERNEL_DOUBT,
   DISTANCE_FIELD_KERNEL_DOUBTFUL,
@@ -20,77 +26,12 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 const f = Math.fround
 const BRICK_VOXELS = DISTANCE_FIELD_BRICK ** 3
 
-/** The scene, grid and rays a build of `mesh` starts from, as `buildDistanceField` makes them. */
-function planOf(mesh: { positions: number[]; indices: number[] }, doubleSided = false) {
-  const scene = sceneOf(mesh.positions, mesh.indices, doubleSided, false)!
-  const grid = gridOf(
-    scene.low,
-    scene.high,
-    {
-      distanceFieldScale: 1,
-      distanceFieldTwoSided: false,
-      distanceFieldDensity: 0.4,
-      distanceFieldMaxResolution: 128,
-    },
-    scene.mostlyTwoSided,
-  )
-  const directions = Float64Array.from(distanceFieldDirections().flat())
-  const touched = grid.mips.flatMap((mip, index) =>
-    Array.from({ length: mip.bricks[0] * mip.bricks[1] * mip.bricks[2] }, (_, rank) => ({
-      mip: index,
-      rank,
-    })).filter(({ rank }) => reached(scene, mip, frameOf(mip, cellOf(rank, mip.bricks)))),
-  )
-  return { scene, grid, directions, touched }
-}
-
-/** A kernel that measures as the device does, from the points it is sent: the distance in double precision at the point rounded to
- *  single, the echo of the point; `spoil` may drop or mislabel a voxel. */
-function stubKernel(
-  mesh: { positions: number[]; indices: number[] },
-  spoil: (at: number, value: [number, number]) => [number, number] = (_, value) => value,
-  doubleSided = false,
-): VoxelKernel {
-  const { scene, grid, directions } = planOf(mesh, doubleSided)
-  const origin = [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k]))
-  const volumes = grid.mips.map((mip) => Float64Array.from(volumeOf(mip).flat()))
-  return async (job: VoxelJob, land) => {
-    const run = 700
-    for (let first = 0; first < job.count; first += run) {
-      const count = Math.min(run, job.count - first)
-      const items = new Float32Array(4 * count)
-      job.fill(first, count, items)
-      const results = new Uint32Array(2 * count)
-      const view = new Float32Array(results.buffer)
-      for (let k = 0; k < count; k++) {
-        const mip = items[4 * k + 3]
-        const p = [0, 1, 2].map((a) => items[4 * k + a] + origin[a]) as [number, number, number]
-        const distance = signedDistance(
-          scene,
-          p,
-          grid.mips[mip].traceDistance,
-          directions,
-          volumes[mip],
-        )
-        view[2 * k] = distance
-        results[2 * k + 1] = (job.echoOf(first + k) << DISTANCE_FIELD_KERNEL_ECHO_SHIFT) >>> 0
-        const [d, s] = spoil(first + k, [results[2 * k], results[2 * k + 1]])
-        results[2 * k] = d
-        results[2 * k + 1] = s
-      }
-      land(first, results)
-      await Promise.resolve()
-    }
-  }
-}
-
-// No voxel of the grid lies on the ball's edges, where the sign of a voxel is a tie the kernel marks doubtful.
 const BALL = sphere(0.5, 24, 12)
 const bytes = (field: MeshField | undefined) =>
   field?.mips.map((mip) => [Array.from(mip.indirection), Array.from(mip.bricks)])
 
 test('the scene words hold the tree, the triangles about the box centre, the rays and the volumes the kernel reads', () => {
-  const { scene, grid, directions, touched } = planOf(BALL)
+  const { scene, grid, directions, touched } = kernelPlanOf(BALL)
   const job = voxelJobOf(prepareField(scene, grid.mips, directions, touched))
   const w = job.words
   const floats = new Float32Array(w.buffer)
@@ -188,26 +129,49 @@ test('the scene words hold the tree, the triangles about the box centre, the ray
 })
 
 test('a double-sided mesh marks the first corner of every triangle two-sided', () => {
-  const { scene, grid, directions, touched } = planOf(BALL, true)
+  const { scene, grid, directions, touched } = kernelPlanOf(BALL, true)
   const { words } = voxelJobOf(prepareField(scene, grid.mips, directions, touched))
   const trianglesAt = 4 * words[1]
   for (let slot = 0; slot < scene.tree.triangles.length / 9; slot++)
     assert.equal(words[trianglesAt + 12 * slot + 3] & 1, 1)
 })
 
-test('the points sent are the voxels of the touched bricks, the mip in the fourth float', () => {
-  const { scene, grid, directions, touched } = planOf(BALL)
+test('the points sent are the voxels of the touched bricks about the box centre, the mip in the fourth float, and their reader echoes them', () => {
+  const { scene, grid, directions, touched } = kernelPlanOf(BALL)
   const job = voxelJobOf(prepareField(scene, grid.mips, directions, touched))
+  const reader = voxelReaderOf(scene, grid.mips, touched)
   assert.equal(job.count, touched.length * BRICK_VOXELS)
-  const items = new Float32Array(4 * 3)
-  const last = job.count - 2
-  job.fill(last - 1, 3, items)
-  assert.equal(items[3], touched[touched.length - 1].mip)
-  assert.equal(job.mipOf(last), touched[touched.length - 1].mip)
-  // A run that starts mid-brick reads the same points as the run that holds it whole.
-  const whole = new Float32Array(4 * job.count)
-  job.fill(0, job.count, whole)
-  assert.deepEqual(Array.from(items), Array.from(whole.subarray(4 * (last - 1), 4 * (last + 2))))
+  const origin = [0, 1, 2].map((k) => 0.5 * (scene.low[k] + scene.high[k]))
+  const bits = new Uint32Array(job.points.buffer)
+  for (const at of [0, BRICK_VOXELS + 5, job.count - 2]) {
+    const { mip, rank } = touched[Math.floor(at / BRICK_VOXELS)]
+    const position = [0, 0, 0] as [number, number, number]
+    voxelAt(
+      frameOf(grid.mips[mip], cellOf(rank, grid.mips[mip].bricks)),
+      at % BRICK_VOXELS,
+      position,
+    )
+    const point = Array.from(job.points.subarray(4 * at, 4 * at + 4))
+    assert.deepEqual(point, [...position.map((v, a) => f(v - origin[a])), mip], `voxel ${at}`)
+    assert.equal(reader.mipOf(at), mip)
+    assert.equal(reader.echoOf(at), echoOfBits(bits, 4 * at), 'the echo of the point sent')
+  }
+})
+
+test('the results a kernel lands are kept in order, two words a voxel, a run copied as it is handed', async () => {
+  const { scene, grid, directions, touched } = kernelPlanOf(BALL)
+  const run = new Uint32Array(600)
+  const marking: VoxelKernel = async (job, land) => {
+    for (let first = 0; first < job.count; first += 300) {
+      const count = Math.min(300, job.count - first)
+      for (let k = 0; k < 2 * count; k++) run[k] = 2 * first + k
+      land(first, run.subarray(0, 2 * count))
+    }
+  }
+  const prepared = prepareField(scene, grid.mips, directions, touched)
+  const { results } = await measureField(marking, prepared)
+  assert.equal(results.length, 2 * touched.length * BRICK_VOXELS)
+  assert.ok(results.every((word, k) => word === k))
 })
 
 test('voxels measured by a kernel give the field the CPU gives, byte for byte', async () => {

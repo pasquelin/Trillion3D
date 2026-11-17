@@ -62,6 +62,7 @@ const canvasOnlyRecord = (): CanvasOnly => ({
   image: { color: undefined as unknown as GPUTextureView },
   asIs: false,
   upscales: false,
+  sharpens: false,
   composer: undefined as unknown as KeptComposition['composer'],
   hdr: undefined as unknown as GPUTextureView,
   surface: undefined as unknown as SurfaceBuffer,

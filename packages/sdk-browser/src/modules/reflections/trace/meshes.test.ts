@@ -10,6 +10,10 @@ import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { traceLayouts } from '../../../lighting/reflections/trace/traceBindings.ts'
 import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  device as layoutDevice,
+  reached,
+} from '../../../lighting/reflections/trace/traceLayouts.fixture.ts'
 
 for (const compaction of ['native', 'polyfill'] as const) {
   test(`the reflection program with the meshes' fields stage (${compaction}) declares what it uses`, () => {
@@ -22,16 +26,27 @@ for (const compaction of ['native', 'polyfill'] as const) {
   })
 }
 
-test('the program without the stage has neither kernel, and its scene stage still leaves an answered ray to the triangles alone', () => {
+test('the program without the stage has neither kernel, and its scene stage still leaves an answered ray', () => {
   const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT)
   assert.doesNotMatch(code, /compactReflectionMeshes/)
-  assert.ok(
-    code.includes(
-      `if(missed.y==${REFLECTION_MESH_ANSWERED}){reflectionAskTriangles(missed.x,0.0,own,g);return;}`,
-    ),
-  )
+  assert.ok(code.includes(`if(missed.y==${REFLECTION_MESH_ANSWERED}){return;}`))
   // The scene stage through the scene's triangles runs no meshes' stage: nothing to leave.
   assert.doesNotMatch(reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT), /missed\.y==/)
+})
+
+test('the stage tells a hit’s light a mover’s where the hit lies in the box a placement that moved stands in, and its layout holds the movers’ list it reads (#1598)', () => {
+  const code = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
+  assert.ok(
+    code.includes('reflectionMoverHolds(own.P+R*(bias+left),derived.reach*0.01)'),
+    'the hit’s point, metres along the ray from the pixel’s, and its reach',
+  )
+  const layout = traceLayouts(layoutDevice, false).meshTrace as unknown as {
+    entries: { binding: number }[]
+  }
+  const held = new Set(layout.entries.map(({ binding }) => binding))
+  const reads = reached(code, 'traceReflectionMeshes')
+  for (const [binding, name] of reads) assert.ok(held.has(binding), `${name} (${binding})`)
+  assert.ok([...reads.values()].includes('moverList'), 'the movers’ list')
 })
 
 test('the stage’s kernels are ready once compiled, and say so live', async () => {

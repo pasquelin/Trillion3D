@@ -64,7 +64,6 @@ export const cadence: Chart<GhostDressed> = {
   right:
     'The bar moves by the same step at every image and the GPU waits a few milliseconds at most. Images per second at most is a ceiling: the rate the panel reads may sit under it, never over it.',
   proof: 'bench/runner/charts/cadenceCheck.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: {
     ...WALK_CONTROLS,
     gpuLoad: [0, MOST_PANES, 0, 2],

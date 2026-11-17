@@ -33,7 +33,7 @@ test('the measure runs inside the rejection, only where the level rejects by it 
     assert.equal(text.match(/thinAntiFlickers\(\)/g)?.length, 2)
     assert.match(
       text,
-      /measureRejection\(exposedInput,heldInput,historyHeld,cellError,relax,relaxing,/,
+      /measureRejection\(exposedInput,heldInput,historyHeld,exposedHistory,cellError,relax,relaxing,/,
     )
     assert.equal(text.match(/view\.quality\.x/g)?.length, 1)
     assert.equal(text.match(/view\.params\.w>=4\.0/g)?.length, 1)

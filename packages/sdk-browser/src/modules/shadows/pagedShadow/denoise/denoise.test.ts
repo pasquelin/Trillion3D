@@ -1,14 +1,11 @@
 // The shadow mask denoise (`denoisePass.ts`, `denoiseWgsl.ts`): its programs and its passes' count, that it
-// opens no pass when off, and its filter run in JavaScript on a tiny mask (`shaderRun.fixture.ts`).
+// opens no pass when off, its filter run in JavaScript on a tiny mask (`shaderRun.fixture.ts`), and what
+// its images and tile lists ask of the budget (`denoiseGrowth`). Its tile list is `denoiseTiles.test.ts`'s.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { installGpuGlobals } from '../../../../../../../tests/kit/fakeDevice/globals.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { PAGED_SHADOW_DENOISE_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
-import {
-  denoiseTileReach,
-  pagedShadowDenoiseMarkWgsl,
-  pagedShadowDenoiseTilesWgsl,
-} from './denoiseTilesWgsl.ts'
 import {
   denoisePasses,
   denoiseProjected,
@@ -19,7 +16,15 @@ import {
 } from './denoisePass.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { PN_REACH } from './penumbraWgsl.ts'
-import { pagedShadowDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
+import { pagedShadowDenoiseWgsl } from './denoiseWgsl.ts'
+import {
+  denoiseGrowth,
+  DENOISE_PARAM_WORDS,
+  TILE_STAT_WORDS,
+  type DenoiseHolder,
+  type DenoiseKind,
+  type DenoiseKinds,
+} from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { NEAR, SHADOW_MAP_DEFAULTS_FOR_TEST, SIZE, depthAt, filterOf } from './denoise.fixture.ts'
 
 const KINDS: Exclude<DenoiseKind, 'penumbra'>[] = [
@@ -83,6 +88,7 @@ test('with the denoise off nothing is opened or encoded', () => {
   }
   denoiseProjected(
     {} as GPUDevice,
+    {},
     steps,
     SHADOW_MAP_DEFAULTS_FOR_TEST.view,
     { suns: 0, locals: 0 },
@@ -131,10 +137,6 @@ test('the penumbra’s parameters carry its reach, its marks’ tiles, its suns 
     occluders: 2,
   })
   assert.deepEqual([into[24], into[25], into[26]], [0, 1, 0], 'the copy')
-})
-
-test('the tiles a filter reaches: the sum of its probes in whole tiles', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map(denoiseTileReach), [0, 1, 1, 2, 4])
 })
 
 test('a pixel whose 3x3 neighbourhood is wholly lit or wholly shadowed is left as it is', () => {
@@ -224,83 +226,34 @@ test('the interior of a small block is filtered, a region two steps from any cha
   assert.equal(lit.dnSmooth([4, 6], 0)[0], 1, 'far from the change it stays')
 })
 
-// The tile list: a 40 x 24 mask (5 x 3 tiles of 8 x 8), its tiles' stats reduced as the tile pass does (every pixel's
-// bits ORed), then each tile's mark read through the window of `reach` tiles.
-const markedTiles = (
-  value: (x: number, y: number, layer: number) => number,
-  layers = 1,
-  reach = 1,
-) => {
-  const [W, H] = [40, 24]
-  const dn = {
-    rect: [0, 0, W, H],
-    phase: [1, 0, 0, reach],
-    extra: [layers, 0, 0, 0],
-  }
-  const bits = shaderRun<{ dnBits: (p: number[]) => number[] }>(
-    pagedShadowDenoiseTilesWgsl('sun'),
-    ['dnBits'],
-    {
-      dn,
-      dnSrc: { load: ([x, y]: number[], layer: number) => [value(x, y, layer), 0, 0, 1] },
-    },
-  )
-  const stats: number[][] = []
-  for (let ty = 0; ty < H / 8; ty++)
-    for (let tx = 0; tx < W / 8; tx++) {
-      let nz = 0
-      let nl = 0
-      for (let y = ty * 8; y < ty * 8 + 8; y++)
-        for (let x = tx * 8; x < tx * 8 + 8; x++) {
-          const b = bits.dnBits([x, y])
-          nz |= b[0]
-          nl |= b[1]
-        }
-      stats.push([nz, nl])
-    }
-  const mark = shaderRun<{ dnWindowMarked: (t: number[], d: number) => boolean }>(
-    pagedShadowDenoiseMarkWgsl(),
-    ['dnWindowMarked'],
-    { dn, dnStats: stats },
-  )
-  const out: string[] = []
-  for (let ty = 0; ty < 3; ty++)
-    for (let tx = 0; tx < 5; tx++) if (mark.dnWindowMarked([tx, ty], reach)) out.push(`${tx},${ty}`)
-  return out
-}
-
-test('a mask wholly 0 or wholly 1 marks no tile', () => {
-  assert.deepEqual(
-    markedTiles(() => 0),
-    [],
-  )
-  assert.deepEqual(
-    markedTiles(() => 1),
-    [],
-  )
-  assert.deepEqual(
-    markedTiles((_x, _y, l) => l, 2),
-    [],
-    'one layer lit, one shadowed, each uniform',
-  )
+test('the suns going from one to three ask their images made again over three layers, at the same size', () => {
+  // Their bytes are counted from the images' descriptors, whose usage reads WebGPU's flags.
+  installGpuGlobals()
+  const sun = { width: SIZE, height: SIZE, layers: 1 }
+  const held = {
+    denoise: { scratch: new Map([['sun', sun]]), tiles: { capacity: 1024 } },
+  } as unknown as DenoiseHolder
+  const limits = {} as GPUSupportedLimits
+  const suns = (sunLayers: number): DenoiseKinds => ({ suns: 'sun', sunLayers, locals: undefined })
+  const asked = (sunLayers: number) => denoiseGrowth(held, limits, suns(sunLayers), SIZE, SIZE)
+  assert.equal(asked(1), 0, 'one sun, as held')
+  // Two images of four bytes a texel (`r32float`), two layers more.
+  assert.equal(asked(3), 2 * SIZE * SIZE * 4 * 2)
 })
 
-test('a penumbra pixel marks its tile and the tiles within the reach', () => {
-  // One pixel at 0.5 in the tile (2, 1): that tile and its eight neighbours, with a reach of one tile.
-  const near = markedTiles((x, y) => (x === 20 && y === 12 ? 0.5 : 1))
-  assert.deepEqual(near.sort(), ['1,0', '1,1', '1,2', '2,0', '2,1', '2,2', '3,0', '3,1', '3,2'])
-  // The reach 0 marks the tile alone; a hard edge between 0 and 1 is marked too, as the filter blurs it a little.
-  assert.deepEqual(
-    markedTiles((x, y) => (x === 20 && y === 12 ? 0.5 : 1), 1, 0),
-    ['2,1'],
-  )
-  assert.deepEqual(
-    markedTiles((x) => (x < 20 ? 0 : 1), 1, 0),
-    ['2,0', '2,1', '2,2'],
-  )
-  // A penumbra in the second layer marks too.
-  assert.deepEqual(
-    markedTiles((x, y, l) => (l === 1 && x === 3 && y === 3 ? 0.5 : 1), 2, 0),
-    ['0,0'],
+// The masks are made at the size every view shares (`sharedMaskSize`), and each view's filters list the tiles of its own
+// rect within them: a view larger than the frame funded lists its tiles too.
+test('the tile lists are asked over the mask every view shares, the most tiles a view’s rect lists', () => {
+  const LARGE = 264
+  const light = { width: LARGE, height: LARGE, layers: 1 }
+  const held = {
+    denoise: { scratch: new Map([['light', light]]), tiles: { capacity: 1024 } },
+  } as unknown as DenoiseHolder
+  const kinds: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
+  // Its images held at the mask's size: the lists alone grow, from 1024 tiles to 33 × 33.
+  const perTile = TILE_STAT_WORDS * 4 + 4 + 4
+  assert.equal(
+    denoiseGrowth(held, {} as GPUSupportedLimits, kinds, LARGE, LARGE),
+    (33 * 33 - 1024) * perTile,
   )
 })

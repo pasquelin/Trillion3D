@@ -15,9 +15,12 @@
  * never sharpened into a ring. The exposure that scales the step holds the local exposure's gain,
  * read from the pixel before it is sharpened (`gainOf`). A neighbour past the last column or row
  * reads the last one. At a strength of 0 — a uniform branch — and in a diagnostic view's raw
- * output the pixel is composed as it is, bit for bit.
+ * output the pixel is composed as it is, bit for bit. `SHARPENS` false — a pipeline told the frame's
+ * strength is 0 (`composeConstants`) — compiles none of it: the branch never taken, gone with the
+ * registers its four reads held.
  */
 export const SHARPEN_WGSL = `
+override SHARPENS:bool=true;
 fn sourceNear(at:vec2f,step:vec2f)->vec3f{
  return sourceValue(clamp(at+step,vec2f(0.0),view.source.zw+0.999)).rgb;
 }
@@ -26,7 +29,7 @@ fn composeChain(pixel:vec4f)->vec4f{
  let value=sceneColor(at);
  let gain=gainOf(value,at);
  let strength=view.viewport.w;
- if(strength==0.0||view.viewport.z!=0.0){return composeAt(at,value,gain);}
+ if(!SHARPENS||strength==0.0||view.viewport.z!=0.0){return composeAt(at,value,gain);}
  let c1=sourceNear(at,vec2f(-1.0,0.0));let c2=sourceNear(at,vec2f(1.0,0.0));
  let c3=sourceNear(at,vec2f(0.0,-1.0));let c4=sourceNear(at,vec2f(0.0,1.0));
  let a0=luminance(value.rgb);

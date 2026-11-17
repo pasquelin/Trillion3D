@@ -377,7 +377,7 @@ comparison of two builds' times, are the GPU bench's (`bench/dawn/`).
 | `--reference`                                                          | off                                     | class-2 image proof against the [reference image](#reference-images)³                                                                                                                            |
 | `--lights N`                                                           | 0                                       | contract point lights (`lighting/lamps.ts`); without `--lights` or `--sun` the engine renders unlit albedo                                                                                       |
 | `--shadows on\|off` / `--moving-light` / `--intensity N` / `--range F` | `on` / off / 40 / 0.75                  | shadow casting; the first light circles; light intensity; each light's range in grid cells                                                                                                       |
-| `--sun`                                                                | off                                     | directional sun with its paged shadow maps                                                                                                                                                     |
+| `--sun`                                                                | off                                     | directional sun with its paged shadow maps                                                                                                                                                       |
 | `--file-lights on\|off`                                                | `on`                                    | the source file's own lights                                                                                                                                                                     |
 | `--moving-node <node>` / `--moving-node-radius`                        | none / 1                                | a named node circles each frame                                                                                                                                                                  |
 | `--moving-camera`                                                      | off                                     | the pose advances one trajectory step per measured frame⁴                                                                                                                                        |
@@ -605,8 +605,11 @@ so the GPU is timed on every image, as when a viewer opens Details.
   checkout (`--engine <dir>`, refused with changed engine files unless `--dirty`) or a commit of this
   repository (read out of git, no worktree made) is played from a scratch tree under
   `.mesure/site-play/<stamp>/pages`: every entry of the built site linked, never copied, beside a
-  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts` reads the site's
-  `scripts/docs/build-runtime.ts`; the portal is left out); removed at the end. The site's repository
+  `runtime/` built from that engine the site's way (`sitePlay/runtime.ts`: the pages' entries read
+  in the site's `scripts/docs/build-runtime.ts`, the workers and resources from that engine's own
+  lists, `scripts/build/workers.ts`, `build-bundle.ts` and `built-resources.ts` — an engine older
+  than them is refused —, one flat folder, each worker standalone beside the pages; the portal is
+  left out); removed at the end. The site's repository
   is never written, its `.engine` never repointed. The site must be built (`dist/site`).
 - **The machine.** Refused on battery (`pmset -g batt`; `--on-battery` plays), or when the GPU
   driver's allocation passes its use by more than 24 GB (`ioreg`; `--alloc-gap <GB>|off`): this
@@ -624,8 +627,33 @@ so the GPU is timed on every image, as when a viewer opens Details.
   moved (`viewMoved`), 300 s at most; `turn[:<seconds>]` turns the view a full turn in its first
   second by a pointer drag (one canvas height on an orbit, two on a person's head, in strokes that
   stay on the canvas with the pointer lock refused meanwhile; another camera needs `--turn <canvas
-heights>`), read 2 s by default; `idle[:<seconds>]` does nothing. Each path begins with the panel's
-  reset (↺): its windows hold that path alone.
+heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
+  `set:<key>=<value>[+<key>=<value>…][:<seconds>]` gives the page's settings — a slider, a list, a
+  toggle (`true` or `false` alone), a colour — those values in its panel, by their labels, each read
+  back (`sitePlay/settings.ts`): a value its field does not hold as asked — a slider's clamped or
+  rounded to its step, a colour the browser reads as black, a choice the list lacks — is refused by
+  name, nothing given. It lets the regime take hold 4 s, then reads it 10 s by default; it is named
+  by its settings (`gpuLoad=64+cpuLoad=8`). Before every path, the page's settings are put back to
+  their values as the page loaded (read once a load), a `set` path's own over them, and let take
+  hold 4 s where any changed: no path plays with what an earlier one gave — the `idle` of
+  `set:cpuLoad=36,idle` is read with no script load —; the report says what each pass played with
+  (`played`). Each path begins with the panel's reset (↺): its windows hold that path alone.
+- **A chart.** `--chart <id>` plays the page of an engine chart (`bench/kit/charts/`, `chartPage.ts`)
+  instead of an example: built over the runtime the play builds, under `engine-charts/` of its
+  scratch tree, from this checkout's engine by default (`--engine <checkout>|<commit>` another; never
+  the site's built tree, whose debug page draws the charts of the site's own bundle, not the chosen
+  engine's). The cadence chart's proof is one play and its check,
+  a `set` path each pair of the loads `CADENCE_LOADS` lists (`cadencePaths`, which the check's test
+  holds the command to); the check refuses by name a report that proves nothing of the chart —
+  another page's, a play that stopped, a path with no pass, a pair of loads no path plays, a pass
+  under 30 images a second at a resolution the engine may not lower: its rule of a resolution at its
+  floor under 30 reads the bounds of the resolution the report says the page asked, and the chart's
+  page asks what a page of the site asks, no render scale — the engine's own, fixed:
+
+      node bench/runner/sitePlay/sitePlay.ts --chart cadence --passes 1 --paths \
+        set:gpuLoad=0+cpuLoad=0,set:gpuLoad=0+cpuLoad=8,set:gpuLoad=0+cpuLoad=36,set:gpuLoad=64+cpuLoad=0,set:gpuLoad=64+cpuLoad=8,set:gpuLoad=64+cpuLoad=36,set:gpuLoad=256+cpuLoad=0,set:gpuLoad=256+cpuLoad=8,set:gpuLoad=256+cpuLoad=36
+      node bench/runner/charts/cadenceCheck.ts .mesure/out/site-play/<stamp>-cadence.json
+
 - **Passes.** Every path in turn, `--passes` times (3), all in the one page load (`--reload` loads the
   page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
   `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of

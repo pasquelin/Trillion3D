@@ -136,6 +136,14 @@ export interface FrameMetrics
   /** The display's refresh interval, ms, as the engine measured it on its frames' rAF timestamps
    *  (the frame time budget's clock); null until it found one. */
   displayRefreshMs?: number | null
+  /** The whole display refreshes the loop begins its frames apart, as its frame pace holds them —
+   *  the page's frame cap's at least: 1 draws at every refresh, 3 at every third (40 images a
+   *  second at 120 Hz), every interval the same. Null until the refresh is measured. */
+  cadenceTicks?: number | null
+  /** The display refreshes the main images missed since the session began: an image still on the
+   *  device at the refresh it was due at is shown a refresh later, and the images after it with it
+   *  — one longer interval the eye sees. Its rate is the stutter a page shows. */
+  missedRefreshes?: number | null
   /** Width in pixels the image was drawn at, before temporal antialiasing or the resample rebuilt
    *  it to the display: the display's own at a render scale of 1. Null before an image. */
   renderWidth?: number | null
@@ -247,6 +255,16 @@ export interface FrameMetrics
    *  with `image`, the stamp every record of the image carries (its row of the frame's time, its
    *  why), which the instruments' panel shows (`#image · mm:ss.mmm`). Absent with `image`. */
   imageAtMs?: number | null
+  /** The last main image put on the canvas: ms from its world's step — the frame's `beforeFrame`
+   *  hooks — to the moment it was put there, at its slot a few display frames on where the frame
+   *  pace spaces the images, with its own frame's submit otherwise. The browser shows it at the
+   *  display's next refresh once the device ran its work. `null` before one, or where its step is
+   *  not known (an image drawn outside the loop's frames). Absent from an engine that does not
+   *  time it. */
+  stepToCanvasMs?: number | null
+  /** The last main image the device answered for: ms from its world's step to that answer, which
+   *  the page hears some time after the device's work ends — a bound above it. `null` before one. */
+  stepToDoneMs?: number | null
   /** Why the main view's image was drawn, the one name the hold decided by, `null` when it was
    *  held: the term that draws a quiet view every image (`clouds`, `taaConverging`,
    *  `frameDifference`, …), else the first work still unsettled (`texturesPending`, `noisePhase`,

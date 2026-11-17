@@ -11,7 +11,7 @@ import { Geometry } from '../geometry/geometry.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Material } from '../material/material.ts'
 import { countingLink } from './sceneLink.fixture.ts'
-import { ObjectPhysics } from '../../physics/index.ts'
+import { ObjectPhysics } from '../../physics/body/engine.ts'
 
 test('a mesh holds its shape, its matter and its primitive, nothing more of its own', () => {
   const mesh = new Mesh(new Geometry(), new Material('meshBasic'))

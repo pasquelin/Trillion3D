@@ -350,10 +350,7 @@ const statsHooks = (held: StatsHeld): ModuleHooks<Context, Run> => ({
 /** The lives a module starts and stops alone, read at the start (`lifeHooks`): every one of
  *  `Lives` but those switched by their parts, the benchmark's, the partition's, whose start reads
  *  its part, and the sky's code's, which the sky's own hooks follow. */
-type StartedLife = Exclude<
-  keyof Lives,
-  'effects' | 'guides' | 'benchmark' | 'worldGrid' | 'sky'
->
+type StartedLife = Exclude<keyof Lives, 'effects' | 'guides' | 'benchmark' | 'worldGrid' | 'sky'>
 
 /** The start and stop of a module that is a life the world holds in the context, read at the start
  *  (`StartedLife`): the only switch of the world's physics' life (`PhysicsLife`), bound before any
@@ -572,7 +569,9 @@ const listOf = (manager: ModuleManager<ModuleName, Context>): readonly ModuleInf
     ),
   )
 
-/** How a source's word on a module is written: through the manager, the drawn modules told. */
+/** How a source's word on a module is written: through the manager, the drawn modules told, the
+ *  physics' life asked to start where the word — a clear too — leaves its module on
+ *  (`createWorldModules`). */
 type Write = (source: RenderSettingSource, name: ModuleName, value: ModuleOption) => void
 
 /** `source`'s word written through `write`, a sky option checked first: one no source could hold
@@ -604,19 +603,12 @@ function editorWords(write: Write) {
 /**
  * The page's words on the modules (`world.modules`), written through `write`: they hold over the
  * scene's and the quality's, under the editor's (`editor`). A sky option no source could hold is
- * refused before it is written, and nothing changes. A word that leaves the physics module on asks
- * its life to start (`PhysicsLife.start`, harmless while it runs), as a module already on runs no
- * start hook: a simulation a fatal failure ended, its module still on, starts again, the physics
- * asked again next time as a family that did not load is.
+ * refused before it is written, and nothing changes.
  */
-function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write, context: Context) {
-  const setPage = checkedWrite(write, 'page')
+function pageWords(manager: ModuleManager<ModuleName, Context>, write: Write) {
   return {
     /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
-    set(name: ModuleName, value: ModuleOption) {
-      setPage(name, value)
-      if (name === 'physics' && value && manager.state(name).enabled) context.lives.physics?.start()
-    },
+    set: checkedWrite(write, 'page'),
     /** Clears the page's value of module `name`, so a weaker source's word, or the module's
      *  default, holds again. */
     clear: (name: ModuleName) => write('page', name, null),
@@ -744,11 +736,17 @@ export function createWorldModules(host: ModulesHost) {
     if (panels.follow() || drawn) host.changed()
   }
   const panels = statsPanels(stats, manager, context, settle)
+  // A word of any source on the physics module that leaves it on — a clear that gives the word to
+  // another source's "on" among them — asks its life to start (`PhysicsLife.start`, harmless while
+  // it runs), as a module already on runs no start hook: a simulation a fatal failure ended, its
+  // module still on, starts again, the physics asked again next time as a family that did not
+  // load is.
   const write: Write = (source, name, value) => {
     manager.set(source, name, value)
     settle()
+    if (name === 'physics' && manager.state(name).enabled) context.lives.physics?.start()
   }
-  const page = pageWords(manager, write, context)
+  const page = pageWords(manager, write)
   return {
     /** The sky module's resolved parts and lights while it runs. */
     get sky(): WorldSky {

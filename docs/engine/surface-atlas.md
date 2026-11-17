@@ -79,8 +79,9 @@ Each image of the main view, after the distance fields (`encodeSurfaceAtlas`):
 
   **Copy** writes the pages into the atlas (depth as `1 - z` in sixteen bits, 65535 for no surface);
   with `surfaceAtlasDilationMode` 2 a texel with no surface gets the mean of its neighbours.
-  **Lights** writes the starting light: the carried light, and as final light captured albedo over π
-  times it plus captured emission; none without `surfaceAtlasResampleLighting`.
+  **Lights** writes the starting light: the carried light, and as final light the combine's law
+  (`imprintLight`) over it, the captured albedo and emission and the environment's irradiance at the
+  captured normal; none without `surfaceAtlasResampleLighting`.
 
 - **Compressed atlas** (`compress.ts`, `compressWgsl.ts`; `surfaceAtlasCompress` 1 and 2). After the
   copy, a kernel per layer (BC7 albedo, BC5 normal, BC6H emission) encodes the pages' 4 × 4 blocks into
@@ -107,7 +108,11 @@ Each image of the main view, after the distance fields (`encodeSurfaceAtlas`):
     `…MaxDistanceFromFrustumToPrioritize` (500 cm) of the frustum; never lit counts as 2048 images.
     Buckets fill the budget (`surfaceAtlasDirectLightingUpdateFactor` 32 and
     `…RadiosityUpdateFactor` 64: atlas texels over the factor, 530 000 texels of direct light an image
-    at 4096). Page state is in the records (`pageRecords.ts`, words 16 to 19).
+    at 4096). Page state is in the records (`pageRecords.ts`, words 16 to 19). A page whose imprint moved
+    since its last update (the clock of the move in the imprint's record, word 28) is in a queue of its
+    own, chosen first within half the budget, or what the still pages leave where that is more; the
+    still pages take the rest, so a mover is relit the image it moves and still pages cycle at most
+    twice as slowly however many move.
   - _Direct light_. Each tile keeps the `…MaxLightsPerTile` (8) lights of most luminance times what
     reaches its centre (`cullWgsl.ts`, `lightTilesWgsl.ts`; a sun and a light apart from the atlas by
     rank: `…DirectLightingBatchShadows` 2). Each texel adds its tile's lights' irradiance
@@ -120,9 +125,15 @@ Each image of the main view, after the distance fields (`encodeSurfaceAtlas`):
     sky light; no ray exceeds `…MaxRayIntensity` (40) times the exposure. Rays are averaged with their
     four neighbours' (off-plane probes left out) and projected on two spherical-harmonic bands; a texel
     integrates the four nearest probes against the cosine lobe, blended over the last four images.
-  - _Final light_: albedo (decoded, `surfaceAtlasDiffuseColorBoost`) over π times direct plus indirect
-    light, plus emission, times the cached lighting pre-exposure; written after the direct light and
-    again after the radiosity.
+  - _Final light_ (`imprintLight`, `combineWgsl.ts`): albedo (decoded, `surfaceAtlasDiffuseColorBoost`)
+    over π times direct plus indirect light plus the environment's irradiance at the texel's normal
+    (an ambient, a sky over a ground, a probe: `environmentIrradiance`, the deferred lighting's own
+    law, `direct/environmentIrradianceWgsl.ts`), plus emission, times the cached lighting
+    pre-exposure; written after the direct light and again after the radiosity. The environment's
+    term is the diffuse light the deferred lighting gives the surface from it, under no occlusion as
+    the imprints' other terms; it is not in the direct layer, so the direct-light view shows the lights
+    alone. It adds zero where the world declares no environment. A ray that misses reads the sky light
+    alone (`skyProbeRadiance`), never the environment, so the radiosity counts it once a bounce.
 
   Probe atlases: 64 + 24 MiB at 4096. Lighting settles in 256 images, again from an image whose
   pages were captured or copied, whose lights' transport moved, where a lamp whose function the

@@ -114,6 +114,8 @@ const LIT_VIEWS = {
   // The counts as the pixel stores them: the resolve shows the image it receives, not an accumulation of it.
   'view-probe-history-frames': { light: BOUNCE_LIGHT_VIEW, chain: false, raw: true, taa: 1 },
   'reflection-traces': { light: 0, chain: true },
+  'reflection-stages': { light: 0, chain: true },
+  'reflection-history': { light: 0, chain: true },
   'probe-cache-probes': { light: 0, chain: true },
   'scene-visualization': { light: 0, chain: true },
   'material-properties': { light: 0, chain: true },

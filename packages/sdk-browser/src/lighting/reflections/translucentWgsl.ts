@@ -18,11 +18,7 @@ import {
   SS_RAY_OF_CLIP_WGSL,
   castFunctionWgsl,
 } from '../screenSpaceTracing/rayCastWgsl.ts'
-import {
-  COVERAGE_WGSL,
-  PROBE_CACHE_BINDINGS,
-  PROBE_CACHE_PROBES,
-} from './probeCache/wgsl.ts'
+import { COVERAGE_WGSL, PROBE_CACHE_BINDINGS, PROBE_CACHE_PROBES } from './probeCache/wgsl.ts'
 
 /** The steps of the march of the last lit image a translucent surface looks at, and the factor of its tolerance on the slope of the ray (a 4 in a perspective view). */
 const SCREEN_STEPS = 12
@@ -91,6 +87,8 @@ fn translucentCache(P:vec3f,N:vec3f,R:vec3f,random:f32)->TranslucentCached{
  if(reflectionView.translucent.y==0u){return TranslucentCached(vec3f(0.0),false);}
  if(!reflectionCacheCovered(P,random).valid){return TranslucentCached(vec3f(0.0),false);}
  sp=spBase;
+ // Through the sphere of the reflections' own scale round each probe (\`ReflectionView.cache.w\`), as the opaque reflections' reads (\`cacheReadsTexel\`).
+ sp.cache.x=reflectionView.cache.w;
  spCacheGatherFacing(P,N,random);
  return TranslucentCached(spCacheSample(P,R,TRANSLUCENT_CONE_SIZE).radiance,true);
 }

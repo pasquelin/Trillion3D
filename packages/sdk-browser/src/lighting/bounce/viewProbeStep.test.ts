@@ -74,7 +74,7 @@ function covers(screen: Screen, w: number[], foliage = false) {
     ['spCoversSample'],
     {
       sp: SP,
-      spUniformPixel: (tile: number[]) => UNIFORM[tile[0]! + 2 * tile[1]!],
+      spPlacedPixel: (tile: number[]) => UNIFORM[tile[0]! + 2 * tile[1]!],
       spCornerProbe: (tile: number[]) => ({ P: point(UNIFORM[tile[0]! + 2 * tile[1]!]!) }),
       ...scope,
     },

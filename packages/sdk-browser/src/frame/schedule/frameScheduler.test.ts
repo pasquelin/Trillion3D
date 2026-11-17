@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createExplorerFrameScheduler } from './frameScheduler.ts'
 import { frameQueue } from './frameQueue.fixture.ts'
-import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
+import { reportsIn } from '../../session/thrown.fixture.ts'
 
 /** The loop on a frame queue the test runs: `pending` its feedback; `over.render`, what its `n`th
  *  render does besides being counted; `over.error`, the watcher in place of the list it fills. */

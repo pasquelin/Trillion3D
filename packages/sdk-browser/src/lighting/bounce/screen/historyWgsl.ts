@@ -27,18 +27,14 @@ fn spBentUnpack(word:u32)->vec4f{
 /** @internal The bit of a pixel's frames word that sets its words aside (`spAside`), above its counts and its deviation. */
 export const SP_ASIDE = 1 << 20
 
-/** @internal The first of the three bits of a pixel's frames word that count the images its light is still held for after the fast update last ran
- *  (`SP_TEMPORAL`), above the mean of its occlusion's neighbourhood. */
-export const SP_HOLD_SHIFT = 29
-
 /**
  * The surface a pixel keeps beside its light (`VIEW_PROBE_FORMATS.shading`), read by the temporal pass and the probes' reads
  * of the last image, in two words. The first is a normal and the pixel's kind in the 10-10-10-2 bits of a normalised texel: the normal as
  * `n · ½ + ½`, 10 bits an axis (`spShadingPack`, `spShadingNormal`), then in the two bits above whether the pixel has backface diffuse light
- * (`spShadingFoliage`); the history is kept only where the kind agrees with the pixel's. The second is the frames the pixel's light holds, its amount
- * of fast update and the frames its occlusion holds, in twelve bits: the light's frames in the low four, the amount in the next four
- * (`ceil(amount · 15)`, so that only none is none) and the occlusion's frames in the four above — the occlusion keeps a count of its own, which
- * the fast update does not cut (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
+ * (`spShadingFoliage`); the history is kept only where the kind agrees with the pixel's. The second is the frames the pixel's light counts (the
+ * images its surface was seen in a row), the share of its light that moves and the frames its occlusion holds, in twelve bits: the light's frames
+ * in the low four, the share in the next four (`ceil(amount · 15)`, so that only none is none) and the occlusion's frames in the four above
+ * (`SP_TEMPORAL`). A count is coded `round(frames / min(longest, 15) · 15)` (`spFramesCode`: the code 15 is the
  * longest, whatever it is). `spFramesOf` writes them; `spFramesHeld`, `spFastHeld` and `spOcclusionFramesHeld` read them, the frames against
  * the longest history, which the parameters hold. The eight bits above are the deviation of the amount of the pixel's occlusion
  * neighbourhood this image, `round(deviation · 255)` (`spDeviationOf`, `spDeviationHeld`; none where no neighbourhood was taken). The bit above them says the pixel's words are set aside
@@ -46,9 +42,7 @@ export const SP_HOLD_SHIFT = 29
  * predicate the temporal pass writes and the young history's filter, the copy of its words over the history and the next image's copy back
  * all read; no count reads it. The eight bits above it are the mean of that amount, `round(mean · 255)`, one at least (`spHoodMeanOf`,
  * `spHoodMeanHeld`; zero where no neighbourhood was taken): the mean and the deviation are what the young history's filter holds its
- * neighbours' occlusion to (`youngWgsl.ts`). The three bits above them count the images the pixel's light is still held to the fresh
- * light round it after the fast update last ran (`spHoldOf`, `spHoldHeld`, from `SP_HOLD_SHIFT`; `SP_TEMPORAL`). The pixel's device depth
- * and its light's short memory are other textures (`spHistoryDepth`, `VIEW_PROBE_FORMATS.short`).
+ * neighbours' occlusion to (`youngWgsl.ts`). The pixel's device depth is another texture (`spHistoryDepth`).
  */
 const SP_SHADING_WGSL = wgslBlock(
   'SP_SHADING_WGSL',
@@ -79,8 +73,6 @@ const SP_ASIDE:u32=${SP_ASIDE}u;
 fn spAside(code:u32)->bool{return (code&SP_ASIDE)!=0u;}
 fn spHoodMeanOf(mean:f32)->u32{return u32(max(round(saturate(mean)*255.0),1.0))<<21u;}
 fn spHoodMeanHeld(code:u32)->f32{return f32((code>>21u)&255u)/255.0;}
-fn spHoldOf(images:f32)->u32{return u32(clamp(images,0.0,7.0))<<${SP_HOLD_SHIFT}u;}
-fn spHoldHeld(code:u32)->f32{return f32(code>>${SP_HOLD_SHIFT}u);}
 `,
 )
 
@@ -113,13 +105,13 @@ fn spDeviceGap(kept:f32,expected:vec4f)->f32{
 
 /** What the last image kept at a point's history (`spHistoryKept`, `spHistoryFrames`), its four
  *  texels' words weighed. */
-const SP_HISTORY_KEPT_TEXT = `/** What the last image kept at the point's history, weighed: its light's frames, its fast update, its occlusion's frames, then the images
- *  its light is still held for (\`spHoldHeld\`); none where it has none. */
-fn spHistoryKept(h:SpHistory)->vec4f{
+const SP_HISTORY_KEPT_TEXT = `/** What the last image kept at the point's history, weighed: its light's frames, the share of its light that moved,
+ *  its occlusion's frames; none where it has none. */
+fn spHistoryKept(h:SpHistory)->vec3f{
  var codes=h.codes;
- var kept=vec4f(0.0);
+ var kept=vec3f(0.0);
  for(var i=0u;i<4u;i++){
-  if(h.weights[i]>0.0){kept+=h.weights[i]*vec4f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]),spHoldHeld(codes[i]));}
+  if(h.weights[i]>0.0){kept+=h.weights[i]*vec3f(spFramesHeld(codes[i]),spFastHeld(codes[i]),spOcclusionFramesHeld(codes[i]));}
  }
  return kept/max(dot(h.weights,vec4f(1.0)),1e-5);
 }

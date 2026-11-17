@@ -35,7 +35,7 @@ let table: Map<string, number> | undefined
 /** The value of a CSS colour name, case ignored; undefined for a name CSS does not define. */
 export function namedColor(name: string): number | undefined {
   if (!table) {
-    table = new Map()
+    table = new Map<string, number>()
     const words = PACKED.split(' ')
     for (let i = 0; i < words.length; i += 2) table.set(words[i], parseInt(words[i + 1], 16))
   }

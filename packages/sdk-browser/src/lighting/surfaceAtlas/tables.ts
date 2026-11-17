@@ -194,7 +194,8 @@ function sectionsOf(source: TableSource) {
       fill: (w: ImprintWords, at: number, index: number) => {
         const { imprints, meshImprints } = source.cache
         const imprint = imprints.has(index) ? imprints.at(index) : undefined
-        writeImprintWords(w, at, imprint, imprint ? meshImprints.at(imprint.meshImprints).lightGroups : 0)
+        const instance = imprint ? meshImprints.at(imprint.meshImprints) : undefined
+        writeImprintWords(w, at, imprint, instance?.lightGroups ?? 0, instance?.movedAt ?? 0)
       },
     },
     pageTable: {

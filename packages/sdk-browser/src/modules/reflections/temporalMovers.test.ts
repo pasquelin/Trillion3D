@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { hitScope, orthoView, runScope } from './temporalRun.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../lighting/reflections/texelWgsl.ts'
@@ -18,30 +18,26 @@ const ROAD = 10
 type Texel = [number, number, number, number, number, boolean]
 
 /** How the pixel runs: its hit's motion (`temporalHitMotion`: known, its image's shift, whether it was followed), the history every
- *  texel holds (`texel`), and the texels loaded (`loads`). */
+ *  texel holds (`texel`), the texels loaded (`loads`), whether its resolved light is, in part, a mover's (`fresh`, `freshMoves`), and
+ *  its lobe's roughness (`rough`, 0.2 where unsaid). */
 interface Run {
   motion: { known: boolean; shift: number[]; moves: boolean }
   texel: (x: number) => Texel
   loads?: number[][]
+  fresh?: boolean
+  rough?: number
 }
 
-/** What the pixel (20, 10) of a lobe of roughness 0.2 stores — its hit read (a narrow lobe), traced at full resolution, its resolved
- *  light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
-function stored({ motion, texel, loads = [] }: Run): Stored {
+/** What the pixel (20, 10) of a lobe of roughness `rough` stores — its hit read where the lobe is narrow, traced at full resolution, its
+ *  resolved light 0.5 in red, its ray's hit 20 m on, the setting twelve images, the window 0.5 ± 0.1. */
+function stored({ motion, texel, loads = [], fresh = false, rough = 0.2 }: Run): Stored {
   const HISTORY = {}
-  return temporalPixelOf(0.2, {
+  return temporalPixelOf(rough, {
     ...runScope(HISTORY, orthoView(false, ROAD)),
     textureLoad: (texture: object, at: number[]) =>
       texture === HISTORY ? (loads.push([at[0]!, at[1]!]), texel(at[0]!)) : [0, 0, 0, 0],
-    historyMover: (t: Texel) => t[5],
-    freshHit: () => 20,
-    temporalHitMotion: () => motion,
-    temporalWindow: () => ({
-      centre: [0.5, 0, 0],
-      extent: [0.1, 0.1, 0.1],
-      low: [0.4, -0.1, -0.1],
-      high: [0.6, 0.1, 0.1],
-    }),
+    ...hitScope(motion),
+    freshMoves: () => fresh,
   })
 }
 
@@ -76,6 +72,28 @@ test('where a mover’s reflection left the pixel — its hit now still —, no 
   near(still.light[0]!, 0.45 + (0.5 - 0.45) / 12, 'kept')
 })
 
+test('a pixel whose own ray met the still road but whose resolved light borrows the car’s from its neighbours’ rays tells its history it reflects a mover: the next image, the car gone, keeps none of it', () => {
+  // The car's reflection was in the pixel's history and is still in its light this image, by its neighbours' rays: kept, a mover's.
+  const borrowing = stored({ motion: STILL, texel: () => held(0.45, true), fresh: true })
+  assert.equal(borrowing.mover, true, 'it tells the next image it reflects a mover')
+  assert.ok(
+    borrowing.count > 0,
+    'the history it reflected the car in is kept while the car’s light is in the pixel',
+  )
+  // Its own ray alone, a still road: told no mover, the car's light it carries would be kept once the car had left (the trail).
+  assert.equal(stored({ motion: STILL, texel: () => held(0.45, false) }).mover, false)
+})
+
+test('a lobe too rough to read its hit’s history (its dominant-direction factor under ½) tells its history it reflects a mover where its resolved light is a mover’s: the next image, the mover gone, keeps none of it', () => {
+  // Roughness 0.7: s·(√s + r) = 0.3 · (0.548 + 0.7) = 0.374, its surface's history alone read.
+  const rough = 0.7
+  const lit = stored({ motion: STILL, texel: () => held(0.45, false), fresh: true, rough })
+  assert.deepEqual([lit.count, lit.mover], [12, true], 'kept, and told it reflects a mover')
+  const left = stored({ motion: STILL, texel: () => held(0.45, true), rough })
+  assert.deepEqual([left.count, left.mover], [0, false], 'the mover’s light gone: none kept')
+  near(left.light[0]!, 0.5, 'the image’s own light')
+})
+
 test('a hit followed onto texels that reflected no mover keeps them; one whose motion is not known keeps the history it reads as before', () => {
   // The car just came into the reflection: where its image stood the road reflected the sky, no mover.
   assert.equal(stored({ motion: DRIVEN, texel: () => held(0.45, false) }).count, 12)
@@ -85,7 +103,7 @@ test('a hit followed onto texels that reflected no mover keeps them; one whose m
   assert.deepEqual([kept.count, kept.mover], [12, false])
 })
 
-test('a history texel holds whether what it reflected moves by itself in its count’s sign bit, the count read whole beside it', () => {
+test('a history texel holds whether what it reflected moves by itself in its count’s sign bit, the count read whole beside it, and the images it stood settled in its high half, held at 65535', () => {
   const texels = shaderRun<{
     historyPack: (
       r: number[],
@@ -93,12 +111,27 @@ test('a history texel holds whether what it reflected moves by itself in its cou
       moment: number,
       count: number,
       mover: boolean,
+      settled: number,
     ) => number[]
     historyCount: (t: number[]) => number
     historyMover: (t: number[]) => boolean
-  }>(wgslModule(REFLECTION_TEXEL_WGSL), ['historyPack', 'historyCount', 'historyMover'], {})
-  for (const mover of [false, true]) {
-    const t = texels.historyPack([1, 1, 1], 10, 0.5, 7.25, mover)
-    assert.deepEqual([texels.historyCount(t), texels.historyMover(t)], [7.25, mover], `${mover}`)
-  }
+    historySettled: (t: number[]) => number
+  }>(
+    wgslModule(REFLECTION_TEXEL_WGSL),
+    ['historyPack', 'historyCount', 'historyMover', 'historySettled'],
+    {},
+  )
+  for (const mover of [false, true])
+    for (const [count, settled, read] of [
+      [7.25, 0, 0],
+      [96, 71, 71],
+      [255.5, 1e6, 65535],
+    ]) {
+      const t = texels.historyPack([1, 1, 1], 10, 0.5, count!, mover, settled!)
+      assert.deepEqual(
+        [texels.historyCount(t), texels.historyMover(t), texels.historySettled(t)],
+        [count, mover, read],
+        `${mover} ${count}`,
+      )
+    }
 })

@@ -7,6 +7,7 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
@@ -161,6 +162,9 @@ export type StageKey =
 
 type PassLayouts = ReturnType<typeof passLayouts>
 
+/** The name the passes' compiles are followed under (`followLanding`), and their labels' head. */
+const LABEL = 'Trillion3D world field'
+
 /** The compiled stages of one pass: `entries` of `code` over the groups `groups`. */
 const stagesOf = (
   device: GPUDevice,
@@ -172,9 +176,9 @@ const stagesOf = (
 ) =>
   startedComputeStages(
     device,
-    `Trillion3D world field ${label}`,
+    `${LABEL} ${label}`,
     device.createPipelineLayout({ bindGroupLayouts: groups }),
-    device.createShaderModule({ label: `Trillion3D world field ${label}`, code }),
+    device.createShaderModule({ label: `${LABEL} ${label}`, code }),
     entries,
     constants,
   )
@@ -217,13 +221,17 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
   }
 }
 
-/** The passes' layouts and compiled stages. */
-export function createGlobalPipelines(device: GPUDevice) {
+/** The passes' layouts and compiled stages; their landing is followed as one program's
+ *  (`pending`, `prepare`: `../deferred/compileLedger.ts` `followLanding`), so an image drawn
+ *  without the field while they compile is drawn again once they land (`./scene.ts`). */
+function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
-  const all = Object.values(pipelines)
-  // The object grid's stage is compiled from the first frame a pass reads the grid, never for a field none does.
+  // Listed once: the reads below walk it at every image while the stages compile, allocating nothing.
+  const sets: ReturnType<typeof stagesOf>[] = Object.values(pipelines)
+  // The object grid's stage is started ahead where the session's surface atlas, which reads the grid, holds imprints
+  // (`startDistanceFieldPrograms`), else from the first frame a pass reads the grid; never for a field none does.
   let grid: ReturnType<typeof stagesOf> | undefined
   const gridStage = () =>
     (grid ??= stagesOf(
@@ -247,9 +255,27 @@ export function createGlobalPipelines(device: GPUDevice) {
      *  image waits for them, a page's read too, and their landing tells `gate`. The object grid's is asked too, once made. */
     swapped(gate: LandingGate) {
       const gridLanded = !grid || grid.swapped(gate)
-      return allSwapped(all, gate) && gridLanded
+      return allSwapped(sets, gate) && gridLanded
     },
+    /** Whether every stage asked for is compiled: a pure read, it starts nothing. */
+    get ready() {
+      for (let at = 0; at < sets.length; at++) if (!sets[at].ready) return false
+      return grid?.ready ?? true
+    },
+    /** Whether a stage asked for still compiles. */
+    get pending() {
+      for (let at = 0; at < sets.length; at++) if (sets[at].pending) return true
+      return grid?.pending ?? false
+    },
+    label: LABEL,
+    /** Settles once every stage asked for is compiled; rejects where the device refused one. */
+    prepare: () => Promise.all((grid ? [...sets, grid] : sets).map((set) => set.prepare())),
   }
 }
+
+/** The passes' layouts and stages on `device`, made once a device (`oncePerDevice`): started with what no frame waits for where
+ *  the session's scene will be one of fields (`./frame.ts` `startDistanceFieldPrograms`), else by its scene's
+ *  making; every scene of the device's finds them, compiled or compiling. */
+export const globalPipelinesOf = oncePerDevice(createGlobalPipelines)
 
 export type GlobalPipelines = ReturnType<typeof createGlobalPipelines>

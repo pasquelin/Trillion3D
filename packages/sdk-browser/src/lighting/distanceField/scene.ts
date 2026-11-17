@@ -1,7 +1,8 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { createGlobalField, type GlobalFieldFrame } from './globalField.ts'
-import { createGlobalPipelines } from './globalPipelines.ts'
+import { globalPipelinesOf } from './globalPipelines.ts'
 import { createMeshFieldScene, type MeshFieldFrame } from './meshFieldScene.ts'
 import type { RuntimeField } from './objectTracker.ts'
 import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
@@ -13,7 +14,14 @@ import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
  * the global field takes (`globalReadWgsl.ts`). A frame calls `update` on its encoder before any
  * pass that reads the field, and `submitted` once the encoder is submitted. While the field is off,
  * or the scene has no placement with a field, the bindings answer as a scene with no distance
- * field does.
+ * field does. While the global field's passes compile — started ahead, no frame waiting for them
+ * (`startDistanceFieldPrograms`) —, an image is drawn without the field, and their landing draws
+ * the view again (`followLanding`, `programLanded`): a view that came to rest meanwhile kept an
+ * image the field never reached, its indirect light and its marched reflections missing till the
+ * camera moved. Meanwhile the meshes cut at run time have their fields' builds asked
+ * (`MeshFieldScene.ask`), which run beside the compile, where they began once the passes landed —
+ * those the session opened on asked already as its preparation started
+ * (`runtime/sessionFields.ts`).
  */
 
 /** A frame's inputs: the cut's roots and the camera. */
@@ -24,13 +32,16 @@ export type DistanceFieldFrame = MeshFieldFrame &
  *  reference world's default for the farthest an occlusion reaches, in centimetres. */
 export const DEFAULT_OCCLUSION_DISTANCE = 600
 
-/** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time. */
+/** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time; `gate`
+ *  is told when the passes an image was drawn without land. */
 export function createDistanceFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
+  gate: LandingGate,
   runtime?: RuntimeField,
 ) {
-  const pipelines = createGlobalPipelines(device)
+  // The device's, made ahead where the session will need them (`startDistanceFieldPrograms`).
+  const pipelines = globalPipelinesOf(device)
   const meshes = createMeshFieldScene(device, fields, pipelines.layouts.scene, runtime)
   const field = createGlobalField(device, pipelines)
   const none = createNoGlobalField(device)
@@ -42,7 +53,10 @@ export function createDistanceFieldScene(
     /** Brings the fields level with the frame and encodes their passes on `encoder`: whether the
      *  global field was composited whole (`globalField.ts`). */
     update(encoder: GPUCommandEncoder, frame: DistanceFieldFrame, settings: WorldFieldSettings) {
-      if (!pipelines.swapped(frame.gate)) return false
+      if (!pipelines.swapped(gate)) {
+        meshes.ask(frame.roots, frame.epoch)
+        return false
+      }
       const state = meshes.update(encoder, frame, settings)
       return field.update(encoder, state, { ...frame, occlusionDistance }, settings)
     },

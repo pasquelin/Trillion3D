@@ -29,6 +29,15 @@ export const PAGED_SHADOW_UNIT_PER_CM = 1 / PAGED_SHADOW_CM_PER_UNIT
 export const PAGED_SHADOW_LOG2_PAGE = 7
 export const PAGED_SHADOW_PAGE_TEXELS = 1 << PAGED_SHADOW_LOG2_PAGE // 128
 const PAGED_SHADOW_PAGE_TEXEL_MASK = PAGED_SHADOW_PAGE_TEXELS - 1
+/** The texels of a side of a tile of the pool's edge bounds (`edgeBoundsWgsl.ts`). */
+export const PAGED_SHADOW_EDGE_TILE_TEXELS = 4
+/** The edge bounds' tiles across a page. */
+export const PAGED_SHADOW_EDGE_TILES_ACROSS =
+  PAGED_SHADOW_PAGE_TEXELS / PAGED_SHADOW_EDGE_TILE_TEXELS
+/** The bytes of a page's edge bounds: two words a tile, an eighth of the page's own — a size the
+ *  memory budget reads (`layoutBytes.ts`) with no shader text. */
+export const PAGED_SHADOW_EDGE_PAGE_BYTES =
+  PAGED_SHADOW_EDGE_TILES_ACROSS * PAGED_SHADOW_EDGE_TILES_ACROSS * 2 * 4
 /** Declared: level 0 of a map is 128 pages a side. Derived from it: the mips down to one page
  *  (log2 128 + 1 = 8) and the map's width in texels (128 pages of 128 texels = 16384). */
 const PAGED_SHADOW_LOG2_LEVEL0_PAGES = 7
@@ -46,18 +55,11 @@ export const PAGED_SHADOW_PYRAMID_MIPS = Math.log2(PAGED_SHADOW_PAGE_TEXELS)
 /** Texels a row of the kept stale rects (`occlusion/occlusionResources.ts`, rgba32uint): 4096
  *  bytes, a whole number of the 256-byte rows a buffer-to-texture copy takes. */
 export const PAGED_SHADOW_KEPT_RECTS_WIDTH = 256
-// The pool's edge bounds (`edgeBoundsWgsl.ts`): their tiles, and the bytes they take a page
-// (`layoutBytes.ts`).
-/** The texels of a tile's side. */
-export const PAGED_SHADOW_EDGE_TILE_TEXELS = 4
-/** The tiles across a page. */
-export const PAGED_SHADOW_EDGE_TILES_ACROSS = PAGED_SHADOW_PAGE_TEXELS / PAGED_SHADOW_EDGE_TILE_TEXELS
-/** The bytes of a page's bounds: two words a tile, an eighth of the page's own. */
-export const PAGED_SHADOW_EDGE_PAGE_BYTES = PAGED_SHADOW_EDGE_TILES_ACROSS * PAGED_SHADOW_EDGE_TILES_ACROSS * 2 * 4
 const PAGED_SHADOW_LOG2_COVER_CELLS = 3
 const PAGED_SHADOW_COVER_CELL_MASK = 3
 /** One full map's page table block: `PAGED_SHADOW_LEVEL0_PAGES` wide, 128 + 64 tall (mip tail below level 0). */
-export const PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT = PAGED_SHADOW_LEVEL0_PAGES + PAGED_SHADOW_LEVEL0_PAGES / 2 // 192
+export const PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT =
+  PAGED_SHADOW_LEVEL0_PAGES + PAGED_SHADOW_LEVEL0_PAGES / 2 // 192
 
 // Flags of a projection record: one bit each, in a row.
 export const PAGED_SHADOW_MAP_UNCACHED = 1 << 0
@@ -181,7 +183,8 @@ const PAGED_SHADOW_META_DEFERRED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 9)
  *  of the frame lists it again only where the raster drew it since. The keep rule leaves it off the
  *  next frame's words, as it leaves the drawn bits. */
 const PAGED_SHADOW_META_PYRAMID_BUILT = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 10)
-const PAGED_SHADOW_META_ANY_CLEARED = PAGED_SHADOW_META_DYNAMIC_CLEARED | PAGED_SHADOW_META_STATIC_CLEARED
+const PAGED_SHADOW_META_ANY_CLEARED =
+  PAGED_SHADOW_META_DYNAMIC_CLEARED | PAGED_SHADOW_META_STATIC_CLEARED
 const PAGED_SHADOW_META_ANY_STALE = PAGED_SHADOW_META_DYNAMIC_STALE | PAGED_SHADOW_META_STATIC_STALE
 
 // Page table entry bits ([0:9] phys X, [10:19] phys Y, [20:25] coarser levels).

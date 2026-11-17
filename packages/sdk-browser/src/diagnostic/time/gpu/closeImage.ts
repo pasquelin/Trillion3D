@@ -3,7 +3,7 @@ import {
   ReadbackRefused,
   type ReadbackRing,
 } from '../../../gpu/core/readbackRing.ts'
-import { reportUncaught } from '../../events/thrown.ts'
+import { reportUncaught } from '../../../session/thrown.ts'
 import { failedSample, summarizeTimestamps, timingEntries } from './sample.ts'
 import { READBACKS, type TimedRead } from './encoder.ts'
 import { readbacksOf, setLast, settle, type TimingState } from './timingState.ts'

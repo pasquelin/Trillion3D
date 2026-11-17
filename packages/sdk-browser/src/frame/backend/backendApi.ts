@@ -88,6 +88,7 @@ function wakingWorld(world: WorldCells, wake: () => void) {
       visible: world.visible,
       draws: world.draws,
       fileShown: world.fileShown,
+      heldPlacements: world.heldPlacements,
       fileSlot: world.fileSlot,
       get slotRevision() {
         return world.slotRevision
@@ -213,7 +214,7 @@ export function disposeSession(rt: WebgpuPagesRuntime, session: PagesSession) {
       : disposeWebgpuPages(rt)
   ).finally(() => {
     try {
-      sweepSession(session)
+      sweepSession(session, rt.context.onDiagnostic)
     } finally {
       session.claim?.release()
     }
@@ -321,6 +322,9 @@ export function backendTiming(rt: WebgpuPagesRuntime) {
     },
     cpuStep(step, ms) {
       hostCpuStep(rt, step, ms)
+    },
+    frameStepped(at) {
+      rt.run.delay.stepped = at
     },
     frameCpuMs(ms) {
       rt.views.main.scale.noteCpu(ms)

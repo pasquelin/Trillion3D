@@ -183,8 +183,14 @@ test('the rejection widens its clamp by the blur of the lesser total variation i
   // The shading rejection takes the total variation term whatever the mode.
   assert.match(text, /clampError\[r\]=max\(max\(vec3f\(Q\),leastBlurred\[r\]\),boxSize\[r\]\*/)
   assert.doesNotMatch(text, /select\(vec3f\(0\.0\),leastBlurred/)
-  assert.match(text, /relaxing,flickerOn\);/)
-  assert.equal(text.match(/,flickerOn\)/g)?.length, 2)
+  // Both measures — of the last image's history and of the resurrected frame — are handed the flicker
+  // gate, never the mode.
+  const calls = [...text.matchAll(/=measureRejection\(([^)]*)\)/g)].map((m) => m[1].split(','))
+  assert.equal(calls.length, 2)
+  for (const args of calls) {
+    assert.ok(args.includes('flickerOn'), `the gate: ${args.join()}`)
+    assert.ok(!args.some((a) => /rates|shadingResponsive/.test(a)), `no mode: ${args.join()}`)
+  }
   // The mode is the uniform's, read once, by the flicker measure, which follows it with a branch the whole workgroup takes
   // together.
   assert.equal(text.match(/view\.rates\.z/g)?.length, 1)
@@ -224,10 +230,12 @@ test('the rejection’s analysis stages are worked out only while a view shows t
         input: number[][],
         heldInput: number[][],
         heldHistory: number[][],
+        unheld: number[][],
         cellError: number[],
         relax: number[],
         relaxing: boolean,
         flickerOn: boolean,
+        settled: boolean[],
       ) => { blend: number[]; clampBlend: number[]; plain: number[]; raw: number[] }
     }>(tileOf(), x, row, PROGRAM, ['measureRejection'], {
       view: { params: [0, 0, 0, shown ? FIRST_ANALYSIS_VIEW : 0] },
@@ -238,10 +246,12 @@ test('the rejection’s analysis stages are worked out only while a view shows t
       column(x),
       column(x + 7),
       column(x + 13),
+      column(x + 19),
       [0.01, 0.02, 0.03, 0.04],
       [0, 0.5, 0, 1],
       x % 2 === 0,
       x % 3 === 0,
+      [x % 5 === 0, false, true, false],
     )
   }
   for (const { x, row } of LANES.slice(0, 40)) {
@@ -251,10 +261,11 @@ test('the rejection’s analysis stages are worked out only while a view shows t
     // Bit for bit: the rejection and the clamp's lift are the same whatever the view.
     assert.deepEqual(off.blend, on.blend, `blend at ${x}, ${row}`)
     assert.deepEqual(off.clampBlend, on.clampBlend, `clamp blend at ${x}, ${row}`)
-    // With no view the stages are not worked out: the plain stage's minimum, one a row, is the one
-    // call the view adds, and both stages keep the zeros WGSL declares them with, where the view's
-    // run of the same texels writes some.
-    assert.equal(onMinima - minima, LANE_ROWS_GUARANTEED, `the plain stage at ${x}, ${row}`)
+    // With no view the stages are not worked out: the plain and the raw stages' minima, one each a
+    // row, are the calls the view adds — the clamp's lift is measured on the history as it stands,
+    // so the raw rejection of the held one is the view's alone —, and both stages keep the zeros WGSL
+    // declares them with, where the view's run of the same texels writes some.
+    assert.equal(onMinima - minima, 2 * LANE_ROWS_GUARANTEED, `the stages at ${x}, ${row}`)
     assert.ok(
       [...off.plain, ...off.raw].every((value) => value === 0),
       'not worked out',

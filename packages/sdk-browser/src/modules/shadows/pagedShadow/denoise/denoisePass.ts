@@ -2,7 +2,8 @@
  * Host side of the shadow mask denoise (`denoiseWgsl.ts`, `shadowDenoise`): which passes it runs
  * (`denoisePasses`), the bindings and pipelines of its kernels, the uniform ring its passes read at a dynamic
  * offset each (a frame's passes are all encoded before the queue runs them, so each has a slot of its own),
- * the tile list buffers and the scratch textures it alternates with the masks. A tile pass (`denoiseTilesWgsl.ts`)
+ * the tile list buffers and the scratch textures it alternates with the masks — kept by the shadow set whose masks it
+ * filters and freed with it (`DenoiseHolder`, `releasePagedShadowDenoise`). A tile pass (`denoiseTilesWgsl.ts`)
  * lists the 8 x 8 tiles with a penumbra within the reach of the filter, and the filter passes dispatch
  * indirectly over those alone: mask → scratch A → scratch B → ..., then a last pass copies the listed tiles back
  * into the mask. Every other pixel is never written, so it stays the mask the projection wrote, and a filter
@@ -21,9 +22,23 @@ import {
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import {
+  DENOISE_FORMAT,
+  DENOISE_GROUP,
+  DENOISE_PARAM_WORDS,
+  RING_SLOTS,
+  TILE_ARGS_BYTES,
+  TILE_COUNTER_BYTES,
+  TILE_LIST_BYTES,
   retireTiles,
-  states,
+  ringStride,
+  scratchDescriptor,
+  scratchFits,
+  sunsArray,
+  tileCapacity,
+  tilesAcross,
   type DenoiseGroups,
+  type DenoiseHolder,
+  type DenoiseKind,
   type DenoiseState,
   type Scratch,
   type TileBuffers,
@@ -44,28 +59,19 @@ import {
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import {
   DENOISE_BINDING,
-  DENOISE_FORMAT,
-  DENOISE_GROUP,
-  DENOISE_PARAM_WORDS,
   PENUMBRA_SUNS,
-  sunsArray,
   TILE_BINDING,
   pagedShadowDenoiseWgsl,
-  type DenoiseKind,
 } from './denoiseWgsl.ts'
 import {
   denoiseTileReach,
-  TILE_STAT_WORDS,
   pagedShadowDenoiseMarkWgsl,
   pagedShadowDenoiseTilesWgsl,
 } from './denoiseTilesWgsl.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
-import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 
 const STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_PASS }
 const TILES_STEP: GPUComputePassDescriptor = { label: PAGED_SHADOW_DENOISE_TILES_PASS }
-/** The passes a frame may encode: a slot of the uniform ring each; past them a mask is left as it is. */
-const RING_SLOTS = 1024
 
 /** The camera and the target the geometry weights reconstruct pixels with. */
 export interface DenoiseView {
@@ -85,14 +91,6 @@ export interface DenoiseView {
 
 /** @internal The filter dispatches a frame's denoise runs for `iterations` filter passes: those, and the last copy of the listed tiles into the mask (0 for 0). */
 export const denoisePasses = (iterations: number) => (iterations <= 0 ? 0 : iterations + 1)
-
-/** The filter passes the shadow mask denoise (`shadowDenoise`) runs under `shadows` over a kind of light whose rays are counted
- *  by `rays`, `iterations`' count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
-export const maskDenoiseIterations = (
-  shadows: ShadowValues,
-  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
-  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
-) => (shadows.shadowDenoise && shadows[rays] ? shadows[iterations] : 0)
 
 /** The suns' penumbra of a frame (`penumbraWgsl.ts`): for each of the first `PENUMBRA_SUNS` suns, four words — the direction
  *  toward it (world) and the tangent of its angular radius, 0 for a sun of no disk —, and the first layer of their occluders'
@@ -294,11 +292,11 @@ function groupsOf(state: DenoiseState, view: GPUTextureView) {
 
 const words = new Float32Array(DENOISE_PARAM_WORDS)
 
-function stateOf(device: GPUDevice) {
-  let state = states.get(device)
+/** The state `held` keeps, made at the first filter it runs. */
+function stateOf(device: GPUDevice, held: DenoiseHolder) {
+  let state = held.denoise
   if (!state) {
-    const align = device.limits.minUniformBufferOffsetAlignment
-    const stride = ceilDiv(DENOISE_PARAM_WORDS * 4, align) * align
+    const stride = ringStride(device.limits)
     state = {
       ring: device.createBuffer({
         label: `${PAGED_SHADOW_DENOISE_PASS}.params`,
@@ -310,15 +308,14 @@ function stateOf(device: GPUDevice) {
       scratch: new Map(),
       groups: new WeakMap(),
     }
-    states.set(device, state)
+    held.denoise = state
   }
   return state
 }
 
-/** A new frame: the ring's slots are free again. */
-export function beginDenoiseFrame(device: GPUDevice) {
-  const state = states.get(device)
-  if (state) state.slot = 0
+/** A new frame: the ring's slots of the denoise `held` keeps are free again. */
+export function beginDenoiseFrame(held: DenoiseHolder) {
+  if (held.denoise) held.denoise.slot = 0
 }
 
 /** The tile buffers for at least `tiles` tiles. One set serves every filter of a frame: their dispatches run in order, each list used before the next is written. */
@@ -326,17 +323,17 @@ function tilesOf(device: GPUDevice, state: DenoiseState, tiles: number) {
   const held = state.tiles
   if (held && held.capacity >= tiles) return held
   if (held?.capacity) retireTiles(device, held)
-  const make = (label: string, size: number, usage: number) =>
+  const make = (label: string, size: number, usage = GPUBufferUsage.STORAGE) =>
     device.createBuffer({ label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${label}`, size, usage })
-  const storage = GPUBufferUsage.STORAGE
-  const capacity = Math.max(tiles, held?.capacity ?? 0, 1024)
+  const capacity = tileCapacity(tiles, held?.capacity ?? 0)
   const made: TileBuffers = {
     capacity,
-    stats: make('stats', capacity * TILE_STAT_WORDS * 4, storage),
-    flags: make('flags', capacity * 4, storage),
-    list: make('list', (capacity + 1) * 4, storage),
-    args: held?.args ?? make('args', 16, storage | GPUBufferUsage.INDIRECT),
-    counter: held?.counter ?? make('counter', 4, storage),
+    stats: make('stats', TILE_LIST_BYTES.stats(capacity)),
+    flags: make('flags', TILE_LIST_BYTES.flags(capacity)),
+    list: make('list', TILE_LIST_BYTES.list(capacity)),
+    args:
+      held?.args ?? make('args', TILE_ARGS_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
+    counter: held?.counter ?? make('counter', TILE_COUNTER_BYTES),
   }
   state.tiles = made
   return made
@@ -351,15 +348,10 @@ function scratchOf(
   layers: number,
 ) {
   const held = state.scratch.get(kind)
-  if (held && held.width === width && held.height === height && held.layers === layers) return held
+  if (held && scratchFits(held, width, height, layers)) return held
   if (held) for (const texture of held.textures) retire(device, texture)
-  const one = (name: string) =>
-    device.createTexture({
-      label: `${PAGED_SHADOW_DENOISE_PASS}.scratch.${kind}.${name}`,
-      size: [width, height, sunsArray(kind) ? layers : 1],
-      format: DENOISE_FORMAT[kind],
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
+  const one = (name: 'a' | 'b') =>
+    device.createTexture(scratchDescriptor(kind, width, height, layers, name))
   const textures: [GPUTexture, GPUTexture] = [one('a'), one('b')]
   const view = (texture: GPUTexture) =>
     sunsArray(kind) ? arrayView(texture) : texture.createView()
@@ -468,14 +460,15 @@ function writeSlots(
 }
 
 /**
- * Encodes the denoise of `iterations` passes over `rect` of `target`, reading `view`'s depth and normals: the tile
- * pass (the tiles with a penumbra within the filter's reach, listed) in a pass of its own, then the filter passes,
- * dispatched indirectly over the listed tiles, and the copy of those tiles into the mask; the suns' penumbra (`penumbra`,
- * `target.kind` `'penumbra'`) as one filter pass. Nothing is encoded where the ring holds too few slots or the kernels are
- * compiling; whether it was.
+ * Encodes the denoise of `iterations` passes over `rect` of `target`, reading `view`'s depth and normals, with what `held`
+ * keeps: the tile pass (the tiles with a penumbra within the filter's reach, listed) in a pass of its own, then the filter
+ * passes, dispatched indirectly over the listed tiles, and the copy of those tiles into the mask; the suns' penumbra
+ * (`penumbra`, `target.kind` `'penumbra'`) as one filter pass. Nothing is encoded where the ring holds too few slots or the
+ * kernels are compiling; whether it was.
  */
 function dispatchPasses(
   device: GPUDevice,
+  held: DenoiseHolder,
   open: OpenPass,
   target: DenoiseTarget,
   view: DenoiseView,
@@ -484,12 +477,12 @@ function dispatchPasses(
   penumbra?: DenoisePenumbra,
 ) {
   const count = denoisePasses(iterations)
-  const state = stateOf(device)
+  const state = stateOf(device, held)
   if (!count || state.slot + count > RING_SLOTS) return false
   if (!denoiseReady(device, view.gate, target.kind)) return false
   const { layout, pipeline } = pipesOf(device, target.kind)
-  const tilesX = ceilDiv(rect[2] - rect[0], DENOISE_GROUP),
-    tilesY = ceilDiv(rect[3] - rect[1], DENOISE_GROUP)
+  const tilesX = tilesAcross(rect[2] - rect[0]),
+    tilesY = tilesAcross(rect[3] - rect[1])
   const tiles = tilesOf(device, state, tilesX * tilesY)
   const scratch = scratchOf(device, state, target.kind, target.width, target.height, target.layers)
   const layers = sunsArray(target.kind) ? target.layers : 1
@@ -554,9 +547,11 @@ function encodeFilters(
 
 /** The suns' mask (the first `sunCount` layers of `sunsView`: `iterations.suns` passes, or, with `penumbra`, the penumbra their
  *  disk spreads, `penumbraWgsl.ts`) and, where there are any, the local lights' packed mask of `localFormat`
- *  (`iterations.locals` passes), filtered in the frame's compute run; a kind with 0 passes is left as written. */
+ *  (`iterations.locals` passes), filtered in the frame's compute run with what `held` keeps; a kind with 0 passes is left as
+ *  written. */
 export function denoiseProjected(
   device: GPUDevice,
+  held: DenoiseHolder,
   steps: ComputeRun,
   view: DenoiseView,
   iterations: { suns: number; locals: number },
@@ -577,6 +572,7 @@ export function denoiseProjected(
   if (masks.sunCount > 0 && (penumbra || denoisePasses(iterations.suns)))
     dispatchPasses(
       device,
+      held,
       pass,
       {
         kind: penumbra ? 'penumbra' : 'sun',
@@ -593,6 +589,7 @@ export function denoiseProjected(
   if (masks.locals && masks.localsView && denoisePasses(iterations.locals))
     dispatchPasses(
       device,
+      held,
       pass,
       {
         kind: masks.localFormat,
@@ -607,9 +604,11 @@ export function denoiseProjected(
     )
 }
 
-/** The per-light layer `layer` of a texture of `width` × `height`, filtered over `rect` (the pixels its light reached). */
+/** The per-light layer `layer` of a texture of `width` × `height`, filtered over `rect` (the pixels its light reached) with
+ *  what `held` keeps. */
 export function denoiseLayer(
   device: GPUDevice,
+  held: DenoiseHolder,
   encoder: GPUCommandEncoder,
   view: DenoiseView,
   iterations: number,
@@ -629,6 +628,7 @@ export function denoiseLayer(
   }
   dispatchPasses(
     device,
+    held,
     open,
     { kind: 'light', view: layer, width: size[0], height: size[1], layers: 1 },
     view,

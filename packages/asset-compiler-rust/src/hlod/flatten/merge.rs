@@ -27,7 +27,7 @@ use super::super::chain::place::{empty, gather, Normals};
 use crate::hlod::chain::{Instance, SourceCover};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use trillion3d_math::matrix::linear::determinant;
+use trillion3d_math::matrix::linear::{determinant, max_stretch};
 use trillion3d_math::vector::vec3::point;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL};
@@ -245,16 +245,17 @@ pub(super) fn vertex_normals(
 
 /// The parts of the merged mesh of the sources `members` of `instances` (`Part`), in order, each
 /// at the LOD `cut` takes, placed in world space (`place::gather`); each material that of the
-/// first part of its class (`classes`) when `classes` collapses equivalent ones.
+/// first part of its class (`classes`) when `classes` collapses equivalent ones; and how far they
+/// stand off their sources (`deviation`).
 pub(in crate::hlod) fn merged(
     instances: &[Instance],
     members: &[usize],
     (cut, classes): (Cut, Option<&Classes>),
-) -> Vec<Part> {
+) -> (Vec<Part>, f64) {
     let mut firsts = Classes::new();
     // Each source's cover at the cut, made once whatever its copies.
     let mut covers: BTreeMap<usize, SourceCover> = BTreeMap::new();
-    (members.iter())
+    let parts: Vec<Part> = (members.iter())
         .map(|&i| {
             let source = &instances[i];
             debug_assert!(
@@ -282,5 +283,16 @@ pub(in crate::hlod) fn merged(
                 geometry,
             }
         })
-        .collect()
+        .collect();
+    (parts, deviation(instances, members, cut))
+}
+
+/// How far the LOD `cut` takes of the sources `members` of `instances` stands off their level 0,
+/// placed in world space: the largest of their deviations (`Lods::deviation`), each through its
+/// matrix's largest stretch (`max_stretch`) — what the actors merging them stand off them by.
+fn deviation(instances: &[Instance], members: &[usize], cut: Cut) -> f64 {
+    let placed = |source: &Instance| source.cover.lods.deviation(cut) * max_stretch(&source.matrix);
+    (members.iter())
+        .map(|&i| placed(&instances[i]))
+        .fold(0.0, f64::max)
 }

@@ -153,6 +153,18 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
  *  how far it stands on the probe's own surface. */
 const spatialNeighbour = (extraAo: boolean) => SP_NEIGHBOUR_PAIRS + spGatherNeighbourWgsl(extraAo)
 
+/** The probes of the atlas the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
+ *  `groupSpan(SP_GATHER)` at most. What the spatial filter makes once a probe of its workgroup read (its pairs, `spFillPairs`). */
+const SP_GROUP_PROBES = wgslBlock(
+  'SP_GROUP_PROBES',
+  [],
+  `struct SpGroupProbes{first:vec2u,span:vec2u,}
+fn spGroupProbes(wg:vec2u)->SpGroupProbes{
+ let first=(wg*8u)/SP_GATHER;
+ return SpGroupProbes(first,(wg*8u+vec2u(7u))/SP_GATHER-first+vec2u(1u));
+}`,
+)
+
 /** The kernel: the pairs of the probes its workgroup holds made once (\`spFillPairs\`), then each texel's own light and its neighbours'
  *  summed, quantized with a dither (\`spFilterTexel\`). */
 const spatialKernel = (
@@ -160,12 +172,6 @@ const spatialKernel = (
 ) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
 var<workgroup> spPairs:array<vec4f,SP_GROUP_PAIRS>;
 const SP_NEIGHBOUR_COUNT:u32=12u;
-/** The probes of the atlas the workgroup \`wg\`'s eight by eight texels lie in: the first, and how many along each axis. */
-struct SpGroupProbes{first:vec2u,span:vec2u,}
-fn spGroupProbes(wg:vec2u)->SpGroupProbes{
- let first=(wg*8u)/SP_GATHER;
- return SpGroupProbes(first,(wg*8u+vec2u(7u))/SP_GATHER-first+vec2u(1u));
-}
 /** Each lane of the workgroup \`wg\` makes its share of the pairs of its probes. */
 fn spFillPairs(wg:vec2u,lane:u32){
  let probes=spGroupProbes(wg);
@@ -243,7 +249,7 @@ fn spatialFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) 
 const spSpatial = (extraAo: boolean) =>
   wgslBlock(
     `SP_SPATIAL(${extraAo})`,
-    [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos, edgeWeight, spWay],
+    [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos, edgeWeight, spWay, SP_GROUP_PROBES],
     [spatialDeclarations(extraAo), spatialNeighbour(extraAo), spatialKernel(extraAo)].join('\n'),
   )
 

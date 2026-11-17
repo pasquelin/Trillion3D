@@ -1,7 +1,7 @@
 // The rule the frame pace is held to, for the pace grid (`paceGrid*.test.ts`) and the device's
 // played display (`tests/gpu/frame`), written from the rule and from nothing the pace computes:
 // what a window of a played run shows (`judge`), whether it is even (`even`, rule (b)), the images
-// a second a cost allows (`allowed`, rules (c) and (d)), the bounds a drift crosses (`crossingsOf`,
+// a second a cost allows at a whole cadence (`allowed`, rules (c) and (d)), the bounds a drift crosses (`crossingsOf`,
 // rule (e)), and the line a row prints.
 import { LINE_COSTS } from './framePaceTrend.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
@@ -26,8 +26,10 @@ export const BETTER_SAME = 1.01,
   BETTER_LATER = 1.03
 
 /** The images a second the rule allows a GPU cost of `gpu` ms on a page given `hz` ticks a second:
- *  `min(hz, 1000 / (gpu + 1 ms))` (rules (c), (d)). */
-export const allowed = (hz: number, gpu: number) => Math.min(hz, 1000 / (gpu + MARGIN_MS))
+ *  one image every fewest whole ticks the cost and 1 ms fit, `hz / ceil((gpu + 1 ms) · hz / 1000)`
+ *  (rules (c), (d)) — every interval the same: a cadence of two and three ticks in turn is uneven. */
+export const allowed = (hz: number, gpu: number) =>
+  hz / Math.max(1, Math.ceil(((gpu + MARGIN_MS) * hz) / 1000 - 1e-9))
 
 /** What the images begun in `[from, to)` ms of a run show: the images a second shown, the mean
  *  interval between them (`spacing`, the page's refreshes), the histograms of their delays — the
@@ -89,16 +91,14 @@ export function judge(
 }
 export type Judged = ReturnType<typeof judge>
 
-/** Rule (b): every image shown the same number of refreshes after its frame began, the intervals
- *  between them the two whole numbers about their mean, none shown twice, left unshown or out of
- *  order. */
-export function even(j: Judged) {
-  const low = Math.floor(j.spacing + 1e-9),
-    high = Math.ceil(j.spacing - 1e-9)
-  let around = true
-  for (const n of j.intervals.keys()) around &&= n === low || n === high
-  return around && j.delays.size === 1 && j.skipped === 0 && j.twice === 0 && j.outOfOrder === 0
-}
+/** Rule (b): every image shown the same number of refreshes after its frame began, every interval
+ *  between them the same whole number, none shown twice, left unshown or out of order. */
+export const even = (j: Judged) =>
+  j.intervals.size <= 1 &&
+  j.delays.size === 1 &&
+  j.skipped === 0 &&
+  j.twice === 0 &&
+  j.outOfOrder === 0
 
 /** The keys of `counts` in order, joined: two histograms over the same values say the same. */
 export const keysOf = (counts: Map<number, number>) =>

@@ -47,19 +47,20 @@ function actorWarm(
 /** The warm-ups the switches of a world of `cells` HLOD cells wait on, its actors' flags `actor`
  *  (`CHAIN_ACTOR`). */
 export function createSwitchWarmth(actor: Uint8Array, cells: number) {
-  /** The warm-up given, whether the initial load runs, the flags (a load blocks, the HLOD actors
-   *  are on, the cells are activated) and the cell slots whose switch waits on a warm-up. */
+  /** The warm-up given, whether the initial load runs and whether a load blocks, the flags (the
+   *  HLOD actors are on, the cells are activated) and the cell slots whose switch waits on a
+   *  warm-up. */
   let warmth: ActorWarmth | undefined,
-    initial = true
-  const blocking = { on: false },
-    hlod = { on: true },
+    initial = true,
+    blocking = false
+  const hlod = { on: true },
     active = { on: true },
     waiting = new Set<number>()
   return {
     /** Whether the actor of cell `drawn` at `base`, drawing as cell `cell`, is warmed up — one whose
      *  layer asks none always is —; else slot `asker` waits. */
     ready(base: number, drawn: number, cell: number, asker: number) {
-      if (!warmth || initial || blocking.on || !hlod.on) return true
+      if (!warmth || initial || blocking || !hlod.on) return true
       if (actorWarm(actor, warmth, base / cells, drawn, cell)) return true
       waiting.add(asker)
       return false
@@ -86,15 +87,18 @@ export function createSwitchWarmth(actor: Uint8Array, cells: number) {
     firstImageShown() {
       initial = false
     },
-    /** A load blocks on slow streaming (`on`), or blocks no more; whether that moved. */
-    blockingLoad: (on: boolean) => setFlag(blocking, on),
+    /** A load blocks on slow streaming (`on`), or blocks no more. */
+    blockingLoad(on: boolean) {
+      blocking = on
+    },
     /** The HLOD actors are on, or off; whether that moved. */
     hlodEnabled: (on: boolean) => setFlag(hlod, on),
     /** The cells are activated (`on`), or loaded and not activated; whether that moved. */
     activated: (on: boolean) => setFlag(active, on),
-    /** Whether a load blocks on slow streaming: no HLOD cell turns visible then. */
+    /** Whether a load blocks on slow streaming: no switch waits on a warm-up then, and no cell
+     *  file shows but those the load waits for. */
     get blocking() {
-      return blocking.on
+      return blocking
     },
     /** Whether the HLOD actors are on: off, none is drawn. */
     get hlodOn() {

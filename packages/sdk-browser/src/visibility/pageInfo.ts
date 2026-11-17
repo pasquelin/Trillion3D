@@ -60,16 +60,17 @@ const PAGE_FIELDS = [
   ['marks', 'u32'],
 ] as const
 
-/** What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its fade
- *  group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start and
- *  the scale; 0 for any other placement. They fill the last two words of the padding. */
-const COPY_FIELDS = [
+/** @internal What its placement gives a copy of a model's instances (`PlacementInfo.random`, and its
+ *  fade group's word, `copyFades.ts`): its random number, and its fade as two half floats, the start
+ *  and the scale; 0 for any other placement. They fill the last two words of the padding
+ *  (`PAGE_INFO`). Read by name by `programIdentity.test.ts` and `copyLane.fixture.ts`. */
+export const PAGE_COPY_FIELDS = [
   ['random', 'f32'],
   ['fade', 'u32'],
 ] as const
 
 /** The record, a copy's words named, as a program that reads them declares it. */
-export const PAGE_INFO = fieldLayout('PageInfo', [...PAGE_FIELDS, ...COPY_FIELDS] as const)
+export const PAGE_INFO = fieldLayout('PageInfo', [...PAGE_FIELDS, ...PAGE_COPY_FIELDS] as const)
 
 /** The record as a program that reads no word of a copy declares it (`PAGE_INFO_STRUCT_WGSL`): the
  *  same words, those left unnamed in the padding, so that the text of such a program names nothing of

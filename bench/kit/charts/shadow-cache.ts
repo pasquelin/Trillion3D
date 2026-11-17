@@ -61,7 +61,6 @@ export const shadowCache: Chart<GhostDressed> = {
   right:
     'Once all stops, the mat where the shadows passed is as bright as around them. While it moves, each shadow follows the block and none is left behind.',
   proof: 'tests/gpu/ghost/shadow-cache.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     room(world, engine, { wallZ: -2.5 })

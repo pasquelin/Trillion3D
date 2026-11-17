@@ -5,7 +5,7 @@
 use super::super::builds::world_dag;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
-use trillion3d_geometry::testing::{on_line, sphere, tile};
+use trillion3d_geometry::testing::{on_line, sphere, tile, two_tiles};
 use trillion3d_page_codec::edges::position_key;
 
 /// Under the simple form's chain, its merged levels each given a cluster DAG (`simple`), the actors
@@ -15,13 +15,7 @@ use trillion3d_page_codec::edges::position_key;
 /// (`--nocapture`).
 fn tiles_meet_along_one_row(beside: Option<&SourceCover>) {
     let (n, size) = (16, 12.0);
-    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
-    let row = on_line(&west.0, &west.1, size);
-    assert_eq!(
-        on_line(&east.0, &east.1, size),
-        row,
-        "the tiles meet along one row"
-    );
+    let (west, east, row) = two_tiles(n, size);
     let covers = [merged_cover(west), merged_cover(east)];
     let placed = |hlod: usize, cover, at: [f64; 3], mesh: u64| Instance {
         hlod,

@@ -10,6 +10,7 @@ import { reflectionRayLightWgsl } from './rayLightWgsl.ts'
 import { REFLECTION_COUNTS } from './constants.ts'
 import { sceneStage, UNCARDED } from '../../modules/reflections/kit.fixture.ts'
 import { origin, ahead } from './rayPoints.fixture.ts'
+import { IRRADIANCE_BAND } from '../../../../sdk-core/src/scene/core/environment.ts'
 
 test('a march that meets a surface answers the light the surface atlas gives it, the ray stopped whole, its steps counted', () => {
   const walk = sceneStage({ hit: 0.5, steps: 12, bias: 0.05 })
@@ -64,16 +65,27 @@ test('a surface no imprint of the cache gives any light of is a hit at the march
   assert.ok(Math.abs(dark.answer.distance - 0.5) < 1e-6, `${dark.answer.distance}`)
   // Metres: the hit 0.5 m along +x, the face the field gave it.
   assert.deepEqual(walk.uncarded, [{ at: [0.5, 0, 0], face: [0, 1, 0] }])
-  assert.deepEqual(sceneStage({ hit: 0.5 })(origin, ahead).answer.color, [1, 0.5, 0.25], 'an imprint’s')
+  assert.deepEqual(
+    sceneStage({ hit: 0.5 })(origin, ahead).answer.color,
+    [1, 0.5, 0.25],
+    'an imprint’s',
+  )
 })
 
-test('a surface no imprint lights shows the lit image where it holds the point, the screen traced, else the sky light’s diffuse light at its face by the average albedo; none without a sky light (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out)', () => {
-  const shown = (options: { holds?: number[]; screen?: boolean; sky?: boolean } = {}) => {
-    const { holds = [0, 0, 0, 0], screen = true, sky = true } = options
+test('a surface no imprint lights shows the lit image where it holds the point, the screen traced, else the light every surface takes at its face — the sky light’s diffuse light, the environment’s irradiance over π — by the average albedo; none where neither lights the world (kills: reflectionUncarded black, the lit image read with the screen off, the albedo left out, the environment left out)', () => {
+  const shown = (
+    options: { holds?: number[]; screen?: boolean; sky?: boolean; ambient?: number } = {},
+  ) => {
+    const { holds = [0, 0, 0, 0], screen = true, sky = true, ambient = 0 } = options
+    // The environment's nine coefficients (`directLights.environment`): an ambient of `ambient`, the constant term alone.
+    const environment = Array.from({ length: 9 }, (_, k) =>
+      k === 0 ? [ambient, ambient, ambient, 0] : [0, 0, 0, 0],
+    )
     return shaderRun<{ reflectionUncarded: (at: Vec3, N: Vec3, coord: number[]) => Vec3 }>(
       wgslModule(reflectionRayLightWgsl(1)),
       ['reflectionUncarded'],
       {
+        directLights: { environment },
         reflectionView: { leak: [0, 0, 0, 0.25] },
         reflectionDone: (bit: number) =>
           screen || bit !== REFLECTION_COUNTS.REFLECTION_SCREEN_TRACES,
@@ -82,9 +94,10 @@ test('a surface no imprint lights shows the lit image where it holds the point, 
         skyLit: () => sky,
         // The sky light's diffuse light at the face: what a white surface reflects of it.
         skyLightDiffuse: () => [0.4, 0.8, 1.2],
-        // What an imprint's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, or the lit image where it wins.
-        reflectionSeenFrom: (light: Vec3, held: number[], screened: boolean) =>
-          screened ? held.slice(0, 3) : light,
+        // What an imprint's light is seen as (fogged, with the leaking, its own proof `rayFog.test.ts`'s): here the light, blended with the
+        // lit image by its weight (`borderShare.test.ts`).
+        reflectionSeenFrom: (light: Vec3, held: number[]) =>
+          light.map((v, k) => v + (held[k]! - v) * held[3]!),
       },
     ).reflectionUncarded([1, 2, 3], [0, 1, 0], [0, 0])
   }
@@ -92,7 +105,19 @@ test('a surface no imprint lights shows the lit image where it holds the point, 
   assert.deepEqual(shown(), [0.1, 0.2, 0.3])
   assert.deepEqual(shown({ holds: [0.5, 0.6, 0.7, 1] }), [0.5, 0.6, 0.7], 'the lit image holds it')
   assert.deepEqual(shown({ holds: [0.5, 0.6, 0.7, 1], screen: false }), [0.1, 0.2, 0.3])
-  assert.deepEqual(shown({ sky: false }), [0, 0, 0], 'no sky light: nothing lights it')
+  assert.deepEqual(shown({ sky: false }), [0, 0, 0], 'neither a sky light nor an environment')
+  // A room no sky lights, an ambient its surfaces take (a sky over a ground, the charts' room): its irradiance, the constant term's
+  // band times its coefficient, over π, by the albedo — the hit is never black there, where the trace answered it black.
+  const ambient = shown({ sky: false, ambient: 2 })
+  const lit = (2 * IRRADIANCE_BAND.constant * 0.25) / Math.PI
+  ambient.forEach((c) => assert.ok(Math.abs(c - lit) < 1e-6, `the ambient: ${ambient}`))
+  // Both lights it: their sum.
+  const both = shown({ ambient: 2 })
+  both.forEach((c, k) =>
+    assert.ok(Math.abs(c - (lit + [0.1, 0.2, 0.3][k]!)) < 1e-6, `the sky and the ambient: ${both}`),
+  )
+  // The lit image where it holds the point stands whatever lights the world.
+  assert.deepEqual(shown({ holds: [0.5, 0.6, 0.7, 1], ambient: 2 }), [0.5, 0.6, 0.7])
 })
 
 test('what the screen met stays what the screen shows where the field does not hold it or no imprint lights it', () => {

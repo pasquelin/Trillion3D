@@ -139,7 +139,7 @@ Diffuse grid probes need not stay on cell centre (`probeCacheIrradianceProbeOffs
   within 1/4 cell and moves to the one farthest from surfaces.
 - `'none'`: every probe on cell centre.
 - Offset lasts with probe slot; adaptive probes move like others.
-- Reference differences: with `'worldField'` found place is added to the offset the probe
+- With `'worldField'` found place is added to the offset the probe
   already had, and the sum is held within 1/4 cell of cell centre, as `'gbuffer'` votes are.
 
 A probe ray leaving the scene reaches sky (`lighting/atmosphere/skyReadWgsl.ts`): share of ray scene
@@ -192,6 +192,27 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
   pixel its ray enters, and the change would move it back, one image in two, onto the surface the
   ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
   bounce the light of steady ones.
+- The screen casts no ray into its probe's own surface, below the probe's plane (`spScreenBegin`,
+  #1598; hair excepted, a sheet's back as before): that ray meets the surface at once, a crossing the
+  march's untested first step hides, and the march gave it the face the image shows behind it — the
+  probe's own a few pixels from a convex edge, the face across the edge a pixel or two from it. The
+  pixels across the edge read the probe within their plane's tolerance (`spBehind`), so a tall box's
+  lit side bled into its dark front, at rest. The scene stage answers it from its start a bias off
+  along the normal and the ray: past a convex edge within that bias, the surface elsewhere.
+- No probe ray goes below the horizon of every pixel the probe stands for (`spPdfWanted`, #1598):
+  the nine coefficients of the pixels' cosine lobes spill under a pixel's horizon, a fifth of the
+  sphere on a flat face at the 0.005 least probability. The screen data keeps a ball round the
+  pixels' normals (mean rounded to halves, farthest normal rounded up; two where one asks every
+  direction); a texel whose ray this image lies below its horizon is sorted under every other, and
+  its place goes to the most probable rays; one the merges leave (they take the lowest by threes)
+  is cast nowhere and counted nowhere (`SP_RAY_NONE`). Every normal lies in the ball, so nothing a
+  pixel asks is cut; on a flat face the cut is its horizon. Across an edge the ball keeps more, and
+  those rays go to the scene stage (above). The furnace (`furnaceHorizon.test.ts`): a radiance of 1
+  above a flat probe's plane reads 1 whatever its rays into the surface bring back. Before the cut,
+  a fifth of the rays went below (the lobes' spill over the 0.005 minimum) and met the probe's own
+  surface, whose light entered through the order-two kernel's positive lobes there: 1 + 0.03 times
+  that light, on a lamp-lit floor some 12 % of its bounced light. The cut casts as many rays (the
+  merges refine the most probable): it moves them, it saves none.
 - Ray marched through world field from where screen lost it (two biases back) to range
   probe cache is trusted (`spLocalReachBiased`); hit gives surface atlas final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
@@ -207,9 +228,12 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - Probe cache read (`cacheReadWgsl.ts`), environment where it covers none, for the ray march left,
   distance = ray end; never for a ray march stopped. Of the eight probes round the point, those on
   the surface's side (`spCacheKeepFacing`): one behind stands in the wall, its rays inside it along
-  the wall. Each read as standing in the surface's plane: parallax correction balances only between
-  probes on both sides of a point, and one side alone would brighten or darken by up to half. A
-  probe the cell does not hold is left out, the others' weights renormalised.
+  the wall. Each read as standing in the surface's plane: the trilinear shares balance the probes'
+  offsets from the point, which one side alone no longer does along the normal. A probe's map is
+  read as it holds the light, no factor of solid angle (a radiance is the same along a ray; a
+  solid-angle factor averages to one over the sphere only, and a point between probes in an even
+  light read up to `(1 ± offset / radius)²` of it). A probe the cell does not hold is left out, the
+  others' weights renormalised.
 - The level a probe's rays trace to and read is drawn by the probe's number this image
   (`spCacheDither`: its tile's blue noise, under 0.99), one for the reach, the read, the lobes it
   leaves in the cache and its marks (made at nothing and at 0.99, so both levels are marked where a
@@ -220,123 +244,89 @@ scene stage (`traceSceneWgsl.ts`, one pass), in order:
 - `viewProbeSceneTraces` turns march off: screen, then probe cache alone. Stage asks for surface
   atlas (`demandSurfaceAtlas`) as reflections do.
 
-Pixel keeps one `rgba32uint` texture of four words (`VIEW_PROBE_FORMATS.history`), each
-accumulated over frames by temporal pass (`temporalWgsl.ts`): diffuse light; rough specular
-reflection light; light at back of a thin double-sided transmitting sheet; open-sky direction
-near occlusion found, beside its amount. Lighting's one binding (`screenIndirect`) reads that
-history, the young history's filter's words laid over it where the temporal pass set a pixel aside.
+Pixel keeps one `rgba32uint` texture of four words (`VIEW_PROBE_FORMATS.history`), written by the
+temporal pass (`temporalWgsl.ts`): diffuse light; rough specular reflection light; light at back of
+a thin double-sided transmitting sheet; open-sky direction near occlusion found, beside its
+amount. Lighting's one binding (`screenIndirect`) reads it, the young history's filter's words laid
+over it where the temporal pass set a pixel aside.
 
-- Two counts a pixel, each up to `viewProbeMaxFramesAccumulated` images (10), new sample at the
-  engine's accumulation share (`accumulationShare`): the light's, which the fast update cuts where
-  the light a pixel reads moves (to one image near a moving car); the occlusion's own, which it
-  leaves whole where the occlusion's 3 × 3 clamp holds its history (`viewProbeOcclusionClampScale`
-  above zero: a moved occluder is followed by the clamp, not by a cut history). How far the clamp
-  moved the history cuts the occlusion's count past a dead zone of the box's deviation and a step of
-  the word, which a still view's noise stays under; where a mover stands over or beside the pixel
-  (the fast update at its most: a tenth of its probes' rays on moving surfaces) past the step alone.
-  With the whole zone the darkness a wheel left on the still road under a moving body, up to twice
-  the deviation off, was held at the box's edge with all its images: a wheel-shaped patch behind
-  each wheel until the car had passed. Taken to the box's mean instead and counted as its 4 images,
-  it stayed a wedge where the 3 × 3 straddled the contact's edge. Taken wherever motion was seen (any fast update, or the 7
-  images the light is held after it), the step alone cut a still view's micro-clamps wherever a far
+The memory of the light:
+
+1. The light keeps its memory in one place, each pixel's history (`temporalWgsl.ts`); the probes
+   keep none of theirs.
+2. A pixel blends this image's read of the probes with its history at `1 / (1 + N)`, `N` the images
+   its history holds and this one, `viewProbeMaxFramesAccumulated` at most (10); at `1 / (1 + 4N)`
+   where it read no probe. The light, the rough specular and the back alike.
+3. The share of its light that moves — its probes' rays that met what moves against them, the mean
+   over a probe's texels, the pixel's probes by their weights — cuts `N` to `(1 − fast) · longest`
+   (`spFastAmount`: past a fifth over `viewProbeFastUpdateFraction`, `viewProbeMaxFastUpdate` at
+   most; the history's own share where it is more). The cut count is the one kept.
+4. A ray moves by one test (`spHitMoving`): what it met and its probe differ in speed by more than
+   `viewProbeRelativeSpeedThreshold` of the probe's depth, a metre at least.
+5. A pixel keeps a history of its near occlusion beside its light, with a count of its own.
+6. A pixel that read no probe and holds no history keeps nothing; its neighbours' read fills it.
+
+- The moving bit (`spHitWord`, the distance in every bit but the lowest): the screen's hit by the
+  vectors' speed, a marched hit and a hit of the meshes' fields by their placement's speed
+  (`spHitPlacementMoving`), a traced one by its velocity, the probe cache's answer never. The
+  composite keeps a texel's moving weight as a byte and a probe the mean of its texels' bytes
+  (`probeMoving`), which the spatial filter reads (a probe over a hundredth: eight neighbours more,
+  no angle test) and the integration hands each pixel by its probes' weights, a four-thousandth at
+  least where it read the probes. The meshes' fields answer what the screen cannot see of a mover
+  within 1.8 m (its back, its far side), so the rays of the wall and the floor near a moving block
+  are told moving too.
+- The importance sampling reads the last image's light where `viewProbeRadianceHistory` asks
+  it (`spHistoryLighting`): the final filtered radiance of that image (the spatial filter's last
+  pass) of the four uniform probes round where the probe stood, in that image's jitter, each on its
+  plane, at the same direction; the share they do not give from the probe cache.
+- The pixel's read (`spPickProbes`, `spInterpolation` in `probesWgsl.ts`). The probes stand where
+  the tile's jitter at its first index puts them, held (`params.ts`); the rays' directions still
+  turn. The place weights are bilinear between the four probes' pixels: whole at a probe's pixel,
+  none at the next, so the light is continuous across every tile's border on a surface its probes
+  stand on. A uniform probe off the pixel's plane (by the plane alone under the minimum) gives way
+  to its tile's adaptive probe nearest the plane, at the corner's own place, coming in as the
+  uniform one goes (`ramp`): no step where the pixels leave that tile, a hundredth of the corner at
+  most where the plane turns past the minimum. Each set of weights hands the pixel over to the next
+  as its sum falls under twice its least (`spHandOver`): the plane's to the gentler plane's under
+  twice the minimum, that to the place's alone under twice the least an estimate leans on. A
+  downsampled integration lights the same pixel of each 2 × 2 every image, and a pixel reads the
+  cell that weighs most (`stochasticWgsl.ts`). What stands in for the jitter is these weights' own
+  continuity and the probes' spatial filter, which makes neighbours on a surface agree. Steps left:
+  a geometric edge, where the surface itself breaks; the lone probe behind a step (its way is a
+  per-pixel test); two adaptive probes of one tile on the same plane, the first taken.
+- Two counts a pixel, each up to `viewProbeMaxFramesAccumulated` images (10). The light's is the
+  one its light, rough specular and back blend by, cut where the light moves; a young count tells
+  the young history's filter a surface newly seen or a light that moves. The occlusion's own takes a
+  new sample at the engine's accumulation share (`accumulationShare`). Where the occlusion's 3 × 3 clamp holds its
+  history (`viewProbeOcclusionClampScale` above zero: a moved occluder is followed by the clamp,
+  not by a cut history) its count is its own, cut by how far the clamp moved the history past a dead
+  zone of the box's deviation and a step of the word, which a still view's noise stays under; where
+  a mover stands over or beside the pixel (the share of the light that moves at its most, a tenth of
+  its probes' rays on moving surfaces, `spFastAmount`) past the step alone. Where no clamp holds
+  it, that share cuts its count (`viewProbeMaxFastUpdate`, `viewProbeFastUpdateFraction`), as it
+  cuts the short-range illumination's. With the whole zone the darkness a wheel left on the still
+  road under a moving body, up to twice the deviation off, was held at the box's edge with all its
+  images: a wheel-shaped patch behind each wheel until the car had passed. Taken to the box's mean
+  instead and counted as its 4 images, it stayed a wedge where the 3 × 3 straddled the contact's
+  edge. Taken wherever motion was seen, the step alone cut a still view's micro-clamps wherever a far
   mover reached a few of the probes' rays: 0.513 % → 0.597 % flicker at the still view.
 - Where the 3 × 3 clamp holds the occlusion, its fresh sample is that 3 × 3's mean (the box's
-  centre), not the pixel's one texel; the pre-blur near what moves takes the mean as the pixel's own.
-  A texel is one draw of two slices and three steps a side: under a van at `high` the texels of one
+  centre), not the pixel's one texel. A texel is one draw of two slices and three steps a side: under a van at `high` the texels of one
   3 × 3 spread over the whole range (0.41 ± 0.42), and a pixel whose count was cut showed its own
   draw (0.43 where its neighbourhood held 0.18 ± 0.12), a speckle its neighbours did not share; a
   settled history kept a fifth of one draw's deviation.
-- The light held after what moved, no setting. For the 7 images after the fast update last ran
-  (the images a history it cut to one image takes to settle, 8 less one; three bits of the frames
-  word count them down whatever the hold does), the light's and rough specular's history is held to
-  the 3 × 3 of the fresh integration taken a probe's spacing apart, over the texels that read a
-  probe. The count is cut by how far that moved it: none within half the range's width, all from a
-  whole width.
-  - Taken over the next texels, which read the pixel's own probes with this image's noise over all
-    their footprint, a settled history lay outside the range in probe-wide patches (about an image
-    in eight: all four probes off the same way), was cut and restarted: clouds of the probes' noise
-    on the road for the images after every car. A spacing apart the texels read other probes.
-  - The darkness a passing car left on the road stayed at a young history's share, 2 / (n + 1)
-    after n images.
-  - While the fast update runs, its own law holds the history. Held then, a pixel near the car took
-    one image's noise.
-  - Held until its count was whole, a pixel that a still view's noise kept cutting stayed held for
-    good: 0.564 % → 0.649 % flicker at a still view, on the distant towers.
-  - A pixel no moving light reached for 7 images is written bit for bit as before.
-  - The integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell,
-    sky tiles only), since the hold may read them.
-- Near what moves, no setting (`spPreBlur`): where the fast update runs, for the images the light is
-  held after it, or where the short memory sees a change, the fresh light (with its rough specular
-  and back) and occlusion are pre-blurred: the pixel and eight neighbours on a spiral over a quarter
-  of a probe tile (8 pixels at `high`), turned by the pixel's noise, each weighed by the occlusion's
-  edge weight (distance to the pixel's plane over the depth, normal angle; same kind, lit, read) and
-  by a bell of its occlusion's amount around the pixel's 3 × 3 mean, in the 3 × 3 deviation (a
-  thirty-second at least): its own side of an occluder's edge, either way. The history accumulates
-  the pre-blurred light and is held to its box: its mean ± 2 deviations of the mean (the channel's
-  deviation over the root of the effective count; a sixteenth of the light at least), its images cut
-  by how far it lay outside (none within half a half-width past the edge, all from a whole one).
-  This replaces the fast update's cut to one image and the hold there; they remain the floor where
-  the pre-blur holds less than the weight of the pixel and one neighbour.
-  - Kept at a half (the fast update at its most), the history showed the wheels' earlier places
-    under a moving body: three wheels. Given way wholly (`viewProbeMaxFastUpdate` 1), the raw short
-    history showed blotches a probe tile wide behind the car.
-  - Over half a tile the disc reached the live wheel's darkness from its earlier place, widened the
-    box and kept a soft lobe of it. Without the stop, a road pixel the darkness just left took the
-    live darkness a few pixels away into its box's centre and kept a short dark smear behind the
-    trailing wheel.
-  - Two footprints: the box stays this narrow one; where the history is left under two images (its
-    light's or its occlusion's), the value shown is a second, wide pre-blur — sixteen neighbours over
-    a probe tile over the root of the images it keeps plus one, the same weights and stop. Over the
-    quarter tile alone one image's few rays showed as grain at the edges of the dark band under a
-    moving body.
-  - The occlusion there takes its pre-blur as its fresh sample and is held to its box the same way
-    (a thirty-second at least, each of its four numbers), its count cut by how far its amount lay
-    outside, in place of the 3 × 3 clamp: round a wheel's contact that box's mean, or this image's
-    few rays where it cut the history whole, showed as a dark speckle.
-  - Cost: per pixel near a mover, eight neighbours' surface (normals, flags, depth), integrated
-    texel and occlusion texel, about 60 operations each; sixteen more where its history is cut under
-    two images. Nothing else reads them.
-- The light's short memory, no setting, a cut beside the fast update's for a change no mover
-  explains (`spLightChanged`; one `r32uint` a pixel and a turn, `VIEW_PROBE_FORMATS.short`): the
-  luminance the integration left the pixel the image before and the noise it read with, two half
-  floats. The noise is the relative deviation of the four probes the pixel reads (by their weights:
-  what one probe drawn of them, or their weights moved by the jitter, makes of an image), the last
-  image's and this one's, an eighth at least for the probes' own noise. Each change is taken over
-  the brighter of the two lights it joins.
-  - Two images (the last and this one) the same side past 3 noises: the history is taken to this
-    image's light at the last image's luminance, all of it at 4.5, so the blend shows the two
-    images' mean in the colour of the light now. This image alone past 6 noises: it takes this
-    image's light, all of it at 8. The count is cut as far where that cuts more than the fast update.
-  - A projector's rosace leaving a wall (no ray meets a moving surface) is followed in two images.
-  - The noise is measured each image. A running mean of each image's residual (round 16) was raised
-    by a change and lowered by a lucky draw: at the `high` level, where one probe is drawn, the
-    darkness of a wheel's contact lay within it, and without the fast update's cut the wedges of the
-    contacts stayed behind the car for 6 to 10 images; a still view's flicker rose. With the fast
-    update the floor and the noise measured, a still pixel is written bit for bit as before.
-  - The integration leaves its light (its 11-11-10 word), the moving share with the noise (half
-    floats), rough specular and back in one `rgba32uint` texel (`VIEW_PROBE_FORMATS.integrated`,
-    three textures before, the same bytes), and a downsampled integration's offsets are read as a
-    sampled texture: the temporal pass binds 10 sampled textures (11 with the offsets; 16 with the
-    reflection group's) and 4 storage ones, WebGPU's defaults, at every level; 7 storage with the
-    short-range illumination (opt-in), which only a device granting them runs. The four probes'
-    luminance is read at every pixel for the noise.
-- The stochastic interpolation (the `high` level) draws one probe of the four by the pixel's blue
-  noise, which the history averages over its images. Where the fast update cuts that history (the
-  four's moving share past the fifth it takes for nothing, `spFastAmount`), the four are read,
-  whatever they give (`spReadsFour`). Drawn there, a pixel between the dark probes under a moving car
-  and the lit ones round it showed either at a half, a speckle along every border. Four that agreed
-  within an eighth drew a grain of that eighth over the road round a moving car. Elsewhere one is
-  drawn.
-- Interpolation jitter near what moves, no setting (`spJitterOffset`, #1598). The jitter of the
-  point a pixel reads its probes from (a tile at 5 units of depth, half from 10) blurs the probes'
-  footprints over the images a history averages. Where the fast update may cut that history it is
-  noise, and it gives way as far as the fast update may run there: the fast update's amount for the
-  most share of moving rays the four uniform probes round the pixel hold (`spNearMoving`), over its
-  most. At its most there is no jitter. A pixel no moving probe stands round is jittered as before,
-  bit for bit. Cost: four reads of the probes' moving share a pixel.
-- Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose light and
-  occlusion both hold 8 images or more (the longest history where shorter) is read as written, bit
-  for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
+- A pixel that read no probe leans on its history (`1 / (1 + 4N)`); one that read none and holds none
+  keeps nothing, and the young history's filter fills it. The
+  integration clears the cells of a tile with no lit pixel at every image (16 bytes a cell, sky tiles
+  only), which a downsampled integration's pixel may read.
+- The integration leaves its light (its 11-11-10 word), the moving share and, below zero, that the
+  probes only estimated it (half floats), rough specular and back in one `rgba32uint` texel
+  (`VIEW_PROBE_FORMATS.integrated`), and a downsampled integration's offsets are read as a sampled
+  texture: the temporal pass binds 9 sampled textures (10 with the offsets; 15 with the reflection
+  group's) and 3 storage ones; 6 storage with the short-range illumination (opt-in).
+- Young history's filter (`youngWgsl.ts`), after the temporal pass: a pixel whose surface has been
+  seen 8 images and whose occlusion holds 8 or more (the longest history where shorter) is read as
+  written, bit for bit. Else each young term is the mean of the pixel's history and its neighbours' over a disc of
   probe tile / √(n + 1) pixels (16 at no image, 8 at three), 16 / (n + 1) taps from 4 to 16, turned by
   the pixel's blue noise; a neighbour weighs 2^(−5000 · (distance to the pixel's plane / depth)²) ·
   (1 − angle / half angle)², half angle a radian at no image down to 0.35 at the longest, same kind
@@ -352,8 +342,7 @@ history, the young history's filter's words laid over it where the temporal pass
     image's noise: a dark grain on the road along a passing car.
 
   The material's occlusion is taken out of each light and the pixel's put back; the light averaged
-  tonemapped. The rough specular, whose history is blended at the light's share, is filtered with
-  the light: past the roughness the probes sample (a dark rough road's) it is the diffuse light
+  tonemapped. The rough specular is filtered with the light: past the roughness the probes sample (a dark rough road's) it is the diffuse light
   over pi, up to half that surface's light at a grazing view, and kept as written it showed a young history's grain under
   and behind every moving car beside the filtered diffuse. The result is never written back: the history keeps its own samples. A lit pixel that
   read nothing and holds nothing takes its neighbours' four words (no black hole), and keeps them as
@@ -378,26 +367,6 @@ history, the young history's filter's words laid over it where the temporal pass
   over the longest; blue where the filter stands in), under the exposure the bounced light's view
   (`BOUNCE_LIGHT_VIEW`) multiplies back; the history is left as it is. No pass, binding or program
   more.
-- `viewProbeTemporalFilterProbes` (off by default): the probes' radiance history counts its
-  images in each texel's alpha; a texel takes the new radiance at 1 / min(n + 1, 1 / (1 − weight))
-  (`viewProbeTemporalFilterProbesHistoryWeight`, 0.5: two images), n the fewest images of the last
-  image's probes it reads.
-- The moving probes' history, without that setting, no setting of its own (`spMovingHistory` in
-  `probeFilterWgsl.ts`, #1598). A probe some of whose rays meet what moves against it (`probeMoving`
-  above none: on the road beside a car, or on the car) keeps a history of its texels. Round a moving
-  car the fast update cut the history of every pixel such a probe stands for to a few images,
-  because some of its rays met the car: the probe's few rays of each image showed as a grain over
-  the road that followed the car. A texel blends the history of the last image's probes round where
-  it stood, on its plane as the setting's. Each is read only where its texel's nearest hit lay as
-  far as this image's (`spHitsAgree`: a step of the code apart, or a quarter of the farther's
-  distance). A direction where the car came or went takes this image's rays whole, and the others
-  keep theirs: the rejection is by direction, not by probe. Up to 7 images, each weighing as much:
-  the light of what moves is 7 images old at most, and gone at once from a direction it leaves. The
-  history's alpha holds the code of the nearest hit beside the images (`code · 8 + images`, exact in
-  a half float). These are written as the composite left them, bit for bit: a still probe, a texel
-  no ray fell in, a texel with no history, an image with none. The temporal filter of the probes
-  therefore runs at every level that casts, with its two history textures. Cost: one pass over the
-  probes' texels, four history reads per moving probe's texel.
 - Spatial filter (`spatialWgsl.ts`, `viewProbeSpatialFilterPasses` passes): a probe's texel
   averages the same texel of the four probes beside it, each by its depth and by the angle of its
   hit seen from the probe. A disoccluded probe drops the angle test. A probe over a hundredth of its
@@ -419,8 +388,9 @@ history, the young history's filter's words laid over it where the temporal pass
   plane and a walk off it, per workgroup and pass; each texel reads its neighbour's gathered texel
   alone, where it read the neighbour's record too.
 
-- Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points turned by
-  pixel noise) of radiance of probes pixel reads, each weighed by share of its direction pixel's
+- Rough specular: four samples of pixel's GGX lobe (visible normals, Hammersley points, the same
+  at every pixel and image: no pixel history averages a draw) of radiance of probes pixel reads,
+  each weighed by share of its direction pixel's
   open sky leaves, tone-mapped, bilinear in probe octahedron, mixed toward diffuse light over pi by
   roughness (`integrateWgsl.ts`, `SP_ROUGH_SPECULAR`), for pixel at or under
   `viewProbeMaxRoughnessToEvaluateRoughSpecular` (0.8; `…ForFoliage` for transmitting sheets,
@@ -446,9 +416,9 @@ history, the young history's filter's words laid over it where the temporal pass
   probe and its adaptive samples all missed, or one the adaptive probes' room ran out for), no
   setting (`spPickProbes`): its light is estimated from the probes nearest its plane, the gentler
   plane's weights however little they weigh, else the probes on a lit surface round it by their
-  place alone. The integration writes it with a noise of -1. The temporal pass takes it whole where
-  the pixel holds no history and leans on it as on no reading where it holds one (four times the
-  count; no change cut, no box, no hold). Before, it read nothing: with no history it was written
+  place alone, handed over to as the weights before them fall (`spHandOver`). The integration writes
+  it with a noise of -1; the temporal pass shows it as this image's light, and the short-range
+  illumination's history leans on it as on no reading. Before, it read nothing: with no history it was written
   black, and a car's rear face a few dozen pixels wide went black and speckled on the images its
   probe was missed, grey on the others. Cost: none where a probe stands for the pixel (a select per
   pixel for the place weights).
@@ -456,8 +426,7 @@ history, the young history's filter's words laid over it where the temporal pass
   test weighs a probe's distance to the pixel's plane over the depth, never the way to it. A van's
   rear face at 47 m therefore read the probe of its wheel, 47 cm behind it under the bumper, at half
   weight. Its other corners stood on the road and weighed nothing, so normalisation made that probe
-  the face's whole light: the black of the wheel's nook on the images where the tiles' jitter put a
-  probe there. The way test reads the depth at 16 points from the pixel to the probe's pixel, the
+  the face's whole light: the black of the wheel's nook. The way test reads the depth at 16 points from the pixel to the probe's pixel, the
   probe's point last (`spOnSurfaceOnScreen`). The probe stands on the pixel's surface only where
   that surface moves off the pixel's plane by at most two of the pixel's footprints per pixel of the
   way from one point to the next (a surface turned under some 63°), and the way crosses no sky. Any
@@ -485,15 +454,14 @@ history, the young history's filter's words laid over it where the temporal pass
   not read again.
 
 - Probe behind the pixel's surface, no setting (`spBehind` in `probesWgsl.ts`). Beside the probes
-  of the van's rear face, its wheel's probe darkened the face by its share and speckled it where one
-  probe is drawn. The plane weight of a probe now takes a term more where the probe lies on the far
+  of the van's rear face, its wheel's probe darkened the face by its share. The plane weight of a probe now takes a term more where the probe lies on the far
   side of the image's own plane by more than half a hundredth of the depth (`SP_BEHIND_TOLERANCE`).
   The plane is the depth's (`spEyeNormal`: `spDepthNormal` turned to the eye), not the shading
   normal's, which a relief map turns. The term is 32 times the square of what the probe lies past the
   tolerance, over the depth, added to the plane's own (`SP_BEHIND_SCALE`). The wheel's probe, a
   hundredth of the depth behind, weighed half of the face's own; it now weighs 2^-9 of it, so its
   corner falls under the minimum and its tile's adaptive probes are searched. Both the uniform
-  corners (`spInterpolation`) and the adaptive probes (`spAdaptiveWeight`) take it, in the
+  corners (`spInterpolation`) and the adaptive probes (`spPlaneWeights`) take it, in the
   integration alone (`spPickProbes`). The gentler plane's weights a pixel falls back to do not take
   it, so a pixel the term leaves bare reads as it did. These probes weigh as before, bit for bit:
   - a probe in front of the plane (a wall over the floor, the face's probe for a pixel of the
@@ -528,18 +496,76 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   where its lobe traces, draws its ray (direction, cone angle, inverse ray pdf at least 10⁻⁵,
   negative for first-person object pixel) into the ray texture beside pixel depth (negated where it
   casts none). Ray goes as far as longest ray whatever pixel roughness.
-- A ray the screen missed marches the world field, which melts what is thin. One of the
-  opaque layer whose pixel roughness is at most 0.1 (none past 0.15, drawn by the noise between), and whose march came within a voxel of a
-  surface after leaving its own, or met one, is then traced through the scene's triangles from
-  there, its answer over the field's: a mirror shows shapes, and a ray that meets nothing, a lake's
-  toward the sky, spares the walk of the scene. The share of such rays falls with the noise from 50 m to 150 m from the eye,
-  where a mirror is a few pixels. Every other ray stays the field's: on WebGPU a ray through the
-  triangles is a tree walked by a compute program. A pass lasts as long as its slowest ray, and a
-  ray grazing a street would walk the trees of every block along it: one that has tested 512 boxes
-  of them stops (`ST_SHORT_WALK`) and leaves the field's answer.
+- A ray the screen missed marches the world field, which melts what is thin.
+- A sharp ray goes whole to the scene's triangles where this image traces them (`REFLECTION_SCENE_TRIANGLES`: the scene holds its
+  acceleration structures without a read — `rayTracingHeld`, the meshes cut at run time always, a compiled scene's file only once
+  the page or the level read it, nothing fetched — and the meshes' fields are traced, or the project asks, `reflectionHardwareRayTracing`;
+  and their program is compiled): a ray of the opaque layer whose pixel roughness is at most 0.1 (none past 0.15), its pixel within
+  50 m of the eye (none past 150 m), drawn by the noise between (`reflectionShownSharp`, `reflectionTrianglesWhole`). The ray
+  generation marks it (its depth's lowest bit, `REFLECTION_RAY_WHOLE`) and lists it for them, one append a tracing tile: the screen,
+  the meshes' fields stage and the field's scene stage never see it, the triangles answer it from its start, their walk whole; its light is
+  the lit image's where the image shows the point they met (on the screen, its depth there within the threshold, facing the eye,
+  shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). The outline of what a mirror
+  shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its
+  samples, a ray passing behind an edge within the thickness taken for a hit, one clipping it between two samples sent past it —
+  no longer takes turns with the triangles along an edge, which toothed a moving block's reflection where the block seen
+  directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
+  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
+  projection, one depth read and the last image's test for its light, in place of the screen's march, the probe cache shortening
+  none of it, whatever the roughness a project starts the cache at (`cacheLimits`); the imprints are read only
+  where the lit image does not show the point whole. Listed by the ray generation, it holds no entry of the rays the screen missed,
+  no thread of the meshes' fields stage's compaction nor of the field's scene stage, and no append of its own (the field's scene
+  stage appended each with an atomic of its own): the field's scene stage holds seven storage buffers, eight where it counts.
+- Own rays of the outlines (`modules/reflections/trace/ownRaysWgsl.ts`), where a grid texel stands for a block of pixels (2 × 2 at
+  `high`, or the 2 × 1 checkerboard) and the triangles answer the image's sharp rays (`ownRaysRun`: the front layer's blocks no finer
+  than the opaque one's), under the hit shading as without it, once their kernels are compiled (asked apart from the triangles' stage,
+  only where a block is larger than a pixel, on its program and with its key — with the hit shading of a round where it marks the hits
+  to light again —; an image casts none until they are, never waits for them): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
+  upscale of jittered rays that steps the outline of what a sharp lobe shows by a block as the jitter turns — a moving block's
+  reflection toothed (on the chart of a block sliding over a mirror, rows an image whose edge stands 2 px or more off the median of
+  nine, left / right: 0.45 / 0.63 at `high` with the triangles answering, 0.02 / 0.09 at `cinematic`). In a pass of their own between
+  the clear and the resolve (`Trillion3D reflection own rays`), a thread a ray they answered whole marks its block (`markOwnRays`, `reflectionOwnWanted`) where its hit and the hit of
+  one of the 8 blocks round it whose ray went whole too show two surfaces (`reflectionOneSurface`: one met a triangle and the other
+  nothing, or either point stands off the other's plane by more than a quarter of their distance apart, `REFLECTION_ONE_SURFACE`) and
+  the lobe, of the picked pixel's roughness, spreads under the block's side at the nearer of the two hits (`reflectionLobeFootprint`).
+  Points of one plane stand on each other's however far apart (a wall met at a grazing angle); two hits on a surface whose normal
+  turns by α between them stand off by sin(α / 2) of their distance apart where they lie alike about the turn (a curve's, a crease's),
+  by up to sin α where one lies at a crease's edge — one surface under a turn of 14.5° to 29° —; a block and the wall behind it stand
+  off by about their distance apart. The test reads the same from either side, so both sides of an outline are marked, and nothing
+  inside the reflection of one plane is, whatever placements or textures it holds. A lobe that spreads wider than a block at its hit
+  blurs the step away: in the band where a lobe turns rough (0.1 to 0.15) only a contact's outline is marked, its nearer hit a few
+  hundredths of the eye's way past the mirror, the block's ray sent whole by its noise as before. The marking writes the block's mark,
+  its distance layer's word (`REFLECTION_RAY_OWN`: its ray answered, no stage reads that word after it), and lists the block. Then, in
+  rounds — one a pixel of a block but one: three at 2 × 2, one at 2 × 1, the round a uniform bound for each dispatch
+  (`reflectionOwnRound`) —, a thread a marked block serves one other pixel of it, the round's place past its picked pixel's: that pixel
+  draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its lobe
+  shows sharp by its block's noise, the triangles trace it (`traceOwnHit`) into the block's own record of the hits' buffer — the grid
+  texel's, which the marking has read — and answer it as a sharp ray (`traceOwnAnswer`), its draws seeded by the pixel; where the image
+  lights hits again (`hardwareTraceShadingMode: 'hitShading'`), the round then lights its hits as the block's ray's were, by the
+  hit shading's own passes over the round's list (its head emptied by `litReset`, the marked records collected by `litCompact`, sorted
+  or handed on, `litDirectOwn` and `litFinishOwn`: the same path, light, translucent rule and masks, the round's pixel and its own texel
+  in place of the block's picked pixel and texel, a pixel that cast no ray this round lit not at all) — all before the next round's
+  trace writes the record again, so the four pixels of a block show one light law; while the hit shading's kernels compile nothing is
+  lit, the own rays' hits no more than the grid's. Every marked block is served, the same way every image, whatever their count. The resolve
+  gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), the block's picked pixel the block's ray alone
+  as well (blended, a neighbour's ray that met a mover made its light a mover's in part, and the accumulation kept what the mover left
+  at one pixel of an outline in four), told so (`resolvedOwn`, the green half's sign of the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
+  window nor slow blend, the short law). All in the image the blocks were answered in: a mesh that jumps or appears is outlined on its
+  first image. Storage: none of its own but a 16-byte uniform a round. The grid's textures hold a texel a pixel whatever the block; an
+  own ray and its answer take the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in
+  their blocks before its own, then its block's rank, a block's first pixel in the place of its picked pixel); the marked blocks are
+  listed in the list of the rays the screen missed, emptied again; an own ray's triangle is kept in its block's record of the hits'
+  buffer; under the hit shading a round's lit hits take their block's entry of its list, sorted copy, radiance and materials' texel,
+  which the grid's rays' hit shading has done with. Cost: a thread a sharp ray, its record and ray and those of the 8 round it read
+  (57 loads at most); a tree walk and an answer a pixel of a marked block but one; one indirect dispatch, and two a round, of no
+  workgroup where no block is marked; under the hit shading six dispatches a round more (seven where the materials are sorted: the
+  emptying and the list's arguments a workgroup each, the rest indirect, of no workgroup where no hit of the round is lit) and the
+  paths of the round's lit hits alone; no pass where the image traces a ray a pixel or the triangles do not run. The resolve reads a pixel's block texel's mark
+  (its depth, which its blend reads too, and its distance where its ray went whole) only on an image that casts own rays (the view's
+  `REFLECTION_OWN_RAYS`), and a pixel with its own ray reads one texel in place of four.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
-  for `reflectionFrontLayerDownsample` pixels a side over opaque block (1, as reference).
+  for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
@@ -558,6 +584,13 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
 
 Screen's answer to a ray = last lit image at the texel hit lands in, one level-0 point
 (`reflectionSeenAnswer`), denoiser averaging rays (`litImage.ts`: `holdLitImage`, `adoptLitImage`).
+A hit the screen cannot vouch for — the ray comes out in front of the nearest depth within four texels of the pyramid's first
+level past it (`reflectionHitCertain`) — on a surface the fields
+hold, the scene traced, is handed on told at the point it met (`reflectionHitHanded`, as `reflectionSceneAnswers`'s): the
+thickness is taken along the eye's line, a millimetre across a face seen edge-on, and a mirror's ray skimming such a face's plane
+past its edge took the face's light, a horn of a block's colour off its reflected corner. The meshes' fields stage traces such a
+ray from twice the screen's thickness short of that point, so a plate thinner than it is met; where no stage vouches for what the
+screen met its light stands (`reflectionMetAnswers`); a surface no field holds stays the screen's. +4 nearest-depth loads a hit.
 Traced pixel accumulates the history read from its surface or, for a narrow lobe (dominant-direction
 factor past ½), from its hit, whichever lies nearer this image's neighbourhood: the hit's image across
 a flat mirror's plane, a hit distance on along the pixel's view ray (`temporalHitPoint`). Each texel a
@@ -609,8 +642,8 @@ then held to the box as any other. The tower's panes beside the window settle as
 the window keeps the short law. Under a camera that moves, the motion drawn holds the camera's of the
 image before, which no view keeps: the image's word alone, as before. +1 load at a front pixel, only
 where a see-through surface moves.
-History holds `reflectionMaxFramesAccumulated` images; at full resolution the short law, two widening
-to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
+History holds `reflectionMaxFramesAccumulated` images; at full resolution — a ray a pixel, or a pixel whose light is its own ray's
+(`resolvedOwn`) — the short law, two widening to it with the traced top-layer roughness over 0.05 (`reflectionHistoryLaw`). A near mirror's
 (0 < r < 0.05) hit whose motion is known (`temporalHitMotion`: still — on a still image, or one where
 nothing moves by itself (`imageMovers`), no vector read, on the screen or off it; elsewhere where its pixel's vector moves by the camera alone
 — on the front surface, which has no vector, where its layer moves by nothing of its own (`frontStillAt`) —, or its
@@ -621,7 +654,14 @@ a still view's one texel softens nothing. Whatever the lobe whose hit is read, a
 is read where its image stood, and a history written from a hit followed moving says so (the count's
 sign bit, `historyMover`): the surface's history, which follows the road and not the car, never stands
 for it, the hit's only where this image's hit is followed too; where a car's reflection left the pixel
-neither is kept, and no dark smear trails each wheel's reflection on the road. In motion every history is resampled and keeps the short law:
+neither is kept, and no dark smear trails each wheel's reflection on the road. Where it left is told by the
+rays: a ray that entered a box a mover stood in at the
+last image and left it before what answered it (`reflectionThroughLeft`) tells the pixel that weighed it,
+and a pixel reads its whole window of such pixels (`temporalLeftAround`), so a rough lobe's tail, which its
+own few rays cross by chance, is told as its axis is. A pixel whose light is a mover's holds one image on a
+true mirror, lerped up to the setting's by the roughness over 0.05 (`temporalMostImages`): its ray is exact,
+and its history a moving reflection resampled or read where it no longer stands, whose blurred edges the
+image after the mover stopped kept a third of. In motion every history is resampled and keeps the short law:
 a sharper kernel keeps more noise at every frequency it keeps more content at (twelve images through a
 five-tap Catmull-Rom keep 32 % more noise power at 0.3 of Nyquist than the short law's ten read
 bilinearly, roughness 0.04), so no longer law read through it is as near the 64-sample reference as the
@@ -651,7 +691,11 @@ spread its second moment gives round its light — at the window's light (the hi
 light holds or grows, less as it falls, none on a light gone out): where the window's pixels share
 their rays its mean swings by one pixel's noise image after image, past its extent, and a converged
 still pixel was clamped, its count cut (7 of 12 for a swing of 0.8 deviation), at every image; a light
-gone out, halved or raised past that noise is held, its count cut, at once. The second moment is carried
+gone out, halved or raised past that noise is held, its count cut, at once. A history a restart wrote
+(none kept there: its count none, the last filter's youngest) counts one image of the next, the image it
+was written on: counted as none, the fresh light was taken whole and that image dropped — behind a fast
+mover each block's jitter pixel showed one image's rays beside neighbours keeping four fifths of the last,
+a grain. The second moment is carried
 with the light the clamp left the history at, its spread round its own luminance kept: a light that
 went down from 1 to 0.5 left a deviation of 0.72 where the noise was 0.1, which the last filter read as
 a noisy pixel to blur for a dozen images. A history SETTLED — read at rest, its hit not followed moving,
@@ -680,7 +724,8 @@ space's pole.
 Last filter (`bilateralTop`) runs on a noisy pixel or a young one on the engine's one law of a young
 history (`youngHistory.ts`, `REFLECTION_YOUNG_FILTER_WGSL`, both surfaces and the traced translucency):
 share young 1 − images / the images the accumulation's law holds (`reflectionHistoryLaw` of the traced
-roughness, the setting's for a block of pixels; at least `reflectionBilateralDisocclusionFrames`) — the
+roughness, the setting's for a block of pixels but a pixel whose light is its own ray's, its resolved texel read only where the
+setting's law finds the history young, `bilateralShare`; at least `reflectionBilateralDisocclusionFrames`) — the
 lake's 0.02 traced 0.00208 at the bias 0.1, 2.42 images in motion, for both —; a quiet pixel only while
 its neighbours outweigh its own mean's noise, taps · share² · √(images + 1) ≥ 1 (a history the clamp
 shortened to 10.6 of 12 weighs 0.19: its own, no tap read); radius the lobe's footprint on screen (hit
@@ -720,10 +765,23 @@ each image, its grain smeared and crawling), the reflections' histories (`tempor
 point's past by one function over the vectors each binds (`screenPast`).
 
 Before it, a ray the screen left near a pixel within the meshes' reach is traced through the meshes' own fields its pixel's cell
-lists (`trace/meshesWgsl.ts`, 1.8 m, the view probes' trace distance), and on for a hit while it stands within four half voxels of
+lists (`trace/meshesWgsl.ts`, 1.8 m, the view probes' trace distance; the cell of the pixel's depth along the view, its device depth
+turned back by the grid's own terms as the grid's scatter turns the depth pyramid's, `viewDepthCmOfDevice`; a pixel past the end
+distance, 40 m, casts none there), and on for a hit while it stands within four half voxels of
 the global field over its surface's plane (`reflectionFieldBand`, at most twice that distance): there the field, its voxels (36 cm in
 the finest clipmap) coarser than the gap under a car's floor, holds road and floor as one, and its march slid through the gap and left
 the ray open — a mirror under a car showed the sky. A ray that meets nothing there is handed to the field at 1.8 m as before.
+A mesh's march is clipped to its box and expands the surface by the largest distance it read (`rays/meshTrace/traceWgsl.ts`); that
+distance starts at how far the ray stood from the box where its range begins, the least the field reads there. Counted from the
+box's face alone, where a one-sided mesh's field reads about none (its byte's half step, an edge or a corner rounded inward by the
+trilinear filter over voxels of 10 cm for a block of 50 cm), a ray that came from afar expanded nothing: one that crossed only
+that rounding left the box unanswered, and a mirror under a floating block showed its far edge and corners cut by a few
+centimetres, the scene stage filling the gap with the wall behind. Seeded, a box mesh is met on its own box (its faces lie on its
+voxels' planes); a ray leaving a mesh's own surface begins within its box and starts at none. About ten operations a mesh a ray
+crosses, no read. A ray the screen met a surface with (`reflectionScreenMet`) that the box of no listed mesh holds — a landscape, a stand-in, what the
+meshes' fields do not hold — goes on as the screen told it, so the scene stage meets that surface or keeps the screen's light; one
+whose met point a mesh's box holds skimmed past what that mesh's field holds, and the miss stands. A box test a listed mesh, for
+the met rays the stage leaves unanswered.
 
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the world field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
 screen stopped knowing the ray, less four half voxels of the clipmap holding that point, to longest
@@ -736,7 +794,7 @@ near a mirror (whole from a π/256 cone).
   (`reflectionHiResSurface`, on; off: coarsest), ray cone radius at hit (lobe's and pixel's). Grid
   object named by instance, which `hitInstances.ts` table turns into its cache placement.
 - Where lit image agrees with depth at hit it is taken instead when asked (`reflectionSampleSceneColor`, off by default, a declared deviation), light
-  fogged along ray. Hit no imprint gave weight to takes lit image where it holds the point, else sky light's diffuse light at its face by the average albedo (`reflectionUncarded`), never black. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
+  fogged along ray. Hit no imprint gave weight to takes lit image where it holds the point, else the light every surface takes at its face — environment's irradiance over π (an ambient, a sky over a ground) and sky light's diffuse light — by the average albedo (`reflectionUncarded`), never black, in a room no sky lights too. Screen hit on what field may hold, within field's box, where field's voxel is no wider than ray's footprint there (a mirror's hit stays screen's), goes to scene stage first (`reflectionScreenFieldlessOnly`), told where: lit image answers where march did not vouch for it (`reflectionMetAnswers`).
 - March meeting nothing leaves scene: screen looked at once more from where ray leaves field's
   outermost clipmap (`gdfClipRayOutside`), then environment answers.
 - One switch, `viewProbeSceneTraces`, shared with view probes. On and level traces: field takes

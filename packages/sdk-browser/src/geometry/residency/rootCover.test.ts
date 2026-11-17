@@ -30,7 +30,11 @@ test('a root joins the cover with its first holder and leaves with its last', ()
   assert.ok(w.keys.every(w.sets.covers), 'one holder left')
   w.sets.holdCover(w.roots, false)
   for (const key of w.keys) assert.ok(!w.sets.covers(key) && !keysOf(w.tracking.keep).has(key))
-  assert.deepEqual([w.bootstrapKey[top], w.sets.requestedCount], [1, 1], "the session's top stays")
+  assert.deepEqual(
+    [w.bootstrapKey.holders[top], w.sets.requestedCount],
+    [1, 1],
+    "the session's top stays",
+  )
 })
 
 test('a page the cut asks for leaves the queue while covered, and comes back once let go', () => {

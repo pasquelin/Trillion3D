@@ -508,12 +508,14 @@ function confirmDrawn(cache: SurfaceAtlas) {
   return { copied, refreshed }
 }
 
-/** Captures the pages of the image: drawn, shaded, resolved, copied. The account of it. */
+/** Captures the pages of the image: drawn, shaded, resolved, copied, and given the light they start with, the environment's of the scene's
+ *  `lights` in it. The account of it. */
 function capture(
   encoder: GPUCommandEncoder,
   state: SurfaceAtlasFrameState,
   pages: readonly CapturePage[],
   settings: CaptureSettings,
+  lights: GPUBuffer,
 ) {
   // The image checked that the shading and the kernels are ready before it planned these pages (`updateImage`).
   const { cache } = state
@@ -540,6 +542,7 @@ function capture(
       colours: shading.surfaces.stores()[0],
       words: shading.surfaces.stores()[1],
       lobes: shading.surfaces.lobesView,
+      lights,
     },
     settings,
   )
@@ -832,8 +835,10 @@ function updateImage(
   // The clocks wait for the capture's shading and kernels to compile: the cache's evolution counts the images it could
   // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image. The kernels
   // are swapped in, asked whatever the shading answers: their landing draws a view at rest again, a page's read waits for them.
+  // They wait for the scene's lights too, which the light a page starts with reads (made with the session, before its first image).
   const kernelsLanded = !!state.kernels?.swapped(rt.run.gate)
-  if (!state.shading?.ready || !kernelsLanded) {
+  const lights = rt.lights.buffer
+  if (!state.shading?.ready || !kernelsLanded || !lights) {
     state.metrics = metricsOf(state, NO_WORK)
     state.busy = true
     return
@@ -873,7 +878,9 @@ function updateImage(
   // The pages' copied texels and carried light read the imprints as they were, before the image's tables go up.
   resample(encoder, state, work.pages, state.tables.buffer!, settings)
   state.tables.update(cache, preExposure, colorBoost, encoder)
-  const account = work.pages.length ? capture(encoder, state, work.pages, settings) : NO_WORK
+  const account = work.pages.length
+    ? capture(encoder, state, work.pages, settings, lights)
+    : NO_WORK
   if (work.pages.length) readsCaptured(rt, state)
   // The pages the image confirmed read from now on (`confirmPages`).
   state.tables.update(cache, preExposure, colorBoost, encoder)

@@ -18,10 +18,10 @@ export function straddles(p: FramePace, period: number, vsync: number) {
   const { steady, even } = p
   if (!(p.slotted && p.alone) || !steady.count || !spansSample(steady)) return
   measure(steady, 0, even)
-  if (holds(p, even, period, true, true, vsync)) return
+  if (holds(p, even, period, true, vsync)) return
   even.gpu = even.gpuMean
   even.cpu = even.cpuMean
-  if (!holds(p, even, period, true, true, vsync)) return
+  if (!holds(p, even, period, true, vsync)) return
   p.late = true
   // The costs it was judged on are the pace's from now: none its earlier paced frames left is read.
   const { costs } = p

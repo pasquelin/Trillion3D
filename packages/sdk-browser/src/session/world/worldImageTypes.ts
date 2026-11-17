@@ -325,7 +325,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   get closures(): FamilyValues<'closures'>
   set closures(options: ClosureOptions)
   /** The meshes' fields trace's settings, each by its field (`WorldOptions`), resolved over the page: whether the rays of the indirect light, the reflections and the surface atlas's
-   *  shadows march the meshes' own distance fields (`meshFieldTrace`, off by default), which of them do, how far, and the view grid the meshes are culled to (`meshFieldTraceOptions.ts`). */
+   *  shadows march the meshes' own distance fields (`meshFieldTrace`, on by default), which of them do, how far, and the view grid the meshes are culled to (`meshFieldTraceOptions.ts`). */
   get meshFieldTrace(): FamilyValues<'meshFieldTrace'>
   set meshFieldTrace(options: MeshFieldTraceOptions)
   /** The volumetric fog's settings, each by its field (`WorldOptions`), resolved over the page

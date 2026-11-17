@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Plays an example page of the site in the system's Chrome against the engine of a chosen checkout,
-// and writes its cadence the boss's way (bench/runner/README.md, "Site pages in Chrome"):
-//   node bench/runner/sitePlay/sitePlay.ts --page <example> [--paths <control>[:<s>],turn,…]
+// Plays an example page of the site — or an engine chart's page (`--chart`, `chartPage.ts`) — in
+// the system's Chrome against the engine of a chosen checkout, and writes its cadence the boss's
+// way (bench/runner/README.md, "Site pages in Chrome"):
+//   node bench/runner/sitePlay/sitePlay.ts --page <example> | --chart <id>
+//        [--paths <control>[:<s>],set:<key>=<value>[:<s>],turn,…]
 //        [--engine site|<checkout>|<commit>] [--passes 3] [--warm 10] [--lock <file>] …
 // One page load, one tab, the bench's GPU lock and `--lock` held throughout; refused on battery or
 // with the GPU driver holding far more than it uses. Writes `.mesure/out/site-play/<stamp>-<page>`
 // `.json` and `.md`, beside them a folder of the panel's JSON per path and the pictures asked;
 // prints last the Node bench's line of each set of levels the play ran at (`quality.ts`), to paste.
-import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
@@ -16,10 +18,10 @@ import { measureOutput } from '../../core/paths.ts'
 import { takeBenchLock } from '../../dawn/runs/lock.ts'
 import { playPage } from './driver.ts'
 import { machineRefusals, readMachine } from './machine.ts'
-import { readSitePlayOptions } from './options.ts'
+import { pageAddress, readSitePlayOptions, type SitePlayOptions } from './options.ts'
 import { pageCamera } from './pageFacts.ts'
 import { playLevels } from './quality.ts'
-import { writeReport } from './report.ts'
+import { inPlayFolder, writeReport } from './report.ts'
 import { servePages } from './server.ts'
 import { gitSays } from '../../dawn/page/engineRoot.ts'
 import { pageSource, pageTree, pageWords } from './tree.ts'
@@ -48,6 +50,53 @@ function takeFileLock(path: string, what: string) {
   return release
 }
 
+/** What the play read before it serves its tree: when it started and under what name, the
+ *  machine, and the drag of a full turn. */
+interface PlayStart {
+  name: string
+  started: Date
+  machine: Awaited<ReturnType<typeof readMachine>>
+  turnHeights: number | null
+}
+
+/** Serves `tree`, plays the page in Chrome and writes the report named `name`: the panel's JSON
+ *  and the pictures in the play's folder, made for it and removed where the play throws
+ *  (`inPlayFolder`). */
+async function playServed(
+  options: SitePlayOptions,
+  tree: Awaited<ReturnType<typeof pageTree>>,
+  { name, started, machine, turnHeights }: PlayStart,
+) {
+  const files = join(options.out, name)
+  const uploads = join(files, 'pictures')
+  const { port, isolation } = options
+  await inPlayFolder(files, async () => {
+    const server = await servePages(tree.root, { port, isolation, uploads })
+    try {
+      const words = pageWords(tree, options.lang)
+      const where = { origin: server.origin, words, turnHeights, files, uploads }
+      const result = await playPage(options, where)
+      const setup = {
+        options,
+        engine: tree.engine,
+        site: { dir: options.site, commit: gitSays(options.site, 'rev-parse', 'HEAD') },
+        machine,
+        turnHeights,
+        startedAt: started.toISOString(),
+        seconds: (Date.now() - started.getTime()) / 1000,
+      }
+      console.log(writeReport(files, setup, result))
+      console.log(`report: ${files}.md`)
+      // Last, the Node bench's line of each set of levels the play ran at, ready to paste.
+      for (const { reads, bench } of playLevels(result.reads))
+        console.log(`levels of ${reads.join(', ')}:\n${bench ?? '(unread or changed: no line)'}`)
+      process.exitCode = result.stopped ? 1 : 0
+    } finally {
+      await server.close()
+    }
+  })
+}
+
 /** The play: refusals first, then the locks, the page tree, its server, Chrome, the report. */
 async function main() {
   const options = readSitePlayOptions(process.argv.slice(2), {
@@ -63,49 +112,19 @@ async function main() {
     if (options.lock) releases.push(takeFileLock(options.lock, `site play ${options.page}`))
     const started = new Date()
     const name = `${started.toISOString().replace(/[:.]/g, '-')}-${options.page}`
-    const files = join(options.out, name)
-    const uploads = join(files, 'pictures')
-    mkdirSync(files, { recursive: true })
-    const tree = await pageTree(options.site, options.engine, name)
+    const chart = options.chart ? options.page : null
+    const tree = await pageTree(options.site, options.engine, name, chart)
     // A play ended by a signal leaves no scratch tree behind either.
     process.once('exit', tree.remove)
     try {
-      const camera = pageCamera(pageSource(tree, options.page))
+      const camera = pageCamera(pageSource(tree, pageAddress(options)))
       const turnHeights = options.turnHeights ?? camera.heights
       if (turnHeights === null && options.paths.some(({ kind }) => kind === 'turn'))
         throw new Error(
           `SITE_PLAY_TURN: the page's camera (${camera.control ?? 'none named'}) turns by no ` +
             'known drag: give --turn <canvas heights of a full turn>',
         )
-      const { port, isolation } = options
-      const server = await servePages(tree.root, { port, isolation, uploads })
-      try {
-        const words = pageWords(tree, options.lang)
-        const result = await playPage(options, {
-          origin: server.origin,
-          words,
-          turnHeights,
-          files,
-          uploads,
-        })
-        const setup = {
-          options,
-          engine: tree.engine,
-          site: { dir: options.site, commit: gitSays(options.site, 'rev-parse', 'HEAD') },
-          machine,
-          turnHeights,
-          startedAt: started.toISOString(),
-          seconds: (Date.now() - started.getTime()) / 1000,
-        }
-        console.log(writeReport(join(options.out, name), setup, result))
-        console.log(`report: ${join(options.out, name)}.md`)
-        // Last, the Node bench's line of each set of levels the play ran at, ready to paste.
-        for (const { reads, bench } of playLevels(result.reads))
-          console.log(`levels of ${reads.join(', ')}:\n${bench ?? '(unread or changed: no line)'}`)
-        process.exitCode = result.stopped ? 1 : 0
-      } finally {
-        await server.close()
-      }
+      await playServed(options, tree, { name, started, machine, turnHeights })
     } finally {
       tree.remove()
     }

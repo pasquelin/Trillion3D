@@ -8,7 +8,10 @@ import {
   sunCascades,
   type SunCascades,
 } from '../../../../../../sdk-core/src/contracts/sunCascades.ts'
-import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
+import {
+  LIGHT_SETTINGS,
+  type SceneLight,
+} from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { shadowOfLight } from '../../../../../../sdk-core/src/scene/light/lightShadow.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
@@ -26,6 +29,14 @@ import { shadowsOn } from './pagedShadowGates.ts'
 
 /** What a light that is no sun has of cascades: none. */
 const NO_CASCADES: SunCascades = Object.freeze({ edge: 0 })
+
+/** The sine of the angular radius of the sun `light` (`PagedShadowProjectionLight.sourceRadius`): its own disk's, else the engine's
+ *  published one; 0 for a sun of no disk. What the projection's record and the funding's penumbra read alike. */
+export function sunSourceRadius(light: SceneLight) {
+  // Each branch written apart: the light's angle merged with the setting was boxed.
+  if (light.angularRadius === undefined) return Math.sin(LIGHT_SETTINGS.sunAngularRadius)
+  return Math.sin(light.angularRadius)
+}
 
 /**
  * @internal The cascades of the sun `light` seen from a view whose near plane is `near`, under the view's
@@ -101,7 +112,8 @@ const takesMap = (
   shadows: ShadowValues,
 ) =>
   planes
-    ? pagedShadowLightSeen(light, slot, planes, draw) && pagedShadowLocalShadowGate(light, gateView, shadows)
+    ? pagedShadowLightSeen(light, slot, planes, draw) &&
+      pagedShadowLocalShadowGate(light, gateView, shadows)
     : light.kind === 'directional'
 
 /** The light store as the frame plan reads it, into `lights`: every declared light, at its slot.
@@ -129,7 +141,8 @@ export function frameLights(
   asked.fields = hasDistanceFields(rt)
   const read = lightsRead.get(lights)
   if (readStands(read, cam, size)) return lights
-  const planes = cam && pagedShadowSeenPlanes(seenPlanes, cam.view, cam.projection, size[0], size[1])
+  const planes =
+    cam && pagedShadowSeenPlanes(seenPlanes, cam.view, cam.projection, size[0], size[1])
   // A perspective view leaves out the lights too small on its screen or past their draw distance.
   const draw = cam ? lightDrawViewOf(cam, store, shadows) : undefined
   if (cam) aimGateView(gateView, cam, size[0], size[1])
