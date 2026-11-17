@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { renameText } from './rename-text.ts'
 import { exportedNames } from './rename-kept.ts'
+import { OUTPUT_ONLY, SDK_EXPORTS, TABLE_KINDS } from './rename-delta-names.ts'
 import { importFrom, NEVER, type Edit, type Plan, type PublicName } from './rename-map.ts'
 
 /** The public names that change, and why a source of them could not be read. */
@@ -16,73 +17,6 @@ const MODULES = 'packages/sdk-core/src/modules/table.ts'
 const DIAGNOSTICS = 'packages/sdk-core/src/diagnostic/views.ts'
 const RENAMED_NAMES = 'packages/sdk-core/src/contracts/renamedNames.ts'
 const SDK = /^packages\/sdk\/.*\.m?ts$/
-
-/** The names the engine only writes (a metric, an event's field), old -> new: nothing translates
- *  them at load, as `RENAMED_NAMES` does what a page sends or a file holds. */
-export const OUTPUT_ONLY: Readonly<Record<string, string>> = {
-  reflectionCaptured: 'cubeCaptured',
-  shadowVsm: 'shadowPagedMap',
-  shadowVsmFreePages: 'shadowPagedMapFreePages',
-  shadowVsmInvalidationMs: 'shadowPagedMapInvalidationMs',
-  shadowVsmLights: 'shadowPagedMapLights',
-  shadowVsmLodBias: 'shadowPagedMapLodBias',
-  shadowVsmMaps: 'shadowPagedMapCount',
-  shadowVsmMarkingMs: 'shadowPagedMapMarkingMs',
-  shadowVsmOverflowFlags: 'shadowPagedMapOverflowFlags',
-  shadowVsmPageManagementMs: 'shadowPagedMapPageManagementMs',
-  shadowVsmPagesAllocated: 'shadowPagedMapPagesAllocated',
-  shadowVsmPagesCached: 'shadowPagedMapPagesCached',
-  shadowVsmPagesEmpty: 'shadowPagedMapPagesEmpty',
-  shadowVsmPagesRendered: 'shadowPagedMapPagesRendered',
-  shadowVsmPagesRequested: 'shadowPagedMapPagesRequested',
-  shadowVsmPagesWpoConsidered: 'shadowPagedMapPagesWpoConsidered',
-  shadowVsmProjectionMs: 'shadowPagedMapProjectionMs',
-  shadowVsmProjectionPasses: 'shadowPagedMapProjectionPasses',
-  shadowVsmRenderMs: 'shadowPagedMapRenderMs',
-  shadowVsmRootsBoxed: 'shadowPagedMapRootsBoxed',
-  shadowVsmRootsNoted: 'shadowPagedMapRootsNoted',
-}
-
-/** The SDK facade's exports the rename changed that the map's `public` does not name: a tree before
- *  the rename shows them (`exportedNames`), a renamed one no longer does. */
-export const SDK_EXPORTS: Readonly<Record<string, string>> = {
-  CINE_CAMERA_SCHEMA: 'FILM_CAMERA_SCHEMA',
-  CineCameraOptions: 'FilmCameraOptions',
-  CustomDepthStencilWriteMask: 'MarkedDepthStencilWriteMask',
-  DEFAULT_TRANSLUCENCY_LIGHTING: 'DEFAULT_LIT_FROM',
-  GraphBlendSpace: 'GraphBlendGrid',
-  HETEROGENEOUS_VOLUME_GRID_VIEWS: 'DENSITY_VOLUME_GRID_VIEWS',
-  HeterogeneousVolumeGridView: 'DensityVolumeGridView',
-  importedTranslucencyLighting: 'importedLitFrom',
-  LightingChannels: 'LightGroups',
-  LocalFogVolume: 'FogSphere',
-  LocalFogVolumeSettings: 'FogSphereSettings',
-  Pawn: 'Avatar',
-  PawnCameraControls: 'AvatarCameraControls',
-  PawnInput: 'AvatarInput',
-  PawnTarget: 'AvatarTarget',
-  ReferenceMode: 'ExactMode',
-  ReflectionCapture: 'CubeCapture',
-  ReflectionCaptureSettings: 'CubeCaptureSettings',
-  ReflectionCaptureShape: 'CubeCaptureShape',
-  SPRING_ARM_SCHEMA: 'ARM_CAMERA_SCHEMA',
-  translucencyLighting: 'litFrom',
-  TranslucencyLighting: 'LitFrom',
-  VIRTUAL_SHADOW_MAP_VIEWS: 'PAGED_SHADOW_MAP_VIEWS',
-  WorldPartition: 'WorldGrid',
-}
-
-/** The section each table of `RENAMED_NAMES` is written under; its `key` table is split apart, a
- *  setting key where a family's rules name it, an object field elsewhere. */
-export const TABLE_KINDS: Readonly<Record<string, string>> = {
-  family: 'setting family',
-  module: 'module',
-  diagnosticMode: 'diagnostic mode',
-  materialDomain: 'material kind and graph domain',
-  sceneTexture: 'scene texture',
-  collisionProfile: 'collision profile',
-  collisionChannel: 'collision channel',
-}
 
 /** The sections only the load-time table and `OUTPUT_ONLY` give, written in this order after
  *  those the tree's names give too, with the line that says how to read each, if it needs one. */
