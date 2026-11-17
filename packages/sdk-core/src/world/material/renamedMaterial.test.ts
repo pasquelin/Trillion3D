@@ -52,6 +52,23 @@ test('a material written by a page under an old field and value holds the new on
   }
 })
 
+test('a field read under its old name is its new one, never a field of the material’s own', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  let read = 0
+  for (const [old, field] of Object.entries(RENAMED.key)) {
+    if (fieldKind('Material', field) === undefined) continue
+    const made = new Material('meshStandard')
+    assert.equal(made[old], made[field], `${old} read as ${field}`)
+    for (const [was, value] of Object.entries(RENAMED_VALUES[field] ?? {})) {
+      made[old] = was
+      assert.equal(made[old], value, `${old} = ${was} read back as ${value}`)
+    }
+    assert.equal(Object.hasOwn(made, old), false, `${old} not held`)
+    read++
+  }
+  assert.ok(read >= 1, `${read} renamed fields of a material read`)
+})
+
 test('a field and its value written again the same under their old names tell no wearer a change', (t) => {
   t.mock.method(console, 'warn', () => {})
   for (const [old, , was] of ROWS) {
