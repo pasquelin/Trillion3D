@@ -35,6 +35,9 @@ type Ledger = {
   lastAsked: string | null
   /** Whether the session drawing on the device showed its first image (`noteFirstImage`). */
   shown: boolean
+  /** Whether a compile a page's read waits for landed since the session's last image was entered
+   *  (`imageEntered`): no image drew it yet (`swapsLanded`). */
+  landed: boolean
 }
 const ledgers = new WeakMap<GPUDevice, Ledger>()
 const ledgerOf = (device: GPUDevice) => {
@@ -51,6 +54,7 @@ const ledgerOf = (device: GPUDevice) => {
         asked: 0,
         lastAsked: null,
         shown: false,
+        landed: false,
       }),
     )
   return ledger
@@ -258,8 +262,10 @@ function enter(
   const ledger = ledgerOf(device),
     known = ledger.compiles.get(compile)
   if (known === undefined) {
-    const settled = () => untrack(device, compile)
-    compile.then(settled, settled)
+    compile.then(
+      () => untrack(device, compile, true),
+      () => untrack(device, compile, false),
+    )
     if (waits !== SWAPPED) {
       ledger.asked++
       ledger.lastAsked = label ?? UNNAMED
@@ -283,15 +289,17 @@ function noteBeneath(device: GPUDevice, compile: Promise<unknown>, waits: number
   under.set(compile, { waits: Math.max(waits, under.get(compile)?.waits ?? AHEAD), label })
 }
 
-/** `compile` leaves `device`'s ledger, and the device's behind it: it settled, or its pipeline was
- *  made without it. A held one hands the name of what the frames wait for to the last held one
- *  left (`heldLabel`). */
-function untrack(device: GPUDevice, compile: Promise<unknown>) {
+/** `compile` leaves `device`'s ledger, and the device's behind it: it settled, `landed` where it
+ *  compiled — one a page's read waited for is then owed an image (`swapsLanded`); a refused one
+ *  changes nothing an image shows. A held one hands the name of what the frames wait for to the
+ *  last held one left (`heldLabel`). */
+function untrack(device: GPUDevice, compile: Promise<unknown>, landed: boolean) {
   const ledger = ledgers.get(device),
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
   beneath.get(sharedGpuDevice(device))?.delete(compile)
+  if (landed && known.waits >= SWAPPED) ledger.landed = true
   if (known.waits < HELD) return
   ledger.held--
   ledger.heldLabel = null
@@ -349,6 +357,28 @@ export const pipelinesSettled = (device: GPUDevice | undefined, held = false) =>
  *  flight. A barrier's (`barrierAnswer`): the image a page reads is drawn with the programs its scene
  *  asks, where no interactive frame waits for them. */
 export const swapsSettled = (device: GPUDevice | undefined) => settledFrom(device, SWAPPED)
+
+/** What a barrier awaits for compiles that landed before it read the ledger: nothing, the image
+ *  then drawn with them. */
+const LANDED = Promise.resolve()
+
+/** An image of the session drawing on `device` is entered (`../../frame/render/render.ts`): what
+ *  landed before it is drawn by it, or needed by none of its passes. Allocation-free. */
+export function imageEntered(device: GPUDevice) {
+  const ledger = ledgers.get(device)
+  if (ledger) ledger.landed = false
+}
+
+/** A barrier's (`barrierAnswer`), beside `swapsSettled`: a program swapped in, or one the frames
+ *  waited for, that landed after the last image of `device`'s session was entered
+ *  (`imageEntered`), out of the ledger before the barrier read it — the image is drawn again with
+ *  it, as no wait is left to say so —: told once, the mark taken. None where none landed since. */
+export function swapsLanded(device: GPUDevice | undefined) {
+  const ledger = device && ledgers.get(device)
+  if (!ledger?.landed) return undefined
+  ledger.landed = false
+  return LANDED
+}
 
 /** Settles once every compile in flight on `device` — and on the sessions' handles behind it
  *  (`beneath`) — that `least` or more waits for has; `undefined` when none is. */

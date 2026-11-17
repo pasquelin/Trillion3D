@@ -6,11 +6,13 @@ import {
   firstImageShown,
   followLanding,
   heldCompiles,
+  imageEntered,
   lastProgramAsked,
   noteFirstImage,
   pipelinesCompiling,
   pipelinesSettled,
   programsAsked,
+  swapsLanded,
   swapsSettled,
   track,
 } from './compileLedger.ts'
@@ -115,6 +117,35 @@ test('a program swapped in is waited for by a page’s read until it lands, by n
   known.settle()
   await drained()
   assert.equal(swapsSettled(device), undefined)
+})
+
+test('a program swapped in that lands before a barrier reads the ledger has the barrier draw again, once, unless an image was entered since; one started ahead or refused never does', async () => {
+  const device = {} as GPUDevice
+  const gate = { resourcesChanged: () => {} }
+  const drained = () => new Promise((next) => setImmediate(next))
+  const swapped = deferred()
+  followLanding(device, { pending: true, label: 'swap', prepare: () => swapped.promise }, gate, 1)
+  assert.equal(swapsLanded(device), undefined, 'in flight: the read waits for it (swapsSettled)')
+  swapped.settle()
+  await drained()
+  assert.equal(swapsSettled(device), undefined, 'out of the ledger: no wait is left')
+  assert.ok(swapsLanded(device), 'landed after the last image: the barrier draws again')
+  assert.equal(swapsLanded(device), undefined, 'told once')
+  const drawn = deferred()
+  followLanding(device, { pending: true, label: 'drawn', prepare: () => drawn.promise }, gate, 1)
+  drawn.settle()
+  await drained()
+  imageEntered(device)
+  assert.equal(swapsLanded(device), undefined, 'an image entered since draws it')
+  const ahead = deferred()
+  track(device, ahead.promise, false, 'ahead')
+  ahead.settle()
+  await drained()
+  assert.equal(swapsLanded(device), undefined, 'a program started ahead: no image owed')
+  const refused = Promise.reject(new Error('refused'))
+  followLanding(device, { pending: true, label: 'refused', prepare: () => refused }, gate, 1)
+  await drained()
+  assert.equal(swapsLanded(device), undefined, 'a refused compile changes no image')
 })
 
 test('a program swapped in through a follow of its own — a promise made at each follow, over compiles asked as they started — counts no ask, and the last asked stays the program’s', async () => {

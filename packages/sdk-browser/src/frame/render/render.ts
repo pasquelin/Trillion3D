@@ -32,6 +32,7 @@ import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
 import { enterCameraContext } from './cameraPost.ts'
 import { captureDrawing } from '../io/captureSlot.ts'
+import { imageEntered } from '../../lighting/deferred/compileLedger.ts'
 
 /** Renders one image in the context of the camera it is drawn from (`enterCameraContext`): the
  *  session's own, or its camera's post-process over it, for that image alone. */
@@ -115,6 +116,8 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   if (context.signal?.aborted) context.signal.throwIfAborted()
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
+  // What landed before this image is drawn by it: no barrier draws again for it (`swapsLanded`).
+  imageEntered(gpuDevice)
   rt.timing.marks.preStart = cpuNow()
   // Placements grown in place join with the cut made over them, between two images; the growths
   // since the last image take the room of a cut, which they join in this very image, or ask one
