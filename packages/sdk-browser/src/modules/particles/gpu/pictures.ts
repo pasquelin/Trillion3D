@@ -7,11 +7,12 @@ import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.
 import { drawImageLevels, heldImageTexture } from '../../../post/filters/heldImage.ts'
 import { filterPrograms, type FilterPairs } from '../../../post/filters/filterPrograms.ts'
 import { mipLevelCountFor } from '../../../materials/texture/tiles.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { PARTICLE_DRAW_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 
 /** The format a picture is held in: display colours read as linear light, a straight opacity. */
 const PICTURE_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
-/** The program that draws a picture's levels, asked at every image a pool has a picture. */
+/** The program that draws a picture's levels, known ahead at each frame entry a pool has one. */
 const HALVE: FilterPairs = [['halve', PICTURE_FORMAT]]
 
 /** What a pool's draw keeps of its picture: the picture it named, and its view once it is ready. */
@@ -23,12 +24,25 @@ type Picture = {
   users: number
 }
 
+/** Whether the program that draws the pictures' levels on `device` is compiled, swapped in where it
+ *  is not under the image's frame gate `gate` (`filterPrograms`, `swapped`): started after the
+ *  session's first image, no frame held, a page's read waiting for it and its landing drawing a view
+ *  at rest again. An image without a gate (a test's) knows it ahead (`filterPrograms`, `ahead`) and
+ *  reads whether it is compiled alone. */
+function levelsSwapped(device: GPUDevice, gate: LandingGate | undefined) {
+  const filters = filterPrograms(device)
+  if (gate) return filters.swapped(HALVE, gate)
+  filters.ahead(HALVE)
+  return filters.ready(HALVE)
+}
+
 /**
  * The pools' pictures on `device`: `of` brings a pool's hold to the picture its flipbook names now
  * — the one it named before given back, the new one taken — and gives its view once the texture is
- * copied and its levels drawn in `encoder`; none while the program that draws them compiles (asked
- * then: the frame entry asks it too, `ask`). A picture past the device's textures refuses its pool
- * by name, told to `fail` once. `forget` gives a pool's hold back, `dispose` every picture.
+ * copied and its levels drawn in `encoder`; none while the program that draws them compiles,
+ * swapped in (`levelsSwapped`): the pool left out of the image meanwhile, as it is until its
+ * picture is copied, no frame held. A picture past the device's textures refuses its pool by name,
+ * told to `fail` once. `forget` gives a pool's hold back, `dispose` every picture.
  */
 export function createParticlePictures(device: GPUDevice, fail: (error: unknown) => void) {
   const pictures = new Map<HostImage, Picture>(),
@@ -48,18 +62,30 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
     picture.users++
     return picture
   }
-  /** The view of `image`'s texture, its levels drawn in `encoder` at the first ask. */
-  const viewOf = (picture: Picture, image: HostImage, encoder: GPUCommandEncoder) => {
+  /** The view of `image`'s texture, its levels drawn in `encoder` at the first ask that finds
+   *  their program compiled (`levelsSwapped`, `gate`). */
+  const viewOf = (
+    picture: Picture,
+    image: HostImage,
+    encoder: GPUCommandEncoder,
+    gate: LandingGate | undefined,
+  ) => {
     if (picture.view) return picture.view
+    if (!levelsSwapped(device, gate)) return undefined
     const levels = mipLevelCountFor(image.width, image.height),
       texture = picture.held.of(image, levels)
-    if (!drawImageLevels(device, encoder, texture, levels, PICTURE_FORMAT, PARTICLE_DRAW_PASS))
-      return void filterPrograms(device).ask(HALVE)
+    drawImageLevels(device, encoder, texture, levels, PICTURE_FORMAT, PARTICLE_DRAW_PASS)
     return (picture.view = texture.createView())
   }
   return {
-    /** `pool`'s picture view in `kept`, brought to its flipbook's picture; none while not ready. */
-    of(pool: ParticlePool, kept: PictureHold, encoder: GPUCommandEncoder) {
+    /** `pool`'s picture view in `kept`, brought to its flipbook's picture; none while not ready,
+     *  the program of its levels swapped in under the image's frame gate `gate` (`levelsSwapped`). */
+    of(
+      pool: ParticlePool,
+      kept: PictureHold,
+      encoder: GPUCommandEncoder,
+      gate: LandingGate | undefined,
+    ) {
       const image = pool.spawn.flipbook?.image
       if (image !== kept.pictureOf) {
         if (kept.pictureOf) give(kept.pictureOf)
@@ -70,13 +96,14 @@ export function createParticlePictures(device: GPUDevice, fail: (error: unknown)
         } else if (image) take((kept.pictureOf = image))
       }
       if (!kept.pictureOf || kept.picture) return kept.picture
-      return (kept.picture = viewOf(pictures.get(kept.pictureOf)!, kept.pictureOf, encoder))
+      return (kept.picture = viewOf(pictures.get(kept.pictureOf)!, kept.pictureOf, encoder, gate))
     },
-    /** Asks the program that draws the pictures' levels off the frame, where one of `pools` has a
-     *  picture: the frame entry's, the image held until it lands. */
+    /** The program that draws the pictures' levels, known ahead where one of `pools` has a picture:
+     *  the frame entry's, asked for the session's first image, which waits for it, started after
+     *  it, no frame held (`filterPrograms`, `ahead`). */
     ask(pools: readonly ParticlePool[]) {
       for (let at = 0; at < pools.length; at++)
-        if (pools[at].spawn.flipbook) return filterPrograms(device).ask(HALVE)
+        if (pools[at].spawn.flipbook) return filterPrograms(device).ahead(HALVE)
     },
     /** Gives `kept`'s picture back. */
     forget(kept: PictureHold) {

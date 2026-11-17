@@ -11,11 +11,18 @@ import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/e
 import type { HostImage } from '../../../../../sdk-core/src/contracts/hostImage.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+  type LandingGate,
+} from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { DRAW } from '../drawWords.ts'
@@ -110,7 +117,7 @@ test('a picture past the device’s textures refuses its pool by name', async ()
   assert.equal(heard.length, 1, 'told once')
 })
 
-test('the frame entry asks the levels’ program where a pool has a picture, the image held on it', async () => {
+test('the frame entry asks the levels’ program where a pool has a picture: the session’s first image waits for it', async () => {
   const gpu = gatedDevice(),
     step = createWebgpuParticles(gpu.device, (e) => assert.fail(`${e}`))
   await gpu.land()
@@ -143,6 +150,29 @@ test('the frame entry asks the levels’ program where a pool has a picture, the
   }
   askParticles(rt as never, gpu.device)
   assert.deepEqual(asked, ['pictures'])
+})
+
+test("the levels' program compiling after the session's first image holds no frame: the pool has no picture, a page's read waits for it, its landing draws the view again", async () => {
+  const gpu = fakeDevice()
+  const pictures = createParticlePictures(gpu.device, (e) => assert.fail(`${e}`))
+  noteFirstImage(gpu.device)
+  const told: number[] = []
+  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const pictured = pool({ width: 4, height: 4 }),
+    kept: PictureHold = {}
+  pictures.ask([pictured])
+  assert.equal(pipelinesCompiling(gpu.device), false, "the entry's ask holds no frame")
+  const encoder = gpu.device.createCommandEncoder()
+  const levelled = () => pictures.of(pictured, kept, encoder, gate)
+  assert.equal(levelled(), undefined, 'compiling: its pool left out')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  assert.ok(levelled(), 'its levels drawn: its picture given')
+  assert.equal(told.length, 1, 'a compiled program is only read')
+  pictures.dispose()
 })
 
 test('a pool whose picture has no levels yet is not drawn; one given another picture binds it', async () => {

@@ -57,8 +57,10 @@ export function releaseParticles(gpu: Pick<WebgpuPagesRuntime['gpu'], 'particles
 
 /** At a frame's entry (`../../../frame/loop/framePipelines.ts`): the world's pools' step, made by the
  *  main view's first frame with a pool, its code arrived, its pipelines compiling from then; and
- *  those routed through the display layers asked once the image can route a pool, the frame held
- *  until they land. */
+ *  the program of the pictures' levels, those routed through the display layers once the image can
+ *  route a pool and the alpha holdout's, known ahead: the session's first image waits for them,
+ *  after it they are started, no frame held, the image that draws with them swapping them in
+ *  (`webgpuParticleDraw.ts`, `pictures.ts`). */
 export function askParticles(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.context.particles?.length || rt.views.active !== rt.views.main) return
   if (!rt.gpu.particles) {
@@ -121,5 +123,6 @@ export function drawParticles(
     unlit: rt.lights.store.unlit,
     clipPlane: viewClipPlane(rt, run.gate.cam),
     holdout,
+    gate: run.gate,
   })
 }

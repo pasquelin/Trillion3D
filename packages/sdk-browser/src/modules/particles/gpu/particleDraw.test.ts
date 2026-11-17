@@ -14,7 +14,13 @@ import { emptyBuffer } from './poolBuffers.ts'
 import { PLAIN_LOOK } from '../../../gpu/core/engineShaders.particles.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
-import { pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+  type LandingGate,
+} from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 import { PARTICLE_DRAW_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
@@ -158,7 +164,7 @@ test('WebGPU: the routed draw is asked off the frame, and the image that routes 
     gpu.renderPipelines.filter(({ fragment }) => fragment!.entryPoint === 'fsRouted')
   assert.deepEqual(routedMade(), [], 'no image routed a pool: none made')
   draw.askRouted(pools)
-  assert.equal(pipelinesCompiling(gpu.device), true, 'the frame entry holds the image on them')
+  assert.equal(pipelinesCompiling(gpu.device), true, "the session's first image waits for them")
   await gpu.land()
   assert.equal(pipelinesCompiling(gpu.device), false)
   const filter = { attachments: () => [], maskGroup: {} } as never
@@ -167,6 +173,38 @@ test('WebGPU: the routed draw is asked off the frame, and the image that routes 
   assert.equal(log().length, 3, 'one pass, two routed draws')
   assert.equal(routedMade().length, 2, 'one per blend')
   assert.equal(gpu.compiled.sync, 0, 'compiled off the frame')
+})
+
+test("WebGPU: a routed draw compiling after the session's first image holds no frame: its pools left out, a page's read waiting for it, its landing drawing the view again", async () => {
+  const gpu = gatedDevice(),
+    pools = scene()
+  const draw = createWebgpuParticleDraw(
+    gpu.device,
+    kept,
+    (e) => assert.fail(`${e}`),
+    emptyBuffer(gpu.device),
+  )
+  await gpu.land()
+  noteFirstImage(gpu.device)
+  const told: number[] = []
+  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  draw.askRouted(pools)
+  assert.equal(pipelinesCompiling(gpu.device), false, "the entry's ask holds no frame")
+  const filter = { attachments: () => [], maskGroup: {} } as never
+  const routed = () => draw.draw(pools, { ...frame(renderRecorder().encoder), filter, gate })
+  assert.equal(routed(), 0, 'compiling: its pools left out of the image')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
+  await gpu.land()
+  await read
+  assert.deepEqual(
+    told,
+    [CAUSE.programLanded, CAUSE.programLanded],
+    'the landing of each blend drawn draws the view again, once',
+  )
+  assert.equal(routed(), 2, 'fire and smoke, routed')
+  assert.equal(told.length, 2, 'a compiled program is only read')
 })
 
 test('WebGPU: the project switch picks the draw’s text once: none of the plane’s code without it, one set with it', async () => {
