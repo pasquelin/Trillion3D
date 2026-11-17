@@ -94,8 +94,7 @@ export function startedComputeStage(
   failed?: (error: unknown) => void,
 ) {
   const stage = stageOver(device, layouts, code, entry, label)
-  if (!failed) return started(stage)
-  stage.prepare().catch(failed)
+  stage.prepare().catch((error: unknown) => failed?.(error))
   return stage
 }
 
