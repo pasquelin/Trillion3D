@@ -182,6 +182,8 @@ export function createGpuDecode(device: GPUDevice, copies = false) {
     },
     /** The stages of `pass`'s decode, for `listSwapped`: the same list at each frame. */
     chain: (pass: RasterPass) => chains[pass]!,
+    /** Every stage, each read on its own by a compile asked ahead (`compileOf`). */
+    stages: all,
     /** Settles once every stage is compiled; rejects when the device refuses one. */
     prepare: () => Promise.all(all.map((stage) => stage.prepare())),
     /** Its groups and what they name let go — a buffer they name replaced while it does not run —:

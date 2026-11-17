@@ -144,7 +144,7 @@ function compilePagedShadowPipelines(
     // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
     ...(pagedShadowSunOccluders(shadows) ? prepareDenoise(device, ['penumbra']) : []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
-    compileOf(casterDecode(device)),
+    ...casterDecode(device).stages.map(compileOf),
   ].filter((compile): compile is Promise<undefined> => compile !== undefined)
 }
 
