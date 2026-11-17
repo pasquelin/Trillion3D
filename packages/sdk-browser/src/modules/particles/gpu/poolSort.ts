@@ -193,7 +193,7 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
   return {
     /** Starts the image's list, the last image's pools and states let go, its view the eye
      *  `seen.eye` and the camera's `seen.world`. */
-    begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number> }) {
+    begin(seen?: { eye: ArrayLike<number>; world?: ArrayLike<number>; gate?: LandingGate }) {
       ;(listed.pools as unknown[]).fill(undefined, 0, listed.count)
       ;(listed.states as unknown[]).fill(undefined, 0, listed.count)
       listed.count = 0
