@@ -9,6 +9,11 @@ import {
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
 import { LOCAL_EXPOSURE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -82,19 +87,26 @@ const FILTERS: FilterPairs = [
   ['blurTaps', 'r16float'],
 ]
 
-/** Asks the local exposure's programs of `device` off the frame, the frames held until they
- *  landed (`../../frame/loop/framePipelines.ts`). */
+/** The local exposure's programs of `device`, known ahead of the image that draws its layers
+ *  (`../../frame/loop/framePipelines.ts`): asked while the session has not shown its first image,
+ *  which waits for them, started after it, no frame held (`askedWhileLoading`). */
 export function askLocalPrograms(device: GPUDevice) {
   const { grid, light } = localPrograms(device)
-  grid.ask()
-  light.ask()
-  filterPrograms(device).ask(FILTERS)
+  askedWhileLoading(device, grid)
+  askedWhileLoading(device, light)
+  filterPrograms(device).ahead(FILTERS)
 }
 
-/** Whether the local exposure's programs are compiled: a frame that draws it compiles none. */
-export function localProgramsReady(device: GPUDevice) {
+/** Whether the local exposure's programs are compiled, each missing one swapped in
+ *  (`programSwapped`): asked for the session's first image, which waits for them; started after it,
+ *  no frame held — the image finished without the local exposure, as with it off —, a page's read
+ *  waiting for them and their landing telling `gate`, so a view at rest is drawn again with it.
+ *  Every one followed, whatever the others answer; a frame that draws it compiles none. */
+export function localProgramsSwapped(device: GPUDevice, gate: LandingGate) {
   const { grid, light } = localPrograms(device)
-  return grid.ready && light.ready && filterPrograms(device).ready(FILTERS)
+  const gridReady = programSwapped(device, grid, gate),
+    lightReady = programSwapped(device, light, gate)
+  return filterPrograms(device).swapped(FILTERS, gate) && gridReady && lightReady
 }
 
 /** The grid's texture over `tilesX × tilesY` tiles: `GRID_DEPTH` bands deep. */
