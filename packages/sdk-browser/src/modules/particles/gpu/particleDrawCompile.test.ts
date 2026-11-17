@@ -1,0 +1,161 @@
+// The CPU half of the WebGPU particle draw (#755), the compile side: a routed draw compiling after
+// the first image, the project switch's text, a draw that cannot compile, and the step at the
+// frame's entry.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { setImmediate as tick } from 'node:timers/promises'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
+import { emptyBuffer } from './poolBuffers.ts'
+import { createWebgpuParticles } from './webgpuParticles.ts'
+import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { families } from '../../../session/host/families.ts'
+import { frame, kept, renderRecorder, scene } from './particleDraw.fixture.ts'
+
+test("WebGPU: a routed draw compiling after the session's first image holds no frame: its pools left out, a page's read waiting for it, its landing drawing the view again", async () => {
+  const gpu = gatedDevice(),
+    pools = scene()
+  const draw = createWebgpuParticleDraw(
+    gpu.device,
+    kept,
+    (e) => assert.fail(`${e}`),
+    emptyBuffer(gpu.device),
+  )
+  await gpu.land()
+  noteFirstImage(gpu.device)
+  const gate = tellingGate()
+  const { told } = gate
+  draw.askRouted(pools)
+  assert.equal(pipelinesCompiling(gpu.device), false, "the entry's ask holds no frame")
+  const filter = { attachments: () => [], maskGroup: {} } as never
+  const routed = () => draw.draw(pools, { ...frame(renderRecorder().encoder), filter, gate })
+  assert.equal(routed(), 0, 'compiling: its pools left out of the image')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
+  await gpu.land()
+  await read
+  assert.deepEqual(
+    told,
+    [CAUSE.programLanded, CAUSE.programLanded],
+    'the landing of each blend drawn draws the view again, once',
+  )
+  assert.equal(routed(), 2, 'fire and smoke, routed')
+  assert.equal(told.length, 2, 'a compiled program is only read')
+})
+
+test('WebGPU: the project switch picks the draw’s text once: none of the plane’s code without it, one set with it', async () => {
+  const codes = async (clipping?: 'pixel' | 'distance') => {
+    const gpu = gatedDevice(),
+      pools = scene()
+    const draw = createWebgpuParticleDraw(
+      gpu.device,
+      kept,
+      (e) => assert.fail(`${e}`),
+      emptyBuffer(gpu.device),
+      clipping,
+    )
+    draw.draw(pools, { ...frame(gpu.device.createCommandEncoder()), clipPlane: [0, 0, 1, 0] })
+    await gpu.land()
+    await gpu.land()
+    return gpu.renderPipelines.map(
+      ({ vertex }) => (vertex.module as unknown as { code: string }).code,
+    )
+  }
+  const [off, pixel, distance] = [await codes(), await codes('pixel'), await codes('distance')]
+  assert.deepEqual(
+    [off.length, pixel.length, distance.length],
+    [2, 2, 2],
+    'a pipeline a blend, one set',
+  )
+  assert.ok(off.every((code) => !code.includes('clipPlane') && !code.includes('clip_distances')))
+  assert.ok(pixel.every((code) => code.includes('particleClipped')))
+  assert.ok(distance.every((code) => code.includes('enable clip_distances;')))
+})
+
+test('WebGPU: a draw that cannot compile is heard, and its pools are refused from then on', async () => {
+  const heard: unknown[] = [],
+    { device } = fakeDevice(),
+    [smoke] = scene()
+  device.createRenderPipelineAsync = () => Promise.reject(new Error('NO_PIPELINE'))
+  const step = createWebgpuParticles(device, (e) => heard.push(e))
+  await tick()
+  const { encoder, log } = renderRecorder()
+  smoke.birth(1)
+  step.run([smoke], encoder)
+  assert.equal(step.draw([smoke], frame(encoder)), 0)
+  await tick()
+  step.draw([smoke], frame(encoder))
+  assert.deepEqual([heard.length, smoke.refused, smoke.moving, log().length], [1, true, false, 0])
+})
+
+test('WebGPU: the pools step once a frame, on the main view; another view draws them as they are', () => {
+  let steps = 0,
+    culledBy: { eye: ArrayLike<number>; time: number; world?: ArrayLike<number> } | undefined
+  const [smoke] = scene(),
+    main = {},
+    views = { main, active: {} },
+    run = (_: unknown, __: unknown, seen: typeof culledBy) => ((culledBy = seen), steps++, 1),
+    gpu = { particles: { run } },
+    camera = { eye: [1, 2, 3], world: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1] },
+    rt = {
+      context: { particles: [smoke] },
+      gpu,
+      run: { gate: { cam: camera }, graphClocks: { time: 7 } },
+      views,
+    }
+  const { device } = fakeDevice()
+  const encode = () => encodeParticles(rt as never, device.createCommandEncoder())
+  encode()
+  assert.equal(steps, 0, 'another view steps nothing')
+  views.active = main
+  encode()
+  assert.equal(steps, 1)
+  assert.deepEqual(
+    [culledBy?.eye, culledBy?.time, culledBy?.world],
+    [[1, 2, 3], 7, camera.world],
+    'culled from the main view, on the world’s clock, sorted along its camera',
+  )
+})
+
+test("WebGPU: the step is made at the frame's entry on the particles' code the frame waited for (#1353), its draw cutting at the plane the way the session's switch says", async () => {
+  const [smoke] = scene(),
+    main = {},
+    gpu: { particles?: object } = {},
+    rt = {
+      context: { particles: [] },
+      gpu,
+      run: {},
+      views: { main },
+      setup: { clipping: 'pixel' },
+    }
+  const kit = fakeDevice()
+  Object.assign(rt.views, { active: main })
+  const enter = () => askParticles(rt as never, kit.device)
+  enter()
+  assert.equal(gpu.particles, undefined, 'a world without pools makes no step')
+  rt.context.particles = [smoke] as never
+  await families.particles.load() // what the frame that draws a pool waits for (`familyUse.ts`)
+  enter()
+  assert.ok(gpu.particles, 'the step is made on the code that arrived')
+  // The pool's look compiles at its first draw, cut at the plane.
+  const made = gpu.particles as ReturnType<typeof createWebgpuParticles>,
+    encoder = kit.device.createCommandEncoder()
+  await tick()
+  smoke.advance(0.01)
+  made.run([smoke], encoder)
+  made.draw([smoke], frame(encoder))
+  await tick()
+  await tick()
+  const draws = kit.renderPipelines.map(
+    ({ vertex }) => (vertex.module as unknown as { code: string }).code,
+  )
+  assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
+})
