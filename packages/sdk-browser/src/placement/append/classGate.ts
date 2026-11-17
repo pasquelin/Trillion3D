@@ -4,7 +4,7 @@ import { tableRows } from '../../materials/table/tableClasses.ts'
 import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
+import { graphRastersJoined } from '../../frame/prepare/lateGraphs.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 
@@ -82,7 +82,8 @@ export function joiningClasses(
 
 /** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
  *  rows will carry, as the material table holds them (`tableRows`), its graphs' over the session's
- *  rasters once those hold their cutouts and offsets, and the set that writes the emission layer
+ *  rasters once those hold their cutouts and offsets — or the set holding them was refused
+ *  (`graphRastersJoined`) —, and the set that writes the emission layer
  *  where it brings the first surface that needs it (`joiningClasses`) — the material graph's
  *  compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
  *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
@@ -100,8 +101,7 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
       continue
     }
     // Its graphs' programs in the rasters first, swapped in: its classes are made over them.
-    followGraphRasters(rt, device, joining)
-    await vis.rasterRebuild
+    await graphRastersJoined(rt, device, joining)
     // Its own displaced classes where the session tessellates, as the material table's hold waits
     // for them (`sessionClasses`).
     const own = displacementOn(rt) ? [...joining.displaced] : []

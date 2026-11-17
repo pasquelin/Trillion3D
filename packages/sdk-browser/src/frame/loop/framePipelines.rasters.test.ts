@@ -10,10 +10,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { askFramePipelines } from './framePipelines.ts'
 import { armed, census, classes } from './framePipelines.fixture.ts'
-import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
+import { graphRastersOf, holdsPrograms } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { graphRastersHeld, wornWhileJoining } from '../prepare/lateGraphs.ts'
+import {
+  followGraphRasters,
+  graphRastersHeld,
+  graphRastersJoined,
+  wornWhileJoining,
+} from '../prepare/lateGraphs.ts'
 import { holdWebgpuFrame } from './hold.ts'
 import { drawFinalImage } from './hold.fixture.ts'
 import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
@@ -252,16 +257,19 @@ test('a graph written in place waits for the rasters holding its program, the se
     assert.ok(keys.includes(key), 'the program the held rows carry is kept')
 })
 
-/** `device`'s shader modules from now on refused, as a device that cannot compile them: the function
- *  returned gives it back its own. */
-function refuseModules(device: GPUDevice) {
+/** `device`'s next `count` shader modules refused, as a device that cannot compile them, every one
+ *  by default: the function returned gives it back its own before. */
+function refuseModules(device: GPUDevice, count = Infinity) {
   const make = device.createShaderModule.bind(device)
-  device.createShaderModule = (descriptor) =>
-    ({
+  const restore = () => void (device.createShaderModule = make)
+  device.createShaderModule = (descriptor) => {
+    if (--count <= 0) restore()
+    return {
       ...make(descriptor),
       getCompilationInfo: async () => ({ messages: [{ type: 'error', message: 'refused' }] }),
-    }) as unknown as GPUShaderModule
-  return () => void (device.createShaderModule = make)
+    } as unknown as GPUShaderModule
+  }
+  return restore
 }
 
 // A set the device refuses to make modules of is kept (`rastersRefused`): a record written in place
@@ -303,4 +311,67 @@ test('a set the device refused is not made again: the record held for it is let 
   assert.equal(graphRastersHeld(rt, [later]), true, 'swapped in')
   assert.equal(rt.vis.rastersRefused, undefined, 'the mark cleared')
   assert.equal(refusals.length, 1)
+})
+
+/** A page of a source about to join, wearing `surface`. */
+const pageOf = (surface: { graph: MaterialGraph }) => ({ material: surface }) as unknown as PageRec
+
+// A round refused while a second join put a newer set aside drops its own set alone: the newer one
+// is made and swapped in, and each join waits for the rasters holding its programs
+// (`graphRastersJoined`), where the refusal dropped the second join's set and it entered over
+// rasters lacking its cutout.
+test('a refused round leaves the set a later join put aside, each join waiting for the rasters holding its programs', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const refusals: unknown[] = []
+  Object.assign(rt.diag, {
+    engineDiagnostic() {},
+    diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
+  })
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: cutOut(16) }]),
+    visBindGroupLayout: {},
+  })
+  noteFirstImage(device)
+  const first = { graph: cutOut(17) },
+    second = { graph: cutOut(18) }
+  const endFirst = wornWhileJoining(rt, [pageOf(first)])
+  // The first round's visibility module refused, the device's own given back after it.
+  refuseModules(device, 1)
+  const one = graphRastersJoined(rt, device, { surfaces: [first] })
+  const endSecond = wornWhileJoining(rt, [pageOf(second)])
+  const two = graphRastersJoined(rt, device, { surfaces: [second] })
+  assert.ok(rt.vis.rastersAside, 'the second join’s set put aside')
+  await rebuilt(armedRt)
+  await Promise.all([one, two])
+  assert.equal(refusals.length, 1, 'the first round refused')
+  assert.ok(holdsPrograms(rt.vis.rasters, [first, second]), 'the set put aside after swapped in')
+  assert.equal(rt.vis.rastersRefused, undefined, 'and the mark cleared')
+  endFirst()
+  endSecond()
+})
+
+// A join whose rebuild ended over a set that left its programs out — dropped for a set made after,
+// over the programs worn alone — follows its graphs again: it never enters over rasters lacking them.
+test('a join whose rebuild swapped in a set without its programs waits for the next one holding them', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: cutOut(19) }]),
+    visBindGroupLayout: {},
+  })
+  noteFirstImage(device)
+  const joining = { graph: cutOut(20) },
+    other = { graph: cutOut(21) }
+  const join = graphRastersJoined(rt, device, { surfaces: [joining] })
+  // Another graph's follow, over the programs worn alone: the joining one left out of its set.
+  followGraphRasters(rt, device, { surfaces: [other] })
+  await rebuilt(armedRt)
+  await join
+  assert.ok(holdsPrograms(rt.vis.rasters, [joining]), 'it entered over rasters holding its programs')
 })
