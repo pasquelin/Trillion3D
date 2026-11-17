@@ -69,7 +69,7 @@ function waitedOf(rt: WebgpuPagesRuntime) {
  * and the displaced pipelines of every class a resident displaced surface draws under — and, while
  * the session has shown no image, of every class a displaced surface of the scene draws under
  * (`ShadeCensus.displaced`), as the first image waits for every class of the census
- * (`layeredReady`): a row a move streams in later finds its own made. One set, one landing.
+ * (`classSetLanded`): a row a move streams in later finds its own made. One set, one landing.
  */
 function fillPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, held: Waited) {
   const kernels = tessellationPrograms(device, !!rt.setup.clipping, rt.vis.rasters),
