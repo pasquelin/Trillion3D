@@ -16,8 +16,8 @@ import {
   CAPSULE_BLENDS,
   beginCapsuleImage,
   createCapsuleState,
-  encodeCapsuleDirectShadows,
-  encodeCapsuleIndirectShadows,
+  encodeBodyDirectShadows,
+  encodeBodyIndirectShadows,
   encodeCapsuleSkyShadows,
   type CapsuleData,
   type CapsuleImage,
@@ -117,10 +117,10 @@ interface Held {
   /** The sources of the indirect factors: the frame's, with the meshes' fields where they cast. */
   readonly indirectSources: Written<CapsuleSources>
   /** The jobs the passes are handed and the lights the direct ones trace toward. */
-  readonly directJob: Written<Omit<Parameters<typeof encodeCapsuleDirectShadows>[3], 'data'>> & {
+  readonly directJob: Written<Omit<Parameters<typeof encodeBodyDirectShadows>[3], 'data'>> & {
     readonly data: Written<CapsuleData>
   }
-  readonly indirectJob: Written<Parameters<typeof encodeCapsuleIndirectShadows>[3]>
+  readonly indirectJob: Written<Parameters<typeof encodeBodyIndirectShadows>[3]>
   readonly skyJob: Written<Parameters<typeof encodeCapsuleSkyShadows>[3]>
   readonly local: HeldLight
   readonly sun: HeldLight
@@ -454,7 +454,7 @@ function encodeLocalShadow(
   h: Held,
   encoder: GPUCommandEncoder,
   light: Exclude<PagedShadowProjectionLight, { type: 'directional' }>,
-  output: Parameters<typeof encodeCapsuleDirectShadows>[3]['output'],
+  output: Parameters<typeof encodeBodyDirectShadows>[3]['output'],
   scissor: Rect,
 ) {
   const frame = h.direct
@@ -466,7 +466,7 @@ function encodeLocalShadow(
   if (!count) return
   const job = directJob(h, count, localLight(h.local, light), output)
   job.scissor = scissor
-  encodeCapsuleDirectShadows(h.state, frame.device, encoder, job)
+  encodeBodyDirectShadows(h.state, frame.device, encoder, job)
 }
 
 /** The direct job of the image's frame (`Held.direct`) over `count` shapes, toward `light`, into `output`. */
@@ -474,7 +474,7 @@ function directJob(
   h: Held,
   count: number,
   light: CapsuleLight,
-  output: Parameters<typeof encodeCapsuleDirectShadows>[3]['output'],
+  output: Parameters<typeof encodeBodyDirectShadows>[3]['output'],
 ) {
   const frame = h.direct
   const job = h.directJob
@@ -531,7 +531,7 @@ export function encodeCapsuleSunMasks(
     const output = h.sunOutput
     output.sunMask = sunMask
     output.layer = layer
-    encodeCapsuleDirectShadows(h.state, frame.device, encoder, directJob(h, count, light, output))
+    encodeBodyDirectShadows(h.state, frame.device, encoder, directJob(h, count, light, output))
   }
 }
 
@@ -765,7 +765,7 @@ export function encodeCapsuleIndirectFactors(
   job.settings = options
   job.sources = withFields
   job.data = data
-  if (!encodeCapsuleIndirectShadows(h.state, device, encoder, job)) return
+  if (!encodeBodyIndirectShadows(h.state, device, encoder, job)) return
   encoder.copyTextureToBuffer(made.from, made.to, made.size)
   made.drawn.frame = rt.run.frame
   drawn.set(rt, made.drawn)

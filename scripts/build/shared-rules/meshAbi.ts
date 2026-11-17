@@ -40,7 +40,7 @@ pub const VOXEL_BACK_UP_SETTING: &str = ${JSON.stringify(mesh.voxelBackUp.field)
 pub const VOXEL_SEPARABLE_SETTING: &str = ${JSON.stringify(mesh.voxelSeparable.field)};
 pub const VOXEL_NDF_SETTING: &str = ${JSON.stringify(mesh.voxelNdf.field)};
 pub const VOXEL_OPACITY_SETTING: &str = ${JSON.stringify(mesh.voxelOpacity.field)};
-pub const ALLOW_ASSEMBLIES_SETTING: &str = ${JSON.stringify(mesh.allowMeshAssemblies.field)};
+pub const ALLOW_MESH_ASSEMBLIES_SETTING: &str = ${JSON.stringify(mesh.allowMeshAssemblies.field)};
 pub const MAX_MESH_IMPRINTS_SETTING: &str = ${JSON.stringify(mesh.maxMeshImprints.field)};
 pub const MESH_IMPRINT_MIN_DENSITY_SETTING: &str = ${JSON.stringify(mesh.meshImprintMinDensity.field)};
 pub const MESH_IMPRINT_NORMAL_THRESHOLD_SETTING: &str = ${JSON.stringify(mesh.meshImprintNormalThreshold.field)};
@@ -70,7 +70,7 @@ pub const DEFAULT_VOXEL_BACK_UP: f64 = ${mesh.voxelBackUp.default.toFixed(1)};
 pub const DEFAULT_VOXEL_SEPARABLE: bool = ${mesh.voxelSeparable.default};
 pub const DEFAULT_VOXEL_NDF: bool = ${mesh.voxelNdf.default};
 pub const DEFAULT_VOXEL_OPACITY: bool = ${mesh.voxelOpacity.default};
-pub const DEFAULT_ALLOW_ASSEMBLIES: bool = ${mesh.allowMeshAssemblies.default};
+pub const DEFAULT_ALLOW_MESH_ASSEMBLIES: bool = ${mesh.allowMeshAssemblies.default};
 /// The imprints of a mesh: the defaults, and the most imprints a mesh may keep.
 pub const DEFAULT_MAX_MESH_IMPRINTS: u32 = ${mesh.maxMeshImprints.default};
 pub const DEFAULT_MESH_IMPRINT_MIN_DENSITY: f64 = ${mesh.meshImprintMinDensity.default};

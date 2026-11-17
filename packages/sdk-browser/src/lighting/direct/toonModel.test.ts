@@ -14,7 +14,7 @@ import {
   sampleToonRamps,
 } from '../../../../sdk-core/src/lighting/toonProfile/profile.ts'
 import {
-  TOON_PROFILE_RESOLUTION,
+  TOON_RAMP_SIZE,
   packToonRow,
   toonLayout,
 } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
@@ -22,7 +22,7 @@ import { ggxMaxSpecWords } from '../../../../sdk-core/src/lighting/ggxMaxSpec.ts
 import { ggxMaxEnergy } from '../../../../sdk-core/src/lighting/ggxMaxSpec.fixture.ts'
 import { TOON_APPLY_WGSL, TOON_INDIRECT_WGSL, TOON_LAMP_WGSL } from './toonModelWgsl.ts'
 
-const layout = toonLayout(TOON_PROFILE_RESOLUTION)
+const layout = toonLayout(TOON_RAMP_SIZE)
 const TOON_RAMP_TEXELS = layout.texels
 const TOON_PATTERN_WORDS = layout.patternWords
 const TOON_ROW_WORDS = layout.rowWords

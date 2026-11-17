@@ -102,12 +102,12 @@ import { VIEW_PROBE_MEANINGS } from './viewProbeMeanings.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { REFLECTION_MEANINGS } from './reflectionMeanings.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
+import { LIGHT_DATA_PACKING_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { CLOSURE_MEANINGS } from './closureMeanings.ts'
 import { RAY_TRACING_MEANINGS } from './rayTracingMeanings.ts'
-import { LIGHTING_DATA_FORMAT_MEANINGS } from './lightDataPackingMeanings.ts'
+import { LIGHT_DATA_PACKING_MEANINGS } from './lightDataPackingMeanings.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
 import { MESH_FIELD_TRACE_MEANINGS } from './meshFieldTraceMeanings.ts'
 import { SCREEN_SPACE_TRACING_MEANINGS } from './screenSpaceTracingMeanings.ts'
@@ -828,7 +828,7 @@ export const settingRuleProperties = () => ({
   ...ruleProperties(VIEW_PROBE_RULES, VIEW_PROBE_MEANINGS),
   ...ruleProperties(REFLECTION_RULES, REFLECTION_MEANINGS),
   ...ruleProperties(SCREEN_SPACE_TRACING_RULES, SCREEN_SPACE_TRACING_MEANINGS),
-  ...ruleProperties(LIGHTING_DATA_FORMAT_RULES, LIGHTING_DATA_FORMAT_MEANINGS),
+  ...ruleProperties(LIGHT_DATA_PACKING_RULES, LIGHT_DATA_PACKING_MEANINGS),
   ...ruleProperties(RAY_TRACING_RULES, RAY_TRACING_MEANINGS),
   ...ruleProperties(CLOSURE_RULES, CLOSURE_MEANINGS),
   ...ruleProperties(MESH_FIELD_TRACE_RULES, MESH_FIELD_TRACE_MEANINGS),

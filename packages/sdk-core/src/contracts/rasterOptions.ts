@@ -20,10 +20,10 @@ const DEFAULT_SOFTWARE_RASTER = true
 /** The hardware raster edge's default, 32 pixels. */
 export const DEFAULT_HARDWARE_RASTER_EDGE_PIXELS = 32
 /** The depth bucketing's default: on. */
-const DEFAULT_DEPTH_BUCKETING = true
+const DEFAULT_DEPTH_BINNING = true
 /** The depth the buckets start at and end at, in metres (10 and 1000). */
-const DEFAULT_DEPTH_BUCKETS_MIN_Z = 10
-const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
+const DEFAULT_DEPTH_BINS_MIN_Z = 10
+const DEFAULT_DEPTH_BINS_MAX_Z = 1000
 
 /** The raster's settings by field: `softwareRaster`, on, a cluster whose longest edge projects
  *  under `hardwareRasterEdgePixels` and whose box crosses neither clip plane is rastered in
@@ -55,19 +55,19 @@ export const RASTER_RULES = /* @__PURE__ */ (() =>
     /** Orders the software rasterizer's cutout clusters nearest first by the view depth of their
      *  box, so that a hidden cutout pixel leaves before its texture is read; true by default, on
      *  every scene. false keeps the clusters unordered. @defaultValue true */
-    depthBinning: flag('depthBinning', DEFAULT_DEPTH_BUCKETING),
+    depthBinning: flag('depthBinning', DEFAULT_DEPTH_BINNING),
     /** Depth in metres, a finite number above zero, at which the depth buckets start; 10 by
      *  default. Takes a finite number of metres above zero. @defaultValue 10 */
     depthBinsMinZ: positive(
       'depthBinsMinZ',
-      DEFAULT_DEPTH_BUCKETS_MIN_Z,
+      DEFAULT_DEPTH_BINS_MIN_Z,
       'a finite number of metres above zero',
     ),
     /** Depth in metres, a finite number above zero, at which the depth buckets end; 1000 by
      *  default. Takes a finite number of metres above zero. @defaultValue 1000 */
     depthBinsMaxZ: positive(
       'depthBinsMaxZ',
-      DEFAULT_DEPTH_BUCKETS_MAX_Z,
+      DEFAULT_DEPTH_BINS_MAX_Z,
       'a finite number of metres above zero',
     ),
   }))()

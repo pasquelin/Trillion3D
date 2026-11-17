@@ -27,7 +27,7 @@ pub const VOXEL_BACK_UP_SETTING: &str = "voxelBackUp";
 pub const VOXEL_SEPARABLE_SETTING: &str = "voxelSeparable";
 pub const VOXEL_NDF_SETTING: &str = "voxelNdf";
 pub const VOXEL_OPACITY_SETTING: &str = "voxelOpacity";
-pub const ALLOW_ASSEMBLIES_SETTING: &str = "allowMeshAssemblies";
+pub const ALLOW_MESH_ASSEMBLIES_SETTING: &str = "allowMeshAssemblies";
 pub const MAX_MESH_IMPRINTS_SETTING: &str = "maxMeshImprints";
 pub const MESH_IMPRINT_MIN_DENSITY_SETTING: &str = "meshImprintMinDensity";
 pub const MESH_IMPRINT_NORMAL_THRESHOLD_SETTING: &str = "meshImprintNormalThreshold";
@@ -91,7 +91,7 @@ pub const DEFAULT_VOXEL_BACK_UP: f64 = 0.0;
 pub const DEFAULT_VOXEL_SEPARABLE: bool = false;
 pub const DEFAULT_VOXEL_NDF: bool = true;
 pub const DEFAULT_VOXEL_OPACITY: bool = false;
-pub const DEFAULT_ALLOW_ASSEMBLIES: bool = false;
+pub const DEFAULT_ALLOW_MESH_ASSEMBLIES: bool = false;
 /// The imprints of a mesh: the defaults, and the most imprints a mesh may keep.
 pub const DEFAULT_MAX_MESH_IMPRINTS: u32 = 12;
 pub const DEFAULT_MESH_IMPRINT_MIN_DENSITY: f64 = 0.2;

@@ -27,7 +27,7 @@ import type { SkyQualityOptions } from '../../../../sdk-core/src/modules/sky/eng
 import type { TemporalOptions } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { TessellationOptions } from '../../../../sdk-core/src/contracts/tessellationOptions.ts'
 import type { TextureFilteringOptions } from '../../../../sdk-core/src/contracts/textureFilteringOptions.ts'
-import type { LightingDataFormatOptions } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import type { LightDataPackingOptions } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import type { RayTracingOptions } from '../../../../sdk-core/src/contracts/rayTracingOptions.ts'
 import type { ClosureOptions } from '../../../../sdk-core/src/contracts/closureOptions.ts'
 import type { MeshFieldTraceOptions } from '../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
@@ -315,7 +315,7 @@ export interface WorldImageSettings extends WorldPathTracingSettings {
   set screenSpaceTracing(options: ScreenSpaceTracingOptions)
   /** The lighting data format's setting (`lightDataPacking`, `r11g11b10` by default), resolved over the page: the format the light is kept at between the passes of the indirect light (`lightDataPackingOptions.ts`). */
   get lightDataPacking(): FamilyValues<'lightDataPacking'>
-  set lightDataPacking(options: LightingDataFormatOptions)
+  set lightDataPacking(options: LightDataPackingOptions)
   /** The project's ray tracing switch (`rayTracingAllowed`, on by default, as a new project has it), resolved over the page: off, every feature that traces the scene's triangles (the reflections, the view probes and their probe cache, the surface atlas's direct light and radiosity, the translucent light volume, the density volumes, the scene view) reads its own ray tracing setting off and marches the distance fields instead (`rayTracingOptions.ts`).
    *  `world.rayTracing = { rayTracingAllowed: false } // every feature traces the distance fields, as a project with ray tracing off` */
   get rayTracing(): FamilyValues<'rayTracing'>

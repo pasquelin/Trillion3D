@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   PATH_TRACING_RULES,
-  PATH_TRACING_VISUALIZE_MODES,
+  PATH_TRACING_DEBUG_VIEW_MODES,
 } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import {
   ATMOSPHERE_SLOT,
@@ -121,7 +121,7 @@ test('the view’s flags say what the trace keeps: the field of the views only i
 
 test('the words of a view hold its number in the list, its count and the length of its occlusion ray', () => {
   const words = new Uint32Array(visualizeWords('TriangleID', 5, 2))
-  assert.equal(words[0], PATH_TRACING_VISUALIZE_MODES.indexOf('TriangleID'))
+  assert.equal(words[0], PATH_TRACING_DEBUG_VIEW_MODES.indexOf('TriangleID'))
   assert.equal(words[1], 5)
   assert.equal(new Float32Array(words.buffer)[2], 2)
 })
@@ -133,17 +133,17 @@ test('the trace keeps the hash of the instance in the row flags of a hit it capt
   assert.match(trace, /select\(0u,ST_CULL_BACK,bounce==0u&&!ptKeepsBackFaces\(\)\)/)
   assert.match(trace, /select\(ST_MEET_TRANSLUCENT,0u,ptSkipsTranslucent\(\)\)/)
   const finish = ptFinishProgram()
-  for (const name of PATH_TRACING_VISUALIZE_MODES.filter(
+  for (const name of PATH_TRACING_DEBUG_VIEW_MODES.filter(
     (n) =>
       n !== 'none' && n !== 'PrimaryRays' && n !== 'VolumeLightCount' && n !== 'TransparencyCount',
   ))
     assert.match(
       finish,
-      new RegExp(`(case |,)${PATH_TRACING_VISUALIZE_MODES.indexOf(name)}u[,:]`),
+      new RegExp(`(case |,)${PATH_TRACING_DEBUG_VIEW_MODES.indexOf(name)}u[,:]`),
       name,
     )
   for (const name of ['VolumeLightCount', 'TransparencyCount'] as const)
-    assert.match(finish, new RegExp(`m==${PATH_TRACING_VISUALIZE_MODES.indexOf(name)}u`), name)
+    assert.match(finish, new RegExp(`m==${PATH_TRACING_DEBUG_VIEW_MODES.indexOf(name)}u`), name)
   assert.match(finish, /ptShowing=true;/)
 })
 

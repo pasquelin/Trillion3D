@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   TOON_PARAM,
-  TOON_PROFILE_RESOLUTION,
+  TOON_RAMP_SIZE,
   toonLayout,
 } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { followToonProfiles } from './follow.ts'
@@ -25,14 +25,14 @@ test('a profile whose image failed to load is lit plainly and reported once, wit
   console.warn = (...args: unknown[]) => warnings.push(args)
   try {
     const { device, rows, made } = recorder()
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     assert.equal(rows().length, 1, 'rows written once, and not rebuilt each frame')
     assert.equal(made.length, 1)
     assert.equal(warnings.length, 1, 'reported once')
     const slot = new Uint32Array(rows()[0].words.buffer)[
-      row * toonLayout(TOON_PROFILE_RESOLUTION).rowWords +
-        toonLayout(TOON_PROFILE_RESOLUTION).row.params +
+      row * toonLayout(TOON_RAMP_SIZE).rowWords +
+        toonLayout(TOON_RAMP_SIZE).row.params +
         TOON_PARAM.patternSlot
     ]
     assert.equal(slot, 0, 'no pattern slot: plain')
@@ -42,7 +42,7 @@ test('a profile whose image failed to load is lit plainly and reported once, wit
     // The next frame sees the new picture. The recorder has no encoder: the bake being reached is the throw.
     run.frame++
     assert.throws(
-      () => followToonProfiles(device, TOON_PROFILE_RESOLUTION, run),
+      () => followToonProfiles(device, TOON_RAMP_SIZE, run),
       /createCommandEncoder/,
       'the bake is tried at the new picture',
     )
@@ -58,8 +58,8 @@ test('a profile whose image is absent is lit plainly with no per-frame work', ()
   holdToonProfile(owner, { shadowHatchingPatternTexture: absent as never }, true)
   try {
     const { device, rows } = recorder()
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     assert.equal(rows().length, 1, 'rows written once')
   } finally {
     holdToonProfile(owner, null, false)
@@ -73,16 +73,13 @@ test('a picture element given its source later is seen without a new version of 
   holdToonProfile(owner, { shadowHatchingPatternTexture: waiting as never }, true)
   try {
     const { device, rows } = recorder()
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     assert.equal(rows().length, 1, 'no source yet: nothing to wait for, no per-frame work')
     Object.assign(element, { src: 'later.png', naturalWidth: 8 })
     // The next frame sees the new source. The recorder has no encoder: the bake being reached is the throw.
     run.frame++
-    assert.throws(
-      () => followToonProfiles(device, TOON_PROFILE_RESOLUTION, run),
-      /createCommandEncoder/,
-    )
+    assert.throws(() => followToonProfiles(device, TOON_RAMP_SIZE, run), /createCommandEncoder/)
   } finally {
     holdToonProfile(owner, null, false)
   }
@@ -135,7 +132,7 @@ test('a profile whose image loads hears it once: its landing writes it, with no 
     const { device, rows } = recorder()
     for (let frame = 0; frame < 3; frame++) {
       run.frame++
-      followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+      followToonProfiles(device, TOON_RAMP_SIZE, run)
     }
     assert.deepEqual(heard, ['load', 'loadeddata', 'error'], 'heard once, however often it is seen')
     assert.equal(rows().length, 1, 'rows written once while it loads')

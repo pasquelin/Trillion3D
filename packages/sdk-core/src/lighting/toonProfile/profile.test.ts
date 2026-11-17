@@ -5,14 +5,14 @@ import { fromHalf } from '../../../../math/src/float/half.ts'
 import { resolveToonProfile, sampleToonRamps } from './profile.ts'
 import {
   TOON_PARAM,
-  TOON_PROFILE_RESOLUTION,
+  TOON_RAMP_SIZE,
   packToonRow,
   toonLayout,
   toonShadowExtinction,
   toonResolutionOf,
 } from './rows.ts'
 
-const layout = toonLayout(TOON_PROFILE_RESOLUTION)
+const layout = toonLayout(TOON_RAMP_SIZE)
 const TOON_RAMP_TEXELS = layout.texels
 const TOON_ROW = layout.row
 

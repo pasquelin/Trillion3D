@@ -48,7 +48,7 @@ import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVol
 import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
 import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
+import { LIGHT_DATA_PACKING_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
@@ -597,9 +597,9 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
     SCREEN_SPACE_TRACING_RULES,
   ),
   /* @__PURE__ */ settingTool(
-    'trillion3d_set_lighting_data_format',
+    'trillion3d_set_light_data_packing',
     'Changes from the next frame the format the light is kept at between the passes of the indirect light (the view probes, the probe cache, the translucent light volume): 11-11-10 floats (the default), half floats or single floats.',
-    LIGHTING_DATA_FORMAT_RULES,
+    LIGHT_DATA_PACKING_RULES,
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_ray_tracing',

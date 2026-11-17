@@ -10,7 +10,7 @@ import { destroyAllRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { hairStrandsFixture, parseHairStrands } from '../../../../sdk-core/src/hair/kit.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { createRenderCurve, type RenderCurve } from './curveDrawing/curveDrawingPass.ts'
+import { createCurveDrawing, type CurveDrawing } from './curveDrawing/curveDrawingPass.ts'
 import { curveDrawingCommon } from './curveDrawing/curveDrawingMath.ts'
 import { createHairScene } from './scene.ts'
 import { createDebugLinesGpu } from './debugLinesPass.ts'
@@ -59,7 +59,7 @@ test("the debug views' panels and the marked depth's rule are retired with the i
 /** One image `curves` draws: one strand of three points along y, an instance of its groom, into an
  *  image of 8 × 8. The first image asks the stages' pipelines; the one after they landed makes the
  *  parameters, the targets and the groups. The strands' scene, weakly: nothing else holds it. */
-async function drawnImage(device: GPUDevice, curves: RenderCurve) {
+async function drawnImage(device: GPUDevice, curves: CurveDrawing) {
   const strands = parseHairStrands(
     hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
   )
@@ -84,7 +84,7 @@ test("the curve raster's parameters are retired with the image that may name the
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const curves = createRenderCurve(device)
+  const curves = createCurveDrawing(device)
   await drawnImage(device, curves)
   const parameters = () =>
     gpu.destroyed.filter(({ label }) => (label ?? '').endsWith('curve raster parameters')).length
@@ -102,7 +102,7 @@ test('the curve raster given back holds none of what its groups named', async ()
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const curves = createRenderCurve(device)
+  const curves = createCurveDrawing(device)
   const scene = await drawnImage(device, curves)
   assert.ok(curves.output, 'drawn, its groups made')
   curves.release()

@@ -1,5 +1,5 @@
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
+import { LIGHT_DATA_PACKING_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -14,7 +14,7 @@ export const surfaceAtlasLightWanted = (
   device: GPUDevice,
 ) =>
   lightAtlasFormat(
-    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightDataPacking'),
+    readSetting(LIGHT_DATA_PACKING_RULES, rt.context, 'lightDataPacking'),
     device.features,
   )
 

@@ -1,22 +1,22 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { RENDER_CURVE_ENTRY } from './binningWgsl.ts'
+import { CURVE_DRAWING_ENTRY } from './binningWgsl.ts'
 import {
-  RENDER_CURVE_COUNTER,
-  RENDER_CURVE_PARAMS_WGSL,
-  RENDER_CURVE_SEGMENT_WGSL,
-  RENDER_CURVE_TILE_PACK_WGSL,
+  CURVE_DRAWING_COUNTER,
+  CURVE_DRAWING_PARAMS_WGSL,
+  CURVE_DRAWING_SEGMENT_WGSL,
+  CURVE_DRAWING_TILE_PACK_WGSL,
 } from './paramsWgsl.ts'
-import { RENDER_CURVE_ENTRY_WORDS, RENDER_CURVE_SEGMENTS_PER_ENTRY } from './curveDrawingMath.ts'
+import { CURVE_DRAWING_ENTRY_WORDS, CURVE_DRAWING_SEGMENTS_PER_ENTRY } from './curveDrawingMath.ts'
 
 /** The invocations of a compaction group: also the depth slices a tile's segments are sorted into. */
-const RENDER_CURVE_COMPACT_LANES = 256
+const CURVE_DRAWING_COMPACT_LANES = 256
 /** The entries of one tile a group takes at most, the depth slices of a tile, the z bins a tile's slices are gathered into at most, and the segments a z bin holds at most. */
 const MAX_TILE_ENTRIES = 1024
-const DEPTH_SLICES = RENDER_CURVE_COMPACT_LANES
+const DEPTH_SLICES = CURVE_DRAWING_COMPACT_LANES
 const MAX_Z_BINS = 16
 const MAX_SEGMENTS_PER_Z_BIN = 1024
-const COUNTER = RENDER_CURVE_COUNTER
-const ENTRY = RENDER_CURVE_ENTRY
+const COUNTER = CURVE_DRAWING_COUNTER
+const ENTRY = CURVE_DRAWING_ENTRY
 
 /**
  * THE COMPACTION OF THE BINNED SEGMENTS: a group a bin tile. It gathers the entries of the tile data that name its tile (all binners'),
@@ -27,8 +27,8 @@ const ENTRY = RENDER_CURVE_ENTRY
  * left out whole. Group 0: the shared block (0), the counters (1), the tile data (2), the segments (3), the z bins (4), the compacted
  * segments (5), the raster work (6), the scene's depth per tile (7).
  */
-export const RENDER_CURVE_COMPACTION_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_COMPACTION_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<storage,read_write> counters:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read> tileData:array<u32>;
 @group(0) @binding(3) var<storage,read> segmentData:array<vec4u>;
@@ -54,7 +54,7 @@ fn sliceOf(depth:f32,range:DepthRange,sceneMinZ:f32)->u32{
  let at=u32(clamp(saturate((depth-low)*inv)*${DEPTH_SLICES}.0,0.0,${DEPTH_SLICES - 1}.0));
  return ${DEPTH_SLICES - 1}u-at;
 }
-@compute @workgroup_size(${RENDER_CURVE_COMPACT_LANES})
+@compute @workgroup_size(${CURVE_DRAWING_COMPACT_LANES})
 fn compaction(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
  if(lane==0u){
   atomicStore(&primCount,0u);
@@ -72,9 +72,9 @@ fn compaction(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  let packed=packTile(tile);
  let entries=min(atomicLoad(&counters[${COUNTER.tileData}]),curve.maxTileAllocCount);
  var local=0u;
- for(var e=lane;e<entries;e+=${RENDER_CURVE_COMPACT_LANES}u){
-  if(tileData[e*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.coord}u]==packed){
-   local+=tileData[e*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.primCount}u];
+ for(var e=lane;e<entries;e+=${CURVE_DRAWING_COMPACT_LANES}u){
+  if(tileData[e*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.coord}u]==packed){
+   local+=tileData[e*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.primCount}u];
    let slot=atomicAdd(&toCompactCount,1u);
    if(slot<${MAX_TILE_ENTRIES}u){toCompact[slot]=e;}
   }
@@ -97,9 +97,9 @@ fn compaction(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  let sceneMinZ=bitcast<f32>(textureLoad(sceneTileDepth,vec2i(tile),0).x);
  for(var i=0u;i<inputs;i++){
   let entry=toCompact[i];
-  let count=tileData[entry*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.primCount}u];
-  for(var s=lane;s<count;s+=${RENDER_CURVE_COMPACT_LANES}u){
-   let z=unpackSegmentZ(packRange,segmentData[entry*${RENDER_CURVE_SEGMENTS_PER_ENTRY}u+s]);
+  let count=tileData[entry*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.primCount}u];
+  for(var s=lane;s<count;s+=${CURVE_DRAWING_COMPACT_LANES}u){
+   let z=unpackSegmentZ(packRange,segmentData[entry*${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u+s]);
    atomicAdd(&sliceCount[sliceOf(max(z.x,z.y),packRange,sceneMinZ)],1u);
   }
  }
@@ -145,9 +145,9 @@ fn compaction(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
  let lastSlice=workgroupUniformLoad(&maxZBin);
  for(var i=0u;i<inputs;i++){
   let entry=toCompact[i];
-  let count=tileData[entry*${RENDER_CURVE_ENTRY_WORDS}u+${ENTRY.primCount}u];
-  for(var s=lane;s<count;s+=${RENDER_CURVE_COMPACT_LANES}u){
-   let segment=segmentData[entry*${RENDER_CURVE_SEGMENTS_PER_ENTRY}u+s];
+  let count=tileData[entry*${CURVE_DRAWING_ENTRY_WORDS}u+${ENTRY.primCount}u];
+  for(var s=lane;s<count;s+=${CURVE_DRAWING_COMPACT_LANES}u){
+   let segment=segmentData[entry*${CURVE_DRAWING_SEGMENTS_PER_ENTRY}u+s];
    let z=unpackSegmentZ(packRange,segment);
    let slice=sliceOf(max(z.x,z.y),packRange,sceneMinZ);
    if(slice<=lastSlice){
@@ -157,5 +157,5 @@ fn compaction(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index
   }
  }
 }`,
-  [RENDER_CURVE_PARAMS_WGSL, RENDER_CURVE_SEGMENT_WGSL, RENDER_CURVE_TILE_PACK_WGSL],
+  [CURVE_DRAWING_PARAMS_WGSL, CURVE_DRAWING_SEGMENT_WGSL, CURVE_DRAWING_TILE_PACK_WGSL],
 )

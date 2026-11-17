@@ -266,7 +266,7 @@ fn a_mesh_builds_its_assembly_only_where_its_build_allows_it() {
         built
             .expect("meshes")
             .iter()
-            .map(|m| m.allow_assemblies)
+            .map(|m| m.allow_mesh_assemblies)
             .collect()
     };
     assert_eq!(allowed(None), [false, false, true]);

@@ -3,7 +3,7 @@
  * line of the entry carries: published so a caller can name what it passes and receives
  * (`tests/integration/public-types-audit.test.ts`). Types alone: nothing reaches the bundle.
  */
-export type { AmbientOcclusionMethod } from './contracts/ambientOcclusionHorizon.ts'
+export type { AmbientOcclusionAlgorithm } from './contracts/ambientOcclusionHorizon.ts'
 export type { CastRayTracedShadow } from './contracts/rayTracedShadowOptions.ts'
 export type { ClipPlaneVector } from './contracts/viewOptions.ts'
 export type { MarkedDepthStencilWriteMask } from './contracts/markedDepthAbi.ts'

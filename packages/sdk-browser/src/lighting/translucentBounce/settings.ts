@@ -10,7 +10,7 @@ import {
   type TranslucentBounceValues,
 } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import {
-  LIGHTING_DATA_FORMAT_RULES,
+  LIGHT_DATA_PACKING_RULES,
   lightDataPackingOf,
 } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
@@ -69,7 +69,7 @@ export const translucentBounceFormatSetting = (
 ) =>
   lightDataPackingOf(
     v.translucentBounceLightingDataFormat,
-    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightDataPacking'),
+    readSetting(LIGHT_DATA_PACKING_RULES, rt.context, 'lightDataPacking'),
   )
 
 /** The probes the volume's cells read this image: its own cache's where it has one, the world's where shared, none where it reads no cache. */

@@ -1,16 +1,16 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { RENDER_CURVE_PARAMS_WGSL } from './paramsWgsl.ts'
+import { CURVE_DRAWING_PARAMS_WGSL } from './paramsWgsl.ts'
 
 /** The levels of the furthest-depth pyramid of an image `width` by `height`: the first holds half the pixels a side, the last one texel. */
 export const curveDrawingHzbLevels = (width: number, height: number) =>
   Math.max(1, Math.ceil(Math.log2(Math.max(width, height, 2))))
 
 /** The size of a level of the pyramid, its offset in the buffer `hzb` (the levels one after another, row after row): read by the build and by the culls. */
-export const RENDER_CURVE_HZB_LEVEL_WGSL = wgslBlock(
-  'RENDER_CURVE_HZB_LEVEL_WGSL',
-  [RENDER_CURVE_PARAMS_WGSL],
+export const CURVE_DRAWING_HZB_LEVEL_WGSL = wgslBlock(
+  'CURVE_DRAWING_HZB_LEVEL_WGSL',
+  [CURVE_DRAWING_PARAMS_WGSL],
   `fn hzbSize(level:u32)->vec2u{
  let s=1u<<(level+1u);
  return max((curve.resolution+vec2u(s-1u))/vec2u(s),vec2u(1u));
@@ -41,8 +41,8 @@ export function curveDrawingHzbWords(width: number, height: number) {
  * furthest) depth of the four texels below it (level 0: of the scene's depth `sceneDepth`, the pixels past the image's edge left out).
  * Group 0: the shared block (binding 0), the level (1), the scene's depth (2), the pyramid (3).
  */
-export const RENDER_CURVE_HZB_WGSL = wgslProgram(
-  `@group(0) @binding(0) var<uniform> curve:RenderCurveParams;
+export const CURVE_DRAWING_HZB_WGSL = wgslProgram(
+  `@group(0) @binding(0) var<uniform> curve:CurveDrawingParams;
 @group(0) @binding(1) var<uniform> buildLevel:vec4u;
 @group(0) @binding(2) var sceneDepth:texture_depth_2d;
 @group(0) @binding(3) var<storage,read_write> hzb:array<f32>;
@@ -62,5 +62,5 @@ fn hzbBuild(@builtin(global_invocation_id) id:vec3u){
  }
  hzb[hzbOffset(buildLevel.x)+id.y*size.x+id.x]=furthest;
 }`,
-  [RENDER_CURVE_PARAMS_WGSL, RENDER_CURVE_HZB_LEVEL_WGSL],
+  [CURVE_DRAWING_PARAMS_WGSL, CURVE_DRAWING_HZB_LEVEL_WGSL],
 )

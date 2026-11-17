@@ -1,11 +1,11 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import type { HairScene, HairInstance } from '../scene.ts'
-import { buildRenderCurveClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
-import { RENDER_CURVE_INSTANCE_WORDS, curveDrawingClusterStride } from './curveDrawingMath.ts'
+import { buildCurveDrawingClusters, curveDrawingPointsPerCurve } from './clusterBuild.ts'
+import { CURVE_DRAWING_INSTANCE_WORDS, curveDrawingClusterStride } from './curveDrawingMath.ts'
 
 /** The clusters of every group of a scene on the GPU, the record of each instance, and where each group's clusters begin. */
-export interface RenderCurveSceneGpu {
+export interface CurveDrawingSceneGpu {
   readonly scene: HairScene
   readonly clusters: GPUBuffer
   readonly instances: GPUBuffer
@@ -19,15 +19,15 @@ export interface RenderCurveSceneGpu {
 }
 
 /**
- * The clusters of the groups of `scene` (`buildRenderCurveClusters`) in one buffer, one group after the other, and the buffer of the
+ * The clusters of the groups of `scene` (`buildCurveDrawingClusters`) in one buffer, one group after the other, and the buffer of the
  * instances' records, whose boxes and cluster ranges are written here and whose transforms are written each image
- * (`writeRenderCurveInstances`). The clusters past what one storage binding of `capBytes` holds are left out.
+ * (`writeCurveDrawingInstances`). The clusters past what one storage binding of `capBytes` holds are left out.
  */
-export function createRenderCurveScene(
+export function createCurveDrawingScene(
   device: GPUDevice,
   scene: HairScene,
   capBytes: number,
-): RenderCurveSceneGpu {
+): CurveDrawingSceneGpu {
   const { groups } = scene.strands
   const pointsPerCurve = curveDrawingPointsPerCurve(groups)
   const stride = curveDrawingClusterStride(pointsPerCurve)
@@ -37,7 +37,7 @@ export function createRenderCurveScene(
   const chunks: Uint8Array<ArrayBuffer>[] = []
   let clusterCount = 0
   for (const group of groups) {
-    const built = buildRenderCurveClusters(group, pointsPerCurve)
+    const built = buildCurveDrawingClusters(group, pointsPerCurve)
     const kept = clamp(fits - clusterCount, 0, built.clusterCount)
     offsets.push(clusterCount)
     counts.push(kept)
@@ -57,14 +57,14 @@ export function createRenderCurveScene(
   const count = scene.instances.length
   const instances = device.createBuffer({
     label: 'hair curve raster instances',
-    size: Math.max(4, count * RENDER_CURVE_INSTANCE_WORDS * 4),
+    size: Math.max(4, count * CURVE_DRAWING_INSTANCE_WORDS * 4),
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
-  const buffer = new ArrayBuffer(count * RENDER_CURVE_INSTANCE_WORDS * 4)
+  const buffer = new ArrayBuffer(count * CURVE_DRAWING_INSTANCE_WORDS * 4)
   const words = { u: new Uint32Array(buffer), f: new Float32Array(buffer) }
   for (const instance of scene.instances) {
     const { group, registeredIndex } = instance
-    const first = registeredIndex * RENDER_CURVE_INSTANCE_WORDS
+    const first = registeredIndex * CURVE_DRAWING_INSTANCE_WORDS
     words.u[first] = offsets[registeredIndex]!
     words.u[first + 1] = counts[registeredIndex]!
     for (let axis = 0; axis < 3; axis++) {
@@ -95,15 +95,15 @@ export function createRenderCurveScene(
  * Writes the transform of every instance to the translated world seen from `eye` (the group's space, whose origin is the centre of its
  * box, taken to the world, column-major, then the eye taken away) into the instances' buffer.
  */
-export function writeRenderCurveInstances(
+export function writeCurveDrawingInstances(
   device: GPUDevice,
-  held: RenderCurveSceneGpu,
+  held: CurveDrawingSceneGpu,
   instances: readonly HairInstance[],
   eye: ArrayLike<number>,
 ) {
   const { f } = held.words
   for (const instance of instances) {
-    const at = instance.registeredIndex * RENDER_CURVE_INSTANCE_WORDS + 12
+    const at = instance.registeredIndex * CURVE_DRAWING_INSTANCE_WORDS + 12
     const m = instance.localToWorld
     const offset = instance.group.positionOffset
     for (let i = 0; i < 12; i++) f[at + i] = m[i]!

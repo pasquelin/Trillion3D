@@ -58,10 +58,11 @@ for the site and the editor to follow in the same merge.
 | `translucencyVolume` | `translucentLightVolume` |
 | `worldPartition` | `worldGrid` |
 
-## SDK export (35)
+## SDK export (36)
 
 | Old | New |
 | --- | --- |
+| `AmbientOcclusionMethod` | `AmbientOcclusionAlgorithm` |
 | `BlendSpace` | `BlendGrid` |
 | `CINE_CAMERA_SCHEMA` | `FILM_CAMERA_SCHEMA` |
 | `CineCamera` | `FilmCamera` |
@@ -98,7 +99,7 @@ for the site and the editor to follow in the same merge.
 | `VirtualShadowMapView` | `PagedShadowMapView` |
 | `WorldPartition` | `WorldGrid` |
 
-## setting family (13)
+## setting family (12)
 
 | Old | New |
 | --- | --- |
@@ -107,7 +108,6 @@ for the site and the editor to follow in the same merge.
 | `globalDistanceField` | `worldField` |
 | `heterogeneousVolumeRendering` | `densityVolumeRendering` |
 | `lightFunction` | `lightPattern` |
-| `lightingDataFormat` | `lightDataPacking` |
 | `meshDistanceFieldTrace` | `meshFieldTrace` |
 | `reflectionCapture` | `cubeCapture` |
 | `singleLayerWater` | `thinWater` |
@@ -116,7 +116,7 @@ for the site and the editor to follow in the same merge.
 | `translucencyVolume` | `translucentLightVolume` |
 | `volumetricLightmap` | `bakedLightVolume` |
 
-## setting key (813)
+## setting key (803)
 
 | Old | New |
 | --- | --- |
@@ -186,9 +186,6 @@ for the site and the editor to follow in the same merge.
 | `filmGrainSequenceLength` | `filmGrainLoopLength` |
 | `finalGatherMethod` | `finalGatherAlgorithm` |
 | `fogScreenSpaceScattering` | `fogScatterInScreenSpace` |
-| `fogScreenSpaceScatteringMaxLuminance` | `fogScatterInScreenSpaceMaxLuminance` |
-| `fogScreenSpaceScatteringTemporal` | `fogScatterInScreenSpaceTemporal` |
-| `fogScreenSpaceScatteringTemporalWeight` | `fogScatterInScreenSpaceTemporalWeight` |
 | `fogSeparateComposition` | `fogOwnComposite` |
 | `globalDistanceField` | `worldField` |
 | `globalDistanceFieldAverageCulledObjectsPerCell` | `worldFieldAverageCulledObjectsPerCell` |
@@ -357,7 +354,6 @@ for the site and the editor to follow in the same merge.
 | `lightFunctionTranslucent` | `lightPatternTranslucent` |
 | `lightGridDebug` | `lightGridHeatmap` |
 | `lightGridDebugMaxThreshold` | `lightGridHeatmapMax` |
-| `lightGridDebugSlice` | `lightGridHeatmapSlice` |
 | `lightingDataFormat` | `lightDataPacking` |
 | `lightMaxDrawDistanceScale` | `lightCutoffDistanceScale` |
 | `lightShaftBlurPasses` | `lightShaftSmoothPasses` |
@@ -417,9 +413,6 @@ for the site and the editor to follow in the same merge.
 | `pathTracingCompactionDepth` | `pathTracingPackDepth` |
 | `pathTracingDenoiser` | `pathTracingDenoiseKind` |
 | `pathTracingDenoiserNormalSpace` | `pathTracingDenoiseNormalFrame` |
-| `pathTracingDenoiserOutputVarianceTexture` | `pathTracingDenoiseKindOutputVarianceTexture` |
-| `pathTracingDenoiserRankedLuminanceVariance` | `pathTracingDenoiseKindRankedLuminanceVariance` |
-| `pathTracingDenoiserVarianceType` | `pathTracingDenoiseKindVarianceType` |
 | `pathTracingDispatchSize` | `pathTracingTileSize` |
 | `pathTracingEnableAtmosphereGround` | `pathTracingSkyGround` |
 | `pathTracingEnableEmissive` | `pathTracingEmissiveLight` |
@@ -453,11 +446,9 @@ for the site and the editor to follow in the same merge.
 | `pathTracingTemporalDenoiserMotionOperation` | `pathTracingHistoryDenoiseMotionStep` |
 | `pathTracingTemporalDenoiserPatchCount` | `pathTracingHistoryDenoiseWindowCount` |
 | `pathTracingTemporalDenoiserSource` | `pathTracingHistoryDenoiseInput` |
-| `pathTracingTemporalDenoiserSubPixelOffset` | `pathTracingHistoryDenoiseSubPixelOffset` |
 | `pathTracingTemporalDenoiserSubPixelOffsetStartMip` | `pathTracingHistoryDenoiseSubPixelFirstLevel` |
 | `pathTracingTemporalDenoiserTotalVariation` | `pathTracingHistoryDenoiseVariationWeight` |
 | `pathTracingTemporalDenoiserVisualizeMotionVector` | `pathTracingHistoryDenoiseMotionView` |
-| `pathTracingTemporalDenoiserVisualizeWarp` | `pathTracingHistoryDenoiseVisualizeWarp` |
 | `pathTracingUseAnalyticTransmittance` | `pathTracingClosedFormTransmittance` |
 | `pathTracingVisibleLights` | `pathTracingShownLights` |
 | `pathTracingVisualize` | `pathTracingDebugView` |
@@ -492,7 +483,6 @@ for the site and the editor to follow in the same merge.
 | `rayTracingLightGridMaxCount` | `hitLightCellMaxLights` |
 | `rayTracingLightGridResolution` | `hitLightCellCount` |
 | `rectLightAtlasDebug` | `rectLightAtlasView` |
-| `rectLightAtlasDebugClear` | `rectLightAtlasViewClear` |
 | `rectLightAtlasDebugMipLevel` | `rectLightAtlasViewLevel` |
 | `rectLightAtlasFilterQuality` | `rectLightAtlasSmoothing` |
 | `rectLightAtlasForceUpdate` | `rectLightAtlasRebuildNow` |
@@ -966,16 +956,16 @@ A value is read under its field's new name: `field: old value` becomes `field: n
 
 | Old | New |
 | --- | --- |
-| `finalGatherMethod: irradianceField` | `finalGatherMethod: diffuseGrid` |
-| `finalGatherMethod: screenProbes` | `finalGatherMethod: viewProbes` |
-| `hardwareRayTracingLightingMode: hitLighting` | `hardwareRayTracingLightingMode: hitShading` |
-| `hardwareRayTracingLightingMode: hitLightingForReflections` | `hardwareRayTracingLightingMode: hitShadingForReflections` |
-| `hardwareRayTracingLightingMode: surfaceCache` | `hardwareRayTracingLightingMode: surfaceAtlas` |
+| `finalGatherAlgorithm: irradianceField` | `finalGatherAlgorithm: diffuseGrid` |
+| `finalGatherAlgorithm: screenProbes` | `finalGatherAlgorithm: viewProbes` |
+| `hardwareTraceShadingMode: hitLighting` | `hardwareTraceShadingMode: hitShading` |
+| `hardwareTraceShadingMode: hitLightingForReflections` | `hardwareTraceShadingMode: hitShadingForReflections` |
+| `hardwareTraceShadingMode: surfaceCache` | `hardwareTraceShadingMode: surfaceAtlas` |
 | `litFrom: forward` | `litFrom: lights` |
 | `litFrom: volume` | `litFrom: volumeSurface` |
 | `litFrom: volumetric` | `litFrom: volumeMedium` |
 | `litFrom: volumetricNonDirectional` | `litFrom: volumeAmbient` |
-| `pathTracingVisualize: LightingChannelMask` | `pathTracingVisualize: LightGroupMask` |
+| `pathTracingDebugView: LightingChannelMask` | `pathTracingDebugView: LightGroupMask` |
 | `probeCacheIrradianceProbeOffsetMode: globalDistanceField` | `probeCacheIrradianceProbeOffsetMode: worldField` |
 | `sampledLightsShadowMethod: virtualShadowMap` | `sampledLightsShadowMethod: pagedShadowMap` |
 | `shadingModel: singleLayerWater` | `shadingModel: thinWater` |

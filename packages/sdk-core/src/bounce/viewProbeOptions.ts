@@ -1,7 +1,7 @@
 import { BOUNCE_MAX_LEVELS } from './contracts.ts'
 import { nextPow2 } from '../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
-import type { LightingDataFormat } from '../contracts/lightDataPackingOptions.ts'
+import type { LightDataPacking } from '../contracts/lightDataPackingOptions.ts'
 import {
   ANY_NUMBER,
   INT32_RANGE,
@@ -73,13 +73,13 @@ const FOREGROUND_POWER_RANGE = [0.1, 10] as const
 
 /** The ways the indirect light of the opaque surfaces is gathered (`finalGatherAlgorithm`): by view probes, the default, by a diffuse grid — the world's probes placed round the pixels, their irradiance
  *  and occlusion precomputed, interpolated to the pixels —, or by reservoirs: one ray a tile of pixels, its hit kept in a reservoir that is resampled in time and in space, then upsampled to the pixels. */
-const FINAL_GATHER_METHODS = ['viewProbes', 'diffuseGrid', 'reservoirs'] as const
+const FINAL_GATHER_ALGORITHMS = ['viewProbes', 'diffuseGrid', 'reservoirs'] as const
 
 /** The ways the pixels read the downsampled reservoirs (`resampledGatherUpsampleMethod`): a jittered bilinear read that falls back to the unjittered one, a spiral of reservoirs, or the nearest reservoir alone. */
 const RESERVOIR_UPSAMPLE_METHODS = ['jitteredBilinear', 'spiral', 'passthrough'] as const
 
-/** A way of gathering the indirect light (`FINAL_GATHER_METHODS`). */
-type FinalGatherMethod = (typeof FINAL_GATHER_METHODS)[number]
+/** A way of gathering the indirect light (`FINAL_GATHER_ALGORITHMS`). */
+type FinalGatherAlgorithm = (typeof FINAL_GATHER_ALGORITHMS)[number]
 
 /** The diffuse grid gather, resolved (`diffuseGrid*`; the world's probes are its cache, shaped by these, not by the level's row). */
 export interface DiffuseGridSettings {
@@ -998,7 +998,7 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
      *  resampled in time and space and upsampled to the pixels: needs the scene traces and their
      *  hardware ray tracing. Takes one of 'viewProbes', 'diffuseGrid', 'reservoirs'.
      *  @defaultValue "viewProbes" */
-    finalGatherAlgorithm: choice('finalGatherAlgorithm', 'viewProbes', FINAL_GATHER_METHODS),
+    finalGatherAlgorithm: choice('finalGatherAlgorithm', 'viewProbes', FINAL_GATHER_ALGORITHMS),
     /** The levels of probes of the diffuse grid, from 1 (4 by default); each is wider than the
      *  one before by diffuseGridClipmapDistributionBase. Takes a whole number from 1 to 6.
      *  @defaultValue 4 */
@@ -1319,7 +1319,7 @@ export type ViewProbeSettings = LevelKnobs & {
   occlusionTriangleRays: number
   occlusionTriangleBias: number
   /** The way the indirect light is gathered, and, for the diffuse grid, its shape (`diffuseGrid*`): the cache of probes round the pixels, the maps of each probe, and how the pixels read them. */
-  finalGather: FinalGatherMethod
+  finalGather: FinalGatherAlgorithm
   diffuseGrid: DiffuseGridSettings
   /** Whether the near occlusion also gathers the light the near surfaces of the last image give a pixel (`viewProbeNearBounce`), which only the horizon search finds. */
   nearBounce: boolean
@@ -1394,7 +1394,7 @@ interface ProbeCacheSettings {
   mipmaps: number
   skyVisibility: boolean
   /** The format the maps' light is stored at (`lightDataPacking`, the one setting every family that keeps light shares). */
-  light: LightingDataFormat
+  light: LightDataPacking
   /** The scale of the nearest a probe's ray starts at, over its cell's diagonal. */
   minTraceScale: number
   /** Whether the cache makes irradiance maps beside its radiance (the diffuse grid's), which adds the sky light's leaking to the rays cast through the scene's triangles. */
@@ -1435,7 +1435,7 @@ const translucentMarkOf = (values: ViewProbeValues) =>
 function resolveProbeCache(
   values: ViewProbeValues,
   rows: LevelKnobs,
-  light: LightingDataFormat,
+  light: LightDataPacking,
 ): ProbeCacheSettings {
   return {
     resolution: rows.radianceProbeResolution,
@@ -1616,7 +1616,7 @@ function switchesOf(
  */
 export function resolveViewProbes(
   asked: ViewProbeValues,
-  light: LightingDataFormat = 'r11g11b10',
+  light: LightDataPacking = 'r11g11b10',
 ): ViewProbeSettings {
   const reference = asked.viewProbeExactMode
   const values = reference ? { ...asked, ...REFERENCE_MODE_VALUES } : asked

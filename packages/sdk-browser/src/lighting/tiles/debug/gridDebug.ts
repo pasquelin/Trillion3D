@@ -8,7 +8,7 @@ import {
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { lightGridMode } from '../../../modules/instruments/engine.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { LIGHT_GRID_DEBUG_WGSL } from './gridDebugWgsl.ts'
+import { LIGHT_GRID_HEATMAP_WGSL } from './gridDebugWgsl.ts'
 
 const PASS = 'Trillion3D light grid view'
 /** The words of the pass's uniform. */
@@ -23,7 +23,7 @@ const states = new WeakMap<WebgpuPagesRuntime, GridDebugState>()
 
 /** Gives the pass of a runtime back, its uniform retired with the image that may still name it;
  *  whether it held one. */
-export function disposeLightGridDebug(rt: WebgpuPagesRuntime) {
+export function disposeLightGridHeatmap(rt: WebgpuPagesRuntime) {
   retireOrDestroy(rt.gpu.device, states.get(rt)?.params)
   return states.delete(rt)
 }
@@ -32,7 +32,7 @@ export function disposeLightGridDebug(rt: WebgpuPagesRuntime) {
  * THE LIGHT GRID VIEW (`lightGridHeatmap`, `lightGridHeatmapMax`, `lightGridHeatmapSlice`) over the display image, from the grid this image listed (`lighting/tiles/`): nothing is drawn
  * while the view is off, no light lists were built, or the pass compiles.
  */
-export function encodeLightGridDebug(
+export function encodeLightGridHeatmap(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -41,13 +41,13 @@ export function encodeLightGridDebug(
   const mode = lightGridMode(rt)
   const tiles = lights.tiles
   if (!mode || !tiles?.buffer || !lights.lightsActive || !gpu.displayView || !gpu.depthView)
-    return void disposeLightGridDebug(rt)
+    return void disposeLightGridHeatmap(rt)
   let state = states.get(rt)
   if (!state)
     states.set(
       rt,
       (state = {
-        pipeline: screenPassPipeline(device, PASS, LIGHT_GRID_DEBUG_WGSL, 'fsLightGrid'),
+        pipeline: screenPassPipeline(device, PASS, LIGHT_GRID_HEATMAP_WGSL, 'fsLightGrid'),
         params: device.createBuffer({
           label: PASS,
           size: PARAM_WORDS * 4,

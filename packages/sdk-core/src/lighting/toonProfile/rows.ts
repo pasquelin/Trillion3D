@@ -19,15 +19,14 @@ export const toonShadowExtinction = (profile: ToonProfile) =>
  */
 
 /** The least resolution a toon profile is baked at, and the default one (the setting `toonRampSize`). */
-export const TOON_PROFILE_RESOLUTION = 64
+export const TOON_RAMP_SIZE = 64
 /** The profiles the toon buffer can hold: the id of a profile is held in 8 bits. */
 export const TOON_PROFILE_ROWS = 256
 /** The profiles that can wear images at once; the others have none. */
 export const TOON_PATTERN_SLOTS = 16
 
 /** The resolution the setting asks, held to the least (64) and to a multiple of 8, the bake's workgroup. */
-export const toonResolutionOf = (asked: number) =>
-  Math.max(TOON_PROFILE_RESOLUTION, alignUp(asked, 8))
+export const toonResolutionOf = (asked: number) => Math.max(TOON_RAMP_SIZE, alignUp(asked, 8))
 
 /** The words of a row's parameters. */
 export const TOON_PARAM = {

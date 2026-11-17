@@ -7,51 +7,51 @@ import { uniformBlock, type UniformBlock } from '../../../gpu/core/uniformBlock.
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { HairScene } from '../scene.ts'
-import { RENDER_CURVE_BINNING_WGSL } from './binningWgsl.ts'
-import { RENDER_CURVE_COMPACTION_WGSL } from './compactionWgsl.ts'
-import { composeBinds, encodeRenderCurveCompose } from './composePass.ts'
+import { CURVE_DRAWING_BINNING_WGSL } from './binningWgsl.ts'
+import { CURVE_DRAWING_COMPACTION_WGSL } from './compactionWgsl.ts'
+import { composeBinds, encodeCurveDrawingCompose } from './composePass.ts'
 import {
-  RENDER_CURVE_CLUSTER_CULL_WGSL,
-  RENDER_CURVE_CULL_LANES,
-  RENDER_CURVE_INSTANCE_CULL_WGSL,
+  CURVE_DRAWING_CLUSTER_CULL_WGSL,
+  CURVE_DRAWING_CULL_LANES,
+  CURVE_DRAWING_INSTANCE_CULL_WGSL,
 } from './cullWgsl.ts'
-import { RENDER_CURVE_HZB_WGSL, curveDrawingHzbLevels } from './hzbWgsl.ts'
-import { RENDER_CURVE_INDIRECT_ARGS_WGSL } from './indirectArgsWgsl.ts'
-import { RENDER_CURVE_PARAMS_BYTES } from './paramsWgsl.ts'
+import { CURVE_DRAWING_HZB_WGSL, curveDrawingHzbLevels } from './hzbWgsl.ts'
+import { CURVE_DRAWING_INDIRECT_ARGS_WGSL } from './indirectArgsWgsl.ts'
+import { CURVE_DRAWING_PARAMS_BYTES } from './paramsWgsl.ts'
 import {
-  createRenderCurveBuffers,
+  createCurveDrawingBuffers,
   curveDrawingMaxVisibleClusters,
-  type RenderCurveBuffers,
+  type CurveDrawingBuffers,
 } from './curveDrawingBuffers.ts'
-import { curveDrawingCommon, type RenderCurveCommon } from './curveDrawingMath.ts'
+import { curveDrawingCommon, type CurveDrawingCommon } from './curveDrawingMath.ts'
 import {
-  RENDER_CURVE_MAX_TILES_PER_SIDE,
-  writeRenderCurveParams,
-  type RenderCurveView,
+  CURVE_DRAWING_MAX_TILES_PER_SIDE,
+  writeCurveDrawingParams,
+  type CurveDrawingView,
 } from './curveDrawingParams.ts'
 import {
-  createRenderCurveScene,
-  writeRenderCurveInstances,
-  type RenderCurveSceneGpu,
+  createCurveDrawingScene,
+  writeCurveDrawingInstances,
+  type CurveDrawingSceneGpu,
 } from './curveDrawingScene.ts'
-import { RENDER_CURVE_OUTPUT_FORMAT, RENDER_CURVE_RASTER_WGSL } from './rasterWgsl.ts'
+import { CURVE_DRAWING_OUTPUT_FORMAT, CURVE_DRAWING_RASTER_WGSL } from './rasterWgsl.ts'
 import {
-  RENDER_CURVE_SCENE_TILE_DEPTH_WGSL,
-  RENDER_CURVE_TILE_DEPTH_FORMAT,
+  CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL,
+  CURVE_DRAWING_TILE_DEPTH_FORMAT,
 } from './sceneTileDepthWgsl.ts'
 
 const PREFIX = `${HAIR_STRANDS_PASS_PREFIX}curve raster `
 const kernel = (name: string, code: string, entry: string) =>
   autoKernel(`${PREFIX}${name}`, code, entry)
 const kernels = {
-  hzb: kernel('furthest depth', RENDER_CURVE_HZB_WGSL, 'hzbBuild'),
-  tileDepth: kernel('scene tile depth', RENDER_CURVE_SCENE_TILE_DEPTH_WGSL, 'sceneTileDepth'),
-  instanceCull: kernel('instance culling', RENDER_CURVE_INSTANCE_CULL_WGSL, 'instanceCulling'),
-  clusterCull: kernel('cluster culling', RENDER_CURVE_CLUSTER_CULL_WGSL, 'clusterCulling'),
-  indirectArgs: kernel('indirect args', RENDER_CURVE_INDIRECT_ARGS_WGSL, 'indirectArgs'),
-  binning: kernel('binning', RENDER_CURVE_BINNING_WGSL, 'binning'),
-  compaction: kernel('compaction', RENDER_CURVE_COMPACTION_WGSL, 'compaction'),
-  raster: kernel('raster', RENDER_CURVE_RASTER_WGSL, 'rasterize'),
+  hzb: kernel('furthest depth', CURVE_DRAWING_HZB_WGSL, 'hzbBuild'),
+  tileDepth: kernel('scene tile depth', CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL, 'sceneTileDepth'),
+  instanceCull: kernel('instance culling', CURVE_DRAWING_INSTANCE_CULL_WGSL, 'instanceCulling'),
+  clusterCull: kernel('cluster culling', CURVE_DRAWING_CLUSTER_CULL_WGSL, 'clusterCulling'),
+  indirectArgs: kernel('indirect args', CURVE_DRAWING_INDIRECT_ARGS_WGSL, 'indirectArgs'),
+  binning: kernel('binning', CURVE_DRAWING_BINNING_WGSL, 'binning'),
+  compaction: kernel('compaction', CURVE_DRAWING_COMPACTION_WGSL, 'compaction'),
+  raster: kernel('raster', CURVE_DRAWING_RASTER_WGSL, 'rasterize'),
 }
 
 /** The pipelines of every stage on `device`, none while one compiles. */
@@ -73,21 +73,21 @@ function stagePipelines(device: GPUDevice) {
 
 type StagePipelines = NonNullable<ReturnType<typeof stagePipelines>>
 
-/** The texture of the scene's depth per bin tile of an image (`RENDER_CURVE_TILE_DEPTH_FORMAT`): one texel a tile. */
-const curveDrawingTileDepthTexture = (device: GPUDevice, common: RenderCurveCommon) =>
+/** The texture of the scene's depth per bin tile of an image (`CURVE_DRAWING_TILE_DEPTH_FORMAT`): one texel a tile. */
+const curveDrawingTileDepthTexture = (device: GPUDevice, common: CurveDrawingCommon) =>
   device.createTexture({
     label: `${PREFIX}scene tile depth`,
     size: { width: common.binTileRes[0], height: common.binTileRes[1] },
-    format: RENDER_CURVE_TILE_DEPTH_FORMAT,
+    format: CURVE_DRAWING_TILE_DEPTH_FORMAT,
     usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
   })
 
-/** The image the raster draws (`RENDER_CURVE_OUTPUT_FORMAT`), the size of the image, cleared before it is drawn. */
-const curveDrawingOutputTexture = (device: GPUDevice, common: RenderCurveCommon) =>
+/** The image the raster draws (`CURVE_DRAWING_OUTPUT_FORMAT`), the size of the image, cleared before it is drawn. */
+const curveDrawingOutputTexture = (device: GPUDevice, common: CurveDrawingCommon) =>
   device.createTexture({
     label: `${PREFIX}output`,
     size: { width: common.resolution[0], height: common.resolution[1] },
-    format: RENDER_CURVE_OUTPUT_FORMAT,
+    format: CURVE_DRAWING_OUTPUT_FORMAT,
     usage:
       GPUTextureUsage.STORAGE_BINDING |
       GPUTextureUsage.TEXTURE_BINDING |
@@ -95,18 +95,18 @@ const curveDrawingOutputTexture = (device: GPUDevice, common: RenderCurveCommon)
   })
 
 /** What an image of the curve raster reads: the scene (its strands cut into clusters), and the view. */
-export interface RenderCurveSource extends RenderCurveView {
+export interface CurveDrawingSource extends CurveDrawingView {
   readonly scene: HairScene
 }
 
-/** The targets of an image's size (`createRenderCurve`): the buffers the passes fill, the scene's depth per bin tile, the output
+/** The targets of an image's size (`createCurveDrawing`): the buffers the passes fill, the scene's depth per bin tile, the output
  *  and its clear, and the furthest depth pyramid's level blocks; made again where the sizes `common`, the instances or the visible
  *  clusters they were made for move. */
 interface SizedTargets {
-  readonly common: RenderCurveCommon
+  readonly common: CurveDrawingCommon
   readonly instances: number
   readonly maxVisible: number
-  readonly buffers: RenderCurveBuffers
+  readonly buffers: CurveDrawingBuffers
   readonly tileDepth: GPUTexture
   readonly tileDepthView: GPUTextureView
   readonly output: GPUTexture
@@ -115,13 +115,13 @@ interface SizedTargets {
   readonly levelBlocks: readonly GPUBuffer[]
 }
 
-/** What one image's stages dispatch with, written in place by each image (`encodeRenderCurve`) and let go with the targets. */
+/** What one image's stages dispatch with, written in place by each image (`encodeCurveDrawing`) and let go with the targets. */
 interface CurveRun {
   pass: GPUComputePassEncoder
   made: StagePipelines
-  common: RenderCurveCommon
+  common: CurveDrawingCommon
   sceneDepth: GPUTextureView
-  scene: RenderCurveSceneGpu
+  scene: CurveDrawingSceneGpu
   sized: SizedTargets
   shared: GPUBuffer
 }
@@ -130,12 +130,12 @@ interface CurveRun {
  *  runs the raster holds no buffer. */
 interface CurveHeld {
   params?: UniformBlock
-  scene?: RenderCurveSceneGpu
+  scene?: CurveDrawingSceneGpu
   sized?: SizedTargets
   /** The stages' pipelines, held once all compiled. */
   pipelines?: StagePipelines
   /** The sizes the image's settings gave (`curveCommon`), and those settings. */
-  common?: RenderCurveCommon
+  common?: CurveDrawingCommon
   readonly commonAsked: Float64Array
   run?: CurveRun
   readonly groups: ReturnType<typeof stageGroups>
@@ -150,7 +150,7 @@ interface CurveHeld {
  * all of it, retired with the image that may still name it, with `dispose`. Only
  * the compute path exists: the device's rasterizer has no mesh shader to draw the clusters with.
  */
-export function createRenderCurve(device: GPUDevice) {
+export function createCurveDrawing(device: GPUDevice) {
   const held: CurveHeld = {
     commonAsked: new Float64Array(6),
     groups: stageGroups(device),
@@ -191,14 +191,14 @@ export function createRenderCurve(device: GPUDevice) {
      */
     encode: (
       encoder: GPUCommandEncoder,
-      common: RenderCurveCommon,
+      common: CurveDrawingCommon,
       sceneDepth: GPUTextureView,
-      source: RenderCurveSource,
-    ) => encodeRenderCurve(device, held, encoder, common, sceneDepth, source),
-    /** Lays the image the raster drew this image on the lit image `target` (`encodeRenderCurveCompose`); nothing where it drew none. */
+      source: CurveDrawingSource,
+    ) => encodeCurveDrawing(device, held, encoder, common, sceneDepth, source),
+    /** Lays the image the raster drew this image on the lit image `target` (`encodeCurveDrawingCompose`); nothing where it drew none. */
     compose(encoder: GPUCommandEncoder, target: GPUTextureView) {
       const curves = held.drawn ? held.sized?.outputView : undefined
-      if (curves) encodeRenderCurveCompose(device, encoder, held.composeGroup, curves, target)
+      if (curves) encodeCurveDrawingCompose(device, encoder, held.composeGroup, curves, target)
     },
   }
 }
@@ -260,7 +260,7 @@ function releaseSize(device: GPUDevice, held: CurveHeld) {
 /** Whether `sized` was made for an image of `common`'s sizes, `instances` instances and at most `maxVisible` visible clusters. */
 const sizedFor = (
   sized: SizedTargets | undefined,
-  common: RenderCurveCommon,
+  common: CurveDrawingCommon,
   instances: number,
   maxVisible: number,
 ): sized is SizedTargets =>
@@ -272,7 +272,7 @@ const sizedFor = (
 /** The targets of an image of `common`'s size for `instances` instances, at most `maxVisible` clusters visible. */
 function sizedTargets(
   device: GPUDevice,
-  common: RenderCurveCommon,
+  common: CurveDrawingCommon,
   instances: number,
   maxVisible: number,
 ): SizedTargets {
@@ -283,7 +283,7 @@ function sizedTargets(
     common,
     instances,
     maxVisible,
-    buffers: createRenderCurveBuffers(device, common, instances, maxVisible),
+    buffers: createCurveDrawingBuffers(device, common, instances, maxVisible),
     tileDepth,
     tileDepthView: tileDepth.createView(),
     output,
@@ -297,7 +297,7 @@ function sizedTargets(
 }
 
 /** A uniform block per level of the furthest depth pyramid of an image of `common`'s size, holding its level. */
-const levelBlocksOf = (device: GPUDevice, common: RenderCurveCommon) =>
+const levelBlocksOf = (device: GPUDevice, common: CurveDrawingCommon) =>
   Array.from({ length: curveDrawingHzbLevels(...common.resolution) }, (_, level) => {
     const block = device.createBuffer({
       label: `${PREFIX}furthest depth level ${level}`,
@@ -308,22 +308,22 @@ const levelBlocksOf = (device: GPUDevice, common: RenderCurveCommon) =>
     return block
   })
 
-/** One image of the curve raster (`createRenderCurve`'s `encode`). */
-function encodeRenderCurve(
+/** One image of the curve raster (`createCurveDrawing`'s `encode`). */
+function encodeCurveDrawing(
   device: GPUDevice,
   held: CurveHeld,
   encoder: GPUCommandEncoder,
-  common: RenderCurveCommon,
+  common: CurveDrawingCommon,
   sceneDepth: GPUTextureView,
-  source: RenderCurveSource,
+  source: CurveDrawingSource,
 ) {
   held.drawn = false
   const { instances } = source.scene
   const tiles = common.binTileRes
   if (
     !instances.length ||
-    tiles[0] > RENDER_CURVE_MAX_TILES_PER_SIDE ||
-    tiles[1] > RENDER_CURVE_MAX_TILES_PER_SIDE
+    tiles[0] > CURVE_DRAWING_MAX_TILES_PER_SIDE ||
+    tiles[1] > CURVE_DRAWING_MAX_TILES_PER_SIDE
   )
     return
   const made = (held.pipelines ??= stagePipelines(device))
@@ -331,7 +331,7 @@ function encodeRenderCurve(
   const capBytes = storageBufferCap(device.limits)
   if (held.scene?.scene !== source.scene) {
     held.scene?.dispose()
-    held.scene = createRenderCurveScene(device, source.scene, capBytes)
+    held.scene = createCurveDrawingScene(device, source.scene, capBytes)
   }
   const scene = held.scene
   const maxVisible = curveDrawingMaxVisibleClusters(instances.length, capBytes)
@@ -343,16 +343,16 @@ function encodeRenderCurve(
   const params = (held.params ??= uniformBlock(
     device,
     `${PREFIX}parameters`,
-    RENDER_CURVE_PARAMS_BYTES,
+    CURVE_DRAWING_PARAMS_BYTES,
   ))
-  writeRenderCurveParams(params.words, common, source, {
+  writeCurveDrawingParams(params.words, common, source, {
     instanceCount: instances.length,
     clusterCount: scene.clusterCount,
     strideWords: scene.strideWords,
     maxVisible,
   })
   params.send()
-  writeRenderCurveInstances(device, scene, instances, source.eye)
+  writeCurveDrawingInstances(device, scene, instances, source.eye)
   for (const buffer of sized.buffers.cleared) encoder.clearBuffer(buffer)
   encoder.beginRenderPass(sized.clearOutput).end()
   const pass = encoder.beginComputePass(PIPELINE_PASS)
@@ -375,7 +375,7 @@ function encodeRenderCurve(
 /** The one compute pass of an image's stages. */
 const PIPELINE_PASS: GPUComputePassDescriptor = { label: `${PREFIX}pipeline` }
 
-/** The bind groups of the stages (`createRenderCurve`) on `device`, each kept while the targets of the image's size, the scene's
+/** The bind groups of the stages (`createCurveDrawing`) on `device`, each kept while the targets of the image's size, the scene's
  *  clusters, the scene's depth and the shared block it names stay (`boundGroups`): an image that finds them all makes none. */
 const stageGroups = (device: GPUDevice) => ({
   ...depthGroups(device),
@@ -409,7 +409,7 @@ function depthGroups(device: GPUDevice) {
 /** The groups of the culls of the instances and of their clusters, and of the count of the visible clusters (`stageGroups`). */
 function cullGroups() {
   return {
-    instanceCull: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
+    instanceCull: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
         screenPassGroup(device, pipeline, [
@@ -421,7 +421,7 @@ function cullGroups() {
           { buffer: buffers.hzb },
         ]),
     ),
-    clusterCull: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
+    clusterCull: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, { buffers }, scene, shared) =>
         screenPassGroup(device, pipeline, [
@@ -446,7 +446,7 @@ function cullGroups() {
 /** The groups of the binning, the compaction into z bins and the raster (`stageGroups`). */
 function rasterGroups() {
   return {
-    binning: boundGroups<SizedTargets, RenderCurveSceneGpu, GPUBuffer>(
+    binning: boundGroups<SizedTargets, CurveDrawingSceneGpu, GPUBuffer>(
       1,
       (device, pipeline, sized, scene, shared) =>
         screenPassGroup(device, pipeline, [
@@ -531,7 +531,7 @@ function dispatchCulls(device: GPUDevice, groups: StageGroups, run: CurveRun, in
   const { pass, made, scene, sized, shared } = run
   pass.setPipeline(made.instanceCull)
   pass.setBindGroup(0, groups.instanceCull(device, made.instanceCull, sized, scene, shared))
-  pass.dispatchWorkgroups(ceilDiv(instances, RENDER_CURVE_CULL_LANES))
+  pass.dispatchWorkgroups(ceilDiv(instances, CURVE_DRAWING_CULL_LANES))
   pass.setPipeline(made.clusterCull)
   pass.setBindGroup(0, groups.clusterCull(device, made.clusterCull, sized, scene, shared))
   pass.dispatchWorkgroupsIndirect(sized.buffers.instanceArgs, 0)
@@ -555,5 +555,5 @@ function dispatchRaster(device: GPUDevice, groups: StageGroups, run: CurveRun) {
   pass.dispatchWorkgroups(common.numRasterizers)
 }
 
-/** A view's curve raster state (`createRenderCurve`). */
-export type RenderCurve = ReturnType<typeof createRenderCurve>
+/** A view's curve raster state (`createCurveDrawing`). */
+export type CurveDrawing = ReturnType<typeof createCurveDrawing>

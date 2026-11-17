@@ -9,7 +9,7 @@
 //! how its voxels are sampled when it is drawn as voxels far away (`voxels.rs`), how its distance
 //! field is built (`distance_field.rs`), the imprints found for it (`imprints.rs`), the displacement
 //! baked into its triangles (`displacement.rs`), and whether
-//! the assembly its `extras` name is built (`ALLOW_ASSEMBLIES_SETTING`, `source/assembly.rs`).
+//! the assembly its `extras` name is built (`ALLOW_MESH_ASSEMBLIES_SETTING`, `source/assembly.rs`).
 //! For each setting of a mesh, the first that names it:
 //! 1. the first rule of `meshBuild.objects` whose match names one of its objects — a node of the
 //!    mesh —, as `voxelize` names its objects;
@@ -75,8 +75,8 @@ pub(crate) struct MeshBuild {
     /// The displacement baked into its triangles (`displace::DisplacementSettings`:
     /// `displacementMaps`, `displacementUvChannel`, `displacementEdgeSplit`), none by default.
     pub displacement: crate::displace::DisplacementSettings,
-    /// Whether the assembly its `extras` name is built (`ALLOW_ASSEMBLIES_SETTING`).
-    pub allow_assemblies: bool,
+    /// Whether the assembly its `extras` name is built (`ALLOW_MESH_ASSEMBLIES_SETTING`).
+    pub allow_mesh_assemblies: bool,
 }
 
 /// The settings one source names, each none where it names none.
@@ -101,7 +101,7 @@ pub(crate) struct Named {
     distance_field: NamedDistanceField,
     imprints: NamedImprints,
     displacement: NamedDisplacement,
-    allow_assemblies: Option<bool>,
+    allow_mesh_assemblies: Option<bool>,
 }
 impl Named {
     /// The settings of `MESH_BUILD_SETTINGS` `map` holds, its other keys read by others; `what`
@@ -149,7 +149,7 @@ impl Named {
             distance_field: NamedDistanceField::of(&read)?,
             imprints: NamedImprints::of(&read)?,
             displacement: NamedDisplacement::of(&read)?,
-            allow_assemblies: read.boolean(ALLOW_ASSEMBLIES_SETTING)?,
+            allow_mesh_assemblies: read.boolean(ALLOW_MESH_ASSEMBLIES_SETTING)?,
         })
     }
 
@@ -175,7 +175,7 @@ impl Named {
             distance_field: self.distance_field.or(lower.distance_field),
             imprints: self.imprints.or(lower.imprints),
             displacement: self.displacement.or(lower.displacement),
-            allow_assemblies: self.allow_assemblies.or(lower.allow_assemblies),
+            allow_mesh_assemblies: self.allow_mesh_assemblies.or(lower.allow_mesh_assemblies),
         }
     }
 
@@ -217,7 +217,9 @@ impl Named {
             distance_field: self.distance_field.resolved(),
             imprints: self.imprints.resolved(),
             displacement: self.displacement.resolved(),
-            allow_assemblies: self.allow_assemblies.unwrap_or(DEFAULT_ALLOW_ASSEMBLIES),
+            allow_mesh_assemblies: self
+                .allow_mesh_assemblies
+                .unwrap_or(DEFAULT_ALLOW_MESH_ASSEMBLIES),
         }
     }
 }

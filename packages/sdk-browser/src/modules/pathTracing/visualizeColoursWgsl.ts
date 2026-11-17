@@ -1,14 +1,14 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { hueToRgb } from '../../../../math/src/wgsl/color.ts'
-import { PATH_TRACING_VISUALIZE_MODES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
+import { PATH_TRACING_DEBUG_VIEW_MODES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'
 import { PT_HIT_WGSL } from './hitRecordWgsl.ts'
 import { PT_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
 import { PT_CAPTURE } from './viewWgsl.ts'
 
-/** The number of the view `name` in `PATH_TRACING_VISUALIZE_MODES`, as the shader writes it. */
-export const visualizeMode = (name: (typeof PATH_TRACING_VISUALIZE_MODES)[number]) =>
-  `${PATH_TRACING_VISUALIZE_MODES.indexOf(name)}u`
+/** The number of the view `name` in `PATH_TRACING_DEBUG_VIEW_MODES`, as the shader writes it. */
+export const visualizeMode = (name: (typeof PATH_TRACING_DEBUG_VIEW_MODES)[number]) =>
+  `${PATH_TRACING_DEBUG_VIEW_MODES.indexOf(name)}u`
 
 /** The views whose value only the trace knows, with the field it keeps in the hit (`PT_CAPTURE`). */
 export const PT_CAPTURED_VIEW = {

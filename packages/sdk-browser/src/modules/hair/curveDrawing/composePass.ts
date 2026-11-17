@@ -5,7 +5,7 @@ import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import { boundGroups } from '../../../gpu/bind/boundGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { HAIR_STRANDS_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
-import { RENDER_CURVE_COMPOSE_WGSL } from './rasterWgsl.ts'
+import { CURVE_DRAWING_COMPOSE_WGSL } from './rasterWgsl.ts'
 
 const LABEL = `${HAIR_STRANDS_PASS_PREFIX}curve raster compose`
 
@@ -17,7 +17,7 @@ const OVER: GPUBlendComponent = {
 }
 
 const pipeline = oncePerDevice((device) => {
-  const module = device.createShaderModule({ label: LABEL, code: RENDER_CURVE_COMPOSE_WGSL })
+  const module = device.createShaderModule({ label: LABEL, code: CURVE_DRAWING_COMPOSE_WGSL })
   return preparedPipeline(device, {
     label: LABEL,
     layout: 'auto',
@@ -40,7 +40,7 @@ const COMPOSE: GPURenderPassDescriptor = frameRecord({
 })
 
 /** The bind group of the compose over the image the curve raster drew, kept while that image
- *  stays (`boundGroups`): held by the view's curve raster (`createRenderCurve`). */
+ *  stays (`boundGroups`): held by the view's curve raster (`createCurveDrawing`). */
 export const composeBinds = () =>
   boundGroups<GPUTextureView, undefined, undefined>(1, (device, draw, curves) =>
     device.createBindGroup({
@@ -51,7 +51,7 @@ export const composeBinds = () =>
 
 /** Lays the image the curve raster drew (`curves`, its `output`) on the lit image `target`, bound
  *  through `binds` (`composeBinds`). Nothing while the pipeline compiles. */
-export function encodeRenderCurveCompose(
+export function encodeCurveDrawingCompose(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   binds: ReturnType<typeof composeBinds>,

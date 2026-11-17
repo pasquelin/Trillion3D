@@ -1,18 +1,18 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { gridWalkAdvance } from '../gridWalkWgsl.ts'
-import { RENDER_CURVE_PARAMS_WGSL } from './paramsWgsl.ts'
+import { CURVE_DRAWING_PARAMS_WGSL } from './paramsWgsl.ts'
 
 /** The most tiles a segment's walk visits. */
-export const RENDER_CURVE_DDA_MAX_STEPS = 256
+export const CURVE_DRAWING_DDA_MAX_STEPS = 256
 
 /**
  * The projection of a segment: its pixel coordinates (`toPixel`, the depth the clip space's), its clip in homogeneous coordinates by
  * the six planes of the view (`blinnClip`), its clip to a box in the image (`clipSegment`), and the walk through the tiles it crosses
  * (`Dda`). The segments that run along an axis, and the ones of no length, have steps and directions that are defined here.
  */
-export const RENDER_CURVE_PROJECT_WGSL = wgslBlock(
-  'RENDER_CURVE_PROJECT_WGSL',
-  [RENDER_CURVE_PARAMS_WGSL, gridWalkAdvance],
+export const CURVE_DRAWING_PROJECT_WGSL = wgslBlock(
+  'CURVE_DRAWING_PROJECT_WGSL',
+  [CURVE_DRAWING_PARAMS_WGSL, gridWalkAdvance],
   `fn toPixel(c:vec4f)->vec3f{
  let ndc=c.xyz/c.w;
  return vec3f(vec2f(ndc.x*0.5+0.5,ndc.y*-0.5+0.5)*vec2f(curve.resolution),ndc.z);

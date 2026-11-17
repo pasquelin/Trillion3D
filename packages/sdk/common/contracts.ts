@@ -20,7 +20,7 @@ export type {
   ToneTableFrameMetrics,
   ViewProbeFrameMetrics,
 } from '../../sdk-core/src/contracts/shadowMetrics.ts'
-export type { AmbientOcclusionMethod } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
+export type { AmbientOcclusionAlgorithm } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
 export type {
   BlendableLocation,
   SceneTextureId,

@@ -47,7 +47,7 @@ const TONEMAPPING_METHODS = ['filmic', 'standardAces'] as const
 const SDR_EOTFS = ['default', 'srgb', 'bt1886'] as const
 /** How a light is addressed in the table: by a logarithm of it, or by the perceptual quantizer of
  *  a high-range display. */
-const LUT_SHAPERS = ['log', 'pq'] as const
+const COLOUR_TABLE_SHAPERS = ['log', 'pq'] as const
 
 /** What a grade does, in the order the grade applies them. */
 const GRADE_OPERATIONS = ['Saturation', 'Contrast', 'Gamma', 'Gain', 'Offset'] as const
@@ -427,7 +427,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** How a light addresses the cube: 'log' (default), by its logarithm, or 'pq', by the
      *  perceptual quantizer of a high-range display. Takes one of 'log', 'pq'. @defaultValue
      *  "log" */
-    colourTableShaper: choice('colourTableShaper', 'log', LUT_SHAPERS),
+    colourTableShaper: choice('colourTableShaper', 'log', COLOUR_TABLE_SHAPERS),
   }),
   ...GRADE_RULES,
 }))()

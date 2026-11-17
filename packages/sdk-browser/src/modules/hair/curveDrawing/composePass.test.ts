@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
-import { composeBinds, encodeRenderCurveCompose } from './composePass.ts'
+import { composeBinds, encodeCurveDrawingCompose } from './composePass.ts'
 
 test('the compose holds no lit image past its pass', async () => {
   const { device, land } = gatedDevice()
@@ -18,9 +18,9 @@ test('the compose holds no lit image past its pass', async () => {
   const binds = composeBinds()
   const curves = view(),
     target = view()
-  encodeRenderCurveCompose(device, encoder, binds, curves, target)
+  encodeCurveDrawingCompose(device, encoder, binds, curves, target)
   await land()
-  encodeRenderCurveCompose(device, encoder, binds, curves, target)
+  encodeCurveDrawingCompose(device, encoder, binds, curves, target)
   assert.equal(passes.length, 1, 'drawn once its program landed')
   const [laid] = [...passes[0]!.colorAttachments]
   assert.equal(laid?.view, undefined, 'the lit image not held past the pass')

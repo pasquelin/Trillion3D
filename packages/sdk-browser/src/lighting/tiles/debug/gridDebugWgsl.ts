@@ -19,7 +19,7 @@ const DIGITS = 0.1
  *   dbg    uniform   display size, the columns across and down, the view (1 the count in the cell of the pixel's depth, 2 the greatest count of the slices but the last, 3 of all), the
  *                    threshold, the one slice shown (-1 none) and the lights of the scene (what a cell with no list walks)
  */
-export const LIGHT_GRID_DEBUG_WGSL = wgslProgram(
+export const LIGHT_GRID_HEATMAP_WGSL = wgslProgram(
   `struct GridDebug{display:vec2u,tiles:vec2u,mode:u32,threshold:u32,slice:i32,lights:u32,}
 @group(0) @binding(0) var<uniform> dbg:GridDebug;
 @group(0) @binding(1) var sceneDepth:texture_depth_2d;

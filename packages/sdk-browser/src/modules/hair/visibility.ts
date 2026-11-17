@@ -11,8 +11,8 @@ import { coverageMapPipelines, encodeCoverageMapping } from './coverageMapPass.t
 import { encodeHairDeepShadows } from './deepShadowPass.ts'
 import { encodeHairVoxels } from './voxelPass.ts'
 import { encodeHairMsaa, msaaPipelines } from './msaaPass.ts'
-import { RENDER_CURVE_SEGMENT_BYTES } from './curveDrawing/curveDrawingMath.ts'
-import type { RenderCurveSource } from './curveDrawing/curveDrawingPass.ts'
+import { CURVE_DRAWING_SEGMENT_BYTES } from './curveDrawing/curveDrawingMath.ts'
+import type { CurveDrawingSource } from './curveDrawing/curveDrawingPass.ts'
 import { encodeHairForward } from './forward/forwardVisibility.ts'
 import { forwardNodeCount } from './forward/forwardMath.ts'
 import { encodeHairClearSamples, encodeHairRaster, rasterPipelines } from './rasterPass.ts'
@@ -663,7 +663,7 @@ function encodeCurveRaster(
     inputs.curveDrawing.binners,
     inputs.curveDrawing.rasterizers,
     inputs.curveDrawing.minCoverage,
-    storageBufferCap(device.limits) / RENDER_CURVE_SEGMENT_BYTES,
+    storageBufferCap(device.limits) / CURVE_DRAWING_SEGMENT_BYTES,
   )
   curveSource.scene = gpu.scene
   curveSource.viewProjection = inputs.viewProjection
@@ -675,7 +675,7 @@ function encodeCurveRaster(
 
 /** What an image of the curve raster reads of the view (`encodeCurveRaster`), written in place by each image. */
 const curveSource = frameRecord({ perspective: false } as {
-  -readonly [K in keyof RenderCurveSource]: RenderCurveSource[K]
+  -readonly [K in keyof CurveDrawingSource]: CurveDrawingSource[K]
 })
 
 /**

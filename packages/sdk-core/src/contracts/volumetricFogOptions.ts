@@ -70,7 +70,7 @@ export const volumetricFogKnobs = (level: VolumetricFogLevel): VolumetricFogKnob
   level === 'off' ? undefined : VOLUMETRIC_FOG_LEVEL_KNOBS[level]
 
 /** The ways the fog may be drawn into textures of its own: when the scene asks for it, never, always. */
-const FOG_SEPARATE_COMPOSITION = ['auto', 'off', 'on'] as const
+const FOG_OWN_COMPOSITE = ['auto', 'off', 'on'] as const
 
 /** The filters a surface may read the volume through: the plain trilinear one, a cubic one in the
  *  plane of the screen, or in the depth too. */
@@ -310,7 +310,7 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  (heightFog.screenSpaceScattering) and fogScatterInScreenSpace is on; off never; on always,
      *  the fog then drawn without the blur. Takes one of 'auto', 'off', 'on'. @defaultValue
      *  "auto" */
-    fogOwnComposite: choice('fogOwnComposite', 'auto', FOG_SEPARATE_COMPOSITION),
+    fogOwnComposite: choice('fogOwnComposite', 'auto', FOG_OWN_COMPOSITE),
     /** Whether the screen-space scattering of the fog is allowed, on by default: the fog is blurred
      *  in the plane of the screen, with the part of the lit image its scene-colour amount names, to
      *  stand for its multiple scattering. @defaultValue true */

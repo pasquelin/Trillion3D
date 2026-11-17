@@ -1,12 +1,12 @@
 import type { wordViews } from '../../../gpu/core/wordViews.ts'
 import { curveDrawingHzbLevels } from './hzbWgsl.ts'
-import type { RenderCurveCommon } from './curveDrawingMath.ts'
+import type { CurveDrawingCommon } from './curveDrawingMath.ts'
 
 /** The most bin tiles a side that a tile's coordinates, on eight bits, can name. */
-export const RENDER_CURVE_MAX_TILES_PER_SIDE = 256
+export const CURVE_DRAWING_MAX_TILES_PER_SIDE = 256
 
 /** What an image of the curve raster reads of the view and the scene. */
-export interface RenderCurveView {
+export interface CurveDrawingView {
   /** The view-projection of the image, the eye at the origin, column-major (`HairFrameInputs.viewProjection`). */
   readonly viewProjection: ArrayLike<number>
   /** The projection (to read its depth map from) and whether it is a perspective one. */
@@ -16,14 +16,14 @@ export interface RenderCurveView {
 }
 
 /**
- * Writes the shared block (`RenderCurveParams`): the transform to clip space, the sizes and limits of `common`, and the counts of the
+ * Writes the shared block (`CurveDrawingParams`): the transform to clip space, the sizes and limits of `common`, and the counts of the
  * scene. The depth of a perspective projection is a line of its clip distance (`zScale` times it plus `zBias`), which the boxes' depth
  * range is read from.
  */
-export function writeRenderCurveParams(
+export function writeCurveDrawingParams(
   words: ReturnType<typeof wordViews>,
-  common: RenderCurveCommon,
-  view: RenderCurveView,
+  common: CurveDrawingCommon,
+  view: CurveDrawingView,
   scene: { instanceCount: number; clusterCount: number; strideWords: number; maxVisible: number },
 ) {
   const { f, u } = words

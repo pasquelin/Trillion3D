@@ -1,5 +1,5 @@
 import type { ViewProbeLevel } from '../bounce/viewProbeLevels.ts'
-import type { AmbientOcclusionMethod } from './ambientOcclusionHorizon.ts'
+import type { AmbientOcclusionAlgorithm } from './ambientOcclusionHorizon.ts'
 import type { ReflectionFrameMetrics } from './reflectionMetrics.ts'
 import type { SurfaceAtlasFrameMetrics } from './surfaceAtlasMetrics.ts'
 
@@ -9,7 +9,7 @@ import type { SurfaceAtlasFrameMetrics } from './surfaceAtlasMetrics.ts'
  */
 export interface AmbientOcclusionFrameMetrics {
   /** The method the ambient occlusion ran. */
-  method: AmbientOcclusionMethod
+  method: AmbientOcclusionAlgorithm
   /** Whether the image drew it. */
   drawn: boolean
   /** Bytes its textures hold. */

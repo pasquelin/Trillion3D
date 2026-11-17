@@ -12,7 +12,7 @@ import {
 } from './settingRules.ts'
 
 /** The views of the path tracer's payload `pathTracingDebugView` draws in place of the lit image, in the order the shader numbers them (the first, `none`, draws the lit image). */
-export const PATH_TRACING_VISUALIZE_MODES = [
+export const PATH_TRACING_DEBUG_VIEW_MODES = [
   'none',
   'Radiance',
   'WorldNormal',
@@ -92,7 +92,7 @@ export const PATH_TRACING_VISUALIZE_MODES = [
  * - `pathTracingLightCellCount` (256), `pathTracingLightCellMaxLights` (128) and `pathTracingLightCellAxis` (-1): the grid that
  *   culls the lights a point need not look at, its side, the most lights a cell keeps, and the axis it is projected along (-1 the best).
  *
- * The visualization (`pathTracingDebugView`, `none`): one of `PATH_TRACING_VISUALIZE_MODES`, a field of the first hit drawn in place of the lit image, one sample, no denoiser; `pathTracingDebugViewCap` (16) the lights (or the cells' lights) the
+ * The visualization (`pathTracingDebugView`, `none`): one of `PATH_TRACING_DEBUG_VIEW_MODES`, a field of the first hit drawn in place of the lit image, one sample, no denoiser; `pathTracingDebugViewCap` (16) the lights (or the cells' lights) the
  * views that turn a count into a colour take as the red end of their ramp (a cell past it is pink); `pathTracingDebugViewOcclusionRange` (2, metres) how far the occlusion ray of the views that need a little shading goes, a negative value
  * shading by the facing ratio instead; `pathTracingDebugViewTranslucent` (on) whether the views see the meshes that are translucent whole (off, the rays go through them and only the opaque surfaces show), and
  * `pathTracingDebugViewSamples` (1) the samples the `PrimaryRays` view gathers (the other views take one). The views see every layer a ray goes through, the colours of the layers added in proportion to
@@ -293,7 +293,7 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  'VolumeLightCount', 'HitKind', 'TransparencyCount', 'SSSColor', 'SSSRadius', 'SSSWeight',
      *  'SSSPhase', 'FuzzColor', 'FuzzRoughness', 'FuzzAmount', 'BSDFOpacity', 'BackfacingNormal',
      *  'TriangleID', 'InstanceID', 'ClusterID'. @defaultValue "none" */
-    pathTracingDebugView: choice('pathTracingDebugView', 'none', PATH_TRACING_VISUALIZE_MODES),
+    pathTracingDebugView: choice('pathTracingDebugView', 'none', PATH_TRACING_DEBUG_VIEW_MODES),
     /** Whether the views see the meshes that are translucent whole (true, the default); off, the
      *  rays go through them and only the opaque surfaces show. @defaultValue true */
     pathTracingDebugViewTranslucent: flag('pathTracingDebugViewTranslucent', true),

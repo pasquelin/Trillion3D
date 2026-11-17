@@ -1,7 +1,7 @@
 // The toon tables' buffers per device and resolution: kept while a runtime records them, retired when none does, followed once per render.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TOON_PROFILE_RESOLUTION } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
+import { TOON_RAMP_SIZE } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { followToonProfiles } from './follow.ts'
 import { releaseToonTables, toonTablesOf } from './buffer.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
@@ -12,11 +12,11 @@ test('two resolutions of one device each keep their buffer, none replacing the o
   const { device, made } = recorder()
   const a = { frame: 0 },
     b = { frame: 0 }
-  const low = toonTablesOf(device, TOON_PROFILE_RESOLUTION, a)
-  const high = toonTablesOf(device, TOON_PROFILE_RESOLUTION + 8, b)
+  const low = toonTablesOf(device, TOON_RAMP_SIZE, a)
+  const high = toonTablesOf(device, TOON_RAMP_SIZE + 8, b)
   assert.notEqual(low.buffer, high.buffer)
-  assert.equal(toonTablesOf(device, TOON_PROFILE_RESOLUTION, a), low, 'the first is served again')
-  assert.equal(toonTablesOf(device, TOON_PROFILE_RESOLUTION + 8, b), high)
+  assert.equal(toonTablesOf(device, TOON_RAMP_SIZE, a), low, 'the first is served again')
+  assert.equal(toonTablesOf(device, TOON_RAMP_SIZE + 8, b), high)
   assert.equal(made.length, 2, 'nothing made again')
 })
 
@@ -24,7 +24,7 @@ test('a buffer is kept while a runtime records its texels, however long no one a
   const { device, made } = recorder()
   const a = { frame: 0 },
     b = { frame: 0 }
-  const at = (r: object, delta = 0) => toonTablesOf(device, TOON_PROFILE_RESOLUTION + delta, r)
+  const at = (r: object, delta = 0) => toonTablesOf(device, TOON_RAMP_SIZE + delta, r)
   at(a)
   const still = at(b, 8)
   // A renders alone for any time: the still runtime B keeps its buffer.
@@ -46,9 +46,9 @@ test('a resolution another runtime still records is not retired when one runtime
   const { device, made } = recorder()
   const a = { frame: 0 },
     b = { frame: 0 }
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION + 8, a)
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION + 8, b)
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION, a)
+  toonTablesOf(device, TOON_RAMP_SIZE + 8, a)
+  toonTablesOf(device, TOON_RAMP_SIZE + 8, b)
+  toonTablesOf(device, TOON_RAMP_SIZE, a)
   destroyAllRetired(device)
   assert.equal(made.filter((m) => m.destroyed).length, 0, 'B still records it')
 })
@@ -58,9 +58,9 @@ test('a disposed runtime releases its record: the buffer none records is retired
   const a = { frame: 0 },
     b = { frame: 0 },
     c = { frame: 0 }
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION, a)
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION, b)
-  toonTablesOf(device, TOON_PROFILE_RESOLUTION + 8, c)
+  toonTablesOf(device, TOON_RAMP_SIZE, a)
+  toonTablesOf(device, TOON_RAMP_SIZE, b)
+  toonTablesOf(device, TOON_RAMP_SIZE + 8, c)
   releaseToonTables(a)
   destroyAllRetired(device)
   assert.equal(made.filter((m) => m.destroyed).length, 0, 'B shares the buffer of A')
@@ -74,7 +74,7 @@ test('a buffer grown while two runtimes share its resolution is destroyed with t
   const { device, made } = recorder()
   const a = { frame: 0 },
     b = { frame: 0 }
-  const at = (r: object) => toonTablesOf(device, TOON_PROFILE_RESOLUTION + 16, r)
+  const at = (r: object) => toonTablesOf(device, TOON_RAMP_SIZE + 16, r)
   const small = at(a)
   at(b)
   // Enough new profiles to outgrow the room the buffer was made with.
@@ -105,14 +105,14 @@ test('a buffer grown while two runtimes share its resolution is destroyed with t
 test('a lost runtime or a replaced device destroys the buffer at once, without waiting for a submit', () => {
   const lostDevice = recorder()
   const gone = { frame: 0, lost: true }
-  toonTablesOf(lostDevice.device, TOON_PROFILE_RESOLUTION, gone)
+  toonTablesOf(lostDevice.device, TOON_RAMP_SIZE, gone)
   releaseToonTables(gone)
   assert.equal(lostDevice.made[0].destroyed, true, 'lost: destroyed at once')
   const first = recorder(),
     second = recorder()
   const moved = { frame: 0 }
-  toonTablesOf(first.device, TOON_PROFILE_RESOLUTION, moved)
-  toonTablesOf(second.device, TOON_PROFILE_RESOLUTION, moved)
+  toonTablesOf(first.device, TOON_RAMP_SIZE, moved)
+  toonTablesOf(second.device, TOON_RAMP_SIZE, moved)
   assert.equal(first.made[0].destroyed, true, 'the old device’s buffer goes at once')
   assert.equal(second.made[0].destroyed, false)
   releaseToonTables(moved)
@@ -122,17 +122,17 @@ test('a lost runtime or a replaced device destroys the buffer at once, without w
 
 test('every render of a host-driven runtime follows once, and two runtimes of one device each follow their own images', () => {
   const { device } = recorder()
-  const tables = toonTablesOf(device, TOON_PROFILE_RESOLUTION, run)
+  const tables = toonTablesOf(device, TOON_RAMP_SIZE, run)
   const host = { frame: 40, gate: run.gate },
     other = { frame: 40, gate: run.gate }
   const stamp = (r: object) => tables.followed.get(r)?.image
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, host)
+  followToonProfiles(device, TOON_RAMP_SIZE, host)
   assert.equal(stamp(host), 40, 'followed at the runtime’s image')
   assert.equal(stamp(other), undefined, 'the other runtime’s stamp is its own')
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, other)
+  followToonProfiles(device, TOON_RAMP_SIZE, other)
   assert.equal(stamp(other), 40, 'the same image number of another runtime follows too')
   host.frame++
-  followToonProfiles(device, TOON_PROFILE_RESOLUTION, host)
+  followToonProfiles(device, TOON_RAMP_SIZE, host)
   assert.equal(stamp(host), 41, 'a host render with no scheduler follows again')
   assert.equal(stamp(other), 40, 'and moves nothing of the other')
 })
@@ -143,13 +143,13 @@ test('the lights following the buffer several times in a frame write it once', (
   const record = { released: new Set<() => void>() }
   holdToonProfile(record, { diffuseIndirectScale: 0.9 }, true)
   try {
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     const once = writes.length
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     assert.equal(writes.length, once, 'the later asks of the frame write nothing')
     run.frame++
-    followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    followToonProfiles(device, TOON_RAMP_SIZE, run)
     assert.ok(registeredToonProfiles().revision > before)
   } finally {
     for (const hook of record.released) hook()

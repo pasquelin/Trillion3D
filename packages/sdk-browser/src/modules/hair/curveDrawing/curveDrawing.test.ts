@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import { curveDrawingCommon } from './curveDrawingMath.ts'
-import { RENDER_CURVE_SCENE_TILE_DEPTH_WGSL } from './sceneTileDepthWgsl.ts'
+import { CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL } from './sceneTileDepthWgsl.ts'
 
 test('the sizes follow the tiles of the image and the binners', () => {
   const common = curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
@@ -33,7 +33,7 @@ test('the room for segments is held to what a storage buffer of the device holds
 })
 
 test('the scene tile depth keeps the furthest and the nearest depth of a 32 pixel tile as the float bits', () => {
-  const code = RENDER_CURVE_SCENE_TILE_DEPTH_WGSL
+  const code = CURVE_DRAWING_SCENE_TILE_DEPTH_WGSL
   assert.match(code, /atomicStore\(&furthest,0xFFFFFFFFu\);/)
   assert.match(code, /atomicStore\(&nearest,0u\);/)
   assert.match(code, /let depth=bitcast<u32>\(textureLoad\(sceneDepth,vec2i\(pixel\),0\)\);/)

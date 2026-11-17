@@ -2,7 +2,7 @@
 import '../../materials/graph/compilerHeld.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { LIGHT_GRID_DEBUG_WGSL } from '../../lighting/tiles/debug/gridDebugWgsl.ts'
+import { LIGHT_GRID_HEATMAP_WGSL } from '../../lighting/tiles/debug/gridDebugWgsl.ts'
 import {
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
@@ -271,7 +271,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   LIGHT_SHAPES: lightShapeShader(),
   // The primed depth pyramid's kernel (`../../visibility/hiz/gpu/pipelines.ts`).
   HIZ_PRIMED_SHADER,
-  LIGHT_GRID_DEBUG_WGSL,
+  LIGHT_GRID_HEATMAP_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_BOXES_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
