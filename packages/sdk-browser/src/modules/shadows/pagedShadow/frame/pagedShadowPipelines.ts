@@ -44,7 +44,12 @@ import {
   pagedShadowViewsLaid,
 } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import { voxelsPresent } from '../../../../visibility/passes/slotWalk.ts'
-import { listSwapped, type PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  compileOf,
+  compilesOf,
+  listSwapped,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import { marksWater, type PagedShadowViewMarking } from './pagedShadowFrontLayer.ts'
 import {
   localsPipeline,
@@ -64,7 +69,6 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
 import { castDiffStages } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { casterDecode } from '../../../../lighting/shadows/casters/casterFeed.ts'
-import { compileOf, compilesOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { atlasStages, atlasTiers } from '../../classic/atlas/atlasRaster.ts'
 import { compiledOrSwapped, firstImageShown } from '../../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
