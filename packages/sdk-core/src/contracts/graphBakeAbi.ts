@@ -67,11 +67,17 @@ export type GraphWrap = (typeof GRAPH_WRAPS)[number]
  *  from the last, and its UV transform — the affine 2 × 3 part of `Texture.transform`, by columns,
  *  the linear part's two then the offset —, which the runtime reads it through. */
 export type GraphTextureWire = {
+  /** The image file, by its path from the source's folder. */
   image: string
+  /** Whether its colours are decoded from sRGB. */
   srgb: boolean
+  /** How it wraps across `u`. */
   wrapS: GraphWrap
+  /** How it wraps across `v`. */
   wrapT: GraphWrap
+  /** Whether its rows are read from the last. */
   flipY: boolean
+  /** The affine 2 × 3 part of `Texture.transform`, by columns: the linear part's two, then the offset. */
   transform: number[]
 }
 /** A node of a graph its bake reads at a fixed value — the time, the camera, the pixel normal —,
