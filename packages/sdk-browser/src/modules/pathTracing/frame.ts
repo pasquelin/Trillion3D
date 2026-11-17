@@ -13,11 +13,12 @@ import {
   skyLightStateOf,
 } from '../../frame/render/skyLightState.ts'
 import {
+  listSwapped,
   stagesCompiled,
   stagesPending,
-  stagesReady,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { skyShown } from '../sky/read/engine.ts'
 import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { airHeld, airTraced } from './airDepth.ts'
@@ -144,15 +145,29 @@ function readyStagesOf(
   ])
 }
 
-/** What the mask hold asks of the stages an image runs: whether they are compiled (each started where it was not) and whether any compile is in flight; one pair for each variant of the stages (the view's finish, the air, the clouds: `stagesKey`), made once. */
-const stageTests: {
-  compiled: (pipelines: PathTracingPipelines) => boolean
+/** What the mask hold asks of the stages an image runs on a device: whether they are compiled, each swapped in where it is not and
+ *  the hold carries a gate (`listSwapped`: the session's first image waits for them, after it no frame is held, a page's read waits
+ *  for them and their landing draws the view again), else started; and whether any compile is in flight. One pair for each variant
+ *  of the stages (the view's finish, the air, the clouds: `stagesKey`), made once a device. */
+type StageTests = {
+  compiled: (pipelines: PathTracingPipelines, gate: LandingGate | undefined) => boolean
   pending: (pipelines: PathTracingPipelines) => boolean
-}[] = []
-function stageTestsOf(settings: PathTracingSettings, air: boolean, clouds: boolean) {
+}
+const stageTests = new WeakMap<GPUDevice, StageTests[]>()
+function stageTestsOf(
+  device: GPUDevice,
+  settings: PathTracingSettings,
+  air: boolean,
+  clouds: boolean,
+) {
   const { pathTracingVisualize: visualize } = settings
-  return (stageTests[stagesKey(visualize, air, clouds)] ??= {
-    compiled: (pipelines) => stagesCompiled(readyStagesOf(pipelines, visualize, air, clouds)),
+  let tests = stageTests.get(device)
+  if (!tests) stageTests.set(device, (tests = []))
+  return (tests[stagesKey(visualize, air, clouds)] ??= {
+    compiled: (pipelines, gate) => {
+      const stages = readyStagesOf(pipelines, visualize, air, clouds)
+      return gate ? listSwapped(device, stages, gate) : stagesCompiled(stages)
+    },
     pending: (pipelines) => stagesPending(readyStagesOf(pipelines, visualize, air, clouds)),
   })
 }
@@ -194,7 +209,7 @@ function settledImage(
   const clouds = admitClouds(rt, device, state, settings, held, air)
   // The finish of a view whose pixels hold several closures reads the weight of the closure the shade of the hits chose.
   const variant = VARIANTS[(clouds ? 4 : 0) + (multiple ? 2 : 0) + (copies ? 1 : 0)]!
-  const tests = stageTestsOf(settings, air, !!clouds)
+  const tests = stageTestsOf(device, settings, air, !!clouds)
   const heldKernels = rays.sceneTrace.maskHold.use(
     'path tracing',
     variant,
@@ -204,8 +219,9 @@ function settledImage(
   )
   if (!heldKernels) return undefined
   const { kernel: pipelines, programs: cutBy } = heldKernels
-  if (!stagesReady(readyStagesOf(pipelines, settings.pathTracingVisualize, air, !!clouds)))
-    return undefined
+  // The held set compiling is swapped in: the normal lighting draws the image, no sample is traced, no frame held.
+  const stages = readyStagesOf(pipelines, settings.pathTracingVisualize, air, !!clouds)
+  if (!listSwapped(device, stages, rt.run.gate)) return undefined
   const image = state.settled
   image.state = state
   image.gpu = state.gpu!
@@ -232,7 +248,10 @@ const CONTEXT = { air: { packed: new Float32Array(0), version: 0 } } as {
  * the lights' records, the light grid and the sky's table; the sample, traced bounce by bounce and accumulated, with the error chain
  * after it where adaptive sampling is on; the normals in the camera's space where the denoiser asks them (`shownImage`). Returns how to
  * draw the result once the lit image is drawn, or nothing — the normal lighting then draws — while the view is not path traced, the sky
- * is not ready, the tracer's own scene trace (`pathTracingRays`) is not made for this image, or a pipeline is still compiling.
+ * is not ready, the tracer's own scene trace (`pathTracingRays`) is not made for this image, or a pipeline is still compiling. A
+ * pipeline compiling is swapped in: the session's first image waits for it; after it no frame is held — the normal lighting draws, no
+ * sample is traced and the run does not move, a denoiser compiling leaving the samples shown undenoised —, a page's read waits for
+ * it, and its landing draws a view at rest again, whose image goes on accumulating with it.
  */
 export function preparePathTracing(
   rt: WebgpuPagesRuntime,
@@ -250,7 +269,7 @@ export function preparePathTracing(
   const image = settledImage(rt, device, cam, rays)
   if (!image) return undefined
   const { state, gpu, settings, size, room, air, sky, clouds, pipelines } = image
-  const plan = planOf(device, image)
+  const plan = planOf(device, rt.run.gate, image)
   const { eye } = state
   eye[0] = cam.eye[0]!
   eye[1] = cam.eye[1]!
