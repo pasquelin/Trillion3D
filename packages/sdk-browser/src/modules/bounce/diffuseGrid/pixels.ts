@@ -2,7 +2,8 @@ import type { DiffuseGridSettings } from '../../../../../sdk-core/src/bounce/vie
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
@@ -24,7 +25,8 @@ import { feedbackTileSize, feedbackTileJitterAlong } from './pixelsTile.ts'
 /** The surfaces' view of the normals and roughness, which the gather and the move of the probes read. */
 export const NORMALS_VIEW = viewOf('normalRough')
 
-/** The gather's kernel for a device and the format the cache's final maps are stored in: its group 0 and the reflection group, asked off the frame, none until it is compiled. */
+/** The gather's kernel for a device and the format the cache's final maps are stored in: its group 0 and the reflection group, started off the frame and
+ *  swapped in by the images that gather (`FieldPixels.encode`), none until it is compiled. */
 const gatherKernel = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
   const layout = device.createBindGroupLayout({
     label: 'Trillion3D diffuse grid gather',
@@ -32,13 +34,12 @@ const gatherKernel = oncePerDeviceKey((device: GPUDevice, light: LightAtlasForma
   })
   return {
     layout,
-    stage: askedComputeStage(
+    stage: startedComputeStage(
       device,
       [layout, reflectionLayout(device)],
       fieldGatherProgram(light),
       'fieldGather',
       'Trillion3D diffuse grid gather',
-      () => undefined,
     ),
   }
 })
@@ -53,7 +54,9 @@ export interface FieldPixels {
   readonly height: number
   /** The bytes its textures and parameters hold: what a retire of it whole gives back (`retireDisposable`). */
   readonly bytes: number
-  /** Encodes the gather over the image, for the probes `probes` and the maps `maps`; whether it did (none while the kernel compiles or the frame lacks the surfaces or the cache). */
+  /** Encodes the gather over the image, for the probes `probes` and the maps `maps`; whether it did (none while the kernel compiles or the frame lacks the surfaces or the cache).
+   *  The kernel is swapped in while it compiles (`programSwapped`): asked for the session's first image, which waits for it, started after it, no frame held — the
+   *  lighting takes the sky light's irradiance meanwhile —, a page's read waiting for it and its landing drawing a view at rest again. */
   encode(
     rt: WebgpuPagesRuntime,
     encoder: GPUCommandEncoder,
@@ -178,7 +181,7 @@ export function createFieldPixels(
       if (!surfaces || !cache || !reflection) return false
       const final = cache.final
       const kernel = gatherKernel(device, cache.light)
-      if (!kernel.stage.get()) return false
+      if (!programSwapped(device, kernel.stage, rt.run.gate)) return false
       writeGatherWords(words, settings, reduction, frame)
       device.queue.writeBuffer(params, 0, words)
       const frames = surfaces.views()
