@@ -52,7 +52,8 @@ export function rig(count: number, at = (k: number): readonly number[] => [k * 1
     // whether rays march through the field: none marched.
     vis: {},
     gpu: {},
-    run: { frame: 0 },
+    // The frame gate the fields' programs tell as they land: nothing to draw again here.
+    run: { frame: 0, gate: { resourcesChanged() {} } },
     diag: { diagnosticFailure: () => undefined },
   } as unknown as WebgpuPagesRuntime
   const cam = { eye: [0, 0, 0] } as unknown as EngineCamera

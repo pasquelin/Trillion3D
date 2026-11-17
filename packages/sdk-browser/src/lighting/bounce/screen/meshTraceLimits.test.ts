@@ -162,7 +162,8 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
     gpu: { targetSize: [4096, 4096], allocatedSize: [4096, 4096] },
   } as never
   const state = newMeshStageState()
-  const kernel = { ready: true } as never
+  // Compiled: swapped in as it stands, nothing followed.
+  const kernel = { ready: true, swapped: () => true } as never
   const settings = meshTraceSettingsOf({ context: {}, diag: {} } as never, device)
   for (let turn = 0; turn < 40 && !told.length; turn++) {
     const stage = meshStageOf(
