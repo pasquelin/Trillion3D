@@ -115,7 +115,7 @@ export function seatOptionsFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice): Se
         texture: texture.name || texture.id,
         reason,
       }),
-    onDisposed: (kind, texture) => forgetDisposedTexture(rt, kind, texture),
+    onDisposed: (kind, texture, slot) => forgetDisposedTexture(rt, kind, texture, slot),
     // How the streamed textures are read, each image: a change writes the headers again.
     filtering: streamedFiltering(rt),
     // Whether this world streams them, its virtual textures module's word, read at each pass.
