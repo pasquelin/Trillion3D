@@ -1,7 +1,8 @@
 /**
  * The hair strands' door to the renderer: what a frame reads of them while their code may be absent
  * — their row of the pass slots (`HAIR_SLOT`), the shadow they cast on the surfaces as the shadow
- * maps' projection calls it (`hairSurfaceShadow`, lent by their code as it loads) — and the type
+ * maps' projection calls it (`hairSurfaceShadow`, lent by their code as it loads), whether an image
+ * may draw them (`hairWanted`, which the material graph rebuild also reads) — and the type
  * of what a frame holds of them. Their code — their passes, lighting, composition, debug views and
  * what they give back — is the `hair` family's (`./hairCode.ts`), fetched by the first image that may
  * draw strands. The other passes read a drawn view of the strands through `view/engine.ts` and its
@@ -16,6 +17,7 @@ import { hairWanted } from './wanted.ts'
 
 export type { HairFrameState } from './frameState.ts'
 export { hairSurfaceShadow } from './surfaceShadowLent.ts'
+export { hairWanted }
 
 /** The hair strands' row of the pass slots: their visibility once the tone table is baked
  *  (`afterToneTable`), their light once the sky lit by rays is added (`afterSkyTraced`), laid on
