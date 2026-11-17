@@ -53,24 +53,24 @@ const losses = new WeakSet<object>()
 export const deviceLost = (device: GPUDevice) =>
   typeof device.lost === 'object' && losses.has(device.lost)
 
-/** Each device's signal of its loss, by its `lost` promise (`lostSignal`). */
-const lossSignals = new WeakMap<object, AbortSignal>()
+/** Each device's signal of its loss, by its `lost` promise (`lostSignal`): aborted by the device's
+ *  one listener (`registryOf`), as `losses` is filled. */
+const lossSignals = new WeakMap<object, AbortController>()
 /** A signal that never aborts: a device that says no loss. */
 const NEVER = new AbortController().signal
 
-/** A signal aborted once `device`, or the device behind a session's handle, is lost: what a wait a
- *  loss ends listens to, and leaves once over — one per device, whatever the waits. */
+/** A signal aborted once `device`, or the device behind a session's handle, is lost, as `deviceLost`
+ *  says it: what a wait a loss ends listens to, and leaves once over — one per device, whatever the
+ *  waits. */
 export function lostSignal(device: GPUDevice) {
   const { lost } = device
   if (typeof lost !== 'object') return NEVER
-  let signal = lossSignals.get(lost)
-  if (!signal) {
-    const loss = new AbortController()
-    const abort = () => loss.abort()
-    lost.then(abort, abort)
-    lossSignals.set(lost, (signal = loss.signal))
+  let loss = lossSignals.get(lost)
+  if (!loss) {
+    lossSignals.set(lost, (loss = new AbortController()))
+    if (losses.has(lost)) loss.abort()
   }
-  return signal
+  return loss.signal
 }
 /** One sequence for every device: a tag never names two claims. */
 let lastId = 0
@@ -105,6 +105,7 @@ const registryOf = oncePerDevice((device: GPUDevice) => {
   const lost = (loss: GpuDeviceLoss) => {
     entry.loss = loss
     losses.add(device.lost)
+    lossSignals.get(device.lost)?.abort()
     for (const owner of entry.owners.values()) owner.lost(loss)
   }
   device.lost.then(
