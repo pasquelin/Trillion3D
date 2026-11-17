@@ -55,7 +55,8 @@ export function drawingAside(capture: WebgpuCaptureState) {
   }
 }
 
-const NOTHING = () => {}
+/** A callback that does nothing: a promise's handlers, a wait's redraw, a timer's call. */
+export const NOTHING = () => {}
 
 /** The engine capture just started (`skyLightSubmitted`'s `startDue`) is over once `owner`
  *  settles — what it drew applied (its cube filtered, its records written, its light told),
