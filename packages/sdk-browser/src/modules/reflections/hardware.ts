@@ -43,13 +43,20 @@ export function hardwareReflections(
 
 /** The kernels of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`), asked of the scene trace `rays` the image casts its sharp
  *  rays through — by an image that may cast them alone (its triangles' stage runs, `ownRaysRun`) —, over the set of programs the scene stage runs
- *  on (`REFLECTION_HIT_GROUP`: the own rays keep their triangles in its records, and cut the same masks); none until they are compiled, never
- *  waited for — the outlines keep the blend of the grid's rays meanwhile. */
-export function hardwareOwnRays(rays: SceneRays, device: GPUDevice, light: LightAtlasFormat) {
+ *  on (`REFLECTION_HIT_GROUP`: the own rays keep their triangles in its records, and cut the same masks) and its key (`lit`, whether it marks the
+ *  hits to light again: then with the hit lighting of a round); none until they are compiled, never waited for — the outlines keep the blend of
+ *  the grid's rays meanwhile. */
+export function hardwareOwnRays(
+  rays: SceneRays,
+  device: GPUDevice,
+  light: LightAtlasFormat,
+  lit: boolean,
+) {
+  const key = hardwareKernelKey(light, lit)
   const stage = rays.sceneTrace.maskHold.use(
     'own rays',
-    light,
-    hardwareOwnRayMaker(device, light),
+    key,
+    hardwareOwnRayMaker(device, key),
     isReady,
     isPending,
     REFLECTION_HIT_GROUP,

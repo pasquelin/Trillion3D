@@ -156,10 +156,15 @@ interface LitGroups {
   /** The grid width last written to the parameters (`encodeHitLighting`). */
   width?: number
   groups?: LitListGroups
+  /** The same groups but the compaction's, over the list of the blocks whose pixels cast their own rays (`pending`): a round of them. */
+  own?: LitListGroups
 }
+/** A surface's groups once made: the list's and a round's of the own rays. */
+type HeldGroups = Required<Pick<LitGroups, 'groups' | 'own'>>
 const held = new WeakMap<object, LitGroups>()
 /** The run of each list (`encodeLitList`) — the surface's, each closure's past the first —, by its
- *  grids, written over each image and used by the encoding of the same image: a view's grids, which
+ *  grids, written over each image and used by the encoding of the same image, then by each round of
+ *  the own rays, which write it over in turn (their kernels and groups): a view's grids, which
  *  its session holds, hold its run, and a closed session's goes with it. */
 const binders = new WeakMap<
   ReflectionGrids,
@@ -185,7 +190,7 @@ function groupsOf(
   pixels: { flags: GPUTextureView; normals: GPUTextureView; lobes: GPUTextureView },
   maskedScene: GPUBindGroup,
   lightGrid: GPUTextureView,
-): LitListGroups {
+): HeldGroups {
   const { device } = reflection
   const lit = own.lit(grid, vertices)
   const state = held.get(lit) ?? { identity: createWebgpuBindIdentity() }
@@ -196,7 +201,7 @@ function groupsOf(
   const { next } = state.identity
   next.length = 0
   // The layouts follow the device and the light's format: `light` names them.
-  next.push(light, own.triangleRays, hits, own.rays, own.fresh)
+  next.push(light, own.triangleRays, own.pending, hits, own.rays, own.fresh)
   next.push(
     pixels.flags,
     pixels.normals,
@@ -220,9 +225,10 @@ function groupsOf(
   )
   next.push(views.nodes, views.frames, views.worlds, views.tree, sceneTrace.params)
   // The scene trace's group of the first pass follows the image (its masks), outside the groups kept.
-  if (!state.identity.moved() && state.groups) {
+  if (!state.identity.moved() && state.groups && state.own) {
     state.groups.scene = maskedScene
-    return state.groups
+    state.own.scene = maskedScene
+    return state as HeldGroups
   }
   const buffer = (b: GPUBuffer) => ({ buffer: b })
   const listed = (binding: number, resource: GPUBindingResource) => ({ binding, resource })
@@ -234,14 +240,17 @@ function groupsOf(
   const group = (layout: GPUBindGroupLayout, entries: GPUBindGroupEntry[]) =>
     device.createBindGroup({ layout, entries })
   const materials = lit.materials.createView()
-  return (state.groups = {
-    compact: group(litCompactLayout(device), [
+  // The compaction over the list `over`: the rays sent whole to the triangles, or the blocks a round of the own rays serves.
+  const compactOver = (over: GPUBuffer) =>
+    group(litCompactLayout(device), [
       listed(C.params, buffer(lit.params)),
-      listed(C.pending, buffer(own.triangleRays)),
+      listed(C.pending, buffer(over)),
       listed(C.hits, buffer(hits)),
       listed(C.list, buffer(lit.list)),
       listed(C.materials, materials),
-    ]),
+    ])
+  state.groups = {
+    compact: compactOver(own.triangleRays),
     ...litListGroups(device, lit, materials),
     direct: group(hardwareLitLayout(device), [
       ...namedEntries(B, {
@@ -278,7 +287,9 @@ function groupsOf(
     finishScene: group(hardwareFinishSceneLayout(device), [
       listed(REFLECTION_HARDWARE_SCENE.first, buffer(sceneTrace.params)),
     ]),
-  })
+  }
+  state.own = { ...state.groups, compact: compactOver(own.pending) }
+  return state as HeldGroups
 }
 
 /** The head of each surface's list of traces to light, emptied for an image (the count is its first word), on the commands of `encoder`. */
@@ -298,6 +309,8 @@ export function resetHitLighting(
  * collected from the list of the rays it answered (`litCompact`), sorted by the material of their hit (the sort, `sortWgsl.ts`; the list as it stands where the materials are not
  * bucketed), lit where they stand (`litDirect`: the hit's material, the lights and their shadow rays) and finished (`litFinish`: the cache's indirect light, the fog, the fresh grid).
  * The first pass binds the reflection group of `run.group` (without the lit image), the second the image's own, `depthGroup`. `maskedScene` is the scene trace's group (with its any-hit test) of the first pass; the second pass binds the trace's parameters alone. `grid` is the grid this image uses (`usedAxis`, `ReflectionView.grid`).
+ * With `round`, the hit lighting's kernels of a round of the own rays (`OwnRayStage.lit`, `../trace/ownRaysWgsl.ts`; the round's group set at its index): the same passes over the blocks the round serves (`pending`, the marking's
+ * list), their list emptied first in the pass, each lighting the ray of the round's pixel of its block, in that pixel's texel — the block's record, list, radiance and materials' texel taken up in turn.
  */
 export function encodeHitLighting(
   pass: GPUComputePassEncoder,
@@ -309,6 +322,7 @@ export function encodeHitLighting(
   scene: { maskedScene: GPUBindGroup },
   grid: readonly [number, number],
   depthGroup: GPUBindGroup,
+  round?: LitListKernels,
 ) {
   const closure = typeof side === 'object' ? side : undefined
   const own = closure ? closure.grids : reflection.grids
@@ -338,12 +352,14 @@ export function encodeHitLighting(
     binder = litRunBinder<LitListKernels, LitListArgs>(REFLECTION_HARDWARE_SCENE.group)
     binders.set(own, binder)
   }
-  const bound = binder(run.kernels.opaque, lit, groups, run.bucket)
+  const bound = round
+    ? binder(round, lit, groups.own, run.bucket)
+    : binder(run.kernels.opaque, lit, groups.groups, run.bucket)
   // The first pass binds the reflection group of the run (without the lit image), the second the image's own.
   const view = (bound.view ??= { index: REFLECTION_GROUP, direct: run.group, finish: depthGroup })
   view.direct = run.group
   view.finish = depthGroup
   // The light grid is built once an image, in the first encoding of a list, before its hits are lit.
   bound.grid = run.grid
-  encodeLitList(pass, bound, own.triangleRays)
+  encodeLitList(pass, bound, round ? own.pending : own.triangleRays)
 }

@@ -467,9 +467,10 @@ fn traceScene(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroup
  * pixel off the shape as the jitter moves its samples, and its thickness, which takes a ray passing behind an edge for a hit, no longer take
  * turns with the triangles along an edge — that toothed a moving block's reflection where the block seen directly had none. Every other ray
  * — a rough lobe, a far mirror, an image without the triangles — goes through the screen, the meshes' fields and the field as before.
- * Where a grid texel stands for a block of pixels and no hit lighting is asked, the same program then casts the OWN RAYS of the pixels of the blocks
- * on an outline of what a sharp lobe shows (`ownRaysWgsl.ts`: `markOwnRays`, then a round a pixel of a block `traceOwnHit` and `traceOwnAnswer`), in a
- * pass of their own before the resolve, which gives such a pixel its own ray alone.
+ * Where a grid texel stands for a block of pixels, the same program then casts the OWN RAYS of the pixels of the blocks
+ * on an outline of what a sharp lobe shows (`ownRaysWgsl.ts`: `markOwnRays`, then a round a pixel of a block `traceOwnHit` and `traceOwnAnswer`, its hits
+ * lit by the hit lighting's `litDirectOwn` and `litFinishOwn` where the program holds them), in a pass of their own before the resolve, which gives such a
+ * pixel its own ray alone.
  * The census counts the field's march alone: this program is made without the counting (`hardwareReflectionKernels`, its storage buffers being the eight a stage may hold).
  *
  * MINIMUM OCCUPANCY (`lanes`, `../../../visibility/hiz/gpu/screenMarchLanes.ts`): the screen stage's march gives a ray up when no more than

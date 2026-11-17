@@ -519,11 +519,10 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   no thread of the meshes' fields stage's compaction nor of the field's scene stage, and no append of its own (the field's scene
   stage appended each with an atomic of its own): the field's scene stage holds seven storage buffers, eight where it counts.
 - Own rays of the outlines (`modules/reflections/trace/ownRaysWgsl.ts`), where a grid texel stands for a block of pixels (2 × 2 at
-  `high`, or the 2 × 1 checkerboard), the triangles answer the image's sharp rays and the hit lighting is not asked (`ownRaysRun`: the
-  front layer's blocks no finer than the opaque one's; the hit lighting lights the rays sent whole again after their answer — every hit
-  where forced, the panes their trace meets with refractions —, which an own ray would show unlit or stopped on the glass, so such an
-  image's outlines keep the blend), once their kernels are compiled (asked apart from the triangles' stage, only where a block is larger
-  than a pixel; an image casts none until they are, never waits for them): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
+  `high`, or the 2 × 1 checkerboard) and the triangles answer the image's sharp rays (`ownRaysRun`: the front layer's blocks no finer
+  than the opaque one's), under the hit lighting as without it, once their kernels are compiled (asked apart from the triangles' stage,
+  only where a block is larger than a pixel, on its program and with its key — with the hit lighting of a round where it marks the hits
+  to light again —; an image casts none until they are, never waits for them): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
   upscale of jittered rays that steps the outline of what a sharp lobe shows by a block as the jitter turns — a moving block's
   reflection toothed (on the chart of a block sliding over a mirror, rows an image whose edge stands 2 px or more off the median of
   nine, left / right: 0.45 / 0.63 at `high` with the triangles answering, 0.02 / 0.09 at `cinematic`). In a pass of their own between
@@ -543,8 +542,13 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   (`reflectionOwnRound`) —, a thread a marked block serves one other pixel of it, the round's place past its picked pixel's: that pixel
   draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its lobe
   shows sharp by its block's noise, the triangles trace it (`traceOwnHit`) into the block's own record of the hits' buffer — the grid
-  texel's, which the marking has read — and answer it as a sharp ray (`traceOwnAnswer`), its draws seeded by the pixel, before the next
-  round's trace writes the record again. Every marked block is served, the same way every image, whatever their count. The resolve
+  texel's, which the marking has read — and answer it as a sharp ray (`traceOwnAnswer`), its draws seeded by the pixel; where the image
+  lights hits again (`hardwareRayTracingLightingMode: 'hitLighting'`), the round then lights its hits as the block's ray's were, by the
+  hit lighting's own passes over the round's list (its head emptied by `litReset`, the marked records collected by `litCompact`, sorted
+  or handed on, `litDirectOwn` and `litFinishOwn`: the same path, light, translucent rule and masks, the round's pixel and its own texel
+  in place of the block's picked pixel and texel, a pixel that cast no ray this round lit not at all) — all before the next round's
+  trace writes the record again, so the four pixels of a block show one light law; while the hit lighting's kernels compile nothing is
+  lit, the own rays' hits no more than the grid's. Every marked block is served, the same way every image, whatever their count. The resolve
   gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), the block's picked pixel the block's ray alone
   as well (blended, a neighbour's ray that met a mover made its light a mover's in part, and the accumulation kept what the mover left
   at one pixel of an outline in four), told so (`resolvedOwn`, the green half's sign of the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
@@ -553,9 +557,12 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   own ray and its answer take the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in
   their blocks before its own, then its block's rank, a block's first pixel in the place of its picked pixel); the marked blocks are
   listed in the list of the rays the screen missed, emptied again; an own ray's triangle is kept in its block's record of the hits'
-  buffer. Cost: a thread a sharp ray, its record and ray and those of the 8 round it read (57 loads at most); a tree walk and an answer
-  a pixel of a marked block but one; one indirect dispatch, and two a round, of no workgroup where no block is marked; no pass where
-  the image traces a ray a pixel, the triangles do not run or the hit lighting is asked. The resolve reads a pixel's block texel's mark
+  buffer; under the hit lighting a round's lit hits take their block's entry of its list, sorted copy, radiance and materials' texel,
+  which the grid's rays' hit lighting has done with. Cost: a thread a sharp ray, its record and ray and those of the 8 round it read
+  (57 loads at most); a tree walk and an answer a pixel of a marked block but one; one indirect dispatch, and two a round, of no
+  workgroup where no block is marked; under the hit lighting six dispatches a round more (seven where the materials are sorted: the
+  emptying and the list's arguments a workgroup each, the rest indirect, of no workgroup where no hit of the round is lit) and the
+  paths of the round's lit hits alone; no pass where the image traces a ray a pixel or the triangles do not run. The resolve reads a pixel's block texel's mark
   (its depth, which its blend reads too, and its distance where its ray went whole) only on an image that casts own rays (the view's
   `REFLECTION_OWN_RAYS`), and a pixel with its own ray reads one texel in place of four.
 - Transparents' front layer traced like an opaque surface only where level allows and level or

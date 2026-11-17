@@ -35,7 +35,8 @@ export const LIT_MATERIAL_FORMAT: GPUTextureFormat = 'r32uint'
  * to the list `litList` (the count first, then the texel's place and where the screen stopped knowing the ray) and the key of the hit's material (`litMaterialKey`, the
  * fifteen low bits of the hit's last word, with the sixteenth bit set) is written at the texel of `litMaterials`, which the sort reads. The record of a hit is found by the
  * grid's width of the image (`lp.width`, written every image). `litDispatch` makes the dispatch of the passes over the list (workgroups of `LIT_THREADS`, in rows of at most the device's workgroups a dimension, in words 3 to 5 of `litArgs`,
- * the sort's own in words 0 to 2); `litCopy` hands the list on unsorted where the materials are not bucketed.
+ * the sort's own in words 0 to 2); `litCopy` hands the list on unsorted where the materials are not bucketed; `litReset` empties the list's count
+ * inside a pass, for a list filled again in the pass that lit it — a round of the own rays' (`LitListKernels.reset`).
  */
 export const litCompactProgram = () =>
   wgslProgram(
@@ -70,7 +71,9 @@ fn litDispatch(){
 fn litCopy(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let at=flatIndex(thread,groups,${LIT_THREADS}u);
  if(at<atomicLoad(&litList.count)){sortedList[at]=litList.entries[at];}
-}`,
+}
+@compute @workgroup_size(1)
+fn litReset(){atomicStore(&litList.count,0u);}`,
     [
       GROUP_GRID_WGSL,
       listWgsl({ name: 'pendingIn', group: 0, binding: C.pending, entry: 'vec2u', append: false }),
@@ -93,13 +96,25 @@ export const LIT_PATH_HOST = litPathHostOf(
   'view.preExposure.x',
 )
 
-/** The ray of the trace to light, as both passes take it up: the pixel the texel casts from, its stored ray and cone, and the scene ray. */
-const PRELUDE = `/** The ray of the grid texel g the scene stage cast: its picked pixel, its point and top normal, its direction, its cone angle and the scene ray (origin, start, end, flags). */
+/** The ray of the trace to light, as both passes take it up: the pixel it is cast from and the texel it stands in, its stored ray and cone, and the scene ray. */
+const PRELUDE = `/** The trace an entry of the list names, the list's entry holding its grid texel g, whose record and radiance it uses: the pixel its ray is cast
+ *  from (coord), the texel its ray and its answer stand in, which seeds its draws (at), and whether it has one to light (go). The grid texel's ray
+ *  (litGridTexel): its picked pixel's, in the texel. In a round of the own rays (litOwnTexel), the ray of the pixel of block g the round serves
+ *  (reflectionOwnPixelAt), in the texel that pixel owns (reflectionOwnSlot): one only where the pixel lies in the viewport and cast its ray this
+ *  round — the block's record keeps the hit of an earlier round where it cast none, which may have listed the block. */
+struct LitTexel{coord:vec2u,at:vec2u,go:bool,}
+fn litGridTexel(g:vec2u)->LitTexel{return LitTexel(reflectionPickedPixel(g),g,true);}
+fn litOwnTexel(g:vec2u)->LitTexel{
+ let own=reflectionOwnPixelAt(g);
+ let at=reflectionOwnSlot(own.p);
+ return LitTexel(own.p,at,own.go&&reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,vec2i(at),REFLECTION_RAY_DEPTH).r)));
+}
+/** The ray the trace texel stands for: its pixel, that pixel's point and top normal, its direction, its cone angle and the scene ray (origin, start, end, flags). */
 struct LitTrace{coord:vec2i,own:ReflectingPoint,R:vec3f,cone:f32,ray:ReflectionSceneRay,firstPerson:bool,}
-fn litTraceOf(g:vec2u,begin:f32)->LitTrace{
- let coord=vec2i(reflectionPickedPixel(g));
+fn litTraceOf(texel:LitTexel,begin:f32)->LitTrace{
+ let coord=vec2i(texel.coord);
  let own=reflectingPointAt(REFLECTION_LAYER,coord);
- let stored=reflectionStoredRay(vec2i(g));
+ let stored=reflectionStoredRay(vec2i(texel.at));
  let R=reflectionRayLobe(stored.ray).R;
  return LitTrace(coord,own,R,stored.cone,reflectionSceneRayOf(own.P,own.topN,R,begin,stored.firstPerson),stored.firstPerson);
 }
@@ -116,6 +131,7 @@ export const LIT_DIRECT_HOST = litDirectHostWgsl({
 /**
  * THE FIRST PASS OF THE HIT LIGHTING (`litDirect`, a thread a trace of the sorted list): the scene stage's ray of the texel and where it met the surface (its record) go to the path (`litPath`, `pathWgsl.ts`), the reflections culling the back faces
  * in the trace as the scene stage does and drawing the path's noise from the texel and the image's turn. The reflections' share of the next ray is the lobe's trace share (`reflectionTraceShare`).
+ * `litDirectOwn`, the same pass over a round of the own rays (`litOwnTexel`): the round's pixel's ray, its noise drawn from its own texel, its record and radiance its block's.
  */
 export const LIT_DIRECT_WGSL = wgslBlock(
   'LIT_DIRECT_WGSL',
@@ -126,24 +142,37 @@ export const LIT_DIRECT_WGSL = wgslBlock(
     LIT_DIRECT_HOST,
   ],
   `${PRELUDE}
+fn litDirectAt(entry:vec2u,g:vec2u,texel:LitTexel){
+ if(!texel.go){return;}
+ let trace=litTraceOf(texel,bitcast<f32>(entry.y));
+ let record=reflectionHitAt(g);
+ let found=bitcast<f32>(reflectionHits[record+1u]);
+ let rng=ptRandCreateDiffused(texel.at,reflectionView.temporal.y,directLights.count,directLights.count+1u);
+ litPath(litSlot(g),LitStart(trace.R,LitRay(trace.ray.origin,trace.ray.far,trace.ray.flags)),found,rng);
+}
 @compute @workgroup_size(${LIT_THREADS})
 fn litDirect(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let at=flatIndex(thread,groups,${LIT_THREADS}u);
  if(at>=litList.count){return;}
  let entry=litSorted[at];
  let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- let trace=litTraceOf(g,bitcast<f32>(entry.y));
- let record=reflectionHitAt(g);
- let found=bitcast<f32>(reflectionHits[record+1u]);
- let rng=ptRandCreateDiffused(g,reflectionView.temporal.y,directLights.count,directLights.count+1u);
- litPath(litSlot(g),LitStart(trace.R,LitRay(trace.ray.origin,trace.ray.far,trace.ray.flags)),found,rng);
+ litDirectAt(entry,g,litGridTexel(g));
+}
+@compute @workgroup_size(${LIT_THREADS})
+fn litDirectOwn(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let at=flatIndex(thread,groups,${LIT_THREADS}u);
+ if(at>=litList.count){return;}
+ let entry=litSorted[at];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ litDirectAt(entry,g,litOwnTexel(g));
 }`,
 )
 
 /**
  * THE SECOND PASS OF THE HIT LIGHTING (`litFinish`, a thread a trace of the sorted list, in the program whose cards are read for their indirect light): the path's vertices are given their indirect light (`litResolve`, `pathWgsl.ts`: the cards of the hit's
  * placement over the cone of the ray, here) and the sum goes the way a hit's light goes (`reflectionSeenAt`: the lit image where it agrees, fog, the ceiling of a ray, the fog laid from the surface the ray left) to the texel of the fresh grid.
- * A trace the first pass left invalid keeps the answer the scene stage gave it.
+ * A trace the first pass left invalid keeps the answer the scene stage gave it. `litFinishOwn`, the same pass over a round of the own rays (`litOwnTexel`): the
+ * round's pixel's ray, its answer written in its own texel.
  */
 export const LIT_FINISH_WGSL = wgslBlock(
   'LIT_FINISH_WGSL',
@@ -158,22 +187,34 @@ fn litCards(object:u32,P:vec3f,N:vec3f,distance:f32,look:LitLook)->ScHit{
  let radius=reflectionHitSpread(look.cone)*distance*REFLECTION_CENTIMETRES;
  return scEvaluateMeshCards(scPlacementMeshCards(scHitPlacement(object)),P*REFLECTION_CENTIMETRES,N,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),look.coord);
 }
+fn litFinishAt(entry:vec2u,g:vec2u,texel:LitTexel){
+ if(!texel.go){return;}
+ if(litUnpack(litRadiance[litSlot(g)].xy).w<0.5){return;}
+ let trace=litTraceOf(texel,bitcast<f32>(entry.y));
+ let record=reflectionHitAt(g);
+ let found=bitcast<f32>(reflectionHits[record+1u]);
+ let N0=octDecode(unpack2x16snorm(reflectionHits[record+2u]));
+ let at3=trace.ray.origin+trace.R*found;
+ // The first hit is the one the scene stage met (its point, normal and object are the hits' record).
+ let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,texel.at));
+ reflectionOrigin=trace.own.P;
+ let seen=reflectionSeenAt(radiance,at3,N0,texel.at);
+ textureStore(traceOut,vec2i(texel.at),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)));
+}
 @compute @workgroup_size(${LIT_THREADS})
 fn litFinish(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let at=flatIndex(thread,groups,${LIT_THREADS}u);
  if(at>=litList.count){return;}
  let entry=litSorted[at];
  let g=vec2u(entry.x&0xffffu,entry.x>>16u);
- if(litUnpack(litRadiance[litSlot(g)].xy).w<0.5){return;}
- let trace=litTraceOf(g,bitcast<f32>(entry.y));
- let record=reflectionHitAt(g);
- let found=bitcast<f32>(reflectionHits[record+1u]);
- let N0=octDecode(unpack2x16snorm(reflectionHits[record+2u]));
- let at3=trace.ray.origin+trace.R*found;
- // The first hit is the one the scene stage met (its point, normal and object are the hits' record).
- let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,g));
- reflectionOrigin=trace.own.P;
- let seen=reflectionSeenAt(radiance,at3,N0,g);
- textureStore(traceOut,vec2i(g),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)));
+ litFinishAt(entry,g,litGridTexel(g));
+}
+@compute @workgroup_size(${LIT_THREADS})
+fn litFinishOwn(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let at=flatIndex(thread,groups,${LIT_THREADS}u);
+ if(at>=litList.count){return;}
+ let entry=litSorted[at];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ litFinishAt(entry,g,litOwnTexel(g));
 }`,
 )

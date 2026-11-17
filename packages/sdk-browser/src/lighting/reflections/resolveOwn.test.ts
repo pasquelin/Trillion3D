@@ -83,7 +83,7 @@ test('a pixel of a marked block takes the ray it cast alone, told so, its picked
 })
 
 // Mutant: the view's word not read — every reflecting pixel reads its block's mark, on every image.
-test('on an image that casts no own ray — the front surface’s, a ray a pixel, no triangles, the hit lighting asked — a pixel reads no block’s mark and blends', () => {
+test('on an image that casts no own ray — the front surface’s, a ray a pixel, no triangles, their kernels compiling — a pixel reads no block’s mark and blends', () => {
   const RED = [1, 0.25, 0]
   marksRead = 0
   assert.deepEqual(resolved([5, 5], true, RED, false), { own: false, light: GREY, hit: 20 })

@@ -8,56 +8,32 @@ import {
   type SceneMaskPrograms,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
-import { reflectionHitLayout, reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
-import { reflectionTraceModule } from '../reflectionPipelines.ts'
-import {
-  hardwareFinishLayout,
-  hardwareFinishSceneLayout,
-  hardwareLitLayout,
-  hardwareMaskedTraceLayout,
-} from '../../../lighting/reflections/trace/traceBindings.ts'
+import { hitLightingGroupLayouts, reflectionTraceModule } from '../reflectionPipelines.ts'
 import type { LitListKernels } from '../../../lighting/rays/hit/listPasses.ts'
 import {
-  litCompactLayout,
-  litCompactModule,
+  litCompactStages,
   litListStages,
 } from '../../../lighting/reflections/hitLighting/kernels.ts'
 
-/** The reflections' compaction (`litCompact`): its code and layout never change, a device compiles it once. */
-const reflectionCompact = oncePerDevice((device: GPUDevice) =>
-  startedComputeStages(
-    device,
-    'Trillion3D reflection hit lighting compaction',
-    device.createPipelineLayout({ bindGroupLayouts: [litCompactLayout(device)] }),
-    litCompactModule(device),
-    ['litCompact'],
-  ),
-)
-
 /**
  * The hit lighting's kernels, compiled off the frame and not waited for by the reflections' own (`ready`): the compaction, the dispatch's arguments and the unsorted hand-over, the sort by
- * material, the first pass (the module of the hardware trace that holds the hit lighting, `reflectionTraceModule`'s `direct`, over its hit group) and the second (the program that reads the cache's indirect light, over the answer's group), each of the surface `layer`.
+ * material, the first pass (the module of the hardware trace that holds the hit lighting, `reflectionTraceModule`'s `direct`, over its hit group) and the second (the program that reads the cache's indirect light, over the answer's group), each of the surface `layer`,
+ * on the layouts of the hit lighting's passes (`hitLightingGroupLayouts`), which a round of the own rays lights its hits over too (`hardwareOwnRayKernels`).
  */
 const kernelsOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, light: LightAtlasFormat, programs) => {
     const label = `Trillion3D reflection hit lighting ${sceneMaskKey(programs)}`
-    const compact = reflectionCompact(device)
+    const compact = litCompactStages(device, 'litCompact')
     const list = litListStages(device)
     const direct = reflectionTraceModule(device, light, programs, 'direct')
     const finish = reflectionTraceModule(device, light, programs, 'finish')
+    const groups = hitLightingGroupLayouts(device, light)
     // The opaque surface's alone (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`../trace/trace.ts`).
     const litDirect = startedComputeStages(
       device,
       `${label} direct`,
-      device.createPipelineLayout({
-        bindGroupLayouts: [
-          hardwareLitLayout(device),
-          reflectionHitLayout(device),
-          hardwareMaskedTraceLayout(device),
-        ],
-      }),
+      device.createPipelineLayout({ bindGroupLayouts: groups.direct }),
       direct,
       ['litDirect'],
       { REFLECTION_LAYER: 0 },
@@ -65,13 +41,7 @@ const kernelsOver = oncePerDeviceOverPrograms(
     const litFinish = startedComputeStages(
       device,
       `${label} finish`,
-      device.createPipelineLayout({
-        bindGroupLayouts: [
-          hardwareFinishLayout(device, light),
-          reflectionLayout(device),
-          hardwareFinishSceneLayout(device),
-        ],
-      }),
+      device.createPipelineLayout({ bindGroupLayouts: groups.finish }),
       finish,
       ['litFinish'],
       { REFLECTION_LAYER: 0 },
