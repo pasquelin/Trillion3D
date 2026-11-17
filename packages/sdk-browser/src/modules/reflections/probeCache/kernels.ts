@@ -3,7 +3,9 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { started } from '../../../lighting/deferred/fullscreen.ts'
+import { ProgramSet } from '../../../lighting/deferred/programSet.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -41,32 +43,41 @@ const cacheLayout = (device: GPUDevice, light: LightAtlasFormat) =>
     ],
   })
 
-const ENTRIES = ['cacheLimits', 'cacheReads'] as const
+const LABEL = 'Trillion3D reflection probe cache'
 
 /**
  * The probe cache's kernels of the reflections (`wgsl.ts`) for the opaque surface, made once for the device and the format `light` the cache's final maps are
- * stored in, compiled off the frame and not waited for: until they are `ready` the rays go their whole length.
+ * stored in, their compile started off the frame as they are made: one set (`programs`) the stage swaps in (`programSwapped`, `./stage.ts`) — the
+ * session's first image waits for it, one after it draws without it, a page's read waits for it, and its landing draws the view again. Until it is
+ * ready the rays go their whole length.
  */
 export const probeCacheKernels = oncePerDeviceKey(
   (device: GPUDevice, light: LightAtlasFormat) => {
     const layout = cacheLayout(device, light)
-    const stages = startedComputeStages(
-      device,
-      'Trillion3D reflection probe cache',
-      device.createPipelineLayout({ bindGroupLayouts: [layout, reflectionLayout(device)] }),
-      device.createShaderModule({
-        label: 'Trillion3D reflection probe cache',
-        code: probeCacheProgram(light),
-      }),
-      ENTRIES,
-      { REFLECTION_LAYER: 0 },
-    )
+    const pipelineLayout = device.createPipelineLayout({
+      bindGroupLayouts: [layout, reflectionLayout(device)],
+    })
+    const module = device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) })
+    const kernel = (entry: string) =>
+      started(
+        preparedComputeStage(
+          device,
+          pipelineLayout,
+          module,
+          entry,
+          { REFLECTION_LAYER: 0 },
+          `${LABEL} ${entry}`,
+        ),
+      )
+    const limits = kernel('cacheLimits'),
+      reads = kernel('cacheReads')
+    const programs = new ProgramSet(LABEL, [limits, reads])
     return {
       layout,
-      get ready() {
-        return stages.ready
-      },
-      pipeline: (entry: (typeof ENTRIES)[number]) => stages.pipelineOf(entry),
+      programs,
+      /** The compiled kernel `entry`: read once the set is `ready`. */
+      pipeline: (entry: 'cacheLimits' | 'cacheReads') =>
+        (entry === 'cacheLimits' ? limits : reads).get()!,
     }
   },
 )
