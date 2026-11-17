@@ -17,11 +17,13 @@ import {
 const tableWanted = (rt: WebgpuPagesRuntime) =>
   wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic)
 
-/** Asks the table's baking program of `device` off the frame once a lit image needs it — the
- *  lighting that composes it is made —, the frame held until it landed
- *  (`../../frame/loop/framePipelines.ts`). */
+/** The table's baking program of `device`, known ahead once the lighting that composes a lit image
+ *  is made, lit by lamps or not yet, the host's unlit view too (`askToneBake`): the first image
+ *  waits for it, so a view lit after it — a lamp added, the unlit view left — finds it compiled and
+ *  never composes a table no bake wrote; after it swapped in under the session's frame gate, no
+ *  frame held (`../../frame/loop/framePipelines.ts`). */
 export function askToneTable(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (rt.gpu.deferred && wantsContractLighting(rt)) askToneBake(device)
+  if (rt.gpu.deferred) askToneBake(device, rt.run.gate)
 }
 
 /** What a view's image was graded with (`WebgpuView.toneDrawn`). */
