@@ -831,9 +831,9 @@ export const RENAMED_VALUES: Readonly<Record<string, Readonly<Record<string, str
 const said = new Set<string>()
 
 /** Says once that `old`, a name of `what`, is read as `name`; `held` where the new name was given too
- *  and holds. */
+ *  and holds, said once apart: a plain rename said already never hides it. */
 function say(what: string, old: string, name: string, held = false) {
-  const key = `${what}\0${old}`
+  const key = `${what}\0${old}\0${held}`
   if (said.has(key)) return
   said.add(key)
   console.warn(
@@ -902,16 +902,19 @@ export function currentKeys<T extends object>(options: T): T {
   for (const field in given) {
     if (!Object.hasOwn(given, field)) continue
     const name = Object.hasOwn(keys, field) ? keys[field]! : field
+    // The old name given beside its new one is left out, its value never read: none said of it.
+    if (name !== field && Object.hasOwn(given, name)) {
+      current ??= { ...given }
+      delete current[field]
+      say('key', field, name, true)
+      continue
+    }
     const value = given[field]
     const taken = renamedValue(name, value)
     if (name === field && taken === value) continue
     current ??= { ...given }
     if (name !== field) {
       delete current[field]
-      if (Object.hasOwn(given, name)) {
-        say('key', field, name, true)
-        continue
-      }
       say('key', field, name)
     }
     current[name] = taken
