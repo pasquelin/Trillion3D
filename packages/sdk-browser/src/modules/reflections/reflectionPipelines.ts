@@ -35,7 +35,7 @@ const traceModulesOver = oncePerDeviceOverPrograms(
     })
   },
 )
-export const reflectionTraceModule = (
+const reflectionTraceModule = (
   device: GPUDevice,
   light: LightAtlasFormat,
   programs: SceneMaskPrograms,
@@ -64,10 +64,10 @@ const hardwareGroupLayouts = (device: GPUDevice, light: LightAtlasFormat) => ({
   ],
 })
 
-/** The groups of the hit lighting's two passes in that program (`hitLighting/traceKernels.ts`, and a round of the own rays', `ownLitStagesOf`):
+/** The groups of the hit lighting's two passes in that program, for every host of them (`hitLightingStagesOf`):
  *  the first's own group 0 (`hardwareLitLayout`), the reflection group without the lit image and the scene trace's with its any-hit test; the
  *  second's own group 0 (`hardwareFinishLayout`), the reflection group and the trace's parameters alone. */
-export const hitLightingGroupLayouts = (device: GPUDevice, light: LightAtlasFormat) => ({
+const hitLightingGroupLayouts = (device: GPUDevice, light: LightAtlasFormat) => ({
   direct: [
     hardwareLitLayout(device),
     reflectionHitLayout(device),
@@ -81,17 +81,19 @@ export const hitLightingGroupLayouts = (device: GPUDevice, light: LightAtlasForm
 })
 
 /** Kernels `entries` of the program `module` through the scene's triangles over the groups `groups`, the opaque surface's alone
- *  (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`trace/trace.ts`). Compiled off the frame. */
+ *  (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`trace/trace.ts`). Labelled `label`, the scene stage's where the caller
+ *  names none. Compiled off the frame. */
 const sceneStagesOf = <E extends string>(
   device: GPUDevice,
   programs: SceneMaskPrograms,
   module: GPUShaderModule,
   groups: GPUBindGroupLayout[],
   entries: readonly E[],
+  label = `Trillion3D reflection scene trace ${sceneMaskKey(programs)}`,
 ) =>
   startedComputeStages(
     device,
-    `Trillion3D reflection scene trace ${sceneMaskKey(programs)}`,
+    label,
     device.createPipelineLayout({ bindGroupLayouts: groups }),
     module,
     entries,
@@ -135,50 +137,65 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
 const LIT_DIRECT_OWN_ENTRY = 'litDirectOwn'
 const LIT_FINISH_OWN_ENTRY = 'litFinishOwn'
 
-/** The hit lighting of a round of the own rays (`LitListKernels`, compiled with them where the scene stage marks the hits to light again): the
- *  list's emptying (`litReset`), the compaction and the list's passes, the hit lighting's own (once a device, `litCompactStages`,
- *  `litListStages`), and its two passes' entries of the round, on the programs and layouts of the hit lighting's (`hitLightingGroupLayouts`) with
- *  the round's group (`round`). */
-function ownLitStagesOf(
+/** What a host of the hit lighting's two passes sets in them (`hitLightingStagesOf`): their entries, the groups it binds after the hit
+ *  lighting's, whether it empties the list itself inside its pass (`LitListKernels.reset`: a list filled again within one compute pass), and
+ *  each pass's label, the scene stage's where it names none. */
+interface LitHost {
+  readonly entries: { readonly direct: string; readonly finish: string }
+  readonly extra: readonly GPUBindGroupLayout[]
+  readonly reset: boolean
+  readonly labels?: { readonly direct: string; readonly finish: string }
+}
+
+/** The hit lighting's passes over a list (`LitListKernels`) for a host of them in the program through the scene's triangles, one builder for
+ *  every host — the grid's (`hitLighting/traceKernels.ts`) and a round of the own rays' (`hardwareOwnKernelsOver`) —, so a round lights its
+ *  hits under the grid's law: the list's emptying where the host empties it (`litReset`), the compaction and the list's passes, the hit
+ *  lighting's own (once a device, `litCompactStages`, `litListStages`), and the host's entries of its two passes, on the programs of the hit
+ *  lighting (`reflectionTraceModule`) and its layouts (`hitLightingGroupLayouts`) followed by the host's. Compiled off the frame: the
+ *  pipelines are read once every stage is `ready`. */
+export function hitLightingStagesOf(
   device: GPUDevice,
   light: LightAtlasFormat,
   programs: SceneMaskPrograms,
-  round: GPUBindGroupLayout,
+  host: LitHost,
 ) {
-  const groups = hitLightingGroupLayouts(device, light)
-  const reset = litCompactStages(device, 'litReset')
+  const { entries, extra, labels } = host
+  const reset = host.reset ? litCompactStages(device, 'litReset') : undefined
   const compact = litCompactStages(device, 'litCompact')
   const list = litListStages(device)
+  const groups = hitLightingGroupLayouts(device, light)
   const direct = sceneStagesOf(
     device,
     programs,
     reflectionTraceModule(device, light, programs, 'direct'),
-    [...groups.direct, round],
-    [LIT_DIRECT_OWN_ENTRY],
+    [...groups.direct, ...extra],
+    [entries.direct],
+    labels?.direct,
   )
   const finish = sceneStagesOf(
     device,
     programs,
     reflectionTraceModule(device, light, programs, 'finish'),
-    [...groups.finish, round],
-    [LIT_FINISH_OWN_ENTRY],
+    [...groups.finish, ...extra],
+    [entries.finish],
+    labels?.finish,
   )
   const kernels: LitListKernels = {
     get reset() {
-      return reset.pipelineOf('litReset')
+      return reset?.pipelineOf('litReset')
     },
     get compact() {
       return compact.pipelineOf('litCompact')
     },
     list,
     get direct() {
-      return direct.pipelineOf(LIT_DIRECT_OWN_ENTRY)
+      return direct.pipelineOf(entries.direct)
     },
     get finish() {
-      return finish.pipelineOf(LIT_FINISH_OWN_ENTRY)
+      return finish.pipelineOf(entries.finish)
     },
   }
-  return { stages: [reset, compact, ...list.all, direct, finish], kernels }
+  return { stages: [...(reset ? [reset] : []), compact, ...list.all, direct, finish], kernels }
 }
 
 /**
@@ -187,7 +204,7 @@ function ownLitStagesOf(
  * that key — their records are its records —, asked apart from the stage's, only where the opaque blocks are larger than a pixel
  * (`hardwareOwnRays`, `hardware.ts`): the marking over the trace's groups, the own rays' trace and answer over the trace's and the answer's
  * with the round's (`hardwareOwnRoundLayout`); where the stage marks the hits to light again, the hit lighting of a round (`lit`,
- * `ownLitStagesOf`). Compiled off the frame, all together: the scene stage and the hit lighting are `ready` without them, and an image casts no
+ * `hitLightingStagesOf`). Compiled off the frame, all together: the scene stage and the hit lighting are `ready` without them, and an image casts no
  * own ray until they are.
  */
 const hardwareOwnKernelsOver = oncePerDeviceOverPrograms(
@@ -205,7 +222,13 @@ const hardwareOwnKernelsOver = oncePerDeviceOverPrograms(
       [...groups.answer, round],
       [OWN_ANSWER_ENTRY],
     )
-    const lit = marks ? ownLitStagesOf(device, light, programs, round) : undefined
+    const lit = marks
+      ? hitLightingStagesOf(device, light, programs, {
+          entries: { direct: LIT_DIRECT_OWN_ENTRY, finish: LIT_FINISH_OWN_ENTRY },
+          extra: [round],
+          reset: true,
+        })
+      : undefined
     const all = [mark, hit, answer, ...(lit?.stages ?? [])]
     return {
       get ready() {

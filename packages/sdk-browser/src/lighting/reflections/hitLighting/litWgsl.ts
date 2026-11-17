@@ -99,16 +99,17 @@ export const LIT_PATH_HOST = litPathHostOf(
 
 /** The ray of the trace to light, as both passes take it up: the pixel it is cast from and the texel it stands in, its stored ray and cone, and the scene ray. */
 const PRELUDE = `/** The trace an entry of the list names, the list's entry holding its grid texel g, whose record and radiance it uses: the pixel its ray is cast
- *  from (coord), the texel its ray and its answer stand in, which seeds its draws (at), and whether it has one to light (go). The grid texel's ray
+ *  from (coord), the texel its ray and its answer stand in, which seeds its path's draws (at), where its noises over the screen are drawn (draws: the grid
+ *  texel for the grid's ray, its pixel for an own ray, as the answer without the hit lighting draws each), and whether it has one to light (go). The grid texel's ray
  *  (litGridTexel): its picked pixel's, in the texel. In a round of the own rays (litOwnTexel), the ray of the pixel of block g the round serves
  *  (reflectionOwnPixelAt), in the texel that pixel owns (reflectionOwnSlot): one only where the pixel lies in the viewport and cast its ray this
  *  round — the block's record keeps the hit of an earlier round where it cast none, which may have listed the block. */
-struct LitTexel{coord:vec2u,at:vec2u,go:bool,}
-fn litGridTexel(g:vec2u)->LitTexel{return LitTexel(reflectionPickedPixel(g),g,true);}
+struct LitTexel{coord:vec2u,at:vec2u,draws:vec2u,go:bool,}
+fn litGridTexel(g:vec2u)->LitTexel{return LitTexel(reflectionPickedPixel(g),g,g,true);}
 fn litOwnTexel(g:vec2u)->LitTexel{
  let own=reflectionOwnPixelAt(g);
  let at=reflectionOwnSlot(own.p);
- return LitTexel(own.p,at,own.go&&reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,vec2i(at),REFLECTION_RAY_DEPTH).r)));
+ return LitTexel(own.p,at,own.p,own.go&&reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,vec2i(at),REFLECTION_RAY_DEPTH).r)));
 }
 /** The ray the trace texel stands for: its pixel, that pixel's point and top normal, its direction, its cone angle and the scene ray (origin, start, end, flags). */
 struct LitTrace{coord:vec2i,own:ReflectingPoint,R:vec3f,cone:f32,ray:ReflectionSceneRay,firstPerson:bool,}
@@ -198,9 +199,9 @@ fn litFinishAt(entry:vec2u,g:vec2u,texel:LitTexel){
  let N0=octDecode(unpack2x16snorm(reflectionHits[record+2u]));
  let at3=trace.ray.origin+trace.R*found;
  // The first hit is the one the scene stage met (its point, normal and object are the hits' record).
- let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,texel.at));
+ let radiance=litResolve(litSlot(g),trace.R,LitHit(at3,N0,reflectionHits[record+3u],found),LitLook(trace.cone,texel.draws));
  reflectionOrigin=trace.own.P;
- let seen=reflectionSeenAt(radiance,at3,N0,texel.at);
+ let seen=reflectionSeenAt(radiance,at3,N0,texel.draws);
  // A mover's where the lit image shows the hit moving (reflectionSeenAt), or where the triangles' answer told it one, as its record keeps
  // (REFLECTION_HIT_MOVER): this texel replaces the one that said so.
  textureStore(traceOut,vec2i(texel.at),freshPack(makeFinite3(seen),found,reflectionAnswerMoves(true)||(reflectionHits[record]&${REFLECTION_HIT_MOVER}u)!=0u));

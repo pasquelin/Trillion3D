@@ -3,7 +3,10 @@
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { NO_SCENE_MASKS } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { LIT_COMPACT_BINDINGS as C } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
+import { encodeHitLighting } from '../hitLighting/stage.ts'
 import { reflectionTraceShader } from './trace.ts'
+import { dispatchOwnRays } from './traceEncode.ts'
 
 export const program = (lit: 'direct' | 'finish') =>
   reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT, undefined, NO_SCENE_MASKS, lit)
@@ -15,7 +18,7 @@ export const BLOCK = [1, 2]
 export const ENTRY = [1 | (2 << 16), 0]
 export const PIXEL = [3, 4]
 export const SLOT = [9, 1]
-export const texel = (go: boolean) => ({ coord: PIXEL, at: SLOT, go })
+export const texel = (go: boolean) => ({ coord: PIXEL, at: SLOT, draws: PIXEL, go })
 /** The record of grid texel g, a number that tells it: (1, 2) is 201. */
 export const recordOf = (g: number[]) => g[0]! + 100 * g[1]!
 
@@ -48,7 +51,10 @@ export function finished(entry: 'litFinish' | 'litFinishOwn', own = texel(true),
       calls.push(['draws', look.coord]),
       [1, 1, 1]
     ),
-    reflectionSeenAt: (radiance: number[]) => radiance,
+    reflectionSeenAt: (radiance: number[], _at: unknown, _normal: unknown, coord: number[]) => (
+      calls.push(['seen', coord]),
+      radiance
+    ),
     makeFinite3: (c: number[]) => c,
     reflectionAnswerMoves: () => false,
     freshPack: (_light: unknown, _distance: unknown, moves: boolean) =>
@@ -57,4 +63,100 @@ export function finished(entry: 'litFinish' | 'litFinishOwn', own = texel(true),
       calls.push(packed === 'lit' ? ['answer', at] : ['answer', at, packed]),
   })[entry]([0, 0, 0], [1, 1, 1])
   return calls
+}
+
+/** A view of blocks of 2 × 2 and what a pass records of an image of it (`image`) — the grid's hits lit where `lighting` (`encodeHitLighting`),
+ *  then its own rays (`dispatchOwnRays`), their round kernels there where `kernels` —: each dispatch of the own rays by its pipeline and the
+ *  list it runs over (`log`), the list a round's compaction reads (`compacted`) and, after the grid's hits then after the rounds, how many
+ *  times the surface's hit lighting was made ready (`readied`) and how many compactions over the rounds' list were made (`made`). */
+export function litRounds(lighting: boolean, kernels = lighting) {
+  const named = (name: string) => ({ name })
+  const made: { entries: GPUBindGroupEntry[] }[] = []
+  const device = {
+    createBindGroupLayout: (d: unknown) => d,
+    createBindGroup: (d: { entries: GPUBindGroupEntry[] }) => (made.push(d), d),
+    createBuffer: () => ({ destroy() {} }),
+    queue: { writeBuffer() {} },
+  }
+  const list = { dispatch: 'args', copy: 'copy', sortArgs: 'sortArgs', sort: 'sort' }
+  const opaque = { compact: 'compactGrid', list, direct: 'direct', finish: 'finish' }
+  const own = { reset: 'reset', compact: 'compact', list, direct: 'directOwn', finish: 'finishOwn' }
+  const resources = { args: named('args'), materials: { createView: () => ({}) } }
+  const hits = {}
+  let readied = 0
+  const grids = {
+    triangleRays: named('triangles'),
+    pending: named('pending'),
+    lit: () => resources,
+    hits: () => (readied++, hits),
+  }
+  const run = {
+    reflection: { device, grids },
+    inputs: { lightProfile: {}, fog: {}, hit: {}, rays: { views: {}, sceneTrace: {} } },
+    lit: lighting
+      ? {
+          kernels: { light: WORD_LIGHT_FORMAT, opaque },
+          bucket: false,
+          vertices: 1,
+          grid: { encode() {} },
+        }
+      : undefined,
+    block: [2, 2],
+    grid: [4, 4],
+  }
+  const stage = {
+    mark: () => 'mark',
+    hit: () => 'trace',
+    answer: () => 'answer',
+    lit: kernels ? own : undefined,
+  }
+  const log: string[] = []
+  const seen: { pipeline: string; compaction?: { entries: GPUBindGroupEntry[] } } = { pipeline: '' }
+  const pass = {
+    setPipeline: (next: string) => void (seen.pipeline = next),
+    setBindGroup: (at: number, group: never) => {
+      if (at === 0 && seen.pipeline === 'compact') seen.compaction = group
+    },
+    dispatchWorkgroups: () => void log.push(seen.pipeline),
+    dispatchWorkgroupsIndirect: (over: { name: string }) =>
+      void log.push(`${seen.pipeline} ${over.name}`),
+  }
+  const traced = { groups: { maskedScene: {}, scene: {} } }
+  const listRead = (group?: { entries: GPUBindGroupEntry[] }) =>
+    (
+      group?.entries.find(({ binding }) => binding === C.pending)?.resource as
+        { buffer?: object } | undefined
+    )?.buffer
+  const overPending = () => made.filter((group) => listRead(group) === grids.pending).length
+  const image = () => {
+    if (run.lit)
+      encodeHitLighting(
+        pass as never,
+        run.lit as never,
+        run.reflection as never,
+        run.inputs as never,
+        run.inputs.rays as never,
+        'opaque',
+        traced.groups as never,
+        run.grid as never,
+        {} as never,
+      )
+    const first = [readied, overPending()]
+    log.length = 0
+    dispatchOwnRays(
+      pass as never,
+      run as never,
+      stage as never,
+      traced as never,
+      { hits: {}, own: {} } as never,
+      'opaque',
+    )
+    return {
+      log: [...log],
+      compacted: (listRead(seen.compaction) as { name: string } | undefined)?.name,
+      readied: [first[0], readied],
+      made: [first[1], overPending()],
+    }
+  }
+  return { image, grids }
 }
