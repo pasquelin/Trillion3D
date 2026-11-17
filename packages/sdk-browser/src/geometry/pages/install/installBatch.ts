@@ -3,7 +3,6 @@
 // holds the installer's shell alone, which asks for its passes and its batches together.
 import { armQueue, disarmQueue, sessionReleased } from '../../../gpu/core/sessionHandle.ts'
 import { yieldToEventLoop } from '../../../frame/scheduling.ts'
-import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { NO_UNIT } from '../../../../../sdk-core/src/page/format.ts'
 import { namedRanks } from './namedRanks.ts'
@@ -53,7 +52,8 @@ function emptied(s: Installer) {
 }
 
 /** Runs the batch and empties it; whether it is empty: a batch whose passes are not compiled stays
- *  staged (asked now), armed on the queue, and goes at the next flush or submit, or once they are;
+ *  staged (asked at the installer's making, `installStages`: read here, nothing asked), armed on the
+ *  queue, and goes at the next flush or submit, or once they are;
  *  one of a session released goes nowhere, its queue sending nothing and its encoders refused. */
 function flush(s: Installer) {
   if (!s.batch.length) return true
@@ -61,7 +61,7 @@ function flush(s: Installer) {
     emptied(s)
     return true
   }
-  if (!chainReady(s.first, s.second)) {
+  if (!s.first.ready || !s.second.ready) {
     armQueue(s.device, s.send)
     if (!s.compileDue) {
       s.compileDue = true
