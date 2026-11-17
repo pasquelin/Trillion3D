@@ -133,14 +133,14 @@ test('a barrier on the sky light ended by a lost device or no camera leaves no t
   state.changes = 1
   const { rt, run } = skyBarrier(state)
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt), undefined, 'a lost device ends it')
+  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'a lost device ends it')
   assert.equal(state.target, undefined, 'nothing noted')
   run.lost = false
   run.lastCamera = undefined
-  assert.equal(skyCubeOwed(rt), undefined, 'no camera ends it')
+  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'no camera ends it')
   assert.equal(state.target, undefined, 'nothing noted')
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'a barrier that waits on the cube')
+  assert.equal(skyCubeOwed(rt, run.barriers), NEXT_IMAGE, 'a barrier that waits on the cube')
   assert.equal(state.target, 1, 'notes the moves counted at its first answer')
 })
 
@@ -154,17 +154,47 @@ test('a barrier ended through a guard after noting leaves the next read waiting 
   const { rt, run, views } = skyBarrier(state)
   run.lost = false
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'the first read waits on the cube')
+  assert.equal(skyCubeOwed(rt, run.barriers), NEXT_IMAGE, 'the first read waits on the cube')
   assert.equal(state.target, 1, 'the move counted then noted')
   views.active = {}
-  assert.equal(skyCubeOwed(rt), undefined, 'ended by the guard, its count left noted')
+  assert.equal(
+    skyCubeOwed(rt, run.barriers),
+    undefined,
+    'ended by the guard, its count left noted',
+  )
   // The view at rest made the cube that holds the first move ready; then the sun moved again.
   state.stamps[state.ready] = 1
   state.changes = 2
   views.active = views.main
   run.barriers++
-  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'the next read waits for the cube of the later move')
+  assert.equal(
+    skyCubeOwed(rt, run.barriers),
+    NEXT_IMAGE,
+    'the next read waits for the cube of the later move',
+  )
   assert.equal(state.target, 2, 'its own count noted')
   state.stamps[state.ready] = 2
-  assert.equal(skyCubeOwed(rt), undefined, 'ended on the cube that holds it')
+  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'ended on the cube that holds it')
+})
+
+// A barrier asks the sky light's capture by the number it began with: one begun meanwhile — a flush
+// started while a capture's read waits — raises the count, never what the earlier one waits for.
+// Before, each answer read the count as it stood: the capture's next answer noted the moves made
+// since as its own, and waited for a later cube.
+test('a barrier asks the capture by the number it began with, not by the count a later barrier raised', () => {
+  const state = newCaptureState()
+  state.changes = 1
+  const { rt, run } = skyBarrier(state)
+  run.lost = false
+  run.lastCamera = {}
+  const capture = run.barriers
+  assert.equal(skyCubeOwed(rt, capture), NEXT_IMAGE, 'the capture waits on the cube')
+  assert.equal(state.target, 1, 'the move counted then noted')
+  // A flush begins while the capture waits, and the sun moves again.
+  run.barriers++
+  state.changes = 2
+  // The cube that holds the first move made ready.
+  state.stamps[state.ready] = 1
+  assert.equal(skyCubeOwed(rt, capture), undefined, 'the capture ends on the cube it waited for')
+  assert.equal(state.target, 1, 'its count kept')
 })

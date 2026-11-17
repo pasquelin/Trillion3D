@@ -160,8 +160,13 @@ export async function drawCaptureImages(
  * barrier of its own (`WebgpuRunState.barriers`): it waits for the scene as it is when it begins.
  */
 export async function drawLanded(rt: WebgpuPagesRuntime, draw: () => Promise<void>) {
-  rt.run.barriers++
-  for (let round = 0, answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt), round++) {
+  // Its number taken as it begins: a flush begun meanwhile raises the count, never its own.
+  const barrier = ++rt.run.barriers
+  for (
+    let round = 0, answer = barrierAnswer(rt, barrier);
+    answer;
+    answer = barrierAnswer(rt, barrier), round++
+  ) {
     if (round >= CAPTURE_ROUNDS) throw new Error('CAPTURE_LANDINGS_UNENDING')
     await answer
     await draw()
