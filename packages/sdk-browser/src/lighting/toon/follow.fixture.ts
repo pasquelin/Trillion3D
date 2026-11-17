@@ -3,8 +3,9 @@ import { TOON_ROWS_AT } from '../../../../sdk-core/src/lighting/toonProfile/rows
 
 ;(globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 }
 
-/** A runtime's run record: its own image counter (`run.frame`), advanced by each of its renders whichever driver draws them. */
-export const run = { frame: 0 }
+/** A runtime's run record: its own image counter (`run.frame`), advanced by each of its renders whichever driver draws them, and
+ *  its frame gate, which hears nothing here. */
+export const run = { frame: 0, gate: { resourcesChanged() {} } }
 
 /** A device that records the writes to its buffers and the buffers it made. */
 export function recorder() {
