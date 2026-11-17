@@ -182,8 +182,9 @@ async function stepRow(hz: number, cost: number, lead: Lead) {
 
 /** A drift of ±20 %: one change of delay per crossing at most (rule (e)), the pace's and the
  *  images', none skipped, twice or out of order, and every two-second window from `FOLLOW_MS` in
- *  at (c) of the costliest frame begun in it or in the `FALL_MS` before it — a rise followed within
- *  about a second, a fall within 2.5 s. */
+ *  at (c) of the costliest frame begun in it or in the `FALL_MS` before it, its GPU time or its CPU
+ *  lead, the larger (`judge` `work`) — a rise followed within about a second, a fall within
+ *  2.5 s. */
 async function driftRow(hz: number, cost: number, lead: Lead) {
   const end = SETTLE_MS + DRIFT_MS,
     shown = display(hz, (end + 2 * TAIL_MS) / 1000)
@@ -200,7 +201,7 @@ async function driftRow(hz: number, cost: number, lead: Lead) {
     breaks = said(failures),
     worst = { ratio: Infinity, from: NaN }
   for (let from = SETTLE_MS + FOLLOW_MS; from + 2000 <= end; from += 1000) {
-    const costliest = judge(shots, vsyncs, from - FALL_MS, from + 2000).gpu,
+    const costliest = judge(shots, vsyncs, from - FALL_MS, from + 2000).work,
       ratio = judge(shots, vsyncs, from, from + 2000).rate / allowed(hz, costliest)
     if (ratio < worst.ratio) Object.assign(worst, { ratio, from })
   }

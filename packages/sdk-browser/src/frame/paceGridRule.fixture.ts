@@ -25,11 +25,12 @@ export const ALL = 0.995
 export const BETTER_SAME = 1.01,
   BETTER_LATER = 1.03
 
-/** The images a second the rule allows a GPU cost of `gpu` ms on a page given `hz` ticks a second:
- *  one image every fewest whole ticks the cost and 1 ms fit, `hz / ceil((gpu + 1 ms) · hz / 1000)`
- *  (rules (c), (d)) — every interval the same: a cadence of two and three ticks in turn is uneven. */
-export const allowed = (hz: number, gpu: number) =>
-  hz / Math.max(1, Math.ceil(((gpu + MARGIN_MS) * hz) / 1000 - 1e-9))
+/** The images a second the rule allows a frame's cost of `cost` ms on a page given `hz` ticks a
+ *  second: one image every fewest whole ticks the cost and 1 ms fit,
+ *  `hz / ceil((cost + 1 ms) · hz / 1000)` (rules (c), (d)) — every interval the same: a cadence of
+ *  two and three ticks in turn is uneven. */
+export const allowed = (hz: number, cost: number) =>
+  hz / Math.max(1, Math.ceil(((cost + MARGIN_MS) * hz) / 1000 - 1e-9))
 
 /** What the images begun in `[from, to)` ms of a run show: the images a second shown, the mean
  *  interval between them (`spacing`, the page's refreshes), the histograms of their delays — the
@@ -37,9 +38,11 @@ export const allowed = (hz: number, gpu: number) =>
  *  changes of delay from image to image, the turns of the pace's `presentsAfter`, the images never
  *  shown, shown twice or out of order, the frames that held their submit and the longest hold (the
  *  page's refreshes), the frames the pace slotted on a refresh it had not measured, and the
- *  costliest GPU time. The page's refresh spans `every` of the display's: two where the browser
- *  gives it every other — the ticks its frames are begun at, its schedule's whole intervals, and
- *  the tick a held frame waits for. */
+ *  costliest frame's work: its GPU time, or its CPU lead where that is larger — a frame's cost as
+ *  rule (g) reads it, which a whole cadence holds with the margin (`allowed`): 6 ms of lead and the
+ *  margin pass a refresh of 144 Hz whatever the GPU time under it. The page's refresh spans
+ *  `every` of the display's: two where the browser gives it every other — the ticks its frames
+ *  are begun at, its schedule's whole intervals, and the tick a held frame waits for. */
 export function judge(
   shots: readonly Shot[],
   vsyncs: Float64Array,
@@ -55,7 +58,7 @@ export function judge(
     outOfOrder = 0,
     turns = 0,
     maxHeld = 0,
-    gpu = 0
+    work = 0
   for (let j = 0; j < seen.length; j++) {
     countBy(delays, seen[j].shown - seen[j].k, 1)
     if (j === 0) continue
@@ -67,7 +70,7 @@ export function judge(
     if (j > 0 && begun[j].after !== begun[j - 1].after) turns++
     if (begun[j].held)
       maxHeld = Math.max(maxHeld, begun[j].heldMs / (every * periodAt(vsyncs, begun[j].k)))
-    gpu = Math.max(gpu, begun[j].gpu)
+    work = Math.max(work, begun[j].gpu, begun[j].lead)
   }
   const first = seen[0],
     last = seen[seen.length - 1],
@@ -86,7 +89,7 @@ export function judge(
     held: begun.filter((shot) => shot.held).length,
     maxHeld,
     unmeasured: begun.filter((shot) => shot.refresh === null && shot.after > 0).length,
-    gpu,
+    work,
   }
 }
 export type Judged = ReturnType<typeof judge>
