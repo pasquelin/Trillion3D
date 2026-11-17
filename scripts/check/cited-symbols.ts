@@ -197,12 +197,13 @@ const FLAG = /^b[A-Z][a-z]\w*$/
  *  file (`ABeautifulGame.gltf`) is none. */
 const CAMEL = new RegExp(String.raw`^([A-Z][A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*)${MEMBER}$`)
 
-/** Whether a backticked word cites another engine's source file, class or flag. */
+/** Whether a backticked word cites another engine's source file, class or flag: never a name our
+ *  code declares or uses — a parameter (`bAt`), a field (`bInv`), a model's name in a string. */
 function citesSource(word: string, known: Known) {
   const file = SOURCE_FILE.exec(word)
   if (file) return !known.basenames.has(file[1]!)
   const named = PREFIXED.exec(word)?.[1] ?? (FLAG.test(word) ? word : null)
-  return named !== null && !known.declared.has(named)
+  return named !== null && !known.declared.has(named) && !known.used?.has(named)
 }
 
 /** Whether a backticked word cites another engine's source rather than a name of ours: a source

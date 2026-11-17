@@ -171,7 +171,7 @@ function readTexts(root: string, files: readonly string[], wanted: (file: string
     const text = readFileSync(join(root, file), 'utf8')
     if (!text.includes('\0')) texts.set(file, text)
   }
-  return { texts, known: knownNames(root, files, texts) }
+  return { texts, known: knownNames(root, files, texts, []) }
 }
 
 /** What the run would do in the tree at `root`, nothing changed yet. */
