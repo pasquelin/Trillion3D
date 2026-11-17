@@ -28,7 +28,6 @@ function runCounters(
   | 'occluded'
   | 'postHidden'
   | 'frame'
-  | 'barriers'
   | 'imageRevision'
   | 'timedSamples'
   | 'imagesCut'
