@@ -183,6 +183,7 @@ export const ALLOWED: readonly Allowed[] = [
   // names it writes beside the new.
   { file: 'scripts/rename/rename-delta-names.ts' },
   { file: 'scripts/rename/rename-own-names.test.ts' },
+  { file: 'scripts/rename/rename-own-names-plan.test.ts' },
   { file: 'scripts/rename/rename-text.ts' },
   // The engine reads what a page or a saved file still writes under a name the rename replaced: its
   // table spells each old name beside the new one it is read as.
