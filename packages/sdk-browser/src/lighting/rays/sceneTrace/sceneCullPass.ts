@@ -74,8 +74,8 @@ export function createCullGroups() {
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
  * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
  * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
- * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`): the
- * session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
+ * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`) by a
+ * pass that has placements to cull: the session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
  * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the
  * last one did — the copies' landed: the placements it leaves out may change at once, which an accumulation over the traced
  * image restarts at. Returns whether the words were written.
@@ -93,8 +93,13 @@ export function encodeSceneCull(
   // A session that draws copies culls a copy that fades at its whole copy's centre once that kernel is compiled, off the frame;
   // until then, as a session of no copy does.
   const asked = copies ? copiesKernel(device) : undefined
+  // No placement, no pass: no landing is waited on for it, the kernel made all the same so its compile starts at the first call.
+  if (placements === 0) {
+    if (asked === undefined) cullKernel(device)
+    return false
+  }
   const kernel = asked?.swapped(gate) ? asked : cullKernel(device)
-  if (!kernel.swapped(gate) || placements === 0) return false
+  if (!kernel.swapped(gate)) return false
   const pipeline = kernel.pipelineOf(SCENE_CULL_ENTRY)
   if (groups.kernel !== undefined && groups.kernel !== kernel) swapped?.()
   groups.kernel = kernel

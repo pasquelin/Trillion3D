@@ -7,6 +7,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
 import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
+import { pipelinesCompiling, pipelinesSettled } from '../../deferred/compileLedger.ts'
 
 /** A fake device, the culling pass's bound buffers and views on it, and its groups. */
 function cullPass() {
@@ -31,6 +32,17 @@ test('the words and the boxes are written each image, none before the kernel lan
   assert.equal(encode(5), true)
   assert.equal(encode(), true, 'each image')
   assert.equal(gpu.computePasses.length, 2)
+})
+
+test('a first image with no placement waits on no culling kernel, whose compile starts all the same', () => {
+  const { device, bound, groups } = cullPass()
+  const encode = (placements: number) =>
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements, NO_GATE)
+  assert.equal(encode(0), false)
+  assert.equal(pipelinesCompiling(device), false, 'no pass: the first image waits for none')
+  assert.notEqual(pipelinesSettled(device), undefined, 'the kernel compiles ahead')
+  assert.equal(encode(3), false)
+  assert.equal(pipelinesCompiling(device), true, 'a pass to run: the first image waits for it')
 })
 
 test('a table that holds the copies’ words is culled by the copies’ kernel once it landed, by the plain one meanwhile; one without them by the plain one', async () => {
