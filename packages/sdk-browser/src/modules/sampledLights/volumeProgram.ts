@@ -5,7 +5,8 @@
  * (`volumePassReady`); until they are compiled the pass is not recorded, and the readers keep their walk of the lights.
  */
 import { startedComputeProgram } from '../../gpu/core/computeStages.ts'
-import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import {
   computeBufferEntry,
@@ -177,7 +178,7 @@ export function createVolumeGroups() {
 }
 export type VolumeGroups = ReturnType<typeof createVolumeGroups>
 
-/** Whether the pipelines of the pass the inputs ask for are compiled, each swapped in on `device` while it is not (`programSwapped`):
+/** Whether the pipelines of the pass the inputs ask for are compiled, each swapped in on `device` while it is not (`stageSwapped`):
  *  asked for the session's first image, which waits for them, started after it, no frame held — the readers walk the lights meanwhile
  *  —, a page's read waiting for them and their landing telling `gate`. Every one followed whatever the others answer; nothing made. */
 export function volumePassReady(
@@ -186,25 +187,14 @@ export function volumePassReady(
   inputs: VolumePassInputs,
   gate: LandingGate,
 ) {
-  let wanting =
-    missing(device, gate, programs.sample(!!inputs.hiz).pipeline) +
-    missing(device, gate, programs.hash().pipeline)
-  if (inputs.field)
-    wanting +=
-      missing(device, gate, programs.trace().pipeline) +
-      missing(device, gate, programs.compactReset().pipeline) +
-      missing(device, gate, programs.compact().pipeline) +
-      missing(device, gate, programs.compactArgs().pipeline)
-  return wanting === 0
+  let ready = stageSwapped(device, programs.sample(!!inputs.hiz).pipeline, gate)
+  ready = stageSwapped(device, programs.hash().pipeline, gate) && ready
+  if (!inputs.field) return ready
+  ready = stageSwapped(device, programs.trace().pipeline, gate) && ready
+  ready = stageSwapped(device, programs.compactReset().pipeline, gate) && ready
+  ready = stageSwapped(device, programs.compact().pipeline, gate) && ready
+  return stageSwapped(device, programs.compactArgs().pipeline, gate) && ready
 }
-
-/** 1 where `stage` is not compiled yet, swapped in on `device` (`programSwapped`), its landing told `gate`; 0 where it is or is
- *  absent: summed, nothing made. */
-export const missing = (
-  device: GPUDevice,
-  gate: LandingGate,
-  stage: Parameters<typeof programSwapped>[1] | undefined,
-) => (!stage || programSwapped(device, stage, gate) ? 0 : 1)
 
 /** The voxels of the volume sampled (the downsampled grid, one thread each). */
 function encodeVolumeSamples(
