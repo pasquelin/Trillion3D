@@ -140,7 +140,7 @@ interface Binds {
   readonly pixelEntries: () => GPUBindGroupEntry[]
 }
 
-/** @internal What the gather holds of a view between images. */
+/** What the gather holds of a view between images. */
 export interface Held {
   resources?: ReservoirResources
   /** The image's size and the reduction asked the resources were made for (the reduction made may be larger): -1 where none is. */

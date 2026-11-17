@@ -412,7 +412,7 @@ export function encodeHairStaticLight(
   env.staticLit = true
 }
 
-/** The groups of the static light's kernel (`encodeHairStaticLight`), kept by the environment while what they name stays
+/** @internal The groups of the static light's kernel (`encodeHairStaticLight`), kept by the environment while what they name stays
  *  (`boundGroups`): the lightmap's, and its own over the samples, the table, the parameters, the view block and the grid. */
 export const staticLightBinds = () => ({
   lightmap: boundGroups<{ entries(first: number): GPUBindGroupEntry[] }, undefined, undefined>(

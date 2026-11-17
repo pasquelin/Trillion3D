@@ -21,7 +21,7 @@ import {
 import { BEND_OUTPUT_FORMAT, type BendTarget } from '../../../lighting/contactShadow/bendTarget.ts'
 import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 
-/** The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,
+/** @internal The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,
  *  the casting intensity everywhere. */
 export type BendIntensityMode = 0 | 1 | 2
 

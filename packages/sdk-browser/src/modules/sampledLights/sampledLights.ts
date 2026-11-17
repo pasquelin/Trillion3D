@@ -137,7 +137,7 @@ const PASS: GPUComputePassDescriptor = { label: 'Trillion3D sampled lights' }
 export type SampledPhase = 'all' | 'samples' | 'traces'
 
 /** What an image of the sampled lighting reads of the frame. */
-export interface SampledSurface {
+interface SampledSurface {
   /** The colours and the words, every layer of each (`SurfaceBuffer.stores`). */
   stores(): readonly [GPUTextureView, GPUTextureView]
   /** The views of the surfaces, the emission and occlusion's at 2 (`SurfaceBuffer.views`). */

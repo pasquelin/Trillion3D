@@ -31,7 +31,7 @@ export const HARDWARE_PARAMS = fieldLayout('HardwareParams', [
   ['fog', 'vec4f'],
 ] as const)
 
-/** The tiles of a draw `size` pixels across and down. */
+/** @internal The tiles of a draw `size` pixels across and down. */
 export const hardwareTileCount = (size: readonly [number, number]) =>
   ceilDiv(size[0], HARDWARE_TILE) * ceilDiv(size[1], HARDWARE_TILE)
 

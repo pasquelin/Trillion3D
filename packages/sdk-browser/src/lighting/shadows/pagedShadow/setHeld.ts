@@ -47,7 +47,7 @@ function pagedShadowContextBytes(ctx: PagedShadowRenderContext | undefined) {
 
 /** Bytes the classic maps' depth atlas holds — its texture and its second sort's buffers —: what
  *  its `destroy` gives back. */
-export function pagedShadowAtlasBytes(atlas: NonNullable<PagedShadowRenderContext['atlas']>) {
+function pagedShadowAtlasBytes(atlas: NonNullable<PagedShadowRenderContext['atlas']>) {
   const sort = atlas.sortBuffers
   return (
     (atlas.texture ? madeTextureBytes(atlas.texture.texture) : 0) +

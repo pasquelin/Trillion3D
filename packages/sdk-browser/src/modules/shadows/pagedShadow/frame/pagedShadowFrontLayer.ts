@@ -40,7 +40,7 @@ function historyCamera(rt: WebgpuPagesRuntime, image: number) {
   return before && rt.gpu.reflection?.front.drawn === frontStamp(image) ? before : undefined
 }
 
-/** What the marking of this image marks past the coarse pages (`viewMarking`), under the settings the
+/** @internal What the marking of this image marks past the coarse pages (`viewMarking`), under the settings the
  *  maps are planned with (`planMapSettings`): the one rule the pipelines made, the froxels' and the
  *  water's depth follow. */
 export const viewMarkingOf = (rt: WebgpuPagesRuntime) => viewMarking(planMapSettings(rt).shadows)
