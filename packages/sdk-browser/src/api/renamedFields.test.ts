@@ -1,10 +1,11 @@
 // An object's field written and read by name (`Fields.set`, `Fields.get`, `Fields.defaultOf`) under
 // the name it had before the engine renamed it (`RENAMED.key`) is its new-named field: a material's,
-// a light's, a mesh's, each as its twin written under the new name.
+// a light's, a mesh's, each as its twin written under the new name; a material's value written by
+// name under its old name (`RENAMED_VALUES`) is its new value, as the material's own write takes it.
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual } from 'node:util'
 import { before, test } from 'node:test'
-import { RENAMED } from '../../../sdk-core/src/contracts/renamedNames.ts'
+import { RENAMED, RENAMED_VALUES } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import type { Kind } from '../../../sdk-core/src/world/fields/fieldCheck.ts'
 import { FIELD_KINDS } from '../../../sdk-core/src/world/fields/fieldTables.ts'
 import type { FieldOwner, FieldTarget } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
@@ -82,4 +83,27 @@ test('every renamed field of a material, a light and a mesh, written and read by
     }
   }
   assert.ok(written >= 14, `${written} renamed fields written by name`)
+})
+
+test("every renamed value of a material's field, written by name under its old and new key, reads back as its new value", (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const kinds: Readonly<Record<string, Kind>> = FIELD_KINDS.Material
+  const page = untyped()
+  let written = 0
+  for (const [field, values] of Object.entries(RENAMED_VALUES)) {
+    if (!Object.hasOwn(kinds, field)) continue
+    const keys = [
+      field,
+      ...Object.entries(RENAMED.key).flatMap(([old, name]) => (name === field ? [old] : [])),
+    ]
+    for (const key of keys)
+      for (const [old, name] of Object.entries(values)) {
+        const made = material.meshStandard()
+        page.set(made, key, old)
+        assert.equal(page.get(made, field), name, `${key}: '${old}' as '${name}'`)
+        assert.equal(page.get(made, key), name, `${key}: '${old}' read back`)
+        written++
+      }
+  }
+  assert.ok(written >= 9, `${written} renamed values written by name`)
 })
