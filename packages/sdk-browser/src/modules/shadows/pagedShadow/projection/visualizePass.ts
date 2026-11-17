@@ -19,6 +19,7 @@ import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { hizDepthBindEntries } from '../../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import {
+  compilesOf,
   preparedComputePipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
@@ -29,7 +30,6 @@ import {
   type PagedShadowResources,
 } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { compilesOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { sharedEntries } from './projectionPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING, pagedShadowProjectionGroups } from './projectionWgsl.ts'
 import {

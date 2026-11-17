@@ -82,10 +82,6 @@ const pagedShadowProgramKit = oncePerDeviceKey(
   (device: GPUDevice, _owner: ReturnType<typeof rastersOwner>) => kitOf(device),
 )
 
-/** The compiles of the stages not compiled yet, one helper for every reader of a set made aside
- *  (`preparePagedShadowPipelines`, `pagedShadowSetMove.ts`, the rasters' rebuild). */
-export { compileOf, compilesOf } from '../../deferred/fullscreen.ts'
-
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
  *  `device` asks for that entry and overrides of that source, every later asker sharing them; one

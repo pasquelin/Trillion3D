@@ -29,16 +29,19 @@ import {
   type TileBuffers,
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
-import { compileOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { arrayView } from '../../../../gpu/core/textureViews.ts'
 import {
   PAGED_SHADOW_DENOISE_PASS,
   PAGED_SHADOW_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { listSwapped, preparedComputePipeline } from '../../../../lighting/deferred/fullscreen.ts'
+import {
+  compileOf,
+  listSwapped,
+  preparedComputePipeline,
+  type PreparedPipeline,
+} from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
-import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import {
   DENOISE_BINDING,
   DENOISE_FORMAT,
