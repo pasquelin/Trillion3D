@@ -34,8 +34,8 @@ export type HitLitMode = 'none' | 'direct' | 'finish'
 /** The bit of a hit record's first word (`sceneTraceHardware.ts`) that says the hit is to be lit again. */
 export const REFLECTION_HIT_LIT = 0x80000000
 
-/** The bit of that word that says a hit to be lit again stands in the box of a placement that moved (`reflectionMoverHolds`): the lit answer
- *  (`litFinishAt`), which writes over the texel the triangles' answer told a mover's, tells it from there. */
+/** The bit of that word that says the triangles' answer told the hit a mover's (`reflectionTrianglesFresh`): the lit answer (`litFinishAt`),
+ *  which writes over the texel that said so, tells it from there. */
 export const REFLECTION_HIT_MOVER = 0x40000000
 
 /** The mode word a hit lighting pass reads (`HIT_LIGHT_MODE`) of the settings: the shadow mode in two bits, then the switches, the translucency mode of the shadow rays, the reflection bounces and the refraction events. */

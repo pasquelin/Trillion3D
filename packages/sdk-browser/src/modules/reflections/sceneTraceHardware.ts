@@ -26,21 +26,16 @@ import {
   HIT_LIGHT_WGSL,
   REFLECTION_HIT_LIT,
   REFLECTION_HIT_MATERIAL_WORD,
-  REFLECTION_HIT_MOVER,
 } from '../../lighting/rays/hit/constants.ts'
-import { REFLECTION_MOVERS_WGSL } from '../../lighting/reflections/moversWgsl.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
 /** The bit of a hit's first word in the hits' buffer that says the trace met a triangle. */
 const REFLECTION_HIT_FOUND = 1
 /** The shift of the steps the walk took in that word, above that bit. */
 const REFLECTION_HIT_STEPS_SHIFT = 1
-/** The bits of that word the steps may fill: under the marks of a hit to light again (`REFLECTION_HIT_LIT`, `REFLECTION_HIT_MOVER`), which a
- *  walk however long never sets. */
+/** The bits of that word the steps may fill: under the marks of a hit the hit lighting lights again (`REFLECTION_HIT_LIT`, `REFLECTION_HIT_MOVER`,
+ *  `../../lighting/rays/hit/constants.ts`), which a walk however long never sets. */
 const REFLECTION_HIT_STEPS_MASK = 0x3fffffff
-/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
- *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
-export const TRIANGLE_HIT_REACH = '0.001'
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
@@ -132,7 +127,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       REFLECTION_FATE_WGSL,
       RADIANCE_ANSWER,
       REFLECTION_SCENE_TRACE_RESULT,
-      ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL, REFLECTION_MOVERS_WGSL] : []),
+      ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
       surfaceHitCardsWgsl(cards, light),
       sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
@@ -155,11 +150,7 @@ fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->R
 ${
   lit
     ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer it whole, is lit again by the hit lighting pass.
- let record=reflectionRecordOf(coord);
- if(hitLightOn()&&(hitLightForced()||(!light.valid&&held.w<1.0))){reflectionHits[record]|=${REFLECTION_HIT_LIT}u;}
- // A hit to light again — marked here, or by the trace where it is translucent — loses the texel the triangles' answer tells a mover's
- // (reflectionTrianglesFresh): the lit answer writes over it, and reads in the record that the hit stands in the box of a placement that moved.
- if((reflectionHits[record]&${REFLECTION_HIT_LIT}u)!=0u&&reflectionMoverHolds(at,${TRIANGLE_HIT_REACH})){reflectionHits[record]|=${REFLECTION_HIT_MOVER}u;}
+ if(hitLightOn()&&(hitLightForced()||(!light.valid&&held.w<1.0))){reflectionHits[reflectionRecordOf(coord)]|=${REFLECTION_HIT_LIT}u;}
 `
     : ''
 } // A hit no card lights takes the light such a surface is taken to give, never black.
