@@ -98,8 +98,8 @@ const WORD_PROGRAMS = {
   REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: 'b0bcd506a3a016b7',
   REFLECTION_TRACE_POLYFILL_SHADER: 'febe27291a4da123',
   REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'e5a8185fff4a58d2',
-  CACHE_TRACED_PROGRAM: '85b67ec9a178e6c2',
-  CACHE_TRACE_PROGRAM: 'c5645d7b2a735a67',
+  CACHE_TRACED_PROGRAM: 'e5e2764fae1a1d2a',
+  CACHE_TRACE_PROGRAM: '774c8ae5f67b18bb',
 }
 
 /** The layouts the surface atlas's kernels are made with, and the textures of its atlases, recorded on a device that grants every limit. */
