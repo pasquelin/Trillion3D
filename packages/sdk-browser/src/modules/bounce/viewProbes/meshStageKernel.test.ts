@@ -6,6 +6,7 @@ import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { resetRayLists } from './encode.ts'
 import { meshStageKernel } from './meshStageKernel.ts'
 import { traceSceneEntries } from './traceSceneWgsl.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 test('the meshes’ stage kernel is ready when its compaction and its trace are compiled, and says so live', async () => {
   // The trace reads the meshes' fields: more storage buffers than WebGPU's default, as the engine's device is granted.
@@ -17,13 +18,13 @@ test('the meshes’ stage kernel is ready when its compaction and its trace are 
     entries: traceSceneEntries(false, shape.light, false),
   })
   const kernel = meshStageKernel(device, shape, { traceScene: { layout } } as never)
-  assert.equal(kernel.ready, false, 'nothing is compiled at the call')
-  for (let turn = 0; turn < 20 && !kernel.ready; turn++)
+  assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
+  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++)
     await new Promise((done) => setImmediate(done))
-  assert.equal(kernel.compact.ready, true)
-  assert.equal(kernel.trace.ready, true)
+  assert.equal(kernel.compact.swapped(NO_GATE), true)
+  assert.equal(kernel.trace.swapped(NO_GATE), true)
   assert.equal(
-    kernel.ready,
+    kernel.swapped(NO_GATE),
     true,
     'the kernel follows the compile, it is not a value taken at the call',
   )

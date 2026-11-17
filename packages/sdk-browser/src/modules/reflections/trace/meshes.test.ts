@@ -9,6 +9,7 @@ import { reflectionMeshKernel } from './meshes.ts'
 import { REFLECTION_MESH_ANSWERED } from './meshesWgsl.ts'
 import { reflectionTraceShader } from './trace.ts'
 import { traceLayouts } from '../../../lighting/reflections/trace/traceBindings.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 for (const compaction of ['native', 'polyfill'] as const) {
   test(`the reflection program with the meshes' fields stage (${compaction}) declares what it uses`, () => {
@@ -37,10 +38,10 @@ test('the stage’s kernels are ready once compiled, and say so live', async () 
   const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
   const device = gpu.device as GPUDevice
   const kernel = reflectionMeshKernel(device, traceLayouts(device, false), WORD_LIGHT_FORMAT)
-  assert.equal(kernel.ready, false, 'nothing is compiled at the call')
-  for (let turn = 0; turn < 20 && !kernel.ready; turn++)
+  assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
+  for (let turn = 0; turn < 20 && !kernel.swapped(NO_GATE); turn++)
     await new Promise((done) => setImmediate(done))
-  assert.equal(kernel.compact.ready && kernel.trace.ready, true)
-  assert.equal(kernel.ready, true)
+  assert.equal(kernel.compact.swapped(NO_GATE) && kernel.trace.swapped(NO_GATE), true)
+  assert.equal(kernel.swapped(NO_GATE), true)
   assert.ok(kernel.compact.pipeline() && kernel.trace.pipeline())
 })
