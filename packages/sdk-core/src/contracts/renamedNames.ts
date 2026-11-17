@@ -866,16 +866,20 @@ export function renamedValue(field: string, value: unknown): unknown {
 }
 
 /**
- * Gives `proto`, a class's prototype (a node's, a light's), each field the engine renamed
- * (`RENAMED.key`) that it holds under its new name under its old one too: an accessor, never
- * enumerable, that says the old name once (`renamed`) and reads and writes the new member, the value
- * written renamed under it (`renamedValue`) — a page's `mesh.renderCustomDepth = true` is the mesh's
- * `renderMarkedDepth`, never an inert field of its own. Called once the prototype holds its members;
- * a name it holds already, its own or inherited, is left as it is.
+ * Gives `proto`, a class's prototype (a node's, a light's, a material's), each field the engine
+ * renamed (`RENAMED.key`) that its objects hold under its new name (`holds`: by default a member of
+ * `proto`, called once the prototype holds its members; a material's own fields, its field table)
+ * under its old one too: an accessor, never enumerable, that says the old name once (`renamed`) and
+ * reads and writes the new member, the value written renamed under it (`renamedValue`) — a page's
+ * `mesh.renderCustomDepth = true` is the mesh's `renderMarkedDepth`, never an inert field of its
+ * own. A name `proto` holds already, its own or inherited, is left as it is.
  */
-export function defineRenamedFields(proto: object) {
+export function defineRenamedFields(
+  proto: object,
+  holds: (name: string) => boolean = (name) => name in proto,
+) {
   for (const [old, name] of Object.entries(RENAMED.key)) {
-    if (!(name in proto) || old in proto) continue
+    if (!holds(name) || old in proto) continue
     Object.defineProperty(proto, old, {
       configurable: true,
       get(this: Record<string, unknown>) {
