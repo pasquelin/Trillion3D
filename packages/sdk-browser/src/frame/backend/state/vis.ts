@@ -109,6 +109,12 @@ export interface WebgpuVisState {
    *  record that moves a surface onto one stays held, the surface drawn with its last graph, and an
    *  object that wears one is refused its entry. */
   rastersRefused: RefusedRasters
+  /** The rebuild's refusals in a row that may pass (`../../prepare/lateGraphs.ts`): the backoff of its
+   *  next try; 0 once a set swapped in. */
+  rasterRefusals: number
+  /** The wait before a rebuild refused for a cause that may pass is tried again, by its own timer
+   *  (`../../prepare/lateGraphs.ts`): no rebuild starts meanwhile, a join waits for it; none outside it. */
+  rasterRetry: Promise<void> | undefined
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
   /** What each root's object says of its surfaces' offsets, by rank (`../../render/offsetReach.ts`). */
@@ -244,12 +250,14 @@ const classState = () => ({
   graphsAnimated: 0,
 })
 
-/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the five after it). */
+/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the seven after it). */
 const graphState = () => ({
   rasters: NO_RASTERS,
   rastersAside: undefined,
   rasterRebuild: undefined,
   rastersRefused: noRefusals(),
+  rasterRefusals: 0,
+  rasterRetry: undefined,
   graphFrame: createGraphFrame(),
   rootOffsets: createRootOffsets(),
 })

@@ -31,6 +31,8 @@ import {
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/index.ts'
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
+import { fakeClock } from '../../lighting/deferred/fullscreen.fixture.ts'
+import { RETRY_MS } from '../../gpu/core/backoff.ts'
 
 /** A surface graph cut in `stripes` stripes along its first texture axis: a program of its own. */
 function cutOut(stripes: number) {
@@ -500,4 +502,45 @@ test('of programs refused together, the one the device refuses alone is marked, 
   await rebuilt(armedRt)
   assert.equal(await other, undefined, 'an object wearing the other enters')
   assert.ok(holdsPrograms(rt.vis.rasters, [good]), 'with its cutout')
+})
+
+// A round refused for a cause that may pass — a module the device failed to make, memory short — is
+// no refusal for good (`refusedForGood`): nothing marked, the set kept aside and made once its wait
+// is over, by its own timer, never at each frame, a join waiting for it — where the program was
+// refused for the session, its record held and every object wearing it refused for good.
+test('a rebuild refused for a cause that may pass is tried again after its wait, nothing marked, no rebuild at each frame', async (t) => {
+  const tick = fakeClock(t)
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  Object.assign(rt.diag, { engineDiagnostic() {}, diagnosticFailure() {} })
+  const surface: { graph: MaterialGraph } = { graph: cutOut(30) }
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([surface]),
+    visBindGroupLayout: {},
+  })
+  noteFirstImage(device)
+  // The next module the device fails to make, out of memory; its own given back after.
+  const make = device.createShaderModule.bind(device)
+  device.createShaderModule = () => {
+    device.createShaderModule = make
+    throw new DOMException('out of memory', 'OperationError')
+  }
+  surface.graph = cutOut(31)
+  assert.equal(graphRastersHeld(rt, [surface]), false, 'its set made aside')
+  const join = graphRastersJoined(rt, device, { surfaces: [surface] })
+  await rebuilt(armedRt)
+  assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'nothing marked')
+  assert.ok(rt.vis.rastersAside, 'the set kept aside')
+  for (let frame = 0; frame < 3; frame++) {
+    assert.equal(graphRastersHeld(rt, [surface]), false, 'the record held meanwhile')
+    assert.equal(rt.vis.rasterRebuild, undefined, 'no rebuild started at each frame')
+  }
+  tick(RETRY_MS)
+  assert.ok(rt.vis.rasterRebuild, 'tried again once its wait is over')
+  await rebuilt(armedRt)
+  assert.equal(graphRastersHeld(rt, [surface]), true, 'and swapped in')
+  assert.equal(await join, undefined, 'the join waited for it, and enters')
+  assert.equal(rt.vis.rasterRefusals, 0, 'the backoff starts again')
 })
