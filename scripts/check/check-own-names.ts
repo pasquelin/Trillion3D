@@ -157,19 +157,21 @@ const OUR_LINE_BEFORE =
  *  `known` the tree's own names (`knownNames`), in order, each with its line. */
 export function foreignSymbolHits(file: string, text: string, known: Known): Hit[] {
   const found: Found[] = []
-  for (const [start, end] of regionsOf(text, file).comments)
-    for (const tick of text.slice(start, end).matchAll(TICKED))
+  const { comments, prose } = regionsOf(text, file)
+  for (const [start, end] of comments) {
+    const comment = text.slice(start, end)
+    for (const tick of comment.matchAll(TICKED))
       if (isForeignSymbol(tick[1]!, known))
         found.push({ index: start + tick.index, term: FOREIGN_SYMBOL_TERM })
-  for (const [start, end] of regionsOf(text, file).prose)
+    for (const match of comment.matchAll(BARE_LINE)) {
+      const lineStart = comment.lastIndexOf('\n', match.index) + 1
+      if (!OUR_LINE_BEFORE.test(comment.slice(lineStart, match.index + 1)))
+        found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
+    }
+  }
+  for (const [start, end] of prose)
     for (const match of text.slice(start, end).matchAll(SHADER_FILE))
       found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
-  for (const [start, end] of regionsOf(text, file).comments) {
-    const comment = text.slice(start, end)
-    for (const match of comment.matchAll(BARE_LINE))
-      if (!OUR_LINE_BEFORE.test(comment.slice(0, match.index + 1)))
-        found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
-  }
   return placed(file, text, found)
 }
 
