@@ -36,7 +36,7 @@ import {
   PAGED_SHADOW_DENOISE_TILES_PASS,
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
-import { preparedComputePipeline, stageSwapped } from '../../../../lighting/deferred/fullscreen.ts'
+import { listSwapped, preparedComputePipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import type { LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
 import {
@@ -152,6 +152,9 @@ interface Pipes {
   /** The tile pass's reduction of this kind's mask to the stats of its tiles. */
   statsLayout: GPUBindGroupLayout
   stats: PreparedPipeline<GPUComputePipeline>
+  /** The kernels this kind runs, held for the device (`denoiseStages`): its filter and its tile
+   *  pass, and the marking and the arguments every kind shares. */
+  stages: readonly PreparedPipeline<GPUComputePipeline>[]
 }
 
 /** What the kinds share of the tile pass: the marking and the arguments. */
@@ -237,7 +240,7 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
       computeStorageEntry(TILE_BINDING.stats, true),
     ],
   })
-  made = {
+  const pipes = {
     layout,
     statsLayout,
     pipeline: preparedComputePipeline(device, {
@@ -264,6 +267,8 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
       },
     }),
   }
+  const { mark, args } = markPipesOf(device)
+  made = { ...pipes, stages: [pipes.pipeline, pipes.stats, mark, args] }
   byKind.set(kind, made)
   return made
 }
@@ -393,24 +398,13 @@ export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[])
   ]
 }
 
-/** The kernels a filter of `kind` runs, those `denoiseReady` waits for: its filter and its tile pass, and the marking and the
- *  arguments every kind shares. */
-export const denoiseStages = (device: GPUDevice, kind: DenoiseKind) => {
-  const { pipeline, stats } = pipesOf(device, kind)
-  const { mark, args } = markPipesOf(device)
-  return [pipeline, stats, mark, args]
-}
+/** The kernels a filter of `kind` runs, those `denoiseReady` waits for (`Pipes.stages`). */
+export const denoiseStages = (device: GPUDevice, kind: DenoiseKind) => pipesOf(device, kind).stages
 
-/** Whether the kernels of `kind` (the filter and the tile pass) are compiled, swapped in while they are not, each asked whatever
- *  the others answer (`stageSwapped`): the masks stay as written meanwhile, no frame held, and their landing tells `gate`. */
-const denoiseReady = (device: GPUDevice, gate: LandingGate, kind: DenoiseKind) => {
-  const { pipeline, stats } = pipesOf(device, kind)
-  const { mark, args } = markPipesOf(device)
-  let swapped = stageSwapped(device, pipeline, gate)
-  swapped = stageSwapped(device, stats, gate) && swapped
-  swapped = stageSwapped(device, mark, gate) && swapped
-  return stageSwapped(device, args, gate) && swapped
-}
+/** Whether the kernels of `kind` are compiled, swapped in while they are not (`listSwapped`, over the list the device holds): the
+ *  masks stay as written meanwhile, no frame held, and their landing tells `gate`. */
+const denoiseReady = (device: GPUDevice, gate: LandingGate, kind: DenoiseKind) =>
+  listSwapped(device, pipesOf(device, kind).stages, gate)
 
 /** Opens the compute pass a part of the denoise is encoded in (the part's descriptor), and ends it if the opener ends them. */
 type OpenPass = (descriptor: GPUComputePassDescriptor) => GPUComputePassEncoder
