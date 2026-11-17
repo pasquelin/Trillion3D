@@ -67,7 +67,7 @@ export function finished(entry: 'litFinish' | 'litFinishOwn', own = texel(true),
 
 /** A view of blocks of 2 × 2 and what a pass records of an image of it (`image`) — the grid's hits lit where `lighting` (`encodeHitLighting`),
  *  then its own rays (`dispatchOwnRays`), their round kernels there where `kernels` —: each dispatch of the own rays by its pipeline and the
- *  list it runs over (`log`), the list a round's compaction reads (`compacted`) and, after the grid's hits then after the rounds, how many
+ *  list it runs over (`log`), the list a round's compaction reads (`compacted`), whether it reads the hits' records the grid's does (`sameHits`) and, after the grid's hits then after the rounds, how many
  *  times the surface's hit lighting was made ready (`readied`) and how many compactions over the rounds' list were made (`made`); and every bind group made, with its
  *  layout as declared (`made`, the view's). */
 export function litRounds(lighting: boolean, kernels = lighting) {
@@ -123,11 +123,12 @@ export function litRounds(lighting: boolean, kernels = lighting) {
       void log.push(`${seen.pipeline} ${over.name}`),
   }
   const traced = { groups: { maskedScene: {}, scene: {} } }
-  const listRead = (group?: { entries: GPUBindGroupEntry[] }) =>
+  const bound = (group: { entries: GPUBindGroupEntry[] } | undefined, binding: number) =>
     (
-      group?.entries.find(({ binding }) => binding === C.pending)?.resource as
+      group?.entries.find((entry) => entry.binding === binding)?.resource as
         { buffer?: object } | undefined
     )?.buffer
+  const listRead = (group?: { entries: GPUBindGroupEntry[] }) => bound(group, C.pending)
   const overPending = () => made.filter((group) => listRead(group) === grids.pending).length
   const image = () => {
     if (run.lit)
@@ -155,6 +156,7 @@ export function litRounds(lighting: boolean, kernels = lighting) {
     return {
       log: [...log],
       compacted: (listRead(seen.compaction) as { name: string } | undefined)?.name,
+      sameHits: bound(seen.compaction, C.hits) === hits,
       readied: [first[0], readied],
       made: [first[1], overPending()],
     }

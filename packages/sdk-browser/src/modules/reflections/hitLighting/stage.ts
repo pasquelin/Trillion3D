@@ -159,15 +159,16 @@ interface LitGroups {
   readonly identity: ReturnType<typeof createWebgpuBindIdentity>
   /** The grid width last written to the parameters (`surfaceOf`). */
   width?: number
-  /** The view of the materials' texture the groups bind: a round's compaction binds it after them. */
+  /** The hits' records and the view of the materials' texture the groups bind: a round's compaction binds them after them (`ownHitLighting`). */
+  hits?: GPUBuffer
   materials?: GPUTextureView
   groups?: LitListGroups
   /** The same groups but the compaction's, over the list of the blocks whose pixels cast their own rays (`pending`): a round of them, made
    *  for the first image that lights one (`ownHitLighting`) — a view that lights no round makes none. */
   own?: LitListGroups
 }
-/** A surface's hit lighting once its groups are made. */
-type LitSurface = LitGroups & { groups: LitListGroups }
+/** A surface's hit lighting once its groups are made, with what a round's compaction binds after them. */
+type LitSurface = LitGroups & { hits: GPUBuffer; materials: GPUTextureView; groups: LitListGroups }
 /** A surface's hit lighting made ready for the rounds of its own rays (`ownHitLighting`): a round's groups among its own. */
 export type LitRounds = LitSurface & { own: LitListGroups }
 const held = new WeakMap<object, LitGroups>()
@@ -301,8 +302,7 @@ function litPassGroups(
 }
 
 /** The hit lighting of the surface `side` made ready for an image: its groups, kept while nothing they are made over changes
- *  (`listMadeOver`) — with `rounds`, a round's of the own rays among them —, and the pitch of its hits' records, written where the grid's
- *  width changed. */
+ *  (`listMadeOver`), and the pitch of its hits' records, written where the grid's width changed. */
 function surfaceOf(
   run: HitLightingRun,
   reflection: TraceResources,
@@ -311,7 +311,6 @@ function surfaceOf(
   side: 'opaque' | LitSide,
   maskedScene: GPUBindGroup,
   grid: readonly [number, number],
-  rounds: boolean,
 ): LitSurface {
   const { device } = reflection
   const closure = typeof side === 'object' ? side : undefined
@@ -322,10 +321,10 @@ function surfaceOf(
   if (!state) held.set(lit, (state = { grids: own, lit, identity: createWebgpuBindIdentity() }))
   const hits = own.hits(reflectionHitWords(true), grid)
   listMadeOver(state.identity.next, run, reflection, inputs, rays, own, pixels, hits)
-  // The view is made with the groups: one alone is never held.
-  let { materials } = state
-  if (state.identity.moved() || !state.groups || !materials) {
-    materials = state.materials = lit.materials.createView()
+  if (state.identity.moved() || !state.groups) {
+    // The view is made with the groups: one alone is never held.
+    const materials = (state.materials = lit.materials.createView())
+    state.hits = hits
     state.groups = {
       compact: litCompactGroup(device, lit, hits, materials, own.triangleRays),
       ...litListGroups(device, lit, materials),
@@ -336,13 +335,6 @@ function surfaceOf(
   }
   // The scene trace's group of the first pass follows the image (its masks), outside the groups kept.
   state.groups.scene = maskedScene
-  if (rounds) {
-    state.own ??= {
-      ...state.groups,
-      compact: litCompactGroup(device, lit, hits, materials, own.pending),
-    }
-    state.own.scene = maskedScene
-  }
   // The pitch of the hits' records is this image's grid width: written when it changes.
   if (state.width !== grid[0]) {
     PARAMS[0] = grid[0]!
@@ -407,7 +399,7 @@ export function encodeHitLighting(
   grid: readonly [number, number],
   depthGroup: GPUBindGroup,
 ) {
-  const surface = surfaceOf(run, reflection, inputs, rays, side, scene.maskedScene, grid, false)
+  const surface = surfaceOf(run, reflection, inputs, rays, side, scene.maskedScene, grid)
   encodeList(
     pass,
     run,
@@ -421,7 +413,7 @@ export function encodeHitLighting(
 
 /** The hit lighting of the surface `side` made ready for the rounds of its own rays this image, once for them all — nothing its groups are
  *  made over changes between two rounds —: a round's groups among its own, their compaction over the blocks the rounds serve (`pending`). */
-export const ownHitLighting = (
+export function ownHitLighting(
   run: HitLightingRun,
   reflection: TraceResources,
   inputs: TraceInputs,
@@ -429,8 +421,16 @@ export const ownHitLighting = (
   side: 'opaque' | LitSide,
   scene: { maskedScene: GPUBindGroup },
   grid: readonly [number, number],
-  // Asked with the rounds, the surface holds a round's groups.
-) => surfaceOf(run, reflection, inputs, rays, side, scene.maskedScene, grid, true) as LitRounds
+): LitRounds {
+  const surface = surfaceOf(run, reflection, inputs, rays, side, scene.maskedScene, grid)
+  const { lit, hits, materials, grids } = surface
+  surface.own ??= {
+    ...surface.groups,
+    compact: litCompactGroup(reflection.device, lit, hits, materials, grids.pending),
+  }
+  surface.own.scene = scene.maskedScene
+  return surface as LitRounds
+}
 
 /** A ROUND OF THE OWN RAYS LIT in the open compute pass `pass`, with the hit lighting's kernels of a round (`round`: `OwnRayStage.lit`,
  *  `../trace/ownRaysWgsl.ts`; the round's group set at its index): the passes of `encodeHitLighting` over the blocks the round serves

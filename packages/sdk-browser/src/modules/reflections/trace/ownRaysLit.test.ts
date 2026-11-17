@@ -10,12 +10,8 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { layoutProblems } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { NO_SCENE_MASKS } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import {
-  LIT_COMPACT_BINDINGS as C,
-  litCompactProgram,
-} from '../../../lighting/reflections/hitLighting/litWgsl.ts'
+import { litCompactProgram } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
 import { hardwareOwnRayKernels } from '../reflectionPipelines.ts'
-import { dispatchOwnRays } from './traceEncode.ts'
 import {
   BLOCK,
   DIRECT,
@@ -192,12 +188,14 @@ test('under the hit lighting each round lights its hits after its answer and bef
 
 // Mutants: the surface's hit lighting made ready in each round — what its groups are made over listed and compared three times an image for
 // nothing; a round's compaction made with the list's groups — one made for every view, those that light no round too; a round's groups kept
-// when the list's are made again — the rounds compacting a list that is the view's no longer.
+// when the list's are made again — the rounds compacting a list that is the view's no longer; the hits' records not kept with the groups — a
+// round's compaction bound to none.
 test('a surface’s hit lighting is made ready once for its three rounds; a round’s compaction is made by the first image that lights a round, kept, and made again with the groups', () => {
   const view = litRounds(true)
   const first = view.image()
   assert.deepEqual(first.readied, [1, 2], 'once for the grid’s hits, once for the three rounds')
   assert.deepEqual(first.made, [0, 1], 'none for the grid’s hits alone')
+  assert.equal(first.sameHits, true, 'over the hits’ records the grid’s compaction reads')
   assert.deepEqual(view.image().made, [1, 1], 'kept by the next image')
   view.grids.pending = { name: 'grown' }
   const grown = view.image()
