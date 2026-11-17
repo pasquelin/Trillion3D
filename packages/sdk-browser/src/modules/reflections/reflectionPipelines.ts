@@ -277,7 +277,7 @@ const hardwareKeyParts = (key: HardwareKey) => {
   return [light, lit === 'true'] as const
 }
 
-/** @internal The scene stage over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns). */
+/** The scene stage over the graph masks `programs` its rays cut the surfaces by (the programs `maskHold.use` returns). */
 export const hardwareReflectionKernels = (
   device: GPUDevice,
   light: LightAtlasFormat,
