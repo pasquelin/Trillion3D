@@ -161,7 +161,7 @@ fn traceOwnAnswerAt(own:ReflectionOwnPixel){
  let stored=reflectionStoredRay(slot);
  reflectionOwnRay=true;
  let ended=reflectionSceneStage(here.P,here.topN,stored.ray,0.0,own.p,stored.cone,stored.firstPerson);
- textureStore(traceOut,slot,reflectionTrianglesFresh(here,stored,ended));
+ textureStore(traceOut,slot,reflectionTrianglesFresh(here,stored,ended,own.p));
 }
 @compute @workgroup_size(${THREADS})
 fn traceOwnHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
