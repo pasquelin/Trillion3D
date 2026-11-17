@@ -21,6 +21,10 @@ const compiled = new Map<
   { run: (...values: unknown[]) => unknown; zero: unknown; makers: object }
 >()
 
+/** `values` with no zero signed: the sign of a zero a run answers is the device's own — WGSL's
+ *  negation of 0.0 is −0.0, which an implementation may drop —, so a test compares none. */
+export const unsignedZeros = (values: readonly number[]) => values.map((value) => value + 0)
+
 /** The functions `names` of a shipped WGSL text, run in JavaScript: vectors as arrays, matrices
  *  as `Mat`, arithmetic by component, scalars broadcast, built-ins by `shaderRunBuiltins.fixture`,
  *  a structure's constructor by its declaration, bindings by `scope`, constants by it or the text
