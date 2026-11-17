@@ -20,7 +20,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { uniformBlock, type UniformBlock } from '../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
-import { chainSwapped, preparedPipeline } from '../deferred/fullscreen.ts'
+import { listSwapped, preparedPipeline } from '../deferred/fullscreen.ts'
 import { pagedShadowMapSettings } from '../shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
@@ -115,7 +115,8 @@ const meshes = oncePerDevice((device: GPUDevice) => {
   return { point: upload(pointMesh()), spot: upload(spotMesh()), rect: upload(rectMesh()) }
 })
 
-/** The pipelines, one for each kind of light, on one layout (the view, the scene's depth and the switch's figures), once a device. */
+/** The pipelines, one for each kind of light, on one layout (the view, the scene's depth and the switch's figures), once a device,
+ *  and the three as one list (`all`), held for their swap. */
 const pipelines = oncePerDevice((device: GPUDevice) => {
   const vertexFragment = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT
   const layout = device.createBindGroupLayout({
@@ -161,12 +162,10 @@ const pipelines = oncePerDevice((device: GPUDevice) => {
       },
       primitive: { topology: 'line-list' },
     })
-  return {
-    layout,
-    point: of(LIGHT_SHAPE_ENTRIES.point),
-    spot: of(LIGHT_SHAPE_ENTRIES.spot),
-    rect: of(LIGHT_SHAPE_ENTRIES.rect),
-  }
+  const point = of(LIGHT_SHAPE_ENTRIES.point),
+    spot = of(LIGHT_SHAPE_ENTRIES.spot),
+    rect = of(LIGHT_SHAPE_ENTRIES.rect)
+  return { layout, point, spot, rect, all: [point, spot, rect] as const }
 })
 
 type Kind = 'point' | 'spot' | 'rect'
@@ -323,7 +322,7 @@ export function releaseLightShapes(rt: WebgpuPagesRuntime) {
 
 /**
  * Lays the light shapes over the lit image, as the frame's last scene pass before the furnace test and the post chain: nothing while the
- * switch is off and its fade out is done, or the pipelines compile (swapped in, no frame held: `chainSwapped`).
+ * switch is off and its fade out is done, or the pipelines compile (swapped in, no frame held: `listSwapped`).
  */
 export function encodeLightShapes(
   rt: WebgpuPagesRuntime,
@@ -340,7 +339,7 @@ export function encodeLightShapes(
   const shown = toggledShapes(frame, enabled, now, values)
   if (!shown || !gpu.hdrView || !gpu.depthView || !gpu.deferred) return
   const state = pipelines(device)
-  if (!chainSwapped(device, rt.run.gate, state.point, state.spot, state.rect)) return
+  if (!listSwapped(device, state.all, rt.run.gate)) return
   const { store } = lights
   const draw = lightDrawViewOf(cam, store, pagedShadowMapSettings(rt).shadows)
   const { count, kinds: order } = lightShapeInstances(

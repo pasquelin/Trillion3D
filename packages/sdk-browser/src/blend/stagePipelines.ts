@@ -88,8 +88,8 @@ export interface TransmitPipelines {
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
   readonly apply: PreparedPipeline<GPURenderPipeline>
-  /** The distortion's whole chain, its accumulation's culls then its application (`chainSwapped`). */
-  distortionChain(): PreparedPipeline<unknown>[]
+  /** The distortion's whole chain, its accumulation's culls then its application, made once (`listSwapped`). */
+  distortionChain(): readonly PreparedPipeline<unknown>[]
   readonly applyEmpty: GPUBindGroup
   distortionGroup(view: GPUBuffer, depth: GPUTextureView): GPUBindGroup
   applyGroup(view: GPUBuffer, offsets: GPUTextureView, scene: GPUTextureView): GPUBindGroup

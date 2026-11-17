@@ -250,7 +250,8 @@ export function createTransmitPipelines(
     holdout: ranked(stages.holdoutOf),
     distortion: ranked(distortionOf, refractsRank),
     apply,
-    distortionChain: () => [...distortionOf(), apply],
+    // Made once, then the same list at each image (`listSwapped`).
+    distortionChain: lazy(() => [...distortionOf(), apply]),
     applyEmpty: emptyGroup(device),
     distortionGroup,
     applyGroup,
