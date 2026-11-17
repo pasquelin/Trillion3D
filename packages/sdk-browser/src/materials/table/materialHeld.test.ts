@@ -158,6 +158,35 @@ test('a hold ended on a refused program keeps the program worn and writes every 
   assert.equal(thickness(worn), 0.75)
 })
 
+// One write in place replaces the graph, whose program the device refuses, and turns the vertex
+// colours on, as an editor replacing a material does: the hold moves onto the program worn, whose
+// class with vertex colours was never asked — the classes gathered were the refused program's.
+// Before, the hold ended at once: the rows moved into a class not compiled yet.
+test('a hold ended on a refused program waits for the classes the program worn moves into with the other values the write brought', () => {
+  const { table, state, l, drawn } = recordAndRows()
+  const worn = wearing(paint())
+  const tinted = programId(worn)
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted })
+  worn.graph = paint(3)
+  Object.assign(worn, { vertexColors: true })
+  worn.version++
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'held')
+  const told = state.asked.length
+  state.refused = true
+  table.follow(l)
+  assert.equal(table.holding, true, 'held on: the class of the program worn with vertex colours')
+  assert.ok(state.asked.length > told, 'its move onto the program worn told')
+  assert.deepEqual(state.asked.at(-1)!.ahead, [true, false], 'with the vertex colours')
+  assert.deepEqual(facts(table.surface(worn, l).row), [false, false], 'its rows as worn')
+  assert.equal(releasedOf(table), undefined, 'none released')
+  state.compiled = true
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ends once it landed')
+  assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'on the program worn')
+  assert.deepEqual(facts(table.surface(worn, l).row), [true, false], 'with the vertex colours')
+  assert.deepEqual(releasedOf(table), [worn], 'released')
+})
+
 test('a held record is read again at a write, and each follow asks only whether its classes landed', () => {
   const { table, state } = holding()
   const l = layers()
