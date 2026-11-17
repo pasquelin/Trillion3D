@@ -291,20 +291,6 @@ export function listSwapped(
   return ready
 }
 
-/** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
- *  them (`pipelinesCompiling`). A frame's pass swaps its chain in instead (`listSwapped`). */
-export function stagesReady(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
-  let ready = true
-  for (let at = 0; at < chain.length; at++) {
-    const stage = chain[at]
-    if (stage && !stage.ready) {
-      stage.get()
-      ready = false
-    }
-  }
-  return ready
-}
-
 /** Whether every pipeline of a chain is compiled, each started now where it was not (`PreparedPipeline.start`) and none asked: no frame waits for it. The chain a pass will bind later, compiled ahead of it. */
 export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   return stagesCompiled(chain)
