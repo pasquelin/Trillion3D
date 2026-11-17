@@ -251,12 +251,14 @@ test('a slot a held record reads through the rows worn stays resident until the 
   installGpuGlobals()
   const map = picture()
   const { a, slot, atlas, land } = await heldWorld(fakeDevice(BACKEND), map)
-  // Its material let go of the map meanwhile: the session gives its slot back.
+  // Its material let go of the map meanwhile: the session gives its slot back, which the held
+  // record pins (`MaterialTable.defersRelease`): slot and link kept until the hold ended.
   releaseWebgpuTexture(a.rt, map, 'color')
-  assert.equal(a.slot(map), undefined, 'the session wears it no more')
+  assert.equal(a.slot(map), slot, 'linked while the held record reads it')
   assert.ok(!atlas.textures[slot].retired, 'resident: the held record reads it')
   land()
   assert.ok(atlas.textures[slot].retired, 'given back once the hold ended')
+  assert.equal(a.slot(map), undefined, 'and its link with it: the session wears it no more')
   assert.equal(failures(a), 0)
   await a.close()
 })
