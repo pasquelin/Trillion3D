@@ -1,5 +1,6 @@
 //! Helpers the tests of this crate and of the compiler share: a seeded sequence, a grid's triangles,
-//! the shapes they make, and a shape's hierarchy.
+//! the shapes they make, boxes as a modeller writes them, and a shape's hierarchy.
+pub mod boxes;
 pub mod random;
 
 use crate::dag::{
@@ -8,6 +9,9 @@ use crate::dag::{
 use trillion3d_math::vector::vec3::point;
 use trillion3d_math::vector::vecn::{length, sub};
 use trillion3d_page_codec::cut::reach::Balls;
+
+/// A mesh's positions and its triangles' corners, as every shape of this module makes them.
+pub type Mesh = (Vec<f32>, Vec<u32>);
 
 /// Two triangles per quad of an `nx × ny` grid, corners named by `vertex(x, y)`: the one
 /// quad split every grid fixture of the crate shares.
@@ -28,7 +32,7 @@ pub fn grid_indices(nx: usize, ny: usize, vertex: impl Fn(usize, usize) -> u32) 
 }
 
 /// Displaced grid: a manifold sheet with enough detail that simplification has work to do.
-pub fn grid(n: usize) -> (Vec<f32>, Vec<u32>) {
+pub fn grid(n: usize) -> Mesh {
     let w = n + 1;
     let mut positions = Vec::with_capacity(w * w * 3);
     for y in 0..w {
@@ -45,7 +49,7 @@ pub fn grid(n: usize) -> (Vec<f32>, Vec<u32>) {
 /// A tile of one bumped surface, `n` quads a side and `size` metres wide from `x0` along x, its
 /// heights read where its vertices lie: two tiles side by side meet along one row of vertices, bit
 /// for bit, as the far field's terrain tiles do.
-pub fn tile(n: usize, size: f32, x0: f32) -> (Vec<f32>, Vec<u32>) {
+pub fn tile(n: usize, size: f32, x0: f32) -> Mesh {
     let w = n + 1;
     let mut positions = Vec::with_capacity(w * w * 3);
     for y in 0..w {
@@ -66,10 +70,25 @@ pub fn on_line(positions: &[f32], indices: &[u32], x: f32) -> std::collections::
         .collect()
 }
 
+/// Two tiles of `n` quads a side, `size` metres wide, side by side (`tile`): the west one from 0,
+/// the east one from `size`, and the row of vertices they meet along on the line `size`
+/// (`on_line`) — its `n + 1` vertices, the same in both, bit for bit.
+pub fn two_tiles(n: usize, size: f32) -> (Mesh, Mesh, std::collections::BTreeSet<[u32; 3]>) {
+    let (west, east) = (tile(n, size, 0.0), tile(n, size, size));
+    let row = on_line(&west.0, &west.1, size);
+    assert_eq!(row.len(), n + 1, "the source's row");
+    assert_eq!(
+        on_line(&east.0, &east.1, size),
+        row,
+        "the tiles meet along one row"
+    );
+    (west, east, row)
+}
+
 /// A closed sphere of `rings × rings` quads, radius `radius`, as the pebbles' (`geometry.sphere`):
 /// each ring's first and last vertex apart by a rounding, its bottom pole's copies too. Its quads
 /// are the grid's (`grid_indices`), a ring along the grid's `x`, a column along its `y`.
-pub fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
+pub fn sphere(rings: usize, radius: f32) -> Mesh {
     let mut positions = Vec::new();
     for y in 0..=rings {
         let v = y as f32 / rings as f32 * std::f32::consts::PI;
@@ -88,7 +107,7 @@ pub fn sphere(rings: usize, radius: f32) -> (Vec<f32>, Vec<u32>) {
 }
 
 /// A grid rolled onto a cylinder of radius 8: a smooth curved surface.
-pub fn cylinder(n: usize) -> (Vec<f32>, Vec<u32>) {
+pub fn cylinder(n: usize) -> Mesh {
     let (mut positions, indices) = grid(n);
     for p in positions.as_chunks_mut::<3>().0 {
         let angle = p[0] / n as f32 * 3.0;

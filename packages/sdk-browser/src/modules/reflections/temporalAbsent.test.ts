@@ -11,7 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { type Stored, temporalPixelOf } from './temporalPixel.fixture.ts'
-import { orthoView, runScope } from '../../lighting/reflections/temporalRun.fixture.ts'
+import { orthoView, runScope } from './temporalRun.fixture.ts'
 import { filtered, history, near } from './bilateralTop.fixture.ts'
 
 const DEPTH = 10
@@ -90,9 +90,10 @@ const counts = (written: Written[]) => written.flatMap((w) => (w && 'count' in w
 test('a front pixel on the pane one image in two, at a standing view, hands its history on where it is absent and its count grows (#1598)', () => {
   // A still image: nothing moves (the bits 1 and 2).
   const standing = images({ word: 3, images: 24 })
-  assert.deepEqual(counts(standing), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  // The first image on the pane writes a history of none; the next counts it as the one image it holds (`temporalRestart.test.ts`).
+  assert.deepEqual(counts(standing), [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   assert.deepEqual(standing[1], { handed: 0 })
-  assert.deepEqual(standing[23], { handed: 11 })
+  assert.deepEqual(standing[23], { handed: 12 })
 })
 
 test('under movers elsewhere, a front pixel whose layer drew no motion of its own grows as at a standing view; one that moves, or a camera that moved, hands on none (#1598)', () => {

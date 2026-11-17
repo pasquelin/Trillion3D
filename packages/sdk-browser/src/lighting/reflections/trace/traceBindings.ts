@@ -118,7 +118,8 @@ export const REFLECTION_TRACE_BINDINGS = {
   overflow: 70,
   marks: 71,
   marked: 72,
-  refinedOut: 73,
+  // The rays the ray generation sends whole to the scene's triangles, which it lists for them.
+  triangleRaysOut: 73,
   // The layers' motion the last image drew (`../../../blend/layerMotion.ts`), which the accumulation tells the front surface's own motion
   // by, pixel by pixel (`frontStillAt`).
   layerMotion: 74,
@@ -126,6 +127,10 @@ export const REFLECTION_TRACE_BINDINGS = {
   // group's parity, which the classification reads and sets.
   emptyResolved: 75,
   emptyHistory: 76,
+  // The movers' list of the image (`../../movers/moverList.ts`), a uniform: the boxes the placements that moved stand in now and stood in the
+  // image before, which the resolve tells a ray that went through a place a mover left by (`reflectionThroughLeft`), the accumulation reading
+  // it round each pixel (`temporalMoverMoved`), and the meshes' fields stage a mover's light by (`reflectionMoverHolds`).
+  movers: 77,
 } as const
 
 const B = REFLECTION_TRACE_BINDINGS
@@ -139,7 +144,7 @@ export const REFLECTION_FOG_BINDINGS: RayFogBindings = {
 /** The world field the scene stage marches its rays through, and the march (`gdfTrace`): the field's
  *  six bindings (`worldFieldReadWgsl`) from `field` on, in group 0; `filterableMip`, as in the layout (`traceLayouts`). */
 export const reflectionFieldWgsl = (filterableMip: boolean) =>
-  worldFieldTraceWgsl(0, B.field, filterableMip, REFLECTION_HIT_BINDINGS.near)
+  worldFieldTraceWgsl(0, B.field, filterableMip)
 
 /** Where the scene stage's hits read the surface atlas (`../../surfaceAtlas/hitWgsl.ts`): the field's six bindings, the cache's from
  *  `imprints` on, its feedback buffer written, the field's object grid and the table of instances. */
@@ -150,7 +155,6 @@ export const REFLECTION_HIT_BINDINGS: SurfaceHitBindings = {
   imprints: B.imprints,
   instances: B.instances,
   feedback: true,
-  near: true,
 }
 
 /** Where the hit shading's finishing pass reads the surface atlas: the same bindings, the indirect light's layer in place of the final one (`hitShading/`). */
@@ -179,8 +183,8 @@ const rays = () =>
 const raysRead = () => computeTextureEntry(B.raysRead, 'uint', '2d-array')
 
 /** The surface every kernel after the classification reads, its rays (`words`: sampled but in
- *  the kernels that trace them, which read them as storage), and the tiles it runs over — all but the scene stage, which
- *  runs over the rays the screen missed (`tiles` false). */
+ *  the kernels that trace them, which read them as storage), and the tiles it runs over — all but the scene stages, which run
+ *  over a list of rays (`tiles` false): the field's over the rays the screen missed, the triangles' over the rays sent whole to them. */
 const surface = (words = raysRead(), tiles = true) => [
   ...pixels(),
   words,
@@ -275,8 +279,12 @@ function rayLayouts(
 ) {
   const census = statistics ? [computeBufferEntry(B.census, 'storage')] : []
   return {
-    // The lights are read for the lobes the pixel's ray is drawn from (`lobesAt`, a cloth's sheen).
-    generate: layout([...field(), noise()], rays()),
+    // The lights are read for the lobes the pixel's ray is drawn from (`lobesAt`, a cloth's sheen); the rays sent whole to the scene's triangles are
+    // listed for them (`triangleRaysOut`).
+    generate: layout(
+      [...field(), noise(), computeBufferEntry(B.triangleRaysOut, 'storage')],
+      rays(),
+    ),
     screen: layout(
       [
         ...field(),
@@ -297,12 +305,11 @@ function rayLayouts(
         ...census,
         storageEntry(B.traceOut),
         computeBufferEntry(B.pendingIn, 'read-only-storage'),
-        computeBufferEntry(B.refinedOut, 'storage'),
       ],
       rays(),
       false,
     ),
-    // The meshes' fields stage (`meshes.ts`) over the rays the screen missed: the first compaction reads their list (it is the dispatch's indirect arguments: read alone) and the rays; the trace reads what a hit reads, the fog and the lights, writes the fresh grid and the list.
+    // The meshes' fields stage (`meshes.ts`) over the rays the screen missed: the first compaction reads their list (it is the dispatch's indirect arguments: read alone) and the rays; the trace reads what a hit reads, the fog, the lights and the movers' list, writes the fresh grid and the list.
     meshCompact: layout([computeBufferEntry(B.pendingMesh, 'read-only-storage')], rays(), false),
     meshTrace: layout(
       [
@@ -311,6 +318,7 @@ function rayLayouts(
         ...surfaceHitImprintsLayoutEntries(REFLECTION_HIT_BINDINGS, light),
         storageEntry(B.traceOut),
         computeBufferEntry(B.pendingMesh, 'storage'),
+        computeUniformEntry(B.movers),
       ],
       rays(),
       false,
@@ -330,13 +338,22 @@ function answerLayouts(layout: LayoutOf) {
   const history = computeStorageTextureEntry(B.historyOut, REFLECTION_HISTORY_FORMAT)
   const clear = [storageEntry(B.resolvedOut), history]
   return {
-    // The resolve decodes the pixel's lobes, a cloth's sheen read from the lights' tables (`setClothLobes`).
-    resolve: layout([...field(), sampledEntry(B.freshIn), storageEntry(B.resolvedOut)]),
+    // The resolve decodes the pixel's lobes, a cloth's sheen read from the lights' tables (`setClothLobes`), and tells a pixel whose rays
+    // went through a place a mover left by the movers' list (`reflectionThroughLeft`).
+    resolve: layout([
+      ...field(),
+      sampledEntry(B.freshIn),
+      storageEntry(B.resolvedOut),
+      computeUniformEntry(B.movers),
+    ]),
+    // The accumulation reads the rays round a pixel whose history restarts (`temporalRaysSpread`).
     temporal: layout([
+      sampledEntry(B.freshIn),
       sampledEntry(B.temporalIn),
       sampledEntry(B.historyIn),
       sampledEntry(B.vectors),
       computeTextureEntry(B.layerMotion, 'unfilterable-float'),
+      computeUniformEntry(B.movers),
       history,
     ]),
     bilateral: layout([...field(), ...opaque, ...last]),
@@ -406,6 +423,8 @@ const hardwareSceneLayoutOf = oncePerDeviceKey((device: GPUDevice, light: LightA
   hardwareAnswerLayout(device, light, REFLECTION_HIT_BINDINGS, [
     computeBufferEntry(B.pendingIn, 'read-only-storage'),
     computeBufferEntry(B.hits, 'storage'),
+    // The movers' list, by which a triangle met on a placement that moved is told a mover's light (`reflectionMoverHolds`).
+    computeUniformEntry(B.movers),
   ]),
 )
 
@@ -444,8 +463,23 @@ export const hardwareTraceLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
+/** The group of the round of the own rays a dispatch serves (`../../../modules/reflections/trace/ownRaysWgsl.ts`), past the scene trace's, and its
+ *  one binding: the round, a plain uniform, a group a round. */
+export const REFLECTION_OWN_ROUND = { group: 3, binding: 0 } as const
+
+/** The layout of the group of a round of the own rays (`REFLECTION_OWN_ROUND`), once a device: the round's uniform alone. */
+export const hardwareOwnRoundLayout = oncePerDevice((device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D reflection own rays round',
+    entries: [computeUniformEntry(REFLECTION_OWN_ROUND.binding)],
+  }),
+)
+
 /** The layout of group 0 of the trace that casts the scene stage's rays through the scene's triangles (`hardwareReflectionKernels`, the kernel `traceSceneHit`), once a device: the surface's pixels and its rays, the lights, the cut's tables, the list of
- *  the rays the screen missed and the buffer the triangles they meet are kept in. It holds neither the cache nor the fog's cubemap, so that the any-hit test's colour atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
+ *  the rays it traces and the buffer the triangles they meet are kept in; and the list the marking of the blocks whose other pixels cast their own rays
+ *  fills (`markOwnRays`, `../../../modules/reflections/trace/ownRaysWgsl.ts`, which runs over the same group and reads the rays as this storage, as the own
+ *  rays' trace does with the round's group, `hardwareOwnRoundLayout`). It holds neither the cache nor the fog's cubemap, so that the any-hit test's colour
+ *  atlas fits beside the cut's tables in the stage's sixteen sampled textures. */
 export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D reflection scene trace hits',
@@ -455,11 +489,12 @@ export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
       ...dagReadLayoutEntries(),
       computeBufferEntry(B.pendingIn, 'read-only-storage'),
       computeBufferEntry(B.hits, 'storage'),
+      computeBufferEntry(B.pendingOut, 'storage'),
     ],
   }),
 )
 
-/** The layout of group 0 of the hit shading's first pass (`litDirect`): the trace's (`hardwareHitLayout`) less the list of the rays missed (the pass runs over the list of the traces to light, which it adds, with its sorted copy and the radiance it writes): eight storage buffers with the scene trace's three, then the light patterns' atlas and the light profiles' (`litFunction`, `litProfile`). The sixteenth sampled texture of the stage is the profiles' atlas: the pass binds the reflection group without the lit image (`reflectionHitLayout`). */
+/** The layout of group 0 of the hit shading's first pass (`litDirect`): the trace's (`hardwareHitLayout`) less its two lists, the rays it traces and the blocks the marking lists (the pass runs over the list of the traces to light, which it adds, with its sorted copy and the radiance it writes): eight storage buffers with the scene trace's three, then the light patterns' atlas and the light profiles' (`litFunction`, `litProfile`). The sixteenth sampled texture of the stage is the profiles' atlas: the pass binds the reflection group without the lit image (`reflectionHitLayout`). */
 export const hardwareLitLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D reflection hit shading direct',
@@ -478,7 +513,7 @@ export const hardwareLitLayout = oncePerDevice((device: GPUDevice) =>
   }),
 )
 
-/** The layout of group 0 of the hit shading's second pass (`litFinish`): the answer's, over the indirect light of the cache, less the list of the rays missed, with the hits, the lists and the first pass's radiance read: eight storage buffers, the scene trace's group (`hardwareFinishSceneLayout`) holding none. */
+/** The layout of group 0 of the hit shading's second pass (`litFinish`): the answer's, over the indirect light of the cache, less the list of the rays it answers, with the hits, the lists and the first pass's radiance read: eight storage buffers, the scene trace's group (`hardwareFinishSceneLayout`) holding none. */
 export const hardwareFinishLayout = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) =>
   hardwareAnswerLayout(device, light, REFLECTION_INDIRECT_BINDINGS, [
     computeBufferEntry(B.hits, 'storage'),

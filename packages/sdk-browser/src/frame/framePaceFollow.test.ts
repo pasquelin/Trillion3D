@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { cadence, delaysOf, imagesPerSecond, intervals, run } from './cadence.fixture.ts'
+import { cadence, delaysOf, intervals, run } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame } from './framePace.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
@@ -14,7 +14,8 @@ test('the pace slows as the cost rises and comes back as it falls', () => {
   let { at } = run(control, 3, () => 5)
   at = run(control, 3, () => 30, at).at
   const slow = run(control, 2, () => 30, at)
-  assert.deepEqual(cadence(slow.begun), new Set([3, 4]), '30 ms: 31 ms apart, three and four')
+  // 30 ms and the margin pass three refreshes (25 ms): every fourth.
+  assert.deepEqual(cadence(slow.begun), new Set([4]), '30 ms: every fourth refresh')
   at = run(control, 3, () => 5, slow.at).at
   assert.deepEqual(cadence(run(control, 2, () => 5, at).begun), new Set([1]), 'back at every one')
 })
@@ -75,15 +76,16 @@ test('a browser that gives every other refresh from mid-play makes no frame late
 })
 
 test('one heavy image among sparse costs moves no schedule: 17.5 ms at 60 Hz, one in six timed, one of 40 ms', () => {
-  // The GPU times one image in six, as a fixed render scale samples them; 54 a second, each image
-  // two on, before the heavy one and after it — the frames its own work holds back aside.
+  // The GPU times one image in six, as a fixed render scale samples them; 17.5 ms and the margin
+  // pass a refresh: every second, 30 a second, each image two on, before the heavy one and after
+  // it — the frames its own work holds back aside.
   const control = createScaleControl(undefined),
     page = { period: 1000 / 60, cpu: () => 2, every: 6 }
   const { at } = run(control, 6, () => 17.5, undefined, page)
   const before = control.presentsAfter
   let frames = 0
   const spiked = run(control, 3, () => (frames++ === 60 ? 40 : 17.5), at, page)
-  assert.ok(imagesPerSecond(spiked.begun) >= 52, `${imagesPerSecond(spiked.begun)} a second`)
+  assert.deepEqual(new Set(intervals(spiked.begun, page.period)), new Set([2]))
   assert.equal(control.presentsAfter, before, 'its delay')
 })
 
@@ -102,8 +104,9 @@ test('a loop on time at every refresh whose work fits a refresh keeps every refr
 })
 
 test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its delay: the loop waits for the device to run out, two images late at most', () => {
-  // 4.56 refreshes, each image five on. The frame begun after the heavy one, before its lateness
-  // shows, is late behind it; the next begins on an idle device, at the schedule's delay.
+  // 38 ms with the margin: every fifth refresh, each image five on. The frame begun after the heavy
+  // one, before its lateness shows, is late behind it; the next begins on an idle device, at the
+  // schedule's delay.
   const control = createScaleControl(undefined)
   const { at } = run(control, 6, () => 37)
   const before = control.presentsAfter
@@ -112,13 +115,13 @@ test('one 100-ms image among 37-ms ones at 120 Hz keeps the schedule and its del
   const late = delaysOf(spiked).filter((delay) => delay !== before + 1)
   assert.ok(late.length <= 2, `late ${late.join(' ')}`)
   assert.equal(control.presentsAfter, before, 'its delay')
-  assert.deepEqual(cadence(spiked.begun.slice(-40)), new Set([4, 5]))
+  assert.deepEqual(cadence(spiked.begun.slice(-40)), new Set([5]))
 })
 
 test('a cost that falls is followed within 2.5 s, as its mean falls', () => {
   const control = createScaleControl(undefined)
   const slow = run(control, 5, () => 30)
-  assert.deepEqual(cadence(run(control, 1, () => 30, slow.at).begun), new Set([3, 4]))
+  assert.deepEqual(cadence(run(control, 1, () => 30, slow.at).begun), new Set([4]))
   const fallen = run(control, 3, () => 5, slow.at)
   assert.deepEqual(cadence(run(control, 1, () => 5, fallen.at).begun), new Set([1]))
 })
@@ -129,13 +132,12 @@ test('a cost a margin under three refreshes comes back to them; one of exactly t
   let { at } = run(under, 5, () => 30)
   at = run(under, 3, () => 24, at).at
   assert.deepEqual(cadence(run(under, 2, () => 24, at).begun), new Set([3]))
-  // 25 ms leave no margin in three: 26 ms apart, three refreshes and now and then four.
+  // 25 ms leave no margin in three: every fourth refresh, 30 a second.
   const exact = createScaleControl(undefined)
   at = run(exact, 5, () => 30).at
   at = run(exact, 3, () => 25, at).at
   const steady = run(exact, 2, () => 25, at).begun
-  assert.deepEqual(cadence(steady), new Set([3, 4]))
-  assert.ok(Math.abs(imagesPerSecond(steady) - 1000 / 26) < 0.5, `${imagesPerSecond(steady)}`)
+  assert.deepEqual(cadence(steady), new Set([4]))
 })
 
 test('a cost swaying 0.3 ms about the margin under three refreshes comes to them and never sways back', () => {

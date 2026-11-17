@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { humanoid, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 
 test('dispose frees every body of a ragdoll and gives its bones back to the animation', async () => {

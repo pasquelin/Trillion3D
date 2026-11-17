@@ -23,7 +23,8 @@ import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 
 /** @internal The storage buffers the widest stage of the view probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
-/** @internal The same of the reflections (`reflectionMeshKernel`). */
+/** The same of the reflections (`reflectionMeshKernel`), whose stage starts only on a device that
+ *  grants them (`startReflectionMeshes`). */
 export const REFLECTION_MESH_TRACE_STORAGE_BUFFERS = 10
 
 /** The meshes' fields trace's settings, read by the stamped reader into this one object. */
@@ -51,7 +52,7 @@ function sayMeshTraceRefused(
   rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
 }
 
-/** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, off by default). */
+/** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, on by default). */
 export function meshTraceSettingsOf(
   rt: Pick<WebgpuPagesRuntime, 'context' | 'diag'>,
   device: Pick<GPUDevice, 'limits'>,

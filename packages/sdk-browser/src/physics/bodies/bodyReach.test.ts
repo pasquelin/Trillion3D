@@ -18,7 +18,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createPhysicsPoses } from '../poses.ts'
-import { moversOf } from '../tiles/tilePlace.ts'
+import { moversOf, moversWalk } from '../tiles/tilePlace.ts'
 import type { Bodied } from './bodied.ts'
 import { createPhysicsBodies } from './bodies.ts'
 
@@ -35,7 +35,11 @@ function wantedAround(node: Mesh | Group, physics: PhysicsOption) {
   scene.add(node)
   bodies.add(node as Bodied)
   const out: number[] = []
-  assert.equal(moversOf(bodies.slots, bodies.state.velocity, out), 4, 'one body wants ground')
+  assert.equal(
+    moversOf(bodies.slots, bodies.state.velocity, moversWalk(out)),
+    4,
+    'one body wants ground',
+  )
   return out[3]
 }
 

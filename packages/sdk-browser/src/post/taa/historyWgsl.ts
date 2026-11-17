@@ -95,7 +95,12 @@ fn bicubicRead(tex:texture_2d<f32>,samp:sampler,taps:TaaTaps,lo:vec2f,hi:vec2f)-
  * highlight's negative lobes may sum below zero: a colour with a negative channel takes the centre
  * tap's alone, floored at zero; the validity is floored at zero. The light of the frame held as this
  * image holds its own: its pre-exposure's ratio (`view.preExposure.x`, that of the frame
- * resurrected `view.resurrection.y`).
+ * resurrected `view.resurrection.y`). `historyAt` reads the last image's frame at the history pixel
+ * `hp` itself, one load of colour and one of validity: what the Catmull-Rom reads at that pixel's
+ * centre, where its other taps weigh none and its centre tap falls on the texel (weights
+ * `(0, 0, 1, 0, 0)`), when the centre's coordinate is exact (a side a power of two); on another side
+ * it comes back from the screen some ulps off, and the five taps leak up to about 2.5e-4 of a
+ * neighbour a read at 4112 pixels, image after image, which this read does not.
  */
 const historyReadText = ({ F, V4, S }: Precision) => `${
   S
@@ -123,6 +128,10 @@ fn historyRead${S}(uv:vec2f,resurrected:bool)->TaaPast${S}{
  let light=${F}(select(view.preExposure.x,view.resurrection.y,resurrected));
  color=${V4}(color.rgb*light,color.a);
  return TaaPast${S}(color,max(tag,${V4}(0.0)));
+}
+fn historyAt${S}(hp:vec2i)->TaaPast${S}{
+ let color=${V4}(textureLoad(history,hp,0));
+ return TaaPast${S}(${V4}(color.rgb*${F}(view.preExposure.x),color.a),${V4}(textureLoad(validityHistory,hp,0)));
 }`
 
 const HISTORY_READ_WGSL = wgslBlock(
@@ -155,15 +164,22 @@ export const STILL_HISTORIES = 4
  *  motion the eye follows. Each read of a moving history softens it in proportion to its slide, and
  *  a history four times longer would compound four times more of that. */
 export const STILL_SLIDE = 1 / 1024
+/** The slide, in history pixels an image, under which a pixel reads its own texel of the last image's
+ *  frame (`historyAt`): 2⁻²¹, past what a still vector decodes to (`decodeVector` of the zero word
+ *  gives some 3e-14 of the screen, 1e-10 of a pixel at 4112) and short of any slide a history
+ *  follows — a history of sixteen samples lags a slide by some twelve images of it, 6e-6 of a pixel
+ *  here. */
+export const OWN_TEXEL_SLIDE = 2 ** -21
 
 /**
  * The weight laws of the history update, in whole histories (`historyHysteresis` an image of full
  * alignment), the history's laws as the pass's uniform holds them (`view.history`, `view.fraction`,
  * `historySampleLaws` of the history's size over the display's): `prevMultiplier`, the history's
  * weight per unit of the image's at blend factor `b`, `(1 − b) / b` (`prevMultiplierH` in 16 bits);
- * `stillReach`, the most whole histories a pixel's history weighs — one, and, on an image whose view
- * stood and where something moves, as far as the view's word allows (`view.layers.w`, the histories
- * beyond one, `stillReachOf`), more where the pixel is still — its `speed` (the update's, twice the
+ * `stillReach`, the most whole histories a pixel's history weighs — one, and, on an image where
+ * something moves under a view that stood, as far as the view's word allows (`view.layers.w`, the
+ * histories beyond one, `stillReachOf`; none on a still image), more where the pixel is still — its
+ * `speed` (the update's, twice the
  * history pixels slid) under `STILL_SLIDE`, no pixel animation (`animated`) — and its history whole,
  * its validity `held` in its last sample; and `safeRcp`.
  */

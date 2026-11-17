@@ -5,7 +5,8 @@ import type {
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { RAGDOLL_PROPORTIONS } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { humanoid, ragdollPage } from './ragdoll.fixture.ts'
+import { ragdollPage } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 import { createFrames } from './ragdollFrames.ts'

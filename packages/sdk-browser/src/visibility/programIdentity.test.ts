@@ -1,13 +1,15 @@
-// The visibility's programs of a session that draws no copy of a model's instances are pinned
-// texts, byte for byte: the decode and its plan, the bins of one coplanar layer and of three, the
-// rasters (plain, wide, with subgroups, masked by graphs, their exports) and the clusters' measure,
-// the tessellation's stages, the resolve's shade and its bins, the visibility stage and the marked
-// depth. A program that reads no word of a copy declares the records with those words left in their
-// padding (`PAGE_INFO_STRUCT_WGSL`, `PLACEMENT_INFO_PLAIN`). Each digest was first printed on develop
-// by a one-off run of the same calls; a deliberate change of one of these texts takes a new digest.
+// The visibility's programs of a session that draws no copy of a model's instances pay nothing for
+// them: the decode and its plan, the bins of one coplanar layer and of three, the rasters (plain,
+// wide, with subgroups, masked by graphs, their exports) and the clusters' measure, the
+// tessellation's stages, the resolve's shade and its bins, the visibility stage and the marked
+// depth read no copy. They declare the records exactly as their plain structs, a copy's words left
+// in their padding (`PAGE_INFO_STRUCT_WGSL`, `PLACEMENT_INFO_PLAIN`). What reads a copy is derived
+// (`copyWords.fixture.ts`): the records' copy fields, the fade groups the copies' decode layout
+// alone binds, every function that reads them — each proven read by a program of a session that
+// draws copies (`copyShaders`) —, so the proof follows the feature and no edit of the rest of a
+// program moves it. The decode binds what its copies' twin binds but the fade groups.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { textsDigest } from '../gpu/core/textsDigest.fixture.ts'
 import { decodePlanSource, decodeSource } from './decode/decodeWgsl.ts'
 import { binsSource } from './bins/binsWgsl.ts'
 import { measureSource } from '../geometry/dag/info/measureWgsl.ts'
@@ -24,24 +26,34 @@ import { SHADE_SHADER } from './shader/shadeWgsl.ts'
 import { VIS_SHADER } from './shader/visShader.fixture.ts'
 import { maskGraphSets } from '../gpu/core/engineShaders.mask.fixture.ts'
 import { MARKED_DEPTH_SHADERS } from '../gpu/core/engineShaders.markedDepth.fixture.ts'
+import { copyShaders } from '../gpu/core/engineShaders.copies.fixture.ts'
+import {
+  assertCopyBindings,
+  assertNoCopyWords,
+  copyLayoutBindings,
+  fieldNames,
+  varsAt,
+} from '../gpu/core/copyWords.fixture.ts'
+import { PAGE_COPY_FIELDS, PAGE_INFO, PAGE_INFO_PLAIN } from './pageInfo.ts'
+import {
+  PLACEMENT_COPY_FIELDS,
+  PLACEMENT_INFO,
+  PLACEMENT_INFO_PLAIN,
+} from '../geometry/dag/info/placementInfoLayout.ts'
+import { decodeLayoutEntries } from './decode/decode.ts'
 
-/** The digests of the same texts, first printed on develop. Decode, raster and shade pinned again 14/11 for
- *  the coplanar layers of placed objects (f5a0fae2b7, fb9c3da4ca, b8701ccde4): the decode lifts a
- *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads an
- *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. Retaken when
- *  the engine came to speak its own names (#1527, e088fd8213): the decode, the shade and the marked
- *  depth (`markedDepth` before) move, each text built before the rename and renamed by its map being
- *  the text the tree builds now (c8361be5ac); develop still pins the old ones. */
-const PINNED = {
-  decode: 'fc76be5fa1de18922061884c7c554006dcfa5cfb515e40a722eaa6d13cf1c765',
-  bins: '2d6dde383c1fd6a11d2d4cc629ce1b4b339b43bf8384383913b63b927f17d1a7',
-  raster: '1f22bfd735d630055b3dd2748ae5aaacbed1e8fad1c901fbae9f0d8b1c4e6da3',
-  tessellation: '47ea6554942dfb94f9aa870ea0bef18607f5a83ac2842b191f5998d088397f1b',
-  shade: '49c7c372bbd722af4006be91241950020fd108f8e2cafc2c27a5fe6447e8dd56',
-  markedDepth: '36b7a36a657f2883686a1716176ee6bf46796812b85ece6a910e558d090713a0',
-}
+/** The records a copy's words are named in, each as a plain program and a copies' one declare it,
+ *  and the copy's fields, from the table that declares them. */
+const RECORDS = [
+  { plain: PAGE_INFO_PLAIN.wgsl, copies: PAGE_INFO.wgsl, fields: fieldNames(PAGE_COPY_FIELDS) },
+  {
+    plain: PLACEMENT_INFO_PLAIN.wgsl,
+    copies: PLACEMENT_INFO.wgsl,
+    fields: fieldNames(PLACEMENT_COPY_FIELDS),
+  },
+]
 
-test('the visibility’s programs of a session that draws no copy are the pinned texts', () => {
+test('the visibility’s programs of a session that draws no copy read no copy', () => {
   const masks = maskGraphSets()
   const raster = [
     rasterSource(),
@@ -71,15 +83,23 @@ test('the visibility’s programs of a session that draws no copy are the pinned
     SHADE_BINS_SUBGROUP_SHADERS[64],
     SHADE_BINS_SUBGROUP_SHADERS[32],
   ]
-  assert.deepEqual(
-    {
-      decode: textsDigest([decodeSource(), decodePlanSource()]),
-      bins: textsDigest([binsSource(1), binsSource(3)]),
-      raster: textsDigest(raster),
-      tessellation: textsDigest(tessellation),
-      shade: textsDigest(shade),
-      markedDepth: textsDigest(Object.values(MARKED_DEPTH_SHADERS)),
-    },
-    PINNED,
+  const plain = {
+    decode: [decodeSource(), decodePlanSource()],
+    bins: [binsSource(1), binsSource(3)],
+    raster,
+    tessellation,
+    shade,
+    markedDepth: Object.values(MARKED_DEPTH_SHADERS),
+  }
+  const doors = varsAt([decodeSource(true)], 0, copyLayoutBindings(decodeLayoutEntries))
+  assertNoCopyWords(plain, Object.values(copyShaders()), { records: RECORDS, doors })
+})
+
+test('the decode binds what its copies’ twin binds but the copies’ fade groups', () => {
+  const own = copyLayoutBindings(decodeLayoutEntries)
+  assert.equal(own.length, 1, 'the fade groups alone')
+  assertCopyBindings(
+    [[decodeSource(), decodeSource(true)]],
+    own.map((binding) => `0:${binding}`),
   )
 })

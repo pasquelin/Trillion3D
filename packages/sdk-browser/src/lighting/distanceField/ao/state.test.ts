@@ -7,7 +7,7 @@ import { cameraSeen, NEVER_SEEN, NO_CAMERA } from '../../../frame/backend/state/
 import { createSkyOcclusionState, releaseSkyOcclusion } from './state.ts'
 
 test('the occlusion’s history has no image before its first draw and none after it is given back', () => {
-  const state = createSkyOcclusionState()
+  const state = createSkyOcclusionState({ resourcesChanged: () => undefined })
   assert.equal('previous' in state, false, 'no camera of its own')
   assert.equal(state.seen, NEVER_SEEN)
   assert.equal(

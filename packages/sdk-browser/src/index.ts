@@ -171,19 +171,8 @@ export type { BatchRead } from './geometry/streaming/types.ts'
 export type { BoxTransformLot, MultiplyLot } from './geometry/decode/batchRuntime.ts'
 export { framingFromBounds } from './camera/framing.ts'
 export { presentationColorDiagnostic } from './diagnostic/events/presentationDiagnostic.ts'
-export { createGpuPageCache, type GpuPageCacheOptions } from './geometry/pages/pool/pages.ts'
+export * from './geometry/pages/pool/index.ts'
 export type { PageCacheStats } from './geometry/pages/pool/cacheOps.ts'
-export type { ResidentPage } from './geometry/pages/pool/types.ts'
-export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
-export type {
-  HomeHole,
-  PageHome,
-  PageHomes,
-  PageUnit,
-  PageUnitsOf,
-} from './geometry/pages/pool/homes.ts'
-export type { GrownPages } from './geometry/pages/pool/resize.ts'
-export type { RootSlots } from './geometry/pages/pool/placement.ts'
 // The animation banks a track names (`Mesh.bank`) and the run-time options' rules; their clock is
 // the animation's (above).
 export type {

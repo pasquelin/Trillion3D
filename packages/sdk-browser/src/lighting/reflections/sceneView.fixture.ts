@@ -13,6 +13,7 @@ import { REFLECTION_COUNTS } from './constants.ts'
 import { hitLightWord } from '../rays/hit/constants.ts'
 import { hitLightFlags } from './viewWrite.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
 
 /** The reflection's view uniform, its fields the layout's (`REFLECTION_VIEW_AT`): its matrices
  *  as the run reads them, every other field four numbers; the tests write them. */
@@ -29,6 +30,7 @@ type ReflectionView = {
           | 'fieldReach'
           | 'fieldVoxel'
           | 'fieldSlope'
+          | 'forgetImages'
       ? number
       : number[]
 }
@@ -123,6 +125,9 @@ export function viewOf(
       ],
       // The lit image is the depth's own: the inverse of its view-projection is the view's.
       radianceInverse: new Mat([...inverse]),
+      // No background said: black, as the engine writes it (`stageJitters`).
+      background: [0, 0, 0, 0],
+      forgetImages: imagesToForget(trace.historyFrames),
     },
     view: {
       inverseViewProjection: new Mat([...inverse]),

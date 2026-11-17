@@ -18,6 +18,8 @@ export const PAGED_SHADOW_STAGES = [
 export const ENGINE_METRIC_KEYS = [
   'rafIntervalMs',
   'displayRefreshMs',
+  'cadenceTicks',
+  'missedRefreshes',
   'renderWidth',
   'renderHeight',
   'coverageReady',
@@ -38,6 +40,8 @@ export const ENGINE_METRIC_KEYS = [
   'frame',
   'image',
   'imageAtMs',
+  'stepToCanvasMs',
+  'stepToDoneMs',
   'drawnBecause',
   'imagesHeldEmpty',
   'heldEmptyByAnswer',

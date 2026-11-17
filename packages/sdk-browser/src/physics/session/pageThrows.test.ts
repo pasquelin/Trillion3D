@@ -6,7 +6,7 @@
 // handler reads the name of the crate it touched, taken out of the scene in the tick that brings
 // the world to rest.
 import test from 'node:test'
-import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
+import { reportsIn } from '../../session/thrown.fixture.ts'
 import assert from 'node:assert/strict'
 import { ASLEEP_BIT, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'

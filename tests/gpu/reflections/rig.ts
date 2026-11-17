@@ -54,6 +54,7 @@ import {
 } from '../../../packages/sdk-browser/src/gpu/noise/blueNoiseTextures.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { WORD_LIGHT_FORMAT } from '../../../packages/sdk-browser/src/gpu/core/lightAtlasFormat.ts'
+import { MOVER_LIST_WORDS } from '../../../packages/sdk-browser/src/lighting/movers/moverListWgsl.ts'
 
 /**
  * The frame laid in the device, the engine's kernels built on it. `image` encodes one image; its
@@ -157,6 +158,11 @@ export async function openRig(device: GPUDevice, frame: RigFrame, planes = true)
     vectors: reflection.noVectors,
     // No layers' motion: the stand-in a set without its target binds (`modules/reflections/traceFrame.ts`).
     layerMotion: noLayerMotion(device),
+    // No movers listed: an empty list, as an image where no pose moved binds (`moverListBuffer`).
+    movers: device.createBuffer({
+      size: MOVER_LIST_WORDS * 4,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM,
+    }),
     // The blue noise the rays are drawn from.
     blue: noiseViewOn(device),
     // No light pattern nor profile: the stand-ins an image without them binds (`modules/reflections/traceFrame.ts`).

@@ -3,7 +3,8 @@
 // one spike of 40 or 100 ms, a step of +30 % or a drift of ±20 %, played through the loop
 // (`paceGrid.fixture.ts`) and held to the rule (`paceGridRule.fixture.ts`), one table a family of
 // rules (`paceGridTable.fixture.ts`).
-import { createStage, play, type Load } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { holdingSchedules, unpaced, type Holding } from './paceGridOracle.fixture.ts'
 import { display, PRESENT_MS } from './paceGridQueue.fixture.ts'
 import {
@@ -243,7 +244,7 @@ const each =
 /** The grid at `hz` over `costs`: three tables, one a family of rules. */
 export function gridTests(hz: number, costs: readonly number[]) {
   table(
-    `at ${hz} Hz a steady or wobbling cost behind a CPU lead is shown at one delay, at the two whole intervals about its spacing, as fast as the unpaced loop where it shows every refresh and as any schedule that holds, at 95 % of what its cost allows, listed under it down to the floor`,
+    `at ${hz} Hz a steady or wobbling cost behind a CPU lead is shown at one delay, every interval the same whole number of refreshes, as fast as the unpaced loop where it shows every refresh and as any schedule that holds, at 95 % of what its cost allows, listed under it down to the floor`,
     each(hz, costs, ['steady', 'wobble'], (cost, lead, variant) =>
       settledRow(hz, cost, lead, variant as 'steady' | 'wobble'),
     ),

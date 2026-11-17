@@ -673,14 +673,16 @@ function makeSceneTrace(
     /**
      * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
      * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
-     * image, before any ray is cast. Until the kernel is compiled none is left out. `fades`: the session draws copies of models'
-     * instances that fade (`WebgpuVisState.fadesCopies`), measured at their whole copy's centre where the table holds their
-     * words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the words
-     * were written.
+     * image, before any ray is cast, each word telling whether its placement moved since the poses the last drawn frame drew
+     * (`previous`, `GpuSelection.previous`; none where no cut keeps them: no placement moved). Until the kernel is compiled none is
+     * left out. `fades`: the session draws copies of models' instances that fade (`WebgpuVisState.fadesCopies`), measured at their
+     * whole copy's centre where the table holds their words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the
+     * words were written.
      */
     cullPlacements(
       encoder: GPUCommandEncoder,
       views: DagReadTables,
+      previous: GPUTextureView | undefined,
       gate: LandingGate,
       fades = false,
     ) {
@@ -688,7 +690,7 @@ function makeSceneTrace(
         device,
         encoder,
         cullGroups,
-        { params, table, views },
+        { params, table, views, previous },
         placed.placements,
         gate,
         fades && shape.copies > 0,

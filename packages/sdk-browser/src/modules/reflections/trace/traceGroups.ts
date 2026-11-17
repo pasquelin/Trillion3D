@@ -19,6 +19,7 @@ import {
   REFLECTION_TRACE_BINDINGS,
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
+import type { MoverListRun } from '../../../lighting/movers/moverList.ts'
 
 /** What the trace reads of the frame: its surface targets, the lights, the world field its scene stage marches and the surface atlas its hits are read in. */
 export type TraceInputs = {
@@ -41,6 +42,12 @@ export type TraceInputs = {
   /** The layers' motion target of the view's set (`layerMotionTarget`), which the accumulation reads where the view says the last image
    *  drew it as the layers' own motion (`frontStillAt`); the reflection's stand-in where the set holds none. */
   layerMotion: GPUTextureView
+  /** The movers' list every reader binds (`moverListBuffer`), which the accumulation reads where the view says it holds this image's movers
+   *  (`reflectionMoversListed`). */
+  movers: GPUBuffer
+  /** This image's listing of the movers (`moverListRun`), encoded before the accumulation where no reader encoded it yet: none where no pose
+   *  moved or the trace does not run. */
+  moverRun?: MoverListRun
   /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
    *  once asked, a neutral texel before). */
   blue: GPUTextureView
@@ -156,14 +163,14 @@ const parities = (make: (p: number) => GPUBindGroup) => [make(0), make(1)]
 const shared = (group: GPUBindGroup) => [group, group]
 
 /** The groups of the classification and of the kernels that trace: the ray generation, the screen stage, the clear of the
- *  unused tracing tiles and the scene stage. */
+ *  unused tracing tiles and the scene stage. The classification fills the four lists and keeps the marks of the empty tiles of its parity's
+ *  history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture and lists those it sends whole to the
+ *  scene's triangles; the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and
+ *  lists the rays it missed, which the scene stage finishes into the fresh grid. */
 function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
   const { device, layouts, scene, surface, grids, field, past, group } = kit
   const { rays } = grids
   return {
-    // The classification fills the four lists and keeps the marks of the empty tiles of its parity's history; the ray generation draws the rays of the texels of the tracing tiles into the ray texture;
-    // the screen stage — reading them as the storage they are written through — writes the fresh grid of the rays it hit and lists the rays it
-    // missed, which the scene stage finishes into the fresh grid.
     classify: parities((p) =>
       classifyGroup(device, layouts.classify, surface, grids, kit.resolved, p),
     ),
@@ -173,6 +180,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
         ...field,
         tiles: list(grids.tracing),
         blue: scene.blue,
+        triangleRaysOut: list(grids.triangleRays),
       }),
     ),
     screen: shared(
@@ -197,7 +205,6 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
           rays,
           traceOut: grids.fresh,
           pendingIn: list(grids.pending),
-          refinedOut: list(grids.refined),
         },
         sceneEntries.all,
       ),
@@ -207,7 +214,13 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
     meshTrace: shared(
       group(
         layouts.meshTrace,
-        { lights: scene.lights, rays, traceOut: grids.fresh, pendingMesh: list(grids.pending) },
+        {
+          lights: scene.lights,
+          rays,
+          traceOut: grids.fresh,
+          pendingMesh: list(grids.pending),
+          movers: scene.movers,
+        },
         sceneEntries.meshes,
       ),
     ),
@@ -222,7 +235,7 @@ function resolvingGroups(
   { vectors, layerMotion }: Pick<SurfacesShare, 'vectors' | 'layerMotion'>,
   last: { bilateral: GPUBindGroupLayout; clear: GPUBindGroupLayout; out: Named },
 ) {
-  const { layouts, grids, resolved, field, group } = kit
+  const { layouts, scene, grids, resolved, field, group } = kit
   const { history } = grids
   const resolve = list(grids.resolve)
   return {
@@ -241,14 +254,17 @@ function resolvingGroups(
         tiles: resolve,
         freshIn: grids.fresh,
         resolvedOut: resolved,
+        movers: scene.movers,
       }),
     ),
     temporal: parities((p) =>
       group(layouts.temporal, {
         tiles: resolve,
+        freshIn: grids.fresh,
         temporalIn: resolved,
         vectors,
         layerMotion,
+        movers: scene.movers,
         historyIn: history[1 - p],
         historyOut: history[p],
       }),
@@ -346,6 +362,7 @@ function recordGroupInputs(reflection: TraceResources, stages: object, inputs: T
   next[n++] = inputs.vectors
   next[n++] = inputs.blue
   next[n++] = inputs.layerMotion
+  next[n++] = inputs.movers
   const { hit } = inputs
   next[n++] = hit.tables
   next[n++] = hit.depth
@@ -378,9 +395,10 @@ export function traceGroups(
   const { device, targetView, resolvedView, depthView, grids, trace, front, census } = reflection
   recordGroupInputs(reflection, stages, inputs)
   if (!trace.identity.moved() && trace.groups) return trace.groups
-  // What a ray reads of the scene, the scene stage's.
+  // What a ray reads of the scene, the scene stage's; the movers' list, the meshes' fields stage's and the accumulation's.
   const scene: Named = {
     lights: { buffer: inputs.lights },
+    movers: { buffer: inputs.movers },
     blue: inputs.blue,
     ...(census.buffer && { census: { buffer: census.buffer } }),
   }

@@ -150,7 +150,7 @@ test('an encoder still being encoded across a few submits keeps holding what was
   dropSubmitted(slow)
 })
 
-test('a session’s dispose frees what it retired and leaves the other sessions of the device their encoders and what waits for them', () => {
+test('a session’s dispose frees all it retired, whatever another session holds open, and leaves the other sessions of the device their encoders and what waits for them', () => {
   const shared = {
     limits: {},
     features: {},
@@ -169,15 +169,16 @@ test('a session’s dispose frees what it retired and leaves the other sessions 
   retire(one, ofOneAfter)
   destroyAllRetired(one)
   assert.equal(ofOne.destroyed, true)
-  // The other session's encoder is open: what was retired after it waits, whoever retired it, and so does its own resource.
-  assert.equal(ofOneAfter.destroyed, false)
+  // The other session's encoder, open, names nothing the closed one made: what it retired after
+  // that encoder opened goes with it, never left for the sweep of its close to call forgotten.
+  assert.equal(ofOneAfter.destroyed, true)
+  // The other session's own resource waits for its encoder.
   assert.equal(ofTwo.destroyed, false)
   destroyRetired(two)
   assert.equal(ofTwo.destroyed, false)
   commitSubmitted(theirs)
   destroyRetired(two)
   assert.equal(ofTwo.destroyed, true)
-  assert.equal(ofOneAfter.destroyed, true)
   assert.equal(isMadeEncoder(mine), true)
 })
 

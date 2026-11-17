@@ -22,7 +22,7 @@ const tablesOf = ({ setup }: WebgpuPagesRuntime) => ({
   keys: setup.tracking.pageCatalog.length,
   addresses: setup.tracking.pageCatalogIds.size,
   units: setup.tracking.units.count,
-  cover: setup.bootstrapKey.length,
+  cover: setup.bootstrapKey.holders.length,
   ranks: setup.requestUrls.length,
   requests: setup.requests.size,
 })

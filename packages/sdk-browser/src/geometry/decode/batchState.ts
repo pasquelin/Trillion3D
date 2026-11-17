@@ -11,8 +11,6 @@ import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/form
  * not the one this loader expects, is refused by name, as the page reader refuses it.
  */
 
-let pending: Promise<SdkWasm> | null = null
-
 /** @internal The words a module answers of the layouts it was built for, beside what this code was written
  *  for: its compute contract, its run-time cut's answer (`CUT_VERSION`), the request block it reads
  *  (`REQUEST_WORDS`) and the geometry page format it checks — a word it does not export answers 0. */
@@ -26,7 +24,8 @@ export function moduleContract(wasm: Partial<SdkWasm>) {
   ] as const
 }
 
-/** `wasm`, refused by name — once, when the engine is made (`loadEngineCode`) — unless every
+/** `wasm`, refused by name at each ask of the module — when the engine is made
+ *  (`loadEngineCode`), a scene loads, a lot is made; never on an image's path — unless every
  *  layout it was built for is the one this code reads and writes (`moduleContract`): a module
  *  built from other sources would misread or refuse every mesh cut at run time, mesh by mesh. */
 function contracted(wasm: SdkWasm) {
@@ -42,11 +41,11 @@ function contracted(wasm: SdkWasm) {
   return wasm
 }
 
-/** The module, loaded once for the session and checked against the batches' contract. */
-export function mathBatchModule(): Promise<SdkWasm> {
-  pending ??= requireSdkWasm().then(contracted)
-  return pending
-}
+/** The module, checked against the batches' contract at each ask. Its loader alone keeps it
+ *  (`requireSdkWasm`), and lets go of a failure a later ask may pass — a memory the browser
+ *  refused, a read the network failed —: nothing is kept here, so a world opened after such a
+ *  failure asks the module again. */
+export const mathBatchModule = (): Promise<SdkWasm> => requireSdkWasm().then(contracted)
 
 /** The module once it has arrived (`mathBatchModule`), for a lot made where nothing can wait — a
  *  lot that no longer holds its elements, remade: an error naming that it was not awaited. */

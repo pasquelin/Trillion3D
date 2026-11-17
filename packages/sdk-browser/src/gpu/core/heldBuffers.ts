@@ -2,6 +2,14 @@ import { retire } from './frameRetire.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 import { sizedBuffer } from './sizedBuffer.ts'
 import { holdIdle } from '../../frame/scheduling.ts'
+import { gpuDeviceLedgerOf } from './deviceLedger.ts'
+
+/** `buffer` declared to the device's ledger as held by design while it sits in a hold (`held`),
+ *  its taker's once taken out. */
+function declared(device: GPUDevice, buffer: GPUBuffer, held = true) {
+  gpuDeviceLedgerOf(device)?.declareHeld(buffer, held)
+  return buffer
+}
 
 /**
  * Buffers a device holds between the uses that take them, one a slot, so a burst of uses
@@ -17,6 +25,10 @@ import { holdIdle } from '../../frame/scheduling.ts'
  *   held one stays —, the outgrown one retired, destroyed after the frame's submit, which may name
  *   it (`frameRetire.ts`).
  * - `drop` destroys what a slot holds once its holder is gone.
+ * Every buffer a hold keeps is declared to the device's ledger as held by design while it sits
+ * there (`GpuDeviceLedger.declareHeld`): a session's close sweeps it as what it is there for, never
+ * as what its teardown forgot (`../../frame/io/sessionSweep.ts`). A buffer taken out — lent or
+ * newly made — is its taker's: one never given back is named forgotten by the sweep.
  */
 export function heldBuffers(idleMs?: number) {
   const holdOf = oncePerDevice(() => ({
@@ -45,7 +57,7 @@ export function heldBuffers(idleMs?: number) {
         kept = held.get(slot)
       if (kept && (exact ? kept.size === size : kept.size >= size)) {
         held.delete(slot)
-        return kept
+        return declared(device, kept, false)
       }
       return device.createBuffer({ label, size, usage })
     },
@@ -57,14 +69,14 @@ export function heldBuffers(idleMs?: number) {
       if (larger && kept && kept.size >= buffer.size) retire(device, buffer)
       else {
         if (kept && kept !== buffer) retire(device, kept)
-        hold.held.set(slot, buffer)
+        hold.held.set(slot, declared(device, buffer))
       }
       rest(hold)
     },
     /** The buffer kept under `label`, of `size` bytes at least: made, or grown, when it is not. */
     grow(device: GPUDevice, label: string, size: number, usage: number) {
       const { held } = holdOf(device),
-        buffer = sizedBuffer(device, held.get(label), size, usage, label)
+        buffer = declared(device, sizedBuffer(device, held.get(label), size, usage, label))
       held.set(label, buffer)
       return buffer
     },

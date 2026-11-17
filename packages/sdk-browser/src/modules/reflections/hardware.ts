@@ -7,11 +7,13 @@ import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'
 import type { reflectionSceneRays } from '../../lighting/reflections/frame.ts'
 import {
   hardwareKernelKey,
+  hardwareOwnRayMaker,
   hardwareReflectionKernels,
   hardwareReflectionMaker,
 } from './reflectionPipelines.ts'
 import type { LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
+import type { SceneRays } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 
 /** The scene trace of an image and the compiled scene stage that casts the reflections' rays through it (`hardwareReflections`). */
 interface HardwareReflections {
@@ -49,4 +51,30 @@ export function hardwareReflections(
   answer.rays = rays
   answer.stage = stage
   return answer
+}
+
+/** Whether kernels are compiled: asked of the own rays' kernels, which are never waited for (`hardwareOwnRays`). */
+const isReady = (kernel: { readonly ready: boolean }) => kernel.ready
+
+/** The kernels of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`), asked of the scene trace `rays` the image casts its sharp
+ *  rays through — by an image that may cast them alone (its triangles' stage runs, `ownRaysRun`) —, over the set of programs the scene stage runs
+ *  on (`REFLECTION_HIT_GROUP`: the own rays keep their triangles in its records, and cut the same masks) and its key (`lit`, whether it marks the
+ *  hits to light again: then with the hit shading of a round); none until they are compiled, never waited for — the outlines keep the blend of
+ *  the grid's rays meanwhile. */
+export function hardwareOwnRays(
+  rays: SceneRays,
+  device: GPUDevice,
+  light: LightAtlasFormat,
+  lit: boolean,
+) {
+  const key = hardwareKernelKey(light, lit)
+  const stage = rays.sceneTrace.maskHold.use(
+    'own rays',
+    key,
+    hardwareOwnRayMaker(device, key),
+    isReady,
+    isPending,
+    REFLECTION_HIT_GROUP,
+  )?.kernel
+  return stage?.ready ? stage : undefined
 }

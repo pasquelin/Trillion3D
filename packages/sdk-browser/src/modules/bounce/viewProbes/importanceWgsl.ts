@@ -19,6 +19,7 @@ import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spCacheRead } from '../../../lighting/bounce/screen/cacheReadWgsl.ts'
+import { SP_CACHE_RECORD } from './cacheRecordWgsl.ts'
 import { SP_CACHE_DITHER, spPdfLobes, spProbes } from './probesWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
@@ -28,8 +29,9 @@ import {
 import { STILL_PAST_WGSL, spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
 
 /** The rays' bindings: the probes' records and pixels, the last image's probes and their filtered radiance, the probes'
- *  coefficients of the pixels' directions, the ray words written, the cascades and the probe cache's maps the far light is
- *  read from, the light buffer (the sky it holds), the surfaces' vectors of the image. */
+ *  coefficients of the pixels' directions, the ray words written, the cascades and
+ *  the probe cache's maps the far light is read from, the light buffer (the sky it holds), the surfaces' vectors of the
+ *  image, the world probes' lobes added to, and the gather of the cache each probe's rays share, written (`SP_CACHE_RECORD`). */
 export const RAYS_BINDINGS = bindingTable({
   ...PROBE_PIXEL_BINDINGS,
   historyInfo: [5, 'float'],
@@ -44,6 +46,7 @@ export const RAYS_BINDINGS = bindingTable({
   cacheSky: [15, 'float'],
   vectors: [17, 'uint'],
   lobes: [18, 'buffer'],
+  cacheRecord: [19, { store: F.cacheRecord }],
 })
 /** The atlas of the cascades' probes, which the rays' layout adds (`atlasEntry`). */
 export const RAYS_PROBES = 10
@@ -56,12 +59,15 @@ const B = RAYS_BINDINGS.at
 
 /**
  * THE LIGHTING'S SHARE OF A PROBE'S DIRECTIONS: where the light is, the importance sampling's second half (`spLightLuminance`).
- * Its light comes from the last image, where there is one: the filtered radiance of the four probes round where the probe was
- * (`spHistoryLighting`: where its surface stood, by its own motion (`spMotionOf`) or, still, the camera's alone, the change of sub-pixel jitter between the two images
- * taken out (`stillPast`), none where that is off the last image, whose edge counts as in it; the last image's probes, those on its plane, `exp2(scale · (distance / depth)²)` over
- * `importanceHistoryMinWeight`), the share the last image does not give — one minus a quarter of the probes that did — from the
- * probe cache through the direction (`spCacheSample`, the cone of the probe's rays one texel of its octahedron); where the cache covers no
- * point of the probe or is not read, one. A direction's luminance is that light's.
+ * Its light comes from the last image, where there is one and the setting reads it (`SP_FLAG_RADIANCE_HISTORY`,
+ * `viewProbeRadianceHistory`): the filtered radiance of the four probes round where the probe was — the spatial filter's last
+ * pass of that image, kept for its importance sampling — (`spHistoryLighting`: where its surface stood, by its
+ * own motion (`spMotionOf`) or, still, the camera's alone, the change of sub-pixel jitter between the two images taken out
+ * (`stillPast`), none where that is off the last image, whose edge counts as in it; the last image's probes, in the tiles of its
+ * jitter, those on its plane, `exp2(scale · (distance / depth)²)` over `importanceHistoryMinWeight`), the share the last image does
+ * not give — one minus a quarter of the probes that did — from the probe cache through the direction (`spCacheSample`, the cone
+ * of the probe's rays one texel of its octahedron); where the cache covers no point of the probe or is not read, one. A direction's
+ * luminance is that light's.
  */
 const SP_LIGHTING = wgslBlock(
   'SP_LIGHTING',
@@ -95,7 +101,7 @@ fn spHistoryLighting(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u)->vec4f{
  out.a=1.0-saturate(total/4.0);
  return out;
 }
-/** The luminance of the light arriving along \`direction\` at the probe standing on pixel \`pixel\`, direction texel \`t\`. */
+/** The luminance of the light arriving along \`direction\` at \`probe\`, standing on pixel \`pixel\`, direction texel \`t\`. */
 fn spLightLuminance(probe:SpProbe,pixel:vec2u,direction:vec3f,t:vec2u)->f32{
  var lighting=vec3f(0.0);
  var transparency=1.0;
@@ -130,11 +136,12 @@ fn spInfoPdf(info:vec2u)->f32{return bitcast<f32>(info.y);}`,
  * `spBasis`), times the lighting's over the uniform one and the count of texels; held to `sp.weights.z` where the cosine lobes
  * did not leave it under it, so that a direction the pixels see is never starved of rays by the light's darkness. The lighting's
  * probability is the luminance of the light of its direction over the sum of the probe's (`spLightLuminance`, the far field
- * gathered once for the probe, `spCacheGather`). The rays are sorted by their probability (the workgroup's bitonic network),
+ * gathered once for the probe, `spCacheGather`, and kept for its rays where it stands on a surface, `SP_CACHE_RECORD`: a leaf's rays leave by
+ * either face and gather their own). The rays are sorted by their probability (the workgroup's bitonic network),
  * and for every three whose probability is under the minimum, the most probable one is traced as four, at twice the resolution
  * (`importanceLevels` one: the octahedron's texel and the next level down): the three rays the dark directions leave give
- * their share to the direction that wants it. A texel of the ray word names a ray by its octahedron texel and level
- * (`spPackRay`): the texels of the probe's rays, whatever their count, are always the `R × R` the probe owns.
+ * their share to the direction that wants it. A texel of the ray word names a ray by its octahedron texel and level (`spPackRay`): the texels of the probe's rays, whatever
+ * their count, are always the `R × R` the probe owns.
  *
  * THE LOBES THE WORLD'S PROBES TRACE BY (`scatterLobes`): a group a probe, a thread of its first axis one of the eight world probes round the probe's
  * point (the level that covers it, as the cache is read), the threads of the second sharing the ten words: the probe's nine coefficients, and a one
@@ -145,9 +152,12 @@ const RAYS_WGSL = wgslBlock(
   [SP_LIGHTING, SP_RAY_INFO],
   `@group(0) @binding(${B.pixels}) var<storage,read> probePixels:array<u32>;
 @group(0) @binding(${B.ray}) var rayOut:texture_storage_2d<${F.ray},write>;
+@group(0) @binding(${B.cacheRecord}) var cacheRecordOut:texture_storage_2d<${F.cacheRecord},write>;
 /** The rays of the probe, sorted by their probability. */
 var<workgroup> rays:array<vec2u,SP_RAYS>;
 var<workgroup> sums:array<f32,SP_RAYS>;
+/** The probability a direction no pixel asks is sorted by: under every other, so the merges take it first. */
+const SP_UNASKED:f32=-1.0;
 var<workgroup> subdivided:atomic<u32>;
 /** The probability of the cosine lobes in direction \`d\`, from the probe's coefficients. */
 fn spCosinePdf(index:u32,d:vec3f)->f32{
@@ -155,6 +165,23 @@ fn spCosinePdf(index:u32,d:vec3f)->f32{
  var pdf=0.0;
  for(var k=0u;k<9u;k++){pdf+=spPdfCoefficient(index,k)*basis[k];}
  return max(pdf,0.0);
+}
+/** The probability direction texel \`t\` of probe \`index\` is sorted by: the cosine lobes' (\`spCosinePdf\`), times, where the light
+ *  leads (\`lit\`), the share \`share\` of the probe's light it holds over the uniform one, held to the minimum where the lobes did not
+ *  leave it under it. NONE WHERE NO PIXEL ASKS ITS RAY (#1598): the ray \`ray\` the texel
+ *  casts this image lies below the horizon of every pixel the probe stands for (\`spPdfWanted\`), where the nine coefficients' lobe still
+ *  spilled — on a flat face a fifth of the sphere under it, a ray in five traced into the probe's own surface for no pixel —: sorted
+ *  under every other (\`SP_UNASKED\`), its place goes to the most probable rays (\`spRefine\`), and one the merges leave, taking them by
+ *  threes, is cast nowhere (\`SP_RAY_NONE\`). */
+fn spRayPdf(index:u32,t:vec2u,ray:vec3f,lit:bool,share:f32)->f32{
+ if(!spPdfWanted(index,ray)){return SP_UNASKED;}
+ var pdf=spCosinePdf(index,equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_TRACE)));
+ if(lit){
+  let seen=pdf>=sp.weights.z;
+  pdf*=share*f32(SP_RAYS);
+  if(seen){pdf=max(pdf,sp.weights.z);}
+ }
+ return pdf;
 }
 /** The three rays of the lowest probabilities under the minimum take the place of the three the top ray's children fill. */
 fn spRefine(lane:u32){
@@ -185,37 +212,39 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  if(lane==0u){atomicStore(&subdivided,0u);}
- let cached=live&&lit&&spFlag(SP_FLAG_CACHE);
- // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all.
+ // The probes the rays will read (\`spFarRay\`): a leaf, lit from both sides, keeps them all for its light. A probe on a surface keeps
+ // its gather for its rays (\`SP_CACHE_RECORD\`), whether the light leads or not; a leaf's rays gather their own.
+ let recorded=live&&spFlag(SP_FLAG_CACHE)&&!probe.foliage;
+ let cached=recorded||(live&&lit&&spFlag(SP_FLAG_CACHE));
  let under=select(spCacheUnder(probe.P,probe.N),probe.P,probe.foliage);
  if(cached){spCacheGather(under,lane,spCacheDither(index));}
  workgroupBarrier();
- if(cached&&lane==0u&&!probe.foliage){spCacheKeepFacing(under,probe.N);}
+ if(recorded&&lane==0u){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
+ if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
+ // The direction the texel's ray takes this image (\`spRayDirection\`).
+ var ray=vec3f(0.0,0.0,1.0);
+ if(live){ray=equalAreaDecode((vec2f(t)+blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w))/f32(SP_TRACE));}
  var light=0.0;
  if(live&&lit){
-  let direction=equalAreaDecode((vec2f(t)+blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w))/f32(SP_TRACE));
   let own=probePixels[index];
-  light=spLightLuminance(probe,vec2u(own&0xffffu,own>>16u),direction,t);
+  light=spLightLuminance(probe,vec2u(own&0xffffu,own>>16u),ray,t);
  }
  sums[lane]=light;
  ${workgroupSumLoop('SP_RAYS', 'sums[lane]+=sums[lane+stride];')}
  var pdf=0.0;
  if(live){
-  pdf=spCosinePdf(index,equalAreaDecode((vec2f(t)+vec2f(0.5))/f32(SP_TRACE)));
-  if(lit){
-   let kept=pdf>=sp.weights.z;
-   // The probability of the light is kept in a half float.
-   let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
-   pdf*=share*f32(SP_RAYS);
-   if(kept){pdf=max(pdf,sp.weights.z);}
-  }
+  // The probability of the light is kept in a half float.
+  let share=unpack2x16float(pack2x16float(vec2f(light/max(sums[0],1e-4),0.0))).x;
+  pdf=spRayPdf(index,t,ray,lit,share);
  }
  rays[lane]=spRayInfo(t,SP_IMPORTANCE_LEVELS,pdf);
  raysSort(lane);
  spRefine(lane);
  let settled=rays[lane];
- textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled)),0u,0u,0u));
+ // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
+ let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
+ textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
 }
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)
@@ -264,6 +293,7 @@ ${wgslConsts({ SP_TRACE: side, SP_RAYS: count, SP_GATHER: gather })}
       blueNoiseWgsl(0, B.blue),
       SP_CACHE_DITHER,
       spCacheRead(B.cacheFinal, B.cacheRaw, B.cacheSky, 'workgroup', light),
+      SP_CACHE_RECORD,
       workgroupSortWgsl('rays', count),
       RAYS_WGSL,
     ],

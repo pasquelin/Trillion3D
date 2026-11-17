@@ -623,6 +623,11 @@ export const RAGDOLL_TUNING = {
     /** How many times each step the solver puts its joints' and contacts' places right — 0 the
      *  world's own, 2 —: what keeps a part on its joint under a load its own mass is small for. */
     positionSteps: count(4, 0, 64),
+    /** The error at which a muscle that bears a load — a limb pressing on the ground, an arm
+     *  holding what it carries — gives its whole torque: a tensed muscle stiffens with the torque
+     *  it holds, some 3 to 5 N·m a radian for each N·m, whatever its limb weighs. A limb that bears
+     *  nothing keeps its rate (`frequency`), as soft as its muscle. */
+    give: radians(0.25, 0.02, 2),
   },
   /** `reflexes.balance`: the step that catches it. */
   step: {
@@ -1233,14 +1238,14 @@ export const RAGDOLL_TUNING = {
      *  their weight on two limbs; less, it is slower, and past what lifts it, it lies back. */
     strength: ratio(0.4, 0, 1.5),
     /** How long each move takes to come — over onto its front, up on its arms, its knees under
-     *  it, its foot forward, its trunk up —: a person's whole rise, 2 to 4 s. */
+     *  it, its trunk up on them, its foot forward —: a person's whole rise, 2 to 4 s. */
     pace: seconds(0.5, 0.15, 3),
     /** How long it strains on a move before it lies back, too weak for it. */
     give: seconds(1.5, 0.3, 10),
     /** How far its trunk turns about its length as it rolls over onto its front. */
     twist: radians(0.6, 0, 1.2),
-    /** How far its hips fold on its hands and knees, and its leading leg's as its foot comes
-     *  forward under it: some 90° and 110°. */
+    /** How far its hips and knees fold on its hands and knees, and its leading leg's as its foot
+     *  comes forward, drawn up, before it is set down at the first: some 90° and 110°. */
     kneel: radians(1.6, 0.8, 2.2),
     lunge: radians(1.9, 1, 2.4),
     /** How far from facing straight down its pelvis's front may stand for it to lie on its front:
@@ -1248,12 +1253,14 @@ export const RAGDOLL_TUNING = {
     prone: radians(1.05, 0.3, 1.5),
     /** How high its shoulders come up on its arms before its knees come under it. */
     arms: arms(0.6, 0.3, 1),
-    /** How high its pelvis comes up on its knees before its foot comes forward. */
+    /** How high its pelvis comes up on its knees before its trunk comes up on them. */
     hips: legs(0.35, 0.15, 0.7),
-    /** How far ahead of its hip its leading foot comes down before its trunk comes up. */
+    /** How far ahead of its hip its leading foot comes down, its trunk up, for its balance to take
+     *  it up. */
     foot: legs(0.12, 0, 0.4),
-    /** How far from upright its trunk may lean, its foot down, for its balance to take it up: well
-     *  within the 60° past which a balance is lost. */
+    /** How far from upright its trunk may lean on its knees for its foot to come forward, and with
+     *  that foot down for its balance to take it up: well within the 60° past which a balance is
+     *  lost. */
     upright: radians(0.6, 0.2, 1),
     /** How far ahead of its shoulder a hand is planted to push up on. */
     hand: arms(0.15, 0, 0.5),

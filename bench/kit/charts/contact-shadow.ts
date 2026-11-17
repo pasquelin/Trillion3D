@@ -47,7 +47,6 @@ export const contactShadow: Chart<GhostDressed> = {
   right:
     'Once all stops, the mat where the block passed is as bright as around it. While it moves, the dark line stays at its foot and none is left behind.',
   proof: 'tests/gpu/ghost/contact-shadow.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     room(world, engine, { wallZ: -2.5, sunContact: CONTACT })

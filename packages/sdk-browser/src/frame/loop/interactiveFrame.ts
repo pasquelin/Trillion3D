@@ -4,8 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameStart } from '../scheduling.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { overdue } from '../framePace.ts'
-import { PAUSE_MS } from '../refreshClock.ts'
+import { behind } from '../framePaceFlight.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { letWaitingGo, presentAtSlot, presentWhileHeld } from './slot.ts'
 import { askFramePipelines } from './framePipelines.ts'
@@ -44,47 +43,49 @@ export const holdsWebgpuFrame = (rt: WebgpuPagesRuntime) =>
 const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= DAG_READBACK_SLOTS
 
 /**
- * Whether the loop waits for the device to run out before it begins a frame, at the tick `at`: from
- * the tick a main image the device still runs is a refresh past the vsync it was due at
- * (`../framePace.ts` `overdue`) — a frame heavier than its schedule, a spike —, till the device ran
- * every image it holds. The frame begun then starts on an idle device and its image is shown at the
- * schedule's delay, the spread begun again from it (`paceFrame`), where frames admitted behind the
- * late one would each be late, their queue drained by the margin for seconds. Only the late image
- * and a frame begun before its lateness could be seen are late. The wait ends at once on a lost
- * device, whose loop its loss stops, and a pause (`PAUSE_MS`) after it began whatever the device
- * answers — a work-done answer that never comes; a hidden page's ticks stop, and its first tick
- * back ends it the same way.
+ * Whether the loop leaves out the tick `at` behind a main image that missed its refresh
+ * (`../framePaceFlight.ts` `behind`): still on the device at the tick of the refresh it was due at. The
+ * images behind it are due as many refreshes later, the one waiting for its slot among them
+ * (`presentDue`), and the frame begun next waits as long past its cadence: one miss costs the
+ * refreshes it is late, once, every image after it shown on the phase it set — where the loop
+ * waited for the device to run every image it held, the frame begun behind the late one queued
+ * too, and began a refresh or two past the phase. Never on a lost device, whose loop its loss stops.
  */
 function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
   const { run } = rt,
     { scale } = rt.views.main,
     { flight } = scale,
-    period = scale.refreshMs
-  if (Number.isNaN(flight.waits)) {
-    if (period === null || !overdue(flight, run.gpuFramesInFlight, at, period)) return false
-    flight.waits = at
-  }
-  if (!run.lost && run.gpuFramesInFlight > 0 && at - flight.waits < PAUSE_MS) return true
-  flight.waits = Number.NaN
-  return false
+    period = scale.refreshMs,
+    shift = flight.shift
+  if (period === null || run.lost || !behind(flight, run.gpuFramesInFlight, at, period))
+    return false
+  run.presentDue += flight.shift - shift
+  return true
+}
+
+/** Whether the pace leaves out the tick `at` (`ScaleControl.skips`), judged as far back as the frame
+ *  begun next waits past its cadence behind a missed refresh (`Flight.shift`). */
+const paceSkips = (rt: WebgpuPagesRuntime, at: number, slotted: boolean, alone: boolean) => {
+  const { scale } = rt.views.main
+  return scale.skips(at - scale.flight.shift, slotted, alone)
 }
 
 /**
- * Whether the interactive loop leaves out the display frame that began: while it waits for the
- * device to run out (`waitsForDevice`) or the device is saturated (`deviceSaturated`), and under
- * the frame cap and the pace (`ScaleControl.skips`, `../cadence.ts`), told whether its images wait
+ * Whether the interactive loop leaves out the display frame that began: behind an image that missed
+ * its refresh (`waitsForDevice`), while the device is saturated (`deviceSaturated`), and under
+ * the frame cap and the pace (`paceSkips`, `../cadence.ts`), told whether its images wait
  * for their slot — none under a view placed over
  * the main canvas (`placedOver`) — and whether the main view's is the only image it draws — no view
  * drawn beside it. Only the main view's loop frames: an explicit render, a capture or another view
  * always draws. Each such tick puts a paced image on the canvas at its slot, and sends a frame held
- * behind it (`presentAtSlot`), noting whether it put one (`drawsApartWebgpuFrame`). A tick a
- * capture holds (`holdsWebgpuFrame`) still puts the main view's image on the canvas at its slot
- * (`presentWhileHeld`).
+ * behind it (`presentAtSlot`), noting whether it put one (`drawsApartWebgpuFrame`). A tick a capture
+ * holds (`holdsWebgpuFrame`) still puts the main image due at its slot on the canvas
+ * (`presentWhileHeld`): none waits out the capture.
  */
 export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   rt.run.slotPut = false
   if (rt.capture.capturing) {
-    presentWhileHeld(rt, frameStart())
+    rt.run.slotPut = presentWhileHeld(rt, frameStart())
     return false
   }
   if (rt.views.active !== rt.views.main) return false
@@ -93,8 +94,7 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   rt.views.main.scale.ticked(at)
   const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0,
-    skips =
-      waitsForDevice(rt, at) || deviceSaturated(rt) || rt.views.main.scale.skips(at, slotted, alone)
+    skips = waitsForDevice(rt, at) || deviceSaturated(rt) || paceSkips(rt, at, slotted, alone)
   rt.run.slotPut = presentAtSlot(rt, at, skips, slotted, alone)
   return skips
 }

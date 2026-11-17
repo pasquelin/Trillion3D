@@ -18,7 +18,15 @@ import {
 import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
 import { LUMA_601_WGSL } from './luma601Wgsl.ts'
 import { DEPTH_WGSL } from './depthWgsl.ts'
-import { HOLE_FILL_WGSL, OCCLUDER_WORD_WGSL, RESTART_MARK, TEXEL_TILE } from './velocityWgsl.ts'
+import {
+  HOLE_FILL_WGSL,
+  OCCLUDER_WORD_WGSL,
+  RESTART_MARK,
+  RIDGE_MARK,
+  TEXEL_TILE,
+} from './velocityWgsl.ts'
+import { STILL_SLIDE } from './historyWgsl.ts'
+import { TILE_CLAMP_WGSL } from './tileWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
 import { followedVectorWgsl, REPROJECT_HELPERS_TEXT } from './reprojectHelpersWgsl.ts'
@@ -46,8 +54,9 @@ export const REPROJECT_BINDINGS = {
  *  reprojection edge it was made at) is kept in the device's `HistoryFormats.guide`. */
 export const FLICKER_FORMAT: GPUTextureFormat = 'rgba8unorm'
 /** The reprojection's word per render texel: the reprojection bits (`REPROJECT_BITS`), the
- *  reprojection edge in the eight bits above them and the last image's thin geometry coverage
- *  history in the eight above that (`thinGeometryWgsl.ts`). */
+ *  reprojection edge in the eight bits above them, the last image's thin geometry coverage
+ *  history in the eight above that (`thinGeometryWgsl.ts`) and the texel's still witness in the
+ *  top eight (`stillWitness`), which the reprojection reads back from its own last word. */
 export const REPROJECTED_FORMAT: GPUTextureFormat = 'r32uint'
 
 /** The reprojection bits: off the last screen, disoccluded by parallax, pixel animation,
@@ -68,13 +77,16 @@ export const REPROJECT_BITS = {
   resurrectionOffScreen: 32,
   nearer: 64,
 } as const
+/** The bit the still witness (`stillWitness`) starts at in the word: its top byte. */
+export const WITNESS_SHIFT = 24
 
 /**
  * What the reprojection's word of a render texel says, for the passes that are handed the word:
  * whether the texel is a pixel animation (`isAnimated`), whether its history restarts (off the
  * last screen, disoccluded or asked to by its material: `isRestarted`), whether its material asks
  * it to (`asksRestart`: it is then never resurrected), whether it lies beside a nearer surface
- * (`besideNearer`), and its reprojection edge (`reprojectionEdge`).
+ * (`besideNearer`), its reprojection edge (`reprojectionEdge`), and whether still thin geometry
+ * was seen at its place within the jitter's last cycle (`stillWitnessed`, `stillWitness`).
  */
 export const REPROJECTED_FLAGS_WGSL = wgslBlock(
   'REPROJECTED_FLAGS_WGSL',
@@ -84,7 +96,43 @@ fn isAnimated(word:u32)->bool{return (word&${REPROJECT_BITS.animated}u)!=0u;}
 fn besideNearer(word:u32)->bool{return (word&${REPROJECT_BITS.nearer}u)!=0u;}
 fn asksRestart(word:u32)->bool{return (word&${REPROJECT_BITS.restarts}u)!=0u;}
 fn isRestarted(word:u32)->bool{return (word&${REPROJECT_BITS.offScreen | REPROJECT_BITS.disoccluded | REPROJECT_BITS.restarts}u)!=0u;}
-fn reprojectionEdge(word:u32)->f32{return f32((word>>8u)&0xffu)/255.0;}`,
+fn reprojectionEdge(word:u32)->f32{return f32((word>>8u)&0xffu)/255.0;}
+fn stillWitnessed(word:u32)->bool{return (word>>${WITNESS_SHIFT}u)!=0u;}`,
+)
+
+/**
+ * THE STILL WITNESS of a render texel, the top byte of its word (`WITNESS_SHIFT`): how many images
+ * more its place is taken to hold still geometry under a render texel (`stillWitness`). A sighting
+ * (`witnessSighted`) — the texel a ridge (`RIDGE_MARK`, `thinRidge`), or beside one whose surface it
+ * took (the marks' offset), where the line's history spreads past its own texel — sets it to the
+ * jitter's phases (`TaaView.draws.w`, 255 at most); every other image takes one off its last value
+ * (`last`, read from the texel's own word of the last image); where the place is not `carried` — the
+ * texel's history restarts (`isRestarted`), or the vector it follows slides it by `STILL_SLIDE`
+ * history pixels an image or more (`witnessHolds`), what the shading rejection takes for no still
+ * quad — it is none. So a still line seen at some phase of each cycle is witnessed on every image,
+ * the images whose jitter misses it in every texel around included; a line that moved away is
+ * witnessed no longer where its place restarts (the parallax test sees what left), and else for the
+ * images left of its last sighting at most. The witness is read at the texel's own place, by the
+ * texel's own lane: no other lane writes it between the read and the write. A sighting beside a
+ * ridge loads the marks of the texel whose surface it took, which the edge's neighbourhood read
+ * (`neighbourEdge`): one load more where a texel took a neighbour's surface and is no ridge itself.
+ */
+const STILL_WITNESS_WGSL = wgslBlock(
+  'STILL_WITNESS_WGSL',
+  [TILE_CLAMP_WGSL],
+  `
+fn witnessHolds(v:vec2f)->bool{let slid=v*view.viewport.xy;return dot(slid,slid)<${wgslF32((2 * STILL_SLIDE) ** 2)};}
+fn witnessSighted(mark:vec4u,seen:vec2i)->bool{
+ if((mark.a&${RIDGE_MARK}u)!=0u){return true;}
+ if((mark.r&0x80u)==0u){return false;}
+ let o=vec2i(i32(mark.a&3u),i32((mark.a>>2u)&3u))-vec2i(1);
+ return (textureLoad(marks,clampTexel(seen+o),0).a&${RIDGE_MARK}u)!=0u;
+}
+fn stillWitness(last:u32,ridge:bool,carried:bool)->u32{
+ if(!carried){return 0u;}
+ if(ridge){return min(view.draws.w,255u);}
+ return max(last,1u)-1u;
+}`,
 )
 
 /**
@@ -105,7 +153,7 @@ const reprojectDeclarations = (lumaForm: StorageForm) =>
 @group(0) @binding(${REPROJECT_BINDINGS.closest}) var closest:texture_2d<u32>;
 @group(0) @binding(${REPROJECT_BINDINGS.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${REPROJECT_BINDINGS.occluders}) var<storage,read> occluders:array<u32>;
-@group(0) @binding(${REPROJECT_BINDINGS.word}) var reprojectedOut:texture_storage_2d<${REPROJECTED_FORMAT},write>;
+@group(0) @binding(${REPROJECT_BINDINGS.word}) var reprojectedOut:texture_storage_2d<${REPROJECTED_FORMAT},read_write>;
 @group(0) @binding(${REPROJECT_BINDINGS.field}) var fieldOut:texture_storage_2d_array<${FIELD_FORMAT},write>;
 @group(0) @binding(${REPROJECT_BINDINGS.prevThin}) var prevThin:texture_2d<f32>;
 @group(0) @binding(${REPROJECT_BINDINGS.depth}) var depth:texture_depth_2d;
@@ -162,8 +210,14 @@ fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  let prevZ=abs(bitcast<f32>(closestWord));
  let animated=(closestWord&0x80000000u)!=0u;
  let zError=decodeDepthError(prevZ,mark.g);
+ // The neighbourhood's edge is read only where the velocity pass's own does not exceed 0.9: a
+ // \`select\` evaluates both its arms, so it read the nine neighbours' vectors and marks wherever the
+ // texel took a neighbour's surface, every such texel of a still image (its edge one) included.
  var edge=1.0;
- if(hasOffset){edge=select(neighbourEdge(seen),preliminary,preliminary>0.9);}
+ if(hasOffset){
+  edge=preliminary;
+  if(preliminary<=0.9){edge=neighbourEdge(seen);}
+ }
  let v=followed.vector;
  let screen=screenOfTexel(p);
  let prevScreen=screen-v;
@@ -195,7 +249,10 @@ const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageFor
   let uv=ndcToPixel(prevScreen,view.prevRender.xy)*view.analysisGrid.zw;
   coverage=measureByte(textureLoad(prevThin,clampToExtent(vec2i(floor(uv*view.analysisGrid.xy)),vec2i(view.analysisGrid.xy)),0).r);
  }
- let word=bits|(u32(round(edge*255.0))<<8u)|((coverage&0xffu)<<16u);
+ // The still witness (\`stillWitness\`), from the texel's own word of the last image.
+ let carried=!isRestarted(bits)&&witnessHolds(v);
+ let witness=stillWitness(textureLoad(reprojectedOut,p).r>>${WITNESS_SHIFT}u,witnessSighted(mark,seen),carried);
+ let word=bits|(u32(round(edge*255.0))<<8u)|((coverage&0xffu)<<16u)|(witness<<${WITNESS_SHIFT}u);
  textureStore(reprojectedOut,p,vec4u(word,0u,0u,0u));
  let vector=select(v,screenVelocity(parallax.velocity),filled);
  textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(vector),0u,0u,0u));
@@ -229,6 +286,11 @@ ${scenePackText(colorFormat, lumaForm)}
  * - the thin geometry coverage history at the texel the reprojected point falls in, kept in the word
  *   for the thin geometry detection (`thinGeometryWgsl.ts`), read only where it runs this image
  *   (`view.quality.w`: a uniform branch, none taken else, the byte 0);
+ * - the still witness (`stillWitness`), in the word's top byte: the jitter's phases where the texel
+ *   is a ridge (`RIDGE_MARK`) or beside one whose surface it took (`witnessSighted`), one less than
+ *   its own last word's else, none where its history restarts or the vector it follows slides it —
+ *   what the shading rejection reads to keep a still line's lift on the images whose jitter misses
+ *   it (`stillWitnessed`, `rejectionWgsl.ts`);
  * - where the history resurrects (`RESURRECTION`) and this image may (`view.resurrection.x`),
  *   whether the point the texel's closest surface falls at in the frame a pixel may be resurrected
  *   from (`resurrectionPoint`) lies off that frame's screen, a bit of the word.
@@ -242,8 +304,11 @@ ${scenePackText(colorFormat, lumaForm)}
  *   two atomics on bytes no other texel touches.
  * The shading analysis brings its own histories to this image (`analysisHistoriesWgsl.ts`).
  * A vector load, a marks load and a depth load where the texel took a neighbour's velocity, and 9
- * of each for its edge, a coverage history load (where the detection runs), 4 occluder words and the
- * image's colour per render texel; where it resurrects, a marks load and a depth load more. In an image
+ * of each for its edge where the velocity pass's edge is 0.9 or less (never at a still image), a
+ * coverage history load (where the detection runs), 4 occluder words, the
+ * texel's own last word (4 bytes) and the image's colour per render texel, the marks of the texel
+ * whose surface it took where it took one and is no ridge; where it resurrects, a marks load and a
+ * depth load more. In an image
  * whose layers give the history something to follow (`TaaView.layers`): the distortion's offsets
  * (8 bytes) where the refraction is followed, the layer's motion (4 bytes) where the layers' is, and
  * the translucency and the image's colour (16 bytes) where that motion stands apart.
@@ -268,6 +333,8 @@ ${reprojectKernelTail(colorFormat, lumaForm)}`,
       REPROJECTION_FIELD_WGSL,
       OCCLUDER_WORD_WGSL,
       RESURRECTION_WGSL,
+      REPROJECTED_FLAGS_WGSL,
+      STILL_WITNESS_WGSL,
       clampToExtent,
       ndcToPixel,
       PI,

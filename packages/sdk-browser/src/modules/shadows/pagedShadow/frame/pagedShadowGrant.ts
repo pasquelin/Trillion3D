@@ -29,10 +29,16 @@ import {
   setMoveHolding,
   type SetMove,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMapSettings.ts'
-import { pagedShadowLayout, type PagedShadowResourceOptions } from '../../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  pagedShadowLayout,
+  type PagedShadowResourceOptions,
+} from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowResourceBytes } from '../../../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { pagedShadowPoolDraw, pagedShadowPoolFloor, pagedShadowPoolWithin } from '../poolDraw.ts'
-import { bytesBeside, heldListBytes } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
+import {
+  bytesBeside,
+  heldListBytes,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
 import { CAUSE } from '../../../../diagnostic/why/names.ts'
 import { settleKeyOf } from '../../../../frame/backend/state/pagedShadowSettle.ts'
 
@@ -69,7 +75,9 @@ function grantLargestPool(
     grownFrom: number
     frame: number
   },
-): { pagedShadow: EnginePagedShadow; error?: undefined } | { pagedShadow?: undefined; error: unknown } {
+):
+  | { pagedShadow: EnginePagedShadow; error?: undefined }
+  | { pagedShadow?: undefined; error: unknown } {
   const { lights } = rt
   let error: unknown
   for (const pool of halvings(first, pagedShadowPoolDraw(options))) {
@@ -124,12 +132,15 @@ export function grantEnginePagedShadow(
 ) {
   const { lights } = rt
   const move = setMoveHolding(rt)
-  const settings = move && lights.pagedShadow ? askedOfSet(lights.pagedShadow) : pagedShadowAsked(rt),
+  const settings =
+      move && lights.pagedShadow ? askedOfSet(lights.pagedShadow) : pagedShadowAsked(rt),
     poolAsked = settings.poolPages
   pagesAsked ??= poolAsked
   const heldLists = heldListBytes(lights.pagedShadow)
   // The map slots the lights asked of the set it replaces stay asked.
   const heldSlotsPast = lights.pagedShadow ? mapSlotsPastOf(lights.pagedShadow.res.layout) : 0
+  // The set it replaces is given back first, retired till no frame names it: its bytes count as
+  // room on the budget till they go (`retireEnginePagedShadow`).
   releaseEnginePagedShadow(rt)
   const wanted = fullMapsFor(list),
     sunMaps = sunMapsFor(list)

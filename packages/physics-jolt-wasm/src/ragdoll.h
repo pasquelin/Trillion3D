@@ -49,6 +49,11 @@ struct RagdollPartState {
   /// The torque, N·m, its muscle gives its joint ahead of its motor at this step — the moment of
   /// what it carries (`bearOnTrunk`) —: what its motor's limit leaves the spring (`driveJoint`).
   float borne = 0;
+  /// How far, 0 to 1, an act has its joint bear a load at this step — a limb pressing on the
+  /// ground, an arm holding what it carries (`bearLimb`, `bearLoad`) —: by that share its motor
+  /// gives its whole torque within `muscle.give` of its target (`driveJoint`); at none it keeps its
+  /// rate.
+  float bearing = 0;
   /// The motion type its body was last given (`applyDrive`, `freeParts`): dynamic as made;
   /// whether its joint's motors were last switched on (`driveJoint`): off as Jolt makes them.
   JPH::EMotionType motion = JPH::EMotionType::Dynamic;
@@ -56,6 +61,9 @@ struct RagdollPartState {
   /// The torque, N·m, its subtree's weight makes about its joint held out straight: what its
   /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
   float load = 0;
+  /// Its body's largest principal moment of inertia, kg·m², as made (`stiffen`): what its joint's
+  /// motor turns, with its parent's (`driveJoint`).
+  float turning = 0;
   /// What the reflexes read of it (`ragdollReflexes.cpp`), fixed at the make: its role
   /// (`RagdollRole`) and side (-1 left, 1 right), its mass (as made) and radius; in its own frame
   /// its centre of mass, the joint to its parent, its far end — the next part's joint along its

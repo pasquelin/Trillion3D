@@ -4,6 +4,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { acceptPage, dropPage } from './pageApi.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 
 /** The slice of the runtime an arrival or a drop touches, with the gate keeping the cause of each
  *  resource revision; `instances` are the packed ranks of the page's placements. */
@@ -40,7 +41,7 @@ function runtime(instances = [7]) {
         wanted: new Set(),
         keep: new Set(),
       },
-      bootstrapKey: new Uint8Array(64),
+      bootstrapKey: createCoverKeys(64),
     },
   } as unknown as WebgpuPagesCore
   return { rt, rec, touched, causes, resources: () => causes.length }

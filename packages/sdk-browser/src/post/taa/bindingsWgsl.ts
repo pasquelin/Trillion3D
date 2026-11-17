@@ -190,15 +190,22 @@ export const TAA_VIEW_BYTES = TAA_VIEW.words * 4
  * - `draws`: the index the histories' stochastic roundings draw by (`x`,
  *   `TaaFrameState.guideDraw`) — the shading history's (`keptGuide`) and the colour history's
  *   (`resolveWgsl.ts`): the noise clock's, or one more each image where the session freezes its
- *   temporal sequences; none in `yzw`.
+ *   temporal sequences; whether the camera stood since the image the history holds (`y`, 1 or 0,
+ *   `cameraStood`: its view-projection that image's to the bit), under which no point moved by the
+ *   camera alone (`cameraMotion`) and the parallax is none (`isMoving`); whether a still image's
+ *   view settled (`z`, 1 or 0, `viewSettled`): still as many images in a row as its history takes to
+ *   forget the view before, so the shading rejection measures a still quad's lift on its history
+ *   held onto the image (`measureRejection`); the jitter's phases (`w`), the images a sighting of
+ *   still thin geometry witnesses its place for (`stillWitness`, `reprojectWgsl.ts`).
  * - `layers`: what the history may follow beside the opaque surface (`followedVector`,
  *   `reprojectHelpersWgsl.ts`): whether the layers drew their own motion this image (`x`, 1 or 0,
  *   `TaaInputs.layerMotion`), whether the opaque scene seen at a pixel was moved by the distortion of
  *   a refracting layer (`y`, 1 or 0, `TaaInputs.distortion`), whether surfaces may move apart this
- *   image (`z`, 1 or 0: the history update's box then leaves out another surface's samples,
- *   `otherSurface`, `resolveWgsl.ts`), and the whole histories beyond one a still pixel's history
- *   may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`). All 0 on an image
- *   the velocity stage found still (`Velocity.still`): every pass then reads the dilated vector
+ *   image (`z`, 1 or 0: the history update's box then takes another surface's sample toward the
+ *   kernel's centre, by the share of the pixel its own surface cannot cover, `otherSurface`,
+ *   `boxedTowardCentre`, `resolveWgsl.ts`), and the whole histories beyond one a still pixel's
+ *   history may weigh (`w`, 0 to `STILL_HISTORIES − 1`, `stillReachOf`, `stillReach`). All 0 on an
+ *   image the velocity stage found still (`Velocity.still`): every pass then reads the dilated vector
  *   alone, and every history weighs one whole history at most.
  */
 export const TAA_VIEW_WGSL = wgslBlock('TAA_VIEW_WGSL', [], TAA_VIEW.wgsl)

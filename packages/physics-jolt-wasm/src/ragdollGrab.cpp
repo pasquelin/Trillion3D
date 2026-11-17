@@ -102,13 +102,16 @@ float leverOf(const RagdollPartState &part, Vec3 hand, Vec3 up) { return flat(ha
 /// Loads the shoulder and the elbow of `arm` with what its grip bears, `borne` kg hanging at its
 /// hand: each joint's muscle at least what gives that weight's torque about it (`muscleFor`, its
 /// lever `leverOf`), no more than the page's — past it the arm gives and the load sinks —, weakened
-/// as its body is (`weaken`, `yieldHits`). Its hand's hold keeps its own stiffness: the arm carries.
+/// as its body is (`weaken`, `yieldHits`); those joints bear it, their motors giving their torque
+/// within `muscle.give` of their targets (`RagdollPartState::bearing`). Its hand's hold keeps its
+/// own stiffness: the arm carries.
 void bearLoad(Rig &rig, const Arm &arm, float borne, Vec3 up) {
   float weight = borne * world().system->GetGravity().Length();
   Vec3 hand = handTip(rig, arm);
   for (int i : {arm.upper, arm.lower}) {
     RagdollPartState &part = rig.parts[i];
     part.driveMuscle = std::max(part.driveMuscle, std::min(muscleFor(rig, part, weight * leverOf(part, hand, up)), part.muscle));
+    part.bearing = 1;
   }
 }
 

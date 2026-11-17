@@ -3,8 +3,18 @@ import {
   NO_SKY_LIGHT_OCCLUSION,
   type SkyLightOcclusionUse,
 } from '../../../modules/sky/read/engine.ts'
-import { createDfaoState, type DfaoState } from './frame.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { DFAO_READ_WORDS } from './readWgsl.ts'
+import type { DfaoView } from './view.ts'
+
+/** What the host holds of a view's occlusion between images (`./frame.ts`): its resources, and the gate its programs' landing
+ *  draws the view again through (`dfaoProgramsReady`). */
+export interface DfaoState {
+  view: DfaoView | undefined
+  /** Why the occlusion was not drawn, where the budget refused it. */
+  why: string | undefined
+  readonly gate: LandingGate
+}
 
 /**
  * WHAT THE FRAME KEEPS OF THE SKY LIGHT'S FIELD-SKY OCCLUSION (`DistanceFieldFrameState.occlusion`): the
@@ -30,9 +40,9 @@ export interface SkyOcclusionRead {
   readonly params: GPUBuffer
 }
 
-/** A state with nothing drawn. */
-export const createSkyOcclusionState = (): SkyOcclusionState => ({
-  dfao: createDfaoState(),
+/** A state with nothing drawn, over the session's `gate` (`DfaoState`). */
+export const createSkyOcclusionState = (gate: LandingGate): SkyOcclusionState => ({
+  dfao: { view: undefined, why: undefined, gate },
   seen: NEVER_SEEN,
   revision: undefined,
   read: undefined,

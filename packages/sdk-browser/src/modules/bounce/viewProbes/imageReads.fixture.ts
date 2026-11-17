@@ -1,7 +1,6 @@
 /** What an image with all of it can read: its screen, history, field and vectors. */
 export const IMAGE_READS = {
   frame: 1,
-  previousFrame: 0,
   history: true,
   screen: true,
   cache: true,

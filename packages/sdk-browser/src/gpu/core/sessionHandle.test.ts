@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { reportsIn } from '../../diagnostic/events/thrown.fixture.ts'
+import { reportsIn } from '../../session/thrown.fixture.ts'
 import assert from 'node:assert/strict'
 import { claimGpuDevice } from './deviceOwners.ts'
 import {

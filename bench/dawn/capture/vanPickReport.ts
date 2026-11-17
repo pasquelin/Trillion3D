@@ -1,7 +1,7 @@
 // The face pixel's pick as the run reads and says it (`vanPick.ts`, #1598): the words the
 // integration's own code wrote for the face pixel's cell and for each rank of the window's tiles
-// decoded, then the lines — the pixel's surface and jitter, the uniform corners' weights, the best
-// adaptive probe of each corner's tile, the probes it reads with their light along its normal; the
+// decoded, then the lines — the pixel's surface, the uniform corners' weights and place, the adaptive
+// probe of each corner's tile nearest its plane, the probes it reads with their light along its normal; the
 // indexing checked end to end (a listed probe's pixel against its sample's, its record against the
 // surface at that pixel, the readback's block against the integration's record); a line for each
 // adaptive probe the tiles list, with its rays, its gather and its marches. Pure: held by its test.
@@ -58,8 +58,12 @@ export function pickOf(words: Uint32Array, window: ProbeWindow) {
     pixel: unpack(words[0]),
     surface: { ...kindOf(words[1]), P: vec(words, 2, 3), N: vec(words, 5, 3), z: f32(words[8]) },
     depth: f32(words[9]),
-    offset: vec(words, 10, 2),
-    weights: { plane: vec(words, 12, 4), gentler: vec(words, 16, 4), place: vec(words, 20, 4) },
+    weights: {
+      plane: vec(words, 12, 4),
+      gentler: vec(words, 16, 4),
+      place: vec(words, 20, 4),
+      blend: vec(words, 54, 4),
+    },
     tile: unpack(words[24]),
     best: [0, 1, 2, 3].map((c) => ({
       place: unpack(words[25 + 4 * c]),
@@ -73,9 +77,7 @@ export function pickOf(words: Uint32Array, window: ProbeWindow) {
     })),
     valid: (words[49] & 1) !== 0,
     estimated: (words[49] & 2) !== 0,
-    spread: vec(words, 54, 2),
-    placed: words[56],
-    four: words[57] === 1,
+    placed: words[10],
     uniform: words[58],
     most: words[59],
     gridX: words[60],
@@ -105,11 +107,12 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
   const lines = [
     `${PREFIX} pick (the integration's code) of pixel (${pick.pixel.join(', ')}): ` +
       `${s.lit ? 'lit' : 'unlit'}${s.foliage ? ', foliage' : ''}, its point ${along(s.P)} cm along` +
-      ` the face's normal, N·n ${facing(s.N)}, depth ${pick.depth.toFixed(2)} m; jitter` +
-      ` ${fixed(pick.offset, 1)} px; first tile (${pick.tile.join(',')})`,
+      ` the face's normal, N·n ${facing(s.N)}, depth ${pick.depth.toFixed(2)} m; first tile` +
+      ` (${pick.tile.join(',')})`,
     `${PREFIX} pick: the uniform corners weigh by the plane ${fixed(w.plane, 3)}, the gentler` +
-      ` plane ${fixed(w.gentler, 3)}, their place ${fixed(w.place, 3)}`,
-    `${PREFIX} pick: the best adaptive probe of each corner's tile: ` +
+      ` plane ${fixed(w.gentler, 3)}, their place ${fixed(w.place, 3)} (whatever the probe` +
+      ` ${fixed(w.blend, 3)})`,
+    `${PREFIX} pick: the adaptive probe of each corner's tile nearest its plane, by the plane alone: ` +
       pick.best
         .map((b, k) =>
           b.found
@@ -125,8 +128,7 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
             : `${k} -`,
         )
         .join('; ') +
-      `; Σ ${sum.toFixed(3)}, spread ${fixed(pick.spread, 4)},` +
-      ` the four read ${pick.four ? 'yes' : 'no'};` +
+      `; Σ ${sum.toFixed(3)};` +
       ` their irradiance along it ${pick.irradiance.toFixed(3)}, extra occlusion` +
       ` ${pick.extraAo.toFixed(2)}; adaptive probes placed ${pick.placed} of ${pick.most}`,
   ]
@@ -157,8 +159,8 @@ export function pickLines(face: Face, pick: Pick, blocks: readonly AdaptiveBlock
         `${same(t.pixel, t.sample) ? '' : ` (its sample (${t.sample.join(',')}))`}; record` +
         ` ${along(t.P)} cm along n, N·n ${facing(t.N)}, depth ${t.depth.toFixed(2)} m, speed` +
         ` ${t.speed.toFixed(3)}; the surface at its pixel now ${(distance(t.P, t.now.P) * 100).toFixed(1)}` +
-        ` cm from it, N·n ${facing(t.now.N)}${t.now.lit ? '' : ', unlit'}; weight for the face` +
-        ` pixel ${t.weight.map((v) => v.toFixed(3)).join('/')}; light along its normal ${t.light.toFixed(3)}`,
+        ` cm from it, N·n ${facing(t.now.N)}${t.now.lit ? '' : ', unlit'}; weight by the plane for` +
+        ` the face pixel ${t.weight.map((v) => v.toFixed(3)).join('/')}; light along its normal ${t.light.toFixed(3)}`,
     )
   const rows = kept.flatMap((t) => {
     const b = blockOf(t)

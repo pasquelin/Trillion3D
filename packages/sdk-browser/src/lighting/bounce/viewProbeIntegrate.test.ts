@@ -175,7 +175,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   )
   assert.match(
     code,
-    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n {2}light=spSampledDiffuse\(picked,pixel,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantLightRescale\(albedo,ao\);/,
+    /\}else if\(method==SP_METHOD_SAMPLED&&mode!=SP_TILE_SIMPLE\)\{\n {2}light=spSampledDiffuse\(picked,s\.N,s\.hair&&mode>=SP_TILE_COMPLETE\)\*distantLightRescale\(albedo,ao\);/,
   )
   assert.doesNotMatch(
     code,
@@ -185,9 +185,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   // The material's occlusion goes over the light of every method.
   assert.match(code, /\n if\(spFlag\(SP_FLAG_MATERIAL_AO\)\)\{light\*=/)
   const numerical = viewProbeSources(
-    kernelShapeOf(
-      viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 2 }),
-    ),
+    kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 2 })),
     undefined,
     undefined,
     undefined,
@@ -224,9 +222,7 @@ test('the diffuse method picks the irradiance of the probes, the pixel’s BRDF 
   // The tiles' bindings are the layout's only where the tiles are classified.
   assert.ok(integrate.entries.length - flat.integrateEvery!.entries.length === 2)
   const sampled = viewProbeSources(
-    kernelShapeOf(
-      viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 1 }),
-    ),
+    kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 1 })),
     undefined,
     undefined,
     undefined,
@@ -242,9 +238,7 @@ test('the light at the back of a thin sheet is the probes’ irradiance behind i
   // its back would lose it there. Here it is taken after the method, for every method and every mode.
   for (const viewProbeDiffuseIntegralMethod of [0, 1, 2]) {
     const sources = viewProbeSources(
-      kernelShapeOf(
-        viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod }),
-      ),
+      kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod })),
       undefined,
       undefined,
       undefined,

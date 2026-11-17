@@ -30,6 +30,8 @@ export interface Field {
   /** The hit's distance the pixel's resolved texel holds (20 m by default), and the texels the hit is read at. */
   hit?: number
   fresh?: number[][]
+  /** The pixels whose point is read (`surfacePointAt`): the pixel's own where a filter runs, and every neighbour weighed. */
+  points?: number[][]
 }
 
 const COORD = [32, 16]
@@ -54,7 +56,11 @@ export const filtered = (f: Field) => {
     reflectionBlock: () => f.block ?? [1, 1],
     reflectionViewport: () => [64, 32],
     surfaceLinearDepth: () => 10,
-    surfacePointAt: () => [0, 0, 10 + (f.lift ?? 0)],
+    // The pixel's own point on its plane, 10 m deep; every neighbour's `lift` off it.
+    surfacePointAt: (_layer: number, at: number[]) => (
+      f.points?.push(at),
+      [0, 0, 10 + (at[0] === COORD[0] && at[1] === COORD[1] ? 0 : (f.lift ?? 0))]
+    ),
     surfaceNormalAt: () => [...(f.normal ?? [0, 0, 1]), 0],
     bilateralIn: {},
     temporalIn: RESOLVED,

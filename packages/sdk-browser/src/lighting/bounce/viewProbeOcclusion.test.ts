@@ -212,9 +212,8 @@ test('the near occlusion keeps a visibility bitmask of 32 sectors a slice where 
 
 test('without the horizon search the occlusion casts rays over the furthest depth, as many as the quality asks, and keeps the share left open and their mean direction', () => {
   const rays = (viewProbeQuality: number) =>
-    kernelShapeOf(
-      viewProbeSettings({ viewProbeOcclusionHorizonSearch: false, viewProbeQuality }),
-    ).occlusion.rays
+    kernelShapeOf(viewProbeSettings({ viewProbeOcclusionHorizonSearch: false, viewProbeQuality }))
+      .occlusion.rays
   assert.deepEqual([rays(1), rays(2), rays(5.9), rays(6)], [4, 8, 8, 16])
   assert.equal(kernelShapeOf(viewProbeSettings({})).occlusion.rays, 0)
   const shape = kernelShapeOf(viewProbeSettings({ viewProbeOcclusionHorizonSearch: false }))
@@ -264,11 +263,10 @@ test('the temporal pass blends the short-range global illumination with its hist
     code,
     /var gathered=select\(vec3f\(0\.0\),textureLoad\(giNew,pick\.cell\)\.rgb,occluded\);/,
   )
-  // Never pre-blurred, its fresh value is one sample: the light's share at a weight of one, where the
-  // light's own takes the samples its pre-blur holds (`spPreWeight`).
+  // Its history's count: the light's, cut by the share of the light that moves.
   assert.match(
     code,
-    /gathered=mix\(spKeptGi\(h\),gathered,spShareOf\(frames,1\.0,longest,measured\)\);/,
+    /gathered=mix\(spKeptGi\(h\),gathered,spShareOf\(frames,longest,trusted&&!estimated\)\);/,
   )
   assert.match(
     code,

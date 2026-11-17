@@ -1,23 +1,16 @@
 import { type WgslDecl, wgslBlock, wgslFn, wgslVariants } from '../../../../math/src/wgsl/decl.ts'
-import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
-import { interleavedGradientNoise } from '../../../../math/src/wgsl/sampling.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { PIXEL_MODEL, pixelModelOf } from '../../materials/surface/pixelModel.ts'
 import { noContactShadow } from '../../materials/surface/surfaceModel.ts'
 import { LIGHT_SHADOWED_WGSL } from '../direct/lightReachWgsl.ts'
 import { SHADING_MODEL_STATE_WGSL } from '../direct/shadingModelState.ts'
 import { BEND_MAX_LAYERS } from './bendDispatches.ts'
+import { SCREEN_RAY, contactRaysWgsl } from './contactMarchWgsl.ts'
 import { PAGED_SHADOW_CM_PER_UNIT } from '../shadows/pagedShadow/constants.ts'
 import { subsurfaceDensity } from '../subsurfaceDensity.ts'
 
-/** The steps of a contact shadow's ray, and the margin they hit within, in steps' depth. */
-const CONTACT_STEPS = 8
-const COMPARE_TOLERANCE_SCALE = 2
 /** The ray of an eye pixel, whatever the light: half a centimetre. */
 const EYE_RAY_CM = 0.5
-/** The ray, in the screen's half heights at the pixel's depth, of a hair pixel under a light with no dynamic shadow and of
- *  a surface whose material asks (`ContactRays`). */
-const SCREEN_RAY = 0.2
 
 /** Whether the surface of flags `flags`, where a ray hit, casts a contact shadow: its object does not let the rays
  *  through and it is not of the eye model. */
@@ -56,69 +49,11 @@ const contactAttenuation = wgslVariants((asked: boolean) =>
   ),
 )
 
-/** What the rays of a pixel share, and the march of one: the pixel's clip point, own texel and depth, the dither, and the
- *  ray through eight steps of the scene's depth, which the pass gives (`contactSceneDepth`, `contactSceneFlags`). Asked, the
- *  margin of the one ray every light casts is worked out with the pixel's. */
-const contactRaysWgsl = wgslVariants((asked: boolean) =>
-  wgslBlock(
-    `CONTACT_RAYS_WGSL(${asked})`,
-    [ndcToPixel, interleavedGradientNoise],
-    `
-struct ContactHit{distance:f32,pixel:vec2i,}
-var<private> contactHeld:bool=false;
-var<private> contactPoint:vec3f;
-var<private> contactStart:vec4f;
-var<private> contactOrigin:vec3f;
-var<private> contactOwn:vec2i;
-var<private> contactDepth:f32;
-var<private> contactDither:f32;
-var<private> contactScale:f32;${asked ? '\nvar<private> contactAskedTolerance:f32;' : ''}
-fn contactPixel(ndc:vec2f)->vec2i{
- return clamp(vec2i(ndcToPixel(ndc,view.viewport.xy)),vec2i(0),vec2i(view.viewport.xy)-vec2i(1));
-}
-/** The margin a ray of length \`ray\` hits within: its depth span at the pixel, in steps' depth. */
-fn contactTolerance(ray:f32)->f32{
- let deeper=contactStart+view.viewProjection*vec4f(view.contact.xyz*ray,0.0);
- return abs(deeper.z/deeper.w-contactOrigin.z)*${wgslF32(COMPARE_TOLERANCE_SCALE / CONTACT_STEPS)};
-}
-/** What the rays of a pixel share, taken at the first ray: the clip point of \`P\`, its own pixel and depth, the
- *  dither and the world length of a screen unit there (an orthographic camera's is 1)${asked ? ', and the margin of the asked ray, the same for every light' : ''}. */
-fn contactHold(P:vec3f){
- if(contactHeld&&all(contactPoint==P)){return;}
- contactHeld=true;
- contactPoint=P;
- contactStart=view.viewProjection*vec4f(P,1.0);
- contactOrigin=contactStart.xyz/contactStart.w;
- contactOwn=contactPixel(contactOrigin.xy);
- contactDepth=contactSceneDepth(contactOwn);
- contactDither=interleavedGradientNoise(vec2f(contactOwn),f32(u32(view.jitter.w)&7u));
- contactScale=select(view.contact.w*dot(P-view.camera.xyz,view.contact.xyz),1.0,view.camera.w==0.0);${asked ? `\n contactAskedTolerance=contactTolerance(${wgslF32(SCREEN_RAY)}*contactScale);` : ''}
-}
-fn contactRay(L:vec3f,ray:f32,hairNoShadow:bool)->ContactHit{
- let end=contactStart+view.viewProjection*vec4f(L*ray,0.0);
- let along=end.xyz/end.w-contactOrigin;
- let tolerance=${asked ? 'contactAskedTolerance' : 'contactTolerance(ray)'};
- var time=(contactDither-0.5)/${CONTACT_STEPS}.0+1.0/${CONTACT_STEPS}.0;
- for(var i=0;i<${CONTACT_STEPS};i++){
-  let at=contactOrigin+along*time;
-  let pixel=contactPixel(at.xy);
-  let seen=contactSceneDepth(pixel);
-  if(seen!=contactDepth||hairNoShadow){
-   if(abs(at.z-seen+tolerance)<tolerance){
-    return ContactHit(select(-1.0,ray*time,all(abs(at.xy)<vec2f(1.0))),pixel);
-   }
-  }
-  time+=1.0/${CONTACT_STEPS}.0;
- }
- return ContactHit(-1.0,contactOwn);
-}`,
-  ),
-)
-
-/** The rest of a ray's work once it is cast, the same for every pass: its first hit's occlusion, by what the hit surface is. */
+/** The rest of a ray's work once it is cast, the same for every pass: its first hit's occlusion, by what the hit surface is, faded
+ *  by where it lies (`contactFade`, `contactMarchWgsl.ts`). */
 const HIT_OCCLUSION = `
  if(hit.distance<=0.0){return 1.0;}
- var occlusion=select(record.z,record.y,hitCastsContactShadow(contactSceneFlags(hit.pixel)));`
+ var occlusion=select(record.z,record.y,hitCastsContactShadow(contactSceneFlags(hit.pixel)))*hit.fade;`
 
 /** The light's own ray, where it casts one: its record and whether its dynamic shadow asks one (`own`), and its length in the pass's
  *  units (a negative record is a length in the scene's own). */

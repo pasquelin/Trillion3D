@@ -165,22 +165,17 @@ struct SceneParams{size:vec4f,trace:vec4f,tile:vec4f,flags:vec4u,}
 ${fieldMapReads(light)}
 ${RADIANCE_PROBE_SKY_SHARE}
 struct SceneFar{radiance:vec3f,sky:f32,}
-// What the probe at 'cell' of 'level' gives along the ray 'd' from the eye 'P', of a cone of 'size' texels of its map a side: the ray moved onto the sphere round the probe
-// of the radius 'reprojection' times the nearest a ray of the level starts, the light scaled by t squared over the radius times the cosine; none where the cell holds no probe.
+// What the probe at 'cell' of 'level' gives along the ray 'd' from the eye 'P', of a cone of 'size' texels of its map a side: its map's light along the way to where the ray leaves
+// the sphere round it, of the radius 'reprojection' times the nearest a ray of the level starts, as every ray reads the cache ('cacheProbeWay': no factor of solid angle); none
+// where the cell holds no probe.
 fn sceneProbe(level:u32,cell:vec3i,P:vec3f,d:vec3f,mip:f32)->SceneFar{
  let held=cacheSlotOf(level,cell);
  if(held==0u){return SceneFar(vec3f(0.0),0.0);}
  let slot=held-1u;
- let radius=scene.size.z*cacheMinTrace(level);
- let local=P-probePosition(cell,bounce.levels[level].spacing);
- let b=dot(d,local);
- let reach=b*b-(dot(local,local)-radius*radius);
- let t=select(-1.0,sqrt(max(reach,0.0))-b,reach>=0.0);
- let towards=local+d*t;
- let correction=t*t/(radius*dot(towards,d));
+ let towards=cacheProbeWay(P,probePosition(cell,bounce.levels[level].spacing),d,scene.size.z*cacheMinTrace(level));
  var sky=0.0;
  if((scene.flags.x&${SCENE_VISUALIZE_FLAG.sky}u)!=0u){sky=visSky(slot,towards);}
- return SceneFar(fieldRadiance(slot,towards,mip)*correction,sky);
+ return SceneFar(fieldRadiance(slot,towards,mip),sky);
 }
 // The light of the probes round the eye along 'd', the cone 'spread' wide: the eight probes of the level that covers the eye, weighed by its fractions between them, the share
 // of the rays that left the scene filled in with the sky.

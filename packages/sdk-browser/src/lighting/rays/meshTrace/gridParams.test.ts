@@ -17,22 +17,16 @@ import {
 } from './gridParams.ts'
 import { MESH_GRID_FLAG, MESH_GRID_PARAMS } from './layout.ts'
 
-const defaults = () =>
-  resolveSettings(MESH_FIELD_TRACE_RULES, {}) as MeshFieldTraceValues
+const defaults = () => resolveSettings(MESH_FIELD_TRACE_RULES, {}) as MeshFieldTraceValues
 const settings = (values: Partial<MeshFieldTraceValues> = {}) =>
   resolveMeshFieldTrace({ ...defaults(), ...values })
 
-test('the trace is off by default, and on once switched', () => {
-  assert.equal(settings().enabled, false)
+test('the trace is on by default, and off once switched off', () => {
+  assert.equal(settings().enabled, true)
+  assert.equal(settings({ meshFieldTrace: false }).enabled, false)
   assert.equal(settings({ meshFieldTrace: true }).enabled, true)
-  assert.equal(
-    settings({ meshFieldTrace: true, meshFieldTraceAllow: false }).enabled,
-    false,
-  )
-  assert.equal(
-    settings({ meshFieldTrace: true, meshFieldDetailTraces: false }).enabled,
-    false,
-  )
+  assert.equal(settings({ meshFieldTrace: true, meshFieldTraceAllow: false }).enabled, false)
+  assert.equal(settings({ meshFieldTrace: true, meshFieldDetailTraces: false }).enabled, false)
 })
 
 test('a cell is 64 pixels and the slices number the doublings of the span to the end distance', () => {

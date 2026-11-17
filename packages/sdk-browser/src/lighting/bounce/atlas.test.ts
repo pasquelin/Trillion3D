@@ -119,11 +119,7 @@ test('the view probes cut the image into tiles, an atlas row of adaptive probes 
     [16, 120, 68, 102, 8160, 4080],
   )
   assert.deepEqual([ultra.samplesX, ultra.samplesY, ultra.tracing], [4, 2, 8])
-  const bare = viewProbeGeometry(
-    1920,
-    1080,
-    viewProbeSettings({ viewProbeAdaptiveFraction: 0 }),
-  )
+  const bare = viewProbeGeometry(1920, 1080, viewProbeSettings({ viewProbeAdaptiveFraction: 0 }))
   assert.deepEqual([bare.rows, bare.maxAdaptive], [68, 0])
   const small = viewProbeGeometry(1, 1, viewProbeSettings())
   assert.deepEqual([small.tilesX, small.tilesY, small.uniform], [1, 1, 1])
@@ -151,23 +147,15 @@ test('the view probes cut the image into tiles, an atlas row of adaptive probes 
 
 test('the key of the whole shape tells the settings that share the kernels from those that do not, and names the rays of the traced stage', () => {
   const key = (options: ViewProbeOptions) => shapeKey(kernelShapeOf(viewProbeSettings(options)))
-  assert.equal(
-    key({ viewProbeSpatialFilterPasses: 1 }),
-    key({}),
-    'a count the code does not hold',
-  )
+  assert.equal(key({ viewProbeSpatialFilterPasses: 1 }), key({}), 'a count the code does not hold')
   for (const other of [
     { viewProbeGatherNumMips: 2 },
     { viewProbeExtraAmbientOcclusion: true },
     { viewProbes: 'high' as const },
   ])
     assert.notEqual(key(other), key({}), JSON.stringify(other))
-  // The temporal filter of the probes runs at every level that casts (the moving probes' own history, #1598): its setting is a flag.
-  assert.equal(
-    key({ viewProbeTemporalFilterProbes: true }),
-    key({}),
-    'the filter of the probes a flag',
-  )
+  // The pixels' memory of the light runs wherever the history is read: a flag of the parameters, no kernel of its own.
+  assert.equal(key({ viewProbeTemporal: false }), key({}), 'the memory a flag')
   assert.equal(raysKey({ side: 8, samples: [4, 2], heightFog: false }), '8x4x2|false')
   assert.notEqual(
     raysKey({ side: 8, samples: [4, 2], heightFog: true }),
@@ -181,7 +169,7 @@ test('a view is remade for what its resources read and left be for what only the
   const settings = viewProbeSettings({})
   /** Whether a view made for `settings` is the one held for `next`. */
   const held = (next: typeof settings) => {
-    const view = (ensureViewProbeView(undefined, device, [64, 64], settings) as ViewProbeView)
+    const view = ensureViewProbeView(undefined, device, [64, 64], settings) as ViewProbeView
     return ensureViewProbeView(view, device, [64, 64], next) === view
   }
   assert.ok(held({ ...settings }), 'the same settings, a new object')
@@ -193,11 +181,8 @@ test('a view is remade for what its resources read and left be for what only the
   }
   assert.notEqual(shapeKey(kernelShapeOf(kernelsOnly)), shapeKey(kernelShapeOf(settings)))
   assert.ok(held(kernelsOnly))
-  // The radiance history of the probes is made at every level that casts (the moving probes' own, #1598): its setting is a flag.
-  assert.ok(
-    held(viewProbeSettings({ viewProbeTemporalFilterProbes: true })),
-    'the filter of the probes a flag',
-  )
+  // The radiance history of the probes is made at every level that casts: the memory is a flag.
+  assert.ok(held(viewProbeSettings({ viewProbeTemporal: false })), 'the memory a flag')
   for (const other of [
     { viewProbeGatherNumMips: 2 },
     { viewProbeExtraAmbientOcclusion: true },
@@ -241,8 +226,6 @@ test('the kernels are keyed by what their code depends on: a switch of the occlu
       'integrate',
       'occlusion',
       'place',
-      // The temporal filter of the probes reads the probes' samples a tile, as the composite does.
-      'probeFilter',
       'rays',
       'screenData',
       'spatial',

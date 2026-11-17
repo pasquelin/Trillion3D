@@ -7,14 +7,14 @@ import {
   surfaceHitEntries,
 } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
-import { COMPOSITE_BINDINGS, CONVERT_BINDINGS } from './gatherWgsl.ts'
+import { COMPOSITE_BINDINGS } from './compositeWgsl.ts'
+import { CONVERT_BINDINGS } from './gatherWgsl.ts'
 import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'
 import { buffers, groupOf, type GroupParts } from './groupParts.ts'
 import { hitShadedBinder } from './hitShadedStage.ts'
 import type { CastKernels, ViewProbeKernels } from './kernels.ts'
 import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
 import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
-import { PROBE_FILTER_BINDINGS } from './probeFilterWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
@@ -77,6 +77,7 @@ function tracedSceneBinder(g: GroupParts) {
               bounceGrid: inputs.bounceGrid,
               pixels: r.pixels,
               sceneRays: r.sceneRays,
+              movers: inputs.movers,
             }),
           }),
           ...dagReadGroupEntries(views),
@@ -89,7 +90,11 @@ function tracedSceneBinder(g: GroupParts) {
         ],
       })
     pair[0] = group!
-    pair[1] = sceneGroup(layouts[TRACE_TRACED_SCENE.group], rays.sceneTrace, TRACE_TRACED_SCENE.first)
+    pair[1] = sceneGroup(
+      layouts[TRACE_TRACED_SCENE.group],
+      rays.sceneTrace,
+      TRACE_TRACED_SCENE.first,
+    )
     return pair
   }
 }
@@ -112,7 +117,12 @@ const sharedSceneEntries = ({
     cacheFinal: inputs.cacheFinal,
     cacheRaw: inputs.cacheRaw,
     cacheSky: inputs.cacheSky,
-    ...buffers({ bounceGrid: inputs.bounceGrid, pixels: r.pixels, lights: inputs.lights }),
+    cacheRecord: r.cacheRecord,
+    ...buffers({
+      bounceGrid: inputs.bounceGrid,
+      pixels: r.pixels,
+      lights: inputs.lights,
+    }),
   }),
   { binding: TRACE_SCENE_PROBES, resource: inputs.probes },
   ...rayFogBindEntries(TRACE_SCENE_FOG, features.heightFog, inputs.fog),
@@ -153,47 +163,33 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
     traceMeshScene: () =>
       (meshScene ??= device.createBindGroup({
         layout: traceMeshSceneLayout(device, features.heightFog, features.light),
-        entries: [...sharedSceneEntries(g), ...surfaceHitImprintsEntries(TRACE_SCENE_HIT, inputs.hit)],
+        entries: [
+          ...sharedSceneEntries(g),
+          ...surfaceHitImprintsEntries(TRACE_SCENE_HIT, inputs.hit),
+        ],
       })),
   }
 }
 
-/** The composite into the octahedron, into the second gathered texture, free until the spatial passes, and the temporal filter of the probes,
- *  which reads it beside the last turn's radiance history and the probes' share of moving rays, writing the first and this turn's history. */
-function compositeGroups(g: GroupParts, kernels: CastKernels) {
-  const { device, r, inputs, features, last, turn, common, records } = g
-  return {
-    composite: groupOf(
-      device,
-      kernels.composite,
-      namedEntries(COMPOSITE_BINDINGS.at, {
-        ...common,
-        ...records,
-        ray: r.ray,
-        radiance: r.radiance,
-        hit: r.hit,
-        gather: r.gather[1],
-        blue: inputs.blue,
-        ...(features.extraAo && { ao: r.extraAo[0] }),
-        ...buffers({ moving: r.moving }),
-      }),
-    ),
-    probeFilter: groupOf(
-      device,
-      kernels.probeFilter,
-      namedEntries(PROBE_FILTER_BINDINGS.at, {
-        ...common,
-        ...records,
-        historyInfo: r.info[last],
-        history: r.probeHistory[last],
-        composite: r.gather[1],
-        filtered: r.gather[0],
-        historyOut: r.probeHistory[turn],
-        vectors: inputs.vectors,
-        ...buffers({ moving: r.moving }),
-      }),
-    ),
-  }
+/** The composite into the octahedron, into the first gathered texture, the spatial passes' first input (the rays read the last
+ *  image's final one, `historyGather`, before it is written again). */
+function compositeGroup(g: GroupParts, kernels: CastKernels) {
+  const { device, r, inputs, features, common, records } = g
+  return groupOf(
+    device,
+    kernels.composite,
+    namedEntries(COMPOSITE_BINDINGS.at, {
+      ...common,
+      ...records,
+      ray: r.ray,
+      radiance: r.radiance,
+      hit: r.hit,
+      gather: r.gather[0],
+      blue: inputs.blue,
+      ...(features.extraAo && { ao: r.extraAo[0] }),
+      ...buffers({ moving: r.moving, brdf: r.brdf }),
+    }),
+  )
 }
 
 /** The spatial passes, one group each. */
@@ -228,7 +224,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
       namedEntries(CONVERT_BINDINGS.at, {
         ...common,
         ...probe,
-        ...buffers({ counts: r.counts }),
+        ...buffers({ counts: r.counts, brdf: r.brdf }),
         gather: r.gather[final],
         irradiance: r.irradiance,
         ...(features.extraAo && { ao: r.extraAo[final] }),
@@ -262,7 +258,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
 /** The filter: the composite, the spatial passes, the conversion to what the pixels read, the border and the coarser level of the filtered radiance. */
 export function filterGroups(g: GroupParts, kernels: CastKernels) {
   return {
-    ...compositeGroups(g, kernels),
+    composite: compositeGroup(g, kernels),
     spatial: spatialGroups(g, kernels),
     ...convertGroups(g, kernels),
   }
@@ -293,7 +289,7 @@ function occlusionGroup(g: GroupParts, kernels: ViewProbeKernels) {
 
 /** The integration of the probes: the classification of the tiles it is dispatched over, the texel each pixel reads where it is downsampled, the integration. */
 function integrationGroups(g: GroupParts, kernels: ViewProbeKernels) {
-  const { device, r, inputs, common, surface } = g
+  const { device, r, common, surface } = g
   const { cast } = kernels
   // The closures past the first integrate the tiles their pixels are in (the overflow tiles, `closureTilesOf`), not every tile of the view; where their region is not there yet, they integrate none.
   const flowing = g.closure !== undefined
@@ -320,12 +316,7 @@ function integrationGroups(g: GroupParts, kernels: ViewProbeKernels) {
       groupOf(
         device,
         cast.stochastic,
-        namedEntries(STOCHASTIC_BINDINGS.at, {
-          ...common,
-          ...surface,
-          offsets: r.offsets,
-          blue: inputs.blue,
-        }),
+        namedEntries(STOCHASTIC_BINDINGS.at, { ...common, ...surface, offsets: r.offsets }),
       ),
     integrate: integration && integrateGroup(g, integration, tiles),
   }
@@ -367,7 +358,7 @@ function integrateGroup(
   )
 }
 
-/** The temporal pass's group, which blends what the integration left. */
+/** The temporal pass's group, which writes what the integration left and blends the occlusion with its history. */
 function temporalGroup(g: GroupParts, kernels: ViewProbeKernels) {
   const { device, r, inputs, features, last, turn, common, surface } = g
   const integrated = { integrated: r.integrated }
@@ -386,8 +377,6 @@ function temporalGroup(g: GroupParts, kernels: ViewProbeKernels) {
       shadingOut: r.shading[turn],
       keptDepth: r.keptDepth[last],
       keptDepthOut: r.keptDepth[turn],
-      short: r.short[last],
-      shortOut: r.short[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
       ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),

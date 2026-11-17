@@ -11,7 +11,7 @@ import { worldPoseOf } from './bodies/bodyFrame.ts'
 import { followBody } from './cooked/cookedMoved.ts'
 import { createNodeFollower, pageFollowing } from './followNode.ts'
 import { createMoveFollower, createNestedNodes } from './nodePose.ts'
-import { moversOf } from './tiles/tilePlace.ts'
+import { moversOf, moversWalk } from './tiles/tilePlace.ts'
 import {
   compiledModel,
   crate,
@@ -100,8 +100,8 @@ test('a posed model sends what the former walk sent, through one walk made once,
     writer.take()
   })
   assert.ok(posed - flush < SAMPLES, `a pose: ${posed - flush} bytes over ${SAMPLES} poses`)
-  const out = [0, 0, 0, 0, 0, 0, 0, 0]
-  const movers = grown(() => void moversOf(bodies.slots, bodies.state.velocity, out), [moversOf])
+  const walk = moversWalk([0, 0, 0, 0, 0, 0, 0, 0])
+  const movers = grown(() => void moversOf(bodies.slots, bodies.state.velocity, walk), [moversOf])
   assert.ok(movers < SAMPLES, `the movers: ${movers} bytes over ${SAMPLES} frames`)
   // A model with no collision opened, moved every frame.
   const bare = compiledModel()

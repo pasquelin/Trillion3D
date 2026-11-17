@@ -56,3 +56,10 @@ test('the kernels assemble', () => {
     assertProgramAssembles(hardwareAnswerWgsl(WORD_LIGHT_FORMAT, mode))
   assertProgramAssembles(dedicatedRaysWgsl)
 })
+
+test("the dedicated rays' view binds neither the lights nor the lobes' lighting it never reads", () => {
+  assert.doesNotMatch(
+    dedicatedRaysWgsl,
+    /directLights|struct DirectLights|fn setLobes\(|toonTables/,
+  )
+})

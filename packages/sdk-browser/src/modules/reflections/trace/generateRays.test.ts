@@ -1,5 +1,6 @@
 // The reflections' ray generation (`generateRays`, `trace.ts`), shipped WGSL run as JavaScript (`shaderRun`): what a grid texel keeps for the
-// pixel of its block it casts from, a ray and its depth or no ray and a negated depth, and the order of the passes that make and read it.
+// pixel of its block it casts from, a ray and its depth or no ray and a negated depth, the mark of a ray sent whole to the scene's triangles, and
+// the order of the passes that make and read it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -11,13 +12,19 @@ const PROGRAM = reflectionTraceShader(false)
 
 type Store = { at: number[]; layer: number; value: number[] }
 type Run = {
-  generateTexel: (g: number[], layer: number) => void
+  generateTexel: (g: number[], layer: number) => boolean
   reflectionRayOf: (direction: number, cone: number) => number[]
   reflectionRayTraces: (depth: number) => boolean
 }
 
-/** The ray generation of a texel whose picked pixel is `(5, 6)`, over the answers the test gives the pixel: the stores it makes, in order. */
-function generate(pixel: { reflects: boolean; traces: boolean; firstPerson?: boolean }) {
+/** The ray generation of a texel whose picked pixel is `(5, 6)`, over the answers the test gives the pixel, its ray sent whole to the scene's
+ *  triangles where `whole`: the stores it makes, in order, and whether it lists the ray for them. */
+function generate(pixel: {
+  reflects: boolean
+  traces: boolean
+  firstPerson?: boolean
+  whole?: boolean
+}) {
   const stores: Store[] = []
   const picked: number[][] = []
   const run = shaderRun<Run>(PROGRAM, ['generateTexel', 'reflectionRayOf', 'reflectionRayTraces'], {
@@ -30,6 +37,8 @@ function generate(pixel: { reflects: boolean; traces: boolean; firstPerson?: boo
     surfaceReflects: () => pixel.reflects,
     reflectionPixelTraces: () => pixel.traces,
     reflectingPixelAt: (_: number, __: number[], flags: number) => ({ z: 0.25, flags }),
+    // The screen marches the ray but where the test sends it whole (`trianglesWhole.test.ts` holds the rule).
+    reflectionTrianglesWhole: () => pixel.whole ?? false,
     reflectionSampleAt: () => [0.5, 0.5],
     reflectionCastRay: () => ({ R: [0.6, 0, 0.8] }),
     reflectionCastCone: () => 0.5,
@@ -38,11 +47,23 @@ function generate(pixel: { reflects: boolean; traces: boolean; firstPerson?: boo
     textureStore: (_: unknown, at: number[], layer: number, value: number[]) =>
       stores.push({ at, layer, value }),
   })
-  run.generateTexel([2, 3], 0)
-  return { stores, picked, run }
+  const listed = run.generateTexel([2, 3], 0)
+  return { stores, picked, run, listed }
 }
 
 const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0]
+/** The bits of a depth of 0.25, its lowest clear. */
+const DEPTH = 0x3e800000
+
+// Mutants: the generation storing the depth without the mark, or not returning it (the listing's `whole`).
+test('the ray generation marks the depth of a ray it sends whole to the scene’s triangles in its lowest bit, and lists it', () => {
+  const sent = (whole: boolean) => {
+    const { stores, listed } = generate({ reflects: true, traces: true, whole })
+    return { listed, depth: stores.find(({ layer }) => layer === 0)!.value[0]! }
+  }
+  assert.deepEqual(sent(true), { listed: true, depth: DEPTH | 1 }, 'its depth’s lowest bit')
+  assert.deepEqual(sent(false), { listed: false, depth: DEPTH }, 'a ray the screen marches')
+})
 
 test('a texel whose picked pixel traces keeps its ray, direction and cone angle in half floats, and the depth of the pixel', () => {
   const { stores, picked, run } = generate({ reflects: true, traces: true })
@@ -108,12 +129,13 @@ test('the clear of an unused tracing tile leaves the depth negative, and the lea
   assert.equal(REFLECTION_CONSTANTS.REFLECTION_MIN_CONE, 0.00001)
 })
 
-test('the ray generation is a kernel of its own over the tracing tiles, and it alone draws a ray: the stages read the stored one', () => {
+test('the ray generation is a kernel of its own over the tracing tiles, and it alone draws a grid texel’s ray: the stages read the stored one', () => {
   assert.ok(PROGRAM.includes('fn generateRays('))
   assert.ok(KERNELS.indexOf('generate') < KERNELS.indexOf('screen'))
-  // The direction is drawn at one place: the declaration and one call.
+  // The direction is drawn at one place, the ray kept (`reflectionStoreRay`): the declaration and one call.
   assert.equal([...PROGRAM.matchAll(/reflectionCastRay\(/g)].length, 2)
-  assert.ok(PROGRAM.includes('let ray=reflectionCastRay(own,reflectionSampleAt(g));'))
+  assert.ok(PROGRAM.includes('let ray=reflectionCastRay(own,u);'))
+  assert.ok(PROGRAM.includes('reflectionStoreRay(texel,own,reflectionSampleAt(g),whole);'))
   assert.ok(
     PROGRAM.includes(
       'reflectionScreenEnd(begun.own.P,begun.own.topN,begun.stored.ray,begun.stored.cone,begun.aimed,marched,g)',

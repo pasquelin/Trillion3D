@@ -6,16 +6,7 @@ import assert from 'node:assert/strict'
 import { object } from './index.ts'
 import { geometry } from '../geometry/index.ts'
 import { Matrix4 } from '../math/matrix4.ts'
-import type { SceneLink } from './sceneLink.ts'
-
-/** An instanced mesh of `capacity` placements in a world recording what it is told. */
-function linked(capacity: number) {
-  const told: [number, number][] = []
-  const mesh = object.instanced(geometry.box(1, 1, 1), undefined, capacity)
-  const instances = (_: unknown, from: number, to: number) => void told.push([from, to])
-  mesh._link = { instances } as unknown as SceneLink
-  return { mesh, told }
-}
+import { linkedInstances as linked } from './instancedLink.fixture.ts'
 
 test('a placement starts at the mesh’s own pose, and reads back as written', () => {
   const { mesh, told } = linked(3)

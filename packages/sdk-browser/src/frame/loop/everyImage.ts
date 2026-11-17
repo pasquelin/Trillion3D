@@ -14,7 +14,12 @@ import { skyCode } from '../../modules/sky/engine.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
-import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
+import {
+  forgetsViewBefore,
+  taaConverged,
+  taaForgettingImages,
+  taaHistoryImages,
+} from '../../post/taa/landing.ts'
 import { noteProgress } from '../../diagnostic/why/image.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
@@ -113,8 +118,9 @@ function taaConverging(rt: WebgpuPagesRuntime) {
     const needed = taaHistoryImages(frame, render, display, most)
     noteProgress(rt, why, since, forgetting, frame.accumulated, needed)
   }
-  // A history that followed a change forgets the view before it first, as the other histories do.
-  if (since < forgetting) return true
+  // A history that followed a change — or a motion no revision told — forgets the view before it
+  // first, as the other histories do (`forgetsViewBefore`).
+  if (forgetsViewBefore(frame, since, forgetting)) return true
   return !taaConverged(frame, render, display, most)
 }
 

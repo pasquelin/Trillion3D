@@ -6,7 +6,7 @@
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { humanoid } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { block, HUMANOID, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
 import { AHEAD, armsForward, DOWN, frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'

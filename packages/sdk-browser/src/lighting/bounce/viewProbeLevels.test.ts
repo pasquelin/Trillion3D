@@ -27,10 +27,10 @@ const ultra = viewProbeSources(
   false,
 )
 
-test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level and the temporal filter of the probes always (the moving probes’ own history, #1598), and every kernel assembles with all of them', () => {
+test('the extra ambient occlusion and the coarser levels of the gather exist only where asked, the border of the finest level always, no temporal filter of the probes, and every kernel assembles with all of them', () => {
   const plain = Object.keys(ultra)
   assert.ok(!plain.includes('mip1'))
-  assert.ok(plain.includes('probeFilter'), 'the moving probes keep a history of their own')
+  assert.ok(!plain.includes('probeFilter'), 'the probes keep no memory of their light')
   assert.ok(
     plain.includes('fixup'),
     'the border of the gather is fixed up at the default of one level',
@@ -42,7 +42,6 @@ test('the extra ambient occlusion and the coarser levels of the gather exist onl
     kernelShapeOf(
       viewProbeSettings({
         viewProbes: 'ultra',
-        viewProbeTemporalFilterProbes: true,
         viewProbeExtraAmbientOcclusion: true,
         viewProbeGatherNumMips: 2,
       }),
@@ -53,8 +52,7 @@ test('the extra ambient occlusion and the coarser levels of the gather exist onl
     undefined,
     false,
   )
-  for (const name of ['probeFilter', 'fixup', 'mip1'])
-    assert.ok(Object.keys(all).includes(name), name)
+  for (const name of ['fixup', 'mip1']) assert.ok(Object.keys(all).includes(name), name)
   for (const [name, source] of Object.entries(all)) {
     assertProgramAssembles(source.code, undefined, name)
     const declared = [...source.code.matchAll(/@group\(0\)\s*@binding\((\d+)\)/g)].map((m) => +m[1])
@@ -102,9 +100,7 @@ test('the extra ambient occlusion and the coarser levels of the gather exist onl
 
 test('the extra ambient occlusion of the probes is an occlusion of the diffuse light at the integration: the cone of open sky it leaves cuts the harmonics, its multiple bounces on the albedo follow, and the min() fold into the temporal pass is gone', () => {
   const all = viewProbeSources(
-    kernelShapeOf(
-      viewProbeSettings({ viewProbes: 'ultra', viewProbeExtraAmbientOcclusion: true }),
-    ),
+    kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeExtraAmbientOcclusion: true })),
     undefined,
     undefined,
     undefined,

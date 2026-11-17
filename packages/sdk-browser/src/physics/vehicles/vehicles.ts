@@ -1,11 +1,8 @@
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
 import {
   VEHICLE_STATE_WORDS,
   WHEEL_POSE_WORDS,
   WHEEL_STATE_WORDS,
-  WHEEL_TYRE_AT,
-  WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import {
   writeDrive,
@@ -15,7 +12,6 @@ import {
 } from '../../../../sdk-core/src/physics/vehicle/vehicleCommands.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { slerpArc } from '../../../../math/src/quaternion/quaternion.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
@@ -105,7 +101,7 @@ function madeOf(vehicle: Vehicle, body: number): Made {
  *  as a tick comes, or held for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is
  *  allocated. */
 function noteStates(
-  live: Pick<VehicleLive, 'ids' | 'made' | 'meshOf'>,
+  live: Pick<VehicleLive, 'ids' | 'made'>,
   words: Uint32Array,
   floats: Float32Array,
   length: number,
@@ -129,7 +125,6 @@ type VehicleLive = {
   steps2: ReturnType<typeof createTwoSteps>
   byKey: (Made | undefined)[]
   draw: (key: number, t: number) => void
-  meshOf: (id: number) => Object3D | null
 }
 
 /** A tick's vehicle states, after `steps` fixed steps: each wheel's two states kept, to draw. */
@@ -210,7 +205,7 @@ export function createPhysicsVehicles(
   const made = new Map<Vehicle, Made>()
   const ids = createSimulatedIds<Vehicle>()
   const { steps2, byKey, draw, drawAll, alive } = createVehicleDrawing(bodies.generation.length)
-  const live: VehicleLive = { ids, made, steps2, byKey, draw, meshOf: bodies.meshOf }
+  const live: VehicleLive = { ids, made, steps2, byKey, draw }
   /** The vehicles whose spec was set since the last tick, each whether it is made again. */
   const tuned = new Map<Vehicle, boolean>()
   const host: NonNullable<Vehicle['_host']> = {

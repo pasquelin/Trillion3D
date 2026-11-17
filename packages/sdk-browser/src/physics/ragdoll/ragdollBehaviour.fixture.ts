@@ -46,7 +46,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
 export type World = Awaited<ReturnType<typeof ragdollWorld>>
 /** Seconds of a frame. */
 export const STEP = PHYSICS_STEP
-/** The humanoid's own measures (`ragdoll.fixture.ts` BONES): soles 0.05 m under its calves'
+/** The humanoid's own measures (`ragdollHumanoid.fixture.ts` BONES): soles 0.05 m under its calves'
  *  capsules' ends, 1.8 m under its head's top; a leg of two 0.45 m bones from the hip; an arm of
  *  0.28 m and 0.25 m from the shoulder. */
 export const HUMANOID: RagdollMeasures = { height: 1.8, leg: 0.9, arm: 0.53 }

@@ -38,7 +38,10 @@ import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import type { RasterPass } from '../../../../visibility/raster/contract.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
-import { pagedShadowFrameParity, type PagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowFrameParity,
+  type PagedShadowResources,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowBoundLight } from '../../../../lighting/shadows/pagedShadow/mapViews.ts'
 import type { PagedShadowMapTessellation } from '../../../displacement/shadows/engine.ts'
 import {
@@ -243,11 +246,13 @@ export function encodePagedShadowRender(
   const stats = (ctx.stats ??= { passes: 0, records: 0, roomLimited: false, empty: false })
   if (!sizeLists(ctx, res, scene, frame, passes)) return said(stats, 0, 0, true, false)
   const work = bindFrame(ctx, res, scene, frame, room, passes)
-  // The leaves the shadow views asked for in the last frame, to the streaming, read back at the start of
-  // this one, before its descent clears them.
-  encodePagedShadowDescentRequests(device, encoder, res, work.descent.out!, work.descent.listCap)
   writeWork(work, res, scene, frame, passes, empty)
   pagedShadowEncodeRaster(encoder, work)
+  // The leaves the shadow views asked for, to the streaming: copied behind the descent that wrote
+  // them, in its own encoder, so the copy is read at the ranks the readout was written with. Copied
+  // at the next frame's start instead, a readout written at one list size was read at the next
+  // frame's: a size that moved between the two laid the priorities where the page counts are read.
+  encodePagedShadowDescentRequests(device, encoder, res, work.descent.out!, work.descent.listCap)
   // The counts the cull made are the frame's feedback, which the next frame's throttle reads.
   const { throttle } = frame
   if (throttle)
@@ -386,7 +391,13 @@ function bindFrame(
   layout.passCount = passes.count
   pagedShadowWriteRenderParams(device, scene, layout, lists.params, ctx.slots)
   const listed = descent.flags!.view
-  work.world = pagedShadowWorldGroup(device, ctx.world, ctx.candidates.groups[1], scene.world, listed)
+  work.world = pagedShadowWorldGroup(
+    device,
+    ctx.world,
+    ctx.candidates.groups[1],
+    scene.world,
+    listed,
+  )
   work.descent = descent
   work.info = scene.descent.info
   work.args = lists.args

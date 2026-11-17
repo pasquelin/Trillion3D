@@ -122,12 +122,16 @@ export function castersOut(view: CullView) {
   const kernel = shaderRun<{
     pagedShadowRenderOutsideDrawDistance(w: number, delta: number[]): boolean
     copyCullCentre(w: number, pose: Mat, fallback: number[]): number[]
-  }>(pagedShadowRenderCandidatesWgsl(true), ['pagedShadowRenderOutsideDrawDistance', 'copyCullCentre'], {
-    params,
-    markOf: () => INSTANCE,
-    framesWord: farWord(view),
-    copyRecords: view.records,
-  })
+  }>(
+    pagedShadowRenderCandidatesWgsl(true),
+    ['pagedShadowRenderOutsideDrawDistance', 'copyCullCentre'],
+    {
+      params,
+      markOf: () => INSTANCE,
+      framesWord: farWord(view),
+      copyRecords: view.records,
+    },
+  )
   return (w: number) => {
     params.viewDistanceScale = view.scale
     const pose = view.poses[w]
@@ -135,7 +139,10 @@ export function castersOut(view: CullView) {
       pose,
       [0, 1, 2].map((a) => 0.5 * (TREE[w].low[a] + TREE[w].high[a])),
     )
-    return kernel.pagedShadowRenderOutsideDrawDistance(w, kernel.copyCullCentre(w, new Mat(pose), object))
+    return kernel.pagedShadowRenderOutsideDrawDistance(
+      w,
+      kernel.copyCullCentre(w, new Mat(pose), object),
+    )
   }
 }
 
@@ -166,6 +173,8 @@ export function sceneOut(fade: number, view: CullView) {
       framesWord: (w: number, k: number) =>
         k === ROOT_WORD ? w : k === MARK_WORD ? INSTANCE : farWord(view)(w, k),
       worldsWorldAtEye: (w: number) => new Mat(view.poses[w]),
+      // The tree stands still: the frame before drew each placement where this one does.
+      previousWorldAtEye: (w: number) => new Mat(view.poses[w]),
       nodesLow: (root: number) => TREE[root].low,
       nodesHigh: (root: number) => TREE[root].high,
       stCulled,

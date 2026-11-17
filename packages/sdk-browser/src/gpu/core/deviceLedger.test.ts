@@ -61,7 +61,11 @@ test('a budget refusal names the allocation it refused, by the label the engine 
   const gpu = fakeDevice()
   const handle = sessionHandle(gpu.device, '@t3d:7')
   const ledger = installGpuDeviceLedger(handle.device, { limit: () => 100 })
-  handle.device.createBuffer({ label: 'pagedShadow.pageTable', size: 90, usage: GPUBufferUsage.STORAGE })
+  handle.device.createBuffer({
+    label: 'pagedShadow.pageTable',
+    size: 90,
+    usage: GPUBufferUsage.STORAGE,
+  })
   const refused =
     'GPU_BUDGET_EXCEEDED: requested=20, label=pagedShadow.pagePool1, held=90, limit=100; heaviest: pagedShadow.pageTable=90'
   assert.throws(
@@ -171,7 +175,9 @@ test("a shared allocation made tentatively past another session's limit refuses 
   b.release()
 })
 
-test("a session's sweep destroys what its handle still holds, named, and never a shared cache", () => {
+// The sweep frees what is held by design between uses (`declareHeld`) as what it is there for, and
+// names what a teardown forgot, by label and bytes, tallied on the session's ledger and its base's.
+test("a session's sweep destroys what its handle still holds, names what was forgotten, and never a shared cache", () => {
   const gpu = fakeDevice()
   const base = installGpuDeviceLedger(gpu.device, { counts: namesNoSession })
   const handle = sessionHandle(gpu.device, '@t3d:9')
@@ -187,8 +193,11 @@ test("a session's sweep destroys what its handle still holds, named, and never a
     usage: GPUTextureUsage.TEXTURE_BINDING,
   })
   gone.destroy()
+  session.declareHeld(kept)
   handle.release()
-  assert.deepEqual(session.sweep(), ['held readback', 'forgotten'])
+  assert.deepEqual(session.sweep(), [{ label: 'forgotten', bytes: 16 }], 'the held one is no leak')
+  for (const ledger of [session, base])
+    assert.deepEqual([...ledger.forgotten], [['forgotten', 16]], 'tallied')
   assert.deepEqual(
     gpu.destroyed.map((resource) => resource.label),
     ['destroyed', 'held readback', 'forgotten'],

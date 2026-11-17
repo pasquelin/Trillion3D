@@ -1,4 +1,4 @@
-// The pace's delay (`framePace.ts` `turned`) on the pace alone: kept while the costs as filed stay
+// The pace's delay (`framePaceTurn.ts` `turned`) on the pace alone: kept while the costs as filed stay
 // within its band, turned once where the cost crosses one of the law's bounds — on the grid's drift,
 // and on a drift drawn at random whose costs sway from image to image about it.
 import test from 'node:test'
@@ -54,9 +54,7 @@ function lawDelay(cost: number) {
     gpuAt: 0,
     gpuHighAt: 0,
   }
-  return delayOf(
-    choose(reading, HZ120, FRAME_MARGIN_MS, true, true, MOST, { spacing: 1, late: false }),
-  )
+  return delayOf(choose(reading, HZ120, FRAME_MARGIN_MS, true, MOST, { spacing: 1, late: false }))
 }
 
 /** The changes from frame to frame, from the drift's start, of `of` over the frames begun at
@@ -119,62 +117,54 @@ test('a drift drawn at random whose costs sway 3 % from image to image turns the
   }
 })
 
-test('where the display refreshes between the ticks the page is given, each image goes on the canvas once its work ended: 40 ms at every other refresh of 60 Hz is held 4/3 at delay 3, not 1.25 at delay 2', () => {
+/** A reading of `gpu` ms high about a mean of `mean`, behind `cpu` ms of script. */
+const readOf = (gpu: number, mean = gpu, cpu = 0) => ({
+  ...{ work: Math.max(mean, cpu), gpuMean: mean, gpu, cpuMean: cpu, cpu, gpuAt: 0, gpuHighAt: 0 },
+})
+
+test('where the display refreshes between the ticks the page is given, each image goes on the canvas once its work ended: 28 ms at every other refresh of 60 Hz is every tick at delay 1 on the display’s ticks, a tick later between them', () => {
   // Put on before its work ends, an image is shown at the display's first refresh after that end:
   // a delay apart from one done by its tick (`framePaceLaw.ts` `shownBy`).
-  const r = { work: 40, gpuMean: 40, gpu: 40, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
-    given = 2000 / 60,
+  const given = 2000 / 60,
     out = { spacing: 1, late: false }
-  choose(r, given, FRAME_MARGIN_MS, true, true, MOST, out)
-  assert.deepEqual([delayOf(out), out.spacing], [2, 1.25], 'the ticks the display’s')
-  choose(r, given, FRAME_MARGIN_MS, true, true, MOST, out, 1000 / 60)
-  assert.equal(delayOf(out), 3, 'a refresh given later')
-  assert.ok(Math.abs(out.spacing - 4 / 3) < 1e-9, `${out.spacing}`)
+  choose(readOf(28), given, FRAME_MARGIN_MS, true, MOST, out)
+  assert.deepEqual([delayOf(out), out.spacing], [1, 1], 'the ticks the display’s')
+  choose(readOf(28), given, FRAME_MARGIN_MS, true, MOST, out, 1000 / 60)
+  assert.deepEqual([delayOf(out), out.spacing], [2, 1], 'a tick later')
 })
 
-test('in a held band two frames a refresh apart read high sum their spread once: 10 ms swaying 5 % behind 6 ms at 144 Hz is held 1.58 at delay 3, not whole 2', () => {
-  // Each read at its high, the two end 0.15 ms past the second's slot with the margin; their sum
-  // read high, the spread of one grown √2, ends within it.
-  const r = { work: 10, gpuMean: 10, gpu: 10.46, cpuMean: 6, cpu: 6, gpuAt: 0, gpuHighAt: 0 },
-    out = { spacing: 1, late: false }
-  choose(r, 1000 / 144, FRAME_MARGIN_MS, true, true, MOST, out)
-  assert.equal(delayOf(out), 3)
-  assert.ok(Math.abs(out.spacing - 1.584) < 0.001, `${out.spacing}: its work and margin`)
+test('a cadence holds every image read high, never the mean alone: 19 to 22 ms behind 2.2 ms of script at 120 Hz is every third refresh, a refresh later, never two and three in turn', () => {
+  const out = { spacing: 1, late: false }
+  choose(readOf(22, 20.5, 2.2), HZ120, FRAME_MARGIN_MS, true, MOST, out)
+  assert.deepEqual([out.spacing, delayOf(out)], [3, 4], 'the measured charts’ costs')
+  // 15 ms on average fits two refreshes and its margin; an image of 22 behind its script ends
+  // past the refresh it would be shown at, two refreshes on or three.
+  choose(readOf(22, 15, 2.2), HZ120, FRAME_MARGIN_MS, true, MOST, out)
+  assert.deepEqual([out.spacing, delayOf(out)], [3, 4], 'read high')
+  // 12 to 17 ms: the runs of costlier images end within the refresh later every second refresh.
+  choose(readOf(17, 14.5, 2.2), HZ120, FRAME_MARGIN_MS, true, MOST, out)
+  assert.deepEqual([out.spacing, delayOf(out)], [2, 3], 'runs within their room')
+  choose(readOf(14, 14, 2.2), HZ120, FRAME_MARGIN_MS, true, MOST, out)
+  assert.deepEqual([out.spacing, delayOf(out)], [2, 3], 'every image within two refreshes')
 })
 
-test('in a held band a frame begun after a short interval waits for the run behind it from a frame begun on an idle device: 1.584 refreshes at delay 3 hold 10.3 ms behind 6 ms at 144 Hz, not 10.4', () => {
-  // Five intervals that end in a short one span 7 refreshes at 1.584: six frames of 10.4 ms and
-  // their presents behind 6 ms of script end 0.46 ms past the sixth's slot, though it held its
-  // submit, where the first began its work as its script ended.
-  const reading = (gpu: number) => ({
-      ...{ work: gpu, gpuMean: gpu, gpu, cpuMean: 6, cpu: 6, gpuAt: 0, gpuHighAt: 0 },
-    }),
-    held = { spacing: 1.584, late: true }
-  assert.equal(holds(held, reading(10.3), 1000 / 144, true, true), true, '10.3 ms with room')
-  assert.equal(holds(held, reading(10.4), 1000 / 144, true, true), false, '10.4 ms after 7')
+test('a schedule holds a cost with no margin only where each interval holds its work and its present: every second refresh at 120 Hz holds 16.4 ms, not 16.5', () => {
+  const two = { spacing: 2, late: true }
+  assert.equal(holds(two, readOf(16.4), HZ120, true), true, '16.4 ms and its present')
+  assert.equal(holds(two, readOf(16.5), HZ120, true), false, '16.5 ms and its present')
 })
 
-test('a schedule holds a cost with no margin only where each interval holds its work and its present: 1.305 refreshes at 144 Hz holds 8.6 ms, not 8.9', () => {
-  // 8.9 ms and a present of 0.25 are 1.318 refreshes: at 1.305 the device falls 0.09 ms behind at
-  // each image, past the ten intervals a run is checked over, till an image misses its refresh —
-  // a cost drifting up through 8.9 ms behind it, delay 3 kept, images shown at 4.
-  const reading = (gpu: number) => ({
-      ...{ work: gpu, gpuMean: gpu, gpu, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
-    }),
-    held = { spacing: 1.305, late: true }
-  assert.equal(holds(held, reading(8.6), 1000 / 144, true, true), true, '8.6 ms with room')
-  assert.equal(holds(held, reading(8.9), 1000 / 144, true, true), false, '8.9 ms and its present')
-})
-
-test('a run of frames read high sums its spread once, its last frame among them: 9.6 ms read 10 high at 144 Hz, no script, is held 1.53 refreshes at delay 2, not whole 2', () => {
-  // Two frames a refresh apart read high are 19.2 ms and the spread of one grown √2, 19.77, and
-  // 20.77 with the margin, within the 20.83 the second's image is shown by — where each was read
-  // at its high, 21 with the margin.
-  const r = { work: 9.6, gpuMean: 9.6, gpu: 10, cpuMean: 0, cpu: 0, gpuAt: 0, gpuHighAt: 0 },
-    period = 1000 / 144,
-    out = stay(2, r, period, FRAME_MARGIN_MS, true, false, { spacing: 1, late: false })
-  assert.equal(delayOf(out), 2)
-  assert.ok(Math.abs(out.spacing - 10.6 / period) < 0.001, `${out.spacing}: its work and margin`)
+test('the least cadence at a delay is its whole refreshes, a refresh fewer where each image put on the canvas at the next frame’s tick is done by its refresh: 14 ms behind 2.2 ms at 120 Hz', () => {
+  const out = { spacing: 1, late: false }
+  assert.deepEqual(stay(3, readOf(14, 14, 2.2), HZ120, FRAME_MARGIN_MS, true, out), {
+    spacing: 2,
+    late: true,
+  })
+  assert.equal(stay(2, readOf(14, 14, 2.2), HZ120, FRAME_MARGIN_MS, true, out).spacing, Infinity)
+  assert.deepEqual(stay(3, readOf(14, 14, 2.2), HZ120, FRAME_MARGIN_MS, false, out), {
+    spacing: 3,
+    late: false,
+  })
 })
 
 test('the costs to come are carried to the due of the next image, never ahead to the next cost filed: 30 ms rising 3 ms a second at 120 Hz, one image in twelve and the next timed', () => {

@@ -4,7 +4,7 @@ import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowG
 import { slotsSettling } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
-import { keepsLitImage } from '../../lighting/reflections/frame.ts'
+import { keepsLitImage, reflectionsSettling } from '../../lighting/reflections/frame.ts'
 import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucentLightVolumeSettling } from '../../lighting/translucency/read.ts'
 import { translucentBounceSettling } from '../../lighting/translucentBounce/frame.ts'
@@ -15,6 +15,7 @@ import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
+import { fieldsHoldFirstImage } from '../../lighting/distanceField/runtime/sessionFields.ts'
 
 /** What can still change the frame, one bit each (`UNSETTLED_REASONS`); `unsettledReasons` names them. */
 const BIT = Object.fromEntries(
@@ -40,7 +41,8 @@ const LIT_WORK =
   BIT.translucentLightVolume |
   BIT.translucentBounce |
   BIT.viewProbes |
-  BIT.occlusion
+  BIT.occlusion |
+  BIT.fieldsBuilding
 
 /** The run's own state: loss, capture, frame, cut and budget flags. */
 function runMask(rt: WebgpuPagesRuntime) {
@@ -65,7 +67,7 @@ function runMask(rt: WebgpuPagesRuntime) {
   if (run.deferredDrops.size) mask |= BIT.deferredDrops
   return mask
 }
-/** The clusters' records, the pages and the shadows still on their way. */
+/** The clusters' records, the pages, the shadows and the run-time meshes' fields still on their way. */
 function loadMask(rt: WebgpuPagesRuntime) {
   const { run, vis, lights, services } = rt
   let mask = 0
@@ -97,6 +99,12 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
+  // A mesh made at run time has its distance field built a chunk an image the page submits once the
+  // first image is shown (`VoxelPace.turn`): a view held before the build ends would stall it, and
+  // hold an image whose traces never meet the mesh. Before it, a build waits for no image
+  // (`VoxelPace.loading`): a view drawn for it would only take the device from it.
+  const runtime = rt.runtimeFields
+  if (runtime?.fields.building && !runtime.pace.loading()) mask |= BIT.fieldsBuilding
   return mask | exposureMask(rt)
 }
 /** The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its
@@ -142,27 +150,33 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
  * Pending work that can change the frame. Read by hold and the barrier without allocation, but for
  * the exposure's change test, whose curves are listed anew (`exposureCurvesOf`); the
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
- * reflections hold no state of their own to settle — they trace and accumulate every image
- * drawn —: their bit says only that the view holds no lit image of itself yet
- * (`reflectionsPending`), which a view that keeps none never waits for (`keepsLitImage`).
+ * reflections' bit says that the view holds no lit image of itself yet (`reflectionsPending`), or
+ * that their history has not yet forgotten the view's last change (`reflectionsSettling`); a view
+ * that keeps no lit image waits for neither (`keepsLitImage`).
  */
 export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
   const other = runMask(rt) | loadMask(rt) | historyMask(rt, frame)
   if (drawsNoLight(rt.views.active.overrides)) return other & ~LIT_WORK
-  return keepsLitImage(rt) && reflectionsPending(rt.gpu.reflection)
+  return keepsLitImage(rt) && (reflectionsPending(rt.gpu.reflection) || reflectionsSettling(rt))
     ? other | BIT.reflections
     : other
 }
 /**
- * Whether the active view still loads: one of its loading bits set (`LOADING`), or a world's
- * cell wished and not visible yet — its content not loaded, its placements' roots not resident
- * (`WorldCells.shown`). What the session's first image waits for (`firstImage.ts`): the streaming
- * of the cells completed. Textures, shadows, the finer pages and the temporal histories refine an
- * image already whole, and wait for nothing here.
+ * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
+ * wished and not visible yet — its content not loaded, its placements' roots not resident
+ * (`WorldCells.shown`) —, or the field of a mesh made at run time that the view's traces reach
+ * still building (`fieldsHoldFirstImage`), which the image would show missing, then popping in.
+ * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
+ * completed, and what its traces meet built. Textures, shadows, the finer pages and the temporal
+ * histories refine an image already whole, and wait for nothing here.
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
-  return ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 || (!!world && !world.shown)
+  return (
+    ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
+    (!!world && !world.shown) ||
+    fieldsHoldFirstImage(rt)
+  )
 }
 /** Names of the bits that are set: what the barrier publishes when the pose does not settle. */
 export const unsettledReasons = (mask: number) => bitNames(UNSETTLED_REASONS, [mask])

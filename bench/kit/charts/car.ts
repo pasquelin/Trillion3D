@@ -59,7 +59,7 @@ const RED = '#c0392b'
 const REST: ChartPose = { mover: [REACH, 0, 0], eye: [0, 2.2, 9], target: [0, 0.5, 0] }
 const FROM: Vec3 = [-REACH, 0, 0]
 /** The speed the car drives at by default, metres a second: its way end to end in a motion. */
-const SPEED = 8
+export const SPEED = 8
 
 /** Where the sun's light carries a point down to the ground over a metre of height: its way along
  *  the light, from the sun's place toward the origin. */
@@ -86,7 +86,6 @@ export const car: Chart<GhostDressed> = {
   right:
     'The shadow stays under the car and its edge stays sharp. The ground and the wall keep no dark smear before, behind or round the car, at any speed.',
   proof: 'tests/gpu/ghost/car.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: {
     speed: [0, 30, SPEED, 0.5],
     pause: false,

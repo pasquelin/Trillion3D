@@ -13,7 +13,9 @@ import {
   objectShadowSunShader,
   rayTracedMergeProgram,
   rayTracedProgram,
+  SELF_SHADOW_ENTRIES,
   selfShadowMergeProgram,
+  selfShadowProgram,
 } from '../../modules/shadows/kit.fixture.ts'
 import {
   occlusionFinalWgsl,
@@ -42,10 +44,7 @@ const upsample = capsuleHooks('upsampleParams.depth')
 
 export const BODY_SHADOW_SHADERS: Record<string, string> = {
   ...Object.fromEntries(
-    MODES.map((mode) => [
-      `BODY_SHADOW_${mode.toUpperCase()}`,
-      bodyShadowShader(mode, shadow),
-    ]),
+    MODES.map((mode) => [`BODY_SHADOW_${mode.toUpperCase()}`, bodyShadowShader(mode, shadow)]),
   ),
   BODY_SHADOW_INDIRECT_CASTERS: bodyShadowShader('indirect', shadow, true),
   CAPSULE_UPSAMPLE: capsuleUpsampleShader(upsample, false),
@@ -82,4 +81,12 @@ export const BODY_SHADOW_SHADERS: Record<string, string> = {
   FIELD_SHADOW_UPSAMPLE_WATER: fieldShadowUpsampleProgram('water'),
   TRANSLUCENT_OBJECT_SHADOW_LOCAL: objectShadowLocalShader(),
   TRANSLUCENT_OBJECT_SHADOW_SUN: objectShadowSunShader(),
+  // The first-person self shadow's kernels, the march with the lanes' occupancy given up on or not.
+  ...Object.fromEntries(
+    Object.entries(SELF_SHADOW_ENTRIES).map(([name, entry]) => [
+      `SELF_SHADOW_${name.toUpperCase()}`,
+      selfShadowProgram(entry, 'none'),
+    ]),
+  ),
+  SELF_SHADOW_TRACE_POLYFILL: selfShadowProgram(SELF_SHADOW_ENTRIES.trace, 'polyfill'),
 }

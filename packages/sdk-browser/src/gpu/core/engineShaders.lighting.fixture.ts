@@ -8,6 +8,7 @@ import {
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
+import { REFLECTION_DEBUG_WGSL } from '../../lighting/reflections/debugViewWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
@@ -75,6 +76,8 @@ import { perLightPassWgsl } from '../../lighting/deferred/perLightPassWgsl.ts'
 import { lightShapeShader } from '../../lighting/lightShape/lightShapeWgsl.ts'
 import { FULL_CONTRACT } from '../../lighting/deferred/contractCuts.ts'
 import { TILE_CLASS_NAMES, TILE_CLASSES } from '../../lighting/deferred/tileClass.ts'
+import { BEND_WGSL } from '../../modules/shadows/kit.fixture.ts'
+import { SAMPLES_WGSL } from '../../diagnostic/inspection/reflectionSamplesWgsl.ts'
 
 /** A light pattern slot drawn from a graph: a panned, tinted texture (the atlas bound, the time
  *  read), or the sine of the time on a colour (nothing bound). */
@@ -202,6 +205,8 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   SSS_RASTER: sssRasterProgram(SSS_SHAPE),
   SSS_DEBUG_PIXEL: sssDebugPixelWgsl(SSS_SHAPE),
   SSS_VISUALIZE: SSS_VISUALIZE_WGSL,
+  // The views of the reflections' stages and histories (`../../lighting/reflections/debugView.ts`).
+  REFLECTION_DEBUG: REFLECTION_DEBUG_WGSL,
   // The reservoirs' resampling and pixels, the field's probe offsets, the marks of the eye and of the strands, the probes' list of the scene view.
   RESERVOIR_RESAMPLE: resampleProgram(),
   RESERVOIR_IMAGE: imageProgram(),
@@ -277,4 +282,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
   // The baked light volume's samples as spheres (`../../modules/bakedLight/visualize.ts`).
   VLM_VISUALIZE_WGSL,
+  // The contact shadows' wavefront kernel (`../../modules/shadows/contactShadow/bendPass.ts`).
+  BEND_WGSL,
+  REFLECTION_INSPECTION_SAMPLES: SAMPLES_WGSL,
 }

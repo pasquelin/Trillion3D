@@ -15,11 +15,14 @@ import {
  * meshes overlap. The view's meshes are culled to a grid of cells along the screen and the depth, each ray of a
  * pixel marching through the meshes its cell lists; the global field takes the ray over past
  * `meshFieldTraceDistance`. Each setting has its default; lengths are in centimetres.
- * - `meshFieldTrace` (`r.…TraceMeshSDFs`, off) and `meshFieldTraceAllow`
+ * - `meshFieldTrace` (`r.…TraceMeshSDFs`, the project's detail tracing, on here) and `meshFieldTraceAllow`
  *   (`r.…TraceMeshSDFs.Allow`, on, the quality's): whether the rays trace the meshes' fields; both must hold,
  *   and the device must grant the storage buffers a stage binds (nine the view probes', ten the reflections'), else its
  *   rays go to the global field, and the session is told once (a `mesh-trace-refused` warning), as it is of a grid whose
- *   cells do not fit a binding.
+ *   cells do not fit a binding. On by default: alone, the global field's finest voxel (some 20 cm where rays march it)
+ *   holds a surface and what stands on it as one, so a ray leaving a floor at a pillar's foot or under a car meets their blend
+ *   — a mirror shows ragged dark shapes there, and the view probes' rays march the same blend —, where the meshes' fields
+ *   keep each surface to its own voxels;
  *   `meshFieldDetailTraces` (the show flag of the detail traces, on) is the view's own switch;
  * - `viewProbeMeshFieldTrace` (`r.…ViewProbeGather.TraceMeshSDFs`, on),
  *   `reflectionMeshFieldTrace` (`r.…Reflections.TraceMeshSDFs`, on, the opaque rays only) and
@@ -46,9 +49,10 @@ import {
 export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the rays of the indirect light and the reflections march the meshes' own distance
-     *  fields over the first stretch of each ray, in place of the world field alone (off
-     *  by default): more exact, and dearer where meshes overlap. @defaultValue false */
-    meshFieldTrace: flag('meshFieldTrace', false),
+     *  fields over the first stretch of each ray, in place of the world field alone (on
+     *  by default): more exact — the global field holds a surface and what stands on it as one —,
+     *  and dearer where meshes overlap. @defaultValue true */
+    meshFieldTrace: flag('meshFieldTrace', true),
     /** The quality's allowance of the meshes' fields trace (on by default): the trace runs only
      *  where this and meshFieldTrace are both on. @defaultValue true */
     meshFieldTraceAllow: flag('meshFieldTraceAllow', true),
@@ -73,11 +77,7 @@ export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
     meshFieldTraceEndDistance: nonNegative('meshFieldTraceEndDistance', 4000),
     /** The meshes a cell of the view grid is expected to list (512 by default), which sizes the
      *  lists. Takes a whole number of at least 1. @defaultValue 512 */
-    meshFieldTraceAverageCulledCount: count(
-      'meshFieldTraceAverageCulledCount',
-      512,
-      1,
-    ),
+    meshFieldTraceAverageCulledCount: count('meshFieldTraceAverageCulledCount', 512, 1),
     /** The radius, in centimetres (30 by default), under which a mesh's bounding sphere leaves it
      *  out of the grid unless it emits light, divided by the view's scene detail. Takes a finite
      *  number of at least 0. @defaultValue 30 */
@@ -90,10 +90,7 @@ export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
     ),
     /** For a mesh that is mostly two-sided, the scale of the least step (32 by default). Takes a
      *  finite number of at least 0. @defaultValue 32 */
-    meshFieldTraceNotCoveredMinStepScale: nonNegative(
-      'meshFieldTraceNotCoveredMinStepScale',
-      32,
-    ),
+    meshFieldTraceNotCoveredMinStepScale: nonNegative('meshFieldTraceNotCoveredMinStepScale', 32),
     /** For a mesh that is mostly two-sided, the noise under which a dithered ray is stopped at each
      *  step (0.1 by default). Takes a finite number of at least 0. @defaultValue 0.1 */
     meshFieldTraceDitheredTransparencyStepThreshold: nonNegative(
@@ -102,23 +99,13 @@ export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
     ),
     /** The pixels along a cell of the view grid the meshes are culled to (64 by default), rounded
      *  down to a power of two. Takes a whole number of at least 1. @defaultValue 64 */
-    meshFieldTraceCullGridPixelSize: count(
-      'meshFieldTraceCullGridPixelSize',
-      64,
-      1,
-    ),
+    meshFieldTraceCullGridPixelSize: count('meshFieldTraceCullGridPixelSize', 64, 1),
     /** The scale of the logarithm of the depth in the grid's slices (0.01 by default). Takes a
      *  finite number above 0. @defaultValue 0.01 */
-    meshFieldTraceCullGridLogZScale: positive(
-      'meshFieldTraceCullGridLogZScale',
-      0.01,
-    ),
+    meshFieldTraceCullGridLogZScale: positive('meshFieldTraceCullGridLogZScale', 0.01),
     /** The offset of the logarithm of the depth in the grid's slices (1 by default). Takes a finite
      *  number of at least 0. @defaultValue 1 */
-    meshFieldTraceCullGridLogZOffset: nonNegative(
-      'meshFieldTraceCullGridLogZOffset',
-      1,
-    ),
+    meshFieldTraceCullGridLogZOffset: nonNegative('meshFieldTraceCullGridLogZOffset', 1),
     /** The slices of the grid for each doubling of the depth (4 by default). Takes a finite number
      *  of at least 0. @defaultValue 4 */
     meshFieldTraceCullGridZScale: nonNegative('meshFieldTraceCullGridZScale', 4),
@@ -160,14 +147,9 @@ export interface MeshFieldTraceSettings {
 const powerOfTwoBelow = (n: number) => 2 ** Math.floor(Math.log2(n))
 
 /** The trace's numbers from its resolved values (`MeshFieldTraceValues`). */
-export function resolveMeshFieldTrace(
-  values: MeshFieldTraceValues,
-): MeshFieldTraceSettings {
+export function resolveMeshFieldTrace(values: MeshFieldTraceValues): MeshFieldTraceSettings {
   return {
-    enabled:
-      values.meshFieldTrace &&
-      values.meshFieldTraceAllow &&
-      values.meshFieldDetailTraces,
+    enabled: values.meshFieldTrace && values.meshFieldTraceAllow && values.meshFieldDetailTraces,
     viewProbes: values.viewProbeMeshFieldTrace,
     reflections: values.reflectionMeshFieldTrace,
     directLighting: values.directLightingMeshFieldTrace,
@@ -177,8 +159,7 @@ export function resolveMeshFieldTrace(
     radiusThreshold: values.meshFieldTraceRadiusThreshold,
     notCoveredExpandSurfaceScale: values.meshFieldTraceNotCoveredExpandSurfaceScale,
     notCoveredMinStepScale: values.meshFieldTraceNotCoveredMinStepScale,
-    ditheredTransparencyStepThreshold:
-      values.meshFieldTraceDitheredTransparencyStepThreshold,
+    ditheredTransparencyStepThreshold: values.meshFieldTraceDitheredTransparencyStepThreshold,
     cullGridPixelSize: powerOfTwoBelow(values.meshFieldTraceCullGridPixelSize),
     cullGridLogZScale: values.meshFieldTraceCullGridLogZScale,
     cullGridLogZOffset: values.meshFieldTraceCullGridLogZOffset,

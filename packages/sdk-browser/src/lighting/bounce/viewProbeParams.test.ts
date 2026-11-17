@@ -37,14 +37,10 @@ test('the view probes flags say what each image can read: the screen, the histor
       F.fullResDepth |
       F.skipFoliageHits |
       F.backfaceDiffuse |
-      F.materialAo |
-      F.movingHistory,
+      F.materialAo,
   )
   const high = viewProbeSettings({ viewProbes: 'high' })
-  assert.equal(
-    viewProbeFlags(high, IMAGE_READS) & (F.stochastic | F.octahedral),
-    F.stochastic | F.octahedral,
-  )
+  assert.equal(viewProbeFlags(high, IMAGE_READS) & F.octahedral, F.octahedral)
   // The light the rays follow and the history it comes from are two settings of the importance sampling.
   const lit = (options: Parameters<typeof viewProbeSettings>[0]) =>
     viewProbeFlags(viewProbeSettings(options), IMAGE_READS) &
@@ -63,16 +59,15 @@ test('the view probes flags leave out what an image has not: no history, no vect
   const first = {
     ...IMAGE_READS,
     frame: 0,
-    previousFrame: 0,
     history: false,
     screen: false,
     cache: false,
   }
   assert.equal(
     viewProbeFlags(ultra, first) &
-      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity | F.movingHistory),
+      (F.screenTraces | F.radianceHistory | F.temporal | F.cache | F.velocity),
     0,
-    'no history, so neither its vectors nor the moving probes’ own',
+    'no history, so neither its vectors nor the probes’ memory',
   )
   assert.equal(
     viewProbeFlags(viewProbeSettings({ viewProbeTemporal: false }), IMAGE_READS) & F.temporal,
@@ -93,28 +88,18 @@ test('the view probes flags leave out what an image has not: no history, no vect
   )
 })
 
-test('the hair and unlit hits of the screen trace are skipped only where asked, and the probes’ temporal filter runs only on an image that holds a history', () => {
+test('the hair and unlit hits of the screen trace are skipped only where asked, and the probes’ memory runs only on an image that holds a history', () => {
   const F = VIEW_PROBE_FLAGS
   const flag = (
     options: Parameters<typeof viewProbeSettings>[0],
     bit: number,
     image = IMAGE_READS,
   ) => viewProbeFlags(viewProbeSettings(options), image) & bit
-  assert.equal(
-    flag({}, F.skipHairHits | F.skipUnlitHits | F.probeTemporal),
-    0,
-    'all off by default',
-  )
+  assert.equal(flag({}, F.skipHairHits | F.skipUnlitHits), 0, 'both off by default')
   assert.equal(flag({ viewProbeSkipHairHits: true }, F.skipHairHits), F.skipHairHits)
   assert.equal(flag({ viewProbeSkipUnlitHits: true }, F.skipUnlitHits), F.skipUnlitHits)
-  assert.equal(flag({ viewProbeTemporalFilterProbes: true }, F.probeTemporal), F.probeTemporal)
-  const first = { ...IMAGE_READS, history: false }
-  assert.equal(flag({ viewProbeTemporalFilterProbes: true }, F.probeTemporal, first), 0)
-  assert.equal(
-    flag({ viewProbeTemporalFilterProbes: true, viewProbes: 'off' }, F.probeTemporal),
-    0,
-    'a level that casts no probe',
-  )
+  assert.equal(flag({}, F.temporal), F.temporal, 'the memory on by default')
+  assert.equal(flag({}, F.temporal, { ...IMAGE_READS, history: false }), 0, 'no history read')
 })
 
 test('the material’s occlusion reaches the integration by default, and the setting turns it off', () => {
@@ -143,7 +128,6 @@ test('the view probes parameters are the words of the settings and the image, an
   const previousInverse = [1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   const image = (frame: number) => ({
     frame,
-    previousFrame: frame - 1,
     history: true,
     screen: true,
     cache: true,
@@ -166,14 +150,18 @@ test('the view probes parameters are the words of the settings and the image, an
   assert.deepEqual(words(at.size), [1920, 1080, 16, 11])
   assert.deepEqual(
     words(at.frames),
-    [11, 11, 11, 0],
+    [11, 0, 11, 0],
     'no index fixed: every family on the view’s frame',
   )
   assert.deepEqual(words(at.grid), [120, 68, 102, 4080])
-  assert.deepEqual(words(at.mode), [3, 2, viewProbeFlags(settings, image(11)), 3])
+  assert.deepEqual(
+    words(at.mode),
+    [0, 0, viewProbeFlags(settings, image(11)), 3],
+    'the tile’s jitter held, the rays turning',
+  )
   assert.deepEqual(words(at.counts), [10, 8160, 50, 8])
   assert.deepEqual(floats(at.weights), [-10000, -1000, 0.005, 10].map(Math.fround))
-  assert.deepEqual(floats(at.spatial), [1000, 10 * DEG2RAD, 1, 200].map(Math.fround))
+  assert.deepEqual(floats(at.spatial), [1000, 10 * DEG2RAD, 0, 200].map(Math.fround))
   assert.deepEqual(floats(at.occlusion), [2, 3, 0.3, 1].map(Math.fround))
   assert.deepEqual(floats(at.scene), [0.05, 0.01, Math.cos(45 * DEG2RAD), 0.03].map(Math.fround))
   assert.deepEqual(floats(at.motion), [0.005, 10, 0.9, 0.0001].map(Math.fround))
@@ -190,8 +178,8 @@ test('the view probes parameters are the words of the settings and the image, an
   )
   assert.deepEqual(
     floats(at.screen),
-    [0.02, 2, 5, 0.5].map(Math.fround),
-    'the hair bias of the screen trace, the images the probes’ radiance history holds at most (a history weight of a half: two), the extra occlusion’s furthest hit and exponent',
+    [0.02, 0, 5, 0.5].map(Math.fround),
+    'the hair bias of the screen trace, none, the extra occlusion’s furthest hit and exponent',
   )
   assert.deepEqual(
     floats(at.leak),
@@ -217,7 +205,7 @@ test('the view probes parameters are the words of the settings and the image, an
   write(geometry, settings, image(12))
   assert.deepEqual(
     [words(at.size)[3], words(at.mode).slice(0, 2), words(at.mode)[3]],
-    [12, [4, 3], 4],
+    [12, [0, 0], 4],
   )
   assert.ok(
     sent - first < VIEW_PROBE_PARAMS.words,
@@ -234,8 +222,9 @@ test('the view probes parameters are the words of the settings and the image, an
   )
   write(geometry, scale, { ...image(11), rays: {} as SceneRays })
   assert.equal(floats(at.trace)[0], 1, 'with rays through the triangles, one for every pixel')
-  // The fixed indices move the noise of three families apart (`frames`: the probes' gather state, their jitter, the stochastic lighting's) and the
-  // tile jitter and ray turn with the jitter; the view's own frame (`size.w`) stays: the noise of the passes that follow no fixed index.
+  // The fixed indices move the noise of two families apart (`frames`: the probes' gather state, the stochastic lighting's) and the rays'
+  // turn with the jitter's; the tile's jitter is held whatever they say; the view's own frame (`size.w`) stays: the noise of the passes
+  // that follow no fixed index.
   const held12 = (options: Parameters<typeof viewProbeSettings>[0]) => {
     write(geometry, viewProbeSettings(options), image(12))
     return [
@@ -244,25 +233,25 @@ test('the view probes parameters are the words of the settings and the image, an
       ...words(at.mode).filter((_, k) => k !== 2),
     ]
   }
-  assert.deepEqual(held12({}), [12, 12, 12, 12, 4, 3, 4], 'none fixed: the view’s own frame')
+  assert.deepEqual(held12({}), [12, 12, 0, 12, 0, 0, 4], 'none fixed: the view’s own frame')
   assert.deepEqual(
     held12({ viewProbeFixedStateFrameIndex: 5 }),
-    [12, 5, 5, 12, 5, 5, 5],
-    'the probes’ state frame index holds their gather state and, alone, the jitter; the view’s frame and the stochastic lighting’s stay',
+    [12, 5, 0, 12, 0, 0, 5],
+    'the probes’ state frame index holds their gather state and, alone, the rays’ turn; the view’s frame and the stochastic lighting’s stay',
   )
   assert.deepEqual(
     held12({ viewProbeFixedJitterIndex: 6, viewProbeFixedStateFrameIndex: 5 }),
-    [12, 5, 6, 12, 6, 6, 6],
-    'the jitter index holds the jitter, the state frame index the gather state',
+    [12, 5, 0, 12, 0, 0, 6],
+    'the jitter index holds the rays’ turn, the state frame index the gather state',
   )
   assert.deepEqual(
     held12({ randomLightingFrozenFrame: 7, viewProbeFixedStateFrameIndex: 5 }),
-    [12, 7, 7, 7, 7, 7, 7],
-    'the stochastic lighting’s index wins over the probes’ state frame index, and holds the jitter too',
+    [12, 7, 0, 7, 0, 0, 7],
+    'the stochastic lighting’s index wins over the probes’ state frame index, and holds the rays’ turn too',
   )
   assert.deepEqual(
     held12({ randomLightingFrozenFrame: 7, viewProbeFixedJitterIndex: 6 }),
-    [12, 7, 6, 7, 6, 6, 6],
-    'the jitter index wins over the stochastic lighting’s for the jitter alone',
+    [12, 7, 0, 7, 0, 0, 6],
+    'the jitter index wins over the stochastic lighting’s for the rays’ turn alone',
   )
 })

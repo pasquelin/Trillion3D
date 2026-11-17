@@ -10,33 +10,40 @@ import type { AtlasFormat } from '../../lightPattern/renderWgsl.ts'
  * (`LIGHTING_PARAMS`, one uniform written once an image) and the words of the update context's buffer, which
  * the kernels that choose the tiles to light write and every kernel after them reads.
  *
- * THE CONTEXT BUFFER. Header words first: for each of the two updates (`LIGHTING_CONTEXTS`, the direct light and the
- * radiosity) a histogram of the tiles each priority bucket holds, the cut (the last bucket listed and the tiles of it that
- * fit; the cut's bucket is cut by index, `contextCut`, from the tiles of each block of pages by bucket and the cut it names), the tiles given out (two words an
- * update, the first alone is used), the pages listed and the tiles listed (the tiles the pages are cut into); the radiosity's
- * tiles and the arguments of the dispatches that follow the lists, `args`, four words each: a group a tile of the direct and
- * of the indirect list, the radiosity's traces and its probes (a thread each) and a group of 64 shadow traces. The lists
- * come after the header: the tiles of each update, a tile one word — its page in the low 24 bits, its tile along x and y in four bits each —, the
- * radiosity's tiles — the page in 22 bits, then 5 bits each of the probe's tile along x and y — and the pages of each
- * update, a page one word.
+ * THE CONTEXT BUFFER. Header words first: for each of its lists — the two queues (`CONTEXT_LISTS`) of each of the two
+ * updates (`LIGHTING_CONTEXTS`, the direct light and the radiosity), the list of a queue of an update `update + 2 · queue` — a
+ * histogram of the tiles each priority bucket holds and the cut (the last bucket listed and the tiles of it that fit; the cut's
+ * bucket is cut by index, `contextCut`, from the tiles of each block of pages by bucket and the cut it names); for each update
+ * the tiles given out (two words an update, the first alone is used: both its queues give out of it), the pages listed and the
+ * tiles listed (the tiles the pages are cut into); the radiosity's tiles and the arguments of the dispatches that follow the
+ * lists, `args`, four words each: a group a tile of the direct and of the indirect list, the radiosity's traces and its probes
+ * (a thread each) and a group of 64 shadow traces. The lists come after the header: the tiles of each update, a tile one word —
+ * its page in the low 24 bits, its tile along x and y in four bits each —, the radiosity's tiles — the page in 22 bits, then 5
+ * bits each of the probe's tile along x and y — and the pages of each update, a page one word.
  */
 
 /** The blocks of page indices the cut is looked for in: a block holds `2 ** shift` pages, the shift the least that makes `CUT_BLOCKS` blocks hold every page. */
 export const CUT_BLOCKS = 64
 
+/** The lists of the header: the two queues each update's pages are chosen in, each its own histogram, budget and cut
+ *  (`contextWgsl.ts`) — queue 0 the pages whose imprint stood still since their last update of it, queue 1 those whose imprint moved
+ *  since (`IMPRINT_MOVED_WORD`), chosen first within half the update's budget, or what the still pages leave of it where that is
+ *  more —, of the two updates: the list of a queue of an update is `update + 2 · queue`. */
+export const CONTEXT_LISTS = 4
+
 /** The words of the header and where each part begins. */
 export const CONTEXT_AT = {
   histogram: 0,
-  maxBucket: 32,
-  allocated: 36,
-  listed: 40,
-  radiosityTiles: 42,
-  pagesListed: 44,
-  args: 48,
-  /** The tiles of the pages by block of indices and priority bucket, for each update (`CUT_BLOCKS` blocks of `PRIORITY_HISTOGRAM_SIZE` buckets: `contextHistogram`
-   *  writes them, `contextCut` reads them), then the cut of each update. */
-  blockHistogram: 80,
-  cut: 80 + 2 * CUT_BLOCKS * PRIORITY_HISTOGRAM_SIZE,
+  maxBucket: 64,
+  allocated: 72,
+  listed: 76,
+  radiosityTiles: 78,
+  pagesListed: 80,
+  args: 84,
+  /** The tiles of the pages by block of indices and priority bucket, for each list (`CUT_BLOCKS` blocks of `PRIORITY_HISTOGRAM_SIZE` buckets: `contextHistogram`
+   *  writes them, `contextCut` reads them), then the cut of each list. */
+  blockHistogram: 116,
+  cut: 116 + CONTEXT_LISTS * CUT_BLOCKS * PRIORITY_HISTOGRAM_SIZE,
 } as const
 
 /** The pages of a block `contextCut` works at once: its lanes keep their tiles in workgroup memory. */
@@ -62,7 +69,7 @@ export const PAGE_ARGS_SLOT_WORDS = 4
 export const PAGE_ARGS_WORDS = 2 * PAGE_ARGS_SLOT_WORDS
 
 /** The words of the header: what a clear of the context writes. */
-export const CONTEXT_HEADER_WORDS = 80 + 2 * CUT_BLOCKS * PRIORITY_HISTOGRAM_SIZE + 4
+export const CONTEXT_HEADER_WORDS = CONTEXT_AT.cut + CONTEXT_LISTS
 
 /** Where the lists begin and the words the buffer holds, for lists of the given capacities in tiles. A listed page has
  *  at least a tile, so each page list holds no more pages than its update has tiles. */

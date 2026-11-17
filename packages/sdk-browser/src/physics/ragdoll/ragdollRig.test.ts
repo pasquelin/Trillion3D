@@ -11,7 +11,7 @@ import {
   RAGDOLL_PART_AT as AT,
   RAGDOLL_PART_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { humanoid } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { createRagdollRig } from './ragdollRig.ts'
 import { skeletonOf } from './ragdollSkeleton.ts'
 

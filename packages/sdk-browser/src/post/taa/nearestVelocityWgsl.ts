@@ -28,6 +28,7 @@ import {
   OCCLUDER_WORD_WGSL,
   PIXEL_FLAGS_WGSL,
   RESTART_MARK,
+  RIDGE_MARK,
   TEXEL_TILE,
 } from './velocityWgsl.ts'
 import { MARKED_RESPONSIVE_WGSL } from '../../visibility/types.ts'
@@ -197,6 +198,8 @@ fn isMoving(p:vec2i,zc:f32,closestZ:f32,nearest:vec4f,animated:bool)->f32{
    moving=saturate(length(perspectiveDivide(nowHere)-perspectiveDivide(was))/max(radius,1e-30)-1.0);
   }
  }
+ // A camera that stood (\`draws.y\`) has no parallax (\`writeParallax\` writes none): its share is none.
+ if(view.draws.y!=0u){return moving;}
  let here=transformHomogeneousPoint(view.invViewProj,vec3f(screen,zc));
  let seen=view.prevViewProj*here;
  let turned=seen+view.parallax*here.w;
@@ -287,7 +290,7 @@ const velocitySurfaceText = () => ` let surface=nearestSurface(p);
  let signedZ=select(prevClosestZ,-prevClosestZ,animated);
  ${inImage('textureStore(closestOut,p,vec4u(bitcast<u32>(signedZ),0u,0u,0u));')}
  let offsetBit=select(0u,0x80u,tookNeighbour);
- let offsetCode=(u32(surface.offset.x+1)+u32(surface.offset.y+1)*4u)|select(0u,${RESTART_MARK}u,pixelRestarts(flags));
+ let offsetCode=(u32(surface.offset.x+1)+u32(surface.offset.y+1)*4u)|select(0u,${RESTART_MARK}u,pixelRestarts(flags))|select(0u,${RIDGE_MARK}u,surface.ridge);
  var depthError=depthBilateralError(surface.depths);`
 
 /** With the reprojection field: the jacobian of the 3×3's velocities and the boundary of the dilation. */
@@ -338,7 +341,8 @@ const velocityStoreText = ({
  *   limit (`view.rates.x`); a pixel animation moves it in full — the flags of the texel's pixel
  *   are its vector's second word, the velocity stage's (`surfaceVelocityWgsl.ts`), with the
  *   responsiveness the layers over it carry (`responsive`); the marks keep whether they restart its
- *   history (`RESTART_MARK`);
+ *   history (`RESTART_MARK`) and whether the texel is a ridge (`RIDGE_MARK`, `thinRidge`), the
+ *   sighting of still thin geometry the reprojection witnesses (`stillWitness`);
  * - the closest occluder scattered where it stood in the last image (`scatterOccluder`): on the
  *   2×2 a bilinear read there weighs, each word keeping the greatest — the closest depth in its
  *   high bits, its hole-filling velocity in its low ones —, gathered first in the workgroup's

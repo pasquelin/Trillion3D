@@ -31,13 +31,16 @@ export type Soaked = {
   runtime: ReturnType<typeof keepWorldRuntime>
 }
 
-/** What a phase's start or end reads: the session ledger's bytes and allocations, the device's
- *  live resources by kind and by label, the destroyed ones something still reaches once the
- *  collector ran (`countLive().reached`), the heap in use after a collection — its objects,
- *  compiled code left out, and in all (`heapBytes`) —, the retire list. */
+/** What a phase's start or end reads: the session ledger's bytes and allocations, what the
+ *  teardowns of the sessions closed on the device so far forgot, bytes by label — the hidden
+ *  phase's cycles each close one (`GpuDeviceLedger.forgotten`) —, the device's live resources by
+ *  kind and by label, the destroyed ones something still reaches once the collector ran
+ *  (`countLive().reached`), the heap in use after a collection — its objects, compiled code left
+ *  out, and in all (`heapBytes`) —, the retire list. */
 export type Reading = {
   bytes: number
   allocations: number
+  forgotten: Record<string, number>
   kinds: Record<string, number>
   labels: Record<string, number>
   reached: Record<string, number>
@@ -83,6 +86,7 @@ async function reading(soaked: Soaked): Promise<Reading> {
   return {
     bytes: ledger?.bytes ?? 0,
     allocations: ledger?.live ?? 0,
+    forgotten: Object.fromEntries(gpuDeviceLedgerOf(device)?.forgotten ?? []),
     kinds: counter.kinds(),
     labels: counter.labels(),
     reached: counter.reached(),

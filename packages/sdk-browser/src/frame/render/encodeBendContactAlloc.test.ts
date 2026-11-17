@@ -7,9 +7,9 @@ import { bendScene } from './encodeBendContact.fixture.ts'
 
 // An image's contact shadow marches are planned allocating nothing once the image's array stands:
 // the lights marched are written into one pool, a local light slid into its place by distance, a
-// march's inputs, the ranks' words and the clears are the array's or the frame's own — where each
+// march's inputs and the ranks' words are the array's or the frame's own — where each
 // image made a record a light with spread copies, the sorted and sliced lists, the ranks' list and
-// words, a pass descriptor a layer and a march's inputs a light.
+// words, and a march's inputs a light.
 test("an image's contact shadow marches are planned allocating nothing", () => {
   const scene = bendScene(3)
   scene.hold()

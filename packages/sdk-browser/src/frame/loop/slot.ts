@@ -9,15 +9,18 @@ import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
-import { flightSent } from '../framePace.ts'
+import { flightSent } from '../framePaceFlight.ts'
 import { presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
+import { imageSent, stepPut, takeStep } from './imageDelay.ts'
 
 /** The main image owed at its slot while a frame drawn before it went on, and that frame's submit
  *  held for it (`WebgpuRunState.owed`): one record a run, its fields written in place. */
 export type OwedImage = {
   /** When the image goes on the canvas, ms on the frames' clock (`presentDue`); NaN, none owed. */
   due: number
+  /** When its frame's world was stepped, ms on the CPU clock (`imageDelay.ts`). */
+  step: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour; or, where
    *  the frame held behind it was sent before its slot, the texture kept while frames hold their
    *  submits, drawn into aside (`drawnAside`, `owedAside.ts`). */
@@ -54,6 +57,7 @@ export const holdsImage = ({ run }: WebgpuPagesRuntime) => run.owed?.part !== un
 const owedOf = (run: WebgpuPagesRuntime['run']) =>
   (run.owed ??= {
     due: NaN,
+    step: NaN,
     kept: undefined,
     display: undefined,
     aside: undefined,
@@ -96,22 +100,31 @@ export function presentAtSlot(
     if (!skips && run.presentDue > at && slot && alone) {
       const owing = owedOf(run)
       owing.due = run.presentDue
+      owing.step = run.delay.waiting
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
-    } else if (gpu.device && !run.lost)
-      put = presentHeld(rt, gpu.device, frameTargetsAwaited(rt)) || put
-    run.presentDue = NaN
+    } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt))) {
+      put = true
+      stepPut(run.delay, run.delay.waiting)
+    }
+    run.presentDue = run.delay.waiting = NaN
   }
-  if (!skips) run.presentFrom = slot ? at : NaN
-  rt.views.main.scale.flight.begun = skips ? NaN : at
+  const { flight } = rt.views.main.scale
+  if (!skips) {
+    run.presentFrom = slot ? at : NaN
+    // A frame begins: the wait past its cadence a missed refresh asked is spent (`behind`).
+    flight.shift = 0
+  }
+  flight.begun = skips ? NaN : at
   if (owed) followAside(rt, owed, !skips)
   return put
 }
 
-/** The first main image waiting for its slot put on the canvas as a capture takes the slot
- *  (`../io/captureAside.ts`): the one owed, the frame held behind it sent, that frame's image left
- *  for its own slot (`presentDue`), which the ticks the capture holds reach (`presentWhileHeld`);
- *  else the one due. One image: a second put on in the same task would leave the first never seen. */
+/** The first main image waiting for its slot put on the canvas as a capture takes the slot, before
+ *  the capture's own work reaches the device (`../io/captureAside.ts`): the one owed, the frame held
+ *  behind it sent, that frame's image left for its own slot (`presentDue`), which the ticks the
+ *  capture holds reach (`presentWhileHeld`); else the one due. One image: a second put on in the
+ *  same task would leave the first never seen. */
 export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   const { owed } = rt.run
   if (!owed || !Number.isFinite(owed.due)) {
@@ -122,19 +135,19 @@ export function presentFirstWaiting(rt: WebgpuPagesRuntime) {
   rt.views.main.scale.flight.begun = NaN
 }
 
-/** `presentAtSlot` at a tick left out at `at` (`presentWhileHeld`), made once. */
+/** `presentAtSlot` at a tick left out at `at` (`presentWhileHeld`): made once, handed what it
+ *  reads, no closure a tick. */
 const presentLeftOut = (rt: WebgpuPagesRuntime, at: number) =>
-  presentAtSlot(rt, at, true, true, true)
+  presentAtSlot(rt, at, true, false, false)
 
 /** A tick the loop reads at `at` while a capture holds its frames (`interactiveFrame.ts`
- *  `skipsWebgpuFrame`): the main view's image owed or due at its slot goes on the canvas once due,
- *  as at a tick left out (`presentAtSlot`), judged in the main view's state while the capture draws
- *  its own. Left for the first tick after the capture, the canvas showed the image before it the
- *  capture's whole length (`presentFirstWaiting`). */
-export function presentWhileHeld(rt: WebgpuPagesRuntime, at: number) {
-  if (rt.views.active === rt.views.main) presentLeftOut(rt, at)
-  else onView(rt, rt.views.main, presentLeftOut, at)
-}
+ *  `skipsWebgpuFrame`): the main image owed or due at its slot goes on the canvas once due, as at a
+ *  tick left out (`presentAtSlot`), judged in the main view's state while the capture draws its
+ *  own — no image drawn waits out the capture. Whether it put one. */
+export const presentWhileHeld = (rt: WebgpuPagesRuntime, at: number) =>
+  rt.views.active === rt.views.main
+    ? presentLeftOut(rt, at)
+    : onView(rt, rt.views.main, presentLeftOut, at)
 
 /**
  * A frame the loop lives without its image (`../../session/engine/types.ts` `foreseeImage`): every
@@ -167,13 +180,15 @@ function presentAllWaiting(rt: WebgpuPagesRuntime) {
 function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
   if (run.lost || !gpu.device) return (dropOwed(rt), false)
-  const { kept, display, drawnAside, part, selection, then } = owed
+  const { kept, display, drawnAside, part, selection, then, step } = owed
   clearOwed(owed)
   try {
     // The owed image drawn aside goes on the canvas from there, as the display colour would.
-    return drawnAside
+    const put = drawnAside
       ? presentTexture(rt, gpu.device, owed.aside!.texture, frameTargetsAwaited(rt))
       : presentOwed(rt, kept, display, part !== undefined)
+    if (put) stepPut(run.delay, step)
+    return put
   } finally {
     if (part) sendPart(rt, part, selection, owed, then)
   }
@@ -182,7 +197,7 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
 /** No image owed, none drawn aside, no frame held (`OwedImage`): the record as the first image owed
  *  finds it, its aside texture kept for the next door (`owedAside.ts`). */
 function clearOwed(owed: OwedImage) {
-  owed.due = NaN
+  owed.due = owed.step = NaN
   owed.drawnAside = false
   owed.kept = owed.display = owed.part = owed.selection = owed.then = undefined
 }
@@ -233,12 +248,14 @@ function sendPart(
     { flight } = rt.views.main.scale
   timing.frameEncoder = part
   timing.frameSelection = selection
-  submitMain(rt, gpu.device!, part, height, width, true, flight.held)
+  submitMain(rt, gpu.device!, part, height, width, true, flight.held, rt.run.delay.held)
   then?.(rt)
 }
 
 /** The image submitted (`submitColorCopy`), and where the device took it as a main image of the
- *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display (`flightSent`). */
+ *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display (`flightSent`) and when its
+ *  world was stepped (`step`, `imageSent`) — filed whatever the closing of the submit threw after
+ *  the queue took it: each answer of the device reads the image it answers for. */
 function submitMain(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -247,12 +264,22 @@ function submitMain(
   width: number,
   presented: boolean,
   due: number,
+  step: number,
 ) {
   const { run } = rt,
     before = run.gpuFramesInFlight
-  submitColorCopy(rt, device, part, height, width, presented)
-  if (run.gpuFramesInFlight > before) flightSent(rt.views.main.scale.flight, due)
+  try {
+    submitColorCopy(rt, device, part, height, width, presented)
+  } finally {
+    const took = run.gpuFramesInFlight > before
+    if (took) flightSent(rt.views.main.scale.flight, due)
+    imageSent(run.delay, step, took)
+  }
 }
+
+/** The step of the frame drawn now, taken by its main image (`takeStep`); NaN for another view's. */
+const stepOf = ({ views, run }: WebgpuPagesRuntime) =>
+  views.active === views.main ? takeStep(run.delay) : NaN
 
 /** When the main image sent now is due on the display: the tick its frame began at and its delay,
  *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for another view's image, an
@@ -286,7 +313,8 @@ export function sendImage(
 ) {
   const { timing, run } = rt,
     { owed } = run,
-    due = dueOf(rt)
+    due = dueOf(rt),
+    step = stepOf(rt)
   if (
     !owed ||
     !Number.isFinite(owed.due) ||
@@ -301,13 +329,14 @@ export function sendImage(
       if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) clearOwed(owed)
       else release(rt, owed)
     }
-    return submitMain(rt, device, part, height, width, presented, due)
+    return submitMain(rt, device, part, height, width, presented, due, step)
   }
   owed.part = part
   owed.selection = timing.frameSelection
   owed.width = width
   owed.height = height
   rt.views.main.scale.flight.held = due
+  run.delay.held = step
   timing.frameEncoder = timing.frameSelection = undefined
 }
 

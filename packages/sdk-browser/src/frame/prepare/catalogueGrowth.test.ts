@@ -100,7 +100,11 @@ for (const held of [100, 20_000]) {
       assert.equal(cover.length, added * PER)
       assert.equal(grown.widths.size, added * PER)
       assert.equal(reads.count - before.read, 2 * added * PER, 'two reads of the rank map a page')
-      assert.equal(setup.bootstrapKey.length, setup.tracking.keyCount, 'the cover table follows')
+      assert.equal(
+        setup.bootstrapKey.holders.length,
+        setup.tracking.keyCount,
+        'the cover table follows',
+      )
       assert.equal(setup.hostRanks.hold().urls, setup.requestUrls)
     }
     assert.ok(setup.tracking.pageCatalog.length > keys)

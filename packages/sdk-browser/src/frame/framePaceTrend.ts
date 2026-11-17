@@ -1,5 +1,5 @@
 // The rise the frame pace reads of the costs its window files (`framePaceWindow.ts`), and the
-// costs it carries to the frames to come (`framePace.ts` `comingOf`).
+// costs it carries to the frames to come (`framePaceJudge.ts` `comingOf`).
 import {
   CAPACITY,
   errorOf,
@@ -58,7 +58,7 @@ const fitted = { slope: 0, spread: 0, residual: 0 }
  * the step that fits them best, jumping to it there, leave less than that line by `SURE`² times
  * their variance, whether the line reads a fall or not — from the new level's first costs to the
  * last of the old leaving the window: the cost holds at its new level, no drift, but the reading
- * mixes both levels, no turn of the delay taken on it (`framePace.ts` `turned`, `upward`) —; and
+ * mixes both levels, no turn of the delay taken on it (`framePaceTurn.ts` `turned`, `upward`) —; and
  * the standard error of their level about the fit the slope is read on, its residuals over their
  * count (`noise`). Fewer costs keep `trend`: a ring a rise has just cut reads the rise before.
  */
@@ -101,7 +101,7 @@ export function trendOf(costs: Ring, trend: Trend) {
     error = Math.sqrt(variance / after.spread)
   } else held = residual - step > SURE * SURE * (step / (m - 3))
   // Costs that held at one level, then at another: a step, no drift — they hold at the new level,
-  // the reading taken from the rise on (`framePace.ts` `sinceRise`), never carried past it. Only
+  // the reading taken from the rise on (`framePaceWindow.ts` `sinceRise`), never carried past it. Only
   // where they jump from one to the other: a sway's halves stand apart as two levels would.
   const drop = held ? dropAt(stepAt) : 0
   const apart =
@@ -116,7 +116,7 @@ export function trendOf(costs: Ring, trend: Trend) {
  *  hold at (`stepped`). */
 export const drifts = (trend: Trend) => trend.slope > 0 || (trend.falls && !trend.stepped)
 
-/** The noise of the pace's reading, ms (`framePace.ts` `repace`): the standard error of the costs'
+/** The noise of the pace's reading, ms (`framePaceJudge.ts` `repace`): the standard error of the costs'
  *  level — about the line their trend reads where they drift (`Trend.noise`), about their mean
  *  else (`errorOf`). The spread of a drift about its mean is the drift itself, which the noise
  *  would raise the reading by: 20 ms drifting ±20 % at 60 Hz read 0.38 ms about its mean, 0.02
@@ -233,7 +233,7 @@ function jumps(costs: Ring, k: number, top: number, bottom: number, drop: number
 const about = (n: number, y: number, yy: number) => Math.max(0, yy - (y * y) / n)
 
 /**
- * `reading` carried by the rise `trend` to `to` ms (`framePace.ts` `comingOf`), into `out`: the GPU
+ * `reading` carried by the rise `trend` to `to` ms (`framePaceJudge.ts` `comingOf`), into `out`: the GPU
  * time's high raised by the slope from when it was filed, its mean from when they were, as far as
  * the high, the work that mean at least. A cost filed after its frame began, the schedule kept on
  * the reading as it is would show the frames begun since its images late. No rise reads it as it

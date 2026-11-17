@@ -11,7 +11,8 @@ import { checkShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
 import { reflectionSceneLayout, reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
 import { startedTracedKernel } from '../cache/cacheKernels.ts'
-import { compositeEntries, compositeShader, convertEntries, convertShader } from './gatherWgsl.ts'
+import { compositeEntries, compositeShader } from './compositeWgsl.ts'
+import { convertEntries, convertShader } from './gatherWgsl.ts'
 import { FIXUP_BINDINGS, fixupShader, MIP_BINDINGS, mipShader } from './gatherMipsWgsl.ts'
 import { raysEntries, raysShader } from './importanceWgsl.ts'
 import {
@@ -25,7 +26,6 @@ import {
 } from './integratePassWgsl.ts'
 import { occlusionEntries, occlusionShader, type OcclusionShape } from './occlusionWgsl.ts'
 import { placeShader, PLACE_BINDINGS } from './placeWgsl.ts'
-import { PROBE_FILTER_BINDINGS, probeFilterShader } from './probeFilterWgsl.ts'
 import { screenDataShader, SCREEN_DATA_BINDINGS } from './screenDataWgsl.ts'
 import { adaptiveSamples } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { STOCHASTIC_BINDINGS, stochasticShader } from './stochasticWgsl.ts'
@@ -251,7 +251,7 @@ const castHeadSources = (shape: KernelShape) => {
   }
 }
 
-/** The sources of the filter of the radiance the trace left: the composite, the temporal filter of the probes, the spatial filter, the conversion, the border and the coarser levels. */
+/** The sources of the filter of the radiance the trace left: the composite, the spatial filter, the conversion, the border and the coarser levels. */
 const castFilterSources = (shape: KernelShape, waves: number) => {
   const { side, gather, samples, extraAo, gatherMips } = shape
   const probes = probesKey(shape)
@@ -263,13 +263,6 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
       compositeShader(side, gather, samples, extraAo),
       compositeEntries(extraAo),
       'composite',
-    ),
-    // The temporal filter of the probes: the setting's history of every probe, else the moving probes' own (`spMovingHistory`).
-    probeFilter: sourceOf(
-      `${gather}|${samples}`,
-      probeFilterShader(gather, samples),
-      PROBE_FILTER_BINDINGS.entries,
-      'probeFilter',
     ),
     spatial: sourceOf(
       `${probes}|${extraAo}`,
@@ -370,9 +363,9 @@ const castPixelSources = (shape: KernelShape) => {
   }
 }
 
-/** The sources of the kernels over the probes: the placement, the screen data, the rays, the trace's two stages, the composite, the temporal filter
- *  of the probes, the spatial filter and the conversion, the border of the filtered radiance and its coarser levels, then the classification of the pixels'
- *  tiles, the texel each pixel reads of the integration and the integration of the probes they read, in the order `encode.ts` dispatches them. The temporal filter, the extra ambient occlusion, the
+/** The sources of the kernels over the probes: the placement, the screen data, the rays, the trace's two stages, the composite, the spatial
+ *  filter and the conversion, the border of the filtered radiance and its coarser levels, then the classification of the pixels'
+ *  tiles, the texel each pixel reads of the integration and the integration of the probes they read, in the order `encode.ts` dispatches them. The extra ambient occlusion, the
  *  coarser levels, the classification of the tiles and the texel each pixel reads exist where the shape asks them. */
 const castSources = (
   shape: KernelShape,
@@ -477,9 +470,6 @@ export interface CastKernels {
   composite: Kernel<'composite'>
   spatial: Kernel<'spatialFilter'>
   convert: Kernel<'convert'>
-  /** The temporal filter of the probes: every probe's history where `viewProbeTemporalFilterProbes` asks it, else the moving probes' own
-   *  (`spMovingHistory`). */
-  probeFilter: Kernel<'probeFilter'>
   /** The border of the filtered radiance's finest level. */
   fixup: Kernel<'fixup'>
   /** The coarser levels of the filtered radiance, the first level first: none where the gather holds one level. */

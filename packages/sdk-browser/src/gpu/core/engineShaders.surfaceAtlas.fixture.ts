@@ -4,6 +4,21 @@
 // compaction; and the translucency's composition and holdout, the programs that read its lighting volume, the
 // volume's own passes and its global illumination's.
 import { OBJECT_SHADOW_DEPTH_FOLD_WGSL } from '../../blend/objectShadow/objectShadowDepthFold.ts'
+import { imprintDescentWgsl } from '../../lighting/surfaceAtlas/capture/imprintDescentWgsl.ts'
+import {
+  imprintClearSurfacesSource,
+  imprintExportSource,
+  imprintRasterSource,
+  imprintRowsSource,
+} from '../../lighting/surfaceAtlas/capture/imprintRasterWgsl.ts'
+import { LINES_FINISH_WGSL } from '../../lighting/surfaceAtlas/sceneDebug/gpuLinesFinishWgsl.ts'
+import { TARGET_BLIT_WGSL } from '../../lighting/surfaceAtlas/sceneDebug/hardware/targetBlitWgsl.ts'
+import { probePlacementWgsl } from '../../lighting/surfaceAtlas/sceneDebug/probePlacement.ts'
+import { tileQuadsWgsl } from '../../lighting/surfaceAtlas/sceneDebug/tileQuads.ts'
+import {
+  probeTraceLinesWgsl,
+  probeTraceSetupWgsl,
+} from '../../lighting/surfaceAtlas/sceneDebug/traceLines.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import { FILTER_PROGRAM, INJECT_PROGRAM } from '../../modules/translucentLightVolume/kit.fixture.ts'
@@ -43,7 +58,8 @@ import { ATLAS_VIEW_WGSL } from '../../lighting/surfaceAtlas/debugWgsl.ts'
 import { FEEDBACK_COMPACTION_SHADER } from '../../lighting/surfaceAtlas/feedbackWgsl.ts'
 import { SCENE_UPDATE_WGSL } from '../../lighting/surfaceAtlas/gpuDrivenWgsl.ts'
 import { combineWgsl } from '../../lighting/surfaceAtlas/lighting/combineWgsl.ts'
-import { CONTEXT_WGSL, SPLICE_WGSL } from '../../lighting/surfaceAtlas/lighting/contextWgsl.ts'
+import { CONTEXT_WGSL } from '../../lighting/surfaceAtlas/lighting/contextWgsl.ts'
+import { SPLICE_WGSL } from '../../lighting/surfaceAtlas/lighting/spliceWgsl.ts'
 import { cullWgsl } from '../../lighting/surfaceAtlas/lighting/cullWgsl.ts'
 import {
   LIGHT_TILE_COMPACT_WGSL,
@@ -200,4 +216,19 @@ export const SURFACE_ATLAS_SHADERS: Record<string, string> = {
   TRANSLUCENT_BOUNCE_FILTER_PACKED: filterGiProgram('rg11b10ufloat'),
   TRANSLUCENT_BOUNCE_INTEGRATE: integrateGiProgram('rgba16float', 'rgba16float'),
   TRANSLUCENT_BOUNCE_INTEGRATE_PACKED: integrateGiProgram('rg11b10ufloat', 'rgba16float'),
+  // The capture's descent, raster (without and with the device's subgroups), rows, export and
+  // clears (`../../lighting/surfaceAtlas/capture/imprintPipes.ts`).
+  IMPRINT_DESCENT: imprintDescentWgsl(),
+  IMPRINT_RASTER: imprintRasterSource(),
+  IMPRINT_RASTER_SUBGROUPS: imprintRasterSource(true),
+  IMPRINT_ROWS: imprintRowsSource(),
+  IMPRINT_EXPORT: imprintExportSource(),
+  IMPRINT_CLEAR_SURFACES: imprintClearSurfacesSource(),
+  // The scene views' kernels and draws (`../../lighting/surfaceAtlas/sceneDebug/`).
+  SCENE_DEBUG_LINES_FINISH: LINES_FINISH_WGSL,
+  SCENE_DEBUG_HARDWARE_BLIT: TARGET_BLIT_WGSL,
+  SCENE_DEBUG_PROBE_PLACEMENT: probePlacementWgsl,
+  SCENE_DEBUG_TILE_QUADS: tileQuadsWgsl,
+  SCENE_DEBUG_PROBE_TRACE_SETUP: probeTraceSetupWgsl,
+  SCENE_DEBUG_PROBE_TRACE_LINES: probeTraceLinesWgsl,
 }

@@ -2,14 +2,15 @@
 // (`<site>/dist/site`) as it stands, read only. Another engine — a checkout, a commit —: a scratch
 // tree under this checkout's `.mesure/site-play/`, every entry of the built site linked (the
 // examples and their words, assets, css, data, flags), never copied nor changed, beside a runtime
-// built from that engine (`runtime.ts`); removed when the play ends. The site's repository is never
-// written, its `.engine` never pointed elsewhere.
+// built from that engine (`runtime.ts`) and, for a chart, its page (`chartPage.ts`); removed when
+// the play ends. The site's repository is never written, its `.engine` never pointed elsewhere.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { commitEngine, engineRoot, gitSays } from '../../dawn/page/engineRoot.ts'
-import type { EngineChoice } from './options.ts'
-import { buildRuntime } from './runtime.ts'
+import { CHART_FOLDER, type EngineChoice } from './options.ts'
+import { buildRuntime, ENGINE_SCRIPTS } from './runtime.ts'
+import { buildChartPage } from './chartPage.ts'
 
 /** The built site's runtime: the one entry a scratch tree builds instead of linking. */
 const RUNTIME = 'runtime'
@@ -73,14 +74,18 @@ function present(path: string) {
 /**
  * The tree a play of `site` with `engine` serves, named `stamp`: the built site itself for the
  * site's own runtime; else a scratch tree (`linkPlan`) whose runtime is built from the checkout
- * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`). A tree made half way
- * is removed before the error goes on; `remove` takes off the links first, so nothing past them is
- * ever touched.
+ * (refused dirty unless asked, `engineRoot`) or the commit (`commitEngine`, with the build's lists
+ * the runtime reads, `ENGINE_SCRIPTS`), and, for a `chart`,
+ * that engine's chart's page beside (`buildChartPage`, under `CHART_FOLDER`), built first: a chart
+ * its index does not list is refused before the runtime's build. A tree made half way is removed
+ * before the error goes on; `remove` takes off the links first, so nothing past them is ever
+ * touched.
  */
 export async function pageTree(
   site: string,
   engine: EngineChoice,
   stamp: string,
+  chart: string | null,
 ): Promise<PageTree> {
   const built = builtSite(site)
   if (engine.kind === 'site') return { root: built, engine: siteEngine(site), remove: () => {} }
@@ -95,7 +100,8 @@ export async function pageTree(
     const source =
       engine.kind === 'checkout'
         ? engineRoot(engine.dir, engine.dirty)
-        : commitEngine(engine.ref, join(scratch, 'engine'))
+        : commitEngine(engine.ref, join(scratch, 'engine'), ENGINE_SCRIPTS)
+    if (chart) await buildChartPage(source.root, chart, join(tree, CHART_FOLDER))
     mkdirSync(tree, { recursive: true })
     for (const { link, target } of plan) symlinkSync(target, link)
     await buildRuntime(site, source.root, join(tree, RUNTIME))
@@ -106,9 +112,10 @@ export async function pageTree(
   }
 }
 
-/** The page `id`'s source in `tree`: what the play reads of its camera (`pageFacts.ts`). */
-export const pageSource = (tree: PageTree, id: string) =>
-  readFileSync(join(tree.root, 'examples', `${id}.html`), 'utf8')
+/** The source of the page at `address` in `tree` (`pageAddress`): what the play reads of its
+ *  camera (`pageFacts.ts`). */
+export const pageSource = (tree: PageTree, address: string) =>
+  readFileSync(join(tree.root, address), 'utf8')
 
 /** The examples' words in `lang` in `tree`, else English's, as the site's kit reads them. */
 export function pageWords(tree: PageTree, lang: string): unknown {

@@ -1,6 +1,6 @@
 // The engine's maps let go (`EnginePagedShadow`, `enginePagedShadow.ts`): every part of their set given back
-// (`../setHeld.ts`), with their mask and readbacks — what the session's close and the plan call,
-// whatever the maps draw. No pass.
+// (`../setHeld.ts`), with their mask, their mask denoise (`../denoise/denoiseHeld.ts`) and readbacks —
+// what the session's close and the plan call, whatever the maps draw. No pass.
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import {
@@ -12,11 +12,14 @@ import {
   releasePagedShadowRender,
   releasePagedShadowThrottle,
 } from '../setHeld.ts'
+import { releasePagedShadowDenoise } from '../denoise/denoiseHeld.ts'
 import type { EnginePagedShadow } from '../../../../modules/shadows/engine.ts'
 import { destroyMask } from './pagedShadowMask.ts'
 import { enginePagedShadowBytes } from './pagedShadowStats.ts'
 import { enginePagedShadowSideBytes } from '../bytes/passStateBytes.ts'
 
+/** Everything the set holds — its maps and tables, its passes' state, its mask, its mask denoise,
+ *  its ids and readbacks — destroyed: run by its retirement (`retireEnginePagedShadow`) alone. */
 function destroyEnginePagedShadow(pagedShadow: EnginePagedShadow) {
   pagedShadow.marking.destroy()
   pagedShadow.feedback.destroy()
@@ -31,6 +34,7 @@ function destroyEnginePagedShadow(pagedShadow: EnginePagedShadow) {
   pagedShadow.lightIds.destroy()
   pagedShadow.directionalIds.destroy()
   destroyMask(pagedShadow.mask)
+  releasePagedShadowDenoise(pagedShadow)
   pagedShadow.statsReadback.destroy()
   pagedShadow.accumulate.destroy()
 }
@@ -41,10 +45,16 @@ function destroyEnginePagedShadow(pagedShadow: EnginePagedShadow) {
  *  (`enginePagedShadowBytes`) and its buffers beside it (`enginePagedShadowSideBytes`) — are given back to the
  *  budget's admissions at once (`GpuDeviceLedger.retiring`): a set made in its place this image is
  *  admitted as the state its submit leaves. */
-export function retireEnginePagedShadow(device: GPUDevice | undefined, pagedShadow: EnginePagedShadow) {
+export function retireEnginePagedShadow(
+  device: GPUDevice | undefined,
+  pagedShadow: EnginePagedShadow,
+) {
   retireOrDestroy(device, {
     get retiredBytes() {
-      return enginePagedShadowBytes(pagedShadow) + (device ? enginePagedShadowSideBytes(device.limits) : 0)
+      return (
+        enginePagedShadowBytes(pagedShadow) +
+        (device ? enginePagedShadowSideBytes(device.limits) : 0)
+      )
     },
     destroy: () => destroyEnginePagedShadow(pagedShadow),
   })

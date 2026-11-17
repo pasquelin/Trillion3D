@@ -119,9 +119,6 @@
   "docs/shadows/memory.md": {
     "the reference": 1
   },
-  "docs/TESTS.md": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/compiler/tables/ragdoll/mass/tests.rs": {
     "the reference": 1
   },

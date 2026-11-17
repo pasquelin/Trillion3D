@@ -4,9 +4,11 @@
 // chunk it imports statically. A chunk it imports dynamically — an optional family, a renderer —
 // is fetched on first use and is not counted; neither are the workers and the WebAssembly modules.
 // Every family module (`../build/bundle-fold.ts`) must be such a chunk: one the core holds fails the gate,
-// by name; so does a source the core must never hold (`NOT_IN_CORE`), and one the renderer — its
-// family's chunk and the chunks it imports statically — must never hold (`NOT_IN_RENDERER`). The core
-// is listed by source folder. gzip is measured with CI's Node, whose zlib the budget was set with.
+// by name; so does a source the core must never hold (`NOT_IN_CORE`), one the renderer — its
+// family's chunk and the chunks it imports statically — must never hold (`NOT_IN_RENDERER`), and a
+// source moved out of such a feature into what the core holds unless held there as core by nature
+// (`feature-moves.ts`): a move satisfies a folder, never the feature. The core is listed by source
+// folder. gzip is measured with CI's Node, whose zlib the budget was set with.
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -15,6 +17,7 @@ import { gzipSync } from 'node:zlib'
 import { BUNDLE_ENTRY } from '../build/build-bundle.ts'
 import { FAMILY_MODULES, familyChunks, type Family } from '../build/bundle-fold.ts'
 import { coreSources } from '../build/core-sources.ts'
+import { featureMoves, renamesSince } from './feature-moves.ts'
 import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
 
 /** The budget of the gzip core, in bytes: the 337 473 bytes measured once the LLM kit left for its
@@ -103,6 +106,7 @@ export function coreSize(dist: string, budget = CORE_BUDGET_BYTES) {
         (source) => `CDN renderer no longer holds ${source}: its held entry is stale, remove it`,
       ),
     ],
+    holds: sources?.holds,
   }
 }
 
@@ -121,12 +125,15 @@ if (import.meta.main) {
   if (ci && process.versions.node !== ci && existsSync(ciBinary))
     process.exit(spawnSync(ciBinary, process.argv.slice(1), { stdio: 'inherit' }).status ?? 1)
   // A stale held entry fails the real core alone: a test's bundle holds a few sources, not all.
-  const { fits, line, folders, forbidden, stale } = coreSize(resolve('dist'))
-  console.log([line, ...forbidden, ...stale, ...folders].join('\n'))
+  const { fits, line, folders, forbidden, stale, holds } = coreSize(resolve('dist'))
+  // A feature's file moved into what the core holds, judged from the change's base.
+  const base = process.env.TRILLION3D_BASE_REF ?? 'develop'
+  const moves = holds ? featureMoves(renamesSince(base), holds) : []
+  console.log([line, ...forbidden, ...stale, ...moves, ...folders].join('\n'))
   if (ci && process.versions.node !== ci)
     console.log(
       `Measured with Node ${process.versions.node}, not CI's ${ci}: its zlib compresses otherwise, ` +
         `so this size is not the one CI measures (install Node ${ci} with nvm to read CI's).`,
     )
-  if (!fits || stale.length) process.exit(1)
+  if (!fits || stale.length || moves.length) process.exit(1)
 }

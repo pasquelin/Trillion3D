@@ -1,5 +1,5 @@
 /**
- * Bodies that are no person, built as `ragdoll.fixture.ts` builds its humanoid
+ * Bodies that are no person, built as `ragdollHumanoid.fixture.ts` builds its humanoid
  * (`ragdollModel.fixture.ts`), their parts the roles the asset compiler gives a creature's
  * (`roles/topology/animal.rs`) and their joints its kind's ranges (`anatomy.rs`): a quadruped with
  * a tail, its stifles bending back, its hocks and elbows forward, its carpi back, its tail a chain

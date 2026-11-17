@@ -101,7 +101,9 @@ const VELOCITY_INPUTS_WGSL = wgslBlock(
  * relative to this eye — to the last view: its device position less the last one and its depth
  * step; a point behind the last view left no trace in the last image and is put off its screen.
  * `cameraMotion` is the same for a point that did not move by itself: the motion the camera's
- * alone gives, `cameraOnlyMotion` its device vector.
+ * alone gives, `cameraOnlyMotion` its device vector — none, exactly, under a camera that stood
+ * since the last image (`draws.y`, `cameraStood`), where the reprojection through the two matrices
+ * would leave the residue of their rounding, noise every pass that reads the motion then carries.
  */
 export const CAMERA_MOTION_WGSL = wgslBlock(
   'CAMERA_MOTION_WGSL',
@@ -114,6 +116,7 @@ fn lastScreenMotion(screen:vec2f,z:f32,before:vec4f)->vec3f{
  return vec3f(screen-p.xy,z-p.z);
 }
 fn cameraMotion(screen:vec2f,z:f32)->vec3f{
+ if(view.draws.y!=0u){return vec3f(0.0);}
  let here=transformHomogeneousPoint(view.invViewProj,vec3f(screen,z));
  return lastScreenMotion(screen,z,here);
 }
@@ -126,7 +129,8 @@ fn cameraOnlyMotion(screen:vec2f,z:f32)->vec2f{return cameraMotion(screen,z).xy;
  *   moved since the last drawn frame (`placementMoved`), a deformed geometry, a surface whose offset
  *   is a motion —, whatever its size on the screen, as the visibility buffer's surfaces are measured;
  * - `surfaceMotion`: the motion of the surface point a texel shows, `moves` saying whether its own
- *   motion carries it back (`pointBefore`) before the camera's does.
+ *   motion carries it back (`pointBefore`) before the camera's does; where it does not, the
+ *   camera's alone (`cameraMotion`).
  */
 export const SURFACE_MOTION_WGSL = wgslBlock(
   'SURFACE_MOTION_WGSL',
@@ -150,8 +154,8 @@ export const SURFACE_MOTION_WGSL = wgslBlock(
  return moves;
 }
 fn surfaceMotion(screen:vec2f,z:f32,id:u32,moves:bool)->vec3f{
- var before=transformHomogeneousPoint(view.invViewProj,vec3f(screen,z));
- if(moves){before=pointBefore(before,id);}
+ if(!moves){return cameraMotion(screen,z);}
+ let before=pointBefore(transformHomogeneousPoint(view.invViewProj,vec3f(screen,z)),id);
  return lastScreenMotion(screen,z,before);
 }`,
 )
@@ -168,6 +172,10 @@ const NEAREST_INPUTS_WGSL = wgslBlock(
 @group(0) @binding(${VELOCITY_INPUT_BINDINGS.depth}) var depth:texture_depth_2d;
 `,
 )
+
+/** The pixel depth errors (`pixelDeviceZError`, a pixel's diameter each) a ridge stands out of both
+ *  its neighbours across by (`thinRidge`): three, the parallax test's six pixel radii. */
+const RIDGE_DEPTH_ERRORS = 3
 
 /** The texels each side of a workgroup's tile its 3×3s reach past it (`velocityTileWgsl`). */
 const TILE_RING = 1
@@ -228,19 +236,31 @@ fn tileMotionAt(c:vec2i)->vec2f{return tileMotion[tileSlot(c)];}`,
  *   offset are packed in one word, the offset in the low four bits, so one maximum picks both;
  * - the velocity of the texel `at` (`velocityAt`), as the velocity stage wrote it: the vector and
  *   depth step of its own motion, with `w` 1, where its word says it moves by itself, else the camera's alone at
- *   the depth `z` and the centre of texel `p`, which a neighbour's static surface is dilated to.
+ *   the depth `z` and the centre of texel `p`, which a neighbour's static surface is dilated to;
+ * - whether the texel is a ridge (`thinRidge`): nearer than both its neighbours across an axis by
+ *   more than `RIDGE_DEPTH_ERRORS` pixel depth errors — three pixel diameters at its depth, to the
+ *   first order the six pixel radii within which the parallax test takes two depths for one surface
+ *   (`parallaxTest`) —, so each neighbour across is another surface behind it: geometry under two
+ *   texels wide, a wire, a mullion's edge-on face, a cable. A plane's depth is affine on the screen
+ *   and never stands out of both sides; a body's silhouette stands out of one side alone; a convex
+ *   edge's crest only where both its faces recede by more than three pixels a pixel, at a grazing
+ *   view. Here it is the still witness's sighting (`stillWitness`, `reprojectWgsl.ts`).
  * No load: one reprojection where the surface is static.
  */
 export const NEAREST_SURFACE_WGSL = wgslBlock(
   'NEAREST_SURFACE_WGSL',
   [NEAREST_INPUTS_WGSL, CAMERA_MOTION_WGSL, REPROJECTION_VECTOR_WGSL, DEPTH_WGSL, TILE_CLAMP_WGSL],
   `fn packDepthOffset(o:vec2i,z:f32)->u32{return ((bitcast<u32>(z)<<2u)&~0xfu)|u32(1+o.x)|(u32(1+o.y)<<2u);}
+fn thinRidge(z:array<f32,9>,zError:f32)->bool{
+ let least=zError*${RIDGE_DEPTH_ERRORS}.0;
+ return z[4]-max(z[3],z[5])>least||z[4]-max(z[1],z[7])>least;
+}
 fn velocityAt(p:vec2i,at:vec2i,z:f32)->vec4f{
  let word=tileWordAt(at);
  if(hasOwnMotion(word.r)){return vec4f(decodeVector(word.r),depthStepOf(word.g),1.0);}
  return vec4f(cameraMotion(screenOfTexel(p),z),0.0);
 }
-struct NearestSurface{depths:array<f32,9>,closestZ:f32,offset:vec2i,motion:vec4f}
+struct NearestSurface{depths:array<f32,9>,closestZ:f32,offset:vec2i,motion:vec4f,ridge:bool}
 fn nearestSurface(p:vec2i)->NearestSurface{
  var z:array<f32,9>;
  for(var k=0;k<9;k++){z[k]=tileDepthAt(p+vec2i(k%3-1,k/3-1));}
@@ -257,6 +277,6 @@ fn nearestSurface(p:vec2i)->NearestSurface{
  }
  let closestZ=bitcast<f32>((packed&~0xfu)>>2u);
  let offset=vec2i(i32(packed&3u),i32((packed>>2u)&3u))-vec2i(1);
- return NearestSurface(z,closestZ,offset,velocityAt(p,clampTexel(p+offset),closestZ));
+ return NearestSurface(z,closestZ,offset,velocityAt(p,clampTexel(p+offset),closestZ),thinRidge(z,zError));
 }`,
 )

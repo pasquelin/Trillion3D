@@ -19,8 +19,18 @@ import {
   REFLECTION_TILES_WGSL,
   REFLECTION_TRACE_BINDINGS as B,
 } from './trace/traceBindings.ts'
-import { REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL, REFLECTION_SURFACES_WGSL } from './surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
+import { REFLECTION_MOVERS_WGSL } from './moversWgsl.ts'
+import { RESOLVE_OWN_RAY_WGSL } from './resolveOwnWgsl.ts'
+
+/** The fresh grid as the kernels after the trace read it, a texel a block's ray (`freshPack`): the resolve's, and the accumulation's where a
+ *  history restarts (`temporalRaysSpread`). */
+export const REFLECTION_FRESH_IN_WGSL = wgslBlock(
+  'REFLECTION_FRESH_IN_WGSL',
+  [],
+  `@group(0) @binding(${B.freshIn}) var freshIn:texture_2d<u32>;`,
+)
 
 /** The disc of the reuse (`reflectionReuseSeed`, `reflectionReuseTap`): the seed of a pixel and the `k`-th of `taps` points of its stratified disc, which the
  *  last pass of the traced translucency filters over as well. */
@@ -103,17 +113,16 @@ fn reflectionReuseWeight(P:vec3f,N:vec3f,V:vec3f,f:ReflectionFrame,widths:vec2f,
 )
 
 /**
- * THE RESOLVE of a surface (`resolveSurface`), a thread a pixel of a resolve tile (`tiles.ts`): every
- * pixel whose
- * lobe traces resolves its own reflection from the rays around it, into the resolved pixels the
- * accumulation and the last pass read (`resolvedOut`), the hit's distance beside it.
+ * THE RESOLVE of a surface (`resolveSurface`), a thread a pixel of a resolve tile (`tiles.ts`): every pixel whose lobe traces resolves its
+ * own reflection from the rays around it, into the resolved pixels the accumulation and the last pass read (`resolvedOut`), the hit's distance beside it.
  *
+ * - OWN RAY (`resolveOwnWgsl.ts`): a pixel that cast its own ray this image takes it alone, as a pixel of a block of one: nothing below is read.
  * - CENTRE (2 × 2): the four grid texels whose blocks surround the pixel, each whose picked pixel
  *   traced weighed by how near that pixel lies, (b − |dx|)(b − |dy|) for blocks of `b` pixels a side,
- *   normalised; the hit and the ray of the nearest stand for the centre. The jitter pixel of its block reads its own
+ *   normalised; the hit and the ray of the nearest stand for the centre. The pixel its block's ray is cast from (`reflectionPickedPixel`) reads its own
  *   ray whole — every pixel's, of a block of one, which reads that texel alone —; the others reconstruct it from their
  *   neighbours' (the temporal accumulation's reconstructed samples, `temporalWgsl.ts`).
- *   CENTRE (2 × 1, the checkerboard): the jitter pixel of its block still reads its own texel whole; the others take a
+ *   CENTRE (2 × 1, the checkerboard): the pixel its block's ray is cast from still reads its own texel whole; the others take a
  *   quarter of each of four texels, their own, the one beside it on the side of their column (left at an even column,
  *   right at an odd one), the one above and the one below, whose picked pixels lie one pixel from them.
  * - RECONSTRUCTION, past a mirror — a lobe rougher than `REFLECTION_MIRROR_ROUGHNESS`, whose radius, the blocks' mean
@@ -122,7 +131,9 @@ fn reflectionReuseWeight(P:vec3f,N:vec3f,V:vec3f,f:ReflectionFrame,widths:vec2f,
  *   10⁻³, then up to the level's samples of neighbours on the disc of that radius
  *   (`REFLECTION_REUSE_WGSL`), in pixels, each texel's ray weighed on the pixel's
  *   lobe — its point and pdf read beside its ray (`reflectionRayData`), two texels a tap beside its
- *   fresh one —, its hit held to the centre's, the nearest kept; the neighbours together weigh at least the level's
+ *   fresh one —, its hit held to the centre's, the nearest kept, its light a mover's where it is (`freshMoves`: the pixel's light then is,
+ *   in part, whichever texel lent it, and its history is told so); the pixel told, as well, where a ray it weighs, centre's or
+ *   neighbour's, went through a place a mover left this image (`reflectionThroughLeft`, `resolvedLeft`); the neighbours together weigh at least the level's
  *   share of the centre's weight, their mean scaled up to it where they weigh less. The lobe the rays are weighed on is the pixel's
  *   (`reflectionTopLobe`), its widths scaled by the roughness scale (`ReflectionView.reconstructionScale`); an anisotropic lobe
  *   stretches the disc along the screen image of its axes, to the radius times one plus or minus the anisotropy's strength (the blocks'
@@ -138,16 +149,19 @@ export const REFLECTION_RESOLVE_WGSL = wgslBlock(
   [
     REFLECTION_LAYER_WGSL,
     REFLECTION_TILES_WGSL,
-    REFLECTION_SURFACES_WGSL,
+    REFLECTING_PIXEL_WGSL,
     REFLECTION_TEXEL_WGSL,
     REFLECTION_PIXEL_TRACES_WGSL,
     REFLECTION_REUSE_WGSL,
     REFLECTION_TOP_LOBE_WGSL,
+    REFLECTION_FRESH_IN_WGSL,
+    REFLECTION_MOVERS_WGSL,
     ndcToPixel,
     surfaceReflects,
+    // A pixel's own ray, which reads the fresh grid and the ray of a texel this block declares.
+    RESOLVE_OWN_RAY_WGSL,
   ],
-  `@group(0) @binding(${B.freshIn}) var freshIn:texture_2d<u32>;
-/** The world point a traced texel \`g\`'s ray left, from its pixel \`source\` of depth \`depth\`, its direction and its pdf. */
+  `/** The world point a traced texel \`g\`'s ray left, from its pixel \`source\` of depth \`depth\`, its direction and its pdf. */
 struct ReflectionRayData{Q:vec3f,d:vec3f,pdf:f32,}
 fn reflectionRayData(g:vec2i,source:vec2i,depth:f32)->ReflectionRayData{
  let ray=reflectionRayAt(g);
@@ -172,6 +186,8 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let flags=surfaceFlagsAt(coord);
  if(!surfaceReflects(flags)){return vec4u(0u);}
  if(!reflectionPixelTraces(coord,flags)){return vec4u(0u);}
+ let ownRay=resolveOwnRay(coord);
+ if(freshValid(ownRay.xy)){return ownRay;}
  let top=surfaceTopAt(coord,flags);
  let alpha=lobeAlpha(top.w);
  let size=vec2i(reflectionGridSize());
@@ -182,13 +198,18 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let p=select(max(coord,vec2i(1)),coord,single||checker);
  let block=vec2f(reflectionBlock());
  let first=select((p-vec2i(1))/vec2i(reflectionBlock()),coord/vec2i(reflectionBlock()),checker);
- // In the checkerboard, a pixel that is not its block's jitter pixel takes its four texels at a quarter each.
- let borrowed=checker&&(u32(coord.x)%reflectionBlock().x)!=reflectionJitter(vec2u(first)).x;
+ // In the checkerboard, a pixel that is not the one its block's ray is cast from (\`reflectionPickedPixel\`: the jitter pixel, held inside the image) takes its four texels at a quarter each.
+ let borrowed=checker&&u32(coord.x)!=reflectionPickedPixel(vec2u(first)).x;
  var sum=vec3f(0.0);
  var total=0.0;
  var best=0.0;
  var centreTexel=vec2i(0);
  var hit=REFLECTION_DISTANCE_MAX;
+ // Whether the light of any texel the pixel weighs — of its centre or of its reconstruction's neighbours — is a mover's (\`freshMoves\`):
+ // the pixel's then is, in part — the hit it hands on is one texel's alone, which a neighbour's ray that met the mover may not be.
+ var moves=false;
+ // Whether a ray it weighs went through a place a mover left (\`reflectionThroughLeft\`): its ray read only where the list is this image's.
+ var left=false;
  for(var k=select(0,3,single);k<4;k++){
   let g=first+select(vec2i(k&1,k>>1u),resolveCheckerStep(k,coord.x),checker);
   if(any(g<vec2i(0))||any(g>=size)){continue;}
@@ -201,17 +222,17 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
   let t=textureLoad(freshIn,g,0).xy;
   sum+=weight*reflectionDenoised(texelRadiance(t));
   total+=weight;
+  moves=moves||freshMoves(t);
+  if(!left&&reflectionMoversListed()){let ray=reflectionRayData(g,traced,reflectionRayDepth(g));left=reflectionThroughLeft(ray.Q,ray.d,freshHit(t));}
   if(weight>best){best=weight;centreTexel=g;hit=freshHit(t);}
  }
  // No centre: its lighting zero, its hit the farthest.
  let centred=best>0.01;
  var lighting=vec3f(0.0);
  if(centred){lighting=sum/total;}
- // The reconstruction's radius: past a mirror, the block's mean side times the setting's radius, widening with the
- // roughness of the lobe it traces up to an eighth of one.
- var radius=0.0;
- if(top.w>REFLECTION_MIRROR_ROUGHNESS){radius=0.5*(block.x+block.y)*reflectionView.spread.x*saturate(top.w*8.0);}
- if(reflectionDone(REFLECTION_RECONSTRUCTION)&&radius>f32(max(reflectionBlock().x,reflectionBlock().y))){
+ // The reconstruction's radius (\`reflectionReuseRadius\`), none where it reads no neighbour.
+ let radius=reflectionReuseRadius(top.w);
+ if(radius>0.0){
   let own=reflectingPixelAt(layer,coord,flags);
   let P=own.P;
   let V=own.V;
@@ -256,6 +277,9 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
    around+=wn*reflectionDenoised(texelRadiance(t));
    aroundTotal+=wn;
    hit=min(hit,reached);
+   // A neighbour's ray that met a mover lends the pixel the mover's light, as a texel of its centre does.
+   if(freshMoves(t)){moves=true;}
+   left=left||reflectionThroughLeft(ray.Q,ray.d,freshHit(t));
   }
   let least=reflectionView.spread.z*weight;
   if(aroundTotal>1e-6&&least>aroundTotal){
@@ -264,7 +288,7 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
   }
   lighting=(weight*lighting+around)/(weight+aroundTotal);
  }
- return freshPack(reflectionLinear(lighting),hit);
+ return freshPack(reflectionLinear(lighting),hit,moves)|vec4u(select(0u,REFLECTION_RESOLVED_LEFT,left),0u,0u,0u);
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn resolveSurface(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){

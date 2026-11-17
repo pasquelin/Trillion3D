@@ -1,4 +1,4 @@
-// The pace following a cost that steps or drifts (`framePace.ts` `turned`, `within`), on a fake
+// The pace following a cost that steps or drifts (`framePaceTurn.ts` `turned`, `framePaceJudge.ts` `within`), on a fake
 // display whose device runs each present at its slot (`cadence.fixture.ts`): a slower schedule taken
 // at once, a better one once the costlier costs left the window — one turn of the delay per bound a
 // cost crosses, none for a cost that sways about one, and the later delay where the one in force
@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { delaysOf, imagesPerSecond, intervals, run, turnsOf } from './cadence.fixture.ts'
+import { delaysOf, intervals, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
 import { allowed, crossingsOf, SHARE_C, unreadRise } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
@@ -56,10 +56,11 @@ test('a cost and its margin of three refreshes to the bit hold them whatever the
   assert.ok(three(), `${pace.spacing} refreshes, ${presentsAfter(pace)} after`)
 })
 
-test('a cost that falls from a refresh and a fraction into one turns its delay at a frame begun two refreshes after the last, never putting an image on the canvas at the tick of the one before: 8.4 ms to 5 at 120 Hz', () => {
-  // 8.4 ms: 1.13 refreshes, each image two on. Fallen to 5, the frames are begun at every refresh,
-  // each image still two on, till the costlier leave the window; a frame begun a refresh after the
-  // last at a delay of one would show its image with the last one's, that one never seen.
+test('a cost that falls from two refreshes into one turns its delay at a frame begun two refreshes after the last, never putting an image on the canvas at the tick of the one before: 8.4 ms to 5 at 120 Hz', () => {
+  // 8.4 ms and the margin pass a refresh: every second, each image two on. Fallen to 5, the frames
+  // are begun at every refresh, each image still two on, till the costlier leave the window; a
+  // frame begun a refresh after the last at a delay of one would show its image with the last
+  // one's, that one never seen.
   const control = createScaleControl(undefined),
     { at } = run(control, 6, () => 8.4)
   assert.equal(control.presentsAfter, 1, 'each image two on')
@@ -104,22 +105,25 @@ test('a step of +30 % is followed within a second at one turn of the delay: 20 m
   assert.deepEqual(delays, [4], delays.join(' '))
 })
 
-test('a step to where its delay shows only its whole refreshes turns to the later delay that shows more: 7 ms to 9.1 behind 2 ms of script at 144 Hz, one image in twelve timed', () => {
-  // 9.1 ms behind its script fits 1.5 refreshes at delay 2 with 0.6 ms to spare, under the margin:
-  // delay 2 shows whole 2, 72 a second, where delay 3 holds 1.455 refreshes, 99 a second.
+test('a step that stays within its whole cadence turns nothing: 7 ms to 9.1 behind 2 ms of script at 144 Hz, one image in twelve timed, every second refresh, each image two on', () => {
+  // Both with the margin pass a refresh (6.94 ms): 8 and 10.1 ms, two refreshes, 72 a second; each
+  // image, its script, its work and its present end within two refreshes of its frame's begin.
   const period = 1000 / 144,
     page = { period, cpu: () => 2, every: 12, present: PRESENT },
     control = createScaleControl(undefined),
     { at } = run(control, 6, () => 7, undefined, page),
+    before = control.presentsAfter,
     followed = run(control, 1.25, () => 9.1, at, page),
-    after = run(control, 2, () => 9.1, followed.at, page),
-    rate = imagesPerSecond(after.begun)
-  assert.ok(rate >= 0.95 * (1000 / 10.1), `${rate} a second`)
-  assert.deepEqual(new Set(delaysOf(after, period)), new Set([3]))
+    after = run(control, 2, () => 9.1, followed.at, page)
+  assert.equal(turnsOf(followed.afters), 0, 'no turn')
+  assert.equal(control.presentsAfter, before)
+  assert.deepEqual(new Set(intervals(after.begun, period)), new Set([2]))
+  assert.deepEqual(new Set(delaysOf(after, period)), new Set([2]))
 })
 
-test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 ms to 21 at 120 Hz, each image four on', () => {
-  // The costlier images leave the window two seconds on, their GPU times read two images late.
+test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 ms to 21 at 120 Hz, each image three on', () => {
+  // The costlier images leave the window two seconds on, their GPU times read two images late: 30
+  // ms every fourth refresh, each image four on; 21 and the margin every third, each three on.
   const { ran, delays } = played(
     () => 30,
     4,
@@ -127,7 +131,7 @@ test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 m
     2750,
   )
   assert.ok(turnsOf(ran.afters) <= 1, `${turnsOf(ran.afters)} turns`)
-  assert.deepEqual(delays, [4], delays.join(' '))
+  assert.deepEqual(delays, [3], delays.join(' '))
 })
 
 /** A cost of `base` ms drifting ±20 % over 20 s, by refresh, from the settling run's end. */
@@ -152,10 +156,10 @@ test('a drift of ±20 % over 20 s turns the delay no more often than the cost cr
   )
 })
 
-test('a drift whose trough an earlier delay fits with fewer images keeps its delay: 25 ms behind 2 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
+test('a drift that stays within two refreshes keeps its delay: 25 ms behind 2 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
   // 25 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
-  // bound is crossed. At the trough, 20 ms, delay 2 shows 1.333 refreshes where delay 3 shows 1.322
-  // — a turn there saves a refresh of latency for fewer images, and turns back as the cost rises.
+  // bound is crossed. At the trough, 20 ms, one refresh still asks more than its 16.7 ms: every
+  // second refresh throughout, each image two on.
   const period = 1000 / 60,
     page = { period, cpu: () => 2, every: 12, present: PRESENT },
     turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,
@@ -166,11 +170,10 @@ test('a drift whose trough an earlier delay fits with fewer images keeps its del
   assert.equal(turnsOf(afters), 0, `${turnsOf(afters)} turns`)
 })
 
-test('a drift that falls to where an earlier delay shows a hair more images keeps its delay: 20 ms behind 6 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
+test('a drift that stays within two refreshes behind a long script keeps its delay: 20 ms behind 6 ms of script drifting ±20 % over 20 s at 60 Hz, one image in twelve timed', () => {
   // 20 ms ± 20 % and its margin stay within two refreshes, with the script and the present too: no
-  // bound is crossed. Falling, delay 2 shows 1.079 refreshes where delay 3 shows 1.081 — a turn
-  // there saves a refresh of latency for a fifth of a percent more images, and turns back as the
-  // cost rises again.
+  // bound is crossed. At the trough, 16 ms and the margin still pass a refresh: every second
+  // refresh throughout, each image two on.
   const period = 1000 / 60,
     page = { period, cpu: () => 6, every: 12, present: PRESENT },
     turn = (k: number) => (2 * Math.PI * Math.max(0, k * period - SETTLE_MS)) / 20000,

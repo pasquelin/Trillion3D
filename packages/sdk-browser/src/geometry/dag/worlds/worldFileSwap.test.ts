@@ -1,0 +1,176 @@
+// A cell file shown as its main cell draws its placements' source meshes; the actor of its HLOD 0
+// cell — HLOD 1, merged from every file of the cell — stands for the whole cell until that cell
+// shows. Flown into fast, a file near the eye was loaded while another file of its cell was not
+// placed yet, or a placement of it not resident: the file showed and the actor drew over its
+// sources — simplified window panes through the facades, painted yellow in the HLOD view. On the
+// world the gate's proofs cut, followed (`worldFileSwap.fixture.ts`): no placement drawn by itself
+// and by an actor standing over its cell at once, the swap one sync; under no actor, a file loaded
+// shows at once (`worldFiles.ts`, `worldFollow.ts`). What ends a hold that cannot end:
+// `worldFileEnds.test.ts`.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { followed } from './worldFileSwap.fixture.ts'
+import { CELL_TOLD } from './worldFollow.ts'
+
+test("a cell file loaded under its HLOD 0 cell's actor waits for that cell: never both drawn, the swap one sync", () => {
+  const { follower, away, reach, drawn, held } = followed()
+  // Objects 0 and 1 lie in cell 0, in files 0 and 1, their main cell wished. File 0 placed, its
+  // page resident; file 1 not placed yet: the cell wished, not placed whole.
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'a file of the cell not placed: its actor alone')
+  // File 1 placed, its page on its way: the cell placed whole, a placement of it not resident.
+  away.add(1)
+  reach()
+  follower.placeInCell(1, 0, 0, 1, true)
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual(
+    drawn([0, 1]),
+    [
+      [false, true],
+      [false, true],
+    ],
+    'a placement of the cell not resident: its actor alone',
+  )
+  assert.equal(follower.fileShown(0, 0), false, 'the file loaded waits for its cell')
+  // The placements of the file held ask their pages meanwhile (`heldWarm.ts`); file 1's are not
+  // resident: not loaded, it is not held.
+  assert.deepEqual(held(), [0], 'the placements of the file held')
+  // Its page resident: the cell shows, its actor hidden and both files shown, in one sync.
+  away.clear()
+  reach()
+  follower.sync()
+  assert.deepEqual(
+    drawn([0, 1]),
+    [
+      [true, false],
+      [true, false],
+    ],
+    'the cell shown: its placements alone',
+  )
+  assert.deepEqual(
+    [follower.visible(0, 0), follower.fileShown(0, 0), follower.fileShown(0, 1)],
+    [true, true, true],
+  )
+  assert.equal(follower.shown, true, 'everything wished shows its own content')
+  assert.deepEqual(held(), [], 'none held any more')
+})
+
+// The hold is one rule both ways (`worldHeld.ts`): a file shown before an actor came over its
+// cell — that actor's roots landing after the file's, the HLOD actors on again — is hidden again in
+// the sync the actor comes, never drawn with it.
+test("a cell file shown before its cell's actor landed is hidden again as it lands, and shows with its cell", () => {
+  const { follower, away, reach, drawn, rootOf } = followed()
+  // Cell 0's actor's root on its way; file 0 placed and resident, file 1 of the cell not yet.
+  away.add(rootOf(0))
+  reach()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.equal(follower.fileShown(0, 0), true, 'no actor there over its cell: it shows')
+  away.clear()
+  reach()
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'the actor landed: the file hidden again, under it')
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'its cell shown: the file with it')
+})
+
+test('a cell file shown while the HLOD actors were off is hidden again under its actor once on', () => {
+  const { follower, drawn } = followed()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'held under the actor of its cell')
+  // The actors off, the partition wishes no HLOD cell: the file shows alone.
+  follower.hlodEnabled(false)
+  follower.show(0, 0, 0)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'the actors off: its sources')
+  follower.hlodEnabled(true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], 'on again: under the actor, never both')
+})
+
+// What the held files' warm-up reads (`heldPlacements`) is what is held as it stands: a slot the
+// last sync held, given back and taken by another file since, lists none of that file's placements.
+test('the placements of a held file are read as the slot stands: a slot taken by another file lists none', () => {
+  const { follower, held } = followed()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(held(), [0], 'file 0 held')
+  // Placement 0 leaves, its file's slot given back; placement 1, of file 1 not wished, takes it.
+  follower.placeInCell(0, -1)
+  follower.placeInCell(1, 0, 0, 1, false)
+  assert.equal(follower.fileSlot(0, 1), 0, 'the slot taken again')
+  assert.deepEqual(held(), [], 'file 1 is not held')
+})
+
+test('a cell file waits under the actor of a cell above its own, and shows once no actor stands over its cell', () => {
+  // Cell 0 lies in cell 1, a top whose actor, always loaded, is built; cell 0's own actor is not
+  // built: it stands for nothing.
+  const { follower, drawn } = followed((world) => {
+    world.parent[0] = 1
+    world.actor[0] = 0
+  })
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.show(0, 1, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual(
+    drawn([0], 1),
+    [[false, true]],
+    "cell 1 not shown: its actor alone over cell 0's",
+  )
+  // Cell 1 shown: no actor stands over cell 0, which still waits for its other file.
+  follower.show(0, 1, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual([follower.visible(0, 1), follower.visible(0, 0)], [true, false])
+  assert.deepEqual(drawn([0], 1), [[true, false]], 'its file loaded draws its sources at once')
+})
+
+// What holds a file back is what the cells' words draw (`actorDrawn`, `worldReady.ts`), an actor
+// there to be seen: no file is held where nothing draws over its cell.
+test('a cell file under a cell only loaded, whose own actor stands for nothing, shows once loaded', () => {
+  // Cell 0 lies in cell 1, a top whose actor is not built; cell 1 is visible and only loaded
+  // (`dormant`): the actor of cell 0 is not drawn in it, and nothing stands over its area.
+  const { follower } = followed((world) => {
+    world.parent[0] = 1
+    world.actor[1] = 0
+  })
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 1, CELL_TOLD.wished | CELL_TOLD.placed | CELL_TOLD.dormant)
+  follower.show(0, 0, CELL_TOLD.wished)
+  follower.sync()
+  assert.deepEqual([follower.visible(0, 1), follower.visible(0, 0)], [true, false])
+  assert.equal(follower.draws(0, 0), false, "cell 0's actor is not drawn in a cell only loaded")
+  assert.equal(follower.fileShown(0, 0), true, 'its file loaded draws its sources')
+})
+
+// A load blocking on slow streaming waits for the files near the eye, one held under an actor too,
+// and the cells swap as they load meanwhile, with no warm-up: the first image after the block draws
+// the sources it waited for, never the actor over them nor both (`worldHeld.ts`,
+// `../../partition/slowStreaming.ts`).
+test('a load blocking on slow streaming waits for a held file, its cell swapping in within the block', () => {
+  const { follower, drawn } = followed()
+  follower.placeInCell(0, 0, 0, 0, true)
+  follower.show(0, 0, CELL_TOLD.wished)
+  // The load waits for file 0, near the eye.
+  follower.blockingLoad(0, new Set([0]))
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[false, true]], "held under its cell's actor while the load blocks")
+  assert.equal(follower.fileShown(0, 0), false, 'not shown: the load still waits for it')
+  // The cell placed whole while the load blocks: it swaps in, its file with it, in the block.
+  follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'shown within the block')
+  assert.equal(follower.fileShown(0, 0), true, 'the load waits for it no more')
+  follower.blockingLoad(0, new Set())
+  follower.sync()
+  assert.deepEqual(drawn([0]), [[true, false]], 'the first image after the block: its sources')
+})

@@ -8,9 +8,11 @@
 // back, whatever the world was doing, and rests (R2). A setting that leaves the world drawing is red
 // once: its family is written back to the opening values, and if the world still draws a fresh
 // session is opened in its place; a world that still draws right after a fresh opening ends the part
-// on one line. On two views of two sizes, no temporal pass and no view probes (their histories
-// would make each row a hundred images long: the families of R1 and R2 hold them), opaque members
-// and a sorted pane under a sun. The sweep is cut into `SETTING_PARTS` parts, one test file each.
+// on one line. On two views of two sizes, no temporal pass, no view probes and no reflections'
+// history (their histories would make each row a hundred images long — the reflections' forgets a
+// change in 70 images, `reflectionImagesToForget` —: the families of R1 and R2 hold them, and each
+// one's own switch is written in its row here), opaque members and a sorted pane under a sun. The
+// sweep is cut into `SETTING_PARTS` parts, one test file each.
 import type { TestContext } from 'node:test'
 import { SETTING_FAMILIES, type FamilyName } from '../../../sdk-core/src/runtime/settingFamilies.ts'
 import {
@@ -43,12 +45,17 @@ import { maxOf } from '../../../math/src/sequence/lists.ts'
 const SETTING_PARTS = 12
 /** The ticks every view stays still after a write to count as resting. */
 const SETTING_TICKS = 6
-/** What every grid of the sweep opens with: no view probes; a path tracer, once a row turns it
- *  on, gathering 16 samples a pixel, its declared settle 17 images and not 2,049. */
-const OPENED = { viewProbes: 'off', pathTracingPixelSamples: 16 }
+/** What every grid of the sweep opens with: no view probes, no reflections' history; a path
+ *  tracer, once a row turns it on, gathering 16 samples a pixel, its declared settle 17 images and
+ *  not 2,049. */
+const OPENED = {
+  viewProbes: 'off',
+  reflectionTemporal: false,
+  pathTracingPixelSamples: 16,
+}
 /** What the sweep's context holds of every setting at its opening: what a family is written back to. */
 const OPENING = resolvedFamilies(OPENED) as Record<string, unknown>
-const OPENED_ID = 'two views, no temporal pass, no view probes: opened'
+const OPENED_ID = "two views, no temporal pass, no view probes, no reflections' history: opened"
 
 /** One setting of the table: its family, its field and its rule. */
 type Setting = { family: string; field: string; rule: SettingRule }
@@ -242,8 +249,8 @@ async function secondWorldRow(rows: GridRow[], grid: Grid) {
   }
 }
 
-/** The sweep's grid, opened on two views at rest — no temporal pass, no view probes, opaque
- *  members and a sorted pane under a sun —, its opening the row `id`. */
+/** The sweep's grid, opened on two views at rest — no temporal pass, no view probes, no
+ *  reflections' history, opaque members and a sorted pane under a sun —, its opening the row `id`. */
 async function sweepGrid(rows: GridRow[], id: string) {
   const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
   const grid = await openGrid(scene, { lights: [SUN], settings: OPENED, temporal: false })

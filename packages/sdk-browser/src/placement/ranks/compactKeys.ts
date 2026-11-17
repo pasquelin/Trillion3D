@@ -55,7 +55,7 @@ function giveBackAddresses(rt: WebgpuPagesRuntime, named: ReadonlyMap<string, Pa
   tracking.giveBack({
     named,
     idle: (key, address) =>
-      !bootstrapKey[key] &&
+      !bootstrapKey.holders[key] &&
       !wanted.has(key) &&
       !keep.has(key) &&
       !sets.requests(key) &&

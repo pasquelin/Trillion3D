@@ -49,10 +49,14 @@ const PLACEMENT_FIELDS = [
   ['markedDepth', 'u32'],
 ] as const
 
+/** @internal What the record holds of a copy: its random number, which its padding leaves room for
+ *  (`PLACEMENT_INFO`). Read by name by `visibility/programIdentity.test.ts`. */
+export const PLACEMENT_COPY_FIELDS = [['random', 'f32']] as const
+
 /** The record, a copy's random number named, as a program that reads it declares it. */
 export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ...PLACEMENT_FIELDS,
-  ['random', 'f32'],
+  ...PLACEMENT_COPY_FIELDS,
 ] as const)
 
 /** The record as a program that reads no copy's random number declares it: the same words, that one
@@ -84,8 +88,7 @@ export const PLACEMENT_EVALUATE = 1,
  *  the default): its pages carry them in `PageInfo.marks`, the lights' per-pixel test reads them. */
 export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) + 1
 /** The object casts an indirect body shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
-export const PLACEMENT_CAPSULE_INDIRECT_CASTER =
-  1 << (PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)
+export const PLACEMENT_CAPSULE_INDIRECT_CASTER = 1 << (PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)
 /** The bits the deepest coplanar layer takes (`MAX_DEPTH_LAYER`): four. */
 const PLACEMENT_LAYER_BITS = 32 - Math.clz32(MAX_DEPTH_LAYER)
 /** The placement's coplanar layer, from the bit above the capsule caster's, in bits no other switch

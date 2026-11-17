@@ -16,7 +16,9 @@ import type { PagedShadowFrame } from './pagedShadowProject.ts'
 
 const lights = [{} as PagedShadowProjectionLight]
 const views = [{} as GPUTextureView]
-const traced = { samples: [0], denoised: [false] } as unknown as Parameters<typeof perLightRayTraced>[2]
+const traced = { samples: [0], denoised: [false] } as unknown as Parameters<
+  typeof perLightRayTraced
+>[2]
 
 test('the per-light callbacks are the frame’s own, handed again allocating nothing', () => {
   const frame = {} as PagedShadowFrame
@@ -40,13 +42,13 @@ test('a complete layer is handed to the contributors through the mask’s one ca
   const encoder = {} as GPUCommandEncoder,
     layer = {} as GPUTextureView,
     rect = [0, 0, 16, 16] as const
-  const afterLayer = perLightAfterLayer(device, mask, undefined, contributors)
+  const afterLayer = perLightAfterLayer(device, {}, mask, undefined, contributors)
   assert.ok(afterLayer)
   afterLayer(encoder, lights[0], layer, rect)
   assert.equal(laid, 1)
   let other = 0
   const bytes = grown(() => {
-    const again = perLightAfterLayer(device, mask, undefined, contributors)
+    const again = perLightAfterLayer(device, {}, mask, undefined, contributors)
     if (again !== afterLayer) other++
     again?.(encoder, lights[0], layer, rect)
   }, [perLightAfterLayer])

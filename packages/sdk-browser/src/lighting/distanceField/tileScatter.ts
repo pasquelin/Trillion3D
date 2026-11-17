@@ -1,6 +1,6 @@
 import { heldColour } from '../../gpu/core/heldAttachment.ts'
 import { preparedPipeline, type PreparedPipeline } from '../deferred/fullscreen.ts'
-import type { sphereBuffers } from './ao/sphere.ts'
+import type { BoundingSphere } from './ao/sphere.ts'
 
 /** What a scatter's pipeline is made of: its pipeline `layout`, its shader `module` and the entries of its vertex stage and of its
  *  fragment stage (`fragment`), the `format` of the stand-in target that no colour is written to, and whether it draws the bounding
@@ -69,7 +69,7 @@ export function encodeTileScatter(
   width: number,
   height: number,
   args: GPUBuffer,
-  sphere?: ReturnType<typeof sphereBuffers>,
+  sphere?: BoundingSphere,
   offset?: number,
 ) {
   const compiled = pipeline.get()

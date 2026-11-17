@@ -122,7 +122,7 @@ function readImage(run: GlassRun, head: string, now: CpuSide, last: CpuSide | nu
 
 /** The glass pixel read at each image of the segments `ask` names (`armInstrument` before the page opened): `segment` says the
  *  segment that plays, `null` between two; `done` waits for the reads still landing and stops. */
-export async function openGlassPixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
+export async function watchGlassPixel(ask: InstrumentAsk, root: string, rig: InstrumentRig) {
   const rt = watched.runtime
   if (!rt) throw new Error('BENCH_INSTRUMENT: no runtime of the engine was seen; armed too late?')
   const engine = await loadGlassEngine(root)

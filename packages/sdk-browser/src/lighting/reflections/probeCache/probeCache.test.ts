@@ -5,6 +5,8 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { createReflectionSettingsReader } from '../settings.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { probeCacheProgram } from './wgsl.ts'
+import { translucentReflectionWgsl } from '../translucentWgsl.ts'
+import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 
 const PROGRAM = probeCacheProgram(WORD_LIGHT_FORMAT)
 
@@ -88,4 +90,20 @@ test('the reads kernel copies the view probes’ parameters to the thread before
   assert.match(PROGRAM, /var<uniform> spBase:ViewProbeParams/)
   assert.match(PROGRAM, /var<private> sp:ViewProbeParams/)
   assert.match(PROGRAM, /fn cacheReadsTexel\(g:vec2u\)\{\n sp=spBase;/)
+})
+
+test('a reflection’s ray reads each probe through the sphere of the reflections’ own scale, the setting’s, not the view probes’ (#1598)', () => {
+  // The scale is written to the view (`ReflectionView.cache.w`) and was read nowhere: the reads went through the view probes' sphere.
+  const body = PROGRAM.slice(PROGRAM.indexOf('fn cacheReadsTexel(')).split('\n}')[0]!
+  const scaled = body.indexOf('sp.cache.x=reflectionView.cache.w;')
+  assert.ok(scaled > body.indexOf('sp=spBase;'), 'after the copy of the view probes’ parameters')
+  assert.ok(scaled < body.indexOf('spFarOf('), 'before the read')
+  // A translucent surface's reflection reads the cache so too.
+  const forward = wgslSource(translucentReflectionWgsl(1, WORD_LIGHT_FORMAT))
+  const read = forward.slice(forward.indexOf('sp=spBase;'))
+  const at = read.indexOf('sp.cache.x=reflectionView.cache.w;')
+  assert.ok(
+    at > 0 && at < read.indexOf('spCacheGatherFacing('),
+    'the translucent read, before it gathers',
+  )
 })

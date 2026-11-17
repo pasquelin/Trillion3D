@@ -16,7 +16,11 @@ import {
 import { dagReadLayoutEntries, DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
 import { assertProgramAssembles, topLevelNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import { PROBE_FIRST, PROBE_GROUP, SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import {
+  SCENE_CULL_MOVED,
+  SCENE_CULL_UNDRAWN,
   SCENE_TRACE_CELL_DRAWN,
   SCENE_TRACE_PARAMS,
   SCENE_TRACE_WORLD_BIT,
@@ -126,7 +130,7 @@ test('the parameters end with the culling: the table word of its flags, its mode
 test('a placement the image’s culling left out, or whose box the ray misses, is passed by before anything of it is read, and no ray culls by distance or angle', () => {
   assert.match(
     SCENE_TRACE_PROBE,
-    /fn stPlacementEntry\(w:u32,origin:vec3f,inverse:vec3f,limit:f32\)->f32\{\n if\(w>=stParams\.placements\)\{return 2\.0\*limit\+1\.0;\}\n let at=stParams\.cullWord\+w\*ST_CULL_WORDS;\n let leftOut=stTable\[at\];\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\)\{return 2\.0\*limit\+1\.0;\}/,
+    /fn stPlacementEntry\(w:u32,origin:vec3f,inverse:vec3f,limit:f32\)->f32\{\n if\(w>=stParams\.placements\)\{return 2\.0\*limit\+1\.0;\}\n let at=stParams\.cullWord\+w\*ST_CULL_WORDS;\n let word=stTable\[at\];\n let leftOut=word&ST_CULL_LEFT_OUT;\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\|\|/,
   )
   // A box the culling has not written, the table's zeros, says nothing: the ray goes on.
   assert.match(SCENE_TRACE_PROBE, /if\(all\(low==high\)\)\{return stRay\.tMin;\}/)
@@ -143,6 +147,40 @@ test('a placement the image’s culling left out, or whose box the ray misses, i
   )
   const enter = SCENE_TRACE_PROBE.slice(SCENE_TRACE_PROBE.indexOf('fn stEnter'))
   assert.doesNotMatch(enter, /stParams\.cullRadius|culledTanAngleSq/)
+})
+
+/** A flag of the trace's rays, as the text declares it. */
+const flagOf = (name: string) =>
+  Number(SCENE_TRACE_PROBE.match(new RegExp(`const ${name}:u32=(\\d+)u;`))![1])
+
+/** Where a ray from (-5, 0, 0) along +x, asking `flags`, enters placement 0 of the culling's `word`, its box the cube of half side 1 at the
+ *  origin, within 100 metres: 4, or past the limit where it is passed by. */
+function entryOf(word: number, flags: number) {
+  const box = [-1, -1, -1, 1, 1, 1].map(f32Bits)
+  return shaderRun<{
+    stPlacementEntry(w: number, origin: number[], inverse: number[], limit: number): number
+  }>(SCENE_TRACE_PROBE, ['stPlacementEntry'], {
+    stParams: { placements: 1, cullWord: 0 },
+    stTable: [word, ...box],
+    stRay: { flags, tMin: 0 },
+  }).stPlacementEntry(0, [-5, 0, 0], [1, 1e8, 1e8], 100)
+}
+
+test('a ray that passes the movers by (ST_SKIP_MOVING) is not met by a placement the culling told moved, culled or not; any other ray meets it as before, and a still placement meets every ray', () => {
+  const skip = flagOf('ST_SKIP_MOVING'),
+    culled = flagOf('ST_MEET_CULLED')
+  assert.equal(skip & (skip - 1), 0, 'one bit')
+  const passed = 201
+  for (const flags of [0, skip]) assert.equal(entryOf(0, flags), 4, `still, flags ${flags}`)
+  assert.equal(entryOf(SCENE_CULL_MOVED, 0), 4, 'moved, met by a ray that does not ask')
+  assert.equal(entryOf(SCENE_CULL_MOVED, skip), passed, 'moved, passed by')
+  assert.equal(
+    entryOf(1 | SCENE_CULL_MOVED, culled),
+    4,
+    'culled and moved, met by a ray that meets the culled',
+  )
+  assert.equal(entryOf(1 | SCENE_CULL_MOVED, culled | skip), passed)
+  assert.equal(entryOf(SCENE_CULL_UNDRAWN | SCENE_CULL_MOVED, culled), passed, 'undrawn')
 })
 
 test('a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them', () => {

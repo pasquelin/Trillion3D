@@ -82,7 +82,6 @@ function shadowOf(
     contactOrigin: [0, 0, 0],
     contactOwn: [0, 0],
     contactDepth: 0,
-    contactDither: 0,
     contactScale: 0,
     contactAskedTolerance: 0,
   }

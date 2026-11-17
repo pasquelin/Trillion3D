@@ -123,7 +123,9 @@ const KNEES = { snap: 0, spin: 0, guts: 0, knees: 1, look: 0, arms: 'none' } as 
 /** A leg's parts, what its knees landed on press together. */
 const LEG = new Set(['thigh', 'calf', 'foot'])
 
-test('shot to its knees on flesh far weaker than a person’s, it kneels, its legs whole: a knee landed on presses its bones together and tears no flesh', async () => {
+/** A body on flesh far weaker than a person's, its balance on, shot at its pelvis to its knees
+ *  (`KNEES`): kneeling once it knelt. */
+async function shotToItsKnees() {
   const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
   ragdoll.tuning = { tear: { strength: FLESH } }
   ragdoll.reflexes = { balance: 1 }
@@ -133,6 +135,11 @@ test('shot to its knees on flesh far weaker than a person’s, it kneels, its le
     until(world, () => ragdoll.is('kneeling'), 3),
     'it knelt',
   )
+  return { world, ragdoll }
+}
+
+test('shot to its knees on flesh far weaker than a person’s, it kneels, its legs whole: a knee landed on presses its bones together and tears no flesh', async () => {
+  const { world, ragdoll } = await shotToItsKnees()
   world.run(frames(AFTER))
   // Its arms, held out, swing down at 5 m/s as it drops and are stopped at its shoulders the step
   // its knees land: a pull, which flesh this weak lets go of — not its knees' press.
@@ -143,15 +150,7 @@ test('shot to its knees on flesh far weaker than a person’s, it kneels, its le
 })
 
 test('shot to its knees, a calf torn off under it: it kneels no more and falls on, every part where a body can be', async () => {
-  const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
-  ragdoll.tuning = { tear: { strength: FLESH } }
-  ragdoll.reflexes = { balance: 1 }
-  const pelvis = ragdoll.part('pelvis')
-  ragdoll.shot(centreOf(ragdoll, pelvis.index), { x: 0, y: 0, z: BULLET }, KNEES, pelvis)
-  assert.ok(
-    until(world, () => ragdoll.is('kneeling'), 3),
-    'it knelt',
-  )
+  const { world, ragdoll } = await shotToItsKnees()
   const calf = ragdoll.part('calf', 1)
   ragdoll.hit(centreOf(ragdoll, calf.index), { x: -KICK, y: 0, z: 0 }, calf)
   assert.ok(

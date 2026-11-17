@@ -175,7 +175,7 @@ The ghost measure — how much the live image keeps of what moved — is a bench
 ([The GPU bench on Dawn](../bench/runner/README.md#the-gpu-bench-on-dawn), "The ghost measure"):
 a path's references drawn once (`--ghost`), live plays held to them (`--ghost-from`) or to each
 other (`--ghost-aa`). Read its section of the report thus: a frame's error is the LDR-FLIP of the
-live image against the reference of the same instant, 0 identical to 1, its mean, 95th percentile
+live image against the truth image of the same instant, 0 identical to 1, its mean, 95th percentile
 and worst pixel; `window.mean.k` is the error inside what a frame uncovered, k frames later — 0
 at every k is an image with no memory of what moved, a slow fall from `+0` is a ghost —;
 `still.over3` the share of a still view's pixels that flicker past 3 levels of 255. A number is
@@ -194,6 +194,127 @@ same rule; run in a fresh headless Chrome (`tests/kit/device/onChrome.ts`) under
 ```bash
 pnpm run test:chrome                                                       # run all
 node bench/dawn/proofs.ts --chrome tests/gpu/webgpu/material-pixels.chrome.ts  # run one
+```
+
+### Charts
+
+A chart is a small world made by code for one problem, whose right image is known: a person judges
+it by eye in the site's Debug section, and an engine proof fails if the problem comes back. Heavy
+scenes stay the search tools; a chart is the proof. Every correction of the image comes with its
+chart and its chart's proof, and a problem found without one gets one first.
+
+A chart is a module `bench/kit/charts/<id>.ts` (`Chart`, `chart.ts`), listed in
+`bench/kit/charts/index.ts`, whose order is the Debug section's: the site reads that array, never
+the folder. It imports only `packages/*` and `bench/kit/*`, no Node module and no DOM global, and
+builds its world with the makers a page hands in (`ChartEngine`): the same module runs in a page and
+under the bench. Its `shows` and `right` are two short sentences each, no parenthesis — they are
+read in a narrow banner over the image —, and `shows` says what the chart does not cover where a
+reader would think it does. `charts.test.ts` holds the index: ids, words, imports, proofs, motions.
+
+A ghost chart (`ghost.ts`) looks for a trail — what a pass that keeps a history of the image leaves
+of what moved. Its mover carries a signature the pass would smear and noise would not (a hue, or
+darkness) in a neutral room (`room.ts`), and a mark that shows or hides it alone (`Isolation.mark`:
+its colour made a grey, or its shadow not cast). Three motions, each a pure function of time ending
+on one pose: the mover goes and stops, the camera strafes past a pillar and stops, both. Their speed
+runs from under a pixel an image to past the mover's width; a ceiling on the images a second only
+lowers the rate. Its page shows the whole engine: every pass at the quality preset's value, every
+node in each. Its `isolated` control, off on the page, keeps out every history but the one under
+test, and the bloom where its mark is a colour (`Isolation.isolate`, `isolation` in `room.ts`): the
+proof's view, which a proof sets on where it dresses the chart (`ghostDress`, `ghostWorld.ts`),
+whatever the page's default. Its header says what the control keeps out and why that hides no
+interaction it judges, and `isolation.test.ts` holds both views (`Isolation`: by default every pass
+at the preset and every node in each; isolated, one history runs, the mover carries its mark into
+it; the control turned both ways, the page's view given back). Its proof, `tests/gpu/ghost/<id>.gpu.ts` on the shared code (`ghostProof.ts`), plays
+each motion at 12 and 120 images a second slow, normal and very fast, and at 30 normal, on the
+world's fixed time step, its temporal sequences running as a page's run them; and in a page's
+regime, on the Debug page's canvas at 60 images a second slow and very fast, its render scale
+stepped down a tenth mid-motion and back at the stop. Each play is read at instants of its motion
+(`instantsOf`), and after the stop each image till its view holds. Its worlds open at a named
+quality preset, never `'auto'`, whose benchmark gives the bench other levels than a browser on the
+same machine: it is proved at each preset its judged pass runs at by a row of its own of the
+engine's quality tables (`PassLaw.presets`), a test a regime and a preset — none where the row
+turns the pass off; a preset whose path the engine states no law of (the diffuse grid's
+gather) is declared owed and skipped with why (`PassLaw.owed`) —, and a run says first what its
+worlds drew at: the preset, what gathered the indirect light, the smoothing's level
+(`qualityWords`). `TRILLION3D_GHOST_PRESET` plays one preset alone, refused by name as the regime
+is.
+
+Which law reads a chart follows what its pass does with the mover, not what carries its mark
+(`PassLaw.spreads`, `ghostPasses.ts`):
+
+- **The twin law**, a pass that keeps the mover inside its boxes — the image's history, its own
+  chart's and the contact shadow's it resolves (`ghostPlay.ts`). Each moved world is drawn image
+  for image beside its twin — the same chart, the same motion, its mark hidden till the stop's
+  image —, both drawing each image from the same sequences (`world.diagnostic.sequences()`: the
+  image's number, the noise clock, the jitter's rank, the history's images), else the proof fails
+  where they part, and says that alone where they part before the motion. What differs between the
+  two is what the past holds of the mark. A pixel the mover left (`wake.ts`, known from the motion)
+  is the twin's, past the images its pass takes to follow a mover (`follows`: none till the engine
+  states a count — a lag is the trail) and, in motion, the motion blur's streak, to its tolerance
+  (`tolerance.ts`). A trail is what a pixel shares with its neighbours; what it holds alone is its
+  own: so each pixel, each channel, to two histories' residue under one display step each
+  (`residueLevels`: under a step is the engine's own definition of forgotten, in both worlds; to the
+  bit for a pass that keeps no history) and one step of the store the image's history rounds it
+  into at its level, by its own draw (`storeSteps`, the engine's mantissa bits, `mantissaBitsOf`;
+  none where the smoothing is off); and the signed mean of each channel over the block round each
+  pixel read to the residue, on a side that holds the mean of what is own to the pixels to a
+  quarter of it, a block read where half its pixels are (`blocks.ts`). In motion, after the stop,
+  and from the pass's forgetting images on for every pixel by region, the same tolerance; the
+  reading says beside it how many pixels left differ at all and by how many levels at most, the
+  tail under it.
+- **The presence law**, a pass that carries the mover's mark past its boxes — the view probes'
+  bounce (the indirect light's chart, the colour bounce's), the tail the shadow maps' filters spread
+  a shadow by (the shadow cache's), the imprints the reflections' rays go on into (the mirror's, the
+  rough metal's), every pass at once (the car's, `lawOf('every')`) — (`presencePlay.ts`). A twin
+  would carry none of what the mover lights or hides past its boxes, and its mark shown at the stop
+  builds its imprints and fields then and restarts its noise clock: no twin holds such a chart; the
+  pixels a reflection left are the pixels its chart's boxes left, the mirrored box beside the
+  mover's. One moved world, its mark shown, is read against worlds that always stood at
+  the poses it shows (`references.ts`): fresh worlds of the chart held at the pose of each instant read, at the share
+  of scale that image is drawn at, one a pose for every case that reads it, taken before the moved
+  world opens and let go once read; at the rest, for the plan's first cadence, the image of the
+  soundness pair's world whose mark shows, and a fresh world for another cadence. It reads only
+  where the truth image is smooth round a pixel — no channel spreading past `SMOOTH_LEVELS` (6) over
+  its 3 × 3 neighbourhood (`smoothOf`) —, off the mover's edges, to the same tolerance, the
+  truth image's history and the moved world's, and each pixel the display's dither besides
+  (`DITHER_LEVELS`), which a reference draws at an image of its own: in motion, the pixels the
+  mover left by age and the room it never covered — smoke, or light lagging far from the mover —;
+  after the stop, the pixels left, and from the forgetting images on every pixel by region, against
+  the rest's.
+
+Every bound is the engine's, read where it is defined (`ghostPasses.ts`): the forgetting images, the
+images to follow a mover, the motion blur's streak, and the reach past the mover's edge
+(`taaReachPixels`, or a render pixel the display upscales), read of each image as it was drawn — a
+stepped scale reaches further than the whole. The chart is sound: the mark's signature shows at
+rest where the chart says (`showsAt`); a chart with a mirror declares the places its proof reads
+for black against the engine's reference (`mirrorPlaces`). A proof never passes having read
+nothing: a regime asked by a name that names none (`TRILLION3D_GHOST_REGIME`) is refused before any
+test is declared; a case read at no instant of its motion, an instant that read none of the pixels
+the mover left, a presence case none of whose wake is smooth after the stop, a motion that swept no
+wake, a view that never held or held before its pass forgot the motion: each fails by name, with
+its counts. A chart's proof may name its own plan of cadences and speeds (`proveChart`).
+
+The proof prints one JSON line of its numbers. Its report is bounded by construction
+(`ghostFailures.ts`): the errors its frames and its page threw first, then one line a failing case,
+the worst of each thing seen in it — pixels, of how many read, the span of ages, the image —, at
+most `MOST_LINES` lines, the count of those left out said. It writes the worst image, the one it
+was read against and their difference eight times over (`.mesure/out/ghost/<id>/<regime>/`), then
+asserts once; contact sheets only for the cases `TRILLION3D_GHOST_SHEETS` names. Each proof names
+one mutant of its pass that turns it red.
+
+To add a ghost chart: its module and its line in the index, its controls (`GHOST_CONTROLS`), what
+its isolation keeps out (`isolation`) and its mark, and its mirror's places where it has one; its proof file calling `proveChart`; a history not yet in `ghostPasses.ts`
+gets its law there, read from the engine, and says whether its pass carries the mover past its
+boxes. A chart a browser must judge — a beat exists only on a display — names the checker of a play
+of its page in Chrome (`bench/runner/charts/<name>Check.ts`,
+`node bench/runner/sitePlay/sitePlay.ts --chart <id>`, its settings given by `set:<key>=<value>`
+paths); a proof another lot writes is named with that lot (`owed`), and the index test refuses it
+once on disk with the debt still named.
+
+```bash
+node --experimental-strip-types --test bench/kit/charts/charts.test.ts   # the index
+node --experimental-strip-types --test bench/kit/charts/isolation.test.ts # the isolation
+node bench/dawn/proofs.ts tests/gpu/ghost/temporal-resolve.gpu.ts         # one ghost proof
 ```
 
 ### Performance Benchmarks

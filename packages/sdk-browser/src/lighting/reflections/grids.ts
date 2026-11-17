@@ -21,10 +21,14 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   buffers: the fresh texels the trace writes (`fresh`, a ray's radiance and hit), and the rays (`rays`), the layers of one array
  *   texture of `REFLECTION_RAY_FORMAT` (`REFLECTION_RAY_LAYERS`) which the ray generation writes (`generateRays`, `../../modules/reflections/trace/trace.ts`)
  *   and every later kernel reads: the depth of the pixel the texel casts from this image, an `f32`'s bits, negative where the texel
- *   casts none (the clear of an unused tracing tile writes -1), which the resolve reads in place of the neighbour's surface; then the
+ *   casts none (the clear of an unused tracing tile writes -1), which the resolve reads in place of the neighbour's surface, its lowest bit
+ *   whether the ray goes whole to the scene's triangles; then the
  *   ray's direction, two halves in a word and the third beside the cone angle in the next — the cone angle the inverse of the ray's pdf,
  *   negative for a pixel of a first-person object —, which the stages trace and the resolve weighs a neighbour's ray on the pixel's own lobe by; then
- *   the furthest the ray goes in metres, an `f32`'s bits, zero for the view's longest ray, negative where it reads the probe cache past it.
+ *   the furthest the ray goes in metres, an `f32`'s bits, zero for the view's longest ray, negative where it reads the probe cache past it —
+ *   once the ray is answered, a word no distance has where the other pixels of the texel's block cast their own rays this image.
+ *   THE OWN RAYS of those pixels take the texels of both textures past the grid the level's block uses, a texel a pixel inside the viewport
+ *   (`reflectionOwnSlot`, `surfacesWgsl.ts`): their ray in the ray texture, their answer in the fresh one, no byte of their own.
  * - THE HISTORY, a texel a pixel in `REFLECTION_HISTORY_FORMAT`: two that take turns as the one the temporal accumulation reads and the
  *   one it writes (`history`, ping-ponged so no kernel reads what it writes). The resolved pixels the
  *   accumulation reads are the view's, one for both surfaces,
@@ -33,8 +37,10 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   and the count — then its entries, four: the tracing tiles
  *   (`tracing`, `REFLECTION_SIDE`² texels where a pixel traces) and the others (`clearTracing`), the
  *   resolve tiles (`resolve`, `REFLECTION_SIDE`² pixels where one traces) and the others (`clear`), a
- *   word each; and the rays the screen missed (`pending`, `../../modules/reflections/trace/trace.ts`), a ray of
- *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over.
+ *   word each; the rays the screen missed (`pending`, `../../modules/reflections/trace/trace.ts`), a ray of
+ *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over — then, emptied again, the blocks whose other
+ *   pixels cast their own rays (`../../modules/reflections/trace/ownRaysWgsl.ts`) —; and the rays the ray generation sends whole to the scene's
+ *   triangles (`triangleRays`), which their program runs over.
  * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
  *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
  *   (`tiles.ts`) so that the clear writes no empty texel twice.
@@ -160,7 +166,8 @@ const mostLitAsked = (a: LitAsk, b: LitAsk): LitAsk => ({
   vertices: Math.max(a.vertices, b.vertices),
 })
 
-/** The words of a grid texel's record in the hits' buffer (`sceneTraceHardware.ts`): the found and whole bits with the steps of the walk, the distance, the normal (two 16-bit octahedral coordinates) and the object, and, where the hit shading runs (`lit`), the key of the hit's material (`REFLECTION_HIT_MATERIAL_WORD`). */
+/** The words of a grid texel's record in the hits' buffer (`sceneTraceHardware.ts`): the found bit with the steps of the walk, the distance, the normal (two 16-bit octahedral coordinates) and the object, and, where the hit shading runs (`lit`), the key of the hit's material (`REFLECTION_HIT_MATERIAL_WORD`). Once
+ *  the marking of the own rays has read them, each round of the own rays of a block on an outline keeps its triangle in the block's (`reflectionRecordOf`). */
 export const reflectionHitWords = (lit: boolean) => (lit ? 5 : 4)
 
 /** The words of a trace in the hit shading's radiance buffer (`litWgsl.ts`): two `vec4u` for its first vertex, and for each vertex after it (`vertices`, the most a path holds: its reflection bounces over its refraction stretches) `LIT_BOUNCE_VECS` more. */
@@ -350,8 +357,8 @@ function createGridLists(
     clear: list('clear tiles', tilesOf(pixels[0], pixels[1])),
     /** The rays the screen missed, listed every image (`../../modules/reflections/trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
-    /** The rays of `pending` the field took near a surface, from where it did, that the scene's triangles answer again (`../../modules/reflections/trace/trace.ts`). */
-    refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
+    /** The rays the ray generation sends whole to the scene's triangles, which answer them from their start (`../../modules/reflections/trace/trace.ts`). */
+    triangleRays: list('rays sent whole', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
     /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`../../modules/reflections/trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }

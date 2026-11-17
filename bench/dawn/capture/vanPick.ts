@@ -1,13 +1,14 @@
 // The face pixel's pick as the integration makes it (`vanPose.ts`, #1598): the integration's own
 // program (`integrateShader`) with one entry more, `vanPick`, dispatched over the integration's own
 // group of this image's turn (`ViewProbeView.groups`), the reflection group and a group of its own.
-// It writes what the integration computes for the face pixel's cell — its surface, its jitter, the
-// uniform corners' weights (`spInterpolation`), the best adaptive probe of each corner's tile
-// (`spAdaptiveCorner`), the probes it picks (`spPickProbes`) with their light along its normal, their
-// irradiance there and their extra ambient occlusion (`spPickedIrradiance`, `spPickedExtraAo`) — and,
-// for each rank of each tile of the window, what the tile lists: the number, the index, the atlas
-// place, the pixel the probe's word holds against the sample's own (`spAdaptivePixel`), the record
-// against the surface at that pixel now, its weight for the face pixel. `vanPickReport.ts` says it.
+// It writes what the integration computes for the face pixel's cell — its surface, the uniform
+// corners' weights and their place (`spInterpolation`), the adaptive probe of each corner's tile
+// nearest its plane (`spAdaptiveCorner`), the probes it reads (`spPickProbes`) with each one's light
+// along its normal, their irradiance there and their extra ambient occlusion (`spPickedIrradiance`,
+// `spPickedExtraAo`) — and, for each rank of each tile of the window, what the tile lists: the number,
+// the index, the atlas place, the pixel the probe's word holds against the sample's own
+// (`spAdaptivePixel`), the record against the surface at that pixel now, its weights by the plane for
+// the face pixel (`spPlaneWeights`). `vanPickReport.ts` says it.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 import type { CaptureGpu } from './captureGpu.ts'
 import type { Engine } from './vanPoseProbe.ts'
@@ -19,9 +20,9 @@ const LABEL = 'bench van-pose pick'
 const ENTRY = 'vanPick'
 
 /** The entry `vanPick`, appended to the integration's program: its group 2 holds the ask (the cell, the window's tiles) and the words. The
- *  probes are weighed as the program weighs them: with the image's normal where it reads one (`seen`, `spEyeNormal`, #1598), and the four
- *  read as it reads them (`spReadsFour`, by their spread before round 15). */
-const pickWgsl = (seen: boolean, fourBySpread: boolean) => `struct VanAsk{cell:vec4u,window:vec4u}
+ *  probes are weighed as the program weighs them, with the image's normal (`seen`, `spEyeNormal`); a probe's light along the normal is
+ *  its irradiance there alone (`spPickedIrradiance` of the one probe). */
+export const PICK_WGSL = `struct VanAsk{cell:vec4u,window:vec4u}
 @group(2) @binding(0) var<uniform> vanAsk:VanAsk;
 @group(2) @binding(1) var<storage,read_write> vanPicked:array<u32>;
 fn vanF(i:u32,v:f32){vanPicked[i]=bitcast<u32>(v);}
@@ -29,6 +30,10 @@ fn vanV(i:u32,v:vec3f){for(var k=0u;k<3u;k++){vanPicked[i+k]=bitcast<u32>(v[k]);
 fn vanV4(i:u32,v:vec4f){for(var k=0u;k<4u;k++){vanPicked[i+k]=bitcast<u32>(v[k]);}}
 fn vanPack(p:vec2u)->u32{return p.x|(p.y<<16u);}
 fn vanKind(s:SpSurface)->u32{return select(0u,1u,s.lit)|select(0u,2u,s.foliage)|select(0u,4u,s.hair);}
+fn vanLight(place:vec2u,N:vec3f)->f32{
+ let one=SpPicked(array<vec2u,4>(place,place,place,place),vec4f(1.0,0.0,0.0,0.0),true,false);
+ return dot(spPickedIrradiance(one,N,1.0),vec3f(0.2126,0.7152,0.0722));
+}
 @compute @workgroup_size(1) fn ${ENTRY}(){
  let pixel=spIntegratePixel(vanAsk.cell.xy);
  let s=spSurfaceAt(pixel);
@@ -37,30 +42,28 @@ fn vanKind(s:SpSurface)->u32{return select(0u,1u,s.lit)|select(0u,2u,s.foliage)|
  vanV(2u,s.P);vanV(5u,s.N);vanF(8u,s.z);
  let depth=spDepthOf(s.P);
  vanF(9u,depth);
- let offset=spJitterOffset(pixel,s,depth);
- vanF(10u,offset.x);vanF(11u,offset.y);
-${seen ? ' var seen=vec3f(0.0);\n if(!s.foliage){seen=spEyeNormal(pixel,s.P,s.z,s.N);}\n' : ''} let found=spInterpolation(pixel,offset,s.P,s.N,depth,s.foliage${seen ? ',seen' : ''});
+ vanPicked[10]=probeCounts[0];
+ var seen=vec3f(0.0);
+ if(!s.foliage){seen=spEyeNormal(pixel,s.P,s.z,s.N);}
+ let found=spInterpolation(pixel,s.P,s.N,depth,s.foliage,seen);
  vanV4(12u,found.w);vanV4(16u,found.fallback);vanV4(20u,found.near);
  vanPicked[24]=vanPack(found.tile);
  for(var corner=0u;corner<4u;corner++){
   let tile=min(found.tile+vec2u(corner%2u,corner/2u),sp.grid.xy-vec2u(1u));
-  let best=spAdaptiveCorner(tile,pixel,s,depth,0.0${seen ? ',seen' : ''});
+  let best=spAdaptiveCorner(tile,s,depth,seen);
   let o=25u+4u*corner;
   vanPicked[o]=vanPack(best.place);vanF(o+1u,best.weight.x);vanF(o+2u,best.weight.y);
   vanPicked[o+3u]=select(0u,1u,best.found);
  }
- let picked=spPickProbes(pixel,offset,s,depth);
+ let picked=spPickProbes(pixel,s,depth);
  var places=picked.atlas;
  for(var corner=0u;corner<4u;corner++){
   vanPicked[41u+corner]=vanPack(places[corner]);
-  vanF(50u+corner,select(-1.0,spProbeLuminance(places[corner],s.N),picked.weights[corner]>0.0));
+  vanF(50u+corner,select(-1.0,vanLight(places[corner],s.N),picked.weights[corner]>0.0));
  }
  vanV4(45u,picked.weights);
  vanPicked[49]=select(0u,1u,picked.valid)|select(0u,2u,picked.estimated);
- let spread=spProbesSpread(picked,s.N);
- vanF(54u,spread.x);vanF(55u,spread.y);
- vanPicked[56]=probeCounts[0];
- vanPicked[57]=select(0u,1u,spReadsFour(picked${fourBySpread ? ',spread' : ''}));
+ vanV4(54u,found.blend);
  vanPicked[58]=sp.counts.y;vanPicked[59]=sp.grid.w;vanPicked[60]=sp.grid.x;vanPicked[61]=SP_SAMPLES;
  vanF(62u,spPickedExtraAo(picked,s.N));
  vanF(63u,dot(spPickedIrradiance(picked,s.N,1.0),vec3f(0.2126,0.7152,0.0722)));
@@ -86,9 +89,9 @@ ${seen ? ' var seen=vec3f(0.0);\n if(!s.foliage){seen=spEyeNormal(pixel,s.P,s.z,
    let word=probePixels[index];
    vanPicked[o]=2u;vanPicked[o+2u]=index;vanPicked[o+3u]=vanPack(place);vanPicked[o+4u]=word;
    vanV(o+6u,probe.P);vanF(o+9u,probe.depth);vanV(o+10u,probe.N);vanF(o+13u,probe.speed);
-   let weight=spAdaptiveWeight(pixel,s.P,s.N,depth,s.foliage,vec2u(word&0xffffu,word>>16u),probe.P${seen ? ',seen' : ''});
+   let weight=spPlaneWeights(s.P,s.N,depth,s.foliage,probe.P,seen);
    vanF(o+18u,weight.x);vanF(o+19u,weight.y);
-   vanF(o+20u,spProbeLuminance(place,s.N));
+   vanF(o+20u,vanLight(place,s.N));
   }
  }
 }`
@@ -161,15 +164,11 @@ function pickPipeline(engine: Engine, device: GPUDevice, rt: WebgpuPagesRuntime)
   if (made?.of === integration.layout) return made
   const { code } = integration
   const { own, layouts } = pickLayouts(engine, device, integration.layout, LABEL)
-  const pick = pickWgsl(
-    code.includes('fn spEyeNormal('),
-    code.includes('fn spReadsFour(picked:SpPicked,spread:vec2f)'),
-  )
   const pipeline = device.createComputePipeline({
     label: LABEL,
     layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
     compute: {
-      module: device.createShaderModule({ label: LABEL, code: `${code}\n${pick}` }),
+      module: device.createShaderModule({ label: LABEL, code: `${code}\n${PICK_WGSL}` }),
       entryPoint: ENTRY,
     },
   })

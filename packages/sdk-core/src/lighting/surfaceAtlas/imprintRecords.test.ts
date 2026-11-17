@@ -1,4 +1,5 @@
-// The record of an imprint holds its object's light groups in its flags word, stored, and nothing else of the word moves.
+// The record of an imprint holds its object's light groups in its flags word, stored, and nothing else of the word moves; its last
+// word holds the clock its mesh imprints last moved at, and no other.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -6,7 +7,12 @@ import {
   DEFAULT_LIGHT_GROUPS_MASK,
   storedLightGroups,
 } from '../../contracts/lightGroupsAbi.ts'
-import { IMPRINT_CHANNELS_SHIFT, IMPRINT_WORDS, writeImprintWords } from './imprintRecords.ts'
+import {
+  IMPRINT_CHANNELS_SHIFT,
+  IMPRINT_MOVED_WORD,
+  IMPRINT_WORDS,
+  writeImprintWords,
+} from './imprintRecords.ts'
 import type { Imprint } from './imprintTypes.ts'
 
 /** An imprint in the world's axes, looking along +x, in no atlas: the fields the record reads. */
@@ -27,11 +33,11 @@ const IMPRINT = {
   maxResLevel: 0,
 } as unknown as Imprint
 
-const record = (imprint: Imprint | undefined, channels: number) => {
+const record = (imprint: Imprint | undefined, channels: number, movedAt = 0) => {
   const buffer = new ArrayBuffer(IMPRINT_WORDS * 4)
   const words = { f32: new Float32Array(buffer), u32: new Uint32Array(buffer) }
   words.u32.fill(0xffffffff)
-  writeImprintWords(words, 0, imprint, channels)
+  writeImprintWords(words, 0, imprint, channels, movedAt)
   return words.u32
 }
 
@@ -61,5 +67,15 @@ test('the channels take bits 20 to 22 of the flags word and move none of its oth
 })
 
 test('an imprint that is not there is a zero record whatever the channels', () => {
-  assert.ok(record(undefined, 0b110).every((word) => word === 0))
+  assert.ok(record(undefined, 0b110, 9).every((word) => word === 0))
+})
+
+test('the record’s last word is the clock its mesh imprints last moved at, 0 for imprints that never moved, and no other word follows it', () => {
+  assert.equal(IMPRINT_MOVED_WORD, IMPRINT_WORDS - 1)
+  assert.equal(record(IMPRINT, 0, 0)[IMPRINT_MOVED_WORD], 0)
+  assert.equal(record(IMPRINT, 0, 4096)[IMPRINT_MOVED_WORD], 4096)
+  const still = record(IMPRINT, 0b110, 0),
+    moved = record(IMPRINT, 0b110, 4096)
+  for (let word = 0; word < IMPRINT_MOVED_WORD; word++)
+    assert.equal(moved[word], still[word], `word ${word}`)
 })
