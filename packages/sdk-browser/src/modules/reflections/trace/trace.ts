@@ -21,7 +21,7 @@ import {
   LIT_DIRECT_WGSL,
   LIT_FINISH_WGSL,
 } from '../../../lighting/reflections/hitLighting/litWgsl.ts'
-import type { HitLitMode } from '../../../lighting/rays/hit/constants.ts'
+import { REFLECTION_HIT_MOVER, type HitLitMode } from '../../../lighting/rays/hit/constants.ts'
 import { REFLECTION_GRID_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { blueNoiseWgsl } from '../../../gpu/noise/blueNoiseWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../../../lighting/reflections/texelWgsl.ts'
@@ -40,7 +40,7 @@ import { REFLECTION_LOBE_RAYS_WGSL } from '../../../lighting/reflections/weight.
 import { REFLECTION_CLASSIFY_WGSL, REFLECTION_EMPTY_TILES_WGSL } from '../tiles.ts'
 import { reflectionStagesWgsl } from '../../../lighting/reflections/wgsl.ts'
 import { reflectionSceneTraceWgsl } from '../sceneTrace.ts'
-import { reflectionSceneTraceHardwareWgsl, TRIANGLE_HIT_REACH } from '../sceneTraceHardware.ts'
+import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
 import type { SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
 import {
   REFLECTION_MESH_ANSWERED,
@@ -293,7 +293,14 @@ const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
 
 /** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`);
  *  and the fresh texel of an answer of theirs (`reflectionTrianglesFresh`). */
-const TRACE_SCENE_HIT_WGSL = `/** The trace of the ray of the list word entry through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
+/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+ *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
+const TRIANGLE_HIT_REACH = '0.001'
+
+/** The trace of the rays through the scene's triangles and the fresh texel of their answer; `lit`, whether the hit lighting lights hits again. */
+const traceSceneHitWgsl = (
+  lit: boolean,
+) => `/** The trace of the ray of the list word entry through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
  *  the kernel traceScene to answer from. */
 fn traceSceneHitRay(entry:vec2u){
  let g=vec2u(entry.x&0xffffu,entry.x>>16u);
@@ -312,10 +319,19 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
 /** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
  *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
  *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's
- *  own (traceOwnAnswerAt) alike; a hit the hit lighting lights again is told so by its record besides (REFLECTION_HIT_MOVER, reflectionHardwareHit),
- *  the lit answer writing over this texel. */
-fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd)->vec4u{
- let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));
+ *  own (traceOwnAnswerAt) alike, at the coordinate whose record of the hits' buffer keeps the triangle (reflectionRecordOf)${
+   lit
+     ? `: where the hit lighting lights
+ *  hits again, a mover's is told in that record besides (REFLECTION_HIT_MOVER) — the lit answer writes over this texel, and reads it there`
+     : ''
+ }. */
+fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd,at:vec2u)->vec4u{
+ let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));${
+   lit
+     ? `
+ if(moves){reflectionHits[reflectionRecordOf(at)]|=${REFLECTION_HIT_MOVER}u;}`
+     : ''
+ }
  return freshPack(reflectionShownBy(makeFinite3(b.radiance),reflectionAnswered),b.distance,moves);
 }`
 
@@ -346,7 +362,7 @@ fn traceSceneRay(missed:vec2u){
  // The stage that answered it, its colour in its light's place where the view of the stages is drawn (\`reflectionShownBy\`).${
    hardware
      ? `
- textureStore(traceOut,texel,reflectionTrianglesFresh(own,stored,b));`
+ textureStore(traceOut,texel,reflectionTrianglesFresh(own,stored,b,g));`
      : `
  let moves=reflectionAnswerMoves(b.hit);
  textureStore(traceOut,texel,freshPack(reflectionShownBy(b.radiance,reflectionAnswered),b.distance,moves));`
@@ -501,7 +517,7 @@ export const reflectionTraceShader = (
     [
       traceDeclarations(statistics),
       ...(hardware
-        ? [TRACE_SCENE_HIT_WGSL, REFLECTION_OWN_RAYS_WGSL]
+        ? [traceSceneHitWgsl(lit !== 'none'), REFLECTION_OWN_RAYS_WGSL]
         : [TILE_LISTED_WGSL, generateRaysWgsl(), traceScreenWgsl(statistics, lanes)]),
       traceSceneWgsl(statistics, hardware),
     ].join('\n'),
