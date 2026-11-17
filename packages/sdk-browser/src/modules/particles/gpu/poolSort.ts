@@ -4,6 +4,7 @@
 // a key, each made at the first pool of it; a pool's list and the sort's words made the first time
 // it is sorted.
 import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import { isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { ParticlePool } from '../../../../../sdk-core/src/modules/particles/particles.ts'
 import { createPoolSortKit, poolSortBytes } from '../../../gpu/sort/sortKit.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
@@ -211,7 +212,7 @@ export function createPoolSorts(device: GPUDevice, slots: StepSlots) {
       if (key !== 'viewDepth' && key !== 'viewDistance' && key !== 'birth') return
       const kit = kitOf(device, kits, key)
       // Swapped in: the pool waits meanwhile, the program's landing draws the image again with it, a page's read waits for it.
-      if (!(gate ? kit.swapped(gate) : kit.ready)) return
+      if (!isSwapped(kit, gate)) return
       sortBuffers(device, pool, kept)
       list(listed, pool, kept, kit, key !== 'birth')
     },
