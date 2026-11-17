@@ -14,6 +14,7 @@ import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
@@ -185,6 +186,52 @@ test('a hold ended on a refused program waits for the classes the program worn m
   assert.deepEqual(drawn(worn), { rows: tinted, record: tinted }, 'on the program worn')
   assert.deepEqual(facts(table.surface(worn, l).row), [true, false], 'with the vertex colours')
   assert.deepEqual(releasedOf(table), [worn], 'released')
+})
+
+// A wearer first read while its record is held takes into its rows the program the write brings
+// (`refresh`). The wearers from before collected, the hold then moved onto the program worn: that
+// program is the one its record was last written for (`GraphBlock.program`). Before, it was read
+// from the first wearer's rows left — the newcomer's, the program the write brought — and the
+// record and every row were written with it.
+test('a hold moved onto the program worn keeps the one its record was written for, though only a wearer first read during the hold is left', async () => {
+  const { table, state, l, drawn } = recordAndRows()
+  const plain = wearing(paint())
+  const tinted = programId(plain)
+  const variant = (vertexColors: boolean) =>
+    surfaceVariant(plain, new Map(), { vertexColors, flatShading: !vertexColors, twoSided: false })
+  /** `graph` written on `surface` in place, then read. */
+  const write = (surface: PageSurface, graph: ReturnType<typeof paint>) => {
+    surface.graph = graph
+    surface.version++
+    return drawn(surface)
+  }
+  // The wearer from before, the first its material's record holds: let go below.
+  const gone = new WeakRef(variant(true))
+  assert.deepEqual(drawn(gone.deref()!), { rows: tinted, record: tinted })
+  assert.deepEqual(write(gone.deref()!, paint(3)), { rows: tinted, record: tinted }, 'held')
+  // A wearer first read during the hold takes the program the write brings into its rows.
+  const late = variant(false)
+  late.graph = paint(3)
+  const noisy = programId(late)
+  assert.deepEqual(drawn(late), { rows: noisy, record: tinted }, 'first read during the hold')
+  // The first graph written back on both: the newcomer's rows alone move, the wearer from before
+  // waited on no more.
+  write(late, paint())
+  write(gone.deref()!, paint())
+  assert.equal(table.holding, true, 'held for the newcomer')
+  // The moves told keep their surfaces: let go with the wearer.
+  state.asked.length = 0
+  assert.ok(await collectUntil(() => !gone.deref(), 10), 'the wearer from before collected')
+  // Where the newcomer moves refused, its classes compiled: the hold ends on the program worn.
+  state.refused = true
+  state.compiled = true
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ended')
+  assert.deepEqual(
+    drawn(late),
+    { rows: tinted, record: tinted },
+    'on the program its record was written for',
+  )
 })
 
 test('a held record is read again at a write, and each follow asks only whether its classes landed', () => {
