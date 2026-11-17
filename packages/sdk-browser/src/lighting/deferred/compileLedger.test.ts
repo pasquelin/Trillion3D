@@ -9,14 +9,13 @@ import {
   imageEntered,
   lastProgramAsked,
   noteFirstImage,
-  outcomeApart,
   pipelinesCompiling,
   pipelinesSettled,
   programsAsked,
   swapsLanded,
   swapsSettled,
   track,
-  trackSwapped,
+  trackOutcome,
 } from './compileLedger.ts'
 import { claimGpuDevice } from '../../gpu/core/deviceOwners.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -232,7 +231,7 @@ test('a compile the device and a session behind it both wait for is named once i
   assert.deepEqual(heldCompiles(device), [])
 })
 
-// One rule for a compile whose outcome its caller handles (`outcomeApart`): the ledger follows the
+// One rule for a compile whose outcome its caller handles (`trackOutcome`): the ledger follows the
 // compile itself, so a refusal is no landing, and what the caller's landing throws is its refusal,
 // never an unhandled rejection. Before, two passes wrote it each, and dropped the promise their
 // outcome derived: a throw in the taking was unhandled.
@@ -242,27 +241,51 @@ test('a compile tracked with its outcome apart: a refusal is no landing, a throw
   const refuse = (error: unknown) => void refusals.push(error)
   let reject = (_error: unknown) => {}
   const refused = new Promise<number>((_resolve, fail) => (reject = fail))
-  trackSwapped(
-    device,
-    outcomeApart(refused, () => assert.fail('never landed'), refuse),
-  )
+  trackOutcome(device, refused, 'swapped', 'refused', () => assert.fail('never landed'), refuse)
   const waited = swapsSettled(device)
   reject(new Error('refused'))
   await waited
   assert.equal(refusals.length, 1, 'the refusal heard, before the read went on')
   assert.equal(swapsLanded(device), undefined, 'no landing: no image owed')
   const thrown = new Error('taking threw')
-  trackSwapped(
+  trackOutcome(
     device,
-    outcomeApart(
-      Promise.resolve(2),
-      () => {
-        throw thrown
-      },
-      refuse,
-    ),
+    Promise.resolve(2),
+    'swapped',
+    'landed',
+    () => {
+      throw thrown
+    },
+    refuse,
   )
   await swapsSettled(device)
   assert.deepEqual(refusals.slice(1), [thrown], 'the throw handed to the refusal, caught')
   assert.ok(swapsLanded(device), 'the compile itself landed')
+})
+
+// A list's outcome is its end, refusals included; each compile of it is followed itself. Before, each
+// caller paired the outcome with its own track by hand, and a list built with a compiled stage's ask
+// — a compile that lands at once — was entered as a landing.
+test('a list tracked with its outcome apart: its end told once each settled, every compile refused no landing', async () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const fails: ((error: unknown) => void)[] = []
+  const compiles = [0, 1].map(() => new Promise<void>((_resolve, fail) => void fails.push(fail)))
+  let ended = 0
+  trackOutcome(
+    device,
+    compiles,
+    'whileLoading',
+    'list',
+    () => void ended++,
+    (error: unknown) => assert.fail(String(error)),
+  )
+  const waited = swapsSettled(device)
+  assert.ok(waited, 'each compile in the ledger as a program swapped in')
+  for (const fail of fails) fail(new Error('refused'))
+  await waited
+  await Promise.resolve()
+  assert.equal(ended, 1, 'its end told once')
+  assert.equal(swapsLanded(device), undefined, 'every one refused: no image owed')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held: the first image shown')
 })

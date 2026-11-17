@@ -7,7 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { outcomeApart, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import { trackOutcome } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
@@ -80,10 +80,13 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (compiles.length === 0) return landShadows(lights)
   const token = {}
   asking.set(lights, token)
-  // The round's end apart (`outcomeApart`), and each compile itself on the ledger, as asked now: a
+  // Each compile itself on the ledger, as asked now, the round's end apart (`trackOutcome`): a
   // refused one is no landing, and owes a page's read no image.
-  outcomeApart(
-    Promise.allSettled(compiles),
+  trackOutcome(
+    device,
+    compiles,
+    'whileLoading',
+    PROGRAMS_LABEL,
     () => {
       if (asking.get(lights) !== token) return
       asking.delete(lights)
@@ -94,7 +97,6 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     },
     (error: unknown) => rt.diag.diagnosticFailure(PROGRAMS_FAILED, error),
   )
-  for (const compile of compiles) trackWhileLoading(device, compile, PROGRAMS_LABEL)
 }
 
 /** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,
