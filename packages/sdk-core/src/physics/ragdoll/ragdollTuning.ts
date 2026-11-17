@@ -365,7 +365,7 @@ export const RAGDOLL_TUNING = {
     /** How far apart two hands take one point, each half of it to its side. */
     apart: arms(0.12, 0, 1),
     /** The gripping arms' muscle at full `pull`, a multiple of the page's: what lifts the body —
-     *  each joint that many times its muscle of 1 (`muscle.loads`). On a 70 kg body with a person's
+     *  each joint that many times what holds its own limb out. On a 70 kg body with a person's
      *  arms, 8 gives its elbows what lifts 0.9 of its weight, its shoulders 2.9: a pull-up stops
      *  short at the elbows; a person who does a few pull-ups some 12. */
     hang: ratio(8, 0, 40),
@@ -609,16 +609,12 @@ export const RAGDOLL_TUNING = {
     /** The rate a hold of 1 springs a part back toward its target at, critically damped, its
      *  weight carried: at 3 a held part does not sag, and a hit of 5 m/s moves it some 10 cm. */
     hold: hertz(3, 0.1, 30),
-    /** The torque a muscle of strength 1 gives at most, in multiples of what its limb makes about
-     *  its joint held out straight, weighed at its share of the body's strength — the whole
-     *  body's mass shared along its chains, each part within 0.8 to 1.2 of its parent's, where
-     *  every strength here was set —, never at its own flesh: a person's strength follows their
-     *  body, and a lighter, truer limb leaves the body as strong. At 3 a limb at its share holds
-     *  out against three times its weight. */
+    /** The torque a muscle of strength 1 gives at most, in multiples of what its limb's weight makes
+     *  about its joint held out straight: at 3 it holds its limb out against three times its
+     *  weight. */
     loads: ratio(3, 0.5, 20),
-    /** The friction a joint with no motor turns against, a share of what its limb's own weight
-     *  makes about its joint held out straight: a plain ragdoll's limbs come to rest rather than
-     *  swinging on. */
+    /** The friction a joint with no motor turns against, a share of that same load: a plain
+     *  ragdoll's limbs come to rest rather than swinging on. */
     friction: ratio(0.02, 0, 1),
     /** How many times each step the solver works its joints' and its parts' contacts' speeds — 0
      *  the world's own, 10 —: more holds a light part on a heavy one together under a hard blow

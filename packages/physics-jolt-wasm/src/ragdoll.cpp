@@ -1,8 +1,7 @@
 // The world's ragdolls (`ragdoll.h`): made by the page's RAGDOLL over its body slots with Jolt's own
 // ragdoll — each part the mass its RAGDOLL gives, its asset's held within a ratio of its parent's
 // (`partMasses`), a parent's inertia raised to its children's (`stiffen`), its joints solved as
-// often as `muscle.velocitySteps` and `positionSteps` ask (`solverOn`), its muscles as strong as
-// its whole body, however light the limb each moves (`strengthShares`), a part kept
+// often as `muscle.velocitySteps` and `positionSteps` ask (`solverOn`), a part kept
 // off its parent and off the parts it overlaps at rest (`DisableParentChildCollisions`) —, driven by
 // RAGDOLL_DRIVE and RAGDOLL_POSE (`ragdollDrive.cpp`), written back after each step. Made again
 // from one the same commands let go of (`setAsset`), it goes on as that body (`moveOn`, `goOn`).
@@ -100,44 +99,11 @@ Ref<SwingTwistConstraintSettings> jointOf(const uint32_t *p, Vec3 parent, Vec3 p
 /// A part's frame in a RAGDOLL part, at `w`: position, then turn.
 Mat44 frameAt(const uint32_t *w) { return Mat44::sRotationTranslation(quat(w + 3), vec3(w)); }
 
-/// How far a part's share of the body's strength strays from its parent's at most, as a ratio
-/// either way (`strengthShares`). Every strength the tuning gives — a muscle of 1 (`muscle.loads`),
-/// a pull-up (`grab.hang`), a brace, a blow, the load an arm bears — was set while the module ran
-/// its parts at masses held so along each chain (`RagdollSettings::Stabilize`, its evening): read
-/// there, a body is as strong as those were set for. A person's strength follows their whole body,
-/// not the weight of the limb a muscle moves: a forearm of 1.5 kg on a 70 kg body is moved by a
-/// muscle sized for that body.
-constexpr float STRENGTH_LEAST = 0.8f, STRENGTH_MOST = 1.2f;
-
-/// Each part's share of the body's mass its strength is read by, kg: the whole body's mass — its
-/// parts' as simulated, together — shared out along its chains from the root, each part's ratio
-/// to its parent's its asset's own (`RAGDOLL_AT_FLESH`: its build), held within `STRENGTH_LEAST`
-/// and `STRENGTH_MOST`. How its flesh is shared among its limbs — near-real masses, a ratio held
-/// for the solver (`partMasses`) — changes none of it.
-std::vector<float> strengthShares(const Rig &rig, const uint32_t *w) {
-  const RagdollSettings &settings = *rig.settings;
-  size_t count = rig.parts.size();
-  std::vector<float> share(count, 1.0f);
-  float body = 0, shares = 0;
-  auto flesh = [&](size_t i) { return std::max(f32(w + RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS + RAGDOLL_AT_FLESH), 1e-3f); };
-  // Parents come first (`settle`): each share is its parent's, held, before its children read it.
-  for (size_t i = 0; i < count; ++i) {
-    int parent = rig.parts[i].parent;
-    if (parent >= 0) share[i] = share[size_t(parent)] * Clamp(flesh(i) / flesh(size_t(parent)), STRENGTH_LEAST, STRENGTH_MOST);
-    body += settings.mParts[i].GetMassProperties().mMass;
-    shares += share[i];
-  }
-  for (float &s : share) s *= body / shares;
-  return share;
-}
-
-/// Each joint's load (`RagdollPartState::load`) and strength (`RagdollPartState::strength`): its
-/// subtree's weight times each part's distance from the joint at rest — by the parts' masses as
-/// simulated, and by their strength shares (`strengthShares`); the height of the parts' lowest
-/// point at rest (`Rig::low`), and the root's height above it (`Rig::stand`).
+/// Each joint's load (`RagdollPartState::load`): its subtree's weight times each part's distance
+/// from the joint at rest; the height of the parts' lowest point at rest (`Rig::low`), and the
+/// root's height above it (`Rig::stand`).
 void measureLoads(Rig &rig, const uint32_t *w, const std::vector<Mat44> &rest) {
   const RagdollSettings &settings = *rig.settings;
-  std::vector<float> shares = strengthShares(rig, w);
   rig.low = rest[0].GetTranslation().GetY();
   for (size_t i = rig.parts.size(); i-- > 0;) {
     const uint32_t *p = w + RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS;
@@ -147,10 +113,8 @@ void measureLoads(Rig &rig, const uint32_t *w, const std::vector<Mat44> &rest) {
     for (size_t j = i; j < rig.parts.size(); ++j) {
       if (!hangsFrom(rig.parts, int(j), int(i))) continue;
       const RagdollSettings::Part &part = settings.mParts[j];
-      // What a kilogram at its centre turns the joint by, N·m.
-      float perKilogram = STANDARD_GRAVITY * (rest[j] * part.GetShape()->GetCenterOfMass() - joint).Length();
-      rig.parts[i].load += part.GetMassProperties().mMass * perKilogram;
-      rig.parts[i].strength += shares[j] * perKilogram;
+      Vec3 centre = rest[j] * part.GetShape()->GetCenterOfMass();
+      rig.parts[i].load += STANDARD_GRAVITY * part.GetMassProperties().mMass * (centre - joint).Length();
     }
   }
   rig.stand = rest[0].GetTranslation().GetY() - rig.low;
