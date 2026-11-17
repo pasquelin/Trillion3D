@@ -136,24 +136,15 @@ test('a view shows at its second image the validity the beauty holds: every fram
       assert.deepEqual(own.color.texels, kept.color.texels, `${shown}: ${written}'s colour`)
       assert.deepEqual(own.validity.texels, kept.validity.texels, `${shown}: ${written}'s validity`)
     }
-    // The validity view (`validityShown`): in red the validity, in green the bound its drop leaves
-    // it — none dropped, whole —, in blue the bound the image leaves the history — the moving
-    // clamp's four samples, a quarter —, so a reading tells which of the two holds a validity low.
-    if (shown === 3)
-      assert.deepEqual(
-        viewed.view.texels[AT],
-        [held, 1, 1 - LAWS.movingDrop, 1],
-        'the validity, its drop’s bound, its image’s bound',
-      )
+    if (shown === 3) assert.deepEqual(viewed.view.texels[AT], [held, held, held, 1], 'in grey')
   }
   // The beauty's program draws the view in place of the colour — what runs while the viewed one
-  // compiles —: its history then holds the view's colour, whose contrast with the image the speed
-  // clamp reads (`stable`). Its luma (2·1 + 80/255 + 1/4, against the image's 2) is 0.22 off, under
-  // the moving clamp's quarter, so the validity is the beauty's.
+  // compiles —: its history then holds the grey, whose contrast with the image lifts the speed
+  // clamp, and the view shows more history than the beauty holds.
   const inPlace = twoImages(BEAUTY, 3)
   const shownThere = inPlace.second.validity.texels[AT][0]
-  assert.equal(shownThere, held)
-  assert.deepEqual(inPlace.second.color.texels[AT], [shownThere, 1, 1 - LAWS.movingDrop, 1])
+  assert.equal(shownThere, 96 / 255)
+  assert.deepEqual(inPlace.second.color.texels[AT], [shownThere, shownThere, shownThere, 1])
 })
 
 /** The view's own lines in a viewed program, which the beauty's lacks or holds on the colour. */

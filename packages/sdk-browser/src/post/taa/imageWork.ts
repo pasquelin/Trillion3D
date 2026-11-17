@@ -28,29 +28,19 @@ const madeOnce = (make: (work: AnalysisWork) => AnalysisWork) => {
 /** The analyses of a level without the flicker measure: a flicker period of 0 runs none. */
 const flickerlessOf = madeOnce((work) => ({ ...work, flicker: false }))
 
-/** The analyses of a level with the flicker measure, whose words an analysis view shows: the
- *  level's own where it runs it. */
-const measuredOf = madeOnce((work) => (work.flicker ? work : { ...work, flicker: true }))
-
 /** The same analysis on the grid of the other step (`analysisStepOf`): the thin geometry detection
  *  turned over. */
 const otherStepOf = madeOnce((work) => ({ ...work, thin: !work.thin }))
 
-/** The analysis view of the thin geometry detection (`taa-thin`), which runs it. */
-const THIN_VIEW = FIRST_ANALYSIS_VIEW + 4
-
-/** The analysis the level's `knobs` and the pass's `settings` ask of an image of view `viewCode`.
- *  An analysis view runs the level's own, on its grid, with the flicker measure, whose words it
- *  shows — what the grid decides for the page's image —; the thin geometry's view, every pass. */
+/** The analysis the level's `knobs` and the pass's `settings` ask of an image of view `viewCode`. */
 export function workOf(
   knobs: ReturnType<typeof taaKnobs>,
   viewCode: number,
   settings: TemporalValues,
 ): AnalysisWork {
   const shown = viewCode >= FIRST_ANALYSIS_VIEW
-  const work = settings.temporalThinGeometry ? knobs.thinWork : knobs.work
-  if (shown) return viewCode === THIN_VIEW ? FULL_ANALYSIS : measuredOf(work)
-  return settings.temporalFlickeringPeriod === 0 ? flickerlessOf(work) : work
+  const work = shown ? FULL_ANALYSIS : settings.temporalThinGeometry ? knobs.thinWork : knobs.work
+  return !shown && settings.temporalFlickeringPeriod === 0 ? flickerlessOf(work) : work
 }
 
 /**
