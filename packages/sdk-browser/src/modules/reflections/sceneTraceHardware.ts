@@ -29,17 +29,15 @@ import {
 } from '../../lighting/rays/hit/constants.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
-/** The bits of a hit's first word in the hits' buffer: the trace met a triangle, and its walk was whole (no bound ended it). */
+/** The bit of a hit's first word in the hits' buffer that says the trace met a triangle. */
 const REFLECTION_HIT_FOUND = 1
-const REFLECTION_HIT_WHOLE = 2
-/** The shift of the steps the walk took in that word, above the two bits. */
-const REFLECTION_HIT_STEPS_SHIFT = 2
+/** The shift of the steps the walk took in that word, above that bit. */
+const REFLECTION_HIT_STEPS_SHIFT = 1
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
 /** The hits' buffer the trace keeps the triangles its rays met in, for the answer to read (`reflectionHitWords` words a grid texel). */
 const HITS_DECLARATION = `const REFLECTION_HIT_FOUND:u32=${REFLECTION_HIT_FOUND}u;
-const REFLECTION_HIT_WHOLE:u32=${REFLECTION_HIT_WHOLE}u;
 const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
 @group(0) @binding(${REFLECTION_TRACE_BINDINGS.hits}) var<storage,read_write> reflectionHits:array<u32>;`
 
@@ -59,12 +57,12 @@ const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)-
 }`
 
 /**
- * The scene's answer to a mirror ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
- * structures: the ray the march of the global distance field listed, traced against the primitives' triangles
- * (`../../lighting/rays/sceneTrace/sceneTraceWgsl.ts`, in group `REFLECTION_HARDWARE_SCENE.group`) over the field's answer, the light of the triangle it meets read
- * in the surface cache's final lighting from the cards of the placement it met (`scHitPlacement`, `scEvaluateMeshCards`,
- * `../../lighting/surfaceCache/hitWgsl.ts`, in group 0 with the feedback the finer page a cone would have read is asked by). The ray is taken to
- * the eye's frame the scene trace works in (`view.display.yzw`).
+ * The scene's answer to a sharp ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
+ * structures: the ray the screen sent whole to the triangles (`reflectionTrianglesWhole`, `trace/trace.ts`), traced against the primitives'
+ * triangles from its start (`../../lighting/rays/sceneTrace/sceneTraceWgsl.ts`, in group `REFLECTION_HARDWARE_SCENE.group`), the light of the
+ * triangle it meets the lit image's where the image shows that point, else read in the surface cache's final lighting from the cards of the
+ * placement it met (`scHitPlacement`, `scEvaluateMeshCards`, `../../lighting/surfaceCache/hitWgsl.ts`, in group 0 with the feedback the finer page
+ * a cone would have read is asked by). The ray is taken to the eye's frame the scene trace works in (`view.display.yzw`).
  *
  * THE RAY starts at the surface `P` moved along its normal `N` by `ReflectionView.hardware.y` as far as the ray leans on it
  * (`saturate(N·R)`). It runs from where the screen stopped knowing it (`begin`), `hardware.x` at least, to the longest ray
@@ -73,20 +71,21 @@ const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)-
  * stands in the cards (`ST_MEET_CARDED`, `stLeavesOut`): the field stops a ray on a pane and so does a trace through the triangles, or the cards it
  * reads there, which hold the pane, would give a ray passed to the core behind it no light; the back faces of the primitives that are not two-sided are culled; a ray meets the stand-ins of first-person
  * objects (`ST_MEET_WORLD_SPACE`) unless it is cast from a first-person pixel (`firstPerson`), so that a mesh does not meet its other copy.
- * The scene stage's trace of it is a short walk (`ST_SHORT_WALK`): one that spends its boxes holding no hit leaves the field's answer; the hit lighting's retraces walk whole.
+ * Its walk is whole: no other stage answers the ray, so none is left to fall back on.
  *
- * THE ANSWER: a hit brings the light the cards of its placement hold at its point (`reflectionHardwareHit`), its normal facing the ray, with
- * the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
- * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, or the lit image where it agrees
- * and wins the pixel's noise (`reflectionSeenAt`); a hit no card gives any light of takes the light a card-less surface is taken to give
- * (`reflectionUncardedLight`, `rayLightWgsl.ts`), a hit all the same, which the hit lighting lights again where it runs. Where the trace found
- * no hit and stopped before its walk was whole (`stComplete`, `reflectionWalkStopped`), the field's answer stands; otherwise a ray that hits nothing
- * leaves the scene (`open`, the stage then looking at the screen past it and at the sky). How the ray ended and the triangles it
- * tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
+ * THE ANSWER: a hit takes the lit image's light of its point where the image shows that point (`reflectionLitHolds`: on the screen, its
+ * depth there within the threshold, facing the eye, shown by the last image, inside the vignette), the screen being traced — no card read
+ * where that light is whole; elsewhere the light the cards of its placement hold at its point (`reflectionHardwareHit`), its normal facing
+ * the ray, with the cone of the ray (`reflectionHitSpread`: the pixel's angle and the ray's `cone`) at the hit's distance for the radius and
+ * `hardware.w` for the depth of a texel from the point, held to the ceiling of a ray, fogged, the lit image's blended in by its weight
+ * (`reflectionSeenFrom`); a hit no card gives any light of takes the light a card-less surface is taken to give (`reflectionUncardedLight`,
+ * `rayLightWgsl.ts`), a hit all the same, which the hit lighting lights again where it runs. A ray that hits nothing leaves the scene
+ * (`open`, the stage then looking at the screen past it and at the sky); a walk a bound ended answers what it found. How the ray ended
+ * and the triangles it tested are left in `reflectionFate` and `reflectionWork`, as the march's are.
  *
  * THE TWO KERNELS: the trace and the answer are two passes over the rays the screen missed, so that the trace — which reads the colour atlas of the masked surfaces (`rays/sceneTrace/sceneMaskWgsl.ts`) — and the
  * answer — which reads the surface cache and the fog's cubemap — do not hold their sampled textures in one stage. `reflectionSceneHitStore` (the kernel `traceSceneHit`) casts the ray of a grid texel and keeps the triangle it met
- * in the hits' buffer at the texel (`reflectionHitWords` words: the found and whole bits with the steps the walk took, the distance, the normal packed as two 16-bit octahedral coordinates and the object); `reflectionSceneTrace` (the kernel `traceScene`) reads it back and answers.
+ * in the hits' buffer at the texel (`reflectionHitWords` words: the found bit with the steps the walk took, the distance, the normal packed as two 16-bit octahedral coordinates and the object); `reflectionSceneTrace` (the kernel `traceScene`) reads it back and answers.
  */
 export const reflectionSceneTraceHardwareWgsl = (
   light: LightAtlasFormat,
@@ -106,7 +105,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       REFLECTION_SCENE_TRACE_RESULT,
       ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
       surfaceHitCardsWgsl(cards, light),
-      sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, false, true),
+      sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
     ],
     `${HITS_DECLARATION}
@@ -116,12 +115,14 @@ ${DISTANT_START_WGSL}
  *  surface the march met is (reflectionSeenAt), a hit. */
 fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->RadianceAnswer{
  let at=origin+R*hit.distance;
+ // The lit image's light of the point the triangles met, where the image shows it and the screen is traced: read once, for what the hit shows
+ // and for the mark below. A hit it lights whole reads no card${lit ? ', and is lit again only under the forced hit lighting' : ''}.
+ var held=vec4f(0.0);
+ if(reflectionDone(REFLECTION_SCREEN_TRACES)){held=reflectionLitHolds(at,hit.normal,reflectionEdgeNoise(coord));}
+ if(held.w>=1.0${lit ? '&&!hitLightForced()' : ''}){return RadianceAnswer(reflectionSeenFrom(vec3f(0.0),held,at,hit.normal),true,hit.distance);}
  let cards=scPlacementMeshCards(scHitPlacement(hit.object));
  let radius=reflectionHitSpread(cone)*hit.distance*REFLECTION_CENTIMETRES;
  let light=scEvaluateMeshCards(cards,at*REFLECTION_CENTIMETRES,hit.normal,radius,reflectionView.hardware.w,reflectionDone(REFLECTION_HI_RES_SURFACE),coord);
- // The lit image the hit may take, read once for the mark below and for what the hit shows.
- var held=vec4f(0.0);
- if(reflectionDone(REFLECTION_SCENE_COLOR)||(!light.valid&&reflectionDone(REFLECTION_SCREEN_TRACES))){held=reflectionLitHolds(at,hit.normal,reflectionEdgeNoise(coord));}
 ${
   lit
     ? ` // The hit the cache cannot light (or every hit, under the forced hit lighting), where the lit image does not answer it whole, is lit again by the hit lighting pass.
@@ -148,16 +149,17 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
 }
 /** The first word of the record of the texel coord in the hits' buffer. */
 fn reflectionHitAt(coord:vec2u)->u32{return (coord.y*reflectionGridSize().x+coord.x)*${reflectionHitWords(lit)}u;}
-/** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer. A ray that has nothing to trace keeps no hit and a whole walk. */
+/** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer, its walk whole — every ray
+ *  given to the triangles is theirs alone to answer (\`reflectionTrianglesWhole\`, \`trace/trace.ts\`). A ray that has nothing to trace keeps no hit. */
 fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
  let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
  var hit:StHit;
  hit.normal=vec3f(0.0);
  hit.object=0xffffffffu;
- if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags|ST_SHORT_WALK));}
+ if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
  let at=reflectionHitAt(coord);
  let steps=min(select(0u,stSteps,ray.go),0x7fffffffu>>REFLECTION_HIT_STEPS_SHIFT);
- reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|select(REFLECTION_HIT_WHOLE,select(0u,REFLECTION_HIT_WHOLE,stComplete),ray.go)|(steps<<REFLECTION_HIT_STEPS_SHIFT);
+ reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|(steps<<REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at+1u]=bitcast<u32>(hit.distance);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
  reflectionHits[at+3u]=hit.object;${
@@ -171,7 +173,6 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
      : ''
  }
 }
-fn reflectionWalkStopped(coord:vec2u)->bool{return (reflectionHits[reflectionHitAt(coord)]&(REFLECTION_HIT_FOUND|REFLECTION_HIT_WHOLE))==0u;}
 fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  reflectionWork=0u;
  let ray=reflectionSceneRayOf(P,N,lobe.R,begin,firstPerson);

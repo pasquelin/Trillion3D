@@ -143,7 +143,7 @@ export const REFLECTION_FOG_BINDINGS: RayFogBindings = {
 /** The global distance field the scene stage marches its rays through, and the march (`gdfTrace`): the field's
  *  six bindings (`globalDistanceFieldReadWgsl`) from `field` on, in group 0; `filterableMip`, as in the layout (`traceLayouts`). */
 export const reflectionFieldWgsl = (filterableMip: boolean) =>
-  globalDistanceFieldTraceWgsl(0, B.field, filterableMip, REFLECTION_HIT_BINDINGS.near)
+  globalDistanceFieldTraceWgsl(0, B.field, filterableMip)
 
 /** Where the scene stage's hits read the surface cache (`../../surfaceCache/hitWgsl.ts`): the field's six bindings, the cache's from
  *  `cards` on, its feedback buffer written, the field's object grid and the table of instances. */
@@ -154,7 +154,6 @@ export const REFLECTION_HIT_BINDINGS: SurfaceHitBindings = {
   cards: B.cards,
   instances: B.instances,
   feedback: true,
-  near: true,
 }
 
 /** Where the hit lighting's finishing pass reads the surface cache: the same bindings, the indirect light's layer in place of the final one (`hitLighting/`). */
