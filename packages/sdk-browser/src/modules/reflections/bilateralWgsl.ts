@@ -170,16 +170,16 @@ fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32,hit:f32)->f32{
  if(hit<0.0){return reflectionLobeFootprint(own.top,depth,freshHit(textureLoad(temporalIn,coord,0).xy));}
  return reflectionLobeFootprint(own.top,depth,hit);
 }
-/** How young the history of \`frames\` images of the pixel at \`coord\`, of roughness \`rough\`, is (x, \`reflectionYoungShare\`): by the law of a pixel
- *  that holds its own ray (\`reflectionHistoryLaw\`) where the surface traces a ray a pixel or the resolved pixel's light is its own ray's
- *  (\`resolvedOwn\`), else by a block's. The resolved pixel is read only where the block's law finds the history young — the other law is never
- *  the longer —, its hit handed on to the filter's footprint (y, \`bilateralFootprint\`; negative where it is not read). */
+/** How young the history of \`frames\` images of the pixel at \`coord\`, of roughness \`rough\`, is (x, \`reflectionYoungShare\`): by the law of a pixel that holds its own ray
+ *  (\`reflectionHistoryLaw\`) where the surface traces a ray a pixel or the resolved pixel's light is its own ray's (\`resolvedOwn\`), else by a block's. The resolved pixel is read only
+ *  where the block's law finds the history young — the other law is never the longer —, its hit handed on to the filter's footprint (y, \`bilateralFootprint\`; negative where not read). */
 fn bilateralShare(coord:vec2i,rough:f32,frames:f32,noisy:bool)->vec2f{
  let full=all(reflectionBlock()==vec2u(1u));
- let share=reflectionYoungShare(frames,reflectionHistoryLaw(rough,full),noisy);
+ var share=reflectionYoungShare(frames,reflectionHistoryLaw(rough,full),noisy);
  if(full||!(share>0.0)){return vec2f(share,-1.0);}
  let resolved=textureLoad(temporalIn,coord,0).xy;
- return vec2f(select(share,reflectionYoungShare(frames,reflectionHistoryLaw(rough,true),noisy),resolvedOwn(resolved)),freshHit(resolved));
+ if(resolvedOwn(resolved)){share=reflectionYoungShare(frames,reflectionHistoryLaw(rough,true),noisy);}
+ return vec2f(share,freshHit(resolved));
 }
 /** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, its history \`frames\` images long and \`share\`
  *  young (\`reflectionYoungShare\`), \`hit\` its resolved hit where read (\`bilateralShare\`): its lobe's footprint (\`bilateralFootprint\`) by the one
