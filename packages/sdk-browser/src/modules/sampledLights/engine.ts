@@ -22,6 +22,7 @@ export {
 } from './sampledRead.ts'
 export {
   encodeHairSamples,
+  frontLightPacked,
   sampledHairLit,
   sampledMarkingFrontSamples,
   sampledMarkingSamples,

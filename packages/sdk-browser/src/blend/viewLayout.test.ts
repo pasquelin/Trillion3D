@@ -7,13 +7,14 @@ import assert from 'node:assert/strict'
 import { BLEND_VIEW_SIZE, BLEND_VIEW_WGSL, VIEW } from './viewLayout.ts'
 import { wgslSource } from '../../../math/src/wgsl/source.fixture.ts'
 import { BAKE_BYTES } from '../lighting/toneBakeWgsl.ts'
+import { blendShader, DEFAULT_TRANSLUCENT_SCENE } from './shader.ts'
 
 test('the view table yields the shipped struct and its WGSL offsets', () => {
   // The view ends with the translucent light volume's boxes and the global illumination volume's grid, after a copy of the tone table's baking words, whose
   // structure it names.
   assert.ok(
     wgslSource(BLEND_VIEW_WGSL).endsWith(
-      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,}',
+      'struct BlendView{viewProj:mat4x4f,camPos:vec4f,viewRight:vec4f,viewUp:vec4f,clipW:vec4f,lightTiles:vec2f,viewFlags:u32,vertexShift:u32,feedback:u32,roughDiffuse:u32,shadingAccurate:u32,viewport:vec2f,eye:vec3f,pixelRatio:f32,mipBias:f32,exposure:f32,preExposure:f32,toneCurve:u32,pixelError:f32,time:f32,realTime:f32,clearCoatNormal:u32,clipPlane:vec4f,bake:Bake,volumeCorner:array<vec4f,2>,volumeScale:array<vec4f,2>,volumeRead:vec4f,giGrid:vec4f,giZ:vec4f,holdout:u32,volumeCamera:u32,volumeCameraFactor:f32,normalCurvature:vec3f,reduced:vec2f,lightView:u32,frontLit:u32,}',
     ),
   )
   assert.equal(BLEND_VIEW_SIZE, 240 + BAKE_BYTES + 10 * 16)
@@ -38,6 +39,8 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
   assert.equal(VIEW.reduced, VIEW.normalCurvature + 4)
   // The view of the lit image the layers show a term of takes the word the pair leaves: the size does not move.
   assert.equal(VIEW.lightView, VIEW.reduced + 2)
+  // Whether the image packed the nearest translucent layer's light takes the last word before the boundary: the size does not move.
+  assert.equal(VIEW.frontLit, VIEW.lightView + 1)
   assert.deepEqual(
     [VIEW.viewProj, VIEW.camPos, VIEW.viewRight, VIEW.viewUp, VIEW.clipW],
     [0, 16, 20, 24, 28],
@@ -58,4 +61,12 @@ test('the view table yields the shipped struct and its WGSL offsets', () => {
     [VIEW.pixelError, VIEW.time, VIEW.realTime, VIEW.clearCoatNormal, VIEW.clipPlane],
     [52, 53, 54, 55, 56],
   )
+})
+
+// Fails where a fragment read the nearest translucent layer's packed light at any image: one that
+// packed none read the light a past image left, still marked lit.
+test("the layers read the sampled front light only where the image packed it, and walk their lights otherwise", () => {
+  const code = blendShader({}, { scene: { ...DEFAULT_TRANSLUCENT_SCENE, sampledFront: true } })
+  assert.match(code, /fn frontLitHere\(position:vec4f\)->bool\{\s*return uni\.frontLit!=0u&&/)
+  assert.ok(!blendShader().includes('frontLitHere'), 'a module without it reads none')
 })

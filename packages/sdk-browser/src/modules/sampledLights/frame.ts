@@ -25,6 +25,7 @@ import type { SampledLightsSettings } from '../../lighting/lightSampling/paramet
 import {
   earlyFrontFrame,
   holdEarlySamples,
+  holdFrontPacked,
   holdLit,
   sampledMarkingSamples,
 } from './sampledOutputs.ts'
@@ -412,7 +413,8 @@ export function encodeSampledFront(
     (values.sampledLightsFrontLayerSpecularOnly ? FRONT_MARK.specularOnly : 0) +
     (values.sampledLightsDirectional ? 0 : FRONT_MARK.sunsApart)
   // The layer's light goes where the blend's fragments read it (`frontLightWgsl.ts`): the second half of the front's traced radiance.
-  if (result)
+  const packed =
+    !!result &&
     kit.packFrontLight(
       state,
       encoder,
@@ -420,8 +422,12 @@ export function encodeSampledFront(
       layer.surface.wordsView,
       layer.front.views.traced,
       rt.gpu.targetSize,
+      inputs.gate,
       mark,
     )
+  // Where it packed none (a kernel compiling, the layer not lit), the blend walks the layer's lights
+  // (`frontLightPacked`), never reading the light the last pack left marked lit.
+  if (packed) holdFrontPacked(rt, rt.run.frame)
 }
 
 /** A view's light power and previous ranks, made at its first ask and freed with its record. */
