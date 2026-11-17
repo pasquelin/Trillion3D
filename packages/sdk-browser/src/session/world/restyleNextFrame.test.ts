@@ -6,8 +6,8 @@
 // (`contents.ts`, `handOver`, `joinLanded`), drawn there: that image drew clusters of its row, every
 // page they come from resident (`engineWorldCore.fixture.ts`, `seatInImage`); a page of a dynamic geometry
 // whose bytes the session holds is handed them (`../../frame/io/catalogue.ts`, `takeHeldBytes`); a
-// class enters with its graph's cutouts and offsets in the session's rasters
-// (`../../placement/append/classGate.ts`). A value written in place that moves its rows into a class
+// class enters with its graph's cutouts and offsets in the session's rasters, the set holding them
+// made aside and swapped in (`../../placement/append/classGate.ts`, `../../frame/prepare/lateGraphs.ts`). A value written in place that moves its rows into a class
 // to compile keeps the class and the record they wore until it landed, the image never held
 // (`../../materials/table/materialHold.ts`). No wait on the world (`world.awaitPages`) anywhere.
 // The engine's own session over the mock device, its pipelines compiling over `COMPILE_FRAMES`.
@@ -101,15 +101,14 @@ function nextFrame(led: readonly Frame[], what: string) {
 
 /** The new look of a change whose class compiles: the look worn before until every compile it
  *  waits on landed — the frame after the last one still compiling: a compile the change asks
- *  between two frames is in flight from the second —, the new one at the frame after, no frame held
- *  but `held` asks. */
-function afterCompiles(led: readonly Frame[], what: string, held = false) {
+ *  between two frames is in flight from the second —, the new one at the frame after, no frame
+ *  held. */
+function afterCompiles(led: readonly Frame[], what: string) {
   const first = firstAfter(led),
     landed = led.findLastIndex(({ compiling }) => compiling > 0) + 1
   assert.ok(first > COMPILE_FRAMES, `${what}: drawn before its pipelines compiled, at ${first}`)
   assert.equal(first, landed + 1, `${what}: compiled at frame ${landed}, drawn at ${first}`)
-  const frozen = heldThroughout(led, first, what)
-  if (!held) assert.deepEqual(frozen, [], `${what}: no frame held`)
+  assert.deepEqual(heldThroughout(led, first, what), [], `${what}: no frame held`)
 }
 
 test('a drawn mesh given another geometry draws it in the image of the next frame, never an image without it: static or dynamic', async (t) => {
@@ -188,7 +187,7 @@ test('a drawn mesh whose material is written in place into a class to compile is
   }
 })
 
-test("a graph whose cutout or offset the session's rasters lack joins them before its mesh wears it: the look it wore shown until then", async (t) => {
+test("a graph whose cutout or offset the session's rasters lack joins them before its mesh wears it: the look it wore shown until then, no frame held", async (t) => {
   const cases: [string, Material, typeof maskOf][] = [
     [
       'a cutout',
@@ -211,8 +210,8 @@ test("a graph whose cutout or offset the session's rasters lack joins them befor
       mesh.material = paint
       worn = mesh
     })
-    // Its modules made again while the frames are held, as a graph the session came to wear.
-    afterCompiles(led, what, true)
+    // Its modules made aside and swapped in, as for a graph the session came to wear: no frame held.
+    afterCompiles(led, what)
     const program = programOf(world.seatOf(worn!)!.batch.surface)
     assert.ok(isProgram(program))
     const { suffix } = rasterOf(program)!

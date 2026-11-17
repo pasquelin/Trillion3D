@@ -2,7 +2,9 @@
 // (`../prepare/lateGraphs.ts`), over the programs its surfaces wear alone: one a record let go for
 // good wore — a graph edited away — is left out then, and a program that leaves makes no module
 // again by itself, no frame held for it. Where the set only grew: the visibility and shadow
-// rasters held every cutout and offset a page ever edited.
+// rasters held every cutout and offset a page ever edited. After the session's first image the set
+// is made aside and swapped in: no frame held, a page's read waiting for it, its landing drawing the
+// view again, the set it replaced let go.
 import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,7 +13,17 @@ import { armed, census, classes } from './framePipelines.fixture.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { wornWhileJoining } from '../prepare/lateGraphs.ts'
+import { graphRastersHeld, wornWhileJoining } from '../prepare/lateGraphs.ts'
+import { holdWebgpuFrame } from './hold.ts'
+import { drawFinalImage } from './hold.fixture.ts'
+import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../lighting/deferred/compileLedger.ts'
+import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import type { MaterialGraph } from '../../../../sdk-core/src/world/material/index.ts'
 
 /** A surface graph cut in `stripes` stripes along its first texture axis: a program of its own. */
 function cutOut(stripes: number) {
@@ -49,13 +61,13 @@ test('a graph that joins makes the modules again over the programs worn alone, o
   scene.surfaces.push({ graph: fresh })
   scene.moved()
   askFramePipelines(rt)
+  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  assert.equal(rt.vis.rasterRebuild, undefined)
   assert.deepEqual(
     rt.vis.rasters.pixelPrograms,
     graphRastersOf([{ graph: fresh }]).pixelPrograms,
     'the joined program alone: the one edited away left out',
   )
-  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
-  assert.equal(rt.vis.rasterRebuild, undefined)
 })
 
 // A source whose join is on its way wears its programs before the catalogue holds its records
@@ -79,8 +91,8 @@ test('a rebuild another graph asks keeps the programs of a join on its way', asy
   scene.moved()
   askFramePipelines(rt)
   const both = graphRastersOf([{ graph: coming }, { graph: fresh }])
-  assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the coming one kept')
   for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the coming one kept')
   worn()
   assert.equal(rt.vis.rasterRebuild, undefined)
 })
@@ -110,8 +122,95 @@ test('of two joins of one list on their way, the first that ends leaves the othe
   scene.moved()
   askFramePipelines(rt)
   const both = graphRastersOf([{ graph: coming }, { graph: fresh }])
-  assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the other join’s kept')
   for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  assert.deepEqual(rt.vis.rasters.pixelPrograms, both.pixelPrograms, 'the other join’s kept')
   still()
   assert.equal(rt.vis.rasterRebuild, undefined)
+})
+
+// After the first image a graph that joins holds no frame: the set in place draws until every
+// reader's programs over the new one landed — the raster made over it asks none then —, a page's
+// read waits for it, its landing draws a view at rest again, and the raster over the set replaced
+// is retired with the image that may still bind it.
+test('a graph that joins after the first image is swapped in, no frame held, the view drawn again once, the old set let go', async () => {
+  const armedRt = armed(),
+    { rt, device, destroyed } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  const scene = census([5])
+  Object.assign(rt.vis, {
+    shadeCensus: scene,
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: cutOut(8) }]),
+    visBindGroupLayout: {},
+  })
+  Object.assign(rt.gpu, { allocatedSize: [8, 8] })
+  Object.assign(rt.layout, { rasterCapacity: 64 })
+  const before = rt.vis.rasters
+  // The software raster over the set in place, as the frame entry makes it before the first image.
+  ensureGpuRaster(rt, device)
+  await armedRt.land()
+  const raster = rt.vis.gpuRaster!
+  askFramePipelines(rt)
+  drawFinalImage(rt, device)
+  noteFirstImage(device)
+  const fresh = cutOut(9)
+  scene.surfaces.push({ graph: fresh })
+  scene.moved()
+  askFramePipelines(rt)
+  assert.ok(rt.vis.rasterRebuild, 'the set made aside')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  assert.ok(swapsSettled(device), 'a page’s read does')
+  holdWebgpuFrame(rt, device)
+  assert.equal(rt.run.heldEmpty, false, 'never held empty: the set in place draws')
+  assert.equal(rt.vis.rasters, before, 'the set in place until every reader’s programs landed')
+  ensureGpuRaster(rt, device)
+  assert.equal(rt.vis.gpuRaster, raster, 'and the raster over it')
+  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  assert.equal(rt.vis.rasterRebuild, undefined)
+  assert.deepEqual(
+    rt.vis.rasters.pixelPrograms,
+    graphRastersOf([{ graph: fresh }], before).pixelPrograms,
+    'swapped in',
+  )
+  assert.equal(rt.vis.rastersAside, undefined)
+  assert.equal(holdWebgpuFrame(rt, device), false, 'its landing draws the view again')
+  drawFinalImage(rt, device)
+  assert.equal(holdWebgpuFrame(rt, device), true, 'once: the view at rest again')
+  assert.equal(rt.run.heldEmpty, false)
+  ensureGpuRaster(rt, device)
+  assert.notEqual(rt.vis.gpuRaster, raster, 'the raster made over the set swapped in')
+  assert.equal(pipelinesCompiling(device), false, 'its programs made aside: no frame held')
+  assert.equal(destroyed.includes(raster.work), false, 'the old raster retired, not destroyed')
+  destroyRetired(device)
+  assert.ok(destroyed.includes(raster.work), 'and let go once no image may bind it')
+})
+
+// A graph written in place brings a program the rasters lack: the record waits for the set holding
+// it (`../../materials/table/materialHold.ts`), made aside with the programs of the set in place —
+// the held rows still carry theirs —, no frame held.
+test('a graph written in place waits for the rasters holding its program, the set in place keeping the programs the held rows carry', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  const surface: { graph: MaterialGraph } = { graph: cutOut(10) }
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([surface]),
+    visBindGroupLayout: {},
+  })
+  const before = rt.vis.rasters
+  noteFirstImage(device)
+  assert.equal(graphRastersHeld(rt, [surface]), true, 'the program worn is held')
+  surface.graph = cutOut(11)
+  assert.equal(graphRastersHeld(rt, [surface]), false, 'the one written is not')
+  assert.equal(pipelinesCompiling(device), false, 'no frame held')
+  assert.equal(rt.vis.rasters, before, 'the set in place draws meanwhile')
+  for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
+  assert.equal(graphRastersHeld(rt, [surface]), true, 'held once swapped in')
+  const keys = rt.vis.rasters.pixelPrograms.map((program) => program.key)
+  for (const { key } of before.pixelPrograms)
+    assert.ok(keys.includes(key), 'the program the held rows carry is kept')
 })
