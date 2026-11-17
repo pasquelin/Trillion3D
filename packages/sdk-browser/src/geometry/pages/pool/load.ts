@@ -102,6 +102,19 @@ type Load = {
   fetched: Promise<Uint8Array> | undefined
 }
 
+/** `job`'s page committed from the `bytes` read: checked against the room of its place and
+ *  against its list of dependencies, then written in the place found for it — its victim's, when
+ *  the page the host gives up for it is still resident and unpinned. */
+function commitLoaded(context: GpuPageContext, job: Load, bytes: Uint8Array) {
+  const { key, dependencies } = job
+  checkRoom(context, key, bytes)
+  const named = checkDependencies(context, key, bytes, dependencies)
+  const given = job.victim === undefined ? undefined : context.resident.get(job.victim),
+    victim = given && !context.eviction.isPinned(given.key) ? given : undefined
+  const place = placeOf(context, key, victim)
+  return commitGpuPage(context, key, bytes, place, job.requestStarted, dependencies, named)
+}
+
 /** The load's turn in the queue: the resident page, or the bytes read, checked and committed. */
 async function runLoad(context: GpuPageContext, pin: Pin, job: Load): Promise<ResidentPage> {
   const { resident, state, check, eviction } = context
@@ -134,18 +147,7 @@ async function runLoad(context: GpuPageContext, pin: Pin, job: Load): Promise<Re
       await arriving
       check(signal)
     }
-    checkRoom(context, key, bytes)
-    checkDependencies(context, key, bytes, job.dependencies)
-    const given = job.victim === undefined ? undefined : resident.get(job.victim),
-      victim = given && !eviction.isPinned(given.key) ? given : undefined
-    const page = commitGpuPage(
-      context,
-      key,
-      bytes,
-      placeOf(context, key, victim),
-      job.requestStarted,
-      job.dependencies,
-    )
+    const page = commitLoaded(context, job, bytes)
     if (pinned) pin(key)
     return page
   } catch (error) {

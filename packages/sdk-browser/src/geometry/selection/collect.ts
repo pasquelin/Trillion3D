@@ -149,7 +149,8 @@ export function createCollector(
     )
     for (const rec of pages) into.allPages.push(rec)
     // One dependency list per object: every placement is installed after the same bundles.
-    linkBundleDependencies(primitive, pages)
+    const streamOf = (index: number) => primitive.pages[index].stream
+    linkBundleDependencies(primitive.streams?.pages, pages, streamOf)
     const drawn: Drawn = { source: draw, primitive, surface, pages, shape }
     rootsOf(drawn, placed, into.roots)
     order++

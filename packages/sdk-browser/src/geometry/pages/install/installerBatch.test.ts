@@ -4,37 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import {
-  CLUSTER_HEADER_WORDS,
-  DISK_HEADER_WORDS,
-  GEOMETRY_PAGE_MAGIC,
-  REF_PLACE_BITS,
-} from '../../../../../sdk-core/src/page/format.ts'
 import { lazyInstaller } from './installer.ts'
-import { dispatched, nextTask, stagedWrites } from './installer.fixture.ts'
+import { namedRanks } from '../pool/namedRanks.ts'
+import { diskPage, dispatched, nextTask, stagedWrites } from './installer.fixture.ts'
 import { INSTALL_JOBS as JOBS, INSTALL_STAGING_BYTES as STAGING_BYTES } from './installPasses.ts'
 
 /** Where a page is written: a streaming page a slot. */
 const SLOT = 1 << 12
-
-/**
- * A page on disk of `bytes` bytes that opens on the magic, and, with `rank`, names vertices of the
- * streaming page at that rank of its list (`namedRanks`).
- */
-function diskPage(bytes = 256, rank?: number) {
-  const page = new Uint8Array(bytes),
-    words = new DataView(page.buffer)
-  words.setUint32(0, GEOMETRY_PAGE_MAGIC, true)
-  if (rank !== undefined) {
-    const at = CLUSTER_HEADER_WORDS * 4,
-      first = at + DISK_HEADER_WORDS * 4
-    words.setUint32(at, 1, true)
-    words.setUint32(at + 4, 1, true)
-    words.setUint32(at + 5 * 4, first, true)
-    words.setUint32(first, rank << REF_PLACE_BITS, true)
-  }
-  return page
-}
 
 /** An installer whose passes are compiled, on a device that runs no double of them. */
 async function installer() {
@@ -49,6 +25,7 @@ async function installer() {
       offset: slot * SLOT,
       room: SLOT,
       unit: slot * SLOT,
+      named: namedRanks(bytes),
       dependencies: () => list.map((depended) => depended * SLOT),
     })
   return {

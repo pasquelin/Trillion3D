@@ -11,10 +11,8 @@ exact name; regex = `{ "regex": source, "flags": "i" }`. CLI: `trillion3d-compil
 '--hlod={"levels":3}' …`. Refused: unknown fields, `levels` not a whole number 1..256, a simple
 form's `default` other than `none`, `levels` beside `layers`.
 
-Simple form `{ levels }`: HLOD 0 is `instanced`, coarser levels `merge` layers with their
-default settings, each mesh given a cluster DAG (`clusterDag`): every level merges every object
-under its cell, the same triangles at each, and a coarser level, first drawn twice as far, draws a
-coarser cut of them; the last is streamed (`spatiallyLoaded: false` keeps it loaded). Unmarked objects
+Simple form `{ levels }`: HLOD 0 is `instanced`, coarser levels `merge` layers with the reference's
+default settings; the last is streamed (`spatiallyLoaded: false` keeps it loaded). Unmarked objects
 go to the first rule of `assign` that matches them, else to `hlod0`; a mark
 (`"extras": { "hlod": "hlod1" }`) names another layer:
 
