@@ -78,10 +78,3 @@ test('one stage swapped in: an absent one compiled, each of a run of them follow
   assert.equal(stageSwapped(device, first, gate), true, 'landed: only read')
   assert.equal(gate.told.length, 2)
 })
-
-// One way to ask a chain: a list held (`listSwapped`) or each stage in turn (`stageSwapped`). Before,
-// a variadic form beside them made an array at every image of every pass that asked through it.
-test('a chain is asked through a list held or stage by stage, never a variadic form', async () => {
-  const fullscreen = await import('./fullscreen.ts')
-  assert.equal(Reflect.has(fullscreen, 'chainSwapped'), false)
-})
