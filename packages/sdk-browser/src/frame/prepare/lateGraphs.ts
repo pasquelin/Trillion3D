@@ -77,10 +77,12 @@ export const GRAPHS_REFUSED = 'the device refused the cutout or offset of one of
  * module again, and holds no frame.
  *
  * A program the device refuses (`WebgpuVisState.rastersRefused`, `rebuildRasters`) is left out of
- * the sets made after, the others made: for good where its own module was refused alone, until the
- * next set swapped in where only programs together were. A record held for it ends its hold on the
- * values it wore, its surface drawn whole with its last graph (`TableClasses.refused`), and an object
- * wearing it is refused its entry (`GRAPHS_REFUSED`): neither is drawn without its cutout or offset.
+ * the sets made after, the others made: for good where its own module was refused alone; where only
+ * programs together were, until a set swapped in brings a program the set in place then lacked —
+ * another graph joined —, one that only reshuffles those it held lifting nothing (`forgetTogether`).
+ * A record held for it ends its hold on the values it wore, its surface drawn whole with its last
+ * graph (`TableClasses.refused`), and an object wearing it is refused its entry (`GRAPHS_REFUSED`):
+ * neither is drawn without its cutout or offset.
  * A refusal that may pass marks nothing: the set is made again after the engine's backoff.
  */
 export function followGraphRasters(
@@ -207,8 +209,9 @@ export async function graphRastersJoined(
  * after. A round the device refused:
  * - for good (`refusedFinal`): the programs the set in place lacks each made alone, what holds it
  *   alone (`refusedAlone`). Those refused alone are marked for good; where none is — they pass alone
- *   but not together —, all of them are marked together, until the next set swapped in. Said once,
- *   and left out of the set aside, which goes on without them (`refusedFor`);
+ *   but not together —, all of them are marked together, until a set swapped in brings a program the
+ *   set in place lacked (`forgetTogether`). Said once, and left out of the set aside, which goes on
+ *   without them (`refusedFor`);
  * - for a cause that may pass: nothing marked, the set aside made again once the engine's one
  *   retry waited it out (`retried`), off the frame, no image waiting for it.
  * A close or a lost device ends it at once, no set kept aside. The rebuild leaves `rasterRebuild`
@@ -252,7 +255,7 @@ async function roundOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphR
   contained(rt, () => {
     if (vis.rastersAside !== next) return made.drop()
     vis.rastersAside = undefined
-    forgetTogether(vis.rastersRefused)
+    forgetTogether(vis.rastersRefused, next)
     made.swap()
     rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
   })
@@ -290,10 +293,10 @@ async function refusedAlone(
   return alone
 }
 
-/** A round refused for good, said once: each of `marked` named refused — `forGood`, or together
- *  until the next set swapped in (`forgetTogether`) —, and left out of the set aside, made in the
- *  next round unless nothing of it is left that the set in place lacks (`rastersAdded`): a rest that
- *  only leaves out programs no surface wears makes no module again, and swaps nothing in. */
+/** A round refused for good, said once: each of `marked` named refused — `forGood`, or together over
+ *  the set in place (`forgetTogether`) —, and left out of the set aside, made in the next round
+ *  unless nothing of it is left that the set in place lacks (`rastersAdded`): a rest that only
+ *  leaves out programs no surface wears makes no module again, and swaps nothing in. */
 function refusedFor(
   rt: WebgpuPagesRuntime,
   marked: readonly GraphRasters[],
@@ -301,7 +304,8 @@ function refusedFor(
   error: unknown,
 ) {
   const { vis } = rt
-  for (const one of marked) refuseRasters(vis.rastersRefused, one, forGood)
+  for (const one of marked)
+    refuseRasters(vis.rastersRefused, one, forGood ? undefined : vis.rasters)
   const aside = vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused)
   vis.rastersAside = aside && rastersAdded(aside, vis.rasters).length ? aside : undefined
   rt.diag.diagnosticFailure(

@@ -104,10 +104,11 @@ export interface WebgpuVisState {
   /** The modules made aside over `rastersAside`, then swapped in, while it runs — the waits of its
    *  refusals that may pass among it (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
-  /** The outputs whose modules the device refused to make, alone for good or together until the
-   *  next set swapped in (`RefusedRasters`, `../../prepare/lateGraphs.ts`): no set made meanwhile
-   *  holds one, none starts a rebuild for one; a record held for one ends its hold on the values it
-   *  wore, and an object that wears one is refused its entry. */
+  /** The outputs whose modules the device refused to make, alone for good or together until a set
+   *  swapped in brings an output the set in place then lacked (`RefusedRasters`,
+   *  `../../prepare/lateGraphs.ts`): no set made meanwhile holds one, none starts a rebuild for
+   *  one; a record held for one ends its hold on the values it wore, and an object that wears one
+   *  is refused its entry. */
   rastersRefused: RefusedRasters
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame

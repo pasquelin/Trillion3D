@@ -220,7 +220,7 @@ test('a source wearing a graph the device refused is refused its entry at once, 
   // Its program, refused.
   const program = graphRastersOf([cut])
   assert.ok(program.pixelPrograms.length, 'its graph cuts')
-  refuseRasters(rt.vis.rastersRefused, program, true)
+  refuseRasters(rt.vis.rastersRefused, program)
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), true, 'it never waits on the hold')
   assert.equal(await gate, GRAPHS_REFUSED, 'refused its entry, by name')
