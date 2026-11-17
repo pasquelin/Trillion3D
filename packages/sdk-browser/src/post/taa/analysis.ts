@@ -33,6 +33,11 @@ import type { AnalysisLayouts } from './analysisLayouts.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 import type { BlurVariant } from '../../modules/effects/motionBlur/engine.ts'
 import { createReduced } from './analysisReduced.ts'
+import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
 
 /** The analysis's pipelines (`createAnalysisPipelines`). */
 type Pipelines = Awaited<ReturnType<typeof createAnalysisPipelines>>
@@ -280,9 +285,10 @@ function createMeasures(device: GPUDevice, layouts: AnalysisLayouts, pipelines: 
 }
 
 /** The nearest velocity that flattens the motion blur's motion into `inputs.flatten`, marked
- *  written: once its program has compiled — asked at prepare where the chain holds a blur
- *  (`askFusedVelocity`), else here, the frames held until it lands: the blur's own flattening picks
- *  other texels, another image — and the device binds the textures it writes. */
+ *  written: once its program has compiled — known ahead where the chain holds a blur
+ *  (`askFusedVelocity`), swapped in by the image that hands a flattening (`fusedSwapped`) — and the
+ *  device binds the textures it writes. Read alone: none until it lands, the blur then flattening
+ *  its own motion, as where the device cannot bind it. */
 function fusedDispatch(
   device: GPUDevice,
   programs: Pipelines,
@@ -292,10 +298,10 @@ function fusedDispatch(
 ): FusedDispatch | undefined {
   const { flatten } = inputs
   if (!flatten || !fusedVelocityFits(device.limits, flatten.variant)) return undefined
-  const pipeline = programs.fused(flatten.variant).get()
-  if (!pipeline) return undefined
+  const fused = programs.fused(flatten.variant)
+  if (!fused.ready) return undefined
   flatten.written = true
-  return { pipeline, group: groups.fused(inputs, t, flatten) }
+  return { pipeline: fused.get()!, group: groups.fused(inputs, t, flatten) }
 }
 
 /**
@@ -355,13 +361,32 @@ function createAnalysisEncoding(
 }
 
 /** The analysis's `askFused`, which keeps what was asked ahead: the programs are found by a string
- *  key (`lazily`), so a frame entry that asks again reads this instead, and allocates nothing. */
+ *  key (`lazily`), so a frame entry that asks again reads this instead, and allocates nothing. Each
+ *  known ahead: asked for the session's first image, which waits for it, started after it, no frame
+ *  held (`askedWhileLoading`). */
 function createFusedAsk(device: GPUDevice, programs: Pipelines) {
   const askedFused = new Set<BlurVariant>()
   return (variant: BlurVariant) => {
     if (askedFused.has(variant)) return
     askedFused.add(variant)
-    if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).ask()
+    if (fusedVelocityFits(device.limits, variant))
+      askedWhileLoading(device, programs.fused(variant))
+  }
+}
+
+/** The analysis's `fusedSwapped`: whether the nearest velocity that flattens a blur of `variant` is
+ *  compiled where the device binds it, swapped in where it is not (`programSwapped`): asked for the
+ *  session's first image, which waits for it; started after it, no frame held — the blur flattening
+ *  its own motion meanwhile, as where the device cannot bind it —, a page's read waiting for it and
+ *  its landing telling `gate`. Compiled, it is only read. The program of the last variant asked is
+ *  kept: its string key (`lazily`) is made again only where the variant moves, so a moving image's
+ *  ask allocates nothing. */
+function createFusedSwapped(device: GPUDevice, programs: Pipelines) {
+  let last: BlurVariant | undefined, fused: ReturnType<Pipelines['fused']> | undefined
+  return (variant: BlurVariant, gate: LandingGate) => {
+    if (!fusedVelocityFits(device.limits, variant)) return false
+    if (variant !== last) fused = programs.fused((last = variant))
+    return programSwapped(device, fused!, gate)
   }
 }
 
@@ -464,9 +489,11 @@ export async function createTaaAnalysis(
       targets.allocate(w, h, shape)
       for (const stage of programs.shapeStages(shape)) stage?.ask()
     },
-    /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
-     *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
+    /** The nearest velocity that also flattens the motion of a blur of `variant`, where the
+     *  device binds what it writes, known ahead (`createFusedAsk`). */
     askFused: createFusedAsk(device, programs),
+    /** Whether it is compiled, swapped in where it is not (`createFusedSwapped`). */
+    fusedSwapped: createFusedSwapped(device, programs),
     /** Starts, or compiles for a caller that waits, the steps that read translucency drawn smaller
      *  than the image, on the grid of the step the targets are made for (`createReduced`). */
     ...createReduced(programs, targets),
