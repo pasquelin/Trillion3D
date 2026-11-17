@@ -6,6 +6,8 @@ import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
+import { compiledOrSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /**
  * @internal THE ENTRY OF AN OBJECT INTO THE GPU SCENE WAITS FOR ITS RESOLVE CLASSES, as a render proxy is
@@ -106,4 +108,23 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
     await compiledClasses(classes, keys, !!rt.surfaceAtlas, displaced)
     if (!vis.materialTable.holdEnds(joining.surfaces)) return
   }
+}
+
+/**
+ * Whether every class of the census, and every displaced class of the scene, is compiled in
+ * `classes`, a set the frames switch to — the one writing the emission layer (`withEmissiveAo`), a
+ * feedback variant built aside (`../../frame/prepare/feedbackVariant.ts`) —, each not compiled
+ * swapped in (`compiledOrSwapped`): asked before the session's first image, which waits for it;
+ * started after it, no frame waiting — the set in place draws meanwhile, a page's read waits for it
+ * (`swapsSettled`), its landing draws the view again (`programLanded`). The set replaces the one in
+ * place at the frame entry that finds them all landed: its first frame asks none it holds unmade.
+ */
+export function classSetLanded(rt: WebgpuPagesRuntime, device: GPUDevice, classes: ShadeClasses) {
+  const { gate } = rt.run
+  let ready = true
+  for (const key of rt.vis.shadeCensus?.keys ?? [])
+    ready = compiledOrSwapped(device, classes.of(key), gate, CAUSE.programLanded) && ready
+  for (const key of displacedKeys(rt))
+    ready = compiledOrSwapped(device, classes.displaced(key), gate, CAUSE.programLanded) && ready
+  return ready
 }
