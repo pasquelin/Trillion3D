@@ -49,7 +49,7 @@ test('a class a material changed into compiles off the frame before the image th
   assert.equal(compiled.sync, 0, 'no frame compiled a class')
 })
 
-test('a graph whose mask or offset joined the session joins the set the modules hold, which are made again while the frame is held', async () => {
+test('a graph whose mask or offset joined the session before its first image joins the set made aside, which the first image waits for, then swapped in', async () => {
   const armedRt = armed(),
     { rt, device } = armedRt
   const told: string[] = []
@@ -73,16 +73,21 @@ test('a graph whose mask or offset joined the session joins the set the modules 
   scene.surfaces.push({ graph: masked }, { graph: swaying })
   scene.moved()
   askFramePipelines(rt)
-  // The set holds both at once; the session is not opened again, the frame waits for the modules.
+  // The set aside holds both at once, the set in place drawn until it is swapped in; the session is
+  // not opened again, and before its first image the frame waits for the modules.
   const joined = graphRastersOf([{ graph: masked }, { graph: swaying }])
-  assert.deepEqual(rt.vis.rasters.pixelPrograms, joined.pixelPrograms)
-  assert.deepEqual(rt.vis.rasters.offsets, joined.offsets)
+  assert.deepEqual(rt.vis.rastersAside?.pixelPrograms, joined.pixelPrograms)
+  assert.deepEqual(rt.vis.rastersAside?.offsets, joined.offsets)
+  assert.equal(rt.vis.rasters, NO_RASTERS, 'the set in place until it is swapped in')
   assert.deepEqual([joined.pixelPrograms.length, joined.offsets.length], [1, 1])
   assert.deepEqual(told, ['material-graph-rasters-late'])
-  assert.equal(holdWebgpuFrame(rt, device), true, 'held while the modules are made again')
+  assert.equal(holdWebgpuFrame(rt, device), true, 'held while the modules are made')
   // Each compile it asks lands when the test says: the rebuild asks them one after the other.
   for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await armedRt.land()
   assert.equal(rt.vis.rasterRebuild, undefined)
+  assert.deepEqual(rt.vis.rasters.pixelPrograms, joined.pixelPrograms, 'swapped in')
+  assert.deepEqual(rt.vis.rasters.offsets, joined.offsets)
+  assert.equal(rt.vis.rastersAside, undefined)
   const visModule = modules.find((code) => code.includes('fn vis_vs('))!
   assert.match(visModule, /fn mgOpacityMask\w*\(/, 'the visibility raster cuts by the graph')
   assert.match(visModule, /fn mgWorldPositionOffset\w*\(/, 'and moves its vertices')

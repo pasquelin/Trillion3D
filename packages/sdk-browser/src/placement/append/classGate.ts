@@ -21,8 +21,9 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  *
  * The classes of its graphs are among them. A graph's class is a program over the session's
  * rasters — the cutouts and vertex offsets of the programs its surfaces wear —: a graph whose
- * outputs they do not hold joins them first, its modules made again as a graph the session's
- * surfaces came to wear is (`followGraphRasters`), and its classes are made over them. An object that
+ * outputs they do not hold joins them first, the set holding them made aside and swapped in as for a
+ * graph the session's surfaces came to wear (`followGraphRasters`) — the object outside the scene
+ * meanwhile, no frame held —, and its classes are made over them. An object that
  * brings the first surface that emits or occludes waits for the set that writes that layer too
  * (`joiningClasses`). Where the session tessellates (`displacementOn`), the displaced pipelines of
  * the classes its displaced surfaces draw under are among them: its rows never set back the image's
@@ -99,6 +100,7 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
       await held
       continue
     }
+    // Its graphs' programs in the rasters first, swapped in: its classes are made over them.
     followGraphRasters(rt, device, joining)
     await vis.rasterRebuild
     // Its own displaced classes where the session tessellates, as the material table's hold waits

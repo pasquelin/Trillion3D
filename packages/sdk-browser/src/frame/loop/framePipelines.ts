@@ -76,7 +76,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
       [...census.keys, ...vis.pathTracedClasses, ...presentClassKeys(vis.imprintClasses)],
       vis,
     )
-    // A graph that joined the session joins the set its modules hold before its classes are asked.
+    // A graph that joined the session: the set holding it made aside, then swapped in, no frame held.
     followGraphRasters(rt, device, census)
   }
   pruneLetGo(device, classes)

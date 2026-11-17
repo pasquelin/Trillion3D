@@ -100,6 +100,12 @@ class Table {
    *  none where none is: what a source joining wearing them waits on before its classes are read
    *  (`../../placement/append/classGate.ts`). */
   holdEnds = (surfaces: Iterable<object>) => holdEnds(this.#p, surfaces)
+  /** Whether a record is held from a write in place (`materialHold.ts`): its wearers' rows carry
+   *  the programs they wore, which a set of graph outputs made meanwhile keeps
+   *  (`../../frame/prepare/lateGraphs.ts`). */
+  get holding() {
+    return this.#p.waiting.length > 0
+  }
   /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
    *  holds end: a held record reads it through the rows worn (`materialHold.ts`). It is given back
    *  through `giveSlotsBackBy`'s function once none does. */

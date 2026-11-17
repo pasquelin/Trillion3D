@@ -20,6 +20,11 @@ export interface PixelProgram extends RasterProgram {
   readonly displaces: boolean
 }
 
+/** The key of the pixel program of a program (`pixelOf`), read without making it: its outputs share
+ *  the program's key; none where `pixelOf` gives none. */
+export const pixelKeyOf = (program: SurfaceProgram) =>
+  (maskOf(program) ?? depthOffsetOf(program) ?? displacementOf(program))?.key
+
 /** The pixel program of a program, none for a program that wires neither output or whose outputs no
  *  raster can evaluate. */
 export function pixelOf(program: SurfaceProgram): PixelProgram | undefined {
