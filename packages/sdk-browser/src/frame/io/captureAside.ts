@@ -156,17 +156,12 @@ export async function drawCaptureImages(
  * with `draw` (`barrierAnswer`, as a flush does): it holds the layers sorted however few images,
  * however close, the capture drew. Bounded: a grant refused for good settles, the image keeps the
  * layers blended and the pool says the refusal by name (`gpu-out-of-memory`); past `CAPTURE_ROUNDS`
- * answers the capture is refused by name (`CAPTURE_LANDINGS_UNENDING`), never a wait for ever. A
- * barrier of its own (`WebgpuRunState.barriers`): it waits for the scene as it is when it begins.
+ * answers the capture is refused by name (`CAPTURE_LANDINGS_UNENDING`), never a wait for ever. It
+ * takes no barrier number (`WebgpuRunState.barriers`): the only answer that reads one is the sky
+ * light's capture, which a capture's view never makes (`makesCapture`).
  */
 export async function drawLanded(rt: WebgpuPagesRuntime, draw: () => Promise<void>) {
-  // Its number taken as it begins: a flush begun meanwhile raises the count, never its own.
-  const barrier = ++rt.run.barriers
-  for (
-    let round = 0, answer = barrierAnswer(rt, barrier);
-    answer;
-    answer = barrierAnswer(rt, barrier), round++
-  ) {
+  for (let round = 0, answer = barrierAnswer(rt); answer; answer = barrierAnswer(rt), round++) {
     if (round >= CAPTURE_ROUNDS) throw new Error('CAPTURE_LANDINGS_UNENDING')
     await answer
     await draw()
