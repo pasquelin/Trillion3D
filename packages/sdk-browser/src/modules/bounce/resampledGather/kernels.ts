@@ -4,6 +4,7 @@ import {
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -40,6 +41,8 @@ function started<E extends string>(
     get pending() {
       return stages.pending
     },
+    /** Whether every kernel is compiled, swapped in while one is not (`ComputeStages.swapped`): what a frame that runs them reads. */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: (entry: E) => stages.pipelineOf(entry),
   }
 }

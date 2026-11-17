@@ -7,7 +7,8 @@ import { sceneMaskedLayoutEntries } from '../../../lighting/rays/sceneTrace/scen
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import {
   litHostLayoutOf,
   litListKernels,
@@ -102,6 +103,7 @@ const kernelsOver = oncePerDeviceOverPrograms(
         entries: ['cacheLitFinish'],
       },
     })
+    const parts = [traced, passes]
     return {
       traced,
       get ready() {
@@ -110,6 +112,8 @@ const kernelsOver = oncePerDeviceOverPrograms(
       get pending() {
         return traced.pending || passes.pending
       },
+      /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
+      swapped: (gate: LandingGate) => allSwapped(parts, gate),
       // Read once `ready`.
       get reset() {
         return passes.compact.pipelineOf('cacheLitReset')

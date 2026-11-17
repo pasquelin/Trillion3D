@@ -2,6 +2,7 @@ import { dagReadGroupEntries, dagReadLayoutEntries } from '../../geometry/dag/sh
 import { heldProgramGroup, keptProgramGroup } from '../../gpu/bind/programGroups.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { dispatchCubes } from '../../gpu/dispatch/grid.ts'
 import { sceneMaskedLayoutEntries } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceGroupBinder } from '../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
@@ -51,6 +52,8 @@ const fogTracedKernel = oncePerDeviceOverPrograms((device: GPUDevice, _key: 'tra
     get pending() {
       return stages.pending
     },
+    /** Whether the pass is compiled, swapped in while it is not (`ComputeStages.swapped`): what the hold asks (`isSwapped`). */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(FOG_TRACED_ENTRY),
     sceneGroup: sceneTraceGroupBinder(device),
   }

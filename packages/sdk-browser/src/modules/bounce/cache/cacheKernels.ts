@@ -5,6 +5,7 @@ import {
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import { createCheckedShaderModule } from '../../../gpu/core/shaderModule.ts'
 import { buildComputeStage, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { hasFloat32Filterable } from '../../../gpu/core/float32Filterable.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
@@ -156,6 +157,8 @@ export function startedTracedKernel(
     get pending() {
       return stages.pending
     },
+    /** Whether the trace is compiled, swapped in while it is not (`ComputeStages.swapped`): what the hold asks (`isSwapped`). */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     /** The compiled trace: read once `ready`. */
     pipeline: () => stages.pipelineOf(entry),
   }

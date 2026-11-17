@@ -3,7 +3,7 @@ import { shadowsFogOf } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { FOG_TRACED_WORD_BITS } from '../../lighting/fog/layout.ts'
 import { FOG_TRACED_HOLD, fogTracedMaker, type FogTracedKernel } from './tracedPass.ts'
-import { isPending, isReady } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { rayTracedSamples } from '../../lighting/shadows/rayTraced/rayTracedLights.ts'
 import {
   sceneRaysOf,
@@ -45,7 +45,7 @@ export function writeFogTracedLights(
   const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   const kernel =
     rays &&
-    trace.maskHold.use(FOG_TRACED_HOLD, '', fogTracedMaker(device, 'traced'), isReady, isPending)
+    trace.maskHold.use(FOG_TRACED_HOLD, '', fogTracedMaker(device, 'traced'), isSwapped, isPending)
       ?.kernel
   if (rays && !kernel?.ready) return
   const { store } = rt.lights
