@@ -12,7 +12,7 @@ import { MIN_FUZZ_ROUGHNESS } from './sheenFuzz.ts'
  * THE CLOTH'S FUZZ LOBE, a layer of fibres over the surface, lit through the sheen table the light buffer holds
  * (`../sheenLtcWgsl.ts`): the multiple-scattering sheen as a cosine bent by a linear transform (Zeltner
  * et al., "Practical Multiple-Scattering Sheen Using Linearly Transformed Cosines", 2022). For a view of
- * cosine N·V on a fuzz of roughness r the table gives the transform's two entries `aInv` and the
+ * cosine N·V on a fuzz of roughness r the table gives the transform's two entries `aInv`, `bInv` and the
  * lobe's directional albedo E, the share of the light it sends back. The fuzz sits over the surface's
  * own lobes: its colour times the cloth amount times E is the light it adds, and the diffuse and the
  * specular under it keep one minus the amount times E of theirs (`sheenKeep`). E is the table's at every setting of the
@@ -33,7 +33,7 @@ export const sheenFuzzRoughness = wgslFn(
 )
 
 /** What a pixel's view fixes of its fuzz: the frame of the normal and the view (`T1` the view's part across the
- * normal, unit, `T2` across both) and the table's `aInv` and `albedo`. */
+ * normal, unit, `T2` across both) and the table's `aInv`, `bInv` and `albedo`. */
 const SHEEN_VIEW_WGSL = wgslStruct(
   'SheenView',
   [],
