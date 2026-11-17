@@ -95,3 +95,26 @@ test('a table that holds the copies’ words is culled by the copies’ kernel o
   assert.equal(copiesRan(), false, 'a table without the copies’ words: the plain kernel')
   assert.equal(swaps, 2)
 })
+
+// A session of copies with no placement yet starts the plain kernel's compile beside the copies' one: the plain one culls until
+// the copies' one landed, where it was made only by the first image with placements, which then waited for it.
+test('a session of copies with no placement starts the plain kernel’s compile too, its stand-in until the copies’ one lands', async () => {
+  const { gpu, device, bound, groups } = cullPass()
+  assert.equal(
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 0, NO_GATE, true),
+    false,
+    'no placement, no pass',
+  )
+  await new Promise((done) => setTimeout(done, 0))
+  const programs = gpu.computePipelines.map(
+    ({ compute }) => (compute.module as unknown as { code: string }).code,
+  )
+  assert.ok(
+    programs.some((code) => code.includes('stCopyCullDistance')),
+    'the copies’ kernel compiles',
+  )
+  assert.ok(
+    programs.some((code) => !code.includes('stCopyCullDistance')),
+    'and the plain one, its stand-in',
+  )
+})
