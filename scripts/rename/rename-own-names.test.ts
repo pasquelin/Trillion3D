@@ -9,7 +9,13 @@ import { loadMap, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
-import { OUTPUT_ONLY, publicDelta, SDK_EXPORTS, writeDelta } from './rename-report.ts'
+import {
+  OUTPUT_ONLY,
+  publicDelta,
+  SDK_EXPORTS,
+  TABLE_KINDS,
+  writeDelta,
+} from './rename-report.ts'
 import { RENAMED, RENAMED_VALUES } from '../../packages/sdk-core/src/contracts/renamedNames.ts'
 
 const MAP = loadMap(join(import.meta.dirname, 'own-names-map.json'))
@@ -338,25 +344,16 @@ test('an excluded Rust file, the names of an excluded module and a serde key sta
   assert.deepEqual([again.moves, again.edits, again.repeat], [[], [], []])
 })
 
-/** The section the delta writes each table of the load-time migration's names under. */
-const SECTION_OF: Record<string, string> = {
-  family: 'setting family',
-  module: 'module',
-  diagnosticMode: 'diagnostic mode',
-  materialDomain: 'material kind and graph domain',
-  sceneTexture: 'scene texture',
-  collisionProfile: 'collision profile',
-  collisionChannel: 'collision channel',
-}
-
 test('the delta holds every name the load-time migration renames and every name only written', async (t) => {
   const table = 'packages/sdk-core/src/contracts/renamedNames.ts'
+  // The one setting key the fixture's families hold: every other row of `RENAMED.key` is a field.
+  const settingKey = 'contactShadowMaxLights'
   const root = fixture({
     ...TREE,
     'package.json': '{ "type": "module" }\n',
     [table]: readFileSync(join(import.meta.dirname, '../..', table), 'utf8'),
     'packages/sdk-core/src/runtime/settingFamilies.ts':
-      'export const SETTING_FAMILIES = { shadows: { rules: { contactShadowMaxLights: 8 } } }\n',
+      `export const SETTING_FAMILIES = { shadows: { rules: { ${settingKey}: 8 } } }\n`,
   })
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const delta = await publicDelta(await planRename(root, SMALL))
@@ -370,8 +367,8 @@ test('the delta holds every name the load-time migration renames and every name 
     assert.ok(sections.get(kind)?.has(`${from} -> ${to}`), `${kind}: ${from} -> ${to}`)
   for (const [kind, names] of Object.entries(RENAMED))
     for (const [from, to] of Object.entries(names)) {
-      const field = to === 'contactShadowMaxLights' ? 'setting key' : 'object field'
-      holds(kind === 'key' ? field : SECTION_OF[kind]!, from, to)
+      const field = to === settingKey ? 'setting key' : 'object field'
+      holds(kind === 'key' ? field : TABLE_KINDS[kind]!, from, to)
     }
   for (const [field, values] of Object.entries(RENAMED_VALUES))
     for (const [from, to] of Object.entries(values))

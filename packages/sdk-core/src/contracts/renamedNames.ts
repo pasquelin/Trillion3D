@@ -842,23 +842,26 @@ function say(what: string, old: string, name: string, held = false) {
   )
 }
 
+/** `name` under the name it took where `table`, the names of `what`, renamed it (said once, `say`);
+ *  anything else as it came. */
+function renamedIn<T>(table: Readonly<Record<string, string>>, what: string, name: T): T {
+  if (typeof name !== 'string' || !Object.hasOwn(table, name)) return name
+  say(what, name, table[name]!)
+  return table[name] as T
+}
+
 /** `name` under the name it took where `kind`'s table renamed it (said once, `say`); anything else
  *  as it came — a name of no table, a value that is not a name —, for its reader to take or refuse. */
 export function renamed<T>(kind: RenamedKind, name: T): T {
-  const table: Readonly<Record<string, string>> = RENAMED[kind]
-  if (typeof name !== 'string' || !Object.hasOwn(table, name)) return name
-  say(kind, name, table[name]!)
-  return table[name] as T
+  return renamedIn(RENAMED[kind], kind, name)
 }
 
 /** The value `value` of the field or setting `field` (its new name) under the name it took, where
  *  the field's values were renamed (`RENAMED_VALUES`, said once); anything else as it came. */
 export function renamedValue(field: string, value: unknown): unknown {
-  if (typeof value !== 'string' || !Object.hasOwn(RENAMED_VALUES, field)) return value
-  const values = RENAMED_VALUES[field]!
-  if (!Object.hasOwn(values, value)) return value
-  say(field, value, values[value]!)
-  return values[value]
+  return Object.hasOwn(RENAMED_VALUES, field)
+    ? renamedIn(RENAMED_VALUES[field]!, field, value)
+    : value
 }
 
 /**

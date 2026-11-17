@@ -198,9 +198,7 @@ export function channelIndex(channel: CollisionChannel | number): number {
   const index =
     typeof channel === 'number'
       ? channel
-      : (CHANNEL_NUMBERS.get(channel) ??
-        CHANNEL_NUMBERS.get(renamed('collisionChannel', channel)) ??
-        -1)
+      : (CHANNEL_NUMBERS.get(renamed('collisionChannel', channel)) ?? -1)
   if (!Number.isInteger(index) || index < 0 || index >= CHANNEL_COUNT)
     throw new EngineError(
       'COLLISION_CHANNEL',

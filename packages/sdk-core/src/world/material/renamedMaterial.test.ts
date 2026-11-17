@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RENAMED, RENAMED_VALUES } from '../../contracts/renamedNames.ts'
+import { oldNames } from '../../contracts/renamedNames.fixture.ts'
 import { fieldKind } from '../fields/fieldCheck.ts'
 import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
@@ -14,7 +15,7 @@ import type { MaterialParameters } from './materialParameters.ts'
 
 /** The old name of `name` in `table`, `name` itself where it kept it. */
 const oldOf = (table: Readonly<Record<string, string>>, name: string) =>
-  Object.keys(table).find((old) => table[old] === name) ?? name
+  oldNames(table).get(name) ?? name
 
 /** The fields of a material that are no object, by name: what two materials made alike share. */
 const plain = (made: Material) =>
