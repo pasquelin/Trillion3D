@@ -269,22 +269,39 @@ export const trackSwapped = (
 export const trackWhileLoading = (device: GPUDevice, compile: Promise<unknown>, label: string) =>
   enter(device, compile, firstImageShown(device) ? SWAPPED : HELD, label)
 
+/** How a compile whose outcome its caller handles waits (`trackOutcome`): as a program swapped in
+ *  (`trackSwapped`), or as one `askedWhileLoading` starts — held while the session has not shown
+ *  its first image, swapped in after it (`trackWhileLoading`). */
+export type OutcomeWaits = 'swapped' | 'whileLoading'
+
+/** What `trackOutcome` hands its `landed`: what a compile resolved to, or a list's settlings. */
+type OutcomeOf<C> = C extends Promise<infer T> ? T : PromiseSettledResult<unknown>[]
+
 /**
- * `compile`, returned, its outcome attached apart: `landed` with what it resolved to, `refused`
- * with its refusal or with what `landed` threw — the promise they derive caught, never an unhandled
- * rejection. The caller hands the ledger `compile` itself (`trackSwapped`, `trackWhileLoading`),
- * never a promise derived from it with its refusal handled, which would settle as landed: the
- * ledger follows the compile, so a refusal is no landing and owes a page's read no image
- * (`swapsLanded`). Attached before the ledger's follow, the outcome runs before a read waiting for
- * the compile goes.
+ * THE ONE ENTRY OF A COMPILE WHOSE OUTCOME ITS CALLER HANDLES: `compile` — or each compile of a
+ * list — in `device`'s ledger as `waits` says, named `label`, its outcome attached apart: `landed`
+ * with what it resolved to (a list's once each settled, refused ones included), `refused` with its
+ * refusal or with what `landed` threw — caught, never an unhandled rejection. The ledger follows
+ * each compile itself, never a promise derived from it with its refusal handled, which would settle
+ * as landed: a refusal is no landing and owes a page's read no image (`swapsLanded`). Attached
+ * before the ledger's follow, the outcome runs before a read waiting for the compile goes. No
+ * device — a session not given one yet —: the outcome alone.
  */
-export function outcomeApart<T>(
-  compile: Promise<T>,
-  landed: (value: T) => void,
+export function trackOutcome<C extends Promise<unknown> | readonly Promise<unknown>[]>(
+  device: GPUDevice | undefined,
+  compile: C,
+  waits: OutcomeWaits,
+  label: string,
+  landed: (value: OutcomeOf<C>) => void,
   refused: (error: unknown) => void,
 ) {
-  compile.then(landed).then(undefined, refused)
-  return compile
+  const many = Array.isArray(compile)
+  const list = many ? (compile as readonly Promise<unknown>[]) : [compile as Promise<unknown>]
+  const outcome = (many ? Promise.allSettled(list) : list[0]) as Promise<OutcomeOf<C>>
+  outcome.then(landed).then(undefined, refused)
+  if (!device) return
+  const level = waits === 'swapped' || firstImageShown(device) ? SWAPPED : HELD
+  for (const each of list) enter(device, each, level, label)
 }
 
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,

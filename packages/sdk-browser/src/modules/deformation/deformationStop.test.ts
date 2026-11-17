@@ -10,7 +10,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { families } from '../../session/host/families.ts'
 import { swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
-import { joinDeformation, prepareDeformationGrowth } from './growth.ts'
+import { joinDeformation, prepareDeformationGrowth, restartUnderWay } from './growth.ts'
 import { deformationAhead, remakeDeformation } from './prepare.ts'
 import { deformationStages } from './stages.ts'
 import { follow, joiningRoot, morphed, sessionOf, still } from './deformationSession.fixture.ts'
@@ -177,6 +177,31 @@ test('a start whose code was refused once is asked again after the families’ p
   assert.ok(rt.vis.deformationCompute, 'asked again: the compute made')
   assert.ok(roots[0].deformationOutputs?.[0], 'its page deforms')
   assert.equal(session.deformation().still, false)
+})
+
+// What says a refused start — the host's diagnostic — may throw: the start is over, and asked again
+// after the pause, before it is said. Before, both came after it, and a throw left the restart under
+// way for good: no follow asked the deformation again.
+test('a refused start is over and asked again before it is said', async (t) => {
+  const gpu = fakeDevice()
+  const gate = { drawn: false }
+  const session = sessionOf(gpu.device, gate, [morphed()])
+  const { rt } = session
+  await session.prepared()
+  t.mock.method(families.deformation, 'load', () => Promise.reject(new Error('offline')))
+  // The pauses asked (`followAfterPause`), counted, none run.
+  let pauses = 0
+  t.mock.method(globalThis, 'setTimeout', (() => (pauses++, 0)) as never)
+  const said: { underWay: boolean; pauses: number }[] = []
+  const { diagnosticFailure } = rt.diag
+  rt.diag.diagnosticFailure = (phase: string) => {
+    said.push({ underWay: restartUnderWay(rt as never), pauses })
+    diagnosticFailure(phase)
+  }
+  gate.drawn = true
+  assert.equal(follow(rt), true, 'the start asks the code')
+  await turns()
+  assert.deepEqual(said, [{ underWay: false, pauses: 1 }], 'over and asked again when said')
 })
 
 test('a deformation made anew keeps the roots a class move parked at rest', async () => {
