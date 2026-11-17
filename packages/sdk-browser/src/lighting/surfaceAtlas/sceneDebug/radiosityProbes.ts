@@ -11,6 +11,7 @@ import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispat
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
 import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
+import { programSwapped } from '../../deferred/compileLedger.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
 import { createKernel } from '../kernel.ts'
 import { blankShape, shapeOf, type HeldShape } from '../lighting/params.ts'
@@ -82,7 +83,7 @@ const drawOf = oncePerDevice((device: GPUDevice) => {
         depthWriteEnabled: true,
         depthCompare: DEPTH_COMPARE_OR_EQUAL,
       },
-    }).ask(),
+    }),
   }
 })
 
@@ -277,9 +278,12 @@ function encodeRadiosityProbes(
   if (!atlas?.settings.surfaceAtlasRadiosity || !resources || !atlases || !sceneDepth) return false
   if (!atlas.lighting?.begun) return false
   if (!deferred || !tone || !atlas.tables.buffer || !atlas.cache.pages.length) return false
-  const listing = listingOf(device)
-  const draw = drawOf(device).draw.get()
-  if (!listing.swapped(rt.run.gate) || !draw) return false
+  // Both swapped in, whatever the other answers: the view is drawn without the spheres until they land, no frame held.
+  const listing = listingOf(device),
+    { draw } = drawOf(device)
+  const listed = listing.swapped(rt.run.gate),
+    drawn = programSwapped(device, draw, rt.run.gate)
+  if (!listed || !drawn) return false
   const { spacing } = shapeOf(
     atlas.settings,
     atlases.side,
@@ -308,7 +312,7 @@ function encodeRadiosityProbes(
   drawn.harmonics = resources.harmonics
   drawn.sceneDepth = sceneDepth
   drawn.tone = tone
-  drawProbeSpheres(device, encoder, kept, target, size, draw)
+  drawProbeSpheres(device, encoder, kept, target, size, draw.get()!)
   return true
 }
 
