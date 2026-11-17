@@ -53,9 +53,9 @@ const LIGHT_GRID_MAX_COUNT = 65536
 
 /** The hit shading's settings by field, each with its default. */
 export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
-  /** Whether the reflection hits the surface atlas cannot light (no imprint gave any light) are traced
-   *  again and lit where they stand, with the hit's own material and the scene's lights (off by
-   *  default). @defaultValue false */
+  /** Whether the reflection hits the surface atlas cannot light (no imprint gave any light) are
+   *  traced again and lit where they stand, with the hit's own material and the scene's lights (off
+   *  by default). @defaultValue false */
   reflectionHardwareRayTracingHitShading: flag('reflectionHardwareRayTracingHitShading', false),
   /** Whether the traces of that second pass are sorted by material so that neighbouring threads
    *  shade the same one (on by default). @defaultValue true */
@@ -65,9 +65,9 @@ export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
   ),
   /** 'surfaceAtlas' (the default) lights the reflection hits from the surface atlas; 'hitShading'
    *  and 'hitShadingForReflections' light every hit of the reflections where it stands;
-   *  'hitShading' alone lights the hits of the view probes' rays and of the probe cache's
-   *  rays the same way (the other two keep the surface atlas for them). Takes one of
-   *  'surfaceAtlas', 'hitShading', 'hitShadingForReflections'. @defaultValue "surfaceAtlas" */
+   *  'hitShading' alone lights the hits of the view probes' rays and of the probe cache's rays the
+   *  same way (the other two keep the surface atlas for them). Takes one of 'surfaceAtlas',
+   *  'hitShading', 'hitShadingForReflections'. @defaultValue "surfaceAtlas" */
   hardwareTraceShadingMode: choice('hardwareTraceShadingMode', 'surfaceAtlas', HIT_SHADING_MODES),
   /** Scalability switch (on by default): false forbids the hit shading whatever the other settings
    *  say. @defaultValue true */
@@ -97,8 +97,8 @@ export const HIT_SHADING_RULES = /* @__PURE__ */ rulesOf({
     HIT_SHADING_SKYLIGHT_MODES,
   ),
   /** With the sky light on, whether the hit's specular is its reflectance on the reflected ray's
-   *  reading of the filtered sky cube (the cube captures' only source here) in place of the
-   *  rough share of the irradiance (off by default). @defaultValue false */
+   *  reading of the filtered sky cube (the cube captures' only source here) in place of the rough
+   *  share of the irradiance (off by default). @defaultValue false */
   hardwareRayTracingHitShadingCubeCaptures: flag('hardwareRayTracingHitShadingCubeCaptures', false),
   /** Whether the trace of the hit shading that meets the hit again skips the any-hit test of the
    *  masks (off by default). @defaultValue false */

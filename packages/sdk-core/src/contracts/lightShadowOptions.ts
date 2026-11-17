@@ -59,13 +59,13 @@ export const LIGHT_SHADOW_RULES = /* @__PURE__ */ (() =>
       takes: 'a finite number of at least 1',
     },
     /** Directional only: the share of its span a near level overlaps into the next, 0 to 1: a
-     *  classic cascade fades into the next over it, times the view's shadowCascadeBlendScale.
-     *  Takes a number from 0 to 1. @defaultValue 0.1 */
+     *  classic cascade fades into the next over it, times the view's shadowCascadeBlendScale. Takes
+     *  a number from 0 to 1. @defaultValue 0.1 */
     shadowCascadeTransition: number('shadowCascadeTransition', 0.1, [0, 1]),
     /** Directional only: whether the cascade of the distance fields follows its near levels, where
      *  the scene's meshes have distance fields and the view's shadowFarField is on: it extends the
-     *  edge of the far-shadow test, from the near levels' end to fieldShadowDistance.
-     *  @defaultValue true */
+     *  edge of the far-shadow test, from the near levels' end to fieldShadowDistance. @defaultValue
+     *  true */
     fieldShadowCascade: flag('fieldShadowCascade', true),
     /** Directional only: where the distance-field cascade ends, in meters, scaled by the view's
      *  distanceFieldDistanceScale; by default past the light's shadow distance. Takes a finite

@@ -40,8 +40,8 @@ export interface SceneVolumetricFog {
   /** Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray
    *  crosses the fog the more it adds: 1 is a hundredth per metre; where fogMatchesVolume is on, it
    *  is read in the other unit and follows the medium's density, its number times the density per
-   *  centimetre, as the fog's own colour scatters. Takes an array of 3 finite numbers, each of at least 0.
-   *  @defaultValue [0, 0, 0] */
+   *  centimetre, as the fog's own colour scatters. Takes an array of 3 finite numbers, each of at
+   *  least 0. @defaultValue [0, 0, 0] */
   glow?: LinearRgb
   /** Factor on the extinction the volume reads from the height fog, at least 0: above 1 the
    *  particles absorb more. Takes a finite number of at least 0. @defaultValue 1 */

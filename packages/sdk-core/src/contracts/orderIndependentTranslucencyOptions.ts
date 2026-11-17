@@ -47,8 +47,8 @@ export const ORDER_INDEPENDENT_TRANSLUCENCY_RULES = /* @__PURE__ */ (() =>
      *  at every pixel; written while the world runs, the layers are drawn blended until what it
      *  asks is ready, then sorted; false by default. @defaultValue false */
     sortedTranslucentPixels: flag('sortedTranslucentPixels', false),
-    /** The run-time switch, read each image, of the sorting the programs sortedTranslucentPixels made
-     *  allow; true by default. @defaultValue true */
+    /** The run-time switch, read each image, of the sorting the programs sortedTranslucentPixels
+     *  made allow; true by default. @defaultValue true */
     sortedTranslucentPixelsEnabled: flag('sortedTranslucentPixelsEnabled', true),
     /** The passes sorted, as bits: 1 the standard translucency, 2 the separate translucency; 3 by
      *  default. Takes a whole number from 0 to 3. @defaultValue 3 */

@@ -247,42 +247,42 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  ray from each cell's first sample through the scene's triangles, toward the light, instead
      *  of by their shadow maps; off by default. @defaultValue false */
     volumetricFogTracedLightInjection: flag('volumetricFogTracedLightInjection', false),
-    /** The project switch of the fog spheres, decided when the world opens (a write after it
-     *  is refused by name, the value left as it was): on by default. false, no program holds any of
+    /** The project switch of the fog spheres, decided when the world opens (a write after it is
+     *  refused by name, the value left as it was): on by default. false, no program holds any of
      *  the fog spheres' code and no pass, buffer or block is made for them: they can still be
      *  declared (addFogSphere) but are never drawn. @defaultValue true */
     fogSphereSupport: atOpen(flag('fogSphereSupport', true)),
-    /** Whether the fog spheres of the scene (addFogSphere) are drawn: spheres of fog
-     *  whose density thins out radially and with height, lit by the sun and the sky light, over the
-     *  scene's fog; on by default. @defaultValue true */
+    /** Whether the fog spheres of the scene (addFogSphere) are drawn: spheres of fog whose density
+     *  thins out radially and with height, lit by the sun and the sky light, over the scene's fog;
+     *  on by default. @defaultValue true */
     fogSpheres: flag('fogSpheres', true),
-    /** Whether the fog spheres are voxelised into the fog's volume where the scene's fog has
-     *  one, the analytic law then drawing only what lies past the volume's far end; on by default.
+    /** Whether the fog spheres are voxelised into the fog's volume where the scene's fog has one,
+     *  the analytic law then drawing only what lies past the volume's far end; on by default.
      *  @defaultValue true */
     fogSphereInVolume: flag('fogSphereInVolume', true),
-    /** The most extinction, per metre, a fog sphere gives a cell of the fog's volume: the
-     *  density at the bottom of its height law can grow so large that the volume's history leaks; 1
-     *  by default, 0 or more. @defaultValue 1 */
+    /** The most extinction, per metre, a fog sphere gives a cell of the fog's volume: the density
+     *  at the bottom of its height law can grow so large that the volume's history leaks; 1 by
+     *  default, 0 or more. @defaultValue 1 */
     fogSphereMaxVolumeDensity: number('fogSphereMaxVolumeDensity', 1, ANY_NUMBER),
-    /** The distance from the eye, in metres, before which no fog sphere shows, whatever its
-     *  own start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).
+    /** The distance from the eye, in metres, before which no fog sphere shows, whatever its own
+     *  start distance; 10 by default, used from 0.1 up (a value below is raised to 0.1).
      *  @defaultValue 10 */
     fogSphereStartDistance: number('fogSphereStartDistance', 10, ANY_NUMBER),
-    /** The most fog spheres a view draws, the farthest and the lowest in priority dropped; 32
-     *  by default, held to 1 to 256. Takes a whole number of at least 0. @defaultValue 32 */
+    /** The most fog spheres a view draws, the farthest and the lowest in priority dropped; 32 by
+     *  default, held to 1 to 256. Takes a whole number of at least 0. @defaultValue 32 */
     fogSphereMaxCount: count('fogSphereMaxCount', 32, 0),
-    /** The side, in pixels, of the tiles of the screen the fog spheres are culled by: each
-     *  tile keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list
-     *  of its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid
-     *  the view cuts, and only while a view draws a volume. Takes a whole number of at least 0.
+    /** The side, in pixels, of the tiles of the screen the fog spheres are culled by: each tile
+     *  keeps the list of the volumes over it, and a pixel or a cell of the fog walks the list of
+     *  its tile alone; 128 by default, held to 8 to 512; the lists are made for the tile grid the
+     *  view cuts, and only while a view draws a volume. Takes a whole number of at least 0.
      *  @defaultValue 128 */
     fogSphereTileSize: count('fogSphereTileSize', 128, 0),
-    /** Whether a tile's list drops a fog sphere that lies wholly behind the surfaces the
-     *  depth pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot
-     *  show; on by default. @defaultValue true */
+    /** Whether a tile's list drops a fog sphere that lies wholly behind the surfaces the depth
+     *  pyramid holds over the volume's footprint, so that no pixel walks a volume it cannot show;
+     *  on by default. @defaultValue true */
     fogSphereUsesDepthPyramid: flag('fogSphereUsesDepthPyramid', true),
-    /** Whether the translucent surfaces are fogged by the fog spheres too; off by default,
-     *  they are fogged by the scene's fog alone. @defaultValue false */
+    /** Whether the translucent surfaces are fogged by the fog spheres too; off by default, they are
+     *  fogged by the scene's fog alone. @defaultValue false */
     fogSphereOnTranslucent: flag('fogSphereOnTranslucent', false),
     /** Whether any fog is drawn: the height fog, its volume and the atmosphere's haze over the
      *  surfaces. false draws the scene as if it had none. @defaultValue true */

@@ -664,13 +664,13 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  hides the others (false, the default: the pages to draw again are shown, the kept ones only
      *  for the one light named by shadowVisualizeLightName). @defaultValue false */
     shadowVisualizeCachedPagesOnly: flag('shadowVisualizeCachedPagesOnly', false),
-    /** Which light the paged shadow map views show, by its name: the empty string (the default)
-     *  all the lights that cast, their colours added; else the light whose name is exactly that,
-     *  or, failing one, the first whose name contains it, shown alone and with the full colours.
+    /** Which light the paged shadow map views show, by its name: the empty string (the default) all
+     *  the lights that cast, their colours added; else the light whose name is exactly that, or,
+     *  failing one, the first whose name contains it, shown alone and with the full colours.
      *  @defaultValue "" */
     shadowVisualizeLightName: text('shadowVisualizeLightName', ''),
-    /** How bright the overdraw view ('paged-shadow-map-overdraw') shows each draw of a texel, as
-     *  a percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x
+    /** How bright the overdraw view ('paged-shadow-map-overdraw') shows each draw of a texel, as a
+     *  percentage (15, the default; 0 to 100): a texel drawn n times is coloured by 1 - 2^(-n x
      *  scale / 100) on an inferno colour map, so a larger value reaches the bright end with fewer
      *  draws. Takes a number from 0 to 100. @defaultValue 15 */
     shadowVisualizeOverdrawScale: number('shadowVisualizeOverdrawScale', 15, [0, 100]),
@@ -679,14 +679,14 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  still sun's cascades are kept as drawn, and drawn again whole on an image that moves what
      *  they show). @defaultValue false */
     shadowCascadeCaching: flag('shadowCascadeCaching', false),
-    /** With shadowCascadeCaching on, the share (0 to 1, 0.75 the default) of a cascade's cached area
-     *  that its map must still cover for the cached depths to be reused as they slide with the
+    /** With shadowCascadeCaching on, the share (0 to 1, 0.75 the default) of a cascade's cached
+     *  area that its map must still cover for the cached depths to be reused as they slide with the
      *  view; below it the cascade's cache is drawn again. Takes a number from 0 to 1. @defaultValue
      *  0.75 */
     shadowCascadeScrollOverlapLimit: number('shadowCascadeScrollOverlapLimit', 0.75, [0, 1]),
-    /** With shadowCascadeCaching on, the most static casters (5, the default) that a sliding cascade
-     *  may have to draw again, in the strip it newly covers, before its cache is drawn again whole.
-     *  Takes a whole number from 0 to 2147483647. @defaultValue 5 */
+    /** With shadowCascadeCaching on, the most static casters (5, the default) that a sliding
+     *  cascade may have to draw again, in the strip it newly covers, before its cache is drawn
+     *  again whole. Takes a whole number from 0 to 2147483647. @defaultValue 5 */
     shadowMaxCsmScrollingStaticSubjects: integer('shadowMaxCsmScrollingStaticSubjects', 5, [
       0,
       INT32_RANGE[1],
@@ -717,8 +717,8 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  keep their static depths (true, the default); false leaves them out of those lights'
      *  shadows. @defaultValue true */
     shadowCachedCastFromMovable: flag('shadowCachedCastFromMovable', true),
-    /** The same as shadowBlendScale for a spot light (60, the default). Takes a finite number
-     *  of at least 0. @defaultValue 60 */
+    /** The same as shadowBlendScale for a spot light (60, the default). Takes a finite number of at
+     *  least 0. @defaultValue 60 */
     shadowSpotBlendScale: nonNegative('shadowSpotBlendScale', 60),
     /** The receiver bias of a spot light's classic shadow, from 0 to 1 (0.5, the default). Takes a
      *  number from 0 to 1. @defaultValue 0.5 */

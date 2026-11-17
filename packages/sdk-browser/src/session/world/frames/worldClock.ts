@@ -13,13 +13,14 @@ const MAX_TIME_DILATION = 20
 /** What the world's clock's fields take: a pause, a dilation within global bounds. */
 export const WORLD_CLOCK_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the world's time stands still: no material graph's
-     *  `time`, clip, sequence, particle, physics step, avatar's controller step or sound of the world
-     *  moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.
-     *  @defaultValue false */
+    /** Whether the world's time stands still: no material graph's `time`, clip, sequence, particle,
+     *  physics step, avatar's controller step or sound of the world moves — a sound marked `ui`
+     *  plays on —; the world is still drawn, its camera moved. @defaultValue false */
     paused: flagSetting('paused', false),
-    /** How fast the world's time runs against the real time, a factor of no unit: 0.25 is a slow motion, every clocked part of the world
-     *  slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20. Takes a number from 0.0001 to 20. @defaultValue 1 */
+    /** How fast the world's time runs against the real time, a factor of no unit: 0.25 is a slow
+     *  motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as
+     *  fast; a finite number from 0.0001 to 20. Takes a number from 0.0001 to 20. @defaultValue
+     *  1 */
     timeDilation: numberSetting('timeDilation', 1, [MIN_TIME_DILATION, MAX_TIME_DILATION]),
   }))()
 

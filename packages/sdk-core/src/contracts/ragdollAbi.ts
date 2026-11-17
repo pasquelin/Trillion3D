@@ -104,23 +104,22 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The size, in metres, under which a bone's vertices join its parent's instead of making a
      *  part: the half diagonal of the box around its vertices in its frame, its small children's
-     *  added (default 0.07, which keeps an adult's neck, hands and feet).
-     *  Takes a number from 0 to 10. @defaultValue 0.07 */
+     *  added (default 0.07, which keeps an adult's neck, hands and feet). Takes a number from 0 to
+     *  10. @defaultValue 0.07 */
     minBoneSize: numberSetting('minBoneSize', 0.07, [0, 10]),
     /** The size, in metres, under which a bone is passed over, neither a part nor joined to its
-     *  parent: a helper bone with no vertex (default 0.000001). Takes a
-     *  number from 0 to 10. @defaultValue 0.000001 */
+     *  parent: a helper bone with no vertex (default 0.000001). Takes a number from 0 to 10.
+     *  @defaultValue 0.000001 */
     minWeldSize: numberSetting('minWeldSize', 0.000001, [0, 10]),
     /** The fewest vertices a part holds; a bone weighted to fewer joins its parent (default 8).
      *  Takes a whole number from 1 to 1000000. @defaultValue 8 */
     minVertices: integerSetting('minVertices', 8, [1, 1000000]),
     /** Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every
-     *  bone weighting it (default 'dominant'). Takes one of 'dominant', 'any'.
-     *  @defaultValue "dominant" */
+     *  bone weighting it (default 'dominant'). Takes one of 'dominant', 'any'. @defaultValue
+     *  "dominant" */
     vertexWeight: choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
     /** Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes,
-     *  eyes and helper bones still give theirs away (default false).
-     *  @defaultValue false */
+     *  eyes and helper bones still give theirs away (default false). @defaultValue false */
     bodyForAll: flagSetting('bodyForAll', false),
     /** The share of a part's vertices its capsule's radius reaches around its axis, through the
      *  middle of their section: the skin held but for a few stray vertices, which never swell it,
@@ -316,8 +315,8 @@ export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
     /** How far, in degrees, a creature's limb's joint turns at rest to be bent. Takes a number from
      *  0 to 45. @defaultValue 1 */
     bentAngle: numberSetting('bentAngle', 1, [0, 45]),
-    /** The size, in metres, the merge is tried again at when no bone is large enough.
-     *  Takes a number from 0 to 10. @defaultValue 0.01 */
+    /** The size, in metres, the merge is tried again at when no bone is large enough. Takes a
+     *  number from 0 to 10. @defaultValue 0.01 */
     retryBoneSize: numberSetting('retryBoneSize', 0.01, [0, 10]),
     /** The least sine of the angle between a part's twist axis and the way it bends for the two to
      *  name the axis it bends about; under it, the body's left across its twist axis. Takes a

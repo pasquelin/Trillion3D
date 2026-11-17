@@ -27,8 +27,8 @@ import {
  *  measured with the projection's horizontal scale (the width), so that a far one does not alias. */
 export const BAKED_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the precomputed indirect light of the scene (its baked light volume) is read, by
-     *  the fog's static term and by the lighting of movable objects; true by default. @defaultValue
+    /** Whether the precomputed indirect light of the scene (its baked light volume) is read, by the
+     *  fog's static term and by the lighting of movable objects; true by default. @defaultValue
      *  true */
     bakedLightVolume: flag('bakedLightVolume', true),
     /** The distance, in metres, around the view within which the cells of the lightmap's finest

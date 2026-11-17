@@ -22,26 +22,26 @@ export const MAX_LIGHTS_PER_TILE = 32
 /** The imprints the atlas keeps and the resolutions they are kept at. */
 const ATLAS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** The side in texels of the atlas that holds the captured surface of the meshes' imprints (4096
-     *  by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a side are
-     *  used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at least 1.
-     *  @defaultValue 4096 */
+    /** The side in texels of the atlas that holds the captured surface of the meshes' imprints
+     *  (4096 by default), cut into pages of 128; times surfaceAtlasResolution, the pages along a
+     *  side are used from 1 to 64 (a count outside is clamped to it). Takes a whole number of at
+     *  least 1. @defaultValue 4096 */
     surfaceAtlasSize: count('surfaceAtlasSize', 4096, 1),
     /** A factor from 0.5 to 1 on the atlas's pages along a side, and on the resolutions of the
-     *  imprints (1 by default): a smaller one keeps the surface at lower detail in less memory. Takes
-     *  a number from 0.5 to 1. @defaultValue 1 */
+     *  imprints (1 by default): a smaller one keeps the surface at lower detail in less memory.
+     *  Takes a number from 0.5 to 1. @defaultValue 1 */
     surfaceAtlasResolution: number('surfaceAtlasResolution', 1, [0.5, 1]),
     /** Divides the least resolution an imprint is kept at, from 0.125 to 8 (1 by default): a higher
-     *  detail keeps smaller imprints, a lower one fewer. Takes a number from 0.125 to 8. @defaultValue
-     *  1 */
+     *  detail keeps smaller imprints, a lower one fewer. Takes a number from 0.125 to 8.
+     *  @defaultValue 1 */
     surfaceAtlasSceneDetail: number('surfaceAtlasSceneDetail', 1, [0.125, 8]),
     /** An imprint's resolution along its longer side, before its limits, is this number (100 by
      *  default) times its larger half side over the eye's distance from it, a metre at least. Takes
      *  a finite number of at least 0. @defaultValue 100 */
     surfaceAtlasImprintTexelDensityScale: nonNegative('surfaceAtlasImprintTexelDensityScale', 100),
     /** The least resolution, in texels along the longer side, at which an imprint is kept (2 by
-     *  default; resolutions are powers of two, so an imprint is kept when its resolution reaches it).
-     *  Takes a whole number of at least 0. @defaultValue 2 */
+     *  default; resolutions are powers of two, so an imprint is kept when its resolution reaches
+     *  it). Takes a whole number of at least 0. @defaultValue 2 */
     surfaceAtlasImprintMinResolution: count('surfaceAtlasImprintMinResolution', 2, 0),
     /** The least resolution an orthographic view keeps an imprint at, in place of
      *  surfaceAtlasImprintMinResolution, where it is above 0 (1 by default); 0 takes the plain one.
@@ -51,40 +51,40 @@ const ATLAS_RULES = /* @__PURE__ */ (() =>
       1,
       0,
     ),
-    /** The greatest resolution, in texels along the longer side, of an imprint, from 1 to 2048 (512 by
-     *  default); halved for a fast camera and scaled by the atlas's factor. Takes a whole number
+    /** The greatest resolution, in texels along the longer side, of an imprint, from 1 to 2048 (512
+     *  by default); halved for a fast camera and scaled by the atlas's factor. Takes a whole number
      *  from 1 to 2048. @defaultValue 512 */
     surfaceAtlasImprintMaxResolution: integer('surfaceAtlasImprintMaxResolution', 512, [1, 2048]),
-    /** The most texels per unit of an imprint's larger half side its resolution reaches, whatever the
-     *  distance (0.2 by default). Takes a finite number of at least 0. @defaultValue 0.2 */
+    /** The most texels per unit of an imprint's larger half side its resolution reaches, whatever
+     *  the distance (0.2 by default). Takes a finite number of at least 0. @defaultValue 0.2 */
     surfaceAtlasImprintMaxTexelDensity: nonNegative('surfaceAtlasImprintMaxTexelDensity', 0.2),
-    /** From 1 on, every imprint is given this many texels along its longer side, before the greatest
-     *  resolution holds it, whatever its size and its distance, for debugging (-1 by default: the
-     *  resolution follows the distance). @defaultValue -1 */
+    /** From 1 on, every imprint is given this many texels along its longer side, before the
+     *  greatest resolution holds it, whatever its size and its distance, for debugging (-1 by
+     *  default: the resolution follows the distance). @defaultValue -1 */
     surfaceAtlasImprintFixedDebugResolution: number(
       'surfaceAtlasImprintFixedDebugResolution',
       -1,
       ANY,
     ),
     /** Centimetres: the area a mesh's largest face must exceed to get imprints is this squared, a
-     *  fifth of that for an emissive mesh (10 by default); an imprint whose face is under it is left
-     *  out too. Takes a finite number of at least 0. @defaultValue 10 */
+     *  fifth of that for an emissive mesh (10 by default); an imprint whose face is under it is
+     *  left out too. Takes a finite number of at least 0. @defaultValue 10 */
     surfaceAtlasMeshImprintsMinSize: nonNegative('surfaceAtlasMeshImprintsMinSize', 10),
-    /** Whether an imprint whose face is under that area is left out of its mesh (on by default); off, a
-     *  mesh keeps all its imprints, 32 at most. @defaultValue true */
+    /** Whether an imprint whose face is under that area is left out of its mesh (on by default);
+     *  off, a mesh keeps all its imprints, 32 at most. @defaultValue true */
     surfaceAtlasMeshImprintsCullFaces: flag('surfaceAtlasMeshImprintsCullFaces', true),
-    /** Whether a mesh a world cut at run time, which no compiler gave imprints, gets six axis-aligned
-     *  imprints from its bounds, each a little deeper than the bounds and its hits accepted though
-     *  they match the surface badly (true by default); off, such a mesh is seen by the screen alone
-     *  in the rays that leave it. @defaultValue true */
+    /** Whether a mesh a world cut at run time, which no compiler gave imprints, gets six
+     *  axis-aligned imprints from its bounds, each a little deeper than the bounds and its hits
+     *  accepted though they match the surface badly (true by default); off, such a mesh is seen by
+     *  the screen alone in the rays that leave it. @defaultValue true */
     runtimeMeshImprints: flag('runtimeMeshImprints', true),
   }))()
 
 /** How the imprints' surface is captured into the atlas, kept and given up. */
 const CAPTURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Centimetres added to the distance past which an imprint is not kept, the longest of a reflected
-     *  ray and the half side of the world field's outermost clipmap (0 by default).
+    /** Centimetres added to the distance past which an imprint is not kept, the longest of a
+     *  reflected ray and the half side of the world field's outermost clipmap (0 by default).
      *  @defaultValue 0 */
     surfaceAtlasImprintCaptureMargin: number('surfaceAtlasImprintCaptureMargin', 0, ANY),
     /** Divides the error the imprints' pages are drawn at, one of their own pixels, or the view's
@@ -101,23 +101,23 @@ const CAPTURE_RULES = /* @__PURE__ */ (() =>
      *  through), where the device has texture-compression-bc and uncompressed elsewhere. Takes a
      *  whole number from 0 to 2. @defaultValue 1 */
     surfaceAtlasCompress: integer('surfaceAtlasCompress', 1, [0, 2]),
-    /** The imprints an image captures at most, the nearest first (300 by default); the imprints of twice
-     *  as many meshes are added in an image. Takes a whole number of at least 0. @defaultValue
-     *  300 */
+    /** The imprints an image captures at most, the nearest first (300 by default); the imprints of
+     *  twice as many meshes are added in an image. Takes a whole number of at least 0.
+     *  @defaultValue 300 */
     surfaceAtlasImprintCapturesPerFrame: count('surfaceAtlasImprintCapturesPerFrame', 300, 0),
     /** The atlas's texels over the texels of the atlas the captured pages are drawn in (64 by
-     *  default, from 1 to 1024), which is never smaller than one imprint of the greatest resolution.
-     *  Takes a whole number from 1 to 1024. @defaultValue 64 */
+     *  default, from 1 to 1024), which is never smaller than one imprint of the greatest
+     *  resolution. Takes a whole number from 1 to 1024. @defaultValue 64 */
     surfaceAtlasImprintCaptureFactor: integer('surfaceAtlasImprintCaptureFactor', 64, [1, 1024]),
-    /** The meshes whose imprints an image removes at most (512 by default). Takes a whole number of at
-     *  least 0. @defaultValue 512 */
+    /** The meshes whose imprints an image removes at most (512 by default). Takes a whole number of
+     *  at least 0. @defaultValue 512 */
     surfaceAtlasRemovesPerFrame: count('surfaceAtlasRemovesPerFrame', 512, 0),
-    /** Whether a pass of the GPU decides which meshes get imprints and which lose them, instead of the
-     *  CPU testing each mesh in turn (off by default; work in progress). @defaultValue false */
+    /** Whether a pass of the GPU decides which meshes get imprints and which lose them, instead of
+     *  the CPU testing each mesh in turn (off by default; work in progress). @defaultValue false */
     surfaceAtlasGpuDrivenUpdate: flag('surfaceAtlasGpuDrivenUpdate', false),
     /** Centimetres: a view drawn beside the main one that has drawn is a streaming view, whose eye
-     *  the imprints are kept for too (the nearest eye first) when it lies this far (100 by default, a
-     *  metre) or more from the eyes already held; at most two eyes are held. Takes a whole number
+     *  the imprints are kept for too (the nearest eye first) when it lies this far (100 by default,
+     *  a metre) or more from the eyes already held; at most two eyes are held. Takes a whole number
      *  of at least 0. @defaultValue 100 */
     surfaceAtlasViewOriginDistanceThreshold: count(
       'surfaceAtlasViewOriginDistanceThreshold',
@@ -144,15 +144,15 @@ const CAPTURE_RULES = /* @__PURE__ */ (() =>
     /** Whether imprints of one mesh with the same materials, facing the same way and of the same
      *  proportions copy the capture of one another (on by default). @defaultValue true */
     surfaceAtlasAllowImprintSharing: flag('surfaceAtlasAllowImprintSharing', true),
-    /** Whether an imprint that lowers its resolution takes its texels from its own finer ones rather
-     *  than capturing again (on by default). @defaultValue true */
+    /** Whether an imprint that lowers its resolution takes its texels from its own finer ones
+     *  rather than capturing again (on by default). @defaultValue true */
     surfaceAtlasAllowImprintDownsampleFromSelf: flag(
       'surfaceAtlasAllowImprintDownsampleFromSelf',
       true,
     ),
-    /** Whether the light an imprint held is carried into its pages when they are captured again or made
-     *  anew, which the radiosity's accumulation over images needs (on by default). @defaultValue
-     *  true */
+    /** Whether the light an imprint held is carried into its pages when they are captured again or
+     *  made anew, which the radiosity's accumulation over images needs (on by default).
+     *  @defaultValue true */
     surfaceAtlasResampleLighting: flag('surfaceAtlasResampleLighting', true),
     /** Whether a captured page widens its data by a texel, for a better coverage at the price of
      *  data that may be inexact: 0 never (default), 1 only the imprints made from the bounds of a
@@ -160,20 +160,20 @@ const CAPTURE_RULES = /* @__PURE__ */ (() =>
      *  such imprints, so 1 widens no page), 2 all. Takes a whole number from 0 to 2. @defaultValue
      *  0 */
     surfaceAtlasDilationMode: integer('surfaceAtlasDilationMode', 0, [0, 2]),
-    /** Raises the luminance of the albedo a read of the imprints returns to the power of one over this
-     *  number, never to one, from 1 to 4 (1 by default, none): a dark surface then bounces more
-     *  light. Takes a number from 1 to 4. @defaultValue 1 */
+    /** Raises the luminance of the albedo a read of the imprints returns to the power of one over
+     *  this number, never to one, from 1 to 4 (1 by default, none): a dark surface then bounces
+     *  more light. Takes a number from 1 to 4. @defaultValue 1 */
     surfaceAtlasDiffuseColorBoost: number('surfaceAtlasDiffuseColorBoost', 1, [1, 4]),
     /** Whether the imprints follow a camera that moves fast, at lower quality (off by default): the
-     *  density of the imprints falls to a fifth, their greatest resolution is halved and the captures
-     *  an image may make are doubled. @defaultValue false */
+     *  density of the imprints falls to a fifth, their greatest resolution is halved and the
+     *  captures an image may make are doubled. @defaultValue false */
     surfaceAtlasFastCameraMode: flag('surfaceAtlasFastCameraMode', false),
     /** Whether the whole surface atlas is emptied every image and the cap on the captures of an
      *  image lifted, so that every imprint is captured again each image, for debugging (off by
      *  default; it is slow). @defaultValue false */
     surfaceAtlasRecaptureEveryFrame: flag('surfaceAtlasRecaptureEveryFrame', false),
-    /** Whether the atlas and every captured imprint are emptied, once each time this is turned on, for
-     *  debugging (off by default). @defaultValue false */
+    /** Whether the atlas and every captured imprint are emptied, once each time this is turned on,
+     *  for debugging (off by default). @defaultValue false */
     surfaceAtlasReset: flag('surfaceAtlasReset', false),
     /** Empties the atlas and every captured imprint every this many images, for debugging (0 by
      *  default: never). Takes a whole number of at least 0. @defaultValue 0 */
@@ -209,9 +209,8 @@ const FEEDBACK_RULES = /* @__PURE__ */ (() =>
     /** Levels added to the one a ray's cone calls for when it tells which finer page it would have
      *  read (-0.5 by default); lower asks coarser pages, higher finer ones. @defaultValue -0.5 */
     surfaceAtlasFeedbackResLevelBias: number('surfaceAtlasFeedbackResLevelBias', -0.5, ANY),
-    /** Levels added in its place for a ray that reads the finest pages, a reflected ray (1, so what a
-     *  pane mirrors keeps its thin bars).
-     *  @defaultValue 1 */
+    /** Levels added in its place for a ray that reads the finest pages, a reflected ray (1 by
+     *  default, so what a pane mirrors keeps its thin bars). @defaultValue 1 */
     surfaceAtlasFeedbackHiResLevelBias: number('surfaceAtlasFeedbackHiResLevelBias', 1, ANY),
   }))()
 
@@ -240,10 +239,10 @@ const UPDATE_RULES = /* @__PURE__ */ (() =>
     /** Whether every image lights every texel of the surface atlas, for debugging (off by default).
      *  @defaultValue false */
     surfaceAtlasLightingForceFullUpdate: flag('surfaceAtlasLightingForceFullUpdate', false),
-    /** Whether the surface atlas is frozen, for debugging (off by default): no imprint is captured, no
-     *  old page leaves the atlas, neither update lights a tile, the rays tell no feedback, and the
-     *  update clock stops (as surfaceAtlasFreezeUpdateFrame does); what the cache held is kept as
-     *  it is. @defaultValue false */
+    /** Whether the surface atlas is frozen, for debugging (off by default): no imprint is captured,
+     *  no old page leaves the atlas, neither update lights a tile, the rays tell no feedback, and
+     *  the update clock stops (as surfaceAtlasFreezeUpdateFrame does); what the cache held is kept
+     *  as it is. @defaultValue false */
     surfaceAtlasFreeze: flag('surfaceAtlasFreeze', false),
     /** Whether the update clock stops and the pages keep no record of being lit, so that every
      *  image updates the same subset of the surface atlas, for debugging and profiling (0 by
@@ -305,16 +304,16 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
       2,
       [0, 2],
     ),
-    /** Voxels of the world field the shadow ray of a light starts off a texel by (1 by
-     *  default), three times that where the surface grazes the light, and a lamp's ray stops short
-     *  of it by the same. Takes a finite number of at least 0. @defaultValue 1 */
+    /** Voxels of the world field the shadow ray of a light starts off a texel by (1 by default),
+     *  three times that where the surface grazes the light, and a lamp's ray stops short of it by
+     *  the same. Takes a finite number of at least 0. @defaultValue 1 */
     surfaceAtlasDirectLightingGlobalSdfShadowRayBias: nonNegative(
       'surfaceAtlasDirectLightingGlobalSdfShadowRayBias',
       1,
     ),
     // Off: a mesh's coarse field shadows the mesh's own surface under a low sun, and the street then loses half of its bounce (declared, 2026-11-01).
-    /** Whether the shadow of a sun on the imprints, where the scene has no acceleration structures, is
-     *  traced through the distance fields of the meshes the imprints' volume reaches rather than
+    /** Whether the shadow of a sun on the imprints, where the scene has no acceleration structures,
+     *  is traced through the distance fields of the meshes the imprints' volume reaches rather than
      *  through the lower resolution global field (off by default: a low sun's ray reads its own
      *  surface in a mesh's coarse field). @defaultValue false */
     surfaceAtlasDirectLightingOffscreenShadowingTraceMeshSdfs: flag(
@@ -434,9 +433,9 @@ const RAY_CULLING_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 3 */
     atlasTraceCulling: integer('atlasTraceCulling', 3, [0, 3]),
     /** Centimetres from the eye past which an object is far for the culling (30000 by default), the
-     *  distance taken to its box or its sphere (atlasTraceCullingBoxDistance); it is also
-     *  where the screen's far trace of a reflection begins; used only with atlasTraceCulling above
-     *  0. Takes a finite number of at least 0. @defaultValue 30000 */
+     *  distance taken to its box or its sphere (atlasTraceCullingBoxDistance); it is also where the
+     *  screen's far trace of a reflection begins; used only with atlasTraceCulling above 0. Takes a
+     *  finite number of at least 0. @defaultValue 30000 */
     atlasTraceCullingRadius: nonNegative('atlasTraceCullingRadius', 30000),
     /** Degrees (1 by default, held under 89.99) under which the sphere around an object subtends an
      *  angle small enough to cull it, with atlasTraceCulling above 0. Takes a finite number of at
@@ -450,8 +449,8 @@ const RAY_CULLING_RULES = /* @__PURE__ */ (() =>
     atlasTraceCullingBoxDistance: flag('atlasTraceCullingBoxDistance', true),
     /** Whether the primitives of a sky material (the materials flagged sky) are left out of the
      *  rays that go through the scene's triangles (true by default; excluding the sky makes them
-     *  faster): on, no ray of the view probes, the probe cache, the reflections, the shadows
-     *  or the radiosity meets a sky dome; off, they meet it. @defaultValue true */
+     *  faster): on, no ray of the view probes, the probe cache, the reflections, the shadows or the
+     *  radiosity meets a sky dome; off, they meet it. @defaultValue true */
     atlasTraceSkipSky: flag('atlasTraceSkipSky', true),
   }))()
 
@@ -570,8 +569,8 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
       [0, 3],
     ),
     /** Centimetres under which a ray that avoids self-intersections passes the back face of a
-     *  primitive that is not two-sided (5 by default), for triangles that do not match the imprints'
-     *  surface. Takes a finite number of at least 0. @defaultValue 5 */
+     *  primitive that is not two-sided (5 by default), for triangles that do not match the
+     *  imprints' surface. Takes a finite number of at least 0. @defaultValue 5 */
     surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance: nonNegative(
       'surfaceAtlasHardwareRayTracingSkipBackFaceHitDistance',
       5,
@@ -584,11 +583,11 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
       1,
     ),
     /** Whether the rays through the scene's triangles test the visibility of the mesh sections
-     *  (true by default): on, the translucent primitives are left out of every such ray — the
-     *  view probes', the probe cache's, the reflections', the shadows' and the radiosity's —
-     *  whatever else their mesh holds, at the cost of an extra test at each intersection; off, only
-     *  a mesh all of whose primitives are translucent is left out, and the translucent primitives
-     *  of a mesh that has an opaque one are met as opaque ones. @defaultValue true */
+     *  (true by default): on, the translucent primitives are left out of every such ray — the view
+     *  probes', the probe cache's, the reflections', the shadows' and the radiosity's — whatever
+     *  else their mesh holds, at the cost of an extra test at each intersection; off, only a mesh
+     *  all of whose primitives are translucent is left out, and the translucent primitives of a
+     *  mesh that has an opaque one are met as opaque ones. @defaultValue true */
     surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest: flag(
       'surfaceAtlasHardwareRayTracingMeshSectionVisibilityTest',
       true,
@@ -600,9 +599,9 @@ const RADIOSITY_RULES = /* @__PURE__ */ (() =>
       'surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas',
       10,
     ),
-    /** Centimetres a texel of an imprint may lie from the point a ray hit and still be read for it (10
-     *  by default): more mends triangles that differ from the imprints' surface, and leaks more. Takes
-     *  a finite number of at least 0. @defaultValue 10 */
+    /** Centimetres a texel of an imprint may lie from the point a ray hit and still be read for it
+     *  (10 by default): more mends triangles that differ from the imprints' surface, and leaks
+     *  more. Takes a finite number of at least 0. @defaultValue 10 */
     surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias: nonNegative(
       'surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias',
       10,
@@ -634,8 +633,8 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
      *  (0 by default, none): 1 the direct light's, 2 the indirect's, 3 the direct light's lights
      *  and atlas. Takes a whole number from 0 to 3. @defaultValue 0 */
     surfaceAtlasLightingStats: integer('surfaceAtlasLightingStats', 0, [0, 3]),
-    /** Writes over the image the count of the placements that have imprints, of the mesh imprints and of
-     *  the imprints in the scene, for debugging (off by default). @defaultValue false */
+    /** Writes over the image the count of the placements that have imprints, of the mesh imprints
+     *  and of the imprints in the scene, for debugging (off by default). @defaultValue false */
     surfaceAtlasSceneStats: flag('surfaceAtlasSceneStats', false),
     /** Draws the box of every placement that has mesh imprints, in white, for debugging (off by
      *  default). @defaultValue false */
@@ -648,18 +647,19 @@ const DEBUG_RULES = /* @__PURE__ */ (() =>
      *  in yellow, for debugging (off by default); the tile under the cursor
      *  (surfaceAtlasCursorImprint) is purple. @defaultValue false */
     surfaceAtlasViewTiles: flag('surfaceAtlasViewTiles', false),
-    /** Finds the imprint under the cursor (debugPixelX, debugPixelY; nothing where none is set) with
-     *  a ray through the scene, for debugging (off by default): draws its box in red, the tile of
-     *  it under the cursor in purple, and, at the bottom left of the image, a preview of the imprint
-     *  in a yellow frame showing the layer surfaceAtlasCursorImprintLayer. @defaultValue false */
+    /** Finds the imprint under the cursor (debugPixelX, debugPixelY; nothing where none is set)
+     *  with a ray through the scene, for debugging (off by default): draws its box in red, the tile
+     *  of it under the cursor in purple, and, at the bottom left of the image, a preview of the
+     *  imprint in a yellow frame showing the layer surfaceAtlasCursorImprintLayer. @defaultValue
+     *  false */
     surfaceAtlasCursorImprint: flag('surfaceAtlasCursorImprint', false),
-    /** The layer of the imprint under the cursor the preview shows (3 by default): 0 the albedo, 1 the
-     *  normal, 2 the emission, 3 the direct light, 4 the indirect light. Takes a whole number from
-     *  0 to 4. @defaultValue 3 */
+    /** The layer of the imprint under the cursor the preview shows (3 by default): 0 the albedo, 1
+     *  the normal, 2 the emission, 3 the direct light, 4 the indirect light. Takes a whole number
+     *  from 0 to 4. @defaultValue 3 */
     surfaceAtlasCursorImprintLayer: integer('surfaceAtlasCursorImprintLayer', 3, [0, 4]),
-    /** Draws a sphere at each radiosity probe of the imprints, over the image, for debugging (off by
-     *  default): its colour is the light the probe's harmonics give along the normal of the sphere.
-     *  @defaultValue false */
+    /** Draws a sphere at each radiosity probe of the imprints, over the image, for debugging (off
+     *  by default): its colour is the light the probe's harmonics give along the normal of the
+     *  sphere. @defaultValue false */
     surfaceAtlasRadiosityVisualizeProbes: flag('surfaceAtlasRadiosityVisualizeProbes', false),
     /** The radius, in centimetres, of the spheres surfaceAtlasRadiosityVisualizeProbes draws (10 by
      *  default). Takes a finite number of at least 0. @defaultValue 10 */

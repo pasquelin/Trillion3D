@@ -32,8 +32,8 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  */
 export const BACKDROP_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Factor on the picture's light, in the image and in the sky light it gives (the Sky
-     *  Picture's Intensity). Takes a finite number of at least 0. @defaultValue 1 */
+    /** Factor on the picture's light, in the image and in the sky light it gives (the Sky Picture's
+     *  Intensity). Takes a finite number of at least 0. @defaultValue 1 */
     intensity: nonNegative('intensity', 1),
     /** Degrees the picture is turned about the up axis, counter-clockwise seen from above; the sky
      *  light turns with it. @defaultValue 0 */

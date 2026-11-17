@@ -281,9 +281,9 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
     /** Draws a field of what each pixel sees in place of the lit image (default none, the lit
      *  image): a normal or the tangent, a colour, the transparency (its colour, or the count of
      *  translucent surfaces the ray goes through), the roughness, the anisotropy, the index of
-     *  refraction, the shading model, the light groups, the position, the light grid’s count,
-     *  axis, list or singular cells, the lights a volume sees, which side of the surface is hit,
-     *  the fuzz, the subsurface colour, radius, weight or phase, the opacity, or a colour by the
+     *  refraction, the shading model, the light groups, the position, the light grid’s count, axis,
+     *  list or singular cells, the lights a volume sees, which side of the surface is hit, the
+     *  fuzz, the subsurface colour, radius, weight or phase, the opacity, or a colour by the
      *  triangle, the instance or the cluster; PrimaryRays is the path tracer itself with no air,
      *  cloud, denoiser or adaptive sampling. Takes one of 'none', 'Radiance', 'WorldNormal',
      *  'WorldSmoothNormal', 'WorldGeoNormal', 'BaseColor', 'DiffuseColor', 'SpecularColor',
@@ -305,8 +305,8 @@ export const PATH_TRACING_RULES = /* @__PURE__ */ (() =>
      *  @defaultValue 16 */
     pathTracingDebugViewCap: count('pathTracingDebugViewCap', 16, 1),
     /** How far, in metres, the occlusion ray goes that gives the views of the payload a little
-     *  shading (2 by default); a negative value shades by the
-     *  facing ratio instead. Takes a number from -1000000 to 1000000. @defaultValue 2 */
+     *  shading (2 by default); a negative value shades by the facing ratio instead. Takes a number
+     *  from -1000000 to 1000000. @defaultValue 2 */
     pathTracingDebugViewOcclusionRange: number(
       'pathTracingDebugViewOcclusionRange',
       2,

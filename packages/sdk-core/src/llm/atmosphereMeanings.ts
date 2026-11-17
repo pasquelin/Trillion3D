@@ -133,10 +133,10 @@ export const FOG_CUBEMAP_MEANINGS: Readonly<Record<keyof typeof FOG_CUBEMAP_RULE
 export const VOLUMETRIC_FOG_MEANINGS: Readonly<Record<keyof typeof VOLUMETRIC_FOG_RULES, string>> =
   {
     anisotropy:
-      'How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from the side need a value near 0.',
+      'How the light scatters in the volume, held to -0.99 to 0.99 at every run: 0 equally in every direction, toward 1 onward where the light goes, toward -1 back to its source; beams seen from the side need a value near 0, and a value within ±0.9 keeps them clean.',
     particleColor:
       "Share of each channel of the light a particle scatters, 0 to 1: water's is white, dust's darker.",
-    glow: "Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray crosses the fog the more it adds: 1 is a hundredth per metre; where fogMatchesVolume is on, its number times the density per centimetre, as the fog's own colour scatters.",
+    glow: "Light the fog emits per channel, at least 0, for each metre a ray crosses, so the longer a ray crosses the fog the more it adds: 1 is a hundredth per metre; where fogMatchesVolume is on, it is read in the other unit and follows the medium's density, its number times the density per centimetre, as the fog's own colour scatters.",
     densityScale:
       'Factor on the extinction the volume reads from the height fog, at least 0: above 1 the particles absorb more.',
     reach:

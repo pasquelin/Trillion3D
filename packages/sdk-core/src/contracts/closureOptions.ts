@@ -29,8 +29,8 @@ export const CLOSURE_RULES = /* @__PURE__ */ (() =>
      *  number from 1 to 8. @defaultValue 4 */
     surfaceLayersPerPixel: integer('surfaceLayersPerPixel', 4, [1, CLOSURES_MAX]),
     /** Whether a view keeps as many closures a pixel as the most any material in view has, up to
-     *  surfaceLayersPerPixel (true by default); false, every view keeps surfaceLayersPerPixel. @defaultValue
-     *  true */
+     *  surfaceLayersPerPixel (true by default); false, every view keeps surfaceLayersPerPixel.
+     *  @defaultValue true */
     closureCountFromMaterial: flag('closureCountFromMaterial', true),
     /** How the sampled lighting lights a pixel of several closures (false by default): false, every
      *  closure is lit and the lights summed by the closures' weights; true, one closure is picked

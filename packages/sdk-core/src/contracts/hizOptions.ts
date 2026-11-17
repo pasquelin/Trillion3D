@@ -123,8 +123,8 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
      *  colour from blue to red with its count written, its borders in grey. Takes a whole number
      *  from 0 to 3. @defaultValue 0 */
     lightGridHeatmap: integer('lightGridHeatmap', 0, [0, 3]),
-    /** The number of lights drawn red by the light grid view (lightGridHeatmap), a whole number from
-     *  1 to 1024; 8 by default. Takes a whole number from 1 to 1024. @defaultValue 8 */
+    /** The number of lights drawn red by the light grid view (lightGridHeatmap), a whole number
+     *  from 1 to 1024; 8 by default. Takes a whole number from 1 to 1024. @defaultValue 8 */
     lightGridHeatmapMax: integer('lightGridHeatmapMax', 8, [1, 1024]),
     /** The one depth slice of the light grid that its view (lightGridHeatmap) shows, a whole number
      *  from 0 to 1023, read no higher than the last slice; -1, the default, shows the slice of each
@@ -155,8 +155,8 @@ export const HIZ_RULES = /* @__PURE__ */ (() =>
     /** Whether the main view hides the objects the depth it drew already hides, by hardware
      *  occlusion queries: off by default. @defaultValue false */
     instanceOcclusionTests: flag('instanceOcclusionTests', false),
-    /** Whether the hardware occlusion queries (instanceOcclusionTests) test the boxes against a smaller
-     *  copy of the depth the image drew: off by default. @defaultValue false */
+    /** Whether the hardware occlusion queries (instanceOcclusionTests) test the boxes against a
+     *  smaller copy of the depth the image drew: off by default. @defaultValue false */
     reducedOcclusionQueries: flag('reducedOcclusionQueries', false),
     /** Whether the main view hides the objects the depth it drew already hides: 0, the default,
      *  none; 1, each object's world box is projected and tested against the farthest depth of the

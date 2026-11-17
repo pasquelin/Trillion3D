@@ -271,11 +271,10 @@ const visibilityRules = () =>
      *  or max): the nearest sample's, the mean of the samples', or the largest of them; closest by
      *  default. Takes one of 'closest', 'average', 'max'. @defaultValue "closest" */
     hairVelocityType: choice('hairVelocityType', 'closest', VELOCITY_TYPES),
-    /** Velocity, from 0 to 512, in a pixel unit (a quarter pixel at 1: the unit is
-     *  one half over the smaller side of the image in the screen's -1 to 1 span), above which a
-     *  sample of strands marks its pixel to be resolved at once by the temporal pass, which keeps
-     *  no history of it, sharper but noisier (1 by default). Takes a whole number from 0 to 512.
-     *  @defaultValue 1 */
+    /** Velocity, from 0 to 512 (a quarter pixel at 1: the unit is one half over the smaller side of
+     *  the image in the screen's -1 to 1 span), above which a sample of strands marks its pixel to
+     *  be resolved at once by the temporal pass, which keeps no history of it, sharper but noisier
+     *  (1 by default). Takes a whole number from 0 to 512. @defaultValue 1 */
     hairVelocityThreshold: integer('hairVelocityThreshold', 1, [0, 512]),
     /** Share of a pixel, from 0 to 1, the strands must cover for the pixel to write the strands'
      *  velocity over the surface's; 0 by default, every pixel with strands. Takes a number from 0

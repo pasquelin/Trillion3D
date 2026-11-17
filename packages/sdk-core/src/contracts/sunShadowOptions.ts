@@ -46,12 +46,12 @@ import {
  */
 export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Factor from 0.0001 to 10000 on the fieldShadowDistance of every directional light:
-     *  below 1 shortens the distance-field cascade, above 1 lengthens it. Takes a number from
-     *  0.0001 to 10000. @defaultValue 1 */
+    /** Factor from 0.0001 to 10000 on the fieldShadowDistance of every directional light: below 1
+     *  shortens the distance-field cascade, above 1 lengthens it. Takes a number from 0.0001 to
+     *  10000. @defaultValue 1 */
     distanceFieldDistanceScale: number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
-    /** Whether a sun may have a field shadow cascade at all (true, the default): the
-     *  master switch of the feature. @defaultValue true */
+    /** Whether a sun may have a field shadow cascade at all (true, the default): the master switch
+     *  of the feature. @defaultValue true */
     fieldShadowing: flag('fieldShadowing', true),
     /** The steps of a ray traced through the distance fields of the meshes: 0 lays no cascade, 1
      *  twenty, 2 thirty-two, 3 (the default) sixty-four. Takes a whole number from 0 to 3.
@@ -62,8 +62,8 @@ export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
      *  each and more tiles. Takes a finite number of metres above 0. @defaultValue 2 */
     fieldShadowTileSize: positive('fieldShadowTileSize', 2, 'a finite number of metres above 0'),
     /** The factor on the distance a two-sided mesh's surface is expanded by where its distance
-     *  field is traced for the imprints, 1 by default; it makes the shadows of leaves and cloth match
-     *  the shadow maps'. Takes a finite number of at least 0. @defaultValue 1 */
+     *  field is traced for the imprints, 1 by default; it makes the shadows of leaves and cloth
+     *  match the shadow maps'. Takes a finite number of at least 0. @defaultValue 1 */
     fieldShadowTwoSidedBias: nonNegative('fieldShadowTwoSidedBias', 1),
     /** The meshes a tile of those lists has room for on average, 128 by default, at least 1: the
      *  room of the lists is that number times the tiles; a tile past it loses meshes (its shadow

@@ -96,8 +96,7 @@ export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the mesh's signed distance field is built, in bricks of voxels around its surface,
      *  for the field-sky occlusion of the sky light and the software ray tracing; false builds
-     *  none, and with it the sun's field shadow of the mesh (default true). @defaultValue
-     *  true */
+     *  none, and with it the sun's field shadow of the mesh (default true). @defaultValue true */
     distanceField: flagSetting('distanceField', true),
     /** The mesh's distance field resolution scale: the voxels a unit of its size holds are the
      *  density times this scale; 0 builds no field for the mesh, a scale above 1 lets it reach the

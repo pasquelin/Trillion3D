@@ -54,9 +54,9 @@ export const SHADING_RULES = /* @__PURE__ */ (() =>
     /** Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph
      *  that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives
      *  the base this normal and the normal output is the coat's, the difference between the two
-     *  kept in 8 bits in the surface buffer, and the coat's highlight moves
-     *  its half vector without the Newton step; false (the default), the coat and its base share
-     *  the one normal. @defaultValue false */
+     *  kept in 8 bits in the surface buffer, and the coat's highlight moves its half vector without
+     *  the Newton step; false (the default), the coat and its base share the one normal.
+     *  @defaultValue false */
     coatLayerNormal: flag('coatLayerNormal', false),
     /** Whether the diffuse light of a lit surface is the energy-preserving rough diffuse
      *  (Oren-Nayar-like, its roughness weighed by 0.4): true (the default), a rough surface is

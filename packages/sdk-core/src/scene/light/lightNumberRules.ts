@@ -34,8 +34,8 @@ export const LIGHT_NUMBER_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable`
      *  off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against
-     *  a surface shadowing itself; the paged shadow maps place their own. Takes a number from 0
-     *  to 4. @defaultValue 0.5 */
+     *  a surface shadowing itself; the paged shadow maps place their own. Takes a number from 0 to
+     *  4. @defaultValue 0.5 */
     shadowBias: numberSetting('shadowBias', DEFAULT_SHADOW_BIAS, [0, 4]),
     /** The factor on the slope depth bias of the light's classic shadow, from 0 to 4
      *  (`SceneLight.shadowSlopeBias`): the bias a surface grazing the light takes. Takes a number

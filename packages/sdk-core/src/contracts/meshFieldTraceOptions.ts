@@ -49,9 +49,9 @@ import {
 export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the rays of the indirect light and the reflections march the meshes' own distance
-     *  fields over the first stretch of each ray, in place of the world field alone (on
-     *  by default): more exact — the global field holds a surface and what stands on it as one —,
-     *  and dearer where meshes overlap. @defaultValue true */
+     *  fields over the first stretch of each ray, in place of the world field alone (on by
+     *  default): more exact — the global field holds a surface and what stands on it as one —, and
+     *  dearer where meshes overlap. @defaultValue true */
     meshFieldTrace: flag('meshFieldTrace', true),
     /** The quality's allowance of the meshes' fields trace (on by default): the trace runs only
      *  where this and meshFieldTrace are both on. @defaultValue true */
@@ -68,8 +68,8 @@ export const MESH_FIELD_TRACE_RULES = /* @__PURE__ */ (() =>
      *  trace is on). @defaultValue true */
     directLightingMeshFieldTrace: flag('directLightingMeshFieldTrace', true),
     /** The farthest a ray marches the meshes' fields, in centimetres (180 by default), also how far
-     *  a mesh's field is reached past its bounds when the view is culled; the world field
-     *  takes the ray over from there. Takes a finite number of at least 0. @defaultValue 180 */
+     *  a mesh's field is reached past its bounds when the view is culled; the world field takes the
+     *  ray over from there. Takes a finite number of at least 0. @defaultValue 180 */
     meshFieldTraceDistance: nonNegative('meshFieldTraceDistance', 180),
     /** The farthest from the camera a mesh is marched at, in centimetres (4000 by default); a ray
      *  from a surface nearer than a sixth of it is whole, then fades to none at it. Takes a finite

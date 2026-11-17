@@ -152,8 +152,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  "ultra" */
     viewProbes: choice('viewProbes', DEFAULT_VIEW_PROBE_LEVEL, VIEW_PROBE_LEVELS),
     /** Scale on the view probes' rays and tiles: the rays along a probe's side follow its square
-     *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved. Takes a finite
-     *  number above 0. @defaultValue 1 */
+     *  root (powers of two, clamped to 4 to 16); from 6 the tiles are halved. Takes a finite number
+     *  above 0. @defaultValue 1 */
     viewProbeQuality: positive('viewProbeQuality', 1),
     /** Scale on how fast the indirect light follows a change: the frames a pixel's history holds
      *  follow the inverse of its square root, used from 0.5 to 8 (a value outside is clamped to it;
@@ -195,8 +195,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  lit pixel's glare does not flicker in the probes. Takes a finite number above 0.
      *  @defaultValue 10 */
     viewProbeMaxRayIntensity: positive('viewProbeMaxRayIntensity', 10),
-    /** Whether the indirect light keeps a memory: each pixel's light and near occlusion are
-     *  blended with its own history, reprojected through the last image's view, the light's history
+    /** Whether the indirect light keeps a memory: each pixel's light and near occlusion are blended
+     *  with its own history, reprojected through the last image's view, the light's history
      *  shortened where the light moves; false, each image stands alone — and, holding no image of
      *  history, every pixel is shown through the young history's filter, its neighbours' mean,
      *  never its raw noise. @defaultValue true */
@@ -208,8 +208,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** Whether the probes are the slow reference of the indirect light: tiles of 16 pixels, 32 rays
      *  along a probe's side (workgroups of 1024 threads: a device granting fewer refuses the
      *  probes), a gather side of 8, every pixel integrated numerically over the probes' radiance,
-     *  and no importance sampling, spatial filter, probe cache or
-     *  near occlusion, whatever those settings say. @defaultValue false */
+     *  and no importance sampling, spatial filter, probe filtering in time, probe cache or near
+     *  occlusion, whatever those settings say. @defaultValue false */
     viewProbeExactMode: flag('viewProbeExactMode', false),
     /** Whether every probe counts as moving (its history gives way and its filter reaches twelve
      *  neighbours), for debugging. @defaultValue false */
@@ -229,10 +229,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  centimetres long, at the point of every probe (yellow uniform, magenta adaptive). Takes a
      *  whole number from 0 to 3. @defaultValue 0 */
     viewProbeGatherDebugProbePlacement: integer('viewProbeGatherDebugProbePlacement', 0, [0, 3]),
-    /** Draws over the image the rays of the view probe nearest to the cursor (to the middle of
-     *  the image where none is set), for debugging (off by default): a line from the probe along
-     *  each ray, as long as the distance it reached, in the colour of the radiance it brought back;
-     *  a ray that hit within a centimetre of its probe is drawn red and five centimetres long.
+    /** Draws over the image the rays of the view probe nearest to the cursor (to the middle of the
+     *  image where none is set), for debugging (off by default): a line from the probe along each
+     *  ray, as long as the distance it reached, in the colour of the radiance it brought back; a
+     *  ray that hit within a centimetre of its probe is drawn red and five centimetres long.
      *  @defaultValue false */
     viewProbeGatherVisualizeTraces: flag('viewProbeGatherVisualizeTraces', false),
     /** Keeps the rays the traces view draws as they were at the image it was last updated at, so
@@ -251,12 +251,13 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  geometry normals, the reflection view and the surface atlas coverage side by side, tiles of
      *  the image), 2 the performance overview (the pixels that trace dedicated reflection rays), 3
      *  the scene, 4 the reflection view (the scene as the reflections trace it, over their longest
-     *  trace), 5 the surface atlas coverage (pink where a mesh has imprints but none covers the point,
-     *  yellow where it has none), 6 the geometry normals, 7 the dedicated reflection rays, 8 the
-     *  albedo, 9 the normals, 10 the emission, 11 the imprint weights, 12 the direct light, 13 the
-     *  indirect light, 16 the direct light updates, 17 the indirect light updates, 18 and 19 the
-     *  last use of the pages, 20 the tracked shadow factors of the tiles, 21 the imprint sharing id,
-     *  24 the radiosity frames accumulated. Takes a whole number from 0 to 24. @defaultValue 0 */
+     *  trace), 5 the surface atlas coverage (pink where a mesh has imprints but none covers the
+     *  point, yellow where it has none), 6 the geometry normals, 7 the dedicated reflection rays, 8
+     *  the albedo, 9 the normals, 10 the emission, 11 the imprint weights, 12 the direct light, 13
+     *  the indirect light, 16 the direct light updates, 17 the indirect light updates, 18 and 19
+     *  the last use of the pages, 20 the tracked shadow factors of the tiles, 21 the imprint
+     *  sharing id, 24 the radiosity frames accumulated. Takes a whole number from 0 to 24.
+     *  @defaultValue 0 */
     visualizeMode: integer('visualizeMode', 0, [0, 24]),
     /** Whether the scene view (visualizeMode) writes the surface atlas's feedback requests, which
      *  the modes 18 and 19 (the last use of the pages) need to show anything but the oldest colour
@@ -270,10 +271,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     reflectionVisualizeTraces: flag('reflectionVisualizeTraces', false),
     /** Draws over the image a sphere at every probe of the world's probes, for debugging (0 off,
      *  the default): 1 each coloured by the light it holds (by the irradiance it holds along the
-     *  surface of the sphere, at an albedo of 0.3, where the diffuse grid is the indirect
-     *  light: a probe inside a surface red, one moved off the surfaces tinted green, an adaptive
-     *  one cyan; by its radiance otherwise), 2 by the share of its rays that left the scene. Takes
-     *  a whole number from 0 to 2. @defaultValue 0 */
+     *  surface of the sphere, at an albedo of 0.3, where the diffuse grid is the indirect light: a
+     *  probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan;
+     *  by its radiance otherwise), 2 by the share of its rays that left the scene. Takes a whole
+     *  number from 0 to 2. @defaultValue 0 */
     probeCacheVisualize: integer('probeCacheVisualize', 0, [0, 2]),
     /** The size of the spheres probeCacheVisualize draws, as a multiple of 5% of the cell of the
      *  level they belong to (1 by default). Takes a number from 0 to 100. @defaultValue 1 */
@@ -298,12 +299,12 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  Takes a number from 0.01 to 1048576. @defaultValue 100000 */
     showTraceDistanceMax: number('showTraceDistanceMax', 100000, [0.01, 1048576]),
     /** Whether the 'scene-visualization' view traces its rays through the scene's triangles (true,
-     *  the default) in place of marching the world field, where the scene has
-     *  acceleration structures: the tiles of 8 by 8 pixels of the view are listed, a ray is listed
-     *  for each pixel of them, each ray is traced through the triangles and the light of the
-     *  surface atlas at its hit is shown. showCullingMode, showTraceDistanceMin and
-     *  showTraceDistanceMax apply to it; visualizeSceneTraceProbeCache does not (the
-     *  probes' light past the trace belongs to the march). @defaultValue true */
+     *  the default) in place of marching the world field, where the scene has acceleration
+     *  structures: the tiles of 8 by 8 pixels of the view are listed, a ray is listed for each
+     *  pixel of them, each ray is traced through the triangles and the light of the surface atlas
+     *  at its hit is shown. showCullingMode, showTraceDistanceMin and showTraceDistanceMax apply to
+     *  it; visualizeSceneTraceProbeCache does not (the probes' light past the trace belongs to the
+     *  march). @defaultValue true */
     visualizeHardwareRayTracing: gatedFlag(
       'visualizeHardwareRayTracing',
       true,
@@ -334,8 +335,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  4); a negative value takes the level's row. Takes a whole number from -1 to 64.
      *  @defaultValue -1 */
     viewProbeNumAdaptiveProbes: integer('viewProbeNumAdaptiveProbes', -1, [-1, 64]),
-    /** View-space slices the near occlusion searches a pixel along; a value under 1 takes
-     *  the level's row. Takes a whole number from -1 to 16. @defaultValue -1 */
+    /** View-space slices the near occlusion searches a pixel along; a value under 1 takes the
+     *  level's row. Takes a whole number from -1 to 16. @defaultValue -1 */
     viewProbeOcclusionSlices: integer('viewProbeOcclusionSlices', -1, [-1, 16]),
     /** How strongly occluders in front of the horizon weigh, held to 0.1 to 10; a negative value
      *  takes the level's row. Takes a number from -1 to 10. @defaultValue -1 */
@@ -353,10 +354,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       'level',
       IRRADIANCE_FORMAT_CHOICES,
     ),
-    /** The images the light of a probe's direction, and a pixel's near occlusion, hold at
-     *  most, from 1 (scaled by viewProbeUpdateSpeed, and a count past 15 is kept in four bits as
-     *  a share of it): each new image enters at one over one plus the images held. Takes a whole
-     *  number of at least 1. @defaultValue 10 */
+    /** The images the light of a probe's direction, and a pixel's near occlusion, hold at most,
+     *  from 1 (scaled by viewProbeUpdateSpeed, and a count past 15 is kept in four bits as a share
+     *  of it): each new image enters at one over one plus the images held. Takes a whole number of
+     *  at least 1. @defaultValue 10 */
     viewProbeMaxFramesAccumulated: count(
       'viewProbeMaxFramesAccumulated',
       VIEW_PROBE_CONSTANTS.maxFramesAccumulated,
@@ -388,8 +389,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       [0.000001, 10000],
     ),
     /** The power the extra ambient occlusion of a probe texel is raised to (0.5 by default, from
-     *  0.01 to 100): below 1 lightens it near a hit; used only with
-     *  viewProbeExtraAmbientOcclusion. Takes a number from 0.01 to 100. @defaultValue 0.5 */
+     *  0.01 to 100): below 1 lightens it near a hit; used only with viewProbeExtraAmbientOcclusion.
+     *  Takes a number from 0.01 to 100. @defaultValue 0.5 */
     viewProbeExtraAmbientOcclusionExponent: number(
       'viewProbeExtraAmbientOcclusionExponent',
       0.5,
@@ -410,36 +411,34 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  (a horizon search, a level sets its slices) and applied to the indirect light; false, none.
      *  @defaultValue true */
     viewProbeNearOcclusion: flag('viewProbeNearOcclusion', true),
-    /** How strongly the near occlusion applies, from 0 (none) to 1 (whole). Takes a number
-     *  from 0 to 1. @defaultValue 1 */
+    /** How strongly the near occlusion applies, from 0 (none) to 1 (whole). Takes a number from 0
+     *  to 1. @defaultValue 1 */
     viewProbeOcclusionIntensity: number('viewProbeOcclusionIntensity', 1, [0, 1]),
-    /** Whether the near occlusion is blended with its history, held to the mean and
-     *  deviation of its neighbourhood (viewProbeOcclusionClampScale); false, each image stands
-     *  alone, counted as the light's history: a still view shows the raw search, which the
-     *  antialiasing settles, and the young history's filter takes it where the light's history is
-     *  cut. @defaultValue true */
+    /** Whether the near occlusion is blended with its history, held to the mean and deviation of
+     *  its neighbourhood (viewProbeOcclusionClampScale); false, each image stands alone, counted as
+     *  the light's history: a still view shows the raw search, which the antialiasing settles, and
+     *  the young history's filter takes it where the light's history is cut. @defaultValue true */
     viewProbeOcclusionTemporal: flag('viewProbeOcclusionTemporal', true),
-    /** Whether the near occlusion keeps the direction of the open sky it finds (the bent
-     *  normal) beside its amount, over a level that allows it (ultra and cinematic do; high does
-     *  not): the temporal pass accumulates both and the lighting occludes the rough specular
-     *  reflection by the cone of open sky along the reflection, as a scalar occlusion cannot;
-     *  false, the amount alone, the surface normal as the direction. @defaultValue true */
+    /** Whether the near occlusion keeps the direction of the open sky it finds (the bent normal)
+     *  beside its amount, over a level that allows it (ultra and cinematic do; high does not): the
+     *  temporal pass accumulates both and the lighting occludes the rough specular reflection by
+     *  the cone of open sky along the reflection, as a scalar occlusion cannot; false, the amount
+     *  alone, the surface normal as the direction. @defaultValue true */
     viewProbeBentNormal: flag('viewProbeBentNormal', true),
     /** Whether the near occlusion keeps, for each slice, a bitmask of 32 sectors the samples
      *  occlude (a sample's surface given a thickness of half the foreground fraction of the pixel's
      *  depth), instead of the highest horizon of each side: a thin occluder then leaves the sectors
      *  beside it open. @defaultValue false */
     viewProbeOcclusionVisibilityBitmask: flag('viewProbeOcclusionVisibilityBitmask', false),
-    /** Whether the near occlusion searches the depth along view-space slices for the
-     *  occluded horizon (true), or integrates the hemisphere stochastically: 4 rays a pixel (8 from
-     *  a quality of 2, 16 from 6), cosine distributed, each cast over the furthest depth in four
+    /** Whether the near occlusion searches the depth along view-space slices for the occluded
+     *  horizon (true), or integrates the hemisphere stochastically: 4 rays a pixel (8 from a
+     *  quality of 2, 16 from 6), cosine distributed, each cast over the furthest depth in four
      *  steps, blocked where it meets a surface. @defaultValue true */
     viewProbeOcclusionHorizonSearch: flag('viewProbeOcclusionHorizonSearch', true),
-    /** Whether the near occlusion also gathers the light the near surfaces of the last image
-     *  give a pixel: along its slices, past the occlusion's reach
-     *  to a fraction of the screen, the horizon's new surfaces add their lit colour, weighed by the
-     *  share of the horizon they raise, the cosines of the two normals and a fade at the edge of
-     *  the search. @defaultValue false */
+    /** Whether the near occlusion also gathers the light the near surfaces of the last image give a
+     *  pixel: along its slices, past the occlusion's reach to a fraction of the screen, the
+     *  horizon's new surfaces add their lit colour, weighed by the share of the horizon they raise,
+     *  the cosines of the two normals and a fade at the edge of the search. @defaultValue false */
     viewProbeNearBounce: flag('viewProbeNearBounce', false),
     /** The furthest the short-range global illumination reaches, as a fraction of the screen's
      *  width (0.1 by default), held between the occlusion's reach and one. @defaultValue 0.1 */
@@ -486,10 +485,10 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  (whole): their occlusion amount is mixed toward 1 by it, which stands for the light
      *  scattering through the sheet. Takes a number from -1 to 1. @defaultValue -1 */
     viewProbeOcclusionFoliageStrength: number('viewProbeOcclusionFoliageStrength', -1, [-1, 1]),
-    /** Whether the near occlusion is applied to the light of a pixel, and the rough specular
-     *  of a pixel weighed by the share of each direction it leaves open, at the integration (before
-     *  the temporal blend, so that it streaks on moving objects; the history then keeps none of it,
-     *  and the occlusion is searched at the reduction of the integration,
+    /** Whether the near occlusion is applied to the light of a pixel, and the rough specular of a
+     *  pixel weighed by the share of each direction it leaves open, at the integration (before the
+     *  temporal blend, so that it streaks on moving objects; the history then keeps none of it, and
+     *  the occlusion is searched at the reduction of the integration,
      *  viewProbeIntegrateDownsampleFactor, which it must be asked the same as); false (the
      *  default), the integration weighs nothing and the occlusion goes over the light once, where
      *  the lighting reads it. @defaultValue false */
@@ -497,8 +496,8 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
       'viewProbeNearOcclusionApplyDuringIntegration',
       false,
     ),
-    /** The reduction, 1 or 2, the near occlusion is searched at (the pixels of the image
-     *  over a texel of it): 2 searches a fourth of the pixels and rebuilds the others from their
+    /** The reduction, 1 or 2, the near occlusion is searched at (the pixels of the image over a
+     *  texel of it): 2 searches a fourth of the pixels and rebuilds the others from their
      *  neighbours. -1 (the default) takes the level's own (high 2, ultra and cinematic 1). Takes a
      *  whole number from -1 to 2. @defaultValue -1 */
     viewProbeNearOcclusionDownsampleFactor: integer(
@@ -540,19 +539,19 @@ const PLACEMENT_AND_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  octahedral map their format keeps); 1 samples the pixel's diffuse BRDF eight times over the
      *  probes' coarsest filtered radiance (noisy and slower, but the same for any shading model;
      *  hair always takes it); 2 integrates numerically over every texel of the probes (the slow
-     *  exact mode), which has no tile classification and so runs every branch for every pixel. Takes
-     *  a whole number from 0 to 2. @defaultValue 0 */
+     *  exact mode), which has no tile classification and so runs every branch for every pixel.
+     *  Takes a whole number from 0 to 2. @defaultValue 0 */
     viewProbeDiffuseIntegralMethod: integer('viewProbeDiffuseIntegralMethod', 0, [0, 2]),
   }))()
 
 /** The scene traces, the history thresholds, the screen trace and the probe cache. */
 const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether a probe's ray the screen left is marched through the world field, from
-     *  where the screen lost it to the reach of the probe's cell (as far as the probe cache is
-     *  asked to be traced before it is read), and, where it meets a surface, takes the light the
-     *  surface atlas holds there (its final lighting) — before the probe cache answers what the
-     *  march leaves; false, the screen then the probe cache alone. @defaultValue true */
+    /** Whether a probe's ray the screen left is marched through the world field, from where the
+     *  screen lost it to the reach of the probe's cell (as far as the probe cache is asked to be
+     *  traced before it is read), and, where it meets a surface, takes the light the surface atlas
+     *  holds there (its final lighting) — before the probe cache answers what the march leaves;
+     *  false, the screen then the probe cache alone. @defaultValue true */
     viewProbeSceneTraces: flag('viewProbeSceneTraces', true),
     /** Metres: the furthest a probe's ray looks for a surface, from 0.0001 to 10485.76; past it the
      *  ray has left the scene. Takes a number from 0.0001 to 10485.76. @defaultValue 200 */
@@ -608,12 +607,12 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  counts as moving against its probe. Takes a finite number above 0. @defaultValue 0.005 */
     viewProbeRelativeSpeedThreshold: positive('viewProbeRelativeSpeedThreshold', 0.005),
     /** The share of a pixel's light that must move (rays ending on moving surfaces) for the
-     *  histories it keeps beside its light — its near occlusion where no clamp holds it,
-     *  its short-range illumination — to give way entirely (taken as 0.001 at least). Takes a
-     *  finite number above 0. @defaultValue 0.1 */
+     *  histories it keeps beside its light — its near occlusion where no clamp holds it, its
+     *  short-range illumination — to give way entirely (taken as 0.001 at least). Takes a finite
+     *  number above 0. @defaultValue 0.1 */
     viewProbeFastUpdateFraction: positive('viewProbeFastUpdateFraction', 0.1),
-    /** The most those histories give way by where the light moves, from 0 to 1: nearer 1, faster
-     *  to follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
+    /** The most those histories give way by where the light moves, from 0 to 1: nearer 1, faster to
+     *  follow the change and noisier. Takes a number from 0 to 1. @defaultValue 0.9 */
     viewProbeMaxFastUpdate: number('viewProbeMaxFastUpdate', 0.9, [0, 1]),
     /** Whether the importance sampling also follows the light that reaches the probe: each
      *  direction's probability is the cosine lobes' times the light's; false, the cosine lobes
@@ -685,10 +684,10 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       'viewProbeCacheReprojectionRadiusScale',
       1.5,
     ),
-    /** The frames a world probe that no pixel reads any more stays in the probe cache before it
-     *  is given back (8 by default): larger, more probes are reused from one image to the next, but
-     *  a pixel may filter from probes whose light is stale; 0, a probe is kept only while it is
-     *  read. Takes a whole number of at least 0. @defaultValue 8 */
+    /** The frames a world probe that no pixel reads any more stays in the probe cache before it is
+     *  given back (8 by default): larger, more probes are reused from one image to the next, but a
+     *  pixel may filter from probes whose light is stale; 0, a probe is kept only while it is read.
+     *  Takes a whole number of at least 0. @defaultValue 8 */
     viewProbeCacheFramesToKeepProbes: count('viewProbeCacheFramesToKeepProbes', 8, 0),
     /** The factor, from 1 to 1024 (6 by default), the probe cache's atlas is divided by for the
      *  temporary atlas the world probes one image updates are traced into: the pool over it is the
@@ -699,17 +698,17 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
       6,
       [1, 1024],
     ),
-    /** Where the image casts no view probe (the diffuse grid or the light of the screen
-     *  itself gathers it, the level is off, or it is the first image), the cells of the probe
-     *  cache it reads are marked from one pixel in this many along each side of the image already
+    /** Where the image casts no view probe (the diffuse grid or the light of the screen itself
+     *  gathers it, the level is off, or it is the first image), the cells of the probe cache it
+     *  reads are marked from one pixel in this many along each side of the image already
      *  downsampled by viewProbeInterpolateDownsampleFactor (2 by default, from 1 to 8; the pixel
      *  turns with the frame): larger marks fewer pixels, but small geometry may flicker black.
      *  Takes a whole number from 1 to 8. @defaultValue 2 */
     viewProbeMarkDownsampleFactor: integer('viewProbeMarkDownsampleFactor', 2, [1, 8]),
-    /** The downsampling, from 1 to 2 (2 by default), of the image that the cells of the probe
-     *  cache are marked from where the image casts no view probe, before
-     *  viewProbeMarkDownsampleFactor: one pixel in this many along each side, turning with the
-     *  frame. Takes a whole number from 1 to 2. @defaultValue 2 */
+    /** The downsampling, from 1 to 2 (2 by default), of the image that the cells of the probe cache
+     *  are marked from where the image casts no view probe, before viewProbeMarkDownsampleFactor:
+     *  one pixel in this many along each side, turning with the frame. Takes a whole number from 1
+     *  to 2. @defaultValue 2 */
     viewProbeInterpolateDownsampleFactor: integer(
       'viewProbeInterpolateDownsampleFactor',
       2,
@@ -720,8 +719,8 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
 /** The probe cache's settings. */
 const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the translucent surfaces mark the cells of the probe cache they read: their
-     *  meshes are drawn once more, at the image downsampled by
+    /** Whether the translucent surfaces mark the cells of the probe cache they read: their meshes
+     *  are drawn once more, at the image downsampled by
      *  viewProbeTranslucencyReflectionsMarkDownsampleFactor, and each fragment marks the cells
      *  round its point, so that a pane in front of a cell no opaque pixel reads still finds its
      *  probes; false, only the opaque surfaces mark and a translucent surface may read probes that
@@ -731,8 +730,8 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
       true,
     ),
     /** The factor, from 1 to 64 (4 by default; a power of two advised), the image is downsampled by
-     *  for the translucent surfaces to mark the probe cache from: larger marks fewer fragments
-     *  but leaves cells of small panes unmarked; smaller costs more fragments. Takes a whole number
+     *  for the translucent surfaces to mark the probe cache from: larger marks fewer fragments but
+     *  leaves cells of small panes unmarked; smaller costs more fragments. Takes a whole number
      *  from 1 to 64. @defaultValue 4 */
     viewProbeTranslucencyReflectionsMarkDownsampleFactor: integer(
       'viewProbeTranslucencyReflectionsMarkDownsampleFactor',
@@ -747,8 +746,8 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
       true,
     ),
     /** Probes, from 0.001 to 16 (4 by default): the width of the dithered transition at the edge of
-     *  a level of the probe cache over which a translucent surface moves its mark from the level
-     *  to the next coarser one. Takes a number from 0.001 to 16. @defaultValue 4 */
+     *  a level of the probe cache over which a translucent surface moves its mark from the level to
+     *  the next coarser one. Takes a number from 0.001 to 16. @defaultValue 4 */
     viewProbeTranslucencyReflectionsClipmapFadeSize: number(
       'viewProbeTranslucencyReflectionsClipmapFadeSize',
       4,
@@ -760,7 +759,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeCacheSpatialFilter: flag('viewProbeCacheSpatialFilter', true),
     /** Whether the trace tiles of the world's probes are ordered by the direction they trace, in
      *  groups of 64 tiles, before they are traced, so that the rays of a subgroup point the same
-     *  way. @defaultValue false */
+     *  way (false by default). @defaultValue false */
     viewProbeCacheSortTraceTiles: flag('viewProbeCacheSortTraceTiles', false),
     /** Radians: the angle past which a neighbouring world probe's ray, seen from this probe, no
      *  longer weighs in the radiance filter; larger filters nearby features and leaks more. Takes a
@@ -772,17 +771,17 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     ),
     /** How densely a world probe's radiance map is traced: automatic (the default), tile by tile at
      *  the resolution the view probes' pixels ask for in that direction (a tile whose direction
-     *  their cosine lobes weigh above viewProbeCacheSupersampleTileBrdfThreshold is
-     *  traced at twice the resolution, and again at four times within the supersample distance),
-     *  half the side where no view probe's pixels reach the probe; full, the whole side for every
-     *  probe; half, half the side; supersampled, twice the side, averaged down. Takes one of
-     *  'automatic', 'half', 'full', 'supersampled'. @defaultValue "automatic" */
+     *  their cosine lobes weigh above viewProbeCacheSupersampleTileBrdfThreshold is traced at twice
+     *  the resolution, and again at four times within the supersample distance), half the side
+     *  where no view probe's pixels reach the probe; full, the whole side for every probe; half,
+     *  half the side; supersampled, twice the side, averaged down. Takes one of 'automatic',
+     *  'half', 'full', 'supersampled'. @defaultValue "automatic" */
     viewProbeCacheTraceTiles: choice('viewProbeCacheTraceTiles', 'automatic', RADIANCE_TRACE_TILES),
-    /** From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0
-     *  to 1) above which a tile of a world probe's radiance map is traced at twice the resolution,
-     *  so that the directions the pixels read most are the best sampled; read only with
-     *  viewProbeCacheTraceTiles automatic. Takes a finite number of at least 0.
-     *  @defaultValue 0.1 */
+    /** From 0 (the default is 0.1): the value of the view probes' cosine lobes in a direction (0 to
+     *  1) above which a tile of a world probe's radiance map is traced at twice the resolution, so
+     *  that the directions the pixels read most are the best sampled; read only with
+     *  viewProbeCacheTraceTiles automatic. Takes a finite number of at least 0. @defaultValue
+     *  0.1 */
     viewProbeCacheSupersampleTileBrdfThreshold: nonNegative(
       'viewProbeCacheSupersampleTileBrdfThreshold',
       0.1,
@@ -793,10 +792,10 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     /** Metres: only the probes nearer the eye than this may be supersampled; zero or less, none.
      *  @defaultValue -1 */
     viewProbeCacheSupersampleDistance: number('viewProbeCacheSupersampleDistance', -1, ANY_NUMBER),
-    /** The levels of detail of the probe cache's maps, from 1 to 3: a ray's cone wider than a
-     *  texel of the map reads a coarser level (each half the side of the one before), so that the
-     *  maps' texels are not aliased; 1 keeps the whole side alone. Takes a whole number from 1 to
-     *  3. @defaultValue 1 */
+    /** The levels of detail of the probe cache's maps, from 1 to 3: a ray's cone wider than a texel
+     *  of the map reads a coarser level (each half the side of the one before), so that the maps'
+     *  texels are not aliased; 1 keeps the whole side alone. Takes a whole number from 1 to 3.
+     *  @defaultValue 1 */
     viewProbeCacheMipmaps: integer('viewProbeCacheMipmaps', 1, [1, 3]),
     /** Whether the probe cache keeps the sky apart from the light: each texel holds, beside the
      *  light the rays found on surfaces, the share of its ray that left the scene, which the reader
@@ -804,13 +803,14 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  the maps being traced again); false, the sky is in the light. @defaultValue false */
     viewProbeCacheSkyVisibility: flag('viewProbeCacheSkyVisibility', false),
     /** Whether a world probe's rays are cast through the scene's triangles (where the scene has
-     *  acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less
-     *  hardwareTraceBackoffBias, passing the translucent primitives and culling no face; the
-     *  light of a hit is the surface atlas's, read at its point from the imprints of the placement it
-     *  met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a
-     *  one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that
-     *  stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black
-     *  hit. @defaultValue true */
+     *  acceleration structures, once the program is compiled) instead of marched through the world
+     *  field: from the nearest a ray starts at, to the probes' reach less hardwareTraceBackoffBias,
+     *  passing the translucent primitives and culling no face; the light of a hit is the surface
+     *  atlas's, read at its point from the imprints of the placement it met with
+     *  surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a one-sided
+     *  primitive bringing none; a ray that hits nothing leaves the scene, and one that stopped
+     *  after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit.
+     *  @defaultValue true */
     viewProbeCacheHardwareRayTracing: gatedFlag(
       'viewProbeCacheHardwareRayTracing',
       true,
@@ -818,17 +818,18 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     ),
     /** Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by
      *  default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with
-     *  viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost
-     *  it a view probe's ray resumes (with viewProbeHardwareRayTracing). Takes a finite number
-     *  of at least 0. @defaultValue 0.08 */
+     *  viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost it a view
+     *  probe's ray resumes (with viewProbeHardwareRayTracing). Takes a finite number of at least 0.
+     *  @defaultValue 0.08 */
     hardwareTraceBackoffBias: nonNegative('hardwareTraceBackoffBias', 0.08),
     /** Whether the rays the screen left are cast through the scene's triangles (where the scene has
-     *  acceleration structures, once the program is compiled) instead of marched through the world field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled
-     *  back by hardwareTraceBackoffBias, to the reach of the probe's cell, off the probe's
-     *  surface along its normal by viewProbeHardwareRayTracingNormalBias (the normal turned
-     *  toward the ray on a thin double-sided sheet) and no nearer along the ray than
-     *  viewProbeHardwareRayTracingBias (viewProbeHardwareRayTracingHairBias for a hair pixel),
-     *  passing the translucent primitives and avoiding the geometry the ray starts on as
+     *  acceleration structures, once the program is compiled) instead of marched through the world
+     *  field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled back by
+     *  hardwareTraceBackoffBias, to the reach of the probe's cell, off the probe's surface along
+     *  its normal by viewProbeHardwareRayTracingNormalBias (the normal turned toward the ray on a
+     *  thin double-sided sheet) and no nearer along the ray than viewProbeHardwareRayTracingBias
+     *  (viewProbeHardwareRayTracingHairBias for a hair pixel), passing the translucent primitives
+     *  and avoiding the geometry the ray starts on as
      *  surfaceAtlasHardwareRayTracingAvoidSelfIntersections says; the light of a hit is the surface
      *  atlas's, read at its point from the imprints of the placement it met with
      *  surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, nothing from a hit nearer than
@@ -852,21 +853,22 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
       'viewProbeHardwareRayTracingNormalBias',
       0.001,
     ),
-    /** Whether the near occlusion (and its bent normal) is cast through the scene's
-     *  triangles, where the scene has acceleration structures and once the program is compiled, in
-     *  place of the horizon search or the screen's rays (false by default): a pixel casts four
-     *  rays, eight from a view probe quality of 2, sixteen from 6, cosine distributed over its
-     *  hemisphere as far as two tiles of pixels of the image's width at its depth, the first hit of
-     *  any opaque surface blocking one; the short-range global illumination is then not gathered.
+    /** Whether the near occlusion (and its bent normal) is cast through the scene's triangles,
+     *  where the scene has acceleration structures and once the program is compiled, in place of
+     *  the horizon search or the screen's rays (false by default): a pixel casts four rays, eight
+     *  from a view probe quality of 2, sixteen from 6, cosine distributed over its hemisphere as
+     *  far as two tiles of pixels of the image's width at its depth, the first hit of any opaque
+     *  surface blocking one; the short-range global illumination is then not gathered.
      *  @defaultValue false */
     viewProbeNearOcclusionHardwareRayTracing: gatedFlag(
       'viewProbeNearOcclusionHardwareRayTracing',
       false,
       'rayTracingAllowed',
     ),
-    /** Metres: how far off its surface, along the pixel's normal, a ray of the near occlusion through the scene's triangles starts (0.001 by default, a tenth of a centimetre);
-     *  used only with viewProbeNearOcclusionHardwareRayTracing. Takes a finite number of at least
-     *  0. @defaultValue 0.001 */
+    /** Metres: how far off its surface, along the pixel's normal, a ray of the near occlusion
+     *  through the scene's triangles starts (0.001 by default, a tenth of a centimetre); used only
+     *  with viewProbeNearOcclusionHardwareRayTracing. Takes a finite number of at least 0.
+     *  @defaultValue 0.001 */
     viewProbeNearOcclusionHardwareRayTracingNormalBias: nonNegative(
       'viewProbeNearOcclusionHardwareRayTracingNormalBias',
       0.001,
@@ -889,8 +891,7 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     viewProbeSkipUnlitHits: flag('viewProbeSkipUnlitHits', false),
     /** Metres: how far along its direction a view probe's ray from a hair pixel starts (0.02 by
      *  default, two centimetres), where hair is complex geometry that needs a bias of its own; used
-     *  only with viewProbeScreenTraces. Takes a finite number of at least 0. @defaultValue
-     *  0.02 */
+     *  only with viewProbeScreenTraces. Takes a finite number of at least 0. @defaultValue 0.02 */
     viewProbeScreenTracesHairBias: nonNegative('viewProbeScreenTracesHairBias', 0.02),
     /** The scale of the thickness the screen trace gives the depth buffer's surfaces at a pixel
      *  whose surface has no distance field to resume a ray behind it (2 by default; 1 where it has
@@ -949,10 +950,10 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
      *  probes' places are held whatever it is). Takes a whole number from -1 to 2147483647.
      *  @defaultValue -1 */
     viewProbeFixedJitterIndex: integer('viewProbeFixedJitterIndex', -1, [-1, INT32_RANGE[1]]),
-    /** From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the rounding of the light a pixel keeps is drawn at is this index held,
-     *  for debugging (-1 by default: it moves with the image;
-     *  randomLightingFrozenFrame wins over it). Takes a whole number from -1 to
-     *  2147483647. @defaultValue -1 */
+    /** From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and
+     *  of the rounding of the light a pixel keeps is drawn at is this index held, for debugging (-1
+     *  by default: it moves with the image; randomLightingFrozenFrame wins over it). Takes a whole
+     *  number from -1 to 2147483647. @defaultValue -1 */
     viewProbeFixedStateFrameIndex: integer('viewProbeFixedStateFrameIndex', -1, [
       -1,
       INT32_RANGE[1],
@@ -970,52 +971,52 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
     // The diffuse grid gather (`finalGatherAlgorithm` 'diffuseGrid'): distances in metres.
     /** How the indirect light of the opaque surfaces is gathered: 'viewProbes' (the default),
      *  probes placed on the screen that trace the screen and the scene, filtered in space and time,
-     *  or 'diffuseGrid', the world's probes placed round the pixels, their irradiance and
-     *  occlusion precomputed, interpolated to the pixels: quicker, lower quality, or 'reservoirs',
-     *  one ray a tile of pixels through the scene's triangles whose hit is kept in a reservoir
-     *  resampled in time and space and upsampled to the pixels: needs the scene traces and their
-     *  hardware ray tracing. Takes one of 'viewProbes', 'diffuseGrid', 'reservoirs'.
-     *  @defaultValue "viewProbes" */
+     *  or 'diffuseGrid', the world's probes placed round the pixels, their irradiance and occlusion
+     *  precomputed, interpolated to the pixels: quicker, lower quality, or 'reservoirs', one ray a
+     *  tile of pixels through the scene's triangles whose hit is kept in a reservoir resampled in
+     *  time and space and upsampled to the pixels: needs the scene traces and their hardware ray
+     *  tracing. Takes one of 'viewProbes', 'diffuseGrid', 'reservoirs'. @defaultValue
+     *  "viewProbes" */
     finalGatherAlgorithm: choice('finalGatherAlgorithm', 'viewProbes', FINAL_GATHER_ALGORITHMS),
-    /** The levels of probes of the diffuse grid, from 1 (4 by default); each is wider than the
-     *  one before by diffuseGridClipmapDistributionBase. Takes a whole number from 1 to 6.
+    /** The levels of probes of the diffuse grid, from 1 (4 by default); each is wider than the one
+     *  before by diffuseGridClipmapDistributionBase. Takes a whole number from 1 to 6.
      *  @defaultValue 4 */
     diffuseGridNumClipmaps: integer('diffuseGridNumClipmaps', 4, [1, BOUNCE_MAX_LEVELS]),
-    /** The extent of the first level of the diffuse grid, in metres (50 by default). Takes a
-     *  number from 0.01 to 1000000. @defaultValue 50 */
+    /** The extent of the first level of the diffuse grid, in metres (50 by default). Takes a number
+     *  from 0.01 to 1000000. @defaultValue 50 */
     diffuseGridClipmapWorldExtent: number('diffuseGridClipmapWorldExtent', 50, [0.01, 1e6]),
-    /** The base of the power that sizes each next level of the diffuse grid against the first
-     *  (2 by default). Takes a number from 1 to 16. @defaultValue 2 */
+    /** The base of the power that sizes each next level of the diffuse grid against the first (2 by
+     *  default). Takes a number from 1 to 16. @defaultValue 2 */
     diffuseGridClipmapDistributionBase: number('diffuseGridClipmapDistributionBase', 2, [1, 16]),
-    /** The probes of the diffuse grid traced each image, in the cost of a whole map each (100
-     *  by default). Takes a whole number of at least 0. @defaultValue 100 */
+    /** The probes of the diffuse grid traced each image, in the cost of a whole map each (100 by
+     *  default). Takes a whole number of at least 0. @defaultValue 100 */
     diffuseGridNumProbesToTraceBudget: count('diffuseGridNumProbesToTraceBudget', 100, 0),
-    /** The cells a side of a level of the diffuse grid's probe placement grid, from 1 to 256
-     *  (64 by default). Takes a whole number from 1 to 256. @defaultValue 64 */
+    /** The cells a side of a level of the diffuse grid's probe placement grid, from 1 to 256 (64 by
+     *  default). Takes a whole number from 1 to 256. @defaultValue 64 */
     diffuseGridResolution: integer('diffuseGridResolution', 64, [1, 256]),
-    /** The texels a side of a probe's radiance map in the diffuse grid, 8 to 64 (16 by
-     *  default): the rays traced for a probe are its square. Takes a whole number from 8 to 64.
-     *  @defaultValue 16 */
+    /** The texels a side of a probe's radiance map in the diffuse grid, 8 to 64 (16 by default):
+     *  the rays traced for a probe are its square. Takes a whole number from 8 to 64. @defaultValue
+     *  16 */
     diffuseGridProbeResolution: integer('diffuseGridProbeResolution', 16, [8, 64]),
-    /** The texels a side of a probe's irradiance map in the diffuse grid (6 by default). Takes
-     *  a whole number from 1 to 32. @defaultValue 6 */
+    /** The texels a side of a probe's irradiance map in the diffuse grid (6 by default). Takes a
+     *  whole number from 1 to 32. @defaultValue 6 */
     diffuseGridIrradianceProbeResolution: integer(
       'diffuseGridIrradianceProbeResolution',
       6,
       [1, 32],
     ),
-    /** The texels a side of a probe's occlusion map in the diffuse grid (16 by default). Takes
-     *  a whole number from 1 to 64. @defaultValue 16 */
+    /** The texels a side of a probe's occlusion map in the diffuse grid (16 by default). Takes a
+     *  whole number from 1 to 64. @defaultValue 16 */
     diffuseGridOcclusionProbeResolution: integer(
       'diffuseGridOcclusionProbeResolution',
       16,
       [1, 64],
     ),
-    /** The levels of detail of the radiance maps of the diffuse grid, 1 to 3 (3 by default).
-     *  Takes a whole number from 1 to 3. @defaultValue 3 */
+    /** The levels of detail of the radiance maps of the diffuse grid, 1 to 3 (3 by default). Takes
+     *  a whole number from 1 to 3. @defaultValue 3 */
     diffuseGridNumMipmaps: integer('diffuseGridNumMipmaps', 3, [1, 3]),
-    /** The probes along a side of the diffuse grid's atlas, 1 to 255 (128 by default): the
-     *  memory the field holds; past it the cells go unanswered. Takes a whole number from 1 to 255.
+    /** The probes along a side of the diffuse grid's atlas, 1 to 255 (128 by default): the memory
+     *  the field holds; past it the cells go unanswered. Takes a whole number from 1 to 255.
      *  @defaultValue 128 */
     diffuseGridProbeAtlasResolutionInProbes: integer(
       'diffuseGridProbeAtlasResolutionInProbes',
@@ -1026,19 +1027,19 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
      *  is read at to avoid self-occlusion, as a share of three quarters of a cell (0.8 by default).
      *  Takes a number from 0 to 100. @defaultValue 0.8 */
     diffuseGridProbeOcclusionBias: number('diffuseGridProbeOcclusionBias', 0.8, [0, 100]),
-    /** The radius of the near occlusion the diffuse grid gathers with, in pixels (32 by
-     *  default). Takes a number from 0 to 4096. @defaultValue 32 */
+    /** The radius of the near occlusion the diffuse grid gathers with, in pixels (32 by default).
+     *  Takes a number from 0 to 4096. @defaultValue 32 */
     diffuseGridNearOcclusionRadius: number('diffuseGridNearOcclusionRadius', 32, [0, 4096]),
-    /** The reduction the diffuse grid is interpolated and shaded at, 1 or 2 (2 by default).
-     *  Takes a whole number from 1 to 2. @defaultValue 2 */
+    /** The reduction the diffuse grid is interpolated and shaded at, 1 or 2 (2 by default). Takes a
+     *  whole number from 1 to 2. @defaultValue 2 */
     diffuseGridInterpolateDownsampleFactor: integer(
       'diffuseGridInterpolateDownsampleFactor',
       2,
       [1, 2],
     ),
-    /** The reduction, on top of the interpolation's, the pixels mark the diffuse grid's probes
-     *  at, 1 to 8 (2 by default): too high and small geometry flickers black. Takes a whole number
-     *  from 1 to 8. @defaultValue 2 */
+    /** The reduction, on top of the interpolation's, the pixels mark the diffuse grid's probes at,
+     *  1 to 8 (2 by default): too high and small geometry flickers black. Takes a whole number from
+     *  1 to 8. @defaultValue 2 */
     diffuseGridMarkProbesDownsampleFactor: integer(
       'diffuseGridMarkProbesDownsampleFactor',
       2,
@@ -1055,21 +1056,20 @@ const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
       8,
       [1, 256],
     ),
-    /** How the diffuse grid's probes are moved off the surfaces they stand too near before they
-     *  are traced: gbuffer (the default), toward the ideal place the image's pixels near the probe
-     *  show (a fifth along their normal, four fifths toward the eye, a quarter of a cell off the
-     *  surface), averaged, within a quarter of a cell of the cell's centre; worldField, to
-     *  the best of 64 places within a quarter of a cell round a probe that stands within a
-     *  twentieth of a cell of a surface of the world field; none, probes stay on their
-     *  cell's centre. Takes one of 'none', 'gbuffer', 'worldField'. @defaultValue
-     *  "gbuffer" */
+    /** How the diffuse grid's probes are moved off the surfaces they stand too near before they are
+     *  traced: gbuffer (the default), toward the ideal place the image's pixels near the probe show
+     *  (a fifth along their normal, four fifths toward the eye, a quarter of a cell off the
+     *  surface), averaged, within a quarter of a cell of the cell's centre; worldField, to the best
+     *  of 64 places within a quarter of a cell round a probe that stands within a twentieth of a
+     *  cell of a surface of the world field; none, probes stay on their cell's centre. Takes one of
+     *  'none', 'gbuffer', 'worldField'. @defaultValue "gbuffer" */
     probeCacheIrradianceProbeOffsetMode: choice(
       'probeCacheIrradianceProbeOffsetMode',
       'gbuffer',
       PROBE_OFFSET_MODES,
     ),
-    /** The roughness past which a pixel of the diffuse grid takes its diffuse light as its
-     *  rough specular (0.8 by default). @defaultValue 0.8 */
+    /** The roughness past which a pixel of the diffuse grid takes its diffuse light as its rough
+     *  specular (0.8 by default). @defaultValue 0.8 */
     diffuseGridMaxRoughnessToEvaluateRoughSpecular: number(
       'diffuseGridMaxRoughnessToEvaluateRoughSpecular',
       0.8,
@@ -1226,8 +1226,9 @@ const RESAMPLED_GATHER_RULES = /* @__PURE__ */ (() =>
       0.5,
     ),
     /** Whether the resampled gather adds a short-range, full-resolution occlusion (the contact
-     *  shadows its spatial filtering lacks) to its light (true by default; it needs the near occlusion viewProbeNearOcclusion on, and follows its reduction and strength).
-     *  @defaultValue true */
+     *  shadows its spatial filtering lacks) to its light (true by default; it needs the near
+     *  occlusion viewProbeNearOcclusion on, and follows its reduction and strength). @defaultValue
+     *  true */
     resampledGatherNearOcclusion: flag('resampledGatherNearOcclusion', true),
     /** The reach of that near occlusion, as a fraction of the screen width, 0 to 1 (0.02 by
      *  default). Takes a number from 0 to 1. @defaultValue 0.02 */

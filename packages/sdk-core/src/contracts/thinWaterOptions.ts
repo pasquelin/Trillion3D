@@ -82,16 +82,16 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     thinWater: flag('thinWater', true),
     /** The reflection technique of the water: 'enabled' (the default), the traced front layer as
      *  the rest of the scene reflects, always on the water; 'disabled', no reflection; 'captures',
-     *  the cube captures and the sky only; 'screenSpace', the screen march and the captures,
-     *  no scene ray. Takes one of 'enabled', 'disabled', 'captures', 'screenSpace'. @defaultValue
+     *  the cube captures and the sky only; 'screenSpace', the screen march and the captures, no
+     *  scene ray. Takes one of 'enabled', 'disabled', 'captures', 'screenSpace'. @defaultValue
      *  "enabled" */
     thinWaterReflection: choice('thinWaterReflection', 'enabled', WATER_REFLECTIONS),
     /** Times fewer pixels a side (1 or 2) the water reflections are traced at; 1 by default. Takes
      *  a whole number from 1 to 2. @defaultValue 1 */
     thinWaterReflectionDownsample: integer('thinWaterReflectionDownsample', 1, [1, 2]),
     /** Whether the downsampling of the water reflections is across alone, blocks of
-     *  thinWaterReflectionDownsample pixels by one, when that is 2; false by default.
-     *  @defaultValue false */
+     *  thinWaterReflectionDownsample pixels by one, when that is 2; false by default. @defaultValue
+     *  false */
     thinWaterReflectionCheckerboard: flag('thinWaterReflectionCheckerboard', false),
     /** Whether a pixel of the water rebuilds its reflection from the rays round it; false by
      *  default, the water's reflections being mostly mirrors. @defaultValue false */
