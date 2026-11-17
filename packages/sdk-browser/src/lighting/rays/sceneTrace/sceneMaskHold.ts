@@ -52,7 +52,7 @@ export const stagesPending = (kernel: { readonly stages: { readonly pending: boo
   kernel.stages.pending
 
 /** Kernels swapped in (`ComputeStages.swapped`): what a `swapped` read asks of them. */
-type Swapped = { swapped(gate: LandingGate): boolean }
+export type Swapped = { swapped(gate: LandingGate): boolean }
 
 /**
  * Whether a kernel swapped in has finished (`ComputeStages.swapped`), given the gate the hold was settled with (`settle`): a set

@@ -3,7 +3,11 @@ import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { heldColour } from '../gpu/core/heldAttachment.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry, computeUniformEntry } from '../gpu/core/computeBindings.ts'
-import { fullscreenDescriptor, preparedPipeline } from '../lighting/deferred/fullscreen.ts'
+import {
+  fullscreenDescriptor,
+  preparedPipeline,
+  stageSwapped,
+} from '../lighting/deferred/fullscreen.ts'
 import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { TRANSLUCENCY_COMPOSE_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import {
@@ -291,8 +295,9 @@ function composeSet(
   // layers stay unsettled, while one compiles — swapped in, no frame held, each asked whatever the
   // other answers.
   if (count) {
-    let landed = programSwapped(device, pipelines[first], run.gate)
-    if (draws === 2) landed = programSwapped(device, pipelines[first + 1], run.gate) && landed
+    const second = draws === 2 ? pipelines[first + 1] : undefined
+    let landed = stageSwapped(device, pipelines[first], run.gate)
+    landed = stageSwapped(device, second, run.gate) && landed
     if (!landed) return 0
   }
   settle(set)
