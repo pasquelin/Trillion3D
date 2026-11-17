@@ -1,13 +1,13 @@
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
-import { TRIANGLE_HIT_REACH } from '../sceneTraceHardware.ts'
 
 /** The threads of a workgroup of the own rays' kernels. */
 const THREADS = REFLECTION_SIDE * REFLECTION_SIDE
 
 /** The marking (`markOwnRays`): which blocks' other pixels cast their own rays this image. */
 const MARK_WGSL = `/** What the marking reads of the ray of grid texel g where it went whole to the scene's triangles this image (valid, \`reflectionRayWhole\`):
- *  the linear depth of the pixel it left, the distance to what it met (the longest ray where it met nothing), the point and the normal of the
- *  triangle it met, and whether it met one (the hits' record the trace kept, \`reflectionHitAt\`). The ray read as the storage the trace binds it as. */
+ *  the linear depth of the pixel it left, the distance to what it met (the longest ray where it met nothing), whether it met a triangle (the hits'
+ *  record the trace kept, \`reflectionHitAt\`) and where it did, the point and the normal of that triangle — read only then, as two hits are judged
+ *  by them only where both met one (\`reflectionOneSurface\`). The ray read as the storage the trace binds it as. */
 struct ReflectionOwnHit{depth:f32,t:f32,at:vec3f,N:vec3f,found:bool,valid:bool,}
 fn reflectionOwnHitAt(g:vec2i)->ReflectionOwnHit{
  var hit=ReflectionOwnHit(0.0,0.0,vec3f(0.0),vec3f(0.0),false,false);
@@ -16,13 +16,17 @@ fn reflectionOwnHitAt(g:vec2i)->ReflectionOwnHit{
  if(!reflectionRayWhole(depth)){return hit;}
  let record=reflectionHitAt(vec2u(g));
  let Q=worldAt(vec2f(reflectionPickedPixel(vec2u(g)))+vec2f(0.5),depth);
- let ray=reflectionRayOf(textureLoad(surfaceRays,g,REFLECTION_RAY_DIRECTION).r,textureLoad(surfaceRays,g,REFLECTION_RAY_CONE).r);
  hit.valid=true;
  hit.found=(reflectionHits[record]&REFLECTION_HIT_FOUND)!=0u;
  hit.depth=surfaceLinearDepth(Q);
- hit.t=select(reflectionFar(),bitcast<f32>(reflectionHits[record+1u]),hit.found);
- hit.at=Q+normalize(ray.xyz)*hit.t;
- hit.N=octDecode(unpack2x16snorm(reflectionHits[record+2u]));
+ hit.t=reflectionFar();
+ if(hit.found){
+  let met=reflectionHitRecord(record);
+  let ray=reflectionRayOf(textureLoad(surfaceRays,g,REFLECTION_RAY_DIRECTION).r,textureLoad(surfaceRays,g,REFLECTION_RAY_CONE).r);
+  hit.t=met.distance;
+  hit.at=Q+normalize(ray.xyz)*hit.t;
+  hit.N=met.normal;
+ }
  return hit;
 }
 /** Whether the hits \`a\` and \`b\` of two neighbouring blocks' rays show one surface: both met nothing, or both met triangles and each point
@@ -43,18 +47,26 @@ fn reflectionOneSurface(a:ReflectionOwnHit,b:ReflectionOwnHit)->bool{
  *  the lobe shows, which the resolve's blend of the four nearest blocks' rays steps by a block —, where the lobe, of the block's picked
  *  pixel's roughness, spreads under the block's side at the nearer of the two hits (\`reflectionLobeFootprint\`): the outline is as sharp as
  *  its nearer side lets it, and a lobe that spreads wider blurs the block's step away. Both sides of an outline are marked, each by its own
- *  thread, the test being the same from either side; nothing inside the reflection of one surface is. */
+ *  thread, the test being the same from either side; nothing inside the reflection of one surface is. The roughness and the lobe's footprint
+ *  at the block's own hit are read once, at the first neighbour that shows another surface: inside a reflection none does. */
 fn reflectionOwnWanted(g:vec2i)->bool{
  let mine=reflectionOwnHitAt(g);
- let coord=vec2i(reflectionPickedPixel(vec2u(g)));
- let rough=surfaceTopAt(coord,surfaceFlagsAt(coord)).w;
  let block=reflectionBlock();
  let side=f32(max(block.x,block.y));
+ var known=false;
+ var rough=0.0;
+ var footprint=0.0;
  for(var k=0;k<9;k++){
   if(k==4){continue;}
   let theirs=reflectionOwnHitAt(g+vec2i(k%3-1,k/3-1));
   if(!theirs.valid||reflectionOneSurface(mine,theirs)){continue;}
-  if(min(reflectionLobeFootprint(rough,mine.depth,mine.t),reflectionLobeFootprint(rough,theirs.depth,theirs.t))<side){return true;}
+  if(!known){
+   let coord=vec2i(reflectionPickedPixel(vec2u(g)));
+   rough=surfaceTopAt(coord,surfaceFlagsAt(coord)).w;
+   footprint=reflectionLobeFootprint(rough,mine.depth,mine.t);
+   known=true;
+  }
+  if(min(footprint,reflectionLobeFootprint(rough,theirs.depth,theirs.t))<side){return true;}
  }
  return false;
 }
@@ -73,38 +85,39 @@ fn markOwnRays(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgrou
 /** The own rays' trace (`traceOwnHit`) and answer (`traceOwnAnswer`), a thread a pixel of a listed block. */
 const OWN_WGSL = `/** The pixels of a block. */
 fn reflectionOwnArea()->u32{let b=reflectionBlock();return b.x*b.y;}
-/** A pixel of a block the marking listed, as the own rays' kernels take it, a thread each: the block's rank in the list and the pixel's place in
- *  it (\`reflectionBlockPixel\`), the block's texel and the pixel; whether the thread has a pixel (\`go\`: its block listed and served, the pixel
- *  inside the viewport) and whether that pixel is the block's picked one, whose ray is the block's. A block past the hits' buffer's records
- *  (\`reflectionOwnRecord\`: a record for each pixel of the blocks before it) is not served: its pixels keep the blend of the grid's rays. */
-struct ReflectionOwnPixel{rank:u32,k:u32,g:vec2u,p:vec2u,go:bool,picked:bool,}
+/** A pixel of a block the marking listed, as the own rays' kernels take it, a thread each: the thread's rank (\`at\`: the block's rank in the list
+ *  times its pixels, plus the pixel's place in it, \`reflectionBlockPixel\`), the block's texel and the pixel; whether the thread has a pixel (\`go\`:
+ *  its block listed and served, the pixel inside the viewport) and whether that pixel is the block's picked one, whose ray is the block's. A block
+ *  past the hits' buffer's records (\`reflectionOwnRecord\`: a record for each pixel of the blocks before it) is not served: its pixels keep the
+ *  blend of the grid's rays. */
+struct ReflectionOwnPixel{at:u32,g:vec2u,p:vec2u,go:bool,picked:bool,}
 fn reflectionOwnPixelOf(thread:vec3u,groups:vec3u)->ReflectionOwnPixel{
  let area=reflectionOwnArea();
  let at=flatIndex(thread,groups,${THREADS}u);
- var own=ReflectionOwnPixel(at/area,at%area,vec2u(0u),vec2u(0u),false,false);
+ var own=ReflectionOwnPixel(at,vec2u(0u),vec2u(0u),false,false);
+ let rank=at/area;
  let grid=reflectionGridSize();
- if(own.rank>=min(pendingIn.count,grid.x*grid.y/area)){return own;}
- let x=pendingIn.entries[own.rank].x;
+ if(rank>=min(pendingIn.count,grid.x*grid.y/area)){return own;}
+ let x=pendingIn.entries[rank].x;
  own.g=vec2u(x&0xffffu,x>>16u);
- own.p=reflectionBlockPixel(own.g,own.k);
+ own.p=reflectionBlockPixel(own.g,at%area);
  own.picked=all(own.p==reflectionPickedPixel(own.g));
  own.go=all(own.p<reflectionViewport());
  return own;
 }
 /** The grid texel whose place in the hits' buffer (\`reflectionHitAt\`) keeps the triangle the own ray of \`own\` meets: the records of the listed
- *  blocks' pixels in turn, over those of the grid's rays, which their answer and the hit lighting have read. */
+ *  blocks' pixels in turn, a thread's at its rank, over those of the grid's rays, which their answer and the hit lighting have read. */
 fn reflectionOwnRecord(own:ReflectionOwnPixel)->vec2u{
- let n=own.rank*reflectionOwnArea()+own.k;
  let width=reflectionGridSize().x;
- return vec2u(n%width,n/width);
+ return vec2u(own.at%width,own.at/width);
 }
 /** The two numbers the own ray of the pixel \`p\` is drawn from this image: a hash of the pixel and the image's turn — the grid's blue noise is
  *  laid on the grid's texels and is not bound to the trace through the triangles. */
 fn reflectionOwnSample(p:vec2u)->vec2f{
  return vec2f(rand3dPcg16(vec3i(vec2i(p),i32(reflectionView.temporal.x))).xy)/65536.0;
 }
-/** The own ray of the pixel of \`own\`: drawn from its lobe as the grid's rays are (\`reflectionStoreRay\`) where it reflects, traces and shows its
- *  lobe sharp by its block's noise (\`reflectionShownSharp\` at the block's texel, as the block's own ray went whole), kept in its own texel
+/** The own ray of the pixel of \`own\`: drawn from its lobe as the grid's rays are (\`reflectionStoreRay\`) where it reflects, traces and goes whole
+ *  to the triangles by its block's noise (\`reflectionTrianglesWhole\` at the block's texel, as the block's own ray went), kept in its own texel
  *  (\`reflectionOwnSlot\`) with its pixel's depth, and traced through the scene's triangles from its start, the triangle it meets kept in its
  *  record (\`reflectionSceneHitStore\`); a pixel that casts none keeps no ray there. The block's picked pixel tells the block's texel that its other
  *  pixels hold their own rays (\`REFLECTION_RAY_OWN\`): its ray is answered, and no stage reads its distance any more. */
@@ -117,7 +130,7 @@ fn traceOwnHitAt(own:ReflectionOwnPixel){
  var pixel=ReflectingPixel();
  if(casts){
   pixel=reflectingPixelAt(0u,coord,flags);
-  casts=reflectionShownSharp(pixel.P,pixel.top,own.g);
+  casts=reflectionTrianglesWhole(pixel,own.g);
  }
  if(!casts){
   textureStore(surfaceRays,slot,REFLECTION_RAY_DEPTH,vec4u(bitcast<u32>(REFLECTION_NO_RAY_DEPTH),0u,0u,0u));
@@ -128,7 +141,8 @@ fn traceOwnHitAt(own:ReflectionOwnPixel){
 }
 /** The answer to the own ray of the pixel of \`own\`, written in its own texel as a grid texel's is: what the triangle its record keeps shows,
  *  lit as a ray sent whole to them is (\`reflectionSceneStage\`, \`../sceneTraceHardware.ts\`: the lit image's light where it shows the point,
- *  else the cards'), a mover's where that triangle stands in the box of a placement that moved; none (no valid texel) where it cast none. */
+ *  else the cards'), a mover's where that triangle stands in the box of a placement that moved (\`reflectionTrianglesFresh\`, \`trace.ts\`); none (no
+ *  valid texel) where it cast none. */
 fn traceOwnAnswerAt(own:ReflectionOwnPixel){
  if(own.picked){return;}
  let slot=vec2i(reflectionOwnSlot(own.p));
@@ -139,8 +153,7 @@ fn traceOwnAnswerAt(own:ReflectionOwnPixel){
  let here=reflectingPointAt(0u,vec2i(own.p));
  let stored=reflectionStoredRay(slot);
  let ended=reflectionSceneStage(here.P,here.topN,stored.ray,0.0,reflectionOwnRecord(own),stored.cone,stored.firstPerson);
- let moves=reflectionAnswerMoves(ended.hit)||(ended.hit&&reflectionMoverHolds(here.P+stored.ray.R*ended.distance,${TRIANGLE_HIT_REACH}));
- textureStore(traceOut,slot,freshPack(reflectionShownBy(makeFinite3(ended.radiance),reflectionAnswered),ended.distance,moves));
+ textureStore(traceOut,slot,reflectionTrianglesFresh(here,stored,ended));
 }
 @compute @workgroup_size(${THREADS})
 fn traceOwnHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
