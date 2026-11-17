@@ -406,6 +406,18 @@ function depthGroups(device: GPUDevice) {
   }
 }
 
+/** The bindings both culls open with: the shared block, the instances, their arguments and the visible ones (`cullGroups`). */
+const cullOpening = (
+  shared: GPUBuffer,
+  scene: CurveDrawingSceneGpu,
+  buffers: SizedTargets['buffers'],
+): GPUBindingResource[] => [
+  { buffer: shared },
+  { buffer: scene.instances },
+  { buffer: buffers.instanceArgs },
+  { buffer: buffers.visibleInstances },
+]
+
 /** The groups of the culls of the instances and of their clusters, and of the count of the visible clusters (`stageGroups`). */
 function cullGroups() {
   return {
@@ -413,10 +425,7 @@ function cullGroups() {
       1,
       (device, pipeline, { buffers }, scene, shared) =>
         screenPassGroup(device, pipeline, [
-          { buffer: shared },
-          { buffer: scene.instances },
-          { buffer: buffers.instanceArgs },
-          { buffer: buffers.visibleInstances },
+          ...cullOpening(shared, scene, buffers),
           { buffer: buffers.counters },
           { buffer: buffers.hzb },
         ]),
@@ -425,10 +434,7 @@ function cullGroups() {
       1,
       (device, pipeline, { buffers }, scene, shared) =>
         screenPassGroup(device, pipeline, [
-          { buffer: shared },
-          { buffer: scene.instances },
-          { buffer: buffers.instanceArgs },
-          { buffer: buffers.visibleInstances },
+          ...cullOpening(shared, scene, buffers),
           { buffer: buffers.visibleClusters },
           { buffer: buffers.counters },
           { buffer: scene.clusters },
