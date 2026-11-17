@@ -876,7 +876,7 @@ export function renamedValue(field: string, value: unknown): unknown {
  */
 export function defineRenamedFields(
   proto: object,
-  holds: (name: string) => boolean = (name) => name in proto,
+  holds: (name: string) => boolean = (name) => Reflect.has(proto, name),
 ) {
   for (const [old, name] of Object.entries(RENAMED.key)) {
     if (!holds(name) || old in proto) continue
