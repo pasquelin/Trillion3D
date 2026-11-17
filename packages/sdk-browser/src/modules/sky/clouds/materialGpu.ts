@@ -54,7 +54,10 @@ export function createCloudMaterialGpu(
   const owned: GPUTexture[] = []
   const own = (texture: GPUTexture) => void (disposed ? texture.destroy() : owned.push(texture))
   const bind = () => sequentialEntries([{ buffer: block }, ...views, sampler])
-  const generated = createCloudTextures(device, own).then(
+  // The ledger follows the generation itself, its outcome handled apart (attached first, it runs
+  // before a read waiting for it goes): a failed one is no landing, and owes a page's read no image.
+  const generated = createCloudTextures(device, own)
+  generated.then(
     (made) => {
       if (disposed) return
       views.push(
