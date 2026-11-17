@@ -9,6 +9,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { barrierAnswer } from '../../frame/render/barrierAnswer.ts'
+import type { CubeBarrier } from './engine.ts'
 import { skyCaptureOwed, skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { draw, settleImages, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { heard } from '../shadows/kit.fixture.ts'
@@ -178,10 +179,10 @@ test("a barrier over clouds that drift across a backdrop ends: the sky light's c
       await turn()
     }
     assert.equal(skyCaptureOwed(rt), true, 'the view at rest draws on for the drifting clouds')
-    // A page's read: a flush's barrier (`barrierAnswer`, by the number it began with), the one that
+    // A page's read: a flush's barrier (`barrierAnswer`, with the target it holds), the one that
     // asks the sky light's capture, an image drawn after each answer; bounded here, rather than
     // drawing for ever.
-    const barrier = ++rt.run.barriers
+    const barrier: CubeBarrier = new Map()
     let images = 0
     for (
       let answer = barrierAnswer(rt, barrier);

@@ -11,6 +11,7 @@ import {
   oweCubes,
   restartCube,
   type CaptureState,
+  type CubeBarrier,
 } from './schedule.ts'
 import { skyCaptureOwed, skyCubeAwaited } from '../../../frame/render/skyLightState.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -59,8 +60,9 @@ test('a program landing begins the cube under way again: one cube of frames, swa
 
 /** The most images a barrier is let draw here: one that chases what moves after it never ends. */
 const BOUND = 200
-/** The barrier a test's answers belong to (`WebgpuRunState.barriers`): one read per test. */
-const BARRIER = 1
+/** The barrier a test's answers belong to (`CubeBarrier`): one read per test, each test's own
+ *  capture state its key. */
+const BARRIER: CubeBarrier = new Map()
 
 /** A barrier over `state` as a flush runs it: its answer asked before each image (`cubesAwaited`),
  *  `move` told in each image before its step, as `encodeCapture` tells a move. The images drawn. */
@@ -166,6 +168,29 @@ test('a program landing while a barrier waits is awaited too: the barrier ends o
   assert.ok(state.stamps[state.ready] >= landed, 'the ready cube begun with the program')
 })
 
+// A page that flushes in a loop while the sky moves at each image: a flush begins every few images,
+// each newer than those under way, each asked before every image. Before, the barriers under way
+// shared the newest one's count: each newer one noted the moves counted then, and an older one
+// chased them, never ending while the page flushed.
+test('a barrier under way is never raised by newer ones: under a page flushing in a loop over a moving sky, it ends on the cube of its own first answer', () => {
+  const state = sliced()
+  for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
+  oweCubes(state, 'change')
+  const read = state.changes
+  const oldest: CubeBarrier = new Map()
+  const open = [oldest]
+  let images = 0
+  for (; images < BOUND && cubesAwaited(state, true, oldest); images++) {
+    // A newer flush every four images; each under way asks before the image, as the oldest does.
+    if (images % 4 === 0) open.push(new Map())
+    for (const barrier of open) cubesAwaited(state, true, barrier)
+    oweCubes(state, 'change')
+    advanceCapture(state, SLICED)
+  }
+  assert.ok(images <= 2 * 17, `the oldest ended within the cubes of its first answer: ${images}`)
+  assert.equal(oldest.get(state), read, 'its own count, never a newer one’s')
+})
+
 test('a renewed debt — the clouds drifting — after a change still ends within the cubes of one debt', () => {
   const state = sliced()
   for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
@@ -213,13 +238,14 @@ test('a barrier draws for the cubes the capture awaits, not for every cube it ow
     views,
     capture,
     gpu: {},
-    run: { barriers: 1 },
+    run: {},
     skyLight: { capture: sky },
   } as unknown as WebgpuPagesRuntime
+  const barrier: CubeBarrier = new Map()
   assert.equal(skyCaptureOwed(rt), true, 'the view at rest draws on')
-  assert.equal(skyCubeAwaited(rt, 1), false, 'a debt renewed at each image: no barrier image')
+  assert.equal(skyCubeAwaited(rt, barrier), false, 'a debt renewed at each image: no barrier image')
   answer.awaited = true
-  assert.equal(skyCubeAwaited(rt, 1), true)
+  assert.equal(skyCubeAwaited(rt, barrier), true)
   capture.capturing = true
-  assert.equal(skyCubeAwaited(rt, 1), false, 'a capture of the image aside')
+  assert.equal(skyCubeAwaited(rt, barrier), false, 'a capture of the image aside')
 })
