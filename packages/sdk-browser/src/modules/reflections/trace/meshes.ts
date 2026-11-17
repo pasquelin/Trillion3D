@@ -27,7 +27,7 @@ import type { ReflectionTrace } from '../../../lighting/reflections/traceState.t
  * @internal THE KERNELS OF THE MESHES' FIELDS STAGE of the reflections (`meshesWgsl.ts`) for the surface atlas's final light stored in `light`: the first compaction and the trace, both from one module of the
  * reflection's program (`reflectionTraceShader` with `meshes`) and over the opaque surface (the layer 0). Each is over the trace's group 0 of its own (`meshCompact`, `meshTrace`), the reflection
  * group, the meshes' fields and the grid's group 2 and the list of the rays traced in a group 3 — the shape the view probes' stage has, so one `meshStageOf` makes the grid and the groups of both. Compiled off the
- * frame and not waited for: until they are `ready` the rays go to the scene stage as the screen left them.
+ * frame and not waited for: until they are `swapped` in the rays go to the scene stage as the screen left them.
  */
 export function reflectionMeshKernel(
   device: GPUDevice,
@@ -53,7 +53,7 @@ export function reflectionMeshKernel(
     label: `${label} grid`,
     entries: traceMeshParamsEntries(),
   })
-  // Each half keeps its compiled stage itself: what it holds is read live (`ready` turns true once it is compiled), never copied.
+  // Each half keeps its compiled stage itself: what it holds is read live (`swapped` turns true once it is compiled), never copied.
   const half = (compaction: boolean) => {
     const entry = compaction ? 'compactReflectionMeshes' : 'traceReflectionMeshes'
     const list = device.createBindGroupLayout({
@@ -77,9 +77,6 @@ export function reflectionMeshKernel(
     )
     return {
       list,
-      get ready() {
-        return stages.ready
-      },
       swapped: (gate: LandingGate) => stages.swapped(gate),
       pipeline: () => stages.pipelineOf(entry),
     }
@@ -92,9 +89,6 @@ export function reflectionMeshKernel(
     paramsGroup,
     compact,
     trace,
-    get ready() {
-      return compact.ready && trace.ready
-    },
     swapped: (gate: LandingGate) => allSwapped(halves, gate),
   }
 }
