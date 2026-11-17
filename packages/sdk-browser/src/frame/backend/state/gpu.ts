@@ -214,6 +214,9 @@ export interface WebgpuGpuState {
   /** The scene's atmosphere: its tables, passes and the sky's capture, made once a scene declares
    *  one (`../../render/encodeAtmosphere.ts`). */
   atmosphere?: AtmosphereGpu
+  /** The atmosphere's work over the shape the quality settings made since, compiled aside while the
+   *  work in place draws the air: it replaces it once its programs landed (`askAtmosphere`). */
+  atmosphereAside?: AtmosphereGpu
   /** The scene's fog volume and cubemap, made once a scene turns the volume on or sets a cubemap
    *  (`../../render/encodeFogVolume.ts`). */
   fogVolume?: FogVolumeState

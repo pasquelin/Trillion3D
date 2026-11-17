@@ -81,8 +81,9 @@ function encodeImageTables(
     run(pass, resources.pass('publish'), over.publish, ...PUBLISHED_GROUPS)
   }
   run(pass, resources.pass('skyView'), over.skyView, groups(skyView.width), groups(skyView.height))
-  // The haze apart is built in place of the plain one where the clouds ask: its pipeline and the
-  // capture's are compiled (`AtmosphereGpu.variantsReady`, asked by `askAtmosphere`).
+  // The haze apart is built in place of the plain one where the clouds ask and its pipeline is
+  // compiled, the capture's volume likewise (`AtmosphereGpu.variantSwapped`, swapped in by
+  // `askAtmosphere`).
   const haze = resources.pass(inputs.separate ? 'hazeSeparate' : 'haze')
   const cells = [
     groups(aerial.width, 4),
@@ -129,7 +130,7 @@ export function createAirEncoder(device: GPUDevice, resources: AirResources) {
         over = airGroupsOver(resources, inputs.buffer, inputs.maps, clouds)
       device.queue.writeBuffer(frameBuffer, 0, inputs.frame)
       const pass = encoder.beginComputePass(computeDescriptor)
-      // Every table's pipeline is compiled (`AtmosphereGpu.ready`, asked by `askAtmosphere`): the
+      // Every table's pipeline is compiled (`AtmosphereGpu.ready`, swapped in by `askAtmosphere`): the
       // version is built once this encoder is submitted.
       const rebuild = holding() !== inputs.version
       if (rebuild) {

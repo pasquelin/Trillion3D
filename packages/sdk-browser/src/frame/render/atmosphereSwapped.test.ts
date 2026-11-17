@@ -1,0 +1,89 @@
+// The atmosphere's programs are swapped in after the session's first image (`askAtmosphere`): an
+// atmosphere added draws no air until they landed, and a shape the quality settings made anew is
+// compiled aside while the work in place draws the air as it was; no frame is held on them, a page's
+// read waits for them, and their landing draws the view with them.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
+import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { cameraAt } from '../backend/twoPlaces.fixture.ts'
+import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
+import { programsHeld } from '../../modules/sky/skyLanding.fixture.ts'
+import { airStateOf } from './airState.ts'
+
+/** The labels of the atmosphere's programs: its compute passes, the sky's draw, the haze on the
+ *  opaque surfaces. */
+const AIR = /^Trillion3D (air |sky$|opaque haze$)/
+
+type Session = ReturnType<typeof litSession>
+
+/** The images whose air was built: one compute pass of the air an image. */
+const airBuilt = ({ gpu }: Session) =>
+  gpu.commands.filter((command) => command === 'compute Trillion3D air').length
+
+/** `count` images rendered, not flushed — a flush waits for what is swapped in —, each drawn, none
+ *  held on the atmosphere's programs; how many of them built the air. */
+async function drawnWithout(session: Session, count: number) {
+  const air = airBuilt(session)
+  for (let image = 0; image < count; image++) {
+    const drawn = session.drawnImages()
+    session.backend.render(cameraAt(0.1 + image * 0.01, 5))
+    await turn()
+    assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the air')
+    assert.equal(
+      session.waitedFor().some((label) => AIR.test(label)),
+      false,
+      'no frame waits for its programs',
+    )
+  }
+  return airBuilt(session) - air
+}
+
+test("an atmosphere added after the session's first image holds no frame while its programs compile: the images drawn without air, then with it once they landed", async () => {
+  const session = litSession()
+  const { rt, backend } = session
+  const { hold, land } = programsHeld(session, AIR)
+  try {
+    await backend.prepare()
+    await draw(backend, 2)
+    hold()
+    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+    assert.equal(await drawnWithout(session, 3), 0, 'no air while its programs compile')
+    assert.equal(rt.gpu.atmosphere?.ready, false)
+    land()
+    await draw(backend, 2)
+    assert.equal(rt.gpu.atmosphere?.ready, true, 'landed')
+    assert.equal(await drawnWithout(session, 1), 1, 'drawn with its air')
+  } finally {
+    land()
+    await session.close()
+  }
+})
+
+test('a shape of the air the quality settings make after the first image is compiled aside, the air drawn as it was meanwhile, and replaces it once it landed', async () => {
+  const session = litSession()
+  const { rt, backend } = session
+  const { hold, land } = programsHeld(session, AIR)
+  try {
+    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+    await backend.prepare()
+    await draw(backend, 2)
+    const drawn = rt.gpu.atmosphere!,
+      before = airStateOf(rt).key
+    hold()
+    const context = rt.context as { skyTableFast?: boolean }
+    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
+    settingsWritten(rt.context)
+    assert.equal(await drawnWithout(session, 3), 3, 'the air drawn by every image meanwhile')
+    assert.equal(rt.gpu.atmosphere, drawn, 'by the work in place')
+    assert.equal(airStateOf(rt).key, before, 'under the shape drawn')
+    land()
+    await draw(backend, 2)
+    assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once it landed')
+    assert.notEqual(airStateOf(rt).key, before, 'its shape taken')
+    assert.equal(rt.gpu.atmosphereAside, undefined)
+  } finally {
+    land()
+    await session.close()
+  }
+})

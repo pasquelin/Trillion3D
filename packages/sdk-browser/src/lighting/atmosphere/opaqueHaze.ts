@@ -44,7 +44,7 @@ function sameInputs(
   )
 }
 
-/** The haze's pipeline, asked now, off the frame. */
+/** The haze's pipeline, started now, off the frame (`AtmosphereGpu.swapped` swaps it in). */
 function opaqueHazePipeline(
   device: GPUDevice,
   code: string,
@@ -62,7 +62,7 @@ function opaqueHazePipeline(
       [{ format: HDR_FORMAT, blend: { color: OVER, alpha: ALPHA_THROUGH } }],
       'Trillion3D opaque haze',
     ),
-  ).ask()
+  )
   pipeline.prepare().catch(failed)
   return pipeline
 }
@@ -91,7 +91,7 @@ function hazeResources(
 
 /**
  * THE HAZE MARCHED ON THE OPAQUE SURFACES, drawn (`opaqueHazeWgsl.ts`): made only where the shape
- * marches it (`aerialFastOnOpaque` off), its pipeline asked now, off the frame. The draw returns
+ * marches it (`aerialFastOnOpaque` off), its pipeline started now, off the frame. The draw returns
  * whether it drew; nothing before the first image or until the pipeline is compiled. Its group is made
  * again when a resource it names is replaced.
  */
@@ -120,9 +120,8 @@ export function createOpaqueHazeDraw(
     colorAttachments: [attachment],
   }
   return {
-    get ready() {
-      return pipeline.ready
-    },
+    /** Its pipeline, which the atmosphere's work swaps in with its others (`AtmosphereGpu.swapped`). */
+    pipeline,
     /** The haze over `hdr`, `width × height` pixels, on the pixels `flags` says a surface drew, at
      *  the depths of `depth`, the march jittered by `noise`. */
     draw(
