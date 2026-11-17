@@ -223,6 +223,8 @@ export function startedComputeStages<E extends string>(
 export interface ComputeStages<E extends string> {
   /** The compiled pipeline of `stage`: read once every stage is `ready`. */
   readonly pipelineOf: (stage: E) => GPUComputePipeline
+  /** The stages' programs: what an owner of several sets follows as one (`ProgramSet`). */
+  readonly programs: readonly PreparedPipeline<GPUComputePipeline>[]
   /** Whether every stage is compiled: a pure read, it starts nothing and follows nothing — a frame
    *  that runs the stages reads `swapped`. */
   readonly ready: boolean
@@ -260,6 +262,7 @@ class StartedStages<E extends string> implements ComputeStages<E> {
   /** The stages as one set, the one object the ledger follows (`programSwapped`): their landing
    *  tells the gate once, not once a stage. */
   readonly #programs: ProgramSet
+  readonly programs: readonly PreparedPipeline<GPUComputePipeline>[]
   /** A compiled stage never stops being one: once all are, the answer is kept. */
   #all = false
   constructor(
@@ -269,7 +272,8 @@ class StartedStages<E extends string> implements ComputeStages<E> {
   ) {
     this.#device = device
     this.#stages = stages
-    this.#programs = new ProgramSet(label, [...stages.values()])
+    this.programs = [...stages.values()]
+    this.#programs = new ProgramSet(label, this.programs)
   }
   swapped(gate: LandingGate) {
     return this.ready || programSwapped(this.#device, this.#programs, gate)
@@ -278,18 +282,14 @@ class StartedStages<E extends string> implements ComputeStages<E> {
   pipelineOf = (stage: E) => this.#stages.get(stage)!.get()!
   /** Whether every stage is compiled: a pure read, it starts nothing — a stage refused is tried again by a timer (`retryAfter`). */
   get ready() {
-    if (this.#all) return true
-    for (const stage of this.#stages.values()) if (!stage.ready) return false
-    return (this.#all = true)
+    return this.#all || (this.#all = this.#programs.ready)
   }
   /** Whether a stage's compile is in flight. */
   get pending() {
-    if (this.#all) return false
-    for (const stage of this.#stages.values()) if (stage.pending) return true
-    return false
+    return !this.#all && this.#programs.pending
   }
   /** Settles once every stage is compiled; rejects where the device refused one. */
-  prepare = () => Promise.all(Array.from(this.#stages.values(), (stage) => stage.prepare()))
+  prepare = () => this.#programs.prepare()
 }
 
 /** The kernel `entryPoint` of `code` on its own layout ('auto'), labelled `label`, its overrides
