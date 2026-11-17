@@ -10,6 +10,7 @@ import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
 import { programsHeld } from '../../modules/sky/skyLanding.fixture.ts'
 import { airRequests, airStateOf } from './airState.ts'
+import { askAtmosphere } from './encodeAtmosphere.ts'
 import { untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 /** The labels of the atmosphere's programs: its compute passes, the sky's draw, the haze on the
@@ -174,6 +175,44 @@ test('a shape made while a raw view is shown waits for the lit view, made aside 
     assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once the work aside landed')
     assert.notEqual(airStateOf(rt).key, before, 'its shape taken')
     assert.equal(rt.gpu.atmosphereAside, undefined)
+  } finally {
+    land()
+    await session.close()
+  }
+})
+
+// The work the air's work made aside replaces is retired with the image that may still bind it
+// (`retire`), as the raster replaced is: this image's clouds read its frame before the air is
+// encoded. Disposed at once, the encoder of that image named a destroyed buffer.
+test('the air work replaced is retired with the image that may bind it, not disposed at once', async () => {
+  const session = litSession()
+  const { rt, backend } = session
+  const { hold, land } = programsHeld(session, AIR)
+  try {
+    rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
+    await backend.prepare()
+    await draw(backend, 2)
+    const drawn = rt.gpu.atmosphere!,
+      dispose = drawn.dispose
+    let disposed = false
+    drawn.dispose = () => {
+      disposed = true
+      dispose()
+    }
+    hold()
+    const context = rt.context as { skyTableFast?: boolean }
+    context.skyTableFast = !airStateOf(rt).shape.skyView.fast
+    settingsWritten(rt.context)
+    await rendered(session, 2)
+    land()
+    await turn()
+    assert.equal(rt.gpu.atmosphere, drawn, 'in place until an ask finds the work aside landed')
+    // The ask of the frame entry, or of the air's encoding with the clouds' maps already encoded.
+    askAtmosphere(rt, rt.gpu.device!)
+    assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced')
+    assert.equal(disposed, false, 'retired, not disposed at once')
+    await draw(backend, 2)
+    assert.equal(disposed, true, 'and let go once no image may bind it')
   } finally {
     land()
     await session.close()
