@@ -91,6 +91,9 @@ function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number 
   // The frame's number moves once, whatever happens, after the passes have encoded: every pass of an image reads the number its hold's decision took.
   try {
     if (held) return
+    // What landed before this image is drawn by it, where it is the main view's: no barrier draws
+    // again for it (`swapsLanded`). A capture or a side view draws the main view with nothing.
+    if (main) imageEntered(gpuDevice)
     // Drawn: the next frame keeps the poses this one draws at.
     run.gpuSelection?.posesDrawn()
     drawFrameInputs(rt, gpuDevice, pixelError, cam)
@@ -116,8 +119,6 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   if (context.signal?.aborted) context.signal.throwIfAborted()
   if (run.lost) throw new Error('WEBGPU_LOST')
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
-  // What landed before this image is drawn by it: no barrier draws again for it (`swapsLanded`).
-  imageEntered(gpuDevice)
   rt.timing.marks.preStart = cpuNow()
   // Placements grown in place join with the cut made over them, between two images; the growths
   // since the last image take the room of a cut, which they join in this very image, or ask one
