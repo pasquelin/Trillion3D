@@ -3,7 +3,13 @@ import { velocityWpo } from './velocityWpo.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import { isTaaLevelOn } from './levels.ts'
-import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
+import {
+  createTemporalAntialiasing,
+  type TemporalAntialiasing,
+} from './temporalAntialiasing.ts'
+import { createVelocity, velocityProgram, type Velocity } from './velocity.ts'
+import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { taaTargetBytes } from './historyTargets.ts'
 import { wantedShapeOf } from './historyShape.ts'
 import { executionOf } from './waveOps.ts'
@@ -122,26 +128,134 @@ function passChanged(rt: WebgpuPagesRuntime, view: WebgpuView, cause: number, sw
   else breakHeldFrame(rt, view, cause)
 }
 
+/** A view's velocity stage and temporal pass made aside over other offsets (`temporalAside`), and
+ *  the stage and the pass they replace. */
+type ViewAside = {
+  view: WebgpuView
+  replaced: Velocity
+  held: TemporalAntialiasing | undefined
+  velocity: Velocity
+  temporal: TemporalAntialiasing | undefined
+}
+
+/** `velocity` and `temporal`, made aside or replaced, retired with the image that may still bind
+ *  them (`retire`). */
+function retireTemporal(
+  device: GPUDevice,
+  velocity: Velocity,
+  temporal: TemporalAntialiasing | undefined,
+) {
+  retire(device, {
+    destroy() {
+      temporal?.dispose()
+      velocity.dispose()
+    },
+  })
+}
+
 /**
- * The temporal pass of every view that holds one made again over the offsets of `rt.vis.rasters`, a
- * graph with an offset having joined the session: its programs place the vertices of a pixel's
- * triangle by the offsets they were made with. The old pass goes with the velocity stage it read and
- * its history, which starts again.
+ * The velocity stage — and the temporal pass that reads it, where the view holds one — of every
+ * view whose stage was made over other offsets than `offsets`, made aside: a set of graph outputs
+ * whose offsets moved is made beside the one in place (`../../frame/prepare/lateGraphs.ts`), whose
+ * programs place the vertices of a pixel's triangle by the offsets they were made with. The views
+ * draw with the stage and the pass in place meanwhile. `swap` puts them in place once the set is:
+ * the old go with their history, retired, the new pass's history starting again. A view whose stage
+ * or pass changed meanwhile — rigged, turned off — has the one made for it retired, and its own let
+ * go to be made over the set in place (`dropViewTemporal`); a view removed, the one made for it
+ * retired. `drop` retires them all, the set dropped. The stage's programs over `offsets` that the
+ * frame entry asks once the set is in place (`askVelocity`, `askStrandsVelocity`) are compiled
+ * meanwhile, none asked (`stagePrograms`): the swap holds no frame.
  */
-export async function rigTemporalAgain(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  for (const view of [rt.views.main, ...rt.views.persistent]) {
-    const gpu = viewGpu(rt, view),
-      { velocity, temporal } = gpu
-    if (!velocity || velocity.wpo.programs === rt.vis.rasters.offsets) continue
-    if (temporal) {
-      releaseHistory(gpu)
-      temporal.dispose()
-      gpu.temporal = undefined
-    }
-    velocity.dispose()
-    gpu.velocity = undefined
-    if (temporal) await rigViewTemporal(rt, view, device)
+export async function temporalAside(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  offsets: WpoSet['programs'],
+  reach: StageReach,
+) {
+  const made: ViewAside[] = []
+  const drop = () => {
+    for (const aside of made) retireTemporal(device, aside.velocity, aside.temporal)
+    made.length = 0
   }
+  try {
+    const wpo = velocityWpo(offsets)
+    for (const view of [rt.views.main, ...rt.views.persistent]) {
+      const { velocity: replaced, temporal: held } = viewGpu(rt, view)
+      if (!replaced || replaced.wpo.programs === offsets) continue
+      const velocity = createVelocity(device, wpo)
+      const aside: ViewAside = { view, replaced, held, velocity, temporal: undefined }
+      made.push(aside)
+      if (held)
+        aside.temporal = await createTemporalAntialiasing(
+          device,
+          velocity,
+          executionOf(rt, device),
+          readTemporalSetting(rt, 'temporalHistoryPacked'),
+        )
+    }
+    if (made.length) await Promise.allSettled(stagePrograms(device, wpo, reach))
+  } catch (error) {
+    drop()
+    throw error
+  }
+  return { drop, swap: () => swapTemporal(rt, device, made) }
+}
+
+/** What the velocity stage's programs are compiled for beside the flat one and the thin water's
+ *  patch: the images that draw displaced surfaces, where the image may tessellate (`displaced`), and
+ *  the strands' patch, where it may draw strands (`strands`). */
+export type StageReach = { readonly displaced: boolean; readonly strands: boolean }
+
+/** The compiles of the velocity stage's programs over `wpo` (`velocityProgram`) that `reach` takes,
+ *  each started off the frame, none asked. */
+function stagePrograms(device: GPUDevice, wpo: WpoSet, reach: StageReach) {
+  const programs = velocityProgram(device, wpo)
+  const stages = [programs.flat, programs.water]
+  if (reach.displaced) stages.push(programs.displaced)
+  if (reach.strands) {
+    const hair = programs.hair()
+    stages.push(hair.closest, hair.average, hair.max)
+  }
+  return stages.map((stage) => stage.prepare())
+}
+
+/** The stages and passes made aside (`temporalAside`) put in place, each where its view is still
+ *  drawn and holds the stage and the pass they replace; the others retired. */
+function swapTemporal(rt: WebgpuPagesRuntime, device: GPUDevice, made: readonly ViewAside[]) {
+  const views = [rt.views.main, ...rt.views.persistent]
+  for (const { view, replaced, held, velocity, temporal } of made) {
+    const gpu = viewGpu(rt, view)
+    if (!views.includes(view) || gpu.velocity !== replaced || gpu.temporal !== held) {
+      retireTemporal(device, velocity, temporal)
+      if (views.includes(view)) dropViewTemporal(rt, device, view)
+      continue
+    }
+    releaseHistory(gpu)
+    retireTemporal(device, replaced, held)
+    gpu.velocity = velocity
+    gpu.temporal = temporal
+    if (!temporal) continue
+    joinTargets(rt, gpu)
+    passChanged(rt, view, CAUSE.taaRigged)
+  }
+}
+
+/** `view`'s stage and pass, which changed while a set was made aside over other offsets, let go:
+ *  the stage is made again over the set in place by the next image that reads it (`followVelocity`),
+ *  and the pass rigged again over it where the view held one (`rigViewTemporal`). */
+function dropViewTemporal(rt: WebgpuPagesRuntime, device: GPUDevice, view: WebgpuView) {
+  const gpu = viewGpu(rt, view),
+    { velocity, temporal } = gpu
+  if (!velocity || velocity.wpo.programs === rt.vis.rasters.offsets) return
+  releaseHistory(gpu)
+  retireTemporal(device, velocity, temporal)
+  gpu.velocity = gpu.temporal = undefined
+  if (temporal)
+    void rigViewTemporal(rt, view, device).catch(
+      (error: unknown) =>
+        isCancelled(rt.signal) ||
+        rt.diag.diagnosticFailure('temporal-antialiasing-unavailable', error),
+    )
 }
 
 /** The history joins the view's targets as they stand, a capture drawn aside meanwhile or not, made
