@@ -163,8 +163,8 @@ fn reflectionTrianglesWhole(own:ReflectingPixel,g:vec2u)->bool{
 }
 /** The ray the pixel \`own\` casts, drawn from \`u\` (\`reflectionCastRay\`), kept in the texel \`texel\` of the ray texture: its direction and its cone
  *  angle in half floats, the cone negative for a pixel of a first-person object, the pixel's depth beside them, its lowest bit whether the ray
- *  goes whole to the scene's triangles (\`whole\`, \`REFLECTION_RAY_WHOLE\`), and as far as the view's longest ray until the radiance cache shortens it
- *  (cacheLimits). The one place a ray is drawn: a grid texel's (\`generateTexel\`) and a pixel's own (\`traceOwnHitAt\`). Its direction as the
+ *  goes whole to the scene's triangles (\`whole\`, \`REFLECTION_RAY_WHOLE\`), and as far as the view's longest ray, which the radiance cache
+ *  shortens only for a ray not whole (cacheLimits). The one place a ray is drawn: a grid texel's (\`generateTexel\`) and a pixel's own (\`traceOwnHitAt\`). Its direction as the
  *  stages read it back (\`reflectionStoredRay\`). */
 fn reflectionStoreRay(texel:vec2i,own:ReflectingPixel,u:vec2f,whole:bool)->vec3f{
  let ray=reflectionCastRay(own,u);
@@ -210,7 +210,7 @@ fn generateTexel(g:vec2u,layer:u32)->bool{
  return false;
 }
 /** One thread a grid texel of a tracing tile (\`tiles.ts\`); the rays its group sends whole to the scene's triangles listed for them at once
- *  (\`refinedOut\`, from their start: no other stage sees them), one append a group, on an image that sends them any (\`reflectionTrianglesRun\`). */
+ *  (\`triangleRaysOut\`, from their start: no other stage sees them), one append a group, on an image that sends them any (\`reflectionTrianglesRun\`). */
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn generateRays(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(local_invocation_index) lane:u32){
  let t=reflectionTileOf(tile,groups);
@@ -220,7 +220,7 @@ fn generateRays(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) group
  if(all(id<reflectionGridSize())){whole=generateTexel(id,REFLECTION_LAYER);}
  // Elsewhere no lane sends one: the listing's barriers and counts spared, the whole group leaving at once.
  if(!reflectionTrianglesRun()){return;}
-${tileListed('refinedOut', 'whole', 'vec2u(id.x|(id.y<<16u),0u)', 'workgroupBarrier();')}
+${tileListed('triangleRaysOut', 'whole', 'vec2u(id.x|(id.y<<16u),0u)', 'workgroupBarrier();')}
 }`
 
 /** The screen stage's begin: what a thread keeps of its texel and the cast of its march. */
@@ -331,7 +331,7 @@ const traceSceneWgsl = (
  *  screen stopped knowing it, and its texel's fresh radiance written whole. Its cone angle, which dithers the march's step, is the
  *  inverse of its pdf. A pixel of a first-person object (the stored cone's sign) casts a ray that does not meet the stand-ins of
  *  first-person objects (ST_MEET_WORLD_SPACE). The field's program leaves a ray the meshes' fields stage answered (REFLECTION_MESH_ANSWERED);
- *  the triangles' program answers the rays the ray generation sent them whole (refinedOut), from their start, their walk whole. */
+ *  the triangles' program answers the rays the ray generation sent them whole (triangleRaysOut), from their start, their walk whole. */
 fn traceSceneRay(missed:vec2u){
  let g=vec2u(missed.x&0xffffu,missed.x>>16u);
  ${hardware ? '' : `if(missed.y==${REFLECTION_MESH_ANSWERED}){return;}`}
@@ -393,7 +393,7 @@ fn traceScene(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroup
  *    blue noise read at its texel and the image's turn (`reflectionSampleAt`, `../../../lighting/reflections/sampleWgsl.ts`). It writes the ray's direction and its cone angle (the
  *    inverse of its pdf, at least `REFLECTION_MIN_CONE`, negative for a pixel of a first-person object) and the picked pixel's depth beside them, negated where the pixel
  *    casts none (`../../../lighting/reflections/grids.ts`, `reflectionStoreRay`): the one place a ray is drawn, the stages after it read it. A ray it sends whole to the
- *    scene's triangles (`reflectionTrianglesWhole`) it marks in its depth's lowest bit and lists for them (`refinedOut`, one append a group). The distance a ray goes is the view's longest ray
+ *    scene's triangles (`reflectionTrianglesWhole`) it marks in its depth's lowest bit and lists for them (`triangleRaysOut`, one append a group). The distance a ray goes is the view's longest ray
  *    (`ReflectionView.march.w`), unless the project reads the radiance cache for the rough reflections (`reflectionRadianceCache`): the kernel `cacheLimits` then
  *    shortens the rays of the pixels the cache covers (`radianceCache/wgsl.ts`) before the screen stage, and `cacheReads` gives the ones that met nothing the cache's light after the scene stage.
  * 1. SCREEN (`traceScreen`): a grid texel casts its stored ray (`reflectionStoredRay`) from its picked pixel where that one traces
@@ -467,8 +467,9 @@ fn traceScene(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroup
  * pixel off the shape as the jitter moves its samples, and its thickness, which takes a ray passing behind an edge for a hit, no longer take
  * turns with the triangles along an edge — that toothed a moving block's reflection where the block seen directly had none. Every other ray
  * — a rough lobe, a far mirror, an image without the triangles — goes through the screen, the meshes' fields and the field as before.
- * Where a grid texel stands for a block of pixels, the same program then casts the OWN RAYS of the pixels of the blocks on an outline of what a
- * sharp lobe shows (`ownRaysWgsl.ts`: `markOwnRays`, `traceOwnHit`, `traceOwnAnswer`), before the resolve, which gives such a pixel its own ray alone.
+ * Where a grid texel stands for a block of pixels and no hit lighting is asked, the same program then casts the OWN RAYS of the pixels of the blocks
+ * on an outline of what a sharp lobe shows (`ownRaysWgsl.ts`: `markOwnRays`, then a round a pixel of a block `traceOwnHit` and `traceOwnAnswer`), in a
+ * pass of their own before the resolve, which gives such a pixel its own ray alone.
  * The census counts the field's march alone: this program is made without the counting (`hardwareReflectionKernels`, its storage buffers being the eight a stage may hold).
  *
  * MINIMUM OCCUPANCY (`lanes`, `../../../visibility/hiz/gpu/screenMarchLanes.ts`): the screen stage's march gives a ray up when no more than
@@ -578,6 +579,12 @@ const traceStagesWgsl = (
  *  sent whole to the scene's triangles, and the pending ones read. */
 const traceListsWgsl = () => [
   listWgsl({ name: 'pendingOut', group: 0, binding: B.pendingOut, entry: 'vec2u', append: true }),
-  listWgsl({ name: 'refinedOut', group: 0, binding: B.refinedOut, entry: 'vec2u', append: true }),
+  listWgsl({
+    name: 'triangleRaysOut',
+    group: 0,
+    binding: B.triangleRaysOut,
+    entry: 'vec2u',
+    append: true,
+  }),
   listWgsl({ name: 'pendingIn', group: 0, binding: B.pendingIn, entry: 'vec2u', append: false }),
 ]

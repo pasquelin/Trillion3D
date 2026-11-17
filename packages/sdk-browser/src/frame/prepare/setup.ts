@@ -20,8 +20,6 @@ import { sessionGeometryPool } from '../../session/memory/sessionPool.ts'
 import { DEFAULT_PIXEL_RATIO } from '../../session/engine/common.ts'
 import { bootstrapFields, setupPages } from './setupCatalogue.ts'
 import { clippingFor } from '../../gpu/core/clipDistances.ts'
-import { grantsStageStorage } from '../../gpu/core/stageStorage.ts'
-import { REFLECTION_COUNTED_STORAGE } from '../../lighting/reflections/constants.ts'
 import { VOLUMETRIC_FOG_RULES } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
@@ -60,11 +58,8 @@ function projectSwitches(context: EngineContext) {
     },
     /** Whether the reflections' trace counts its rays, the project switch `reflectionStatistics` (off): decided here, as
      *  `translucentShadow` is, for the trace's kernels are compiled with the counting or without it
-     *  (`../../modules/reflections/reflectionPipelines.ts`), which need a storage buffer more than a device has to grant. */
-    reflectionStatistics:
-      readAtOpen(REFLECTION_RULES, context, 'reflectionStatistics') &&
-      (!context.gpuDevice ||
-        grantsStageStorage(context.gpuDevice, 'compute', REFLECTION_COUNTED_STORAGE)),
+     *  (`../../modules/reflections/reflectionPipelines.ts`); counting, its scene stage holds the storage buffers every device grants. */
+    reflectionStatistics: readAtOpen(REFLECTION_RULES, context, 'reflectionStatistics'),
     /** Whether the translucent surfaces light a rectangle light as a rectangle, the project switch
      *  `translucentRectLights` (off, a point light at its centre): decided here, as
      *  `translucentShadow` is (`../../blend/pipelines.ts`). */

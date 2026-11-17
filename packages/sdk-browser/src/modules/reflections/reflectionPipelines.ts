@@ -14,6 +14,7 @@ import { reflectionTraceShader } from './trace/trace.ts'
 import {
   hardwareHitLayout,
   hardwareMaskedTraceLayout,
+  hardwareOwnRoundLayout,
   hardwareSceneLayout,
   hardwareTraceLayout,
 } from '../../lighting/reflections/trace/traceBindings.ts'
@@ -39,43 +40,53 @@ export const reflectionTraceModule = (
 const SCENE_ENTRY = 'traceScene'
 /** The entry of the program through the scene's triangles that traces the rays, before `SCENE_ENTRY` answers from what they met. */
 const HIT_ENTRY = 'traceSceneHit'
-/** The entries of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`): the marking and their trace on the layout of `HIT_ENTRY`,
- *  their answer on that of `SCENE_ENTRY`. */
+/** The entries of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`): the marking, on the layouts of `HIT_ENTRY`; their trace and
+ *  their answer, on those of `HIT_ENTRY` and of `SCENE_ENTRY` with the group of the round a dispatch serves (`hardwareOwnRoundLayout`). */
 const MARK_ENTRY = 'markOwnRays'
 const OWN_HIT_ENTRY = 'traceOwnHit'
 const OWN_ANSWER_ENTRY = 'traceOwnAnswer'
 
-/** The pipeline layouts of the program through the scene's triangles on `device`, its cache's final light stored in `light`: the trace's own group 0
+/** The groups of the program through the scene's triangles on `device`, its cache's final light stored in `light`: the trace's own group 0
  *  (`hardwareHitLayout`), the reflection group and the scene trace's with its any-hit test (`hardwareMaskedTraceLayout`); the answer's, the scene
  *  stage's group 0, the reflection group and the scene trace's alone — the colour atlas of the masks and the cache's textures do not share a
  *  stage's sixteen sampled textures. */
-const hardwarePipelineLayouts = (device: GPUDevice, light: LightAtlasFormat) => ({
-  hit: device.createPipelineLayout({
-    bindGroupLayouts: [
-      hardwareHitLayout(device),
-      reflectionLayout(device),
-      hardwareMaskedTraceLayout(device),
-    ],
-  }),
-  answer: device.createPipelineLayout({
-    bindGroupLayouts: [
-      hardwareSceneLayout(device, light),
-      reflectionLayout(device),
-      hardwareTraceLayout(device),
-    ],
-  }),
+const hardwareGroupLayouts = (device: GPUDevice, light: LightAtlasFormat) => ({
+  hit: [hardwareHitLayout(device), reflectionLayout(device), hardwareMaskedTraceLayout(device)],
+  answer: [
+    hardwareSceneLayout(device, light),
+    reflectionLayout(device),
+    hardwareTraceLayout(device),
+  ],
 })
+
+/** Kernels `entries` of the program `module` through the scene's triangles over the groups `groups`, the opaque surface's alone
+ *  (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`trace/trace.ts`). Compiled off the frame. */
+const sceneStagesOf = <E extends string>(
+  device: GPUDevice,
+  programs: SceneMaskPrograms,
+  module: GPUShaderModule,
+  groups: GPUBindGroupLayout[],
+  entries: readonly E[],
+) =>
+  startedComputeStages(
+    device,
+    `Trillion3D reflection scene trace ${sceneMaskKey(programs)}`,
+    device.createPipelineLayout({ bindGroupLayouts: groups }),
+    module,
+    entries,
+    { REFLECTION_LAYER: 0 },
+  )
 
 /**
  * The scene stage that casts its rays through the scene's triangles (`reflectionTraceShader` with `hardware`), made once for the device when
  * a scene has acceleration structures and its reflections are traced that way: for the opaque surface, two kernels over the sharp rays the
- * ray generation listed, and the three of the own rays of the blocks on an outline, compiled off the frame and not waited for by the reflections'
- * own kernels — until they are `ready` the sharp rays go through the screen and the field (`hardwarePipelineLayouts`).
+ * ray generation listed, compiled off the frame and not waited for by the reflections' own kernels — until they are `ready` the sharp rays go
+ * through the screen and the field (`hardwareGroupLayouts`).
  */
 const hardwareKernelsOver = oncePerDeviceOverPrograms(
   (device: GPUDevice, key: `${LightAtlasFormat} ${boolean}`, programs) => {
     const [light, litKey] = key.split(' ') as [LightAtlasFormat, string]
-    const layouts = hardwarePipelineLayouts(device, light)
+    const groups = hardwareGroupLayouts(device, light)
     // Where the hit lighting runs the program also marks the hits to light again, and is the very module its first pass runs (`hitLighting/traceKernels.ts`).
     const module = reflectionTraceModule(
       device,
@@ -83,18 +94,8 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
       programs,
       litKey === 'true' ? 'direct' : 'none',
     )
-    // The opaque surface's alone (`REFLECTION_LAYER_WGSL`): the front's rays stay the field's (`trace/trace.ts`).
-    const stageOf = <E extends string>(which: keyof typeof layouts, entries: readonly E[]) =>
-      startedComputeStages(
-        device,
-        `Trillion3D reflection scene trace ${sceneMaskKey(programs)}`,
-        layouts[which],
-        module,
-        entries,
-        { REFLECTION_LAYER: 0 },
-      )
-    const hit = stageOf('hit', [HIT_ENTRY, OWN_HIT_ENTRY, MARK_ENTRY])
-    const answer = stageOf('answer', [SCENE_ENTRY, OWN_ANSWER_ENTRY])
+    const hit = sceneStagesOf(device, programs, module, groups.hit, [HIT_ENTRY])
+    const answer = sceneStagesOf(device, programs, module, groups.answer, [SCENE_ENTRY])
     return {
       /** The format of the cache's final light the stage is for. */
       light,
@@ -110,13 +111,55 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
       hit: () => hit.pipelineOf(HIT_ENTRY),
       /** The compiled pipeline of the answer: read once `ready`. */
       pipeline: () => answer.pipelineOf(SCENE_ENTRY),
-      /** The compiled pipelines of the own rays: the marking, their trace and their answer. */
-      mark: () => hit.pipelineOf(MARK_ENTRY),
-      ownHit: () => hit.pipelineOf(OWN_HIT_ENTRY),
-      ownAnswer: () => answer.pipelineOf(OWN_ANSWER_ENTRY),
     }
   },
 )
+
+/**
+ * The kernels of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`), made once for the device and a format of the cache's light,
+ * in the program of the scene stage that holds no hit lighting's code — an image that casts own rays asks no hit lighting (`ownRaysRun`) —,
+ * asked apart from the stage's, only where the opaque blocks are larger than a pixel (`hardwareOwnRays`, `hardware.ts`): the marking over the
+ * trace's groups, the own rays' trace and answer over the trace's and the answer's with the round's (`hardwareOwnRoundLayout`). Compiled off
+ * the frame: the scene stage is `ready` without them, and an image casts no own ray until they are.
+ */
+const hardwareOwnKernelsOver = oncePerDeviceOverPrograms(
+  (device: GPUDevice, light: LightAtlasFormat, programs) => {
+    const groups = hardwareGroupLayouts(device, light)
+    const round = hardwareOwnRoundLayout(device)
+    const module = reflectionTraceModule(device, light, programs, 'none')
+    const mark = sceneStagesOf(device, programs, module, groups.hit, [MARK_ENTRY])
+    const hit = sceneStagesOf(device, programs, module, [...groups.hit, round], [OWN_HIT_ENTRY])
+    const answer = sceneStagesOf(
+      device,
+      programs,
+      module,
+      [...groups.answer, round],
+      [OWN_ANSWER_ENTRY],
+    )
+    return {
+      get ready() {
+        return mark.ready && hit.ready && answer.ready
+      },
+      get pending() {
+        return mark.pending || hit.pending || answer.pending
+      },
+      /** The compiled pipelines of the marking, of the own rays' trace and of their answer: read once `ready`. */
+      mark: () => mark.pipelineOf(MARK_ENTRY),
+      hit: () => hit.pipelineOf(OWN_HIT_ENTRY),
+      answer: () => answer.pipelineOf(OWN_ANSWER_ENTRY),
+    }
+  },
+)
+
+/** @internal The own rays' kernels over the graph masks `programs` (the programs `maskHold.use` returns). */
+export const hardwareOwnRayKernels = (
+  device: GPUDevice,
+  light: LightAtlasFormat,
+  programs: SceneMaskPrograms = NO_SCENE_MASKS,
+) => hardwareOwnKernelsOver(device, light, programs)
+
+/** The maker of the own rays' kernels for a device and a format of the cache's light, as the mask hold takes it (`maskHold.use`). */
+export const hardwareOwnRayMaker = heldMakerOf(hardwareOwnKernelsOver)
 
 type HardwareKey = `${LightAtlasFormat} ${boolean}`
 const hardwareKeys = new Map<LightAtlasFormat, readonly [HardwareKey, HardwareKey]>()

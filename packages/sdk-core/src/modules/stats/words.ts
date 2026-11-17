@@ -1277,6 +1277,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'reflection clear',
     'Empties the reflection image where no ray is traced; rises with the render size.',
   ),
+  'pass.reflection own rays': word(
+    'reflection own rays',
+    'Traces a ray of its own for each pixel on the outlines of what a sharp reflection shows, where a ray stands for a block of pixels; rises with those outlines.',
+  ),
   'pass.reflection resolve': word(
     'reflection resolve',
     'Reuses the rays of neighbouring pixels to fill the reflection image; rises with the reflective pixels.',

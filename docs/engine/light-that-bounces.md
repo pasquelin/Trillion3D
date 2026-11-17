@@ -513,17 +513,21 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   no longer takes turns with the triangles along an edge, which toothed a moving block's reflection where the block seen
   directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
   the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
-  projection, one depth read and the last image's test for its light, in place of the screen's march; the cards are read only
+  projection, one depth read and the last image's test for its light, in place of the screen's march, the radiance cache shortening
+  none of it, whatever the roughness a project starts the cache at (`cacheLimits`); the cards are read only
   where the lit image does not show the point whole. Listed by the ray generation, it holds no entry of the rays the screen missed,
   no thread of the meshes' fields stage's compaction nor of the field's scene stage, and no append of its own (the field's scene
   stage appended each with an atomic of its own): the field's scene stage holds seven storage buffers, eight where it counts.
 - Own rays of the outlines (`modules/reflections/trace/ownRaysWgsl.ts`), where a grid texel stands for a block of pixels (2 × 2 at
-  `high`, or the 2 × 1 checkerboard) and the triangles answer the image's sharp rays (`ownRaysRun`: the front layer's blocks no finer than
-  the opaque one's): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
+  `high`, or the 2 × 1 checkerboard), the triangles answer the image's sharp rays and the hit lighting is not asked (`ownRaysRun`: the
+  front layer's blocks no finer than the opaque one's; the hit lighting lights the rays sent whole again after their answer — every hit
+  where forced, the panes their trace meets with refractions —, which an own ray would show unlit or stopped on the glass, so such an
+  image's outlines keep the blend), once their kernels are compiled (asked apart from the triangles' stage, only where a block is larger
+  than a pixel; an image casts none until they are, never waits for them): the resolve blends the four nearest blocks' rays at a pixel, each cast from its block's jitter pixel, a 2×
   upscale of jittered rays that steps the outline of what a sharp lobe shows by a block as the jitter turns — a moving block's
   reflection toothed (on the chart of a block sliding over a mirror, rows an image whose edge stands 2 px or more off the median of
-  nine, left / right: 0.45 / 0.63 at `high` with the triangles answering, 0.02 / 0.09 at `cinematic`). After the
-  hit lighting, a thread a ray they answered whole marks its block (`markOwnRays`, `reflectionOwnWanted`) where its hit and the hit of
+  nine, left / right: 0.45 / 0.63 at `high` with the triangles answering, 0.02 / 0.09 at `cinematic`). In a pass of their own between
+  the clear and the resolve (`Trillion3D reflection own rays`), a thread a ray they answered whole marks its block (`markOwnRays`, `reflectionOwnWanted`) where its hit and the hit of
   one of the 8 blocks round it whose ray went whole too show two surfaces (`reflectionOneSurface`: one met a triangle and the other
   nothing, or either point stands off the other's plane by more than a quarter of their distance apart, `REFLECTION_ONE_SURFACE`) and
   the lobe, of the picked pixel's roughness, spreads under the block's side at the nearer of the two hits (`reflectionLobeFootprint`).
@@ -533,23 +537,27 @@ raster, and the trace's code is never fetched ([Modules](modules.md)).
   off by about their distance apart. The test reads the same from either side, so both sides of an outline are marked, and nothing
   inside the reflection of one plane is, whatever placements or textures it holds. A lobe that spreads wider than a block at its hit
   blurs the step away: in the band where a lobe turns rough (0.1 to 0.15) only a contact's outline is marked, its nearer hit a few
-  hundredths of the eye's way past the mirror, the block's ray sent whole by its noise as before. Every other pixel of a marked block
-  then draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its
-  lobe shows sharp by its block's noise, and the triangles answer it as a sharp ray (`traceOwnHit`, `traceOwnAnswer`); the resolve
+  hundredths of the eye's way past the mirror, the block's ray sent whole by its noise as before. The marking writes the block's mark,
+  its distance layer's word (`REFLECTION_RAY_OWN`: its ray answered, no stage reads that word after it), and lists the block. Then, in
+  rounds — one a pixel of a block but one: three at 2 × 2, one at 2 × 1, the round a uniform bound for each dispatch
+  (`reflectionOwnRound`) —, a thread a marked block serves one other pixel of it, the round's place past its picked pixel's: that pixel
+  draws its own ray from its own point (its lobe sampled from a hash of the pixel and the image's turn), where it traces and its lobe
+  shows sharp by its block's noise, the triangles trace it (`traceOwnHit`) into the block's own record of the hits' buffer — the grid
+  texel's, which the marking has read — and answer it as a sharp ray (`traceOwnAnswer`), its draws seeded by the pixel, before the next
+  round's trace writes the record again. Every marked block is served, the same way every image, whatever their count. The resolve
   gives it that ray alone (`resolveOwnRay`: no texel of the grid, no neighbour's ray), the block's picked pixel the block's ray alone
   as well (blended, a neighbour's ray that met a mover made its light a mover's in part, and the accumulation kept what the mover left
   at one pixel of an outline in four), told so (`resolvedOwn`, the green half's sign of the resolved texel), and the accumulation and the last filter treat it as a pixel of a block of one (no reconstructed sample's wide
   window nor slow blend, the short law). All in the image the blocks were answered in: a mesh that jumps or appears is outlined on its
-  first image. Storage: none of its own. The grid's textures hold a texel a pixel whatever the block; an own ray and its answer take
-  the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in their blocks before its own,
-  then its block's rank, a block's first pixel in the place of its picked pixel); the marked blocks are listed in the list of the rays
-  the screen missed, emptied again; an own ray's triangle is kept in the hits' buffer in the places of the grid's records, which the
-  answer and the hit lighting have read (a quarter of the grid's blocks at most at 2 × 2, past it a block's pixels keep the blend);
-  the block's mark is its distance layer's word (`REFLECTION_RAY_OWN`), its ray answered. Cost: a thread a sharp ray, its record and
-  ray and those of the 8 round it read (57 loads at most); a tree walk and an answer a pixel of a marked block but one; three indirect
-  dispatches before the resolve, of no workgroup where no block is marked, none encoded where the image traces a ray a pixel or the
-  triangles do not run; the resolve reads a pixel's block texel's mark (its depth, which its blend reads too, and its distance where
-  its ray went whole), and a pixel with its own ray reads one texel in place of four.
+  first image. Storage: none of its own but a 16-byte uniform a round. The grid's textures hold a texel a pixel whatever the block; an
+  own ray and its answer take the texel its pixel owns past the grid (`reflectionOwnSlot`: along each axis the pixels of the places in
+  their blocks before its own, then its block's rank, a block's first pixel in the place of its picked pixel); the marked blocks are
+  listed in the list of the rays the screen missed, emptied again; an own ray's triangle is kept in its block's record of the hits'
+  buffer. Cost: a thread a sharp ray, its record and ray and those of the 8 round it read (57 loads at most); a tree walk and an answer
+  a pixel of a marked block but one; one indirect dispatch, and two a round, of no workgroup where no block is marked; no pass where
+  the image traces a ray a pixel, the triangles do not run or the hit lighting is asked. The resolve reads a pixel's block texel's mark
+  (its depth, which its blend reads too, and its distance where its ray went whole) only on an image that casts own rays (the view's
+  `REFLECTION_OWN_RAYS`), and a pixel with its own ray reads one texel in place of four.
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).

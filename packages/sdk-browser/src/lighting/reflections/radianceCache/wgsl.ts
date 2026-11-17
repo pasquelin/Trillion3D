@@ -87,7 +87,8 @@ fn reflectionStochasticProbe(random:f32){
 /**
  * THE TWO KERNELS OF THE REFLECTIONS' RADIANCE CACHE (`reflectionRadianceCache`), each a thread a grid texel of a tracing tile of the opaque surface:
  *
- * - `cacheLimits`, after the ray generation, before the screen stage: a texel that casts a ray whose roughness, plus a blue noise of
+ * - `cacheLimits`, after the ray generation, before the screen stage: a texel that casts a ray the screen marches — not one sent whole to the scene's
+ *   triangles (`reflectionRayWhole`), whose walk is whole and whose answer the marking of the own rays reads as all the ray met — whose roughness, plus a blue noise of
  *   `ReflectionView.cache.z`, passes `cache.x` and whose point the cache covers (`reflectionCacheCovered`, noise `interleavedGradientNoise` of the texel
  *   at the frame modulo eight) gets a shortened ray: `cacheTrace.x` metres at that roughness to `cacheTrace.y` at `cache.y`, by the linear step between them, never under the
  *   distance the coverage asks to be traced before the cache is read, never over the longest ray. Stored in the ray's distance layer
@@ -103,7 +104,9 @@ const radianceCacheKernels = wgslBlock(
   [],
   `fn cacheLimitsTexel(g:vec2u){
  let texel=vec2i(g);
- if(!reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r))){return;}
+ // A ray sent whole to the scene's triangles walks whole (\`reflectionRayWhole\`): what it meets is theirs alone to answer, never the cache's.
+ let depth=bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r);
+ if(!reflectionRayTraces(depth)||reflectionRayWhole(depth)){return;}
  let coord=vec2i(reflectionPickedPixel(g));
  let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
  let bounds=reflectionView.cache;

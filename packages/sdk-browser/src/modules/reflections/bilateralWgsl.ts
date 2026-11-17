@@ -108,18 +108,15 @@ export const BILATERAL_HIT_NOISY_LIT = wgslFn(
  * A pixel with a history (`bilateralIn`, this image's accumulation, a texel a pixel) reads its own, and
  * where it is young or still noisy, the spatial filter, on the young history's law (`REFLECTION_YOUNG_FILTER_WGSL`): its share young,
  * one at no image, falling as its history fills, none once it holds the images the accumulation's law holds for the roughness its lobe
- * is traced with (`reflectionHistoryLaw`), a quiet pixel's only while its neighbours outweigh its own mean's noise
- * (`reflectionYoungShare`); its spread, the
+ * is traced with (`reflectionHistoryLaw`), a quiet pixel's only while its neighbours outweigh its own mean's noise (`reflectionYoungShare`); its spread, the
  * standard deviation of its luminance the history's second moment gives (`historyMoment`), as a history of the setting's images carries
- * it — one settled past them at rest (`temporalRestImages`) over √(images / setting) less: its mean, not its samples, is shown. It filters
- * where that spread passes half its
+ * it — one settled past them at rest (`temporalRestImages`) over √(images / setting) less: its mean, not its samples, is shown. It filters where that spread passes half its
  * luminance (at least 0.1) — a converged pixel whose rays still meet the sky one image and a building the next — or while young, over
  * a radius of a pixel or more (`bilateralRadius`): the footprint on the screen of the lobe it traces, the hit's distance times the
  * tangent of the lobe's half angle over the size of a pixel where the reflection seems to lie (`bilateralFootprint`), or, while young,
  * the filter's radius over √(images + 1) if wider, held to the filter's radius — so a young pixel is never shown raw, the reach
  * narrowing as its history fills and gone once it holds its images, a settled pixel whose lobe spans under a pixel keeps its own —,
- * none for a true mirror (a roughness of zero) whose hit's light carries no noise of the image (`bilateralHitNoisy`), its one ray its
- * reflection; the filter's taps, twice as many over the images plus
+ * none for a true mirror (a roughness of zero) whose hit's light carries no noise of the image (`bilateralHitNoisy`), its one ray its reflection; the filter's taps, twice as many over the images plus
  * one while young, never fewer than the setting's (`reflectionFilterTaps`), inside the view (a neighbour is the pixel plus the tap's
  * offset and a half, cut to a whole number toward zero). Each neighbour is weighed by its edge (`edgeWeight`): 2 to the minus the depth
  * weight scale times the square of its distance from the pixel's plane over the pixel's depth, times the square of one minus the angle
@@ -165,33 +162,35 @@ export const REFLECTION_BILATERAL_WGSL = wgslBlock(
   `@group(0) @binding(${B.bilateralIn}) var bilateralIn:texture_2d<u32>;
 @group(0) @binding(${B.target}) var reflectionOut:texture_storage_2d_array<${HDR_FORMAT},write>;
 @group(0) @binding(${B.frontTarget}) var frontOut:texture_storage_2d<${FRONT_TRACED_FORMAT},write>;
-/** The footprint on the screen, in pixels, of the lobe the pixel \`own\` at \`coord\` traces, \`depth\` its linear depth, at the hit's distance
- *  (the resolved pixel's, \`temporalIn\`: \`reflectionLobeFootprint\`). Under a perspective it stays under the lobe's tangent over a pixel's
- *  size at a unit depth whatever the hit: a lobe narrower than that reads no hit, its footprint none. */
-fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32)->f32{
+/** The footprint on the screen, in pixels, of the lobe the pixel \`own\` at \`coord\` traces, \`depth\` its linear depth, at the hit's distance (the
+ *  resolved pixel's, \`temporalIn\`, \`hit\` where it was read already, negative where not: \`reflectionLobeFootprint\`). Under a perspective it stays
+ *  under the lobe's tangent over a pixel's size at a unit depth whatever the hit: a lobe narrower than that reads no hit, its footprint none. */
+fn bilateralFootprint(coord:vec2i,own:ReflectingPixel,depth:f32,hit:f32)->f32{
  if(slabPerspective(reflectionView.slab)&&reflectionLobeTangent(own.top)<reflectionView.slab.x){return 0.0;}
- return reflectionLobeFootprint(own.top,depth,freshHit(textureLoad(temporalIn,coord,0).xy));
+ if(hit<0.0){return reflectionLobeFootprint(own.top,depth,freshHit(textureLoad(temporalIn,coord,0).xy));}
+ return reflectionLobeFootprint(own.top,depth,hit);
 }
-/** How young the history of \`frames\` images of the pixel at \`coord\`, of roughness \`rough\`, is (\`reflectionYoungShare\`): by the law of a pixel that
- *  holds its own ray (\`reflectionHistoryLaw\`) where the surface traces a ray a pixel or the resolved pixel's light is its own ray's (\`resolvedOwn\`),
- *  else by a block's. The resolved pixel is read only where the block's law finds the history young: the other law is never the longer. */
-fn bilateralShare(coord:vec2i,rough:f32,frames:f32,noisy:bool)->f32{
+/** How young the history of \`frames\` images of the pixel at \`coord\`, of roughness \`rough\`, is (x, \`reflectionYoungShare\`): by the law of a pixel
+ *  that holds its own ray (\`reflectionHistoryLaw\`) where the surface traces a ray a pixel or the resolved pixel's light is its own ray's
+ *  (\`resolvedOwn\`), else by a block's. The resolved pixel is read only where the block's law finds the history young — the other law is never
+ *  the longer —, its hit handed on to the filter's footprint (y, \`bilateralFootprint\`; negative where it is not read). */
+fn bilateralShare(coord:vec2i,rough:f32,frames:f32,noisy:bool)->vec2f{
  let full=all(reflectionBlock()==vec2u(1u));
  let share=reflectionYoungShare(frames,reflectionHistoryLaw(rough,full),noisy);
- if(full||!(share>0.0)||!resolvedOwn(textureLoad(temporalIn,coord,0).xy)){return share;}
- return reflectionYoungShare(frames,reflectionHistoryLaw(rough,true),noisy);
+ if(full||!(share>0.0)){return vec2f(share,-1.0);}
+ let resolved=textureLoad(temporalIn,coord,0).xy;
+ return vec2f(select(share,reflectionYoungShare(frames,reflectionHistoryLaw(rough,true),noisy),resolvedOwn(resolved)),freshHit(resolved));
 }
-/** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, its history \`frames\` images long and
- *  \`share\` young (\`reflectionYoungShare\`): its lobe's footprint (\`bilateralFootprint\`) by the one rule of a last filter's radius
- *  (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none where its hit's light carries no noise
- *  (\`bilateralHitNoisy\`), the young reach while young where it does. */
-fn bilateralRadius(coord:vec2i,own:ReflectingPixel,depth:f32,share:f32,frames:f32)->f32{
+/** The radius in pixels of the filter of the pixel \`own\` at \`coord\`, \`depth\` its linear depth, its history \`frames\` images long and \`share\`
+ *  young (\`reflectionYoungShare\`), \`hit\` its resolved hit where read (\`bilateralShare\`): its lobe's footprint (\`bilateralFootprint\`) by the one
+ *  rule of a last filter's radius (\`reflectionFilterRadius\`); a mirror's footprint is not read, its radius none where its hit's light carries no
+ *  noise (\`bilateralHitNoisy\`), the young reach while young where it does. */
+fn bilateralRadius(coord:vec2i,own:ReflectingPixel,depth:f32,share:f32,frames:f32,hit:f32)->f32{
  var lobe=0.0;
- if(own.top>0.0){lobe=bilateralFootprint(coord,own,depth);}
+ if(own.top>0.0){lobe=bilateralFootprint(coord,own,depth,hit);}
  return reflectionFilterRadius(lobe,!(own.top>0.0)&&!bilateralHitNoisy(),share,frames);
 }
-/** What the lobe the pixel \`own\` at \`coord\` of the surface \`layer\` traces reflects of its history
- *  \`held\`, and, while that is young or noisy, of its neighbours' (the spatial filter). */
+/** What the lobe the pixel \`own\` at \`coord\` of the surface \`layer\` traces reflects of its history \`held\`, and, while that is young or noisy, of its neighbours' (the spatial filter). */
 fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  let frames=historyCount(held);
  let mine=reflectionDenoised(texelRadiance(held.xy));
@@ -200,15 +199,16 @@ fn bilateralTop(coord:vec2i,own:ReflectingPixel,held:vec4u,layer:u32)->vec3f{
  // Noisy: its samples' spread past half its light, as a history of the setting's images carries it; one settled past them at rest
  // (\`temporalPixel\`) carries it over √(images / setting) less — its mean, not its samples, is what is shown.
  let noisy=deviation*sqrt(min(1.0,reflectionView.denoise.x/max(frames,1.0)))/max(lum,0.1)>0.5;
- // How young the history is against the images the accumulation lets it hold: one at none, nothing once it holds them.
- let share=bilateralShare(coord,own.top,frames,noisy);
+ // How young the history is against the images the accumulation lets it hold: one at none, nothing once it holds them; the resolved hit, where read.
+ let law=bilateralShare(coord,own.top,frames,noisy);
+ let share=law.x;
  let young=share>0.0;
  // A converged, quiet pixel keeps its own before any more is read; a pixel whose radius stays under a pixel keeps it too.
  if(!(reflectionDone(REFLECTION_BILATERAL)&&(noisy||young))){return texelRadiance(held.xy);}
  // The pixel's point, its depth read here, where a filter may run: the opaque surface's last pass reads none before (\`reflectingSurfaceAt\`).
  let P=surfacePointAt(layer,coord);
  let depth=surfaceLinearDepth(P);
- let radius=bilateralRadius(coord,own,depth,share,frames);
+ let radius=bilateralRadius(coord,own,depth,share,frames,law.y);
  if(!(radius>=1.0)){return texelRadiance(held.xy);}
  let taps=reflectionFilterTaps(share,frames);
  // The lobe's half angle, a normal weighs nothing past it: widened four times as the history is young.

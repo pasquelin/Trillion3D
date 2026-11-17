@@ -1,13 +1,14 @@
 // A pixel that cast its own ray this image (`resolveOwnRay`, `resolvePixel`, run in JavaScript by `shaderRun`): a pixel of a block whose
 // pixels cast their own rays (`reflectionBlockOwnRays`) takes the ray it cast alone, read in its own texel (`reflectionOwnSlot`) — the
 // picked pixel's the block's —, told so in the green half's sign of the resolved texel (`resolvedOwn`), which no light sets and the light is
-// read without; every other pixel blends the grid's rays as before.
+// read without; every other pixel blends the grid's rays as before, and on an image that casts no own ray no block's mark is read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { REFLECTION_RESOLVE_WGSL } from './resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from './texelWgsl.ts'
+import { REFLECTION_COUNTS } from './constants.ts'
 import { RESOLVE_SCOPE } from './resolveRun.fixture.ts'
 
 type Words = number[]
@@ -27,10 +28,14 @@ const texels = shaderRun<{
 const SLOT = [40, 40]
 const GREY = [0.5, 0.5, 0.5]
 
+/** The block marks the resolve read (`reflectionBlockOwnRays`). */
+let marksRead = 0
+
 /** What the resolve writes for the pixel `coord` of blocks of 2 × 2, each block's picked pixel its first, the grid's rays meeting grey light
  *  20 m on: whether its light is its own ray's, its light and its hit. Block (2, 2) casts its pixels' own rays where `marked`, the own ray of
- *  the pixel meeting the light `own` 3 m on (none where unsaid). A true mirror, which reconstructs nothing. */
-function resolved(coord: number[], marked: boolean, own?: number[]) {
+ *  the pixel meeting the light `own` 3 m on (none where unsaid), on an image that casts own rays where `casts`. A true mirror, which
+ *  reconstructs nothing. */
+function resolved(coord: number[], marked: boolean, own?: number[], casts = true) {
   const t = shaderRun<{ resolvePixel: (coord: number[], layer: number) => Words }>(
     wgslModule(REFLECTION_RESOLVE_WGSL),
     ['resolvePixel'],
@@ -41,8 +46,8 @@ function resolved(coord: number[], marked: boolean, own?: number[]) {
       lobeAlpha: () => 0,
       reflectionBlock: () => [2, 2],
       reflectionPickedPixel: (g: number[]) => [g[0]! * 2, g[1]! * 2],
-      reflectionDone: () => false,
-      reflectionBlockOwnRays: (g: number[]) => marked && g[0] === 2 && g[1] === 2,
+      reflectionDone: (bit: number) => casts && bit === REFLECTION_COUNTS.REFLECTION_OWN_RAYS,
+      reflectionBlockOwnRays: (g: number[]) => (marksRead++, marked && g[0] === 2 && g[1] === 2),
       reflectionOwnSlot: () => SLOT,
       textureLoad: (_: object, g: number[]) =>
         g[0] === SLOT[0]
@@ -75,6 +80,16 @@ test('a pixel of a marked block takes the ray it cast alone, told so, its picked
   )
   assert.deepEqual(resolved([5, 5], false, RED), { own: false, light: GREY, hit: 20 }, 'not marked')
   assert.deepEqual(resolved([5, 5], true), { own: false, light: GREY, hit: 20 }, 'cast none')
+})
+
+// Mutant: the view's word not read — every reflecting pixel reads its block's mark, on every image.
+test('on an image that casts no own ray — the front surface’s, a ray a pixel, no triangles, the hit lighting asked — a pixel reads no block’s mark and blends', () => {
+  const RED = [1, 0.25, 0]
+  marksRead = 0
+  assert.deepEqual(resolved([5, 5], true, RED, false), { own: false, light: GREY, hit: 20 })
+  assert.equal(marksRead, 0, 'no mark read')
+  resolved([5, 5], true, RED)
+  assert.equal(marksRead, 1, 'where it casts them, its block’s')
 })
 
 // Mutant: the light read with the bit (a green of minus itself). A light's words carry no sign of green, which the bit would be.

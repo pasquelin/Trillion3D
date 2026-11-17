@@ -40,7 +40,7 @@ import { foldWindow, type KeepingWindow } from '../../gpu/core/idleKeep.ts'
  *   word each; the rays the screen missed (`pending`, `../../modules/reflections/trace/trace.ts`), a ray of
  *   `REFLECTION_PENDING_WORDS` words, the trace's `vec2u`, which the scene stage runs over — then, emptied again, the blocks whose other
  *   pixels cast their own rays (`../../modules/reflections/trace/ownRaysWgsl.ts`) —; and the rays the ray generation sends whole to the scene's
- *   triangles (`refined`), which their program runs over.
+ *   triangles (`triangleRays`), which their program runs over.
  * - THE MARKS OF THE EMPTY TILES (`emptyMarks`, `REFLECTION_EMPTY_FORMAT`), a word a resolve tile in each of three layers: whether the
  *   tile's resolved pixels, and its history of each parity, hold only what a clear wrote there, which the classification reads and sets
  *   (`tiles.ts`) so that the clear writes no empty texel twice.
@@ -167,7 +167,7 @@ const mostLitAsked = (a: LitAsk, b: LitAsk): LitAsk => ({
 })
 
 /** The words of a grid texel's record in the hits' buffer (`sceneTraceHardware.ts`): the found bit with the steps of the walk, the distance, the normal (two 16-bit octahedral coordinates) and the object, and, where the hit lighting runs (`lit`), the key of the hit's material (`REFLECTION_HIT_MATERIAL_WORD`). Once
- *  the hit lighting has read them, the own rays of the blocks on an outline keep theirs in the records' places, in turn (`reflectionOwnRecord`). */
+ *  the marking of the own rays has read them, each round of the own rays of a block on an outline keeps its triangle in the block's (`reflectionRecordOf`). */
 export const reflectionHitWords = (lit: boolean) => (lit ? 5 : 4)
 
 /** The words of a trace in the hit lighting's radiance buffer (`litWgsl.ts`): two `vec4u` for its first vertex, and for each vertex after it (`vertices`, the most a path holds: its reflection bounces over its refraction stretches) `LIT_BOUNCE_VECS` more. */
@@ -347,7 +347,7 @@ function createGridLists(
     /** The rays the screen missed, listed every image (`../../modules/reflections/trace/trace.ts`). */
     pending: list('rays missed', size[0] * size[1], REFLECTION_PENDING_WORDS),
     /** The rays the ray generation sends whole to the scene's triangles, which answer them from their start (`../../modules/reflections/trace/trace.ts`). */
-    refined: list('rays refined', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
+    triangleRays: list('rays sent whole', meshes ? size[0] * size[1] : 1, REFLECTION_PENDING_WORDS),
     /** The rays of `pending` the meshes' fields stage traces, the rank of each in it (`../../modules/reflections/trace/meshes.ts`); only where `meshes`. */
     ...(meshes ? { meshRays: list('rays near the meshes', size[0] * size[1]) } : {}),
   }

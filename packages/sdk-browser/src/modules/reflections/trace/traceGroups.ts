@@ -182,7 +182,7 @@ function tracingGroups(kit: SurfaceKit, sceneEntries: SceneEntries) {
         ...field,
         tiles: list(grids.tracing),
         blue: scene.blue,
-        refinedOut: list(grids.refined),
+        triangleRaysOut: list(grids.triangleRays),
       }),
     ),
     screen: shared(

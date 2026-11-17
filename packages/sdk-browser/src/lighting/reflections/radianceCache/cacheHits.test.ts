@@ -103,6 +103,19 @@ test('the limits write a cached ray’s distance, its lowest bit clear: the word
   }
 })
 
+// Mutant: a ray sent whole shortened as well — under a cache roughness a project lowered, its miss within the cache's reach handed to the
+// cache, and the marking of the own rays reading its record's "nothing within the reach" as "nothing at all".
+test('the limits leave a ray sent whole to the scene’s triangles as the ray generation wrote it: its walk is whole', () => {
+  const rays = texel()
+  // A depth of 0.25, its lowest bit the ray generation's mark (`REFLECTION_RAY_WHOLE`).
+  rays.layers[0] = 0x3e800001
+  limit(rays, 0.3)
+  assert.equal(rays.layers[DISTANCE], 0, 'whole: the longest ray')
+  rays.layers[0] = 0x3e800000
+  limit(rays, 0.3)
+  assert.notEqual(rays.layers[DISTANCE], 0, 'the screen’s: shortened')
+})
+
 test('a cached ray a stage met a surface on keeps that stage’s answer, at every roughness; the cache answers one the scene stage told met nothing', () => {
   for (const rough of ROUGHS) {
     const rays = texel()

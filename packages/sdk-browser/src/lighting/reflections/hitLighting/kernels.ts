@@ -19,7 +19,7 @@ const SORT_ENTRIES = ['sortTracesByMaterial'] as const
 const compactLayoutOf = (device: GPUDevice, label: string, entries: GPUBindGroupLayoutEntry[]) =>
   device.createBindGroupLayout({ label: `Trillion3D reflection hit lighting ${label}`, entries })
 
-/** The layout of `litCompact`'s group 0: its parameters, the rays missed, the hits, the list it fills and the materials' texture. */
+/** The layout of `litCompact`'s group 0: its parameters, the rays sent whole to the scene's triangles, the hits, the list it fills and the materials' texture. */
 export const litCompactLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'compaction', [
     computeUniformEntry(C.params),
