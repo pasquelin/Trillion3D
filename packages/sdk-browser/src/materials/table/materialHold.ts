@@ -11,7 +11,8 @@
  * A source that joins wearing a held record waits for that hold to end (`holdEnds`,
  * `../../placement/append/classGate.ts`). An atlas slot the held record reads stays resident while
  * it is held (`keepSlot`): a held record never reads a slot given back, or another texture's taken
- * there since. A slot so kept that the session wears again is the session's (`slotWorn`).
+ * there since. So does a slot the program a record keeps worn reads (`acceptHold`), while it keeps
+ * it. A slot so kept that the session wears again is the session's (`slotWorn`).
  *
  * A graph read while the material graph's compiler is absent holds nothing: the surface is read as
  * one with no graph and written again once it arrived (`awaitCompiler`).
@@ -72,9 +73,9 @@ export const createHolds = () => ({
    *  index, so a `follow` that tries them again allocates nothing; a record is held while it is
    *  in it (`isHeld`). */
   waiting: [] as MaterialEntry[],
-  /** The atlas slots the session gave back while a held record read them — the colour atlas's
-   *  positive, the data atlas's negative, each once —, and what gives each back once none does
-   *  (`keepSlot`). */
+  /** The atlas slots the session gave back while a held record, or the program a record keeps
+   *  worn, read them — the colour atlas's positive, the data atlas's negative, each once —, and what
+   *  gives each back once none does (`keepSlot`). */
   kept: [] as number[],
   giveBack: undefined as ((kind: 'color' | 'data', slot: number) => void) | undefined,
   /** The surfaces whose rows took the values they were held from since the last
@@ -90,6 +91,10 @@ export const createHolds = () => ({
    *  (`rereadAccepted`). */
   accepted: new Set<MaterialEntry>(),
   rereadAccepted: false,
+  /** A record let go of the program it kept worn, or left `accepted`, since the last `follow`:
+   *  the slots kept that none reads any longer are given back at its end (`programsLetGo`), once
+   *  the write that let it go held the record or wrote it anew. */
+  keptLetGo: false,
 })
 
 /**
@@ -175,12 +180,18 @@ export function hold(p: MaterialRecords, entry: MaterialEntry) {
 }
 
 /** `entry`'s hold ended: what waits on it asks again (`holdEnds`) — what waits on another hold
- *  sleeps on —, and the slots kept for it that no other hold reads are given back. */
+ *  sleeps on —, and the slots kept for it that nothing else reads are given back. */
 export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
   const place = p.waiting.indexOf(entry)
   if (place >= 0) p.waiting.splice(place, 1)
   entry.ended?.resolve()
   entry.ended = undefined
+  giveBackUnread(p)
+}
+
+/** The slots kept that no held record nor program kept worn reads any longer (`heldReads`) given
+ *  back. */
+function giveBackUnread(p: MaterialRecords) {
   for (let at = p.kept.length - 1; at >= 0; at--) {
     const code = p.kept[at],
       colour = code > 0,
@@ -189,6 +200,15 @@ export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
     p.kept.splice(at, 1)
     p.giveBack?.(colour ? 'color' : 'data', slot)
   }
+}
+
+/** A record let go of the program it kept worn, or left `accepted` (`keptLetGo`): the slots kept
+ *  that nothing reads any longer given back, read at the end of a `follow` — after the write that
+ *  let it go held the record, its rows still reading them, or wrote it anew. */
+export function programsLetGo(p: MaterialRecords) {
+  if (!p.keptLetGo) return
+  p.keptLetGo = false
+  giveBackUnread(p)
 }
 
 /** Settles once the hold of a held record one of `surfaces` reads ended — asked again then —; none
@@ -237,20 +257,32 @@ function recordReads(p: MaterialRecords, entry: MaterialEntry, colour: boolean, 
   return false
 }
 
-/** Whether a held record reads slot `slot` of the colour atlas, or of the data atlas where not
- *  `colour` (`recordReads`). */
+/** Whether the program `entry`'s record keeps worn (`MaterialEntry.keepsProgram`) reads slot
+ *  `slot` of the colour atlas: its record's block, written for it (`GraphBlock.program`), names it
+ *  among its textures (`graphNamesSlot`) — those of the graph it was compiled from, which the graph
+ *  its surface now wears may no longer read. */
+function keptReads(p: MaterialRecords, entry: MaterialEntry, colour: boolean, slot: number) {
+  const block = entry.graph
+  return colour && !!block?.program && graphNamesSlot(p.ints, block, block.program, slot)
+}
+
+/** Whether a held record (`recordReads`), or the program a record keeps worn (`keptReads`), reads
+ *  slot `slot` of the colour atlas, or of the data atlas where not `colour`. */
 function heldReads(p: MaterialRecords, colour: boolean, slot: number) {
   for (let at = 0; at < p.waiting.length; at++)
     if (recordReads(p, p.waiting[at], colour, slot)) return true
+  for (const entry of p.accepted) if (keptReads(p, entry, colour, slot)) return true
   return false
 }
 
 /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
- *  holds end: a held record reads it (`recordReads`). It is given back by
- *  `MaterialRecords.giveBack` once none does (`holdEnded`). Slot 0 names no texture. */
+ *  holds end and the programs kept worn are let go: a held record, or one of those programs, reads
+ *  it (`heldReads`). It is given back by `MaterialRecords.giveBack` once none does (`holdEnded`,
+ *  `programsLetGo`). Slot 0 names no texture. */
 export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
   const colour = kind === 'color'
-  if (!p.waiting.length || slot === 0 || !heldReads(p, colour, slot)) return false
+  if (slot === 0 || (!p.waiting.length && !p.accepted.size) || !heldReads(p, colour, slot))
+    return false
   p.kept.push(colour ? slot : -slot)
   return true
 }
@@ -278,6 +310,7 @@ export function dropHolds(p: MaterialRecords) {
   }
   p.accepted.clear()
   p.rereadAccepted = false
+  p.keptLetGo = false
   // Each hold ended in the order they were held, each leaving the list.
   while (p.waiting.length) {
     const entry = p.waiting[0]
