@@ -10,8 +10,9 @@ import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/core/sizedTexture.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
-import { isPending, isReady } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import type { SceneMaskPrograms } from '../../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { isPending, isSwapped } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { sceneMaskStageOf } from '../../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
+import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { sceneRaysOf } from '../../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { hairVoxelsOf } from '../../frame.ts'
@@ -66,36 +67,32 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     entries: castersHairEntries(),
   })
   let hairStage: ReturnType<typeof startedComputeStage> | undefined
-  const stages = new WeakMap<SceneMaskPrograms, ReturnType<typeof startedComputeStage>>()
   return {
     layout,
     scene,
     sky,
     sceneGroup: sceneTraceGroupBinder(device),
     hairLayout,
-    /** The strands' march, its pipeline started at the first image that has hair to trace. */
-    hairPipeline: () =>
-      (hairStage ??= startedComputeStage(
+    /** The strands' march, its pipeline started at the first image that has hair to trace and swapped in (`programSwapped`): none
+     *  while it compiles, no frame held, its landing told `gate`. */
+    hairPipeline(gate: LandingGate) {
+      hairStage ??= startedComputeStage(
         device,
         [hairLayout],
         castersHairWgsl(),
         CASTERS_HAIR_ENTRY,
         'Trillion3D sampled casters hair',
-      )).get(),
-    stageOf(programs: SceneMaskPrograms) {
-      let stage = stages.get(programs)
-      if (!stage) {
-        stage = startedComputeStage(
-          device,
-          [layout, scene, sky],
-          castersWgsl(programs),
-          CASTERS_ENTRY,
-          'Trillion3D sampled casters',
-        )
-        stages.set(programs, stage)
-      }
-      return stage
+      )
+      return programSwapped(device, hairStage, gate) ? hairStage.get() : undefined
     },
+    /** The stage of each set of graph masks the rays cut by, swapped in as the hold asks (`isSwapped`). */
+    stageOf: sceneMaskStageOf(
+      device,
+      () => [layout, scene, sky],
+      castersWgsl,
+      CASTERS_ENTRY,
+      'Trillion3D sampled casters',
+    ),
   }
 })
 
@@ -220,10 +217,15 @@ export function encodeCasters(
   const tone = visualizeTonemapBindings(rt)
   if (!rays || !deferred || !tone) return undefined
   const kit = kitOf(device)
-  const pipeline = rays.sceneTrace.maskHold
-    .use('sampled casters', '', kit.stageOf, isReady, isPending)
-    ?.kernel.get()
-  if (!pipeline) return undefined
+  const stage = rays.sceneTrace.maskHold.use(
+    'sampled casters',
+    '',
+    kit.stageOf,
+    isSwapped,
+    isPending,
+  )?.kernel
+  if (!stage?.ready) return undefined
+  const pipeline = stage.pipelineOf(CASTERS_ENTRY)
   const state = stateOf(rt)
   state.hits = sizedTexture(device, state.hits, size, {
     label: 'Trillion3D sampled casters hits',
@@ -294,7 +296,7 @@ function encodeCastersHair(
     state.hair = releaseSized(device, state.hair)
     return undefined
   }
-  const pipeline = kit.hairPipeline()
+  const pipeline = kit.hairPipeline(rt.run.gate)
   state.hair = sizedTexture(device, state.hair, size, {
     label: 'Trillion3D sampled casters hair hits',
     format: CASTER_HITS_FORMAT,
