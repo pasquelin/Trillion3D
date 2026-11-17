@@ -280,6 +280,8 @@ export function createHistoryResolve(device: GPUDevice, uniform: GPUBuffer) {
   const colour = createColourResolve(device, uniform)
   const layers = createLayersResolve(device)
   const resolved = {} as AccumulatedImage
+  /** The resolve's chain (`stages`), held: rewritten in place at each ask, nothing allocated. */
+  const chain: (ReturnType<typeof resolveStage> | undefined)[] = [undefined, undefined]
   const resolve = joined({
     /** Bytes of the targets as allocated. */
     get bytes() {
@@ -297,11 +299,13 @@ export function createHistoryResolve(device: GPUDevice, uniform: GPUBuffer) {
       layers.ask()
     },
     /** The programs of the resolve of an image, its display layers where `filtered`, the half-size
-     *  image written where `half`: the chain's, which the history update's output goes through. */
-    stages: (filtered: boolean, half: boolean) => [
-      colour.stage(half),
-      filtered ? layers.stage : undefined,
-    ],
+     *  image written where `half`: the chain's, which the history update's output goes through. One
+     *  list held, rewritten at each ask: read before the next. */
+    stages: (filtered: boolean, half: boolean): readonly (ReturnType<typeof resolveStage> | undefined)[] => {
+      chain[0] = colour.stage(half)
+      chain[1] = filtered ? layers.stage : undefined
+      return chain
+    },
     /** Makes the targets at the display's `width × height`, the colour in `colorFormat`, the former
      *  ones dropped. */
     allocate(width: number, height: number, colorFormat: GPUTextureFormat) {

@@ -3,8 +3,8 @@ import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
-  chainSwapped,
   fullscreenDescriptor,
+  listSwapped,
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
@@ -16,7 +16,8 @@ import { HOLDOUT_FORMAT } from './holdout.ts'
 import { HOLDOUT_APPLY_WGSL, HOLDOUT_START_WGSL } from './holdoutWgsl.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
 
-/** The two passes' pipelines and the layout they read one texture through, made once for the device. */
+/** The two passes' pipelines and the layout they read one texture through, made once for the device, and the three
+ *  pipelines as the one chain they are (`chain`), held for `holdoutPassesReady`. */
 const passes = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
     label: 'Trillion3D alpha holdout',
@@ -36,31 +37,28 @@ const passes = oncePerDevice((device: GPUDevice) => {
     label: string,
     targets: GPUColorTargetState[],
   ) => preparedPipeline(device, fullscreenDescriptor(device, module, layout, entry, targets, label))
-  return {
-    layout,
-    start: made(
-      device.createShaderModule({ label: HOLDOUT_START_PASS, code: HOLDOUT_START_WGSL }),
-      'holdoutStart',
-      HOLDOUT_START_PASS,
-      [{ format: HOLDOUT_FORMAT }],
-    ),
-    ...applies(device.createShaderModule({ label: HOLDOUT_APPLY_PASS, code: HOLDOUT_APPLY_WGSL })),
-  }
+  const start = made(
+    device.createShaderModule({ label: HOLDOUT_START_PASS, code: HOLDOUT_START_WGSL }),
+    'holdoutStart',
+    HOLDOUT_START_PASS,
+    [{ format: HOLDOUT_FORMAT }],
+  )
+  const { apply, applyCovered } = applies(
+    device.createShaderModule({ label: HOLDOUT_APPLY_PASS, code: HOLDOUT_APPLY_WGSL }),
+  )
+  return { layout, start, apply, applyCovered, chain: [start, apply, applyCovered] as const }
 })
 
 /** Asks the three passes' pipelines (`askBlendReach`, once the holdout is reached), off the frame. */
 export function askHoldoutPasses(device: GPUDevice) {
-  const { start, apply, applyCovered } = passes(device)
-  for (const pipeline of [start, apply, applyCovered]) pipeline.ask()
+  for (const pipeline of passes(device).chain) pipeline.ask()
 }
 
 /** Whether the holdout's passes are compiled: the start, the accumulation and the application are one
  *  chain (the visibility the layers lay replaces the image's alpha), so none runs before; swapped in,
- *  no frame held, their landing told `gate` (`chainSwapped`). */
-export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) => {
-  const { start, apply, applyCovered } = passes(device)
-  return chainSwapped(device, gate, start, apply, applyCovered)
-}
+ *  no frame held, their landing told `gate` (`listSwapped`, over the list held: nothing allocated). */
+export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) =>
+  listSwapped(device, passes(device).chain, gate)
 
 const copyTarget = frameRecord(heldColour({ loadOp: 'clear', storeOp: 'store' }))
 /** The full-screen passes' descriptor, held: its label, target and load are those of the pass. */
