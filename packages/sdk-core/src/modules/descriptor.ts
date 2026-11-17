@@ -150,7 +150,7 @@ export function resolveModuleOption(
  * `option` itself where none was, its identity kept. Nothing is checked here: `resolveModuleOption`
  * refuses.
  */
-export function currentModuleOption<T extends ModuleOption>(option: T): T {
+function currentModuleOption<T extends ModuleOption>(option: T): T {
   if (!isRecord(option)) return option
   let parts = option as ModuleParts
   for (const [part, setting] of Object.entries(parts)) {
