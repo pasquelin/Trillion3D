@@ -7,7 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
@@ -84,8 +84,7 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     landShadows(lights)
     rt.run.gate.resourcesChanged(CAUSE.programLanded)
   })
-  if (firstImageShown(device)) trackSwapped(device, made, PROGRAMS_LABEL)
-  else track(device, made, true, PROGRAMS_LABEL)
+  trackWhileLoading(device, made, PROGRAMS_LABEL)
 }
 
 /** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,

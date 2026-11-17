@@ -7,6 +7,7 @@ import {
   startDepthFold,
 } from '../../blend/objectShadow/objectShadowDepthFold.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { heldColour } from '../../gpu/core/heldAttachment.ts'
@@ -143,9 +144,6 @@ export const oitBytesFor = (rt: WebgpuPagesRuntime, device: GPUDevice, pixels: n
 const giveBack = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   void (oitHeld(rt.gpu) && disposeOit(device, rt.gpu))
 
-/** What a barrier awaits for buffers that landed before it began: nothing, the pose then drawn. */
-const LANDED = Promise.resolve()
-
 /**
  * What the image's sorting still waits for that holds no frame and the ledger does not hold — the view's first buffers in flight, or granted already and
  * taken by no image yet (`oitGrantLanded`) —, where the image will sort (`sorts`): a barrier (`flushWebgpuPages`) waits for it and draws the pose again, so
@@ -155,7 +153,7 @@ const LANDED = Promise.resolve()
  */
 export function oitLanding(rt: WebgpuPagesRuntime) {
   if (!rt.gpu.device || !sorts(rt)) return undefined
-  return oitBuffersLanding(rt.gpu) ?? (oitGrantLanded(rt.gpu) ? LANDED : undefined)
+  return oitBuffersLanding(rt.gpu) ?? (oitGrantLanded(rt.gpu) ? NEXT_IMAGE : undefined)
 }
 
 /**
