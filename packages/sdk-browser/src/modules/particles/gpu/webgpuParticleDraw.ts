@@ -26,6 +26,12 @@ import type { Range } from './arenaSpace.ts'
 import { headAt } from './arena.ts'
 import { drawGroup, drawLayout } from './drawGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../../lighting/deferred/compileLedger.ts'
+import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 
 /** What the draw keeps in a pool's step state: its place in its arena (`Placement`), its words, its
  *  group with the depth and its arena's stamp it was made on (none: made again at the next
@@ -128,26 +134,50 @@ export type ParticleView = {
   /** The alpha holdout's target (`../../../blend/holdout.ts`): the premultiplied pools then lay what they let
    *  through there, `target` unused, the others nothing. */
   holdout?: GPUTextureView
+  /** The session's frame gate, which a routed or holdout program swapped in tells as it lands
+   *  (`swappedIn`); a view without one (a test's) reads whether the program is compiled alone. */
+  gate?: LandingGate
 }
 
 /** A look's pipelines (`buildPipelines`). */
 type Made = DrawPipelines
 
-/** The pipeline `view` draws `pool` with among `made`, its look's: the alpha holdout's — a
- *  premultiplied pool's alone —, the routed one of its blend, or the plain one; none until it
- *  lands, and none ever where its look failed, the pool then `refused`. */
-function pipelineOf(pool: ParticlePool, made: Made, view: ParticleView) {
-  const blend = pool.spawn.blend
-  pool.refused ||= made.failed
-  if (view.holdout) return blend === 'premultiplied' ? made.holdout().get() : undefined
-  return view.filter ? made.routed.of(blend).get() : made.plain[blend]
+/** `pipeline` where it is compiled, else swapped in (`programSwapped`): asked for the session's
+ *  first image, which waits for it; started after it, no frame held — the pool left out of the
+ *  image, as it is until its look's plain pipeline lands —, a page's read waiting for it and its
+ *  landing telling `gate`, so a view at rest is drawn again with it. A view without a gate (a
+ *  test's) reads whether it is compiled alone. Compiled, it is only read. */
+function swappedIn(
+  device: GPUDevice,
+  pipeline: PreparedPipeline<GPURenderPipeline>,
+  gate: LandingGate | undefined,
+) {
+  const ready = gate ? programSwapped(device, pipeline, gate) : pipeline.ready
+  return ready ? pipeline.get() : undefined
 }
 
-/** Asks a look's routed pipelines, one a blend, and its alpha holdout's: made once. */
-function askLookRouted(made: Made) {
-  for (let b = 0; b < PARTICLE_BLENDS.length; b++) made.routed.of(PARTICLE_BLENDS[b]).ask()
+/** The pipeline `view` draws `pool` with among `made`, its look's, on `device`: the alpha
+ *  holdout's — a premultiplied pool's alone —, the routed one of its blend, both swapped in
+ *  (`swappedIn`), or the plain one; none until it lands, and none ever where its look failed, the
+ *  pool then `refused`. */
+function pipelineOf(device: GPUDevice, pool: ParticlePool, made: Made, view: ParticleView) {
+  const blend = pool.spawn.blend
+  pool.refused ||= made.failed
+  if (view.holdout)
+    return blend === 'premultiplied' ? swappedIn(device, made.holdout(), view.gate) : undefined
+  return view.filter ? swappedIn(device, made.routed.of(blend), view.gate) : made.plain[blend]
 }
-const askLookHoldout = (made: Made) => made.holdout().ask()
+
+/** A look's routed pipelines, one a blend, known ahead of the image that routes a pool: each
+ *  asked for the session's first image, which waits for it, started after it, no frame held
+ *  (`askedWhileLoading`); made once. */
+function askLookRouted(device: GPUDevice, made: Made) {
+  for (let b = 0; b < PARTICLE_BLENDS.length; b++)
+    askedWhileLoading(device, made.routed.of(PARTICLE_BLENDS[b]))
+}
+/** A look's alpha holdout's pipeline, known ahead as `askLookRouted` knows the routed ones. */
+const askLookHoldout = (device: GPUDevice, made: Made) =>
+  void askedWhileLoading(device, made.holdout())
 
 /** What the draw draws with: its device, group layout, the word bound where a pool has no list,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
@@ -180,7 +210,7 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
   for (let at = 0; at < ordered; at++) {
     const pool = order[at],
       kept = scope.stateOf(pool),
-      pipeline = kept && pipelineOf(pool, scope.madeOf(kept), view)
+      pipeline = kept && pipelineOf(device, pool, scope.madeOf(kept), view)
     // A flipbook's pool waits for its picture (`picture`), a sorted pool for its first list.
     const listed = kept?.look.sorted ? kept.sortList : kept?.arena.state
     if (!kept || !pipeline || !listed || (pool.spawn.flipbook && !kept.picture)) continue
@@ -208,8 +238,9 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
  *  per live pool — its instances the window of live slots its step wrote, its member's of its
  *  arena's (`arena.ts`) —, the opaque depth read for the soft edge. Its pipelines compile in the
  *  background, once a look (`DrawModules`), the first pool of a look starting them; a pool is drawn
- *  once its look's pipeline of its blend has arrived; those routed through the display layers are
- *  asked by the frame entry that draws such an image (`askRouted`), the frame held until they land.
+ *  once its look's pipeline of its blend has arrived; those routed through the display layers and
+ *  the alpha holdout's are known ahead by the frame entry that draws such an image (`askRouted`,
+ *  `askHoldout`) and swapped in by the image that draws them (`swappedIn`), no frame held.
  *  `fail` hears a pipeline not made; the pools of that look are then `refused`. `empty`, the step's
  *  one word bound where a pool has nothing to bind, given back with it. */
 export function createWebgpuParticleDraw(
@@ -229,10 +260,10 @@ export function createWebgpuParticleDraw(
     return made
   }
   /** Runs `asking` on the pipelines of each look of `pools` that has a state: nothing made. */
-  const ask = (pools: readonly ParticlePool[], asking: (made: Made) => void) => {
+  const ask = (pools: readonly ParticlePool[], asking: (device: GPUDevice, made: Made) => void) => {
     for (let at = 0; at < pools.length; at++) {
       const kept = stateOf(pools[at])
-      if (kept) asking(madeOf(kept))
+      if (kept) asking(device, madeOf(kept))
     }
   }
   const scope: DrawScope = {
@@ -249,20 +280,26 @@ export function createWebgpuParticleDraw(
     /** Draws `pools` as `view` says (`ParticleView`). Returns the draws encoded, none without a
      *  live particle. */
     draw: (pools: readonly ParticlePool[], view: ParticleView) => drawPools(scope, pools, view),
-    /** Asks the routed pipelines of the looks of `pools` off the frame: the frame entry's, before
-     *  an image routes a pool through the display layers. */
+    /** The routed pipelines of the looks of `pools`, known ahead (`askLookRouted`): the frame
+     *  entry's, before an image routes a pool through the display layers. */
     askRouted: (pools: readonly ParticlePool[]) => ask(pools, askLookRouted),
-    /** Asks the alpha holdout's accumulation of the looks of `pools` off the frame, as `askRouted`
-     *  does. */
+    /** The alpha holdout's accumulation of the looks of `pools`, known ahead as `askRouted` knows
+     *  the routed ones. */
     askHoldout: (pools: readonly ParticlePool[]) => ask(pools, askLookHoldout),
     /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
-     *  pass of the image's particles: the step's, before its pass (`pictures.ts`). */
-    picture(pool: ParticlePool, kept: DrawState, encoder: GPUCommandEncoder) {
+     *  pass of the image's particles: the step's, before its pass, their program swapped in under
+     *  the image's frame gate `gate` (`pictures.ts`). */
+    picture(
+      pool: ParticlePool,
+      kept: DrawState,
+      encoder: GPUCommandEncoder,
+      gate: LandingGate | undefined,
+    ) {
       const was = kept.picture
       // The group binds the picture: made again at the next draw.
-      if (scope.pictures.of(pool, kept, encoder) !== was) kept.depth = undefined
+      if (scope.pictures.of(pool, kept, encoder, gate) !== was) kept.depth = undefined
     },
-    /** Asks the program that draws the pictures' levels off the frame (`pictures.ts`). */
+    /** The program that draws the pictures' levels, known ahead (`pictures.ts`). */
     askPictures: scope.pictures.ask,
     /** Gives a pool's picture back, its state freed. */
     forget: scope.pictures.forget,
