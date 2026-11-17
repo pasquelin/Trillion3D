@@ -22,6 +22,7 @@ import {
   ENTRY,
   FINISH,
   finished,
+  litRounds,
   PIXEL,
   program,
   recordOf,
@@ -46,27 +47,32 @@ const ownTexel = (inside: boolean, word: number) =>
 
 // Mutant: the depth of the round's own texel not read (`own.go` alone) — a pixel that cast no ray this round is lit from the hit its block's
 // record kept of an earlier round, which listed the block.
-test('a round lights the ray of the pixel it serves, in the texel that pixel owns; none where the pixel lies past the viewport or cast no ray this round', () => {
-  assert.deepEqual(ownTexel(true, 0x3e800000), { coord: PIXEL, at: SLOT, go: true })
+test('a round lights the ray of the pixel it serves, in the texel that pixel owns, its noises over the screen drawn at that pixel; none where the pixel lies past the viewport or cast no ray this round', () => {
+  assert.deepEqual(ownTexel(true, 0x3e800000), { coord: PIXEL, at: SLOT, draws: PIXEL, go: true })
   assert.equal(ownTexel(false, 0x3e800000).go, false, 'past the viewport')
   assert.equal(ownTexel(true, 0xbf800000).go, false, 'no ray this round')
 })
 
 // Mutants: the round's second pass over the grid's trace (`litGridTexel` in `litFinishOwn`) — the block's ray lit again, its pixel's answer
-// left the cards'; the answer written at the block's texel (`vec2i(g)`) — the block's ray overwritten by its pixel's.
-test('a round’s second pass writes the lit answer of its pixel’s ray in that pixel’s texel, its draws that texel’s, the record and radiance its block’s; the grid’s pass its block’s texel', () => {
+// left the cards'; the answer written at the block's texel (`vec2i(g)`) — the block's ray overwritten by its pixel's; a round's noises over
+// the screen drawn at its texel (`LitTexel(own.p,at,at,`, `texel.at` in the edge's look or in what the lit image shows) — on the texels'
+// lattice, another law than its answer without the hit lighting.
+test('a round’s second pass writes the lit answer of its pixel’s ray in that pixel’s texel, its noises over the screen drawn at that pixel as its answer without the hit lighting draws them, the record and radiance its block’s; the grid’s pass its block’s texel, drawn there', () => {
   assert.deepEqual(finished('litFinishOwn'), [
     ['slot', BLOCK],
     ['ray', SLOT],
     ['record', BLOCK],
     ['slot', BLOCK],
-    ['draws', SLOT],
+    ['draws', PIXEL],
+    ['seen', PIXEL],
     ['answer', SLOT],
   ])
   assert.deepEqual(
-    finished('litFinish').filter(([what]) => what === 'answer' || what === 'ray'),
+    finished('litFinish').filter(([what]) => what !== 'slot' && what !== 'record'),
     [
       ['ray', BLOCK],
+      ['draws', BLOCK],
+      ['seen', BLOCK],
       ['answer', BLOCK],
     ],
     'the grid’s texel',
@@ -143,7 +149,7 @@ test('where the scene stage marks the hits to light again, the own rays are comp
   assert.match((hit.compute.module as unknown as { code: string }).code, /litMaterialKey/)
 })
 
-// Mutant: the round's group left out of the layouts of a round's lit passes (`[...groups.direct, round]` → `groups.direct`).
+// Mutant: the round's group left out of the layouts of a round's lit passes (`[...groups.direct, ...extra]` → `groups.direct`).
 test('a round’s lit passes bind what their text reaches: the hit lighting’s groups with the round’s', () => {
   const { device, computePipelines } = fakeDevice()
   hardwareOwnRayKernels(device, WORD_LIGHT_FORMAT, NO_SCENE_MASKS, true)
@@ -157,72 +163,6 @@ test('a round’s lit passes bind what their text reaches: the hit lighting’s 
   }
 })
 
-/** What a pass records of the own rays of blocks of 2 × 2 (`dispatchOwnRays`), the image's hit lighting run where `lighting`, the own rays'
- *  round kernels where `kernels`: each dispatch by its pipeline, and the list it runs over; and the group the round's compaction reads. */
-function encoded(lighting: boolean, kernels = lighting) {
-  const named = (name: string) => ({ name })
-  const [TRIANGLES, PENDING, ARGS] = ['triangles', 'pending', 'args'].map(named)
-  const device = {
-    createBindGroupLayout: (d: unknown) => d,
-    createBindGroup: (d: unknown) => d,
-    createBuffer: () => ({ destroy() {} }),
-    queue: { writeBuffer() {} },
-  }
-  const list = { dispatch: 'args', copy: 'copy', sortArgs: 'sortArgs', sort: 'sort' }
-  const own = { reset: 'reset', compact: 'compact', list, direct: 'directOwn', finish: 'finishOwn' }
-  const resources = { args: ARGS, materials: { createView: () => ({}) } }
-  const grids = {
-    triangleRays: TRIANGLES,
-    pending: PENDING,
-    lit: () => resources,
-    hits: () => ({}),
-  }
-  const run = {
-    reflection: { device, grids },
-    inputs: { lightProfile: {}, fog: {}, hit: {}, rays: { views: {}, sceneTrace: {} } },
-    lit: lighting
-      ? {
-          kernels: { light: WORD_LIGHT_FORMAT },
-          bucket: false,
-          vertices: 1,
-          grid: { encode() {} },
-        }
-      : undefined,
-    block: [2, 2],
-    grid: [4, 4],
-  }
-  const stage = {
-    mark: () => 'mark',
-    hit: () => 'trace',
-    answer: () => 'answer',
-    lit: kernels ? own : undefined,
-  }
-  const log: string[] = []
-  const seen: { pipeline: string; compaction?: { entries: GPUBindGroupEntry[] } } = { pipeline: '' }
-  const pass = {
-    setPipeline: (next: string) => void (seen.pipeline = next),
-    setBindGroup: (at: number, group: never) => {
-      if (at === 0 && seen.pipeline === 'compact') seen.compaction = group
-    },
-    dispatchWorkgroups: () => void log.push(seen.pipeline),
-    dispatchWorkgroupsIndirect: (over: { name: string }) =>
-      void log.push(`${seen.pipeline} ${over.name}`),
-  }
-  const traced = { groups: { maskedScene: {}, scene: {} } }
-  const groups = { hits: {}, own: {} }
-  dispatchOwnRays(
-    pass as never,
-    run as never,
-    stage as never,
-    traced as never,
-    groups as never,
-    'opaque',
-  )
-  const entry = seen.compaction?.entries.find(({ binding }) => binding === C.pending)
-  const read = (entry?.resource as GPUBufferBinding | undefined)?.buffer
-  return { log, compacted: (read as unknown as { name: string } | undefined)?.name }
-}
-
 // Mutants: the round's hit lighting left out (its pixel's ray keeps the cards' light beside its block's lit one); the round's compaction over
 // the rays sent whole (`compactOver(own.triangleRays)`): the block's rays lit again, its pixels' not.
 test('under the hit lighting each round lights its hits after its answer and before the next round’s trace, over the blocks it serves; elsewhere the rounds are as before', () => {
@@ -235,17 +175,32 @@ test('under the hit lighting each round lights its hits after its answer and bef
     'directOwn args',
     'finishOwn args',
   ]
-  const lighted = encoded(true)
+  const lighted = litRounds(true).image()
   assert.deepEqual(lighted.log, [
     'mark triangles',
     ...[1, 2, 3].flatMap(() => [...round, ...lighting]),
   ])
   assert.equal(lighted.compacted, 'pending', 'the compaction reads the blocks the round serves')
   const plain = ['mark triangles', ...[1, 2, 3].flatMap(() => round)]
-  assert.deepEqual(encoded(false).log, plain, 'no hit lighting: the stream of before')
+  assert.deepEqual(litRounds(false).image().log, plain, 'no hit lighting: the stream of before')
   assert.deepEqual(
-    encoded(false, true).log,
+    litRounds(false, true).image().log,
     plain,
     'its kernels compiling: nothing is lit, the grid’s rays nor the own',
   )
+})
+
+// Mutants: the surface's hit lighting made ready in each round — what its groups are made over listed and compared three times an image for
+// nothing; a round's compaction made with the list's groups — one made for every view, those that light no round too; a round's groups kept
+// when the list's are made again — the rounds compacting a list that is the view's no longer.
+test('a surface’s hit lighting is made ready once for its three rounds; a round’s compaction is made by the first image that lights a round, kept, and made again with the groups', () => {
+  const view = litRounds(true)
+  const first = view.image()
+  assert.deepEqual(first.readied, [1, 2], 'once for the grid’s hits, once for the three rounds')
+  assert.deepEqual(first.made, [0, 1], 'none for the grid’s hits alone')
+  assert.deepEqual(view.image().made, [1, 1], 'kept by the next image')
+  view.grids.pending = { name: 'grown' }
+  const grown = view.image()
+  assert.equal(grown.compacted, 'grown', 'the list made again: the rounds compact the new one')
+  assert.deepEqual(grown.made, [0, 1])
 })
