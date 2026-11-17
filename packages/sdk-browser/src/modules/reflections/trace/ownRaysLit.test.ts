@@ -20,7 +20,6 @@ import {
   finished,
   litRounds,
   PIXEL,
-  program,
   recordOf,
   SLOT,
   texel,
