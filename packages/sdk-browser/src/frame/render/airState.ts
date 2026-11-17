@@ -31,8 +31,6 @@ interface AirRequests {
 interface AirState {
   readonly watch: ReturnType<typeof settingsWatch<typeof SKY_QUALITY_RULES>>
   readonly requests: AirRequests
-  /** The image the settings were last read in. */
-  read?: number
   /** Whether the image before projected shadow maps, which the air of this one reads the pages of (`previousMapsOf`). */
   shadowed?: boolean
   /** The image `maps` were chosen for, and the shadow maps the air of that image reads. */
@@ -66,20 +64,20 @@ export function airStateOf(rt: WebgpuPagesRuntime) {
     }
     states.set(rt, state)
   }
-  // The settings are read once an image, however many times the air is asked about in it.
-  if (state.read !== rt.run.frame || !state.shape) {
-    state.read = rt.run.frame
-    const values = state.watch.read(rt.context as SkyQualityOptions)
-    if (state.watch.moved || !state.shape) {
-      state.quality = { ...values }
-      const shape = airShapeOf(values, rt.setup.fogSphere),
-        key = airShapeKey(shape)
-      state.next = undefined
-      if (state.shape && rt.gpu.atmosphere && key !== state.key) state.next = { shape, key }
-      else {
-        state.shape = shape
-        state.key = key
-      }
+  // Read at every ask, a stamp's look where nothing was written (`settingsWatch`): a write between
+  // two images reaches the next reader, where the reading kept for an image's number held what an
+  // ask after that image (a barrier's, `deviceAnswer`) read, and a sky light held at the page's
+  // write took the settings before it (`applySkyToRuntime`).
+  const values = state.watch.read(rt.context as SkyQualityOptions)
+  if (state.watch.moved || !state.shape) {
+    state.quality = { ...values }
+    const shape = airShapeOf(values, rt.setup.fogSphere),
+      key = airShapeKey(shape)
+    state.next = undefined
+    if (state.shape && rt.gpu.atmosphere && key !== state.key) state.next = { shape, key }
+    else {
+      state.shape = shape
+      state.key = key
     }
   }
   return state as AirState & { quality: SkyQualityValues; shape: AirShape; key: string }
