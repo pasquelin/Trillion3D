@@ -21,25 +21,23 @@ type Pair = [number, number]
 type Place = (g: number[]) => Pair
 
 /** The texels the own rays of a viewport `viewport` in blocks of `block` take, each block's picked pixel at the place `place` gives it, held to
- *  the viewport: every pixel's but the picked ones'. */
+ *  the viewport (`reflectionPickedPixel`, the jitter `place`): every pixel's but the picked ones'. */
 function ownTexels(block: Pair, viewport: Pair, place: Place) {
-  const picked = (g: number[]): Pair => [
-    Math.min(g[0]! * block[0] + place(g)[0], viewport[0] - 1),
-    Math.min(g[1]! * block[1] + place(g)[1], viewport[1] - 1),
-  ]
-  const run = shaderRun<{ reflectionOwnSlot: (p: number[]) => number[] }>(
-    wgslModule(REFLECTION_SURFACES_WGSL),
-    ['reflectionOwnSlot'],
-    {
-      reflectionBlock: () => block,
-      reflectionViewport: () => viewport,
-      reflectionPickedPixel: picked,
-    },
-  )
+  const run = shaderRun<{
+    reflectionOwnSlot: (p: number[]) => number[]
+    reflectionPickedPixel: (g: number[]) => number[]
+  }>(wgslModule(REFLECTION_SURFACES_WGSL), ['reflectionOwnSlot', 'reflectionPickedPixel'], {
+    reflectionBlock: () => block,
+    reflectionViewport: () => viewport,
+    reflectionJitter: place,
+  })
   const texels: Pair[] = []
   for (let y = 0; y < viewport[1]; y++)
     for (let x = 0; x < viewport[0]; x++) {
-      const [px, py] = picked([Math.floor(x / block[0]), Math.floor(y / block[1])])
+      const [px, py] = run.reflectionPickedPixel([
+        Math.floor(x / block[0]),
+        Math.floor(y / block[1]),
+      ])
       if (px !== x || py !== y) texels.push(run.reflectionOwnSlot([x, y]) as Pair)
     }
   return texels
@@ -176,13 +174,13 @@ function traced(picked: boolean, sharp: boolean) {
     surfaceReflects: () => true,
     reflectionPixelTraces: () => true,
     reflectingPixelAt: () => ({ P: [0, 0, 0], top: 0, topN: [0, 0, 1], flags: 0 }),
-    reflectionShownSharp: () => sharp,
+    reflectionTrianglesWhole: () => sharp,
     reflectionStoreRay: (texel: number[]) => (stores.push(['ray', texel]), [0, 0, 1]),
     reflectionOwnSample: () => [0.5, 0.5],
     reflectionOwnRecord: () => [6, 0],
     isFirstPerson: () => false,
     reflectionSceneHitStore: (...args: unknown[]) => walks.push(args),
-  }).traceOwnHitAt({ rank: 0, k: 1, g: [1, 2], p: [3, 4], go: true, picked })
+  }).traceOwnHitAt({ at: 1, g: [1, 2], p: [3, 4], go: true, picked })
   return { stores, walks }
 }
 
@@ -217,7 +215,7 @@ function answered(word: number) {
     makeFinite3: (c: number[]) => c,
     reflectionShownBy: (c: number[]) => c,
     freshPack: (r: number[], d: number, moves: boolean) => ['fresh', r, d, moves],
-  }).traceOwnAnswerAt({ rank: 0, k: 0, g: [1, 2], p: [3, 4], go: true, picked: false })
+  }).traceOwnAnswerAt({ at: 0, g: [1, 2], p: [3, 4], go: true, picked: false })
   return { stores, asked }
 }
 
