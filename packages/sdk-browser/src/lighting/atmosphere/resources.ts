@@ -57,10 +57,10 @@ export interface AirPass {
   readonly pipeline: ReturnType<typeof stageOver>
 }
 
-/** The compute passes, each made when first wanted: its layout, and its entry's pipeline compiled
- *  then, off the frame — asked by `pass` (the frames wait for it), or only started by `warm` where a
- *  sky not shown yet warms a variant no image draws with (`AtmosphereGpu.variant`); asked again at
- *  each `pass`, so a variant warmed first is waited for once an image wants it. */
+/** The compute passes, each made when first wanted: its layout, and its entry's pipeline started
+ *  then, off the frame, no frame waiting — the atmosphere's work swaps them in (`AtmosphereGpu.swapped`,
+ *  `variantSwapped`), and a sky not shown yet warms a variant no image draws with
+ *  (`AtmosphereGpu.variant`). */
 function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unknown) => void) {
   const made = new Map<AirProgramName, AirPass>()
   const entries: Record<string, [string, string]> = {
@@ -73,7 +73,7 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
     capture360: ['capture360Main', 'Trillion3D air capture haze'],
     distantSky: ['distantSkyMain', 'Trillion3D air distant sky'],
   }
-  const warm = (name: Exclude<AirProgramName, 'sky'>) => {
+  return (name: Exclude<AirProgramName, 'sky'>) => {
     let pass = made.get(name)
     if (!pass) {
       const program = AIR_PROGRAM_MAKERS[name](shape)
@@ -88,15 +88,10 @@ function createAirPasses(device: GPUDevice, shape: AirShape, failed: (error: unk
     }
     return pass
   }
-  const pass = (name: Exclude<AirProgramName, 'sky'>) => {
-    const made = warm(name)
-    made.pipeline.ask()
-    return made
-  }
-  return { pass, warm }
 }
 
-/** The sky's draw: its layout and its pipeline, asked now, off the frame. */
+/** The sky's draw: its layout and its pipeline, started now, off the frame (`AtmosphereGpu.swapped`
+ *  swaps it in), and its holdout's once an image holds the sky out (`AtmosphereGpu.holdoutSwapped`). */
 function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: unknown) => void) {
   const program = AIR_PROGRAM_MAKERS.sky(shape)
   const skyLayout = device.createBindGroupLayout({
@@ -114,7 +109,7 @@ function createSkyPipeline(device: GPUDevice, shape: AirShape, failed: (error: u
         [{ format: HDR_FORMAT, blend: { color: OVER, alpha } }],
         'Trillion3D sky',
       ),
-    ).ask()
+    )
     made.prepare().catch(failed)
     return made
   }
@@ -157,8 +152,8 @@ function lazyVolumes(device: GPUDevice, { aerial }: AirShape) {
 
 /**
  * WHAT THE ATMOSPHERE'S PASSES ARE MADE OF, made once for a shape (`createAtmosphereGpu`): the
- * tables and their sampler, the image's frame, and the programs — each compute pass's layout and its pipeline, asked when first wanted,
- * the sky's draw asked now —, and the one way a group of them is made over a light buffer.
+ * tables and their sampler, the image's frame, and the programs — each compute pass's layout and its pipeline, started when first wanted,
+ * the sky's draw started now —, and the one way a group of them is made over a light buffer.
  * The volumes the clouds read (the haze's light and the air's apart, the haze around a capture) are
  * made when first asked for.
  */
@@ -183,7 +178,7 @@ export function createAirResources(
     size: FRAME_FLOATS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  const { pass, warm } = createAirPasses(device, shape, failed)
+  const pass = createAirPasses(device, shape, failed)
   const volumes = lazyVolumes(device, shape)
   // The passes the shape makes at once: the transmittance table's is none where it makes no table.
   const asked = [
@@ -197,7 +192,6 @@ export function createAirResources(
     sampler,
     frameBuffer,
     pass,
-    warm,
     asked,
     /** The haze's volume, a 3D texture of `aerial.width` cells across and down and `aerial.slices` deep. */
     hazeVolume: hazeTexture.createView(),

@@ -41,14 +41,22 @@ interface AirState {
   quality?: SkyQualityValues
   /** The settings a still world was last woken for (`followSkyQuality`): a frame held on an answer reads them again, one write wakes it once. */
   followed?: SkyQualityValues
+  /** The shape the air is drawn under, and its key: what the atmosphere's work in place, the
+   *  clouds and the sky light's capture are made over. */
   shape?: AirShape
   key?: string
+  /** The shape the settings made since, where the atmosphere's work over `shape` stands: compiled
+   *  aside meanwhile, the air drawn under `shape`, and taken once it landed
+   *  (`takeNextAirShape`, `askAtmosphere`). */
+  next?: { shape: AirShape; key: string }
 }
 
 const states = new WeakMap<WebgpuPagesRuntime, AirState>()
 
 /** The air's state in `rt`, its quality settings read again where they moved (the session's
- *  context holds them; a context holding none gives the defaults). */
+ *  context holds them; a context holding none gives the defaults). A shape they make anew is taken
+ *  at once where no atmosphere's work stands; else it waits aside (`AirState.next`), so the air, the
+ *  clouds and the capture go on under the shape drawn until the work over the new one landed. */
 export function airStateOf(rt: WebgpuPagesRuntime) {
   let state = states.get(rt)
   if (!state) {
@@ -64,11 +72,27 @@ export function airStateOf(rt: WebgpuPagesRuntime) {
     const values = state.watch.read(rt.context as SkyQualityOptions)
     if (state.watch.moved || !state.shape) {
       state.quality = { ...values }
-      state.shape = airShapeOf(values, rt.setup.fogSphere)
-      state.key = airShapeKey(state.shape)
+      const shape = airShapeOf(values, rt.setup.fogSphere),
+        key = airShapeKey(shape)
+      state.next = undefined
+      if (state.shape && rt.gpu.atmosphere && key !== state.key) state.next = { shape, key }
+      else {
+        state.shape = shape
+        state.key = key
+      }
     }
   }
   return state as AirState & { quality: SkyQualityValues; shape: AirShape; key: string }
+}
+
+/** The shape the settings made, waiting aside (`AirState.next`), taken as the one the air is
+ *  drawn under: the atmosphere's work over it landed, or none stands. Nothing while none waits. */
+export function takeNextAirShape(state: AirState) {
+  const { next } = state
+  if (!next) return
+  state.shape = next.shape
+  state.key = next.key
+  state.next = undefined
 }
 
 /** What the clouds and the sky light ask of the air in `rt` (`AirRequests`): written by them each
