@@ -13,9 +13,12 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  *  camera, on a device not lost. The image a barrier ends on is lit by the cube its scene declares,
  *  the clouds in it; the cubes of one debt at most, never a debt its own images renew (the clouds'
  *  drift), and none while the capture cannot step or waits on a compile, which `swapsSettled`
- *  waits for before. */
-const skyCubeOwed = (rt: WebgpuPagesRuntime) =>
-  skyCubeAwaited(rt) && SKY_SLOT.wanted(rt) && !!rt.run.lastCamera && !rt.run.lost
+ *  waits for before. The capture is asked last: its first answer notes what the barrier waits for
+ *  (`cubesAwaited`) and the answer that ends it forgets it, so only a barrier that waits on it asks —
+ *  one ended by the sky's code, the camera or a lost device leaves nothing noted for the next.
+ *  @internal Read by barrierAnswer.test.ts. */
+export const skyCubeOwed = (rt: WebgpuPagesRuntime) =>
+  SKY_SLOT.wanted(rt) && !!rt.run.lastCamera && !rt.run.lost && skyCubeAwaited(rt)
     ? NEXT_IMAGE
     : undefined
 
