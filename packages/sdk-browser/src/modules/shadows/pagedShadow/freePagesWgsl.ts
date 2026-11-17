@@ -15,7 +15,10 @@
  * The buffer is doubled by the frame set (`PagedShadowFrameBuffers.freePages`): `pagedShadowPrevFreePages` is last frame's.
  */
 import { LANE_SCAN_WGSL, laneRunOffsets } from '../../../gpu/core/laneScanWgsl.ts'
-import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_PAGE_LIST } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_CONSTANTS_WGSL,
+  PAGED_SHADOW_PAGE_LIST,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 

@@ -35,10 +35,7 @@ const standIn = oncePerSharedDevice((device: GPUDevice): CubeCaptureReadSet => {
 export const cubeCaptureReadOf = (device: GPUDevice) => held.get(device) ?? standIn(device)
 
 /** The captures of `device` hold `set`, or none (`undefined`). */
-export function holdCubeCaptureRead(
-  device: GPUDevice,
-  set: CubeCaptureReadSet | undefined,
-) {
+export function holdCubeCaptureRead(device: GPUDevice, set: CubeCaptureReadSet | undefined) {
   if (set) held.set(device, set)
   else held.delete(device)
 }

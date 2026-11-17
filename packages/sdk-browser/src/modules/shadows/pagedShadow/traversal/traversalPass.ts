@@ -62,7 +62,10 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
-import { PAGED_SHADOW_RENDER_FIRST_SLOT, pagedShadowRenderParamsEntry } from '../render/renderParams.ts'
+import {
+  PAGED_SHADOW_RENDER_FIRST_SLOT,
+  pagedShadowRenderParamsEntry,
+} from '../render/renderParams.ts'
 import {
   PAGED_SHADOW_DESCENT_ENTRY,
   PAGED_SHADOW_DESCENT_SHAPE,
@@ -70,7 +73,10 @@ import {
   pagedShadowDescentWgsl,
 } from './traversalWgsl.ts'
 import { uniformBuffer } from '../../../../gpu/core/uniformBlock.ts'
-import { descents, releasePagedShadowDescent } from '../../../../lighting/shadows/pagedShadow/setHeld.ts'
+import {
+  descents,
+  releasePagedShadowDescent,
+} from '../../../../lighting/shadows/pagedShadow/setHeld.ts'
 
 const LABEL = 'pagedShadow.descent'
 
@@ -193,7 +199,11 @@ function descentOf(res: PagedShadowResources, device: GPUDevice): PagedShadowDes
 }
 
 /** The bytes the descent's lists ask for `sizes` beyond what they hold. */
-export function pagedShadowDescentGrowth(res: PagedShadowResources, scene: PagedShadowDescentScene, sizes: DescentSizes) {
+export function pagedShadowDescentGrowth(
+  res: PagedShadowResources,
+  scene: PagedShadowDescentScene,
+  sizes: DescentSizes,
+) {
   const d = descents.get(res)
   const { flags, out, work } = listBytes(scene, sizes)
   return (
@@ -238,7 +248,8 @@ function listBytes(
 }
 
 /** The nodes of the placement tree the descent walks, none without one: its cells, then its groups. */
-const treeNodes = ({ tree }: PagedShadowDescentScene['info']) => (tree ? tree.cells + tree.groups : 0)
+const treeNodes = ({ tree }: PagedShadowDescentScene['info']) =>
+  tree ? tree.cells + tree.groups : 0
 
 /** The raster's lists the descent uses: the parameters' window, the counters and the placements'
  *  words, which it binds, and the frame's lights, which it copies into its `work` (`RenderListGroups`,

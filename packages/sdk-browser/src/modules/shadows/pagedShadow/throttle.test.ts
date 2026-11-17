@@ -213,7 +213,10 @@ const throttleMade = (fake: ReturnType<typeof fakeDevice>, mapSlots: number) => 
       size: 4 * words,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     })
-  const [feedbackWords, throttleWords] = [pagedShadowFeedbackWords(mapSlots), pagedShadowThrottleWords(mapSlots)]
+  const [feedbackWords, throttleWords] = [
+    pagedShadowFeedbackWords(mapSlots),
+    pagedShadowThrottleWords(mapSlots),
+  ]
   return {
     device: fake.device,
     mapSlots,

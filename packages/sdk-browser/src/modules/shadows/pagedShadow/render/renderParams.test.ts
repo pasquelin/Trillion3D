@@ -136,7 +136,10 @@ test('the software half runs after each bin over its records, off without its pa
       const { words, stride } = paramWords(fake)
       const floats = new Float32Array(words.buffer)
       for (let c = 0; c < stats.passes; c++)
-        assert.equal(floats[c * stride + PAGED_SHADOW_RENDER_PARAMS.at.hardwareEdge], pageCompute ? 32 : 0)
+        assert.equal(
+          floats[c * stride + PAGED_SHADOW_RENDER_PARAMS.at.hardwareEdge],
+          pageCompute ? 32 : 0,
+        )
       const order = fake.dispatches.map(({ entryPoint, offset }) => `${entryPoint}@${offset ?? ''}`)
       const bin = order.indexOf(`pagedShadowRenderBin@${PAGED_SHADOW_RENDER_ARGS_BIN * 4}`)
       // Each layer's dispatch reads the group count of its own bin; the one dispatch both layers'.
@@ -150,7 +153,10 @@ test('the software half runs after each bin over its records, off without its pa
           ? []
           : limit
             ? [`pagedShadowRenderSoftware${both}`]
-            : [`pagedShadowRenderSoftware${software}`, `pagedShadowRenderSoftwareStatic${staticLayer}`],
+            : [
+                `pagedShadowRenderSoftware${software}`,
+                `pagedShadowRenderSoftwareStatic${staticLayer}`,
+              ],
       )
     }
 })
@@ -178,16 +184,25 @@ test('a caster whose object is out of the draw distances it names casts no shado
       framesWord: (w: number, k: number) => words.get(`${w} ${k}`) ?? 0,
     })
   const on = run({ drawDistances: 1, viewDistanceScale: 1 })
-  const out = (w: number, distance: number) => on.pagedShadowRenderOutsideDrawDistance(w, [distance, 0, 0])
+  const out = (w: number, distance: number) =>
+    on.pagedShadowRenderOutsideDrawDistance(w, [distance, 0, 0])
   assert.equal(out(4, 50), false, 'within its distances')
   assert.equal(out(4, 5), true, 'nearer than its nearest')
   assert.equal(out(4, 101), true, 'past its farthest')
   assert.equal(out(5, 5000), false, 'a placement that names none, whatever its words hold')
   assert.equal(out(6, 5000), false, 'nor one whose words are zero')
   const scaled = run({ drawDistances: 1, viewDistanceScale: 2 })
-  assert.equal(scaled.pagedShadowRenderOutsideDrawDistance(4, [150, 0, 0]), false, 'the scale doubles it')
+  assert.equal(
+    scaled.pagedShadowRenderOutsideDrawDistance(4, [150, 0, 0]),
+    false,
+    'the scale doubles it',
+  )
   const off = run({ drawDistances: 0, viewDistanceScale: 1 })
-  assert.equal(off.pagedShadowRenderOutsideDrawDistance(4, [5000, 0, 0]), false, 'the parameters say none')
+  assert.equal(
+    off.pagedShadowRenderOutsideDrawDistance(4, [5000, 0, 0]),
+    false,
+    'the parameters say none',
+  )
   // Bit 0 the objects of their own, bit 1 the instances: the host's switch takes the second away.
   const both = run({ drawDistances: 3, viewDistanceScale: 1 })
   for (const [kernel, w, is] of [
@@ -196,7 +211,11 @@ test('a caster whose object is out of the draw distances it names casts no shado
     [both, 7, true],
     [both, 4, true],
   ] as const)
-    assert.equal(kernel.pagedShadowRenderOutsideDrawDistance(w, [5000, 0, 0]), is, `${w}, ${kernel === on}`)
+    assert.equal(
+      kernel.pagedShadowRenderOutsideDrawDistance(w, [5000, 0, 0]),
+      is,
+      `${w}, ${kernel === on}`,
+    )
   // The candidate kernel takes it at the centre of the object, after the level of detail, before the
   // far-shadow depth.
   {
@@ -205,7 +224,11 @@ test('a caster whose object is out of the draw distances it names casts no shado
     assert.ok(code.indexOf(call) > code.indexOf('drawsCompared(true'), 'after the level of detail')
     assert.ok(code.indexOf(call) < code.indexOf('atomicAdd(&counts[0]'), 'before the append')
   }
-  assert.equal(PAGED_SHADOW_RENDER_PARAMS.at.drawDistances !== undefined, true, 'the parameters carry it')
+  assert.equal(
+    PAGED_SHADOW_RENDER_PARAMS.at.drawDistances !== undefined,
+    true,
+    'the parameters carry it',
+  )
 })
 
 // Every compute pipeline of the raster binds what its entry reaches, whatever branch a run takes:
@@ -223,7 +246,10 @@ test('every raster pipeline’s layout holds the bindings its entry reaches', ()
   for (const pipe of [pipes.cull, pipes.cullFirst, pipes.cullSecond, pipes.cullPost, pipes.bin])
     void pipe.pipeline
   void pipes.views.pipeline
-  const descent = pagedShadowDescentPipes(fake.device, pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }))
+  const descent = pagedShadowDescentPipes(
+    fake.device,
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }),
+  )
   for (const pipe of [
     descent.views,
     descent.prepare,

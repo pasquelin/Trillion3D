@@ -16,7 +16,11 @@
  * reader outside them (`../../direct/shadowWgsl.ts`: translucent surfaces) the first
  * (`PAGED_SHADOW_FORWARD_LAYOUT`).
  */
-import { PAGED_SHADOW_LOG2_PAGE, PAGED_SHADOW_PAGE_TEXELS, PAGED_SHADOW_POOL_SLICES } from './constants.ts'
+import {
+  PAGED_SHADOW_LOG2_PAGE,
+  PAGED_SHADOW_PAGE_TEXELS,
+  PAGED_SHADOW_POOL_SLICES,
+} from './constants.ts'
 import { PAGED_SHADOW_STRUCTS_WGSL } from './pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from './projection/projectionDataWgsl.ts'
 import { PAGED_SHADOW_UNIFORMS_WGSL } from './uniforms.ts'
@@ -35,7 +39,11 @@ import type {
   PagedShadowRenderContext,
   PagedShadowThrottleState,
 } from '../../../modules/shadows/engine.ts'
-import { pagedShadowLayout, type PagedShadowLayout, type PagedShadowResourceOptions } from './layout.ts'
+import {
+  pagedShadowLayout,
+  type PagedShadowLayout,
+  type PagedShadowResourceOptions,
+} from './layout.ts'
 import {
   createKeptTables,
   createOcclusion,
@@ -54,7 +62,11 @@ import {
   SHARED_FRAME_MEMBERS,
   tableBufferSizes,
 } from './layoutBytes.ts'
-import { PAGED_SHADOW_FILTER_ARGS_INIT, pagedShadowHistoryHeader, pagedShadowHistoryLayout } from './prefilteredConstants.ts'
+import {
+  PAGED_SHADOW_FILTER_ARGS_INIT,
+  pagedShadowHistoryHeader,
+  pagedShadowHistoryLayout,
+} from './prefilteredConstants.ts'
 import { wgslBlock, type WgslDecl, wgslFn } from '../../../../../math/src/wgsl/decl.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
@@ -197,7 +209,11 @@ const makeBuffer = (
 
 /** Both frames' buffers and those sized by the maps, of `layout`, made into `made`, and with the
  *  occlusion both frame sets' kept tables. */
-function createPagedShadowTables(device: GPUDevice, layout: PagedShadowLayout, made: PagedShadowMade[]) {
+function createPagedShadowTables(
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  made: PagedShadowMade[],
+) {
   const buffer = (label: string, size: number, usage?: GPUBufferUsageFlags) =>
     makeBuffer(device, made, label, size, usage)
   const frameSizes = frameBufferSizes(layout)
@@ -206,7 +222,10 @@ function createPagedShadowTables(device: GPUDevice, layout: PagedShadowLayout, m
   const uniform = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC
   const frame = (k: number, first?: PagedShadowFrameBuffers) => {
     const buffers = {} as PagedShadowFrameBuffers
-    for (const [member, size] of Object.entries(frameSizes) as [keyof PagedShadowFrameBuffers, number][]) {
+    for (const [member, size] of Object.entries(frameSizes) as [
+      keyof PagedShadowFrameBuffers,
+      number,
+    ][]) {
       const shared = SHARED_FRAME_MEMBERS.has(member)
       buffers[member] =
         first && shared
@@ -240,7 +259,11 @@ function filterableHistory(
   buffer: (label: string, size: number) => GPUBuffer,
 ) {
   const history = buffer('filterableHistory', filterableHistoryBytes(layout))
-  device.queue.writeBuffer(history, 0, pagedShadowHistoryHeader(pagedShadowHistoryLayout(layout), 0))
+  device.queue.writeBuffer(
+    history,
+    0,
+    pagedShadowHistoryHeader(pagedShadowHistoryLayout(layout), 0),
+  )
   return history
 }
 
@@ -271,7 +294,10 @@ function createFilterable(
   }
 }
 
-export function createPagedShadowResources(device: GPUDevice, options: PagedShadowResourceOptions): PagedShadowResources {
+export function createPagedShadowResources(
+  device: GPUDevice,
+  options: PagedShadowResourceOptions,
+): PagedShadowResources {
   const layout = pagedShadowLayout(options)
   const tableBuffers: PagedShadowMade[] = [],
     rest: PagedShadowMade[] = []
@@ -284,8 +310,9 @@ export function createPagedShadowResources(device: GPUDevice, options: PagedShad
   )
 
   // The overdraw view's slice, after the two the readers bind (index `PAGED_SHADOW_POOL_SLICES`).
-  const pagePool = Array.from({ length: PAGED_SHADOW_POOL_SLICES + (layout.overdraw ? 1 : 0) }, (_, s) =>
-    buffer(`pagePool${s}`, poolSliceBytes(layout)),
+  const pagePool = Array.from(
+    { length: PAGED_SHADOW_POOL_SLICES + (layout.overdraw ? 1 : 0) },
+    (_, s) => buffer(`pagePool${s}`, poolSliceBytes(layout)),
   )
 
   const indirect = GPUBufferUsage.INDIRECT | S()
@@ -325,8 +352,9 @@ export function createPagedShadowResources(device: GPUDevice, options: PagedShad
 
 /** The index, 0 or 1, of the frame set `res` is in: `current` is `frames[parity]`. What a frame writes
  *  beside the set (`throttle.ts`) takes its turns by it. */
-export const pagedShadowFrameParity = (res: Pick<PagedShadowResources, 'current' | 'frames'>): 0 | 1 =>
-  res.current === res.frames[0] ? 0 : 1
+export const pagedShadowFrameParity = (
+  res: Pick<PagedShadowResources, 'current' | 'frames'>,
+): 0 | 1 => (res.current === res.frames[0] ? 0 : 1)
 
 /** The members a frame reads as the previous one's, none shared: what a table growth carries. */
 const CARRIED_MEMBERS = [
@@ -441,7 +469,11 @@ export interface PagedShadowBindingSpec {
 
 /** The prefiltered distant shadow's buffer each binding resource names (`PagedShadowFilterable`): the
  *  separable pool the frame's parity writes, or with `prev` the other. */
-type FilterableBuffer = (res: PagedShadowResources, f: PagedShadowFilterable, prev?: boolean) => GPUBuffer
+type FilterableBuffer = (
+  res: PagedShadowResources,
+  f: PagedShadowFilterable,
+  prev?: boolean,
+) => GPUBuffer
 const FILTERABLE_BUFFERS = {
   filterableSeparate: (res, f, prev) => f.separate[pagedShadowFrameParity(res) ^ (prev ? 1 : 0)],
   filterableMerged: (_, f) => f.merged,
@@ -543,7 +575,9 @@ export function pagedShadowBindingsWgsl(
     const name = varName(spec)
     if (spec.resource === 'uniforms') {
       deps.add(PAGED_SHADOW_UNIFORMS_WGSL)
-      out.push(`@group(${group}) @binding(${spec.binding}) var<uniform> ${name}:PagedShadowUniforms;`)
+      out.push(
+        `@group(${group}) @binding(${spec.binding}) var<uniform> ${name}:PagedShadowUniforms;`,
+      )
       continue
     }
     if (spec.resource === 'pagePool') {
@@ -590,14 +624,21 @@ const layoutKey = (layout: PagedShadowLayout) => `${layout.poolRowShift}`
  * granted pool's too. Such a reader binds the slice it reads in one binding, as its layout
  * declares it.
  */
-export const PAGED_SHADOW_FORWARD_LAYOUT = pagedShadowLayout({ fullMapCapacity: 0, coverMode: 'none' })
+export const PAGED_SHADOW_FORWARD_LAYOUT = pagedShadowLayout({
+  fullMapCapacity: 0,
+  coverMode: 'none',
+})
 
 /** The slices a pool spec binds. */
 const slicesOf = (spec: PagedShadowBindingSpec) => spec.slices ?? PAGED_SHADOW_POOL_SLICES
 
 /** The pool's `<name>Load` of `specs`' page pool in `group` (`pagedShadowBindingsWgsl`): what a fragment
  *  that reads the pool lists. */
-export function pagedShadowPoolLoadOf(group: number, specs: readonly PagedShadowBindingSpec[], layout: PagedShadowLayout) {
+export function pagedShadowPoolLoadOf(
+  group: number,
+  specs: readonly PagedShadowBindingSpec[],
+  layout: PagedShadowLayout,
+) {
   const spec = specs.find((s) => s.resource === 'pagePool')
   if (!spec) throw new Error('paged shadow map: no page pool among the bindings')
   return pagedShadowPoolWgsl(group, spec, layout).load
@@ -607,7 +648,11 @@ export function pagedShadowPoolLoadOf(group: number, specs: readonly PagedShadow
  *  bindings and `pagedShadowPoolLoadOf` share them. */
 const pools = new Map<string, { load: WgslDecl; accessors: WgslDecl }>()
 
-function pagedShadowPoolWgsl(group: number, spec: PagedShadowBindingSpec, layout: PagedShadowLayout) {
+function pagedShadowPoolWgsl(
+  group: number,
+  spec: PagedShadowBindingSpec,
+  layout: PagedShadowLayout,
+) {
   const access = spec.access ?? 'read',
     name = varName(spec),
     slices = slicesOf(spec)
@@ -682,7 +727,11 @@ function buildPool(
  * The overdraw slice of the pool (`overdrawSlice`, index `PAGED_SHADOW_POOL_SLICES`) in `group`: a word a pool texel, laid as the other slices are. Writable (`atomic`), `pagedShadowOverdrawAdd(t)` counts one more
  * draw of the texel; read-only, `pagedShadowOverdrawLoad(t)` gives the count.
  */
-function pagedShadowOverdrawWgsl(group: number, spec: PagedShadowBindingSpec, layout: PagedShadowLayout) {
+function pagedShadowOverdrawWgsl(
+  group: number,
+  spec: PagedShadowBindingSpec,
+  layout: PagedShadowLayout,
+) {
   const counting = spec.access === 'atomic'
   const decl = counting
     ? `@group(${group}) @binding(${spec.binding}) var<storage,read_write> pagedShadowOverdraw:array<atomic<u32>>;\nfn pagedShadowOverdrawAdd(t:vec2u){atomicAdd(&pagedShadowOverdraw[pagedShadowOverdrawTexelIndex(t)],1u);}`
@@ -731,7 +780,10 @@ export function pagedShadowBindGroupEntries(
       continue
     }
     if (spec.resource === 'overdrawSlice') {
-      out.push({ binding: spec.binding, resource: { buffer: res.pagePool[PAGED_SHADOW_POOL_SLICES]! } })
+      out.push({
+        binding: spec.binding,
+        resource: { buffer: res.pagePool[PAGED_SHADOW_POOL_SLICES]! },
+      })
       continue
     }
     const buffer = FRAME_RESOURCES.has(spec.resource)
@@ -753,7 +805,11 @@ export const pagedShadowSpecGroup = (
   label?: string,
   extra: readonly GPUBindGroupEntry[] = [],
 ) =>
-  device.createBindGroup({ label, layout, entries: [...pagedShadowBindGroupEntries(res, specs), ...extra] })
+  device.createBindGroup({
+    label,
+    layout,
+    entries: [...pagedShadowBindGroupEntries(res, specs), ...extra],
+  })
 
 /** The prefiltered distant shadow's buffer a spec names. */
 function filterableBuffer(
@@ -761,7 +817,9 @@ function filterableBuffer(
   spec: PagedShadowBindingSpec & { resource: FilterableResource },
 ) {
   if (!res.filterable)
-    throw new Error(`PAGED_SHADOW: ${spec.resource} bound by a set without the prefiltered distant shadow`)
+    throw new Error(
+      `PAGED_SHADOW: ${spec.resource} bound by a set without the prefiltered distant shadow`,
+    )
   const bufferOf: FilterableBuffer = FILTERABLE_BUFFERS[spec.resource]
   return bufferOf(res, res.filterable, spec.prev)
 }

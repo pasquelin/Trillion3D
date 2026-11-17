@@ -11,9 +11,7 @@ const settings = (changes = {}) => resolveSettings(WORLD_FIELD_RULES, changes)
 
 test('the atlas’s shape is read from the first settings, its other limits from each', () => {
   const budget = createBudget()
-  const first = budget(
-    settings({ meshFieldBrickAtlasSize: 1100, meshFieldBlockBricks: 4 }),
-  )
+  const first = budget(settings({ meshFieldBrickAtlasSize: 1100, meshFieldBlockBricks: 4 }))
   assert.deepEqual([first.sizeXY, first.blockBricks], [1024, 4], 'a power of two, rounded down')
   const later = budget(
     settings({

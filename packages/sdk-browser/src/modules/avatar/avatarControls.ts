@@ -123,7 +123,10 @@ function followAvatar(
 }
 
 /** An avatar's rig over `camera`: the head's turn is the arm's look itself. */
-function createAvatarRig(camera: ControlCamera, base: ReturnType<typeof createControlBase>): AvatarRig {
+function createAvatarRig(
+  camera: ControlCamera,
+  base: ReturnType<typeof createControlBase>,
+): AvatarRig {
   const buffers = createArmBuffers()
   return {
     ...buffers,

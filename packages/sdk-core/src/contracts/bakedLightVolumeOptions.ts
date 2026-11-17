@@ -45,10 +45,7 @@ export const BAKED_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
      *  false by default. @defaultValue false */
     bakedLightVolumeVisualize: flag('bakedLightVolumeVisualize', false),
     /** From 0; 0.01 by default. Takes a finite number of at least 0. @defaultValue 0.01 */
-    bakedLightVolumeVisualizeRadiusScale: nonNegative(
-      'bakedLightVolumeVisualizeRadiusScale',
-      0.01,
-    ),
+    bakedLightVolumeVisualizeRadiusScale: nonNegative('bakedLightVolumeVisualizeRadiusScale', 0.01),
     /** From 0; 0.001 by default. Takes a finite number of at least 0. @defaultValue 0.001 */
     bakedLightVolumeVisualizeMinScreenFraction: nonNegative(
       'bakedLightVolumeVisualizeMinScreenFraction',

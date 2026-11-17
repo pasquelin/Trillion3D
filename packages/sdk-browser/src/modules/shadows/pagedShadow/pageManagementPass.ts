@@ -5,14 +5,20 @@
  */
 import { pagedShadowFilterableKernels } from './filterableWgsl.ts'
 import { pagedShadowPageManagementKernels } from './pageManagementWgsl.ts'
-import { pagedShadowComputePipe, type PagedShadowComputePipe } from '../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  type PagedShadowComputePipe,
+} from '../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
   COMPUTE,
   computeUniformEntry,
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import type { PagedShadowPerPageBin } from './markingPass.ts'
-import { PagedShadowPerPageDispatcher, pagedShadowPerPageDispatchEntries } from './perPageDispatch.ts'
+import {
+  PagedShadowPerPageDispatcher,
+  pagedShadowPerPageDispatchEntries,
+} from './perPageDispatch.ts'
 import {
   ARGS_INIT,
   ARGS_INIT_BYTES,
@@ -111,12 +117,22 @@ const paramsEntries = () => [
 
 /** Every page management kernel of `layout` and its pipe, made once a device and source
  *  (`pagedShadowComputePipe`): its tables' group, the parameters' and, per page, the dispatch setup's. */
-export function pagedShadowPageManagementPipes(device: GPUDevice, layout: PagedShadowLayout, stats: boolean) {
+export function pagedShadowPageManagementPipes(
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  stats: boolean,
+) {
   const kernels = kernelsOf(layout, stats)
-  const pipes = {} as Record<KernelName, { kernel: PagedShadowPmKernel; pipe: PagedShadowComputePipe }>
+  const pipes = {} as Record<
+    KernelName,
+    { kernel: PagedShadowPmKernel; pipe: PagedShadowComputePipe }
+  >
   for (const [name, kernel] of Object.entries(kernels) as [KernelName, PagedShadowPmKernel][]) {
     const groups: GPUBindGroupLayoutEntry[][] = []
-    groups[PAGED_SHADOW_PM_GROUP_RESOURCES] = pagedShadowBindGroupLayoutEntries(kernel.specs, COMPUTE)
+    groups[PAGED_SHADOW_PM_GROUP_RESOURCES] = pagedShadowBindGroupLayoutEntries(
+      kernel.specs,
+      COMPUTE,
+    )
     groups[PAGED_SHADOW_PM_GROUP_PARAMS] = paramsEntries()
     if (kernel.perPage) groups[PAGED_SHADOW_PM_GROUP_PER_PAGE] = pagedShadowPerPageDispatchEntries()
     const label = `pagedShadow.pm.${kernel.label}`
@@ -159,7 +175,9 @@ export function pagedShadowPageManagementContext(
   device.queue.writeBuffer(argsInit, 0, ARGS_INIT)
 
   const pipes = {} as Record<KernelName, Pipe>
-  for (const [name, made] of Object.entries(pagedShadowPageManagementPipes(device, res.layout, stats)))
+  for (const [name, made] of Object.entries(
+    pagedShadowPageManagementPipes(device, res.layout, stats),
+  ))
     pipes[name as KernelName] = { ...made, groups: [undefined, undefined] }
   existing?.params.destroy()
   existing?.argsInit.destroy()

@@ -82,8 +82,16 @@ export const sharedEntries = (): GPUBindGroupLayoutEntry[] => [
   computeTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.flags, 'uint'),
   computeTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.blueNoise, 'unfilterable-float'),
   ...hizDepthEntries(PAGED_SHADOW_PROJECTION_BINDING.hizDepth, COMPUTE),
-  computeStorageTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.subsurface, SUBSURFACE_FORMAT, 'read-only'),
-  computeStorageTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.lobes, PHYSICAL_LOBES_FORMAT, 'read-only'),
+  computeStorageTextureEntry(
+    PAGED_SHADOW_PROJECTION_BINDING.subsurface,
+    SUBSURFACE_FORMAT,
+    'read-only',
+  ),
+  computeStorageTextureEntry(
+    PAGED_SHADOW_PROJECTION_BINDING.lobes,
+    PHYSICAL_LOBES_FORMAT,
+    'read-only',
+  ),
 ]
 
 /** The bindings the two passes' groups share over the hair strands: the view uniform, the depth of the
@@ -123,9 +131,17 @@ const inputLabel = (label: string, input: PagedShadowInputType) =>
 
 /** The suns' pass group of `input`: the shared bindings, the suns' mask the pass writes and, where the
  *  set holds the prefiltered distant shadow (`prefiltered`), its merged pool. */
-const sunsLayoutOf = (device: GPUDevice, prefiltered: boolean, input: PagedShadowInputType, hair = false) =>
+const sunsLayoutOf = (
+  device: GPUDevice,
+  prefiltered: boolean,
+  input: PagedShadowInputType,
+  hair = false,
+) =>
   device.createBindGroupLayout({
-    label: inputLabel(hair ? 'pagedShadow.projection.suns.hair' : 'pagedShadow.projection.suns', input),
+    label: inputLabel(
+      hair ? 'pagedShadow.projection.suns.hair' : 'pagedShadow.projection.suns',
+      input,
+    ),
     entries: [
       ...sharedEntriesOf(input),
       computeStorageTextureEntry(
@@ -135,7 +151,12 @@ const sunsLayoutOf = (device: GPUDevice, prefiltered: boolean, input: PagedShado
         '2d-array',
       ),
       ...(prefiltered
-        ? [computeBufferEntry(PAGED_SHADOW_PROJECTION_BINDING.filterableMerged, 'read-only-storage')]
+        ? [
+            computeBufferEntry(
+              PAGED_SHADOW_PROJECTION_BINDING.filterableMerged,
+              'read-only-storage',
+            ),
+          ]
         : []),
       ...(hair ? [hairShadowEntry()] : []),
     ],
@@ -170,7 +191,13 @@ const localsLayoutOf = (
       computeBufferEntry(PAGED_SHADOW_PROJECTION_BINDING.lightGrid, 'read-only-storage'),
       computeStorageTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.mask, format, 'write-only'),
       ...(capsule
-        ? [computeTextureEntry(PAGED_SHADOW_PROJECTION_BINDING.capsule, 'unfilterable-float', '2d-array')]
+        ? [
+            computeTextureEntry(
+              PAGED_SHADOW_PROJECTION_BINDING.capsule,
+              'unfilterable-float',
+              '2d-array',
+            ),
+          ]
         : []),
       ...(hair ? [hairShadowEntry()] : []),
     ],
@@ -187,7 +214,9 @@ function inputPipelines(
   const sunsLayout = sunsLayoutOf(device, layout.prefilteredDistant, input)
   return {
     sunsLayout,
-    sunsPipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [pagedShadowLayout, sunsLayout] }),
+    sunsPipelineLayout: device.createPipelineLayout({
+      bindGroupLayouts: [pagedShadowLayout, sunsLayout],
+    }),
     locals: new Map(),
   }
 }
@@ -198,12 +227,19 @@ function makePipelines(device: GPUDevice, layout: PagedShadowLayout): Pipelines 
     label: 'pagedShadow.projection.pagedShadow',
     entries: pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS, COMPUTE),
   })
-  return { device, layout, pagedShadowLayout, ...inputPipelines(device, pagedShadowLayout, layout, 'gbuffer') }
+  return {
+    device,
+    layout,
+    pagedShadowLayout,
+    ...inputPipelines(device, pagedShadowLayout, layout, 'gbuffer'),
+  }
 }
 
 /** The passes of `p` for `input`, the strands' and the water's made at their first ask. */
 export const passesOf = (p: Pipelines, input: PagedShadowInputType): InputPipelines =>
-  input === 'gbuffer' ? p : (p[input] ??= inputPipelines(p.device, p.pagedShadowLayout, p.layout, input))
+  input === 'gbuffer'
+    ? p
+    : (p[input] ??= inputPipelines(p.device, p.pagedShadowLayout, p.layout, input))
 
 /** The suns' pass of `p` of the `hair` cut over the pixels of `input` (the group layout it is bound by and its pipeline), made at its first ask. */
 export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffer'): LocalsPass {
@@ -215,7 +251,9 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
     groupLayout,
     pipeline: preparedComputePipeline(p.device, {
       label: PAGED_SHADOW_PROJECTION_PASS,
-      layout: p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] }),
+      layout: p.device.createPipelineLayout({
+        bindGroupLayouts: [p.pagedShadowLayout, groupLayout],
+      }),
       compute: {
         module: p.device.createShaderModule({
           label,
@@ -258,7 +296,9 @@ export function localsPipeline(
   let pass = locals.get(key)
   if (!pass) {
     const groupLayout = localsLayoutOf(p.device, format, input, capsule, hair)
-    const layout = p.device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, groupLayout] })
+    const layout = p.device.createPipelineLayout({
+      bindGroupLayouts: [p.pagedShadowLayout, groupLayout],
+    })
     const label = `${inputLabel(`pagedShadow.projection.locals.${key.replaceAll(':', '.')}`, input)}`
     const module = p.device.createShaderModule({
       label,
@@ -288,16 +328,27 @@ const projections = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The projection of `device` for `layout` (`projections`). */
-export const pipelinesFor = (device: GPUDevice, layout: PagedShadowLayout) => projections(device).of(layout)
+export const pipelinesFor = (device: GPUDevice, layout: PagedShadowLayout) =>
+  projections(device).of(layout)
 
 /** Group 0 of `p` over the tables of `res.current` (`pagedShadowPerFrameSet`). */
 export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
-  pagedShadowSpecGroup(p.device, p.pagedShadowLayout, res, PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS, 'pagedShadow.projection.pagedShadow')
+  pagedShadowSpecGroup(
+    p.device,
+    p.pagedShadowLayout,
+    res,
+    PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS,
+    'pagedShadow.projection.pagedShadow',
+  )
 
 /** The projection's pipelines for `layout` over the image's pixels: the suns' and the local lights'
  *  of the mask's `format` — prepared by the prepare step (`preparePagedShadowPipelines`), asked with the
  *  rest of a set's frame (`../frame/pagedShadowPipelines.ts`). */
-export const pagedShadowProjectionStages = (device: GPUDevice, layout: PagedShadowLayout, format: MaskFormat) => {
+export const pagedShadowProjectionStages = (
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  format: MaskFormat,
+) => {
   const p = pipelinesFor(device, layout)
   return [sunsPipeline(p), localsPipeline(p, format).pipeline]
 }

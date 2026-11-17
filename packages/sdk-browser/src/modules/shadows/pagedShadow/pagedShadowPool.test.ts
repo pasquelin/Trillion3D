@@ -5,13 +5,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { pagedShadowLayout, type PagedShadowResourceOptions } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { pagedShadowPoolPagesBound, pagedShadowResourceBytes } from '../../../lighting/shadows/pagedShadow/layoutBytes.ts'
+import {
+  pagedShadowLayout,
+  type PagedShadowResourceOptions,
+} from '../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  pagedShadowPoolPagesBound,
+  pagedShadowResourceBytes,
+} from '../../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { pagedShadowPoolWithin } from './poolDraw.ts'
 
 /** The engine's one-sun set (`enginePagedShadowOptions`): two page-table rows, the mask for two suns. */
-const SUN: PagedShadowResourceOptions = { coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 }
-const bytesAt = (poolPages: number) => pagedShadowResourceBytes(pagedShadowLayout({ ...SUN, poolPages }))
+const SUN: PagedShadowResourceOptions = {
+  coverMode: 'suns',
+  fullMapCapacity: 127,
+  sunMapCapacity: 35,
+}
+const bytesAt = (poolPages: number) =>
+  pagedShadowResourceBytes(pagedShadowLayout({ ...SUN, poolPages }))
 const pagesWithin = (budget: number, options = SUN) =>
   pagedShadowPoolWithin(budget, options)?.layout.poolPages
 

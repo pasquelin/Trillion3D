@@ -202,6 +202,7 @@ export function addNearest(cache: SurfaceAtlas) {
   const { adds } = culling
   cache.stats.meshImprintsToAdd = adds.count
   const count = listNearest(culling, Math.min(adds.count, 2 * maxCapturesPerFrame(cache.settings)))
-  for (let at = 0; at < count; at++) addMeshImprints(cache, cache.placements.get(culling.nearest[at])!)
+  for (let at = 0; at < count; at++)
+    addMeshImprints(cache, cache.placements.get(culling.nearest[at])!)
   adds.clear()
 }

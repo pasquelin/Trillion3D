@@ -6,10 +6,7 @@
 // finds none due and the lighting reads none (`ContractKey.captureless`), as one whose setting
 // turns the captures off.
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type {
-  cubeCapturesSubmitted,
-  startCubeCapture,
-} from './encodeCubeCapture.ts'
+import type { cubeCapturesSubmitted, startCubeCapture } from './encodeCubeCapture.ts'
 
 /** What the code lends: its look at the image submitted and its start of the capture due. */
 interface CapturesLent {

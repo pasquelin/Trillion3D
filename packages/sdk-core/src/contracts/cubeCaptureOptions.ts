@@ -63,9 +63,8 @@ export type CubeCaptureOptions = SettingOptions<typeof CUBE_CAPTURE_RULES>
 export type CubeCaptureSettings = SettingValues<typeof CUBE_CAPTURE_RULES>
 
 /** The side of a capture's cube: the setting held to the power of two at or below it. */
-export const cubeCaptureSide = (
-  settings: Pick<CubeCaptureSettings, 'cubeCaptureResolution'>,
-) => floorPow2(settings.cubeCaptureResolution)
+export const cubeCaptureSide = (settings: Pick<CubeCaptureSettings, 'cubeCaptureResolution'>) =>
+  floorPow2(settings.cubeCaptureResolution)
 
 /** One cube capture setting of a runtime's context, its default where the context holds
  *  none: read through the context's one reading of the family (`contextReader`), never by name

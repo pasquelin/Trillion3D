@@ -42,11 +42,7 @@ test('the view of the history’s frames is a raw view of the bounced light alon
     F.youngHistory,
     'the young history’s words held: the bit that lets pixels be set aside',
   )
-  assert.equal(
-    viewProbeFlags(settings, IMAGE_READS) & F.youngHistory,
-    0,
-    'none where they are not',
-  )
+  assert.equal(viewProbeFlags(settings, IMAGE_READS) & F.youngHistory, 0, 'none where they are not')
 })
 
 test('while the view of the history’s frames is drawn, the temporal pass sets every lit pixel aside, a settled one too', () => {

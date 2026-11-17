@@ -47,11 +47,7 @@ const runtime = (gate: { drawn: boolean }) =>
 test('the light patterns module is on by default, with no part; their settings are no module’s', () => {
   const { name, enabledByDefault, requires, parts } = LIGHT_PATTERNS_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['lightPatterns', true, [], []])
-  assert.equal(
-    MODULE_SETTING_FAMILIES.lightPattern,
-    undefined,
-    'the cache’s masks read its format',
-  )
+  assert.equal(MODULE_SETTING_FAMILIES.lightPattern, undefined, 'the cache’s masks read its format')
 })
 
 test("the light patterns' word turns their world's gate and tells the world; a session opened while off is told too", (t) => {

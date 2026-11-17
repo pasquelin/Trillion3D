@@ -30,9 +30,7 @@ interface OffsetSurface {
 async function buildKernel(device: GPUDevice, mode: OffsetMode) {
   const byPixels = mode === 'gbuffer'
   const filterableMip = hasFloat32Filterable(device.features)
-  const label = byPixels
-    ? 'diffuse grid offsets by pixels'
-    : 'diffuse grid offsets by field'
+  const label = byPixels ? 'diffuse grid offsets by pixels' : 'diffuse grid offsets by field'
   const entry = byPixels ? 'gbufferOffsets' : 'fieldOffsets'
   const layout = device.createBindGroupLayout({
     label: `Trillion3D ${label}`,

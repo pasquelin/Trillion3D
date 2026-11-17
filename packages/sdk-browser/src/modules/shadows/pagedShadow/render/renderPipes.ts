@@ -25,7 +25,10 @@ import {
   type WebgpuBindIdentity,
 } from '../../../../gpu/bind/bindIdentity.ts'
 import type { UniformSlots } from '../../../../session/memory/pools.ts'
-import { pagedShadowComputePipe, pagedShadowProgramPipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  pagedShadowProgramPipe,
+} from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { pagedShadowOcclusionEntries } from '../occlusion/occlusionPass.ts'
 import {
   pagedShadowBindGroupLayoutEntries,
@@ -95,7 +98,11 @@ const read = (binding: number) => computeBufferEntry(binding, 'read-only-storage
  *  and post culls, which mark the pages they emit drawn where the device allows it (`pagedShadowCullMarks`). `throttled`, the family that also counts the clusters it draws in each map for the
  *  compute throttle (`../throttle.ts`), made when a throttled frame asks it: the bindings are the same,
  *  so the groups of one family bind to the other's pipes. */
-export function pagedShadowRenderCullPipes(device: GPUDevice, layout: PagedShadowLayout, throttled = false) {
+export function pagedShadowRenderCullPipes(
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  throttled = false,
+) {
   const marks = pagedShadowCullMarks(device)
   const code = pagedShadowRenderCullWgsl(layout, throttled, marks),
     suffix = throttled ? 'Throttled' : ''
@@ -143,7 +150,12 @@ export function pagedShadowRenderComputePipes(device: GPUDevice, layout: PagedSh
   ]
   return {
     candidates: pipe('candidates', castersCode, PAGED_SHADOW_RENDER_CASTERS_ENTRY, castersGroups),
-    candidatesDone: pipe('candidatesDone', doneCode, PAGED_SHADOW_RENDER_CASTERS_DONE_ENTRY, doneGroups),
+    candidatesDone: pipe(
+      'candidatesDone',
+      doneCode,
+      PAGED_SHADOW_RENDER_CASTERS_DONE_ENTRY,
+      doneGroups,
+    ),
     candidatesPostDone: pipe(
       'candidatesPostDone',
       doneCode,
@@ -160,7 +172,12 @@ export function pagedShadowRenderComputePipes(device: GPUDevice, layout: PagedSh
     args: {
       cull: pipe('args', PAGED_SHADOW_RENDER_ARGS_WGSL, 'pagedShadowRenderArgsCull', argsGroups),
       bin: pipe('args', PAGED_SHADOW_RENDER_ARGS_WGSL, 'pagedShadowRenderArgsBin', argsGroups),
-      second: pipe('args', PAGED_SHADOW_RENDER_ARGS_WGSL, 'pagedShadowRenderArgsSecond', argsGroups),
+      second: pipe(
+        'args',
+        PAGED_SHADOW_RENDER_ARGS_WGSL,
+        'pagedShadowRenderArgsSecond',
+        argsGroups,
+      ),
     },
   }
 }
@@ -238,8 +255,14 @@ function makeRaster(
     label: `${RENDER_LABEL}.raster1`,
     entries: [
       computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-      ...pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-      ...pagedShadowBindGroupLayoutEntries(pagedShadowRenderFragmentSpecs(poolLayout), GPUShaderStage.FRAGMENT),
+      ...pagedShadowBindGroupLayoutEntries(
+        PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
+        GPUShaderStage.VERTEX,
+      ),
+      ...pagedShadowBindGroupLayoutEntries(
+        pagedShadowRenderFragmentSpecs(poolLayout),
+        GPUShaderStage.FRAGMENT,
+      ),
       ...pagedShadowBindGroupLayoutEntries(
         PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS,
         GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
@@ -347,7 +370,10 @@ export function pagedShadowSoftwarePipes(
     shadowPageComputeEntries(device),
     [
       computeBufferEntry(0, 'read-only-storage', COMPUTE),
-      ...pagedShadowBindGroupLayoutEntries(pagedShadowSoftwareSpecs(native, merged, overdraw), COMPUTE),
+      ...pagedShadowBindGroupLayoutEntries(
+        pagedShadowSoftwareSpecs(native, merged, overdraw),
+        COMPUTE,
+      ),
       pagedShadowRenderParamsEntry(4),
     ],
   ]
@@ -433,8 +459,13 @@ function renderPasses(slots: UniformSlots): PagedShadowRenderContext['passes'] {
 
 /** The cull family a frame runs: the throttled one where the compute throttle counts, else the
  *  plain one the context holds. */
-export const renderCulls = (ctx: PagedShadowRenderContext, throttled: boolean): PagedShadowRenderCullPipes =>
-  throttled ? (ctx.throttledCulls ??= pagedShadowRenderCullPipes(ctx.device, ctx.layout, true)) : ctx
+export const renderCulls = (
+  ctx: PagedShadowRenderContext,
+  throttled: boolean,
+): PagedShadowRenderCullPipes =>
+  throttled
+    ? (ctx.throttledCulls ??= pagedShadowRenderCullPipes(ctx.device, ctx.layout, true))
+    : ctx
 
 /** The raster's context of `res` on `device` over the shadow page group `pageLayout`: the one it
  *  holds, or made again — for another device, set layout or page group, or other graph outputs

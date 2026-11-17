@@ -50,11 +50,7 @@ export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSe
  * border of one all round, so that a bilinear read at its edge needs nothing beyond it — and the occlusion maps likewise, `rowProbes` probes along a row of the pool (`probeRowOf`), the rows
  * the pool holds.
  */
-export function diffuseGridAtlases(
-  field: DiffuseGridSettings,
-  rowProbes: number,
-  pool: number,
-) {
+export function diffuseGridAtlases(field: DiffuseGridSettings, rowProbes: number, pool: number) {
   const rows = ceilDiv(pool, rowProbes)
   const extent = (resolution: number) =>
     [rowProbes * (resolution + 2), rows * (resolution + 2)] as const

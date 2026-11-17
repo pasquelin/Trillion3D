@@ -11,7 +11,10 @@ import {
   PAGED_SHADOW_PAGE_LOOKUP_WGSL,
   PAGED_SHADOW_TABLE_ORIGIN_WGSL,
 } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_RASTER_MARKS_WGSL } from './renderCullWgsl.ts'
 import {
@@ -164,7 +167,11 @@ const binKernelText = (marks: boolean) => /* wgsl */ `
  * records a subgroup at a time; `marks`: the cull marks the pages drawn (`pagedShadowCullMarks`), the bin
  * marks none.
  */
-export const pagedShadowRenderBinWgsl = (layout: PagedShadowLayout, subgroups = false, marks = false) =>
+export const pagedShadowRenderBinWgsl = (
+  layout: PagedShadowLayout,
+  subgroups = false,
+  marks = false,
+) =>
   wgslProgram(
     /* wgsl */ `
 ${binHelpersText(layout.prefilteredDistant, subgroups)}${binKernelText(marks)}

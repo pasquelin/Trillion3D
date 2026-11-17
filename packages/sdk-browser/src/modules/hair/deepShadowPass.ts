@@ -212,7 +212,8 @@ export const drawnOf = (set: HairDeepShadowSet): DrawnDeepShadows =>
 export function deepShadowOffset(shadows: HairDeepShadows | undefined, light: number) {
   if (!shadows) return undefined
   const { lights } = shadows
-  for (let at = 0; at < lights.length; at++) if (lights[at]!.light === light) return lights[at]!.offset
+  for (let at = 0; at < lights.length; at++)
+    if (lights[at]!.light === light) return lights[at]!.offset
   return undefined
 }
 
@@ -311,7 +312,10 @@ type DeepLights = HairDeepShadowFrame['lights']
 
 /** @internal The slots, a light and a macro group that meet each, as many as the atlas holds, written into `slotLight` and
  *  `slotMacro`; their count. */
-export function deepShadowSlots(macroGroups: HairDeepShadowFrame['macroGroups'], lights: DeepLights) {
+export function deepShadowSlots(
+  macroGroups: HairDeepShadowFrame['macroGroups'],
+  lights: DeepLights,
+) {
   let count = 0
   for (let macro = 0; macro < macroGroups.length; macro++) {
     const group = macroGroups[macro]!

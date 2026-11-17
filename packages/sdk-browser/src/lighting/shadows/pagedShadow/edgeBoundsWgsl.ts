@@ -16,7 +16,11 @@
  */
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_EDGE_TILE_TEXELS, PAGED_SHADOW_EDGE_TILES_ACROSS } from './constants.ts'
+import {
+  PAGED_SHADOW_CONSTANTS_WGSL,
+  PAGED_SHADOW_EDGE_TILE_TEXELS,
+  PAGED_SHADOW_EDGE_TILES_ACROSS,
+} from './constants.ts'
 
 /** Where the build's indirect arguments lie in `clearArgs`, after the merge's set, in words. */
 export const PAGED_SHADOW_EDGE_ARGS_WORD = 4

@@ -91,7 +91,12 @@ test('a set granted during a move (its maps past the tables) is asked what the h
   await heldImages(session, held, 1)
   // As an overflow of the frame's maps grants it (`handleMapOverflow`).
   const list = rt.lights.pagedShadowLights!.plan
-  const granted = grantEnginePagedShadow(rt, rt.gpu.device!, list, 2 * held.res.layout.fullMapCapacity)
+  const granted = grantEnginePagedShadow(
+    rt,
+    rt.gpu.device!,
+    list,
+    2 * held.res.layout.fullMapCapacity,
+  )
   assert.ok(granted && granted !== held, 'granted in its place')
   assert.equal(
     granted.res.layout.occlusion,

@@ -24,7 +24,10 @@ test("the atlas raster has the pool raster's entries, placed on the tile", () =>
     '@builtin(frag_depth)',
   ])
     assert.ok(code.includes(text), text)
-  assert.ok(!code.includes('pagedShadowPoolAtomicMax'), 'the atlas raster joins nothing to the pool')
+  assert.ok(
+    !code.includes('pagedShadowPoolAtomicMax'),
+    'the atlas raster joins nothing to the pool',
+  )
   assert.ok(!code.includes('pagedShadowRenderPageOrigin(first'), 'and reads no page table')
   assert.equal(code.split('fn pagedShadowAtlasTileOf').length, 2)
   assert.ok(
@@ -60,7 +63,11 @@ test('the pool raster and its voxel rows lower the depth by the map’s draw bia
 
 test('the second sort counts, lays out and scatters the records by tier and texture layer, and drops those no pass draws', () => {
   const code = pagedShadowAtlasBinWgsl()
-  for (const entry of ['pagedShadowAtlasBinCount', 'pagedShadowAtlasBinOffsets', 'pagedShadowAtlasBinScatter'])
+  for (const entry of [
+    'pagedShadowAtlasBinCount',
+    'pagedShadowAtlasBinOffsets',
+    'pagedShadowAtlasBinScatter',
+  ])
     assert.ok(code.includes(`fn ${entry}`), entry)
   assert.ok(code.includes('tile.page*ATLAS_LAYERS+layer'))
   assert.ok(code.includes('!tile.valid||pagedShadowRecordMip(r)!=tile.mip'))

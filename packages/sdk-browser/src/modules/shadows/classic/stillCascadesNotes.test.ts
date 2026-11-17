@@ -73,7 +73,14 @@ test('a still classic sun is drawn whole on the plan after a page’s canvas a c
   /** The gate of the next plan: whether it draws the sun whole. */
   const whole = () => {
     noteShadowMoves(runtime, STILL)
-    return classicSunMoved(sun, camera, { width: 64, height: 64 }, 0, 0, pagedShadowMapSettings(runtime))
+    return classicSunMoved(
+      sun,
+      camera,
+      { width: 64, height: 64 },
+      0,
+      0,
+      pagedShadowMapSettings(runtime),
+    )
   }
   assert.deepEqual([whole(), whole()], [true, false], 'drawn once, then kept')
   assert.equal(sources.refresh(atlas, 1), true, 'the canvas’s new picture copied in')

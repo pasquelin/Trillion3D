@@ -94,8 +94,9 @@ test('a previous order left short of the pool is not used: every page is emptied
 
 test('a push onto a full list leaves its count at the pool’s, and a pop takes only pages', () => {
   const pages = 4
-  const code = pagedShadowPoolPageKernels(pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }))
-    .appendCopy.code
+  const code = pagedShadowPoolPageKernels(
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }),
+  ).appendCopy.code
   const K = wgslConstants(code)
   const words = new Array<number>(PAGED_SHADOW_PAGE_LISTS * (pages + 1)).fill(0)
   const lists = shaderRun<{

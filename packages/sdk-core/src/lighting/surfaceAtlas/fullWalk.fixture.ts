@@ -86,7 +86,13 @@ interface Plan {
   desiredTexels: number
 }
 
-function askImprint(cache: SurfaceAtlas, index: number, level: number, distance: number, plan: Plan) {
+function askImprint(
+  cache: SurfaceAtlas,
+  index: number,
+  level: number,
+  distance: number,
+  plan: Plan,
+) {
   const imprint = cache.imprints.at(index)
   plan.desiredTexels += setDesiredLevel(imprint, level)
   if (level === imprint.desiredOnLastAlloc) return
@@ -117,14 +123,25 @@ function askMeshImprints(
     const distance = minOf(
       eyes.map((e) => viewerDistance(boxPointDistance(imprint.box, 0, e[0], e[1], e[2]))),
     )
-    const level = imprintResLevel(distance, imprint.maxExtent, instance.resolutionScale, least, limits)
+    const level = imprintResLevel(
+      distance,
+      imprint.maxExtent,
+      instance.resolutionScale,
+      least,
+      limits,
+    )
     if (level >= 0) askImprint(cache, index, level, distance, plan)
     else if (imprint.visible) plan.hide.push(index)
   }
 }
 
 /** Every imprint asked, in slices of 128 mesh imprints; the feedback joined to the first slice; the cut at the budget. */
-function wholePlan(cache: SurfaceAtlas, view: ImprintView, limits: ImprintLimits, feedback?: Feedback) {
+function wholePlan(
+  cache: SurfaceAtlas,
+  view: ImprintView,
+  limits: ImprintLimits,
+  feedback?: Feedback,
+) {
   const slices: Plan[] = []
   for (let slice = 0; slice < ceilDiv(cache.meshImprints.length, 128); slice++) {
     const plan: Plan = {
@@ -201,7 +218,8 @@ function decided(cache: SurfaceAtlas, served: readonly SurfaceRequest[], work: C
   for (let index = 0; index < cache.imprints.length; index++)
     if (cache.imprints.has(index)) {
       const imprint = cache.imprints.at(index)
-      const { desiredLockedResLevel, desiredOnLastAlloc, visible, minResLevel, maxResLevel } = imprint
+      const { desiredLockedResLevel, desiredOnLastAlloc, visible, minResLevel, maxResLevel } =
+        imprint
       imprints.push(
         index,
         desiredLockedResLevel,
@@ -211,16 +229,32 @@ function decided(cache: SurfaceAtlas, served: readonly SurfaceRequest[], work: C
         maxResLevel,
       )
     }
-  const { meshImprintsToAdd, lockedImprintsToUpdate, hiResPagesToAdd, desiredTexels, addOps, removeOps } =
-    cache.stats
+  const {
+    meshImprintsToAdd,
+    lockedImprintsToUpdate,
+    hiResPagesToAdd,
+    desiredTexels,
+    addOps,
+    removeOps,
+  } = cache.stats
   return {
     served: JSON.stringify(served.map((r) => [r.imprint, r.resLevel, r.localPage, r.bin])),
     pages: JSON.stringify(work.pages),
     placements: JSON.stringify(
-      [...cache.placements.values()].map((p) => [p.id, p.meshImprints, p.visible, p.validMeshImprints]),
+      [...cache.placements.values()].map((p) => [
+        p.id,
+        p.meshImprints,
+        p.visible,
+        p.validMeshImprints,
+      ]),
     ),
     imprints: JSON.stringify(imprints),
-    counts: JSON.stringify([meshImprintsToAdd, lockedImprintsToUpdate, hiResPagesToAdd, desiredTexels]),
+    counts: JSON.stringify([
+      meshImprintsToAdd,
+      lockedImprintsToUpdate,
+      hiResPagesToAdd,
+      desiredTexels,
+    ]),
     ops: JSON.stringify([...addOps, ...removeOps]),
   }
 }

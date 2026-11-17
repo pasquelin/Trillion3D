@@ -18,7 +18,10 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
-import { pagedShadowComputePipe, type PagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  type PagedShadowComputePipe,
+} from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
   PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS,
   PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
@@ -243,8 +246,14 @@ const atlasPipes = oncePerDevice((device: GPUDevice) =>
         label: `${LABEL}.raster1`,
         entries: [
           computeBufferEntry(0, 'read-only-storage', GPUShaderStage.VERTEX),
-          ...pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS, GPUShaderStage.VERTEX),
-          ...pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS, vertexFragment()),
+          ...pagedShadowBindGroupLayoutEntries(
+            PAGED_SHADOW_RENDER_RASTER_VERTEX_SPECS,
+            GPUShaderStage.VERTEX,
+          ),
+          ...pagedShadowBindGroupLayoutEntries(
+            PAGED_SHADOW_RENDER_RASTER_SHARED_SPECS,
+            vertexFragment(),
+          ),
           computeBufferEntry(ATLAS_RASTER_BINDING, 'read-only-storage', vertexFragment()),
         ],
       })
@@ -612,7 +621,9 @@ function makeGroups(passes: AtlasPasses, res: PagedShadowResources): AtlasGroups
   const read = atlasCopySpecs('read'),
     atomic = atlasCopySpecs('atomic')
   return {
-    copyIn: pagedShadowSpecGroup(device, atlas.copyGroup, res, read, `${LABEL}.copyIn`, [atlasEntry]),
+    copyIn: pagedShadowSpecGroup(device, atlas.copyGroup, res, read, `${LABEL}.copyIn`, [
+      atlasEntry,
+    ]),
     raster1: device.createBindGroup({
       label: `${LABEL}.raster1`,
       layout: atlas.raster1,
@@ -623,7 +634,9 @@ function makeGroups(passes: AtlasPasses, res: PagedShadowResources): AtlasGroups
         { binding: ATLAS_RASTER_BINDING, resource: { buffer: frame.buffer } },
       ],
     }),
-    out0: pagedShadowSpecGroup(device, outPipe.groups[0]!, res, atomic, `${LABEL}.out0`, [atlasEntry]),
+    out0: pagedShadowSpecGroup(device, outPipe.groups[0]!, res, atomic, `${LABEL}.out0`, [
+      atlasEntry,
+    ]),
     out1: device.createBindGroup({
       label: `${LABEL}.out1`,
       layout: outPipe.groups[1]!,

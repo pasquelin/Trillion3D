@@ -38,7 +38,9 @@ test('a session with no texture streamer waits for no texture', () => {
 })
 
 test('a scene with a shadowed light whose shadow maps are not made yet has its shadows to come: not ready', () => {
-  const rt = world() as unknown as { lights: { store: { shadowedSuns: number }; pagedShadow: unknown } }
+  const rt = world() as unknown as {
+    lights: { store: { shadowedSuns: number }; pagedShadow: unknown }
+  }
   rt.lights.store.shadowedSuns = 1
   assert.equal(lightInputsReady(rt as unknown as WebgpuPagesRuntime), false)
   rt.lights.store.shadowedSuns = 0

@@ -74,11 +74,7 @@ test('the far trace reads the screen only on an image whose screen is traced, as
 test('a mirror’s ray takes the far trace while the probe cache is on, the default, as with it off (kills: the cache clearing distantTraces in marchOf, reflectionOptions.ts)', () => {
   const read = createReflectionSettingsReader()
   for (const reflectionProbeCache of [true, false])
-    assert.equal(
-      read({ reflectionProbeCache }).distantTraces,
-      true,
-      `${reflectionProbeCache}`,
-    )
+    assert.equal(read({ reflectionProbeCache }).distantTraces, true, `${reflectionProbeCache}`)
   // The view carries the flag: a ray the cache does not shorten, which the screen gave up 30 m along, walks the screen past the
   // field and lands.
   assert.deepEqual(farTrace(), { hit: true, color: [1, 2, 3], walks: 1 })

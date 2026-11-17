@@ -242,7 +242,8 @@ function nodesIn(nodes: ReadonlyMap<number, ShareNode>): number {
 function emitsLight(roots: readonly ImprintRoot[], hardware: boolean) {
   for (let at = 0; at < roots.length; at++) {
     const { worn } = roots[at]
-    if (imprintRootVisible(roots[at], hardware) && worn && surfaceEmitsLight(worn.surface)) return true
+    if (imprintRootVisible(roots[at], hardware) && worn && surfaceEmitsLight(worn.surface))
+      return true
   }
   return false
 }
@@ -311,7 +312,10 @@ function release(state: PlacementState, cache: SurfaceAtlas, entry: Held) {
 /** Reads the roots again as a whole: the placements gone forgotten, the new ones told. */
 function resync(state: PlacementState, cache: SurfaceAtlas, roots: readonly ImprintRoot[]) {
   state.version++
-  const wanted = new Map<string, { root: ImprintRoot; imprints: MeshImprints; roots: ImprintRoot[] }>()
+  const wanted = new Map<
+    string,
+    { root: ImprintRoot; imprints: MeshImprints; roots: ImprintRoot[] }
+  >()
   for (const root of roots) {
     // A generation a class move replaced stands at its live one's key: the live one places it.
     if (root.retired) continue
@@ -538,7 +542,8 @@ function relist(
   epoch: number,
   runtimeImprints: boolean,
 ) {
-  const reread = reading.changed(roots, epoch) || runtimeImprints !== state.runtimeImprints || state.stale
+  const reread =
+    reading.changed(roots, epoch) || runtimeImprints !== state.runtimeImprints || state.stale
   if (!reread) return false
   state.runtimeImprints = runtimeImprints
   state.stale = false

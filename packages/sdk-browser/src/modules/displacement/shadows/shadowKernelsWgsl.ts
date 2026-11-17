@@ -33,7 +33,10 @@ import { PAGE_NORMAL_WGSL, PAGE_POINTS_WGSL } from '../../../visibility/shader/p
 import { visTriangle } from '../../../visibility/visWords.ts'
 import { pagedShadowBindingsWgsl } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { PAGED_SHADOW_RENDER_PARAMS_WGSL, PAGED_SHADOW_RENDER_RECORD_WGSL } from '../../shadows/pagedShadow/engine.ts'
+import {
+  PAGED_SHADOW_RENDER_PARAMS_WGSL,
+  PAGED_SHADOW_RENDER_RECORD_WGSL,
+} from '../../shadows/pagedShadow/engine.ts'
 import { pagedShadowTessRecordWgsl } from './shadowViewWgsl.ts'
 import { pagedShadowPatchSightWgsl } from './shadowSightWgsl.ts'
 import { PAGED_SHADOW_WINDOW_STATE_WGSL } from './shadowWindowWgsl.ts'
@@ -162,7 +165,10 @@ const SPLIT = `@compute @workgroup_size(WORKGROUP_THREADS) fn pagedShadowTessSpl
 
 /** The post pass's resume, a thread a patch the main pass's occlusion test hid (`ARG_OCCLUDED` of the main pass's state, at most `maxOccluded`,
  *  dispatched indirectly by `tessResumeArgs`): queued as the seeding queues a triangle, to be judged again against this frame's pyramid. */
-const RESUME = resumeKernelText('pagedShadowTessResume', `loadPatch(tu.occludedAt+slot*${PATCH_WORDS}u)`)
+const RESUME = resumeKernelText(
+  'pagedShadowTessResume',
+  `loadPatch(tu.occludedAt+slot*${PATCH_WORDS}u)`,
+)
 
 /** The arguments the seeding, the post pass's resume and the fill of the windows and of the dicing are launched with, one thread each: the seeding's
  *  and the resume's together, before the seeding, the windows' and the dicing's of both layers together, once the levels are down. */

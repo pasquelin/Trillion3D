@@ -53,7 +53,9 @@ fn pagedShadowTouchesMappedPixels(h:PagedShadowHandle,mipLevel:u32,pixels:vec4i,
  *  says whether it holds the prefiltered distant shadow (`pagedShadowBoxCullBlock`). */
 export const pagedShadowRenderOverlapBlock = wgslVariants((prefiltered) =>
   wgslBlock(
-    prefiltered ? 'PAGED_SHADOW_RENDER_OVERLAP_PREFILTERED_WGSL' : 'PAGED_SHADOW_RENDER_OVERLAP_WGSL',
+    prefiltered
+      ? 'PAGED_SHADOW_RENDER_OVERLAP_PREFILTERED_WGSL'
+      : 'PAGED_SHADOW_RENDER_OVERLAP_WGSL',
     [
       PAGED_SHADOW_CONSTANTS_WGSL,
       PAGED_SHADOW_HANDLE_WGSL,

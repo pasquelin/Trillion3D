@@ -23,7 +23,8 @@ const CULL = pagedShadowRenderCullWgsl(SUNS_LAYOUT)
 // any distance, and the candidates and the cull carry no such test.
 test('a sun takes every cluster caster whatever its distance, whether it casts far shadows or not', () => {
   const candidates = pagedShadowRenderCandidatesWgsl()
-  const test = /pagedShadowFarShadowSkipped|pagedShadowRenderFarFlags|pagedShadowRenderFarDepth|farDepth|farDrop|farMeshes/
+  const test =
+    /pagedShadowFarShadowSkipped|pagedShadowRenderFarFlags|pagedShadowRenderFarDepth|farDepth|farDrop|farMeshes/
   assert.doesNotMatch(CULL, test, 'the cull leaves none out by its distance')
   assert.doesNotMatch(candidates, test, 'the candidates leave none out by its distance')
   // The cull's walk of a candidate's light still drops what no map takes: the light groups, the
@@ -91,7 +92,11 @@ test('a caster the main view’s filter leaves out casts no shadow, none where n
   assert.equal(filtered.pagedShadowRenderFilteredOut(95), true, 'a bit of the third word')
   assert.equal(filtered.pagedShadowRenderFilteredOut(94), false)
   assert.equal(filtered.pagedShadowRenderFilteredOut(5000), false, 'a placement past the bits')
-  assert.equal(run(0).pagedShadowRenderFilteredOut(1), false, 'no filter named: every placement casts')
+  assert.equal(
+    run(0).pagedShadowRenderFilteredOut(1),
+    false,
+    'no filter named: every placement casts',
+  )
   // The skip, in the candidates, after the cut's world gate: but for an object that stands for a
   // first-person one or casts while hidden, which the filter hides from the view and which casts all the same.
   assert.ok(
@@ -99,18 +104,20 @@ test('a caster the main view’s filter leaves out casts no shadow, none where n
       'if(!worldDraws(i,w)||(pagedShadowRenderFilteredOut(w)&&(roots.word&384u)==0u)){return;}',
     ),
   )
-  assert.equal(PAGED_SHADOW_RENDER_PARAMS.at.filterBase !== undefined, true, 'the parameters carry it')
+  assert.equal(
+    PAGED_SHADOW_RENDER_PARAMS.at.filterBase !== undefined,
+    true,
+    'the parameters carry it',
+  )
 })
 
 // A displaced surface's record is marked for the tessellation where its light's maps ask it
 // (`PagedShadowRenderParams.tessellated`): candidate, then the record the cull emits (bit 23); the raster
 // drops it. (The commands and their expand are gone: the cull emits the records itself.)
 test('a displaced surface’s records are marked from its candidate to the raster, which draws none of their triangles', () => {
-  const { pagedShadowRecordTessellated } = shaderRun<{ pagedShadowRecordTessellated(r: number[]): boolean }>(
-    PAGED_SHADOW_RENDER_RECORD_WGSL,
-    ['pagedShadowRecordTessellated'],
-    {},
-  )
+  const { pagedShadowRecordTessellated } = shaderRun<{
+    pagedShadowRecordTessellated(r: number[]): boolean
+  }>(PAGED_SHADOW_RENDER_RECORD_WGSL, ['pagedShadowRecordTessellated'], {})
   assert.deepEqual(
     [1 << 23, 0, 1 << 22].map((y) => pagedShadowRecordTessellated([0, y, 0, 0])),
     [true, false, false],
@@ -142,10 +149,14 @@ test('a map’s view draws the clusters its own texels ask: the cut rule in its 
     pagedShadowRenderEdgeScale(...a: unknown[]): number
     pagedShadowRenderErrorShows(...a: unknown[]): boolean
     pagedShadowRenderLodAt(...a: unknown[]): number
-  }>(CULL, ['pagedShadowRenderEdgeScale', 'pagedShadowRenderErrorShows', 'pagedShadowRenderLodAt'], {
-    ...wgslConstants(CULL),
-    params: { threshold: 1 },
-  })
+  }>(
+    CULL,
+    ['pagedShadowRenderEdgeScale', 'pagedShadowRenderErrorShows', 'pagedShadowRenderLodAt'],
+    {
+      ...wgslConstants(CULL),
+      params: { threshold: 1 },
+    },
+  )
   const identity = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
   const ortho = new Mat([0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0.001, 0, 0, 0, 0, 1])
   const focal = 0.5 * 0.01 * 16384
@@ -169,7 +180,11 @@ test('a map’s view draws the clusters its own texels ask: the cut rule in its 
   assert.equal(run.pagedShadowRenderErrorShows(point, 0.5, focal), 30 <= focal * 0.5)
   assert.equal(run.pagedShadowRenderErrorShows(0, 0.5, focal), true, 'a ball behind the near plane')
   assert.equal(run.pagedShadowRenderErrorShows(0, 0, focal), false, 'a zero error never shows')
-  assert.equal(run.pagedShadowRenderErrorShows(1, 2 / focal, focal), true, 'within the threshold it shows')
+  assert.equal(
+    run.pagedShadowRenderErrorShows(1, 2 / focal, focal),
+    true,
+    'within the threshold it shows',
+  )
   const CHILD = wgslConstants(CULL).PAGED_SHADOW_RENDER_CAND_CHILD_RESIDENT
   const cand = (own: number, parent: number, child = true) => ({
     ...{ c: [0, 0, 0, 1], l: [0, 0, 0], row: 0, corners: 3, flags: child ? CHILD : 0 },

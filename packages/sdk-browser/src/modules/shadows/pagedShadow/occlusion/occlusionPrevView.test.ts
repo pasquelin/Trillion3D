@@ -28,7 +28,11 @@ test('the first cull holds back what the previous view’s pyramid hides, and no
       texels: number,
       staticLayer: boolean,
     ): boolean
-  }>(CULL, ['pagedShadowPrevViewHolds', 'pagedShadowPrevBoxInView', 'pagedShadowHiddenBefore'], occlusionScene())
+  }>(
+    CULL,
+    ['pagedShadowPrevViewHolds', 'pagedShadowPrevBoxInView', 'pagedShadowHiddenBefore'],
+    occlusionScene(),
+  )
   // An orthographic previous view taking the box of half extent 1 at the origin to pixels 400..420 ×
   // 650..660 of mip 0, its nearest depth `depth`.
   const pdAt = (depth: number, prevMapId = 0, prevFinestMip = 0) => {
@@ -128,14 +132,12 @@ test('a candidate carries how far it moved since the previous image, which the f
   const origin = (t: number[]) => (k: number) =>
     k === 0 ? [...words(t[0]), ...words(t[1])] : [...words(t[2]), 0, 0]
   const shiftOf = (linear: number[][], translation: number[], high: number[], low: number[]) =>
-    shaderRun<{ pagedShadowRenderPrevShift(w: number, c: number[], h: number[], l: number[]): number[] }>(
-      pagedShadowRenderCandidatesWgsl(),
-      ['pagedShadowRenderPrevShift'],
-      {
-        previousLinear: () => new Mat3(linear),
-        previousOrigin: (_w: number, k: number) => origin(translation)(k),
-      },
-    ).pagedShadowRenderPrevShift(0, [0.25, 0.5, -1], high, low)
+    shaderRun<{
+      pagedShadowRenderPrevShift(w: number, c: number[], h: number[], l: number[]): number[]
+    }>(pagedShadowRenderCandidatesWgsl(), ['pagedShadowRenderPrevShift'], {
+      previousLinear: () => new Mat3(linear),
+      previousOrigin: (_w: number, k: number) => origin(translation)(k),
+    }).pagedShadowRenderPrevShift(0, [0.25, 0.5, -1], high, low)
   const identity = [
     [1, 0, 0],
     [0, 1, 0],

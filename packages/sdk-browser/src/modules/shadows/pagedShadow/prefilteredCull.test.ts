@@ -18,12 +18,19 @@ import { PAGED_SHADOW_RENDER_COUNT_WORDS } from '../../../lighting/shadows/paged
 
 const [CULL_OFF, CULL_ON] = [pagedShadowRenderCullWgsl(OFF), pagedShadowRenderCullWgsl(ON)]
 const C = wgslConstants(CULL_ON)
-const { PAGED_SHADOW_PAGE_WANTED: W, PAGED_SHADOW_PAGE_DYNAMIC_STALE: DYNAMIC, PAGED_SHADOW_PAGE_FINE: FINE } = C
+const {
+  PAGED_SHADOW_PAGE_WANTED: W,
+  PAGED_SHADOW_PAGE_DYNAMIC_STALE: DYNAMIC,
+  PAGED_SHADOW_PAGE_FINE: FINE,
+} = C
 const { PAGED_SHADOW_PAGE_PRIMARY: PRIMARY, PAGED_SHADOW_PAGE_SECONDARY: SECONDARY } = C
 
 const matcher = (code: string) =>
-  shaderRun<{ pagedShadowMarksMatch(marks: number, mask: number): boolean }>(code, ['pagedShadowMarksMatch'], {})
-    .pagedShadowMarksMatch
+  shaderRun<{ pagedShadowMarksMatch(marks: number, mask: number): boolean }>(
+    code,
+    ['pagedShadowMarksMatch'],
+    {},
+  ).pagedShadowMarksMatch
 
 test('a page matches a mask by one of its stale bits and all its request bits, with the feature', () => {
   const match = matcher(CULL_ON)
@@ -66,7 +73,11 @@ test('in a level of the feature every caster is cut by the band’s outer end, a
   // The box reaching in front of the outer end (clip depth 0.6) is drawn, the static layer's too.
   for (const l of [still, moving]) {
     assert.equal(layer.pagedShadowCasterInDepthRange(l, boxAt(0.5, 0.9), band), true)
-    assert.equal(layer.pagedShadowCasterInDepthRange(l, boxAt(0.7, 0.9), band), false, 'past the outer end')
+    assert.equal(
+      layer.pagedShadowCasterInDepthRange(l, boxAt(0.7, 0.9), band),
+      false,
+      'past the outer end',
+    )
   }
   // Wholly inside the inner end (clip depth 0.4): the primary request of its pages, else the layer's.
   assert.equal(layer.pagedShadowCasterMarkMask(moving, boxAt(0.1, 0.3), band), DYNAMIC | PRIMARY)
@@ -90,15 +101,19 @@ test('in a level of the feature every caster is cut by the band’s outer end, a
 function recordsOf(code: string, marks: number[], mask: number) {
   const room = 8,
     counts = new Array(PAGED_SHADOW_RENDER_COUNT_WORDS + 16).fill(0)
-  const emit = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(code, ['pagedShadowRenderEmit'], {
-    ...wgslConstants(code),
-    counts,
-    records: Array.from({ length: room }, () => [-1, -1, -1, -1]),
-    params: { recordCapacity: room },
-    pagedShadowTableLevelOrigin: () => ({}),
-    pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
-    pagedShadowPageMarkWord: (page: number[]) => marks[page[0]],
-  })
+  const emit = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(
+    code,
+    ['pagedShadowRenderEmit'],
+    {
+      ...wgslConstants(code),
+      counts,
+      records: Array.from({ length: room }, () => [-1, -1, -1, -1]),
+      params: { recordCapacity: room },
+      pagedShadowTableLevelOrigin: () => ({}),
+      pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
+      pagedShadowPageMarkWord: (page: number[]) => marks[page[0]],
+    },
+  )
   emit.pagedShadowRenderEmit(9, 0, 0, { id: 3 }, 0, [0, 0, 2, 0], mask, 1)
   return counts[wgslConstants(code).PAGED_SHADOW_RENDER_COUNT_RECORDS]
 }

@@ -5,7 +5,10 @@ import { grantCapability } from '../io/drops.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import { shadowsArriving, shadowsCode } from '../../modules/shadows/engine.ts'
-import { landShadows, shadowsAsked } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
+import {
+  landShadows,
+  shadowsAsked,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 
 /** What the capability declares when the direct-lighting contract is not fitted on this device. */
 const DIRECT_LIGHT_CAPABILITY = 'contract scene lights with shadow atlas'

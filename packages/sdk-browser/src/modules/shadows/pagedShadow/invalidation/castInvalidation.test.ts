@@ -8,7 +8,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PagedShadowCacheManager } from '../cacheManager.ts'
 import { PagedShadowLightCache } from '../lightCache.ts'
-import { encodeCastInvalidation, endCastInvalidation, pagedShadowCastMaps } from './castInvalidation.ts'
+import {
+  encodeCastInvalidation,
+  endCastInvalidation,
+  pagedShadowCastMaps,
+} from './castInvalidation.ts'
 import { CAST_BOX_WORDS, pagedShadowCastBoxes } from './castBoxes.ts'
 import { UNBOUNDED_EXTENT } from '../../../../geometry/dag/placement/rootReach.ts'
 import {
@@ -62,7 +66,11 @@ test('no maps when nothing changed: no CPU box, and no pass appended to the list
   const still = { min: [0, 0, 0], max: [1, 1, 1], moving: false }
   assert.equal(pagedShadowCastMaps(cache(true), null, list(false)), null)
   assert.equal(pagedShadowCastMaps(cache(true), null, undefined), null)
-  assert.equal(pagedShadowCastMaps(cache(true), boxes(still), undefined)?.length, 7, 'a CPU box alone')
+  assert.equal(
+    pagedShadowCastMaps(cache(true), boxes(still), undefined)?.length,
+    7,
+    'a CPU box alone',
+  )
 })
 
 // A CPU box was the cube of its largest half extent: a flat tile staled a cube's pages.
@@ -132,7 +140,10 @@ test('the stale reads the CPU boxes after the list, from their own buffer: the l
   assert.equal(threads, 8)
   assert.equal(casts.buffer, held, 'no room asked of the list for the eight boxes')
   assert.deepEqual(fake.copies, [], 'nothing copied')
-  assert.deepEqual(dispatchedEntries(fake.dispatches), ['pagedShadowCastArgs', 'pagedShadowStaleCasts'])
+  assert.deepEqual(dispatchedEntries(fake.dispatches), [
+    'pagedShadowCastArgs',
+    'pagedShadowStaleCasts',
+  ])
   const state = res.invalidation!
   const written = fake.writes.find((write) => write.buffer === state.boxes)!
   assert.deepEqual(
@@ -181,7 +192,8 @@ test('a record of the list flagged as a trail reaches the stale as a trail, a CP
       arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
       pagedShadowHandleFromId: (id: number) => ({ id }),
       pagedShadowProjectionOf: () => ({}),
-      pagedShadowStaleBoxPages: (_: unknown, inst: { flags: number }) => void handed.push(inst.flags),
+      pagedShadowStaleBoxPages: (_: unknown, inst: { flags: number }) =>
+        void handed.push(inst.flags),
     },
   )
   for (let thread = 0; thread < 3; thread++) pagedShadowStaleCasts([0, 0, 0], [1, 1, 1], thread)

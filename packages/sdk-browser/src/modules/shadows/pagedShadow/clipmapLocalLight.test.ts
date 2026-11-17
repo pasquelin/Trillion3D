@@ -8,7 +8,11 @@ import {
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
 import { PagedShadowMapIds } from './mapIds.ts'
-import { addPagedShadowLocalLightShadow, pagedShadowLocalViewData, type PagedShadowLocalLightInput } from './localLight.ts'
+import {
+  addPagedShadowLocalLightShadow,
+  pagedShadowLocalViewData,
+  type PagedShadowLocalLightInput,
+} from './localLight.ts'
 import { PROJECTION, VIEW, mapsOf } from './clipmap.fixture.ts'
 
 test("a local light reads the moving bias as the sun does, and marks its last mip's page by the mode", () => {
@@ -71,15 +75,20 @@ function movableSpot() {
 test('a movable local light is moving when its pose or its shape changes: cones, range, source', () => {
   const { views, spot, cache, moving } = movableSpot()
   const biasAt = (frameNumber: number, light: PagedShadowLocalLightInput) =>
-    addPagedShadowLocalLightShadow(cache, light, views, mapsOf(moving, frameNumber)).cacheEntry.mapCaches[0]
-      .projectionData.levelBias
+    addPagedShadowLocalLightShadow(cache, light, views, mapsOf(moving, frameNumber)).cacheEntry
+      .mapCaches[0].projectionData.levelBias
   assert.equal(biasAt(0, spot), 3, 'made: moving')
   assert.equal(biasAt(20, spot), 0, 'at rest')
   assert.equal(biasAt(21, { ...spot, range: 8 }), 3, 'a new range moves it')
   assert.equal(biasAt(41, { ...spot, range: 8 }), 0, 'at rest again')
   assert.equal(biasAt(42, { ...spot, range: 8, outerCone: 0.9 }), 3, 'a new cone too')
   assert.equal(biasAt(62, { ...spot, range: 8, outerCone: 0.9 }), 0, 'at rest again')
-  let shaped: PagedShadowLocalLightInput = { ...spot, range: 8, outerCone: 0.9, position: [1, 3, -20] }
+  let shaped: PagedShadowLocalLightInput = {
+    ...spot,
+    range: 8,
+    outerCone: 0.9,
+    position: [1, 3, -20],
+  }
   assert.equal(biasAt(63, shaped), 3)
   // The inner cone, the source's radius, soft radius and length: the light is remade on each.
   let frameNumber = 63
@@ -99,8 +108,8 @@ test('a movable local light is moving when its pose or its shape changes: cones,
 test('a movable light keeps its mobility when its cache entry is made again, and loses it with the light', () => {
   const { views, spot, cache, moving } = movableSpot()
   const biasAt = (frameNumber: number) =>
-    addPagedShadowLocalLightShadow(cache, spot, views, mapsOf(moving, frameNumber)).cacheEntry.mapCaches[0]
-      .projectionData.levelBias
+    addPagedShadowLocalLightShadow(cache, spot, views, mapsOf(moving, frameNumber)).cacheEntry
+      .mapCaches[0].projectionData.levelBias
   assert.equal(biasAt(0), 3, 'made: moving')
   assert.equal(biasAt(20), 0, 'at rest')
   // Out of view long enough for its entry to go — a kept plan that claims none —, then back: the

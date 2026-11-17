@@ -16,7 +16,11 @@ test('a page is drawn to an error of at most one of its own pixels over the deta
     1,
     'a view that spares its own pixels spares none of a page’s',
   )
-  assert.equal(imprintPixelError(rt(0)), 0, 'a view that keeps every leaf keeps them on its imprints')
+  assert.equal(
+    imprintPixelError(rt(0)),
+    0,
+    'a view that keeps every leaf keeps them on its imprints',
+  )
   assert.equal(imprintPixelError(rt(0.5)), 0.5, 'a finer view asks finer')
   assert.equal(imprintPixelError(rt(4, 4)), 0.25, 'above 1, finer clusters')
   assert.equal(imprintPixelError(rt(4, 0.5)), 2, 'under 1, coarser')

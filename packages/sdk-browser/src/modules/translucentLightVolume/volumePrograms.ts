@@ -271,7 +271,9 @@ export function prepareTranslucentLightVolume(
   const settings = resolveSettingsStamped(TRANSLUCENT_LIGHT_VOLUME_RULES, rt.context, joining)
   if (!settings.translucentLightVolume) return undefined
   const stages = volumeStages(device),
-    marked = settings.translucentLightVolumeMarkVoxels ? Object.values(stages.markedPipelines()) : []
+    marked = settings.translucentLightVolumeMarkVoxels
+      ? Object.values(stages.markedPipelines())
+      : []
   const bound = [stages.inject, stages.temporal, stages.blur, ...marked]
   return Promise.all(bound.map(({ pipeline }) => pipeline.prepare()))
 }

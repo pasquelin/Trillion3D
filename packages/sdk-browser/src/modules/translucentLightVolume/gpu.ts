@@ -201,7 +201,10 @@ function newVolumeState(device: GPUDevice, failed: (error: unknown) => void): Vo
  * device's 3D textures hold, and the device's budget may refuse them: the surfaces then read black. One per view: the history follows
  * the camera of the view that made it.
  */
-export function createTranslucentLightVolumeGpu(device: GPUDevice, failed: (error: unknown) => void) {
+export function createTranslucentLightVolumeGpu(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+) {
   const v = newVolumeState(device, failed)
   const { resources, history, published } = v
 

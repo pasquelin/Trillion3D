@@ -16,7 +16,10 @@ import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { sequentialEntries } from '../../../../gpu/core/computeBindings.ts'
 import { oncePerSharedDevice } from '../../../../gpu/core/deviceTenure.ts'
 import type { PreparedPipeline } from '../../../../lighting/deferred/fullscreen.ts'
-import { pagedShadowBufferGroup, type PagedShadowComputePipe } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowBufferGroup,
+  type PagedShadowComputePipe,
+} from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
   pagedShadowBindGroupEntries,
   pagedShadowPerFrameSet,
@@ -347,7 +350,10 @@ function listGroups(
 
 /** The occlusion's groups of the frame set of `res.current`: the pyramid, every level, and the kept
  *  tables of the previous set (the first cull) and of this one (the second). */
-function occlusionGroups(res: PagedShadowResources, ctx: PagedShadowRenderContext): RasterTables['occlusion'] {
+function occlusionGroups(
+  res: PagedShadowResources,
+  ctx: PagedShadowRenderContext,
+): RasterTables['occlusion'] {
   const { occlusion, kept } = res
   if (!occlusion || !kept) return undefined
   const pyramid = arrayView(occlusion.pyramid)
@@ -402,8 +408,10 @@ function rasterTables(res: PagedShadowResources, ctx: PagedShadowRenderContext):
     params = ctx.groups!.params,
     cached = res.layout.cacheEnabled,
     merged = pagedShadowSoftwareMerged(device)
-  const group = (layout: GPUBindGroupLayout, specs: Parameters<typeof pagedShadowBindGroupEntries>[1]) =>
-    device.createBindGroup({ layout, entries: pagedShadowBindGroupEntries(res, specs) })
+  const group = (
+    layout: GPUBindGroupLayout,
+    specs: Parameters<typeof pagedShadowBindGroupEntries>[1],
+  ) => device.createBindGroup({ layout, entries: pagedShadowBindGroupEntries(res, specs) })
   return {
     software: [
       softwareGroup(res, ctx, ctx.software.all.groups[1]!, params, merged ? undefined : 0),
@@ -420,7 +428,11 @@ function rasterTables(res: PagedShadowResources, ctx: PagedShadowRenderContext):
 }
 
 /** The pool raster's group 1 over the tables of `res.current`, its depth bias read from `bias`: zeros in a frame of paged shadow maps, the atlas buffer in a classic one. */
-function poolRasterGroup(ctx: PagedShadowRenderContext, res: PagedShadowResources, bias: GPUBuffer) {
+function poolRasterGroup(
+  ctx: PagedShadowRenderContext,
+  res: PagedShadowResources,
+  bias: GPUBuffer,
+) {
   return ctx.device.createBindGroup({
     layout: ctx.raster.layout1,
     entries: [
@@ -851,7 +863,11 @@ type ViewPassLabels = ReturnType<PagedShadowRenderContext['passes']['pass']>
  *  its first raster drew, then, in a compute pass of their own, the descent's post pass and the
  *  casters it finds (`encodePostCasters`), the second cull, the post cull and the bin — and the
  *  tessellation of what they stored —, and the second raster call over their records. */
-function encodeSecondHalf(encoder: GPUCommandEncoder, work: PagedShadowRasterWork, each: ViewPassLabels) {
+function encodeSecondHalf(
+  encoder: GPUCommandEncoder,
+  work: PagedShadowRasterWork,
+  each: ViewPassLabels,
+) {
   const { ctx, groups, args, res, tessellation, pageCompute } = work
   const occlusion = work.occlusion!
   preparePagedShadowPyramid(encoder, res, occlusion, work.fullUpdate)

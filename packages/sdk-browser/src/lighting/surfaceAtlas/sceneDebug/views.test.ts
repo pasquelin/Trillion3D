@@ -85,7 +85,13 @@ test('the scene table writes the three counts and the scene operations', () => {
       addOps,
       removeOps: new Uint32Array([0, 0]),
     }),
-    ['NumPrimitiveGroups 5', 'NumMeshImprints 4', 'NumImprints 21', 'AddOps    2 7 9 0', 'RemoveOps 0 0'],
+    [
+      'NumPrimitiveGroups 5',
+      'NumMeshImprints 4',
+      'NumImprints 21',
+      'AddOps    2 7 9 0',
+      'RemoveOps 0 0',
+    ],
   )
 })
 

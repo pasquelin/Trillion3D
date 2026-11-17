@@ -18,7 +18,10 @@ import {
   PAGED_SHADOW_PAGE_TEXELS,
   PAGED_SHADOW_PROJECTION_RECORD_BYTES,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { PAGED_SHADOW_FILTER_BYTE_WGSL, pagedShadowFilterableBytesWgsl } from './filterableBytesWgsl.ts'
+import {
+  PAGED_SHADOW_FILTER_BYTE_WGSL,
+  pagedShadowFilterableBytesWgsl,
+} from './filterableBytesWgsl.ts'
 import { propagateFilterable } from './filterablePropagateWgsl.ts'
 import {
   PAGED_SHADOW_HISTORY_WGSL,
@@ -232,7 +235,12 @@ fn pagedShadowPrevMapOf(id:u32)->PagedShadowPrevMap{
  *  by one thread, held in workgroup memory. */
 const BLEND_GROUP = wgslBlock(
   'PAGED_SHADOW_FILTER_BLEND_GROUP_WGSL',
-  [PREVIOUS_MAP, PAGED_SHADOW_PROJECTION_DATA_WGSL, PAGED_SHADOW_PROJECTION_DATA_READ_WGSL, inverse3],
+  [
+    PREVIOUS_MAP,
+    PAGED_SHADOW_PROJECTION_DATA_WGSL,
+    PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
+    inverse3,
+  ],
   /* wgsl */ `
 /** The previous frame's first map of the page's clipmap (\`previous\`, none when negative) and its record, the page's map taken
  *  back from its UV and depth (a map's UV matrix being orthographic, its last row (0, 0, 0, 1)) and its origin shift. */
@@ -257,7 +265,10 @@ fn pagedShadowFilterableBlendSetup(info:PagedShadowPoolPageInfo){
 /** The previous frame's filtered value at a place, from its separate pool. */
 const PREVIOUS_SAMPLE = wgslBlock(
   'PAGED_SHADOW_FILTER_PREVIOUS_SAMPLE_WGSL',
-  [BLEND_GROUP, pagedShadowFilterableBytesWgsl('pagedShadowPrevFilterableSeparate', { bilinear: true })],
+  [
+    BLEND_GROUP,
+    pagedShadowFilterableBytesWgsl('pagedShadowPrevFilterableSeparate', { bilinear: true }),
+  ],
   /* wgsl */ `
 struct PagedShadowPrevSample{valid:bool,value:f32,}
 /** The value at \`here\`, a place in the frame of the map of the group's page, in the previous frame's clipmap: that of
@@ -402,14 +413,19 @@ fn pagedShadowFilterableBorder(@builtin(local_invocation_index) lane:u32,@builti
 )
 
 /** The border pass over `pool`, the pool of the separable filter or the merged one. */
-function filterableBorder(layout: PagedShadowLayout, pool: 'filterableSeparate' | 'filterableMerged') {
+function filterableBorder(
+  layout: PagedShadowLayout,
+  pool: 'filterableSeparate' | 'filterableMerged',
+) {
   const specs: PagedShadowBindingSpec[] = [
     ...TABLE_SPECS,
     { resource: 'filterablePages', binding: 4 },
     { resource: pool, binding: 5, access: 'atomic', name: 'pagedShadowFilterableTarget' },
   ]
   const label = pool === 'filterableMerged' ? 'FilterableBorderMerged' : 'FilterableBorder'
-  return pagedShadowPmKernel(layout, label, specs, BORDER_WGSL, { entryPoint: 'pagedShadowFilterableBorder' })
+  return pagedShadowPmKernel(layout, label, specs, BORDER_WGSL, {
+    entryPoint: 'pagedShadowFilterableBorder',
+  })
 }
 
 const MERGE_WGSL = wgslBlock(

@@ -43,8 +43,14 @@ import {
   PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
 } from './projectionEntryWgsl.ts'
 import { PAGED_SHADOW_LIGHT_GRID_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
-import { PAGED_SHADOW_PROJECTION_OPAQUE_WGSL, PAGED_SHADOW_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
-import { PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL, pagedShadowProjectionRegionWgsl } from './projectionRegionWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_OPAQUE_WGSL,
+  PAGED_SHADOW_PROJECTION_PIXEL_WGSL,
+} from './projectionPixelWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL,
+  pagedShadowProjectionRegionWgsl,
+} from './projectionRegionWgsl.ts'
 import {
   BINDINGS_WGSL,
   PROJECTION_VIEW,
@@ -64,9 +70,14 @@ const PAGED_SHADOW_VISUALIZE_PAGED_SHADOW_SPECS: readonly PagedShadowBindingSpec
 ]
 
 /** The tables the views of a pool `layout` read: with the overdraw view the slice of counts takes the place of the page records, which no other view is on to read (the stage holds eight storage buffers). */
-export const pagedShadowVisualizeSpecs = (layout: PagedShadowLayout): readonly PagedShadowBindingSpec[] =>
+export const pagedShadowVisualizeSpecs = (
+  layout: PagedShadowLayout,
+): readonly PagedShadowBindingSpec[] =>
   layout.overdraw
-    ? [...PAGED_SHADOW_VISUALIZE_PAGED_SHADOW_SPECS.slice(0, -1), { resource: 'overdrawSlice', binding: 6 }]
+    ? [
+        ...PAGED_SHADOW_VISUALIZE_PAGED_SHADOW_SPECS.slice(0, -1),
+        { resource: 'overdrawSlice', binding: 6 },
+      ]
     : PAGED_SHADOW_VISUALIZE_PAGED_SHADOW_SPECS
 
 /** The words of the views' uniform (`PAGED_SHADOW_PROJECTION_BINDING.visualize`): the mode id (`PAGED_SHADOW_MAP_VIEWS`), the record of the one light shown (−1, every light), whether the cached-page view shows the kept pages only. */
@@ -204,7 +215,12 @@ fn pagedShadowVisualizeOutput(k:u32,r:PagedShadowTraceResult,accumulator:vec4f,d
  */
 export const PAGED_SHADOW_VISUALIZE_OVERDRAW_OUTPUT_WGSL = wgslBlock(
   'PAGED_SHADOW_VISUALIZE_OVERDRAW_OUTPUT_WGSL',
-  [PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL, PAGED_SHADOW_TRACE_RESULT_WGSL, NO_INDEX],
+  [
+    PAGED_SHADOW_CONSTANTS_WGSL,
+    PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+    PAGED_SHADOW_TRACE_RESULT_WGSL,
+    NO_INDEX,
+  ],
   `
 struct PagedShadowVizParams{mode:u32,light:i32,cachedOnly:u32,scale:f32,}
 @group(1) @binding(${PAGED_SHADOW_PROJECTION_BINDING.visualize}) var<uniform> pagedShadowViz:PagedShadowVizParams;
@@ -318,8 +334,18 @@ export function pagedShadowVisualizeSunsWgsl(layout: PagedShadowLayout) {
       SUNS_ENTRY,
     ].join('\n'),
     [
-      ...projectionCommon(layout, PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL, pagedShadowVisualizeSpecs(layout)),
-      ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, 'gbuffer', true, pagedShadowVisualizeSpecs(layout)),
+      ...projectionCommon(
+        layout,
+        PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
+        pagedShadowVisualizeSpecs(layout),
+      ),
+      ...traceDeps(
+        layout,
+        PAGED_SHADOW_TRACE_KINDS_SUN,
+        'gbuffer',
+        true,
+        pagedShadowVisualizeSpecs(layout),
+      ),
       pagedShadowVisualizeOutputOf(layout),
     ],
   )
@@ -346,8 +372,18 @@ export function pagedShadowVisualizeLocalsWgsl(layout: PagedShadowLayout) {
       localsEntry,
     ].join('\n'),
     [
-      ...projectionCommon(layout, PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL, pagedShadowVisualizeSpecs(layout)),
-      ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_LOCAL, 'gbuffer', true, pagedShadowVisualizeSpecs(layout)),
+      ...projectionCommon(
+        layout,
+        PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
+        pagedShadowVisualizeSpecs(layout),
+      ),
+      ...traceDeps(
+        layout,
+        PAGED_SHADOW_TRACE_KINDS_LOCAL,
+        'gbuffer',
+        true,
+        pagedShadowVisualizeSpecs(layout),
+      ),
       pagedShadowVisualizeOutputOf(layout),
       VIEW_WGSL,
       DIRECT_LIGHT_WGSL,
@@ -374,8 +410,18 @@ export function pagedShadowVisualizePerLightWgsl(layout: PagedShadowLayout) {
       allLocalsEntry,
     ].join('\n'),
     [
-      ...projectionCommon(layout, PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL, pagedShadowVisualizeSpecs(layout)),
-      ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_LOCAL, 'gbuffer', true, pagedShadowVisualizeSpecs(layout)),
+      ...projectionCommon(
+        layout,
+        PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
+        pagedShadowVisualizeSpecs(layout),
+      ),
+      ...traceDeps(
+        layout,
+        PAGED_SHADOW_TRACE_KINDS_LOCAL,
+        'gbuffer',
+        true,
+        pagedShadowVisualizeSpecs(layout),
+      ),
       pagedShadowVisualizeOutputOf(layout),
     ],
   )

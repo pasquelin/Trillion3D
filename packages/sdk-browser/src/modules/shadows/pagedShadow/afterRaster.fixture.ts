@@ -3,7 +3,10 @@ import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { encodePagedShadowAfterRaster } from './pageManagementEncode.ts'
 import type { PagedShadowResourceOptions } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { createPagedShadowResources, type PagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  createPagedShadowResources,
+  type PagedShadowResources,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 
 /** A frame's post render (`encodePagedShadowAfterRaster`) of `mapCount` maps encoded twice on a device
  *  granting ten storage buffers a stage, once its pipelines are compiled: `ready` sees the resources

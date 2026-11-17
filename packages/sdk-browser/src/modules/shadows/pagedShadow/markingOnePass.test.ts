@@ -25,7 +25,12 @@ import { recordingMarking } from './markingRecorder.fixture.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 
-const TARGETS: PagedShadowClearTarget[] = ['pageRequests', 'pageTable', 'pageMarks', 'receiverCover']
+const TARGETS: PagedShadowClearTarget[] = [
+  'pageRequests',
+  'pageTable',
+  'pageMarks',
+  'receiverCover',
+]
 
 /** The text of table n of a clear kernel: its binding, store and mip clear, and its page body,
  *  its own suffix read as `#`. */
@@ -108,7 +113,11 @@ test('a device aligning at 512 lays the per-page slots 512 bytes apart', async (
     limits: { maxStorageBufferBindingSize: 1 << 27, minUniformBufferOffsetAlignment: 512 },
   })
   const { device } = fake
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const marking = createPagedShadowMarking(device, res)
   const offsets: number[] = []
   const pass = {
@@ -175,11 +184,16 @@ test('the frame opens the marking pass: the stats cleared before it, the address
 })
 
 test("a local map asks its last mip's page where its record says coarse, a distant light always", () => {
-  const code = pagedShadowCoarseMarkingWgsl(pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }))
+  const code = pagedShadowCoarseMarkingWgsl(
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }),
+  )
   // The sun's level and the local map are read by the one flag of their records.
   const branch = '}else if(pd.coarseLevel||pd.distant){'
   const local = code.slice(code.indexOf(branch))
   assert.ok(code.includes('if(pd.lightKind==LIGHT_KIND_DIRECTIONAL){'), 'the sun branch')
   assert.ok(local.startsWith(branch), 'the local branch: flagged, or a distant light')
-  assert.ok(local.includes('pagedShadowTableEntryOf(handle,PAGED_SHADOW_MIPS-1u,vec2u(0u,0u))'), 'its last mip')
+  assert.ok(
+    local.includes('pagedShadowTableEntryOf(handle,PAGED_SHADOW_MIPS-1u,vec2u(0u,0u))'),
+    'its last mip',
+  )
 })

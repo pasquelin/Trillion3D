@@ -69,7 +69,9 @@ export function createPageReads(cache: SurfaceAtlas) {
       for (let index = 0; index < cache.pages.length; index++) {
         const page = owable(index)
         if (!page) continue
-        const placement = cache.meshImprints.at(cache.imprints.at(page.imprint).meshImprints).placement
+        const placement = cache.meshImprints.at(
+          cache.imprints.at(page.imprint).meshImprints,
+        ).placement
         let now = landedNow.get(placement)
         if (now === undefined) landedNow.set(placement, (now = landedOf(placement)))
         if (asking.has(index) || now !== tiles[index]) oweOne(index)

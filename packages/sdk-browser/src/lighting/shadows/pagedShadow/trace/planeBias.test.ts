@@ -60,14 +60,20 @@ test('the lift is twice the plane’s climb over the step, and never below 0', (
 test('a sun ray’s dither bias follows the slope held to 0.05, less the depth its start offset gained', () => {
   const dither = { offset: [2, 0], slope: [0.2, 0] }
   const lift = 2 * 0.05 * 2
-  assert.ok(Math.abs(bias.pagedShadowSunDitherBias(map, dither.offset, 0, dither.slope) - lift) < 1e-7)
+  assert.ok(
+    Math.abs(bias.pagedShadowSunDitherBias(map, dither.offset, 0, dither.slope) - lift) < 1e-7,
+  )
   const gained = 5 * Math.abs(DEPTH_PER_UNIT)
   const reduced = bias.pagedShadowSunDitherBias(map, dither.offset, 5, dither.slope)
   assert.ok(
     Math.abs(reduced - (lift - gained)) < 1e-7,
     'what the start offset gained is not added twice',
   )
-  assert.equal(bias.pagedShadowSunDitherBias(map, dither.offset, 40, dither.slope), 0, 'never below 0')
+  assert.equal(
+    bias.pagedShadowSunDitherBias(map, dither.offset, 40, dither.slope),
+    0,
+    'never below 0',
+  )
   assert.equal(bias.pagedShadowSunDitherBias(map, [0, 0], 0, dither.slope), 0, 'no dither, no bias')
   assert.equal(
     bias.pagedShadowSunDitherBias(map, [-2, 0], 0, dither.slope),

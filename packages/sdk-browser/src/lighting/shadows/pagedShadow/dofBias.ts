@@ -40,7 +40,12 @@ export const noDofBias = (): PagedShadowDofBias => ({
 })
 
 /** `into`, set to the bias of `strength` levels under `model`, for an image `width` pixels wide. */
-export function setDofBias(into: PagedShadowDofBias, model: CocModel, strength: number, width: number) {
+export function setDofBias(
+  into: PagedShadowDofBias,
+  model: CocModel,
+  strength: number,
+  width: number,
+) {
   into.strength = strength
   into.infinityRadius = model.infinityRadius
   into.minForeground = model.minForeground

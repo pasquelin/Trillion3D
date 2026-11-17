@@ -41,8 +41,12 @@ test('one text of each shared helper, in every pass that declares it', () => {
   // The marking reads its own view's words, the projection its own.
   const marking = texts.PAGED_SHADOW_MARKING_PIXELS,
     projection = texts.PAGED_SHADOW_PROJECTION_SUNS
-  assert.ok(marking.includes('pagedShadowViewDepthOfDeviceZ(deviceZ,pagedShadowMarking.depthFromDeviceZ)'))
-  assert.ok(projection.includes('pagedShadowViewDepthOfDeviceZ(deviceZ,pagedShadowView.depthFromDeviceZ)'))
+  assert.ok(
+    marking.includes('pagedShadowViewDepthOfDeviceZ(deviceZ,pagedShadowMarking.depthFromDeviceZ)'),
+  )
+  assert.ok(
+    projection.includes('pagedShadowViewDepthOfDeviceZ(deviceZ,pagedShadowView.depthFromDeviceZ)'),
+  )
   assert.ok(marking.includes(',pagedShadowMarking.viewToClip,vec2f(pagedShadowMarking.viewSize),'))
   assert.ok(projection.includes(',pagedShadowView.viewToClip,pagedShadowView.viewPixels.xy)'))
 })

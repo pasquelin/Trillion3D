@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { gpuPassBlockTotals, passBlockMs } from './passBlocks.ts'
 import { gpuPassBlockOf } from '../../diagnostic/time/stage/mapping.ts'
-import { SURFACE_COLOUR_PASS, PAGED_SHADOW_PASS_PREFIX } from '../../diagnostic/time/stage/passLabels.ts'
+import {
+  SURFACE_COLOUR_PASS,
+  PAGED_SHADOW_PASS_PREFIX,
+} from '../../diagnostic/time/stage/passLabels.ts'
 
 const sample = (
   passes: Array<[string, number | null]>,

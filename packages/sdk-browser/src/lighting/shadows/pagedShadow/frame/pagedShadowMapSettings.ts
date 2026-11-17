@@ -11,7 +11,11 @@ import {
 } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { noDofBias } from '../dofBias.ts'
-import type { PagedShadowMapSettings, PagedShadowMovedLights, PagedShadowMapMoves } from '../mapSettings.ts'
+import type {
+  PagedShadowMapSettings,
+  PagedShadowMovedLights,
+  PagedShadowMapMoves,
+} from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { PagedShadowAsked } from './pagedShadowLightMaps.ts'
 
@@ -49,7 +53,11 @@ function followShadowSettings(rt: WebgpuPagesRuntime) {
 export const plannedShadowSettings = (rt: WebgpuPagesRuntime) => watches.get(rt)?.read
 
 /** The light store before any plan's note: no light, its counts unknown. */
-const NO_LIGHTS: PagedShadowMovedLights = { slotOf: () => -1, revision: [], membersEpoch: Number.NaN }
+const NO_LIGHTS: PagedShadowMovedLights = {
+  slotOf: () => -1,
+  revision: [],
+  membersEpoch: Number.NaN,
+}
 
 /** The map settings of each session (`sessionMapSettings`): its shadow settings resolved, its frame
  *  numbers and the records its plans write — the depth of field's bias, the first-person clipmap,
@@ -93,7 +101,9 @@ export function pagedShadowMapSettings(rt: WebgpuPagesRuntime): PagedShadowMapSe
 }
 
 /** Map settings a plan may write its frame's numbers into: a copy a set held for a move keeps (`SetMove.maps`). */
-export type HeldMapSettings = { -readonly [K in keyof PagedShadowMapSettings]: PagedShadowMapSettings[K] }
+export type HeldMapSettings = {
+  -readonly [K in keyof PagedShadowMapSettings]: PagedShadowMapSettings[K]
+}
 
 /** A move of a session's set under way (`setMoveHeld`, `modules/shadows/pagedShadow/frame/pagedShadowSetMove.ts`), its one record: the set
  *  held (`from`), planned and drawn with a copy of its last plan's settings (`maps`) until the pipelines of the set the
@@ -157,7 +167,8 @@ export function planMapSettings(rt: WebgpuPagesRuntime): PagedShadowMapSettings 
   const maps = pagedShadowMapSettings(rt)
   const mask = maskHolds.get(rt.lights)
   const held =
-    setMoveHolding(rt)?.maps ?? (mask && mask.from === rt.lights.pagedShadow ? mask.maps : undefined)
+    setMoveHolding(rt)?.maps ??
+    (mask && mask.from === rt.lights.pagedShadow ? mask.maps : undefined)
   if (!held) return maps
   held.frame = maps.frame
   held.sceneFrame = maps.sceneFrame

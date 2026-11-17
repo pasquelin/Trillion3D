@@ -29,7 +29,10 @@ import { shadowPageComputeEntries } from '../../../lighting/shadows/casters/page
 import { PAGED_SHADOW_PAGE_TEXELS } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { SUNS_LAYOUT } from '../../../lighting/shadows/pagedShadow/layout.fixture.ts'
 import { PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS } from '../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
-import { PAGED_SHADOW_SOFTWARE_SLOTS, pagedShadowRenderSoftwareWgsl } from '../../shadows/kit.fixture.ts'
+import {
+  PAGED_SHADOW_SOFTWARE_SLOTS,
+  pagedShadowRenderSoftwareWgsl,
+} from '../../shadows/kit.fixture.ts'
 import { pagedShadowBindGroupLayoutEntries } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   DICE_LAYERS,
@@ -74,7 +77,10 @@ test('the dicing declares what it reads in the groups its layouts list, and bind
   // Every storage buffer the text declares is one of those eight.
   assert.equal((DICE.match(/var<storage/g) ?? []).length, 8)
   // The records, the maps’ projections and the page table are read from the windows, not bound.
-  assert.doesNotMatch(DICE, /pagedShadowProjectionData|pagedShadowPageTableLoad|pagedShadowTessRecords/)
+  assert.doesNotMatch(
+    DICE,
+    /pagedShadowProjectionData|pagedShadowPageTableLoad|pagedShadowTessRecords/,
+  )
   // The windows’ fill declares its groups whole.
   const fill = pagedShadowWindowFillSource(SUNS_LAYOUT)
   assert.deepEqual(wgslBindingNumbers(fill, 0), bindings(tessLayoutEntries('shadowWindow')))
@@ -83,7 +89,9 @@ test('the dicing declares what it reads in the groups its layouts list, and bind
     bindings(pagedShadowBindGroupLayoutEntries(PAGED_SHADOW_WINDOW_SPECS, 4)),
   )
   // The fill reads the maps' draw bias from the atlas buffer, a group of its own.
-  assert.deepEqual(wgslBindingNumbers(fill, PAGED_SHADOW_WINDOW_BIAS_GROUP), [PAGED_SHADOW_WINDOW_BIAS_BINDING])
+  assert.deepEqual(wgslBindingNumbers(fill, PAGED_SHADOW_WINDOW_BIAS_GROUP), [
+    PAGED_SHADOW_WINDOW_BIAS_BINDING,
+  ])
   assert.ok(
     TESS_PROGRAMS.shadowDice.every((name) => name !== 'sampler'),
     'the sampler is the page group’s',

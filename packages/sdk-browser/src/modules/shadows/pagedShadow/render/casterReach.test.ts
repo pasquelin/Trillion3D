@@ -51,11 +51,9 @@ test('a placement’s axis scale is the longest of its matrix’s columns, what 
 })
 
 test('the errors a caster hands the cull are scaled by the largest axis scale, a root’s parent staying negative', () => {
-  const { pagedShadowRenderErrors } = shaderRun<{ pagedShadowRenderErrors(...a: unknown[]): number[] }>(
-    CASTERS,
-    ['pagedShadowRenderErrors'],
-    {},
-  )
+  const { pagedShadowRenderErrors } = shaderRun<{
+    pagedShadowRenderErrors(...a: unknown[]): number[]
+  }>(CASTERS, ['pagedShadowRenderErrors'], {})
   assert.deepEqual(Array.from(pagedShadowRenderErrors(0.5, 2, 0.25)), [0.125, 0.5])
   assert.deepEqual(Array.from(pagedShadowRenderErrors(0.5, -1, 0.25)), [0.125, -1], 'a root')
   // A placement flattened along an axis scales every error to none, but a root still has no parent.
@@ -63,11 +61,9 @@ test('the errors a caster hands the cull are scaled by the largest axis scale, a
 })
 
 test('a map allows the offset that applies, evaluated always or within the distance its object stops at', () => {
-  const { pagedShadowOffsetGrows } = shaderRun<{ pagedShadowOffsetGrows(...a: unknown[]): boolean }>(
-    PAGED_SHADOW_OFFSET_GROWS_WGSL,
-    ['pagedShadowOffsetGrows'],
-    {},
-  )
+  const { pagedShadowOffsetGrows } = shaderRun<{
+    pagedShadowOffsetGrows(...a: unknown[]): boolean
+  }>(PAGED_SHADOW_OFFSET_GROWS_WGSL, ['pagedShadowOffsetGrows'], {})
   assert.equal(pagedShadowOffsetGrows(false, true, 0, 0), false, 'does not apply')
   assert.equal(pagedShadowOffsetGrows(true, false, 0, 99), true, 'no distance')
   assert.equal(pagedShadowOffsetGrows(true, false, 4, 4), true)
@@ -82,17 +78,31 @@ test('a depth wins the pool only where it is greater than the word held, in the 
   const code = pagedShadowRenderRasterWgsl(LAYOUT)
   const held = [0, 0]
   const joined: unknown[][] = []
-  const { pagedShadowRenderBeats, pagedShadowRenderDepth, pagedShadowRenderSlice, pagedShadowRenderJoin } = shaderRun<{
+  const {
+    pagedShadowRenderBeats,
+    pagedShadowRenderDepth,
+    pagedShadowRenderSlice,
+    pagedShadowRenderJoin,
+  } = shaderRun<{
     pagedShadowRenderBeats(...a: unknown[]): boolean
     pagedShadowRenderDepth(z: number): number
     pagedShadowRenderSlice(window: number[]): number
     pagedShadowRenderJoin(...a: unknown[]): void
-  }>(code, ['pagedShadowRenderBeats', 'pagedShadowRenderDepth', 'pagedShadowRenderSlice', 'pagedShadowRenderJoin'], {
-    ...wgslConstants(code),
-    pagedShadow: { staticSlice: 1 },
-    pagedShadowPoolLoad: (_texel: number[], slice: number) => held[slice],
-    pagedShadowPoolAtomicMax: (...a: unknown[]) => joined.push(a),
-  })
+  }>(
+    code,
+    [
+      'pagedShadowRenderBeats',
+      'pagedShadowRenderDepth',
+      'pagedShadowRenderSlice',
+      'pagedShadowRenderJoin',
+    ],
+    {
+      ...wgslConstants(code),
+      pagedShadow: { staticSlice: 1 },
+      pagedShadowPoolLoad: (_texel: number[], slice: number) => held[slice],
+      pagedShadowPoolAtomicMax: (...a: unknown[]) => joined.push(a),
+    },
+  )
   const bits = (z: number) => pagedShadowRenderDepth(z)
   held[0] = bits(0.5)
   held[1] = bits(0.25)

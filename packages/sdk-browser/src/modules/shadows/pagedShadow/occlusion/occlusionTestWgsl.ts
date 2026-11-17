@@ -29,7 +29,10 @@
  * load: the cull's eight storage buffers are spent.
  */
 import { wgslBlock, type WgslDecl } from '../../../../../../math/src/wgsl/decl.ts'
-import { PAGED_SHADOW_BOX_VIEW_WGSL, PAGED_SHADOW_CASTER_BOX_CULL_WGSL } from '../invalidation/boxCullWgsl.ts'
+import {
+  PAGED_SHADOW_BOX_VIEW_WGSL,
+  PAGED_SHADOW_CASTER_BOX_CULL_WGSL,
+} from '../invalidation/boxCullWgsl.ts'
 import {
   PAGED_SHADOW_CONSTANTS_WGSL,
   PAGED_SHADOW_KEPT_RECTS_WIDTH,
@@ -148,7 +151,9 @@ function pagedShadowOcclusionPagesWgsl(group: number) {
     )
   return block
 }
-export const PAGED_SHADOW_OCCLUSION_PAGES_WGSL = pagedShadowOcclusionPagesWgsl(PAGED_SHADOW_OCCLUSION_GROUP)
+export const PAGED_SHADOW_OCCLUSION_PAGES_WGSL = pagedShadowOcclusionPagesWgsl(
+  PAGED_SHADOW_OCCLUSION_GROUP,
+)
 
 const hiddenOfGroup = new Map<number, WgslDecl>()
 /** The kept stale rect of a map's mip and the visibility of a rect on its pages. */
@@ -225,7 +230,11 @@ export function pagedShadowOcclusionHiddenWgsl(group: number) {
         group === PAGED_SHADOW_OCCLUSION_GROUP
           ? 'PAGED_SHADOW_OCCLUSION_HIDDEN_WGSL'
           : `PAGED_SHADOW_OCCLUSION_HIDDEN_WGSL_${group}`,
-        [pagedShadowOcclusionPagesWgsl(group), PAGED_SHADOW_PROJECTION_DATA_WGSL, PAGED_SHADOW_CASTER_BOX_CULL_WGSL],
+        [
+          pagedShadowOcclusionPagesWgsl(group),
+          PAGED_SHADOW_PROJECTION_DATA_WGSL,
+          PAGED_SHADOW_CASTER_BOX_CULL_WGSL,
+        ],
         /* wgsl */ `${OCCLUSION_PAGES_VISIBLE_TEXT}\n${OCCLUSION_HIDDEN_TEXT}`,
       )),
     )
@@ -234,7 +243,11 @@ export function pagedShadowOcclusionHiddenWgsl(group: number) {
 
 export const PAGED_SHADOW_OCCLUSION_TEST_WGSL = wgslBlock(
   'PAGED_SHADOW_OCCLUSION_TEST_WGSL',
-  [pagedShadowOcclusionHiddenWgsl(PAGED_SHADOW_OCCLUSION_GROUP), PAGED_SHADOW_PROJECTION_DATA_WGSL, PAGED_SHADOW_CASTER_BOX_CULL_WGSL],
+  [
+    pagedShadowOcclusionHiddenWgsl(PAGED_SHADOW_OCCLUSION_GROUP),
+    PAGED_SHADOW_PROJECTION_DATA_WGSL,
+    PAGED_SHADOW_CASTER_BOX_CULL_WGSL,
+  ],
   /* wgsl */ `
 
 /** Clips a pixel rect to the uncached page rect bounds of a map's mip, its static or dynamic

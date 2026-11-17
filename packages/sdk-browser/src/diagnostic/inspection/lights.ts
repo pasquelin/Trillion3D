@@ -1,7 +1,10 @@
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
-import { pagedShadowLightSeen, pagedShadowSeenPlanes } from '../../lighting/shadows/pagedShadow/seenLights.ts'
+import {
+  pagedShadowLightSeen,
+  pagedShadowSeenPlanes,
+} from '../../lighting/shadows/pagedShadow/seenLights.ts'
 import { lightDrawViewOf, type LightDrawSettings } from '../../lighting/lightDrawRange.ts'
 import type { InspectedLight } from './types.ts'
 

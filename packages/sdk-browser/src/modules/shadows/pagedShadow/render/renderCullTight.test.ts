@@ -29,20 +29,27 @@ function emitRow(tight: number[], throttled = false) {
   const records: number[][] = Array.from({ length: 8 }, () => [-1, -1, -1, -1])
   const marks: [number, number][] = []
   const counts = new Array(PAGED_SHADOW_RENDER_COUNT_WORDS + pagedShadowFeedbackWords(8)).fill(0)
-  const run = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(code, ['pagedShadowRenderEmit'], {
-    ...C,
-    counts,
-    records,
-    params: { recordCapacity: 8 },
-    pagedShadowTableLevelOrigin: () => ({}),
-    pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
-    pagedShadowPageMarkWord: () => 0xffffffff,
-    pagedShadowTableEntryAtOffset: (page: number[]) => ({ page, thisLevelDrawable: true }),
-    pagedShadowMarkDrawnPage: (entry: { page: number[] }, bits: number) =>
-      marks.push([entry.page[0], bits]),
-  })
+  const run = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(
+    code,
+    ['pagedShadowRenderEmit'],
+    {
+      ...C,
+      counts,
+      records,
+      params: { recordCapacity: 8 },
+      pagedShadowTableLevelOrigin: () => ({}),
+      pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
+      pagedShadowPageMarkWord: () => 0xffffffff,
+      pagedShadowTableEntryAtOffset: (page: number[]) => ({ page, thisLevelDrawable: true }),
+      pagedShadowMarkDrawnPage: (entry: { page: number[] }, bits: number) =>
+        marks.push([entry.page[0], bits]),
+    },
+  )
   run.pagedShadowRenderEmit(9, DEFORMS, 0, { id: 3 }, 0, [0, 0, 7, 0], 0xffffffff, 4, tight)
-  const feedback = counts.slice(PAGED_SHADOW_RENDER_COUNT_WORDS, PAGED_SHADOW_RENDER_COUNT_WORDS + 2)
+  const feedback = counts.slice(
+    PAGED_SHADOW_RENDER_COUNT_WORDS,
+    PAGED_SHADOW_RENDER_COUNT_WORDS + 2,
+  )
   return { records: records.filter((r) => r[0] === 9), marks, feedback }
 }
 

@@ -400,8 +400,7 @@ export function planLightPatterns(
   if (!fresh && !planner.limited) return plan
   walkWearers(planner, store, eye, materialOf)
   const room = shape.edge * shape.edge
-  const allowed =
-    maxLights < 0 ? LIGHT_PATTERN_ENTRIES : Math.min(maxLights, LIGHT_PATTERN_ENTRIES)
+  const allowed = maxLights < 0 ? LIGHT_PATTERN_ENTRIES : Math.min(maxLights, LIGHT_PATTERN_ENTRIES)
   // Every material met is kept before the lights are granted, counted or not.
   const distinct = countMaterials(planner)
   if (planner.order.length + 1 > allowed || distinct > room) sortNearestFirst(planner.order)

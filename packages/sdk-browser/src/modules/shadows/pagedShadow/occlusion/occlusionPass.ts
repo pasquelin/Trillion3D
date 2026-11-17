@@ -17,11 +17,17 @@ import {
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
 import { arrayLevelView } from '../../../../gpu/core/textureViews.ts'
-import { BUILD_PASS, PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
+import {
+  BUILD_PASS,
+  PAGED_SHADOW_PASS_PREFIX,
+} from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { PAGED_SHADOW_GROUP_WIDTH } from '../../../../lighting/shadows/pagedShadow/constants.ts'
-import { pagedShadowComputePipe, pagedShadowBufferGroup } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  pagedShadowBufferGroup,
+} from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
   pagedShadowBindGroupEntries,
   pagedShadowBindGroupLayoutEntries,
@@ -160,8 +166,10 @@ function ownGroups(
 
 /** The build's groups over the tables of `res.current` (`pagedShadowPerFrameSet`). */
 function pyramidTables(res: PagedShadowResources, ctx: PagedShadowOcclusionContext): PyramidTables {
-  const group = (layout: GPUBindGroupLayout, specs: Parameters<typeof pagedShadowBindGroupEntries>[1]) =>
-    ctx.device.createBindGroup({ layout, entries: pagedShadowBindGroupEntries(res, specs) })
+  const group = (
+    layout: GPUBindGroupLayout,
+    specs: Parameters<typeof pagedShadowBindGroupEntries>[1],
+  ) => ctx.device.createBindGroup({ layout, entries: pagedShadowBindGroupEntries(res, specs) })
   return {
     select: group(ctx.pipes.select.groups[0], PYRAMID_SELECT_SPECS),
     build: group(ctx.pipes.build.groups[0], PYRAMID_BUILD_SPECS),
@@ -210,7 +218,11 @@ export function preparePagedShadowPyramid(
 
 /** The build's pass, in the run `steps`, after `preparePagedShadowPyramid`: no copy between it and the
  *  passes around it. */
-export function encodePagedShadowPyramid(steps: ComputeRun, res: PagedShadowResources, ctx: PagedShadowOcclusionContext) {
+export function encodePagedShadowPyramid(
+  steps: ComputeRun,
+  res: PagedShadowResources,
+  ctx: PagedShadowOcclusionContext,
+) {
   const occlusion = res.occlusion!
   const tables = pagedShadowPerFrameSet(ctx.tables, res, pyramidTables, ctx)
   const pass = steps.pass(BUILD_PASS)
@@ -233,7 +245,8 @@ export function encodePagedShadowPyramid(steps: ComputeRun, res: PagedShadowReso
 /** Whether the previous frame's pyramid and tables are kept for this frame's culls to test against:
  *  the raster culls twice a view pass, the shadow views' descent holding the nodes the pyramid hides
  *  for a post pass. */
-export const pagedShadowTwoPass = (res: PagedShadowResources) => !!(res.occlusion?.prevKept && res.kept)
+export const pagedShadowTwoPass = (res: PagedShadowResources) =>
+  !!(res.occlusion?.prevKept && res.kept)
 
 /** The frame set of `res.current`: 0 or 1. */
 export const frameParity = (res: PagedShadowResources) => (res.current === res.frames[0] ? 0 : 1)

@@ -64,7 +64,9 @@ import {
 import { ARGS_INIT_BYTES } from '../../../lighting/shadows/pagedShadow/bytes/passStateBytes.ts'
 
 const MAPPING_PASS: GPUComputePassDescriptor = { label: `${PAGED_SHADOW_PASS_PREFIX}pageMapping` }
-const AFTER_RASTER_PASS: GPUComputePassDescriptor = { label: `${PAGED_SHADOW_PASS_PREFIX}afterRaster` }
+const AFTER_RASTER_PASS: GPUComputePassDescriptor = {
+  label: `${PAGED_SHADOW_PASS_PREFIX}afterRaster`,
+}
 const FILTERABLE_PASS: GPUComputePassDescriptor = { label: `${PAGED_SHADOW_PASS_PREFIX}filterable` }
 
 /** Group 0 of `pipe` for the current frame parity (rebuilt lazily after `swapFrames`). */
@@ -305,7 +307,10 @@ function encodePagedShadowFilterable(
     const pass = steps.pass(FILTERABLE_PASS)
     for (const [name, set] of chain)
       if (bind(ctx, res, pass, name, SLOT_MAIN))
-        pass.dispatchWorkgroupsIndirect(filterable.args, set * PAGED_SHADOW_FILTER_ARGS_SET_WORDS * 4)
+        pass.dispatchWorkgroupsIndirect(
+          filterable.args,
+          set * PAGED_SHADOW_FILTER_ARGS_SET_WORDS * 4,
+        )
   }
   dispatch(SEPARABLE_CHAIN)
   steps.apart().clearBuffer(filterable.merged)
@@ -342,7 +347,8 @@ export function keepFilterableHistory(
   )
   // Only the rows of level 0 are read: a block row holds them first, the other levels' below.
   const rowBytes = res.layout.pageTableSize[0] * 4
-  const rows = history.tableWords / (PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT * res.layout.pageTableSize[0])
+  const rows =
+    history.tableWords / (PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT * res.layout.pageTableSize[0])
   for (let row = 0; row < rows; row++) {
     const at = row * PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT * rowBytes
     encoder.copyBufferToBuffer(

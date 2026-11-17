@@ -25,9 +25,10 @@ test('a projected image’s denoise passes and its denoise are written into the 
   const context = trackSettings({ shadowRayCountDirectional: 2, shadowRayCountLocal: 2 })
   // The settings the plan reads (`planMapSettings`), as the set's state holds them.
   const shadows = resolveSettingsStamped(SHADOW_RULES, context, {} as ShadowValues)
-  const frame = { device: {}, pagedShadow: { state: { maps: { shadows } } } } as unknown as Parameters<
-    typeof denoiseIterationsOf
-  >[0]
+  const frame = {
+    device: {},
+    pagedShadow: { state: { maps: { shadows } } },
+  } as unknown as Parameters<typeof denoiseIterationsOf>[0]
   const image = projectionImage
   const camera = { view: new Float64Array(16), projection: new Float64Array(16) }
   image.context = { camera, width: 640, height: 360 } as never

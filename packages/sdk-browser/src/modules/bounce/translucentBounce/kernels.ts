@@ -116,7 +116,10 @@ const filterParts = (device: GPUDevice, format: GPUTextureFormat) => {
   return partsOf(
     device,
     'FILTER',
-    device.createShaderModule({ label: 'TRANSLUCENT_BOUNCE_FILTER', code: filterGiProgram(format) }),
+    device.createShaderModule({
+      label: 'TRANSLUCENT_BOUNCE_FILTER',
+      code: filterGiProgram(format),
+    }),
     [
       computeUniformEntry(f.frame),
       computeTextureEntry(f.input, 'unfilterable-float', '3d'),

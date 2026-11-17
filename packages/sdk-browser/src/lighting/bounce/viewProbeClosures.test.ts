@@ -30,12 +30,7 @@ test('a view of one closure holds the single-closure resources; of several, the 
     'a count of one is the single-closure size',
   )
   const many = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
-  const three = createViewProbeResources(
-    gpuAllocator(many.device, 'three'),
-    geometry,
-    settings,
-    3,
-  )
+  const three = createViewProbeResources(gpuAllocator(many.device, 'three'), geometry, settings, 3)
   assert.equal(three.closures?.held, 3)
   assert.equal(three.closures?.sets.length, 2)
   const layersOf = (label: string) =>
@@ -74,14 +69,17 @@ test('a view of one closure holds the single-closure resources; of several, the 
 
 test('a view is made again when the closures a pixel holds change, and kept while they do not', () => {
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
-  const first = (ensureViewProbeView(undefined, device, [256, 128], settings, 2) as ViewProbeView)
+  const first = ensureViewProbeView(undefined, device, [256, 128], settings, 2) as ViewProbeView
   assert.equal(first.closures, 2)
   assert.equal(ensureViewProbeView(first, device, [256, 128], settings, 2), first)
-  const other = (ensureViewProbeView(first, device, [256, 128], settings, 3) as ViewProbeView)
+  const other = ensureViewProbeView(first, device, [256, 128], settings, 3) as ViewProbeView
   assert.notEqual(other, first)
   assert.equal(other.closures, 3)
   assert.equal(other.resources.closures?.sets.length, 2)
-  assert.equal((ensureViewProbeView(undefined, device, [256, 128], settings) as ViewProbeView).closures, 1)
+  assert.equal(
+    (ensureViewProbeView(undefined, device, [256, 128], settings) as ViewProbeView).closures,
+    1,
+  )
 })
 
 test('the bit that says the probes gathered every closure is clear of the others of the lighting’s mode word', () => {
@@ -94,7 +92,7 @@ test('a budget that holds the probes but not their young history draws the probe
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
   let limit = 1e12
   const ledger = installGpuDeviceLedger(device, { limit: () => limit })
-  const view = (ensureViewProbeView(undefined, device, [256, 128], settings, 2) as ViewProbeView)
+  const view = ensureViewProbeView(undefined, device, [256, 128], settings, 2) as ViewProbeView
   assert.equal(view.young, undefined, 'the probes admitted alone')
   const used = 1e12 - ledger.room
   const asked = youngWordsBytes(view.resources.geometry)

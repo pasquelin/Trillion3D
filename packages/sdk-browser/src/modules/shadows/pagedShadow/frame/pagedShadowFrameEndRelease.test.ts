@@ -102,7 +102,10 @@ function handedCallbacks(frame: PagedShadowFrame) {
 test('a frame end lets go what its per-light layers’ callbacks were handed: the lights, the rays’ plan, the views and the added shadows', async () => {
   const scratch = drawnScratch({} as GPUCommandEncoder)
   const named = handedCallbacks(scratch.frame as unknown as PagedShadowFrame)
-  finishPagedShadowFrame({ lights: { pagedShadow: { frameScratch: scratch } } } as never, {} as GPUCommandEncoder)
+  finishPagedShadowFrame(
+    { lights: { pagedShadow: { frameScratch: scratch } } } as never,
+    {} as GPUCommandEncoder,
+  )
   assert.ok(await collectUntil(() => named.every((held) => !held.deref())), 'every one collected')
 })
 

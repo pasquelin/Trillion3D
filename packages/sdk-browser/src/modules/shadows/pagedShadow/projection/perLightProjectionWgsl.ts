@@ -17,7 +17,10 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
 import { pagedShadowPixelOfWgsl } from './projectionEntryWgsl.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { PER_LIGHT_RECORD_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/perLightRecord.ts'
-import { PAGED_SHADOW_PROJECTION_OPAQUE_WGSL, PAGED_SHADOW_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_OPAQUE_WGSL,
+  PAGED_SHADOW_PROJECTION_PIXEL_WGSL,
+} from './projectionPixelWgsl.ts'
 import {
   PAGED_SHADOW_PROJECTION_REGION_WGSL,
   PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL,
@@ -36,7 +39,10 @@ import { PAGED_SHADOW_TRACE_KINDS_LOCAL } from '../../../../lighting/shadows/pag
 export const PAGED_SHADOW_PER_LIGHT_ENTRY = 'pagedShadowProjectPerLight'
 
 /** The pixel of a group, inside the rectangle of the light's record. */
-const PER_LIGHT_PIXEL_OF_WGSL = pagedShadowPixelOfWgsl('PAGED_SHADOW_PER_LIGHT_PIXEL_OF_WGSL', 'pagedShadowPerLight.rect')
+const PER_LIGHT_PIXEL_OF_WGSL = pagedShadowPixelOfWgsl(
+  'PAGED_SHADOW_PER_LIGHT_PIXEL_OF_WGSL',
+  'pagedShadowPerLight.rect',
+)
 
 const entry = (hair: boolean) => /* wgsl */ `
 @compute @workgroup_size(${PAGED_SHADOW_PROJECTION_GROUP_SIZE * PAGED_SHADOW_PROJECTION_GROUP_SIZE})

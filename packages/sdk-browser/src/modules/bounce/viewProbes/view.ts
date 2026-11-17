@@ -1,9 +1,5 @@
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import {
-  ledgerAdmitted,
-  ledgerRoom,
-  type HeldAllocation,
-} from '../../../gpu/core/deviceLedger.ts'
+import { ledgerAdmitted, ledgerRoom, type HeldAllocation } from '../../../gpu/core/deviceLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { gpuAllocator } from '../../../gpu/core/resourceAllocator.ts'

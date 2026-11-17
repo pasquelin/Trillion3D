@@ -97,7 +97,9 @@ test('a module holds the settings it is a switch over and its views frozen, none
 })
 
 test('the foliage module is a switch over the density of the copies that scale with it, at 0: none drawn, as while it is off', () => {
-  const foliage = (ENGINE_MODULES as readonly ModuleDescriptor[]).find(({ name }) => name === 'foliage')
+  const foliage = (ENGINE_MODULES as readonly ModuleDescriptor[]).find(
+    ({ name }) => name === 'foliage',
+  )
   assert.deepEqual(foliage?.switches, { foliageDensityScale: 0 })
 })
 

@@ -105,11 +105,9 @@ test('a byte is stored rounded to a 255th, or-ed into a cleared byte, its neighb
   const { pagedShadowFilterableTempPut: put } = shaderRun<{
     pagedShadowFilterableTempPut: (b: number, x: number) => void
   }>(w.kernels.filterableX.code, ['pagedShadowFilterableTempPut'], { ...w.consts, ...w.world })
-  const { pagedShadowFilterableTempAt: at } = shaderRun<{ pagedShadowFilterableTempAt: (b: number) => number }>(
-    w.kernels.filterableY.code,
-    ['pagedShadowFilterableTempAt'],
-    { ...w.consts, ...w.world },
-  )
+  const { pagedShadowFilterableTempAt: at } = shaderRun<{
+    pagedShadowFilterableTempAt: (b: number) => number
+  }>(w.kernels.filterableY.code, ['pagedShadowFilterableTempAt'], { ...w.consts, ...w.world })
   put(5, 0.2)
   put(6, 1 / 3)
   put(7, 1.5)

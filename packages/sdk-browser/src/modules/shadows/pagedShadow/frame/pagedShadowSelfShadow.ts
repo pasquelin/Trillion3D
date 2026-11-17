@@ -124,7 +124,9 @@ function selfShadowMade(frame: PagedShadowFrame) {
   const made: SelfShadowLayers = {
     lights: NO_LIGHTS,
     views: NO_VIEWS,
-    jobs: [{ light: undefined as never, rank: 0, target: undefined as never, format: 'rgba8unorm' }],
+    jobs: [
+      { light: undefined as never, rank: 0, target: undefined as never, format: 'rgba8unorm' },
+    ],
     run: (encoder, light, layer, rect) => {
       const k = made.lights.indexOf(light)
       if (k < 0) return
@@ -134,7 +136,14 @@ function selfShadowMade(frame: PagedShadowFrame) {
       job.light = light
       job.rank = rank
       job.target = layer
-      encodeLocalSelfShadows(frame.rt, encoder, frame.pagedShadow.state.maps.shadows, made.jobs, made.views, rect)
+      encodeLocalSelfShadows(
+        frame.rt,
+        encoder,
+        frame.pagedShadow.state.maps.shadows,
+        made.jobs,
+        made.views,
+        rect,
+      )
       // Nothing of the light named past its draw.
       job.light = undefined as never
       job.target = undefined as never

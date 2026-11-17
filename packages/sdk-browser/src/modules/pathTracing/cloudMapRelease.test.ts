@@ -24,7 +24,14 @@ test('the clouds’ maps let go are retired with the image that may name them, t
   tracer.releaseCloudMap()
   assert.deepEqual(tracer.cloudMaps, [])
   assert.equal(ledger.room, limit, 'their bytes given back at once')
-  assert.equal(maps.some((map) => gpu.destroyed.includes(map)), false, 'the image being encoded may name them')
+  assert.equal(
+    maps.some((map) => gpu.destroyed.includes(map)),
+    false,
+    'the image being encoded may name them',
+  )
   destroyRetired(gpu.device, encoder)
-  assert.equal(maps.every((map) => gpu.destroyed.includes(map)), true)
+  assert.equal(
+    maps.every((map) => gpu.destroyed.includes(map)),
+    true,
+  )
 })

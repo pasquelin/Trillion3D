@@ -34,7 +34,7 @@ test("a debug view's parts given back are retired, their bytes given back to the
   assert.equal(ledger.bytes, 0, 'destroyed once no image may')
 })
 
-test("a part given back where the session holds no device is destroyed at once", () => {
+test('a part given back where the session holds no device is destroyed at once', () => {
   installGpuGlobals()
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device)

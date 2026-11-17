@@ -201,7 +201,11 @@ test('the first image whose cube is ready is read as the sky, not the stand-in, 
   assert.ok(state.params, 'the uniform exists once the capture’s step is done')
   const read = skyLightReadOf(rt)
   assert.equal(read.params, state.params)
-  assert.notEqual(read.params, skyLightStandIn(device).params, 'the imprints do not read the stand-in')
+  assert.notEqual(
+    read.params,
+    skyLightStandIn(device).params,
+    'the imprints do not read the stand-in',
+  )
   assert.equal(
     skyLightPending(rt),
     false,

@@ -17,7 +17,11 @@ import { settledRt } from '../../../../frame/loop/hold.fixture.ts'
 import { perLightPipelinesOf } from '../projection/perLightPipelines.ts'
 import { localsPipeline, pipelinesFor, sunsPipeline } from '../projection/projectionPipelines.ts'
 import { createPagedShadowResources } from '../../../../lighting/shadows/pagedShadow/resources.ts'
-import { askPerLightLights, projectsOnePass, type OnePassVariant } from './pagedShadowAskProjection.ts'
+import {
+  askPerLightLights,
+  projectsOnePass,
+  type OnePassVariant,
+} from './pagedShadowAskProjection.ts'
 
 const LIMITS = { limits: { maxStorageBuffersPerShaderStage: 10 } }
 const resourcesOf = (device: GPUDevice) =>

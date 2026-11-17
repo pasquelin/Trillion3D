@@ -25,7 +25,8 @@ export const PAGED_SHADOW_PAGE_PRIMARY = 1 << 16
 /** A page a finer level's page falls back on, asked for the filter. */
 export const PAGED_SHADOW_PAGE_SECONDARY = 1 << 17
 /** The bits of a request a page holds and is compared in: a different one draws the page again whole. */
-export const PAGED_SHADOW_PAGE_AUX_MASK = PAGED_SHADOW_PAGE_FINE | PAGED_SHADOW_PAGE_PRIMARY | PAGED_SHADOW_PAGE_SECONDARY
+export const PAGED_SHADOW_PAGE_AUX_MASK =
+  PAGED_SHADOW_PAGE_FINE | PAGED_SHADOW_PAGE_PRIMARY | PAGED_SHADOW_PAGE_SECONDARY
 /** The page table entry's secondary request bit. */
 export const PAGED_SHADOW_ENTRY_SECONDARY_BIT = 0x20000000
 
@@ -40,9 +41,11 @@ export const PAGED_SHADOW_MAP_LEVEL_INDEX_MASK = 0xff
 /** The border of a filtered page, the texels a bilinear read of its edge takes from the next page. */
 export const PAGED_SHADOW_FILTERABLE_BORDER = 1
 /** A filtered page's side, its border included: 130 texels. */
-export const PAGED_SHADOW_FILTERABLE_PAGE_SIZE = PAGED_SHADOW_PAGE_TEXELS + 2 * PAGED_SHADOW_FILTERABLE_BORDER
+export const PAGED_SHADOW_FILTERABLE_PAGE_SIZE =
+  PAGED_SHADOW_PAGE_TEXELS + 2 * PAGED_SHADOW_FILTERABLE_BORDER
 /** A filtered page's bytes: a byte a texel. */
-export const PAGED_SHADOW_FILTERABLE_PAGE_BYTES = PAGED_SHADOW_FILTERABLE_PAGE_SIZE * PAGED_SHADOW_FILTERABLE_PAGE_SIZE
+export const PAGED_SHADOW_FILTERABLE_PAGE_BYTES =
+  PAGED_SHADOW_FILTERABLE_PAGE_SIZE * PAGED_SHADOW_FILTERABLE_PAGE_SIZE
 
 // ---- The filters' arguments and page lists -------------------------------------------------------
 /** The indirect dispatch sets of 4 words, by index: (128, pages, 1) the separable passes, (16, pages, 1)

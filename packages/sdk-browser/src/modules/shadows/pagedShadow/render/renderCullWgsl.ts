@@ -20,7 +20,10 @@ import {
   PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
   PAGED_SHADOW_PROJECTION_DATA_WGSL,
 } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock, wgslVariants } from '../../../../../../math/src/wgsl/decl.ts'
@@ -91,7 +94,9 @@ const PAGED_SHADOW_RENDER_CULL_MARKING_SPECS: readonly PagedShadowBindingSpec[] 
 
 /** Group 0 of `pagedShadowRenderCull`, by whether the cull marks the pages drawn (`marks`). */
 export const pagedShadowRenderCullSpecs = (marks: boolean): readonly PagedShadowBindingSpec[] =>
-  marks ? [...PAGED_SHADOW_RENDER_CULL_SPECS, ...PAGED_SHADOW_RENDER_CULL_MARKING_SPECS] : PAGED_SHADOW_RENDER_CULL_SPECS
+  marks
+    ? [...PAGED_SHADOW_RENDER_CULL_SPECS, ...PAGED_SHADOW_RENDER_CULL_MARKING_SPECS]
+    : PAGED_SHADOW_RENDER_CULL_SPECS
 
 /** The raster marks a drawn page takes, and their store: the cull's (`pagedShadowRenderEmit`) or, on a device
  *  that gives it too few storage buffers, the bin's (`renderBinWgsl.ts`). */
@@ -618,7 +623,11 @@ fn pagedShadowRenderCullCandidate(wid:vec3u,nwg:vec3u,lane:u32,kind:u32){
  * (`pagedShadowCasterMarkMask`), and tests each page's marks against all the request bits the mask holds
  * (`pagedShadowMarksMatch`); the program of a layout without it is the one that ran before.
  */
-export const pagedShadowRenderCullWgsl = (layout: PagedShadowLayout, throttled = false, marks = false) =>
+export const pagedShadowRenderCullWgsl = (
+  layout: PagedShadowLayout,
+  throttled = false,
+  marks = false,
+) =>
   wgslProgram(
     /* wgsl */ `
 ${cullBindingsText}${cullSoftwareEmitText(throttled, marks)}${cullViewHeadText(layout.prefilteredDistant)}${cullViewFrustumText(layout.prefilteredDistant)}${cullViewMipText(layout.prefilteredDistant)}${cullCandidateText}
@@ -632,7 +641,13 @@ ${cullBindingsText}${cullSoftwareEmitText(throttled, marks)}${cullViewHeadText(l
       PAGED_SHADOW_CONSTANTS_WGSL,
       PAGED_SHADOW_HANDLE_WGSL,
       pagedShadowBindingsWgsl(0, pagedShadowRenderCullSpecs(marks), layout),
-      ...(marks ? [PAGED_SHADOW_PAGE_LOOKUP_WGSL, PAGED_SHADOW_RASTER_MARKS_WGSL, PAGED_SHADOW_RENDER_RECORD_WGSL] : []),
+      ...(marks
+        ? [
+            PAGED_SHADOW_PAGE_LOOKUP_WGSL,
+            PAGED_SHADOW_RASTER_MARKS_WGSL,
+            PAGED_SHADOW_RENDER_RECORD_WGSL,
+          ]
+        : []),
       PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
       PAGED_SHADOW_PAGE_MARKS_GATHER_WGSL,
       PAGED_SHADOW_RENDER_PARAMS_WGSL,

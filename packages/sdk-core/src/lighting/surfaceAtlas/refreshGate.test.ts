@@ -23,7 +23,10 @@ function captured() {
   const cache = createSurfaceAtlas(settings)
   const identity = new Float64Array(16)
   for (let k = 0; k < 4; k++) identity[k * 5] = 1
-  setPlacement(cache, 0, { world: identity, imprints: meshImprintsFromBounds(0, [-2, -2, -2, 2, 2, 2]) })
+  setPlacement(cache, 0, {
+    world: identity,
+    imprints: meshImprintsFromBounds(0, [-2, -2, -2, 2, 2, 2]),
+  })
   const first = updateSurfaceAtlas(cache, settings, view)
   const pages = first.pages.map((page) => page.page)
   assert.ok(pages.length > 0, 'the first image captures the pages of the box’s imprints')

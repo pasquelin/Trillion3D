@@ -86,14 +86,22 @@ export interface PagedShadowPerLightState {
  *  that they never take the room they need. */
 export function pagedShadowProjectionReserve(device: GPUDevice, res: PagedShadowResources) {
   const state = projectionState(res)
-  state.uniform ??= uniformBuffer(device, 'pagedShadow.projection.view', PAGED_SHADOW_PROJECTION_VIEW_BYTES)
+  state.uniform ??= uniformBuffer(
+    device,
+    'pagedShadow.projection.view',
+    PAGED_SHADOW_PROJECTION_VIEW_BYTES,
+  )
   state.blueNoiseView ??= blueNoiseNow(device)?.view
   return state
 }
 
 /** The shadowed lights' grid of `state` for a light grid whose view part takes `words` words, grown by the
  *  engine's one rule (`sizedBuffer`). */
-export const pagedShadowLightGridFor = (device: GPUDevice, state: PagedShadowProjectionState, words: number) =>
+export const pagedShadowLightGridFor = (
+  device: GPUDevice,
+  state: PagedShadowProjectionState,
+  words: number,
+) =>
   (state.lightGrid = sizedBuffer(
     device,
     state.lightGrid,
@@ -107,7 +115,8 @@ export const pagedShadowLightGridFor = (device: GPUDevice, state: PagedShadowPro
 export const projectionReady = (state: PagedShadowProjectionState) => !!state.blueNoiseView
 
 /** The water's sun projection state of `state`, made at its first ask. */
-export const pagedShadowWaterState = (state: PagedShadowProjectionState) => (state.water ??= { group: heldGroup() })
+export const pagedShadowWaterState = (state: PagedShadowProjectionState) =>
+  (state.water ??= { group: heldGroup() })
 
 function projectionState(res: PagedShadowResources) {
   if (res.projection) return res.projection

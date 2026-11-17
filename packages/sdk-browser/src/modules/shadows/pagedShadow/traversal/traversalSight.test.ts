@@ -107,7 +107,12 @@ test('with the previous frame kept, the post pass of the descent follows the pyr
   const post = order.slice(order.indexOf('pagedShadowBuildPyramidTop') + 1)
   assert.deepEqual(post, [
     ...['dagPostPrepare', 'dagArm', 'dagPostNodes', 'dagArm', 'dagLevel0', 'dagArm', 'dagLevel1'],
-    ...['dagArm', 'pagedShadowDescentClose', 'pagedShadowRenderCandidates', 'pagedShadowRenderCandidatesPostDone'],
+    ...[
+      'dagArm',
+      'pagedShadowDescentClose',
+      'pagedShadowRenderCandidates',
+      'pagedShadowRenderCandidatesPostDone',
+    ],
     ...['pagedShadowRenderArgsSecond', 'pagedShadowRenderCullPost', 'pagedShadowRenderCullSecond'],
     ...['pagedShadowRenderArgsBin', 'pagedShadowRenderBin'],
   ])
@@ -130,22 +135,25 @@ test('the descent’s box is the node’s oriented box as it is, and the range i
   const code = pagedShadowDescentWgsl(LAYOUT)
   const C = wgslConstants(code)
   const asked: unknown[][] = []
-  const { pagedShadowDescentBox } = shaderRun<{ pagedShadowDescentBox(...a: unknown[]): Record<string, number[]> }>(
-    code,
-    ['pagedShadowDescentBox'],
-    {
-      ...C,
-      pagedShadowShiftedToClip: (m: Mat) => m,
-      pagedShadowCasterBoxInView: (...a: unknown[]) => (asked.push(a), { inMapView: true }),
-    },
-  )
+  const { pagedShadowDescentBox } = shaderRun<{
+    pagedShadowDescentBox(...a: unknown[]): Record<string, number[]>
+  }>(code, ['pagedShadowDescentBox'], {
+    ...C,
+    pagedShadowShiftedToClip: (m: Mat) => m,
+    pagedShadowCasterBoxInView: (...a: unknown[]) => (asked.push(a), { inMapView: true }),
+  })
   // A sphere of radius 2 about (3, 4, 0), the box's half axes along the world's: 1, 2 and 3.
   const axes = [
     [1, 0, 0],
     [0, 2, 0],
     [0, 0, 3],
   ]
-  const box = pagedShadowDescentBox(boxPd(C.LIGHT_KIND_DIRECTIONAL! + 1), [3, 4, 0, 2], [0, 0, 0], axes)
+  const box = pagedShadowDescentBox(
+    boxPd(C.LIGHT_KIND_DIRECTIONAL! + 1),
+    [3, 4, 0, 2],
+    [0, 0, 0],
+    axes,
+  )
   const near = (a: number[], b: number[]) =>
     a.every((x, k) => Math.abs(x - b[k]!) <= 1e-5 * Math.max(1, Math.abs(b[k]!)))
   assert.ok(near(Array.from(box.center!), [3, 4, 0]))
@@ -156,25 +164,23 @@ test('the descent’s box is the node’s oriented box as it is, and the range i
   assert.equal(asked[0]![7], true, 'a local light clips at the near plane')
   // A local light's range is tested on the box: a box of half axes 1, 2, 3 about (3, 4, 0) lies
   // 0 from a light of range 10 at the origin, wholly past a light of range 0.5 at 10 away.
-  const { pagedShadowDescentBoxInMap } = shaderRun<{ pagedShadowDescentBoxInMap(...a: unknown[]): boolean }>(
-    code,
-    ['pagedShadowDescentBoxInMap'],
-    {
-      ...C,
-      pagedShadowCasterPastRange: (
-        centre: number[],
-        a0: number[],
-        a1: number[],
-        a2: number[],
-        r: number,
-      ) => {
-        const gap = centre.map((c, k) =>
-          Math.max(Math.abs(c) - (Math.abs(a0[k]!) + Math.abs(a1[k]!) + Math.abs(a2[k]!)), 0),
-        )
-        return gap.reduce((sum, g) => sum + g * g, 0) > r * r
-      },
+  const { pagedShadowDescentBoxInMap } = shaderRun<{
+    pagedShadowDescentBoxInMap(...a: unknown[]): boolean
+  }>(code, ['pagedShadowDescentBoxInMap'], {
+    ...C,
+    pagedShadowCasterPastRange: (
+      centre: number[],
+      a0: number[],
+      a1: number[],
+      a2: number[],
+      r: number,
+    ) => {
+      const gap = centre.map((c, k) =>
+        Math.max(Math.abs(c) - (Math.abs(a0[k]!) + Math.abs(a1[k]!) + Math.abs(a2[k]!)), 0),
+      )
+      return gap.reduce((sum, g) => sum + g * g, 0) > r * r
     },
-  )
+  })
   const held = { ...box, cull: { inMapView: true } }
   const local = { ...boxPd(C.LIGHT_KIND_DIRECTIONAL! + 1), lightRange: 10 }
   assert.equal(pagedShadowDescentBoxInMap(local, { ...held, axes }), true)

@@ -95,11 +95,7 @@ export function putWorldToView(out: Float32Array, at: number, world: ArrayLike<n
   writeWorldToView(out, at, eyeFrame(world, viewFrame))
 }
 
-export function writeWorldToView(
-  out: Float32Array,
-  at: number,
-  { axes, eye }: EyeFrame,
-) {
+export function writeWorldToView(out: Float32Array, at: number, { axes, eye }: EyeFrame) {
   // The products summed here, in `dotVector3`'s order: a fraction a call the optimiser leaves in
   // place returns is boxed.
   for (let r = 0; r < 3; r++) {

@@ -239,7 +239,11 @@ export function createGraphValues() {
     },
     /** `maps`: the atlas the textures the graph reads are taken into and given a slot by, none
      *  where no graph of the set reads one. */
-    add(object: ResolvedFogVolume, set: VoxelGraphSet, maps?: GraphMaps): readonly [number, number] {
+    add(
+      object: ResolvedFogVolume,
+      set: VoxelGraphSet,
+      maps?: GraphMaps,
+    ): readonly [number, number] {
       const program = object.graph && volumeProgramOf(object.graph)
       const ordinal = program ? placeOf(set, program) : 0
       word[0] = word[1] = 0

@@ -25,7 +25,10 @@ import {
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from '../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
 import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowBindingsWgsl,
+  type PagedShadowBindingSpec,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 
 /**

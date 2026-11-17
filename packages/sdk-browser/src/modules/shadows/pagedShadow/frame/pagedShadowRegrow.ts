@@ -22,10 +22,16 @@ import { enginePagedShadowBytes } from '../../../../lighting/shadows/pagedShadow
 import { growPagedShadowTables } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import { rebindPagedShadowPageManagement } from '../pageManagementPass.ts'
 import { PAGED_SHADOW_NEXT_MAP_BYTES } from '../mapIds.ts'
-import { pagedShadowLayout, type PagedShadowResourceOptions } from '../../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  pagedShadowLayout,
+  type PagedShadowResourceOptions,
+} from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { pagedShadowTableBytes } from '../../../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import { pagedShadowPoolWithin } from '../poolDraw.ts'
-import { bytesBeside, heldListBytes } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
+import {
+  bytesBeside,
+  heldListBytes,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowBeside.ts'
 import { grantEnginePagedShadow, madeSet, sayPoolGrown } from './pagedShadowGrant.ts'
 
 /**
@@ -117,14 +123,23 @@ export function regrowEnginePagedShadow(
  * cache and the passes' state kept, the groups that bound the old tables made again. Made whole
  * or not at all (`constructGpuResources`); false when `options` asks no more than held.
  */
-function growEnginePagedShadowTables(device: GPUDevice, pagedShadow: EnginePagedShadow, options: PagedShadowResourceOptions) {
-  const layout = constructGpuResources(device, () => growPagedShadowTables(device, pagedShadow.res, options))
+function growEnginePagedShadowTables(
+  device: GPUDevice,
+  pagedShadow: EnginePagedShadow,
+  options: PagedShadowResourceOptions,
+) {
+  const layout = constructGpuResources(device, () =>
+    growPagedShadowTables(device, pagedShadow.res, options),
+  )
   if (!layout) return false
   pagedShadow.sunMaps = Math.max(pagedShadow.sunMaps, sunMapsOf(options))
   rebindPagedShadowPageManagement(pagedShadow.res)
   const { state } = pagedShadow
   const slots = layout.mapSlots
-  state.projectionImage = grownImage(state.projectionImage, slots * PAGED_SHADOW_PROJECTION_RECORD_BYTES)
+  state.projectionImage = grownImage(
+    state.projectionImage,
+    slots * PAGED_SHADOW_PROJECTION_RECORD_BYTES,
+  )
   state.nextMapsImage = grownImage(state.nextMapsImage, slots * PAGED_SHADOW_NEXT_MAP_BYTES)
   return true
 }

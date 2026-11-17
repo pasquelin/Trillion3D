@@ -22,8 +22,9 @@ export const createTranslucentLightVolumeGate = (): SlotGate => ({ drawn: true }
  *  the module's word, which its code reads, and the volume's row of the pass slots, the fetch for
  *  the layers that join and the sampled lighting's samples for the volume with the setting it
  *  switches (`translucentLightVolumeOn`). Allocation-free. */
-export const translucentLightVolumeRuns = (context: Pick<EngineContext, 'translucentLightVolumeGate'>) =>
-  slotGateRuns(context.translucentLightVolumeGate)
+export const translucentLightVolumeRuns = (
+  context: Pick<EngineContext, 'translucentLightVolumeGate'>,
+) => slotGateRuns(context.translucentLightVolumeGate)
 
 /** Whether the session of `context` makes the translucent light volume: its module runs
  *  (`translucentLightVolumeRuns`) and the settings make it (`translucentLightVolume`). The one reading of

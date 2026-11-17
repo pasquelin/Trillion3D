@@ -51,7 +51,7 @@ test('a way whose condition holds cross-fades into its state over its blend', ()
   assert.deepEqual(entered, ['idle>walk'])
 })
 
-test("a cross-fade eases by a Hermite cubic unless asked linear, over 0.2 s", () => {
+test('a cross-fade eases by a Hermite cubic unless asked linear, over 0.2 s', () => {
   const { root, mixer, graph } = graphOf({
     states: { idle: { clip: idle }, walk: { clip: walk } },
     parameters: { speed: 1 },

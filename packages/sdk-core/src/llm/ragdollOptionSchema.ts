@@ -114,8 +114,7 @@ const LAWS: Readonly<Record<LawField, string>> = {
   groundChains:
     'The most chains standing on the ground at a meeting for its two lowest to be a pair of legs',
   bentAngle: "How far, in degrees, a creature's limb's joint turns at rest to be bent",
-  retryBoneSize:
-    "The size, in metres, the merge is tried again at when no bone is large enough",
+  retryBoneSize: 'The size, in metres, the merge is tried again at when no bone is large enough',
   bendAcross:
     "The least sine of the angle between a part's twist axis and the way it bends for the two to name the axis it bends about; under it, the body's left across its twist axis",
   palmFlatness:
@@ -149,7 +148,7 @@ const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ 
 /** The `ragdoll` option of the settings `properties`. */
 const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaProperty => ({
   description:
-    "The ragdoll fitted to a skinned model: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.",
+    'The ragdoll fitted to a skinned model: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.',
   anyOf: [
     { type: 'boolean', description: 'true fits it with every default, false fits none.' },
     { type: 'object', description: 'The settings.', properties },

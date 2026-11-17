@@ -21,7 +21,7 @@ type Field = keyof ArmCameraSettings
 const PARENT: ObjectFieldSchema = {
   type: 'object',
   description:
-    "The node the arm hangs from in place of the body — a bone of the model, a socket —, read where the frame draws it; null, the default, is the body. Taken out of the world, the arm falls back to the body.",
+    'The node the arm hangs from in place of the body — a bone of the model, a socket —, read where the frame draws it; null, the default, is the body. Taken out of the world, the arm falls back to the body.',
   nullable: true,
 }
 
@@ -37,7 +37,8 @@ function field(name: Field): ObjectFieldSchema {
   const armDefault = ARM_CAMERA_DEFAULTS[name],
     character = CHARACTER_ARM_DEFAULTS[name],
     schema = declared(name)
-  const own = character === armDefault ? '' : ` The character's arm defaults to ${String(character)}.`
+  const own =
+    character === armDefault ? '' : ` The character's arm defaults to ${String(character)}.`
   const given = armDefault === null ? {} : { default: armDefault as JsonSchemaProperty['default'] }
   return { ...schema, ...given, description: `${schema.description}${own}` }
 }

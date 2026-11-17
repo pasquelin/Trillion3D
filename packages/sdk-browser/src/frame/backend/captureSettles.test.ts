@@ -8,7 +8,11 @@ import assert from 'node:assert/strict'
 import { drawnQuad } from './drawnQuad.fixture.ts'
 import { captureAside } from '../io/captureAside.ts'
 import { PagedShadowCacheManager } from '../../modules/shadows/kit.fixture.ts'
-import { createPagedShadowViewSettles, settleKeyOf, type PagedShadowSettle } from './state/pagedShadowSettle.ts'
+import {
+  createPagedShadowViewSettles,
+  settleKeyOf,
+  type PagedShadowSettle,
+} from './state/pagedShadowSettle.ts'
 
 test('a hundred captures drawn aside with no plan of the maps leave no shadow settle behind', async () => {
   const { rt } = await drawnQuad()

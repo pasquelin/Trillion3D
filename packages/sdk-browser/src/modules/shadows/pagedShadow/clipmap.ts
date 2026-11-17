@@ -106,7 +106,9 @@ export function pagedShadowWorldToLightRotation(out: Float64Array, d: ArrayLike<
   return out
 }
 /** The face matrix: light +X becomes view +Z. */
-export const PAGED_SHADOW_FACE_MATRIX = new Float64Array([0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1])
+export const PAGED_SHADOW_FACE_MATRIX = new Float64Array([
+  0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1,
+])
 
 // ---- Inputs ------------------------------------------------------------------------------------
 
@@ -535,8 +537,14 @@ export function createPagedShadowClipmap(
   maps: PagedShadowMapSettings = PAGED_SHADOW_DEFAULT_MAPS,
 ): PagedShadowClipmap {
   const { shadows } = maps,
-    config = light.firstPerson ? pagedShadowFirstPersonClipmapConfig(shadows) : pagedShadowClipmapConfig(shadows)
-  const lightDirection = normalizeVector3OrZero(direction, light.direction, PAGED_SHADOW_MIN_DIRECTION_SQ)
+    config = light.firstPerson
+      ? pagedShadowFirstPersonClipmapConfig(shadows)
+      : pagedShadowClipmapConfig(shadows)
+  const lightDirection = normalizeVector3OrZero(
+    direction,
+    light.direction,
+    PAGED_SHADOW_MIN_DIRECTION_SQ,
+  )
   pagedShadowWorldToLightRotation(worldToLightRotation, lightDirection)
   multiplyMatrix4(worldToLightView, PAGED_SHADOW_FACE_MATRIX, worldToLightRotation)
   transposeMatrix4(viewToWorldRotation, worldToLightView)
@@ -597,7 +605,10 @@ export function pagedShadowClipmapCascadeMap(
   const { cacheEntry } = clipmap
   const level = clipmap.levels[levelIndex]
   const map = cacheEntry.mapCaches[mapIndex]
-  copyPagedShadowProjectionGeometry(map.projectionData, cacheEntry.mapCaches[levelIndex].projectionData)
+  copyPagedShadowProjectionGeometry(
+    map.projectionData,
+    cacheEntry.mapCaches[levelIndex].projectionData,
+  )
   levelAsk.pageOrigin = level.pageCell
   levelAsk.radius = pagedShadowClipmapLevelRadiusCm(clipmap.firstLevel + levelIndex)
   levelAsk.depthCentre = level.depthCentre
@@ -632,7 +643,9 @@ function writeWpoThreshold(
     return
   }
   const shown = Math.ceil(absoluteLevel - config.wpoLodBias - clipmap.levelBias)
-  level.wpoThreshold = Math.fround(Math.pow(2, 2 * shown) * PAGED_SHADOW_UNIT_PER_CM * PAGED_SHADOW_UNIT_PER_CM)
+  level.wpoThreshold = Math.fround(
+    Math.pow(2, 2 * shown) * PAGED_SHADOW_UNIT_PER_CM * PAGED_SHADOW_UNIT_PER_CM,
+  )
 }
 
 /** The projection shader data, written into the record `out`. */
@@ -665,7 +678,8 @@ function pagedShadowClipmapProjectionData(
   if (clipmap.light.firstPerson) flags |= PAGED_SHADOW_MAP_FIRST_PERSON
   if (config.keepsDynamic) flags |= PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC
   if (config.prefilteredDistant)
-    flags |= PAGED_SHADOW_MAP_PREFILTERED_DISTANT | (levelIndex << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT)
+    flags |=
+      PAGED_SHADOW_MAP_PREFILTERED_DISTANT | (levelIndex << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT)
   out.lightKind = LIGHT_KIND.directional
   out.lightRange = 0
   out.levelBias = clipmap.levelBias

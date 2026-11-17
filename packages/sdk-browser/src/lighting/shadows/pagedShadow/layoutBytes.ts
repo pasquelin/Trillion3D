@@ -45,7 +45,9 @@ export const SHARED_FRAME_MEMBERS: ReadonlySet<string> = new Set<keyof PagedShad
 export const bufferBytes = (size: number) => Math.max(16, alignUp(size, 4))
 
 /** The bytes asked for each buffer of one frame (`PagedShadowFrameBuffers`), in creation order. */
-export function frameBufferSizes(layout: PagedShadowLayout): Record<keyof PagedShadowFrameBuffers, number> {
+export function frameBufferSizes(
+  layout: PagedShadowLayout,
+): Record<keyof PagedShadowFrameBuffers, number> {
   return {
     uniforms: PAGED_SHADOW_UNIFORMS_BYTES,
     pageTable: layout.pageTableWords * 4,
@@ -110,7 +112,8 @@ export function filterableBufferSizes(layout: PagedShadowLayout) {
 }
 
 /** The bytes asked for the history of the prefiltered distant shadow of `layout`. */
-export const filterableHistoryBytes = (layout: PagedShadowLayout) => pagedShadowHistoryLayout(layout).words * 4
+export const filterableHistoryBytes = (layout: PagedShadowLayout) =>
+  pagedShadowHistoryLayout(layout).words * 4
 
 /** The bytes of a pool page: 128 × 128 words. */
 const PAGED_SHADOW_PAGE_BYTES = PAGED_SHADOW_PAGE_TEXELS * PAGED_SHADOW_PAGE_TEXELS * 4
@@ -170,7 +173,8 @@ export const occlusionBufferSizes = (layout: PagedShadowLayout) => ({
  */
 export function pagedShadowResourceBytes(layout: PagedShadowLayout) {
   let bytes = pagedShadowTableBytes(layout)
-  bytes += (PAGED_SHADOW_POOL_SLICES + (layout.overdraw ? 1 : 0)) * bufferBytes(poolSliceBytes(layout))
+  bytes +=
+    (PAGED_SHADOW_POOL_SLICES + (layout.overdraw ? 1 : 0)) * bufferBytes(poolSliceBytes(layout))
   for (const size of Object.values(setBufferSizes(layout))) bytes += bufferBytes(size)
   if (layout.occlusion) {
     bytes += occlusionPyramidBytes(layout)

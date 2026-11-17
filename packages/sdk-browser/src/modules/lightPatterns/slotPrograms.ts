@@ -5,10 +5,7 @@ import {
 } from '../../lighting/deferred/fullscreen.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import {
-  lightPatternRenderWgsl,
-  type AtlasFormat,
-} from '../../lighting/lightPattern/renderWgsl.ts'
+import { lightPatternRenderWgsl, type AtlasFormat } from '../../lighting/lightPattern/renderWgsl.ts'
 import { ATLAS_TEXTURE_FORMAT } from '../../lighting/lightPattern/layout.ts'
 import { mapLayoutEntries } from '../../lighting/lightPattern/maps.ts'
 import { graphSlotWgsl, usableGraphSlot } from '../../lighting/lightPattern/graphSlot.ts'

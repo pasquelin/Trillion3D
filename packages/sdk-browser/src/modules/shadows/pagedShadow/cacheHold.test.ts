@@ -7,7 +7,8 @@ import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedSha
 import { PagedShadowMapIds } from './mapIds.ts'
 import { PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS } from '../../../lighting/shadows/pagedShadow/constants.ts'
 
-const PAGED_SHADOW_LIGHT_KEEP_FRAMES = PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
+const PAGED_SHADOW_LIGHT_KEEP_FRAMES =
+  PAGED_SHADOW_DEFAULT_SHADOWS.shadowCacheMaxLightAgeSinceLastRequest
 
 // Every entry ages on the one counter of scene frames (`frameStamp`), whichever view drew it: the
 // entries of a view no longer drawn go after the age limit, drawn once and left, as do the maps every

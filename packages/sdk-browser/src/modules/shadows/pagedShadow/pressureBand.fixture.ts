@@ -56,7 +56,8 @@ function askedAt(asked: Beside, frame: number) {
 }
 
 /** The free pages of a frame that asked `share` of the pool. */
-export const freeOf = (share: number) => PAGED_SHADOW_POOL_PAGES - Math.round(share * PAGED_SHADOW_POOL_PAGES)
+export const freeOf = (share: number) =>
+  PAGED_SHADOW_POOL_PAGES - Math.round(share * PAGED_SHADOW_POOL_PAGES)
 
 /**
  * `views` over `frames` frames. Each frame, every view that plans reads the bias the frame starts

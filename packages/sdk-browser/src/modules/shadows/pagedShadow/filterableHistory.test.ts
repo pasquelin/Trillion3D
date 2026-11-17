@@ -54,7 +54,11 @@ function blended(o: Options) {
   const w = filterableWorld()
   const flags = PAGED_SHADOW_MAP_PREFILTERED_DISTANT
   w.addMap(0, { flags, mapLevel: 10, levelsLeft: 2 })
-  w.addMap(1, { flags: flags | (1 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT), mapLevel: 11, levelsLeft: 1 })
+  w.addMap(1, {
+    flags: flags | (1 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT),
+    mapLevel: 11,
+    levelsLeft: 1,
+  })
   w.addPage(0, o.level ?? 0, [64, 64], { secondary: true })
   w.list('separable', [0])
   for (let y = 0; y < PAGED_SHADOW_FILTERABLE_PAGE_SIZE; y++)
@@ -64,7 +68,11 @@ function blended(o: Options) {
       w.setByte(w.world.pagedShadowPrevFilterableSeparate, 5, x, y, previous)
     }
   const covered = o.cover !== undefined
-  const previous = { mapLevel: 10, levelsLeft: 2, flags: covered ? w.consts.PAGED_SHADOW_MAP_COVERAGE : 0 }
+  const previous = {
+    mapLevel: 10,
+    levelsLeft: 2,
+    flags: covered ? w.consts.PAGED_SHADOW_MAP_COVERAGE : 0,
+  }
   w.addPreviousMap(0, { ...previous, to: o.to, shift: o.shift, origin: o.shift })
   w.addPreviousMap(1, { ...previous, mapLevel: 11, levelsLeft: 1 })
   w.addPreviousPage(0, [64, 64], 5, o.secondary ?? true)
@@ -123,7 +131,10 @@ test('the hand-made bilinear read matches the f32 one within a 255th, clamped to
   const w = filterableWorld()
   const { pagedShadowPrevFilterableSeparateBilinear: read } = shaderRun<{
     pagedShadowPrevFilterableSeparateBilinear: (page: number, p: number[]) => number
-  }>(w.kernels.filterableY.code, ['pagedShadowPrevFilterableSeparateBilinear'], { ...w.consts, ...w.world })
+  }>(w.kernels.filterableY.code, ['pagedShadowPrevFilterableSeparateBilinear'], {
+    ...w.consts,
+    ...w.world,
+  })
   const rand = mulberry32(5)
   const bytes = new Uint8Array(PAGED_SHADOW_FILTERABLE_PAGE_SIZE ** 2)
   for (let y = 0; y < PAGED_SHADOW_FILTERABLE_PAGE_SIZE; y++)
@@ -178,7 +189,11 @@ test('a group takes its map’s UV and depth back to its frame once, an orthogra
     pagedShadowFilterableBlendSetup: (info: unknown) => void
   }>(w.kernels.filterableY.code, ['pagedShadowFilterableBlendSetup'], { ...w.consts, ...w.world })
   setup(w.world.pagedShadowPoolPageInfo[0])
-  const group = w.world.pagedShadowBlendGroup as { fromMap: Mat3; uvOffset: number[]; depth: number }
+  const group = w.world.pagedShadowBlendGroup as {
+    fromMap: Mat3
+    uvOffset: number[]
+    depth: number
+  }
   assert.equal(group.depth, 0.5)
   const p = [123.5, -48.25, 0.75]
   const column = (c: number) => m.m.slice(4 * c, 4 * c + 3)

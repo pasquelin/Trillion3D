@@ -20,7 +20,9 @@ test('a classic layout traces by the filter, a virtual one by the rays', () => {
   ]) {
     assert.ok(code.includes('fn pagedShadowClassicShadow('))
     assert.ok(
-      code.includes('result.shadowFactor=pagedShadowClassicShadow(light,P,n,axis,dist,directional);'),
+      code.includes(
+        'result.shadowFactor=pagedShadowClassicShadow(light,P,n,axis,dist,directional);',
+      ),
     )
     assert.ok(!code.includes('pagedShadowRayNoise4(pixel.pos'), 'no soft ray is cast')
   }

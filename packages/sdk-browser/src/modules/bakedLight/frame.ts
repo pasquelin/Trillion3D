@@ -12,11 +12,7 @@ import { ledgerTentative } from '../../gpu/core/deviceLedger.ts'
 import { retireDisposable } from '../../gpu/core/frameRetire.ts'
 import { followAtlasModule } from '../../frame/slots/moduleFollow.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import {
-  createBakedLightVolumeGpu,
-  type CellStreaming,
-  type BakedLightVolumeGpu,
-} from './gpu.ts'
+import { createBakedLightVolumeGpu, type CellStreaming, type BakedLightVolumeGpu } from './gpu.ts'
 import type { BakedLightVolumeReader } from './fileLoad.ts'
 import { disposeBakedLightVolumeVisualize } from './visualizeState.ts'
 import { ProgramSet } from '../../lighting/deferred/programSet.ts'

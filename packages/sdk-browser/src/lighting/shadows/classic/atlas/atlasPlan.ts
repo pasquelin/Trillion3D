@@ -1,6 +1,10 @@
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import { sortStable } from '../../../../../../math/src/sequence/stableSort.ts'
-import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_MIPS, PAGED_SHADOW_PAGE_TEXELS } from '../../pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_LEVEL0_TEXELS,
+  PAGED_SHADOW_MIPS,
+  PAGED_SHADOW_PAGE_TEXELS,
+} from '../../pagedShadow/constants.ts'
 
 /**
  * THE TILES OF THE CLASSIC DEPTH ATLAS (`shadowVirtualEnable` off): each map a frame draws takes one square tile of the atlas, placed by shelves (rows of equal-height tiles, the
@@ -47,7 +51,10 @@ export const tileSide = (texels: number) =>
 
 /** The side of the tile of a local light's map drawn at `resolution` texels: the mip's own side (`localMip`) at most the map's. */
 export const localTileSide = (mip: number) =>
-  Math.max(PAGED_SHADOW_LEVEL0_TEXELS >> Math.min(mip, PAGED_SHADOW_MIPS - 1), PAGED_SHADOW_PAGE_TEXELS)
+  Math.max(
+    PAGED_SHADOW_LEVEL0_TEXELS >> Math.min(mip, PAGED_SHADOW_MIPS - 1),
+    PAGED_SHADOW_PAGE_TEXELS,
+  )
 
 /** What `planAtlasIn` made: the tiles placed, those left out (a tile larger than an atlas can be: their ids from the first entry of `left`, `leftCount` of them), the
  *  atlases there are (pages) and the extent every one is drawn in. */

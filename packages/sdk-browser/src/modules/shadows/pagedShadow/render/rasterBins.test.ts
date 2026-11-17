@@ -30,7 +30,8 @@ const CULL = pagedShadowRenderCullWgsl(LAYOUT)
 const C = wgslConstants(CULL)
 const BIN = pagedShadowRenderBinWgsl(LAYOUT)
 /** The tiers of a family: the tiers of the raster over its families. */
-const PAGED_SHADOW_RENDER_CORNER_TIERS = C.PAGED_SHADOW_RENDER_TIERS / Object.keys(PAGED_SHADOW_RENDER_FAMILY).length
+const PAGED_SHADOW_RENDER_CORNER_TIERS =
+  C.PAGED_SHADOW_RENDER_TIERS / Object.keys(PAGED_SHADOW_RENDER_FAMILY).length
 
 // A row takes the least tier of its family that holds its corners; the WGSL and the host agree on
 // each tier's corners.
@@ -39,7 +40,8 @@ test('a row takes a tier of its family, a two-sided row drawn once at its index 
     pagedShadowRenderTierOf(corners: number): number
     pagedShadowRenderTierCorners(tier: number): number
   }>(CULL, ['pagedShadowRenderTierOf', 'pagedShadowRenderTierCorners'], C)
-  const tiersOf = (bit: number) => [3, 96, 97, 384, 768].map((n) => pagedShadowRenderTierOf(n | bit))
+  const tiersOf = (bit: number) =>
+    [3, 96, 97, 384, 768].map((n) => pagedShadowRenderTierOf(n | bit))
   const levels = [0, 0, 1, 2, 3]
   const inFamily = (family: number) =>
     levels.map((level) => family * PAGED_SHADOW_RENDER_CORNER_TIERS + level)
@@ -49,24 +51,42 @@ test('a row takes a tier of its family, a two-sided row drawn once at its index 
     inFamily(PAGED_SHADOW_RENDER_FAMILY.twoSided),
     'two-sided: the same corners',
   )
-  assert.deepEqual(tiersOf(C.PAGED_SHADOW_RENDER_VOXEL_BIT), inFamily(PAGED_SHADOW_RENDER_FAMILY.voxel), 'voxel')
+  assert.deepEqual(
+    tiersOf(C.PAGED_SHADOW_RENDER_VOXEL_BIT),
+    inFamily(PAGED_SHADOW_RENDER_FAMILY.voxel),
+    'voxel',
+  )
   assert.equal(
-    pagedShadowRenderTierFamily(pagedShadowRenderTierOf(3 | C.PAGED_SHADOW_RENDER_DOUBLE_BIT | C.PAGED_SHADOW_RENDER_VOXEL_BIT)),
+    pagedShadowRenderTierFamily(
+      pagedShadowRenderTierOf(
+        3 | C.PAGED_SHADOW_RENDER_DOUBLE_BIT | C.PAGED_SHADOW_RENDER_VOXEL_BIT,
+      ),
+    ),
     PAGED_SHADOW_RENDER_FAMILY.voxel,
     'a voxel row wins',
   )
   for (let tier = 0; tier < C.PAGED_SHADOW_RENDER_TIERS; tier++)
     assert.equal(corners(tier), pagedShadowRenderTierCorners(tier), `tier ${tier}`)
-  assert.equal(pagedShadowRenderTierCorners(PAGED_SHADOW_RENDER_CORNER_TIERS), 96, 'each family restarts at 96')
+  assert.equal(
+    pagedShadowRenderTierCorners(PAGED_SHADOW_RENDER_CORNER_TIERS),
+    96,
+    'each family restarts at 96',
+  )
 })
 
 // The one-sided family is always drawn, the two-sided and the voxel ones where the table holds a row
 // of each.
 test('a frame draws the tiers of the families its table holds a row of', () => {
   const family = (f: number) =>
-    Array.from({ length: PAGED_SHADOW_RENDER_CORNER_TIERS }, (_, t) => f * PAGED_SHADOW_RENDER_CORNER_TIERS + t)
+    Array.from(
+      { length: PAGED_SHADOW_RENDER_CORNER_TIERS },
+      (_, t) => f * PAGED_SHADOW_RENDER_CORNER_TIERS + t,
+    )
   const { oneSided, twoSided, voxel } = PAGED_SHADOW_RENDER_FAMILY
-  assert.deepEqual(pagedShadowRenderTiersDrawn({ twoSided: false, voxels: false }), family(oneSided))
+  assert.deepEqual(
+    pagedShadowRenderTiersDrawn({ twoSided: false, voxels: false }),
+    family(oneSided),
+  )
   assert.deepEqual(pagedShadowRenderTiersDrawn({ twoSided: true, voxels: false }), [
     ...family(oneSided),
     ...family(twoSided),
@@ -75,7 +95,10 @@ test('a frame draws the tiers of the families its table holds a row of', () => {
     ...family(oneSided),
     ...family(voxel),
   ])
-  assert.equal(pagedShadowRenderTiersDrawn({ twoSided: true, voxels: true }).length, C.PAGED_SHADOW_RENDER_TIERS)
+  assert.equal(
+    pagedShadowRenderTiersDrawn({ twoSided: true, voxels: true }).length,
+    C.PAGED_SHADOW_RENDER_TIERS,
+  )
 })
 
 // The one-sided rows' pipelines cull the back faces, the two-sided rows' none: the reversed-depth
@@ -94,7 +117,11 @@ test('the two-sided tiers’ pipelines cull no face', async () => {
   const firstOf = (family: number) => family * PAGED_SHADOW_RENDER_CORNER_TIERS
   const withTwoSided = pagedShadowRenderTiersDrawn({ twoSided: true, voxels: false })
   await prepare(pagedShadowRenderTiersDrawn({ twoSided: false, voxels: false }))
-  assert.equal(made(firstOf(PAGED_SHADOW_RENDER_FAMILY.twoSided)), undefined, 'none before they are asked')
+  assert.equal(
+    made(firstOf(PAGED_SHADOW_RENDER_FAMILY.twoSided)),
+    undefined,
+    'none before they are asked',
+  )
   await prepare(withTwoSided)
   for (const tier of withTwoSided) {
     const pipe = made(tier)!
@@ -125,15 +152,20 @@ test('the bin’s arguments size one software grid a layer and place the cursors
       args = new Array(128).fill(-1)
     counts[K.PAGED_SHADOW_RENDER_COUNT_RECORDS] = dynamicCount + staticCount + tier0
     counts[K.PAGED_SHADOW_RENDER_TIER_RECORDS + K.PAGED_SHADOW_RENDER_SOFTWARE_BIN] = dynamicCount
-    counts[K.PAGED_SHADOW_RENDER_TIER_RECORDS + K.PAGED_SHADOW_RENDER_SOFTWARE_STATIC_BIN] = staticCount
+    counts[K.PAGED_SHADOW_RENDER_TIER_RECORDS + K.PAGED_SHADOW_RENDER_SOFTWARE_STATIC_BIN] =
+      staticCount
     counts[K.PAGED_SHADOW_RENDER_TIER_RECORDS] = tier0
-    shaderRun<{ pagedShadowRenderArgsBin(): void }>(PAGED_SHADOW_RENDER_ARGS_WGSL, ['pagedShadowRenderArgsBin'], {
-      ...K,
-      counts,
-      args,
-      pagedShadowStats: [],
-      params: { recordCapacity: 100, viewCount },
-    }).pagedShadowRenderArgsBin()
+    shaderRun<{ pagedShadowRenderArgsBin(): void }>(
+      PAGED_SHADOW_RENDER_ARGS_WGSL,
+      ['pagedShadowRenderArgsBin'],
+      {
+        ...K,
+        counts,
+        args,
+        pagedShadowStats: [],
+        params: { recordCapacity: 100, viewCount },
+      },
+    ).pagedShadowRenderArgsBin()
     const cursor = (bin: number) => counts[K.PAGED_SHADOW_RENDER_TIER_CURSOR + bin]
     return { args, cursor }
   }
@@ -146,11 +178,23 @@ test('the bin’s arguments size one software grid a layer and place the cursors
     'the static layer’s records follow the dynamic’s',
   )
   assert.equal(cursor(0), 8, 'the first tier after both')
-  assert.equal(args[PAGED_SHADOW_RENDER_ARGS_DRAW], 7 * pagedShadowRenderTierCorners(0), 'its corners')
-  assert.equal(args[PAGED_SHADOW_RENDER_ARGS_DRAW + 2], 8 * pagedShadowRenderTierCorners(0), 'from its first record')
+  assert.equal(
+    args[PAGED_SHADOW_RENDER_ARGS_DRAW],
+    7 * pagedShadowRenderTierCorners(0),
+    'its corners',
+  )
+  assert.equal(
+    args[PAGED_SHADOW_RENDER_ARGS_DRAW + 2],
+    8 * pagedShadowRenderTierCorners(0),
+    'from its first record',
+  )
   // A thread a record, whatever the maps of the pass (the views are laid by their own kernel).
   assert.equal(args[PAGED_SHADOW_RENDER_ARGS_BIN], 1, 'fifteen records: one group')
-  assert.equal(run(5, 3, 7, 200).args[PAGED_SHADOW_RENDER_ARGS_BIN], 1, 'two hundred maps: still one group')
+  assert.equal(
+    run(5, 3, 7, 200).args[PAGED_SHADOW_RENDER_ARGS_BIN],
+    1,
+    'two hundred maps: still one group',
+  )
 })
 
 // The bin marks the pages the cull matched and no other: the mask is the layer's stale mark, or the
@@ -162,13 +206,43 @@ test('the bin matches the pages by the marks the cull put in the record', () => 
     pagedShadowRecordMarksMatch(marks: number, mask: number): boolean
   }>(BIN, ['pagedShadowRecordMarkMask', 'pagedShadowRecordMarksMatch'], K)
   const record = (y: number) => [0, y >>> 0, 0, 0]
-  assert.equal(run.pagedShadowRecordMarkMask(record(0)), K.PAGED_SHADOW_PAGE_DYNAMIC_STALE, 'the dynamic layer')
-  assert.equal(run.pagedShadowRecordMarkMask(record(1 << 21)), K.PAGED_SHADOW_PAGE_STATIC_STALE, 'the static layer')
-  assert.equal(run.pagedShadowRecordMarkMask(record((1 << 21) | (1 << 19))), K.PAGED_SHADOW_PAGE_WANTED, 'turned')
+  assert.equal(
+    run.pagedShadowRecordMarkMask(record(0)),
+    K.PAGED_SHADOW_PAGE_DYNAMIC_STALE,
+    'the dynamic layer',
+  )
+  assert.equal(
+    run.pagedShadowRecordMarkMask(record(1 << 21)),
+    K.PAGED_SHADOW_PAGE_STATIC_STALE,
+    'the static layer',
+  )
+  assert.equal(
+    run.pagedShadowRecordMarkMask(record((1 << 21) | (1 << 19))),
+    K.PAGED_SHADOW_PAGE_WANTED,
+    'turned',
+  )
   // A page of the other layer, stale there alone, is not marked drawn by a record of this one.
-  assert.equal(run.pagedShadowRecordMarksMatch(K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!, K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!), true)
-  assert.equal(run.pagedShadowRecordMarksMatch(K.PAGED_SHADOW_PAGE_STATIC_STALE!, K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!), false)
-  assert.equal(run.pagedShadowRecordMarksMatch(K.PAGED_SHADOW_PAGE_STATIC_STALE!, K.PAGED_SHADOW_PAGE_STATIC_STALE!), true)
+  assert.equal(
+    run.pagedShadowRecordMarksMatch(
+      K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!,
+      K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!,
+    ),
+    true,
+  )
+  assert.equal(
+    run.pagedShadowRecordMarksMatch(
+      K.PAGED_SHADOW_PAGE_STATIC_STALE!,
+      K.PAGED_SHADOW_PAGE_DYNAMIC_STALE!,
+    ),
+    false,
+  )
+  assert.equal(
+    run.pagedShadowRecordMarksMatch(
+      K.PAGED_SHADOW_PAGE_STATIC_STALE!,
+      K.PAGED_SHADOW_PAGE_STATIC_STALE!,
+    ),
+    true,
+  )
 })
 
 // The view of each map of a pass is laid after the sorted list's records and their counts, a pass's

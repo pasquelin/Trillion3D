@@ -2,7 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pagedShadowFragmentTraceWgsl } from '../../lighting/direct/shadowTraceWgsl.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import { PAGED_SHADOW_TRACE_BINDING, PAGED_SHADOW_TRACE_ENTRY, pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
+import {
+  PAGED_SHADOW_TRACE_BINDING,
+  PAGED_SHADOW_TRACE_ENTRY,
+  pagedShadowTraceSamplesWgsl,
+} from './pagedShadowTraceWgsl.ts'
 import { PAGED_SHADOW_UNFILTERED_RAYS } from '../../../../sdk-core/src/contracts/shadowMapOptions.ts'
 
 test('the map trace of the samples casts one ray for a local light and keeps the view’s count for the suns', () => {
@@ -17,10 +21,14 @@ test('the trace of every other caller reads the view’s count of rays, floored 
   const trace = { view: PAGED_SHADOW_TRACE_BINDING.view, noise: PAGED_SHADOW_TRACE_BINDING.noise }
   const code = wgslModule(pagedShadowFragmentTraceWgsl(PAGED_SHADOW_TRACE_BINDING.pool, trace, 3))
   assert.ok(
-    code.includes('let viewRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,directional);'),
+    code.includes(
+      'let viewRays=select(pagedShadowView.traceRays.y,pagedShadowView.traceRays.x,directional);',
+    ),
   )
   assert.ok(
-    code.includes(`let rays=select(viewRays,max(viewRays,${PAGED_SHADOW_UNFILTERED_RAYS}u),viewRays>0u);`),
+    code.includes(
+      `let rays=select(viewRays,max(viewRays,${PAGED_SHADOW_UNFILTERED_RAYS}u),viewRays>0u);`,
+    ),
   )
 })
 

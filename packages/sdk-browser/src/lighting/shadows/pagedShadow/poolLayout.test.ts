@@ -63,7 +63,10 @@ test('every texel of a slice has a word of its own, page k filling [k·16384, (k
 test('the words of the largest slice stay in its one buffer', () => {
   const layout = LAYOUTS[LAYOUTS.length - 1],
     [width, height] = layout.poolTexelsXY
-  assert.equal(pagedShadowPoolTexelIndex(layout, width - 1, height - 1), poolSliceBytes(layout) / 4 - 1)
+  assert.equal(
+    pagedShadowPoolTexelIndex(layout, width - 1, height - 1),
+    poolSliceBytes(layout) / 4 - 1,
+  )
 })
 
 /** The slice an accessor's switch reads at case k, from its text. */

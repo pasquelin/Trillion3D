@@ -139,33 +139,30 @@ const FORCES: Fields = {
       ),
     },
   ),
-  cull: object(
-    'When the effect is culled: past a distance, or out of the view.',
-    {
-      distance: number(
-        'Metres from the eye past which it is culled; none, never.',
-        undefined,
-        F['cull.distance'],
-      ),
-      radius: number(
-        'Metres about the emitter its particles stay within, the sphere tested against the view; none, never culled by the view.',
-        undefined,
-        F['cull.radius'],
-      ),
-      outsideView: number(
-        'Seconds of the world its sphere stays out of the view before it is culled.',
-        1,
-        F['cull.outsideView'],
-      ),
-      reaction: {
-        type: 'string',
-        enum: ['asleepAndClear', 'asleep', 'pause'],
-        default: 'asleepAndClear',
-        description:
-          'asleepAndClear: cleared, nothing born, started again with its warm-up once it passes; asleep: nothing born, its particles living out; pause: held as it stands, drawn.',
-      },
+  cull: object('When the effect is culled: past a distance, or out of the view.', {
+    distance: number(
+      'Metres from the eye past which it is culled; none, never.',
+      undefined,
+      F['cull.distance'],
+    ),
+    radius: number(
+      'Metres about the emitter its particles stay within, the sphere tested against the view; none, never culled by the view.',
+      undefined,
+      F['cull.radius'],
+    ),
+    outsideView: number(
+      'Seconds of the world its sphere stays out of the view before it is culled.',
+      1,
+      F['cull.outsideView'],
+    ),
+    reaction: {
+      type: 'string',
+      enum: ['asleepAndClear', 'asleep', 'pause'],
+      default: 'asleepAndClear',
+      description:
+        'asleepAndClear: cleared, nothing born, started again with its warm-up once it passes; asleep: nothing born, its particles living out; pause: held as it stands, drawn.',
     },
-  ),
+  }),
   qualityShare: object(
     'The share of its rate and bursts spawned at each level of the world’s effects quality; a burst spawns its floor, one at least.',
     Object.fromEntries(

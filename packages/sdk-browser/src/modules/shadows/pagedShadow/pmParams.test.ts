@@ -31,9 +31,9 @@ const pagedShadowOptions = { coverMode: 'suns' as const, fullMapCapacity: 127, s
 
 /** Every kernel of the pool pages declares the struct: the one text they share. */
 const kernelTexts = () =>
-  Object.values(pagedShadowPoolPageKernels(pagedShadowLayout(pagedShadowOptions), { stats: false })).map(
-    (kernel) => kernel.code,
-  )
+  Object.values(
+    pagedShadowPoolPageKernels(pagedShadowLayout(pagedShadowOptions), { stats: false }),
+  ).map((kernel) => kernel.code)
 
 /** Throws unless the struct of `text` is `PAGED_SHADOW_PM_PARAMS_BYTES` long, 4 bytes a field. */
 function assertParamsStruct(text: string) {
@@ -66,7 +66,9 @@ test('PAGED_SHADOW_PM_PARAMS_BYTES is the size of the struct the kernels read: 2
 test('the guard fails when a field is added to the struct, or its size drifts', () => {
   const [text] = kernelTexts()
   assert.throws(() =>
-    assertParamsStruct(text.replace('struct PagedShadowPmParams{', 'struct PagedShadowPmParams{\n extra:u32,')),
+    assertParamsStruct(
+      text.replace('struct PagedShadowPmParams{', 'struct PagedShadowPmParams{\n extra:u32,'),
+    ),
   )
   assert.throws(() => assertParamsStruct(text.replace('hasPrevFrame:u32,', 'hasPrevFrame:vec2u,')))
 })
@@ -90,8 +92,9 @@ async function encodeAll(alignment = 256) {
   /** The parameter writes each encoder call made, in call order. */
   const perCall: number[] = []
   const params = () =>
-    fake.writes.filter((w) => (w.buffer as unknown as { label: string }).label === 'pagedShadow.pm.params')
-      .length
+    fake.writes.filter(
+      (w) => (w.buffer as unknown as { label: string }).label === 'pagedShadow.pm.params',
+    ).length
   const counted = (encode: () => void) => {
     const before = params()
     encode()
@@ -151,7 +154,9 @@ test('a device aligning at 512 lays the parameter and per-page slots 512 bytes a
   assert.equal(size('pagedShadow.pm.params'), 4 * 512)
   assert.equal(size('pagedShadow.pm.perPage'), PAGED_SHADOW_PER_PAGE_BIN_COUNT * 512)
   // What the ledger counts for the context is what it made.
-  const made = ['pagedShadow.pm.params', 'pagedShadow.pm.perPage', 'pagedShadow.pm.argsInit'].map(size)
+  const made = ['pagedShadow.pm.params', 'pagedShadow.pm.perPage', 'pagedShadow.pm.argsInit'].map(
+    size,
+  )
   assert.equal(pagedShadowPmContextBytes(fake.device.limits), made[0] + made[1] + made[2])
   const sorted = (values: Iterable<number | undefined>) =>
     [...new Set(values)].sort((a, b) => a! - b!)

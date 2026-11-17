@@ -17,7 +17,10 @@ import {
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 
 import { pagedShadowRenderRasterWgsl } from './renderRasterWgsl.ts'
-import { PAGED_SHADOW_LEVEL0_TEXELS, PAGED_SHADOW_PAGE_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_LEVEL0_TEXELS,
+  PAGED_SHADOW_PAGE_TEXELS,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { pagedShadowRenderSoftwareWgsl } from './renderSoftwareWgsl.ts'
 import { pagedShadowSoftwarePipes } from './renderPipes.ts'
 import { storageBufferCount } from '../../../../gpu/core/stageLimits.fixture.ts'
@@ -44,15 +47,17 @@ const CODE = pagedShadowRenderRasterWgsl(LAYOUT)
 test('a map’s view hands the clusters small in its pixels to the software raster, the camera’s rule', () => {
   const C = wgslConstants(CULL)
   const run = (hardwareEdge: number) =>
-    shaderRun<{ pagedShadowRenderSoftware(...a: unknown[]): boolean }>(CULL, ['pagedShadowRenderSoftware'], {
-      ...C,
-      params: { hardwareEdge },
-    }).pagedShadowRenderSoftware
-  const { pagedShadowRenderEdgeScale } = shaderRun<{ pagedShadowRenderEdgeScale(...a: unknown[]): number }>(
-    CULL,
-    ['pagedShadowRenderEdgeScale'],
-    C,
-  )
+    shaderRun<{ pagedShadowRenderSoftware(...a: unknown[]): boolean }>(
+      CULL,
+      ['pagedShadowRenderSoftware'],
+      {
+        ...C,
+        params: { hardwareEdge },
+      },
+    ).pagedShadowRenderSoftware
+  const { pagedShadowRenderEdgeScale } = shaderRun<{
+    pagedShadowRenderEdgeScale(...a: unknown[]): number
+  }>(CULL, ['pagedShadowRenderEdgeScale'], C)
   // Clip w = −z: the view's position is the clip's x, y over the projection's scale, and −w.
   const perspective = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0])
   const lens = { focal: 200, near: 0.1, perspective: true }
@@ -77,7 +82,11 @@ test('a map’s view hands the clusters small in its pixels to the software rast
     )
   assert.equal(software(cand(1)), true, '23.6 pixels: the software raster')
   assert.equal(software(cand(1), { edge: 20 }), false, 'past a 20-pixel edge: the hardware')
-  assert.equal(software(cand(1, C.PAGED_SHADOW_RENDER_CAND_MOVING)), false, 'moving: its whole sphere')
+  assert.equal(
+    software(cand(1, C.PAGED_SHADOW_RENDER_CAND_MOVING)),
+    false,
+    'moving: its whole sphere',
+  )
   assert.equal(software(cand(1), { edge: 0 }), false, 'the software raster off')
   assert.equal(software(cand(0)), false, 'its edge unknown')
   assert.equal(software(cand(1, 0, 3 | C.PAGED_SHADOW_RENDER_VOXEL_BIT)), false, 'a voxel row')
@@ -100,7 +109,11 @@ test('a record’s window: its rect of pages, its first page at the viewport’s
     pagedShadowRecordExtent(r: number[]): number
     pagedShadowExtentPages(extent: number): number[]
   }>(PAGED_SHADOW_RENDER_RECORD_WGSL, ['pagedShadowRecordExtent', 'pagedShadowExtentPages'], {})
-  assert.deepEqual(pagedShadowExtentPages(pagedShadowRecordExtent(record)), [2, 1], 'two pages past the first, one')
+  assert.deepEqual(
+    pagedShadowExtentPages(pagedShadowRecordExtent(record)),
+    [2, 1],
+    'two pages past the first, one',
+  )
   const { pagedShadowRenderWindowPosition } = shaderRun<{
     pagedShadowRenderWindowPosition(clip: number[], r: number[]): number[]
   }>(CODE, ['pagedShadowRenderWindowPosition'], wgslConstants(CODE))
@@ -139,11 +152,16 @@ test('the shadow maps’ software raster is the camera’s, its corners on the t
     const clip = [(at[0] / texels) * w, (at[1] / texels) * w, 0.5 * w, w]
     const hw = pagedShadowRenderWindowPosition(clip, record)
     const hwPixel = [(hw[0] / hw[3]) * 0.5 + 0.5, 0.5 - (hw[1] / hw[3]) * 0.5].map((v) => v * side)
-    const sw = subpixelOf(pagedShadowRenderWindowAt(clip, record, PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE))
+    const sw = subpixelOf(
+      pagedShadowRenderWindowAt(clip, record, PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE),
+    )
     const swPixel = [sw[0], sw[1]].map((v) => v / SUBPIXEL_SAMPLES)
     for (let a = 0; a < 2; a++) {
       assert.ok(Math.abs(swPixel[a] - hwPixel[a]) <= 1 / SUBPIXEL_SAMPLES + 1e-3, `${k} ${a}`)
-      assert.ok(Math.abs(hwPixel[a] - (at[a] - page[a] * PAGED_SHADOW_PAGE_TEXELS)) < 1e-2, `${k} ${a}`)
+      assert.ok(
+        Math.abs(hwPixel[a] - (at[a] - page[a] * PAGED_SHADOW_PAGE_TEXELS)) < 1e-2,
+        `${k} ${a}`,
+      )
     }
   }
 })
@@ -211,19 +229,27 @@ test('the software raster reads the view of its record’s map from the record, 
     originShiftLow: number[]
     wpoThreshold: number
   }
-  const viewFrom = shaderRun<{ pagedShadowSoftwareView(map: number): View }>(laid, ['pagedShadowSoftwareView'], {
-    ...K,
-    pagedShadowSoftwareRecords: list,
-    params: { recordCapacity: capacity, viewFirst: first },
-  }).pagedShadowSoftwareView
+  const viewFrom = shaderRun<{ pagedShadowSoftwareView(map: number): View }>(
+    laid,
+    ['pagedShadowSoftwareView'],
+    {
+      ...K,
+      pagedShadowSoftwareRecords: list,
+      params: { recordCapacity: capacity, viewFirst: first },
+    },
+  ).pagedShadowSoftwareView
   const record = {
     ...{ shiftedToMapUv: new Mat(matrix), wpoThreshold: 0.25 },
     ...{ originShiftHigh: [0.5, 1.5, 2.5], originShiftLow: [-1, -2, -3] },
   }
-  const recordFrom = shaderRun<{ pagedShadowSoftwareView(map: number): View }>(bound, ['pagedShadowSoftwareView'], {
-    ...wgslConstants(bound),
-    pagedShadowProjectionData: [0, 0, 0, 0, record],
-  }).pagedShadowSoftwareView
+  const recordFrom = shaderRun<{ pagedShadowSoftwareView(map: number): View }>(
+    bound,
+    ['pagedShadowSoftwareView'],
+    {
+      ...wgslConstants(bound),
+      pagedShadowProjectionData: [0, 0, 0, 0, record],
+    },
+  ).pagedShadowSoftwareView
   for (const raw of [viewFrom(4), recordFrom(4)]) {
     assert.deepEqual(raw.shiftedToMapUv.m, matrix)
     assert.deepEqual([...raw.originShiftHigh], [0.5, 1.5, 2.5])

@@ -33,7 +33,11 @@ import { tessellationWanted } from '../../../visibility/tessellation/wanted.ts'
 import type { Tessellation } from '../tessellation.ts'
 import { createShadowPrograms, type ShadowPrograms } from './shadowPrograms.ts'
 import { PAGED_SHADOW_TESS_PROJECTION_SPECS } from './shadowKernelsWgsl.ts'
-import { DICE_LAYERS, PAGED_SHADOW_TESS_DICE_POOL_BINDING, PAGED_SHADOW_TESS_DICE_SPECS } from './shadowDiceWgsl.ts'
+import {
+  DICE_LAYERS,
+  PAGED_SHADOW_TESS_DICE_POOL_BINDING,
+  PAGED_SHADOW_TESS_DICE_SPECS,
+} from './shadowDiceWgsl.ts'
 import { PAGED_SHADOW_WINDOW_BIAS_BINDING, PAGED_SHADOW_WINDOW_SPECS } from './shadowWindowWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -122,7 +126,9 @@ function kindsOf(rt: WebgpuPagesRuntime) {
     (readTessellationSetting(rt, 'tessellationShadowsDirectional')
       ? PAGED_SHADOW_RENDER_TESSELLATE_DIRECTIONAL
       : 0) |
-    (readTessellationSetting(rt, 'tessellationShadowsLocal') ? PAGED_SHADOW_RENDER_TESSELLATE_LOCAL : 0)
+    (readTessellationSetting(rt, 'tessellationShadowsLocal')
+      ? PAGED_SHADOW_RENDER_TESSELLATE_LOCAL
+      : 0)
   )
 }
 
@@ -175,17 +181,24 @@ function frameGroups(device: GPUDevice, programs: ShadowPrograms) {
     pools: GPUBindGroup[]
   }>()
   const make = (res: PagedShadowResources) => ({
-    projections: group(layouts.projections, pagedShadowBindGroupEntries(res, PAGED_SHADOW_TESS_PROJECTION_SPECS)),
+    projections: group(
+      layouts.projections,
+      pagedShadowBindGroupEntries(res, PAGED_SHADOW_TESS_PROJECTION_SPECS),
+    ),
     windows: group(layouts.windows, pagedShadowBindGroupEntries(res, PAGED_SHADOW_WINDOW_SPECS)),
     // The static layer's slice is bound where the maps keep their pages from frame to frame.
     pools: DICE_LAYERS.slice(0, res.layout.cacheEnabled ? DICE_LAYERS.length : 1).map((_, layer) =>
       group(layouts.pool, [
-        { binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING, resource: { buffer: res.pagePool[layer]! } },
+        {
+          binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING,
+          resource: { buffer: res.pagePool[layer]! },
+        },
         ...pagedShadowBindGroupEntries(res, PAGED_SHADOW_TESS_DICE_SPECS.slice(1)),
       ]),
     ),
   })
-  return (res: PagedShadowResources) => pagedShadowPerFrameSet(held, res, make, undefined, res.pagePool)
+  return (res: PagedShadowResources) =>
+    pagedShadowPerFrameSet(held, res, make, undefined, res.pagePool)
 }
 
 /** What a frame sets of the chain: the instance whose buffers it runs in, the groups over them, the
@@ -299,7 +312,12 @@ function createShadowChain(ctx: PagedShadowRenderContext) {
   const current: ChainFrame = Object.assign({} as ChainFrame, FORGOTTEN)
   const chain: PagedShadowMapTessellation & {
     programs: ShadowPrograms
-    bind(shadow: Tessellation['shadow'], input: TessInput, res: PagedShadowResources, kinds: number): void
+    bind(
+      shadow: Tessellation['shadow'],
+      input: TessInput,
+      res: PagedShadowResources,
+      kinds: number,
+    ): void
     forget(): void
   } = {
     get kinds() {
@@ -423,7 +441,9 @@ export function pagedShadowMapTessellation(
   // of light asking it — lets the chain go of what the last one bound: the instance, its groups and
   // the frame's geometry, which it would keep reached.
   if (!kinds || !tessellation || !input) return void forgetShadowTessellation(pagedShadow.res)
-  const chain = chainFor(pagedShadowRenderContext(pagedShadow.res, device, pageLayout, rt.vis.rasters))
+  const chain = chainFor(
+    pagedShadowRenderContext(pagedShadow.res, device, pageLayout, rt.vis.rasters),
+  )
   if (!chain.programs.ready(rt.run.gate)) {
     pagedShadow.renderedStamp = 0
     chain.forget()

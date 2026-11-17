@@ -19,7 +19,7 @@ test("a poll of the streaming's completion at every frame creates nothing while 
   assert.ok(bytes < 1, `${bytes} bytes a frame`)
 })
 
-test("a poll naming its sources at every frame creates nothing", async (t) => {
+test('a poll naming its sources at every frame creates nothing', async (t) => {
   const { parts } = partitionWorld(t)
   const partition = await worldGrid(parts)
   const asked = [partition.addSource({ object: new Object3D() })]

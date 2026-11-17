@@ -148,8 +148,7 @@ export class DenoiseGpu {
   readonly frameViews: readonly GPUTextureView[]
   readonly emptyView: GPUTextureView
   readonly historyViews:
-    | { radiance: GPUTextureView; albedo: GPUTextureView; normal: GPUTextureView }
-    | undefined
+    { radiance: GPUTextureView; albedo: GPUTextureView; normal: GPUTextureView } | undefined
   readonly varianceBindings: readonly [GPUBufferBinding, GPUBufferBinding]
   /** The denoised images and the history as a copy names them. */
   readonly frameCopies: readonly GPUTexelCopyTextureInfo[]

@@ -47,7 +47,9 @@ test("every clipmap level's UV matrix has the w row (0, 0, 0, 1), exactly in f32
 })
 
 test('only the sun marks without the divide: a lamp keeps it', () => {
-  const code = pagedShadowPixelPageMarkingWgsl(pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63 }))
+  const code = pagedShadowPixelPageMarkingWgsl(
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63 }),
+  )
   assert.match(
     functionsOf(code, ['pagedShadowMarkPage']),
     /if\(!ortho\)\{mapUvz=vec4f\(perspectiveDivide\(mapUvz\),mapUvz\.w\);\}/,

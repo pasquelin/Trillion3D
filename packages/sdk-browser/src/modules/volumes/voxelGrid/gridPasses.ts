@@ -108,12 +108,7 @@ export const voxelGridPassesOf = oncePerDevice((device: GPUDevice) => {
       'topLevelCreateBitmask',
       [computeUniformEntry(0), bitmask.read('topLevel'), bitmask.write('bitmask')],
     ),
-    buildMajorant: stage(
-      'build majorant',
-      majorantModule,
-      'buildMaxDensityGrid',
-      majorantEntries,
-    ),
+    buildMajorant: stage('build majorant', majorantModule, 'buildMaxDensityGrid', majorantEntries),
     downsampleMajorant: stage(
       'downsample majorant',
       majorantModule,

@@ -37,7 +37,10 @@ const pagedShadowCoverModeOf = (local: boolean, directional: boolean): PagedShad
 export const pagedShadowCoverModeOfSettings = (
   read: (key: 'shadowUseReceiverMaskLocal' | 'shadowUseReceiverMaskDirectional') => boolean,
 ): PagedShadowCoverMode =>
-  pagedShadowCoverModeOf(read('shadowUseReceiverMaskLocal'), read('shadowUseReceiverMaskDirectional'))
+  pagedShadowCoverModeOf(
+    read('shadowUseReceiverMaskLocal'),
+    read('shadowUseReceiverMaskDirectional'),
+  )
 
 export const pagedShadowCoverHolds = (held: PagedShadowCoverMode, asked: PagedShadowCoverMode) =>
   PAGED_SHADOW_COVER_MODES.indexOf(held) >= PAGED_SHADOW_COVER_MODES.indexOf(asked)
@@ -132,7 +135,8 @@ function mipChain(width: number, height: number, mips: number) {
 }
 
 /** Blocks a page-table row holds: half a row's width over a map's level-0 pages, a power of two. */
-export const PAGED_SHADOW_TABLES_PER_ROW = PAGED_SHADOW_TABLE_ROW_WIDTH / 2 / PAGED_SHADOW_LEVEL0_PAGES
+export const PAGED_SHADOW_TABLES_PER_ROW =
+  PAGED_SHADOW_TABLE_ROW_WIDTH / 2 / PAGED_SHADOW_LEVEL0_PAGES
 if (!isPow2(PAGED_SHADOW_TABLES_PER_ROW))
   throw new Error('paged shadow map: page table row must be a power of two tables')
 
@@ -144,7 +148,8 @@ const PAGED_SHADOW_MAPS_PAST_BLOCKS = PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS + 1024
 
 /** The page pool's row, in pages: one page-table row's width, a power of two. */
 export const POOL_PAGES_X = Math.floor(PAGED_SHADOW_TABLE_ROW_WIDTH / PAGED_SHADOW_PAGE_TEXELS)
-if (!isPow2(POOL_PAGES_X)) throw new Error('paged shadow map: pool row must be a power of two pages')
+if (!isPow2(POOL_PAGES_X))
+  throw new Error('paged shadow map: pool row must be a power of two pages')
 
 /** The cover masks' size: directional maps take the first blocks (`tableBlocks.ts`), a full row only
  *  past one row, all the blocks with every map's (`'all'`); no cover a 1x1 stand-in for the absent
@@ -155,10 +160,10 @@ function coverLayout(coverMode: PagedShadowCoverMode, maxFull: number, sunMaps: 
   const rows = ceilDiv(required, PAGED_SHADOW_TABLES_PER_ROW)
   const rowEntries = rows === 1 ? required : PAGED_SHADOW_TABLES_PER_ROW
   return {
-    coverSize: [2 * rowEntries * PAGED_SHADOW_LEVEL0_PAGES, 2 * rows * PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT] as [
-      number,
-      number,
-    ],
+    coverSize: [
+      2 * rowEntries * PAGED_SHADOW_LEVEL0_PAGES,
+      2 * rows * PAGED_SHADOW_PAGE_TABLE_BLOCK_HEIGHT,
+    ] as [number, number],
     coverMips: PAGED_SHADOW_LOG2_PAGE + 1,
   }
 }

@@ -34,7 +34,11 @@ function handsOf(
     if (!written && state.enabled) invalidate()
   }
   const refused = (kind: WorldControls, avatar: unknown) =>
-    kind === 'vehicle' && !hasVehicle() ? noVehicle() : kind === 'avatar' && !avatar ? noAvatar() : null
+    kind === 'vehicle' && !hasVehicle()
+      ? noVehicle()
+      : kind === 'avatar' && !avatar
+        ? noAvatar()
+        : null
   return possession(state, switchTo, refused, (avatar) => state.hands?.release(avatar), report)
 }
 

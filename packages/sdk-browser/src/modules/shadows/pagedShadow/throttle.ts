@@ -20,7 +20,10 @@ import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { buffersOf } from '../../../lighting/shadows/pagedShadow/setHeld.ts'
-import { pagedShadowCountsClusters, pagedShadowThrottled } from '../../../lighting/shadows/pagedShadow/throttleRules.ts'
+import {
+  pagedShadowCountsClusters,
+  pagedShadowThrottled,
+} from '../../../lighting/shadows/pagedShadow/throttleRules.ts'
 import { PAGED_SHADOW_PROJECTION_RECORD_BYTES } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowFrame } from './frame/pagedShadowProject.ts'
 import { STORAGE } from './render/renderLists.ts'
@@ -30,7 +33,10 @@ import {
   pagedShadowFrameSetHeld,
   pagedShadowPerFrameSet,
 } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import type { PagedShadowPerFrameSet, PagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import type {
+  PagedShadowPerFrameSet,
+  PagedShadowResources,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   PAGED_SHADOW_THROTTLE_CLEAR_ENTRY,
   PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
@@ -50,7 +56,11 @@ const processKernel = autoKernel(
   PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
   PAGED_SHADOW_THROTTLE_PROCESS_ENTRY,
 )
-const clearKernel = autoKernel(`${LABEL}.clear`, PAGED_SHADOW_THROTTLE_CLEAR_WGSL, PAGED_SHADOW_THROTTLE_CLEAR_ENTRY)
+const clearKernel = autoKernel(
+  `${LABEL}.clear`,
+  PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
+  PAGED_SHADOW_THROTTLE_CLEAR_ENTRY,
+)
 const updateKernel = autoKernel(
   `${LABEL}.update`,
   PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
@@ -101,7 +111,10 @@ export interface PagedShadowThrottleState {
  *  change of the slots makes them again, the previous frame's pair carried over
  *  (`carryPagedShadowThrottle`). For a frame the plan found the throttle's programs compiled for (the plan's
  *  `throttleReady`). */
-export function pagedShadowThrottleState(device: GPUDevice, res: PagedShadowResources): PagedShadowThrottleState {
+export function pagedShadowThrottleState(
+  device: GPUDevice,
+  res: PagedShadowResources,
+): PagedShadowThrottleState {
   const mapSlots = res.layout.mapSlots
   const held = res.throttle
   if (held?.mapSlots === mapSlots) return held
@@ -153,7 +166,11 @@ function makePagedShadowThrottle(device: GPUDevice, mapSlots: number): PagedShad
  *  next one's previous (`prevKept`). The buffers of `from` are retired after the copy. A pair that
  *  does not fit the new buffers is not copied in part, the process kernel would read past its end:
  *  nothing is carried and the history restarts. */
-function carryPagedShadowThrottle(from: PagedShadowThrottleState, to: PagedShadowThrottleState, previous: number) {
+function carryPagedShadowThrottle(
+  from: PagedShadowThrottleState,
+  to: PagedShadowThrottleState,
+  previous: number,
+) {
   const pairs = (['feedback', 'throttle'] as const).map(
     (key) => [from[key][previous], to[key][previous]] as const,
   )
@@ -197,7 +214,11 @@ export function askPagedShadowThrottleStrength(rt: WebgpuPagesRuntime, budgetMs:
 /** The most levels the throttle may add to a sun's maps and to a local light's, into `into`: the lower
  *  of the dynamic resolution's limit and the kind's own cap, less the pool's bias `pressureBias` (what
  *  that bias took of the limit is not the throttle's), never under 0. */
-function pagedShadowThrottleMaxBiases(shadows: ShadowValues, pressureBias: number, into: [number, number]) {
+function pagedShadowThrottleMaxBiases(
+  shadows: ShadowValues,
+  pressureBias: number,
+  into: [number, number],
+) {
   const limit = shadows.shadowDynamicResolutionMaxResolutionLodBias
   const most = (cap: number) => Math.max(0, Math.min(limit, cap) - pressureBias)
   into[0] = most(shadows.shadowDynamicResolutionMaxComputeResolutionLodBiasDirectional)
@@ -206,7 +227,10 @@ function pagedShadowThrottleMaxBiases(shadows: ShadowValues, pressureBias: numbe
 }
 
 /** The kernels' parameters into `held.params`; no load budget is the greatest finite one. */
-function writeParameters({ device, pagedShadow, plan, strength }: PagedShadowFrame, held: PagedShadowThrottleState) {
+function writeParameters(
+  { device, pagedShadow, plan, strength }: PagedShadowFrame,
+  held: PagedShadowThrottleState,
+) {
   const { shadows } = pagedShadow.state.maps,
     { paramU32: u, paramF32: f } = held,
     at = PAGED_SHADOW_THROTTLE_PARAMS.at
@@ -277,7 +301,10 @@ const updateGroup = kernelGroup(
 )
 
 /** The clear kernel's: the buffer of this frame's pair that `buffer` names. */
-const clearGroup = (label: string, buffer: (held: PagedShadowThrottleState, now: 0 | 1) => GPUBuffer) =>
+const clearGroup = (
+  label: string,
+  buffer: (held: PagedShadowThrottleState, now: 0 | 1) => GPUBuffer,
+) =>
   kernelGroup(
     label,
     (held) => held.pipelines.clear,
@@ -321,10 +348,16 @@ export function encodePagedShadowThrottle(pass: GPUComputePassEncoder, frame: Pa
     writeParameters(frame, held)
     // Every previous id is a thread; thread 0 also writes the totals, so one workgroup at least.
     pass.setPipeline(held.pipelines.process)
-    pass.setBindGroup(0, pagedShadowPerFrameSet(held.groups.process, res, processGroup, held, res.nextMaps))
+    pass.setBindGroup(
+      0,
+      pagedShadowPerFrameSet(held.groups.process, res, processGroup, held, res.nextMaps),
+    )
     pass.dispatchWorkgroups(Math.max(1, ceilDiv(plan.nextMapCount, WORKGROUP_THREADS)))
     pass.setPipeline(held.pipelines.update)
-    pass.setBindGroup(0, pagedShadowPerFrameSet(held.groups.update, res, updateGroup, held, res.nextMaps))
+    pass.setBindGroup(
+      0,
+      pagedShadowPerFrameSet(held.groups.update, res, updateGroup, held, res.nextMaps),
+    )
     pass.dispatchWorkgroups(Math.max(1, ceilDiv(plan.projectionCount, WORKGROUP_THREADS)))
     const written = (plan.projectionCount * PAGED_SHADOW_PROJECTION_RECORD_BYTES) / 4
     markWrittenOnGpu(res.current.projectionData, written)

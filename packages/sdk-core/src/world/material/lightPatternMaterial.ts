@@ -23,8 +23,7 @@ let made = 0
 let forgotten = 0
 
 /** Whether `material` is of the light pattern domain. */
-const isLightPatternMaterial = (material: Material) =>
-  material.kind === LIGHT_PATTERN_MATERIAL_KIND
+const isLightPatternMaterial = (material: Material) => material.kind === LIGHT_PATTERN_MATERIAL_KIND
 
 /** The id a light's record names `material` by, given on first use; a material of another domain is
  *  refused (`TypeError`). */

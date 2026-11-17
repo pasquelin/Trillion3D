@@ -171,6 +171,10 @@ test('masks of their own, a lit key changed: each image the path cannot draw pro
   for (const { lit, groups } of images.slice(0, 2)) {
     assert.equal(lit, true)
     assert.equal(binds(groups, LOCALS), true, 'the loop reads the one pass’s mask')
-    assert.equal(binds(groups, made.lighting.placeholders.pagedShadowMask), false, 'never the stand-in')
+    assert.equal(
+      binds(groups, made.lighting.placeholders.pagedShadowMask),
+      false,
+      'never the stand-in',
+    )
   }
 })

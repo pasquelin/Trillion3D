@@ -47,7 +47,11 @@ test('only a layout that asks it makes the pools, the lists, the arguments and t
   assert.equal(sizeOf('filterableHistory'), pagedShadowHistoryLayout(res.layout).words * 4)
   assert.equal(filterable.historyValid, false)
   assert.equal(filterable.active, false)
-  assert.equal(res.bytes, pagedShadowResourceBytes(res.layout), 'the bytes counted are the bytes made')
+  assert.equal(
+    res.bytes,
+    pagedShadowResourceBytes(res.layout),
+    'the bytes counted are the bytes made',
+  )
   // The empty form of the arguments, written once to its own buffer; the history's header names its regions.
   const writesTo = (buffer: GPUBuffer) => fake.writes.filter((w) => w.buffer === buffer)
   const [init] = writesTo(filterable.argsInit)
@@ -67,14 +71,21 @@ test('the filtered buffers bind by name, the separable pool by the frame’s par
     { resource: 'filterableSeparate', binding: 0, access: 'atomic' },
     { resource: 'filterableSeparate', binding: 1, prev: true },
     { resource: 'filterableMerged', binding: 2 },
-    { resource: 'filterableMerged', binding: 3, access: 'atomic', name: 'pagedShadowFilterableTemp' },
+    {
+      resource: 'filterableMerged',
+      binding: 3,
+      access: 'atomic',
+      name: 'pagedShadowFilterableTemp',
+    },
     { resource: 'filterableArgs', binding: 4, access: 'atomic' },
     { resource: 'filterablePages', binding: 5, access: 'read_write' },
     { resource: 'filterableHistory', binding: 6 },
   ]
   const { separate, merged, args, pages, history } = res.filterable!
   const bound = () =>
-    pagedShadowBindGroupEntries(res, specs).map((entry) => (entry.resource as GPUBufferBinding).buffer)
+    pagedShadowBindGroupEntries(res, specs).map(
+      (entry) => (entry.resource as GPUBufferBinding).buffer,
+    )
   const parity = pagedShadowFrameParity(res)
   assert.deepEqual(bound(), [
     ...[separate[parity], separate[1 - parity], merged, merged],
@@ -95,5 +106,8 @@ test('the filtered buffers bind by name, the separable pool by the frame’s par
     assert.ok(text.includes(line), line)
   // A set without them refuses a spec that names them.
   const plain = createPagedShadowResources(device().device, MAPS)
-  assert.throws(() => pagedShadowBindGroupEntries(plain, specs), /without the prefiltered distant shadow/)
+  assert.throws(
+    () => pagedShadowBindGroupEntries(plain, specs),
+    /without the prefiltered distant shadow/,
+  )
 })

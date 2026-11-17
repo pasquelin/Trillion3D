@@ -116,7 +116,12 @@ function castState(device: GPUDevice, res: PagedShadowResources) {
 
 /** Group 0 of the stale over the tables of `res.current`. */
 const tablesGroup = (res: PagedShadowResources, state: PagedShadowCastState) =>
-  pagedShadowSpecGroup(state.device, state.pipes.stale.groups[0], res, PAGED_SHADOW_INVALIDATION_SPECS)
+  pagedShadowSpecGroup(
+    state.device,
+    state.pipes.stale.groups[0],
+    res,
+    PAGED_SHADOW_INVALIDATION_SPECS,
+  )
 
 /** Group 2 of the stale over the tables of `res.current`: the pyramid, and the kept tables of the
  *  previous frame set, the ones the raster's first cull reads. */

@@ -141,5 +141,11 @@ export function uploadFilterableHistory(state: PagedShadowFrameState, ids: Paged
         image[idsWord + next] = prev + 1
     }
   }
-  writeChanged(device, filterable.history, image, PAGED_SHADOW_HISTORY_BLEND_WORD, idsWord + idWords)
+  writeChanged(
+    device,
+    filterable.history,
+    image,
+    PAGED_SHADOW_HISTORY_BLEND_WORD,
+    idsWord + idWords,
+  )
 }

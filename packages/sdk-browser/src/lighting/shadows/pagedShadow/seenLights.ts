@@ -60,4 +60,5 @@ export function pagedShadowLightSeen(
 /** Whether the frame shadows `l`: it casts, a lit point of the frame is in reach of it
  *  (`pagedShadowLightSeen`) and, a local light, its gates let it (`pagedShadowLocalShadowGate`). What the maps, their tables and the mask are sized by: the view's lights,
  *  never the world's. */
-export const pagedMapShadowed = (l: PagedShadowFrameLight) => l.light.castsShadow && (l.visible ?? true)
+export const pagedMapShadowed = (l: PagedShadowFrameLight) =>
+  l.light.castsShadow && (l.visible ?? true)

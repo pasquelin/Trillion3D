@@ -2,7 +2,13 @@ import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceAtlasSettings } from '../../contracts/surfaceAtlasOptions.ts'
 import { MIN_IMPRINT_LEVEL, PAGE_SIZE } from './imprintResolution.ts'
-import { imprintIsAllocated, imprintMipDesc, mipOf, servesFinePage, type Imprint } from './imprintTypes.ts'
+import {
+  imprintIsAllocated,
+  imprintMipDesc,
+  mipOf,
+  servesFinePage,
+  type Imprint,
+} from './imprintTypes.ts'
 import { feedbackTileSize } from './feedback.ts'
 import { maxTileCapturesPerFrame } from './requests.ts'
 import { updateFrameFrozen } from './lightingMath.ts'
@@ -343,7 +349,11 @@ export function processRequests(
     else if (cache.imprints.has(request.imprint)) {
       const imprint = cache.imprints.at(request.imprint)
       if (servesFinePage(imprint, request.resLevel))
-        fine.push({ imprint: request.imprint, resLevel: request.resLevel, localPage: request.localPage })
+        fine.push({
+          imprint: request.imprint,
+          resLevel: request.resLevel,
+          localPage: request.localPage,
+        })
     }
     if (c.work.pages.length + fine.length >= budget) break
   }

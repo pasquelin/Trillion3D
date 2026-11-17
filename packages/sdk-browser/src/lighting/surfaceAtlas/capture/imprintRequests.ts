@@ -20,7 +20,8 @@ const IMPRINT_REQUEST_RANKS = 1 << 12
 /** The ranks of the readout of a capture over a cut of `listCap` ranks. */
 export const imprintRequestRanks = (listCap: number) => Math.min(listCap, IMPRINT_REQUEST_RANKS)
 /** The bytes of the readout at its largest and of the copies of it in flight. */
-export const IMPRINT_REQUEST_BYTES = stagedOutputBytes(IMPRINT_REQUEST_RANKS) * (1 + REQUESTS_IN_FLIGHT)
+export const IMPRINT_REQUEST_BYTES =
+  stagedOutputBytes(IMPRINT_REQUEST_RANKS) * (1 + REQUESTS_IN_FLIGHT)
 
 /** The images a copy that asked stands for at most: time for its pages to start, the camera's first. */
 const ASKED_IMAGES = 60
@@ -61,7 +62,8 @@ export function imprintCaptureDropped(run: Run) {
 export const releaseImprintRequests = (run: Run) => requests.release(run)
 
 /** Whether the imprints ask the streaming for anything, or a copy that may is on its way: what they draw is about to change. */
-export const imprintsAsking = (run: Run) => requests.flying(run) || !!requests.landed(run, run.frame)
+export const imprintsAsking = (run: Run) =>
+  requests.flying(run) || !!requests.landed(run, run.frame)
 
 /** What the imprints asked, landed or on its way, let go at a compaction of the session's ranks: it names the packed ranks
  *  before (`descentRequests`, `forget`). */

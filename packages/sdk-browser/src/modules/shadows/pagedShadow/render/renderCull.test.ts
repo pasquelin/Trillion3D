@@ -44,7 +44,11 @@ test('the records to draw and those held back share the list’s places, every p
     assert.equal(drawn + held, room, `holds first ${holdsFirst}: every place used once`)
     assert.equal(drawn, holdsFirst ? 1 : 3, `holds first ${holdsFirst}: the records drawn`)
     assert.equal(counts[C.PAGED_SHADOW_RENDER_COUNT_TAKEN], 6, 'every place asked is counted')
-    assert.equal(counts[C.PAGED_SHADOW_RENDER_COUNT_HELD], held, 'the records held are the ones stored')
+    assert.equal(
+      counts[C.PAGED_SHADOW_RENDER_COUNT_HELD],
+      held,
+      'the records held are the ones stored',
+    )
     // The held records lie where the second cull reads them, from the end.
     for (let i = 0; i < held; i++)
       assert.ok(records[room - 1 - i]![0]! >= 100, `holds first ${holdsFirst}: held ${i}`)
@@ -58,15 +62,19 @@ test('a window is one record clipped to the pages that match, whatever lies betw
   const C = wgslConstants(CULL)
   const emit = (side: number) => {
     const records: number[][] = Array.from({ length: 8 }, () => [-1, -1, -1, -1])
-    const run = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(CULL, ['pagedShadowRenderEmit'], {
-      ...C,
-      counts: new Array(64).fill(0),
-      records,
-      params: { recordCapacity: 8 },
-      pagedShadowTableLevelOrigin: () => ({}),
-      pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
-      pagedShadowPageMarkWord: (page: number[]) => (page[0] === 1 || page[0] === 3 ? 1 : 0),
-    })
+    const run = shaderRun<{ pagedShadowRenderEmit(...a: unknown[]): void }>(
+      CULL,
+      ['pagedShadowRenderEmit'],
+      {
+        ...C,
+        counts: new Array(64).fill(0),
+        records,
+        params: { recordCapacity: 8 },
+        pagedShadowTableLevelOrigin: () => ({}),
+        pagedShadowTableEntryAt: (_origin: unknown, _mip: number, page: number[]) => page,
+        pagedShadowPageMarkWord: (page: number[]) => (page[0] === 1 || page[0] === 3 ? 1 : 0),
+      },
+    )
     run.pagedShadowRenderEmit(9, 0, 0, { id: 3 }, 0, [0, 0, 3, 0], 1, side)
     return records.filter((r) => r[0] === 9)
   }
@@ -89,16 +97,27 @@ test('the second half’s arguments size the post cull over the casters found si
     counts[C.PAGED_SHADOW_RENDER_COUNT_CAST_FIRST] = first
     counts[C.PAGED_SHADOW_RENDER_COUNT_VIEWS] = 3
     counts[C.PAGED_SHADOW_RENDER_COUNT_HELD] = 130
-    shaderRun<{ pagedShadowRenderArgsSecond(): void }>(PAGED_SHADOW_RENDER_ARGS_WGSL, ['pagedShadowRenderArgsSecond'], {
-      ...C,
+    shaderRun<{ pagedShadowRenderArgsSecond(): void }>(
+      PAGED_SHADOW_RENDER_ARGS_WGSL,
+      ['pagedShadowRenderArgsSecond'],
+      {
+        ...C,
+        counts,
+        args,
+        params: { viewCount: 5 },
+      },
+    ).pagedShadowRenderArgsSecond()
+    return {
       counts,
-      args,
-      params: { viewCount: 5 },
-    }).pagedShadowRenderArgsSecond()
-    return { counts, post: args.slice(PAGED_SHADOW_RENDER_ARGS_POST, PAGED_SHADOW_RENDER_ARGS_POST + 3) }
+      post: args.slice(PAGED_SHADOW_RENDER_ARGS_POST, PAGED_SHADOW_RENDER_ARGS_POST + 3),
+    }
   }
   const found = argsFor(100, 40)
   assert.deepEqual(found.post, [1, 1, 3], '60 casters: a group, three lights')
-  assert.equal(found.counts[C.PAGED_SHADOW_RENDER_COUNT_TAKEN], 130, 'the places start beside the held')
+  assert.equal(
+    found.counts[C.PAGED_SHADOW_RENDER_COUNT_TAKEN],
+    130,
+    'the places start beside the held',
+  )
   assert.deepEqual(argsFor(40, 40).post.slice(2), [0], 'none found: no light, nothing dispatched')
 })
