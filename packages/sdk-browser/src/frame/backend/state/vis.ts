@@ -99,6 +99,10 @@ export interface WebgpuVisState {
   /** The modules made aside over `rastersAside`, then swapped in, while it runs
    *  (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
+  /** The last set whose modules the device refused to make (`../../prepare/lateGraphs.ts`): while
+   *  it holds the programs surfaces wear, none starts a rebuild again — the set in place draws them,
+   *  without the cutout or offset it lacks —; none once a later set is swapped in. */
+  rastersRefused: GraphRasters | undefined
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
   /** What each root's object says of its surfaces' offsets, by rank (`../../render/offsetReach.ts`). */
@@ -234,11 +238,12 @@ const classState = () => ({
   graphsAnimated: 0,
 })
 
-/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the four after it). */
+/** What the graphs' rasters hold, empty (`WebgpuVisState.rasters` and the five after it). */
 const graphState = () => ({
   rasters: NO_RASTERS,
   rastersAside: undefined,
   rasterRebuild: undefined,
+  rastersRefused: undefined,
   graphFrame: createGraphFrame(),
   rootOffsets: createRootOffsets(),
 })
