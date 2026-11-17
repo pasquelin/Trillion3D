@@ -4,7 +4,11 @@ import { tableRows } from '../../materials/table/tableClasses.ts'
 import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
 import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { graphRastersJoined } from '../../frame/prepare/lateGraphs.ts'
+import {
+  GRAPHS_REFUSED,
+  graphRastersJoined,
+  graphsRefused,
+} from '../../frame/prepare/lateGraphs.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 
@@ -82,14 +86,14 @@ export function joiningClasses(
 
 /** The classes of the opaque `pages` of a source about to join, compiled before it does: those its
  *  rows will carry, as the material table holds them (`tableRows`), its graphs' over the session's
- *  rasters once those hold their cutouts and offsets — or the set holding them was refused
- *  (`graphRastersJoined`) —, and the set that writes the emission layer
- *  where it brings the first surface that needs it (`joiningClasses`) — the material graph's
- *  compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
+ *  rasters once those hold their cutouts and offsets (`graphRastersJoined`), and the set that writes
+ *  the emission layer where it brings the first surface that needs it (`joiningClasses`) — the
+ *  material graph's compiler waited for before (`joinWebgpuSource`). A record one of its surfaces
  *  reads that a write in place holds (`../../materials/table/materialHold.ts`) is waited out first,
  *  and again where one came to be held while its classes compiled: its rows never carry values
  *  ahead of a record laid out for the classes worn. `undefined` once they are, else what ended the
- *  wait for the rasters by name (`graphRastersJoined`): the session closed, no class compiled. */
+ *  wait by name, no class compiled: the session closed, or the device refused a program its graphs
+ *  wear (`GRAPHS_REFUSED`) — asked before any hold, which a program refused keeps for ever. */
 export async function objectClassesCompiled(
   rt: WebgpuPagesRuntime,
   pages: readonly PageRec[],
@@ -99,6 +103,7 @@ export async function objectClassesCompiled(
     const device = gpu.device
     if (!vis.shadeClasses || !device) return undefined
     const joining = createShadeCensus(pages, vis.geometryBlocks, vis, tableRows(vis))
+    if (graphsRefused(rt, joining.surfaces)) return GRAPHS_REFUSED
     const held = vis.materialTable.holdEnds(joining.surfaces)
     if (held) {
       await held

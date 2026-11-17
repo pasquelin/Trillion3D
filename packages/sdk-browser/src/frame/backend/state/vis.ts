@@ -100,8 +100,9 @@ export interface WebgpuVisState {
    *  (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
   /** The last set whose modules the device refused to make (`../../prepare/lateGraphs.ts`): while
-   *  it holds the programs surfaces wear, none starts a rebuild again — the set in place draws them,
-   *  without the cutout or offset it lacks —; none once a later set is swapped in. */
+   *  it holds the programs surfaces wear, none starts a rebuild again — a record that moves a surface
+   *  onto them stays held, its surface drawn with its last graph, and an object that wears them is
+   *  refused its entry —; none once a later set is swapped in. */
   rastersRefused: GraphRasters | undefined
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
