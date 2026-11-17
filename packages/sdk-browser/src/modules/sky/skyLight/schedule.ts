@@ -57,9 +57,11 @@ export interface CaptureState {
   changes: number
   /** The count of `changes` each filtered cube was begun at: the moves it holds whole. */
   stamps: [number, number]
-  /** The count the barrier under way waits for the ready cube to hold, noted at its first answer
-   *  (`cubesAwaited`); none between two barriers. */
+  /** The count the barrier `barrier` waits for the ready cube to hold, noted at its first answer
+   *  (`cubesAwaited`): another barrier notes its own, whatever ended this one. */
   target: number | undefined
+  /** The barrier `target` was noted for (`WebgpuRunState.barriers`). */
+  barrier: number
   /** The intensity of the sky module's backdrop the faces of each filtered cube were drawn at, 0
    *  where none was: the ready cube's light carried to the intensity of now (`readCaptured`). */
   scales: [number, number]
@@ -75,6 +77,7 @@ export const newCaptureState = (): CaptureState => ({
   changes: 0,
   stamps: [0, 0],
   target: undefined,
+  barrier: 0,
   scales: [0, 0],
 })
 
@@ -106,18 +109,23 @@ export function restartCube(state: CaptureState) {
 }
 
 /**
- * Whether a barrier draws one more image for the capture: a barrier's answer, asked once before
- * each of its images. Its first answer notes the moves counted then (`target`); it ends once the
- * ready cube was begun past them (`stamps`), and the answer that ends it forgets the count. A move
- * made while it waits — a sun or a picture moved at each image — is never chased: the image it
- * ends on holds the state as it was when the read began. None while the capture cannot step
- * (`steps` false).
+ * Whether the barrier `barrier` (`WebgpuRunState.barriers`) draws one more image for the capture: a
+ * barrier's answer, asked once before each of its images. Its first answer that can step notes the
+ * moves counted then (`target`); it ends once the ready cube was begun past them (`stamps`). The
+ * count is the barrier's own: one ended by a guard before the capture's answer, or by a throw,
+ * leaves no count the next barrier reads — that one notes the moves counted at its own first
+ * answer. A move made while it waits — a sun or a picture moved at each image — is never chased:
+ * the image it ends on holds the state as it was when the read began; a landing raises the count
+ * (`restartCube`). None while the capture cannot step (`steps` false).
  */
-export function cubesAwaited(state: CaptureState, steps: boolean) {
-  const target = steps ? (state.target ??= state.changes) : undefined
-  const waits = target !== undefined && state.stamps[state.ready] < target
-  state.target = waits ? target : undefined
-  return waits
+export function cubesAwaited(state: CaptureState, steps: boolean, barrier: number) {
+  if (state.barrier !== barrier) {
+    state.barrier = barrier
+    state.target = undefined
+  }
+  if (!steps) return false
+  state.target ??= state.changes
+  return state.stamps[state.ready] < state.target
 }
 
 /** The settings the schedule reads. */

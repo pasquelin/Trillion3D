@@ -102,30 +102,36 @@ test('a capture of one image right after a rectangle light is added reads the la
   assert.equal(seen.lit, programs.lit(directLightResources(rt), rt.blendState.lobed))
 })
 
-// The sky light's capture is asked last by a barrier (`skyCubeOwed`): its first answer notes the
-// moves the barrier waits for (`cubesAwaited`), and only the answer that ends it forgets them. A
-// barrier ended on a lost device or with no camera leaves nothing noted, where it noted the count
-// and the next barrier's read began from it, ending before the moves counted since.
-test('a barrier on the sky light ended by a lost device or no camera leaves no target noted for the next', () => {
-  const state = newCaptureState()
-  // A move counted: the ready cube was begun before it.
-  state.changes = 1
+/** A runtime whose sky light's capture answers a barrier from `state` (`cubesAwaited`), its view the
+ *  one that makes the capture, its camera, device and sky as `run` and `views` say. */
+function skyBarrier(state: ReturnType<typeof newCaptureState>) {
   const main = {}
-  const run = { diagnostic: 'beauty', lastCamera: undefined as object | undefined, lost: true }
+  const views = { main, active: main as object }
+  const run = {
+    diagnostic: 'beauty',
+    lastCamera: undefined as object | undefined,
+    lost: true,
+    barriers: 1,
+  }
   const rt = {
-    views: { main, active: main },
+    views,
     capture: { capturing: false },
     gpu: {},
     context: {},
     run,
-    skyLight: {
-      capture: {
-        get awaited() {
-          return cubesAwaited(state, true)
-        },
-      },
-    },
+    skyLight: { capture: { awaited: (barrier: number) => cubesAwaited(state, true, barrier) } },
   } as unknown as WebgpuPagesRuntime
+  return { rt, run, views }
+}
+
+// The sky light's capture is asked last by a barrier (`skyCubeOwed`): its first answer notes the
+// moves the barrier waits for (`cubesAwaited`). A barrier ended on a lost device or with no camera
+// asks it nothing, so notes nothing.
+test('a barrier on the sky light ended by a lost device or no camera leaves no target noted for the next', () => {
+  const state = newCaptureState()
+  // A move counted: the ready cube was begun before it.
+  state.changes = 1
+  const { rt, run } = skyBarrier(state)
   run.lastCamera = {}
   assert.equal(skyCubeOwed(rt), undefined, 'a lost device ends it')
   assert.equal(state.target, undefined, 'nothing noted')
@@ -136,4 +142,29 @@ test('a barrier on the sky light ended by a lost device or no camera leaves no t
   run.lastCamera = {}
   assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'a barrier that waits on the cube')
   assert.equal(state.target, 1, 'notes the moves counted at its first answer')
+})
+
+// A page's flush noted a sun's move, then ended through a guard before the capture's answer — the
+// view switched away from the one that makes the capture — with the cube that holds the move not
+// ready. Back on that view the sun moves again and the page reads. Before, the count the first
+// barrier noted stayed: the read ended at once on a cube without the last sun.
+test('a barrier ended through a guard after noting leaves the next read waiting for the cube that holds the later change', () => {
+  const state = newCaptureState()
+  state.changes = 1
+  const { rt, run, views } = skyBarrier(state)
+  run.lost = false
+  run.lastCamera = {}
+  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'the first read waits on the cube')
+  assert.equal(state.target, 1, 'the move counted then noted')
+  views.active = {}
+  assert.equal(skyCubeOwed(rt), undefined, 'ended by the guard, its count left noted')
+  // The view at rest made the cube that holds the first move ready; then the sun moved again.
+  state.stamps[state.ready] = 1
+  state.changes = 2
+  views.active = views.main
+  run.barriers++
+  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'the next read waits for the cube of the later move')
+  assert.equal(state.target, 2, 'its own count noted')
+  state.stamps[state.ready] = 2
+  assert.equal(skyCubeOwed(rt), undefined, 'ended on the cube that holds it')
 })

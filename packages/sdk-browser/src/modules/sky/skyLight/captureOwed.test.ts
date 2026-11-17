@@ -59,12 +59,14 @@ test('a program landing begins the cube under way again: one cube of frames, swa
 
 /** The most images a barrier is let draw here: one that chases what moves after it never ends. */
 const BOUND = 200
+/** The barrier a test's answers belong to (`WebgpuRunState.barriers`): one read per test. */
+const BARRIER = 1
 
 /** A barrier over `state` as a flush runs it: its answer asked before each image (`cubesAwaited`),
  *  `move` told in each image before its step, as `encodeCapture` tells a move. The images drawn. */
 function barrierImages(state: CaptureState, move: () => void) {
   let images = 0
-  for (; images < BOUND && cubesAwaited(state, true); images++) {
+  for (; images < BOUND && cubesAwaited(state, true, BARRIER); images++) {
     move()
     advanceCapture(state, SLICED)
   }
@@ -88,7 +90,7 @@ test('a debt the images renew — a look that moves at each, the clouds drifting
   // The next image renews the debt, owed while one is: no cube a barrier draws for.
   renew()
   assert.equal(state.owed, 2, 'renewed whole for the view at rest')
-  assert.equal(cubesAwaited(state, true), false, 'never for a barrier')
+  assert.equal(cubesAwaited(state, true, BARRIER), false, 'never for a barrier')
   restartCube(state)
   images = barrierImages(state, renew)
   assert.ok(images > 0, 'a landing begins a cube a barrier draws for')
@@ -115,7 +117,7 @@ test('a change made while a debt is paid is awaited whole: the barrier ends on t
   oweCubes(state, 'change')
   let swaps = 0
   frames = 0
-  while (cubesAwaited(state, true) && frames < 100) {
+  while (cubesAwaited(state, true, BARRIER) && frames < 100) {
     const ready = state.ready
     advanceCapture(state, SLICED)
     if (state.ready !== ready) swaps++
@@ -148,7 +150,7 @@ test('a program landing while a barrier waits is awaited too: the barrier ends o
   const state = sliced()
   for (let frame = 0; frame < 5; frame++) advanceCapture(state, SLICED)
   oweCubes(state, 'change')
-  assert.equal(cubesAwaited(state, true), true, 'the read begins on the change')
+  assert.equal(cubesAwaited(state, true, BARRIER), true, 'the read begins on the change')
   // Its images step the capture until the cube that holds the change is the ready one…
   let frames = 0
   while (state.owed > 0 && frames < 100) {
@@ -204,17 +206,19 @@ test('a barrier draws for the cubes the capture awaits, not for every cube it ow
   const main = {},
     views = { main, active: main },
     capture = { capturing: false },
-    sky = { owed: true, awaited: false }
+    answer = { awaited: false },
+    sky = { owed: true, awaited: () => answer.awaited }
   // No device: the session's first image not shown, its sky shown (`skyShown`).
   const rt = {
     views,
     capture,
     gpu: {},
+    run: { barriers: 1 },
     skyLight: { capture: sky },
   } as unknown as WebgpuPagesRuntime
   assert.equal(skyCaptureOwed(rt), true, 'the view at rest draws on')
   assert.equal(skyCubeAwaited(rt), false, 'a debt renewed at each image: no barrier image')
-  sky.awaited = true
+  answer.awaited = true
   assert.equal(skyCubeAwaited(rt), true)
   capture.capturing = true
   assert.equal(skyCubeAwaited(rt), false, 'a capture of the image aside')
