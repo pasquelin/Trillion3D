@@ -9,7 +9,8 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../gpu/core/computeStages.ts'
+import { programSwapped } from '../../../lighting/deferred/compileLedger.ts'
 import { perViewRuns } from '../../../gpu/core/encoderUniforms.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { perViewLayers, type LayerRoom } from '../../../gpu/core/layerRoom.ts'
@@ -73,7 +74,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     label: 'Trillion3D first person self shadow',
     entries,
   })
-  const stages: (ReturnType<typeof askedComputeStage> | undefined)[] = []
+  const stages: (ReturnType<typeof startedComputeStage> | undefined)[] = []
   const words = new ArrayBuffer(PARAM_WORDS * 4)
   return {
     layout,
@@ -81,15 +82,18 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
     uints: new Uint32Array(words),
     floats: new Float32Array(words),
     /** The compiled pipeline of kernel `kernel` (an index of `ENTRIES`) for the march `polyfill`
-     *  says, none while it compiles; a stage made at its first ask tells `rt`'s diagnostics a
-     *  compile that failed. */
+     *  says, none while it compiles; a stage started at its first ask tells `rt`'s diagnostics a
+     *  compile that failed, and is swapped in while it compiles (`programSwapped`): asked for the
+     *  session's first image, which waits for it, started after it, no frame held — the image drawn
+     *  without the self shadow until it lands —, a page's read waiting for it and its landing
+     *  telling the frame gate. */
     pipeline(kernel: number, polyfill: boolean, rt: WebgpuPagesRuntime) {
       const at = kernel * 2 + (polyfill ? 1 : 0)
       let stage = stages[at]
       if (!stage) {
         const entry = ENTRIES[kernel]!
         const { diag } = rt
-        stage = stages[at] = askedComputeStage(
+        stage = stages[at] = startedComputeStage(
           device,
           [layout, reflectionLayout(device)],
           selfShadowProgram(entry, polyfill ? 'polyfill' : 'none'),
@@ -98,7 +102,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
           (error) => diag.engineDiagnostic('first-person-self-shadow', String(error), {}),
         )
       }
-      return stage.get()
+      return programSwapped(device, stage, rt.run.gate) ? stage.get() : undefined
     },
   }
 })
