@@ -291,13 +291,12 @@ ${tileListed('pendingOut', 'missed.missed', 'missed.entry', statistics ? 'flushT
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`);
- *  and the fresh texel of an answer of theirs (`reflectionTrianglesFresh`). */
 /** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
  *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
 const TRIANGLE_HIT_REACH = '0.001'
 
-/** The trace of the rays through the scene's triangles and the fresh texel of their answer; `lit`, whether the hit lighting lights hits again. */
+/** The trace of the rays sent whole to the scene's triangles (the kernel `traceSceneHit`), in their program alone, before its answer (`traceScene`);
+ *  and the fresh texel of an answer of theirs (`reflectionTrianglesFresh`); `lit`, whether the hit lighting lights hits again. */
 const traceSceneHitWgsl = (
   lit: boolean,
 ) => `/** The trace of the ray of the list word entry through the scene's triangles (reflectionSceneHitStore): the triangle it meets kept at its texel for
@@ -319,12 +318,9 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
 /** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
  *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
  *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's
- *  own (traceOwnAnswerAt) alike, at the coordinate whose record of the hits' buffer keeps the triangle (reflectionRecordOf)${
-   lit
-     ? `: where the hit lighting lights
- *  hits again, a mover's is told in that record besides (REFLECTION_HIT_MOVER) — the lit answer writes over this texel, and reads it there`
-     : ''
- }. */
+ *  own (traceOwnAnswerAt) alike, at the coordinate whose record of the hits' buffer keeps the triangle (reflectionRecordOf): where the hit
+ *  lighting lights hits again, a mover's is told in that record besides (REFLECTION_HIT_MOVER) — the lit answer writes over this texel, and
+ *  reads it there. */
 fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd,at:vec2u)->vec4u{
  let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));${
    lit

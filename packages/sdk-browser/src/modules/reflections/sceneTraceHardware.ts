@@ -26,6 +26,7 @@ import {
   HIT_LIGHT_WGSL,
   REFLECTION_HIT_LIT,
   REFLECTION_HIT_MATERIAL_WORD,
+  REFLECTION_HIT_MOVER,
 } from '../../lighting/rays/hit/constants.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
@@ -35,7 +36,7 @@ const REFLECTION_HIT_FOUND = 1
 const REFLECTION_HIT_STEPS_SHIFT = 1
 /** The bits of that word the steps may fill: under the marks of a hit the hit lighting lights again (`REFLECTION_HIT_LIT`, `REFLECTION_HIT_MOVER`,
  *  `../../lighting/rays/hit/constants.ts`), which a walk however long never sets. */
-const REFLECTION_HIT_STEPS_MASK = 0x3fffffff
+const REFLECTION_HIT_STEPS_MASK = ~(REFLECTION_HIT_LIT | REFLECTION_HIT_MOVER) >>> 0
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the cards hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
