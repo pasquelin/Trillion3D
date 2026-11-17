@@ -1,5 +1,5 @@
 import { retryAfter, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
-import { refusedForGood } from '../../lighting/deferred/fullscreen.ts'
+import { refusedFinal } from '../../lighting/deferred/fullscreen.ts'
 import { backoffMs } from '../../gpu/core/backoff.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -93,7 +93,7 @@ export function followGraphRasters(
     closures = limitOf(vis),
     refused = vis.rastersRefused
   // A closed session, or one whose device was lost, makes nothing again.
-  if (isCancelled(rt.signal) || deviceLost(device)) return
+  if (ended(rt, device)) return
   if (!holdsPrograms(base, worn.surfaces, closures, refused)) {
     const live = liveSurfaces(rt, worn.surfaces)
     const next = withoutRefused(
@@ -114,6 +114,10 @@ export function followGraphRasters(
   // timer starts it. A set aside is never left without one or the other.
   if (vis.rastersAside && !vis.rasterRebuild && !vis.rasterRetry) startRebuild(rt, device)
 }
+
+/** Whether `rt`'s session closed, or `device` was lost: nothing is made again. */
+const ended = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  isCancelled(rt.signal) || deviceLost(device)
 
 /** The rebuild of the set aside started (`rebuildRasters`), tracked while the session loads. Its
  *  first round waits for the modules before it can end: it is in place before it clears itself. */
@@ -198,7 +202,7 @@ export async function graphRastersJoined(
   const { vis } = rt
   for (;;) {
     if (holdsPrograms(vis.rasters, worn.surfaces, limitOf(vis))) return undefined
-    if (isCancelled(rt.signal) || deviceLost(device)) return SESSION_CLOSED
+    if (ended(rt, device)) return SESSION_CLOSED
     if (graphsRefused(rt, worn.surfaces)) return GRAPHS_REFUSED
     // Its programs aside, neither held nor refused: a rebuild makes them, or one waits to be tried
     // again (`followGraphRasters` leaves none aside without either).
@@ -264,7 +268,7 @@ async function madeOver(
 const letGo = (made: Made) => made.drop()
 
 /**
- * A round over `next` refused (`rebuildRasters`). For a cause that may pass (`refusedForGood`) —
+ * A round over `next` refused (`rebuildRasters`). For a cause that may pass (`mayPass`) —
  * a pipeline the device failed to make, memory short — it is tried again after its wait
  * (`retryLater`), nothing marked. Refused for good, it is said, and the programs it holds that the
  * set in place lacks are marked (`WebgpuVisState.rastersRefused`) — where they are more than one,
@@ -283,7 +287,7 @@ async function refused(
   const { vis } = rt
   const added = mayPass(device, error) ? undefined : rastersAdded(next, vis.rasters)
   const alone = added && added.length > 1 ? await refusedAlone(rt, device, added) : added
-  if (isCancelled(rt.signal) || deviceLost(device)) {
+  if (ended(rt, device)) {
     vis.rastersAside = undefined
     return
   }
@@ -299,12 +303,12 @@ async function refused(
 
 /** Those of `added`, each a program alone (`rastersAdded`), the device refuses for good to make
  *  modules of over the set in place: each made aside, then let go. None where one of them was
- *  refused for a cause that may pass (`mayPass`): nothing is told then. A closed session tries no
- *  more. */
+ *  refused for a cause that may pass (`mayPass`): nothing is told then. A closed session, or a lost
+ *  device, tries no more. */
 async function refusedAlone(rt: WebgpuPagesRuntime, device: GPUDevice, added: GraphRasters[]) {
   const alone: GraphRasters[] = []
   for (const one of added) {
-    if (isCancelled(rt.signal)) break
+    if (ended(rt, device)) break
     const failed = await madeOver(rt, device, joinedRasters(rt.vis.rasters, one), letGo)
     if (!failed) continue
     if (mayPass(device, failed.error)) return undefined
@@ -313,8 +317,8 @@ async function refusedAlone(rt: WebgpuPagesRuntime, device: GPUDevice, added: Gr
   return alone
 }
 
-/** Whether a refusal of `device` may pass: not for good (`refusedForGood`), its device not lost. */
-const mayPass = (device: GPUDevice, error: unknown) => !refusedForGood(error) && !deviceLost(device)
+/** Whether a refusal of `device` may pass: not final (`refusedFinal`). */
+const mayPass = (device: GPUDevice, error: unknown) => !refusedFinal(error, device)
 
 /**
  * A round refused for a cause that may pass (`mayPass`): the set aside kept, tried again once its
@@ -330,7 +334,7 @@ function retryLater(rt: WebgpuPagesRuntime, device: GPUDevice) {
     rt.signal.removeEventListener('abort', over)
     if (vis.rasterRetry !== wait.promise) return
     vis.rasterRetry = undefined
-    if (isCancelled(rt.signal) || deviceLost(device)) vis.rastersAside = undefined
+    if (ended(rt, device)) vis.rastersAside = undefined
     else if (vis.rastersAside && !vis.rasterRebuild) startRebuild(rt, device)
     wait.resolve()
   }

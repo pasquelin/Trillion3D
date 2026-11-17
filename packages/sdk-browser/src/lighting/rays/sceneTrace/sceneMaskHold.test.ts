@@ -6,7 +6,7 @@ import { createMaskHold } from './sceneMaskHold.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { isReady, newest, next, old, pass } from './sceneMaskHold.fixture.ts'
 import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
-import { NO_GATE as LEDGER_NO_GATE, type LandingGate } from '../../deferred/compileLedger.ts'
+import type { LandingGate } from '../../deferred/compileLedger.ts'
 
 /** A program maker that notes what it made; what it made is ready once `ready` holds it. */
 const makerOf =
@@ -244,15 +244,14 @@ test('a refusal is said once for the set, whatever the passes that come and go',
   assert.deepEqual(said, ['p|'], 'said once, not again for the pass that came back')
 })
 
-// One inert gate, the ledger's: a hold not settled yet tells its passes' kernels that one, and the
-// tests' gate is the same object. Before, the hold, the particles' view record and the tests each
-// wrote their own.
+// One inert gate, the ledger's (the tests' `NO_GATE` is it): a hold not settled yet tells its
+// passes' kernels that one. Before, the hold, the particles' view record and the tests each wrote
+// their own.
 test("a hold not settled tells its kernels the ledger's inert gate", () => {
   const hold = createMaskHold()
   const told: LandingGate[] = []
   const ready = (_kernel: unknown, gate: LandingGate) => (told.push(gate), true)
   hold.use('p', '', () => ({}), ready)
   assert.equal(told.length, 1)
-  assert.equal(told[0], LEDGER_NO_GATE, 'the ledger’s gate, before any settling')
-  assert.equal(NO_GATE, LEDGER_NO_GATE, 'the tests’ gate is the same object')
+  assert.equal(told[0], NO_GATE, 'the ledger’s gate, before any settling')
 })

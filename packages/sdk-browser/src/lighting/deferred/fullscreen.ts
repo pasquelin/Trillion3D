@@ -28,8 +28,13 @@ import {
 } from './compileLedger.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). */
-export const refusedForGood = (error: unknown) =>
+const refusedForGood = (error: unknown) =>
   isPipelineError(error) ? error.reason === 'validation' : !(error instanceof DOMException)
+
+/** Whether `device`'s refusal `error` is never tried again: refused for good (`refusedForGood`), or
+ *  its device lost. One rule for every compile that retries. */
+export const refusedFinal = (error: unknown, device: GPUDevice) =>
+  refusedForGood(error) || deviceLost(device)
 
 /** Builds a render pipeline — the one its device made already, or the build in flight, whichever
  *  session asked it (`cachedBuild`), kept for `owner` where one is named —, asynchronously when
@@ -180,7 +185,7 @@ class Prepared<D, P> implements PreparedPipeline<P> {
           this.#refused = true
           this.#refusals++
           this.#refusal = error
-          if (refusedForGood(error) || deviceLost(device)) this.#final = true
+          if (refusedFinal(error, device)) this.#final = true
           else {
             this.#waiting = true
             const wait = (this.#retryWait = createDeferred<void>())

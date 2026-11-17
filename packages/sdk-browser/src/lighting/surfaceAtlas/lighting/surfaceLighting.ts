@@ -528,12 +528,6 @@ type TracedNeeds =
 /** Why the device's limits keep rays out of the scene's triangles. */
 const TRACED_REFUSED = "the device's limits leave no room for the traced rays' buffers"
 
-/** Whether every one of `kernels` has compiled: read at each image, it makes nothing. */
-function allReady(kernels: Record<string, { readonly ready: boolean }>) {
-  for (const name in kernels) if (!kernels[name]!.ready) return false
-  return true
-}
-
 /** Whether every one of `kernels` has compiled, each swapped in while it is not (`Kernel.swapped`) under `gate`, the hold's:
  *  every one asked, whatever the others answer; read at each image, it makes nothing. */
 function kernelsSwapped(kernels: Record<string, Swapped>, gate: LandingGate) {
@@ -541,10 +535,6 @@ function kernelsSwapped(kernels: Record<string, Swapped>, gate: LandingGate) {
   for (const name in kernels) if (!kernels[name]!.swapped(gate)) landed = false
   return landed
 }
-
-/** `kernels` where every one of them has compiled, else none. */
-const compiled = <K extends Record<string, { readonly ready: boolean }>>(kernels: K | undefined) =>
-  kernels && allReady(kernels) ? kernels : undefined
 
 /** The maker of the traced shadows' kernels over a set of graph programs, for the format of the masks: one function a device and a format, so that the hold keeps the same from image to image. */
 const shadowKernelsMaker = oncePerDeviceKey(
@@ -564,15 +554,17 @@ function kernelsPending(kernels: Record<string, { readonly pending: boolean }>) 
   return false
 }
 
-/** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled. */
-const heldKernels = <
-  K extends Record<string, Swapped & { readonly ready: boolean; readonly pending: boolean }>,
->(
+/** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled: as the
+ *  hold hands them (`HeldKernel.ready`), their stages walked once. */
+function heldKernels<K extends Record<string, Swapped & { readonly pending: boolean }>>(
   hold: MaskHold,
   id: string,
   key: string,
   make: (programs: SceneMaskPrograms) => K,
-) => compiled(hold.use(id, key, make, kernelsSwapped, kernelsPending)?.kernel)
+) {
+  const held = hold.use(id, key, make, kernelsSwapped, kernelsPending)
+  return held?.ready ? held.kernel : undefined
+}
 
 /** Whether the settings trace the direct light's shadows through the scene's triangles. */
 const shadowsTraced = (settings: SurfaceAtlasSettings) =>

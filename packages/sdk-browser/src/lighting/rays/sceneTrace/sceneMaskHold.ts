@@ -76,9 +76,10 @@ const compiling = () => true
  *  they are. */
 function lastReadyOf<K>(consumer: Consumer<K>, programs: SceneMaskPrograms, kernel: K) {
   const last = consumer.lastReady
-  if (last?.programs === programs && last.kernel === kernel) last.ready = true
-  else consumer.lastReady = { programs, kernel, ready: true }
-  return consumer.lastReady!
+  if (last?.programs !== programs || last.kernel !== kernel)
+    return (consumer.lastReady = { programs, kernel, ready: true })
+  last.ready = true
+  return last
 }
 
 /** The settlings a pass may stay away before the hold forgets it (and what its closures name). */

@@ -13,6 +13,7 @@ import { armed, census, classes } from './framePipelines.fixture.ts'
 import { graphRastersOf, holdsPrograms } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
+import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import {
   followGraphRasters,
   GRAPHS_REFUSED,
@@ -45,6 +46,20 @@ function cutOut(stripes: number) {
   return g
 }
 
+/** `armedRt` opened on rasters over the programs `surfaces` wear, its classes those of `scene`. */
+async function opened(
+  armedRt: ReturnType<typeof armed>,
+  scene: ReturnType<typeof census>,
+  surfaces: Iterable<GraphSurface>,
+) {
+  Object.assign(armedRt.rt.vis, {
+    shadeCensus: scene,
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf(surfaces),
+    visBindGroupLayout: {},
+  })
+}
+
 /** The compiles landed until the rasters' rebuild ended, twenty rounds at most. */
 async function rebuilt({ rt, land }: ReturnType<typeof armed>) {
   for (let round = 0; round < 20 && rt.vis.rasterRebuild; round++) await land()
@@ -61,12 +76,7 @@ test('a graph that joins makes the modules again over the programs worn alone, o
   // The graph edited away, held since the open; its record let go for good.
   const left = { material: { graph: gone }, left: true } as unknown as PageRec
   Object.assign(rt.setup, { allPages: [left] })
-  Object.assign(rt.vis, {
-    shadeCensus: scene,
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: gone }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, scene, [{ graph: gone }])
   const held = rt.vis.rasters
   scene.moved()
   askFramePipelines(rt)
@@ -94,12 +104,7 @@ test('a rebuild another graph asks keeps the programs of a join on its way', asy
   const scene = census([5])
   const coming = cutOut(4),
     fresh = cutOut(5)
-  Object.assign(rt.vis, {
-    shadeCensus: scene,
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: coming }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, scene, [{ graph: coming }])
   const worn = wornWhileJoining(rt, [{ material: { graph: coming } } as unknown as PageRec])
   scene.surfaces.push({ graph: fresh })
   scene.moved()
@@ -122,12 +127,7 @@ test('of two joins of one list on their way, the first that ends leaves the othe
   const scene = census([5])
   const coming = cutOut(6),
     fresh = cutOut(7)
-  Object.assign(rt.vis, {
-    shadeCensus: scene,
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: coming }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, scene, [{ graph: coming }])
   const pages = [{ material: { graph: coming } } as unknown as PageRec]
   const ended = wornWhileJoining(rt, pages),
     still = wornWhileJoining(rt, pages)
@@ -157,12 +157,7 @@ test('a graph that joins after the first image is swapped in, no frame held, the
   const worn = { graph: cutOut(8) },
     gone = { graph: cutOut(12) }
   scene.surfaces.push(worn)
-  Object.assign(rt.vis, {
-    shadeCensus: scene,
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([worn, gone]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, scene, [worn, gone])
   // The program each surface wears before the swap, by its id.
   const wornBefore = scene.surfaces.map((surface) => graphRastersOf([surface]).pixelPrograms[0])
   Object.assign(rt.gpu, { allocatedSize: [8, 8] })
@@ -241,12 +236,7 @@ test('a graph written in place waits for the rasters holding its program, the se
   // The rebuild is said (`material-graph-rasters-late`).
   Object.assign(rt.diag, { engineDiagnostic() {} })
   const surface: { graph: MaterialGraph } = { graph: cutOut(10) }
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([surface]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [surface])
   const before = rt.vis.rasters
   noteFirstImage(device)
   assert.equal(graphRastersHeld(rt, [surface]), true, 'the program worn is held')
@@ -292,12 +282,7 @@ test('a program the device refused is not made again: the record held for it sta
     diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
   })
   const surface: { graph: MaterialGraph } = { graph: cutOut(13) }
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([surface]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [surface])
   const before = rt.vis.rasters
   noteFirstImage(device)
   const restore = refuseModules(device)
@@ -344,12 +329,7 @@ test('a refused round leaves the set a later join put aside, without the refused
     engineDiagnostic() {},
     diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
   })
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(16) }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [{ graph: cutOut(16) }])
   noteFirstImage(device)
   const first = { graph: cutOut(17) },
     second = { graph: cutOut(18) }
@@ -376,12 +356,7 @@ test('a join whose rebuild swapped in a set without its programs waits for the n
   const armedRt = armed(),
     { rt, device } = armedRt
   Object.assign(rt.diag, { engineDiagnostic() {} })
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(19) }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [{ graph: cutOut(19) }])
   noteFirstImage(device)
   const joining = { graph: cutOut(20) },
     other = { graph: cutOut(21) }
@@ -408,12 +383,7 @@ test('a join whose session closes during its rebuild answers the close, no rebui
   Object.assign(rt.diag, { engineDiagnostic: () => void follows++ })
   const session = new AbortController()
   Object.assign(rt, { signal: session.signal })
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(22) }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [{ graph: cutOut(22) }])
   noteFirstImage(device)
   let answer: string | undefined | null = null
   void graphRastersJoined(rt, device, { surfaces: [{ graph: cutOut(23) }] }).then(
@@ -443,12 +413,7 @@ test('a program the device refuses is left out alone: a later join gets its cuto
     diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
   })
   const kept = { graph: cutOut(24) }
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([kept]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [kept])
   noteFirstImage(device)
   const worn = { graph: cutOut(25) }
   // Worn by a record of the session: every set made after holds its program, unless it is refused.
@@ -480,12 +445,7 @@ test('of programs refused together, the one the device refuses alone is marked, 
     engineDiagnostic() {},
     diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
   })
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(27) }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [{ graph: cutOut(27) }])
   noteFirstImage(device)
   const bad = { graph: cutOut(28) },
     good = { graph: cutOut(29) }
@@ -514,12 +474,7 @@ test('a rebuild refused for a cause that may pass is tried again after its wait,
     { rt, device } = armedRt
   Object.assign(rt.diag, { engineDiagnostic() {}, diagnosticFailure() {} })
   const surface: { graph: MaterialGraph } = { graph: cutOut(30) }
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([surface]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [surface])
   noteFirstImage(device)
   // The next module the device fails to make, out of memory; its own given back after.
   const make = device.createShaderModule.bind(device)
@@ -557,12 +512,7 @@ test('a throw once a set is made ends no rebuild: said, nothing marked, the join
     engineDiagnostic() {},
     diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
   })
-  Object.assign(rt.vis, {
-    shadeCensus: census([5]),
-    shadeClasses: await classes(armedRt, [5]),
-    rasters: graphRastersOf([{ graph: cutOut(32) }]),
-    visBindGroupLayout: {},
-  })
+  await opened(armedRt, census([5]), [{ graph: cutOut(32) }])
   noteFirstImage(device)
   // The swap's telling throws, once.
   const { gate } = rt.run

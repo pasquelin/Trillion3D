@@ -1,7 +1,6 @@
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelineLabel } from './compileLedger.ts'
 
-/** A frame gate told nothing: what a test that reads no landing hands the passes. */
 export { NO_GATE } from './compileLedger.ts'
 
 /** A frame gate that keeps the causes it is told (`told`), each landing's in turn. */
