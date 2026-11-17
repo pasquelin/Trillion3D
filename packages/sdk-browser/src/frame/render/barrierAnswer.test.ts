@@ -16,6 +16,10 @@ import { captureColorView } from '../io/colorCapture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
+import { skyCubeOwed } from './barrierAnswer.ts'
+import { NEXT_IMAGE } from '../../lighting/deferred/compileLedger.ts'
+import { cubesAwaited, newCaptureState } from '../../modules/sky/skyLight/schedule.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A lamp the scene opens lit by: the layers' first program leaves the rectangle code out. */
 const LAMP: SceneLight = {
@@ -96,4 +100,40 @@ test('a capture of one image right after a rectangle light is added reads the la
   await capturing
   assert.notEqual(seen.lit, inPlace, 'the image read is lit by the rectangle’s program')
   assert.equal(seen.lit, programs.lit(directLightResources(rt), rt.blendState.lobed))
+})
+
+// The sky light's capture is asked last by a barrier (`skyCubeOwed`): its first answer notes the
+// moves the barrier waits for (`cubesAwaited`), and only the answer that ends it forgets them. A
+// barrier ended on a lost device or with no camera leaves nothing noted, where it noted the count
+// and the next barrier's read began from it, ending before the moves counted since.
+test('a barrier on the sky light ended by a lost device or no camera leaves no target noted for the next', () => {
+  const state = newCaptureState()
+  // A move counted: the ready cube was begun before it.
+  state.changes = 1
+  const main = {}
+  const run = { diagnostic: 'beauty', lastCamera: undefined as object | undefined, lost: true }
+  const rt = {
+    views: { main, active: main },
+    capture: { capturing: false },
+    gpu: {},
+    context: {},
+    run,
+    skyLight: {
+      capture: {
+        get awaited() {
+          return cubesAwaited(state, true)
+        },
+      },
+    },
+  } as unknown as WebgpuPagesRuntime
+  run.lastCamera = {}
+  assert.equal(skyCubeOwed(rt), undefined, 'a lost device ends it')
+  assert.equal(state.target, undefined, 'nothing noted')
+  run.lost = false
+  run.lastCamera = undefined
+  assert.equal(skyCubeOwed(rt), undefined, 'no camera ends it')
+  assert.equal(state.target, undefined, 'nothing noted')
+  run.lastCamera = {}
+  assert.equal(skyCubeOwed(rt), NEXT_IMAGE, 'a barrier that waits on the cube')
+  assert.equal(state.target, 1, 'notes the moves counted at its first answer')
 })
