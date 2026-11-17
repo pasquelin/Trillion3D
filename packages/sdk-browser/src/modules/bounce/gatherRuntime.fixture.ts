@@ -11,7 +11,8 @@ export const gatherRuntime = (device: GPUDevice, context: Record<string, unknown
     bounce: { wanted, waking: false, asked: true, reason: null },
     gpu: { device, targetSize: [32, 32] },
     context,
-    run: { frame: 1, diagnostic: 'beauty' },
+    // The frame gate the gather's programs tell as they land: nothing to draw again here.
+    run: { frame: 1, diagnostic: 'beauty', gate: { resourcesChanged() {} } },
     lights: { store: { count: 1, simple: { count: 0 }, unlit: false } },
     views: {
       active: { overrides: { lighting: true, skyLighting: true, cubeCapture: false } },
