@@ -111,6 +111,7 @@ import {
   type NamePattern,
   type Refuse,
 } from './nameMatch.ts'
+import { currentKeys } from './renamedNames.ts'
 import { integerSetting, namedSetting, type SettingRule } from './settingRules.ts'
 
 /** One source's mesh build settings, each the next source's, or its default, when left out. */
@@ -266,6 +267,22 @@ function settingsOf(named: Record<string, unknown>, what: string, refuse: Refuse
   return wire as MeshBuildSettingsWire
 }
 
+/** `option` with each setting a job wrote under the name it had before it was renamed (`RENAMED.key`:
+ *  the imprints' settings) read under its new one, in the scene's settings and in each rule's; a
+ *  value that is no object, left to the resolver to refuse. */
+function currentMeshBuild(option: MeshBuildOption): MeshBuildOption {
+  if (typeof option !== 'object') return option
+  const named = currentKeys(option)
+  const rules: unknown = named.objects
+  if (!Array.isArray(rules)) return named
+  return {
+    ...named,
+    objects: rules.map((rule: unknown) =>
+      typeof rule === 'object' && rule !== null ? currentKeys(rule) : rule,
+    ) as MeshBuildRule[],
+  }
+}
+
 /**
  * The mesh build settings the compiler reads for `option`: none when left out.
  * @param option - The scene's settings and the rules by object, or none.
@@ -275,7 +292,7 @@ function settingsOf(named: Record<string, unknown>, what: string, refuse: Refuse
 export function resolveMeshBuild(option?: MeshBuildOption | null): MeshBuildWire | undefined {
   if (option === undefined || option === null) return undefined
   return resolveByObject(
-    option,
+    currentMeshBuild(option),
     MESH_BUILD_FIELD,
     MESH_BUILD_SETTINGS,
     MESH_BUILD_OBJECTS,

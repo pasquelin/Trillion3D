@@ -4,6 +4,7 @@ import { Ajv } from 'ajv'
 import { MESH_BUILD_RULES, PARTITION_GRID_NAME_KEY } from '../contracts/compilerAbi.ts'
 import { lightmapBakeJob } from '../contracts/lightmapBakeOptions.ts'
 import { resolveMeshBuild } from '../contracts/meshBuildOptions.ts'
+import { RENAMED } from '../contracts/renamedNames.ts'
 import { resolveObjectSettings } from '../contracts/objectOptions.ts'
 import { PARTITION_GRID_SETTINGS } from '../contracts/partitionOptions.ts'
 import { COMPILER_OPTIONS_SCHEMA } from './compilerOptionsSchema.ts'
@@ -255,4 +256,22 @@ test('lightmapBake names the sky light the bake shines, none by default, schema 
   }
   assert.equal(validate({ ...job, lightmapBake: { skyLight: { color: [1, 2] } } }), false)
   assert.equal(validate({ ...job, lightmapBake: { skyLight: 3 } }), false)
+})
+
+test('the imprints settings of a job written before their rename are read as their new names, in the scene and in a rule', (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const settings = ['maxMeshImprints', 'meshImprintMinDensity', 'meshImprintNormalThreshold']
+  const values = [3, 0.5, 0.75]
+  const earlier = (name: string) =>
+    Object.keys(RENAMED.key).find((old) => (RENAMED.key as Record<string, string>)[old] === name)!
+  const written = Object.fromEntries(settings.map((name, at) => [earlier(name), values[at]]))
+  const current = Object.fromEntries(settings.map((name, at) => [name, values[at]]))
+  assert.deepEqual(resolveMeshBuild(written), resolveMeshBuild(current))
+  assert.deepEqual(resolveMeshBuild(current), current)
+  const rule = { match: 'Rock' }
+  assert.deepEqual(
+    resolveMeshBuild({ objects: [{ ...rule, ...written }] }),
+    resolveMeshBuild({ objects: [{ ...rule, ...current }] }),
+  )
+  assert.throws(() => resolveMeshBuild({ [earlier(settings[0]!)]: 99 } as never), TypeError)
 })
