@@ -72,9 +72,7 @@ export function writeGraphRecord(
   layers: MaterialLayers,
 ) {
   const { keepsProgram } = entry
-  const program = keepsProgram
-    ? keepsProgram.program
-    : programOf(mat, undefined, limitOf(layers))
+  const program = keepsProgram ? keepsProgram.program : programOf(mat, undefined, limitOf(layers))
   if (!isProgram(program)) {
     freeGraphBlock(p, entry)
     return { word: 0, channels: 0, clip: undefined, changed: false }

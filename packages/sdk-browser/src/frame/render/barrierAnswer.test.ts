@@ -157,11 +157,7 @@ test('a barrier ended through a guard after noting leaves the next read waiting 
   assert.equal(skyCubeOwed(rt, run.barriers), NEXT_IMAGE, 'the first read waits on the cube')
   assert.equal(state.target, 1, 'the move counted then noted')
   views.active = {}
-  assert.equal(
-    skyCubeOwed(rt, run.barriers),
-    undefined,
-    'ended by the guard, its count left noted',
-  )
+  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'ended by the guard, its count left noted')
   // The view at rest made the cube that holds the first move ready; then the sun moved again.
   state.stamps[state.ready] = 1
   state.changes = 2
