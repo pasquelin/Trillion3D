@@ -61,7 +61,9 @@ export function freeGraphBlock(p: MaterialRecords, entry: MaterialEntry) {
 /**
  * Writes the values of the graph `mat` wears into its block, taken or grown at need, and gives the
  * `graph` word its record holds: zero for a surface with no graph that compiles (its block given
- * back). `changed` says whether a word of the block changed, its places then marked written.
+ * back). Where `entry` keeps a program worn (`MaterialEntry.keepsProgram`), that program's values,
+ * of the graph it was compiled from, in place of its graph's. `changed` says whether a word of the
+ * block changed, its places then marked written.
  */
 export function writeGraphRecord(
   p: MaterialRecords,
@@ -69,7 +71,10 @@ export function writeGraphRecord(
   entry: MaterialEntry,
   layers: MaterialLayers,
 ) {
-  const program = programOf(mat, undefined, limitOf(layers))
+  const { keepsProgram } = entry
+  const program = keepsProgram
+    ? keepsProgram.program
+    : programOf(mat, undefined, limitOf(layers))
   if (!isProgram(program)) {
     freeGraphBlock(p, entry)
     return { word: 0, channels: 0, clip: undefined, changed: false }

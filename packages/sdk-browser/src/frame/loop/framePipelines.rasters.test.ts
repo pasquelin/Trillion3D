@@ -17,7 +17,7 @@ import {
 } from '../../materials/graph/graphRasters.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
+import { isProgram, programOf, type GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import {
   followGraphRasters,
   GRAPHS_REFUSED,
@@ -97,6 +97,30 @@ test('a graph that joins makes the modules again over the programs worn alone, o
     graphRastersOf([{ graph: fresh }]).pixelPrograms,
     'the joined program alone: the one edited away left out',
   )
+})
+
+// A record whose hold ended on a refused program keeps the program its rows wore
+// (`MaterialTable.keptPrograms`), which no surface's graph compiles to any more: every set made
+// after holds it, its rows drawn with their cutout. Before, a set made over the programs worn alone
+// left it out.
+test('a set made after keeps the programs records keep worn in place of refused ones', async () => {
+  const armedRt = armed(),
+    { rt } = armedRt
+  // The rebuild is said (`material-graph-rasters-late`).
+  Object.assign(rt.diag, { engineDiagnostic() {} })
+  const scene = census([5])
+  const kept = { graph: cutOut(59) },
+    fresh = { graph: cutOut(60) }
+  await opened(armedRt, scene, [kept])
+  const program = programOf(kept)
+  assert.ok(isProgram(program))
+  Object.assign(rt.vis.materialTable, { keptPrograms: [program] })
+  scene.surfaces.push(fresh)
+  scene.moved()
+  askFramePipelines(rt)
+  await rebuilt(armedRt)
+  assert.ok(holdsPrograms(rt.vis.rasters, [fresh]), 'the joined program')
+  assert.ok(holdsPrograms(rt.vis.rasters, [kept]), 'and the one kept worn')
 })
 
 // A source whose join is on its way wears its programs before the catalogue holds its records
@@ -394,8 +418,12 @@ test('programs refused together but not alone: the one that makes the set fail m
     device,
     (code) => code.includes(first.suffix) && code.includes(second.suffix),
   )
+  // The records that keep a program worn in place of a refused one, read again at each lift.
+  let rereads = 0
+  Object.assign(rt.vis.materialTable, { rereadAccepted: () => void rereads++ })
   assert.equal(await joinedAfter(armedRt, [one, two]), GRAPHS_REFUSED, 'wearing both: refused')
   assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
+  assert.equal(rereads, 0, 'nothing lifted')
   const marks = rt.vis.rastersRefused.pixels
   const [blamed, passed] = marks.has(first.key) ? [one, two] : [two, one]
   const [blamedProgram] = graphRastersOf([blamed]).pixelPrograms
@@ -406,6 +434,7 @@ test('programs refused together but not alone: the one that makes the set fail m
   restore()
   assert.equal(await joinedAfter(armedRt, [{ graph: cutOut(34) }]), undefined)
   assert.equal(marks.size, 0, 'another program joined: tried again')
+  assert.equal(rereads, 1, 'the records keeping a program worn read again')
   assert.equal(await joinedAfter(armedRt, [blamed]), undefined, 'the one marked enters')
   assert.ok(holdsPrograms(rt.vis.rasters, [blamed]))
 })

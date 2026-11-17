@@ -104,7 +104,7 @@ export function followGraphRasters(
     const next = withoutRefused(
       keep || vis.materialTable.holding
         ? graphRastersOf(live, base, closures)
-        : liveGraphRasters(live, base, closures),
+        : liveGraphRasters(live, base, closures, vis.materialTable.keptPrograms),
       refused,
     )
     vis.rastersAside = next
@@ -299,7 +299,7 @@ async function roundOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphR
   contained(rt, () => {
     if (!swaps) return made.drop()
     vis.rastersAside = undefined
-    forgetTogether(vis.rastersRefused, next)
+    if (forgetTogether(vis.rastersRefused, next)) vis.materialTable.rereadAccepted()
     made.swap()
     rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
   })
@@ -392,10 +392,14 @@ function dropped(rt: WebgpuPagesRuntime, error: unknown) {
  *  made in the next round unless nothing of it is left that the set in place lacks (`asideLeft`). */
 function refusedFor(rt: WebgpuPagesRuntime, { forGood, together }: Verdict, error: unknown) {
   const { vis } = rt
-  asideLeft(
-    vis,
-    refuseVerdict(vis.rastersRefused, forGood, together, vis.rastersAside ?? vis.rasters),
+  const { rest, lifted } = refuseVerdict(
+    vis.rastersRefused,
+    forGood,
+    together,
+    vis.rastersAside ?? vis.rasters,
   )
+  asideLeft(vis, rest)
+  if (lifted) vis.materialTable.rereadAccepted()
   if (forGood.length) rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
   if (together.length) rt.diag.diagnosticFailure('material-graph-rebuild-refused-together', error)
 }

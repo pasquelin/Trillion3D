@@ -27,11 +27,12 @@ import { classMayMove, readAhead, type Ahead } from './materialSummary.ts'
 import { displacementSlot } from './displacementRecord.ts'
 import { graphNamesSlot } from './graphRecord.ts'
 import { compilerAbsent } from '../graph/graphCompiler.ts'
+import { sameProgram } from '../graph/surfaceProgram.ts'
 import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialState.ts'
 
 /** What a held record waits on (`MaterialEntry.waits`): the classes its wearers' rows move into
- *  (`TableClasses.added`), and the wearers whose rows move, whose graphs' programs the rasters must
- *  hold before the rows carry them (`TableClasses.landed`), with the set last found holding them
+ *  (`TableClasses.added`), and the wearers whose rows move onto another program, which the rasters
+ *  must hold before the rows carry it (`TableClasses.landed`), with the set last found holding them
  *  (`RastersFound`). */
 export type HoldWaits = ClassKeys & RastersFound & { surfaces: MaterialSurface[] }
 
@@ -55,8 +56,9 @@ export type TableClasses = {
     waits: Readonly<ClassKeys> & RastersFound & { readonly surfaces: readonly MaterialSurface[] },
   ): boolean
   /** Whether a graph `waits.surfaces` wear brings a program the device refused to make the rasters'
-   *  modules of, which no set will hold: the hold ends on the values its record and wearers wore
-   *  (`acceptHold`), the last graph drawn whole — never without its cutout, never held for ever. */
+   *  modules of, which no set will hold: the hold ends on the program its wearers wore, every other
+   *  value written with it (`acceptHold`), the last graph drawn whole — never without its cutout,
+   *  never held for ever. */
   refused(waits: { readonly surfaces: readonly MaterialSurface[] }): boolean
 }
 
@@ -82,6 +84,12 @@ export const createHolds = () => ({
    *  (`awaitCompiler`), their wearers written again once it arrived; a record the collector took
    *  leaves it, so no surface let go is kept for it. */
   compiling: new Set<MaterialEntry>(),
+  /** The records that keep a program worn since their hold ended on one the device refused
+   *  (`MaterialEntry.keepsProgram`), until their graph's program is no longer refused; a record
+   *  the collector took leaves it. Read again at the next `follow` once marks are lifted
+   *  (`rereadAccepted`). */
+  accepted: new Set<MaterialEntry>(),
+  rereadAccepted: false,
 })
 
 /**
@@ -139,11 +147,13 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     }
     const seen = p.seen.get(mat)
     if (seen?.version === undefined) continue
-    const ahead = readAhead(p.ahead, mat, layers)
+    const ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
     if (!classMayMove(seen, ahead)) continue
     waits ??= entry.waits = { keys: [], displaced: [], surfaces: [] }
     classes.added(mat, seen.row, ahead.row, waits)
-    waits.surfaces.push(mat)
+    // A wearer whose program stays wears one the rasters in place hold: asked of them alone where it
+    // moves — never where its record keeps it worn, its graph's own refused.
+    if (!sameProgram(seen.row.graph, ahead.row.graph)) waits.surfaces.push(mat)
   }
   return !!waits && (waits.keys.length > 0 || waits.displaced.length > 0) && !classes.landed(waits)
 }
@@ -253,22 +263,34 @@ export function slotWorn(p: MaterialRecords, kind: 'color' | 'data', slot: numbe
   if (at >= 0) p.kept.splice(at, 1)
 }
 
-/** The device's resources gone: no record is held any longer, each wearer of one held written at
- *  its next read — as its version says —, what waited on a hold ending asks again, and no surface
- *  released before is handed to a reader after. The slots kept for them go with the texture
- *  streamer, destroyed beside the table (`../../frame/io/drops.ts`): none is given back. */
+/** The device's resources gone: no record is held any longer, nor keeps a program worn — the
+ *  refusals were the device's —, each wearer of one written at its next read — as its version
+ *  says —, what waited on a hold ending asks again, and no surface released before is handed to a
+ *  reader after. The slots kept for them go with the texture streamer, destroyed beside the table
+ *  (`../../frame/io/drops.ts`): none is given back. */
 export function dropHolds(p: MaterialRecords) {
   p.kept.length = 0
   p.released.clear()
   p.compiling.clear()
+  for (const entry of p.accepted) {
+    entry.keepsProgram = undefined
+    readAtNext(p, entry)
+  }
+  p.accepted.clear()
+  p.rereadAccepted = false
   // Each hold ended in the order they were held, each leaving the list.
   while (p.waiting.length) {
     const entry = p.waiting[0]
-    for (const worn of entry.wornBy) {
-      const mat = worn.deref(),
-        seen = mat && p.seen.get(mat)
-      if (seen) seen.version = undefined
-    }
+    readAtNext(p, entry)
     holdEnded(p, entry)
+  }
+}
+
+/** Each wearer of `entry`'s record written at its next read, whatever its version. */
+function readAtNext(p: MaterialRecords, entry: MaterialEntry) {
+  for (const worn of entry.wornBy) {
+    const mat = worn.deref(),
+      seen = mat && p.seen.get(mat)
+    if (seen) seen.version = undefined
   }
 }

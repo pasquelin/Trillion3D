@@ -42,15 +42,17 @@ const joined = <P extends RasterProgram>(held: readonly P[], added: Iterable<P |
 }
 
 /**
- * The outputs of the programs `surfaces` wear (compiling them where not yet), besides those `held`
- * already holds: the same object when nothing joined.
+ * The outputs of the programs `surfaces` wear (compiling them where not yet), and of `kept` —
+ * programs rows wear though no surface's graph compiles to them (`MaterialTable.keptPrograms`) —,
+ * besides those `held` already holds: the same object when nothing joined.
  */
 export function graphRastersOf(
   surfaces: Iterable<GraphSurface>,
   held: GraphRasters = NO_RASTERS,
   closures = held.closures,
+  kept: readonly SurfaceProgram[] = [],
 ): GraphRasters {
-  const programs = []
+  const programs = [...kept]
   for (const surface of surfaces) {
     const program = surface.graph && programOf(surface, undefined, closures)
     if (isProgram(program)) programs.push(program)
@@ -95,7 +97,10 @@ export type RefusedRasters = {
 }
 
 /** The keys of a set's outputs (`keysOf`), its pixel programs' and its offsets'. */
-export type RastersKeys = { readonly pixels: readonly number[]; readonly offsets: readonly number[] }
+export type RastersKeys = {
+  readonly pixels: readonly number[]
+  readonly offsets: readonly number[]
+}
 
 /** The keys of `set`'s outputs: a copy, holding nothing of the set. */
 const keysOf = (set: GraphRasters): RastersKeys => ({
@@ -242,9 +247,10 @@ export const refuseRasters = (refused: RefusedRasters, set: GraphRasters) =>
  * The verdict of a round refused for good (`../../frame/prepare/lateGraphs.ts`) named in
  * `refused` — each of `forGood` for good, each of `together` together —, and `aside`, the set the
  * rebuild was to swap in, returned without every output `refused` then names: the rest swapped in
- * next. Those of `together` are weighed over that rest (`RefusedRasters.together`): its swap lifts
- * none of them. Marks together before them are lifted first where the rest brings an output their
- * set lacked — its swap would have lifted them —, so that one set's keys weigh every mark together.
+ * next (`rest`). Those of `together` are weighed over that rest (`RefusedRasters.together`): its
+ * swap lifts none of them. Marks together before them are lifted first where the rest brings an
+ * output their set lacked — its swap would have lifted them —, so that one set's keys weigh every
+ * mark together (`lifted`).
  */
 export function refuseVerdict(
   refused: RefusedRasters,
@@ -256,22 +262,24 @@ export function refuseVerdict(
   for (const one of forGood) mark(marked, one, true)
   for (const one of together) mark(marked, one, false)
   const rest = withoutRefused(withoutRefused(aside, refused), marked)
-  if (together.length) forgetTogether(refused, rest)
+  const lifted = together.length > 0 && forgetTogether(refused, rest)
   for (const one of forGood) mark(refused, one, true)
   for (const one of together) mark(refused, one, false)
   if (together.length) refused.together = keysOf(rest)
-  return rest
+  return { rest, lifted }
 }
 
 /** The outputs `refused` names together forgotten (`refuseVerdict`) where `swapped`, the set swapped
  *  in, brings one the set in place when they were refused lacked (`bringsOver`) — another graph
  *  joined —, over which they are tried again; those refused for good stay. A set that only holds
- *  outputs that set held lifts none: the same programs would be made together and refused again. */
+ *  outputs that set held lifts none: the same programs would be made together and refused again.
+ *  Whether it lifted them. */
 export function forgetTogether(refused: RefusedRasters, swapped: GraphRasters) {
-  if (!refused.together || !bringsOver(swapped, refused.together)) return
+  if (!refused.together || !bringsOver(swapped, refused.together)) return false
   refused.together = undefined
   for (const named of [refused.pixels, refused.offsets])
     for (const [key, forGood] of named) if (!forGood) named.delete(key)
+  return true
 }
 
 /** Whether two lists hold the programs of the same keys, in order. */
@@ -279,18 +287,19 @@ const sameKeys = (held: readonly RasterProgram[], live: readonly RasterProgram[]
   held.length === live.length && held.every((program, at) => program.key === live[at].key)
 
 /**
- * The outputs of the programs `surfaces` wear and of no other (compiling them where not yet): those
- * `held` holds that no surface wears any more — a graph edited away, a source let go — left out,
- * `held` itself, or each of its lists, kept where they hold the same programs. What a rebuild of the
- * modules that happens anyway takes (`../../frame/prepare/lateGraphs.ts`): a program that leaves
- * makes no module again.
+ * The outputs of the programs `surfaces` wear, and of those rows keep worn (`kept`,
+ * `graphRastersOf`), and of no other (compiling them where not yet): those `held` holds that no
+ * surface wears any more — a graph edited away, a source let go — left out, `held` itself, or each
+ * of its lists, kept where they hold the same programs. What a rebuild of the modules that happens
+ * anyway takes (`../../frame/prepare/lateGraphs.ts`): a program that leaves makes no module again.
  */
 export function liveGraphRasters(
   surfaces: Iterable<GraphSurface>,
   held: GraphRasters,
   closures = held.closures,
+  kept: readonly SurfaceProgram[] = [],
 ): GraphRasters {
-  const live = graphRastersOf(surfaces, { ...NO_RASTERS, textures: held.textures }, closures)
+  const live = graphRastersOf(surfaces, { ...NO_RASTERS, textures: held.textures }, closures, kept)
   const pixelPrograms = sameKeys(held.pixelPrograms, live.pixelPrograms)
       ? held.pixelPrograms
       : live.pixelPrograms,

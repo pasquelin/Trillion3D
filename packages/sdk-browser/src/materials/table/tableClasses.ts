@@ -48,7 +48,7 @@ export type TableRasters = {
  * the rasters must hold the programs of the moving surfaces' graphs (`TableRasters.held`): a class
  * of a graph is made over them, and a row that carried a program they lack would be drawn without
  * its cutout; none is started until they do, and the set found holding them is not read again while
- * it stands (`RastersFound`). Where the device refused one, the hold ends on the values worn
+ * it stands (`RastersFound`). Where the device refused one, the hold ends on the program worn
  * (`refused`). Asked at a write and at each `follow` while a record is held.
  */
 export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): TableClasses => ({
