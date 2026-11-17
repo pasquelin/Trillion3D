@@ -229,7 +229,8 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * no other wearer. A surface that wears a graph while the material graph's compiler is absent is
  * read as one with no graph, and written again once it arrived (`awaitCompiler`). A record that
  * keeps a program worn (`acceptHold`) is written with it while its graph's own is refused, every
- * other value taken; once it is not, the program is let go and the write moves onto the graph's.
+ * other value taken, held while that moves its rows into a class not compiled yet; once it is not,
+ * the program is let go and the write moves onto the graph's.
  */
 function refresh(
   p: MaterialRecords,
@@ -306,15 +307,19 @@ function endHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayer
   }
 }
 
-/** `entry`'s hold ended on a program the rasters will never hold (`TableClasses.refused`): its
- *  wearers' rows keep the program they wore — the last graph, drawn whole —, the record written with
- *  it and every other value the write brought, and each wearer released, as at a hold's end
- *  (`endHold`). Every write after is written so (`refresh`), until the graph's own program is no
- *  longer refused: another graph written, or the marks lifted (`rereadAccepted`). */
+/** `entry`'s hold moves onto a program the rasters will never hold (`TableClasses.refused`): its
+ *  wearers' rows keep the program they wore — the last graph, drawn whole —, the record to be
+ *  written with it and every other value the write brought. What the hold waits on is gathered
+ *  anew for that program (`recordWaits`): the classes of the program kept with the other values the
+ *  write brought — vertex colours, a displacement, two sides — were never asked, those gathered
+ *  being the refused program's. Whether the hold may end now: none of them still compiles; else it
+ *  holds on until they landed (`holdLanded`), then ends as any hold does (`endHold`). Every write
+ *  after is written with the program kept (`refresh`), until the graph's own is no longer refused:
+ *  another graph written, or the marks lifted (`rereadAccepted`). */
 function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLayers) {
   entry.keepsProgram = { program: programWorn(p, entry) }
   p.accepted.add(entry)
-  endHold(p, entry, layers)
+  return !recordWaits(p, entry, layers)
 }
 
 /** The program the rows of `entry`'s wearers wear — one for all, its record's —: none where they
@@ -351,17 +356,19 @@ function followLifted(p: MaterialRecords, layers: MaterialLayers) {
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those
  *  read while the material graph's compiler was absent first, once it arrived (`followCompiled`),
  *  and those that keep a program worn once the marks were lifted (`followLifted`); then the held
- *  records, each released once nothing its wearers move into still compiles, or on the program
- *  worn where they move onto a program refused (`acceptHold`): a surface written again since is
- *  then not written twice. */
+ *  records, each released once nothing its wearers move into still compiles — on the program worn
+ *  where they move onto a program refused (`acceptHold`), once the classes of that program landed —:
+ *  a surface written again since is then not written twice. */
 function follow(p: MaterialRecords, layers: MaterialLayers) {
   if (p.compiling.size && !compilerAbsent()) followCompiled(p, layers)
   if (p.rereadAccepted) followLifted(p, layers)
   // By index, no iterator made: a hold that ended leaves the list, the next takes its place.
   for (let at = 0; at < p.waiting.length;) {
     const entry = p.waiting[at]
-    if (p.classes!.refused(entry.waits!)) acceptHold(p, entry, layers)
-    else if (holdLanded(p, entry, layers)) endHold(p, entry, layers)
+    const ends = p.classes!.refused(entry.waits!)
+      ? acceptHold(p, entry, layers)
+      : holdLanded(p, entry, layers)
+    if (ends) endHold(p, entry, layers)
     else at++
   }
   const journal = (p.journal ??= surfaceJournals.open())
