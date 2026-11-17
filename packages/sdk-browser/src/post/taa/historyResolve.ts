@@ -301,7 +301,10 @@ export function createHistoryResolve(device: GPUDevice, uniform: GPUBuffer) {
     /** The programs of the resolve of an image, its display layers where `filtered`, the half-size
      *  image written where `half`: the chain's, which the history update's output goes through. One
      *  list held, rewritten at each ask: read before the next. */
-    stages: (filtered: boolean, half: boolean): readonly (ReturnType<typeof resolveStage> | undefined)[] => {
+    stages: (
+      filtered: boolean,
+      half: boolean,
+    ): readonly (ReturnType<typeof resolveStage> | undefined)[] => {
       chain[0] = colour.stage(half)
       chain[1] = filtered ? layers.stage : undefined
       return chain

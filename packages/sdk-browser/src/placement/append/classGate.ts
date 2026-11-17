@@ -123,7 +123,13 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
 export function classSetLanded(rt: WebgpuPagesRuntime, device: GPUDevice, classes: ShadeClasses) {
   const { gate } = rt.run
   // Both asked, whatever the first answers: they compile together.
-  const census = programsSwapped(device, classes, rt.vis.shadeCensus?.keys ?? NO_KEYS, classOf, gate)
+  const census = programsSwapped(
+    device,
+    classes,
+    rt.vis.shadeCensus?.keys ?? NO_KEYS,
+    classOf,
+    gate,
+  )
   const displaced = programsSwapped(device, classes, displacedKeys(rt), displacedOf, gate)
   return census && displaced
 }

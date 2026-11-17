@@ -55,7 +55,11 @@ test('WebGPU: a colliding pool’s pipelines read the scene’s depth from a sec
 test('WebGPU: a colliding pool waits for an image with a depth, its time kept', async () => {
   const { pools, frame } = await colliding()
   assert.equal(frame().dispatches, 4, 'the free pool alone: no image, no depth')
-  assert.equal(frame({ viewProj, eye: [0, 0, 0], time: 0, gate: NO_GATE }).dispatches, 4, 'an image without depth')
+  assert.equal(
+    frame({ viewProj, eye: [0, 0, 0], time: 0, gate: NO_GATE }).dispatches,
+    4,
+    'an image without depth',
+  )
   assert.ok(near(pools[0].pending, 6 / 60), 'its time waits')
   const depth = {} as GPUTextureView
   assert.equal(
@@ -63,7 +67,14 @@ test('WebGPU: a colliding pool waits for an image with a depth, its time kept', 
     4,
     'a depth without the size the image is drawn in',
   )
-  const { dispatches, groups } = frame({ viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4], gate: NO_GATE })
+  const { dispatches, groups } = frame({
+    viewProj,
+    eye: [0, 0, 0],
+    time: 0,
+    depth,
+    drawn: [8, 4],
+    gate: NO_GATE,
+  })
   assert.equal(pools[0].pending, 0, 'taken at the first image with a depth, as a stalled frame’s')
   assert.equal(dispatches, 6, 'both pools step: one plan, a window and births each set, one bound')
   assert.equal(groups.length, 2, 'the colliding set alone binds a second group: window and births')

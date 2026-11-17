@@ -32,7 +32,11 @@ test('the held set stands until every pass that ran has its kernels ready for th
     b = { next: false }
   assert.equal(hold.use('a', '', pass(a), isReady)?.programs, old)
   assert.equal(hold.use('b', '', pass(b), isReady)?.programs, old)
-  assert.equal(hold.settle(next, 2, undefined, NO_GATE), old, 'b is not ready: the held set stands for both')
+  assert.equal(
+    hold.settle(next, 2, undefined, NO_GATE),
+    old,
+    'b is not ready: the held set stands for both',
+  )
   hold.use('a', '', pass(a), isReady)
   hold.use('b', '', pass(b), isReady)
   assert.equal(hold.settle(next, 3, undefined, NO_GATE), old)
@@ -74,7 +78,11 @@ test('while graphs keep joining, the newest ready set among those wanted is swap
   assert.equal(hold.settle(next, 2, undefined, NO_GATE), old)
   ready.add(next)
   hold.use('a', '', make, isReady)
-  assert.equal(hold.settle(newest, 3, undefined, NO_GATE), next, 'the newest is not ready, the one before it is')
+  assert.equal(
+    hold.settle(newest, 3, undefined, NO_GATE),
+    next,
+    'the newest is not ready, the one before it is',
+  )
 })
 
 test('a pass that is not ready for the held set keeps running on the last set it had ready', () => {

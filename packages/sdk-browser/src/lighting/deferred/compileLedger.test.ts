@@ -163,12 +163,7 @@ test('a program swapped in through a follow of its own — a promise made at eac
   track(device, own.promise, false, 'BLEND program')
   const asked = programsAsked(device)
   const prepare = async () => void (await own.promise)
-  followLanding(
-    device,
-    { pending: true, label: 'blend lit program', prepare },
-    NO_GATE,
-    1,
-  )
+  followLanding(device, { pending: true, label: 'blend lit program', prepare }, NO_GATE, 1)
   assert.equal(programsAsked(device), asked, 'one program, counted once, as it was asked')
   assert.equal(lastProgramAsked(device), 'BLEND program', 'named as the program, not its follow')
   assert.ok(swapsSettled(device), 'a page’s read waits for it')
