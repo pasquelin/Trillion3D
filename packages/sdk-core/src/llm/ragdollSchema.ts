@@ -322,6 +322,7 @@ const guideColour = (
  *  events it tells, the settings it is fitted with at run time, its guides' colours, and the
  *  physics budget of ragdolls simulated at once. */
 export const RAGDOLL_SCHEMA = {
+  /** A part of the ragdoll's asset: its bone, its body's shape and mass, and the joint to its parent. */
   part: PART,
   /** The ragdoll's own controls: its mode, the strength of every part's muscle and its hold. */
   ragdoll: {
@@ -330,7 +331,7 @@ export const RAGDOLL_SCHEMA = {
       enum: RAGDOLL_MODES,
       default: 'animated',
       description:
-        "'animated': kinematic, its parts follow the animation and push what they meet; 'active': driven toward the animation by its muscles and its hold, it reacts to hits and still looks animated; 'limp': a plain ragdoll. Set 'animated' from another, it is back on the animation at once, its bodies put there still, a paused world's too: the Physics Asset editor's simulation stop.",
+        "'animated': kinematic, its parts follow the animation and push what they meet; 'active': driven toward the animation by its muscles and its hold, it reacts to hits and still looks animated; 'limp': a plain ragdoll. Set 'animated' from another, it is back on the animation at once, its bodies put there still, a paused world's too, as an editor stops its simulation.",
     },
     strength: control(
       'strength',
