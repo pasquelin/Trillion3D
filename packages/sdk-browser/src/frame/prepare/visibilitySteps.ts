@@ -81,8 +81,9 @@ export async function prepareRasterPipelines(
 }
 
 /** The visibility raster's pipelines over the graph outputs `rasters`, made aside — none of the
- *  session's replaced (`takeRasterPipelines`) —, refused by name; `depthMoves`, whether a surface
- *  of the masks `shaders.visModule` was made from moves its depth (`maskMovesDepth`). */
+ *  session's replaced (`takeRasterPipelines`) —, refused by name, the device's refusal kept as its
+ *  `cause` (what tells one that may pass, `refusedFinal`); `depthMoves`, whether a surface of the
+ *  masks `shaders.visModule` was made from moves its depth (`maskMovesDepth`). */
 export async function rasterPipelinesOver(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -104,7 +105,7 @@ export async function rasterPipelinesOver(
     },
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
-    throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
+    throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`, { cause: error })
   })
   // A session closed while they compiled let go of what it held then: these, never its, go too.
   if (isCancelled(rt.signal)) {
