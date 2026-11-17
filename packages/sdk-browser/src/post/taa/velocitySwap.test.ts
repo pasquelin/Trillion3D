@@ -9,13 +9,11 @@ import {
   pipelinesCompiling,
   programSwapped,
 } from '../../lighting/deferred/compileLedger.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { taaInputs } from './frame.fixture.ts'
 import { askVelocityProgram, createVelocity, velocityProgram } from './velocity.ts'
 
-/** The frame gate a swapped-in program's landing is told to. */
-const gate = { resourcesChanged() {} }
 
 /** The programs `encoder`'s passes set, in order: the displaced stage, the flat one. */
 function programsSet(encoder: GPUCommandEncoder) {
@@ -57,7 +55,7 @@ test('a flat program swapped in holds no frame while it compiles: the vectors ar
   // program swapped in.
   noteFirstImage(device)
   const { flat } = velocityProgram(device, NO_WPO)
-  programSwapped(device, flat, gate)
+  programSwapped(device, flat, NO_GATE)
   assert.equal(flat.pending, true, 'the flat program compiles')
   assert.deepEqual(image(false), { drawn: true, set: ['displaced'] }, 'drawn as before')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
@@ -69,7 +67,7 @@ test('a stage whose one program is swapped in measures no vector while it compil
   const { device, land } = gatedDevice()
   const image = stageOf(device)
   noteFirstImage(device)
-  programSwapped(device, velocityProgram(device, NO_WPO).flat, gate)
+  programSwapped(device, velocityProgram(device, NO_WPO).flat, NO_GATE)
   assert.deepEqual(image(false), { drawn: false, set: [] }, 'no program landed: nothing drawn')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   await land()

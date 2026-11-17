@@ -27,10 +27,7 @@ import { createFogVolumeGpu } from './gpu.ts'
 import { createFogVolumeResources } from './resources.ts'
 import { createVoxelBuffers } from './voxelGpu.ts'
 import { createSceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
-import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
-
-/** A frame gate nothing reads: the volume made here draws no view. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** Draws images of `fog`'s session until its view holds the lists' buffer (`drawnUntil`). */
 const drawnUntilTiled = (fog: ReturnType<typeof fogSession>) =>

@@ -8,6 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { turn } from '../../../frame/slots/passSlot.fixture.ts'
 import { createCloudMaterialGpu } from './materialGpu.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 const NOISE = 'Trillion3D cloud noise volume'
 /** The material's five textures, by their labels. */
@@ -29,7 +30,7 @@ test('a material let go while its kernels compile gives back the textures made, 
     await landed
     return compile(descriptor)
   }
-  const material = createCloudMaterialGpu(device, () => {}, 8, { resourcesChanged() {} })
+  const material = createCloudMaterialGpu(device, () => {}, 8, NO_GATE)
   const clouds = () => textures.filter(({ label }) => label?.startsWith('Trillion3D cloud'))
   for (let at = 0; at < 2000 && !clouds().some(({ label }) => label === NOISE); at++) await turn()
   const early = clouds()

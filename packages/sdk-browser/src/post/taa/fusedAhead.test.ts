@@ -6,17 +6,16 @@
 // (`startTaaReach`), on the grid step the targets are made for, none before they are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
+import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { BASE_VARIANT } from '../../modules/effects/motionBlur/kit.fixture.ts'
 import {
   FLAT_FORMS,
@@ -71,8 +70,8 @@ function flattenOf(device: GPUDevice): FusedFlatten {
 test("a moving image whose fused velocity compiles after the session's first image holds no frame: the blur flattens its own motion, a page's read waits for it, its landing draws the view again", async () => {
   const { gpu, temporal } = await landedPass()
   noteFirstImage(gpu.device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const flatten = flattenOf(gpu.device)
   // The image as the frame draws it: the program swapped in, then the pass encoded.
   const image = () => {

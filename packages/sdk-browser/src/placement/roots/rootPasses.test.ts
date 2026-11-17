@@ -27,6 +27,7 @@ import {
   TREE_LEAVES_PASS,
   TREE_REFIT_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
+import { tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 /** A runtime whose roots' pass opens on the part `make` returns and ends as `end` does. */
 function rootsRuntime(end: (opened: GPUCommandEncoder) => void) {
@@ -171,8 +172,8 @@ test("a session's first roots taken after its first image, before the root boxes
   const fake = fakeDevice(),
     device = fake.device as unknown as GPUDevice
   noteFirstImage(device)
-  const told: number[] = []
-  const gate = { resourcesChanged: (cause: number) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   // Its first root, in a cut made beside: ready, holding it, no copy among it.
   const growth = { ready: { cut: {}, roots: 1 }, roots: [{}], copies: [] }
   const rt = {

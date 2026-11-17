@@ -4,13 +4,8 @@
 // for it and its landing draws the view again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gatedDevice } from '../../deferred/gatedDevice.fixture.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-  type LandingGate,
-} from '../../deferred/compileLedger.ts'
+import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling, swapsSettled } from '../../deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeIndirectWords, type IndirectSource } from './indirectWords.ts'
@@ -18,8 +13,8 @@ import { writeIndirectWords, type IndirectSource } from './indirectWords.ts'
 /** An image that writes the words of a source of amounts, its frame gate keeping what it is told:
  *  whether it wrote. Its runtime holds surfaces, so the writer alone may stop it. */
 function writer(device: GPUDevice) {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const rt = { gpu: { surfaces: {} }, run: { frame: 1, gate } } as unknown as WebgpuPagesRuntime
   const source = { openBent: false } as IndirectSource
   const image = () => writeIndirectWords(rt, device, {} as GPUCommandEncoder, source)

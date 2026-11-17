@@ -4,29 +4,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chainSwapped, listSwapped, preparedPipeline } from './fullscreen.ts'
-import {
-  noteFirstImage,
-  pipelinesCompiling,
-  swapsSettled,
-  type LandingGate,
-} from './compileLedger.ts'
-import { gatedDevice } from './gatedDevice.fixture.ts'
+import { noteFirstImage, pipelinesCompiling, swapsSettled } from './compileLedger.ts'
+import { gatedDevice, tellingGate } from './gatedDevice.fixture.ts'
 import { triangle } from './fullscreen.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-
-/** A frame gate that keeps what it is told. */
-const telling = () => {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
-  return { told, gate }
-}
 
 test("a chain swapped in after the session's first image holds no frame: a page's read waits for it, and its landing draws the view again", async () => {
   const { device, land } = gatedDevice()
   noteFirstImage(device)
   const first = preparedPipeline(device, triangle('chain first')),
     second = preparedPipeline(device, triangle('chain second'))
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   assert.equal(
     chainSwapped(device, gate, first, undefined, second),
     false,
@@ -57,7 +46,8 @@ test("a chain swapped in after the session's first image holds no frame: a page'
 test("the session's first image waits for the chain it binds", async () => {
   const { device, land } = gatedDevice()
   const pipeline = preparedPipeline(device, triangle('chain at the first image'))
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   assert.equal(chainSwapped(device, gate, pipeline), false)
   assert.equal(pipelinesCompiling(device), true, 'the first image is drawn with it')
   await land()

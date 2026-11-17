@@ -15,12 +15,11 @@ import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { askParticles } from './webgpuParticleFrame.ts'
@@ -156,8 +155,8 @@ test("the levels' program compiling after the session's first image holds no fra
   const gpu = fakeDevice()
   const pictures = createParticlePictures(gpu.device, (e) => assert.fail(`${e}`))
   noteFirstImage(gpu.device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const pictured = pool({ width: 4, height: 4 }),
     kept: PictureHold = {}
   pictures.ask([pictured])

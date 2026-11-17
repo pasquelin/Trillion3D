@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CLEAR_RESOLVED_ENTRY } from './clearResolvedWgsl.ts'
 import { sampledView } from './sampledView.fixture.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
@@ -22,13 +22,6 @@ import { createSampledLights } from './sampledLights.ts'
 /** Some turns of the event loop: the compiles not held land in them. */
 async function turns() {
   for (let k = 0; k < 20; k++) await new Promise((resolve) => setImmediate(resolve))
-}
-
-/** A frame gate that keeps what it is told. */
-const telling = () => {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
-  return { told, gate }
 }
 
 test("the kit's kernels made after the session's first image hold no frame: no sampled light until they land, a page's read waiting for them and their landing drawing the view again", async () => {
@@ -53,7 +46,8 @@ test("the kit's kernels made after the session's first image hold no frame: no s
 
 test("the light power's pass made after the session's first image holds no frame: no ratios until it lands, its landing drawing the view again", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const power = createLightPower(device, () => {})
   noteFirstImage(device)
   const input = { image: 1, gate } as LightPowerImage
@@ -68,7 +62,8 @@ test("the light power's pass made after the session's first image holds no frame
 
 test("the volume's programs made after the session's first image hold no frame: the readers walk the lights until they land", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const programs = createVolumePrograms(device, () => {})
   const inputs = {} as VolumePassInputs
   noteFirstImage(device)
@@ -87,7 +82,8 @@ test("the volume's programs made after the session's first image hold no frame: 
 
 test("the session's first image waits for the volume's programs", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const programs = createVolumePrograms(device, () => {})
   assert.equal(volumePassReady(device, programs, {} as VolumePassInputs, gate), false)
   assert.equal(pipelinesCompiling(device), true, 'the first image is built with the volume')
@@ -108,7 +104,8 @@ function frontPack(device: GPUDevice, gate: LandingGate) {
 
 test("the front light's pack made after the session's first image holds no frame: the layer's lights walked by the blend until it lands, its landing drawing the view again", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const pack = frontPack(device, gate)
   noteFirstImage(device)
   // Was: its kernel read by `get` at every image, the frames held on it.
@@ -122,7 +119,8 @@ test("the front light's pack made after the session's first image holds no frame
 
 test("the session's first image waits for the front light's pack", async () => {
   const { device, land } = gatedDevice()
-  const { told, gate } = telling()
+  const gate = tellingGate()
+  const { told } = gate
   const pack = frontPack(device, gate)
   assert.equal(pack(), false)
   assert.equal(pipelinesCompiling(device), true, 'the first image is built with it')

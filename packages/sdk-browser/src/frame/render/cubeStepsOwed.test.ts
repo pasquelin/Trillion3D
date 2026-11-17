@@ -19,11 +19,7 @@ import {
   SKY_MODULE,
   resolveSky,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import {
-  noteFirstImage,
-  swapsSettled,
-  type LandingGate,
-} from '../../lighting/deferred/compileLedger.ts'
+import { noteFirstImage, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import {
   ambientCubemapPending,
   ambientCubemapReady,
@@ -36,10 +32,9 @@ import {
 } from '../../modules/sky/kit.fixture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { cubeStepsOwed } from './cubeStepsOwed.ts'
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 installGpuGlobals()
-
-const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** A cube of `size` texels a side, every channel `value`. */
 const cubeOf = (size: number, value = 0.5) => ({

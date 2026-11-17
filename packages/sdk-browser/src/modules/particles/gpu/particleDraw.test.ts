@@ -18,10 +18,9 @@ import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 import { PARTICLE_DRAW_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 
@@ -186,8 +185,8 @@ test("WebGPU: a routed draw compiling after the session's first image holds no f
   )
   await gpu.land()
   noteFirstImage(gpu.device)
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   draw.askRouted(pools)
   assert.equal(pipelinesCompiling(gpu.device), false, "the entry's ask holds no frame")
   const filter = { attachments: () => [], maskGroup: {} } as never

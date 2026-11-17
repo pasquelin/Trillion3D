@@ -8,11 +8,11 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
-import type { LandingGate } from '../../deferred/compileLedger.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import { createSurfaceLighting, encodeLighting } from './surfaceLighting.ts'
 import { fixedKernels, stochasticKernels } from './kernels.ts'
 import { lightingSettings } from './params.fixture.ts'
+import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 
 const LIMITS = {
   maxStorageBuffersPerShaderStage: 64,
@@ -28,9 +28,6 @@ const traced = {
   surfaceAtlasDirectLightingHardwareRayTracing: true,
   surfaceAtlasDirectLightingStochastic: true,
 }
-
-/** The frame's gate the kernels swapped in tell their landing; none listens here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 /** The first image of a cache lit with `settings` in a scene with acceleration structures or none, on a device whose
  *  budget admits nothing where `refused`: what it answered and the programs it asked, by name. */

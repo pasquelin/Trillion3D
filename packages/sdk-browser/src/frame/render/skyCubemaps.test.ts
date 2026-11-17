@@ -34,10 +34,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { takeFloatCube } from '../../modules/sky/read/engine.ts'
 import type { SkyLightInputs, SkyLightTargets } from '../../modules/sky/kit.fixture.ts'
-import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
-
-/** A frame gate that hears nothing: what these cubes' kernels tell as they land is not what is tested here. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
 

@@ -7,15 +7,13 @@ import { createGuideSet } from './guideSet.ts'
 import { GUIDE_INSTANCE_FLOATS } from './guidePack.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { families } from '../../session/host/families.ts'
 import { GUIDE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-
-/** A gate no landing is heard by: these images are drawn before the session's first. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 // The packer and the pass are the guides' code, a family on demand.
 await families.guides.load()

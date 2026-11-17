@@ -5,13 +5,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { families } from '../../session/host/families.ts'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass, type GuideViewer } from './guidePass.ts'
-
-/** A gate no landing is heard by: these images are drawn before the session's first. */
-const NO_GATE: LandingGate = { resourcesChanged() {} }
+import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 
 await families.guides.load()
 

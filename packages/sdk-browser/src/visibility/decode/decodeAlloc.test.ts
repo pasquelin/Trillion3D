@@ -7,7 +7,7 @@
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   compiledOrSwapped,
   followLanding,
@@ -36,10 +36,9 @@ test('asking at each frame’s entry whether the copies’ variant swapped in af
   const { device, land } = gatedDevice()
   noteFirstImage(device)
   const variant = createGpuDecode(device, true)
-  const gate = { resourcesChanged() {} }
   let compiled = 0
   const ask = () => {
-    if (variant.compiled(gate, 1)) compiled++
+    if (variant.compiled(NO_GATE, 1)) compiled++
   }
   // The first entry starts its compiles and follows them, once.
   ask()

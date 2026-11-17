@@ -4,12 +4,11 @@
 // their landing draws the view again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
   swapsSettled,
-  type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -27,8 +26,8 @@ const SETTINGS = {
 /** A runtime that holds what the kernels read before they run, its frame gate keeping what it is
  *  told; whether an image of one sun ran the kernels. */
 function runtime(device: GPUDevice) {
-  const told: number[] = []
-  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const gate = tellingGate()
+  const { told } = gate
   const rt = {
     gpu: { device, deferred: { uniform: {} }, reflection: {}, targetSize: [8, 8] },
     vis: { gpuHiz: { depth: () => ({}) } },
