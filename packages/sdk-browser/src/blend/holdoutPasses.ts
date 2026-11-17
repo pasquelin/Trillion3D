@@ -56,7 +56,7 @@ export function askHoldoutPasses(device: GPUDevice) {
 
 /** Whether the holdout's passes are compiled: the start, the accumulation and the application are one
  *  chain (the visibility the layers lay replaces the image's alpha), so none runs before; swapped in,
- *  no frame held, their landing told `gate` (`listSwapped`, over the list held: nothing allocated). */
+ *  no frame held, their landing told `gate` (`listSwapped`). */
 export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) =>
   listSwapped(device, passes(device).chain, gate)
 

@@ -23,7 +23,7 @@ import {
   preparedPipeline,
   type PreparedPipeline,
 } from '../deferred/fullscreen.ts'
-import type { LandingGate } from '../deferred/compileLedger.ts'
+import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import { blurMipCount } from './separatePlan.ts'
 import { createFogTemporalGpu, type TemporalInput } from './separateTemporal.ts'
 import {
@@ -156,24 +156,14 @@ export function createFogSeparateGpu(
     blend: makeStage('blend', blurModule, blendEntry, blurEntries),
   }
   for (const { pipeline } of Object.values(stages)) pipeline.prepare().catch(failed)
-  // The pipelines an image's swap walks (`ready`) on each fog layout, held from image to image:
-  // nothing allocated at each.
-  const chains = new WeakMap<GPUBindGroupLayout, readonly PreparedPipeline<unknown>[]>()
-  const chainFor = (fogLayout: GPUBindGroupLayout) => {
-    let chain = chains.get(fogLayout)
-    if (!chain) {
-      const { downsample, filter, blend } = stages
-      chain = [
-        composeFor(fogLayout),
-        upsample,
-        downsample.pipeline,
-        filter.pipeline,
-        blend.pipeline,
-      ]
-      chains.set(fogLayout, chain)
-    }
-    return chain
-  }
+  // The pipelines an image's swap walks (`ready`) beside the composition's, the same on every fog
+  // layout: held once.
+  const chain = [
+    upsample,
+    stages.downsample.pipeline,
+    stages.filter.pipeline,
+    stages.blend.pipeline,
+  ]
 
   const composeAttachments: GPURenderPassColorAttachment[] = [
     {
@@ -231,9 +221,11 @@ export function createFogSeparateGpu(
 
   return {
     /** Whether the pipelines of an image are compiled, each swapped in otherwise, no frame held, their landing told `gate`
-     *  (`listSwapped`, over the chain held for `fogLayout`, the fog pass's: `chainFor`). */
-    ready: (fogLayout: GPUBindGroupLayout, gate: LandingGate) =>
-      listSwapped(device, chainFor(fogLayout), gate),
+     *  (`listSwapped`), the composition's on `fogLayout`, the fog pass's, asked whatever the others answer. */
+    ready: (fogLayout: GPUBindGroupLayout, gate: LandingGate) => {
+      const composed = programSwapped(device, composeFor(fogLayout), gate)
+      return listSwapped(device, chain, gate) && composed
+    },
     /** The textures for targets allocated at `width` × `height` with the scattering's blur chain or none. */
     allocate: (width: number, height: number, scattering: boolean) =>
       allocate(width, height, blurMipCount(width, height, scattering)),

@@ -72,8 +72,7 @@ export function followGraphRasters(
   const { vis } = rt,
     base = vis.rastersAside ?? vis.rasters,
     closures = limitOf(vis)
-  if (holdsPrograms(base, worn.surfaces, closures) || refusedHolds(vis, worn.surfaces, closures))
-    return
+  if (rastersHold(vis, base, worn.surfaces, closures)) return
   const live = liveSurfaces(rt, worn.surfaces)
   const next =
     keep || vis.materialTable.holding
@@ -101,28 +100,31 @@ export function followGraphRasters(
  * offset, as each module chooses the program by its id, and a class of it made over them would lack
  * its offset (`shadeWpo`). Where they do not, the set holding them is made aside, the programs of the
  * set in place kept (`followGraphRasters`), no frame held: false until it is swapped in. A set holding
- * them that the device refused (`refusedHolds`) ends the wait: the record takes its programs, drawn
+ * them that the device refused (`rastersHold`) ends the wait: the record takes its programs, drawn
  * without the cutout or offset the set in place lacks.
  */
 export function graphRastersHeld(rt: WebgpuPagesRuntime, surfaces: readonly GraphSurface[]) {
   const { vis } = rt,
-    device = rt.gpu.device,
-    closures = limitOf(vis)
-  if (holdsPrograms(vis.rasters, surfaces, closures) || refusedHolds(vis, surfaces, closures))
-    return true
+    device = rt.gpu.device
+  if (rastersHold(vis, vis.rasters, surfaces, limitOf(vis))) return true
   if (device) followGraphRasters(rt, device, { surfaces }, true)
   return false
 }
 
-/** Whether the last set the device refused to make modules of (`WebgpuVisState.rastersRefused`)
- *  holds the programs `surfaces` wear: a rebuild for them would be refused again, every frame. */
-function refusedHolds(
+/** Whether `set` holds the programs `surfaces` wear, or the last set the device refused to make
+ *  modules of does (`WebgpuVisState.rastersRefused`): a rebuild for them would be refused again,
+ *  every frame. */
+function rastersHold(
   vis: WebgpuPagesRuntime['vis'],
+  set: GraphRasters,
   surfaces: Iterable<GraphSurface>,
   closures: number,
 ) {
   const refused = vis.rastersRefused
-  return !!refused && holdsPrograms(refused, surfaces, closures)
+  return (
+    holdsPrograms(set, surfaces, closures) ||
+    (!!refused && holdsPrograms(refused, surfaces, closures))
+  )
 }
 
 /** What a graph rebuild reads the surfaces of (`followGraphRasters`): a census, read anew at each
@@ -160,7 +162,7 @@ function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) 
 
 /**
  * Once the rasters in place hold the programs `worn`'s surfaces wear, or a set holding them was
- * refused (`refusedHolds`): what an object joining waits for before its classes are made over them
+ * refused (`rastersHold`): what an object joining waits for before its classes are made over them
  * (`../../placement/append/classGate.ts`). Each rebuild it waits for is followed again where it
  * ended without them — its set dropped for one that left them out —; a refusal ends the wait, the
  * object entering over the set in place, its surfaces drawn without the cutout or offset it lacks.
@@ -168,12 +170,7 @@ function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) 
 export async function graphRastersJoined(rt: WebgpuPagesRuntime, device: GPUDevice, worn: Worn) {
   const { vis } = rt
   for (;;) {
-    const closures = limitOf(vis)
-    if (
-      holdsPrograms(vis.rasters, worn.surfaces, closures) ||
-      refusedHolds(vis, worn.surfaces, closures)
-    )
-      return
+    if (rastersHold(vis, vis.rasters, worn.surfaces, limitOf(vis))) return
     followGraphRasters(rt, device, worn)
     const rebuild = vis.rasterRebuild
     if (!rebuild) return
@@ -192,13 +189,8 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   try {
     for (let next = vis.rastersAside; next; next = vis.rastersAside) {
-      let made: Awaited<ReturnType<typeof rastersOver>>
-      try {
-        made = await rastersOver(rt, device, next)
-      } catch (error) {
-        refused(rt, next, error)
-        continue
-      }
+      const made = await rastersOver(rt, device, next).catch((error) => refused(rt, next, error))
+      if (!made) continue
       if (vis.rastersAside !== next) {
         made.drop()
         continue

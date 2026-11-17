@@ -11,7 +11,6 @@ import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
 import { programsHeld } from '../../modules/sky/skyLanding.fixture.ts'
 import { airRequests, airStateOf } from './airState.ts'
 import { askAtmosphere } from './encodeAtmosphere.ts'
-import { untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 /** The labels of the atmosphere's programs: its compute passes, the sky's draw, the haze on the
  *  opaque surfaces. */
@@ -90,19 +89,6 @@ test('a shape of the air the quality settings make after the first image is comp
   }
 })
 
-/** `session`'s compute compiles labelled `label` held from `hold` until `land`, the others landing
- *  as they come. Given before its preparation makes its handle of the device. */
-function computeHeld({ gpu: { device } }: Session, label: string) {
-  let holding = false,
-    land = () => {}
-  const landed = new Promise<void>((resolve) => (land = resolve))
-  device.createComputePipelineAsync = async (descriptor) => {
-    if (holding && untag(descriptor.label) === label) await landed
-    return device.createComputePipeline(descriptor)
-  }
-  return { hold: () => void (holding = true), land }
-}
-
 /** `count` images rendered, not flushed — a flush waits for what is swapped in —, a turn after each. */
 async function rendered({ backend }: Session, count: number) {
   for (let image = 0; image < count; image++) {
@@ -117,7 +103,7 @@ async function rendered({ backend }: Session, count: number) {
 test('work made aside over a new shape replaces the air only once the variants the image asks landed too', async () => {
   const session = litSession()
   const { rt, backend } = session
-  const { hold, land } = computeHeld(session, 'Trillion3D air haze apart')
+  const { hold, land } = programsHeld(session, /^Trillion3D air haze apart$/)
   try {
     rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
     // What the clouds that fade the haze in apart ask of the air.
