@@ -84,3 +84,48 @@ test('a scene saved under the names before the rename reads back as its twin sav
   await again.fromJSON(before)
   assert.deepEqual(JSON.parse(JSON.stringify(again.toJSON())), saved)
 })
+
+/** A sky word under the new names — its sun's distance-field cascade, its height fog's views of the
+ *  cube captures —, and the same word under the names before the rename. */
+function skyWords() {
+  const sky = {
+    clouds: false,
+    heightFog: { inCubeCaptures: false },
+    sun: { fieldShadowCascade: true, intensity: 8 },
+  }
+  const changed: string[] = []
+  const before = savedBefore(sky, changed) as typeof sky
+  for (const name of ['inCubeCaptures', 'fieldShadowCascade'])
+    assert.ok(changed.includes(OLD_KEY.get(name)!), `the word before holds ${OLD_KEY.get(name)}`)
+  return { sky, before }
+}
+
+test('a sky word given under the names before the rename is held and saved under the new ones alone, and reads back equal', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { sky, before } = skyWords()
+  const scene = sceneWithLoads([])
+  scene.sky = before
+  assert.deepEqual(scene.sky, sky, 'held under the new names')
+  const saved = JSON.parse(JSON.stringify(scene.toJSON())) as { sky: unknown }
+  assert.deepEqual(saved.sky, sky, 'saved under the new names alone')
+  const again = sceneWithLoads([])
+  await again.fromJSON(saved)
+  assert.deepEqual(again.sky, sky, 'read back equal')
+  assert.deepEqual(JSON.parse(JSON.stringify(again.toJSON())), saved, 'saved again the same')
+  // Both names given: the new one holds, the old one left out.
+  const old = OLD_KEY.get('fieldShadowCascade')!
+  scene.sky = { sun: { [old]: false, fieldShadowCascade: true } }
+  assert.deepEqual(scene.sky, { sun: { fieldShadowCascade: true } }, `${old} left out`)
+})
+
+test('a scene whose sky was saved under the names before the rename reads under the new ones and saves them alone', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const { sky, before } = skyWords()
+  const scene = sceneWithLoads([])
+  scene.sky = sky
+  const saved = JSON.parse(JSON.stringify(scene.toJSON())) as { sky: unknown }
+  const again = sceneWithLoads([])
+  await again.fromJSON({ ...saved, sky: before })
+  assert.deepEqual(again.sky, sky, 'read under the new names')
+  assert.deepEqual(JSON.parse(JSON.stringify(again.toJSON())), saved, 'saved under them alone')
+})

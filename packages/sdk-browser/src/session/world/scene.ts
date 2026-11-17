@@ -14,7 +14,10 @@ import { families } from '../host/families.ts'
 import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
 import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import {
+  currentModuleOption,
+  type ModuleOption,
+} from '../../../../sdk-core/src/modules/descriptor.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */
 export interface LoadOptions {
@@ -117,8 +120,11 @@ export class Scene extends Object3D {
   }
   set sky(value: ModuleOption) {
     checkSkyOption(value)
-    this._sky = value
-    ;(this._link as Partial<WorldSceneLink> | null)?.sky?.(value)
+    // Held, and saved (`toJSON`), under the names its part fields have now: a field named as before
+    // the rename, a page's or a saved scene's, never comes back under its old name.
+    const word = currentModuleOption(value)
+    this._sky = word
+    ;(this._link as Partial<WorldSceneLink> | null)?.sky?.(word)
   }
   /** Loads a compiled model — its manifest URL — and adds it to this scene. A manifest this world
    *  loaded already is not read again: the model returned is another placement of it, its own
