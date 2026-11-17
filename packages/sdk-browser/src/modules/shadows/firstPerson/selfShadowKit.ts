@@ -329,18 +329,7 @@ export function runSelfShadow(
   const low = selfShadowLowWindow(fullWindow, lowWidth, lowHeight, lowWindow)
   const { uniforms, groups: cache } = runsOf.of(viewKey(rt.gpu), device)
   const params = uniforms.next(device, encoder)
-  writeParams(
-    kit,
-    device,
-    params.buffer,
-    settings,
-    size,
-    lights,
-    count,
-    low,
-    fullWindow,
-    layerBase,
-  )
+  writeParams(kit, device, params.buffer, settings, size, lights, count, low, fullWindow, layerBase)
   bound.params = params.buffer
   bound.normals = views[NORMALS_VIEW]!
   bound.flags = views[FLAGS_VIEW]!

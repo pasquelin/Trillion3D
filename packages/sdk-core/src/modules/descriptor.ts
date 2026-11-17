@@ -28,8 +28,7 @@ type BounceSetting = { readonly [K in keyof typeof WORLD_SETTING_PLACES & 'bounc
  *  turns off what the module draws (`ModuleDescriptor.switches`): a renamed setting, or a value it
  *  cannot take, fails the type check where the module is declared. */
 export interface ModuleSwitches
-  extends Readonly<Partial<AllFamilyValues>>,
-    Readonly<Partial<BounceSetting>> {}
+  extends Readonly<Partial<AllFamilyValues>>, Readonly<Partial<BounceSetting>> {}
 
 /** A module, declared once. */
 export interface ModuleDescriptor<Name extends string = string> {

@@ -52,7 +52,11 @@ import {
   softwareTraceWgsl,
 } from './softwareTraceWgsl.ts'
 import { globalReadLayoutEntries, type GlobalFieldRead } from '../../lighting/distanceField/view.ts'
-import { PAGED_SHADOW_TRACE_BINDING, PAGED_SHADOW_TRACE_ENTRY, pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
+import {
+  PAGED_SHADOW_TRACE_BINDING,
+  PAGED_SHADOW_TRACE_ENTRY,
+  pagedShadowTraceSamplesWgsl,
+} from './pagedShadowTraceWgsl.ts'
 import { SPATIAL_ENTRY, spatialWgsl } from './spatialWgsl.ts'
 import { TEMPORAL_ENTRY, temporalWgsl } from './temporalWgsl.ts'
 import { SHADING_ENTRY, shadingWgsl } from './shadingWgsl.ts'
@@ -1529,7 +1533,10 @@ function bindsOf(c: EncodeContext): Binds {
         { binding: D.lights, resource: { buffer: c.inputs.lights } },
         { binding: PAGED_SHADOW_TRACE_BINDING.uniforms, resource: { buffer: m.uniforms } },
         { binding: PAGED_SHADOW_TRACE_BINDING.pageTable, resource: { buffer: m.pageTable } },
-        { binding: PAGED_SHADOW_TRACE_BINDING.projectionData, resource: { buffer: m.projectionData } },
+        {
+          binding: PAGED_SHADOW_TRACE_BINDING.projectionData,
+          resource: { buffer: m.projectionData },
+        },
         { binding: PAGED_SHADOW_TRACE_BINDING.pool, resource: { buffer: m.pool } },
         { binding: PAGED_SHADOW_TRACE_BINDING.view, resource: { buffer: m.view } },
         { binding: PAGED_SHADOW_TRACE_BINDING.noise, resource: c.inputs.noise },
@@ -1844,7 +1851,9 @@ function traceMaps(c: EncodeContext) {
   putRayKeys(n, 9, r)
   const mapGroup = groups.pagedShadow.get(n, b.pagedShadow.entries)
   const classic = inputs.classicShadows ? 1 : 0
-  pass.setPipeline((inputs.key.closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!).get()!)
+  pass.setPipeline(
+    (inputs.key.closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!).get()!,
+  )
   pass.setBindGroup(0, mapGroup)
   pass.setBindGroup(1, inputs.reflection)
   pass.dispatchWorkgroupsIndirect(r.compactArgs, compactArgsAt(2))
@@ -2229,8 +2238,14 @@ function imageReady(
       missing(d, gate, family.stages.get(mode)) + missing(d, gate, family.shading.get(mode))
   }
   if (tracing) {
-    const { traceStage, traceClosures, softwareStage, hairTrace, pagedShadowStages, pagedShadowClosures } =
-      k.stages
+    const {
+      traceStage,
+      traceClosures,
+      softwareStage,
+      hairTrace,
+      pagedShadowStages,
+      pagedShadowClosures,
+    } = k.stages
     const closures = !!inputs.key.closures
     wanting += missing(d, gate, closures ? traceClosures() : traceStage)
     wanting += missing(d, gate, compacts[0]!.list) + missing(d, gate, compacts[0]!.args)

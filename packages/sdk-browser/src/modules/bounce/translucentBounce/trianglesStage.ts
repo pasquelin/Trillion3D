@@ -147,7 +147,8 @@ export function trianglesStageOf(
   format: GPUTextureFormat,
   light: LightAtlasFormat,
 ): TrianglesStage | undefined {
-  if (!v.translucentBounceTraceFromVolume || !v.translucentBounceHardwareRayTracing) return undefined
+  if (!v.translucentBounceTraceFromVolume || !v.translucentBounceHardwareRayTracing)
+    return undefined
   const rays = sceneRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
   if (!rays) return undefined
   const key = `${format} ${light}` as const

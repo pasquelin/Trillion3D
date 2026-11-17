@@ -429,26 +429,23 @@ export const staticLightBinds = () => ({
         entries: lightmap.entries(HAIR_STATIC_LIGHTMAP_FIRST),
       }),
   ),
-  own: boundGroups<
-    ReturnType<typeof allocateEnvironment>,
-    HairNodes,
-    GPUTextureView,
-    GPUBuffer
-  >(1, (device, _pipeline, env, nodes, lut, uniform) =>
-    device.createBindGroup({
-      layout: staticKernels.get(device)!.own,
-      entries: [
-        ...sequentialEntries([
-          { buffer: nodes.nodeCoord },
-          { buffer: nodes.nodeData },
-          { buffer: nodes.nodeCounter },
-          lut,
-          hairTableSampler(device),
-          { buffer: env.params },
-        ]),
-        { binding: HAIR_STATIC_GROUP.view, resource: { buffer: uniform } },
-        { binding: HAIR_STATIC_GROUP.out, resource: env.grid },
-      ],
-    }),
+  own: boundGroups<ReturnType<typeof allocateEnvironment>, HairNodes, GPUTextureView, GPUBuffer>(
+    1,
+    (device, _pipeline, env, nodes, lut, uniform) =>
+      device.createBindGroup({
+        layout: staticKernels.get(device)!.own,
+        entries: [
+          ...sequentialEntries([
+            { buffer: nodes.nodeCoord },
+            { buffer: nodes.nodeData },
+            { buffer: nodes.nodeCounter },
+            lut,
+            hairTableSampler(device),
+            { buffer: env.params },
+          ]),
+          { binding: HAIR_STATIC_GROUP.view, resource: { buffer: uniform } },
+          { binding: HAIR_STATIC_GROUP.out, resource: env.grid },
+        ],
+      }),
   ),
 })

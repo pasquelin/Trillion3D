@@ -70,7 +70,8 @@ export function planOf(
 /** What `settings` ask of the denoiser (`denoiseNeedsOf`), made again only where the settings moved. */
 function needsOf(state: PathTracingState, settings: PathTracingSettings) {
   const held = state.settings
-  if (held.needs?.from !== settings) held.needs = { from: settings, needs: denoiseNeedsOf(settings) }
+  if (held.needs?.from !== settings)
+    held.needs = { from: settings, needs: denoiseNeedsOf(settings) }
   return held.needs.needs
 }
 

@@ -950,13 +950,7 @@ const read = (binding: number, view: GPUTextureView): GPUBindGroupEntry => ({
  *  diffuse signal (`weighed`), its weight texture at `second` beside it (`State.texels`). A group
  *  binds a number once and its entries are read as it is asked (`groupFor`): a list is never in two
  *  places of one group's entries, nor read past its pass. Allocation-free once made. */
-function texelEntries(
-  state: State,
-  first: number,
-  second: number,
-  held: Texel,
-  weighed: boolean,
-) {
+function texelEntries(state: State, first: number, second: number, held: Texel, weighed: boolean) {
   const key = 2 * first + (weighed ? 1 : 0)
   let list = state.texels.get(key)
   if (!list) {

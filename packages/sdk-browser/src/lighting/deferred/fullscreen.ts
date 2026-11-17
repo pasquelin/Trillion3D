@@ -299,7 +299,8 @@ export function chainCompiled(...chain: readonly (PreparedPipeline<unknown> | un
 /** `chainCompiled` over a chain a caller holds from image to image: nothing allocated. */
 export function stagesCompiled(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   let ready = true
-  for (let at = 0; at < chain.length; at++) if (chain[at] && !chain[at]!.start().ready) ready = false
+  for (let at = 0; at < chain.length; at++)
+    if (chain[at] && !chain[at]!.start().ready) ready = false
   return ready
 }
 

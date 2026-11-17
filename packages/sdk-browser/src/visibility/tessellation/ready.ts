@@ -15,10 +15,7 @@ import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import {
-  askTessellationShadows,
-  tessellationPrograms,
-} from '../../modules/displacement/engine.ts'
+import { askTessellationShadows, tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { noteTessellating, tessellationDrawable } from './wanted.ts'
 
 type Vis = WebgpuPagesRuntime['vis']

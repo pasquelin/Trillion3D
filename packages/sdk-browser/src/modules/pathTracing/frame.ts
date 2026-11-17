@@ -204,7 +204,17 @@ function settledImage(
   const skyReady = skyShown(rt) ? skyLightReady(skyLightStateOf(rt)) : undefined
   // The table is built at the cube's size whenever the sky is ready, not only while the sky is traced: a view of the payload suspends the traced air and lights the sky through it, and must neither read a 2x2 table nor remake the resources.
   const skySize = skyReady ? 2 ** skyLightStateOf(rt).uniform[5]! : 0
-  const room = roomOf(state, device, settings, size, store.count + 1, skySize, held, multiple, copies)
+  const room = roomOf(
+    state,
+    device,
+    settings,
+    size,
+    store.count + 1,
+    skySize,
+    held,
+    multiple,
+    copies,
+  )
   if (!admitResources(state, device, room, size)) return undefined
   const clouds = admitClouds(rt, device, state, settings, held, air)
   // The finish of a view whose pixels hold several closures reads the weight of the closure the shade of the hits chose.

@@ -54,7 +54,10 @@ test('the analysis made at a step has its programs asked with its targets: its f
     temporal.resize(shape, 8, 4, step)
     await turns(5)
     const made = fineMade(computePipelines)
-    assert.ok(temporal.ready(NO_GATE, taaInputs(), taaSlices(shape), work, false), `step ${step}: ready`)
+    assert.ok(
+      temporal.ready(NO_GATE, taaInputs(), taaSlices(shape), work, false),
+      `step ${step}: ready`,
+    )
     assert.equal(made > 0, step === 1, `step ${step}: the render texels' programs made before`)
     assert.equal(fineMade(computePipelines), made, `step ${step}: none made at its first image`)
     // The grid's rejection of a history that resurrects, bound at the step 2 alone: made there only.

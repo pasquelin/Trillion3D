@@ -304,12 +304,7 @@ const SWITCHES = {
     (bodies) => (bodies.length ? Object.freeze([...bodies]) : NO_SHADOW_CAPSULES),
   ),
   // The channels held are the one frozen object of their mask: equal sets are the same value.
-  lightGroups: switchRule(
-    'lightGroups',
-    isLightGroups,
-    LIGHT_GROUPS_EXPECTED,
-    internLightGroups,
-  ),
+  lightGroups: switchRule('lightGroups', isLightGroups, LIGHT_GROUPS_EXPECTED, internLightGroups),
   ownerNoSee: switchRule('ownerNoSee', isBoolean, 'true or false'),
   onlyOwnerSee: switchRule('onlyOwnerSee', isBoolean, 'true or false'),
   renderMarkedDepth: switchRule('renderMarkedDepth', isBoolean, 'true or false'),

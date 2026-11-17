@@ -109,4 +109,3 @@ export function sampledView(held?: string) {
   }
   return { device, kit, image, land, failed, told, groups: () => groups }
 }
-

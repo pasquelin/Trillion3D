@@ -86,7 +86,10 @@ test('every renamed setting given to createWorld under its old name reads as giv
   t.mock.method(console, 'warn', () => {})
   for (const [family, rows] of givenByFamily()) {
     const byOld = createWorld(null, Object.fromEntries(rows.map(([old, , value]) => [old, value])))
-    const byNew = createWorld(null, Object.fromEntries(rows.map(([, name, value]) => [name, value])))
+    const byNew = createWorld(
+      null,
+      Object.fromEntries(rows.map(([, name, value]) => [name, value])),
+    )
     for (const [old, name, value] of rows) {
       assert.deepEqual(byName.settings.get(byNew, family, name), value, `${name}: given`)
       assert.deepEqual(byName.settings.get(byOld, family, name), value, `${old} read as ${name}`)
@@ -102,7 +105,9 @@ test('every renamed setting written in its family’s object under its old name 
     const { named, world: carried } = TABLE[family as keyof FamilyTable]
     if (named || !carried) continue
     const world = createWorld()
-    memberIn(world)[memberOf(family)] = Object.fromEntries(rows.map(([old, , value]) => [old, value]))
+    memberIn(world)[memberOf(family)] = Object.fromEntries(
+      rows.map(([old, , value]) => [old, value]),
+    )
     for (const [old, name, value] of rows) {
       assert.deepEqual(byName.settings.get(world, family, name), value, `${old} read as ${name}`)
       written++

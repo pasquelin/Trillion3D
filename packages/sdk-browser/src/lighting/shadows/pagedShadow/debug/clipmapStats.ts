@@ -102,7 +102,8 @@ export function encodeClipmapStats(
   const { gpu } = rt
   const pagedShadow = rt.lights?.pagedShadow
   const wanted = shownClipmapStats(rt)
-  const lane = wanted >= 0 ? pagedShadow?.plan?.projected.filter((l) => l.clipmap)[wanted] : undefined
+  const lane =
+    wanted >= 0 ? pagedShadow?.plan?.projected.filter((l) => l.clipmap)[wanted] : undefined
   if (!pagedShadow || !lane?.clipmap || !gpu.displayView) return void disposeClipmapStats(rt)
   const state = stateOf(rt, device)
   const levelCount = lane.clipmap.levels.length

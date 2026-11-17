@@ -4,7 +4,11 @@
  */
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { drawScreenPass, screenPassPipeline, screenPassReady } from '../../diagnostic/see/screenPass.ts'
+import {
+  drawScreenPass,
+  screenPassPipeline,
+  screenPassReady,
+} from '../../diagnostic/see/screenPass.ts'
 import { createTextOverlay, TEXT_LINE } from '../../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS, type DebugLines } from '../../diagnostic/see/debugLines.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
@@ -81,7 +85,8 @@ const listed = new WeakMap<SubsurfaceProfile, { index: number; line: string }>()
 /** The line `profile` is listed by as the `index`th (`entryString`), made once while it keeps it. */
 function listedLine(index: number, profile: SubsurfaceProfile) {
   let held = listed.get(profile)
-  if (held?.index !== index) listed.set(profile, (held = { index, line: entryString(index, profile) }))
+  if (held?.index !== index)
+    listed.set(profile, (held = { index, line: entryString(index, profile) }))
   return held.line
 }
 

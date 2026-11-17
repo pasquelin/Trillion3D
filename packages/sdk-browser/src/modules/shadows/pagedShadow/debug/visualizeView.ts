@@ -61,7 +61,11 @@ ${SCREEN_PASS_VERTEX}
  return vec4f(mix(grey,colour.rgb,colour.a),scene.a);
 }`
 
-const CODE = wgslProgram(VIEW_WGSL, [PAGED_SHADOW_VISUALIZE_RAY_COLOR_WGSL, pagedShadowGrayscale, colorMapInferno])
+const CODE = wgslProgram(VIEW_WGSL, [
+  PAGED_SHADOW_VISUALIZE_RAY_COLOR_WGSL,
+  pagedShadowGrayscale,
+  colorMapInferno,
+])
 
 /** The legend's entries of a view: a label and its colour, for the views that have one. */
 const LEGENDS: Readonly<Record<string, readonly (readonly [string, number])[]>> = {

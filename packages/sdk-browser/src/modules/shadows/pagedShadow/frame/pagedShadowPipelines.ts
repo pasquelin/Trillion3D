@@ -14,7 +14,10 @@ import {
   shadowsOn,
   tracesTranslucent,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
-import { pagedShadowSunLevels, type PagedShadowMapSettings } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import {
+  pagedShadowSunLevels,
+  type PagedShadowMapSettings,
+} from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { pagedShadowCountersOn } from './enginePagedShadow.ts'
 import { pagedShadowSunOccluders } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { pagedShadowCastPipes } from '../invalidation/castStale.ts'
@@ -29,7 +32,10 @@ import {
 } from '../render/renderPipes.ts'
 import { pagedShadowDescentPipes } from '../traversal/traversalPass.ts'
 import { pagedShadowThrottleStages } from '../throttle.ts'
-import { pagedShadowCountsClusters, pagedShadowThrottled } from '../../../../lighting/shadows/pagedShadow/throttleRules.ts'
+import {
+  pagedShadowCountsClusters,
+  pagedShadowThrottled,
+} from '../../../../lighting/shadows/pagedShadow/throttleRules.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import {
@@ -75,7 +81,11 @@ import { CAUSE } from '../../../../diagnostic/why/names.ts'
  */
 export function preparePagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!shadowsAsked(rt) || !castingLights(rt)) return []
-  return compilePagedShadowPipelines(rt, device, pagedShadowFirstSetLayout(rt, frameLights(rt, 'reserve')))
+  return compilePagedShadowPipelines(
+    rt,
+    device,
+    pagedShadowFirstSetLayout(rt, frameLights(rt, 'reserve')),
+  )
 }
 
 /**
@@ -105,7 +115,11 @@ export function wantedPagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDe
 /** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
  *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
  *  none where every one is, nor without the shadow page group. */
-function compilePagedShadowPipelines(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) {
+function compilePagedShadowPipelines(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+) {
   const pageLayout = rt.lights.pageLayout
   if (!pageLayout) return []
   const { shadows } = planMapSettings(rt)
@@ -179,7 +193,8 @@ export function throttleOn(
   layout: PagedShadowLayout,
   maps: PagedShadowMapSettings,
 ) {
-  if (!pagedShadowThrottled(maps.shadows) && !pagedShadowCountsClusters(rt, maps.shadows)) return false
+  if (!pagedShadowThrottled(maps.shadows) && !pagedShadowCountsClusters(rt, maps.shadows))
+    return false
   // Compared in place: a frame whose programs stand as found makes no record.
   const marking = viewMarking(maps.shadows)
   const translucent = tracesTranslucent(rt),
@@ -234,9 +249,9 @@ function framePipelines(
     ...fronts.flatMap((front) => waters.map((water) => marking.pixels(front, water))),
     // The classic maps' marking of the pages their fixed resolutions take (`viewMarking` 'dense').
     ...(layout.classic ? [marking.dense()] : []),
-    ...Object.values(pagedShadowPageManagementPipes(device, layout, pagedShadowCountersOn(device))).map(
-      ({ pipe }) => pipe,
-    ),
+    ...Object.values(
+      pagedShadowPageManagementPipes(device, layout, pagedShadowCountersOn(device)),
+    ).map(({ pipe }) => pipe),
     // The one-sided tiers alone: the others compile the first time a table holds a row of theirs.
     ...[render.candidates, render.candidatesDone, render.views, render.cull, render.bin],
     // The views the software raster reads where it binds no projection data (`pagedShadowViewsLaid`).
@@ -358,7 +373,11 @@ export function framePipelinesCompiled(
  * format and its pipelines together. A set held for a move plans with its own settings, the mask
  * followed once it is swapped.
  */
-export function followMaskLights(rt: WebgpuPagesRuntime, device: GPUDevice, pagedShadow: MaskReader) {
+export function followMaskLights(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  pagedShadow: MaskReader,
+) {
   if (setMoveHolding(rt)) return
   const session = pagedShadowMapSettings(rt)
   const asked = session.shadows.shadowOnePassProjectionMaxLightsPerPixel

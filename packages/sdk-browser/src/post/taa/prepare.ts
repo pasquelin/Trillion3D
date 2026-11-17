@@ -3,10 +3,7 @@ import { velocityWpo } from './velocityWpo.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import { isTaaLevelOn } from './levels.ts'
-import {
-  createTemporalAntialiasing,
-  type TemporalAntialiasing,
-} from './temporalAntialiasing.ts'
+import { createTemporalAntialiasing, type TemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity, velocityProgram, type Velocity } from './velocity.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'

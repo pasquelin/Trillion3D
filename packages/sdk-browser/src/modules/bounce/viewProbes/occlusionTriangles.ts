@@ -97,7 +97,10 @@ export function occlusionTrianglesBinder(g: GroupParts) {
   let group: GPUBindGroup | undefined
   // The pair answered, written over at each call: the caller reads it before the next.
   const pair: [GPUBindGroup, GPUBindGroup] = [undefined!, undefined!]
-  return (layouts: readonly GPUBindGroupLayout[], rays: SceneRays): readonly [GPUBindGroup, GPUBindGroup] => {
+  return (
+    layouts: readonly GPUBindGroupLayout[],
+    rays: SceneRays,
+  ): readonly [GPUBindGroup, GPUBindGroup] => {
     const { views } = rays
     identity.next[0] = layouts[0]
     identity.next[1] = views.nodes

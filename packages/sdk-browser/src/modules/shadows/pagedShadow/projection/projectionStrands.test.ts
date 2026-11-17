@@ -66,11 +66,18 @@ test('a strand is moved toward each light by the normal bias, light by light, an
   const receiver = suns.slice(suns.indexOf('fn pagedShadowStrandReceiverOf'))
   assert.ok(receiver.includes('r.P+=axis*pagedShadowNormalOffset(r.P-pagedShadowView.shiftedEye);'))
   for (const code of [suns, locals]) {
-    assert.ok(code.includes('let receiver=pagedShadowStrandReceiverOf(pixel,pagedShadowView.lights[k],inLight);'))
+    assert.ok(
+      code.includes(
+        'let receiver=pagedShadowStrandReceiverOf(pixel,pagedShadowView.lights[k],inLight);',
+      ),
+    )
     assert.ok(!code.includes('let receiver=pagedShadowReceiverOf('))
     assert.ok(!code.includes('startOffset=pagedShadowScreenRayFrom('), 'no screen ray')
   }
-  assert.ok(opaqueSuns.includes('startOffset=pagedShadowScreenRayFrom('), 'the surfaces cast theirs')
+  assert.ok(
+    opaqueSuns.includes('startOffset=pagedShadowScreenRayFrom('),
+    'the surfaces cast theirs',
+  )
 })
 
 test('no back face is culled: the region test is the light’s reach alone', () => {
@@ -178,7 +185,10 @@ test('both passes dispatch over the list of all the tiles, into the strands’ m
   project(hair)
   await pipelinesSettled(device)
   const both = project(hair)
-  assert.deepEqual(both.dispatched, ['pagedShadowProjectSuns dispatch 0', 'pagedShadowProjectLocals dispatch 0'])
+  assert.deepEqual(both.dispatched, [
+    'pagedShadowProjectSuns dispatch 0',
+    'pagedShadowProjectLocals dispatch 0',
+  ])
   assert.ok(both.masks?.suns && both.masks.locals && both.masks.sunLayers === 1)
   assert.equal(pagedShadowHairMasks(res), both.masks)
   assert.deepEqual(

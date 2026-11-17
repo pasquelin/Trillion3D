@@ -9,7 +9,10 @@ import {
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../../gpu/bind/bindIdentity.ts'
 import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../../gpu/core/oncePerDevice.ts'
 import { pixelModelOf } from '../../../../materials/surface/pixelModel.ts'

@@ -129,8 +129,7 @@ export function makeAtlasTexture(
       storage,
   })
   const levels: GPUTextureView[] = []
-  for (let level = 0; level < texture.mipLevelCount; level++)
-    levels.push(levelView(texture, level))
+  for (let level = 0; level < texture.mipLevelCount; level++) levels.push(levelView(texture, level))
   return { texture, size, format, levels }
 }
 

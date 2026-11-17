@@ -75,7 +75,11 @@ export interface StandaloneState {
   /** The dispatches of an image (`uploadStandalone`): their records, kept and rewritten in place the same way, and the answer that
    *  lists them. */
   readonly passesHeld: HeldPass[]
-  readonly prepared: { readonly passes: StandalonePass[]; flags: GPUBuffer; given: GPUBuffer | undefined }
+  readonly prepared: {
+    readonly passes: StandalonePass[]
+    flags: GPUBuffer
+    given: GPUBuffer | undefined
+  }
 }
 
 export function createStandaloneState(device: GPUDevice): StandaloneState {

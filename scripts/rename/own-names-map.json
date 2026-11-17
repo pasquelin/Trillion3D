@@ -697,9 +697,7 @@
         "packages/sdk-browser/src/lighting/translucency/",
         "packages/sdk-browser/src/modules/translucentLightVolume/"
       ],
-      "forms": [
-        ["tv", "lv"]
-      ]
+      "forms": [["tv", "lv"]]
     },
     {
       "term": "light function",
@@ -922,9 +920,7 @@
     {
       "term": "density volume uniform (the programs' hv)",
       "only": ["packages/sdk-browser/src/modules/volumes/"],
-      "forms": [
-        ["hv", "dv"]
-      ]
+      "forms": [["hv", "dv"]]
     },
     {
       "term": "local fog volume",
@@ -1056,9 +1052,7 @@
     },
     {
       "term": "a lamp spread cosine named after a product",
-      "forms": [
-        ["lumenCosine", "spreadConeCosine"]
-      ]
+      "forms": [["lumenCosine", "spreadConeCosine"]]
     },
     {
       "term": "simple light entry (a copied type)",

@@ -8,7 +8,10 @@
 // flush's barrier — waits for it, no frame does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectUntil, leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
+import {
+  collectUntil,
+  leastHeapGrowth,
+} from '../../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,

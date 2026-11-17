@@ -103,9 +103,7 @@ export async function prepareMaterials(
   // stays resident until then, given back after.
   vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis, tableRows(vis))
   // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`).
-  vis.materialTable.takeClassesBy(
-    sessionClasses(rt, (surfaces) => graphRastersHeld(rt, surfaces)),
-  )
+  vis.materialTable.takeClassesBy(sessionClasses(rt, (surfaces) => graphRastersHeld(rt, surfaces)))
   vis.materialTable.giveSlotsBackBy((kind, slot) => releaseSlot(rt, kind, slot))
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)

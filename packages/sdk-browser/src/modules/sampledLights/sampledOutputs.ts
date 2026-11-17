@@ -12,7 +12,10 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { HairNodes, HairVoxelSet, HairVoxelSettings } from '../hair/view/engine.ts'
-import type { PagedShadowMarkingFrontSamples, PagedShadowMarkingSamples } from '../shadows/engine.ts'
+import type {
+  PagedShadowMarkingFrontSamples,
+  PagedShadowMarkingSamples,
+} from '../shadows/engine.ts'
 import type { Cascade } from '../translucentLightVolume/engine.ts'
 import { SAMPLED_GROUP } from '../../lighting/lightSampling/layout.ts'
 import type { SampledSamples } from './sampledLights.ts'
@@ -100,7 +103,9 @@ function markingOf(held: Early) {
 
 /** The samples the shadow maps' marking marks pages from this image, none when the samples phase was
  *  not encoded before them. */
-export function sampledMarkingSamples(rt: WebgpuPagesRuntime): PagedShadowMarkingSamples | undefined {
+export function sampledMarkingSamples(
+  rt: WebgpuPagesRuntime,
+): PagedShadowMarkingSamples | undefined {
   const held = early.surface.get(rt)
   if (!held || held.frame !== noiseFrame(rt)) return undefined
   return markingOf(held)

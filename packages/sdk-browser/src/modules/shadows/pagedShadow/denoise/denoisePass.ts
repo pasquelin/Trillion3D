@@ -446,7 +446,12 @@ function encodeTilePass(
     bufferOf(TILE_BINDING.args, tiles.args),
     bufferOf(TILE_BINDING.counter, tiles.counter),
   ]
-  const mark = groups.mark.over(device, marks.layout, markEntries, `${PAGED_SHADOW_DENOISE_TILES_PASS}.mark`)
+  const mark = groups.mark.over(
+    device,
+    marks.layout,
+    markEntries,
+    `${PAGED_SHADOW_DENOISE_TILES_PASS}.mark`,
+  )
   pass.setPipeline(marks.mark.get()!)
   pass.setBindGroup(0, mark, [offset])
   pass.dispatchWorkgroups(ceilDiv(tilesX, DENOISE_GROUP), ceilDiv(tilesY, DENOISE_GROUP))

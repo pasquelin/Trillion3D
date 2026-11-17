@@ -145,7 +145,11 @@ test('an image whose sun wears none any more gives its texture and its materialâ
   destroyAllRetired(gpu.device)
   assert.deepEqual(held(), [0, 1, 0], 'the texture and the materialâ€™s block given back at once')
   for (let drawn = 1; drawn < horizon; drawn++) {
-    assert.equal(sunFogWaiting(rt), true, `image ${drawn} of ${horizon}: the volume takes the stand-in in`)
+    assert.equal(
+      sunFogWaiting(rt),
+      true,
+      `image ${drawn} of ${horizon}: the volume takes the stand-in in`,
+    )
     image()
   }
   assert.equal(sunFogWaiting(rt), false, 'taken in: at rest')
@@ -155,7 +159,8 @@ test('an image whose sun wears none any more gives its texture and its materialâ
   const compiled: string[] = []
   const compile = gpu.device.createShaderModule.bind(gpu.device)
   gpu.device.createShaderModule = (descriptor) => {
-    if (descriptor.label?.startsWith('Trillion3D fog sun light pattern')) compiled.push(descriptor.label)
+    if (descriptor.label?.startsWith('Trillion3D fog sun light pattern'))
+      compiled.push(descriptor.label)
     return compile(descriptor)
   }
   Object.assign(rt.context, { lightPatternsGate: { drawn: true } })

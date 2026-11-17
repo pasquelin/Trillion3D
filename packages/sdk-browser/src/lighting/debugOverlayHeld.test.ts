@@ -139,7 +139,11 @@ test("an overlay whose programs compile holds no frame, the first included: the 
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it, the first image included')
   assert.ok(swapsSettled(device), "a page's read waits for its programs")
   draw()
-  assert.equal(pipelinesCompiling(device), false, 'asked again by the next image: still no frame held')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
   for (let tries = 0; tries < 5 && !program.ready; tries++) await land()
   await land()
   assert.ok(program.ready, 'the pass landed')

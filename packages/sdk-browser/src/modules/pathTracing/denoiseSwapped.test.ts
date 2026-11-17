@@ -44,12 +44,22 @@ test("the path tracer's denoiser compiling holds no frame: the samples shown und
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.ok(swapsSettled(device), "a page's read waits for it")
   planOf(device, gate, image)
-  assert.equal(pipelinesCompiling(device), false, 'asked again by the next image: still no frame held')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'asked again by the next image: still no frame held',
+  )
   const { all } = denoisePipelinesOf(device)
   for (let tries = 0; tries < 5 && !all.every((stage) => stage.ready); tries++) await land()
   await land()
-  assert.ok(all.every((stage) => stage.ready), 'the denoiser landed')
+  assert.ok(
+    all.every((stage) => stage.ready),
+    'the denoiser landed',
+  )
   assert.ok(told.length > 0, 'its landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })

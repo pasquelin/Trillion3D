@@ -199,7 +199,10 @@ function newBinds(): Binds {
       ...dagReadGroupEntries(binds.rays.views),
       ...surfaceHitImprintsEntries(TRACE_TRACED_HIT, binds.reads.hit),
     ],
-    resampleEntries: () => [...sharedEntries(binds), { binding: B.vectors, resource: binds.vectors }],
+    resampleEntries: () => [
+      ...sharedEntries(binds),
+      { binding: B.vectors, resource: binds.vectors },
+    ],
     pixelEntries: () => [
       ...sharedEntries(binds),
       { binding: B.vectors, resource: binds.vectors },
@@ -714,7 +717,12 @@ function pixelGroups(
 }
 
 /** The dispatches of the chain the view's record plans (`Held.ready`), then the lighting's words from the light it ends with. */
-function finish(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder, state: Held) {
+function finish(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  state: Held,
+) {
   const r = state.ready
   const pass = encoder.beginComputePass({ label: 'Trillion3D resampled gather' })
   const result = dispatchChain(device, pass, state)

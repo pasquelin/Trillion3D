@@ -41,7 +41,16 @@ test('a table that holds the copies’ words is culled by the copies’ kernel o
   let swaps = 0
   const swapped = () => void swaps++
   const encode = (copies: boolean) =>
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 3, NO_GATE, copies, swapped)
+    encodeSceneCull(
+      device,
+      device.createCommandEncoder(),
+      groups,
+      bound,
+      3,
+      NO_GATE,
+      copies,
+      swapped,
+    )
   // The groups the last pass set: made again for the pipeline it runs.
   const groupsSet = () =>
     gpu.computePasses

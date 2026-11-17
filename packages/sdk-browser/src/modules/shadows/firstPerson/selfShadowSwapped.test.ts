@@ -61,7 +61,10 @@ test("the self shadow's kernels made after the session's first image hold no fra
   assert.ok(swapsSettled(device), "a page's read waits for them")
   await land()
   assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })
 
@@ -81,9 +84,7 @@ test("a device granted WebGPU's four storage textures a stage runs the same self
   const { device, land } = gatedDevice({ limits: { maxStorageTexturesPerShaderStage: 4 } })
   const layouts: GPUBindGroupLayoutDescriptor[] = []
   const makeLayout = device.createBindGroupLayout.bind(device)
-  device.createBindGroupLayout = (descriptor) => (
-    layouts.push(descriptor), makeLayout(descriptor)
-  )
+  device.createBindGroupLayout = (descriptor) => (layouts.push(descriptor), makeLayout(descriptor))
   const { image, told } = runtime(device)
   noteFirstImage(device)
   // Was: the group's layout refused, the image threw.

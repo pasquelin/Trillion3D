@@ -343,7 +343,8 @@ function readyTrace(
   )?.kernel
   // Every denoising kernel asked, whatever the others answer.
   let denoised = true
-  for (let at = 0; at < denoise.length; at++) if (!denoise[at]!.stages.swapped(gate)) denoised = false
+  for (let at = 0; at < denoise.length; at++)
+    if (!denoise[at]!.stages.swapped(gate)) denoised = false
   // Both draws compiled: nothing asked, no list made; else swapped in, whatever the trace answers (`chainSwapped`).
   const composed =
     (compose[0].ready && compose[1].ready) || chainSwapped(device, gate, compose[0], compose[1])

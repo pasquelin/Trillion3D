@@ -5,7 +5,10 @@ import { waterFrontOf } from '../../../../modules/water/engine.ts'
 import { dagReadGroupEntries } from '../../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { skyLightReadOf } from '../../../../frame/render/skyLightState.ts'
-import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../../gpu/bind/bindIdentity.ts'
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { startedComputeStages } from '../../../../gpu/core/computeStages.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../../gpu/core/oncePerDevice.ts'

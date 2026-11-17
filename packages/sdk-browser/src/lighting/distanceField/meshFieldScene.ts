@@ -110,18 +110,13 @@ function updateScene(
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
   // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
-  if (step.refined.size && settings.worldFieldRecacheOnStreaming)
-    tracker.noteRefined(step.refined)
+  if (step.refined.size && settings.worldFieldRecacheOnStreaming) tracker.noteRefined(step.refined)
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
   objects.ensure(count)
   tracker.drawScale(frame.drawScale ?? 1, frame.instanceDrawDistances ?? true)
   const indices = tracker.takeUpload()
-  const written = objects.write(
-    indices,
-    tracker.sourceOf,
-    settings.meshFieldSurfaceBiasExpand,
-  )
+  const written = objects.write(indices, tracker.sourceOf, settings.meshFieldSurfaceBiasExpand)
   tracker.requeue(indices, written)
   // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
   if (written || step.records.length || step.added.length || count !== scene.placed)
@@ -197,11 +192,8 @@ export function createMeshFieldScene(
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
     bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
-    update: (
-      encoder: GPUCommandEncoder,
-      frame: MeshFieldFrame,
-      settings: WorldFieldSettings,
-    ) => updateScene(device, scene, encoder, frame, settings),
+    update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
+      updateScene(device, scene, encoder, frame, settings),
     submitted: () => streaming.submitted(),
     dispose() {
       streaming.dispose()

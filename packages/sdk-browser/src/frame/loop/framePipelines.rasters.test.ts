@@ -181,7 +181,10 @@ test('a graph that joins after the first image is swapped in, no frame held, the
     'swapped in: the programs worn alone, the one no surface wears left out',
   )
   const [goneProgram] = graphRastersOf([gone]).pixelPrograms
-  assert.ok(before.pixelPrograms.some(({ key }) => key === goneProgram.key), 'held before')
+  assert.ok(
+    before.pixelPrograms.some(({ key }) => key === goneProgram.key),
+    'held before',
+  )
   assert.ok(
     rt.vis.rasters.pixelPrograms.every(({ key }) => key !== goneProgram.key),
     'and left out after',

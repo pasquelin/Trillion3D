@@ -45,7 +45,9 @@ test('two sets on one device hold their own projection, each freed with its set,
   releasePagedShadowProjection(b)
   assert.equal(ledger.bytes, before)
   assert.deepEqual(
-    Object.keys(ledger.snapshot().byLabel).filter((l) => /^pagedShadow\.(projection\.|blueNoise)/.test(l)),
+    Object.keys(ledger.snapshot().byLabel).filter((l) =>
+      /^pagedShadow\.(projection\.|blueNoise)/.test(l),
+    ),
     [],
   )
 })
@@ -56,7 +58,8 @@ test('the toon profiles’ extinctions are uploaded to the view uniform once, an
   const kit = projectionKit()
   const at = 4 * PAGED_SHADOW_PROJECTION_VIEW_WORD.toonExtinction
   const toonWrites = () =>
-    kit.writes.filter((w) => w.buffer.label === 'pagedShadow.projection.view' && w.offset === at).length
+    kit.writes.filter((w) => w.buffer.label === 'pagedShadow.projection.view' && w.offset === at)
+      .length
   const frame = {
     device: kit.device,
     gate: { resourcesChanged() {} },

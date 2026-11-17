@@ -44,7 +44,10 @@ test("the kit's kernels made after the session's first image hold no frame: no s
   await turns()
   assert.equal(image(4), true, 'landed: the image is lit by the sampled lighting')
   assert.ok(told.length > 0, 'their landing draws the view again')
-  assert.ok(told.every((cause) => cause === CAUSE.programLanded), 'told as programs landed')
+  assert.ok(
+    told.every((cause) => cause === CAUSE.programLanded),
+    'told as programs landed',
+  )
   assert.equal(swapsSettled(device), undefined, 'nothing left for a read to wait for')
 })
 

@@ -210,7 +210,10 @@ test('a shader file of another engine and a bare line citation in a comment are 
   const lines = (text: string, file = 'a.ts') =>
     foreignSymbolHits(file, text, known).map((hit) => hit.line)
   // Unticked file names, with or without a line range.
-  assert.deepEqual(lines('// the pass (Composite.usf:26-35, Common.ush)\n// and Other.usf'), [1, 1, 2])
+  assert.deepEqual(
+    lines('// the pass (Composite.usf:26-35, Common.ush)\n// and Other.usf'),
+    [1, 1, 2],
+  )
   // A lone ticked or parenthesised number, the first of a list or after a comma.
   assert.deepEqual(lines('/** The factor (`:877`) and (:76, :81). */'), [1, 1, 1])
   // Our own file and line, a time, a ratio and a type annotation are not citations.

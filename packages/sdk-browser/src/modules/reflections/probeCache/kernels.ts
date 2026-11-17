@@ -51,33 +51,31 @@ const LABEL = 'Trillion3D reflection probe cache'
  * session's first image waits for it, one after it draws without it, a page's read waits for it, and its landing draws the view again. Until it is
  * ready the rays go their whole length.
  */
-export const probeCacheKernels = oncePerDeviceKey(
-  (device: GPUDevice, light: LightAtlasFormat) => {
-    const layout = cacheLayout(device, light)
-    const pipelineLayout = device.createPipelineLayout({
-      bindGroupLayouts: [layout, reflectionLayout(device)],
-    })
-    const module = device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) })
-    const kernel = (entry: string) =>
-      started(
-        preparedComputeStage(
-          device,
-          pipelineLayout,
-          module,
-          entry,
-          { REFLECTION_LAYER: 0 },
-          `${LABEL} ${entry}`,
-        ),
-      )
-    const limits = kernel('cacheLimits'),
-      reads = kernel('cacheReads')
-    const programs = new ProgramSet(LABEL, [limits, reads])
-    return {
-      layout,
-      programs,
-      /** The compiled kernel `entry`: read once the set is `ready`. */
-      pipeline: (entry: 'cacheLimits' | 'cacheReads') =>
-        (entry === 'cacheLimits' ? limits : reads).get()!,
-    }
-  },
-)
+export const probeCacheKernels = oncePerDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
+  const layout = cacheLayout(device, light)
+  const pipelineLayout = device.createPipelineLayout({
+    bindGroupLayouts: [layout, reflectionLayout(device)],
+  })
+  const module = device.createShaderModule({ label: LABEL, code: probeCacheProgram(light) })
+  const kernel = (entry: string) =>
+    started(
+      preparedComputeStage(
+        device,
+        pipelineLayout,
+        module,
+        entry,
+        { REFLECTION_LAYER: 0 },
+        `${LABEL} ${entry}`,
+      ),
+    )
+  const limits = kernel('cacheLimits'),
+    reads = kernel('cacheReads')
+  const programs = new ProgramSet(LABEL, [limits, reads])
+  return {
+    layout,
+    programs,
+    /** The compiled kernel `entry`: read once the set is `ready`. */
+    pipeline: (entry: 'cacheLimits' | 'cacheReads') =>
+      (entry === 'cacheLimits' ? limits : reads).get()!,
+  }
+})

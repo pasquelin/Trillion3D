@@ -115,8 +115,7 @@ function planFrame(
   reallocated: boolean,
 ) {
   const { region } = state
-  if (settings.worldFieldForceUpdateOnce && !state.forcedOnceBefore)
-    region.forcedOnce = true
+  if (settings.worldFieldForceUpdateOnce && !state.forcedOnceBefore) region.forcedOnce = true
   state.forcedOnceBefore = settings.worldFieldForceUpdateOnce
   return planRegions(region, {
     settings,
