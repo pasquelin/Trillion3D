@@ -33,7 +33,12 @@ import { DECLARED_MAPS, KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.
 import { checkedColour, checkValue, defineStore, fieldKind } from '../fields/fieldCheck.ts'
 import { FIELD_KINDS } from '../fields/fieldTables.ts'
 import { startsOf } from './materialKinds.ts'
-import { currentKeys, renamed, renamedValue } from '../../contracts/renamedNames.ts'
+import {
+  currentKeys,
+  defineRenamedFields,
+  renamed,
+  renamedValue,
+} from '../../contracts/renamedNames.ts'
 
 /** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
  *  or physical surface, both read every map. */
@@ -462,6 +467,10 @@ for (const field of Object.keys(FIELD_KINDS.Material))
   defineStore(Material.prototype, field, function (this: Material, value: unknown) {
     this[HOLD](field, value)
   })
+// A field read under the name it had before it was renamed (`material.translucencyLighting`) is its
+// field under the new one, said once. Its fields are each material's own, so the old name, on the
+// prototype, is reached only when read: a write of it is renamed by the proxy first.
+defineRenamedFields(Material.prototype, (name) => Object.hasOwn(FIELD_KINDS.Material, name))
 
 /** A new material of the kind of `material`, each of its parameters made its own by
  *  `copy` (`ownCopy`: what `clone` gives), a field it leaves unset too: what it holds, held as it
