@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { applyPlan, planRename } from './rename-own-names.ts'
-import { loadMap, type RenameMap } from './rename-map.ts'
+import { loadMap, type PublicName, type RenameMap } from './rename-map.ts'
 import { withoutCitations } from './rename-regions.ts'
 import { regionsOf } from '../check/cited-symbols.ts'
 import { compileMatcher, renameText } from './rename-text.ts'
@@ -375,4 +375,22 @@ test('the delta holds every name the load-time migration renames and every name 
       holds('setting value', `${field}: ${from}`, `${field}: ${to}`)
   for (const [from, to] of Object.entries(OUTPUT_ONLY)) holds('output only', from, to)
   for (const [from, to] of Object.entries(SDK_EXPORTS)) holds('SDK export', from, to)
+})
+
+test('the committed delta is in its writer’s own form: a run of the rename churns none of it', (t) => {
+  const committed = readFileSync(join(import.meta.dirname, 'public-delta.md'), 'utf8')
+  const rows: PublicName[] = []
+  let kind = ''
+  for (const line of committed.split('\n')) {
+    kind = /^## (.+) \(\d+\)$/.exec(line)?.[1] ?? kind
+    // A row read padded too, as a formatter leaves it: what the writer would write back unpadded.
+    const row = /^\| `(.+?)` +\| `(.+?)` +\|$/.exec(line)
+    if (row) rows.push({ kind, from: row[1]!, to: row[2]! })
+  }
+  const head = committed.slice(0, committed.indexOf('\n## '))
+  const notes = [...head.matchAll(/^- (.+)$/gm)].map(([, note]) => note!)
+  const root = mkdtempSync(join(tmpdir(), 'public-delta-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  assert.ok(rows.length > 700, `${rows.length} rows`)
+  assert.equal(readFileSync(writeDelta(root, { rows, notes }), 'utf8'), committed)
 })
