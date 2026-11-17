@@ -17,7 +17,15 @@ import { backoffMs } from '../../gpu/core/backoff.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 import { cachedBuild } from '../../gpu/core/pipelineCache.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
-import { pipelineLabel, refuse, retryAfter, retryLanded, track } from './compileLedger.ts'
+import {
+  pipelineLabel,
+  programSwapped,
+  refuse,
+  retryAfter,
+  retryLanded,
+  track,
+  type LandingGate,
+} from './compileLedger.ts'
 
 /** Whether a refusal of a compile is final: a lost device is (`deviceLost`, checked where it is read); of the rest only what may pass is tried again — a pipeline the device failed to make for no fault of its own (`GPUPipelineError` that is not `validation`: the error scope reports it `internal`, `madeChecked`) and a `DOMException` (a scope popped out of turn, a device lost mid-compile). A validation refusal (the shader, entry point, layout or limits: the same answer each time), a creation the device cannot start (a missing feature: `TypeError`) and any other class (a `ReferenceError`, a `RangeError`, a plain `Error`: a programming bug) are refused for good, whether the creation rejects or throws at the call (a call inside an async function turns a throw into a rejection). */
 const refusedForGood = (error: unknown) =>
@@ -95,7 +103,7 @@ export type PreparedPipeline<P> = {
    *  frame — one that nothing prepared nor asked is asked now (the frames wait for it), a refused
    *  one left to its retry timer —, and the draw that binds it
    *  is skipped meanwhile. A step that writes what a later one reads is not skipped alone: its
-   *  chain is asked whole (`chainReady`). */
+   *  chain is swapped in whole (`chainSwapped`). */
   get(): P | undefined
 }
 
@@ -254,14 +262,43 @@ export const preparedComputePipeline = (
   owner?: object,
 ) => prepared(device, descriptor, (d) => buildComputePipeline(device, d, owner))
 
+/**
+ * Whether every pipeline of a chain is compiled, each missing one swapped in (`programSwapped`): asked for the session's first image,
+ * which waits for it; started after it, no frame held — a chain whose steps write what the next read runs none of them while one is
+ * missing, and leaves its outputs, history and flags as the last image left them —, a page's read waiting for it (`swapsSettled`) and its
+ * landing telling `gate`, so a view at rest is drawn again with it. Every one followed, whatever the others answer; a compiled chain is
+ * only read.
+ */
+export function chainSwapped(
+  device: GPUDevice,
+  gate: LandingGate,
+  ...chain: readonly (PreparedPipeline<unknown> | undefined)[]
+) {
+  return listSwapped(device, chain, gate)
+}
+
+/** `chainSwapped` over a chain a caller holds from image to image: nothing allocated. */
+export function listSwapped(
+  device: GPUDevice,
+  chain: readonly (PreparedPipeline<unknown> | undefined)[],
+  gate: LandingGate,
+) {
+  let ready = true
+  for (let at = 0; at < chain.length; at++) {
+    const stage = chain[at]
+    if (stage && !programSwapped(device, stage, gate)) ready = false
+  }
+  return ready
+}
+
 /** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
- *  them (`pipelinesCompiling`): a chain whose steps write what the next read runs none of them
- *  while one is missing, and leaves its outputs, history and flags as the last frame left them. */
+ *  them (`pipelinesCompiling`). */
 export function chainReady(...chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   return stagesReady(chain)
 }
 
-/** `chainReady` over a chain a caller holds from image to image: nothing allocated. */
+/** Whether every pipeline of a chain is compiled, each not yet asked now — the frames wait for
+ *  them (`pipelinesCompiling`). A frame's pass swaps its chain in instead (`listSwapped`). */
 export function stagesReady(chain: readonly (PreparedPipeline<unknown> | undefined)[]) {
   let ready = true
   for (let at = 0; at < chain.length; at++) {
