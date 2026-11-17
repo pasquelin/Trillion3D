@@ -67,16 +67,17 @@ test('the analysis scales with the render texels a display pixel holds, the upda
   // The finest level: a history of four pixels a display pixel, each reading its vector, rejection
   // (a bilinear tap of the grid, its bits and a gather of the four the tap blends) and
   // anti-aliaser's offset, the field's boundary and jacobian — on a flat surface it sends the pixel
-  // to its own texel, whose rejection is read once — and ten history taps (the five kernel colours
-  // and the reprojection word are words of the scene colour's buffer), then the resolve's sixteen
+  // to its own texel, whose rejection is read once — and its own texel's two loads of the history,
+  // which a still pixel reads in place of the ten taps (the five kernel colours and the
+  // reprojection word are words of the scene colour's buffer), then the resolve's sixteen
   // colours (no share since the as-is pixels are composed after the temporal pass).
-  assert.equal(full.resolve, (5 + 2 + 10) * 4 + 16)
+  assert.equal(full.resolve, (5 + 2 + 2) * 4 + 16)
   assert.equal(half.perDisplayPixel, half.analysis / 4 + full.resolve)
   // A level at the display's size resolves nothing, and without the field reads none of its words.
-  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 15, 'five, ten taps')
+  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 7, 'five, two loads')
   assert.equal(countTaaFetches(1, { kept: false }).resolve, (5 + 2) * 4 + 16)
   // On the render texels the grid's rejection is the texel's: two fetches less.
-  assert.equal(countTaaFetches(1, { thin: true }).resolve, (3 + 2 + 10) * 4 + 16)
+  assert.equal(countTaaFetches(1, { thin: true }).resolve, (3 + 2 + 2) * 4 + 16)
   assert.equal(
     countTaaFetches(1, { level: 'low', kept: false }).resolve,
     5,

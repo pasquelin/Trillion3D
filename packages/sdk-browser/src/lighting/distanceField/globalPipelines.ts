@@ -6,9 +6,11 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
-import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
-import type { LandingGate } from '../deferred/compileLedger.ts'
+import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
+import { ProgramSet } from '../deferred/programSet.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
 import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
@@ -162,7 +164,7 @@ export type StageKey =
 
 type PassLayouts = ReturnType<typeof passLayouts>
 
-/** The name the passes' compiles are followed under (`followLanding`), and their labels' head. */
+/** The name the passes' compiles are followed under (`programSwapped`), and their labels' head. */
 const LABEL = 'Trillion3D world field'
 
 /** The compiled stages of one pass: `entries` of `code` over the groups `groups`. */
@@ -221,26 +223,36 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
   }
 }
 
-/** The passes' layouts and compiled stages; their landing is followed as one program's
- *  (`pending`, `prepare`: `../deferred/compileLedger.ts` `followLanding`), so an image drawn
- *  without the field while they compile is drawn again once they land (`./scene.ts`). */
+/** The passes' layouts and compiled stages; every stage of every pass is one set to the ledger
+ *  (`ProgramSet`, `../deferred/compileLedger.ts` `programSwapped`), so an image drawn without the
+ *  field while they compile is drawn again once they all land, not once a pass (`./scene.ts`). */
 function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
-  // Listed once: the reads below walk it at every image while the stages compile, allocating nothing.
-  const sets: ReturnType<typeof stagesOf>[] = Object.values(pipelines)
+  // Listed once, the object grid's stage added as it is made: the set walks the list at every image while a stage
+  // compiles, allocating nothing.
+  const programs = Object.values(pipelines).flatMap((set) => set.programs)
+  const whole = new ProgramSet(LABEL, programs)
+  // A compiled stage never stops being one: once all are, the answer is kept till a stage is added.
+  let landed = false
   // The object grid's stage is started ahead where the session's surface atlas, which reads the grid, holds imprints
   // (`startDistanceFieldPrograms`), else from the first frame a pass reads the grid; never for a field none does.
   let grid: ReturnType<typeof stagesOf> | undefined
-  const gridStage = () =>
-    (grid ??= stagesOf(
-      device,
-      'object grid',
-      [layouts.scene, layouts.objectGrid],
-      OBJECT_GRID_SHADER,
-      [OBJECT_GRID_ENTRY],
-    ))
+  const gridStage = () => {
+    if (!grid) {
+      grid = stagesOf(
+        device,
+        'object grid',
+        [layouts.scene, layouts.objectGrid],
+        OBJECT_GRID_SHADER,
+        [OBJECT_GRID_ENTRY],
+      )
+      appendAll(programs, grid.programs)
+      landed = false
+    }
+    return grid
+  }
   return {
     layouts,
     pipelines,
@@ -251,25 +263,14 @@ function createGlobalPipelines(device: GPUDevice) {
     /** The compiled pipeline of `entry` in the stage `key`. */
     stage: (key: StageKey, entry: string) =>
       (key === 'objectGrid' ? gridStage() : pipelines[key]).pipelineOf(entry),
-    /** Whether every stage asked for is compiled, each swapped in while it is not (`allSwapped`): the session's first
-     *  image waits for them, a page's read too, and their landing tells `gate`. The object grid's is asked too, once made. */
-    swapped(gate: LandingGate) {
-      const gridLanded = !grid || grid.swapped(gate)
-      return allSwapped(sets, gate) && gridLanded
-    },
-    /** Whether every stage asked for is compiled: a pure read, it starts nothing. */
+    /** Whether every stage made is compiled, all swapped in as one set while one is not (`programSwapped`): the
+     *  session's first image waits for them, a page's read too, and their landing tells `gate` once. The object grid's
+     *  is of the set once made. */
+    swapped: (gate: LandingGate) => landed || (landed = programSwapped(device, whole, gate)),
+    /** Whether every stage made is compiled: a pure read, it starts nothing. */
     get ready() {
-      for (let at = 0; at < sets.length; at++) if (!sets[at].ready) return false
-      return grid?.ready ?? true
+      return landed || whole.ready
     },
-    /** Whether a stage asked for still compiles. */
-    get pending() {
-      for (let at = 0; at < sets.length; at++) if (sets[at].pending) return true
-      return grid?.pending ?? false
-    },
-    label: LABEL,
-    /** Settles once every stage asked for is compiled; rejects where the device refused one. */
-    prepare: () => Promise.all((grid ? [...sets, grid] : sets).map((set) => set.prepare())),
   }
 }
 

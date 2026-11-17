@@ -43,7 +43,8 @@ test('a perspective view’s pixel reads the picture along its own ray from the 
   // The long-lat mapping: the centre ahead of a camera not turned (−z), u growing to its right.
   near(backdropUv([0, 0, -1]), [0.5, 0.5], 'the centre, ahead')
   near(backdropUv([1, 0, 0]), [0.75, 0.5], 'a quarter turn to the right')
-  near(backdropUv([0, 1, 0]), [0.5, 1], 'its top row straight up')
+  // Straight up is the picture's top row, whatever its column: every column meets at the pole.
+  near(backdropUv([0, 1, 0]).slice(1), [1], 'its top row straight up')
 })
 
 test('an orthographic view’s pixels all read the picture along the view', () => {

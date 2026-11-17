@@ -59,14 +59,17 @@ export const TAA_PASS_FETCHES = {
   velocity: { perTexel: (2 * velocityTileSlots(TEXEL_TILE)) / TEXEL_TILE ** 2 + 1, sites: 5 },
   // The marks, the closest word, its dilated vector (`dilatedVector`: its offset's code in the marks
   // and the vector it names; the closest surface's depth only where that vector is the camera's
-  // alone), the thin geometry coverage, the image's colour it packs for the history update; the 3×3
-  // dilated vectors of the reprojection edge only where the texel's velocity is offset (none on a
-  // flat surface). Its text also holds the closest surface's depth the resurrection reads
-  // (`guide`), and the four reads of the vector a pixel's history follows (`followedVector`,
-  // fb9f11a270): the distortion's offsets, the layers' motion, the image's colour and the
-  // translucency of the layers' share, loaded only on an image whose layers move or refract — none
-  // on a still one, nor here.
-  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 12 },
+  // alone), the thin geometry coverage, the image's colour it packs for the history update, the
+  // texel's own word of the last image, whose top byte its still witness counts down from
+  // (`stillWitness`, e8014b064a); the 3×3 dilated vectors of the reprojection edge only where the
+  // texel's velocity is offset (none on a flat surface). Its text also holds the closest surface's
+  // depth the resurrection reads (`guide`), the marks of the texel whose surface a texel took, read
+  // for its witness where it is no ridge itself (`witnessSighted`, none on a flat surface), and the
+  // four reads of the vector a pixel's history follows (`followedVector`, fb9f11a270): the
+  // distortion's offsets, the layers' motion, the image's colour and the translucency of the
+  // layers' share, loaded only on an image whose layers move or refract — none on a still one, nor
+  // here.
+  reproject: { perTexel: 1 + 1 + 2 + 1 + 1 + 1, sites: 14 },
   // Where the level resurrects, in the reprojection: the marks and the depth the closest offset
   // names, whether the point lies off the frame's screen.
   guide: { perTexel: 2 },
@@ -130,14 +133,17 @@ export const TAA_PASS_FETCHES = {
   // tap of the grid, the bits of the grid texel and a gather of the four the tap blends, whether some
   // are resurrected and some not, 0ce5a59743), the anti-aliaser's offset (the kernel's five colours
   // and the reprojection's words are words of the scene colour's buffer, `sceneColorAt`,
-  // `sceneWordAt`: no fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the
-  // validity; on the field's levels the boundary and the jacobian. Its text also holds the rejection
+  // `sceneWordAt`: no fetch); a kept pixel's history, the two loads, colour and validity, of its
+  // own texel: a pixel of a still image slides none (`historyAt`, `OWN_TEXEL_SLIDE`); on the field's
+  // levels the boundary and the jacobian. Its text also holds the rejection
   // of the texel the field sends the pixel to, read only where that texel is another — on the
   // boundary's texels alone, none on a flat surface —, the vector of a far texel of the kernel's
   // (`otherSurface`, 65d23f2834), read on an image where surfaces may move apart, none on a still
-  // one, the history's centre tap a colour of negative lobes falls back to, and the bits of a grid
-  // texel alone (`analysisBitsAt`), which the anti-aliaser reads.
-  update: { perPixel: { 1: 3, 2: 5 }, history: 5 * 2, field: 1 + 1, sites: 13 },
+  // one, the history's centre tap a colour of negative lobes falls back to, the bits of a grid
+  // texel alone (`analysisBitsAt`), which the anti-aliaser reads, and the five Catmull-Rom taps of
+  // the colour and of the validity a pixel that slides reads in place of its own texel
+  // (`historyRead`).
+  update: { perPixel: { 1: 3, 2: 5 }, history: 2, field: 1 + 1, sites: 15 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
