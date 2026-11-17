@@ -98,7 +98,7 @@ impl Sources {
 }
 
 /// The job's settings every cell is built under: the block families its images are cooked in,
-/// the distance field and the cards an HLOD mesh is given, whether the bakes read the occlusion
+/// the distance field and the imprints an HLOD mesh is given, whether the bakes read the occlusion
 /// and anisotropy maps (`Library::new`), and the automatic atlas's ceiling and an atlas's most
 /// bytes, which lower a side.
 fn world(o: &Options) -> Result<[u8; 32]> {
@@ -111,7 +111,7 @@ fn world(o: &Options) -> Result<[u8; 32]> {
     let fields = format!(
         "{:?} {:?}",
         mesh_build.hlod_distance_field(),
-        mesh_build.hlod_cards()
+        mesh_build.hlod_imprints()
     );
     print.text(&fields);
     let extra = (o.hlod.as_ref().ok()).is_some_and(|hlod| {

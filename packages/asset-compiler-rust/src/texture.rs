@@ -14,7 +14,7 @@
 //! disk —, which a device without BC decodes to RGBA8; a chain under the bar
 //! keeps no level file, the engine loads its source image, lossless. Beside it,
 //! when the gate lets them, the families the cook asked for — every one by
-//! default: ASTC and ETC2 for mobile cards —, and the tail carried in those
+//! default: ASTC and ETC2 for mobile imprints —, and the tail carried in those
 //! blocks too.
 //!
 //! Reduction (`reduce.rs`): the mean of the four texels of every channel, each atlas by its own

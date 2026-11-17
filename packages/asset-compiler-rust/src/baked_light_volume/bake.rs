@@ -1,4 +1,4 @@
-//! The bake of a volumetric lightmap: the indirect light of a scene, traced on the CPU,
+//! The bake of a baked light volume: the indirect light of a scene, traced on the CPU,
 //! and laid out as the file `format.rs` describes.
 //!
 //! The steps, in order:
@@ -44,7 +44,7 @@ mod world;
 pub use settings::{BakeSettings, SkySettings};
 pub use world::SceneInputs;
 
-use super::VolumetricLightmapLayers;
+use super::BakedLightVolumeLayers;
 use crate::Result;
 use layout::{union, Layout};
 use sampling::Vec3;
@@ -129,7 +129,7 @@ fn trace_volume(
             if frame % PROGRESS_PASSES == PROGRESS_PASSES - 1 || frame + 1 == passes {
                 let done = batch as u32 * passes + frame + 1;
                 let total = batches * passes;
-                progress(json!({"phase":"volumetricLightmap","completed":done,"total":total}));
+                progress(json!({"phase":"bakedLightVolume","completed":done,"total":total}));
             }
         };
         probe::bake_batch(scene, &mut cache, range, (&mut store, cancelled, &passed))?;
@@ -137,13 +137,13 @@ fn trace_volume(
     Ok(store)
 }
 
-/// Bakes the scene: the layers of its volumetric lightmap and the report of what was baked, none
+/// Bakes the scene: the layers of its baked light volume and the report of what was baked, none
 /// when the scene has no surface or the volume asks for no brick.
 pub fn bake(
     inputs: &BakeInputs<'_>,
     settings: &BakeSettings,
     progress: &(impl Fn(Value) + Sync),
-) -> Result<Option<(VolumetricLightmapLayers, Value)>> {
+) -> Result<Option<(BakedLightVolumeLayers, Value)>> {
     let materials = world::Materials::of(&inputs.scene);
     let instances = world::instances(&inputs.scene, &materials)?;
     let boxes: Vec<_> = instances.iter().map(world::Instance::bounds).collect();

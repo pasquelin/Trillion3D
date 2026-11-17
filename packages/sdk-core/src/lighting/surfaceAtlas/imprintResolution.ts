@@ -1,6 +1,6 @@
 import { floorLog2, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { MAX_MESH_CARDS } from '../../contracts/meshBuildAbi.ts'
+import { MAX_MESH_IMPRINTS } from '../../contracts/meshBuildAbi.ts'
 import type { SurfaceAtlasSettings } from '../../contracts/surfaceAtlasOptions.ts'
 
 /**
@@ -39,8 +39,8 @@ export const DISTANCE_BINS = 16
 /** The directions an imprint faces along: -X, +X, -Y, +Y, -Z, +Z. */
 export const AXIS_DIRECTIONS = 6
 /** The imprints a mesh keeps at most: the bits of the mask that names them, and the most the compiler
- *  keeps (`maxMeshCards`). */
-export const MAX_IMPRINTS_PER_MESH = MAX_MESH_CARDS
+ *  keeps (`maxMeshImprints`). */
+export const MAX_IMPRINTS_PER_MESH = MAX_MESH_IMPRINTS
 /** The least distance of an imprint from the eye its resolution is taken at. */
 const NEAREST_DISTANCE = 100
 /** The distance the bins start at: nearer requests all fall in the first. */
@@ -182,7 +182,10 @@ export interface MipDesc {
  *  each level past it. */
 export const pagesAlong = (resLevel: number, bias: number) =>
   2 **
-  (Math.max(clamp(resLevel - bias, MIN_IMPRINT_LEVEL, MAX_IMPRINT_LEVEL), SHARED_PAGE_IMPRINT_LEVEL) -
+  (Math.max(
+    clamp(resLevel - bias, MIN_IMPRINT_LEVEL, MAX_IMPRINT_LEVEL),
+    SHARED_PAGE_IMPRINT_LEVEL,
+  ) -
     SHARED_PAGE_IMPRINT_LEVEL)
 
 /**

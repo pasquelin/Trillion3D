@@ -7,7 +7,7 @@ use crate::hlod::chain::builds::{actor_bytes, CellStore, Format, Sources};
 use std::path::Path;
 
 /// What a cook made — the world's bundles, table and DAG records, then each actor's bytes (its
-/// build, images, field and cards, `actor_bytes`) — and the jobs it built and kept.
+/// build, images, field and imprints, `actor_bytes`) — and the jobs it built and kept.
 struct Made {
     bytes: Vec<Vec<u8>>,
     built: u64,

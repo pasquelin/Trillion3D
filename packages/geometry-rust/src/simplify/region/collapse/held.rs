@@ -4,7 +4,7 @@
 //! them a third position whose last triangles they were: a sheet's rim ending beside a hole, its
 //! last position drawn by one triangle alone. Such a collapse costs as merging two locked positions
 //! does (`merge.rs`), so the queue takes it only where nothing else reaches the target — unless it
-//! takes away the last triangles of the piece of the input around it (`count_pieces`): a card
+//! takes away the last triangles of the piece of the input around it (`count_pieces`): an imprint
 //! standing on the cut goes whole, as the hold lets it (`HeldCut::holds`); a piece of a sheet the
 //! collapses before cut off at a held position, the sheet's fan there gone, does not. That cost
 //! reads the triangles at a third position, so a collapse that takes one from a held position

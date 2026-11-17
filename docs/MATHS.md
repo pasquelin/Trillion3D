@@ -87,7 +87,7 @@ Where two forms of one quantity must both live, each has its own owner and name:
   6-digit signed value of the sky light's projection and the baked light volume file (terms 1, 3,
   5, 7 negative). `harmonicsBasis` (`modules/sky/skyLight/cubeWgsl.ts`) and the lightmap's decode
   scales (`lighting/bakedLightVolume/sampleWgsl.ts`) are emitted from it; the bake writes the same
-  digits (`packages/asset-compiler-rust/src/volumetric_lightmap/bake/accumulate.rs`). `contract` is
+  digits (`packages/asset-compiler-rust/src/baked_light_volume/bake/accumulate.rs`). `contract` is
   written, not rounded: `0.4886025` rounds to `0.488602`, the file holds `0.488603`.
 - Octahedral decode by what `z` lacks, `e ± lack`: `unproject_unfolded`
   (`packages/math/rust/src/vector/octahedral.rs`; `packages/page-codec-wasm/src/bits/oct.rs`;

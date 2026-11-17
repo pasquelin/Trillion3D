@@ -1,7 +1,7 @@
 //! Reconstruction of what the writers emit, by the independent decoder the
 //! `dds` and `ktx2` drivers already trust (`texture2ddecoder`), which shares no
 //! line with them: the quality gate reads the blocks back through it, so the
-//! loss it publishes is the loss a graphics card will show, never the writer's
+//! loss it publishes is the loss a graphics imprint will show, never the writer's
 //! own idea of it. Blocks are read one at a time, on the stack, each by its
 //! format's block decoder. A two-channel level comes back with X in R and Y in G
 //! whichever the family — BC5 and EAC RG11 lay them there, the luminance-alpha
@@ -91,7 +91,7 @@ fn two_channel(texel: &mut [u8; 4], format: BlockFormat) {
 /// One EAC RG11 block as BGRA words, X in R and Y in G, each half through the decoder's ETC2
 /// alpha block, which shares its fields — `texture2ddecoder`'s own RG11 reader takes the index
 /// bits in the wrong byte order. An R11 channel whose multiplier is not 0, the only kind `eac.rs`
-/// writes, is that block's byte times eight plus four, clamped to 2047, which the card's unorm
+/// writes, is that block's byte times eight plus four, clamped to 2047, which the imprint's unorm
 /// read returns to the same byte: `(8b + 4) / 2047 × 255` lies within half a level of `b`.
 fn eac_rg_block(block: &[u8], words: &mut [u32; 16]) {
     let [mut x, mut y] = [[0u32; 16]; 2];

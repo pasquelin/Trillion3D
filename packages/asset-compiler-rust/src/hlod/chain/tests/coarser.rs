@@ -13,27 +13,27 @@ const TILES: usize = 2;
 /// The bushes along a side of a tile.
 const BUSHES: usize = 8;
 
-/// A bush of sixteen square cards, each its own four corners — no edge shared, as a tree's
-/// leaves —, turned about the upright and stacked, their sides growing from 0.1 m to a metre. A
-/// card goes whole or not at all, at an error its side sets: the small first.
+/// A bush of sixteen square imprints, each its own four corners — no edge shared, as a tree's
+/// leaves —, turned about the upright and stacked, their sides growing from 0.1 m to a metre. An
+/// imprint goes whole or not at all, at an error its side sets: the small first.
 fn bush() -> (Vec<f32>, Vec<u32>) {
     let (mut positions, mut indices) = (Vec::new(), Vec::new());
-    for card in 0..16u32 {
-        let side = 0.1 * 10f32.powf(card as f32 / 15.0);
-        let (sin, cos) = (card as f32 * 2.4).sin_cos();
-        let (height, reach) = (0.5 + 0.3 * card as f32, 0.2 * (card % 4) as f32);
+    for imprint in 0..16u32 {
+        let side = 0.1 * 10f32.powf(imprint as f32 / 15.0);
+        let (sin, cos) = (imprint as f32 * 2.4).sin_cos();
+        let (height, reach) = (0.5 + 0.3 * imprint as f32, 0.2 * (imprint % 4) as f32);
         for (u, v) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
             let across = reach + u;
             positions.extend([cos * across, height + v, sin * across]);
         }
-        let first = 4 * card;
+        let first = 4 * imprint;
         indices.extend([first, first + 1, first + 2, first, first + 2, first + 3]);
     }
     (positions, indices)
 }
 
 /// `BUSHES` × `BUSHES` bushes of `cover` on each tile, one HLOD 0 cell a tile, scaled from a quarter
-/// at the world's west edge to four times at its east one, so that the errors their cards go at
+/// at the world's west edge to four times at its east one, so that the errors their imprints go at
 /// spread over every distance the levels are drawn from.
 fn bushes(cover: &SourceCover) -> Vec<Instance<'_>> {
     let step = TILE / BUSHES as f64;
@@ -61,7 +61,7 @@ fn bushes(cover: &SourceCover) -> Vec<Instance<'_>> {
 
 // Behaviour: under the simple form, every merged level merges every bush under its cell — the same
 // triangles at each level —, and each coarser level, its cut at the error a pixel spans where it
-// is first drawn, twice the one below's, draws fewer: the cards that share no edge go, the small
+// is first drawn, twice the one below's, draws fewer: the imprints that share no edge go, the small
 // first, the DAG climbing over them. Drawn whole, as a merged mesh without a cluster DAG is, every
 // level would draw them all.
 #[test]

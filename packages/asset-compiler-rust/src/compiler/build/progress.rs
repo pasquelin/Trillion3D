@@ -23,7 +23,7 @@ fn fraction(event: &Value, (completed, total): (&str, &str)) -> f64 {
 /// knowing the phases: source import (FBX/OBJ) up to 0.30, glTF import 0.35, clustering 0.35–0.95
 /// spread over the primitives announced by the `import` event, root bundles 0.95–0.96, coplanar cuts
 /// 0.96–0.97, voxels 0.977, lights 0.98, HLOD actors 0.98–0.989, the distance fields' and the mesh
-/// cards' files, written once the world's cells joined them, 0.9895 and 0.9898, reused folder 0.98,
+/// imprints' files, written once the world's cells joined them, 0.9895 and 0.9898, reused folder 0.98,
 /// prune 0.99, pointer 1. A job that `builds_hlod` draws every stage before its actors within
 /// `HLOD_FIRST` instead, its actors from there to 0.989, each cell's job advancing them by its
 /// share of their work (`workCompleted` over `workTotal`, `hlod/chain/builds/schedule.rs`).
@@ -72,10 +72,10 @@ pub(crate) fn with_ratio(
             Some("voxels") => before(0.977),
             // Written after the tables' stage (`products.rs`): past the HLOD actors' band.
             Some("distanceFields") => 0.9895,
-            Some("meshCards") => 0.9898,
+            Some("meshImprints") => 0.9898,
             Some("rayTracing") => 0.9899,
             Some("hairStrands") => 0.9899,
-            Some("volumetricLightmap") => before(0.9785 + 0.0015 * frac(&event)),
+            Some("bakedLightVolume") => before(0.9785 + 0.0015 * frac(&event)),
             Some("lights") => before(0.98),
             // The HLOD actors build inside the tables' stage: each cell's job its share of their
             // work, or one step each where the event names none.

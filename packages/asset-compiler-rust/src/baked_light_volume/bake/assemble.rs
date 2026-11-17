@@ -6,15 +6,15 @@ use super::layout::{brick_origin, each_texel, texel_in, Layout, PADDED};
 use super::settings::{BakeSettings, BRICK_SIZE};
 use super::store::Store;
 use super::trim::without;
-use crate::volumetric_lightmap::{LightmapCell, VolumetricLightmapLayers};
+use crate::baked_light_volume::{BakedLightVolumeLayers, LightmapCell};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 /// The layers of `store`, laid out as `layout`, whole: every brick always loaded.
-fn whole(layout: &Layout, store: &Store) -> VolumetricLightmapLayers {
+fn whole(layout: &Layout, store: &Store) -> BakedLightVolumeLayers {
     let bytes = |texels: &[[u8; 4]]| texels.iter().flatten().copied().collect::<Vec<u8>>();
     let high = [0, 1, 2].map(|k| layout.volume_min[k] + layout.volume_size[k]);
-    VolumetricLightmapLayers {
+    BakedLightVolumeLayers {
         bounds: (layout.volume_min.map(|c| c as f32), high.map(|c| c as f32)),
         brick_size: BRICK_SIZE,
         indirection_dimensions: layout.indirection_dims,
@@ -63,7 +63,7 @@ pub fn layers_of(
     layout: &Layout,
     store: &Store,
     settings: &BakeSettings,
-) -> VolumetricLightmapLayers {
+) -> BakedLightVolumeLayers {
     let finest = layout.finest();
     let Some(side) = settings.cell_texels().filter(|_| !finest.is_empty()) else {
         return whole(layout, store);

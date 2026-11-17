@@ -1,5 +1,5 @@
 //! Block compression of a baked level, at cook time, in the three families a
-//! WebGPU adapter may sample: BC for the desktop graphics cards, ASTC 4 × 4 and
+//! WebGPU adapter may sample: BC for the desktop graphics imprints, ASTC 4 × 4 and
 //! ETC2 for the mobile ones, one byte per texel in each against four for RGBA8.
 //! BC is the STORED family: the levels above the tail are written in it, and a
 //! device that samples no BC block decodes it to RGBA8 (the engine's

@@ -1,4 +1,4 @@
-//! The distance field settings of a mesh's build (`meshBuild`, `MeshDistanceFieldSettingsWire`):
+//! The distance field settings of a mesh's build (`meshBuild`, `MeshFieldSettingsWire`):
 //! whether the field is built, its resolution scale, whether it is built as two-sided, the voxel
 //! density and the most voxels along an axis (`distance_field::DistanceFieldSettings`). Each source
 //! names them as it names the others (`mesh_build.rs`).

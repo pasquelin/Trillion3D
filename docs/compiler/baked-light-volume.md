@@ -1,9 +1,9 @@
 # Baked light volume
 
 A job naming `lightmapBake` (`true`, or an object of the settings below; `false`/none, default:
-nothing baked, cache key kept) gets scene indirect light baked on CPU into `volumetric-lightmap.bin`
-([FORMAT.md](../format/volumetric-lightmapbin.md#volumetric-lightmapbin)), named by the manifest's
-`volumetricLightmap` section (`volumetric_lightmap/bake/`). Deterministic, any thread count.
+nothing baked, cache key kept) gets scene indirect light baked on CPU into `baked-light-volume.bin`
+([FORMAT.md](../format/baked-light-volumebin.md#volumetric-lightmapbin)), named by the manifest's
+`bakedLightVolume` section (`baked_light_volume/bake/`). Deterministic, any thread count.
 
 1. **Volume.** Boxes from `volumes`, or scene box grown by `automaticVolumeExpand` (cut to a cube of
    half-size `automaticVolumeLimit` around its centre if larger). Cut in top-level cells of

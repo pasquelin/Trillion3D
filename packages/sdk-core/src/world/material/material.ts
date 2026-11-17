@@ -467,7 +467,7 @@ for (const field of Object.keys(FIELD_KINDS.Material))
   defineStore(Material.prototype, field, function (this: Material, value: unknown) {
     this[HOLD](field, value)
   })
-// A field read under the name it had before it was renamed (`material.translucencyLighting`) is its
+// A field read under the name it had before it was renamed (`material.litFrom`) is its
 // field under the new one, said once. Its fields are each material's own, so the old name, on the
 // prototype, is reached only when read: a write of it is renamed by the proxy first.
 defineRenamedFields(Material.prototype, (name) => Object.hasOwn(FIELD_KINDS.Material, name))

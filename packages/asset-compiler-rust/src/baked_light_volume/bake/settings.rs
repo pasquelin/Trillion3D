@@ -1,4 +1,4 @@
-//! What a bake is asked to do: the settings of its volumetric lightmap and of the
+//! What a bake is asked to do: the settings of its baked light volume and of the
 //! path tracing that fills it, in the engine's unit, the metre. The defaults are in
 //! `abi.rs`, written from `lightmapBakeAbi.ts`.
 use super::abi::*;

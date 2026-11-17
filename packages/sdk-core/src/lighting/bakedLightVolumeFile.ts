@@ -6,22 +6,22 @@ import {
 import { hexOfBytes } from '../../../math/src/scalar/hex.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import {
-  VOLUMETRIC_LIGHTMAP_CELL_HEADER_WORDS,
-  VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS,
-  VOLUMETRIC_LIGHTMAP_CELL_TEXELS,
-  VOLUMETRIC_LIGHTMAP_FIRST_VERSION,
-  VOLUMETRIC_LIGHTMAP_FIXED_WORDS,
-  VOLUMETRIC_LIGHTMAP_HEADER_WORDS,
-  VOLUMETRIC_LIGHTMAP_LAYERS,
-  VOLUMETRIC_LIGHTMAP_LAYER_WORDS,
-  VOLUMETRIC_LIGHTMAP_MAGIC,
-  VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
-  VOLUMETRIC_LIGHTMAP_VERSION,
+  BAKED_LIGHT_VOLUME_CELL_HEADER_WORDS,
+  BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS,
+  BAKED_LIGHT_VOLUME_CELL_TEXELS,
+  BAKED_LIGHT_VOLUME_FIRST_VERSION,
+  BAKED_LIGHT_VOLUME_FIXED_WORDS,
+  BAKED_LIGHT_VOLUME_HEADER_WORDS,
+  BAKED_LIGHT_VOLUME_LAYERS,
+  BAKED_LIGHT_VOLUME_LAYER_WORDS,
+  BAKED_LIGHT_VOLUME_MAGIC,
+  BAKED_LIGHT_VOLUME_MAX_LAYOUT,
+  BAKED_LIGHT_VOLUME_VERSION,
 } from '../contracts/writtenFormats.ts'
 
 /**
  * The baked light volume's file, as the compiler writes it
- * (`packages/asset-compiler-rust/src/volumetric_lightmap/`): precomputed indirect light in bricks.
+ * (`packages/asset-compiler-rust/src/baked_light_volume/`): precomputed indirect light in bricks.
  * An indirection volume, one texel a brick of the finest level, names a brick of the atlas and how
  * many finest bricks it spans; a brick holds `brickSize`³ samples of third-order spherical
  * harmonics and one row of padding, so the atlas is made of bricks `brickSize + 1` wide. The
@@ -30,7 +30,7 @@ import {
  * [0, 1] (`bakedLightVolume/sampleWgsl.ts` undoes it) —, the sky's bent normal, whose length is
  * the sky's visibility, and the stationary sun's shadowing, a layer the file keeps in its place
  * and checks but the engine reads nowhere (no light is stationary here). The head and the layers
- * are laid out in `volumetric_lightmap/format.rs`; the numbers come from `../contracts/writtenFormats.ts`.
+ * are laid out in `baked_light_volume/format.rs`; the numbers come from `../contracts/writtenFormats.ts`.
  */
 
 /** The three sides of a volume, in texels. */
@@ -90,23 +90,23 @@ export interface BakedLightVolumeData {
 export const paddedBrickSide = (brickSize: number) => brickSize + 1
 
 /** The bricks of an atlas along each side for `count` bricks, as the compiler lays them out: a row
- *  of at most `VOLUMETRIC_LIGHTMAP_MAX_LAYOUT`, then rows of them, then layers. */
+ *  of at most `BAKED_LIGHT_VOLUME_MAX_LAYOUT`, then rows of them, then layers. */
 export function layoutDimensions(count: number): VolumeSize {
-  const x = Math.min(count, VOLUMETRIC_LIGHTMAP_MAX_LAYOUT)
+  const x = Math.min(count, BAKED_LIGHT_VOLUME_MAX_LAYOUT)
   let left = ceilDiv(count, x)
-  const y = Math.min(left, VOLUMETRIC_LIGHTMAP_MAX_LAYOUT)
+  const y = Math.min(left, BAKED_LIGHT_VOLUME_MAX_LAYOUT)
   left = ceilDiv(left, y)
-  return [x, y, Math.min(left, VOLUMETRIC_LIGHTMAP_MAX_LAYOUT)]
+  return [x, y, Math.min(left, BAKED_LIGHT_VOLUME_MAX_LAYOUT)]
 }
 
 /** The rank of the brick at (`x`, `y`, `z`) of the atlas's layout, which an indirection texel names
  *  by its three bytes, and the place of rank `rank`. */
 export const brickRank = (x: number, y: number, z: number) =>
-  x + (y + z * VOLUMETRIC_LIGHTMAP_MAX_LAYOUT) * VOLUMETRIC_LIGHTMAP_MAX_LAYOUT
+  x + (y + z * BAKED_LIGHT_VOLUME_MAX_LAYOUT) * BAKED_LIGHT_VOLUME_MAX_LAYOUT
 export const brickPlace = (rank: number): VolumeSize => [
-  rank % VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
-  Math.floor(rank / VOLUMETRIC_LIGHTMAP_MAX_LAYOUT) % VOLUMETRIC_LIGHTMAP_MAX_LAYOUT,
-  Math.floor(rank / VOLUMETRIC_LIGHTMAP_MAX_LAYOUT ** 2),
+  rank % BAKED_LIGHT_VOLUME_MAX_LAYOUT,
+  Math.floor(rank / BAKED_LIGHT_VOLUME_MAX_LAYOUT) % BAKED_LIGHT_VOLUME_MAX_LAYOUT,
+  Math.floor(rank / BAKED_LIGHT_VOLUME_MAX_LAYOUT ** 2),
 ]
 
 /** The formats by the code the head holds, 1 to 4, and the code of each layer in file order. */
@@ -125,13 +125,13 @@ const texels = (size: VolumeSize) => size[0] * size[1] * size[2]
 function checkSizes(brickSize: number, indirection: VolumeSize, atlas: VolumeSize) {
   if (!(brickSize > 0) || indirection.some((s) => s === 0)) refuse('an empty volume')
   const padded = paddedBrickSide(brickSize)
-  if (atlas.some((s) => s === 0 || s % padded !== 0 || s / padded > VOLUMETRIC_LIGHTMAP_MAX_LAYOUT))
+  if (atlas.some((s) => s === 0 || s % padded !== 0 || s / padded > BAKED_LIGHT_VOLUME_MAX_LAYOUT))
     refuse('the atlas is not a layout of padded bricks')
 }
 
 /** The cells the table after the layers lists, from the word `at`. */
 function readCells(bytes: Uint8Array, at: number, texels: number, count: number) {
-  const record = VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS * WORD
+  const record = BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS * WORD
   if (at + count * record > bytes.byteLength) refuse('shorter than its cells')
   const words = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const list = Array.from({ length: count }, (_, k): BakedLightVolumeCell => {
@@ -156,8 +156,7 @@ export function parseBakedLightVolumeCell(
   sky: boolean,
 ): BakedLightVolumeCellData {
   const count = cell.bricks
-  const texelsOf = (bytesPerTexel: number) =>
-    count * VOLUMETRIC_LIGHTMAP_CELL_TEXELS * bytesPerTexel
+  const texelsOf = (bytesPerTexel: number) => count * BAKED_LIGHT_VOLUME_CELL_TEXELS * bytesPerTexel
   const wanted = count * 12 + texelsOf(4) * (sky ? 8 : 7) + texelsOf(1)
   if (bytes.byteLength < wanted) refuse('a cell shorter than its bricks')
   const positions = new Uint32Array(count * 3)
@@ -182,9 +181,9 @@ export function parseBakedLightVolumeCell(
  *  apart (`parseBakedLightVolumeCell`). */
 export function parseBakedLightVolume(bytes: Uint8Array): BakedLightVolumeData {
   const version = checkSidecarHead(bytes, {
-    magic: VOLUMETRIC_LIGHTMAP_MAGIC,
-    version: [VOLUMETRIC_LIGHTMAP_FIRST_VERSION, VOLUMETRIC_LIGHTMAP_VERSION],
-    headBytes: VOLUMETRIC_LIGHTMAP_HEADER_WORDS * WORD,
+    magic: BAKED_LIGHT_VOLUME_MAGIC,
+    version: [BAKED_LIGHT_VOLUME_FIRST_VERSION, BAKED_LIGHT_VOLUME_VERSION],
+    headBytes: BAKED_LIGHT_VOLUME_HEADER_WORDS * WORD,
     what: 'baked light volume',
   })
   const words = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -195,12 +194,12 @@ export function parseBakedLightVolume(bytes: Uint8Array): BakedLightVolumeData {
   const indirectionSize = triple(9)
   const atlasSize = triple(12)
   checkSizes(brickSize, indirectionSize, atlasSize)
-  const cellWords = version >= 2 ? VOLUMETRIC_LIGHTMAP_CELL_HEADER_WORDS : 0
-  if (bytes.byteLength < (VOLUMETRIC_LIGHTMAP_HEADER_WORDS + cellWords) * WORD)
+  const cellWords = version >= 2 ? BAKED_LIGHT_VOLUME_CELL_HEADER_WORDS : 0
+  if (bytes.byteLength < (BAKED_LIGHT_VOLUME_HEADER_WORDS + cellWords) * WORD)
     refuse('shorter than its head')
-  let offset = (VOLUMETRIC_LIGHTMAP_HEADER_WORDS + cellWords) * WORD
-  const layers = Array.from({ length: VOLUMETRIC_LIGHTMAP_LAYERS }, (_, k) => {
-    const entry = VOLUMETRIC_LIGHTMAP_FIXED_WORDS + k * VOLUMETRIC_LIGHTMAP_LAYER_WORDS
+  let offset = (BAKED_LIGHT_VOLUME_HEADER_WORDS + cellWords) * WORD
+  const layers = Array.from({ length: BAKED_LIGHT_VOLUME_LAYERS }, (_, k) => {
+    const entry = BAKED_LIGHT_VOLUME_FIXED_WORDS + k * BAKED_LIGHT_VOLUME_LAYER_WORDS
     const length = word(entry + 1)
     const code = LAYER_FORMATS[k]
     if (word(entry) !== code) refuse(`layer ${k} is not in format ${code}`)
@@ -215,9 +214,9 @@ export function parseBakedLightVolume(bytes: Uint8Array): BakedLightVolumeData {
     offset += ceilDiv(length, WORD) * WORD
     return layer
   })
-  const cellCount = cellWords ? word(VOLUMETRIC_LIGHTMAP_HEADER_WORDS + 1) : 0
+  const cellCount = cellWords ? word(BAKED_LIGHT_VOLUME_HEADER_WORDS + 1) : 0
   const cells = cellCount
-    ? readCells(bytes, offset, word(VOLUMETRIC_LIGHTMAP_HEADER_WORDS), cellCount)
+    ? readCells(bytes, offset, word(BAKED_LIGHT_VOLUME_HEADER_WORDS), cellCount)
     : undefined
   return {
     brickSize,

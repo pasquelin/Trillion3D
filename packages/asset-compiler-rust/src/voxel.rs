@@ -1,7 +1,7 @@
 //! Voxel far field: the coarsest levels of a primitive's DAG as sparse 4³ bricks.
 //!
 //! Far away a tower's windows are thinner than a pixel: its simplified triangles drop them at
-//! random and a card shimmers. A DAG group is drawn as voxels when their error is below its
+//! random and an imprint shimmers. A DAG group is drawn as voxels when their error is below its
 //! triangles' error at that level — voxels average the thin parts the simplifier drops —, and every
 //! group above one drawn so is too. A voxel's error is `ERROR_PER_SIZE` times its side: when the
 //! cut's error spans `DEFAULT_PIXEL_ERROR` pixels, a voxel spans one.

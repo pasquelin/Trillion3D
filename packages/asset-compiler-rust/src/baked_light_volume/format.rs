@@ -1,8 +1,8 @@
-//! The file of a volumetric lightmap and the numbers its readers and writers share.
+//! The file of a baked light volume and the numbers its readers and writers share.
 //!
 //! Words are little-endian `u32`. The head: the magic, the version, the brick size, the bounds
 //! (lower then upper corner, `f32` × 3 each, world units), the indirection volume's size in texels
-//! and the brick atlas's, `u32` × 3 each; then, for each of the `VOLUMETRIC_LIGHTMAP_LAYERS`
+//! and the brick atlas's, `u32` × 3 each; then, for each of the `BAKED_LIGHT_VOLUME_LAYERS`
 //! layers in `LayerKind` order, its texel format and its byte length (before padding). The layers
 //! follow, each starting on a four-byte boundary, texels in x, then y, then z order.
 //!
@@ -16,34 +16,34 @@
 //! layers, is read as before.
 
 /// The file's version; a file of another version is refused, never reinterpreted.
-pub const VOLUMETRIC_LIGHTMAP_VERSION: u32 = 2;
+pub const BAKED_LIGHT_VOLUME_VERSION: u32 = 2;
 /// The oldest version a reader still reads: all its bricks are always loaded.
-pub const VOLUMETRIC_LIGHTMAP_FIRST_VERSION: u32 = 1;
+pub const BAKED_LIGHT_VOLUME_FIRST_VERSION: u32 = 1;
 /// Words after the head of a file with cells: the side of a cell in finest bricks, the cells' count.
-pub const VOLUMETRIC_LIGHTMAP_CELL_HEADER_WORDS: usize = 2;
+pub const BAKED_LIGHT_VOLUME_CELL_HEADER_WORDS: usize = 2;
 /// Words of a cell's record: three coordinates, its bricks, its offset and length, a SHA-256.
-pub const VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS: usize = 14;
+pub const BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS: usize = 14;
 /// Texels of a padded brick, the unit a cell's layers are counted in.
-pub const VOLUMETRIC_LIGHTMAP_CELL_TEXELS: usize = 125;
+pub const BAKED_LIGHT_VOLUME_CELL_TEXELS: usize = 125;
 /// 'T','3','V','L' read as an unsigned 32-bit integer little-endian.
-pub const VOLUMETRIC_LIGHTMAP_MAGIC: u32 = 0x4c56_3354;
+pub const BAKED_LIGHT_VOLUME_MAGIC: u32 = 0x4c56_3354;
 /// Layers of a file: the indirection volume, the ambient, six of coefficients, the sky's bent
 /// normal and the sun's shadowing.
-pub const VOLUMETRIC_LIGHTMAP_LAYERS: usize = 10;
+pub const BAKED_LIGHT_VOLUME_LAYERS: usize = 10;
 /// Words of the head before the layer table: magic, version, brick size, bounds, the two sizes.
-pub const VOLUMETRIC_LIGHTMAP_FIXED_WORDS: usize = 15;
+pub const BAKED_LIGHT_VOLUME_FIXED_WORDS: usize = 15;
 /// Words of a layer's entry in the table: its format and its byte length.
-pub const VOLUMETRIC_LIGHTMAP_LAYER_WORDS: usize = 2;
+pub const BAKED_LIGHT_VOLUME_LAYER_WORDS: usize = 2;
 /// Words of the whole head: the fixed words, then an entry a layer.
-pub const VOLUMETRIC_LIGHTMAP_HEADER_WORDS: usize = 35;
+pub const BAKED_LIGHT_VOLUME_HEADER_WORDS: usize = 35;
 const _: () = assert!(
-    VOLUMETRIC_LIGHTMAP_HEADER_WORDS
-        == VOLUMETRIC_LIGHTMAP_FIXED_WORDS
-            + VOLUMETRIC_LIGHTMAP_LAYERS * VOLUMETRIC_LIGHTMAP_LAYER_WORDS
+    BAKED_LIGHT_VOLUME_HEADER_WORDS
+        == BAKED_LIGHT_VOLUME_FIXED_WORDS
+            + BAKED_LIGHT_VOLUME_LAYERS * BAKED_LIGHT_VOLUME_LAYER_WORDS
 );
 /// Bricks along one side of the atlas's layout at most: an indirection texel names a brick by three
 /// bytes.
-pub const VOLUMETRIC_LIGHTMAP_MAX_LAYOUT: u32 = 256;
+pub const BAKED_LIGHT_VOLUME_MAX_LAYOUT: u32 = 256;
 
 /// The layers in file order; the coefficient layers pair as red, green, blue × (low, high).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +56,7 @@ pub enum LayerKind {
     Coefficients1Green = 5,
     Coefficients0Blue = 6,
     Coefficients1Blue = 7,
-    SkyBentNormal = 8,
+    SkyOpenDirection = 8,
     DirectionalShadowing = 9,
 }
 
@@ -85,7 +85,7 @@ impl TexelFormat {
 
 impl LayerKind {
     /// Every layer, in file order.
-    pub const ALL: [LayerKind; VOLUMETRIC_LIGHTMAP_LAYERS] = [
+    pub const ALL: [LayerKind; BAKED_LIGHT_VOLUME_LAYERS] = [
         LayerKind::Indirection,
         LayerKind::Ambient,
         LayerKind::Coefficients0Red,
@@ -94,7 +94,7 @@ impl LayerKind {
         LayerKind::Coefficients1Green,
         LayerKind::Coefficients0Blue,
         LayerKind::Coefficients1Blue,
-        LayerKind::SkyBentNormal,
+        LayerKind::SkyOpenDirection,
         LayerKind::DirectionalShadowing,
     ];
 

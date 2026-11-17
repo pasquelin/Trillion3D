@@ -1,4 +1,4 @@
-//! The world partition of the node table (#404): a scene whose placed nodes outgrow one stream
+//! The world grid of the node table (#404): a scene whose placed nodes outgrow one stream
 //! unit keeps them out of `scene-tables.json`, in cells under the unit's budget, each boxed around
 //! what it holds in the frame of the core parent it hangs it under — and the core the runtime reads
 //! before its first frame does not grow with the world.

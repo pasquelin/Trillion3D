@@ -1,5 +1,5 @@
 //! Foliage: thousands of small parts that share no position, scattered over a relief or through a
-//! crown and crossing one another, each under a texture island of its own — grass cards of two by
+//! crown and crossing one another, each under a texture island of its own — grass imprints of two by
 //! two quads, strips of four triangles, lone triangles, fans of leaves, as Emerald Square's
 //! vegetation and Bistro's leaves are written. The spatial clustering cuts many parts between two clusters, so a fragment of a part,
 //! one or two triangles, carries positions another group shares.
@@ -15,7 +15,7 @@ const PARTS: usize = 2400;
 /// The corners of one part in its own plane, `(across, up)` in `[0, 1]`, and its triangles.
 fn part(kind: usize) -> (Vec<[f32; 2]>, Vec<u32>) {
     match kind {
-        // A card of 2 × 2 quads: 9 corners, 8 triangles.
+        // An imprint of 2 × 2 quads: 9 corners, 8 triangles.
         0 => {
             let corners = (0..9).map(|v| [(v % 3) as f32 / 2.0, (v / 3) as f32 / 2.0]);
             let triangles = crate::tests::fixtures::grid_indices(2, 2, |x, y| (y * 3 + x) as u32);
@@ -61,7 +61,7 @@ pub(super) fn scattered_parts(seed: u64) -> Case {
         let first = (positions.len() / 3) as u32;
         for &[across, up] in &corners {
             let side = (across - 0.5) * width;
-            // The middle column bows out of the part's plane: a curved card.
+            // The middle column bows out of the part's plane: a curved imprint.
             let out = bend * portable_sin(across * std::f32::consts::PI) + lean * up * height;
             positions.extend([
                 x + side * cos - out * sin,

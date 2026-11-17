@@ -1,11 +1,11 @@
-//! A mesh's cards: the voxel volume over its bounds, as fine as the surfels it gives allow, the
-//! surfels of the six directions, the clusters that cover them and the cards of the clusters.
-use super::abi::MESH_CARDS_DIRECTIONS;
-use super::cards::{card, local_bounds, Card};
+//! A mesh's imprints: the voxel volume over its bounds, as fine as the surfels it gives allow, the
+//! surfels of the six directions, the clusters that cover them and the imprints of the clusters.
+use super::abi::MESH_IMPRINTS_DIRECTIONS;
 use super::clusters::{limit, of_direction, Cluster, Params};
+use super::imprints::{imprint, local_bounds, Imprint};
 use super::surfels::{along, finished, Cast, Overflow, Surfel};
 use super::volume::Volume;
-use super::CardSettings;
+use super::ImprintSettings;
 use crate::distance_field::{hemisphere, Scene};
 use crate::plugins::scene::cancel::going;
 use rayon::prelude::*;
@@ -21,22 +21,22 @@ const MOST_VOXELS: u32 = 64;
 const MOST_SURFELS: usize = 10_000;
 /// The rays a surfel casts over its hemisphere: the largest square of them is cast.
 const HEMISPHERE_RAYS: usize = 32;
-/// The weighted coverage, in cells, a cluster needs to be worth a card.
+/// The weighted coverage, in cells, a cluster needs to be worth an imprint.
 const MIN_CLUSTER_COVERAGE: f32 = 15.0;
 /// How far, centimetres, the mesh's bounds grow on each side before the volume is fitted over them.
 const BOUNDS_MARGIN: f64 = 1.0;
 /// The least half-extent, centimetres, of the bounds the volume is fitted over.
 const LEAST_HALF_EXTENT: f64 = 1.0;
 
-/// A mesh's cards.
+/// A mesh's imprints.
 #[derive(Clone)]
-pub(super) struct MeshCards {
-    /// The box the cards were fitted in, the mesh's grown by a margin, centimetres.
+pub(super) struct MeshImprints {
+    /// The box the imprints were fitted in, the mesh's grown by a margin, centimetres.
     pub low: Vec3,
     pub high: Vec3,
     /// Whether a quarter of the mesh's triangles or more are two-sided, or the build asked for all.
     pub mostly_two_sided: bool,
-    pub cards: Vec<Card>,
+    pub imprints: Vec<Imprint>,
 }
 
 /// The box a volume is fitted over for a mesh of bounds `low, high`: each half-extent grown by a
@@ -70,7 +70,7 @@ fn surfel_scene(
         most /= 2;
         let last = most <= 1;
         let overflow = Overflow::new(if last { usize::MAX } else { MOST_SURFELS });
-        let found: Vec<_> = (0..MESH_CARDS_DIRECTIONS)
+        let found: Vec<_> = (0..MESH_IMPRINTS_DIRECTIONS)
             .into_par_iter()
             .map(|direction| going(cancelled).map(|()| along(&cast, direction, &overflow)))
             .collect::<Option<_>>()?;
@@ -83,15 +83,15 @@ fn surfel_scene(
     }
 }
 
-/// The cards of the mesh `scene` holds, whose bounds are `bounds` (the distance field's where it has
+/// The imprints of the mesh `scene` holds, whose bounds are `bounds` (the distance field's where it has
 /// one), as `settings` say; None once `cancelled` is raised, which the driver that asked refuses as
 /// a cancelled compilation (`plugins::scene::cancel::check`).
 pub(super) fn build(
     scene: &Scene,
     bounds: (Vec3, Vec3),
-    settings: &CardSettings,
+    settings: &ImprintSettings,
     cancelled: &AtomicBool,
-) -> Option<MeshCards> {
+) -> Option<MeshImprints> {
     let bounds = grown(bounds);
     let rays = hemisphere(HEMISPHERE_RAYS);
     let normal_threshold = settings.normal_threshold as f32;
@@ -102,28 +102,28 @@ pub(super) fn build(
         min_density: settings.min_density as f32 / 3.0,
     };
     let mostly_two_sided = scene.mostly_two_sided;
-    let mut clusters: Vec<Vec<Cluster>> = (0..MESH_CARDS_DIRECTIONS)
+    let mut clusters: Vec<Vec<Cluster>> = (0..MESH_IMPRINTS_DIRECTIONS)
         .into_par_iter()
         .map(|direction| {
             let depth = volume.bases[direction].size[2];
             of_direction(&surfels[direction], (depth, mostly_two_sided), &params)
         })
         .collect();
-    limit(&mut clusters, settings.max_cards as usize);
-    let mut cards = Vec::new();
+    limit(&mut clusters, settings.max_imprints as usize);
+    let mut imprints = Vec::new();
     for (direction, kept) in clusters.iter().enumerate() {
         let basis = &volume.bases[direction];
         let local = local_bounds(basis, bounds);
-        cards.extend(
+        imprints.extend(
             kept.iter()
-                .map(|c| card((basis, direction), volume.voxel, c, local)),
+                .map(|c| imprint((basis, direction), volume.voxel, c, local)),
         );
     }
-    Some(MeshCards {
+    Some(MeshImprints {
         low: bounds.0,
         high: bounds.1,
         mostly_two_sided,
-        cards,
+        imprints,
     })
 }
 
@@ -174,7 +174,7 @@ mod tests {
                 normal_threshold,
             };
             let never = Overflow::new(usize::MAX);
-            let surfels: Vec<Vec<Surfel>> = (0..MESH_CARDS_DIRECTIONS)
+            let surfels: Vec<Vec<Surfel>> = (0..MESH_IMPRINTS_DIRECTIONS)
                 .map(|direction| finished(&cast, along(&cast, direction, &never)))
                 .collect();
             let total: usize = surfels.iter().map(Vec::len).sum();

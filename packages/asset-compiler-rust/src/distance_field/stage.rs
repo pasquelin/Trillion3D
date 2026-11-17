@@ -45,7 +45,7 @@ pub(crate) struct DistanceFieldInputs<'a> {
 }
 
 /// The source mesh each compiled mesh is read from — the first it stands for —, by compiled mesh:
-/// what a mesh's representations (its field, its cards) are built from.
+/// what a mesh's representations (its field, its imprints) are built from.
 pub(crate) fn source_meshes(mesh_map: &BTreeMap<usize, usize>) -> BTreeMap<usize, usize> {
     let mut source_of: BTreeMap<usize, usize> = BTreeMap::new();
     for (&source, &compiled) in mesh_map {

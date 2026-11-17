@@ -8,7 +8,7 @@
     "texturePreviews": 1
   },
   "case": "A quad whose base colour is rgb-raw.psd, a flattened 4 × 2 Photoshop composite in eight-bit RGB with a raw surface, compiled by the common harness.",
-  "formatVersion": 11,
+  "formatVersion": 13,
   "manifestBinaryVersion": 23,
   "previews": [
     {

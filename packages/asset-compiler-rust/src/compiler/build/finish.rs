@@ -24,9 +24,9 @@ pub(super) fn finish_job(
     let Staged {
         voxels,
         distance_fields,
-        mesh_cards,
+        mesh_imprints,
         ray_tracing,
-        volumetric_lightmap,
+        baked_light_volume,
         sparse_volumes,
         products,
         paged,
@@ -74,9 +74,9 @@ pub(super) fn finish_job(
     if let Some(fields) = distance_fields {
         result["distanceFields"] = fields;
     }
-    // Named only by a scene whose meshes keep some card.
-    if let Some(cards) = mesh_cards {
-        result["meshCards"] = cards;
+    // Named only by a scene whose meshes keep some imprint.
+    if let Some(imprints) = mesh_imprints {
+        result["meshImprints"] = imprints;
     }
     // Named only by a scene some of whose primitives have a triangle in their cut.
     if let Some(tracing) = ray_tracing {
@@ -86,9 +86,9 @@ pub(super) fn finish_job(
     if let Some(strands) = hair_strands {
         result["hairStrands"] = strands;
     }
-    // Named only by a job that baked a volumetric lightmap.
-    if let Some(lightmap) = volumetric_lightmap {
-        result["volumetricLightmap"] = lightmap;
+    // Named only by a job that baked a baked light volume.
+    if let Some(lightmap) = baked_light_volume {
+        result["bakedLightVolume"] = lightmap;
     }
     // Named only by a scene whose nodes cite a `.vdb` volume.
     if let Some(volumes) = sparse_volumes {

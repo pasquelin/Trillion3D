@@ -427,7 +427,7 @@ lightShadow.define(Light.prototype)
 lightContactShadow.define(Light.prototype)
 defineSourceSettings(Light.prototype)
 defineWritable(Light.prototype, NUMBERS, (light) => light._values)
-// A light's field written under the name it had before it was renamed (`light.lightFunction`) is its
+// A light's field written under the name it had before it was renamed (`light.lightPattern`) is its
 // field under the new one, said once; a node's old names it inherits (`defineRenamedFields`).
 defineRenamedFields(Light.prototype)
 

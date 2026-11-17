@@ -66,8 +66,8 @@ impl HeldCut {
     /// drawn no more, nothing moved (`simplify::region::collapse`), the surface around it kept; so
     /// too it takes away the last triangles at a held position, a free neighbour collapsed onto
     /// the next one along the row (`collapse/held.rs`); and the triangles it takes away in order
-    /// once the collapses run out take their positions with them, the triangles beside kept. A
-    /// card the solve takes whole leaves nothing to meet a neighbour, as a bush's on the face of
+    /// once the collapses run out take their positions with them, the triangles beside kept. An
+    /// imprint the solve takes whole leaves nothing to meet a neighbour, as a bush's on the face of
     /// its mesh's box: its positions go free.
     pub fn holds(&self, solved: &SolvedRegion) -> bool {
         if self.ranks.is_empty() {

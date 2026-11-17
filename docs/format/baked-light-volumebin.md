@@ -1,7 +1,7 @@
-# `volumetric-lightmap.bin`
+# `baked-light-volume.bin`
 
 Precomputed indirect light of a baked scene: a sparse grid of bricks of third-order spherical
-harmonics (`rust/volumetric_lightmap`, read by `sdk-core/src/lighting/bakedLightVolumeFile.ts`).
+harmonics (`rust/baked_light_volume`, read by `sdk-core/src/lighting/bakedLightVolumeFile.ts`).
 Little-endian `u32` words.
 
 - Head, 35 words: magic `T3VL`, version (2; 1 still read), brick size (4), world box (lower then upper
@@ -36,12 +36,12 @@ indirection texels. A file of another version is refused whole.
 
 Written by the compiler when the job names `lightmapBake`
 ([COMPILER.md](../compiler/baked-light-volume.md#baked-light-volume)):
-`rust/volumetric_lightmap/bake.rs` fills the layers, `writer.rs` lays them out. The manifest's
-`volumetricLightmap` section: `{ version, file, bytes, bounds, bricks, levels, indirection, passes,
+`rust/baked_light_volume/bake.rs` fills the layers, `writer.rs` lays them out. The manifest's
+`bakedLightVolume` section: `{ version, file, bytes, bounds, bricks, levels, indirection, passes,
 sky }`: file version, name, size, world box (lower then upper corner, metres), bricks and levels,
 indirection volume size, passes per probe, whether the job named a sky light (`sky`).
 
-- Versions: `VOLUMETRIC_LIGHTMAP_VERSION` (`rust/volumetric_lightmap/format.rs`); head constants
-  `VOLUMETRIC_LIGHTMAP_MAGIC`, `VOLUMETRIC_LIGHTMAP_LAYERS`, `VOLUMETRIC_LIGHTMAP_FIXED_WORDS`,
-  `VOLUMETRIC_LIGHTMAP_LAYER_WORDS`, `VOLUMETRIC_LIGHTMAP_HEADER_WORDS`,
-  `VOLUMETRIC_LIGHTMAP_MAX_LAYOUT`.
+- Versions: `BAKED_LIGHT_VOLUME_VERSION` (`rust/baked_light_volume/format.rs`); head constants
+  `BAKED_LIGHT_VOLUME_MAGIC`, `BAKED_LIGHT_VOLUME_LAYERS`, `BAKED_LIGHT_VOLUME_FIXED_WORDS`,
+  `BAKED_LIGHT_VOLUME_LAYER_WORDS`, `BAKED_LIGHT_VOLUME_HEADER_WORDS`,
+  `BAKED_LIGHT_VOLUME_MAX_LAYOUT`.

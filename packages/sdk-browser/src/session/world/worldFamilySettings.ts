@@ -36,7 +36,7 @@ function familyMembers(
       },
     }
   }
-  // A family written under the name it had before it was renamed (`world.surfaceCache = {…}`) is the
+  // A family written under the name it had before it was renamed (`world.surfaceAtlas = {…}`) is the
   // family under its new one, said once (`renamed`): never an inert field of the world's own.
   for (const [old, name] of Object.entries(RENAMED.family)) {
     if (!Object.hasOwn(table, name) || table[name].world !== surface) continue

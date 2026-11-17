@@ -4,7 +4,7 @@
 //! trusted. A texel is read and written as the floats it holds (`Texel`), through the same
 //! roundings the stored formats make.
 
-use crate::volumetric_lightmap::LightmapCell;
+use crate::baked_light_volume::LightmapCell;
 use trillion3d_math::scalar::unit_to_byte_f32 as unorm;
 
 /// The floats of a texel: the ambient, the six layers of coefficients, the shadowing, the bent

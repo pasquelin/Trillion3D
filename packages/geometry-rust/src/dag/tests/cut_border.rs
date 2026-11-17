@@ -147,12 +147,12 @@ fn a_fold_laid_on_the_cut_keeps_its_border_and_a_pane_apart_stays_free() {
 }
 
 // Behaviour: a merged mesh — a sheet of a hundred small tiles, each its own piece, and a bush of
-// cards standing on it, apart, one piece — keeps the border a cut made on the mesh's box, the
+// imprints standing on it, apart, one piece — keeps the border a cut made on the mesh's box, the
 // sheet's rim, every position of it, and none on the own box of a piece far smaller than the mesh:
-// neither the tiles' sides nor the bush's outer cards, which a merged world of bushes would hold at
+// neither the tiles' sides nor the bush's outer imprints, which a merged world of bushes would hold at
 // every level, the coarsest drawing them all. Mutants: the mesh's box left out (`Boxes::on`) frees
 // the rim; a piece deep across its own largest side, not the mesh's (`Faces::of_box`), cuts the
-// bush's outer cards; each fails this.
+// bush's outer imprints; each fails this.
 #[test]
 fn a_merged_mesh_keeps_the_cut_on_its_box_and_none_on_its_small_pieces() {
     let n = 40;
@@ -174,11 +174,11 @@ fn a_merged_mesh_keeps_the_cut_on_its_box_and_none_on_its_small_pieces() {
         .map(|v| position_key(&positions, v as u32))
         .collect();
     assert_eq!(rim.len(), 4 * n, "the sheet's rim");
-    for card in 0..6u32 {
+    for imprint in 0..6u32 {
         let first = (positions.len() / 3) as u32;
-        let side = 0.2 + 0.04 * card as f32;
-        let (sin, cos) = (card as f32 * 2.4).sin_cos();
-        let (low, reach) = (-0.9 + 0.3 * card as f32, 0.2 * (card % 3) as f32);
+        let side = 0.2 + 0.04 * imprint as f32;
+        let (sin, cos) = (imprint as f32 * 2.4).sin_cos();
+        let (low, reach) = (-0.9 + 0.3 * imprint as f32, 0.2 * (imprint % 3) as f32);
         for (u, v) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
             positions.extend([20.0 + cos * (reach + u), 20.0 + sin * (reach + u), low + v]);
         }
@@ -213,11 +213,11 @@ impl Merged {
 }
 
 // Behaviour: a cell's merged mesh — ten tiles in a row along x, each its own piece and a tenth of
-// the mesh, a stone reaching past their north side and a bush of cards standing on them, a piece
+// the mesh, a stone reaching past their north side and a bush of imprints standing on them, a piece
 // each — read on its cell's box keeps the row the tiles lie along the cell's north face, every
 // position of it, which neither a tile's own box, under an eighth of the mesh's side, nor the
 // mesh's box, which the stone carries past the row, holds: without its cell, the row's two ends
-// alone, on the mesh's box. The bush's cards, inside the cell, hold none. Mutant: the cell's faces
+// alone, on the mesh's box. The bush's imprints, inside the cell, hold none. Mutant: the cell's faces
 // left out (`Boxes::on`) free the row, and this fails.
 #[test]
 fn a_merged_mesh_keeps_the_cut_on_its_cell_s_faces_past_an_object_reaching_over_them() {
@@ -240,11 +240,11 @@ fn a_merged_mesh_keeps_the_cut_on_its_cell_s_faces_past_an_object_reaching_over_
     );
     merged.place(sphere(8, 1.0), [20.0, 0.0, size + 0.3], tiles);
     let mut bush = (Vec::new(), Vec::new());
-    for card in 0..6u32 {
+    for imprint in 0..6u32 {
         let first = (bush.0.len() / 3) as u32;
-        let side = 0.2 + 0.04 * card as f32;
-        let (sin, cos) = (card as f32 * 2.4).sin_cos();
-        let (low, reach) = (0.5 + 0.3 * card as f32, 0.2 * (card % 3) as f32);
+        let side = 0.2 + 0.04 * imprint as f32;
+        let (sin, cos) = (imprint as f32 * 2.4).sin_cos();
+        let (low, reach) = (0.5 + 0.3 * imprint as f32, 0.2 * (imprint % 3) as f32);
         for (u, v) in [(0.0, 0.0), (side, 0.0), (side, side), (0.0, side)] {
             bush.0
                 .extend([cos * (reach + u), low + v, sin * (reach + u)]);
@@ -252,7 +252,7 @@ fn a_merged_mesh_keeps_the_cut_on_its_cell_s_faces_past_an_object_reaching_over_
         bush.1
             .extend([first, first + 1, first + 2, first, first + 2, first + 3]);
     }
-    let cards = bush.0.len() / 3;
+    let imprints = bush.0.len() / 3;
     merged.place(bush, [10.0, 0.0, 2.0], tiles + 1);
     let Merged {
         positions,
@@ -264,8 +264,8 @@ fn a_merged_mesh_keeps_the_cut_on_its_cell_s_faces_past_an_object_reaching_over_
     let missing = row.iter().filter(|key| !cut.contains(*key)).count();
     assert_eq!(missing, 0, "positions of the row the cell's face holds not");
     let all = positions.len() / 3;
-    let held = (all - cards..all).filter(|&v| cut.contains(&position_key(positions, v as u32)));
-    assert_eq!(held.count(), 0, "positions of the bush's cards held");
+    let held = (all - imprints..all).filter(|&v| cut.contains(&position_key(positions, v as u32)));
+    assert_eq!(held.count(), 0, "positions of the bush's imprints held");
     let free = cut_border(positions, indices, (pieces, None));
     let ends = row.iter().filter(|key| free.contains(*key)).count();
     assert_eq!(ends, 2, "without its cell, the row's ends alone");

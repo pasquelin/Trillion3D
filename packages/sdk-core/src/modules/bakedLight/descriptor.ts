@@ -1,7 +1,7 @@
 import { defineModule } from '../descriptor.ts'
 
 /**
- * The baked light module: the light the compiler precomputed into a scene's cache, its baked light volume (`volumetric-lightmap.bin`) — the indirect light of the stationary lights and the whole
+ * The baked light module: the light the compiler precomputed into a scene's cache, its baked light volume (`baked-light-volume.bin`) — the indirect light of the stationary lights and the whole
  * light of the static ones at every point of the volume, which the lit image of movable objects,
  * the body shadows' light directions, the fog's static term and the hair strands' static light
  * read, its finest bricks streamed around the view. On unless a source switches it off, so a page

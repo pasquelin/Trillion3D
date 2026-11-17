@@ -52,7 +52,7 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // `rayLightWgsl.ts`), and a mirror's screen hit is the screen's (2bfbbb0334, `reflectionSceneAnswers`).
 // Retaken (#1527), none of it the word format, develop still pinning the earlier digests: every program here but
 // SURFACE_ATLAS_FEEDBACK_COMPACTION_SHADER when the engine came to speak its own names (e088fd8213), the keys renamed with
-// the texts (SURFACE_CACHE_* now SURFACE_ATLAS_*, TRANSLUCENCY_GI_TRACE* now TRANSLUCENT_BOUNCE_TRACE*), each text built
+// the texts (SURFACE_ATLAS_* now SURFACE_ATLAS_*, TRANSLUCENT_BOUNCE_TRACE* now TRANSLUCENT_BOUNCE_TRACE*), each text built
 // before the rename and renamed by its map being the text the tree builds now (c8361be5ac); then CACHE_TRACED_PROGRAM and
 // CACHE_TRACE_PROGRAM when the cache trace programs lost the comment that cited another engine's sources (c69063f1fc,
 // 8e54fe1d4f).

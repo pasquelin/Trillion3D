@@ -1,5 +1,5 @@
 //! A mesh's surfels along one direction: the cells of the voxel volume that rays, cast through its
-//! columns against the direction the card faces, find a surface in facing the card, each with the
+//! columns against the direction the imprint faces, find a surface in facing the imprint, each with the
 //! share of its rays that did (its coverage), the first cell along the ray it is visible from
 //! (`min_ray_z`) and the share of the hemisphere around it that sees out of the mesh. A surfel
 //! inside the mesh's geometry is dropped (`visibility.rs`).
@@ -22,7 +22,7 @@ pub(super) struct Cast<'a> {
     pub volume: &'a Volume,
     /// The directions of the rays a surfel casts over the hemisphere around its normal.
     pub rays: &'a [Vec3],
-    /// The cosine at which a surface faces a card squarely enough to be covered by it.
+    /// The cosine at which a surface faces an imprint squarely enough to be covered by it.
     pub normal_threshold: f32,
 }
 
@@ -49,10 +49,10 @@ impl Overflow {
     }
 }
 
-/// A cell of the volume holding a surface the card covers.
+/// A cell of the volume holding a surface the imprint covers.
 pub(super) struct Surfel {
     pub coord: [i32; 3],
-    /// The first cell along the ray from which the surfel is visible: 0 for one the card sees from
+    /// The first cell along the ray from which the surfel is visible: 0 for one the imprint sees from
     /// outside, past it for one hidden behind an earlier surface.
     pub min_ray_z: i32,
     /// The share of the column's rays that found the surface in the cell.
@@ -180,10 +180,10 @@ fn cell_surfels(cast: &Cast<'_>, cell: &[Sample], coord: [i32; 3], row: &mut Row
 }
 
 /// The samples of the column at (`x`, `y`) of the volume: `RAYS_PER_COLUMN` rays, spread over the
-/// column's face by a low-discrepancy sequence, each cast against the card's direction from before
+/// column's face by a low-discrepancy sequence, each cast against the imprint's direction from before
 /// the volume and continued past each surface it meets — to the start of the cell after the one
 /// that surface lies in — until it leaves the volume. A surface becomes a sample where it lies
-/// beyond the cell after the previous one and faces the card squarely enough.
+/// beyond the cell after the previous one and faces the imprint squarely enough.
 pub(super) fn column(cast: &Cast<'_>, basis: &Basis, (x, y): (i32, i32)) -> Vec<Sample> {
     let volume = cast.volume;
     let (voxel, pullback) = (volume.voxel, volume.pullback());
@@ -213,7 +213,7 @@ pub(super) fn column(cast: &Cast<'_>, basis: &Basis, (x, y): (i32, i32)) -> Vec<
             let far = (hit.t * reach) as f32;
             let cell = ((far - pullback) / voxel).clamp(0.0, (depth - 1) as f32) as i32;
             let (mut normal, mut facing) = (hit.normal, -dot(basis.ray, hit.normal));
-            // The back of a two-sided surface faces the card as its front would.
+            // The back of a two-sided surface faces the imprint as its front would.
             if facing < 0.0 && hit.two_sided {
                 (normal, facing) = (normal.map(|c| -c), -facing);
             }

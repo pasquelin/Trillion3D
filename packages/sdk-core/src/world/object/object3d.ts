@@ -485,7 +485,7 @@ export class Object3D extends TransformNode {
 }
 
 defineOffsetSwitches(Object3D.prototype)
-// A node's field written under the name it had before it was renamed (`mesh.renderCustomDepth`) is
+// A node's field written under the name it had before it was renamed (`mesh.renderMarkedDepth`) is
 // its field under the new one, said once.
 defineRenamedFields(Object3D.prototype)
 

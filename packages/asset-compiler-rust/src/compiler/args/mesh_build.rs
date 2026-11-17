@@ -7,7 +7,7 @@
 //! by area and angle, and the tolerances of its skinned weld, and the precisions of its pages' grid
 //! (`Precision`): the cells of its positions, the bits of its normals and of its tangents' angle,
 //! how its voxels are sampled when it is drawn as voxels far away (`voxels.rs`), how its distance
-//! field is built (`distance_field.rs`), the cards found for it (`cards.rs`), the displacement
+//! field is built (`distance_field.rs`), the imprints found for it (`imprints.rs`), the displacement
 //! baked into its triangles (`displacement.rs`), and whether
 //! the assembly its `extras` name is built (`ALLOW_ASSEMBLIES_SETTING`, `source/assembly.rs`).
 //! For each setting of a mesh, the first that names it:
@@ -28,13 +28,13 @@ use super::name_match::{NodeNames, Rules};
 use super::reader::Reader;
 use super::*;
 use crate::compiler::source::assembly::parts::inherit_builds;
-mod cards;
 mod displacement;
 mod distance_field;
+mod imprints;
 mod voxels;
-use cards::NamedCards;
 use displacement::NamedDisplacement;
 use distance_field::NamedDistanceField;
+use imprints::NamedImprints;
 use trillion3d_page_codec::bits::grid::Precision;
 use trillion3d_page_codec::{
     MAX_NORMAL_PRECISION, MAX_POSITION_PRECISION, MAX_TANGENT_PRECISION, MIN_POSITION_PRECISION,
@@ -69,9 +69,9 @@ pub(crate) struct MeshBuild {
     /// `distanceFieldScale`, `distanceFieldTwoSided`, `distanceFieldDensity`,
     /// `distanceFieldMaxResolution`).
     pub distance_field: crate::distance_field::DistanceFieldSettings,
-    /// How its cards are found (`card_representation::CardSettings`: `maxMeshCards`,
-    /// `meshCardMinDensity`, `meshCardNormalThreshold`).
-    pub cards: crate::card_representation::CardSettings,
+    /// How its imprints are found (`imprint_representation::ImprintSettings`: `maxMeshImprints`,
+    /// `meshImprintMinDensity`, `meshImprintNormalThreshold`).
+    pub imprints: crate::imprint_representation::ImprintSettings,
     /// The displacement baked into its triangles (`displace::DisplacementSettings`:
     /// `displacementMaps`, `displacementUvChannel`, `displacementEdgeSplit`), none by default.
     pub displacement: crate::displace::DisplacementSettings,
@@ -99,7 +99,7 @@ pub(crate) struct Named {
     tangent_precision: Option<i32>,
     voxels: NamedVoxels,
     distance_field: NamedDistanceField,
-    cards: NamedCards,
+    imprints: NamedImprints,
     displacement: NamedDisplacement,
     allow_assemblies: Option<bool>,
 }
@@ -147,7 +147,7 @@ impl Named {
             )?,
             voxels: NamedVoxels::of(&read)?,
             distance_field: NamedDistanceField::of(&read)?,
-            cards: NamedCards::of(&read)?,
+            imprints: NamedImprints::of(&read)?,
             displacement: NamedDisplacement::of(&read)?,
             allow_assemblies: read.boolean(ALLOW_ASSEMBLIES_SETTING)?,
         })
@@ -173,7 +173,7 @@ impl Named {
             tangent_precision: self.tangent_precision.or(lower.tangent_precision),
             voxels: self.voxels.or(lower.voxels),
             distance_field: self.distance_field.or(lower.distance_field),
-            cards: self.cards.or(lower.cards),
+            imprints: self.imprints.or(lower.imprints),
             displacement: self.displacement.or(lower.displacement),
             allow_assemblies: self.allow_assemblies.or(lower.allow_assemblies),
         }
@@ -215,7 +215,7 @@ impl Named {
             },
             voxels: self.voxels.resolved(),
             distance_field: self.distance_field.resolved(),
-            cards: self.cards.resolved(),
+            imprints: self.imprints.resolved(),
             displacement: self.displacement.resolved(),
             allow_assemblies: self.allow_assemblies.unwrap_or(DEFAULT_ALLOW_ASSEMBLIES),
         }

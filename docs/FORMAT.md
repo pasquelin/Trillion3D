@@ -36,13 +36,13 @@ Each section lives in its own file under [`format/`](format); read only the one 
 ## `sparseVolumes.bin`
 [format/sparsevolumesbin.md](format/sparsevolumesbin.md)
 
-## `volumetric-lightmap.bin`
-[format/volumetric-lightmapbin.md](format/volumetric-lightmapbin.md)
+## `baked-light-volume.bin`
+[format/volumetric-lightmapbin.md](format/baked-light-volumebin.md)
 
 ## `distanceFields.bin`
 [format/distancefieldsbin.md](format/distancefieldsbin.md)
 
-## `meshCards.bin`
+## `meshImprints.bin`
 [format/meshcardsbin.md](format/meshcardsbin.md)
 
 ## `rayTracing.bin`

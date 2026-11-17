@@ -52,7 +52,7 @@ fn identical_fingerprint_reuses_the_folder_without_rebuilding() {
         "one baked level proven, in the stored blocks: {report}"
     );
     // source.gltf, source.bin, lights.json, scene-tables.json, physics.json, voxels.bin,
-    // distanceFields.bin, meshCards.bin and rayTracing.bin: a mesh builds its field, its cards and
+    // distanceFields.bin, meshImprints.bin and rayTracing.bin: a mesh builds its field, its imprints and
     // its tree for the rays unless told not to; and the head's preview-pixels file.
     assert_eq!(report["files"], 10, "every product recorded: {report}");
     assert!(

@@ -1,6 +1,6 @@
 //! Native exact-cluster compiler. Rendering, UI and platform IPC do not belong here.
-pub(crate) mod card_representation;
 pub mod coplanar;
+pub(crate) mod imprint_representation;
 use trillion3d_geometry::dag;
 pub(crate) mod displace;
 pub(crate) mod distance_field;
@@ -14,9 +14,9 @@ pub mod proxy;
 pub(crate) mod ray_tracing;
 pub mod shared_math;
 use trillion3d_geometry::simplify;
+pub mod baked_light_volume;
 pub(crate) mod sparse_volume;
 pub mod texture;
-pub mod volumetric_lightmap;
 mod voxel;
 use rayon::prelude::*;
 use serde_json::{json, Value};
@@ -89,7 +89,7 @@ pub struct Options {
     /// a skinned one is an instanced skinned object (`objectSettings`, `ObjectSettings::read`):
     /// none when the job names none; `Err` with the job's refusal when they do not read.
     pub object_settings: std::result::Result<ObjectSettings, String>,
-    /// The volumetric lightmap's bake (`lightmapBake`, `LightmapBakeOptions::read`): none when the
+    /// The baked light volume's bake (`lightmapBake`, `LightmapBakeOptions::read`): none when the
     /// job names none; `Err` with the job's refusal when it does not read.
     pub lightmap_bake: std::result::Result<LightmapBakeOptions, String>,
     /// The hair strands' settings (`hairEndingPoint`, `HairOptions::read`): the default when the

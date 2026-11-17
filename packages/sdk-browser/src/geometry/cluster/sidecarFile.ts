@@ -9,7 +9,7 @@ import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
 import { earlierSidecarKey } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 
 /**
- * A SIDECAR FILE OF A CACHE (`meshCards.bin`, `distanceFields.bin`, `volumetric-lightmap.bin`, the voxel
+ * A SIDECAR FILE OF A CACHE (`meshImprints.bin`, `distanceFields.bin`, `baked-light-volume.bin`, the voxel
  * levels): the file the manifest's section `key` announces, read once beside the manifest at `base` and
  * verified against the size and digest the manifest's `files` lists for it (`fetchVerified`), with the
  * section `assertSection` accepts (the format's own check, which throws on a section it cannot read).

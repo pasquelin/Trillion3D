@@ -1,11 +1,11 @@
-//! A direction's clusters: groups of its surfels that one card covers, found
+//! A direction's clusters: groups of its surfels that one imprint covers, found
 //! first the cluster of the surfels seen from outside, then, for a mesh not mostly
 //! two-sided, again and again the cluster of the most coverage behind some cell along the rays,
 //! and the clusters of every direction cut down to the most the mesh keeps, the least covering
 //! first.
 use super::surfels::Surfel;
 
-/// What decides whether a cluster is worth a card.
+/// What decides whether a cluster is worth an imprint.
 pub(super) struct Params {
     /// The weighted coverage a cluster behind the outer one must reach.
     pub min_cluster: f32,
@@ -16,7 +16,7 @@ pub(super) struct Params {
     pub min_density: f32,
 }
 
-/// A group of surfels a card covers.
+/// A group of surfels an imprint covers.
 pub(super) struct Cluster {
     /// The cells holding the cluster's surfels: the lowest and the highest along each axis.
     pub low: [i32; 3],
@@ -26,7 +26,7 @@ pub(super) struct Cluster {
     members: Vec<usize>,
     /// How many surfels the cluster holds.
     count: usize,
-    /// The cell along the rays the card begins at: the cluster holds the surfels from there on that
+    /// The cell along the rays the imprint begins at: the cluster holds the surfels from there on that
     /// are visible from there.
     near_plane: i32,
     coverage: f32,
@@ -63,12 +63,12 @@ impl Cluster {
         }
     }
 
-    /// The area of the face of the box, in cells: its extent along the card's two axes.
+    /// The area of the face of the box, in cells: its extent along the imprint's two axes.
     fn face_area(&self) -> i32 {
         (self.high[0] + 1 - self.low[0]) * (self.high[1] + 1 - self.low[1])
     }
 
-    /// Whether the cluster is worth a card: it holds some surfel, covers enough, and densely enough.
+    /// Whether the cluster is worth an imprint: it holds some surfel, covers enough, and densely enough.
     /// A cluster with no surfel covers nothing.
     fn is_valid(&self, params: &Params) -> bool {
         let least = match self.near_plane {
@@ -103,7 +103,7 @@ fn commit(clusters: &mut Vec<Cluster>, assigned: &mut [bool], cluster: Cluster) 
 }
 
 /// The clusters of one direction's `surfels`, in the order they were found. The cluster of what
-/// the card sees from outside comes first; unless the mesh is mostly two-sided — foliage, which a
+/// the imprint sees from outside comes first; unless the mesh is mostly two-sided — foliage, which a
 /// box projection covers better —, each of the next is the most covering one of those from any
 /// cell along the rays on (of `depth` cells) that is valid, until none is.
 pub(super) fn of_direction(

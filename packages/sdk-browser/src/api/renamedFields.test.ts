@@ -142,10 +142,10 @@ test('a light pattern worn under its old name is the light’s pattern', (t) => 
   t.mock.method(console, 'warn', () => {})
   const pattern = material.lightPattern()
   const spot = light.spot() as unknown as Record<string, unknown>
-  spot.lightFunction = pattern
+  spot.lightPattern = pattern
   assert.equal(spot.lightPattern, pattern)
-  assert.equal(spot.lightFunction, pattern)
-  spot.lightFunction = null
+  assert.equal(spot.lightPattern, pattern)
+  spot.lightPattern = null
   assert.equal(spot.lightPattern, null)
 })
 

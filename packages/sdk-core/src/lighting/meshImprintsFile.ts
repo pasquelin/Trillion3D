@@ -5,19 +5,19 @@ import {
   type SidecarRefusal,
 } from '../contracts/sidecarSection.ts'
 import {
-  MESH_CARDS_CARD_BYTES,
-  MESH_CARDS_DIRECTIONS,
-  MESH_CARDS_FLAG_HLOD_CELL,
-  MESH_CARDS_FLAG_TWO_SIDED,
-  MESH_CARDS_HEAD_BYTES,
-  MESH_CARDS_MAGIC,
-  MESH_CARDS_MESH_BYTES,
-  MESH_CARDS_VERSION,
-} from '../contracts/meshCardsAbi.ts'
+  MESH_IMPRINTS_IMPRINT_BYTES,
+  MESH_IMPRINTS_DIRECTIONS,
+  MESH_IMPRINTS_FLAG_HLOD_CELL,
+  MESH_IMPRINTS_FLAG_TWO_SIDED,
+  MESH_IMPRINTS_HEAD_BYTES,
+  MESH_IMPRINTS_MAGIC,
+  MESH_IMPRINTS_MESH_BYTES,
+  MESH_IMPRINTS_VERSION,
+} from '../contracts/meshImprintsAbi.ts'
 
 /**
  * The mesh imprints' file, as the compiler writes it
- * (`packages/asset-compiler-rust/src/card_representation/encode.rs`, `meshCards.bin`): for each
+ * (`packages/asset-compiler-rust/src/imprint_representation/encode.rs`, `meshImprints.bin`): for each
  * compiled mesh that keeps imprints — and each HLOD cell whose actors' layer allowed a distance field —,
  * the box the imprints were fitted in and the imprints themselves, in metres. An imprint is a box looking at
  * the mesh along one of the six axis directions: its centre, its half-extents along its own axes,
@@ -46,7 +46,7 @@ export interface MeshImprints {
   /** The compiled mesh they belong to; for an HLOD cell's imprints (`hlodCell`), the cell, a rank of
    *  the world's chain of HLOD cells. */
   readonly mesh: number
-  /** Whether they are the imprints of an HLOD cell's actors (`MESH_CARDS_FLAG_HLOD_CELL`): their
+  /** Whether they are the imprints of an HLOD cell's actors (`MESH_IMPRINTS_FLAG_HLOD_CELL`): their
    *  merged triangles in the world DAG's space, placed where the world DAG is. */
   readonly hlodCell: boolean
   /** Whether a quarter of the mesh's triangles or more are two-sided: it was covered as foliage is,
@@ -61,15 +61,15 @@ export interface MeshImprints {
 const refuse: SidecarRefusal = sidecarRefusal('mesh imprints')
 
 /** The flag bits a record may carry. */
-const KNOWN_FLAGS = MESH_CARDS_FLAG_TWO_SIDED | MESH_CARDS_FLAG_HLOD_CELL
+const KNOWN_FLAGS = MESH_IMPRINTS_FLAG_TWO_SIDED | MESH_IMPRINTS_FLAG_HLOD_CELL
 
 /**
- * The manifest's `meshCards` section, or undefined when the cache has none (a scene whose meshes
+ * The manifest's `meshImprints` section, or undefined when the cache has none (a scene whose meshes
  * keep no imprint writes neither the section nor the file); a section of another version throws
  * `UNSUPPORTED_FORMAT`, one that names no file `INVALID_CACHE`.
  */
 export const assertMeshImprintsSection = (section: unknown) =>
-  assertSidecarSection(section, MESH_CARDS_VERSION, 'mesh imprints')
+  assertSidecarSection(section, MESH_IMPRINTS_VERSION, 'mesh imprints')
 
 /** The three floats from byte `at` of `view`, which must all be finite. */
 function vec3(view: DataView, at: number, what: string): Vec3 {
@@ -87,7 +87,8 @@ function vec3(view: DataView, at: number, what: string): Vec3 {
 function readImprint(view: DataView, at: number): MeshImprint {
   const extent = vec3(view, at + 12, 'an imprint')
   const direction = view.getUint32(at + 60, true)
-  if (direction >= MESH_CARDS_DIRECTIONS) refuse(`an imprint looking along direction ${direction}`)
+  if (direction >= MESH_IMPRINTS_DIRECTIONS)
+    refuse(`an imprint looking along direction ${direction}`)
   if (extent.some((half) => half < 0)) refuse('an imprint of negative extent')
   return {
     origin: vec3(view, at, 'an imprint'),
@@ -106,20 +107,20 @@ function readImprint(view: DataView, at: number): MeshImprint {
  */
 export function parseMeshImprints(bytes: Uint8Array): MeshImprints[] {
   checkSidecarHead(bytes, {
-    magic: MESH_CARDS_MAGIC,
-    version: MESH_CARDS_VERSION,
-    headBytes: MESH_CARDS_HEAD_BYTES,
+    magic: MESH_IMPRINTS_MAGIC,
+    version: MESH_IMPRINTS_VERSION,
+    headBytes: MESH_IMPRINTS_HEAD_BYTES,
     what: 'mesh imprints',
   })
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const meshCount = view.getUint32(8, true)
   const imprintCount = view.getUint32(12, true)
-  const imprintsAt = MESH_CARDS_HEAD_BYTES + meshCount * MESH_CARDS_MESH_BYTES
-  if (imprintsAt + imprintCount * MESH_CARDS_CARD_BYTES !== bytes.byteLength)
+  const imprintsAt = MESH_IMPRINTS_HEAD_BYTES + meshCount * MESH_IMPRINTS_MESH_BYTES
+  if (imprintsAt + imprintCount * MESH_IMPRINTS_IMPRINT_BYTES !== bytes.byteLength)
     refuse('not its head, its records and its imprints')
   let next = 0
   const meshes = Array.from({ length: meshCount }, (_, k) => {
-    const at = MESH_CARDS_HEAD_BYTES + k * MESH_CARDS_MESH_BYTES
+    const at = MESH_IMPRINTS_HEAD_BYTES + k * MESH_IMPRINTS_MESH_BYTES
     const flags = view.getUint32(at + 4, true)
     if ((flags & ~KNOWN_FLAGS) !== 0) refuse(`a record with flags ${flags}`)
     const min = vec3(view, at + 8, 'a box')
@@ -133,12 +134,12 @@ export function parseMeshImprints(bytes: Uint8Array): MeshImprints[] {
     next = first + count
     return {
       mesh: view.getUint32(at, true),
-      hlodCell: (flags & MESH_CARDS_FLAG_HLOD_CELL) !== 0,
-      mostlyTwoSided: (flags & MESH_CARDS_FLAG_TWO_SIDED) !== 0,
+      hlodCell: (flags & MESH_IMPRINTS_FLAG_HLOD_CELL) !== 0,
+      mostlyTwoSided: (flags & MESH_IMPRINTS_FLAG_TWO_SIDED) !== 0,
       min,
       max,
       imprints: Array.from({ length: count }, (_, c) =>
-        readImprint(view, imprintsAt + (first + c) * MESH_CARDS_CARD_BYTES),
+        readImprint(view, imprintsAt + (first + c) * MESH_IMPRINTS_IMPRINT_BYTES),
       ),
     }
   })

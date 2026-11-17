@@ -1,4 +1,4 @@
-//! The volumetric lightmap: precomputed indirect light stored in a sparse grid of bricks.
+//! The baked light volume: precomputed indirect light stored in a sparse grid of bricks.
 //!
 //! The world is cut by an indirection volume, one texel a brick of the finest level; each texel
 //! names a brick of the brick atlas and how many finest bricks that brick spans (a coarse brick
@@ -12,12 +12,12 @@
 //!
 //! `format.rs` is the file and its numbers, `writer.rs` lays the layers out in it, `bake.rs` fills
 //! the layers: the indirect light of the scene.
-//! The runtime reads the file in `sdk-core/src/lighting/volumetricLightmapFile.ts`.
+//! The runtime reads the file in `sdk-core/src/lighting/bakedLightVolumeFile.ts`.
 pub mod bake;
 pub mod format;
 mod stage;
 pub mod writer;
 
 pub use format::*;
-pub(crate) use stage::{stage_volumetric_lightmap, LightmapInputs};
-pub use writer::{encode, write, LightmapCell, VolumetricLightmapLayers};
+pub(crate) use stage::{stage_baked_light_volume, LightmapInputs};
+pub use writer::{encode, write, BakedLightVolumeLayers, LightmapCell};
