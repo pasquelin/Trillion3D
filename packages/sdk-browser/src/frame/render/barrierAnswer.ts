@@ -16,17 +16,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  *  drift), and none while the capture cannot step or waits on a compile, which `swapsSettled`
  *  waits for before. The capture is asked last, by the number the barrier began with
  *  (`run.barriers`, raised as it begins), never the count as it stands — a barrier begun meanwhile
- *  raises it —: its first answer notes what that barrier waits for (`cubesAwaited`), the barrier's
- *  own; one ended by the sky's code, the camera, a lost device, a view without the sky or a throw
- *  leaves a count the next barrier, of another number, does not read.
+ *  raises it —: the first answer of the newest barrier notes what the barriers under way wait for
+ *  (`cubesAwaited`); one ended by the sky's code, the camera, a lost device, a view without the sky
+ *  or a throw leaves a count the next barrier, newer, does not read.
  *  @internal Read by barrierAnswer.test.ts. */
 export const skyCubeOwed = (rt: WebgpuPagesRuntime, barrier: number) =>
   SKY_SLOT.wanted(rt) && !!rt.run.lastCamera && !rt.run.lost && skyCubeAwaited(rt, barrier)
     ? NEXT_IMAGE
     : undefined
 
-/** What the barrier `barrier` — the number it began with (`WebgpuRunState.barriers`) — waits for,
- *  the image drawn again after each — a flush's pose (`flush.ts`), a
+/** What a barrier waits for, the image drawn again after each — a flush's pose (`flush.ts`), a
  *  capture's image read (`../io/captureAside.ts` `drawLanded`), of the view drawn: what the device
  *  answers for the frame (`deviceAnswer`) — the lit program is one: a drained pose is a lit pose —,
  *  then what the sorted translucency swapped in after the first image, no frame held on it
@@ -37,18 +36,20 @@ export const skyCubeOwed = (rt: WebgpuPagesRuntime, barrier: number) =>
  *  those a pass follows itself (`askedPipelines`: the clouds', the planar reflections' and captures',
  *  the sky light's capture) —, which no interactive frame waits for, and those that landed after the
  *  last image was entered, out of the ledger before the barrier read it (`swapsLanded`): an image of
- *  a barrier waits on the device, during which a compile it started lands; then the images that
- *  step a cube the sky light's capture owes a barrier (`skyCubeOwed`); then the images that step the
+ *  a barrier waits on the device, during which a compile it started lands; then, for a flush — the
+ *  number `barrier` it began with (`WebgpuRunState.barriers`) —, the images that step a cube the sky
+ *  light's capture owes it (`skyCubeOwed`), which a capture's read never asks: its view never makes
+ *  the sky light's capture (`makesCapture`); then the images that step the
  *  cube work still owed — a cube's faces put up, the sky light's cube written, the ambient chain
  *  filtered —, while each steps it (`cubesOwed`). None once each landed and was drawn, or was
  *  refused: a refused grant settles, a failed compile is no longer awaited, a capture that cannot
  *  step owes nothing, one whose debt its images renew owes the cubes of one debt, cube work an image
  *  did not move on owes no more. */
-export const barrierAnswer = (rt: WebgpuPagesRuntime, barrier: number) =>
+export const barrierAnswer = (rt: WebgpuPagesRuntime, barrier?: number) =>
   deviceAnswer(rt) ??
   sortedTranslucencyCode()?.oitLanding(rt) ??
   blendWorldLanding(rt) ??
   swapsSettled(rt.gpu.device) ??
   swapsLanded(rt.gpu.device) ??
-  skyCubeOwed(rt, barrier) ??
+  (barrier === undefined ? undefined : skyCubeOwed(rt, barrier)) ??
   cubesOwed(rt)
