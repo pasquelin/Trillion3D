@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
-import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { shaderRun, unsignedZeros } from '../../../materials/texture/shaderRun.fixture.ts'
 import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { Mat, Mat3 } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { PAGED_SHADOW_TESS_VIEW_WGSL, CORNER_FACTORS_WGSL } from '../../displacement/kit.fixture.ts'
@@ -172,7 +172,7 @@ test('a map’s view measures depth from its light along its axis, from its near
     perspective: boolean
   }
   assert.equal(v.perspective, true)
-  assert.deepEqual(v.eye.map(Math.fround), [0, 3, -20])
+  assert.deepEqual(unsignedZeros(v.eye.map(Math.fround)), [0, 3, -20])
   // The depth of a point two metres along the cone's axis is two, and one metre off it too.
   const depth = (p: number[]) =>
     dot3(

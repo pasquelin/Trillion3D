@@ -76,7 +76,7 @@ export class ExpressionTranslator {
     const prefix = PREFIX[token]
     if (prefix) {
       const value = (this.next(), this.unary())
-      return { js: prefix(value.js), type: value.type }
+      return { js: prefix(value.js, value.type), type: value.type }
     }
     if (token === '*') {
       const value = (this.next(), this.unary())
