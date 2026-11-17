@@ -8,7 +8,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 const answered = new WeakMap<WebgpuPagesRuntime, number>()
 
 /**
- * The next image, while cube work that the images step is still owed (`pending`: the sky light's cubes
+ * @internal The next image, while cube work that the images step is still owed (`pending`: the sky light's cubes
  * measured or written, the ambient chain made) and the image drawn since the last answer stepped it
  * (`cubeStepsOf`): a barrier then ends on the light the scene's cubes give. Bounded by that work's own
  * steps — the faces of a cube, the levels of a chain —: an image that moves none on (a kernel refused, a

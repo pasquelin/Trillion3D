@@ -111,7 +111,7 @@ const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
 
-/** @internal Whether a root is shown in the distance fields' scene: neither parked nor hidden, and not left out of it
+/** Whether a root is shown in the distance fields' scene: neither parked nor hidden, and not left out of it
  *  (`NO_DISTANCE_FIELD_ROOT`). */
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 

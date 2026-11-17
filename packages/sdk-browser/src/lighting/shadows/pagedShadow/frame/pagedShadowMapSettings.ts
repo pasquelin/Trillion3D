@@ -142,7 +142,7 @@ export function setMoveHolding(rt: WebgpuPagesRuntime) {
  *  session's settings at the count planned, which the frames of the set `from` plan and draw with —
  *  the masks written, projected and lit in the format compiled, every light shadowed — until they
  *  land, the format and its pipelines then swapped in one image. */
-export interface MaskLightsHold {
+interface MaskLightsHold {
   planned: number
   maps: HeldMapSettings | undefined
   from: object | undefined

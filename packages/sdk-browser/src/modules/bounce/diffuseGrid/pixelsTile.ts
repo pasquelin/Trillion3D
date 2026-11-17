@@ -16,15 +16,10 @@ function compactBits(value: number) {
 export const feedbackTileSize = (asked: number) => nextPow2(clamp(asked, 1, 256))
 
 /**
- * The pixel of a tile of `tile` pixels a side that reports the misses at the frame `frame`: the frame's rank in the tile's `tile²` pixels, its bits reversed, the two coordinates the even and the odd
- * places of that address — every pixel of the tile reports in turn, spread over the tile.
+ * The coordinate along x (`axis` 0) or y (1) of the pixel of a tile of `tile` pixels a side that reports the misses at the frame
+ * `frame`: the frame's rank in the tile's `tile²` pixels, its bits reversed, the two coordinates the even and the odd places of
+ * that address — every pixel of the tile reports in turn, spread over the tile. A number, nothing made.
  */
-export const feedbackTileJitter = (tile: number, frame: number): readonly [number, number] => [
-  feedbackTileJitterAlong(tile, frame, 0),
-  feedbackTileJitterAlong(tile, frame, 1),
-]
-
-/** The coordinate along x (`axis` 0) or y (1) of the pixel `feedbackTileJitter` names: a number, nothing made. */
 export function feedbackTileJitterAlong(tile: number, frame: number, axis: 0 | 1) {
   const log2 = Math.log2(tile)
   if (log2 === 0) return 0
