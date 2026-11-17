@@ -63,7 +63,7 @@ export const LIGHTMAP_BAKE_VOLUMES = 'volumes'
 /** The key of the sky light the bake shines. */
 export const LIGHTMAP_BAKE_SKY = 'skyLight'
 /** The product holding the baked lightmap, and the manifest's section naming it. */
-export const LIGHTMAP_BAKE_FILE = 'volumetric-lightmap.bin'
+export const LIGHTMAP_BAKE_FILE = 'baked-light-volume.bin'
 /** The length unit per metre: centimetres. */
 export const LIGHTMAP_BAKE_UNITS_PER_METRE = 100
 

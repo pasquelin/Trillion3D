@@ -4,7 +4,7 @@
 //   packages/asset-compiler-rust/src/voxel.rs
 //   packages/asset-compiler-rust/src/voxel/bricks.rs
 //   packages/page-codec-wasm/src/voxel.rs
-//   packages/asset-compiler-rust/src/volumetric_lightmap/format.rs
+//   packages/asset-compiler-rust/src/baked_light_volume/format.rs
 //   packages/asset-compiler-rust/src/hlod/chain.rs
 //   packages/asset-compiler-rust/src/hlod/chain/builds/instanced.rs
 //   packages/asset-compiler-rust/src/lib.rs
@@ -18,7 +18,7 @@
  * column has no stride any more, each entry naming its own byte range. A file of another version is
  * refused whole: a reader that sliced the wrong range would show one texture's levels on another.
  * Version 5 widens a preview entry from ten to twelve words — the atlas it serves and how many
- * levels are baked as files under `textures/` — and its pixels follow the graphics card's mip rule;
+ * levels are baked as files under `textures/` — and its pixels follow the graphics imprint's mip rule;
  * a version-4 reader would stride through the entries wrongly, so it refuses this file.
  * Version 6 keeps every column and names another geometry page in the geometry descriptor: the
  * quantized `WGP3` page (`geometryPage.ts`) in place of the float `WGP2` page, whose bytes a
@@ -167,59 +167,59 @@ export const GEOMETRY_VOXEL = 256
 /**
  * The file's version; a file of another version is refused, never reinterpreted.
  */
-export const VOLUMETRIC_LIGHTMAP_VERSION = 2
+export const BAKED_LIGHT_VOLUME_VERSION = 2
 
 /**
  * 'T','3','V','L' read as an unsigned 32-bit integer little-endian.
  */
-export const VOLUMETRIC_LIGHTMAP_MAGIC = 0x4c563354
+export const BAKED_LIGHT_VOLUME_MAGIC = 0x4c563354
 
 /**
  * Layers of a file: the indirection volume, the ambient, six of coefficients, the sky's bent
  * normal and the sun's shadowing.
  */
-export const VOLUMETRIC_LIGHTMAP_LAYERS = 10
+export const BAKED_LIGHT_VOLUME_LAYERS = 10
 
 /**
  * Words of the head before the layer table: magic, version, brick size, bounds, the two sizes.
  */
-export const VOLUMETRIC_LIGHTMAP_FIXED_WORDS = 15
+export const BAKED_LIGHT_VOLUME_FIXED_WORDS = 15
 
 /**
  * Words of a layer's entry in the table: its format and its byte length.
  */
-export const VOLUMETRIC_LIGHTMAP_LAYER_WORDS = 2
+export const BAKED_LIGHT_VOLUME_LAYER_WORDS = 2
 
 /**
  * Words of the whole head: the fixed words, then an entry a layer.
  */
-export const VOLUMETRIC_LIGHTMAP_HEADER_WORDS = 35
+export const BAKED_LIGHT_VOLUME_HEADER_WORDS = 35
 
 /**
  * Bricks along one side of the atlas's layout at most: an indirection texel names a brick by three
  * bytes.
  */
-export const VOLUMETRIC_LIGHTMAP_MAX_LAYOUT = 256
+export const BAKED_LIGHT_VOLUME_MAX_LAYOUT = 256
 
 /**
  * The oldest version a reader still reads: all its bricks are always loaded.
  */
-export const VOLUMETRIC_LIGHTMAP_FIRST_VERSION = 1
+export const BAKED_LIGHT_VOLUME_FIRST_VERSION = 1
 
 /**
  * Words after the head of a file with cells: the side of a cell in finest bricks, the cells' count.
  */
-export const VOLUMETRIC_LIGHTMAP_CELL_HEADER_WORDS = 2
+export const BAKED_LIGHT_VOLUME_CELL_HEADER_WORDS = 2
 
 /**
  * Words of a cell's record: three coordinates, its bricks, its offset and length, a SHA-256.
  */
-export const VOLUMETRIC_LIGHTMAP_CELL_RECORD_WORDS = 14
+export const BAKED_LIGHT_VOLUME_CELL_RECORD_WORDS = 14
 
 /**
  * Texels of a padded brick, the unit a cell's layers are counted in.
  */
-export const VOLUMETRIC_LIGHTMAP_CELL_TEXELS = 125
+export const BAKED_LIGHT_VOLUME_CELL_TEXELS = 125
 
 /**
  * Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`

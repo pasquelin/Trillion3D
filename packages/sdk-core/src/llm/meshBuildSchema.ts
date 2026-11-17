@@ -133,17 +133,17 @@ const DISTANCE_FIELD_AND_IMPRINT_SETTINGS = /* @__PURE__ */ (() =>
       rules.distanceFieldMaxResolution,
       `The most voxels along one axis a mesh's distance field holds; a mesh of scale 1 or less holds half of it (default ${rules.distanceFieldMaxResolution.default}).`,
     ),
-    maxMeshCards: ruleSchema(
-      rules.maxMeshCards,
-      `The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of the six axis directions, that cover its surface and that a surface atlas captures the mesh into. More imprints cover the surface better and cost more to capture and to light; 0 builds none (default ${rules.maxMeshCards.default}).`,
+    maxMeshImprints: ruleSchema(
+      rules.maxMeshImprints,
+      `The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of the six axis directions, that cover its surface and that a surface atlas captures the mesh into. More imprints cover the surface better and cost more to capture and to light; 0 builds none (default ${rules.maxMeshImprints.default}).`,
     ),
-    meshCardMinDensity: ruleSchema(
-      rules.meshCardMinDensity,
-      `How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardMinDensity.default}).`,
+    meshImprintMinDensity: ruleSchema(
+      rules.meshImprintMinDensity,
+      `How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshImprintMinDensity.default}).`,
     ),
-    meshCardNormalThreshold: ruleSchema(
-      rules.meshCardNormalThreshold,
-      `How squarely a surface must face an imprint's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshCardNormalThreshold.default}).`,
+    meshImprintNormalThreshold: ruleSchema(
+      rules.meshImprintNormalThreshold,
+      `How squarely a surface must face an imprint's direction to be covered by it, the cosine of the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default ${rules.meshImprintNormalThreshold.default}).`,
     ),
   }) satisfies Partial<Record<keyof MeshBuildSettingsWire, JsonSchemaProperty>>)()
 

@@ -14,7 +14,7 @@ goldens are written by the cook itself under `TRILLION3D_WRITE_GOLDEN=1`.
 - `soft-records.bin`: the cook's soft records of a cloth, a welded rope and a closed tetrahedron
   (`tests/soft.rs`); the page rebuilds each with `softBodyOf` and must match them bit for bit
   (`packages/sdk-core/src/physics/soft/softCook.test.ts`).
-- `pawn-body-patch.bin`: 200 connected triangles of the `Avatar_Body_Shared` mesh (mesh 6) of
+- `avatar-body-patch.bin`: 200 connected triangles of the `Avatar_Body_Shared` mesh (mesh 6) of
   _A Beautiful Game_ (`abeautiful-game`, `ABeautifulGame.gltf`), Khronos glTF Sample Assets,
   **CC-BY-4.0**: original model © 2020 ASWF (MaterialX Project), conversion to glTF © 2022 Ed
   Mackey. Reduced by taking the first triangle from index 20 000 whose doubled area is under

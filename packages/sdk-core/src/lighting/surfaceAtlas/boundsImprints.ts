@@ -6,7 +6,7 @@ import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 
 /**
- * THE IMPRINTS OF A MESH THAT NO COMPILER BUILT, made from its bounds: a mesh a world cuts at run time has no `meshCards.bin`
+ * THE IMPRINTS OF A MESH THAT NO COMPILER BUILT, made from its bounds: a mesh a world cuts at run time has no `meshImprints.bin`
  * row, so its box is covered by six imprints, one for each axis-aligned direction (`directionVector`): the box seen along that
  * direction, `IMPRINT_Z_OFFSET` deeper than it, its centre moved by the offset along the direction. An imprint's facing axis is its
  * direction; its second axis is the world axis square to it that is nearest to z (to x for an imprint facing z), and its first

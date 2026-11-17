@@ -122,8 +122,8 @@ pub(crate) struct Actor {
     /// The distance field of its cell's actors, on the first of them, when its layer allows one
     /// (`allowDistanceField`, `fields.rs`); `stage_world_roots` hands it on.
     pub field: Option<crate::distance_field::Placed>,
-    /// Its cell's actors' cards, on the first, built with the field; handed on alike.
-    pub cards: Option<crate::card_representation::PlacedCards>,
+    /// Its cell's actors' imprints, on the first, built with the field; handed on alike.
+    pub imprints: Option<crate::imprint_representation::PlacedImprints>,
 }
 
 impl Actor {
@@ -229,7 +229,7 @@ fn actor(
     }
     let (geometry, pieces) = ((flat.positions, carried, flat.indices), flat.pieces);
     let flat_mesh = (&geometry.0[..], &geometry.2[..], atlas.double_sided);
-    let (field, cards) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
+    let (field, imprints) = fields::mesh_fields((cell, hlod), flat_mesh, (builder, &mut *spent))?;
     let shaping = (builder, hlod.cluster_dag, &hlod.mesh_build.shaping);
     let cut = (&pieces[..], faces);
     let built = timed(&mut spent.ms[DAG], || build((geometry, cut), shaping))?;
@@ -247,7 +247,7 @@ fn actor(
         triangles,
         voxels: Vec::new(),
         field,
-        cards,
+        imprints,
     })
 }
 

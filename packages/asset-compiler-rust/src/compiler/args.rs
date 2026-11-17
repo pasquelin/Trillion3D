@@ -1,9 +1,9 @@
+use crate::baked_light_volume::bake::abi::{LIGHTMAP_BAKE_FIELD, LIGHTMAP_BAKE_OPTION};
 use crate::compiler::tables::ragdoll::abi::{RAGDOLL_FIELD, RAGDOLL_OPTION};
 use crate::hair_strands::abi::{
     HAIR_STRANDS_ENDING_POINT_FIELD, HAIR_STRANDS_ENDING_POINT_OPTION, HAIR_STRANDS_GROUPS_FIELD,
     HAIR_STRANDS_GROUPS_OPTION,
 };
-use crate::volumetric_lightmap::bake::abi::{LIGHTMAP_BAKE_FIELD, LIGHTMAP_BAKE_OPTION};
 use crate::*;
 pub(crate) use serde_json::Map;
 use texture_formats::{
@@ -81,7 +81,7 @@ pub const ID_FIELD: &str = "id";
 /// The fields a job names as JSON, beside `JOB_FIELDS`, each with the flag holding it on the
 /// command line: the HLOD, the scene's temporal anti-aliasing, the responsive objects, the
 /// settings by material name, the voxelized objects, the partition's scheme and main grid or its
-/// several grids, the mesh build settings, each object's settings, the volumetric lightmap's
+/// several grids, the mesh build settings, each object's settings, the baked light volume's
 /// bake, the hair strands' ending point and groups, and the ragdoll.
 const JSON_OPTIONS: [(&str, &str); 14] = [
     (HLOD_OPTION, HLOD_FIELD),

@@ -1,10 +1,10 @@
-//! The volumetric lightmap stage: the bake of a job that asks for one (`lightmapBake`), its layers
-//! written in one product, `volumetric-lightmap.bin`, which the manifest's `volumetricLightmap`
+//! The baked light volume stage: the bake of a job that asks for one (`lightmapBake`), its layers
+//! written in one product, `baked-light-volume.bin`, which the manifest's `bakedLightVolume`
 //! section names. A job that asks for none, or a scene with no surface to light, writes neither.
 use super::bake::abi::LIGHTMAP_BAKE_FILE;
 use super::bake::{bake, BakeInputs, SceneInputs};
 use super::encode;
-use super::format::VOLUMETRIC_LIGHTMAP_VERSION;
+use super::format::BAKED_LIGHT_VOLUME_VERSION;
 use crate::compiler::args::LightmapBakeOptions;
 use crate::compiler::cache::storage::{product, Product};
 use crate::{CompilerError, Result};
@@ -21,10 +21,10 @@ pub(crate) struct LightmapInputs<'a> {
     pub cancelled: &'a AtomicBool,
 }
 
-/// Bakes the scene and writes `volumetric-lightmap.bin` in `directory`; returns its product and the
-/// manifest's `volumetricLightmap` section, none when the job asks for no bake or the scene holds
+/// Bakes the scene and writes `baked-light-volume.bin` in `directory`; returns its product and the
+/// manifest's `bakedLightVolume` section, none when the job asks for no bake or the scene holds
 /// nothing to bake.
-pub(crate) fn stage_volumetric_lightmap(
+pub(crate) fn stage_baked_light_volume(
     inputs: LightmapInputs<'_>,
     directory: &Path,
     progress: &(impl Fn(Value) + Sync),
@@ -32,7 +32,7 @@ pub(crate) fn stage_volumetric_lightmap(
     let Some(settings) = inputs.options.settings() else {
         return Ok(None);
     };
-    let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::VolumetricLightmap);
+    let _t = crate::support::perf::Timer::new(crate::support::perf::Phase::BakedLightVolume);
     let bake_inputs = BakeInputs {
         scene: inputs.scene,
         lights: inputs.lights,
@@ -45,7 +45,7 @@ pub(crate) fn stage_volumetric_lightmap(
         encode(&layers).map_err(|message| CompilerError::new("INVALID_LIGHTMAP", message))?;
     let bytes = &encoded.bytes;
     let written = product(directory, LIGHTMAP_BAKE_FILE, bytes)?;
-    section["version"] = json!(VOLUMETRIC_LIGHTMAP_VERSION);
+    section["version"] = json!(BAKED_LIGHT_VOLUME_VERSION);
     section["file"] = json!(LIGHTMAP_BAKE_FILE);
     section["bytes"] = json!(bytes.len());
     section["baseBytes"] = json!(encoded.base_bytes);

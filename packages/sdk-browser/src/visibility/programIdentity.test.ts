@@ -30,7 +30,7 @@ import { MARKED_DEPTH_SHADERS } from '../gpu/core/engineShaders.markedDepth.fixt
  *  cluster's depth bias by its placement's layer (`placementLayer`), the pixel's triangle reads an
  *  imprint's rank in the low bits of that bias (`imprintRowRank`) — no word of a copy. Retaken when
  *  the engine came to speak its own names (#1527, e088fd8213): the decode, the shade and the marked
- *  depth (`customDepth` before) move, each text built before the rename and renamed by its map being
+ *  depth (`markedDepth` before) move, each text built before the rename and renamed by its map being
  *  the text the tree builds now (c8361be5ac); develop still pins the old ones. */
 const PINNED = {
   decode: 'fc76be5fa1de18922061884c7c554006dcfa5cfb515e40a722eaa6d13cf1c765',

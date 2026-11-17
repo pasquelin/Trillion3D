@@ -59,7 +59,7 @@
     "meshInstances": 1,
     "textures": 1
   },
-  "formatVersion": 12,
+  "formatVersion": 14,
   "images": [
     {
       "mimeType": "image/png",

@@ -3,8 +3,8 @@
 //! (`usage`), which a command line of no form is refused with, and the command line a host hands
 //! over in a file (`command_line`).
 use super::texture_formats::{texture_format_choices, TEXTURE_FORMAT_OPTION};
+use crate::baked_light_volume::bake::abi::LIGHTMAP_BAKE_OPTION;
 use crate::hair_strands::abi::{HAIR_STRANDS_ENDING_POINT_OPTION, HAIR_STRANDS_GROUPS_OPTION};
-use crate::volumetric_lightmap::bake::abi::LIGHTMAP_BAKE_OPTION;
 use crate::*;
 
 /// The fields each form of the command line leaves out, the full form first: a short form

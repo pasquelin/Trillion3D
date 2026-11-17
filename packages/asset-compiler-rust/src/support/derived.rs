@@ -1,5 +1,5 @@
 //! What is derived from a source, kept by the content it was derived from: a result a stage builds
-//! for one mesh — its cards — is stored under a key that names every input of its build, so
+//! for one mesh — its imprints — is stored under a key that names every input of its build, so
 //! that a later compilation of the same mesh with the same settings reads it instead of building
 //! it again. The folder is the compiler's own: a result is never read by a compiler of another
 //! implementation (`prune` removes theirs), whatever the key. A kind whose results only the last

@@ -19,7 +19,7 @@ pub(crate) fn transmissive_material(material: Option<&Value>) -> bool {
 /// `BLEND` tints what crosses it by its base colour whatever its alpha
 /// (`webgpu/water/compositeWgsl.ts`): it draws the RGB under alpha 0 too. Any other `BLEND` takes
 /// coverage, at no cutoff of its own (`None` inside). The traced surfaces (`trace/surface/material.rs`)
-/// and the volumetric lightmap's bake (`volumetric_lightmap/bake/world.rs`) judge by it.
+/// and the baked light volume's bake (`baked_light_volume/bake/world.rs`) judge by it.
 pub(crate) fn coverage_cutoff(material: &Value) -> Option<Option<f32>> {
     match AlphaMode::of(material) {
         AlphaMode::Mask(cutoff) => (cutoff as f32 > 0.0).then_some(Some(cutoff as f32)),

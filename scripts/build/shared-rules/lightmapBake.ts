@@ -16,7 +16,7 @@ const rangeLine = (name: string, rule: { kind: string; range: readonly [number, 
   return `pub const ${name}_RANGE: (f64, f64) = (${low_}, ${high_});`
 }
 
-/** The bake's shared constants, `volumetric_lightmap/bake/abi.rs`. */
+/** The bake's shared constants, `baked_light_volume/bake/abi.rs`. */
 export function lightmapBakeAbiRust() {
   const rules = bake.LIGHTMAP_BAKE_RULES
   const lines = bake.LIGHTMAP_BAKE_SETTINGS.map((field) => {

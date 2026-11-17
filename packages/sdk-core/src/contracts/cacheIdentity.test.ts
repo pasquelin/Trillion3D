@@ -2,6 +2,11 @@
 // words name.
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {
+  CLUSTERED_BLEND_FORMAT_VERSION,
+  FORMAT_VERSION,
+  PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+} from './base.ts'
 import { assertCacheIdentity } from './cache.ts'
 import { identity, refusesIdentity } from './cache.fixture.ts'
 import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
@@ -54,16 +59,23 @@ test('identity refuses whole meshes and stale primitives with actionable identit
   assert.doesNotThrow(() =>
     assertCacheIdentity({
       ...identity,
-      formatVersion: 12,
+      formatVersion: CLUSTERED_BLEND_FORMAT_VERSION,
       primitives: [blend],
     } as never),
   )
-  // A clustered blend is written at format 12 only: the refusal names the format it needs.
+  assert.doesNotThrow(() =>
+    assertCacheIdentity({
+      ...identity,
+      formatVersion: PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+      primitives: [blend],
+    } as never),
+  )
+  // A clustered blend is written at its own format only: the refusal names the format it needs.
   refusesIdentity(
     { ...identity, primitives: [blend] },
     'UNSUPPORTED_FORMAT',
-    { formatVersion: 11 },
-    ['clustered-blend', 'format 12'],
+    { formatVersion: FORMAT_VERSION },
+    ['clustered-blend', `format ${CLUSTERED_BLEND_FORMAT_VERSION}`],
   )
   // A whole mesh a compiler left outside the DAG, no cluster: refused, the runtime draws pages.
   const whole = { mesh: 3, primitive: 7, pass: 'shared-blend', pages: [] }

@@ -38,7 +38,7 @@ const FIELD_TRIANGLE_BYTES: usize = 3 * size_of::<[f32; 9]>()
 /// brick as measured and its word of the indirection table.
 const FIELD_CELL_BYTES: usize = BRICK_VOXELS + size_of::<Brick>() + size_of::<u32>();
 
-/// The bytes the scene a cell's field or its cards are cast against holds, `triangles` triangles of
+/// The bytes the scene a cell's field or its imprints are cast against holds, `triangles` triangles of
 /// it (`FIELD_TRIANGLE_BYTES` each): the soup, the tree and the lists.
 pub(crate) fn scene_bytes(triangles: usize) -> usize {
     triangles.saturating_mul(FIELD_TRIANGLE_BYTES)
@@ -59,7 +59,7 @@ pub(crate) fn field_bytes(triangles: usize, settings: &DistanceFieldSettings) ->
 
 /// The scene of the actors `parts` read as one mesh, every triangle two-sided when `as_if_two_sided`
 /// asks; the triangles of a part wearing a blended material are queried only when `blended` keeps
-/// them, as the mesh cards' build does and a field's does not. None when no triangle is left to
+/// them, as the mesh imprints' build does and a field's does not. None when no triangle is left to
 /// query.
 pub(crate) fn actors_scene(
     parts: &[ActorTriangles<'_>],

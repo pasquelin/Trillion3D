@@ -437,7 +437,7 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   sceneLights?: SceneLightStore // the host's contract lights, shared by the session's engines
   /** The meshes' distance fields the cache carries (`distanceFields.bin`), none for a cache without. */
   distanceFields?: readonly MeshField[]
-  /** The imprints the meshes keep (`meshCards.bin`), none for a cache whose meshes kept none. */
+  /** The imprints the meshes keep (`meshImprints.bin`), none for a cache whose meshes kept none. */
   meshImprints?: readonly MeshImprints[]
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
@@ -466,7 +466,7 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   rayTracingRead?: Promise<void>
   /** The acceleration structures, once read: until then the rays are the distance field's. */
   rayTracing?: RayTracing
-  /** The scene's baked light volume (`volumetric-lightmap.bin`), none for a cache whose job baked none, nor while the
+  /** The scene's baked light volume (`baked-light-volume.bin`), none for a cache whose job baked none, nor while the
    *  baked light module is off (`../../modules/bakedLight/frame.ts`, which lets it go at the module's stop). */
   bakedLightVolumeData?: BakedLightVolumeData
   /** The reader of that lightmap (`bakedLightVolumeReader`), none for a cache whose job baked none: read as the session

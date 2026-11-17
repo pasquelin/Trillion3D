@@ -1,7 +1,7 @@
 # Baked light volume setting
 
 `world.bakedLightVolume` holds the setting of the precomputed indirect light a baked scene carries
-(a `volumetric-lightmap.bin`, [FORMAT.md](../../format/volumetric-lightmapbin.md#volumetric-lightmapbin)),
+(a `baked-light-volume.bin`, [FORMAT.md](../../format/baked-light-volumebin.md#volumetric-lightmapbin)),
 also a `createWorld` option:
 
 - `bakedLightVolume` (`true`): the lightmap is read by the fog's static term and by the lighting

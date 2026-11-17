@@ -5,7 +5,7 @@
 //!
 //! Both read the same fields. The alpha block decodes `clamp(b + m · table[i])`;
 //! an R11 channel decodes `clamp(8b + 4 + 8m · table[i])` over 2047, the same
-//! value times eight plus four, which the card reads back to that very byte
+//! value times eight plus four, which the imprint reads back to that very byte
 //! (`decode.rs`). The multiplier is never written 0, where the two rules part.
 //! The search is the specification's own space, narrowed: every table, the
 //! multipliers around the one whose ladder spans the block's range, the bases

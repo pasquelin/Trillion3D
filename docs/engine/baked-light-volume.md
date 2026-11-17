@@ -3,7 +3,7 @@
 Baked by the compiler (`lightmapBake`, [COMPILER.md](../compiler/baked-light-volume.md#baked-light-volume)),
 read by position (`lighting/bakedLightVolume/`, the read side, and `modules/bakedLight/`, the baked light module's
 frame step, resources, streamer and reader; `sdk-core/src/lighting/bakedLightVolumeFile.ts`;
-file: [FORMAT.md](../format/volumetric-lightmapbin.md#volumetric-lightmapbin)).
+file: [FORMAT.md](../format/baked-light-volumebin.md#volumetric-lightmapbin)).
 `parseBakedLightVolume(bytes)`; `createBakedLightVolumeTextures(device, data)` (nine 3D textures);
 `writeBakedLightVolumeView(words, at, data, shown)` (four `vec4f`; zeros when absent or `shown`, the
 `bakedLightVolume` setting, is false); `bakedLightVolumeWgsl(group, first)`: 11 bindings from `first`

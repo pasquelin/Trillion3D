@@ -59,9 +59,9 @@ phases! {
  image_hash=>ImageHash=>"imageHashMs",
  voxels=>Voxels=>"voxelsMs",
  distance_fields=>DistanceFields=>"distanceFieldsMs",
- mesh_cards=>MeshCards=>"meshCardsMs",
+ mesh_imprints=>MeshImprints=>"meshImprintsMs",
  hair_strands=>HairStrands=>"hairStrandsMs",
- volumetric_lightmap=>VolumetricLightmap=>"volumetricLightmapMs",
+ baked_light_volume=>BakedLightVolume=>"bakedLightVolumeMs",
  sparse_volumes=>SparseVolumes=>"sparseVolumesMs",
  job=>Job=>"jobMs",
 }

@@ -1,4 +1,4 @@
-//! The world partition of the node table: every object of the scene — a node drawing a mesh,
+//! The world grid of the node table: every object of the scene — a node drawing a mesh,
 //! shown, carrying no camera — is spatially loaded unless its settings say otherwise
 //! (`ObjectSettings`, `spatiallyLoaded`): its cell draws it, and the runtime streams that cell by
 //! distance to its camera — its body in `physics.json`, when it has one, with it. Which nodes may
@@ -69,9 +69,9 @@ pub(crate) type Box6 = [f64; 6];
 type InputScene<'a> = (&'a Value, &'a [u8], &'a [Option<Box6>]);
 
 /// Version of a page and of the root the core carries, one more with several main grids
-/// (`pages::GRIDS_CELL_PAGES`); `docs/FORMAT.md` (World partition) tells what each changed.
+/// (`pages::GRIDS_CELL_PAGES`); `docs/FORMAT.md` (World grid) tells what each changed.
 const PARTITION_VERSION: u32 = 17;
-/// Version of a cell file; what each version changed is told in `docs/FORMAT.md` (World partition).
+/// Version of a cell file; what each version changed is told in `docs/FORMAT.md` (World grid).
 const CELL_VERSION: u32 = 4;
 
 /// The box of the HLOD 0 actor of each layer in each main cell, by main grid, cell and layer: the

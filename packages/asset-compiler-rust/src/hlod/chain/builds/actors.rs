@@ -246,8 +246,8 @@ pub(super) fn merged_actors(
         return flat_merge(parts, cell_of, (hlod, builder, spent));
     }
     let sections = merge::sections(parts, merging.keep_colours);
-    // The field and the cards of the cell's sections together, on the first actor.
-    let (mut field, mut cards) =
+    // The field and the imprints of the cell's sections together, on the first actor.
+    let (mut field, mut imprints) =
         fields::sections_fields((cell, hlod), &sections, (builder, &mut spent))?;
     let mut made = Vec::with_capacity(sections.len());
     for ((material, geometry), pieces) in sections {
@@ -262,7 +262,7 @@ pub(super) fn merged_actors(
             triangles,
             voxels: Vec::new(),
             field: field.take(),
-            cards: cards.take(),
+            imprints: imprints.take(),
         });
     }
     Ok(Job {

@@ -73,14 +73,14 @@ impl Faces {
 /// a border each simplified apart opened a crack between them, the sky seen through it —; a cell's
 /// merged actor keeps the line it meets its neighbour's along, its cell's face, however small the
 /// tiles along it are beside the mesh, whatever reaches past it; and the objects far smaller than
-/// the mesh they are merged into, a bush's cards, a tree's leaves, hold none on their own box,
-/// where a thousand of them merged would each keep its outer cards at every level, the coarsest
-/// drawing them all — inside its cell, a card lies on none of its faces. An edge whose triangle
+/// the mesh they are merged into, a bush's imprints, a tree's leaves, hold none on their own box,
+/// where a thousand of them merged would each keep its outer imprints at every level, the coarsest
+/// drawing them all — inside its cell, an imprint lies on none of its faces. An edge whose triangle
 /// lies in the face counts where that triangle meets one of its piece leaving the face along an
 /// edge — a fold a simplification laid on the cut, as a fallback's region or a merged actor's mesh
 /// holds —; a sheet lying in the face apart from it — a pane on the facade a box closes — is none,
 /// nor a ribbon's long sides, nor an edge whose ends lie within `ON_FACE` of each other — a
-/// sphere's pole drawn by copies a rounding apart —, nor any edge inside the box — a card, a leaf
+/// sphere's pole drawn by copies a rounding apart —, nor any edge inside the box — an imprint, a leaf
 /// —, nor one two pieces run: every other open border stays free.
 pub fn cut_border(
     positions: &[f32],

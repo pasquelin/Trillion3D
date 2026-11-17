@@ -41,7 +41,7 @@ import { lightmapBakeAbiRust } from './shared-rules/lightmapBake.ts'
 import { fieldTablesTs, worldOptionTablesTs } from './shared-rules/fieldTables.ts'
 import { materialNodeDescriptionsTs } from './shared-rules/materialNodes.ts'
 import { meshAbiRust } from './shared-rules/meshAbi.ts'
-import { meshCardsAbiRust } from './shared-rules/meshCards.ts'
+import { meshImprintsAbiRust } from './shared-rules/meshImprints.ts'
 import { objectDefaultsTs } from './shared-rules/objectDefaults.ts'
 import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
@@ -84,11 +84,11 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/distance_field/abi.rs': distanceFieldAbiRust,
   'packages/sdk-core/src/lighting/distanceFieldKernel.ts': distanceFieldKernelTs,
   'packages/asset-compiler-rust/src/physics_cook/rules.rs': physicsCookRulesRust,
-  'packages/asset-compiler-rust/src/card_representation/abi.rs': meshCardsAbiRust,
+  'packages/asset-compiler-rust/src/imprint_representation/abi.rs': meshImprintsAbiRust,
   'packages/asset-compiler-rust/src/ray_tracing/abi.rs': rayTracingAbiRust,
   'packages/asset-compiler-rust/src/hair_strands/abi.rs': hairStrandsAbiRust,
   'packages/asset-compiler-rust/src/displace/abi.rs': displacementBakeAbiRust,
-  'packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs': lightmapBakeAbiRust,
+  'packages/asset-compiler-rust/src/baked_light_volume/bake/abi.rs': lightmapBakeAbiRust,
   'packages/asset-compiler-rust/src/compiler/tables/ragdoll/abi.rs': ragdollAbiRust,
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/graph_context.wgsl': bakeGraphWgsl,

@@ -1,7 +1,7 @@
 //! A mesh's triangles as the field's build queries them: the nearest triangle to a point, and the
 //! rays that tell inside from outside. The scene is the mesh's opaque and masked
 //! triangles — a blended material's are left out — in centimetres, each marked two-sided when its
-//! material is double-sided or the build asks for it. The mesh cards' build casts its rays on the
+//! material is double-sided or the build asks for it. The mesh imprints' build casts its rays on the
 //! same scene with the blended triangles kept (`Scene::read`, `Scene::hit`).
 use super::abi::DISTANCE_FIELD_UNITS_PER_METRE;
 use super::ray_tree::RayTree;
