@@ -460,8 +460,9 @@ export function encodeTaaPass(
     // writes them (`viewOut`, `resolveWgsl.ts`).
     viewed = viewCode !== 0
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program
-  // leaves the histories, the flags and the counts as the last image left them (`chainReady`).
-  if (!temporal.ready(inputs, slices, work, half, execution, viewed)) return undefined
+  // leaves the histories, the flags and the counts as the last image left them, swapped in, no frame
+  // held (`chainSwapped`).
+  if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined
   keepAnalysis(state, work, restart)
   state.slices = slices
   // The pass weighs the pre-exposed colour as the image holds it: the tone weights `1 / (luma + 4)` and the measures do not
