@@ -544,3 +544,42 @@ test('a rebuild refused for a cause that may pass is tried again after its wait,
   assert.equal(await join, undefined, 'the join waited for it, and enters')
   assert.equal(rt.vis.rasterRefusals, 0, 'the backoff starts again')
 })
+
+// What a round throws once its programs are made — the letting go of a set that moved, its swap, or
+// the telling of the swap (`madeOver`) — is said and contained, no program marked for it: the rebuild
+// ends as it would have, a join waiting for it entering, where the throw rejected the rebuild and
+// every join that waited on it, and a newer set put aside stayed there with no rebuild making it.
+test('a throw once a set is made ends no rebuild: said, nothing marked, the join waiting for it enters', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const refusals: unknown[] = []
+  Object.assign(rt.diag, {
+    engineDiagnostic() {},
+    diagnosticFailure: (_name: string, error: unknown) => void refusals.push(error),
+  })
+  Object.assign(rt.vis, {
+    shadeCensus: census([5]),
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf([{ graph: cutOut(32) }]),
+    visBindGroupLayout: {},
+  })
+  noteFirstImage(device)
+  // The swap's telling throws, once.
+  const { gate } = rt.run
+  const tell = gate.resourcesChanged.bind(gate)
+  gate.resourcesChanged = () => {
+    gate.resourcesChanged = tell
+    throw new Error('told')
+  }
+  const surface = { graph: cutOut(33) }
+  const join = graphRastersJoined(rt, device, { surfaces: [surface] })
+  const rebuild = rt.vis.rasterRebuild!
+  await rebuilt(armedRt)
+  await rebuild
+  assert.equal(await join, undefined, 'the join enters')
+  assert.ok(holdsPrograms(rt.vis.rasters, [surface]), 'over the set swapped in')
+  assert.equal(refusals.length, 1, 'the throw said')
+  assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'no program marked for it')
+  assert.equal(rt.vis.rastersAside, undefined)
+  assert.equal(rt.vis.rasterRebuild, undefined)
+})

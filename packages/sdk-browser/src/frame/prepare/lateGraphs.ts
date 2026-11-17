@@ -216,25 +216,52 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
   try {
     for (let next = vis.rastersAside; next; next = vis.rastersAside) {
-      const made = await rastersOver(rt, device, next).catch((error: unknown) =>
-        refused(rt, device, next, error),
-      )
+      const failed = await madeOver(rt, device, next, (made) => {
+        if (vis.rastersAside !== next) return made.drop()
+        vis.rastersAside = undefined
+        vis.rasterRefusals = 0
+        made.swap()
+        rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
+      })
+      if (!failed) continue
+      await refused(rt, device, next, failed.error)
       // A refusal that may pass ends the rebuild: its timer starts the next (`retryLater`).
-      if (!made && vis.rasterRetry) return
-      if (!made) continue
-      if (vis.rastersAside !== next) {
-        made.drop()
-        continue
-      }
-      vis.rastersAside = undefined
-      vis.rasterRefusals = 0
-      made.swap()
-      rt.run.gate.resourcesChanged(CAUSE.materialGraphs)
+      if (vis.rasterRetry) return
     }
   } finally {
     vis.rasterRebuild = undefined
   }
 }
+
+/** What a set's programs made aside are (`rastersOver`). */
+type Made = Awaited<ReturnType<typeof rastersOver>>
+
+/** `set`'s programs made aside (`rastersOver`) and handed to `use`, which swaps them in or lets them
+ *  go: a refusal of the making answered as `{ error }` (`refused`), nothing where they were made.
+ *  What `use` throws — a letting go, a swap or its telling — is no refusal of the programs: said and
+ *  contained, the rebuild going on with the set aside, so none is ever left aside unmade. */
+async function madeOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  set: GraphRasters,
+  use: (made: Made) => void,
+) {
+  let made: Made
+  try {
+    made = await rastersOver(rt, device, set)
+  } catch (error) {
+    return { error }
+  }
+  try {
+    use(made)
+  } catch (error) {
+    rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
+  }
+  return undefined
+}
+
+/** A set's programs made aside let go (`madeOver`). */
+const letGo = (made: Made) => made.drop()
 
 /**
  * A round over `next` refused (`rebuildRasters`). For a cause that may pass (`refusedForGood`) —
@@ -258,18 +285,17 @@ async function refused(
   const alone = added && added.length > 1 ? await refusedAlone(rt, device, added) : added
   if (isCancelled(rt.signal) || deviceLost(device)) {
     vis.rastersAside = undefined
-    return undefined
+    return
   }
   if (!added || !alone) {
     retryLater(rt, device)
-    return undefined
+    return
   }
   for (const one of alone.length ? alone : added) refuseRasters(vis.rastersRefused, one)
   const aside = vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused)
   vis.rastersAside =
     !aside || aside === next || sameRasters(aside, vis.rasters) ? undefined : aside
   rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
-  return undefined
 }
 
 /** Those of `added`, each a program alone (`rastersAdded`), the device refuses for good to make
@@ -280,13 +306,10 @@ async function refusedAlone(rt: WebgpuPagesRuntime, device: GPUDevice, added: Gr
   const alone: GraphRasters[] = []
   for (const one of added) {
     if (isCancelled(rt.signal)) break
-    let passing = false
-    const made = await rastersOver(rt, device, joinedRasters(rt.vis.rasters, one)).catch(
-      (error: unknown) => void (passing = mayPass(device, error)),
-    )
-    if (passing) return undefined
-    if (made) made.drop()
-    else alone.push(one)
+    const failed = await madeOver(rt, device, joinedRasters(rt.vis.rasters, one), letGo)
+    if (!failed) continue
+    if (mayPass(device, failed.error)) return undefined
+    alone.push(one)
   }
   return alone
 }
