@@ -21,6 +21,7 @@ import { upsamplePipelinesOf } from '../../blend/translucencyCompose.ts'
 import { sizeInPlace, translucencyPrograms } from './translucencyPrograms.ts'
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
+import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { readSeparateTranslucencySetting } from '../../../../sdk-core/src/contracts/separateTranslucencyOptions.ts'
 import { readFilmSetting } from '../../../../sdk-core/src/contracts/filmOptions.ts'
 import { translucencyDepthPipelines } from '../../blend/translucencyDepth.ts'
@@ -343,10 +344,12 @@ function makeTranslucencyTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size
     late ? lateImageSize(size) : undefined,
     translucencyExtentOf(rt, size),
   )
-  // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`):
-  // asked here, they hold no image.
+  // Compiled before the frame that makes them for layers that joined (`prepareGrantedTranslucency`).
+  // One that is not is asked for the session's first image and started after it: the passes that bind
+  // it swap it in (`chainSwapped`), no frame held.
   const { active, reduced } = gpu.translucency
-  for (const program of translucencyPrograms(device, active, !!reduced, late)) program.ask()
+  for (const program of translucencyPrograms(device, active, !!reduced, late))
+    askedWhileLoading(device, program)
 }
 
 /**

@@ -1,7 +1,8 @@
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import { DEPTH_CLEAR } from '../camera/depthConvention.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
-import { chainReady } from '../lighting/deferred/fullscreen.ts'
+import { chainSwapped } from '../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import type { TranslucencyTargets } from './translucency.ts'
 import { pointGroup, pointPass, pointProgram, writePoint } from './translucencyPoint.ts'
 import { frameRecord } from '../frame/frameRecord.ts'
@@ -54,17 +55,19 @@ const DESCRIPTOR: GPURenderPassDescriptor = {
 
 /**
  * Makes the depth of the translucency targets `set` from `scene`, the opaque depth of the `source` pixels drawn: one full-screen pass over the
- * `set.drawn` texels. Nothing while the pipeline compiles; returns whether the depth is made — the layers are not drawn without it.
+ * `set.drawn` texels. Nothing while the pipeline compiles — swapped in, no frame held, its landing told `gate` (`chainSwapped`); returns
+ * whether the depth is made — the layers are not drawn without it.
  */
 export function downsampleTranslucencyDepth(
   device: GPUDevice,
+  gate: LandingGate,
   encoder: GPUCommandEncoder,
   set: TranslucencyTargets,
   scene: GPUTextureView,
   source: readonly [number, number],
 ) {
   const made = downsample(device)
-  if (!chainReady(made.pipeline)) return false
+  if (!chainSwapped(device, gate, made.pipeline)) return false
   const [width, height] = set.drawn
   writePoint(device, made, source[0] / width, source[1] / height, source[0] - 1, source[1] - 1)
   const group = pointGroup(device, made, scene, 'Trillion3D translucency depth')
