@@ -6,6 +6,7 @@ import type { HizState } from './hizOps.ts'
 import type { OpenPass } from '../../../gpu/core/lazyComputePass.ts'
 import { sequentialEntries } from '../../../gpu/core/computeBindings.ts'
 import type { HizPrimedPush } from './types.ts'
+import { programSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 
 /** The primed build's uniform and its bind group over each pyramid, by the Hi-Z that made them. */
 const held = new WeakMap<
@@ -13,10 +14,12 @@ const held = new WeakMap<
   { uniform: GPUBuffer; push: Float32Array<ArrayBuffer>; groups: WeakMap<object, GPUBindGroup> }
 >()
 
-/** Asks the primed build's kernel, off the thread, and says whether it is compiled. */
-export function askHizPrimed(device: GPUDevice) {
-  return hizPrimedPipeline(device).stage.ask().ready
-}
+/** Whether the primed build's kernel is compiled, swapped in where it is not (`programSwapped`):
+ *  asked for the session's first image, which waits for it; started after it, no frame held — the
+ *  image is cut without a primed pyramid meanwhile —, a page's read waiting for it and its landing
+ *  telling `gate`, so a view at rest is cut again with it. */
+export const primedKernelSwapped = (device: GPUDevice, gate: LandingGate) =>
+  programSwapped(device, hizPrimedPipeline(device).stage, gate)
 
 /**
  * The drawn pyramid's culling layer built with the push `push` of its level 0 (`hizShader`,

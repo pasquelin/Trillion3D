@@ -1,6 +1,6 @@
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
-import { askHizPrimed } from '../../visibility/hiz/gpu/primed.ts'
+import { primedKernelSwapped } from '../../visibility/hiz/gpu/primed.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -24,16 +24,17 @@ const hasObjects = (rt: WebgpuPagesRuntime) =>
   !readHizSetting(rt, 'hizPrimeFarFieldOnly') || farFieldOf(rt).count > 0
 
 /**
- * At a frame's entry (`../loop/framePipelines.ts`): the primed pyramid's targets, raster and
- * kernel asked while the setting asks for one and there is something to draw — the frame is held
- * until they are compiled —, and given back when none is. A runtime that never primes makes and
- * asks nothing.
+ * At a frame's entry (`../loop/framePipelines.ts`): the primed pyramid's targets and raster made,
+ * and its kernel swapped in (`primedKernelSwapped`), while the setting asks for one and there is
+ * something to draw — the session's first image waits for the kernel; a later one is cut without
+ * the primed pyramid until it lands, no frame held —, and given back when none is. A runtime that
+ * never primes makes and asks nothing.
  */
 export function askPrimeHiz(rt: WebgpuPagesRuntime) {
   if (rt.views.active !== rt.views.main) return
   const device = rt.gpu.device
   if (!device || !primes(rt) || !rt.run.gpuSelection || !hasObjects(rt)) return releasePrime(rt)
-  if (ensurePrime(rt, device, primeShift(rt))) askHizPrimed(device)
+  if (ensurePrime(rt, device, primeShift(rt))) primedKernelSwapped(device, rt.run.gate)
 }
 
 /**
@@ -44,7 +45,8 @@ export function askPrimeHiz(rt: WebgpuPagesRuntime) {
  * main view's frustum at its matrix with the pixel error times `hizPrimeErrorScale`, the depth of
  * its main pass at the size of the image shifted right by `1 + hizPrimeSizeBias`, pushed away by
  * `hizPrimeDepthBias` metres into a pyramid (`builtPrime`). Nothing is drawn, encoded or sent when
- * the setting is `'off'`, the pyramid stands, or no placement is flagged.
+ * the setting is `'off'`, the pyramid stands, no placement is flagged, or its kernel compiles still
+ * (`primedKernelSwapped`): the image is then cut as without one.
  */
 export function primeHizFrame(
   rt: WebgpuPagesRuntime,
@@ -60,7 +62,7 @@ export function primeHizFrame(
     far = farFieldOf(rt)
   if (farOnly && far.count === 0) return
   const prime = primeOf(rt)
-  if (!prime || !askHizPrimed(device)) return
+  if (!prime || !primedKernelSwapped(device, run.gate)) return
   const [width, height] = gpu.targetSize,
     shift = primeShift(rt)
   prime.matrix.set(taaRenderMatrix(rt, cam))
