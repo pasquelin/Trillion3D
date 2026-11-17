@@ -17,10 +17,12 @@ const KEPT = { label: 'kept' } as unknown as GPUTextureView
 const ENCODER = {} as GPUCommandEncoder
 const SIZE = [4, 4]
 
-/** A lighting that records its draws, each as its target and the term it draws, and the hold. */
-function recorded() {
+/** A lighting that records its draws, each as its target and the term it draws, and the hold; its
+ *  term the one the frame `set` before the draw (`setLightView(first ? 0 : view)`,
+ *  `lightSurfaces`): beauty's under a kept image, else the view's. */
+function recorded(set = 0) {
   const done: string[] = []
-  let term = 0
+  let term = set
   const deferred = {
     showLightView: (_: GPUCommandEncoder, code: number) => void (term = code),
     light: (_: GPUCommandEncoder, hdr: GPUTextureView) => {
@@ -64,16 +66,11 @@ test('under each view of a lighting term the kept image is lit as beauty, held, 
     assert.deepEqual(done, ['kept 0', 'held', `hdr ${view}`])
     assert.ok(first.written)
   }
-  // A view that keeps no image draws its term alone, as before.
-  const { done, deferred, hold } = recorded()
-  drawLit(
-    deferred,
-    ENCODER,
-    HDR,
-    SIZE,
-    1,
-    litFirstOf(1, () => undefined),
-    hold,
-  )
+  // A view that keeps no image draws its term alone, as before: the one the frame set, never moved
+  // to beauty's.
+  const none = litFirstOf(1, () => undefined)
+  assert.equal(none, undefined)
+  const { done, deferred, hold } = recorded(1)
+  assert.equal(drawLit(deferred, ENCODER, HDR, SIZE, 1, none, hold), 1)
   assert.deepEqual(done, ['hdr 1'])
 })
