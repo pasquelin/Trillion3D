@@ -2,8 +2,7 @@
 // it is applied. A kinematic part is moved onto its target over the step, as Jolt's
 // `Ragdoll::DriveToPoseUsingKinematics` moves one; a simulated part is turned toward its target in
 // its parent's frame by its joint's motors, as `DriveToPoseUsingMotors` drives one — each the
-// strength of its muscle, a share of what its subtree weighs at the body's strength shares
-// (`RagdollPartState::strength`) —, and held toward its target in the
+// strength of its muscle, a share of what its subtree weighs —, and held toward its target in the
 // world by its velocities: a hit moves it, the hold brings it back.
 #include "ragdollArms.h"
 #include "ragdollStep.h"
@@ -27,8 +26,7 @@ namespace {
 
 /// Turns the motors of the joint of `part` (the constraint `joint`) of `rig` toward its drive: a
 /// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping`, no
-/// stiffer than a step resolves (`stiffestHz`), its torque at most `muscle.loads` of its strength
-/// (`RagdollPartState::strength`); slack
+/// stiffer than a step resolves (`stiffestHz`), its torque at most `muscle.loads` of its load; slack
 /// — no muscle, or moved by the animation —, off (`RagdollPartState::motors`).
 void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &rig, float dt) {
   part.motors = part.driveMuscle > 0 && !part.driveKinematic;
