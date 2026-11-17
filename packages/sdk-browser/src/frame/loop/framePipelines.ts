@@ -21,13 +21,14 @@ import { noticeVolumesUnseen } from '../render/volumeFogNotice.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { askTraceFrontStage } from '../../modules/reflections/engine.ts'
 import { log } from '../../diagnostic/events/log.ts'
-import { compiledOrSwapped, takeRefusals } from '../../lighting/deferred/compileLedger.ts'
+import { takeRefusals } from '../../lighting/deferred/compileLedger.ts'
 import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms, askFusedVelocity } from '../../modules/effects/engine.ts'
 import { askEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
-import { displacedKeys, startDisplacedClasses } from '../../visibility/tessellation/prismFrame.ts'
+import { startDisplacedClasses } from '../../visibility/tessellation/prismFrame.ts'
+import { classSetLanded } from '../../placement/append/classGate.ts'
 import { followTessellationReady } from '../../visibility/tessellation/ready.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
@@ -39,7 +40,6 @@ import {
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
 import { sceneHoldsImprints } from '../../lighting/surfaceAtlas/frame.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { askPassSlots, pruneSlots } from '../slots/run.ts'
 
@@ -55,7 +55,7 @@ const layerOwed = (rt: WebgpuPagesRuntime) =>
  * The census's classes, asked of the set in place once taken anew or once the set was replaced (a
  * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the
  * census can emit or occlude) and the set does not write it, they are compiled in the set writing it
- * (`withEmissiveAo`) alone (`layeredReady`) — before the session's first image the frames wait for
+ * (`withEmissiveAo`) alone (`classSetLanded`) — before the session's first image the frames wait for
  * them; after it the images go on with the set in place, without the layer, each landing drawing
  * the view again (`programLanded`) —, which replaces the set at the first frame entry that finds
  * them all compiled. A class let go — by this session's census or another world's — leaves its
@@ -82,13 +82,13 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   pruneLetGo(device, classes)
   if (layerOwed(rt)) {
     const layered = classes.withEmissiveAo()
-    if (!layeredReady(rt, device, layered)) return
+    if (!classSetLanded(rt, device, layered)) return
     // The drawn view's surfaces take the layer before the resolve (`followEmissiveAo`).
     vis.shadeClasses = layered
     vis.writesEmissiveAo = true
     asked.set(census, layered)
   } else if (retaken || asked.get(census) !== classes) {
-    // The classes of an object that joined were compiled before it did (`placement/append/classGate.ts`), and those a value written in place moves a surface into before its rows carry them (`materials/table/materialHold.ts`): the census counts the rows' (`tableRows`). One asked here is a class a drawable came to wear anew, or the set's own once replaced.
+    // The classes of an object that joined were compiled before it did (`placement/append/classGate.ts`), and those a value written in place moves a surface into before its rows carry them (`materials/table/materialHold.ts`): the census counts the rows' (`tableRows`). A set replaced found them all landed before it was put in place (`classSetLanded`): its asks are reads. One asked here is a class a drawable came to wear anew.
     for (const key of census.keys) classes.of(key).ask()
     asked.set(census, classes)
   }
@@ -102,21 +102,6 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
 function pruneLetGo(device: GPUDevice, classes: ShadeClasses) {
   classes.prune()
   pruneSlots(device)
-}
-
-/** Whether every class of the census, and every displaced class of the scene, is compiled in the set
- *  writing the emission layer `layered`, each not compiled swapped in (`compiledOrSwapped`): asked
- *  before the session's first image, which waits for it; started after it, no frame waiting — the
- *  set in place draws meanwhile, a page's read waits for it (`swapsSettled`), its landing draws the
- *  view again (`programLanded`). */
-function layeredReady(rt: WebgpuPagesRuntime, device: GPUDevice, layered: ShadeClasses) {
-  const { gate } = rt.run
-  let ready = true
-  for (const key of rt.vis.shadeCensus!.keys)
-    ready = compiledOrSwapped(device, layered.of(key), gate, CAUSE.programLanded) && ready
-  for (const key of displacedKeys(rt))
-    ready = compiledOrSwapped(device, layered.displaced(key), gate, CAUSE.programLanded) && ready
-  return ready
 }
 
 /** The capture's class set and the census revision whose classes it last started (`startImprintClasses`). */

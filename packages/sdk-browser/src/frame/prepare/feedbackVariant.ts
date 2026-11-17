@@ -10,6 +10,7 @@ import { keepsEveryOutput } from './emissiveAoLayer.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
+import { classSetLanded } from '../../placement/append/classGate.ts'
 
 /** The pipelines of one feedback variant: those a frame binds, swapped as one. */
 export type FeedbackPipelines = Pick<WebgpuPagesRuntime['vis'], 'shadeClasses' | 'blendPipelines'>
@@ -72,8 +73,10 @@ export function syncFeedbackTarget(rt: WebgpuPagesRuntime, device: GPUDevice) {
 /**
  * At a frame's entry: a scene that came to wear a texture, or wears none any more, asks the other
  * variant of its pipelines. It compiles aside while the set in place goes on drawing — the image
- * is the same, only the requests wait —, then is installed at the next frame's entry, which makes
- * or releases the drawn view's target (`syncFeedbackTarget`). The feedback A/B swaps its own.
+ * is the same, only the requests wait —, then is installed at the first frame's entry that finds
+ * every class of the census compiled in it, those a drawable came to wear while it compiled swapped
+ * in meanwhile (`classSetLanded`): its first frame asks none it holds unmade. The installing entry
+ * makes or releases the drawn view's target (`syncFeedbackTarget`). The feedback A/B swaps its own.
  */
 export function followFeedback(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis } = rt
@@ -90,7 +93,7 @@ export function followFeedback(rt: WebgpuPagesRuntime, device: GPUDevice) {
       !sameVariant(aside.world, variantNow(rt))
     ) {
       vis.feedbackAside = want === vis.writesFeedback ? undefined : buildAside(rt, device, want)
-    } else if (aside.set) {
+    } else if (aside.set?.shadeClasses && classSetLanded(rt, device, aside.set.shadeClasses)) {
       installFeedbackPipelines(rt, aside.set, want)
       vis.feedbackAside = undefined
     }
