@@ -146,14 +146,15 @@ async function adoptFlushedCut(
   }
 }
 
-/** One settle of a flush: what the device answers waited for and the pose drawn after each, then
- *  the pose's textures and shadows (`settlePose`), the residency, the timing and the cut's
- *  readback adopted. */
+/** One settle of a flush, the barrier `barrier` (`barrierAnswer`): what the device answers waited
+ *  for and the pose drawn after each, then the pose's textures and shadows (`settlePose`), the
+ *  residency, the timing and the cut's readback adopted. */
 async function settleFlushed(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice | undefined,
   pictured: boolean,
   redraw: () => void,
+  barrier: number,
 ) {
   const { run, timing, services } = rt
   // A frame held on a device answer (`holdWebgpuFrame`) drew nothing, no cut to adopt below: the
@@ -169,14 +170,14 @@ async function settleFlushed(
   // before made their volumes — is waited for in turn, or drawn where it landed during the settle's
   // own waits on the device (`swapsLanded`), and the pose settled again: the flush ends on the
   // image drawn with every program its scene asks.
-  let answer = barrierAnswer(rt)
+  let answer = barrierAnswer(rt, barrier)
   do {
-    for (; answer; answer = barrierAnswer(rt)) {
+    for (; answer; answer = barrierAnswer(rt, barrier)) {
       await answer
       redraw()
     }
     await settlePose(rt, gpuDevice, pictured, redraw)
-    answer = barrierAnswer(rt)
+    answer = barrierAnswer(rt, barrier)
   } while (answer)
   await services.bootstrapState.ensure()
   await services.residency.pending
@@ -196,8 +197,9 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   const { run, gpu, capture } = rt,
     gpuDevice = gpu.device
   // A barrier of its own: what its answers note they wait for is the scene as it is now, never what
-  // a barrier before noted and ended without reaching (`cubesAwaited`).
-  run.barriers++
+  // a barrier before noted and ended without reaching (`cubesAwaited`). Its number taken as it
+  // begins: a capture begun meanwhile raises the count, never its own.
+  const barrier = ++run.barriers
   // A frame holding its submit for its last image's slot is sent: the wait is for its work too —
   // not for that image, drawn aside for its own slot (`../loop/slot.ts` `releaseHeld`), never put
   // on the canvas at once, a refresh early.
@@ -220,7 +222,7 @@ export async function flushWebgpuPages(rt: WebgpuPagesRuntime, options: { image?
   let waited = await waitOutCaptures(capture, redraw)
   for (let settled = -1; settled < waited;) {
     settled = waited
-    await settleFlushed(rt, gpuDevice, options.image !== false, redraw)
+    await settleFlushed(rt, gpuDevice, options.image !== false, redraw, barrier)
     waited = await waitOutCaptures(capture, redraw, waited)
   }
   if (

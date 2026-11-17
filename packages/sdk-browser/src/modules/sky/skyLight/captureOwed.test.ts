@@ -217,9 +217,9 @@ test('a barrier draws for the cubes the capture awaits, not for every cube it ow
     skyLight: { capture: sky },
   } as unknown as WebgpuPagesRuntime
   assert.equal(skyCaptureOwed(rt), true, 'the view at rest draws on')
-  assert.equal(skyCubeAwaited(rt), false, 'a debt renewed at each image: no barrier image')
+  assert.equal(skyCubeAwaited(rt, 1), false, 'a debt renewed at each image: no barrier image')
   answer.awaited = true
-  assert.equal(skyCubeAwaited(rt), true)
+  assert.equal(skyCubeAwaited(rt, 1), true)
   capture.capturing = true
-  assert.equal(skyCubeAwaited(rt), false, 'a capture of the image aside')
+  assert.equal(skyCubeAwaited(rt, 1), false, 'a capture of the image aside')
 })
