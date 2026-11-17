@@ -80,21 +80,29 @@ export const cloudShadowDispatch = (size: Size) => ({
   z: 1,
 })
 
-/** The maker of the shadow maps' stages on `device` — theirs and their sky occlusion's filter's
- *  (`./skyOcclusion.ts`) —, each compiled now, off the frame: asked before the session's first
- *  image, which waits for it, started after it, no frame held, `gate` told once it lands
- *  (`compiledOrSwapped`) — a sky turned on later lands once they did (`followSkyLanding`). `failed`
- *  hears a failure to compile. */
-export const cloudShadowStages =
-  (device: GPUDevice, failed: (error: unknown) => void, gate: LandingGate) =>
-  (layouts: GPUBindGroupLayout[], code: string, entry: string, label: string) => {
-    const made = stageOver(device, layouts, code, entry, label)
-    made.prepare().catch(failed)
-    compiledOrSwapped(device, made, gate, CAUSE.programLanded)
-    return made
-  }
+/** A stage of the shadow maps on `device` — theirs and their sky occlusion's filter's
+ *  (`./skyOcclusion.ts`) —: the stage `entry` of `code` on `layouts`, labelled `label`, compiled
+ *  now, off the frame: asked before the session's first image, which waits for it, started after
+ *  it, no frame held, `gate` told once it lands (`compiledOrSwapped`) — a sky turned on later lands
+ *  once they did (`followSkyLanding`). `failed` hears a failure to compile. The text is a parameter
+ *  of this function itself, not of a function it returns: the shader sweep reads it at each call
+ *  (`engineShaders.calls.test.ts`). */
+export function cloudShadowStage(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  gate: LandingGate,
+  layouts: GPUBindGroupLayout[],
+  code: string,
+  entry: string,
+  label: string,
+) {
+  const made = stageOver(device, layouts, code, entry, label)
+  made.prepare().catch(failed)
+  compiledOrSwapped(device, made, gate, CAUSE.programLanded)
+  return made
+}
 
-/** The passes' layouts and pipelines, compiled now, off the frame (`cloudShadowStages`). The caller
+/** The passes' layouts and pipelines, compiled now, off the frame (`cloudShadowStage`). The caller
  *  releases nothing: a pipeline and its layouts are the device's. */
 export function createCloudShadowPasses(
   device: GPUDevice,
@@ -105,7 +113,8 @@ export function createCloudShadowPasses(
   const cloud = device.createBindGroupLayout({ entries: cloudShadowTraceEntries() })
   const filter = device.createBindGroupLayout({ entries: cloudShadowFilterEntries() })
   const temporal = device.createBindGroupLayout({ entries: cloudShadowTemporalEntries() })
-  const stage = cloudShadowStages(device, failed, gate)
+  const stage = (layouts: GPUBindGroupLayout[], code: string, entry: string, label: string) =>
+    cloudShadowStage(device, failed, gate, layouts, code, entry, label)
   return {
     air,
     cloud,

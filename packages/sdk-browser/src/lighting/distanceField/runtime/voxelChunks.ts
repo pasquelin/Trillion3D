@@ -21,6 +21,9 @@ const VALUE_BYTES = 8
 const PARAMS_BYTES = 16
 /** The two timestamps of a chunk's pass, nanoseconds: the head of its read-back, its values after them. */
 const STAMP_BYTES = 16
+/** A chunk's pass, labelled as its encoder is: the label the pass-site scan reads (`passSites.fixture.ts`), its two timestamps added
+ *  where the device times passes (`sendChunk`). */
+const CHUNK_PASS: GPUComputePassDescriptor = { label: 'distance field chunk' }
 
 /** @internal The next chunk's size, in invocations, after one of `count`, from the voxels `held` the share of one of the two a chunk
  *  holds (the device, the thread) holds — none for a share of none —: twice the count at most — a cost read low, by a clock's quantum (a
@@ -187,7 +190,7 @@ export function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: n
   device.queue.writeBuffer(params, 0, Uint32Array.of(0, count, 0, 0))
   device.queue.writeBuffer(values, 0, unwritten, 0, count * 2)
   const encoder = device.createCommandEncoder({ label: 'distance field chunk' })
-  const pass = encoder.beginComputePass(stamps && withTimestamps({}, stamps, 0))
+  const pass = encoder.beginComputePass(stamps ? withTimestamps(CHUNK_PASS, stamps, 0) : CHUNK_PASS)
   pass.setPipeline(chunks.program)
   pass.setBindGroup(0, chunks.group)
   pass.dispatchWorkgroups(ceilDiv(count, WORKGROUP))
