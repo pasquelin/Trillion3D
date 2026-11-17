@@ -91,6 +91,11 @@ export function askedWhileLoading(
  *  resources draws the view again. */
 export type LandingGate = { resourcesChanged(cause: number): void }
 
+/** A gate told nothing: what stands for a session's gate where none is known yet — a hold not
+ *  settled, a record before its first image — and what a test that reads no landing hands the
+ *  passes. One object for every such place. */
+export const NO_GATE: LandingGate = { resourcesChanged() {} }
+
 /** A compile a swapped-in program waits on (`followCompile`), and the name it is tracked under where the ledger holds none for it. */
 type Compiling = { readonly pending: boolean; readonly label?: string; prepare(): Promise<unknown> }
 

@@ -1,8 +1,8 @@
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelineLabel, type LandingGate } from './compileLedger.ts'
+import { pipelineLabel } from './compileLedger.ts'
 
 /** A frame gate told nothing: what a test that reads no landing hands the passes. */
-export const NO_GATE: LandingGate = { resourcesChanged() {} }
+export { NO_GATE } from './compileLedger.ts'
 
 /** A frame gate that keeps the causes it is told (`told`), each landing's in turn. */
 export function tellingGate() {

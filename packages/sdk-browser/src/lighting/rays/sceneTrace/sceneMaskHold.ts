@@ -1,4 +1,4 @@
-import type { LandingGate } from '../../deferred/compileLedger.ts'
+import { NO_GATE, type LandingGate } from '../../deferred/compileLedger.ts'
 import { NO_SCENE_MASKS, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 
 /** How a pass makes its kernels over a set. The maker of a pass keyed by a text (`heldMakerOf`) may carry what frees the bookkeeping kept for that key, counted by the holds that use it: a hold calls `acquire` when its first pass naming the maker comes and `release` when its last is forgotten, and the bookkeeping is freed when no hold is left (several holds share a device). */
@@ -81,9 +81,6 @@ function lastReadyOf<K>(consumer: Consumer<K>, programs: SceneMaskPrograms, kern
   return consumer.lastReady!
 }
 
-/** The gate of a hold not settled yet (`settle`): told nothing. */
-const UNSETTLED: LandingGate = { resourcesChanged() {} }
-
 /** The settlings a pass may stay away before the hold forgets it (and what its closures name). */
 const IDLE_SETTLINGS = 600
 
@@ -114,7 +111,7 @@ export function createMaskHold() {
   /** The frame gate of the session the hold was last settled for (`settle`): what the passes' kernels swapped in tell as
    *  they land (`isSwapped`). None is known before the first settling, which comes before the passes ask (`tracedNeeds`):
    *  a landing until then tells nothing. */
-  let gate: LandingGate = UNSETTLED
+  let gate: LandingGate = NO_GATE
   const reportOnce = (
     name: string,
     programs: SceneMaskPrograms,
