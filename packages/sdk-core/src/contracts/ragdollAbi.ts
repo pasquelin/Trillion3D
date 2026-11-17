@@ -351,54 +351,163 @@ export type RagdollWire = {
   radiusPercentile?: number
   /** The mass, in kilograms, of a body 1.8 metres tall; 75 by default. */
   mass?: number
+  /** How far, in degrees, a part's vertices' principal axis may lie from its bone toward its child
+   *  for its capsule to follow the bone; 30 by default. */
   boneSnap?: number
+  /** The share of a part's vertices its capsule's extent along its axis and across it covers from
+   *  each end, from 0.5 to 1; 0.99 by default. */
   axialPercentile?: number
+  /** The share of a part's vertices within its capsule's radius that the capsule's length holds,
+   *  from 0.5 to 1; 0.9 by default. */
   lengthPercentile?: number
+  /** The share of a foot's vertices above the point its capsule rests on, its sole, from 0.5 to 1;
+   *  0.99 by default. */
   solePercentile?: number
+  /** The narrowest capsule, in metres, from 0.0001 to 1; 0.005 by default. */
   minRadius?: number
+  /** The radius of a part holding no vertex, as a share of its narrowest child's, from 0.01 to 1;
+   *  0.5 by default. */
   emptyRadius?: number
+  /** The height, in metres, the mass is the mass of, from 0.01 to 100; 1.8 by default. */
   referenceHeight?: number
+  /** The volume, in cubic metres, of a body of the mass at a human's density; 0.075 by default. */
   humanVolume?: number
+  /** Each human segment's share of the body's mass, eight numbers from 0 to 1: trunk, head and
+   *  neck, upper arm, forearm, hand, thigh, shank, foot. */
   massShares?: readonly number[]
+  /** The range of motion of the spine and chest parts, shared among them, in degrees from the
+   *  anatomical neutral: the bend, side turn and twist, each least then most. Six numbers from -180
+   *  to 180; [-25, 80, -35, 35, -45, 45] by default. */
   spineLimits?: readonly number[]
+  /** The range of motion of the neck and the head, in degrees from the anatomical neutral: the
+   *  bend, side turn and twist, each least then most. Six numbers from -180 to 180; [-60, 50, -45,
+   *  45, -80, 80] by default. */
   neckLimits?: readonly number[]
+  /** The range of motion of an upper arm, in degrees from the anatomical neutral: the bend, side
+   *  turn and twist, each least then most. Six numbers from -180 to 180; [-50, 180, -45, 180, -90,
+   *  70] by default. */
   upperArmLimits?: readonly number[]
+  /** The range of motion of a forearm, in degrees from the anatomical neutral: the bend, side turn
+   *  and twist, each least then most. Six numbers from -180 to 180; [-3, 145, -5, 5, -80, 80] by
+   *  default. */
   lowerArmLimits?: readonly number[]
+  /** The range of motion of a hand, in degrees from the anatomical neutral: the bend, side turn and
+   *  twist, each least then most. Six numbers from -180 to 180; [-75, 75, -25, 25, -5, 5] by
+   *  default. */
   handLimits?: readonly number[]
+  /** The range of motion of a thigh, in degrees from the anatomical neutral: the bend, side turn
+   *  and twist, each least then most. Six numbers from -180 to 180; [-30, 120, -30, 45, -40, 40] by
+   *  default. */
   thighLimits?: readonly number[]
+  /** The range of motion of a shank, in degrees from the anatomical neutral: the bend, side turn
+   *  and twist, each least then most. Six numbers from -180 to 180; [-3, 140, -5, 5, -10, 10] by
+   *  default. */
   calfLimits?: readonly number[]
+  /** The range of motion of a foot, in degrees from the anatomical neutral: the bend, side turn and
+   *  twist, each least then most. Six numbers from -180 to 180; [-50, 20, -20, 10, -15, 35] by
+   *  default. */
   footLimits?: readonly number[]
+  /** The range of motion of a pelvis that is no root, or of a part of no role, in degrees from the
+   *  anatomical neutral: the bend, side turn and twist, each least then most. Six numbers from -180
+   *  to 180; [-30, 30, -30, 30, -15, 15] by default. */
   otherLimits?: readonly number[]
+  /** The range of motion of each part of a creature's tail, in degrees from the anatomical neutral:
+   *  the bend, side turn and twist, each least then most. Six numbers from -180 to 180; [-30, 30,
+   *  -30, 30, -10, 10] by default. */
   tailLimits?: readonly number[]
+  /** The range of motion of a wing's shoulder, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [-60, 80, -45, 45,
+   *  -40, 40] by default. */
   wingRootLimits?: readonly number[]
+  /** The range of motion of a wing's elbow, in degrees from the anatomical neutral: the bend, side
+   *  turn and twist, each least then most. Six numbers from -180 to 180; [-1, 150, -5, 5, -10, 10]
+   *  by default. */
   wingMiddleLimits?: readonly number[]
+  /** The range of motion of a wing's wrist, in degrees from the anatomical neutral: the bend, side
+   *  turn and twist, each least then most. Six numbers from -180 to 180; [-1, 150, -5, 5, -5, 5] by
+   *  default. */
   wingLowerLimits?: readonly number[]
+  /** The range of motion of a fore leg's shoulder, in degrees from the anatomical neutral: the
+   *  bend, side turn and twist, each least then most. Six numbers from -180 to 180; [-60, 50, -10,
+   *  30, -20, 20] by default. */
   foreLegRootLimits?: readonly number[]
+  /** The range of motion of a fore leg's elbow, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [10, 145, -5, 5, -20,
+   *  20] by default. */
   foreLegMiddleLimits?: readonly number[]
+  /** The range of motion of a fore leg's carpus, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [-15, 145, -10, 10,
+   *  -5, 5] by default. */
   foreLegLowerLimits?: readonly number[]
+  /** The range of motion of a hind leg's hip, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [-50, 70, -15, 40,
+   *  -20, 20] by default. */
   hindLegRootLimits?: readonly number[]
+  /** The range of motion of a hind leg's stifle, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [10, 140, -5, 5, -10,
+   *  10] by default. */
   hindLegMiddleLimits?: readonly number[]
+  /** The range of motion of a hind leg's hock, in degrees from the anatomical neutral: the bend,
+   *  side turn and twist, each least then most. Six numbers from -180 to 180; [10, 140, -5, 5, -10,
+   *  10] by default. */
   hindLegLowerLimits?: readonly number[]
+  /** The neck's share of the cervical bend, side turn and twist where a head holds the rest, three
+   *  numbers from 0 to 1; [0.5, 0.6, 0.5] by default. */
   neckShare?: readonly number[]
+  /** The shoulder's swing cone fixed in the trunk, five angles in degrees from 0 to 180; [70, 40,
+   *  120, 95, 117] by default. */
   shoulderCone?: readonly number[]
+  /** How far, in degrees, inside its limits a rest pose is held, from 0 to 10; 1 by default. */
   restMargin?: number
+  /** How far a part named no side may lie off the body's middle and stay unsided, a share of the
+   *  skeleton's size, from 0 to 0.5; 0.004 by default. */
   middleShare?: number
+  /** The shortest bone whose direction leads a capsule and a twist, a share of the skeleton's size,
+   *  from 0 to 0.5; 0.004 by default. */
   shortestBoneShare?: number
+  /** The share of the hip-to-ankle length the thigh takes, from 0.05 to 0.95; 0.5 by default. */
   thighShare?: number
+  /** The share of the shoulder-to-wrist length the upper arm takes, from 0.05 to 0.95; 0.56 by
+   *  default. */
   upperArmShare?: number
+  /** How far, in degrees, off the vertical a leg's part turns to be its foot, from 0 to 90; 25 by
+   *  default. */
   footTurn?: number
+  /** How far, in degrees, an arm's chain turns at its hand, from 0 to 180; 45 by default. */
   handTurn?: number
+  /** The least share of the way along a limb a foot or a hand lies at, from 0 to 1; 0.7 by default. */
   endReach?: number
+  /** The least share of the way along an arm a hand splitting into fingers lies at, from 0 to 1;
+   *  0.5 by default. */
   splitReach?: number
+  /** The most share of the upper arm's reach across the chest a clavicle's joint lies at, from 0 to
+   *  1; 0.5 by default. */
   clavicleMidline?: number
+  /** The most share of the rest of the arm a clavicle is long, from 0 to 1; 0.5 by default. */
   clavicleLength?: number
+  /** How near the ground a creature's leg reaches, a share of its pelvis's height over its lowest
+   *  joint, from 0 to 1; 0.25 by default. */
   groundedShare?: number
+  /** How far a creature's leg drops from its first joint at least, a share of how far it reaches
+   *  across, from 0 to 10; 0.5 by default. */
   legDrop?: number
+  /** The most chains standing on the ground at a meeting for its two lowest to be a pair of legs, a
+   *  whole number from 2 to 1000; 3 by default. */
   groundChains?: number
+  /** How far, in degrees, a creature's limb's joint turns at rest to be bent, from 0 to 45; 1 by
+   *  default. */
   bentAngle?: number
+  /** The size, in metres, the merge is tried again at when no bone is large enough, from 0 to 10;
+   *  0.01 by default. */
   retryBoneSize?: number
+  /** The least sine of the angle between a part's twist axis and the way it bends for the two to
+   *  name the axis it bends about, from 0 to 1; 0.3 by default. */
   bendAcross?: number
+  /** How many times as wide as it is thick across its bone a hand is at least for its vertices to
+   *  tell its palm, from 1 to 10; 1.1 by default. */
   palmFlatness?: number
+  /** How far, in degrees, a chest may lean off the vertical through the pelvis for a body to stand
+   *  as a person, from 0 to 90; 45 by default. */
   uprightAngle?: number
 }
 

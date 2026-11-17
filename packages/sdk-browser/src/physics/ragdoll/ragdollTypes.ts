@@ -48,7 +48,41 @@ import type * as catalogueCode from './catalogueCode.ts'
  *  controls (`RAGDOLL_ROLES`, `RAGDOLL_CONTROLS`), the staging of a showing (`RAGDOLL_STAGING`,
  *  `stagingValues`) and the tuning (`RAGDOLL_TUNING`, `defaultTuning`, `scaledTuning`) —, each the
  *  very object the synchronous export is, so a gallery, an editor or a form reads the same rows
- *  either way. */
+ *  either way.
+ *  @property RAGDOLL_ACT_NAMES - The names of the acts, in the module's order.
+ *  @property RAGDOLL_ACTS - Every act a ragdoll takes, by name: what it does, whether it is held or over by itself, what it is about and its own number.
+ *  @property RAGDOLL_BEHAVIOURS - Every behaviour a ragdoll has, by family.
+ *  @property RAGDOLL_CALLS - The calls a behaviour row starts by, which are methods of `Ragdoll`.
+ *  @property RAGDOLL_FAMILIES - The families the behaviours are grouped in.
+ *  @property RAGDOLL_NEEDS - Every kind of thing a behaviour row's scene holds.
+ *  @property RAGDOLL_SETTINGS - What a behaviour row sets on a ragdoll: its mode, muscles, hold, damping, limits, poses and collision.
+ *  @property RAGDOLL_STARTS - The states a behaviour row's showing starts from.
+ *  @property RAGDOLL_STATES - The states a ragdoll may be in, several at once.
+ *  @property RAGDOLL_STIMULI - Every kind of thing done to the body for a behaviour row to show.
+ *  @property RAGDOLL_TRIGGERS - Every kind of trigger a behaviour row starts by.
+ *  @property RAGDOLL_WAYS - The ways across the ground in the body's own frame: front, back, left and right.
+ *  @property ragdollBehaviour - The behaviour row of an id; throws `RangeError` for none.
+ *  @property RAGDOLL_CONTROLS - The controls of a ragdoll, each with its default and bounds.
+ *  @property RAGDOLL_DAMPING - The damping of the parts and of the whole body's tumble, each with its default and bounds.
+ *  @property RAGDOLL_EVENTS - Every event a ragdoll tells (`Ragdoll.on`).
+ *  @property RAGDOLL_GRIP - A grip's controls: the pull past which a hand lets go and how far the gripping arms bend to lift the body.
+ *  @property RAGDOLL_MODES - Every mode a ragdoll has: animated, active or limp.
+ *  @property RAGDOLL_REFLEXES - The reflexes of a ragdoll, each with its default and bounds.
+ *  @property RAGDOLL_ROLES - Every role a part may have, 'other' last.
+ *  @property RAGDOLL_SHOT - The controls of how a shot body reacts, each with its default and bounds.
+ *  @property RAGDOLL_SHOT_ARM_MODES - Every mode a shot body's arms have.
+ *  @property RAGDOLL_STAGING - Every value of a staging by group, then by name, with its default and bounds.
+ *  @property stagingValues - A staging's values: each of the staging table at its default, a patch's over them.
+ *  @property defaultTuning - Every value of the tuning table at its default, a new object the caller may change.
+ *  @property patchTuning - Sets in a tuning each value a patch names, held within its bounds; returns whether any value changed.
+ *  @property RAGDOLL_PROPORTIONS - A leg and an arm as shares of the height, for a body with none.
+ *  @property RAGDOLL_REFERENCE_BODY - The adult body the tuning table is scaled for, in metres.
+ *  @property RAGDOLL_TUNING - Every tuning value by behaviour group and name, with its unit, default and bounds.
+ *  @property RAGDOLL_TUNING_NAMES - Every tuning value's `group.name`, in the order the module holds them.
+ *  @property scaledTuning - A tuning's values scaled to a body's measures, written into an array of floats for the module.
+ *  @property tuningScale - The factor that turns a tuning value of a unit into the module's for a body's measures.
+ *  @property tuningSpec - The entry of the tuning table for a `group.name`.
+ */
 export type RagdollCatalogue = typeof catalogueCode
 
 /** What a ragdoll tells (`Ragdoll.on`): a step taken to catch its balance (`'stumbled'`, once a

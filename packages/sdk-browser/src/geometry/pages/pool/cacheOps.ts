@@ -49,16 +49,23 @@ export function unloadPage(context: GpuPageContext, key: string) {
 
 /** The pool's sizes and counters, each read of `pageCacheStats` written into one record. */
 export interface PageCacheStats {
+  /** The bytes of the pool's GPU buffer. */
   allocatedBytes: number
+  /** The slots the pool holds, taken or free. */
   slots: number
   /** The root grains among them (`placement.ts`). */
   rootSlots: number
+  /** The pages resident in the pool now. */
   residentPages: number
   /** Loads in flight: each takes a slot when it lands. */
   loading: number
+  /** The bytes of pages read so far, as they came. */
   bytesRead: number
+  /** The bytes written to the pool so far, each page padded to a word. */
   uploadedBytes: number
+  /** The pages removed from residency so far. */
   evictions: number
+  /** The pages pinned now, which eviction leaves alone. */
   pinned: number
 }
 

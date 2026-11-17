@@ -34,7 +34,9 @@ export type GrassVariety = {
   /** The range each axis's scale is drawn within, y up: a range of
    *  no width above 0 is that scale, none drawn. @defaultValue [1, 1] */
   scaleX?: readonly [number, number]
+  /** The range the y — up — scale is drawn within (`scaling`); 1 by default. */
   scaleY?: readonly [number, number]
+  /** The range the z scale is drawn within (`scaling`); 1 by default. */
   scaleZ?: readonly [number, number]
   /** Each copy turned about its up by an angle of its own. @defaultValue true */
   randomRotation?: boolean

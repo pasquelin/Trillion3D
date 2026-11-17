@@ -22,6 +22,7 @@ export interface ModelCaptureOptions {
    *  makes, its read-back buffer no larger than one the device makes (`INVALID_CAPTURE` else): 256
    *  a side by default, the height the width's. */
   width?: number
+  /** The image's height in pixels; the width's by default (`width`). */
   height?: number
   /** The way the camera looks, in the world: by default the thumbnail orbit, 11.25° from above
    *  and 22.5° from the side of the model's front (−z). Need not be unit; finite, of a length

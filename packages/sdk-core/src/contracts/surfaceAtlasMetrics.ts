@@ -46,8 +46,11 @@ export interface SurfaceAtlasFrameMetrics {
    *  view of a still world —; the answers held under the eyes' travel it read one by one to find them, those the
    *  eyes passed and those beside them, none where it walked them all. */
   placementsPolled: number
+  /** The placements it judged against the eyes (see `placementsPolled`). */
   placementsCulled: number
+  /** The imprints it asked the law about (see `placementsPolled`). */
   imprintsAsked: number
+  /** The held answers it read one by one under the eyes' travel (see `placementsPolled`). */
   answersRead: number
   /** Whether a raster of the imprints' views is plugged in: without one no page is captured. */
   raster: boolean

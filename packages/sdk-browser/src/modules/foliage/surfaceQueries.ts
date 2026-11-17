@@ -52,6 +52,7 @@ export interface SurfaceHit {
   triangle: number
   /** The rank of the source node whose collider holds it, and its glTF material (-1 for none). */
   node: number
+  /** The glTF material of the triangle hit (-1 for none). */
   material: number
 }
 
@@ -65,6 +66,7 @@ export interface SurfaceOverlap {
   triangle: number
   /** The rank of the source node whose collider holds it, and its glTF material (-1 for none). */
   node: number
+  /** The glTF material of the triangle met (-1 for none). */
   material: number
 }
 
