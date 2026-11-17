@@ -5,6 +5,8 @@ export {
   DAG_ERROR_MODEL,
   DEFAULT_SCOPE,
   FORMAT_VERSION,
+  PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+  PREVIOUS_FORMAT_VERSION,
   SDK_VERSION,
 } from '../../sdk-core/src/contracts/base.ts'
 export type {
