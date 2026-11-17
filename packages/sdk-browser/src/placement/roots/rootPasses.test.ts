@@ -17,7 +17,10 @@ import {
   heldCompiles,
   noteFirstImage,
   pipelinesSettled,
+  swapsSettled,
 } from '../../lighting/deferred/compileLedger.ts'
+import { adoptGrownCut } from '../webgpuGrownCut.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { LEAF_STRIDE_CONSTANT } from '../../geometry/dag/placement/placementTree.ts'
 import {
   ROOT_BOXES_PASS,
@@ -162,4 +165,32 @@ test('a session opened on no root and no cut kept for its first starts the root 
   Object.assign(rt.layout, { selectionRoots: [{}] })
   askRootPasses(rt, device)
   assert.deepEqual(waited(), [], 'their first frame asks a kernel made, holding none')
+})
+
+test("a session's first roots taken after its first image, before the root boxes kernel landed, join once it did: no frame held meanwhile, the image drawn without them, a page's read waiting for it, its landing drawing the view again", async () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice
+  noteFirstImage(device)
+  const told: number[] = []
+  const gate = { resourcesChanged: (cause: number) => void told.push(cause) }
+  // Its first root, in a cut made beside: ready, holding it, no copy among it.
+  const growth = { ready: { cut: {}, roots: 1 }, roots: [{}], copies: [] }
+  const rt = {
+    gpu: { device },
+    run: { gate },
+    layout: { selectionRoots: [] },
+    growth,
+  } as never as Parameters<typeof adoptGrownCut>[0]
+  assert.equal(adoptGrownCut(rt), false, 'not adopted while its kernel compiles')
+  assert.equal(growth.ready !== undefined, true, 'the cut kept ready')
+  assert.deepEqual(
+    heldCompiles(device).filter((label) => label === ROOT_BOXES_PASS),
+    [],
+    'no frame waits for it',
+  )
+  const read = swapsSettled(device)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  assert.equal(rootBoxesKernel(device).ready, true)
 })
