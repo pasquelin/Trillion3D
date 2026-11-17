@@ -93,9 +93,10 @@ export function encodeSceneCull(
   // A session that draws copies culls a copy that fades at its whole copy's centre once that kernel is compiled, off the frame;
   // until then, as a session of no copy does.
   const asked = copies ? copiesKernel(device) : undefined
-  // No placement, no pass: no landing is waited on for it, the kernel made all the same so its compile starts at the first call.
+  // No placement, no pass: no landing is waited on for it, the kernels made all the same so their compiles start at the first
+  // call — the plain one too in a session of copies, which culls until the copies' one landed.
   if (placements === 0) {
-    if (asked === undefined) cullKernel(device)
+    cullKernel(device)
     return false
   }
   const kernel = asked?.swapped(gate) ? asked : cullKernel(device)
