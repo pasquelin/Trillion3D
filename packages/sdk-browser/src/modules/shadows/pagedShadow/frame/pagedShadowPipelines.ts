@@ -2,6 +2,7 @@
 // code's ask makes after a session's first image, and those a frame of the plan (`pagedShadowPlan.ts`)
 // waits for or swaps in over a set's layout.
 import { denoiseStages, maskDenoiseIterations, prepareDenoise } from '../denoise/denoisePass.ts'
+import type { DenoiseKind } from '../denoise/denoiseWgsl.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   maskLightsOf,
@@ -129,20 +130,19 @@ function compilePagedShadowPipelines(
   const { shadows } = planMapSettings(rt)
   const maskFormat = onePassMaskFormat(shadows.shadowOnePassProjectionMaxLightsPerPixel)
   const marking = viewMarking(shadows)
+  const denoised: DenoiseKind[] = []
+  if (shadows.shadowDenoise && shadows.shadowDenoiseIterationsDirectional) denoised.push('sun')
+  if (shadows.shadowDenoise && shadows.shadowDenoiseIterations) denoised.push('light', maskFormat)
+  // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
+  if (pagedShadowSunOccluders(shadows)) denoised.push('penumbra')
   return [
     ...framePipelines(rt, device, layout, pageLayout, false, marking).map(compileOf),
     ...(pagedShadowThrottled(shadows)
       ? throttledPipelines(rt, device, layout, marking).map(compileOf)
       : []),
     ...pagedShadowProjectionStages(device, layout, maskFormat).map(compileOf),
-    ...(shadows.shadowDenoise
-      ? prepareDenoise(device, [
-          ...(shadows.shadowDenoiseIterationsDirectional ? (['sun'] as const) : []),
-          ...(shadows.shadowDenoiseIterations ? (['light', maskFormat] as const) : []),
-        ])
-      : []),
-    // The penumbra the suns' disk spreads where they trace no ray, whatever the denoise's switch says.
-    ...(pagedShadowSunOccluders(shadows) ? prepareDenoise(device, ['penumbra']) : []),
+    // One call for every kind: the kernels the kinds share are asked once.
+    ...(prepareDenoise(device, denoised) ?? []),
     // The diff's kernels are the frame's passes' (`castDiffStages`), asked with them.
     ...casterDecode(device).stages.map(compileOf),
   ].filter((compile): compile is Promise<undefined> => compile !== undefined)
