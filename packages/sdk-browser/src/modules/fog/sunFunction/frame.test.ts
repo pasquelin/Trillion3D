@@ -8,7 +8,9 @@
 // a view that draws no light pattern, or a world whose light patterns module is off, none; and an
 // image whose sun wears none any more gives its texture and its material's block back at once, the
 // view drawn while the volume takes the stand-in in, then the rest of the view's state, its
-// programs kept by the device: worn again, it is drawn at once.
+// programs kept by the device: worn again, it is drawn at once. Its program compiling after the
+// session's first image holds no frame: the sun drawn plain, a page's read waiting for it and its
+// landing drawing the view again, the hold asking nothing for it.
 import '../../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -19,7 +21,12 @@ import { lightPatternIdOf } from '../../../../../sdk-core/src/world/material/lig
 import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/core/fogVolumetric.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { STANDING_ASKS } from '../../../diagnostic/why/names.ts'
+import { CAUSE, STANDING_ASKS } from '../../../diagnostic/why/names.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../../lighting/deferred/compileLedger.ts'
 import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { historyHorizon } from '../../../lighting/fog/layout.ts'
 import { fogSettingsOf } from '../../../frame/render/fogSettings.ts'
@@ -155,4 +162,22 @@ test('an image whose sun wears none any more gives its texture and its materialâ
   image()
   assert.deepEqual(held(), [1, 1, 1], 'worn again: made again and drawn at once')
   assert.deepEqual(compiled, [], 'its program kept: none compiled again')
+})
+
+test("the function's program compiling after the session's first image holds no frame: the sun drawn plain, a page's read waiting for it and its landing drawing the view again", async () => {
+  const { rt, gpu, image } = sunUnderFog()
+  const told: number[] = []
+  Object.assign(rt.run, { gate: { resourcesChanged: (cause: number) => void told.push(cause) } })
+  noteFirstImage(gpu.device)
+  image()
+  // Was: its compile asked by the image held every frame after it.
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  assert.equal(sunFogWaiting(rt), false, 'the hold asks nothing for it: its landing draws the view')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  image()
+  assert.equal(sunFogWaiting(rt), true, 'drawn: the volume takes it in')
+  assert.equal(told.length, 1, 'a compiled program is only read')
 })
