@@ -1,6 +1,6 @@
 // The engine's compute stages by entry point, built on its one way to a pipeline
 // (`../../lighting/deferred/fullscreen.ts`): those prepare awaits together (`buildComputeStages`),
-// those started off the frame that a frame binds once ready (`startedComputeStages`), and the
+// those started off the frame and swapped in, a frame binding them once landed (`startedComputeStages`), and the
 // auto-layout kernel a pass makes once a device (`autoKernel`). Every stage is one descriptor
 // (`computeStage`), every prepared one made by `preparedComputeStage`.
 
@@ -11,6 +11,8 @@ import {
   started,
   type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { ProgramSet } from '../../lighting/deferred/programSet.ts'
 import { madeChecked } from './errorScope.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
 
@@ -191,8 +193,10 @@ export async function buildComputeStages<E extends string>(
 
 /**
  * The compute stages `entryPoints` of `module` on `layout`, each prepared off the frame and started
- * at once (`started`), labelled `${label} ${entryPoint}`: a frame binds them only once every one is
- * `ready`, and until then the work they do waits, saying so.
+ * at once (`started`), labelled `${label} ${entryPoint}`, one set swapped in (`swapped`): a frame
+ * binds them only once every one is compiled, the work they do waiting meanwhile, and their landing
+ * is followed — the session's first image waits for them, a page's read too, and a view at rest is
+ * drawn again once they land.
  */
 export function startedComputeStages<E extends string>(
   device: GPUDevice,
@@ -217,27 +221,49 @@ export function startedComputeStages<E extends string>(
       ),
     ]),
   )
-  return new StartedStages(stages)
+  return new StartedStages(device, label, stages)
 }
 
 /** Compute stages started together (`startedComputeStages`). */
 export interface ComputeStages<E extends string> {
   /** The compiled pipeline of `stage`: read once every stage is `ready`. */
   readonly pipelineOf: (stage: E) => GPUComputePipeline
-  /** Whether every stage is compiled: a pure read, it starts nothing. */
+  /** Whether every stage is compiled: a pure read, it starts nothing and follows nothing — a frame
+   *  that runs the stages reads `swapped`. */
   readonly ready: boolean
   /** Whether a stage's compile is in flight. */
   readonly pending: boolean
+  /**
+   * Whether every stage is compiled — what a frame that runs them reads. While one is not, the
+   * stages are swapped in as one set (`programSwapped`): asked for the session's first image, which
+   * waits for them; after it the image is drawn without them, a page's read waits for them
+   * (`swapsSettled`) and their landing tells `gate` (`CAUSE.programLanded`), so a view at rest is
+   * drawn again with them, once. A compiled set is only read: nothing allocated.
+   */
+  swapped(gate: LandingGate): boolean
 }
 
 /** The stages `startedComputeStages` makes. A class: its reads on its prototype — an object
  *  literal holding a getter is a dictionary, every read of it a lookup by name. */
 class StartedStages<E extends string> implements ComputeStages<E> {
+  readonly #device: GPUDevice
   readonly #stages: ReadonlyMap<E, PreparedPipeline<GPUComputePipeline>>
+  /** The stages as one set, the one object the ledger follows (`programSwapped`): their landing
+   *  tells the gate once, not once a stage. */
+  readonly #programs: ProgramSet
   /** A compiled stage never stops being one: once all are, the answer is kept. */
   #all = false
-  constructor(stages: ReadonlyMap<E, PreparedPipeline<GPUComputePipeline>>) {
+  constructor(
+    device: GPUDevice,
+    label: string,
+    stages: ReadonlyMap<E, PreparedPipeline<GPUComputePipeline>>,
+  ) {
+    this.#device = device
     this.#stages = stages
+    this.#programs = new ProgramSet(label, [...stages.values()])
+  }
+  swapped(gate: LandingGate) {
+    return this.ready || programSwapped(this.#device, this.#programs, gate)
   }
   /** The compiled pipeline of `stage`: read once every stage is `ready`. */
   pipelineOf = (stage: E) => this.#stages.get(stage)!.get()!
