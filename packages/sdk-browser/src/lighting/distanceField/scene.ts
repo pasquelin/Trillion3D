@@ -46,7 +46,7 @@ export function createDistanceFieldScene(
       frame: DistanceFieldFrame,
       settings: WorldFieldSettings,
     ) {
-      if (!pipelines.ready) return false
+      if (!pipelines.swapped(frame.gate)) return false
       const state = meshes.update(encoder, frame, settings)
       return field.update(encoder, state, { ...frame, occlusionDistance }, settings)
     },

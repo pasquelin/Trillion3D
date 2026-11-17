@@ -1,6 +1,7 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { createAtlasGpu, type AtlasGpu } from './atlasGpu.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { stepAtlas } from './atlasRequests.ts'
 import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, type HlodDraws } from './hlodObjects.ts'
@@ -47,6 +48,8 @@ export interface MeshFieldFrame {
   readonly writtenRank?: (write: number) => number
   /** The camera, centimetres. */
   readonly origin: Vec3
+  /** The session's frame gate: the fields' programs, swapped in, tell it as they land (`ComputeStages.swapped`). */
+  readonly gate: LandingGate
   /** The view distance's scale the placements' draw distances are taken at (`viewDistanceFactor`),
    *  as the cut takes them; 1 where none. */
   readonly drawScale?: number
@@ -127,7 +130,13 @@ function updateScene(
   const remade = scene.group.over(gpu)
   const { current: group } = scene.group
   const assets = atlas.assets.length
-  streaming.encode(encoder, group, { origin: frame.origin, settings, assets, objects: count })
+  streaming.encode(encoder, group, {
+    origin: frame.origin,
+    settings,
+    assets,
+    objects: count,
+    gate: frame.gate,
+  })
   return {
     group,
     objects: count,

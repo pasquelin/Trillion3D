@@ -9,6 +9,7 @@ import { GDF_VIEW } from './globalReadWgsl.ts'
 import type { MeshFieldState } from './meshFieldScene.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import {
   createRegionState,
   endFrame,
@@ -47,6 +48,8 @@ export interface GlobalFieldFrame {
   readonly traced: boolean
   /** Whether a pass reads the field's object grid this frame (`objectGridWgsl.ts`): its pages keep one. */
   readonly grid: boolean
+  /** The session's frame gate: the fields' programs, swapped in, tell it as they land (`ComputeStages.swapped`). */
+  readonly gate: LandingGate
 }
 
 /** The atlas of a view that holds no clipmap, which nothing reads. */
@@ -180,7 +183,7 @@ function updateField(
   }
   if (frame.grid) pipelines.wantObjectGrid()
   // The regions this frame named are taken whatever happens: a field composited before has them all composited at its next update.
-  if (!pipelines.ready) {
+  if (!pipelines.swapped(frame.gate)) {
     if (state.res && mesh.modified.some((boxes) => boxes.length)) state.region.forcedOnce = true
     return false
   }
