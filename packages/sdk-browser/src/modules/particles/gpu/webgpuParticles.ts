@@ -199,8 +199,10 @@ function stepImage(
   for (let at = 0; at < pools.length; at++) {
     const pool = pools[at],
       kept = readyPool(scope, pool, made.peek(pool))
-    // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's.
-    if (kept && (pool.spawn.flipbook || kept.pictureOf)) drawn.picture(pool, kept, encoder)
+    // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's; their
+    // program swapped in under the image's gate.
+    if (kept && (pool.spawn.flipbook || kept.pictureOf))
+      drawn.picture(pool, kept, encoder, seen?.gate)
     // Until the plan and the bound land, every pool's births and time wait.
     if (common !== undefined) scope.plan(pool, kept, common, counting)
     // A sorted pool is sorted each image it draws, stepped or not; a state made this image is
