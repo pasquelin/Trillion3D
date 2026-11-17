@@ -118,6 +118,10 @@ export function createSkyLightCapture(
     get owed() {
       return owedOf(held)
     },
+    /** Whether the next image steps a cube a barrier draws for (`awaitedOf`). */
+    get awaited() {
+      return awaitedOf(held)
+    },
     /** Makes the program the light of `part` reads the backdrop's picture with
      *  (`prepareBackdropOf`). */
     prepareBackdrop: (part: SkyLightInputs['part']) => prepareBackdropOf(parts, part),
@@ -234,6 +238,17 @@ function owedOf(held: CaptureHeld) {
   // Heard at each read, before any other answer: a landing is never left to a later image.
   const compiling = heard(held)
   return (held.state.owed > 0 && held.stepped) || held.parts.cubemap.owed || compiling
+}
+
+/** Whether the next image of the view steps a cube a barrier draws for (`CaptureState.awaited`,
+ *  the real-time one's or the backdrop's picture's), the landings heard first as `owedOf` does:
+ *  one an image makes whole within the cubes of one debt, never one renewed by the images
+ *  themselves. None while the capture cannot step — a program of it held or refused —, nor for a
+ *  program that compiles: the ledger waits for that (`swapsSettled`), then its landing begins the
+ *  cube the barrier draws for (`restartCube`). */
+function awaitedOf(held: CaptureHeld) {
+  heard(held)
+  return (held.state.awaited > 0 && held.stepped) || held.parts.cubemap.awaited
 }
 
 /** Makes the program the light of `part` reads the backdrop's picture with — a real-time capture's
