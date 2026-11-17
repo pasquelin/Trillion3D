@@ -3,12 +3,21 @@ export const SDK_VERSION = '1.0.0'
 /** Cache format this runtime reads. Format 5 added `scene-tables.json`, the node and material
  *  tables the prepared scene is checked against; format 7 carries `selectedNodes` as a count, not
  *  a list (#404); format 9 makes `clusters.json` the fixed-size root of a page tree (#762); format
- *  11 carries no second, self-contained scene beside the pages, nor its manifest field (#1483).
- *  Earlier formats are refused by their number rather than half-read. */
-export const FORMAT_VERSION = 11
+ *  11 carries no second, self-contained scene beside the pages, nor its manifest field (#1483);
+ *  format 13 names the manifest's sections of the mesh imprints and of the baked light volume, and
+ *  the settings of the imprints, by their own names (`meshImprints`, `bakedLightVolume`,
+ *  `maxMeshImprints`). Formats 11 and 12, which wrote the same sections under their earlier names,
+ *  are still read (`PREVIOUS_FORMAT_VERSION`); the earlier ones are refused by their number rather
+ *  than half-read. */
+export const FORMAT_VERSION = 13
 /** Outer cache format required for clustered BLEND (8 before the manifest was paged, 10 before
- *  format 11); source manifests keep their own format. */
-export const CLUSTERED_BLEND_FORMAT_VERSION = 12
+ *  format 11, 12 before format 13); source manifests keep their own format. */
+export const CLUSTERED_BLEND_FORMAT_VERSION = 14
+/** The cache format before the sections of the mesh imprints and of the baked light volume were
+ *  renamed, still read: its sections are looked up under their earlier names (`RENAMED_SIDECARS`). */
+export const PREVIOUS_FORMAT_VERSION = 11
+/** The clustered BLEND format before that rename, still read. */
+export const PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION = 12
 /**
  * Cache identity for per-cluster DAG errors: the group error, the simplifier's own over
  * positions, normals and texture coordinates, never below the children's; v1 to v3 caches are

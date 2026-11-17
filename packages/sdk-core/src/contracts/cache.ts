@@ -2,6 +2,8 @@ import {
   CLUSTERED_BLEND_FORMAT_VERSION,
   DAG_ERROR_MODEL,
   FORMAT_VERSION,
+  PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+  PREVIOUS_FORMAT_VERSION,
   type AssetScope,
 } from './base.ts'
 import { primitiveUsesClusterErrors, type ClusterManifest } from './geometry.ts'
@@ -32,12 +34,20 @@ export interface PageSource {
    *  raised to the most urgent, rather than transfer the page twice. */
   read(key: string, signal?: AbortSignal, priority?: number): Promise<Uint8Array>
 }
+/** The formats a cache may carry: the current ones and those before the rename of the imprints'
+ *  and the baked light volume's sections, which are read under their earlier names. */
+const READ_FORMATS: readonly number[] = [
+  PREVIOUS_FORMAT_VERSION,
+  PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION,
+  FORMAT_VERSION,
+  CLUSTERED_BLEND_FORMAT_VERSION,
+]
 /** Refuses a cache format this runtime does not read. */
 export function assertFormat(formatVersion: number) {
-  if (formatVersion !== FORMAT_VERSION && formatVersion !== CLUSTERED_BLEND_FORMAT_VERSION)
+  if (!READ_FORMATS.includes(formatVersion))
     throw new EngineError(
       'UNSUPPORTED_FORMAT',
-      `Expected cache format ${FORMAT_VERSION} or ${CLUSTERED_BLEND_FORMAT_VERSION}, received ${formatVersion}`,
+      `Expected cache format ${READ_FORMATS.join(', ')}, received ${formatVersion}`,
       { formatVersion },
     )
 }
@@ -133,11 +143,12 @@ export function assertCacheIdentity(metadata: ClusterManifest) {
   assertFormat(formatVersion)
   if (
     formatVersion !== CLUSTERED_BLEND_FORMAT_VERSION &&
+    formatVersion !== PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION &&
     metadata.primitives.some((primitive) => primitive.pass === 'clustered-blend')
   )
     throw new EngineError(
       'UNSUPPORTED_FORMAT',
-      `clustered-blend requires cache format ${CLUSTERED_BLEND_FORMAT_VERSION}`,
+      `clustered-blend requires cache format ${PREVIOUS_CLUSTERED_BLEND_FORMAT_VERSION} or ${CLUSTERED_BLEND_FORMAT_VERSION}`,
       { formatVersion },
     )
   const missing = metadata.primitives.findIndex(

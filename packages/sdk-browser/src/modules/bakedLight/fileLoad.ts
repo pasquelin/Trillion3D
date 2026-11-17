@@ -19,6 +19,7 @@ import {
   readBase,
   readSidecar,
   sidecarAnnounced,
+  sidecarSection,
   verifiedPart,
   type ForgettingReader,
 } from '../../geometry/cluster/sidecarFile.ts'
@@ -65,9 +66,7 @@ async function readBakedLightVolume(
   meter: ByteMeter,
   readRange: ReadRange,
 ): Promise<ReadLightmap | undefined> {
-  const section = assertLightmapSection(
-    (metadata as unknown as { volumetricLightmap?: unknown }).volumetricLightmap,
-  )
+  const section = assertLightmapSection(sidecarSection(metadata, 'bakedLightVolume'))
   if (!section) return undefined
   if (section.baseBytes === undefined || section.baseSha256 === undefined) {
     // The section is checked above, once: the read takes it as it stands.
