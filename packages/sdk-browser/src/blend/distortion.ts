@@ -56,7 +56,7 @@ export function encodeDistortion(
   // The opaque depth, tested and read at once: a read-only attachment.
   distortionDepth.view = gpu.depthView!
   // The accumulation, the scene copy and the application are one chain: none runs while a program
-  // of it compiles, swapped in, no frame held (`listSwapped`, over the chain held: nothing allocated).
+  // of it compiles, swapped in, no frame held (`listSwapped`).
   if (!listSwapped(device, transmission.distortionChain(), rt.run.gate)) return 0
   const applying = transmission.apply.get()!
   const pass = encoder.beginRenderPass(DISTORTION)
