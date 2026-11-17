@@ -1009,7 +1009,8 @@ export const RENAMED = {
 
 /** The manifest sections of a cache's sidecar files by the name they had in cache formats 11 and 12,
  *  read under their new one (`PREVIOUS_FORMAT_VERSION`): the file names are in the sections, which
- *  the manifest still holds as they were written. Not a table of `RENAMED`: a page never writes one. */
+ *  the manifest still holds as they were written. Not a table of `RENAMED`: a page never writes one.
+ *  @internal */
 export const RENAMED_SIDECARS: Readonly<Record<string, string>> = {
   meshCards: 'meshImprints',
   volumetricLightmap: 'bakedLightVolume',
@@ -1022,7 +1023,8 @@ export const earlierSidecarKey = (section: string) =>
 /** What a table of `RENAMED` names. */
 export type RenamedKind = keyof typeof RENAMED
 
-/** The values renamed, by the field or setting (its new name) that takes them. */
+/** The values renamed, by the field or setting (its new name) that takes them (`renamedValue`).
+ *  @internal */
 export const RENAMED_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   litFrom: {
     forward: 'lights',
