@@ -1,4 +1,4 @@
-// The runtime, census and class helpers the frame-pipeline tests share.
+// The runtime, census, class and graph-raster helpers the frame-pipeline tests share.
 import { keepWebgpuFrame } from './hold.ts'
 import { startProgramsAhead } from './framePipelines.ts'
 import { settledRt } from './hold.fixture.ts'
@@ -7,6 +7,10 @@ import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelin
 import type { ClassKeys, ShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
+import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import { graphRastersJoined } from '../prepare/lateGraphs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A settled runtime on a gated device, its hold armed by two identical frames. */
@@ -79,3 +83,88 @@ export async function classes(
 
 /** A class's compute stage, as the kit's device makes it: its module, entry point and overrides. */
 export const stageOf = (pipeline: unknown) => pipeline as GPUProgrammableStage
+
+/** A surface graph cut in `stripes` stripes along its first texture axis: a program of its own. */
+export function cutOut(stripes: number) {
+  const g = material.graph('surface')
+  g.output('baseColor', g.constant(1, 0, 0))
+  g.output(
+    'opacityMask',
+    g.frac(g.multiply(g.componentMask(g.texCoord(0), 'r'), g.constant(stripes))),
+  )
+  return g
+}
+
+/** `armedRt` opened on rasters over the programs `surfaces` wear, its classes those of `scene`. */
+export async function opened(
+  armedRt: ReturnType<typeof armed>,
+  scene: ReturnType<typeof census>,
+  surfaces: Iterable<GraphSurface>,
+) {
+  Object.assign(armedRt.rt.vis, {
+    shadeCensus: scene,
+    shadeClasses: await classes(armedRt, [5]),
+    rasters: graphRastersOf(surfaces),
+    visBindGroupLayout: {},
+  })
+}
+
+/** The compiles landed until the rasters' rebuild ended, twenty rounds at most (`landUntil`). */
+export const rebuilt = (armedRt: ReturnType<typeof armed>) =>
+  landUntil(armedRt, () => !armedRt.rt.vis.rasterRebuild)
+
+/** The compiles landed until `done` holds, twenty rounds at most. */
+export async function landUntil({ land }: ReturnType<typeof armed>, done: () => boolean) {
+  for (let round = 0; round < 20 && !done(); round++) await land()
+}
+
+/** What `rt` says it failed at, by name, in turn (`diagnosticFailure`); the sets put aside unsaid. */
+export function failures(rt: ReturnType<typeof armed>['rt']) {
+  const said: string[] = []
+  Object.assign(rt.diag, {
+    engineDiagnostic() {},
+    diagnosticFailure: (name: string) => void said.push(name),
+  })
+  return said
+}
+
+/** What a join wearing `surfaces` answers once the rebuild it asks ended. */
+export async function joinedAfter(armedRt: ReturnType<typeof armed>, surfaces: GraphSurface[]) {
+  const join = graphRastersJoined(armedRt.rt, armedRt.device, { surfaces })
+  await rebuilt(armedRt)
+  return join
+}
+
+/** `rt`'s records, each wearing one of `surfaces`, as the catalogue holds them: what every set
+ *  made over the programs worn alone keeps (`liveSurfaces`). */
+export function wearing(rt: ReturnType<typeof armed>['rt'], surfaces: GraphSurface[]) {
+  const allPages = surfaces.map((material) => ({ material }) as unknown as PageRec)
+  Object.assign(rt.setup, { allPages })
+}
+
+/** `device`'s shader modules whose text `refused` names refused, as a device that cannot compile
+ *  them: the function returned gives it back its own. */
+export function refuseModules(device: GPUDevice, refused: (code: string) => boolean) {
+  const make = device.createShaderModule.bind(device)
+  device.createShaderModule = (descriptor) =>
+    refused(descriptor.code)
+      ? ({
+          ...make(descriptor),
+          getCompilationInfo: async () => ({ messages: [{ type: 'error', message: 'refused' }] }),
+        } as unknown as GPUShaderModule)
+      : make(descriptor)
+  return () => void (device.createShaderModule = make)
+}
+
+/** `device`'s visibility raster pipelines refused for a cause that may pass — the device's internal
+ *  error, as memory short — while `on` holds, each refusal counted (`asked`). */
+export function failVisRasters(device: GPUDevice) {
+  const fails = { on: true, asked: 0 }
+  const build = device.createRenderPipelineAsync.bind(device)
+  device.createRenderPipelineAsync = (descriptor) => {
+    if (!fails.on || descriptor.vertex.entryPoint !== 'vis_vs') return build(descriptor)
+    fails.asked++
+    return Promise.reject(new GPUPipelineError('memory short', { reason: 'internal' }))
+  }
+  return fails
+}
