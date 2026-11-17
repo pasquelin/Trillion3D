@@ -1,7 +1,7 @@
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import {
   isPending,
-  isReady,
+  isSwapped,
   type MaskHold,
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -378,7 +378,7 @@ function dispatch(
 /** The kernel the reservoirs' rays are cast with, over the graph programs `hold` holds (`MaskHold.use`) for a surface atlas
  *  stored in `light`: the gather's, and the one asked ahead of it (`askResampledGather`). */
 const traceOf = (hold: MaskHold, device: GPUDevice, light: LightAtlasFormat) =>
-  hold.use('resampled gather', light, traceMaker(device, light), isReady, isPending)?.kernel
+  hold.use('resampled gather', light, traceMaker(device, light), isSwapped, isPending)?.kernel
 
 /** Whether a kernel compiled off the frame has answered: compiled, or refused (no compile of its own in flight). */
 const answered = (kernel: { readonly ready: boolean; readonly pending: boolean }) =>

@@ -1,5 +1,5 @@
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { dagReadGroupEntries } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
@@ -190,7 +190,7 @@ export function occlusionTrianglesStageOf(
     'screen occlusion',
     key,
     occlusionTrianglesMaker(device, key),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
@@ -219,7 +219,7 @@ function overflowStageOf(
     'screen occlusion overflow',
     key,
     occlusionTrianglesMaker(device, key),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined

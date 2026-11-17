@@ -3,7 +3,7 @@ import {
   meshTraceSettingsOf,
   wantsMeshStage,
 } from '../../../lighting/bounce/screen/meshStage.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
 import { INDIRECT_DIFFUSE_LIGHT_VIEW, lightViewCode } from '../../../visibility/shader/shadeMode.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
@@ -420,7 +420,7 @@ function tracedSceneOf(
     'screen bounce',
     kernels.tracedKeyOf(settings, light),
     kernels.tracedMakerFor(device, settings, light),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined

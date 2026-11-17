@@ -17,7 +17,7 @@ import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTr
 import { surfaceHitImprintsEntries } from '../../../lighting/surfaceAtlas/hitWgsl.ts'
 import type { SceneRays } from '../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { hitShadingProbesRun } from '../../../../../sdk-core/src/contracts/hitShadingOptions.ts'
-import { isPending, isReady } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { buffers, type GroupParts } from './groupParts.ts'
 import {
@@ -225,7 +225,7 @@ export function probeHitShadedOf(
     'screen hit shading',
     key,
     probeLitMaker(device, key),
-    isReady,
+    isSwapped,
     isPending,
   )?.kernel
   if (!kernels?.ready) return undefined
