@@ -54,6 +54,10 @@ export type TableClasses = {
   landed(
     waits: Readonly<ClassKeys> & RastersFound & { readonly surfaces: readonly MaterialSurface[] },
   ): boolean
+  /** Whether a graph `waits.surfaces` wear brings a program the device refused to make the rasters'
+   *  modules of, which no set will hold: the hold ends on the values its record and wearers wore
+   *  (`acceptHold`), the last graph drawn whole — never without its cutout, never held for ever. */
+  refused(waits: { readonly surfaces: readonly MaterialSurface[] }): boolean
 }
 
 /** What the material table keeps of its holds (`createMaterialRecords`), none at first. */

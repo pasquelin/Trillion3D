@@ -101,20 +101,14 @@ export interface WebgpuVisState {
    *  over it compile, `rasters` drawn meanwhile; none while none is made
    *  (`../../prepare/lateGraphs.ts`). */
   rastersAside: GraphRasters | undefined
-  /** The modules made aside over `rastersAside`, then swapped in, while it runs
-   *  (`../../prepare/lateGraphs.ts`). */
+  /** The modules made aside over `rastersAside`, then swapped in, while it runs — the waits of its
+   *  refusals that may pass among it (`../../prepare/lateGraphs.ts`). */
   rasterRebuild: Promise<void> | undefined
-  /** The outputs whose modules the device refused to make for good, each for its own text
-   *  (`../../prepare/lateGraphs.ts`): no set made after holds one, none starts a rebuild again; a
-   *  record that moves a surface onto one stays held, the surface drawn with its last graph, and an
-   *  object that wears one is refused its entry. */
+  /** The outputs whose modules the device refused to make, alone for good or together until the
+   *  next set swapped in (`RefusedRasters`, `../../prepare/lateGraphs.ts`): no set made meanwhile
+   *  holds one, none starts a rebuild for one; a record held for one ends its hold on the values it
+   *  wore, and an object that wears one is refused its entry. */
   rastersRefused: RefusedRasters
-  /** The rebuild's refusals in a row that may pass (`../../prepare/lateGraphs.ts`): the backoff of its
-   *  next try; 0 once a set swapped in. */
-  rasterRefusals: number
-  /** The wait before a rebuild refused for a cause that may pass is tried again, by its own timer
-   *  (`../../prepare/lateGraphs.ts`): no rebuild starts meanwhile, a join waits for it; none outside it. */
-  rasterRetry: Promise<void> | undefined
   /** The clocks and the camera of the image the rasters read (`../../render/graphFrame.ts`). */
   graphFrame: GraphFrame
   /** What each root's object says of its surfaces' offsets, by rank (`../../render/offsetReach.ts`). */
@@ -256,8 +250,6 @@ const graphState = () => ({
   rastersAside: undefined,
   rasterRebuild: undefined,
   rastersRefused: noRefusals(),
-  rasterRefusals: 0,
-  rasterRetry: undefined,
   graphFrame: createGraphFrame(),
   rootOffsets: createRootOffsets(),
 })

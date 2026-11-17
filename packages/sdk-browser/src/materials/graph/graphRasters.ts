@@ -76,13 +76,18 @@ function holdsKey(programs: readonly RasterProgram[], key: number) {
 
 /**
  * The outputs the device refused to make modules of, by key — the pixel programs' (`pixels`) and the
- * offsets' (`offsets`) —, each for its own text (`../../frame/prepare/lateGraphs.ts`): a set holding
- * one is refused again, so none holds it after; the rest of the programs a set holds are made.
+ * offsets' (`offsets`) —, each for its own text (`../../frame/prepare/lateGraphs.ts`): true where it
+ * was refused alone, for good; false where it was refused together with others, each made alone,
+ * until the next set swapped in (`forgetTogether`). No set holds one meanwhile; the rest of the
+ * programs a set holds are made.
  */
-export type RefusedRasters = { readonly pixels: Set<number>; readonly offsets: Set<number> }
+export type RefusedRasters = {
+  readonly pixels: Map<number, boolean>
+  readonly offsets: Map<number, boolean>
+}
 
 /** No output refused. */
-export const noRefusals = (): RefusedRasters => ({ pixels: new Set(), offsets: new Set() })
+export const noRefusals = (): RefusedRasters => ({ pixels: new Map(), offsets: new Map() })
 
 /** What an output's key is asked (`someOutput`): `held` and `refused` as its caller hands them,
  *  `pixel` whether the key is a pixel program's, else an offset's. */
@@ -154,7 +159,10 @@ export const wearsRefused = (
   someOutput(surfaces, closures, textures, NO_RASTERS, refused, named)
 
 /** `programs` without those `refused` names: the same list where it holds none. */
-const keptOf = <P extends RasterProgram>(programs: readonly P[], refused: Set<number>) =>
+const keptOf = <P extends RasterProgram>(
+  programs: readonly P[],
+  refused: ReadonlyMap<number, boolean>,
+) =>
   refused.size && programs.some(({ key }) => refused.has(key))
     ? programs.filter(({ key }) => !refused.has(key))
     : programs
@@ -182,18 +190,20 @@ export function rastersAdded(set: GraphRasters, held: GraphRasters): GraphRaster
   return added
 }
 
-/** `held` with the outputs of `more` joined, each once, by key, of `more`'s textures and closures. */
-export const joinedRasters = (held: GraphRasters, more: GraphRasters): GraphRasters => ({
-  pixelPrograms: joined(held.pixelPrograms, more.pixelPrograms),
-  offsets: joined(held.offsets, more.offsets),
-  textures: more.textures,
-  closures: more.closures,
-})
+/** Every output `set` holds named in `refused`: for good where `forGood`, else together until the
+ *  next set swapped in (`forgetTogether`) — one refused for good stays so. */
+export function refuseRasters(refused: RefusedRasters, set: GraphRasters, forGood: boolean) {
+  for (const { key } of set.pixelPrograms)
+    refused.pixels.set(key, forGood || refused.pixels.get(key) === true)
+  for (const { key } of set.offsets)
+    refused.offsets.set(key, forGood || refused.offsets.get(key) === true)
+}
 
-/** Every output `set` holds named in `refused`. */
-export function refuseRasters(refused: RefusedRasters, set: GraphRasters) {
-  for (const { key } of set.pixelPrograms) refused.pixels.add(key)
-  for (const { key } of set.offsets) refused.offsets.add(key)
+/** The outputs `refused` names together forgotten (`refuseRasters`): another set is in place, over
+ *  which they are tried again; those refused for good stay. */
+export function forgetTogether(refused: RefusedRasters) {
+  for (const named of [refused.pixels, refused.offsets])
+    for (const [key, forGood] of named) if (!forGood) named.delete(key)
 }
 
 /** Whether two lists hold the programs of the same keys, in order. */

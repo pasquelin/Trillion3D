@@ -28,9 +28,14 @@ function addOnce(into: number[], worn: readonly number[], key: number) {
   if (!worn.includes(key) && !into.includes(key)) into.push(key)
 }
 
-/** Whether the rasters the frames draw with hold the programs of the graphs `surfaces` wear, the
- *  set holding them made aside where not (`../../frame/prepare/lateGraphs.ts`, `graphRastersHeld`). */
-export type RastersHeld = (surfaces: readonly MaterialSurface[]) => boolean
+/** What the table asks the rasters the frames draw with of the graphs `surfaces` wear
+ *  (`../../frame/prepare/lateGraphs.ts`): whether they hold their programs, the set holding them
+ *  made aside where not (`graphRastersHeld`), and whether the device refused one of them, which no
+ *  set will hold (`graphsRefused`). */
+export type TableRasters = {
+  held(surfaces: readonly MaterialSurface[]): boolean
+  refused(surfaces: readonly MaterialSurface[]): boolean
+}
 
 /**
  * The session's classes as the material table asks them (`TableClasses`): the classes a surface's
@@ -40,12 +45,13 @@ export type RastersHeld = (surfaces: readonly MaterialSurface[]) => boolean
  * displaced pipelines where the session tessellates (`displacementOn`: its module runs and its
  * setting is on), as the frame entry asks them for the rows it
  * finds (`../../frame/loop/framePipelines.ts`) —, never asked: no frame waits on them. Before them,
- * the rasters must hold the programs of the moving surfaces' graphs (`rastersHeld`): a class of a
- * graph is made over them, and a row that carried a program they lack would be drawn without its
- * cutout; none is started until they do, and the set found holding them is not read again while it
- * stands (`RastersFound`). Asked at a write and at each `follow` while a record is held.
+ * the rasters must hold the programs of the moving surfaces' graphs (`TableRasters.held`): a class
+ * of a graph is made over them, and a row that carried a program they lack would be drawn without
+ * its cutout; none is started until they do, and the set found holding them is not read again while
+ * it stands (`RastersFound`). Where the device refused one, the hold ends on the values worn
+ * (`refused`). Asked at a write and at each `follow` while a record is held.
  */
-export const sessionClasses = (rt: WebgpuPagesRuntime, rastersHeld: RastersHeld): TableClasses => ({
+export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): TableClasses => ({
   added(mat, worn, ahead, waits) {
     const census = rt.vis.shadeCensus
     if (!census) return
@@ -58,10 +64,10 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rastersHeld: RastersHeld)
     const classes = rt.vis.shadeClasses
     if (!classes) return true
     const { surfaces } = waits,
-      { rasters } = rt.vis
-    if (surfaces.length && waits.rastersFound !== rasters) {
-      if (!rastersHeld(surfaces)) return false
-      waits.rastersFound = rasters
+      inPlace = rt.vis.rasters
+    if (surfaces.length && waits.rastersFound !== inPlace) {
+      if (!rasters.held(surfaces)) return false
+      waits.rastersFound = inPlace
     }
     let landed = classesLanded(
       classes,
@@ -74,4 +80,5 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rastersHeld: RastersHeld)
         if (classes.displaced(displaced[at]).start().pending) landed = false
     return landed
   },
+  refused: ({ surfaces }) => surfaces.length > 0 && rasters.refused(surfaces),
 })
