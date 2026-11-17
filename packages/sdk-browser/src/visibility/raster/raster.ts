@@ -68,6 +68,9 @@ export function createGpuRaster(
   const { targetBytes, work, lists } = rasterBuffers(device, width, height, capacity)
   const hardware = wide ? undefined : hardwareTarget(device, width, height)
   const { layout, ...pipelines } = rasterPipelines(device, rasters)
+  // Asked by the raster that binds them: a set made aside has them made ahead (`rasterStagesOf`),
+  // and its raster's ask then holds nothing.
+  for (const modes of pipelines.raster) for (const stage of modes) stage.ask()
   // The lists are read live: a growth puts another buffer in place.
   const bindings = createRasterBindings(device, layout, work, () => r.lists, wide)
   const r: Raster = {
@@ -290,8 +293,15 @@ export function rasterLayoutEntries(finalDepth: boolean): GPUBindGroupLayoutEntr
 }
 
 /** The raster's pipelines, made once a device and a set of graph outputs: of no size, they are
- *  never compiled again for a raster made at another — a resize draws its first image at once. */
+ *  never compiled again for a raster made at another — a resize draws its first image at once.
+ *  Made unasked: the raster made over them asks them (`createGpuRaster`). */
 const rasterPipelines = oncePerDeviceKey(rasterPipelinesOf)
+
+/** Every pipeline of the software raster over `rasters` on `device` (`rasterPipelines`), none asked:
+ *  the same objects a raster made over that set asks, which a set made aside compiles ahead
+ *  (`../../frame/prepare/lateGraphs.ts`). */
+export const rasterStagesOf = (device: GPUDevice, rasters: GraphRasters) =>
+  rasterPipelines(device, rasters).raster.flat()
 
 function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
   const wide = hasWideAtomics(device)
@@ -314,7 +324,7 @@ function rasterPipelinesOf(device: GPUDevice, rasters: GraphRasters) {
     (wide ? [MODE_DEPTH] : [MODE_DEPTH, MODE_ID]).map((mode) =>
       preparedComputeStage(device, pipelineLayout, module, rasterEntry(mode), {
         LIST: headerWord(pass),
-      }).ask(),
+      }),
     ),
   )
   const layout: RasterLayout = { layout: rasterLayout, entries }
