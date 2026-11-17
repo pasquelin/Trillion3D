@@ -138,7 +138,9 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
   if (kernelsRefusedFor(vis, light)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
-  const made = sessionKernels(rt, device, light).then(
+  trackKernels(
+    device,
+    sessionKernels(rt, device, light),
     (kernels) => {
       kernelsRefused.delete(vis)
       vis.reflectionPipelines ??= kernels
@@ -146,7 +148,20 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
     },
     kernelsRefusal(rt, light),
   )
-  trackWhileLoading(device, made, KERNELS_LABEL)
+}
+
+/** `kernels` on `device`'s compile ledger as asked now (`trackWhileLoading`), their taking `taken`
+ *  and their refusal `refused` attached apart: the ledger follows the compile itself, so a refusal
+ *  is no landing and owes a page's read no image (`swapsLanded`). Attached first, they run before
+ *  the ledger lets a read waiting for the kernels go. */
+function trackKernels(
+  device: GPUDevice,
+  kernels: ReturnType<typeof sessionKernels>,
+  taken: (kernels: Awaited<typeof kernels>) => void,
+  refused: (error: unknown) => void,
+) {
+  kernels.then(taken, refused)
+  trackWhileLoading(device, kernels, KERNELS_LABEL)
 }
 
 /** @internal What the refusal of the kernels of the session `rt` asked now for the format `light`
@@ -184,7 +199,8 @@ export function forgetRefusedKernels(vis: object) {
  * The kernels of the session `rt` follow the format the surface atlas's final light is stored in (`wanted`): those held are for another, so the kernels of `wanted`
  * are asked of `device`, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no imprint.
  * On the compile ledger meanwhile as `askReflectionKernels` puts them: before the session's first image the frames wait for them, after it
- * no frame does, a page's read does (`trackSwapped`), and their taking draws the view again (`CAUSE.programLanded`), a still one too.
+ * no frame does, a page's read does (`trackSwapped`), and their taking draws the view again (`CAUSE.programLanded`), a still one too; before
+ * it, the first image is drawn with them, and nothing is told.
  * A refusal is told once (`rt.diag`) and kept: the kernels of that format are not asked again until the format moves.
  */
 export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -194,13 +210,15 @@ export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice)
   if (vis.reflectionPipelines.light === wanted) return void askedLight.delete(vis)
   if (askedLight.get(vis) === wanted) return
   askedLight.set(vis, wanted)
-  const made = sessionKernels(rt, device, wanted).then(
+  const swapped = firstImageShown(device)
+  trackKernels(
+    device,
+    sessionKernels(rt, device, wanted),
     (next) => {
       if (askedLight.get(vis) !== wanted) return
       vis.reflectionPipelines = next
-      rt.run.gate.resourcesChanged(CAUSE.programLanded)
+      if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
     (error: unknown) => rt.diag.diagnosticFailure(KERNELS_REFUSED, error),
   )
-  trackWhileLoading(device, made, KERNELS_LABEL)
 }
