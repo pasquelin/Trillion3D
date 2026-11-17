@@ -2,7 +2,7 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { safeRcp } from '../../../../math/src/wgsl/reals.ts'
 import { colorSpacesWgsl, LUMA_TO_CHANNEL } from './colorSpaceWgsl.ts'
-import { FLICKER_GHOSTING } from './flickerRates.ts'
+import { FLICKER_GHOSTING, FLICKER_TWO_IMAGES_RATE } from './flickerRates.ts'
 import {
   type LaneRows,
   LANE_ROWS_GUARANTEED,
@@ -29,13 +29,33 @@ const FLICKER_COUNT_MAX = 20
 const LUMA_STEP_ERROR = 0.5 / 255
 /** A gradient past which a thin geometry region's flicker is one, however small. */
 const THIN_GEOMETRY_GRADIENT = 0.00007
-/** The flickers a still quad counts (`Flicker.count`, its history's count, fading by the
- *  ghosting's share an image) from which its history holds detail under a texel that the jitter
- *  meets at some phases (`swingsRecur`): two, a swing and its return. A shadow, a highlight crossing
- *  it once counts less: a band moving under two texels an image lies within the 3×3 box of the
- *  image before and swings none; a faster one swings once where it leaves, and the count's 3×3
- *  maxima spread the leaving of the quads behind it at the images before, under two once faded. */
-const RECURRENT_SWINGS = 2
+/** The steps of the gradient's rounding (`GRADIENT_EPSILON`) its word keeps either side of zero. */
+const KEPT_STEPS = 63
+/** The steps a gradient carried over an image without a swing is shifted past them. */
+const CARRIED_SHIFT = KEPT_STEPS + 1
+
+/**
+ * The flicker history's gradient word in its eight bits (`keptWordOf`; `keptGradientOf` reads it, with
+ * one where it was carried): `127 + 127·g` in 255ths as the reference writes it, the gradient held to
+ * ±`KEPT_STEPS` steps, `CARRIED_SHIFT` steps further out where it was carried over an image without a
+ * swing — the words the reference spent on gradients past half the range, two swings of which fill
+ * the total's eight bits —, so the word says whether the luma stood since (#1598). A gradient of none
+ * is never marked. `periodHoldsTwo`: whether the flicker period, rounded to whole images, holds two
+ * (`FLICKER_TWO_IMAGES_RATE`, read on the count's rate).
+ */
+const keptGradientText = ({ F, V2 }: RejectionTypes) => {
+  const step = (n: number) => wgslF32(n / 127)
+  return `fn keptGradientOf(w:${F})->${V2}{
+ let unshifted=w*${wgslF32(255 / 127)}-1.0;
+ let carried=abs(unshifted)>${step(KEPT_STEPS + 0.5)};
+ return ${V2}(unshifted-select(${F}(0.0),sign(unshifted)*${step(CARRIED_SHIFT)},carried),select(${F}(0.0),${F}(1.0),carried));
+}
+fn keptWordOf(g:${F},carried:bool)->${F}{
+ let kept=clamp(g,${step(-KEPT_STEPS)},${step(KEPT_STEPS)});
+ return (kept+select(${F}(0.0),sign(kept)*${step(CARRIED_SHIFT)},carried))*${wgslF32(127 / 255)}+${wgslF32(127 / 255)};
+}
+fn periodHoldsTwo()->bool{return view.preExposure.z>=${wgslF32(FLICKER_TWO_IMAGES_RATE)};}`
+}
 
 /** The inputs of the measure: the luma and its history, held onto each other and blurred. */
 const inputsText = (rows: LaneRows, t: RejectionTypes) => {
@@ -43,20 +63,14 @@ const inputsText = (rows: LaneRows, t: RejectionTypes) => {
   return ` var lumas:PxW2;var prev:array<${V4},${rows}>;var modification:array<${F},${rows}>;var still:array<${F},${rows}>;
  for(var r=0;r<${rows};r++){
   let c=pixel[r];
-  prev[r]=${cast(V4, 'flickerAt(back[r],c)')};
-  still[r]=${cast(F, '1.0-f32(quadMoving(c))/255.0')};
-  // A still quad (standsStill): the image as composed against the last image's, which its flicker
-  // history keeps there — the layers over it stand, in both, so no luma was modified since.
-  if(phased[r]){
-   lumas[r]=${V2}(${cast(F, 'measureLuma(composed[r]*scale)')},prev[r].x*prev[r].x);
-   continue;
-  }
   let scene=opaque[r]*scale;
   // The flicker luma measured before the translucency, in the gamma space: squared to the measurement's.
   let measured=quadMeasuredLuma(c);
   let inputLuma=measured*measured;
   let change=dot(abs(linearToMeasure(scene)-linearToMeasure(composed[r]*scale)),vec3f(${wgslF32(1 / LUMA_TO_CHANNEL)}));
   modification[r]=${cast(F, `max(max(max(0.0,abs(inputLuma-measureLuma(scene))-${wgslF32(LUMA_STEP_ERROR)}),change),1.0-layers[r].a)`)};
+  prev[r]=${cast(V4, 'flickerAt(back[r],c)')};
+  still[r]=${cast(F, '1.0-f32(quadMoving(c))/255.0')};
   lumas[r]=${V2}(${cast(F, 'inputLuma')},prev[r].x*prev[r].x);
  }
  // The input and the history each held onto the other, then blurred with the luma's modification.
@@ -116,7 +130,7 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
   const G = wgslF32(FLICKER_GHOSTING)
   return ` // The history update replayed on the luma, and what of its gradient is a flicker.
  var swing:PxW2;var history:array<${F},${rows}>;var gradient:array<${F},${rows}>;var prevGradient:array<${F},${rows}>;
- var flickered:array<${F},${rows}>;var thinRegion:array<bool,${rows}>;
+ var flickered:array<${F},${rows}>;var thinRegion:array<bool,${rows}>;var carriedOver:array<bool,${rows}>;
  for(var r=0;r<${rows};r++){
   let clampBlend=spread.lo[r].y;
   let blendFinal=saturate(1.0-max(spread.hi[r].x,0.0)*(1.0/delta[r]));
@@ -128,18 +142,9 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
   var g=blended-ghost;
   history[r]=sqrt(blended);
   g=sign(g)*max(abs(g)-filtered[r].y,0.0);
-  // A still quad's gradient: how far the image lies past the last image's 3×3 box, and the last
-  // image past this one's, toward the image; its history keeps the image's luma. Detail under a
-  // texel that the jitter meets at some phases is, at the images that meet it, past every value the
-  // neighbourhood showed at the images that missed it, and back: a swing either way, whatever the
-  // history holds. The replay's gradient, a cut of the history, keeps one sign there — the images
-  // that meet the detail fall inside the image's box — and never counts.
-  if(phased[r]){
-   g=(input-clamp(input,around.box.lo[r].y,around.box.hi[r].y))+(clamp(past,around.box.lo[r].x,around.box.hi[r].x)-past);
-   history[r]=sqrt(input);
-  }
-  // The gradient the history kept, in its eight bits: 127 + 127·g in 255ths.
-  let pg=prev[r].y*${wgslF32(255 / 127)}-1.0;
+  // The gradient kept, and whether it was carried over an image without a swing (#1598).
+  let stored=keptGradientOf(prev[r].y);
+  let pg=stored.x;
   var within=abs(g)<${wgslF32(GRADIENT_EPSILON)}||abs(pg)<${wgslF32(GRADIENT_EPSILON)};
   thinRegion[r]=false;
   if(relaxing){
@@ -147,16 +152,22 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
    within=within&&!thinRegion[r];
   }
   flickered[r]=select(${F}(1.0),${F}(0.0),g*pg>0.0||within||view.params.x!=0.0);
-  gradient[r]=g;prevGradient[r]=pg;
-  swing[r]=${V2}(min(abs(pg),abs(g))*flickered[r],flickered[r]);
+  // An image whose gradient is within its rounding did not swing: the gradient kept is carried over
+  // it once where the period holds two images, dropped else — a step held past the period, a shadow
+  // leaving a still road, meets none of its arrival, which the reference carries until it fades.
+  let swung=abs(g)>=${wgslF32(GRADIENT_EPSILON)};
+  let carries=swung||(stored.y==0.0&&periodHoldsTwo());
+  carriedOver[r]=carries&&!swung;
+  gradient[r]=g;prevGradient[r]=select(${F}(0.0),pg,carries);
+  // A moving texel's change is its motion's, no flicker: it neither counts nor spreads one (#1598).
+  swing[r]=${V2}(min(abs(pg),abs(g))*flickered[r],flickered[r])*still[r];
  }
  let spreadSwing=max3x3W2(max3x3W2(swing));
  var out:Flicker;
  for(var r=0;r<${rows};r++){
-  // The gradient kept fades by the ghosting's share over an image without a flicker and is dropped at
-  // one, so a swing meets the last one however many images back. A moving texel keeps it too: motion
-  // drops only the totals it held.
-  var newGradient=prevGradient[r]*${wgslF32(FLICKER_GHOSTING - 1)}*(flickered[r]-1.0)+gradient[r];
+  // Nor does it keep the gradient: the surface uncovered after it would read its change against the
+  // mover's, as a flicker.
+  var newGradient=(prevGradient[r]*${wgslF32(FLICKER_GHOSTING - 1)}*(flickered[r]-1.0)+gradient[r])*still[r];
   var total=prev[r].z*${wgslF32(1 - FLICKER_GHOSTING)}*still[r]+spreadSwing[r].x;
   var count=prev[r].w*${wgslF32(FLICKER_COUNT_MAX * (1 - FLICKER_GHOSTING))}*still[r]+spreadSwing[r].y;
   if(isRestarted(word[r])){newGradient=0.0;total=0.0;count=0.0;}
@@ -166,7 +177,7 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
   let error=(abs(total*${rcp}(count))+count*${wgslF32(GRADIENT_EPSILON)})*fade;
   out.error[r]=saturate(error*still[r]-modification[r]);
   out.count[r]=kept/${FLICKER_COUNT_MAX}.0;
-  if(writes[r]){textureStore(flickerOut,place[r],vec4f(${V4}(history[r],newGradient*${wgslF32(127 / 255)}+${wgslF32(127 / 255)},total,out.count[r])));}
+  if(writes[r]){textureStore(flickerOut,place[r],vec4f(${V4}(history[r],keptWordOf(newGradient,carriedOver[r]),total,out.count[r])));}
  }
  return out;
 }`
@@ -187,25 +198,23 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
  * its median then its maximum and minimum —; the history update replayed on it and its gradient,
  * less the luma's modification, against a ghosting update (`FLICKER_GHOSTING`); a flicker where the
  * gradient and the accumulated one have opposite signs past their rounding — or in a thin geometry
- * region, any gradient —, never across a cut; the accumulated one faded by the ghosting's share over
- * every image without a flicker and dropped at one, so a swing back meets the last swing however many
- * images lie between, at any frame rate, until it fades; its swing and its count spread by their 3×3
- * maxima twice, added to the history's faded totals (none where the texel moves or is disoccluded: a
- * moving texel keeps its gradient); the error, the mean swing plus the count's rounding, faded in
- * over the flicker period — a lone step, a shadow crossing a still road, counts one flicker, under
- * the fade —, kept to still texels less the luma's modification.
- * A still quad (`phased`, `standsStill`) is measured on the images alone, whatever its history
- * holds: the image as composed against the last image's luma, which its flicker history keeps there
- * in place of the replayed one, no modification — the layers over it stand in both —, its gradient
- * how far each lies past the other's 3×3 box. Detail under a texel that the jitter meets at some
- * phases swings either way between the images that meet it and those that miss it, whose count
- * `swingsRecur` reads; a band moving under two texels an image swings none.
+ * region, any gradient —, never across a cut, the accumulated one carried over an image whose
+ * gradient is within its rounding once where the flicker period holds two images (`periodHoldsTwo`),
+ * dropped else: a flicker is a swing back within the period, and a step held past it — a shadow
+ * leaving a still road, a lamp switched — meets none, its history rejected as any changed shading's,
+ * where the reference carries the gradient of the change before it until it fades (#1598); its swing
+ * and its count, none where the texel moves, spread by their 3×3 maxima twice, added to the
+ * history's faded totals (none where the texel moves or is disoccluded); the gradient kept as far as
+ * the texel is still, so the surface a mover leaves reads its change against none of the mover's
+ * (#1598); the error, the mean swing plus the count's rounding, faded in over the flicker period,
+ * kept to still texels less the luma's modification.
+ * Where every texel is still and its luma swings at every image within ±63/127 (`KEPT_STEPS`), the
+ * measure is the reference's, bit for bit.
  * It takes the lanes' texels as the rejection loaded them (`pixel` the texel read, `place` the one
  * written, `writes` whether this workgroup writes it, the reprojection `word`, the scene colour
- * `opaque` before the translucency's layers and `composed` after, the `layers`, whether each quad
- * stands still), the thin geometry's relaxation, and returns the error and the count of each texel
- * of the tile — the ones it only reads too —, writing the flicker history of the texels the
- * workgroup writes.
+ * `opaque` before the translucency's layers and `composed` after, the `layers`), the thin geometry's
+ * relaxation, and returns the error and the count of each texel of the tile — the ones it only
+ * reads too —, writing the flicker history of the texels the workgroup writes.
  */
 export const flickerMeasureWgsl = (
   t: RejectionTypes,
@@ -225,10 +234,9 @@ export const flickerMeasureWgsl = (
       REPROJECTED_FLAGS_WGSL,
       DISPLAY_STEP_ERROR_WGSL,
     ],
-    `struct Flicker{error:array<${F},${rows}>,count:array<${F},${rows}>}
-/** Whether a still quad's count of flickers (Flicker.count, a share of its most) holds ${RECURRENT_SWINGS} of them. */
-fn swingsRecur(count:${F})->bool{return count>=${wgslF32(RECURRENT_SWINGS / FLICKER_COUNT_MAX)};}
-fn measureFlicker(pixel:array<vec2i,${rows}>,place:array<vec2i,${rows}>,writes:array<bool,${rows}>,word:array<u32,${rows}>,opaque:array<vec3f,${rows}>,composed:array<vec3f,${rows}>,layers:array<vec4f,${rows}>,back:array<vec2f,${rows}>,relax:array<${F},${rows}>,relaxing:bool,scale:f32,phased:array<bool,${rows}>)->Flicker{
+    `${keptGradientText(t)}
+struct Flicker{error:array<${F},${rows}>,count:array<${F},${rows}>}
+fn measureFlicker(pixel:array<vec2i,${rows}>,place:array<vec2i,${rows}>,writes:array<bool,${rows}>,word:array<u32,${rows}>,opaque:array<vec3f,${rows}>,composed:array<vec3f,${rows}>,layers:array<vec4f,${rows}>,back:array<vec2f,${rows}>,relax:array<${F},${rows}>,relaxing:bool,scale:f32)->Flicker{
 ${[inputsText(rows, t), boxText(rows, t), replayText(rows, t)].join('\n')}`,
   )
 }

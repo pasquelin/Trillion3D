@@ -67,12 +67,12 @@ test('the analysis made at a step has its programs asked with its targets: its f
  *  shown by every image, or by none before the image the step swaps at (`'atSwap'`, its targets
  *  made smaller all along), its device's features and subgroups (`waves`), the pipelines its driver
  *  refuses for good; and what asks the step 1: the thin geometry detection turned on, or an
- *  analysis view shown (`view`, its name). */
+ *  analysis view shown (`view`). */
 interface Run {
   reduced?: true | 'atSwap'
   waves?: boolean
   refuses?: (descriptor: GPUComputePipelineDescriptor) => boolean
-  view?: string
+  view?: boolean
 }
 
 /** The step of the targets of each image a pass draws after the step 1 is asked at run time — a
@@ -102,8 +102,8 @@ async function afterStepOneAsked({ reduced, waves, refuses, view }: Run = {}) {
   let encoded = 0
   const encode = temporal.encode
   temporal.encode = (...args) => (encoded++, encode(...args))
-  // An analysis view: the thin geometry's runs the whole analysis, the others the level's (`workOf`).
-  if (view) Object.assign(rt.run, { diagnostic: view })
+  // The first analysis view (`FIRST_ANALYSIS_VIEW`), which runs the whole analysis (`workOf`).
+  if (view) Object.assign(rt.run, { diagnostic: 'taa-flicker' })
   else Object.assign(rt.context, { temporalThinGeometry: true })
   const steps: number[] = [],
     pending: boolean[] = []
@@ -150,25 +150,10 @@ test('the thin geometry detection turned on at run time holds no image: the step
   swappedOnce(await afterStepOneAsked())
 })
 
-// The same where the thin geometry's view is shown at run time: it runs the detection, so asks the
-// step 1, and the images go on with the step the targets hold until its programs answer.
-test('the thin geometry view shown at run time holds no image: the step swaps once', async () => {
-  swappedOnce(await afterStepOneAsked({ view: 'taa-thin' }))
-})
-
-// Every other analysis view runs the level's analysis on its grid, the flicker measure with it: it
-// shows what the grid of 2 × 2 decides for the page's own image, and swaps no step — a view that
-// asked the step 1 showed a grid the page does not draw, its history started again.
-test('an analysis view other than the thin geometry’s keeps the grid the level draws', async () => {
-  for (const view of ['taa-flicker', 'taa-shading', 'taa-motion']) {
-    const { steps, pending } = await afterStepOneAsked({ view })
-    assert.deepEqual(swapsOf(steps), [], `${view}: no swap, ${steps}`)
-    assert.ok(
-      steps.every((step) => step === 2),
-      `${view}: the grid of 2 × 2`,
-    )
-    assert.ok(!pending.some(Boolean), `${view}: no swap to come`)
-  }
+// The same where an analysis view is shown at run time: it runs the thin geometry detection, so
+// asks the step 1, and the images go on with the step the targets hold until its programs answer.
+test('an analysis view shown at run time holds no image: the step swaps once', async () => {
+  swappedOnce(await afterStepOneAsked({ view: true }))
 })
 
 // The same with translucency drawn smaller than the image: its own programs of the step asked
