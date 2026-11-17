@@ -31,8 +31,7 @@ import { createWorldTerrains, type WorldTerrains } from '../../modules/terrain/e
 import type { WorldAnimation } from '../../modules/animation/engine.ts'
 import { createCompilerLife } from '../../compiler/engine.ts'
 import { createAvatarLife, type AvatarSwitch } from '../../modules/avatar/life/engine.ts'
-import { skyLights } from '../../modules/sky/read/engine.ts'
-import { skyDrawsCode } from '../../modules/sky/world/engine.ts'
+import { skyDrawsCode, skyLights } from '../../modules/sky/world/engine.ts'
 import { wordsGone } from './liveModuleState.ts'
 import type { SlotModule } from './slotModules.ts'
 

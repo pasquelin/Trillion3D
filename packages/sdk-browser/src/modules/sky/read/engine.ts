@@ -2,8 +2,9 @@
  * The sky's read-side door: what the lighting, the frame and the world read of the module whatever it
  * says — the sky light's read side and its layout, the clouds' translucent read and reconstruction
  * layout, the stand-ins, the cube helpers and whether the sky's parts are shown (`skyShown`) —
- * re-exported from the files that declare them, nothing else. Light: no code of the module is loaded
- * behind it.
+ * re-exported from the files that declare them, nothing else. No pass of the module is loaded
+ * behind it, but its read side is: the renderer's to import, never the core's, which reads the sky
+ * through `../world/engine.ts`.
  */
 
 export { cloudFogStandIn } from '../clouds/cloudFogStandIn.ts'
@@ -47,4 +48,3 @@ export {
 } from '../skyLight/read.ts'
 export type { SkyLightBindings, SkyLightOcclusionUse, SkyLightReadSet } from '../skyLight/read.ts'
 export { skyLightStandIn } from '../skyLight/standIn.ts'
-export { skyLights } from '../world/skyLights.ts'
