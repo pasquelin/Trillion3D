@@ -95,8 +95,15 @@ export function settledRt() {
       pathTracedClasses: [] as number[],
       textureJobs: [] as unknown[],
       gpuHiz: undefined,
-      // No displaced surface: the frame tessellates nothing (`tessellationWanted`).
-      materialTable: { displaced: { count: 0 }, offsetEpoch: 0, dithers: false },
+      // No displaced surface: the frame tessellates nothing (`tessellationWanted`); no record keeps
+      // a program worn in place of a refused one (`keptPrograms`).
+      materialTable: {
+        displaced: { count: 0 },
+        offsetEpoch: 0,
+        dithers: false,
+        keptPrograms: [],
+        rereadAccepted() {},
+      },
       // No graph output the rasters hold, none joined late, none refused.
       rasters: NO_RASTERS,
       rasterRebuild: undefined,

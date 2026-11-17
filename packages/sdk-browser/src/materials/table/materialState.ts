@@ -6,6 +6,7 @@ import { MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import { emptySurfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { createDisplacementRecords } from './displacementRecord.ts'
 import type { GraphBlock } from './graphRecord.ts'
+import type { WornProgram } from '../graph/surfaceProgram.ts'
 import type { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { createHolds, type HoldWaits } from './materialHold.ts'
 import { aheadRecord } from './materialSummary.ts'
@@ -33,6 +34,10 @@ export type MaterialEntry = {
   /** What a source joining while the record is held waits on (`holdEnds`): made at the first
    *  join that asks, settled as this hold ends, never as another's. */
   ended: ReturnType<typeof createDeferred<void>> | undefined
+  /** The program its wearers' rows keep wearing since their hold ended on one the device refused
+   *  (`acceptHold`): every value written after is written with it in place of their graph's, until
+   *  the program their graph compiles to is no longer refused. None otherwise. */
+  keepsProgram: WornProgram | undefined
 }
 
 /**

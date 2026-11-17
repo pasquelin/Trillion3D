@@ -5,7 +5,7 @@ import { FLAG_DISPLACED } from '../../visibility/types.ts'
 import { surfaceEmitsLight, surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
 import { hasPhysicalLobes } from '../surface/physicalLobes.ts'
 import { writesSubsurfaceTarget } from '../surface/subsurface.ts'
-import { sameProgram } from '../graph/surfaceProgram.ts'
+import { sameProgram, type WornProgram } from '../graph/surfaceProgram.ts'
 import type { MaterialSurface } from './materialRecord.ts'
 import type { SurfaceSeen } from './materialState.ts'
 
@@ -54,10 +54,16 @@ export const aheadRecord = () => ({ row: emptySurfaceRow(), flags: 0, features: 
 export type Ahead = ReturnType<typeof aheadRecord>
 
 /** What `mat` brings to its rows now, read ahead of them into the table's one row ahead
- *  (`ahead`): what the table compares with what its rows wear before it lets them take it
- *  (`materialHold.ts`). */
-export function readAhead(ahead: Ahead, mat: MaterialSurface, layers: MaterialLayers): Ahead {
-  const row = surfaceRow(mat, layers, ahead.row),
+ *  (`ahead`) — wearing `worn`'s program in place of its graph's where its record keeps one
+ *  (`MaterialEntry.keepsProgram`) —: what the table compares with what its rows wear before it
+ *  lets them take it (`materialHold.ts`). */
+export function readAhead(
+  ahead: Ahead,
+  mat: MaterialSurface,
+  layers: MaterialLayers,
+  worn?: WornProgram,
+): Ahead {
+  const row = surfaceRow(mat, layers, ahead.row, worn),
     { flags, features } = rowFeatures(row, undefined, layers.textures)
   ahead.flags = flags
   ahead.features = features

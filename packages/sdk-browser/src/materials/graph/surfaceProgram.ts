@@ -46,6 +46,11 @@ export interface GraphSurface {
   readonly modelFromGraph?: boolean
 }
 
+/** The program a surface is read as wearing in place of its graph's (`programOf`) — none for none:
+ *  the one its rows wore, kept where the device refused the program its graph now compiles to
+ *  (`../table/materialTable.ts`, `acceptHold`). */
+export type WornProgram = { readonly program: SurfaceProgram | undefined }
+
 type Entry = SurfaceProgram | GraphRefusal
 /** The ids of the programs of each kind asked last, by the whole text they compile to
  *  (`CompiledGraph.key`: no collision of a hash can make two of one), `IDS_KEPT` at most: a text asked
