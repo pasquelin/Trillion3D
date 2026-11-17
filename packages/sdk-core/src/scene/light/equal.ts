@@ -26,11 +26,7 @@ import {
 } from './fields.ts'
 import { sameSceneFog } from '../core/fog.ts'
 import { sameSceneAtmosphere } from '../core/atmosphere.ts'
-import {
-  lightPatternDisabledOf,
-  lightPatternFadeOf,
-  lightPatternScaleOf,
-} from './lightPattern.ts'
+import { lightPatternDisabledOf, lightPatternFadeOf, lightPatternScaleOf } from './lightPattern.ts'
 import { sameLightShafts } from './lightShafts.ts'
 import { sameLightCloudShadow } from './lightCloudShadow.ts'
 import { sameLightShadow } from './lightShadow.ts'

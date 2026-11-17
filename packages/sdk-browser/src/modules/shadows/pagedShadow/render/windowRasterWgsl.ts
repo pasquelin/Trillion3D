@@ -4,7 +4,10 @@ import { FLAG_BACK } from '../../../../visibility/types.ts'
 import { PAGED_SHADOW_PAGE_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
 import { PAGED_SHADOW_CASTER_PROJECTION_WGSL } from './renderCasterWgsl.ts'
-import { PAGED_SHADOW_RENDER_NO_PAGE_WGSL, PAGED_SHADOW_RENDER_WINDOW_WGSL } from './renderRasterWgsl.ts'
+import {
+  PAGED_SHADOW_RENDER_NO_PAGE_WGSL,
+  PAGED_SHADOW_RENDER_WINDOW_WGSL,
+} from './renderRasterWgsl.ts'
 import { PAGED_SHADOW_RENDER_RECORD_WGSL } from './renderParamsWgsl.ts'
 import { PAGED_SHADOW_RENDER_WINDOW_PAGES_SOFTWARE } from '../../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 

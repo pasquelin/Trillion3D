@@ -107,7 +107,10 @@ interface PagedShadowDescentPeak {
 }
 
 /** The descent's peak actions of the set `pagedShadow` on `rt`, made once: each reads them when called. */
-const descentPeak = (pagedShadow: EnginePagedShadow, rt: WebgpuPagesRuntime): PagedShadowDescentPeak => ({
+const descentPeak = (
+  pagedShadow: EnginePagedShadow,
+  rt: WebgpuPagesRuntime,
+): PagedShadowDescentPeak => ({
   redraw() {
     pagedShadow.state.cache.invalidate()
     rt.run.gate.resourcesChanged(CAUSE.shadowNodes)
@@ -204,7 +207,11 @@ function writeWorld(
 
 /** What the raster reads of the settings, into `scene`: the software raster's edge, the lights' view
  *  passes and the pyramid's build, of the shadows' the planned `shadows`. */
-function writeSettings(rt: WebgpuPagesRuntime, shadows: ShadowValues, scene: PagedShadowRenderScene) {
+function writeSettings(
+  rt: WebgpuPagesRuntime,
+  shadows: ShadowValues,
+  scene: PagedShadowRenderScene,
+) {
   // The camera's rule picks each cluster's raster in each map's view: past this edge in the map's
   // pixels the hardware raster's, every
   // cluster the hardware's with the software raster off, and in a classic frame, whose casters are all drawn

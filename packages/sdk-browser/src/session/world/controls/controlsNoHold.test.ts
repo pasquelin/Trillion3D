@@ -76,7 +76,11 @@ test('switched to the character, then an avatar possessed, while the avatar fami
   const avatar = { body: new Object3D() }
   world.controls.possess(avatar)
   for (let k = 0; k < 3; k++) await framed(world, lived)
-  assert.deepEqual([world.controls.avatar, loop.waiting], [avatar, true], 'taken, its family awaited')
+  assert.deepEqual(
+    [world.controls.avatar, loop.waiting],
+    [avatar, true],
+    'taken, its family awaited',
+  )
   come()
   await arriving
   // The next frame's step makes the avatar's controller.

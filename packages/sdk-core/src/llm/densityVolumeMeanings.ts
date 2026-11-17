@@ -1,7 +1,4 @@
-import {
-  DENSITY_VOLUME_RULES,
-  type DensityVolumeField,
-} from '../contracts/densityVolumeOptions.ts'
+import { DENSITY_VOLUME_RULES, type DensityVolumeField } from '../contracts/densityVolumeOptions.ts'
 
 const R = DENSITY_VOLUME_RULES
 

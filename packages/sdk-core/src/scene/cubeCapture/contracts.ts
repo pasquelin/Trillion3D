@@ -74,10 +74,7 @@ export interface ResolvedCubeCapture {
   captureOffset: readonly [number, number, number]
 }
 
-const refuse: VolumeRefusal = volumeRefusal(
-  'INVALID_SCENE_CUBE_CAPTURE',
-  'cube capture',
-)
+const refuse: VolumeRefusal = volumeRefusal('INVALID_SCENE_CUBE_CAPTURE', 'cube capture')
 
 /**
  * The cube capture `capture` declares with every field set and held to its range: the identity placement where
@@ -85,9 +82,7 @@ const refuse: VolumeRefusal = volumeRefusal(
  * @throws EngineError `INVALID_SCENE_CUBE_CAPTURE` naming the field that is no finite number, a shape that is
  *   neither, a captureOffset of other than three numbers, or a matrix of sixteen whose columns are all of a length above 0.
  */
-export function resolveCubeCapture(
-  capture: SceneCubeCapture,
-): ResolvedCubeCapture {
+export function resolveCubeCapture(capture: SceneCubeCapture): ResolvedCubeCapture {
   const { id, matrix = IDENTITY_MATRIX } = capture
   checkPlaced(refuse, id, matrix)
   const d = CUBE_CAPTURE_DEFAULTS
@@ -131,9 +126,7 @@ export const cubeCaptureScales = (capture: Pick<ResolvedCubeCapture, 'matrix'>) 
 /** How far the capture reaches from its centre, metres: a sphere's radius; a box's the length of its half extents taken as a
  *  vector, the radius of the sphere that holds it. It orders the captures (`cubeCaptureSorted`). */
 export const cubeCaptureRadius = (capture: ResolvedCubeCapture) =>
-  capture.shape === 'sphere'
-    ? capture.influenceRadius
-    : length3(...cubeCaptureScales(capture))
+  capture.shape === 'sphere' ? capture.influenceRadius : length3(...cubeCaptureScales(capture))
 
 /** Whether two resolved captures are the same: their numbers. */
 export const sameCubeCapture = (a: ResolvedCubeCapture, b: ResolvedCubeCapture) =>

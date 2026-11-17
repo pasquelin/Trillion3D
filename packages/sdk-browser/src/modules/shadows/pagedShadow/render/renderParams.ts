@@ -42,7 +42,10 @@ export const PAGED_SHADOW_RENDER_FIRST_SLOT: readonly number[] = [0]
 
 /** The parameters' binding: the view pass's slot, by dynamic offset. */
 export const pagedShadowRenderParamsEntry = (binding: number) =>
-  computeUniformEntry(binding, { hasDynamicOffset: true, minBindingSize: PAGED_SHADOW_RENDER_PARAMS_BYTES })
+  computeUniformEntry(binding, {
+    hasDynamicOffset: true,
+    minBindingSize: PAGED_SHADOW_RENDER_PARAMS_BYTES,
+  })
 
 /** Group 0 of a candidates kernel (`pagedShadowRenderCandidatesWgsl`): the parameters, the three tables it
  *  reads — the clusters' records, the placements' words and boxes —, the list of casters, the
@@ -53,7 +56,9 @@ export const pagedShadowCandidatesEntries = (copies = false) => [
   ...[1, 2, 3].map((b) => computeBufferEntry(b, 'read-only-storage', COMPUTE)),
   ...[4, 5, 6].map((b) => computeBufferEntry(b, 'storage', COMPUTE)),
   computeBufferEntry(7, 'read-only-storage', COMPUTE),
-  ...(copies ? [computeBufferEntry(PAGED_SHADOW_RENDER_COPIES_BINDING, 'read-only-storage', COMPUTE)] : []),
+  ...(copies
+    ? [computeBufferEntry(PAGED_SHADOW_RENDER_COPIES_BINDING, 'read-only-storage', COMPUTE)]
+    : []),
 ]
 
 /** Group 0 of the casters' closing kernels (`pagedShadowRenderCastersDoneWgsl`): the parameters, the list of

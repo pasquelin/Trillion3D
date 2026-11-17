@@ -25,7 +25,12 @@ test('a pixel is a tile’s of the list of the tiles that hold water, valid wher
 })
 
 test('the water reads no surface flags, thin transmission or coat', () => {
-  for (const name of ['pagedShadowFlags', 'pagedShadowSurfaceOf', 'pagedShadowLobes', 'subsurfaceColor'])
+  for (const name of [
+    'pagedShadowFlags',
+    'pagedShadowSurfaceOf',
+    'pagedShadowLobes',
+    'subsurfaceColor',
+  ])
     assert.ok(!water.includes(name), `${name} stays out of the water's program`)
 })
 

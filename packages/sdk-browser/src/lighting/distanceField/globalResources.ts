@@ -45,11 +45,7 @@ const BOUND_BYTES = 32
 /** What decides the shape of the resources: the settings', whether rays are marched through the field
  *  (`traced`: its pages keep a coverage atlas) and whether a pass reads the object grid (`grid`), a field
  *  composited without them being made again to hold them. */
-export function resourceShape(
-  settings: WorldFieldSettings,
-  traced: boolean,
-  grid: boolean,
-) {
+export function resourceShape(settings: WorldFieldSettings, traced: boolean, grid: boolean) {
   const clipmaps = numClipmaps(settings)
   const [, , layers] = pageAtlasSizeInPages(settings, clipmaps)
   return [
@@ -101,9 +97,7 @@ function pageTablesOf(
     combined: separately
       ? keep(volume(device, 'Trillion3D world field combined pages', table, 'r32uint'))
       : undefined,
-    unusedWrite: keep(
-      volume(device, 'Trillion3D world field unused table', [1, 1, 1], 'r32uint'),
-    ),
+    unusedWrite: keep(volume(device, 'Trillion3D world field unused table', [1, 1, 1], 'r32uint')),
     unusedRead: keep(
       volume(device, 'Trillion3D world field unused table, read', [1, 1, 1], 'r32uint'),
     ),
@@ -120,9 +114,7 @@ function pageAtlasOf(
   const [atlasX, atlasY, layers] = atlasSize
   return {
     /** The buffer: the page atlas's bytes where it is not a texture, the coverage atlas past them. */
-    atlas: keep(
-      storage(device, 'Trillion3D world field page atlas', maxPages * pageBytes),
-    ),
+    atlas: keep(storage(device, 'Trillion3D world field page atlas', maxPages * pageBytes)),
     /** The word of the buffer the coverage atlas begins at. */
     coverageBase: textured ? 0 : (maxPages * IN_ATLAS ** 3) / 4,
     atlasTexture: keep(
@@ -163,12 +155,7 @@ function updateListsOf(
     control: keep(storage(device, 'Trillion3D world field control', CONTROL.words * 4)),
     // One set of a pass's arguments: each stage is one dispatch for every clipmap of the pass.
     args: keep(
-      storage(
-        device,
-        'Trillion3D world field arguments',
-        ARGS_WORDS * 4,
-        GPUBufferUsage.INDIRECT,
-      ),
+      storage(device, 'Trillion3D world field arguments', ARGS_WORDS * 4, GPUBufferUsage.INDIRECT),
     ),
     /** The arguments of the return of the free pages, apart from the others: its pass binds the
      *  arguments it is dispatched by. */
@@ -182,15 +169,9 @@ function updateListsOf(
     ),
     // The lists' counts (`LISTED`), then the lists every clipmap of a pass shares.
     tiles: keep(
-      storage(
-        device,
-        'Trillion3D world field tiles',
-        (LISTED.words + MAX * sizes.tiles) * 4,
-      ),
+      storage(device, 'Trillion3D world field tiles', (LISTED.words + MAX * sizes.tiles) * 4),
     ),
-    cull: keep(
-      storage(device, 'Trillion3D world field culling grids', MAX * sizes.cull * 4),
-    ),
+    cull: keep(storage(device, 'Trillion3D world field culling grids', MAX * sizes.cull * 4)),
     bounds: keep(
       storage(
         device,
@@ -286,9 +267,7 @@ export function createGlobalResources(
       ? keep(storage(device, 'Trillion3D world field object grid', gridBytes))
       : idle,
     mip: keep(volume(device, 'Trillion3D world field mips', mipSize, 'r32float')),
-    mipTemp: keep(
-      volume(device, 'Trillion3D world field mip steps', mipSize, 'r32float'),
-    ),
+    mipTemp: keep(volume(device, 'Trillion3D world field mip steps', mipSize, 'r32float')),
     ...updateListsOf(device, keep, maxPages, sizes),
     idle,
     ...blocks,

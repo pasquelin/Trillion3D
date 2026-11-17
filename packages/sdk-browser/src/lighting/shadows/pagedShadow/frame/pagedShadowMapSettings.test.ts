@@ -24,7 +24,9 @@ function session(context: object) {
 
 /** The set of `rt` planned now: it keeps the settings its plan read (`planPagedShadowFrame`). */
 const plan = (rt: WebgpuPagesRuntime) =>
-  ((rt.lights as { pagedShadow: unknown }).pagedShadow = { state: { maps: pagedShadowMapSettings(rt) } })
+  ((rt.lights as { pagedShadow: unknown }).pagedShadow = {
+    state: { maps: pagedShadowMapSettings(rt) },
+  })
 
 test('two worlds on one page each read their own shadow settings, their plans theirs', () => {
   const traced = session({ rayTracedShadows: true })

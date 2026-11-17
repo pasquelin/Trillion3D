@@ -13,7 +13,12 @@ import {
   viewerDistance,
   type ImprintLimits,
 } from './imprintResolution.ts'
-import { setDesiredLevel, type Imprint, type MeshImprintsInstance, type Vec3 } from './imprintTypes.ts'
+import {
+  setDesiredLevel,
+  type Imprint,
+  type MeshImprintsInstance,
+  type Vec3,
+} from './imprintTypes.ts'
 import { feedbackRequests, type Feedback } from './feedback.ts'
 import { binSlack, holdLaw, lawRoom, lawSlack, noteLaw } from './planMemo.ts'
 import { INT32_MAX } from '../../contracts/settingRules.ts'
@@ -231,7 +236,13 @@ function planImprints(
         distance,
         viewerDistance(boxPointDistance(imprint.box, 0, eyes[e], eyes[e + 1], eyes[e + 2])),
       )
-    const level = imprintResLevel(distance, imprint.maxExtent, instance.resolutionScale, least, limits)
+    const level = imprintResLevel(
+      distance,
+      imprint.maxExtent,
+      instance.resolutionScale,
+      least,
+      limits,
+    )
     let push = Number.NaN
     if (level >= 0) {
       texels += setDesiredLevel(imprint, level)

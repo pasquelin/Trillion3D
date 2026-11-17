@@ -136,7 +136,10 @@ export const CACHE_LIT_BINDINGS = {
 } as const
 
 /** The layouts of the trace kernel that casts its rays through the scene's triangles: its own group, then the scene trace's; the surface atlas's final light read in the format `light`; with `hitShaded` the texture the hits are marked in is written too (the kernels carry it: `TracedCacheKernels.hitShaded`). */
-export const cacheTracedLayouts = (light: LightAtlasFormat = WORD_LIGHT_FORMAT, hitShaded = false) => [
+export const cacheTracedLayouts = (
+  light: LightAtlasFormat = WORD_LIGHT_FORMAT,
+  hitShaded = false,
+) => [
   [
     ...cacheTraceBaseEntries(light),
     ...dagReadLayoutEntries(),

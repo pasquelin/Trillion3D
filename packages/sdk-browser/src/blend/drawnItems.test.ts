@@ -21,7 +21,11 @@ test('the pass turned off leaves no run, and a front layer no image drew, as a s
     blendState: { runCount: 3 },
   } as unknown as WebgpuPagesRuntime
   transparentPassOff(rt)
-  assert.equal(rt.blendState.runCount, 0, 'no run: the water and the translucent light volume read none')
+  assert.equal(
+    rt.blendState.runCount,
+    0,
+    'no run: the water and the translucent light volume read none',
+  )
   assert.deepEqual(
     front,
     { drawn: 0, reflected: 0, surfaced: 0 },

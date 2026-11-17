@@ -8,7 +8,11 @@
  * instead, capped by the line's slope cap.
  */
 import { PAGED_SHADOW_UNIT_PER_CM } from '../constants.ts'
-import { PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL, PAGED_SHADOW_PAGE_LOOKUP_WGSL } from '../pageTableWgsl.ts'
+import {
+  PAGED_SHADOW_HANDLE_WGSL,
+  PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+  PAGED_SHADOW_PAGE_LOOKUP_WGSL,
+} from '../pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_READ_WGSL } from '../projection/projectionDataWgsl.ts'
 import { PAGED_SHADOW_TRACE_COMMON_WGSL } from './traceCommonWgsl.ts'
 import { pagedShadowTraceMapWgsl } from './traceMapWgsl.ts'

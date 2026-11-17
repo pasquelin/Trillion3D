@@ -35,5 +35,8 @@ test("the raster's context counts its zero bias and the classic maps' depth atla
 
 test("the water's sun mask counts its own format's bytes", () => {
   const res = { projection: { water: { mask: texture('r16float', 8, 4, 2) } } }
-  assert.equal(pagedShadowProjectionHeldBytes(res as unknown as PagedShadowResources), 8 * 4 * 2 * 2)
+  assert.equal(
+    pagedShadowProjectionHeldBytes(res as unknown as PagedShadowResources),
+    8 * 4 * 2 * 2,
+  )
 })

@@ -126,10 +126,7 @@ fn mlSampleCoord(d:vec3u,i:u32)->vec3u{return d*mlp.samples.xyz+vec3u(i%mlp.samp
 export const ML_WORLD_BLOCKED_WGSL = (field: number, filterableMip: boolean) =>
   wgslBlock(
     `ML_WORLD_BLOCKED_WGSL(${field},${filterableMip})`,
-    [
-      worldFieldReadWgsl(0, field, filterableMip),
-      worldFieldTraceWgsl(0, field, filterableMip),
-    ],
+    [worldFieldReadWgsl(0, field, filterableMip), worldFieldTraceWgsl(0, field, filterableMip)],
     `fn mlWorldBlocked(P:vec3f,goal:vec3f,cell:vec3u)->bool{
  let toward=goal-P;
  let length=max(sqrt(dot(toward,toward)),1e-4);

@@ -30,7 +30,11 @@ const STORAGE_LISTS: readonly PagedShadowListName[] = [
 
 /** The lists of `ctx` under `label`, grown to `sizes`: the context's own buffers, every one made,
  *  returned. A frame allocates nothing past them. */
-export function pagedShadowEnsureLists(ctx: PagedShadowRenderContext, label: string, sizes: PagedShadowListSizes) {
+export function pagedShadowEnsureLists(
+  ctx: PagedShadowRenderContext,
+  label: string,
+  sizes: PagedShadowListSizes,
+) {
   ensureList(ctx, label, sizes, 'params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)
   for (let k = 0; k < STORAGE_LISTS.length; k++)
     ensureList(ctx, label, sizes, STORAGE_LISTS[k]!, STORAGE())

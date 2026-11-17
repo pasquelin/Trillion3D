@@ -28,9 +28,15 @@ const codes = (kernels: object) =>
 
 /** Every program a layout runs that the feature touches, by name. */
 const programs = (layout: PagedShadowLayout, stats = false): Record<string, string> => ({
-  ...{ cull: pagedShadowRenderCullWgsl(layout), cullThrottled: pagedShadowRenderCullWgsl(layout, true) },
+  ...{
+    cull: pagedShadowRenderCullWgsl(layout),
+    cullThrottled: pagedShadowRenderCullWgsl(layout, true),
+  },
   ...{ descent: pagedShadowDescentWgsl(layout), coarse: pagedShadowCoarseMarkingWgsl(layout) },
-  ...{ pixels: pagedShadowPixelPageMarkingWgsl(layout), froxel: pagedShadowFroxelPageMarkingWgsl(layout) },
+  ...{
+    pixels: pagedShadowPixelPageMarkingWgsl(layout),
+    froxel: pagedShadowFroxelPageMarkingWgsl(layout),
+  },
   ...{ pixelsThrottled: pagedShadowPixelPageMarkingWgsl(layout, false, false, true) },
   ...{ froxelThrottled: pagedShadowFroxelPageMarkingWgsl(layout, true) },
   ...codes(pagedShadowPageManagementKernels(layout)),
@@ -39,9 +45,24 @@ const programs = (layout: PagedShadowLayout, stats = false): Record<string, stri
 
 const MARKERS = new RegExp(
   [
-    ...['PAGED_SHADOW_PAGE_PRIMARY', 'PAGED_SHADOW_PAGE_SECONDARY', 'PAGED_SHADOW_PAGE_AUX_MASK', 'PAGED_SHADOW_MAP_PREFILTERED'],
-    ...['pagedShadowMapPrefiltered', 'pagedShadowCasterMarkMask', 'pagedShadowEntrySecondary', 'pagedShadowClipmapLevelIndex'],
-    ...['pagedShadowPackSecondaryTableEntry', 'pagedShadowFilterable', 'pagedShadowPrevFilterable', 'PAGED_SHADOW_FILTER'],
+    ...[
+      'PAGED_SHADOW_PAGE_PRIMARY',
+      'PAGED_SHADOW_PAGE_SECONDARY',
+      'PAGED_SHADOW_PAGE_AUX_MASK',
+      'PAGED_SHADOW_MAP_PREFILTERED',
+    ],
+    ...[
+      'pagedShadowMapPrefiltered',
+      'pagedShadowCasterMarkMask',
+      'pagedShadowEntrySecondary',
+      'pagedShadowClipmapLevelIndex',
+    ],
+    ...[
+      'pagedShadowPackSecondaryTableEntry',
+      'pagedShadowFilterable',
+      'pagedShadowPrevFilterable',
+      'PAGED_SHADOW_FILTER',
+    ],
     ...['filterableArgs', 'filterablePages', 'pagedShadowPropagateFilterable'],
   ].join('|'),
 )
@@ -90,11 +111,16 @@ test('with the feature every page marked from the view asks the primary request'
     const { removed, added } = changed(off[name], on[name])
     assert.deepEqual([removed, added], [Array(times).fill(plain), Array(times).fill(flags)], name)
   }
-  const fine = 'let flags=PAGED_SHADOW_PAGE_WANTED|PAGED_SHADOW_PAGE_FINE|PAGED_SHADOW_PAGE_PRIMARY;'
+  const fine =
+    'let flags=PAGED_SHADOW_PAGE_WANTED|PAGED_SHADOW_PAGE_FINE|PAGED_SHADOW_PAGE_PRIMARY;'
   for (const name of ['pixels', 'pixelsThrottled']) marked(name, FLAGS_OFF, fine)
   // The froxel pass marks a froxel's pages and, with the pixel marking's helpers, a point's.
   for (const name of ['froxel', 'froxelThrottled']) marked(name, FLAGS_OFF, fine, 2)
-  marked('coarse', 'let flags=PAGED_SHADOW_PAGE_WANTED;', 'let flags=PAGED_SHADOW_PAGE_WANTED|PAGED_SHADOW_PAGE_PRIMARY;')
+  marked(
+    'coarse',
+    'let flags=PAGED_SHADOW_PAGE_WANTED;',
+    'let flags=PAGED_SHADOW_PAGE_WANTED|PAGED_SHADOW_PAGE_PRIMARY;',
+  )
 })
 
 test('the page marks’ pyramid, the keep and the grant carry the request bits', () => {

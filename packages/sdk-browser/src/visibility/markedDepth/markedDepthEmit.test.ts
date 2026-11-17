@@ -75,7 +75,11 @@ test('an image begins its pass on a kept descriptor, the target named for the pa
   const [, second, third] = handed
   assert.equal(handed.length, 3, 'a pass an image')
   assert.equal(second, third, 'no descriptor made by an image')
-  assert.equal(second!.depthStencilAttachment!.view, undefined, 'the depth target let go once begun')
+  assert.equal(
+    second!.depthStencilAttachment!.view,
+    undefined,
+    'the depth target let go once begun',
+  )
 })
 
 test('an image that emits nothing lets its group go, and a mode switch the variant it stops binding', async () => {

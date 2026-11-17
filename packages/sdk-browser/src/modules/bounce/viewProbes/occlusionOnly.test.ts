@@ -14,14 +14,8 @@ import {
 
 test('the field searches the occlusion over a tile of its radius in pixels, held to 4 and 64, with the amount alone', () => {
   const field = (radius: number, extra: object = {}) =>
-    fieldOcclusionSettings(
-      viewProbeSettings({ diffuseGridNearOcclusionRadius: radius, ...extra }),
-    )
-  assert.equal(
-    field(32).downsampleFactor,
-    32,
-    'the default radius of 32 pixels: a reach of 64',
-  )
+    fieldOcclusionSettings(viewProbeSettings({ diffuseGridNearOcclusionRadius: radius, ...extra }))
+  assert.equal(field(32).downsampleFactor, 32, 'the default radius of 32 pixels: a reach of 64')
   assert.equal(field(1).downsampleFactor, 4)
   assert.equal(field(500).downsampleFactor, 64)
   assert.equal(field(32).nearBounce, false)
@@ -41,14 +35,8 @@ test('the field searches the occlusion over a tile of its radius in pixels, held
 
 test('the field searches no occlusion where the switch is off, the intensity zero or the radius under a pixel', () => {
   assert.equal(fieldSearchesOcclusion(viewProbeSettings()), true)
-  assert.equal(
-    fieldSearchesOcclusion(viewProbeSettings({ viewProbeNearOcclusion: false })),
-    false,
-  )
-  assert.equal(
-    fieldSearchesOcclusion(viewProbeSettings({ viewProbeOcclusionIntensity: 0 })),
-    false,
-  )
+  assert.equal(fieldSearchesOcclusion(viewProbeSettings({ viewProbeNearOcclusion: false })), false)
+  assert.equal(fieldSearchesOcclusion(viewProbeSettings({ viewProbeOcclusionIntensity: 0 })), false)
   assert.equal(
     fieldSearchesOcclusion(viewProbeSettings({ diffuseGridNearOcclusionRadius: 0 })),
     false,

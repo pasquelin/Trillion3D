@@ -8,7 +8,14 @@ import assert from 'node:assert/strict'
 import { createPagedShadowClipmap, type PagedShadowClipmap } from '../clipmap.ts'
 import { PagedShadowCacheManager } from '../cacheManager.ts'
 import { haltonSpan } from '../../../../../../math/src/sequence/sweep.fixture.ts'
-import { cam, now, pixelSamples, shifted, sweptHeaders, transform } from './pagedShadowProject.fixture.ts'
+import {
+  cam,
+  now,
+  pixelSamples,
+  shifted,
+  sweptHeaders,
+  transform,
+} from './pagedShadowProject.fixture.ts'
 
 /** The header words the projection feeds: shiftedToClip (0-15), viewToClip (32-47),
  *  clipToShifted (48-63). */
@@ -62,7 +69,10 @@ test('class 1: every pixel rebuilt from either projection reads the same shadow 
       perspective: cam.perspective === 1,
       eye: cam.eye,
     }
-    const clipmap = createPagedShadowClipmap(new PagedShadowCacheManager(), light, seen, { width, height })
+    const clipmap = createPagedShadowClipmap(new PagedShadowCacheManager(), light, seen, {
+      width,
+      height,
+    })
     for (const { px, py, z } of pixelSamples(i, width, height)) {
       const a = shifted(old, px, py, z),
         b = shifted(fresh, px, py, z)

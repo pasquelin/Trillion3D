@@ -184,10 +184,6 @@ test('the settings default to their values', () => {
     densityVolumesShadowsType: 1,
     densityVolumesHardwareRayTracing: false,
   })
-  assert.throws(() =>
-    resolveSettings(DENSITY_VOLUME_RULES, { densityVolumes: 2 as never }),
-  )
-  assert.throws(() =>
-    resolveSettings(DENSITY_VOLUME_RULES, { densityVolumesDownsampleFactor: 9 }),
-  )
+  assert.throws(() => resolveSettings(DENSITY_VOLUME_RULES, { densityVolumes: 2 as never }))
+  assert.throws(() => resolveSettings(DENSITY_VOLUME_RULES, { densityVolumesDownsampleFactor: 9 }))
 })

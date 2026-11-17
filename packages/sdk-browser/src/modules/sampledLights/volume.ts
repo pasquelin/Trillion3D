@@ -227,7 +227,8 @@ function writeWords(
   u[21] = tiles[1]!
   u[22] = tiles[2]!
   u[23] = 0
-  u[24] = settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucentLightVolume ? 1 : 0
+  u[24] =
+    settings.sampledLightsVolumeUnified && settings.sampledLightsTranslucentLightVolume ? 1 : 0
   u[25] = domain
   u[26] = input.lightCells[0]
   u[27] = input.lightCells[1]

@@ -63,7 +63,8 @@ export function tables(seed: number, d: Draw) {
     pagedShadowTableEntryAt: (o: { id: number }, level: number, page: number[]) =>
       offset(o.id, level, page),
     pagedShadowPageMarkWord: (o: Offset) => word(...o.tableXY, 9),
-    pagedShadowGatherPageMarks: (t: number[], m: number) => [0, 1, 2, 3].map((i) => word(...t, m, i)),
+    pagedShadowGatherPageMarks: (t: number[], m: number) =>
+      [0, 1, 2, 3].map((i) => word(...t, m, i)),
     pagedShadowGatherCover: (t: number[], m: number) =>
       [0, 1, 2, 3].map((i) => hash(seed, 7, ...t, m, i) & 0xffff),
     pagedShadowHandleIsValid: (h: { id: number }) => h.id !== 0xffffffff,
@@ -74,7 +75,12 @@ type Tables = ReturnType<typeof tables>
 
 const STAND_INS = [
   ...['pagedShadowTableEntryOf', 'pagedShadowTableLevelOrigin', 'pagedShadowTableEntryAt'],
-  ...['pagedShadowPageMarkWord', 'pagedShadowGatherPageMarks', 'pagedShadowGatherCover', 'pagedShadowHandleIsValid'],
+  ...[
+    'pagedShadowPageMarkWord',
+    'pagedShadowGatherPageMarks',
+    'pagedShadowGatherCover',
+    'pagedShadowHandleIsValid',
+  ],
   'pagedShadowMarkStale',
 ] as const
 const pagedShadow: Record<string, unknown> = {},

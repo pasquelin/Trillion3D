@@ -53,7 +53,10 @@ test('the generation picks the lights of the tile itself: the lights that reach 
       'if(tileLightReached(directLights.items[rank],box)){atomicOr(&candidateMask[rank/32u],1u<<(rank%32u));}',
     ),
   )
-  assert.ok(text.includes('let box=tileBox(page,coord,vec2f(0.0,1.0));'), 'the imprint’s whole depth')
+  assert.ok(
+    text.includes('let box=tileBox(page,coord,vec2f(0.0,1.0));'),
+    'the imprint’s whole depth',
+  )
   assert.ok(text.includes('let rank=w*32u+firstTrailingBit(bits);'))
   // It reads no list of the tiles' lights: it writes it.
   assert.doesNotMatch(text, /imprintTileLights|tileLightWord|tileLightMask|head\.lights/)

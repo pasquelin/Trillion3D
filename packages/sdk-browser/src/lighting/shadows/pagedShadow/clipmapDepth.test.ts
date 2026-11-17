@@ -49,7 +49,10 @@ test('the shipped reads multiply by the exact inverse of the level scale', () =>
     /r\.depth=pagedShadowClipmapTexelDepth\(t,pagedShadowPoolDepth\(t\.poolTexel\)\);/,
   )
   // `pagedShadowLevelToLevelOf` is called with the same positive offset, once for the texels of a page.
-  assert.match(functionsOf(code, ['pagedShadowClipmapPage']), /pagedShadowLevelToLevelOf\(h,i32\(levelGap\)\)/)
+  assert.match(
+    functionsOf(code, ['pagedShadowClipmapPage']),
+    /pagedShadowLevelToLevelOf\(h,i32\(levelGap\)\)/,
+  )
 })
 
 test('in f32, (raw − bias) / 2^-k is (raw − bias) · 2^k, and (raw − 0) / 1 is raw', () => {

@@ -33,7 +33,10 @@ test('a request that says to forget lets go of every imprint the runner keeps be
   const runner = createPageIntegrationRunner()
   assert.ok(runner.run(request('kept:0', true)).ok)
   assert.ok(runner.run(request('kept:1', true)).ok)
-  assert.ok(runner.run({ ...request('kept:1', true), forget: true }).ok, 'its own imprint read after')
+  assert.ok(
+    runner.run({ ...request('kept:1', true), forget: true }).ok,
+    'its own imprint read after',
+  )
   assert.equal(runner.knows('kept:0'), false, 'the others let go')
   assert.equal(runner.run(request('kept:0', false)).ok, false, 'refused until sent again')
 })

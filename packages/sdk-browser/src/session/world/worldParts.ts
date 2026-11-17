@@ -14,7 +14,11 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import { controlsLoop, controlsAvatarSwitch, worldControlsHandle } from './controls/controlsHandle.ts'
+import {
+  controlsLoop,
+  controlsAvatarSwitch,
+  worldControlsHandle,
+} from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/engine.ts'
@@ -302,12 +306,7 @@ const slotTurned =
  *  holding nothing ask none. A world being disposed releases nothing here: its session's close
  *  gives it back. */
 const followTurned =
-  (
-    state: WorldState,
-    runtime: () => WorldParts['runtime'],
-    name: FilledModule,
-  ) =>
-  () => {
+  (state: WorldState, runtime: () => WorldParts['runtime'], name: FilledModule) => () => {
     if (state.disposed) return
     const session = runtime().explorer
     if (session?.engine.followModule(name)) session.invalidate()

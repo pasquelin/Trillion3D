@@ -12,8 +12,12 @@ const poolBytesOf = (width: number, height: number, factor: number) =>
   ceilDiv(width, factor) * ceilDiv(height, factor) * RESERVOIR_BYTES * 2
 
 /** Whether the pools of an image of `width` × `height` reduced by `factor` fit the device's largest storage buffer. */
-export const reservoirPoolsFit = (device: GPUDevice, width: number, height: number, factor: number) =>
-  poolBytesOf(width, height, factor) <= device.limits.maxStorageBufferBindingSize
+export const reservoirPoolsFit = (
+  device: GPUDevice,
+  width: number,
+  height: number,
+  factor: number,
+) => poolBytesOf(width, height, factor) <= device.limits.maxStorageBufferBindingSize
 
 /** The light sets' textures of an image: eight of light (the upsampling's, the two of each history, the filter's) and two of frames
  *  (the histories'). */

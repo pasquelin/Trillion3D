@@ -53,12 +53,20 @@ function sharedCull(
   const axes = [0, 1, 2].map((k) =>
     toWorld ? matrixProduct(toClip, (toWorld as Mat)[k]) : (toClip as Mat)[k],
   )
-  return after.pagedShadowBoxInView(clip([...point, 1]), ...axes, extent, viewToClip, ...flags) as Record<
-    string,
-    unknown
-  >
+  return after.pagedShadowBoxInView(
+    clip([...point, 1]),
+    ...axes,
+    extent,
+    viewToClip,
+    ...flags,
+  ) as Record<string, unknown>
 }
-const SHARED = ['pagedShadowBoxCullPoint', 'pagedShadowBoxInView', 'pagedShadowBoxInOrthoView', 'pagedShadowBoxInPerspectiveView']
+const SHARED = [
+  'pagedShadowBoxCullPoint',
+  'pagedShadowBoxInView',
+  'pagedShadowBoxInOrthoView',
+  'pagedShadowBoxInPerspectiveView',
+]
 /** How many of the culls were visible, and how many crossed the near plane. */
 const tally = (counts: number[], cull: Record<string, unknown>) => {
   counts[0] += Number(cull.inMapView === true)

@@ -45,10 +45,7 @@ test('a sample is five words, and its fields come back within a step of their by
 test('the control point takes 28 bits and the macro group the four above, as the words say', () => {
   const words = packHairPoint({ ...SAMPLE, controlPoint: 0x0fffffff, macroGroup: 0xf })
   assert.equal(words[1], 0xffffffff)
-  assert.equal(
-    packHairPoint({ ...SAMPLE, controlPoint: 0x1fffffff, macroGroup: 0 })[1],
-    0x0fffffff,
-  )
+  assert.equal(packHairPoint({ ...SAMPLE, controlPoint: 0x1fffffff, macroGroup: 0 })[1], 0x0fffffff)
 })
 
 test('a depth is the steps of a node’s word over the most a depth takes', () => {

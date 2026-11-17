@@ -7,7 +7,10 @@ import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { device } from './prefilteredBuffers.fixture.ts'
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_POOL_SLICES } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { pagedShadowResourceBytes, poolSliceBytes } from '../../../lighting/shadows/pagedShadow/layoutBytes.ts'
+import {
+  pagedShadowResourceBytes,
+  poolSliceBytes,
+} from '../../../lighting/shadows/pagedShadow/layoutBytes.ts'
 import {
   createPagedShadowResources,
   pagedShadowBindGroupEntries,
@@ -20,7 +23,10 @@ import {
   pagedShadowRenderRasterWgsl,
 } from './render/renderRasterWgsl.ts'
 import { pagedShadowRenderVoxelWgsl } from './render/renderVoxelWgsl.ts'
-import { pagedShadowRenderSoftwareWgsl, pagedShadowSoftwareSpecs } from './render/renderSoftwareWgsl.ts'
+import {
+  pagedShadowRenderSoftwareWgsl,
+  pagedShadowSoftwareSpecs,
+} from './render/renderSoftwareWgsl.ts'
 import { pagedShadowSoftwareOverdraw } from '../../../lighting/shadows/pagedShadow/bytes/renderBytes.ts'
 import { pagedShadowProjectionRegionWgsl } from './projection/projectionRegionWgsl.ts'
 import {
@@ -46,7 +52,10 @@ test('only a layout that asks it makes the slice, a pool slice of the same bytes
   assert.equal(OFF.overdraw, false)
   assert.equal(ON.overdraw, true)
   const plain = device()
-  assert.equal(createPagedShadowResources(plain.device, MAPS).pagePool.length, PAGED_SHADOW_POOL_SLICES)
+  assert.equal(
+    createPagedShadowResources(plain.device, MAPS).pagePool.length,
+    PAGED_SHADOW_POOL_SLICES,
+  )
   const fake = device()
   const res = createPagedShadowResources(fake.device, { ...MAPS, overdraw: true })
   assert.equal(res.pagePool.length, PAGED_SHADOW_POOL_SLICES + 1)
@@ -55,7 +64,11 @@ test('only a layout that asks it makes the slice, a pool slice of the same bytes
 })
 
 test('the slice is bound by its own spec and counted or read by name', () => {
-  const counting: PagedShadowBindingSpec = { resource: 'overdrawSlice', binding: 7, access: 'atomic' }
+  const counting: PagedShadowBindingSpec = {
+    resource: 'overdrawSlice',
+    binding: 7,
+    access: 'atomic',
+  }
   const reading: PagedShadowBindingSpec = { resource: 'overdrawSlice', binding: 6 }
   const add = wgslSource(pagedShadowBindingsWgsl(1, [counting], ON))
   assert.match(
@@ -122,7 +135,15 @@ test('the views read the slice in the place of the page records, with no back-fa
   assert.match(output, /count=pagedShadowOverdrawLoad\(seen\.poolTexel\)/)
   assert.match(output, /select\(accumulator\.x,0\.0,one\)/)
   assertProgramAssembles(pagedShadowVisualizeSunsWgsl(ON), 'pagedShadowVisualizeSuns', 'the suns')
-  assertProgramAssembles(pagedShadowVisualizeLocalsWgsl(ON), 'pagedShadowVisualizeLocals', 'the locals')
-  assertProgramAssembles(pagedShadowVisualizePerLightWgsl(ON), 'pagedShadowVisualizeLocals', 'the per-light')
+  assertProgramAssembles(
+    pagedShadowVisualizeLocalsWgsl(ON),
+    'pagedShadowVisualizeLocals',
+    'the locals',
+  )
+  assertProgramAssembles(
+    pagedShadowVisualizePerLightWgsl(ON),
+    'pagedShadowVisualizeLocals',
+    'the per-light',
+  )
   assert.doesNotMatch(pagedShadowVisualizeSunsWgsl(ON), /pagedShadowPoolPageInfo/)
 })

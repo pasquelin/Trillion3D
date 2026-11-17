@@ -60,11 +60,9 @@ test('the descent takes the error and the radius at the placement’s largest ax
     pagedShadowRenderEdgeScales: (...a: unknown[]) => (asked.push(a), [4, 9]),
     pagedShadowRenderErrorShows: (...a: unknown[]) => (asked.push(a), true),
   }
-  const { pagedShadowDescentShows } = shaderRun<{ pagedShadowDescentShows(...a: unknown[]): boolean }>(
-    DESCENT,
-    ['pagedShadowDescentShows'],
-    scope,
-  )
+  const { pagedShadowDescentShows } = shaderRun<{
+    pagedShadowDescentShows(...a: unknown[]): boolean
+  }>(DESCENT, ['pagedShadowDescentShows'], scope)
   const node = { maxParentError: 4, sphere: [0, 0, 0, 2], minimum: [0, 0, 0], maximum: [1, 1, 1] }
   assert.equal(pagedShadowDescentShows(node, 7, 4), true)
   // The ball at the largest stretch (3), seen through the map's clip; the error at the smallest scale
@@ -80,11 +78,16 @@ test('a node outside its map is not needed, a node no error bounds is, whatever 
     descentHeld: { pd: { pd: true }, box: { box: true }, lens: {} },
     pagedShadowDescentBoxInMap: () => false,
   }
-  const { pagedShadowDescentNeeded, pagedShadowDescentReach, pagedShadowDescentPriority } = shaderRun<{
-    pagedShadowDescentNeeded(...a: unknown[]): boolean
-    pagedShadowDescentReach(...a: unknown[]): number
-    pagedShadowDescentPriority(...a: unknown[]): number
-  }>(DESCENT, ['pagedShadowDescentNeeded', 'pagedShadowDescentReach', 'pagedShadowDescentPriority'], scope)
+  const { pagedShadowDescentNeeded, pagedShadowDescentReach, pagedShadowDescentPriority } =
+    shaderRun<{
+      pagedShadowDescentNeeded(...a: unknown[]): boolean
+      pagedShadowDescentReach(...a: unknown[]): number
+      pagedShadowDescentPriority(...a: unknown[]): number
+    }>(
+      DESCENT,
+      ['pagedShadowDescentNeeded', 'pagedShadowDescentReach', 'pagedShadowDescentPriority'],
+      scope,
+    )
   const node = { maxParentError: 4, sphere: [0, 0, 0, 2], minimum: [0, 0, 0], maximum: [1, 1, 1] }
   assert.equal(pagedShadowDescentNeeded(node, 7), false)
   assert.equal(pagedShadowDescentReach(node, 7), 0)
@@ -96,22 +99,20 @@ test('a node outside its map is not needed, a node no error bounds is, whatever 
 // ball's smallest edge scale in pixels, unbounded for a ball wholly behind the near plane.
 test('the reach of a node is its error in pixels over the ball’s edge scale, unbounded behind the near plane', () => {
   let scale = 4
-  const { pagedShadowDescentReach } = shaderRun<{ pagedShadowDescentReach(...a: unknown[]): number }>(
-    DESCENT,
-    ['pagedShadowDescentReach'],
-    {
-      ...C,
-      maxAxisScale: () => 0.5,
-      worldsLinear: () => 'linear',
-      descentHeld: {
-        pd: {},
-        box: { box: true },
-        lens: { focal: 10, near: 0.1, perspective: true },
-      },
-      pagedShadowDescentBoxInMap: () => true,
-      pagedShadowDescentScales: () => [scale, 2 * scale],
+  const { pagedShadowDescentReach } = shaderRun<{
+    pagedShadowDescentReach(...a: unknown[]): number
+  }>(DESCENT, ['pagedShadowDescentReach'], {
+    ...C,
+    maxAxisScale: () => 0.5,
+    worldsLinear: () => 'linear',
+    descentHeld: {
+      pd: {},
+      box: { box: true },
+      lens: { focal: 10, near: 0.1, perspective: true },
     },
-  )
+    pagedShadowDescentBoxInMap: () => true,
+    pagedShadowDescentScales: () => [scale, 2 * scale],
+  })
   const node = { maxParentError: 4, sphere: [0, 0, 0, 2], minimum: [0, 0, 0], maximum: [1, 1, 1] }
   assert.equal(pagedShadowDescentReach(node, 7), (4 * 0.5 * 10) / 4)
   scale = 0
@@ -134,7 +135,10 @@ test('a leaf the descent drops as too coarse has none of its clusters drawn in t
   const render = shaderRun<{
     pagedShadowRenderEdgeScale(...a: unknown[]): number
     pagedShadowRenderLodAt(...a: unknown[]): number
-  }>(CULL, ['pagedShadowRenderEdgeScale', 'pagedShadowRenderLodAt'], { ...cull, params: { threshold } })
+  }>(CULL, ['pagedShadowRenderEdgeScale', 'pagedShadowRenderLodAt'], {
+    ...cull,
+    params: { threshold },
+  })
   let dropped = 0,
     kept = 0
   for (const viewToClip of [perspective, ortho])
@@ -197,7 +201,13 @@ test('a leaf the descent drops as too coarse has none of its clusters drawn in t
         const offset = (radius - inner) * random()
         const ball = centre.value.map((c, a) => c + (dir[a]! / len) * offset)
         const own = minError * (1 + random() * 3)
-        const ownScale = render.pagedShadowRenderEdgeScale(ball, inner, viewToClip, viewToClip, view)
+        const ownScale = render.pagedShadowRenderEdgeScale(
+          ball,
+          inner,
+          viewToClip,
+          viewToClip,
+          view,
+        )
         const cand = {
           ...{ flags: cull.PAGED_SHADOW_RENDER_CAND_CHILD_RESIDENT, errors: [own, own * 2] },
           ...{ own: [0, 0, 0, inner], parent: [0, 0, 0, radius] },
@@ -257,15 +267,13 @@ test('a leaf is kept whatever its floor where the host turned the too-coarse cul
 test('a map grows the bounds of a placement by its offsets’ reach only where it allows them', () => {
   /** The placement's words, and the mark's whole reach of 0.75, 0.25 of it the deformation's. */
   const growth = (word: number, disableSq: number, threshold: number, deform = 0.25) => {
-    const { pagedShadowDescentGrowth } = shaderRun<{ pagedShadowDescentGrowth(...a: unknown[]): number }>(
-      DESCENT,
-      ['pagedShadowDescentGrowth'],
-      {
-        ...C,
-        deformReach: 0.75,
-        pagedShadowRootWords: () => ({ word, viewBits: 0, disableSq, deformReach: deform }),
-      },
-    )
+    const { pagedShadowDescentGrowth } = shaderRun<{
+      pagedShadowDescentGrowth(...a: unknown[]): number
+    }>(DESCENT, ['pagedShadowDescentGrowth'], {
+      ...C,
+      deformReach: 0.75,
+      pagedShadowRootWords: () => ({ word, viewBits: 0, disableSq, deformReach: deform }),
+    })
     return pagedShadowDescentGrowth(7, threshold)
   }
   const word = MOBILITY_OFFSET_INVALIDATES
@@ -282,15 +290,13 @@ test('a map grows the bounds of a placement by its offsets’ reach only where i
 // The box of a node is grown by the reach the map allows, and carries its sphere (`boxSight` reads it).
 test('the box of a node is grown by the map’s growth and carries its sphere', () => {
   const sphere: unknown[][] = []
-  const { pagedShadowDescentBoxOf } = shaderRun<{ pagedShadowDescentBoxOf(...a: unknown[]): unknown }>(
-    DESCENT,
-    ['pagedShadowDescentBoxOf'],
-    {
-      ...C,
-      casterSphere: (...a: unknown[]) => sphere.push(a.slice(0, 4)),
-      pagedShadowDescentBox: () => ({ box: true }),
-    },
-  )
+  const { pagedShadowDescentBoxOf } = shaderRun<{
+    pagedShadowDescentBoxOf(...a: unknown[]): unknown
+  }>(DESCENT, ['pagedShadowDescentBoxOf'], {
+    ...C,
+    casterSphere: (...a: unknown[]) => sphere.push(a.slice(0, 4)),
+    pagedShadowDescentBox: () => ({ box: true }),
+  })
   const lo = [0, 0, 0],
     hi = [1, 1, 1]
   assert.deepEqual(pagedShadowDescentBoxOf({ wpoThreshold: 5 }, 7, lo, hi, 0.5), { box: true })

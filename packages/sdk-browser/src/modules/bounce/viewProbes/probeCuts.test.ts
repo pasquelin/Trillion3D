@@ -6,7 +6,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cutsOf } from '../../../../../../bench/dawn/passes/shaderCuts.ts'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
-import { assertCutsHold, cutFault } from '../../../lighting/shadows/pagedShadow/render/cutLines.fixture.ts'
+import {
+  assertCutsHold,
+  cutFault,
+} from '../../../lighting/shadows/pagedShadow/render/cutLines.fixture.ts'
 import { kernelShapeOf, viewProbeSources } from './kernels.ts'
 import { occlusionShader } from './occlusionWgsl.ts'
 

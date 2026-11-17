@@ -210,10 +210,7 @@ test('a pixel no texel centred has a centre of weight 10⁻³, not the weight of
   // The neighbours weigh 0.5 together and the centre's lighting is zero: the share of their light the pixel keeps is they / (centre + they).
   const kept = (centre: number) => 0.5 / (centre + 0.5)
   assert.ok(kept(ours) > 0.998, `ours keeps the neighbours’ light: ${kept(ours)}`)
-  assert.ok(
-    kept(reference) < 0.05,
-    `the formula darkens it elevenfold: ${kept(reference)}`,
-  )
+  assert.ok(kept(reference) < 0.05, `the formula darkens it elevenfold: ${kept(reference)}`)
 })
 
 test('a neighbour of the reconstruction is the pixel plus the disc’s offset and a half, cut toward zero', () => {

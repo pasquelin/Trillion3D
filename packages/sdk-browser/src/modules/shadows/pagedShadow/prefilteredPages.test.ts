@@ -127,21 +127,25 @@ function selected(pages: { flags: number; mapId: number }[]) {
     lists = new Array<number>(2 * pages.length).fill(-1),
     clearArgs = [16, 0, 1, 0, 16, 0, 1, 0],
     toClear: number[] = []
-  const select = shaderRun<{ pagedShadowSelectMerges(id: number[]): void }>(SELECT, ['pagedShadowSelectMerges'], {
-    ...K,
-    pagedShadow: { poolPages: pages.length },
-    pagedShadowPoolPageInfo: pages,
-    pagedShadowHandleFromId: (id: number) => ({ id }),
-    pagedShadowProjectionOf: (h: { id: number }) => ({
-      flags: h.id === 1 ? PAGED_SHADOW_MAP_PREFILTERED_DISTANT : 0,
-    }),
-    // The maps are a sun's levels: their pages' edge bounds are built.
-    pagedShadowProjectionData: [0, 1, 2].map(() => ({ lightKind: K.LIGHT_KIND_DIRECTIONAL })),
-    pagedShadowFilterableArgs: args,
-    pagedShadowFilterablePagesStore: (i: number, value: number) => void (lists[i] = value),
-    pagedShadowClearArgs: clearArgs,
-    pagedShadowPagesToClearStore: (slot: number, page: number) => void (toClear[slot] = page),
-  })
+  const select = shaderRun<{ pagedShadowSelectMerges(id: number[]): void }>(
+    SELECT,
+    ['pagedShadowSelectMerges'],
+    {
+      ...K,
+      pagedShadow: { poolPages: pages.length },
+      pagedShadowPoolPageInfo: pages,
+      pagedShadowHandleFromId: (id: number) => ({ id }),
+      pagedShadowProjectionOf: (h: { id: number }) => ({
+        flags: h.id === 1 ? PAGED_SHADOW_MAP_PREFILTERED_DISTANT : 0,
+      }),
+      // The maps are a sun's levels: their pages' edge bounds are built.
+      pagedShadowProjectionData: [0, 1, 2].map(() => ({ lightKind: K.LIGHT_KIND_DIRECTIONAL })),
+      pagedShadowFilterableArgs: args,
+      pagedShadowFilterablePagesStore: (i: number, value: number) => void (lists[i] = value),
+      pagedShadowClearArgs: clearArgs,
+      pagedShadowPagesToClearStore: (slot: number, page: number) => void (toClear[slot] = page),
+    },
+  )
   for (let k = 0; k < pages.length + 2; k++) select.pagedShadowSelectMerges([k, 0, 0])
   return { args, lists, clearArgs, toClear }
 }

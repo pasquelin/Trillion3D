@@ -8,7 +8,10 @@ test('the blend trace constructs the receiver’s surface info with all its fiel
   const code = wgslModule(
     pagedShadowFragmentTraceWgsl(0, { view: 1, noise: 2, loadOnly: false } as never, 1),
   )
-  const fields = /struct PagedShadowSurfaceInfo\{([^}]*)\}/.exec(code)![1].split(',').filter(Boolean).length
+  const fields = /struct PagedShadowSurfaceInfo\{([^}]*)\}/
+    .exec(code)![1]
+    .split(',')
+    .filter(Boolean).length
   const built = /PagedShadowSurfaceInfo\(([^;]*)\);/.exec(code)![1]
   // The arguments at the top level of the call: the commas outside the parentheses.
   let depth = 0,

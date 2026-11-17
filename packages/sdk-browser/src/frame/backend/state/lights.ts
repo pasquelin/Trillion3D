@@ -1,4 +1,8 @@
-import type { EnginePagedShadow, PagedShadowFrameLight, PagedShadowRefusal } from '../../../modules/shadows/engine.ts'
+import type {
+  EnginePagedShadow,
+  PagedShadowFrameLight,
+  PagedShadowRefusal,
+} from '../../../modules/shadows/engine.ts'
 import { pagedShadowArrived, pagedShadowUnsettled } from './pagedShadowSettle.ts'
 import {
   createSceneLightStore,

@@ -230,7 +230,7 @@ const JOINT: Record<string, JsonSchemaProperty> = {
       damping: number(RAGDOLL_SOFT_BOUNDS.damping, "The spring's damping ratio."),
     },
     description:
-      "Its soft limit: within margin of its cone or a twist limit, a spring on what hangs from the joint turns it back, so a limb slows into its limit; the limits stay hard. Left out, they alone stop it.",
+      'Its soft limit: within margin of its cone or a twist limit, a spring on what hangs from the joint turns it back, so a limb slows into its limit; the limits stay hard. Left out, they alone stop it.',
   },
 }
 
@@ -245,7 +245,7 @@ const PART_FIELDS: Record<string, JsonSchemaProperty> = {
   boneName: {
     type: 'string',
     description:
-      "The name of the bone it moves, not empty: what binds it on any skeleton, whatever rank its bone has there (a file saved again ranks its nodes anew). Left out, bone alone binds it.",
+      'The name of the bone it moves, not empty: what binds it on any skeleton, whatever rank its bone has there (a file saved again ranks its nodes anew). Left out, bone alone binds it.',
   },
   parent: {
     type: 'integer',
@@ -625,10 +625,7 @@ export const RAGDOLL_SCHEMA = {
   guides: {
     capsule: guideColour('capsule', "Each part's capsule (helper.ragdoll)."),
     joint: guideColour('joint', "Each joint's swing cone, on its parent part."),
-    selected: guideColour(
-      'selected',
-      'The capsule or cone shown selected (guides.select).',
-    ),
+    selected: guideColour('selected', 'The capsule or cone shown selected (guides.select).'),
     hovered: guideColour(
       'hovered',
       'The capsule or cone under the pointer (guides.hover) unless it is the one selected.',

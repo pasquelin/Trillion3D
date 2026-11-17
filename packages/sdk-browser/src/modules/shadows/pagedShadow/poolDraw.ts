@@ -37,10 +37,15 @@ export function pagedShadowPoolWithin(
 }
 
 /** The set of `options` at `pages` pool pages, drawn for `budgetBytes`. */
-function pagedShadowPoolAt(budgetBytes: number, options: PagedShadowResourceOptions, pages: number): PagedShadowPool {
+function pagedShadowPoolAt(
+  budgetBytes: number,
+  options: PagedShadowResourceOptions,
+  pages: number,
+): PagedShadowPool {
   const asked = options.poolPages ?? PAGED_SHADOW_POOL_PAGES
   const layout = pagedShadowLayout({ ...options, poolPages: pages })
-  const clamp = pages === asked ? null : pages <= pagedShadowPoolFloor(options) ? 'minimum' : 'ceiling'
+  const clamp =
+    pages === asked ? null : pages <= pagedShadowPoolFloor(options) ? 'minimum' : 'ceiling'
   return { layout, budgetBytes, allocatedBytes: pagedShadowResourceBytes(layout), clamp }
 }
 
@@ -50,4 +55,5 @@ function pagedShadowPoolAt(budgetBytes: number, options: PagedShadowResourceOpti
 export const pagedShadowPoolDraw =
   (options: PagedShadowResourceOptions) =>
   (budgetBytes: number): PagedShadowPool =>
-    pagedShadowPoolWithin(budgetBytes, options) ?? pagedShadowPoolAt(budgetBytes, options, pagedShadowPoolFloor(options))
+    pagedShadowPoolWithin(budgetBytes, options) ??
+    pagedShadowPoolAt(budgetBytes, options, pagedShadowPoolFloor(options))

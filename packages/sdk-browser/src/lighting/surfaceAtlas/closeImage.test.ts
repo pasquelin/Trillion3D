@@ -36,7 +36,11 @@ test('each term that keeps the cache busy does so while it holds, and no longer'
   const state = quietState()
   const { stats } = state.cache
   for (const [what, hold, release] of [
-    ['mesh imprints to add', () => (stats.meshImprintsToAdd = 1), () => (stats.meshImprintsToAdd = 0)],
+    [
+      'mesh imprints to add',
+      () => (stats.meshImprintsToAdd = 1),
+      () => (stats.meshImprintsToAdd = 0),
+    ],
     [
       'locked imprints to update',
       () => (stats.lockedImprintsToUpdate = 1),

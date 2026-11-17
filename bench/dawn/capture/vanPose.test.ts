@@ -198,7 +198,12 @@ function lagging(): { cpu: CpuPose; gpu: GpuPose } {
         now: [350, 100, -4000],
       },
     ],
-    cache: { id: 41, world: [3.5, 0, -40], meshImprints: 51, localToWorld: worldOf([350, 0, -4000]) },
+    cache: {
+      id: 41,
+      world: [3.5, 0, -40],
+      meshImprints: 51,
+      localToWorld: worldOf([350, 0, -4000]),
+    },
     line: { origin: [350, 100, -3800], normal: [0, 0, 1] },
   }
   const centre = [350, 100, -3950]

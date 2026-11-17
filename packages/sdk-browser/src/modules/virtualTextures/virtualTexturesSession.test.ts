@@ -63,7 +63,11 @@ test('a textured session opened while the module is off makes no feedback target
   const { gpu, fixture, backend } = await texturedSession(gate)
   try {
     assert.deepEqual(feedbackOf(gpu), { targets: 0, reduced: 0, writing: 0 })
-    assert.equal(backend.followModule('virtualTextures'), false, 'told as it opens, it held nothing')
+    assert.equal(
+      backend.followModule('virtualTextures'),
+      false,
+      'told as it opens, it held nothing',
+    )
     await flushedImage(backend)
     assert.deepEqual(feedbackOf(gpu), { targets: 0, reduced: 0, writing: 0 })
   } finally {

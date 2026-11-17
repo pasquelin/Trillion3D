@@ -18,10 +18,7 @@ import {
   cubeCapturesWgsl,
   cubeCaptureLayoutEntries,
 } from '../../lighting/cubeCapture/compositeWgsl.ts'
-import {
-  CAPTURE_RECORD_WORDS,
-  MAX_CUBE_CAPTURES,
-} from '../../lighting/cubeCapture/layout.ts'
+import { CAPTURE_RECORD_WORDS, MAX_CUBE_CAPTURES } from '../../lighting/cubeCapture/layout.ts'
 
 const RESERVED = [
   'target',
@@ -55,10 +52,7 @@ test('each program holds its entries and bindings', () => {
   const { cube, sampler, block } = DEFERRED_CAPTURE_BINDINGS
   for (const binding of [cube, sampler, block])
     assert.match(programs.composite, new RegExp(`@binding\\(${binding}\\)`))
-  assert.match(
-    programs.composite,
-    new RegExp(`array<CubeCapture,${MAX_CUBE_CAPTURES}>`),
-  )
+  assert.match(programs.composite, new RegExp(`array<CubeCapture,${MAX_CUBE_CAPTURES}>`))
   assert.match(programs.local, /fn resolvedLocalLight\(/)
   assert.match(programs.local, /fn capturedAmbient\(/)
   assert.deepEqual(

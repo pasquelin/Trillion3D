@@ -73,10 +73,7 @@ export const NOT_IN_CORE_LIGHTING: readonly NotInCore[] = [
     // holds, fetched with the renderer and their family by the first image of a session whose scene
     // holds a capture, while their module runs.
     name: 'the cube captures',
-    under: [
-      'sdk-browser/src/modules/cubeCaptures/',
-      'sdk-core/src/modules/cubeCaptures/',
-    ],
+    under: ['sdk-browser/src/modules/cubeCaptures/', 'sdk-core/src/modules/cubeCaptures/'],
     // The module's price, which the core reads through its light doors
     // (`modules/cubeCaptures/world/engine.ts`, `sdk-core/src/modules/cubeCaptures/engine.ts`):
     // the world's gate on its images and its one reading, which its life

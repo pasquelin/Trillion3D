@@ -20,7 +20,10 @@ test("a frame's slots are its subjects', one each, however many the frame before
   const rt = { gpu: {} } as Parameters<typeof objectShadowAtlasesOf>[0]
   const three = objectShadowAtlasesOf(rt, device, subjects(3), 256)!
   assert.equal(three.slots.length, 3)
-  assert.ok(three.slots.every((slot) => slot !== null), 'each subject fits')
+  assert.ok(
+    three.slots.every((slot) => slot !== null),
+    'each subject fits',
+  )
   const one = objectShadowAtlasesOf(rt, device, subjects(1), 256)!
   assert.equal(one, three, 'the same atlases, written in place')
   assert.equal(one.slots.length, 1, 'a slot for the one subject, no tail')

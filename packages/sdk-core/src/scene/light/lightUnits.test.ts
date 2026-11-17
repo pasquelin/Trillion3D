@@ -7,7 +7,7 @@ import { LIGHT_UNITS, lightUnitsFactor } from './lightUnits.ts'
 import { createSceneLightStore } from './store.ts'
 import type { SceneLight } from './contracts.ts'
 
-test("the unit conversion is fixed, and a lamp naming no intensity is the light of 8 candelas in its unit", () => {
+test('the unit conversion is fixed, and a lamp naming no intensity is the light of 8 candelas in its unit', () => {
   // Unitless 16 per 100² candelas; a lumen over 2π (1 − cos); a nit 1; EV the candela's scale.
   const near = (a: number, b: number, why: string) =>
     assert.ok(Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)), `${why}: ${a} against ${b}`)

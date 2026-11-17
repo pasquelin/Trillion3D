@@ -39,7 +39,10 @@ import {
   PAGED_SHADOW_PREFILTERED_WGSL,
   prefilteredDeps,
 } from '../../../lighting/shadows/pagedShadow/prefilteredWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { pagedShadowPerPageDispatchWgsl } from './perPageDispatch.ts'
 import {
   PAGED_SHADOW_PER_PAGE_DISPATCH_WGSL,
@@ -185,7 +188,12 @@ function carryPages(layout: PagedShadowLayout): PagedShadowPmKernel {
   ]
   const body = wgslBlock(
     'carryPages',
-    [PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL, PAGED_SHADOW_TABLE_ORIGIN_WGSL],
+    [
+      PAGED_SHADOW_CONSTANTS_WGSL,
+      PAGED_SHADOW_HANDLE_WGSL,
+      PAGED_SHADOW_PAGE_ADDRESS_WGSL,
+      PAGED_SHADOW_TABLE_ORIGIN_WGSL,
+    ],
     `
 @compute @workgroup_size(PAGED_SHADOW_GROUP_WIDTH)
 fn pagedShadowCarryPages(@builtin(global_invocation_id) index:vec3u){
@@ -431,7 +439,8 @@ function pageLists(layout: PagedShadowLayout) {
     { resource: 'uniforms', binding: 0 },
     { resource: 'freePages', binding: 1, access: 'atomic' },
   ]
-  const kernel = (label: string) => pagedShadowPmKernel(layout, label, specs, PAGED_SHADOW_PAGE_LISTS_WGSL)
+  const kernel = (label: string) =>
+    pagedShadowPmKernel(layout, label, specs, PAGED_SHADOW_PAGE_LISTS_WGSL)
   return {
     initPageLists: kernel('InitPageLists'),
     packAvailable: kernel('PackAvailable'),
@@ -691,7 +700,11 @@ const SELECT_FILTERABLE = {
     { resource: 'filterableArgs', binding: 4, access: 'atomic' },
     { resource: 'filterablePages', binding: 5, access: 'read_write' },
   ] as PagedShadowBindingSpec[],
-  deps: [PAGED_SHADOW_PREFILTERED_WGSL, PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PROJECTION_DATA_READ_WGSL],
+  deps: [
+    PAGED_SHADOW_PREFILTERED_WGSL,
+    PAGED_SHADOW_HANDLE_WGSL,
+    PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
+  ],
   text: /* wgsl */ `
  if((flags&PAGED_SHADOW_PAGE_WANTED)!=0u&&(flags&PAGED_SHADOW_META_UNSEEN)==0u&&(flags&PAGED_SHADOW_PAGE_SECONDARY)!=0u){
   if(pagedShadowMapPrefiltered(pagedShadowProjectionOf(pagedShadowHandleFromId(pagedShadowPoolPageInfo[poolIndex].mapId)))){
@@ -919,7 +932,10 @@ fn pagedShadowFoldRasterMarks(@builtin(global_invocation_id) id:vec3u){
 }
 
 /** Every page management kernel for `layout`. */
-export function pagedShadowPoolPageKernels(layout: PagedShadowLayout, options: PagedShadowPmKernelOptions = {}) {
+export function pagedShadowPoolPageKernels(
+  layout: PagedShadowLayout,
+  options: PagedShadowPmKernelOptions = {},
+) {
   return {
     carryPages: carryPages(layout),
     keepPages: keepPages(layout, options),

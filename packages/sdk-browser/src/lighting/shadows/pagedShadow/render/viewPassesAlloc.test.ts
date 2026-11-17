@@ -39,7 +39,11 @@ test('the view passes of the same lights again, then of fewer, allocate nothing'
 // pass. The passes' records are counted and never cut: a frame of one pass between two of three
 // makes none again — where the list cut to its passes made a record and its store again at each
 // slot the next frame of three regrew.
-const distants: PagedShadowViewLight[] = [0, 1, 2].map((firstId) => ({ kind: 'point', count: 1, firstId }))
+const distants: PagedShadowViewLight[] = [0, 1, 2].map((firstId) => ({
+  kind: 'point',
+  count: 1,
+  firstId,
+}))
 
 test('view passes three, then one, then three again allocate nothing', () => {
   pagedShadowViewPasses(distants, 1)

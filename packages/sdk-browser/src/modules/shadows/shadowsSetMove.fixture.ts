@@ -60,8 +60,16 @@ export async function heldImages(session: Session, held: object, count: number) 
     assert.equal(session.drawnImages(), drawn + 1, 'drawn, never held on the programs')
     assert.equal(rt.lights.pagedShadow, held, 'the set held stays')
     assert.equal(shadowed(session), true, 'every image shadowed')
-    assert.equal(rt.lights.pagedShadow?.state.maps.shadows.shadowQuality, 3, 'planned as its last plan')
-    assert.equal(rt.lights.pagedShadowLights?.plan[0]?.sunLevels, 18, "the sun's levels as it was planned")
+    assert.equal(
+      rt.lights.pagedShadow?.state.maps.shadows.shadowQuality,
+      3,
+      'planned as its last plan',
+    )
+    assert.equal(
+      rt.lights.pagedShadowLights?.plan[0]?.sunLevels,
+      18,
+      "the sun's levels as it was planned",
+    )
   }
   assert.equal(session.waitedFor().includes('shadows set programs'), false, 'no frame waits')
 }

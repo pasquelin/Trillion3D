@@ -76,7 +76,8 @@ export const pagedShadowEdgesOrStandIn = (
 ) => pagedShadow?.edges ?? placeholders.pagedShadowPool
 
 /** The local lights' mask the lighting pass reads (`pagedShadowLocalFactor`), or none this frame. */
-export const pagedShadowMapMask = (rt: WebgpuPagesRuntime) => projectedPagedShadow(rt)?.mask?.localsView
+export const pagedShadowMapMask = (rt: WebgpuPagesRuntime) =>
+  projectedPagedShadow(rt)?.mask?.localsView
 /** The shadowed lights' grid the lighting pass finds a light's lane of the local lights' mask in
  *  (`pagedShadowMaskLaneOf`), or none this frame. */
 export const pagedMapShadowedLightGrid = (rt: WebgpuPagesRuntime) =>
@@ -86,4 +87,5 @@ export const pagedMapShadowedLightGrid = (rt: WebgpuPagesRuntime) =>
 export const pagedShadowPerLight = (rt: WebgpuPagesRuntime) =>
   projectedPagedShadow(rt)?.res.projection?.perLight?.frame
 /** The suns' mask the lighting pass reads with it (a layer a sun), or none this frame. */
-export const pagedShadowSunShadowMask = (rt: WebgpuPagesRuntime) => projectedPagedShadow(rt)?.mask?.sunsView
+export const pagedShadowSunShadowMask = (rt: WebgpuPagesRuntime) =>
+  projectedPagedShadow(rt)?.mask?.sunsView

@@ -77,7 +77,9 @@ fn pagedShadowPageFlagPyramid(@builtin(global_invocation_id) id:vec3u){
  let handle=pagedShadowHandleFromId(pageInfo.mapId);
  let tableAt=pagedShadowTableEntryOf(handle,pageInfo.mipLevel,pageInfo.pageAddress);
  let flag=pagedShadowPageMarksLoad(pagedShadowPageMarkIndex(tableAt.tableXY,0u))&${
-   prefiltered ? '(PAGED_SHADOW_PAGE_MARK_MASK|PAGED_SHADOW_PAGE_PRIMARY|PAGED_SHADOW_PAGE_SECONDARY)' : 'PAGED_SHADOW_PAGE_MARK_MASK'
+   prefiltered
+     ? '(PAGED_SHADOW_PAGE_MARK_MASK|PAGED_SHADOW_PAGE_PRIMARY|PAGED_SHADOW_PAGE_SECONDARY)'
+     : 'PAGED_SHADOW_PAGE_MARK_MASK'
  };
  if(flag==0u){return;}
  let projectionData=pagedShadowProjectionOf(handle);

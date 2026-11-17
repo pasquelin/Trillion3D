@@ -10,7 +10,10 @@ import type { PagedShadowBoundLight } from '../../../../lighting/shadows/pagedSh
 
 test('a set’s raster writes its stats and its work again at each frame, the same objects', () => {
   const { fake, res, raster, lights } = sunSet()
-  const encode = (scene: PagedShadowRenderScene, frameLights: readonly PagedShadowBoundLight[] = lights) =>
+  const encode = (
+    scene: PagedShadowRenderScene,
+    frameLights: readonly PagedShadowBoundLight[] = lights,
+  ) =>
     encodePagedShadowRender(
       raster.encoder,
       res,

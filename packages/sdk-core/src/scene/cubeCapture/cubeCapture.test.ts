@@ -1,10 +1,7 @@
 // The cube captures' contract and store (`./contracts.ts`, `./store.ts`) and their settings.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  CUBE_CAPTURE_RULES,
-  cubeCaptureSide,
-} from '../../contracts/cubeCaptureOptions.ts'
+import { CUBE_CAPTURE_RULES, cubeCaptureSide } from '../../contracts/cubeCaptureOptions.ts'
 import { resolveSettings } from '../../contracts/settingRules.ts'
 import { cubeCaptureRadius, resolveCubeCapture } from './contracts.ts'
 import { createSceneCubeCaptureStore } from './store.ts'
@@ -46,10 +43,7 @@ test('a cube capture: the defaults in metres, each field held to its range, a wr
 })
 
 test('the radius that orders captures: a sphere its radius, a box the length of its half extents', () => {
-  assert.equal(
-    cubeCaptureRadius(resolveCubeCapture({ id: 's', influenceRadius: 7 })),
-    7,
-  )
+  assert.equal(cubeCaptureRadius(resolveCubeCapture({ id: 's', influenceRadius: 7 })), 7)
   const box = resolveCubeCapture({
     id: 'x',
     shape: 'box',

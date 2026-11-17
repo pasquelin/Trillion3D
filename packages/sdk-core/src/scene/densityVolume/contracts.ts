@@ -91,10 +91,7 @@ export interface ResolvedDensityVolume {
   graphVersion?: number
 }
 
-const refuse: VolumeRefusal = volumeRefusal(
-  'INVALID_SCENE_DENSITY_VOLUME',
-  'density volume',
-)
+const refuse: VolumeRefusal = volumeRefusal('INVALID_SCENE_DENSITY_VOLUME', 'density volume')
 
 function finite(id: string, name: string, value: unknown, fallback: number, least = -Infinity) {
   if (value === undefined) return fallback
@@ -115,9 +112,7 @@ function flag(id: string, name: string, value: unknown, fallback: boolean) {
  * @throws EngineError `INVALID_SCENE_DENSITY_VOLUME` naming the field that is not what it
  * expects.
  */
-export function resolveDensityVolume(
-  volume: SceneDensityVolume,
-): ResolvedDensityVolume {
+export function resolveDensityVolume(volume: SceneDensityVolume): ResolvedDensityVolume {
   const { id, matrix = IDENTITY_MATRIX } = volume
   if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
   if (!Number.isInteger(volume.source) || volume.source < 0)

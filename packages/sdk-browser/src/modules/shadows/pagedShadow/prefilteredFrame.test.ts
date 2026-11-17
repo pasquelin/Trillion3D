@@ -28,7 +28,10 @@ import {
   PAGED_SHADOW_MAP_PREFILTERED_DISTANT,
   pagedShadowHistoryLayout,
 } from '../../../lighting/shadows/pagedShadow/prefilteredConstants.ts'
-import { createPagedShadowResources, pagedShadowFrameParity } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  createPagedShadowResources,
+  pagedShadowFrameParity,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 
 test('a frame with a map that holds it resets the arguments from their own empty form and clears the pools it writes', () => {
   const fake = device()
@@ -58,7 +61,11 @@ test('a frame with a map that holds it resets the arguments from their own empty
   // Nothing for a frame of no map, nor for a set without the filtered buffers.
   fake.copies.length = fake.clears.length = 0
   resetPagedShadowFilterable(encoder, res, frameOf(fake, 0))
-  resetPagedShadowFilterable(encoder, createPagedShadowResources(device().device, MAPS), frameOf(fake))
+  resetPagedShadowFilterable(
+    encoder,
+    createPagedShadowResources(device().device, MAPS),
+    frameOf(fake),
+  )
   assert.deepEqual([fake.copies.length, fake.clears.length], [0, 0])
 })
 
@@ -126,7 +133,10 @@ function uploaded(valid: boolean, holds = true, blend = 0.87, bases = { previous
       prevFrame: { mapCount: 50, sunBase: bases.previous },
     },
     maps: {
-      shadows: { ...PAGED_SHADOW_DEFAULT_SHADOWS, shadowPrefilteredDistantHistoryBlendFactor: blend },
+      shadows: {
+        ...PAGED_SHADOW_DEFAULT_SHADOWS,
+        shadowPrefilteredDistantHistoryBlendFactor: blend,
+      },
     },
   } as unknown as PagedShadowFrameState
   // Maps 3 and 4 of the frame before are 1 and 2 now; map 40 left the suns' slots.
@@ -161,7 +171,10 @@ test('the plan uploads the previous id + 1 of each map of the suns and the share
     ids.slice(3).every((id) => id === 0),
     'and 40, past the suns’ slots, none',
   )
-  assert.equal(words[PAGED_SHADOW_HISTORY_BLEND_WORD], new Uint32Array(new Float32Array([0.87]).buffer)[0])
+  assert.equal(
+    words[PAGED_SHADOW_HISTORY_BLEND_WORD],
+    new Uint32Array(new Float32Array([0.87]).buffer)[0],
+  )
 })
 
 // The suns’ maps are addressed from the first of them, this frame’s in the ids and the previous
@@ -170,7 +183,11 @@ test('the plan addresses the suns from their first map, in this frame and the on
   const { history, words } = uploaded(true, true, 0.87, { previous: 7, current: 11 })
   const ids = Array.from(words.subarray(history.idsWord, history.idsWord + history.idWords))
   assert.deepEqual(ids.slice(0, 3), [0, 4, 5])
-  assert.equal(words[PAGED_SHADOW_HISTORY_SUN_WORD], 11, 'the GPU is told where this frame’s suns start')
+  assert.equal(
+    words[PAGED_SHADOW_HISTORY_SUN_WORD],
+    11,
+    'the GPU is told where this frame’s suns start',
+  )
 })
 
 test('a history that holds no frame, or a frame with no map that holds the feature, uploads no id and a blend of 0', () => {
@@ -219,6 +236,10 @@ test('the allocation passes the sun’s requests down first, over the suns’ bi
     ])
     assert.ok(!off.includes('pagedShadowPropagateFilterable'))
     // The available pages appended to the requested ones last, after the feedback counted them.
-    assert.deepEqual(off.slice(-3), ['pagedShadowPoolFeedback', 'pagedShadowAppendCopy', 'pagedShadowAppendCounts'])
+    assert.deepEqual(off.slice(-3), [
+      'pagedShadowPoolFeedback',
+      'pagedShadowAppendCopy',
+      'pagedShadowAppendCounts',
+    ])
   }
 })

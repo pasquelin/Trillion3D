@@ -181,7 +181,11 @@ test("a wearer read after one the collector took is written at the compiler's ar
   try {
     const plain = G.standardSurface({ graph: tinted() })
     const variant = (vertexColors: boolean) =>
-      surfaceVariant(plain, new Map(), { vertexColors, flatShading: !vertexColors, twoSided: false })
+      surfaceVariant(plain, new Map(), {
+        vertexColors,
+        flatShading: !vertexColors,
+        twoSided: false,
+      })
     // The first wearer read, then let go: the record's list of wearers holds it first.
     const gone = new WeakRef(variant(true))
     read(gone.deref()!)
@@ -195,7 +199,8 @@ test("a wearer read after one the collector took is written at the compiler's ar
     await arrived()
     assert.equal(table.follow(l), true, 'written once it arrived')
     assert.deepEqual(new Set(released()), new Set([plain, kept]), 'each released once')
-    for (const surface of [plain, kept]) assert.ok(read(surface).rows !== undefined, 'its graph worn')
+    for (const surface of [plain, kept])
+      assert.ok(read(surface).rows !== undefined, 'its graph worn')
   } finally {
     served.restore()
   }

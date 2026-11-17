@@ -20,11 +20,7 @@ import { pipelinesCompiling, swapsSettled } from '../../lighting/deferred/compil
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { standInWorld } from '../../session/world/standInSession.fixture.ts'
 import { unmetered } from '../../geometry/cluster/byteMeter.ts'
-import {
-  lightmapAtOpen,
-  bakedLightVolumeReader,
-  type BakedLightVolumeReader,
-} from './fileLoad.ts'
+import { lightmapAtOpen, bakedLightVolumeReader, type BakedLightVolumeReader } from './fileLoad.ts'
 import { followBakedLight, bakedLightVolumeOf } from './frame.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { visualizeStateOf } from './visualizeState.ts'
@@ -328,7 +324,7 @@ const stoppedHolding = (
 
 // Caught: the lightmap wrapped in a resource of no bytes, which the ledger counts 0 given back
 // until the image's submit (`room` 28, not 128).
-test("the stop retires the lightmap whole, its bytes given back to the budget at once, destroyed once the image settled", () => {
+test('the stop retires the lightmap whole, its bytes given back to the budget at once, destroyed once the image settled', () => {
   const { device } = fakeDevice()
   const ledger = installGpuDeviceLedger(device, { limit: () => 128 })
   const made = device.createBuffer({ size: 100, usage: GPUBufferUsage.STORAGE })

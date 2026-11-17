@@ -11,10 +11,7 @@ import {
   WORLD_FIELD_RULES,
   type WorldFieldSettings,
 } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
-import {
-  clipmapExtent,
-  numClipmaps,
-} from '../../../../sdk-core/src/lighting/worldField.ts'
+import { clipmapExtent, numClipmaps } from '../../../../sdk-core/src/lighting/worldField.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
 import { createRegionState, endFrame, planRegions } from './updateRegions.ts'

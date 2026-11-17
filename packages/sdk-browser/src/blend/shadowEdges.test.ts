@@ -58,7 +58,9 @@ test('a traced program declares the bounds and takes the edge test where its lay
   const taps = blendShader({}, { translucentShadow: shadow })
   const declared = `@group(0) @binding(${BLEND_SHADOW_EDGES_BINDING}) var<storage,read> pagedShadowEdgeBounds:array<u32>;`
   assert.ok(edged.includes(declared), 'the bounds declared')
-  assert.ok(edged.includes('let edge=pagedShadowPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);'))
+  assert.ok(
+    edged.includes('let edge=pagedShadowPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);'),
+  )
   assert.ok(!taps.includes('pagedShadowEdgeBounds'))
   assert.ok(taps.includes('let edge=PAGED_SHADOW_PCF_TAPS;'))
   // The classic filter reads no bound, whatever the layout holds.

@@ -34,7 +34,12 @@ const RECORDS = [{ lightKind: K.LIGHT_KIND_DIRECTIONAL }, { lightKind: K.LIGHT_K
 /** The selection of a pool whose pages carry `flags`, held by a sun's map unless `maps` names one
  *  (`classic` maps or not): the merge's and the build's arguments, and the pages each lists. */
 function selected(flags: number[], classic = false, maps: number[] = []) {
-  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 1, poolPages: 256, classic })
+  const layout = pagedShadowLayout({
+    coverMode: 'suns',
+    fullMapCapacity: 1,
+    poolPages: 256,
+    classic,
+  })
   const clearArgs = [16, 0, 1, 0, 16, 0, 1, 0],
     listed = new Map<number, number>()
   const run = shaderRun<{ pagedShadowSelectMerges(id: number[]): void }>(
@@ -81,7 +86,11 @@ test('the build lists every page of a sun the frame cleared, drew or merged, hel
   const { merges, edges, args } = selected(pages, false, maps)
   assert.deepEqual(edges, [0, 1, 5, 6])
   assert.deepEqual(merges, [1, 6, 7], 'the merges are the ones they were')
-  assert.deepEqual(args.slice(PAGED_SHADOW_EDGE_ARGS_WORD), [16, 4, 1, 0], 'the (16, pages, 1) of the build')
+  assert.deepEqual(
+    args.slice(PAGED_SHADOW_EDGE_ARGS_WORD),
+    [16, 4, 1, 0],
+    'the (16, pages, 1) of the build',
+  )
   // Classic maps take no filtered read: nothing is listed for them.
   assert.deepEqual(selected(pages, true, maps).edges, [])
 })
@@ -166,5 +175,9 @@ test('the merge reads the first set of the clears’ arguments, the build the se
     ['pagedShadowMergePages', 0],
     ['pagedShadowEdgeBuild', 4 * PAGED_SHADOW_EDGE_ARGS_WORD],
   ])
-  assert.deepEqual(await afterRaster(true), [['pagedShadowMergePages', 0]], 'classic maps: no bound built')
+  assert.deepEqual(
+    await afterRaster(true),
+    [['pagedShadowMergePages', 0]],
+    'classic maps: no bound built',
+  )
 })

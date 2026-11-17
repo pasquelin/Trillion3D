@@ -36,12 +36,19 @@ export interface VisualizeTonemapBindings {
 /** The answer of each composition (`visualizeTonemapBindings`): its resources rewritten at each ask. */
 const bindingsOf = new WeakMap<
   object,
-  { resources: GPUBindingResource[]; baked: boolean; uniform: GPUBufferBinding; reading: GPUBufferBinding }
+  {
+    resources: GPUBindingResource[]
+    baked: boolean
+    uniform: GPUBufferBinding
+    reading: GPUBufferBinding
+  }
 >()
 
 /** What a kernel binds for `visualizeTonemapWgsl` (`VisualizeTonemapBindings`); none where the view has no composition. One record a
  *  composition, rewritten at each ask — every image a debug view shows —: read before the next. */
-export function visualizeTonemapBindings(rt: WebgpuPagesRuntime): VisualizeTonemapBindings | undefined {
+export function visualizeTonemapBindings(
+  rt: WebgpuPagesRuntime,
+): VisualizeTonemapBindings | undefined {
   const deferred = rt.gpu.deferred
   if (!deferred) return undefined
   const table = deferred.toneLut
@@ -49,12 +56,19 @@ export function visualizeTonemapBindings(rt: WebgpuPagesRuntime): VisualizeTonem
   if (!held) {
     const uniform = { buffer: deferred.uniform },
       reading = { buffer: table.reading }
-    held = { resources: [uniform, table.view(), table.sampler, reading], baked: false, uniform, reading }
+    held = {
+      resources: [uniform, table.view(), table.sampler, reading],
+      baked: false,
+      uniform,
+      reading,
+    }
     bindingsOf.set(deferred, held)
   }
   // The buffers' bindings are made again only where a buffer moved: a binding names its buffer.
-  if (held.uniform.buffer !== deferred.uniform) held.resources[0] = held.uniform = { buffer: deferred.uniform }
-  if (held.reading.buffer !== table.reading) held.resources[3] = held.reading = { buffer: table.reading }
+  if (held.uniform.buffer !== deferred.uniform)
+    held.resources[0] = held.uniform = { buffer: deferred.uniform }
+  if (held.reading.buffer !== table.reading)
+    held.resources[3] = held.reading = { buffer: table.reading }
   held.resources[1] = table.view()
   held.resources[2] = table.sampler
   held.baked = table.baked

@@ -51,7 +51,10 @@ import {
   computeUniformEntry,
   sequentialEntries,
 } from '../../../gpu/core/computeBindings.ts'
-import { pagedShadowComputePipe, type PagedShadowComputePipe } from '../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  type PagedShadowComputePipe,
+} from '../../../lighting/shadows/pagedShadow/passKit.ts'
 import {
   PAGED_SHADOW_SAMPLE_MARKING_BINDING,
   PAGED_SHADOW_SAMPLE_MARKING_ENTRY,
@@ -202,7 +205,10 @@ export const pagedShadowPerPageFrame = (): PagedShadowPerPageFrame => ({
  * projection data this frame, into `frame`: its entries rewritten in place, its
  * ids made again only when their number changed. Returns its bins.
  */
-export function pagedShadowCachePerPageBins(cache: PagedShadowCacheManager, frame: PagedShadowPerPageFrame) {
+export function pagedShadowCachePerPageBins(
+  cache: PagedShadowCacheManager,
+  frame: PagedShadowPerPageFrame,
+) {
   const { entries, bins } = frame
   let count = 0,
     directional = 0
@@ -228,14 +234,20 @@ export function pagedShadowCachePerPageBins(cache: PagedShadowCacheManager, fram
 
 /** The thread-per-id bin's groups of 8 × 8, in rows past one dimension's (`dispatchRows`): its
  *  kernel ranks its threads of every row with `flatIndex` (`pagedShadowMapWalkOf`). */
-const threadPerIdGroups = (bin: PagedShadowPerPageBin) => ceilDiv(bin.count, PAGED_SHADOW_PER_PAGE_GROUP_XY ** 2)
+const threadPerIdGroups = (bin: PagedShadowPerPageBin) =>
+  ceilDiv(bin.count, PAGED_SHADOW_PER_PAGE_GROUP_XY ** 2)
 
 /** Words of one bin's slot, the `PagedShadowMapWalkParams` a per-page dispatch binds. */
 export const PAGED_SHADOW_PER_PAGE_BIN_WORDS = 4
 
 /** Bin `b`'s `PagedShadowMapWalkParams` words — offset, count, page-walk step (0 for the thread-per-id bin), thread per id —
  *  at `out[at]`. */
-function pagedShadowWritePerPageBinArgs(out: Uint32Array, at: number, bin: PagedShadowPerPageBin, b: number) {
+function pagedShadowWritePerPageBinArgs(
+  out: Uint32Array,
+  at: number,
+  bin: PagedShadowPerPageBin,
+  b: number,
+) {
   const dim = PAGED_SHADOW_PER_PAGE_BIN_GRID[b]
   out[at] = bin.offset
   out[at + 1] = bin.count
@@ -268,7 +280,11 @@ export function pagedShadowWritePerPageSlots(
 /** Bin `b`'s dispatch: `dim`² groups per id, or one thread per id for the last bin. The ids of
  *  a grouped bin run along z in rows past one dimension's (`dispatchGrid`), each row `dim` groups
  *  up y: its kernel ranks a map by its row and z (`pagedShadowMapWalkOf`). */
-export function pagedShadowDispatchPerPageBin(pass: GPUComputePassEncoder, bin: PagedShadowPerPageBin, b: number) {
+export function pagedShadowDispatchPerPageBin(
+  pass: GPUComputePassEncoder,
+  bin: PagedShadowPerPageBin,
+  b: number,
+) {
   const dim = PAGED_SHADOW_PER_PAGE_BIN_GRID[b]
   if (dim === 0) dispatchRows(pass, threadPerIdGroups(bin))
   else {
@@ -284,7 +300,10 @@ export function pagedShadowDispatchPerPageBin(pass: GPUComputePassEncoder, bin: 
  * right-handed view looking down −z (WebGPU depth range): P · diag(1, 1, −1, 1), its third column
  * negated, column-major as the engine's.
  */
-export function pagedShadowForwardZViewToClip(projection: ArrayLike<number>, out = new Float32Array(16)) {
+export function pagedShadowForwardZViewToClip(
+  projection: ArrayLike<number>,
+  out = new Float32Array(16),
+) {
   return negateColumnMatrix4(out, projection, 2)
 }
 
@@ -428,7 +447,12 @@ const pixelsLabel = (
   (throttled ? 'Throttled' : '')
 /** The key of a variant's pipe in `held`: the compute throttle's programs (`throttled`) are pipes of their
  *  own, the frame picks the pair it runs; their bind groups are the plain ones' (same bindings). */
-const pixelsPipeKey = (front: boolean, water: boolean, throttled: boolean, input: PagedShadowInputType) =>
+const pixelsPipeKey = (
+  front: boolean,
+  water: boolean,
+  throttled: boolean,
+  input: PagedShadowInputType,
+) =>
   throttled
     ? (`${pixelsVariant(front, water, input)}Throttled` as const)
     : pixelsVariant(front, water, input)
@@ -594,7 +618,12 @@ function utilityPipes(
 }
 
 /** The marking's page rects, coarse and dense passes. */
-function pagePipes(device: GPUDevice, layout: PagedShadowLayout, held: HeldPipes, entries: MarkingEntries) {
+function pagePipes(
+  device: GPUDevice,
+  layout: PagedShadowLayout,
+  held: HeldPipes,
+  entries: MarkingEntries,
+) {
   return {
     rect: () =>
       (held.rect ??= pagedShadowComputePipe(
@@ -664,7 +693,10 @@ function pixelPipes(
           [
             computeTextureEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.depth, 'depth'),
             computeUniformEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.view),
-            computeBufferEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.directLights, 'read-only-storage'),
+            computeBufferEntry(
+              PAGED_SHADOW_SAMPLE_MARKING_BINDING.directLights,
+              'read-only-storage',
+            ),
             computeBufferEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.lightIds, 'read-only-storage'),
             computeBufferEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.sunIds, 'read-only-storage'),
             computeUniformEntry(PAGED_SHADOW_SAMPLE_MARKING_BINDING.marking),
@@ -679,7 +711,8 @@ function pixelPipes(
 /** The marking's pipes for `layout` (`pagedShadowComputePipe`: made once a device and source), each made
  *  when first asked and kept: its WGSL is built and hashed the first time only. */
 export function pagedShadowMarkingPipes(device: GPUDevice, layout: PagedShadowLayout) {
-  const entries = (specs: readonly PagedShadowBindingSpec[]) => pagedShadowBindGroupLayoutEntries(specs, COMPUTE)
+  const entries = (specs: readonly PagedShadowBindingSpec[]) =>
+    pagedShadowBindGroupLayoutEntries(specs, COMPUTE)
   const clears = pagedShadowMarkingClears(layout)
   const held: HeldPipes = {}
   const clear = (step: PagedShadowClearStep) =>
@@ -816,7 +849,11 @@ function createPixelsView(device: GPUDevice, params: GPUBuffer) {
   return {
     /** The pixel pass's group 1 over `v` for `input`: with the front layer's depth and the water's
      *  where `v` holds them, or over its strands. */
-    group(p: PagedShadowComputePipe, v: PagedShadowMarkingView, input: PagedShadowInputType = 'gbuffer') {
+    group(
+      p: PagedShadowComputePipe,
+      v: PagedShadowMarkingView,
+      input: PagedShadowInputType = 'gbuffer',
+    ) {
       view = v
       const variant = pixelsVariant(!!v.front, !!v.water, input)
       const entries = (viewBound.entries[0] = entriesOf[variant])
@@ -894,7 +931,10 @@ function createPrune(device: GPUDevice) {
           layout: p.groups[0],
           entries: [
             { binding: PAGED_SHADOW_PRUNE_BINDING.view, resource: { buffer: v.view } },
-            { binding: PAGED_SHADOW_PRUNE_BINDING.directLights, resource: { buffer: v.directLights } },
+            {
+              binding: PAGED_SHADOW_PRUNE_BINDING.directLights,
+              resource: { buffer: v.directLights },
+            },
             { binding: PAGED_SHADOW_PRUNE_BINDING.tileLights, resource: { buffer: v.tileLights } },
             { binding: PAGED_SHADOW_PRUNE_BINDING.lightGrid, resource: { buffer: v.lightGrid } },
           ],
@@ -1051,7 +1091,8 @@ function markFromPixels(
     groups.pixels[key],
     state.pixelsView.group(pixels, v),
     // A group a tile, in rows: the kernel reads its tile back (`pagedShadowMarkPagesFromPixels`).
-    ceilDiv(stridedX, PAGED_SHADOW_MARK_PIXELS_GROUP_XY) * ceilDiv(stridedY, PAGED_SHADOW_MARK_PIXELS_GROUP_XY),
+    ceilDiv(stridedX, PAGED_SHADOW_MARK_PIXELS_GROUP_XY) *
+      ceilDiv(stridedY, PAGED_SHADOW_MARK_PIXELS_GROUP_XY),
   )
   if (v.samples) markFromSamples(state, pass, v, groups, throttled, v.samples, state.samplesView)
   if (v.frontSamples)
@@ -1140,7 +1181,13 @@ function markDense(
       { binding: 1, resource: { buffer: held.rects } },
     ],
   })
-  device.queue.writeBuffer(held.buffer, 0, entries.words, 0, entries.count * PAGED_SHADOW_DENSE_ENTRY_WORDS)
+  device.queue.writeBuffer(
+    held.buffer,
+    0,
+    entries.words,
+    0,
+    entries.count * PAGED_SHADOW_DENSE_ENTRY_WORDS,
+  )
   pass.setPipeline(dense.pipeline)
   pass.setBindGroup(0, groups.dense)
   pass.setBindGroup(1, held.group)
@@ -1156,7 +1203,11 @@ function releaseDense(held: MarkingState['dense']) {
 }
 
 /** The marking's dispatches of `frame` into `pass`. */
-function encodeMarking(state: MarkingState, pass: GPUComputePassEncoder, frame: PagedShadowMarkingFrame) {
+function encodeMarking(
+  state: MarkingState,
+  pass: GPUComputePassEncoder,
+  frame: PagedShadowMarkingFrame,
+) {
   const { device, params, pipes, clears } = state
   const mapCount = frame.mapCount
   const s = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
@@ -1178,7 +1229,11 @@ function encodeMarking(state: MarkingState, pass: GPUComputePassEncoder, frame: 
   resetPageTables(clears, pass, 'receiver', frame.perPage)
   const groups = clears.tableGroups()
   const rasterMarks = pipes.rasterMarks()
-  groups.rasterMarks ??= state.group(RASTER_MARKS_LABEL, rasterMarks, PAGED_SHADOW_CLEAR_RASTER_MARKS_SPECS)
+  groups.rasterMarks ??= state.group(
+    RASTER_MARKS_LABEL,
+    rasterMarks,
+    PAGED_SHADOW_CLEAR_RASTER_MARKS_SPECS,
+  )
   dispatch(
     pass,
     rasterMarks,
@@ -1188,7 +1243,13 @@ function encodeMarking(state: MarkingState, pass: GPUComputePassEncoder, frame: 
   )
   const rect = pipes.rect()
   groups.rect ??= state.group(RECT_LABEL, rect, PAGED_SHADOW_INIT_RECT_SPECS, 4)
-  dispatch(pass, rect, groups.rect, undefined, ceilDiv(frame.claimed * PAGED_SHADOW_MIPS, PAGED_SHADOW_GROUP_WIDTH))
+  dispatch(
+    pass,
+    rect,
+    groups.rect,
+    undefined,
+    ceilDiv(frame.claimed * PAGED_SHADOW_MIPS, PAGED_SHADOW_GROUP_WIDTH),
+  )
   frame.afterRects?.(pass)
   resetPageTables(clears, pass, 'tables', frame.perPage)
   // The shadowed lights' grid: the marking and the projection both read it, whatever the projection holds.
@@ -1213,8 +1274,15 @@ function encodeMarking(state: MarkingState, pass: GPUComputePassEncoder, frame: 
   if (v.hair) markFromStrands(state, pass, v, v.hair, groups, !!frame.throttled)
 }
 
-export function createPagedShadowMarking(device: GPUDevice, res: PagedShadowResources): PagedShadowMarking {
-  const params = uniformBuffer(device, 'pagedShadow.marking.params', PAGED_SHADOW_MARKING_PARAMS_BYTES)
+export function createPagedShadowMarking(
+  device: GPUDevice,
+  res: PagedShadowResources,
+): PagedShadowMarking {
+  const params = uniformBuffer(
+    device,
+    'pagedShadow.marking.params',
+    PAGED_SHADOW_MARKING_PARAMS_BYTES,
+  )
   // The per-page slots lie at the device's dynamic-offset alignment.
   const slots = uniformSlots(device.limits, PER_PAGE_SLOTS, PAGED_SHADOW_PER_PAGE_BIN_WORDS)
   const perPage = uniformBuffer(device, 'pagedShadow.marking.perPage', slots.bytes)

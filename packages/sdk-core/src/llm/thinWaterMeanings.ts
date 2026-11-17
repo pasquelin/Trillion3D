@@ -4,8 +4,7 @@ import type { ThinWaterField } from '../contracts/thinWaterOptions.ts'
  *  surfaces whose material graph wires a water output (`scatteringCoefficients`,
  *  `absorptionCoefficients`, `phaseG`, `colorScaleBehindWater`). */
 export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
-  thinWater:
-    'Whether the thin water is drawn; true by default. Off, no water is drawn.',
+  thinWater: 'Whether the thin water is drawn; true by default. Off, no water is drawn.',
   thinWaterReflection:
     "The reflection technique of the water: 'enabled' (the default), the traced front layer as the rest of the scene reflects, always on the water; 'disabled', no reflection; 'captures', the cube captures and the sky only; 'screenSpace', the screen march and the captures, no scene ray.",
   thinWaterReflectionDownsample:

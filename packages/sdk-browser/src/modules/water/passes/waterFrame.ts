@@ -32,8 +32,7 @@ const drawsWater = (rt: WebgpuPagesRuntime) =>
  *  grants subgroups. No frame waits for it: the plain list draws the same tiles meanwhile
  *  (`listTiles`). */
 export function startWaterWaved(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (readThinWaterSetting(rt, 'thinWaterWaveOps'))
-    waterScenePipelines(device).waved()?.start()
+  if (readThinWaterSetting(rt, 'thinWaterWaveOps')) waterScenePipelines(device).waved()?.start()
 }
 
 /** Everything the passes of one image of water share: the runtime, the encoder, the scene's targets, the

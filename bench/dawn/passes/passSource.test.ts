@@ -43,7 +43,10 @@ const BUILT: [string, string][] = [
 
 test('a label built on a prefix constant leads past a mere mention to the run that begins it through its descriptor', () => {
   const found = findPassSources(BUILT, ['pagedShadow.projection']).get('pagedShadow.projection')!
-  assert.deepEqual([found.file, found.line, found.fn], ['src/pagedShadow/pass.ts', 7, 'encodeProjection'])
+  assert.deepEqual(
+    [found.file, found.line, found.fn],
+    ['src/pagedShadow/pass.ts', 7, 'encodeProjection'],
+  )
   assert.deepEqual(found.shaders, ['./projectionWgsl.ts'])
 })
 

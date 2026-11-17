@@ -203,11 +203,7 @@ function chainProgramsReady(
 }
 
 /** The histories the first `count` of `chains` filter with, made at the plan's size. */
-function historiesFor(
-  state: LightShaftsGpu,
-  chains: readonly LightShaftChain[],
-  count: number,
-) {
+function historiesFor(state: LightShaftsGpu, chains: readonly LightShaftChain[], count: number) {
   for (let at = 0; at < count; at++) {
     const key = historyKeyOf(chains[at], state.ids)
     if (key) state.targets.history(key, state.plan.sizes)

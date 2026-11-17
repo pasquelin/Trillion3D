@@ -209,7 +209,8 @@ export function cloudShadowSetOf(
     sets[1] = latest
     return older
   }
-  if (latest && latest.maps[0] === map0 && latest.maps[1] === map1 && latest.ao === ao) return latest
+  if (latest && latest.maps[0] === map0 && latest.maps[1] === map1 && latest.ao === ao)
+    return latest
   const made: Written<CloudShadowSet> = {
     maps: [map0, map1],
     ao,

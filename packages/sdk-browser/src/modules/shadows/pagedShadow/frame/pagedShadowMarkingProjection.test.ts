@@ -11,7 +11,11 @@ import { createPagedShadowResources } from '../../../../lighting/shadows/pagedSh
 import { cam, camera, now, sweptHeaders } from './pagedShadowProject.fixture.ts'
 
 const { device, writes } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+const res = createPagedShadowResources(device, {
+  coverMode: 'suns',
+  fullMapCapacity: 63,
+  poolPages: 256,
+})
 const handle = {} as GPUTextureView
 const buffer = device.createBuffer({
   size: 256,

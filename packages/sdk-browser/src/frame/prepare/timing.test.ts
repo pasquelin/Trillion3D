@@ -136,7 +136,11 @@ test('the controller is handed the time of the main view’s visibility passes a
 
 test('with a shadow time budget the controller is handed the time of the shadow raster, from its first pass to its last', async () => {
   const labels = [`${PAGED_SHADOW_PASS_PREFIX}render.cull 0`, SURFACE_COLOUR_PASS]
-  assert.deepEqual((await observed(TWO_PASSES, labels, 0, 0, {}, 4)).pagedShadow, [2], 'the raster alone')
+  assert.deepEqual(
+    (await observed(TWO_PASSES, labels, 0, 0, {}, 4)).pagedShadow,
+    [2],
+    'the raster alone',
+  )
   assert.deepEqual(
     (await observed(TWO_PASSES, [], 0, 0, {}, 4)).pagedShadow,
     [0],

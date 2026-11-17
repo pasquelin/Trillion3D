@@ -14,7 +14,11 @@ import {
 import { PAGED_SHADOW_NORMAL_OFFSET_WGSL } from '../shadows/pagedShadow/trace/receiverTraceWgsl.ts'
 import { perspectiveDivide } from '../../../../math/src/wgsl/projection.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { forwardPool, pagedShadowBindingsLabel, type PagedShadowConsumerBindings } from './shadowBindings.ts'
+import {
+  forwardPool,
+  pagedShadowBindingsLabel,
+  type PagedShadowConsumerBindings,
+} from './shadowBindings.ts'
 
 /**
  * The paged shadow maps a blend pass's fragments trace (`pagedShadowTraceFactor`): the page table, the

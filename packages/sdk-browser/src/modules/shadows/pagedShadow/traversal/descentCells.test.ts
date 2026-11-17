@@ -101,7 +101,10 @@ function memberKept(program: string, c: Case) {
   if (c.gate !== 'open') return false
   const pd = { ...c.pd }
   const box = { cull: { clipLow: [0, 0, 0.5], clipHigh: [0, 0, 0.9] } }
-  return !f.pagedShadowDescentChannelMismatch(MEMBER) && !f.pagedShadowDescentNotDrawn(MEMBER, { id: 5 }, pd, box)
+  return (
+    !f.pagedShadowDescentChannelMismatch(MEMBER) &&
+    !f.pagedShadowDescentNotDrawn(MEMBER, { id: 5 }, pd, box)
+  )
 }
 
 /** Whether a cell of class `held` keeps its place in case `c`'s view. */
@@ -201,7 +204,9 @@ test('a still cell asks the static layer’s stale pages alone, over any receive
   assert.equal(cellKept(program, { ...base, pages: dynamicOnly }, still), false)
   assert.equal(cellKept(program, { ...base, pages: staticOnly }, still), true)
   // A moving member: the dynamic layer, its receiver cover left to the member's own test.
-  const moving = run(program, { ...base, word: MOBILITY_MOVING }).pagedShadowDescentMemberClass(MEMBER)
+  const moving = run(program, { ...base, word: MOBILITY_MOVING }).pagedShadowDescentMemberClass(
+    MEMBER,
+  )
   assert.equal(moving & C.CELL_STATIC!, 0)
   const uncovered = (rect: string, marks: number, cover: boolean) =>
     dynamicOnly(rect, marks) && !cover

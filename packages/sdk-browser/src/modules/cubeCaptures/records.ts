@@ -23,8 +23,7 @@ export const cubeCaptureSorted = (captures: Iterable<ResolvedCubeCapture>) =>
   [...captures]
     .sort(
       (a, b) =>
-        cubeCaptureRadius(a) - cubeCaptureRadius(b) ||
-        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        cubeCaptureRadius(a) - cubeCaptureRadius(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     )
     .slice(0, MAX_CUBE_CAPTURES)
 

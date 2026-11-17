@@ -16,10 +16,7 @@ import {
   type LightAtlasFormat,
 } from '../../../gpu/core/lightAtlasFormat.ts'
 import { cacheKernelEntries } from '../cache/cacheBindings.ts'
-import {
-  CACHE_TILE_SIDE,
-  PROBE_CACHE_PARAMS,
-} from '../../../lighting/bounce/cache/cacheLayout.ts'
+import { CACHE_TILE_SIDE, PROBE_CACHE_PARAMS } from '../../../lighting/bounce/cache/cacheLayout.ts'
 import { CACHE_WORDS_WGSL } from '../../../lighting/bounce/cache/cacheWordsWgsl.ts'
 import { rawWordChannel } from '../../../lighting/bounce/cache/cacheRawWgsl.ts'
 import { bounceBindingsWgsl } from '../../../lighting/bounce/gridWgsl.ts'

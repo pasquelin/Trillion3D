@@ -11,7 +11,10 @@ import { DAG_BINDING, dagBindEntries } from '../../../geometry/dag/shader/bindin
 import { dagArmPipe } from '../../../geometry/dag/shader/armWgsl.ts'
 import { rasterLayoutEntries } from '../../../visibility/raster/raster.ts'
 import { MODE_DEPTH, MODE_ID, rasterEntry } from '../../../visibility/raster/contract.ts'
-import { pagedShadowComputePipe, type PagedShadowComputePipe } from '../../shadows/pagedShadow/passKit.ts'
+import {
+  pagedShadowComputePipe,
+  type PagedShadowComputePipe,
+} from '../../shadows/pagedShadow/passKit.ts'
 import { CAPTURE_FORMATS } from '../layout.ts'
 import { IMPRINT_DESCENT_ENTRY, imprintDescentWgsl } from './imprintDescentWgsl.ts'
 import {
@@ -94,13 +97,19 @@ const clearSurfacesPipe = (device: GPUDevice) =>
 
 /** The clear of the identifiers and the depth over the views' rectangles: the table of views, the two textures written. */
 const clearIdsPipe = (device: GPUDevice) =>
-  pagedShadowComputePipe(device, `${LABEL} clear ids`, imprintExportSource(), IMPRINT_CLEAR_IDS_ENTRY, [
+  pagedShadowComputePipe(
+    device,
+    `${LABEL} clear ids`,
+    imprintExportSource(),
+    IMPRINT_CLEAR_IDS_ENTRY,
     [
-      computeBufferEntry(1, 'read-only-storage', COMPUTE),
-      computeStorageTextureEntry(2, CAPTURE_FORMATS.ids),
-      computeStorageTextureEntry(3, CAPTURE_FORMATS.depth),
+      [
+        computeBufferEntry(1, 'read-only-storage', COMPUTE),
+        computeStorageTextureEntry(2, CAPTURE_FORMATS.ids),
+        computeStorageTextureEntry(3, CAPTURE_FORMATS.depth),
+      ],
     ],
-  ])
+  )
 
 /** The kernels that follow the decode and the raster, and the clear that precedes them, one a device. */
 export const imprintEndPipes = oncePerDevice((device: GPUDevice) => ({

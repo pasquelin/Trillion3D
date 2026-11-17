@@ -85,7 +85,10 @@ test('the cells the surfaces read are marked through the call the code lends the
       await session.draw(1)
       await new Promise((land) => setTimeout(land, 1))
     }
-    assert.ok(session.dispatched('clearMain') > 0, 'the marks prepared (`translucentLightVolumeMarks`)')
+    assert.ok(
+      session.dispatched('clearMain') > 0,
+      'the marks prepared (`translucentLightVolumeMarks`)',
+    )
   } finally {
     await session.close()
     served.restore()

@@ -1,6 +1,9 @@
 import { grantPending, startGrant } from '../../gpu/core/errorScope.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
-import { pagedShadowAskedBytes, pagedShadowReserveBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
+import {
+  pagedShadowAskedBytes,
+  pagedShadowReserveBytes,
+} from '../../lighting/shadows/pagedShadow/frame/pagedShadowFunding.ts'
 import { shadowHeldBytes } from '../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import { setWebgpuMemoryBudgets } from '../io/memory.ts'
 import { textureBytesBeside } from '../io/besidePools.ts'
@@ -125,8 +128,7 @@ export function fundFrameTargets(
   // asks of them before the pools (`pagedShadowAskedBytes`).
   const shadowHeld = shadowHeldBytes(rt)
   const shadowPool = shadowHeld + pagedShadowAskedBytes(rt, size.renderWidth, size.renderHeight)
-  const bounceProbes =
-    (bounce.probes?.bytes ?? 0) + (bounce.translucency?.probes?.bytes ?? 0)
+  const bounceProbes = (bounce.probes?.bytes ?? 0) + (bounce.translucency?.probes?.bytes ?? 0)
   const effectTargets = heldEffectBytes(gpu)
   const ledger = gpuDeviceLedgerOf(gpu.device)?.snapshot()
   if (ledger?.unknownFormats) throw new Error('GPU_BUDGET_UNKNOWN_FORMAT')

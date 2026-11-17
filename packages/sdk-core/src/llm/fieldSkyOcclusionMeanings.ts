@@ -1,9 +1,7 @@
 import type { FieldSkyOcclusionField } from '../contracts/fieldSkyOcclusionOptions.ts'
 
 /** What each setting of the sky light's field-sky occlusion means (`../contracts/fieldSkyOcclusionOptions.ts`). */
-export const FIELD_SKY_OCCLUSION_MEANINGS: Readonly<
-  Record<FieldSkyOcclusionField, string>
-> = {
+export const FIELD_SKY_OCCLUSION_MEANINGS: Readonly<Record<FieldSkyOcclusionField, string>> = {
   fieldSkyOcclusion:
     'Whether the dynamic sky light is occluded by the distance fields, where it casts shadows and no view probes light the pixels; true by default.',
   fieldSkyOcclusionQuality:
@@ -24,8 +22,7 @@ export const FIELD_SKY_OCCLUSION_MEANINGS: Readonly<
     "Whether the cones' grid jitters over four images, for four times the samples once the history has them; true by default.",
   fieldSkyOcclusionTraverseMips:
     "Whether a cone through a mesh's field climbs to its coarser mips away from the surface; true by default.",
-  fieldSkyOcclusionUseHistory:
-    "Whether the last image's occlusion is blended in; true by default.",
+  fieldSkyOcclusionUseHistory: "Whether the last image's occlusion is blended in; true by default.",
   fieldSkyOcclusionHistoryStabilityPass:
     'Whether the values that dropped their history are filled from the stable ones round them, at quality 2; true by default.',
   fieldSkyOcclusionHistoryWeight:

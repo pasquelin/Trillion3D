@@ -46,7 +46,12 @@ const CASES = 12000
 const GOLDEN = '9f80333740e68c772402019175d367c602fc79c4f6f2cd3ba94070ecb0492101'
 const HELPERS = [
   ...['pagedShadowStaleBoxPages', 'pagedShadowTouchesMappedPage', 'pagedShadowMarksMatch'],
-  ...['pagedShadowLevelHoldingRect', 'pagedShadowClipRadius', 'pagedShadowCachesAsStatic', 'pagedShadowOffsetAllowed'],
+  ...[
+    'pagedShadowLevelHoldingRect',
+    'pagedShadowClipRadius',
+    'pagedShadowCachesAsStatic',
+    'pagedShadowOffsetAllowed',
+  ],
   'perspectiveDivide',
   'floorLog2',
 ]
@@ -67,8 +72,12 @@ const logged = (source: string) => {
   } as Record<string, Fn>
 }
 
-const { LIGHT_KIND_DIRECTIONAL, PAGED_SHADOW_BOX_MOVING, PAGED_SHADOW_BOX_TRAIL, PAGED_SHADOW_PAGE_FINE } =
-  wgslConstants(INVALIDATION)
+const {
+  LIGHT_KIND_DIRECTIONAL,
+  PAGED_SHADOW_BOX_MOVING,
+  PAGED_SHADOW_BOX_TRAIL,
+  PAGED_SHADOW_PAGE_FINE,
+} = wgslConstants(INVALIDATION)
 
 /** Case `k`'s light and box, drawn from its seed: the map's projection data and the instance, as the
  *  golden and the receiver-cover test hand them to `pagedShadowStaleBoxPages`. */
@@ -121,7 +130,12 @@ function invalidationCase(k: number) {
 
 const STALE_NAMES = [
   ...HELPERS,
-  ...['pagedShadowBoxCullPoint', 'pagedShadowBoxInView', 'pagedShadowBoxInOrthoView', 'pagedShadowBoxInPerspectiveView'],
+  ...[
+    'pagedShadowBoxCullPoint',
+    'pagedShadowBoxInView',
+    'pagedShadowBoxInOrthoView',
+    'pagedShadowBoxInPerspectiveView',
+  ],
   ...['pagedShadowRectPixels', 'pagedShadowRectMarks'],
 ]
 
@@ -151,7 +165,10 @@ test('a map over a receiver cover is staled by the boxes cached as static alone'
   const writes = (k: number, useCover: boolean, box: Box, wpoThreshold = 0) => {
     const { pd, inst } = invalidationCase(k)
     const now = use(tables(k, inputs(k)))
-    is.pagedShadowStaleBoxPages({ ...pd, useCover, uncached: false, wpoThreshold }, { ...inst, ...box })
+    is.pagedShadowStaleBoxPages(
+      { ...pd, useCover, uncached: false, wpoThreshold },
+      { ...inst, ...box },
+    )
     return now.writes.filter((entry) => typeof entry[0] === 'number')
   }
   // Cached as dynamic: it moves, or its offset invalidates and is allowed in every map.

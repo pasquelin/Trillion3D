@@ -21,7 +21,11 @@ import type { PagedShadowInputType } from '../inputType.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_UNIT_PER_CM } from '../constants.ts'
 import { PAGED_SHADOW_HANDLE_WGSL, PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from '../projection/projectionDataWgsl.ts'
-import { PAGED_SHADOW_TRACE_COMMON_WGSL, PAGED_SHADOW_TRACE_RESULT_WGSL, pagedShadowRayNoiseWgsl } from './traceCommonWgsl.ts'
+import {
+  PAGED_SHADOW_TRACE_COMMON_WGSL,
+  PAGED_SHADOW_TRACE_RESULT_WGSL,
+  pagedShadowRayNoiseWgsl,
+} from './traceCommonWgsl.ts'
 import { pagedShadowLocalMipAt, pagedShadowTraceMapWgsl } from './traceMapWgsl.ts'
 import { pagedShadowTraceRayWgsl } from './traceRayWgsl.ts'
 import { pagedShadowTraceFilteredWgsl } from './traceFilteredWgsl.ts'
@@ -67,7 +71,12 @@ export const pagedShadowTraceKindsOf = ({
 }: {
   sunless?: boolean
   localless?: boolean
-}) => (sunless ? PAGED_SHADOW_TRACE_KINDS_LOCAL : localless ? PAGED_SHADOW_TRACE_KINDS_SUN : PAGED_SHADOW_TRACE_KINDS_BOTH)
+}) =>
+  sunless
+    ? PAGED_SHADOW_TRACE_KINDS_LOCAL
+    : localless
+      ? PAGED_SHADOW_TRACE_KINDS_SUN
+      : PAGED_SHADOW_TRACE_KINDS_BOTH
 
 /** What a host gives the trace (`pagedShadowReceiverTraceWgsl`). */
 export interface PagedShadowTraceHost {
@@ -282,7 +291,9 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
       pagedShadowTraceMapWgsl(pool),
       pagedShadowTraceRayWgsl(pool, visualize),
       pagedShadowRayNoiseWgsl(noise),
-      ...(classic ? [classicTraceWgsl(pool)] : [pagedShadowTraceFilteredWgsl(pool, visualize, edge)]),
+      ...(classic
+        ? [classicTraceWgsl(pool)]
+        : [pagedShadowTraceFilteredWgsl(pool, visualize, edge)]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
 ${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}

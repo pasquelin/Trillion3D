@@ -62,7 +62,7 @@ const layerProperty = (): JsonSchemaProperty => ({
       enum: ['weight', 'height', 'alpha'],
       default: 'weight',
       description:
-        "How the surface mixes it: by its weight, by its weight raised by its height and renormalised, or laid over the others by its weight.",
+        'How the surface mixes it: by its weight, by its weight raised by its height and renormalised, or laid over the others by its weight.',
     },
     physicalMaterial: physicalMaterialProperty('What its quads are made of where it dominates.'),
     minimumWeight: {
@@ -70,8 +70,7 @@ const layerProperty = (): JsonSchemaProperty => ({
       minimum: 0,
       maximum: 1,
       default: 0,
-      description:
-        'The least weight, 0 to 1, that lets it dominate a quad for the physics.',
+      description: 'The least weight, 0 to 1, that lets it dominate a quad for the physics.',
     },
   },
   required: ['name'],
@@ -192,7 +191,7 @@ const writingTools = (): Trillion3dTool[] => [
   ),
   terrainTool(
     'trillion3d_write_terrain_offsets',
-    "Moves samples of the terrain sideways over a region: drawn where they move, the collision staying on the grid.",
+    'Moves samples of the terrain sideways over a region: drawn where they move, the collision staying on the grid.',
     {
       ...regionProperties('sample'),
       offsets: numbers(

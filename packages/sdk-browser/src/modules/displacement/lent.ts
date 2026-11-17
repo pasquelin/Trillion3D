@@ -7,7 +7,10 @@
 // ordinary raster and cast flat into the shadow maps — the image of `tessellation` off.
 import type { followTessellation as follow } from './follow.ts'
 import type { createTessellationPrograms } from './programs.ts'
-import type { askShadowChain, pagedShadowMapTessellation as shadowChain } from './shadows/shadowChain.ts'
+import type {
+  askShadowChain,
+  pagedShadowMapTessellation as shadowChain,
+} from './shadows/shadowChain.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -54,5 +57,9 @@ export const askTessellationShadows = (rt: WebgpuPagesRuntime, device: GPUDevice
 
 /** The shadow maps' tessellation of this frame (`./shadows/shadowChain.ts`): none while the code is
  *  absent, the casters drawn as the flat triangles they are made of. */
-export const pagedShadowMapTessellation: typeof shadowChain = (rt, device, pagedShadow, pageLayout) =>
-  lent?.shadow(rt, device, pagedShadow, pageLayout)
+export const pagedShadowMapTessellation: typeof shadowChain = (
+  rt,
+  device,
+  pagedShadow,
+  pageLayout,
+) => lent?.shadow(rt, device, pagedShadow, pageLayout)

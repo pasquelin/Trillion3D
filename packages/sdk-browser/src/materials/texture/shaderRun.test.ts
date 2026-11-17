@@ -210,7 +210,9 @@ test('a `>` closing a template list is a token of its own before `=` or `>`, a c
 test('a block comment is skipped as WGSL skips it: between tokens, over lines, nested, inside a structure', () => {
   assert.deepEqual(tokens('a/* b */+/** c\n *  d */b'), ['a', '+', 'b'])
   assert.deepEqual(tokens('a/* b /* c */ d */-b// e'), ['a', '-', 'b'])
-  const out = structMembers(wgslProgram('', [PAGED_SHADOW_RENDER_OUT_WGSL])).of('PagedShadowRenderOut')!
+  const out = structMembers(wgslProgram('', [PAGED_SHADOW_RENDER_OUT_WGSL])).of(
+    'PagedShadowRenderOut',
+  )!
   assert.deepEqual(
     out.map((member) => member.key),
     ['position', 'row', 'uv', 'window', 'clip', 'masked'],

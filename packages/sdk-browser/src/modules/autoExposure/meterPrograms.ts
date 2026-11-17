@@ -128,8 +128,7 @@ const SCENE_FILTERS: FilterPairs = [
  *  `gate`, so a view at rest is drawn again with the measure. */
 export function askExposurePrograms(device: GPUDevice, basic: boolean, gate: LandingGate) {
   const programs = programsOf(device, basic)
-  for (let at = 0; at < programs.length; at++)
-    programSwapped(device, programs[at], gate)
+  for (let at = 0; at < programs.length; at++) programSwapped(device, programs[at], gate)
   const filters = filterPrograms(device)
   for (let at = 0; at < SCENE_FILTERS.length; at++) {
     const [entry, format] = SCENE_FILTERS[at]

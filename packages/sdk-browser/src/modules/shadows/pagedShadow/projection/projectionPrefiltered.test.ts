@@ -25,7 +25,10 @@ const CODE = pagedShadowSunsProjectionWgsl(ON)
 
 test('off, the suns’ pass is the text it was: no merged pool, no sample, the trace of each sun alone', () => {
   const text = pagedShadowSunsProjectionWgsl(OFF)
-  assert.doesNotMatch(text, /pagedShadowFilterable|pagedShadowPrefiltered|PAGED_SHADOW_FILTER|PAGED_SHADOW_MAP_PREFILTERED/)
+  assert.doesNotMatch(
+    text,
+    /pagedShadowFilterable|pagedShadowPrefiltered|PAGED_SHADOW_FILTER|PAGED_SHADOW_MAP_PREFILTERED/,
+  )
   assert.doesNotMatch(text, /pagedShadowEntrySecondary/)
   assert.equal(pagedShadowSunsEntryWgsl(false), pagedShadowSunsEntryWgsl())
   assert.ok(
@@ -37,15 +40,22 @@ test('off, the suns’ pass is the text it was: no merged pool, no sample, the t
   if(pagedShadowView.sunCount+k<textureNumLayers(pagedShadowSunMask)){`),
   )
   // The local lights’ pass is the same text with the feature or without.
-  assert.equal(pagedShadowLocalsProjectionWgsl(ON, 'rg32uint'), pagedShadowLocalsProjectionWgsl(OFF, 'rg32uint'))
+  assert.equal(
+    pagedShadowLocalsProjectionWgsl(ON, 'rg32uint'),
+    pagedShadowLocalsProjectionWgsl(OFF, 'rg32uint'),
+  )
 })
 
 test('on, each sun is sampled at the receiver’s biased point before its trace, and a receiver shadowed whole is not traced', () => {
   const entry = pagedShadowSunsEntryWgsl(true)
   // `receiver.P` is the point pushed along the normal by the bias (`pagedShadowReceiverOf`).
-  assert.match(entry, /pagedShadowPrefilteredSample\(pagedShadowView\.lights\[k\],receiver\.P,inLight\)/)
+  assert.match(
+    entry,
+    /pagedShadowPrefilteredSample\(pagedShadowView\.lights\[k\],receiver\.P,inLight\)/,
+  )
   // The trace's `participating` is false for a lane shadowed whole: it traces nothing.
-  const traced = /pagedShadowTraceLight\(pagedShadowView\.lights\[k\],pixel,receiver,inLight&&!pagedShadowPrefilteredWhole/
+  const traced =
+    /pagedShadowTraceLight\(pagedShadowView\.lights\[k\],pixel,receiver,inLight&&!pagedShadowPrefilteredWhole/
   assert.match(entry, traced)
   // The first-person pass then reads the combined result.
   assert.match(entry, /pagedShadowFirstPersonTrace\(own,k,pixel,receiver,inLight\)/)
@@ -64,7 +74,11 @@ test('a set that holds the feature has its own projection pipelines, its suns’
   const { device } = fakeDevice()
   const [off, on] = [pipelinesFor(device, OFF), pipelinesFor(device, ON)]
   assert.notEqual(on, off)
-  assert.equal(pipelinesFor(device, pagedShadowLayout(MAPS)), off, 'a like set shares its pipelines')
+  assert.equal(
+    pipelinesFor(device, pagedShadowLayout(MAPS)),
+    off,
+    'a like set shares its pipelines',
+  )
   const bindings = (p: typeof off) =>
     (p.sunsLayout as unknown as { entries: { binding: number }[] }).entries.map((e) => e.binding)
   assert.equal(bindings(off).includes(6), false)
@@ -81,17 +95,30 @@ function sunWorld(merged: (x: number, y: number) => number, secondary = true) {
   const w = filterableWorld()
   const flags = PAGED_SHADOW_MAP_PREFILTERED_DISTANT
   w.addMap(0, { flags, mapLevel: 10, levelsLeft: 3 })
-  w.addMap(1, { flags: flags | (1 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT), mapLevel: 11, levelsLeft: 2 })
-  w.addMap(2, { flags: flags | (2 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT), mapLevel: 12, levelsLeft: 1 })
+  w.addMap(1, {
+    flags: flags | (1 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT),
+    mapLevel: 11,
+    levelsLeft: 2,
+  })
+  w.addMap(2, {
+    flags: flags | (2 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT),
+    mapLevel: 12,
+    levelsLeft: 1,
+  })
   w.addPage(4, 1, [64, 64], { secondary })
   for (let y = 0; y < 130; y++)
-    for (let x = 0; x < 130; x++) w.setByte(w.world.pagedShadowFilterableMerged, 4, x, y, merged(x, y))
+    for (let x = 0; x < 130; x++)
+      w.setByte(w.world.pagedShadowFilterableMerged, 4, x, y, merged(x, y))
   const scope = {
     ...w.consts,
     ...w.world,
     pagedShadowView: { originShiftHigh: [0, 0, 0], originShiftLow: [0, 0, 0] },
   }
-  const names = ['pagedShadowPrefilteredSample', 'pagedShadowPrefilteredWhole', 'pagedShadowPrefilteredCombine']
+  const names = [
+    'pagedShadowPrefilteredSample',
+    'pagedShadowPrefilteredWhole',
+    'pagedShadowPrefilteredCombine',
+  ]
   const run = shaderRun<{
     pagedShadowPrefilteredSample: (light: object, p: number[], participating: boolean) => Sample
     pagedShadowPrefilteredWhole: (s: Sample) => boolean
@@ -138,7 +165,11 @@ test('a page that is no secondary request is lit by no value: valid, and a facto
 
 test('no sample where the lane is out, the clipmap holds none, the level is past its last or the point is outside the map', () => {
   const { w, run } = sunWorld(() => 255)
-  assert.equal(run.pagedShadowPrefilteredSample(LIGHT, POINT, false).valid, false, 'not participating')
+  assert.equal(
+    run.pagedShadowPrefilteredSample(LIGHT, POINT, false).valid,
+    false,
+    'not participating',
+  )
   const far = run.pagedShadowPrefilteredSample(LIGHT, [1000, 0, 0], true)
   assert.equal(far.valid, false, 'past the last level')
   const records = w.world.pagedShadowProjectionData as { shiftedToMapUv: Mat; flags: number }[]
@@ -147,7 +178,11 @@ test('no sample where the lane is out, the clipmap holds none, the level is past
   records[1].shiftedToMapUv = orthoMap()
   assert.equal(run.pagedShadowPrefilteredSample(LIGHT, POINT, true).valid, true, 'inside again')
   records[0].flags = 0
-  assert.equal(run.pagedShadowPrefilteredSample(LIGHT, POINT, true).valid, false, 'no prefiltered clipmap')
+  assert.equal(
+    run.pagedShadowPrefilteredSample(LIGHT, POINT, true).valid,
+    false,
+    'no prefiltered clipmap',
+  )
 })
 
 test('a factor under a hundred-millionth is 0: a byte a hair’s breadth from the point is nothing', () => {
@@ -174,7 +209,11 @@ test('the combination: the product of the shares; the occluder distance mixed by
   const sample: Sample = { valid: true, factor: 0.5, occluderDistance: 4 }
   // A trace that shadows part: the product, the traced rays kept, the distance between the two.
   assert.deepEqual(
-    run.pagedShadowPrefilteredCombine(sample, { shadowFactor: 0.25, rayCount: 3, occluderDistance: 2 }),
+    run.pagedShadowPrefilteredCombine(sample, {
+      shadowFactor: 0.25,
+      rayCount: 3,
+      occluderDistance: 2,
+    }),
     { shadowFactor: 0.125, rayCount: 3, occluderDistance: 3 },
   )
   // The distance leans on the trace’s as the sample lightens, on the sample’s as it darkens.
@@ -183,12 +222,20 @@ test('the combination: the product of the shares; the occluder distance mixed by
   assert.equal(run.pagedShadowPrefilteredCombine(dark, hit).occluderDistance, 4 * 0.75 + 2 * 0.25)
   // A trace that shadows nothing (it reports a distance of 0 for no hit): the sample’s distance.
   assert.deepEqual(
-    run.pagedShadowPrefilteredCombine(sample, { shadowFactor: 1, rayCount: 2, occluderDistance: 0 }),
+    run.pagedShadowPrefilteredCombine(sample, {
+      shadowFactor: 1,
+      rayCount: 2,
+      occluderDistance: 0,
+    }),
     { shadowFactor: 0.5, rayCount: 2, occluderDistance: 4 },
   )
   // No trace (the lane shadowed whole): the sample alone, counted as a ray traced.
   assert.deepEqual(
-    run.pagedShadowPrefilteredCombine(sample, { shadowFactor: 1, rayCount: 0, occluderDistance: -1 }),
+    run.pagedShadowPrefilteredCombine(sample, {
+      shadowFactor: 1,
+      rayCount: 0,
+      occluderDistance: -1,
+    }),
     { shadowFactor: 0.5, rayCount: 1, occluderDistance: 4 },
   )
   // No sample: the trace as it is.

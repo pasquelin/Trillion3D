@@ -3,7 +3,10 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { blendShader } from '../../blend/shader.ts'
 import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
-import { pagedShadowRenderRasterWgsl, pagedShadowRenderVoxelWgsl } from '../../modules/shadows/kit.fixture.ts'
+import {
+  pagedShadowRenderRasterWgsl,
+  pagedShadowRenderVoxelWgsl,
+} from '../../modules/shadows/kit.fixture.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { visVoxelShader } from '../../visibility/shader/visVoxelWgsl.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
@@ -96,7 +99,11 @@ export function wpoShaders(): Record<string, string> {
     VIS_WPO: visShader({ wpo: visibilityWpo(rasters) }),
     RASTER_WPO: rasterSource(undefined, visibilityWpo(rasters)),
     SHADE_GRAPH_WPO: shadeShader({ graph: resolve.compiled, wpo: shadeWpo(rasters, resolve) }),
-    PAGED_SHADOW_RENDER_RASTER_WPO: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO: pagedShadowRenderRasterWgsl(
+      layout,
+      undefined,
+      shadowWpo(rasters),
+    ),
     VIS_VOXEL_WPO: visVoxelShader(undefined, voxelWpo(rasters)),
     VIS_VOXEL_CLIP_WPO: visVoxelShader('distance', voxelWpo(rasters)),
     PAGED_SHADOW_RENDER_VOXEL_WPO: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
@@ -126,7 +133,11 @@ function colouredWpoShaders(): Record<string, string> {
       graph: resolve.compiled,
       wpo: shadeWpo(rasters, resolve),
     }),
-    PAGED_SHADOW_RENDER_RASTER_WPO_COLOURED: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO_COLOURED: pagedShadowRenderRasterWgsl(
+      layout,
+      undefined,
+      shadowWpo(rasters),
+    ),
   }
 }
 
@@ -143,7 +154,11 @@ function texturedWpoShaders(): Record<string, string> {
   return {
     VIS_WPO_TEXTURED: visShader({ wpo: visibilityWpo(rasters) }),
     RASTER_WPO_TEXTURED: rasterSource(undefined, visibilityWpo(rasters)),
-    PAGED_SHADOW_RENDER_RASTER_WPO_TEXTURED: pagedShadowRenderRasterWgsl(layout, undefined, shadowWpo(rasters)),
+    PAGED_SHADOW_RENDER_RASTER_WPO_TEXTURED: pagedShadowRenderRasterWgsl(
+      layout,
+      undefined,
+      shadowWpo(rasters),
+    ),
     VIS_VOXEL_WPO_TEXTURED: visVoxelShader(undefined, voxelWpo(rasters)),
     PAGED_SHADOW_RENDER_VOXEL_WPO_TEXTURED: pagedShadowRenderVoxelWgsl(layout, voxelWpo(rasters)),
     BLEND_WPO_TEXTURED: blendShader({}, { graphs: [blend], offsets: blendWpo(rasters, [blend]) }),
@@ -168,8 +183,15 @@ function tessellationShaders(
     ...(textured
       ? {}
       : {
-          [`PAGED_SHADOW_TESSELLATION_${name}`]: pagedShadowTessSource(layout, shadowSplitWpo(rasters)),
-          [`PAGED_SHADOW_TESSELLATION_DICE_${name}`]: pagedShadowTessDiceWgsl(layout, undefined, patchWpo(rasters)),
+          [`PAGED_SHADOW_TESSELLATION_${name}`]: pagedShadowTessSource(
+            layout,
+            shadowSplitWpo(rasters),
+          ),
+          [`PAGED_SHADOW_TESSELLATION_DICE_${name}`]: pagedShadowTessDiceWgsl(
+            layout,
+            undefined,
+            patchWpo(rasters),
+          ),
         }),
   }
 }

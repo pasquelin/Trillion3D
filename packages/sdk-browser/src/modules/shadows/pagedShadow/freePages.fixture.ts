@@ -12,7 +12,9 @@ import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.
 import { PAGED_SHADOW_PAGE_LISTS } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
-const KERNELS = pagedShadowPoolPageKernels(pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }))
+const KERNELS = pagedShadowPoolPageKernels(
+  pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 7 }),
+)
 const KEEP_CODE = KERNELS.keepPages.code
 const LISTS_CODE = KERNELS.appendCopy.code
 const K = wgslConstants(KEEP_CODE)
@@ -101,7 +103,13 @@ export function gpuPool(pages: number) {
       const gpu = shaderRun<Lists>(
         LISTS_CODE,
         [
-          ...['pagedShadowInitPageLists', 'pmPackKept', 'pmPackPlace', 'pmListSetCount', 'pmListCount'],
+          ...[
+            'pagedShadowInitPageLists',
+            'pmPackKept',
+            'pmPackPlace',
+            'pmListSetCount',
+            'pmListCount',
+          ],
           ...['pmListItem', 'pmAppendItem', 'pmAppendCounts', 'pmPop', 'pmPush', 'pmFreeCount'],
         ],
         shared,

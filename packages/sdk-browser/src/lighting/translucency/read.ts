@@ -18,8 +18,10 @@ export interface TranslucentLightVolumeState {
 }
 
 /** The texture the blends bind as the volume: this image's, the one-cell stand-in where none is made. */
-export const translucentLightVolumeView = (rt: Pick<WebgpuPagesRuntime, 'gpu'>, device: GPUDevice) =>
-  rt.gpu.translucentLightVolume?.gpu?.published.view ?? clearVolumeView(device)
+export const translucentLightVolumeView = (
+  rt: Pick<WebgpuPagesRuntime, 'gpu'>,
+  device: GPUDevice,
+) => rt.gpu.translucentLightVolume?.gpu?.published.view ?? clearVolumeView(device)
 
 /** What the blends read of this image's volume beyond the texture — the cascades' boxes and the cells a side —, none where none is
  *  made (`BlendView.volumeRead` then says so). */
@@ -48,8 +50,9 @@ export function writeTranslucentLightVolumeView(
 }
 
 /** Whether the volume still advances toward the light its history converges to (`TranslucentLightVolumeGpu.settling`). */
-export const translucentLightVolumeSettling = (gpu: Pick<WebgpuGpuState, 'translucentLightVolume'>) =>
-  !!gpu.translucentLightVolume?.gpu?.settling
+export const translucentLightVolumeSettling = (
+  gpu: Pick<WebgpuGpuState, 'translucentLightVolume'>,
+) => !!gpu.translucentLightVolume?.gpu?.settling
 
 /** The volume of the view `gpu` let go — its passes, its textures, its history —, the blends then
  *  binding the one-cell stand-in: its GPU work retired whole on `device` with the image that may

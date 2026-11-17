@@ -67,8 +67,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
     'Whether the sampled lighting carries the subsurface transmission (true, the default).',
   sampledLightsTransmissionSampleWeight:
     'The transmission assumed, from 0 to 1 (0.1, the default), when a sample is weighed before the transmission is traced.',
-  sampledLightsLightGroups:
-    'Whether the light groups block the shadowing (true, the default).',
+  sampledLightsLightGroups: 'Whether the light groups block the shadowing (true, the default).',
   sampledLightsFastClear:
     'Whether the surfaces pass skips its empty tiles and clears only the borders its filters read (false, the default).',
   sampledLightsHairFastClear:

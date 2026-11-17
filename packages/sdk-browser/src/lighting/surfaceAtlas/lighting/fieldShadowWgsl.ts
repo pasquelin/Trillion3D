@@ -118,10 +118,7 @@ ${shadowTraceMasks}
 ${fieldRay}
 ${fieldTiles(false)}
 ${fieldEntries}`,
-    [
-      ...shadowMaskCommonWgsl(format),
-      worldFieldTraceWgsl(0, FIELD_SHADOW_FIRST, filterableMip),
-    ],
+    [...shadowMaskCommonWgsl(format), worldFieldTraceWgsl(0, FIELD_SHADOW_FIRST, filterableMip)],
   )
 
 const fieldShadowMeshProgram = (format: AtlasFormat) =>

@@ -5,7 +5,10 @@
 // takes of its side within a frame.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PAGED_SHADOW_LEVEL0_PAGES, PAGED_SHADOW_MIPS } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_LEVEL0_PAGES,
+  PAGED_SHADOW_MIPS,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { PagedShadowTableBlocks } from './tableBlocks.ts'
 
 /** The lists of free quarters `blocks` holds, by finest mip. */

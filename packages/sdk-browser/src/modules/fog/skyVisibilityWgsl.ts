@@ -16,10 +16,7 @@ import { worldFieldTraceWgsl } from '../../lighting/distanceField/globalTraceWgs
 export const FOG_SKY_VISIBILITY_WGSL = (field: number, filterableMip: boolean): WgslDecl =>
   wgslBlock(
     `FOG_SKY_VISIBILITY_WGSL(${field},${filterableMip})`,
-    [
-      worldFieldReadWgsl(0, field, filterableMip),
-      worldFieldTraceWgsl(0, field, filterableMip),
-    ],
+    [worldFieldReadWgsl(0, field, filterableMip), worldFieldTraceWgsl(0, field, filterableMip)],
     `fn fogSkyVisibility(P:vec3f)->f32{
  return gdfSkyVisibility(gdfTranslated(P*${CENTIMETRES_PER_METRE}.0),vec3f(0.0,1.0,0.0));
 }`,

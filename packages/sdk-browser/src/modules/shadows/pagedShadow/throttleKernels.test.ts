@@ -6,7 +6,10 @@ import { wgslConstants } from '../../../materials/texture/shaderRule.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { PAGED_SHADOW_NEXT_ID_VALID } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { close } from './throttle.fixture.ts'
-import { PAGED_SHADOW_THROTTLE_PROCESS_WGSL, PAGED_SHADOW_THROTTLE_UPDATE_WGSL } from './throttleWgsl.ts'
+import {
+  PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
+  PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
+} from './throttleWgsl.ts'
 
 const bits = (x: number) => f32Bits(x)
 const PROCESS_NAMES = ['pagedShadowThrottleProcess']
@@ -60,12 +63,18 @@ test('the process kernel carries each previous map’s counts and intensity to i
   const head = C.PAGED_SHADOW_THROTTLE_SIZEOF_HEADER,
     entry = C.PAGED_SHADOW_THROTTLE_SIZEOF_ENTRY
   assert.deepEqual(
-    outThrottle.slice(C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_HW_CLUSTERS, C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_SW_CLUSTERS + 1),
+    outThrottle.slice(
+      C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_HW_CLUSTERS,
+      C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_SW_CLUSTERS + 1,
+    ),
     [57, 12],
     'the totals of the previous frame, all its maps',
   )
   assert.deepEqual(
-    outThrottle.slice(C.PAGED_SHADOW_THROTTLE_HEADER_MAX_HW_CLUSTERS, C.PAGED_SHADOW_THROTTLE_HEADER_MAX_SW_CLUSTERS + 1),
+    outThrottle.slice(
+      C.PAGED_SHADOW_THROTTLE_HEADER_MAX_HW_CLUSTERS,
+      C.PAGED_SHADOW_THROTTLE_HEADER_MAX_SW_CLUSTERS + 1,
+    ),
     [40, 5],
     'the greatest counts of the maps that went on, not the map with no next',
   )
@@ -84,7 +93,8 @@ function projectionWords(kinds: number[], bias: number, C: Record<string, number
   const words = new Array(kinds.length * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS).fill(0)
   kinds.forEach((kind, k) => {
     words[k * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS + C.PAGED_SHADOW_PROJECTION_KIND_WORD] = kind
-    words[k * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS + C.PAGED_SHADOW_PROJECTION_LEVEL_BIAS_WORD] = bits(bias)
+    words[k * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS + C.PAGED_SHADOW_PROJECTION_LEVEL_BIAS_WORD] =
+      bits(bias)
   })
   return words
 }
@@ -117,10 +127,22 @@ function updated(params: Record<string, number>) {
   )
   for (let id = 0; id < 3; id++) run.pagedShadowThrottleUpdate([id, 0, 0])
   const bias = (id: number) =>
-    fromF32Bits(words[id * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS + C.PAGED_SHADOW_PROJECTION_LEVEL_BIAS_WORD])
+    fromF32Bits(
+      words[
+        id * C.PAGED_SHADOW_PROJECTION_RECORD_WORDS + C.PAGED_SHADOW_PROJECTION_LEVEL_BIAS_WORD
+      ],
+    )
   const intensity = (id: number) =>
-    fromF32Bits(outThrottle[C.PAGED_SHADOW_THROTTLE_SIZEOF_HEADER + C.PAGED_SHADOW_THROTTLE_SIZEOF_ENTRY * id + 2])
-  return { bias, intensity, global: fromF32Bits(outThrottle[C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_THROTTLE]) }
+    fromF32Bits(
+      outThrottle[
+        C.PAGED_SHADOW_THROTTLE_SIZEOF_HEADER + C.PAGED_SHADOW_THROTTLE_SIZEOF_ENTRY * id + 2
+      ],
+    )
+  return {
+    bias,
+    intensity,
+    global: fromF32Bits(outThrottle[C.PAGED_SHADOW_THROTTLE_HEADER_TOTAL_THROTTLE]),
+  }
 }
 
 test('the update kernel fits the intensities against the load budget and adds them to the maps’ bias', () => {

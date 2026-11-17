@@ -191,7 +191,12 @@ export const cloudTraceExtraWgsl = (p: CloudTraceKey) => {
     const pagedShadow = B.pagedShadow
     uses.push(
       pagedShadowConsumerWgsl(pagedShadow, G),
-      pagedShadowFragmentSampleWgsl(pagedShadow.pool, B.pagedShadowView, PAGED_SHADOW_TRACE_KINDS_SUN, G),
+      pagedShadowFragmentSampleWgsl(
+        pagedShadow.pool,
+        B.pagedShadowView,
+        PAGED_SHADOW_TRACE_KINDS_SUN,
+        G,
+      ),
     )
   }
   if (p.localLights)

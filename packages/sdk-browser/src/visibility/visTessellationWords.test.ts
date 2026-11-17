@@ -192,7 +192,10 @@ test('a displaced patch’s box holds every point its cone of normals can move a
   const theirs = reference(center, coneCos, 0, 1)
   const reach = Math.sin(Math.PI / 3)
   assert.ok(mine.lo[0]! <= -reach + 1e-6 && mine.hi[0]! >= 1 + reach - 1e-6, 'x: both sides')
-  assert.ok(theirs[0]![0]! > -reach, 'the x of the other product stops short of the point the cone reaches')
+  assert.ok(
+    theirs[0]![0]! > -reach,
+    'the x of the other product stops short of the point the cone reaches',
+  )
   // The box holds every sampled normal of the cone at every displacement of the range, on all three axes.
   for (let theta = 0; theta <= Math.PI / 3 + 1e-9; theta += Math.PI / 60)
     for (let turn = 0; turn < 2 * Math.PI; turn += Math.PI / 12)

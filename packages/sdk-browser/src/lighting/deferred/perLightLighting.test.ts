@@ -74,7 +74,11 @@ test('the one-light local pass lights the light of its record directly, no walk 
   assert.ok(one.includes(`return ${term.replace(/;$/, '')};`), 'the one light term of the record')
   assert.doesNotMatch(one, /for\(|listedLight|listedDrawn|isSun/, 'no walk of the list')
   assert.match(module, /var<uniform> perLight:PerLightRecord;/)
-  assert.match(module, /pagedShadowMaskAt\(coord,record\);/, 'the lane is found in the pixel’s cell')
+  assert.match(
+    module,
+    /pagedShadowMaskAt\(coord,record\);/,
+    'the lane is found in the pixel’s cell',
+  )
   assert.doesNotMatch(module, /pagedShadowPerLightMask/)
   assert.doesNotMatch(wgslModule(localPassWgsl(KEY, CLASS)), /PerLightRecord/)
 })

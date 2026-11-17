@@ -124,7 +124,10 @@ async function readInspection(rt: WebgpuPagesRuntime): Promise<FrameInspection |
   // A set whose last frame planned no map (`stats.maps`) holds none to show, as no set does.
   const pagedShadow = lights.pagedShadow?.stats.maps ? lights.pagedShadow : undefined,
     maps = pagedShadow
-      ? snapshotShadowMaps(pagedShadow.state.cache.entries.values(), (id) => lights.store.light(id)?.kind)
+      ? snapshotShadowMaps(
+          pagedShadow.state.cache.entries.values(),
+          (id) => lights.store.light(id)?.kind,
+        )
       : []
   const [tableWidth, tableHeight] = pagedShadow?.res.layout.pageTableSize ?? [0, 0]
   // The reflections of a perspective view of the lit image alone, where the image staged traced

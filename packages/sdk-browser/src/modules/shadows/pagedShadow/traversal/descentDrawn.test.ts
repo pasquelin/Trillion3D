@@ -32,19 +32,17 @@ function notDrawn(
   touches: (markMask: number, useCover: boolean) => boolean,
   { range = [0, FLOAT32_MAX], useCover = false } = {},
 ) {
-  const { pagedShadowDescentNotDrawn } = shaderRun<{ pagedShadowDescentNotDrawn(...a: unknown[]): boolean }>(
-    DESCENT,
-    ['pagedShadowDescentNotDrawn'],
-    {
-      ...C,
-      descentMip: () => 2,
-      pagedShadowRootCount: () => 8,
-      pagedShadowRootWords: () => ({ word, viewBits: 0, disableSq: 0, deformReach: 0 }),
-      pagedShadowMipPixels: () => [0, 0, 1, 1],
-      pagedShadowClipToStaleRect: (pixels: number[]) => pixels,
-      pagedShadowTouchesMappedPixels: (...a: unknown[]) => touches(a[3] as number, a[5] as boolean),
-    },
-  )
+  const { pagedShadowDescentNotDrawn } = shaderRun<{
+    pagedShadowDescentNotDrawn(...a: unknown[]): boolean
+  }>(DESCENT, ['pagedShadowDescentNotDrawn'], {
+    ...C,
+    descentMip: () => 2,
+    pagedShadowRootCount: () => 8,
+    pagedShadowRootWords: () => ({ word, viewBits: 0, disableSq: 0, deformReach: 0 }),
+    pagedShadowMipPixels: () => [0, 0, 1, 1],
+    pagedShadowClipToStaleRect: (pixels: number[]) => pixels,
+    pagedShadowTouchesMappedPixels: (...a: unknown[]) => touches(a[3] as number, a[5] as boolean),
+  })
   const pd = { uncached: false, viewSlot: 0, dynamicDepthCullRange: range, useCover }
   const box = { cull: { clipLow: [0, 0, 0.5], clipHigh: [0, 0, 0.9] } }
   return pagedShadowDescentNotDrawn(3, { id: 5 }, pd, box)

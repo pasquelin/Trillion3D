@@ -196,7 +196,9 @@ export function surfaceHitImprintsEntries(
     { binding: b.imprints, resource: { buffer: hit.tables } },
     { binding: b.imprints + L.depth, resource: hit.depth },
     ...hitReadOf(b).map((at) => ({ binding: b.imprints + at, resource: hitLayerOf(hit, at) })),
-    ...(b.feedback ? [{ binding: b.imprints + L.feedback, resource: { buffer: hit.feedback } }] : []),
+    ...(b.feedback
+      ? [{ binding: b.imprints + L.feedback, resource: { buffer: hit.feedback } }]
+      : []),
     { binding: b.instances, resource: { buffer: hit.instances } },
   ]
 }

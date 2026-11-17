@@ -16,7 +16,8 @@ function movesOf(rt: WebgpuPagesRuntime) {
 function shadowRest(rt: WebgpuPagesRuntime) {
   const pagedShadow = rt.lights.pagedShadow
   if (!pagedShadow) return undefined
-  const { frame, causeFrame, arrivalFrame, landedFrame, landedRendered, lodBias } = pagedShadow.settle
+  const { frame, causeFrame, arrivalFrame, landedFrame, landedRendered, lodBias } =
+    pagedShadow.settle
   const entries = [...pagedShadow.state.cache.entries.values()].map((entry) => ({
     key: entry.key,
     uncached: entry.isUncached,
@@ -26,7 +27,10 @@ function shadowRest(rt: WebgpuPagesRuntime) {
   }))
   return {
     ...{ frame, causeFrame, arrivalFrame, landedFrame, landedRendered, lodBias },
-    ...{ countersOn: pagedShadow.countersOn, invalidationThreads: pagedShadow.stats.invalidationThreads },
+    ...{
+      countersOn: pagedShadow.countersOn,
+      invalidationThreads: pagedShadow.stats.invalidationThreads,
+    },
     moves: movesOf(rt),
     entries,
   }

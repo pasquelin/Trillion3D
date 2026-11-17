@@ -11,7 +11,10 @@ import { rasterSource } from '../../visibility/raster/shader.ts'
 import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { rayTracedProgram, pagedShadowRenderCandidatesWgsl } from '../../modules/shadows/kit.fixture.ts'
+import {
+  rayTracedProgram,
+  pagedShadowRenderCandidatesWgsl,
+} from '../../modules/shadows/kit.fixture.ts'
 import {
   ptFinishProgram,
   ptTraceProgram,

@@ -50,8 +50,5 @@ test('a set is the three names, each true or false, and no other', () => {
     { channel0: true, channel1: 0, channel2: false },
     { channel0: true, channel1: false, channel2: false, channel3: true },
   ])
-    assert.match(
-      lightGroupsRefusal('lightGroups', bad)!,
-      /^lightGroups is \{ channel0/,
-    )
+    assert.match(lightGroupsRefusal('lightGroups', bad)!, /^lightGroups is \{ channel0/)
 })

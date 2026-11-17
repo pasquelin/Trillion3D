@@ -163,7 +163,11 @@ export function encodeKeptTables(
   const rows = Math.min(keptRectRowsOf(mapCount), keptRectRows(layout))
   if (rows > 0)
     encoder.copyBufferToTexture(
-      { buffer: frame.staleRects, bytesPerRow: PAGED_SHADOW_KEPT_RECTS_WIDTH * 16, rowsPerImage: rows },
+      {
+        buffer: frame.staleRects,
+        bytesPerRow: PAGED_SHADOW_KEPT_RECTS_WIDTH * 16,
+        rowsPerImage: rows,
+      },
       { texture: kept.rects },
       [PAGED_SHADOW_KEPT_RECTS_WIDTH, rows],
     )

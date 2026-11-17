@@ -56,7 +56,10 @@ import { DRAW_BIAS_CLIP_WGSL } from '../../classic/atlas/atlasTileWgsl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
@@ -84,7 +87,9 @@ const PAGED_SHADOW_RENDER_RASTER_OVERDRAW_SPEC: PagedShadowBindingSpec = {
   access: 'atomic',
 }
 /** The fragment's tables of a pool `layout`: the pool and the page table, and with the overdraw view the slice of counts. */
-export const pagedShadowRenderFragmentSpecs = (layout: PagedShadowLayout): readonly PagedShadowBindingSpec[] =>
+export const pagedShadowRenderFragmentSpecs = (
+  layout: PagedShadowLayout,
+): readonly PagedShadowBindingSpec[] =>
   layout.overdraw
     ? [...PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS, PAGED_SHADOW_RENDER_RASTER_OVERDRAW_SPEC]
     : PAGED_SHADOW_RENDER_RASTER_FRAGMENT_SPECS

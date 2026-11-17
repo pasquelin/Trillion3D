@@ -3,7 +3,10 @@
 // its index and the band it draws into the filtered pages; the first-person clipmap holds none of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PAGED_SHADOW_MAP_UNCACHED, PAGED_SHADOW_NEXT_KEEPS_PAGES } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_MAP_UNCACHED,
+  PAGED_SHADOW_NEXT_KEEPS_PAGES,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
 import {
   pagedShadowClipmapConfig,
@@ -53,7 +56,11 @@ test('each level’s record carries the flag, its index in the clipmap and the b
   assert.equal(records.length, 17)
   records.forEach((record, k) => {
     assert.ok(record.flags & PAGED_SHADOW_MAP_PREFILTERED_DISTANT, `level ${k}: the flag`)
-    assert.equal((record.flags >>> PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT) & 0xff, k, `level ${k}: its index`)
+    assert.equal(
+      (record.flags >>> PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT) & 0xff,
+      k,
+      `level ${k}: its index`,
+    )
     assert.ok(record.flags & PAGED_SHADOW_MAP_UNCACHED, `level ${k}: uncached`)
   })
   // From where the level before ends its band (none for the first) to the level's own end, toward the
@@ -96,7 +103,9 @@ test('the clipmap is drawn uncached every frame, no level keeping a page', () =>
   const turned = frame(cached, [0, 0, 0], 1024, ON)
   assert.ok(turned.cacheEntry.isUncached)
   assert.ok(
-    turned.cacheEntry.mapCaches.every((map) => (map.nextMaps.flags & PAGED_SHADOW_NEXT_KEEPS_PAGES) === 0),
+    turned.cacheEntry.mapCaches.every(
+      (map) => (map.nextMaps.flags & PAGED_SHADOW_NEXT_KEEPS_PAGES) === 0,
+    ),
   )
 })
 

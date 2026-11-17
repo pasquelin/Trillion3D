@@ -28,7 +28,8 @@ export const pagedShadowMapsOf = (kind: LightKind, sunLevels = PAGED_SHADOW_DEFA
 
 /** @internal The mips the raster draws of one map of a light of `kind`: a clipmap level's one, a local map's
  *  every mip. */
-export const pagedShadowMapViewMips = (kind: LightKind) => (kind === 'directional' ? 1 : PAGED_SHADOW_MIPS)
+export const pagedShadowMapViewMips = (kind: LightKind) =>
+  kind === 'directional' ? 1 : PAGED_SHADOW_MIPS
 
 /** A light as the raster's views count it: its kind and, once the frame's maps are set up, its map
  *  count and its first map's id. */
@@ -39,7 +40,8 @@ export interface PagedShadowViewLight {
 }
 
 /** The maps of one light of the frame: its own count, else those its kind takes. */
-export const pagedShadowLightMaps = (light: PagedShadowViewLight) => light.count ?? pagedShadowMapsOf(light.kind)
+export const pagedShadowLightMaps = (light: PagedShadowViewLight) =>
+  light.count ?? pagedShadowMapsOf(light.kind)
 
 /** The mip views the raster draws of one light's maps. */
 export const pagedShadowLightMips = (light: PagedShadowViewLight) =>

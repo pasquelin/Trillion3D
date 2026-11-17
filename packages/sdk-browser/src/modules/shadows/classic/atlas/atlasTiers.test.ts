@@ -19,7 +19,8 @@ test('the atlas’s tiers and the pool raster’s are made once a list of tiers 
       assert.equal(atlasTiers(drawn), atlas, 'the same list at the next call')
       assert.equal(poolTiers(drawn), pool, 'the same list at the next call')
       assert.deepEqual(increasing([...atlas, ...pool]), increasing(drawn))
-      const voxel = (t: number) => pagedShadowRenderTierFamily(t) === PAGED_SHADOW_RENDER_FAMILY.voxel
+      const voxel = (t: number) =>
+        pagedShadowRenderTierFamily(t) === PAGED_SHADOW_RENDER_FAMILY.voxel
       assert.ok(atlas.every((t) => !voxel(t)) && pool.every(voxel))
       assert.equal(pool.length > 0, voxels)
     }

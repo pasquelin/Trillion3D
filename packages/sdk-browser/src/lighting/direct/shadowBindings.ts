@@ -1,5 +1,8 @@
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
-import { PAGED_SHADOW_FORWARD_LAYOUT, pagedShadowPoolLoadOf } from '../shadows/pagedShadow/resources.ts'
+import {
+  PAGED_SHADOW_FORWARD_LAYOUT,
+  pagedShadowPoolLoadOf,
+} from '../shadows/pagedShadow/resources.ts'
 
 /** Where a blend pass binds the paged shadow maps its fragments' trace samples: the page table,
  *  the projection data, the uniforms and the pool's first slice, one buffer
@@ -24,13 +27,18 @@ export interface PagedShadowTraceBindings {
    *  (`blueNoiseWgsl`). */
   loadOnly?: boolean
 }
-export const pagedShadowTraceBindingsLabel = (t: PagedShadowTraceBindings) => `${t.view} ${t.noise} ${!!t.loadOnly}`
+export const pagedShadowTraceBindingsLabel = (t: PagedShadowTraceBindings) =>
+  `${t.view} ${t.noise} ${!!t.loadOnly}`
 
 /** The pool's first slice at `binding` of group `group`, read as the paged shadow map passes read it
  *  (`pagedShadowPoolLoadOf`): the same words, compiled for the layout every pool shares
  *  (`PAGED_SHADOW_FORWARD_LAYOUT`). */
 export const forwardPool = (binding: number, group = 0) =>
-  pagedShadowPoolLoadOf(group, [{ resource: 'pagePool', binding, slices: 1 }], PAGED_SHADOW_FORWARD_LAYOUT)
+  pagedShadowPoolLoadOf(
+    group,
+    [{ resource: 'pagePool', binding, slices: 1 }],
+    PAGED_SHADOW_FORWARD_LAYOUT,
+  )
 
 /** Where the opaque lit passes bind what the local lights' mask is read with: the shadowed lights' grid a
  *  light's lane is found in (`pagedShadowMaskLaneOf`), and the maps a light with no lane is read from

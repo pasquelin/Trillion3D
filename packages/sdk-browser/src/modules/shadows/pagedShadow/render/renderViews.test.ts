@@ -95,7 +95,8 @@ function twin(f: Frame, viewFirst: number, viewCount: number) {
         const layers =
           (nonEmpty(rectOf(id, mip, 0)) ? 1 : 0) | (nonEmpty(rectOf(id, mip, 1)) ? 2 : 0)
         layersOfMap |= layers
-        if (layers) views.push([id, mip, layers, 0.5 * map.scaleY * (C.PAGED_SHADOW_LEVEL0_TEXELS! >> mip)])
+        if (layers)
+          views.push([id, mip, layers, 0.5 * map.scaleY * (C.PAGED_SHADOW_LEVEL0_TEXELS! >> mip)])
       }
       if (views.length > start)
         groups.push([
@@ -132,7 +133,8 @@ function listed(f: Frame, viewFirst: number, viewCount: number) {
       counts,
     },
   )
-  for (let rank = 0; rank < f.lights.length; rank++) pagedShadowRenderViews([0, 0, 0], [1, 1, 1], rank)
+  for (let rank = 0; rank < f.lights.length; rank++)
+    pagedShadowRenderViews([0, 0, 0], [1, 1, 1], rank)
   const groups = counts[C.PAGED_SHADOW_RENDER_COUNT_VIEWS!]!
   return {
     groups: views.slice(0, groups),

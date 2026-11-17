@@ -106,7 +106,7 @@ export const blankStrandLight = (): StrandLight => ({
 })
 
 /** Whether `light` draws a deep shadow: it casts one and has a way or a place. */
-export const drawsDeepShadow =(light: SceneLight) => castsDeepShadow(light) && hasPlace(light)
+export const drawsDeepShadow = (light: SceneLight) => castsDeepShadow(light) && hasPlace(light)
 
 /** The light `source` as the passes over the strands read it, in the camera's translated world (`eye` at the origin): a
  *  directional light by the way it shines, a local one by its place, written into `into` (an image's record, which makes

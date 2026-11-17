@@ -12,7 +12,10 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { turn } from '../../frame/slots/passSlot.fixture.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { PAGED_SHADOW_DENOISE_PASS, PAGED_SHADOW_DENOISE_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import {
+  PAGED_SHADOW_DENOISE_PASS,
+  PAGED_SHADOW_DENOISE_TILES_PASS,
+} from '../../diagnostic/time/stage/passLabels.ts'
 import { onePassMaskFormat } from '../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 import { heard, type Session } from './shadowedWorld.fixture.ts'
 import { levelThree } from './shadowsSetMove.fixture.ts'
@@ -51,8 +54,7 @@ function imagesOf(
     assert.equal(shadowedLights(session), lights, `image ${at}: every light keeps its shadow`)
     const count = held.state.maps.shadows.shadowOnePassProjectionMaxLightsPerPixel
     planned.push(count)
-    if (denoised)
-      assert.ok(denoiseReady(session, onePassMaskFormat(count)), `image ${at} denoised`)
+    if (denoised) assert.ok(denoiseReady(session, onePassMaskFormat(count)), `image ${at} denoised`)
   }
   return { planned, image }
 }
@@ -75,12 +77,18 @@ test('a mask format changed alone keeps every light shadowed on every image whil
   for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
   assert.equal(narrow.ready, true, 'swapped in ahead, its landing told')
   for (let at = 3; at < 5; at++) await image(at)
-  assert.deepEqual(planned, [16, 16, 16, 8, 8], 'the format swapped once, in the image after the landing')
+  assert.deepEqual(
+    planned,
+    [16, 16, 16, 8, 8],
+    'the format swapped once, in the image after the landing',
+  )
 })
 
 /** The narrow mask's denoise kernels, by their labels: its filter and its tile pass. */
 const narrowDenoise = (label: string) =>
-  [PAGED_SHADOW_DENOISE_PASS, PAGED_SHADOW_DENOISE_TILES_PASS].some((pass) => label.startsWith(`${pass}.r32uint`))
+  [PAGED_SHADOW_DENOISE_PASS, PAGED_SHADOW_DENOISE_TILES_PASS].some((pass) =>
+    label.startsWith(`${pass}.r32uint`),
+  )
 
 test('a mask format changed alone waits for its denoise as well as its projection: every image planned in a format denoised', async (t) => {
   // The local lights' masks filtered (`shadowRayCountLocal`, the denoise on by default), the narrow

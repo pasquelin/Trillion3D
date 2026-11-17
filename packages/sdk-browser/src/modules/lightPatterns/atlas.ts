@@ -143,7 +143,12 @@ function widestOf(plan: LightPatternPlan) {
 }
 
 /** Queues the slot `index` as due this image, over `places`. */
-function queueDue(atlas: Atlas, index: number, places: readonly (number | undefined)[], warm: boolean) {
+function queueDue(
+  atlas: Atlas,
+  index: number,
+  places: readonly (number | undefined)[],
+  warm: boolean,
+) {
   const due = (atlas.due[atlas.dueCount++] ??= { index, places: [], warm })
   due.index = index
   due.warm = warm

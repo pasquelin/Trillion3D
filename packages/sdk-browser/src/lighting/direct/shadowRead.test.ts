@@ -164,7 +164,9 @@ function translucentRead(
       ...K,
       translucentShadowBits: bits,
       shadowSkipSun: skipSun,
-      pagedShadowView: { lights: [{ kind: K.LIGHT_KIND_DIRECTIONAL }, { kind: K.LIGHT_KIND_SPOT }] },
+      pagedShadowView: {
+        lights: [{ kind: K.LIGHT_KIND_DIRECTIONAL }, { kind: K.LIGHT_KIND_SPOT }],
+      },
       pagedShadowTraceFactor: () => 0.25,
       pagedShadowSampleFactor: () => 0.75,
     },
@@ -235,7 +237,11 @@ test('the program holds the marks and the code of what its surfaces ask, and non
   assert.match(both, /var<private> translucentShadowBits:u32=0u;/)
   assert.match(both, /fn pagedShadowTraceFactor\(/)
   assert.match(both, /fn pagedShadowSampleFactor\(/)
-  assert.equal(both.match(/\bfn pagedShadowTraceAt\(/g)?.length, 1, 'one pixel setter beside the trace')
+  assert.equal(
+    both.match(/\bfn pagedShadowTraceAt\(/g)?.length,
+    1,
+    'one pixel setter beside the trace',
+  )
   const own = text(asking({ local: true }))
   assert.doesNotMatch(own, /fn pagedShadowTraceFactor\(/)
   assert.match(own, /LIGHT_KIND_DIRECTIONAL/)

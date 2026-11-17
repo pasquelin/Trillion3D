@@ -88,8 +88,7 @@ export function lampRecord(
   if (!light.castTranslucentShadows) record.castTranslucentShadows = false
   if (light.shadowsFog !== (kind === 'directional')) record.shadowsFog = light.shadowsFog
   if (light.mobility !== DEFAULT_LIGHT_MOBILITY) record.mobility = light.mobility
-  if (light.lightGroups !== DEFAULT_LIGHT_GROUPS)
-    record.lightGroups = light.lightGroups
+  if (light.lightGroups !== DEFAULT_LIGHT_GROUPS) record.lightGroups = light.lightGroups
   lightPattern.record(light, record)
   Object.assign(
     record,

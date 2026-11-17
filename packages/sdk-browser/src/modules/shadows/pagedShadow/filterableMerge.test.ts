@@ -26,7 +26,8 @@ function borderWorld(pool: 'pagedShadowFilterableSeparate' | 'pagedShadowFiltera
   for (const page of [0, 1, 2])
     for (let y = 1; y <= SIDE; y++)
       for (let x = 1; x <= SIDE; x++) w.setByte(w.world[pool], page, x, y, pattern(page, x, y))
-  const name = pool === 'pagedShadowFilterableMerged' ? 'filterableBorderMerged' : 'filterableBorder'
+  const name =
+    pool === 'pagedShadowFilterableMerged' ? 'filterableBorderMerged' : 'filterableBorder'
   for (let lane = 0; lane < SIDE; lane++) w.run(name, lane, [0, 0, 0], [1, 1, 1])
   return (x: number, y: number) => w.getByte(w.world[pool], 0, x, y)
 }
@@ -122,7 +123,8 @@ test('a page written starts at its own value; a coarser page as cleared adds not
 
 test('a level whose page is not mapped, or only a fallback, adds nothing', () => {
   const { consts } = filterableWorld()
-  const fallback = consts.PAGED_SHADOW_ENTRY_MAPPED_BIT + (1 << consts.PAGED_SHADOW_ENTRY_COARSER_SHIFT) + 2
+  const fallback =
+    consts.PAGED_SHADOW_ENTRY_MAPPED_BIT + (1 << consts.PAGED_SHADOW_ENTRY_COARSER_SHIFT) + 2
   for (const entry of [0, fallback]) {
     const w = mergeWorld([false, true, true])
     // Level 1's entry is none, or points at a coarser level's page; level 2 is written and multiplies.

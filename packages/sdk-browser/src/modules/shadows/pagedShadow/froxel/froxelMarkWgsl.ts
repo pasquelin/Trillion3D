@@ -46,7 +46,11 @@ import { NO_MIN_LEVEL } from '../../../../lighting/shadows/pagedShadow/markingWg
 import { SHADOW_SLICE_WGSL } from '../../../../lighting/direct/shadowSlice.ts'
 import { PAGED_SHADOW_BOX_VIEW_WGSL } from '../invalidation/boxCullWgsl.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
-import { FROXEL_LIST_HEADER_WORDS, FROXEL_MARK_GROUP, PAGED_SHADOW_FROXEL_GRID_WGSL } from './froxelGrid.ts'
+import {
+  FROXEL_LIST_HEADER_WORDS,
+  FROXEL_MARK_GROUP,
+  PAGED_SHADOW_FROXEL_GRID_WGSL,
+} from './froxelGrid.ts'
 
 export const FROXEL_MARK_ENTRY = 'pagedShadowMarkPagesFromFroxels'
 

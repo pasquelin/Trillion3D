@@ -213,9 +213,7 @@ function createShapes() {
     /** The shape of `asked` for a cache stored in the format `light`, worked out once. */
     lightShapeOf(asked: ShapeOf, light: LightAtlasFormat, overflow = false) {
       if (asked.shape.light === light && !overflow) return asked
-      const held = overflow
-        ? (asked.byLightOverflow ??= new Map())
-        : (asked.byLight ??= new Map())
+      const held = overflow ? (asked.byLightOverflow ??= new Map()) : (asked.byLight ??= new Map())
       let made = held.get(light)
       if (!made) {
         const shape = { ...asked.shape, light, overflow }

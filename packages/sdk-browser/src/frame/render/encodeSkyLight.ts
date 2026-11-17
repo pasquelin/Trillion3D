@@ -6,10 +6,7 @@ import {
 } from '../../modules/sky/engine.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { captureSlotFree, drawnBy } from '../io/captureSlot.ts'
-import {
-  cubeCapturesLooked,
-  cubeCaptureStarted,
-} from '../../modules/cubeCaptures/engine.ts'
+import { cubeCapturesLooked, cubeCaptureStarted } from '../../modules/cubeCaptures/engine.ts'
 
 /**
  * THE CAPTURES DRAWN BETWEEN TWO FRAMES: once the main view's image is submitted, the cube

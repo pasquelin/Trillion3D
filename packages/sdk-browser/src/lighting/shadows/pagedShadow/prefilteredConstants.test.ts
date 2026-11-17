@@ -3,7 +3,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { PAGED_SHADOW_PAGE_TEXELS, PAGED_SHADOW_PROJECTION_RECORD_BYTES, PAGED_SHADOW_STATS_WORDS } from './constants.ts'
+import {
+  PAGED_SHADOW_PAGE_TEXELS,
+  PAGED_SHADOW_PROJECTION_RECORD_BYTES,
+  PAGED_SHADOW_STATS_WORDS,
+} from './constants.ts'
 import { pagedShadowLayout } from './layout.ts'
 import {
   bufferBytes,
@@ -46,7 +50,11 @@ test('the WGSL helpers read a record and an entry', () => {
     pagedShadowEntrySecondary(entry: number): boolean
     pagedShadowMapPrefiltered(pd: object): boolean
     pagedShadowClipmapLevelIndex(pd: object): number
-  }>(PAGED_SHADOW_PREFILTERED_WGSL, ['pagedShadowEntrySecondary', 'pagedShadowMapPrefiltered', 'pagedShadowClipmapLevelIndex'], {})
+  }>(
+    PAGED_SHADOW_PREFILTERED_WGSL,
+    ['pagedShadowEntrySecondary', 'pagedShadowMapPrefiltered', 'pagedShadowClipmapLevelIndex'],
+    {},
+  )
   // Bit 29 of an entry; the mapped and drawable bits and an address alone are no secondary request.
   assert.equal(helpers.pagedShadowEntrySecondary(0x20000000), true)
   assert.equal(helpers.pagedShadowEntrySecondary(0xc0000000 | 0x3ff), false)
@@ -54,10 +62,19 @@ test('the WGSL helpers read a record and an entry', () => {
   // The record's flag, and the level index in the flags' bits 8 to 15.
   const flags = PAGED_SHADOW_MAP_PREFILTERED_DISTANT | (9 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT) | 3
   assert.equal(helpers.pagedShadowMapPrefiltered({ flags }), true)
-  assert.equal(helpers.pagedShadowMapPrefiltered({ flags: flags & ~PAGED_SHADOW_MAP_PREFILTERED_DISTANT }), false)
+  assert.equal(
+    helpers.pagedShadowMapPrefiltered({ flags: flags & ~PAGED_SHADOW_MAP_PREFILTERED_DISTANT }),
+    false,
+  )
   assert.equal(helpers.pagedShadowClipmapLevelIndex({ flags }), 9)
-  assert.equal(helpers.pagedShadowClipmapLevelIndex({ flags: PAGED_SHADOW_MAP_PREFILTERED_DISTANT }), 0)
-  assert.equal(helpers.pagedShadowClipmapLevelIndex({ flags: 30 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT }), 30)
+  assert.equal(
+    helpers.pagedShadowClipmapLevelIndex({ flags: PAGED_SHADOW_MAP_PREFILTERED_DISTANT }),
+    0,
+  )
+  assert.equal(
+    helpers.pagedShadowClipmapLevelIndex({ flags: 30 << PAGED_SHADOW_MAP_LEVEL_INDEX_SHIFT }),
+    30,
+  )
 })
 
 test('a texel of a level lies in a page, at a place in it', () => {
@@ -138,11 +155,12 @@ test('the history’s header names its regions and holds the blend', () => {
   ] as const)
     assert.ok(text.includes(`fn ${fn}()->u32{return ${reads(word)};}`), fn)
   const header = Array.from(pagedShadowHistoryHeader(history, blend))
-  const run = shaderRun<{ pagedShadowHistoryTableWord(): number; pagedShadowHistoryIdsWord(): number }>(
-    PAGED_SHADOW_HISTORY_WGSL,
-    ['pagedShadowHistoryTableWord', 'pagedShadowHistoryIdsWord'],
-    { pagedShadowFilterableHistoryLoad: (i: number) => header[i] },
-  )
+  const run = shaderRun<{
+    pagedShadowHistoryTableWord(): number
+    pagedShadowHistoryIdsWord(): number
+  }>(PAGED_SHADOW_HISTORY_WGSL, ['pagedShadowHistoryTableWord', 'pagedShadowHistoryIdsWord'], {
+    pagedShadowFilterableHistoryLoad: (i: number) => header[i],
+  })
   assert.deepEqual(
     [run.pagedShadowHistoryTableWord(), run.pagedShadowHistoryIdsWord()],
     [history.tableWord, history.idsWord],
@@ -160,12 +178,19 @@ test('a set without the prefiltered distant shadow holds none of its buffers, an
   const small = bufferBytes(sizes.args) + bufferBytes(sizes.argsInit) + bufferBytes(sizes.pages)
   const history = bufferBytes(filterableHistoryBytes(ON))
   assert.equal(pagedShadowResourceBytes(ON) - pagedShadowResourceBytes(OFF), made + small + history)
-  assert.equal(pagedShadowTableBytes(ON) - pagedShadowTableBytes(OFF), history, 'the history is the tables’')
+  assert.equal(
+    pagedShadowTableBytes(ON) - pagedShadowTableBytes(OFF),
+    history,
+    'the history is the tables’',
+  )
 })
 
 test('the pools are byte pages a pool page, the temporary pool the merged one’s', () => {
   const sizes = filterableBufferSizes(ON)
   const pool = 256 * PAGED_SHADOW_FILTERABLE_PAGE_BYTES
-  assert.deepEqual([sizes.separate, sizes.merged, pagedShadowFilterablePoolBytes(ON)], [pool, pool, pool])
+  assert.deepEqual(
+    [sizes.separate, sizes.merged, pagedShadowFilterablePoolBytes(ON)],
+    [pool, pool, pool],
+  )
   assert.equal(sizes.pages, PAGED_SHADOW_FILTER_LISTS * 256 * 4, 'two lists of a word a pool page')
 })

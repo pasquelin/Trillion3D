@@ -9,10 +9,17 @@ import {
   PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC,
   PAGED_SHADOW_SUN_DEPTH_KEEP,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { createPagedShadowClipmap, type PagedShadowClipmap, type PagedShadowViewport } from './clipmap.ts'
+import {
+  createPagedShadowClipmap,
+  type PagedShadowClipmap,
+  type PagedShadowViewport,
+} from './clipmap.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
 import { addPagedShadowLocalLightShadow, pagedShadowLocalViewData } from './localLight.ts'
-import { PAGED_SHADOW_DEFAULT_MAPS, PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import {
+  PAGED_SHADOW_DEFAULT_MAPS,
+  PAGED_SHADOW_DEFAULT_SHADOWS,
+} from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { SUN, PROJECTION, VIEW, frame, lightSpace, mapsOf } from './clipmap.fixture.ts'
 
 test('the levels: 6 to 22, a radius of 2^(L+1) cm, a depth range of 1000 radii', () => {
@@ -77,7 +84,10 @@ test('the settings shape the sun clipmap: its levels, depth range and coarse pag
     [false, false, 10, 11, 12, false, false, false, false, false, false, false, 20],
     'the levels 10 to 12 and the last',
   )
-  assert.ok(!maps.some((map) => marks(map, PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC)), 'mode 1: no keeping')
+  assert.ok(
+    !maps.some((map) => marks(map, PAGED_SHADOW_MAP_COARSE_KEEPS_DYNAMIC)),
+    'mode 1: no keeping',
+  )
   // Mode 2 keeps the coarse pages' dynamic layer; mode 0 marks no coarse page, the last included.
   const keeps = (mode: 0 | 2) =>
     frame(
@@ -103,7 +113,8 @@ test('a moving sun reads the moving bias, back to its own over the active frames
       frameNumber,
     )
     const camera = { view: VIEW, projection: PROJECTION, perspective: true, eye }
-    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps).levelBias
+    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps)
+      .levelBias
   }
   // The screen term is 3. Made at frame 0, the sun moves: 2 more, falling to 0 in ten frames.
   assert.deepEqual(
@@ -127,7 +138,8 @@ test("a sun's move is its own: a clipmap sized anew is none, a turn while its en
       frameNumber,
     )
     const camera = { view: VIEW, projection: PROJECTION, perspective: true, eye: [0, 0, 0] }
-    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps).levelBias
+    return createPagedShadowClipmap(cache, light, camera, { width: 1024, height: 1024 }, maps)
+      .levelBias
   }
   assert.equal(bias(0), 5, 'made: moving')
   assert.equal(bias(20), 3, 'at rest')
@@ -210,7 +222,10 @@ test("the width floor is the sun's alone: a local light keeps the drawn size", (
   const drawn = { width: 512, height: 384 },
     floored = { ...drawn, minScreenWidth: 1024 },
     display = { width: 1024, height: 768 }
-  assert.deepEqual(pagedShadowLocalViewData(camera, floored), pagedShadowLocalViewData(camera, drawn))
+  assert.deepEqual(
+    pagedShadowLocalViewData(camera, floored),
+    pagedShadowLocalViewData(camera, drawn),
+  )
   const spot = {
     id: 'spot',
     kind: 'spot' as const,
@@ -222,7 +237,12 @@ test("the width floor is the sun's alone: a local light keeps the drawn size", (
   // A light just made reads its moving bias; the floor is judged at the bias it rests at.
   const still = mapsOf({ shadowResolutionLodBiasLocalMoving: 0 })
   const setup = (viewport: PagedShadowViewport) =>
-    addPagedShadowLocalLightShadow(new PagedShadowCacheManager(), spot, [pagedShadowLocalViewData(camera, viewport)], still)
+    addPagedShadowLocalLightShadow(
+      new PagedShadowCacheManager(),
+      spot,
+      [pagedShadowLocalViewData(camera, viewport)],
+      still,
+    )
   const data = (viewport: PagedShadowViewport) => {
     const s = setup(viewport)
     return [s.finestMip, s.cacheEntry.mapCaches.map((entry) => entry.projectionData)]

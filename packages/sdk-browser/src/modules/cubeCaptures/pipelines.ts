@@ -82,10 +82,7 @@ export function createCubeCapturePipelines(
       'Trillion3D cube capture copy',
     ),
     sh: diffuse(CAPTURE_DIFFUSE_ENTRIES.sh, 'Trillion3D cube capture harmonics cube'),
-    reference: diffuse(
-      CAPTURE_DIFFUSE_ENTRIES.reference,
-      'Trillion3D cube capture irradiance',
-    ),
+    reference: diffuse(CAPTURE_DIFFUSE_ENTRIES.reference, 'Trillion3D cube capture irradiance'),
     halve: diffuse(CAPTURE_DIFFUSE_ENTRIES.halve, 'Trillion3D cube capture halve'),
     rewrite: compiled(surfaceRewritePipeline(device)),
   }

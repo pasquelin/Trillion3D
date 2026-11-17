@@ -55,7 +55,11 @@ test('the character let go while an avatar is in hand is given back at the stop,
   frame()
   assert.equal(made.bodies, 1, 'one character, let go and kept standing')
   turn.stop()
-  assert.equal(surface.listeners(), 0, 'the avatar’s controller and the character let go given back')
+  assert.equal(
+    surface.listeners(),
+    0,
+    'the avatar’s controller and the character let go given back',
+  )
   turn.start()
   controls.unpossess()
   frame()

@@ -36,8 +36,14 @@ import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLob
 import { LOBE_AXIS_WGSL } from '../../../../lighting/lobeAxisWgsl.ts'
 import { subsurfaceDensity } from '../../../../lighting/subsurfaceDensity.ts'
 import { isFirstPerson } from '../../../../materials/surface/surfaceModel.ts'
-import { PAGED_SHADOW_PROJECTION_OPAQUE_WGSL, PAGED_SHADOW_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
-import { PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL, pagedShadowProjectionRegionWgsl } from './projectionRegionWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_OPAQUE_WGSL,
+  PAGED_SHADOW_PROJECTION_PIXEL_WGSL,
+} from './projectionPixelWgsl.ts'
+import {
+  PAGED_SHADOW_PROJECTION_SUBSURFACE_WGSL,
+  pagedShadowProjectionRegionWgsl,
+} from './projectionRegionWgsl.ts'
 import {
   PAGED_SHADOW_PROJECTION_PIXEL_OF_WGSL,
   PAGED_SHADOW_STRANDS_PIXEL_OF_WGSL,
@@ -93,7 +99,8 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
 
 /** The projection's groups along `pixels`. */
-export const pagedShadowProjectionGroups = (pixels: number) => ceilDiv(pixels, PAGED_SHADOW_PROJECTION_GROUP_SIZE)
+export const pagedShadowProjectionGroups = (pixels: number) =>
+  ceilDiv(pixels, PAGED_SHADOW_PROJECTION_GROUP_SIZE)
 
 /** Group 0: the paged shadow map tables the projection reads, the overflow flags the local lights' pass sets
  *  (`PAGED_SHADOW_OVERFLOW_ONE_PASS_MAX_LIGHTS`), the pool's slice 0, which every trace reads, and its edge
@@ -294,7 +301,11 @@ fn pagedShadowFilterableMergedLoad(i:u32)->u32{return pagedShadowFilterableMerge
       ...traceDeps(layout, PAGED_SHADOW_TRACE_KINDS_SUN, input),
       ...(surfaces ? [] : [FLAT_INDEX_WGSL]),
       ...(prefiltered
-        ? [pagedShadowProjectionPrefilteredWgsl(pagedShadowPoolLoadOf(0, PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS, layout))]
+        ? [
+            pagedShadowProjectionPrefilteredWgsl(
+              pagedShadowPoolLoadOf(0, PAGED_SHADOW_PROJECTION_PAGED_SHADOW_SPECS, layout),
+            ),
+          ]
         : []),
     ],
   )

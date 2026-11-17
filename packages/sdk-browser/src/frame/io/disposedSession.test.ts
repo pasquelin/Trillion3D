@@ -8,8 +8,10 @@ import { along, camera } from '../backend/testScenes.fixture.ts'
 import { floorCasterBackend } from '../../lighting/shadows/casters/floorCaster.fixture.ts'
 
 /** What the paged shadow maps made on `gpu`: their buffers and textures, by label. */
-const pagedShadowResources = (gpu: { buffers: { label?: string }[]; textures: { label?: string }[] }) =>
-  [...gpu.buffers, ...gpu.textures].filter(({ label }) => label?.startsWith('pagedShadow.'))
+const pagedShadowResources = (gpu: {
+  buffers: { label?: string }[]
+  textures: { label?: string }[]
+}) => [...gpu.buffers, ...gpu.textures].filter(({ label }) => label?.startsWith('pagedShadow.'))
 
 /** A caster over a floor, lit by the sun, drawn then moved once: its shadow maps are made. */
 async function drawnShadows(refuse = false) {

@@ -43,7 +43,12 @@ import {
 } from './imprintDescentWgsl.ts'
 import { compiledOrSwapped } from '../../deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { imprintDescentPipes, imprintEndPipes, imprintRasterPipes, startImprintPipes } from './imprintPipes.ts'
+import {
+  imprintDescentPipes,
+  imprintEndPipes,
+  imprintRasterPipes,
+  startImprintPipes,
+} from './imprintPipes.ts'
 import {
   imprintTableWords,
   nodesOfViews,

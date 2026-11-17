@@ -29,7 +29,10 @@ test('a session opened with masks of their own and the first-person local self s
     ...{ shadowQuality: 1, shadowOnePassProjection: false },
     ...{ shadowFirstPersonSelfShadow: true, shadowFirstPersonSelfShadowLightTypes: 1 },
   } as Partial<EngineContext>)
-  const layout = pagedShadowReserveSetLayout(rt, pagedShadowSunLevels(pagedShadowMapSettings(rt).shadows))
+  const layout = pagedShadowReserveSetLayout(
+    rt,
+    pagedShadowSunLevels(pagedShadowMapSettings(rt).shadows),
+  )
   const lights = readShadowSetting(rt, 'shadowOnePassProjectionMaxLightsPerPixel')
   const p = pipelinesFor(gpu.device, layout)
   const capsule = localsPipeline(p, onePassMaskFormat(lights), 'gbuffer', true).pipeline

@@ -17,7 +17,9 @@ import { pagedShadowLayout } from './layout.ts'
 test('the largest pool an entry addresses fits one row of every pool-wide dispatch', () => {
   // An entry holds a page's column in the low bits, its row from `rowShift` up to the fallback's
   // levels (`pagedShadowPackTableEntry`, `pagedShadowPackFallbackEntry`).
-  const rowShift = Number(/physicalAddress\.y<<(\d+)u/.exec(PAGED_SHADOW_PAGE_ADDRESS_WGSL.text)![1])
+  const rowShift = Number(
+    /physicalAddress\.y<<(\d+)u/.exec(PAGED_SHADOW_PAGE_ADDRESS_WGSL.text)![1],
+  )
   const rows = 2 ** (PAGED_SHADOW_ENTRY_COARSER_SHIFT - rowShift),
     perRow = PAGED_SHADOW_TABLE_ROW_WIDTH / PAGED_SHADOW_PAGE_TEXELS
   assert.ok(perRow <= 2 ** rowShift, 'a row of pages within its column bits')
@@ -27,5 +29,8 @@ test('the largest pool an entry addresses fits one row of every pool-wide dispat
     poolPages: rows * perRow,
   })
   assert.equal(poolPages, 2 ** 17)
-  assert.ok(ceilDiv(poolPages, PAGED_SHADOW_GROUP_WIDTH) <= groupWidth(), `${PAGED_SHADOW_GROUP_WIDTH} pages a group`)
+  assert.ok(
+    ceilDiv(poolPages, PAGED_SHADOW_GROUP_WIDTH) <= groupWidth(),
+    `${PAGED_SHADOW_GROUP_WIDTH} pages a group`,
+  )
 })

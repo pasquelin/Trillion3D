@@ -36,7 +36,8 @@ test("a view reads its own settle: another view that moves, or a capture drawn a
     stampPagedShadowStats(settle, copy, at)
     settles.land(copy, pages)
   }
-  const unsettled = (...views: string[]) => views.map((view) => pagedShadowUnsettled(of(view), true))
+  const unsettled = (...views: string[]) =>
+    views.map((view) => pagedShadowUnsettled(of(view), true))
   // The main view draws its maps and rests; the page view does too.
   frame('', 1, 3)
   frame('view1', 2, 4)

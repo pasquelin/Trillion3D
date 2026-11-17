@@ -18,31 +18,29 @@ import { VIEW_PROBE_PARAMS_BYTES } from './viewProbeLayout.ts'
  * (`light`). Sampled or read only: made once in the device's tenure for a format
  * (`oncePerSharedDeviceKey`), given back at its end with the engine's other stand-ins.
  */
-export const noProbeCache = oncePerSharedDeviceKey(
-  (device: GPUDevice, light: LightAtlasFormat) => {
-    const F = probeCacheFormats(light)
-    const uniform = GPUBufferUsage.UNIFORM
-    const map = (name: string, format: GPUTextureFormat) =>
-      standInTexture(device, `Trillion3D cache none ${name}`, format).createView()
-    return {
-      params: standInBuffer(
-        device,
-        'Trillion3D cache none parameters',
-        VIEW_PROBE_PARAMS_BYTES,
-        uniform,
-      ),
-      grid: standInBuffer(device, 'Trillion3D cache none levels', BOUNCE_GRID_BYTES, uniform),
-      table: standInTexture(device, 'Trillion3D cache none table', BOUNCE_ATLAS_FORMAT, {
-        dimension: '2d',
-      }).createView({ dimension: '2d-array' }),
-      final: map('final', F.final),
-      raw: map('raw', F.raw),
-      sky: map('sky', F.sky),
-      /** The format the final map is stored in. */
-      light,
-    }
-  },
-)
+export const noProbeCache = oncePerSharedDeviceKey((device: GPUDevice, light: LightAtlasFormat) => {
+  const F = probeCacheFormats(light)
+  const uniform = GPUBufferUsage.UNIFORM
+  const map = (name: string, format: GPUTextureFormat) =>
+    standInTexture(device, `Trillion3D cache none ${name}`, format).createView()
+  return {
+    params: standInBuffer(
+      device,
+      'Trillion3D cache none parameters',
+      VIEW_PROBE_PARAMS_BYTES,
+      uniform,
+    ),
+    grid: standInBuffer(device, 'Trillion3D cache none levels', BOUNCE_GRID_BYTES, uniform),
+    table: standInTexture(device, 'Trillion3D cache none table', BOUNCE_ATLAS_FORMAT, {
+      dimension: '2d',
+    }).createView({ dimension: '2d-array' }),
+    final: map('final', F.final),
+    raw: map('raw', F.raw),
+    sky: map('sky', F.sky),
+    /** The format the final map is stored in. */
+    light,
+  }
+})
 
 /** What the view probes' kernels bind for the probe cache where there is none
  *  (`createStandIns`): the engine's stand-in of no cache (`noProbeCache`) and the lobes they add

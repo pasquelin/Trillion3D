@@ -11,7 +11,7 @@ import { lastCastProbes } from './frame.ts'
 test("the probes the last image cast are the view's record of that turn, written over", () => {
   const { device } = fakeDevice()
   const settings = viewProbeSettings({})
-  const view = (ensureViewProbeView(undefined, device, [64, 64], settings) as ViewProbeView)
+  const view = ensureViewProbeView(undefined, device, [64, 64], settings) as ViewProbeView
   assert.equal(lastCastProbes(view), undefined, 'no image cast yet')
   const geometry = imageGeometry(view, [64, 64], settings)
   view.history = true
@@ -20,6 +20,12 @@ test("the probes the last image cast are the view's record of that turn, written
   assert.equal(lastCastProbes(view), cast, 'the same record at the next ask')
   assert.deepEqual(
     [cast.info, cast.uniform, cast.maxAdaptive, cast.tilesX, cast.rows],
-    [view.resources.info[1 - view.turn], geometry.uniform, geometry.maxAdaptive, geometry.tilesX, geometry.rows],
+    [
+      view.resources.info[1 - view.turn],
+      geometry.uniform,
+      geometry.maxAdaptive,
+      geometry.tilesX,
+      geometry.rows,
+    ],
   )
 })

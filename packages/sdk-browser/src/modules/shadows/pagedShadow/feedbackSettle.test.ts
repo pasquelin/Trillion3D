@@ -57,7 +57,13 @@ test('a bias the feedback leaves where the last plan had it is no cause: a view 
     settle = settles.current
   assert.deepEqual(waits(settle), [false, false, false], 'held before the feedback lands')
   const cache = new PagedShadowCacheManager()
-  landPoolFeedback(readback(cache.poolPages / 2, 0), 0, cache, new PagedShadowOverflowLog(), settles)
+  landPoolFeedback(
+    readback(cache.poolPages / 2, 0),
+    0,
+    cache,
+    new PagedShadowOverflowLog(),
+    settles,
+  )
   assert.equal(cache.pressureBias, 0, 'half the pool free: the bias stays')
   assert.deepEqual(waits(settle), [false, false, false])
 })

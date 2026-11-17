@@ -95,7 +95,12 @@ export function projectionOf(lights: readonly SceneLight[], normal?: V3) {
       'pagedShadowFacesAwayFromSun',
       'pagedShadowFacesAwayFromLocal',
     ],
-    { ...PROJECTION_SCOPE, ...F32_SCOPE, pagedShadow: { cullBackfacing: 1 }, pagedShadowView: { lights: records } },
+    {
+      ...PROJECTION_SCOPE,
+      ...F32_SCOPE,
+      pagedShadow: { cullBackfacing: 1 },
+      pagedShadowView: { lights: records },
+    },
   )
   const worldNormal = normal ?? [0, 0, 1]
   const surface = { valid: true, subsurface: !normal, worldNormal }

@@ -6,7 +6,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shadowsAwaited, type WebgpuLightState } from './lights.ts'
-import { createPagedShadowViewSettles, notePagedShadowFrame, stampPagedShadowStats } from './pagedShadowSettle.ts'
+import {
+  createPagedShadowViewSettles,
+  notePagedShadowFrame,
+  stampPagedShadowStats,
+} from './pagedShadowSettle.ts'
 import { drainsAgain } from '../../../modules/virtualTextures/kit.fixture.ts'
 import type { PagedShadowFramePlan } from '../../../modules/shadows/engine.ts'
 

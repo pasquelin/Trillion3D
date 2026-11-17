@@ -53,14 +53,22 @@ import {
 } from '../../shadows/pagedShadow/engine.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowBindingsWgsl,
+  type PagedShadowBindingSpec,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { PAGED_SHADOW_TESS_VIEW_WGSL } from './shadowViewWgsl.ts'
 
 /** Group 2 of the dicing's stages: the pool's slice the entry writes (atomic; the layer's, which the group names)
  *  and the maps' uniforms. */
 export const PAGED_SHADOW_TESS_DICE_POOL_BINDING = 0
 export const PAGED_SHADOW_TESS_DICE_SPECS: readonly PagedShadowBindingSpec[] = [
-  { resource: 'pagePool', binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING, slices: 1, access: 'atomic' },
+  {
+    resource: 'pagePool',
+    binding: PAGED_SHADOW_TESS_DICE_POOL_BINDING,
+    slices: 1,
+    access: 'atomic',
+  },
   { resource: 'uniforms', binding: 1 },
 ]
 /** @internal The group the dicing binds the `tess` buffer and the data atlas in, and the one it binds the pool in. */
@@ -191,7 +199,11 @@ ${diceKernelText(shadowTarget(wpo.programs.length > 0))}
       dataSampleWgsl(SHADOW_TILE_POOL_WGSL),
       SHADOW_COLOR_SAMPLE_WGSL,
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks, true),
-      pagedShadowBindingsWgsl(PAGED_SHADOW_TESS_DICE_POOL_GROUP, PAGED_SHADOW_TESS_DICE_SPECS, layout),
+      pagedShadowBindingsWgsl(
+        PAGED_SHADOW_TESS_DICE_POOL_GROUP,
+        PAGED_SHADOW_TESS_DICE_SPECS,
+        layout,
+      ),
       TESS_READ_PLAIN_WGSL,
       TESS_LISTS_WGSL,
       PATTERN_PLAIN_WGSL,

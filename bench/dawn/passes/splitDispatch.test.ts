@@ -64,10 +64,7 @@ test("a pipeline is named by its label, its module's and its entry point, the se
       layout: 'auto',
       compute: { module: { label: module } as GPUShaderModule, entryPoint },
     })
-  assert.equal(
-    of('@t3d:1', 'ViewProbe_trace @t3d:1', 'traceScreen'),
-    'ViewProbe_trace traceScreen',
-  )
+  assert.equal(of('@t3d:1', 'ViewProbe_trace @t3d:1', 'traceScreen'), 'ViewProbe_trace traceScreen')
   assert.equal(of('TAA_UPDATE @t3d:1 @t3d:1', 'taa @t3d:1', 'main'), 'TAA_UPDATE main')
   assert.equal(of(undefined, '', undefined), 'module')
 })

@@ -14,7 +14,10 @@ import {
   PAGED_SHADOW_PAGE_TEXELS,
 } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { pagedShadowFilterableKernels } from './filterableWgsl.ts'
-import { pagedShadowLayout, type PagedShadowResourceOptions } from '../../../lighting/shadows/pagedShadow/layout.ts'
+import {
+  pagedShadowLayout,
+  type PagedShadowResourceOptions,
+} from '../../../lighting/shadows/pagedShadow/layout.ts'
 import {
   PAGED_SHADOW_ENTRY_SECONDARY_BIT,
   PAGED_SHADOW_FILTERABLE_PAGE_BYTES,
@@ -42,7 +45,10 @@ const COVER = [1024, 768] as const
 /** The history's regions: four ids, the records of four maps, the table and the cover. */
 const RECORD_WORDS = 100
 /** The words of the header the regions lie behind. */
-const HEADER_WORDS = pagedShadowHistoryHeader(pagedShadowHistoryLayout(pagedShadowLayout(OPTIONS)), 0).length
+const HEADER_WORDS = pagedShadowHistoryHeader(
+  pagedShadowHistoryLayout(pagedShadowLayout(OPTIONS)),
+  0,
+).length
 const HISTORY = {
   ids: HEADER_WORDS,
   records: HEADER_WORDS + 4,
@@ -78,7 +84,9 @@ export interface PreviousMapOptions extends MapOptions {
 
 /** The world, its programs and its accessors. */
 export function filterableWorld() {
-  const kernels = pagedShadowFilterableKernels(pagedShadowLayout({ ...OPTIONS, prefilteredDistant: true }))
+  const kernels = pagedShadowFilterableKernels(
+    pagedShadowLayout({ ...OPTIONS, prefilteredDistant: true }),
+  )
   const consts = wgslConstants(kernels.filterableX.code)
   const bytes = () => new Uint32Array(POOL_PAGES * PAGE_WORDS)
   const world = {
@@ -96,7 +104,9 @@ export function filterableWorld() {
       ...{ flags: 0, lastWantedStamp: 0, mapId: 0, mipLevel: 0 },
       pageAddress: [0, 0],
     })),
-    pagedShadowPool0: new Uint32Array(POOL_PAGES * PAGED_SHADOW_PAGE_TEXELS * PAGED_SHADOW_PAGE_TEXELS),
+    pagedShadowPool0: new Uint32Array(
+      POOL_PAGES * PAGED_SHADOW_PAGE_TEXELS * PAGED_SHADOW_PAGE_TEXELS,
+    ),
     pagedShadowFilterablePages: new Uint32Array(2 * POOL_PAGES),
     pagedShadowFilterableTemp: bytes(),
     pagedShadowFilterableSeparate: bytes(),
@@ -164,13 +174,17 @@ export function filterableWorld() {
   }
   /** The pages the passes work on: list `list` of the page lists. */
   const list = (which: 'separable' | 'filterable', pages: number[]) => {
-    const at = which === 'separable' ? PAGED_SHADOW_FILTER_LIST_SEPARABLE : PAGED_SHADOW_FILTER_LIST_FILTERABLE
+    const at =
+      which === 'separable'
+        ? PAGED_SHADOW_FILTER_LIST_SEPARABLE
+        : PAGED_SHADOW_FILTER_LIST_FILTERABLE
     pages.forEach((page, i) => (world.pagedShadowFilterablePages[at * POOL_PAGES + i] = page))
   }
   /** A pool depth at (x, y) of the page at pool address `pool`, as the raster writes it. */
   const setDepth = (pool: number, x: number, y: number, depth: number) => {
-    world.pagedShadowPool0[pool * PAGED_SHADOW_PAGE_TEXELS * PAGED_SHADOW_PAGE_TEXELS + y * PAGED_SHADOW_PAGE_TEXELS + x] =
-      f32Bits(depth)
+    world.pagedShadowPool0[
+      pool * PAGED_SHADOW_PAGE_TEXELS * PAGED_SHADOW_PAGE_TEXELS + y * PAGED_SHADOW_PAGE_TEXELS + x
+    ] = f32Bits(depth)
   }
   const h = world.pagedShadowFilterableHistory
   h.set([HISTORY.records, HISTORY.table, HISTORY.cover, HISTORY.ids])
@@ -209,7 +223,9 @@ export function filterableWorld() {
   }
   /** The pool the border pass of kernel `name` works on. */
   const target = (name: string) =>
-    name === 'filterableBorderMerged' ? world.pagedShadowFilterableMerged : world.pagedShadowFilterableSeparate
+    name === 'filterableBorderMerged'
+      ? world.pagedShadowFilterableMerged
+      : world.pagedShadowFilterableSeparate
   type Functions = Record<string, (...a: unknown[]) => unknown>
   const functions = (name: keyof typeof kernels, names: string[]) =>
     shaderRun<Functions>(kernels[name].code, names, {

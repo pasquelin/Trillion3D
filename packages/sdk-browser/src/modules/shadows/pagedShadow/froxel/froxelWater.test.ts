@@ -22,7 +22,11 @@ const MARK_LOCAL_LIGHTS_WORD = 36
 async function marking(settings: Partial<typeof PAGED_SHADOW_DEFAULT_SHADOWS>) {
   const fake = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
   const { device } = fake
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const marked = createPagedShadowMarking(device, res)
   const depth = () =>
     device

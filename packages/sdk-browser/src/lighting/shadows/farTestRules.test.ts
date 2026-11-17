@@ -13,7 +13,10 @@ import {
 } from '../../visibility/shader/castingMark.ts'
 import { DFSH_CULL_WGSL } from '../distanceField/shadow/cullWgsl.ts'
 import { flagsOf } from '../distanceField/objectCasting.ts'
-import { pagedShadowRenderCandidatesWgsl, pagedShadowRenderCullWgsl } from '../../modules/shadows/kit.fixture.ts'
+import {
+  pagedShadowRenderCandidatesWgsl,
+  pagedShadowRenderCullWgsl,
+} from '../../modules/shadows/kit.fixture.ts'
 import { PAGED_SHADOW_RENDER_PARAMS } from './pagedShadow/bytes/renderBytes.ts'
 import { SUNS_LAYOUT } from './pagedShadow/layout.fixture.ts'
 
@@ -23,7 +26,10 @@ const BITS = [SHADOWLESS_ROOT, MARK_BITS.cacheStatic, MARK_BITS.hiddenShadow, WO
 test('the shadow raster takes every cluster caster whatever its mark, and the mesh lists all but the placements that cast none', () => {
   // No far-shadow test in the candidates, the cull or the parameters: nothing is left out by its distance.
   for (const code of [pagedShadowRenderCandidatesWgsl(), pagedShadowRenderCullWgsl(SUNS_LAYOUT)])
-    assert.doesNotMatch(code, /pagedShadowFarShadowSkipped|farDrop|farMeshes|farDepth|PAGED_SHADOW_RENDER_CAND_FAR/)
+    assert.doesNotMatch(
+      code,
+      /pagedShadowFarShadowSkipped|farDrop|farMeshes|farDepth|PAGED_SHADOW_RENDER_CAND_FAR/,
+    )
   assert.deepEqual(
     Object.keys(PAGED_SHADOW_RENDER_PARAMS.at).filter((field) => /^far/.test(field)),
     [],

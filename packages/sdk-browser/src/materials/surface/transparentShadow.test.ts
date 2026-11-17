@@ -116,7 +116,11 @@ test('a frosted transmissive surface casts into the shadow maps, a clear one let
 test('what transmits shows in the imprints, as the distance fields hold it, and no other blended surface does', () => {
   const pane = { transmission: 0.4, roughness: 0.06 }
   assert.equal(showsInImprints(pane), true)
-  assert.equal(showsInImprints({ ...pane, transmission: 0.95 }), true, 'clear glass stops a ray too')
+  assert.equal(
+    showsInImprints({ ...pane, transmission: 0.95 }),
+    true,
+    'clear glass stops a ray too',
+  )
   assert.equal(showsInImprints({ transmission: 0 }), false, 'an opaque surface is not blended')
   assert.equal(showsInImprints(undefined), false)
   assert.equal(

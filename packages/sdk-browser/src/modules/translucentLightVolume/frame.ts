@@ -142,7 +142,8 @@ function start(
 export function askTranslucentLightVolume(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.vis.blendPipelines?.translucentLightVolume) return
   const settings = settingsOf(rt)
-  if (wanted(rt, settings)) start(rt, device, (rt.gpu.translucentLightVolume ??= newState()), settings)
+  if (wanted(rt, settings))
+    start(rt, device, (rt.gpu.translucentLightVolume ??= newState()), settings)
 }
 
 /**
@@ -231,10 +232,16 @@ function letGoImage() {
 }
 
 /** The uses of an image's volume (`withVolume`), one function each: an image makes no closure. */
-const prepareMarks = (volume: TranslucentLightVolumeGpu, steps: ComputeRun, input: TranslucencyInputs) =>
-  volume.prepare(steps, input)
-const encodeVolume = (volume: TranslucentLightVolumeGpu, steps: ComputeRun, input: TranslucencyInputs) =>
-  volume.encode(steps, input)
+const prepareMarks = (
+  volume: TranslucentLightVolumeGpu,
+  steps: ComputeRun,
+  input: TranslucencyInputs,
+) => volume.prepare(steps, input)
+const encodeVolume = (
+  volume: TranslucentLightVolumeGpu,
+  steps: ComputeRun,
+  input: TranslucencyInputs,
+) => volume.encode(steps, input)
 
 /**
  * The cells of the volume the surfaces will read, to be marked before the volume is built (`translucentLightVolumeMarkVoxels`): the cascades

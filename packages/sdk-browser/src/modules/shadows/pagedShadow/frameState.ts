@@ -11,7 +11,10 @@ import { PagedShadowCacheManager } from './cacheManager.ts'
 import { PAGED_SHADOW_NEXT_MAP_BYTES, PagedShadowMapIds } from './mapIds.ts'
 import { PagedShadowTableBlocks } from './tableBlocks.ts'
 import type { PagedShadowFrameLight } from './frameSetup.ts'
-import { PAGED_SHADOW_DEFAULT_MAPS, type PagedShadowMapSettings } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import {
+  PAGED_SHADOW_DEFAULT_MAPS,
+  type PagedShadowMapSettings,
+} from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
 
 export interface PagedShadowFrameState {
   device: GPUDevice
@@ -74,7 +77,10 @@ const absent = (id: string) => present.get(id) !== presentCall
 /** Removed lights: the cache drops the entries of the lights `lights` no longer holds. A light that
  *  changed invalidates its own entry, by its cache key (`PagedShadowLightCache.updateLocal`,
  *  `updateClipmap`). */
-export function dropRemovedLights(state: PagedShadowFrameState, lights: readonly PagedShadowFrameLight[]) {
+export function dropRemovedLights(
+  state: PagedShadowFrameState,
+  lights: readonly PagedShadowFrameLight[],
+) {
   presentCall = (presentCall + 1) | 0
   for (let k = 0; k < lights.length; k++) present.set(lights[k].light.id, presentCall)
   state.cache.dropRemovedLights(absent)

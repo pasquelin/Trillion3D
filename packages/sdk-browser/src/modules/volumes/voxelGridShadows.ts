@@ -133,7 +133,11 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
   const { device, held, settings, shadow, encoder } = c
   const { resolution } = shadow
   const adaptiveVolumeShadow = adaptiveVolumeShadowSettingsOf(settings)
-  const bytes = adaptiveVolumeShadowListBytes(resolution, light.faces, adaptiveVolumeShadow.maxSampleCount)
+  const bytes = adaptiveVolumeShadowListBytes(
+    resolution,
+    light.faces,
+    adaptiveVolumeShadow.maxSampleCount,
+  )
   if (bytes > device.limits.maxStorageBufferBindingSize) return
   const sphere = boundingSphere(c.placed)
   const { position, direction } = lightOf(c, light.rank)
@@ -146,12 +150,7 @@ function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, 
     )
     return light.directional
       ? orthographicShadowToWorld(basis, sphere[3], 2 * sphere[3])
-      : perspectiveShadowToWorld(
-          basis,
-          [1, 1],
-          near,
-          settings('densityVolumesMaxTraceDistance'),
-        )
+      : perspectiveShadowToWorld(basis, [1, 1], near, settings('densityVolumesMaxTraceDistance'))
   })
   const lists = shadow.adaptive
     ? bufferOf(held, device, `adaptiveVolumeShadow ${light.rank} list 0`, bytes, STORAGE)
@@ -239,7 +238,11 @@ export function encodeVoxelGridShadows(c: FrameContext) {
   const adaptiveVolumeShadow = adaptiveVolumeShadowSettingsOf(c.settings)
   const mostBytes = maxOf(
     c.shadow.lights.map((light) =>
-      adaptiveVolumeShadowListBytes(c.shadow.resolution, light.faces, adaptiveVolumeShadow.maxSampleCount),
+      adaptiveVolumeShadowListBytes(
+        c.shadow.resolution,
+        light.faces,
+        adaptiveVolumeShadow.maxSampleCount,
+      ),
     ),
   )
   for (const light of c.shadow.lights) encodeLightMap(c, light, grids, mostBytes)

@@ -62,10 +62,16 @@ import {
 } from '../../../../materials/virtual/wgsl.ts'
 import { NO_MASKS, maskKnowsPixel, type MaskSet } from '../../../../materials/graph/maskProgram.ts'
 import { NO_WPO, type WpoSet } from '../../../../materials/graph/wpoProgram.ts'
-import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_PAGE_TEXELS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_CONSTANTS_WGSL,
+  PAGED_SHADOW_PAGE_TEXELS,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_PAGE_ADDRESS_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_RECORD_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_CASTER_PROJECTION_WGSL } from './renderCasterWgsl.ts'
 import {
@@ -73,7 +79,10 @@ import {
   PAGED_SHADOW_SOFTWARE_WINDOW_FRAME,
   pagedShadowSoftwarePixelText,
 } from './windowRasterWgsl.ts'
-import { PAGED_SHADOW_RENDER_DEPTH_WGSL, PAGED_SHADOW_RENDER_PAGE_ORIGIN_WGSL } from './renderRasterWgsl.ts'
+import {
+  PAGED_SHADOW_RENDER_DEPTH_WGSL,
+  PAGED_SHADOW_RENDER_PAGE_ORIGIN_WGSL,
+} from './renderRasterWgsl.ts'
 import {
   PAGED_SHADOW_RENDER_PARAMS_WGSL,
   PAGED_SHADOW_RENDER_RECORD_WGSL,
@@ -258,7 +267,9 @@ ${softwareDeclarations(native)}${softwarePixelAndKernels(masks, wpo, subgroups, 
       maskKeepWgsl(maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL), masks),
       maskUvWgsl(VIS_BINDINGS.normals),
       pagedShadowBindingsWgsl(1, pagedShadowSoftwareSpecs(native, merged, overdraw), layout),
-      ...(native ? [] : [PAGED_SHADOW_PROJECTION_RECORD_WGSL, PAGED_SHADOW_RENDER_SOFTWARE_VIEWS_WGSL]),
+      ...(native
+        ? []
+        : [PAGED_SHADOW_PROJECTION_RECORD_WGSL, PAGED_SHADOW_RENDER_SOFTWARE_VIEWS_WGSL]),
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,
       ...(wpo.programs.length ? [wpoGraphWgsl(wpo)] : []),

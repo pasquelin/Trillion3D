@@ -12,7 +12,10 @@ import {
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import { PER_LIGHT_MASK_FORMAT } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { PAGED_SHADOW_PER_LIGHT_ENTRY, pagedShadowPerLightProjectionWgsl } from './perLightProjectionWgsl.ts'
+import {
+  PAGED_SHADOW_PER_LIGHT_ENTRY,
+  pagedShadowPerLightProjectionWgsl,
+} from './perLightProjectionWgsl.ts'
 import { PER_LIGHT_RECORD_BINDING_BYTES } from '../../../../lighting/shadows/pagedShadow/projection/perLightRecord.ts'
 import { PAGED_SHADOW_PROJECTION_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { hairShadowEntry, sharedEntries, type Pipelines } from './projectionPipelines.ts'
@@ -52,7 +55,9 @@ export function perLightPipelinesOf(p: Pipelines, hair = false): PerLightPipelin
     projectionLayout,
     projection: preparedComputePipeline(device, {
       label: PAGED_SHADOW_PROJECTION_PASS,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [p.pagedShadowLayout, projectionLayout] }),
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [p.pagedShadowLayout, projectionLayout],
+      }),
       compute: {
         module: device.createShaderModule({
           label,

@@ -80,7 +80,10 @@ test('the sight of a patch is the render cull’s own test of a caster: the prev
     sight,
     /return pagedShadowHiddenBefore\(sight\.pd,before,sight\.mip,sight\.levelTexels,sight\.staticLayer\);/,
   )
-  assert.match(sight, /return pagedShadowHiddenNow\(sight\.h,sight\.mip,placed\.cull,sight\.levelTexels,/)
+  assert.match(
+    sight,
+    /return pagedShadowHiddenNow\(sight\.h,sight\.mip,placed\.cull,sight\.levelTexels,/,
+  )
 })
 
 test('the patches’ program binds at most the eight storage buffers any device holds, and the occlusion’s textures in group three', () => {
@@ -92,7 +95,10 @@ test('the patches’ program binds at most the eight storage buffers any device 
 })
 
 test('the map’s view scales its pixels per unit by the shadows’ level of detail, which is two to the minus the bias times the streaming quality', () => {
-  assert.match(wgslModule(PAGED_SHADOW_TESS_VIEW_WGSL), /lens\.focal\*tu\.edgesPerPixel\*tu\.lodScale/)
+  assert.match(
+    wgslModule(PAGED_SHADOW_TESS_VIEW_WGSL),
+    /lens\.focal\*tu\.edgesPerPixel\*tu\.lodScale/,
+  )
   // A runtime by the type the functions take; each call a runtime of its own, so that the scale worked out once for an image (`run.frame`) is its own.
   const rt = (quality: number): Parameters<typeof shadowSelectionPixelError>[0] => ({
     services: { residency: { qualityScale: quality } },

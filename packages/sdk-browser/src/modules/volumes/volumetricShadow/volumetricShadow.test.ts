@@ -64,7 +64,10 @@ test('each kernel text declares its entry point over the bindings its layout lis
     assert.deepEqual(bindings(text), ids, name)
     assert.equal(text.includes('`'), false, name)
   }
-  assert.match(adaptiveVolumeShadowConvertToBeerProgram('rgba32float'), /texture_storage_2d<rgba32float,write>/)
+  assert.match(
+    adaptiveVolumeShadowConvertToBeerProgram('rgba32float'),
+    /texture_storage_2d<rgba32float,write>/,
+  )
 })
 
 test('the words of the lists: a distance, a half-float transmittance, two eight-bit links', () => {
@@ -74,7 +77,10 @@ test('the words of the lists: a distance, a half-float transmittance, two eight-
     text,
     /fn adaptiveVolumeShadowListPrev\(entry:vec2u\)->u32\{return \(entry\.y>>8u\)&ADAPTIVE_VOLUME_SHADOW_NULL;\}/,
   )
-  assert.match(text, /fn adaptiveVolumeShadowListNext\(entry:vec2u\)->u32\{return entry\.y&ADAPTIVE_VOLUME_SHADOW_NULL;\}/)
+  assert.match(
+    text,
+    /fn adaptiveVolumeShadowListNext\(entry:vec2u\)->u32\{return entry\.y&ADAPTIVE_VOLUME_SHADOW_NULL;\}/,
+  )
   assert.match(
     text,
     /\(\(ind\.pixelOffset&ADAPTIVE_VOLUME_SHADOW_NO_OFFSET\)<<6u\)\|\(u32\(ind\.sampleCount\)&0x3Fu\)/,

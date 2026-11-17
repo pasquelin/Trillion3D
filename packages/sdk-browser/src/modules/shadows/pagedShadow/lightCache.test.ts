@@ -35,7 +35,10 @@ test('the type left out is the regular shadow, an empty view is no view', () => 
   assert.notEqual(pagedShadowCacheKey('sun', ''), pagedShadowCacheKey('sun'))
   // What a view's name and an id share cannot move from one to the other.
   assert.notEqual(pagedShadowCacheKey('b', 'a'), pagedShadowCacheKey('ab', ''))
-  assert.notEqual(pagedShadowCacheKey('x'.repeat(16), 'a'), pagedShadowCacheKey(`${'x'.repeat(16)}a`, ''))
+  assert.notEqual(
+    pagedShadowCacheKey('x'.repeat(16), 'a'),
+    pagedShadowCacheKey(`${'x'.repeat(16)}a`, ''),
+  )
 })
 
 test('the engine’s own names take the short key, longer ones the JSON', () => {

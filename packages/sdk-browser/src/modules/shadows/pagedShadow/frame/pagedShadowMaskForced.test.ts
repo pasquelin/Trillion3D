@@ -6,7 +6,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
-import { ensureMask, ensureMasks } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
+import {
+  ensureMask,
+  ensureMasks,
+} from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
 
 /** A sun and two shadowed local lights drawn from masks of their own, at 32 × 32. */
 const OWN = { suns: 1, onePass: false, localLights: 8, perLightLayers: 2 }
@@ -16,7 +19,11 @@ test('the one pass forced on the per-light path keeps the per-light mask beside 
   const pagedShadow = { mask: undefined } as unknown as EnginePagedShadow
   const perLight = ensureMask(device, pagedShadow, 32, 32, OWN).perLight?.texture
   assert.ok(perLight, 'masks of their own')
-  const forced = ensureMask(device, pagedShadow, 32, 32, { ...OWN, onePass: true, keepsPerLight: true })
+  const forced = ensureMask(device, pagedShadow, 32, 32, {
+    ...OWN,
+    onePass: true,
+    keepsPerLight: true,
+  })
   assert.ok(forced.locals, 'the packed mask the one pass writes')
   assert.equal(forced.perLight?.texture, perLight, 'the per-light mask kept')
   const back = ensureMask(device, pagedShadow, 32, 32, OWN)
@@ -32,9 +39,17 @@ test('the plan’s reserve between two frames of the forced window keeps the pac
   // The next frame: its plan's reserve on the per-light path, then its forced projection.
   ensureMasks(device, pagedShadow, 32, 32, OWN)
   assert.equal(pagedShadow.mask?.locals, packed, 'the reserve leaves it held')
-  assert.equal(ensureMask(device, pagedShadow, 32, 32, FORCED).locals, packed, 'made once for the window')
+  assert.equal(
+    ensureMask(device, pagedShadow, 32, 32, FORCED).locals,
+    packed,
+    'made once for the window',
+  )
   ensureMasks(device, pagedShadow, 32, 32, OWN)
-  assert.equal(ensureMask(device, pagedShadow, 32, 32, OWN).locals, undefined, 'retired with the window')
+  assert.equal(
+    ensureMask(device, pagedShadow, 32, 32, OWN).locals,
+    undefined,
+    'retired with the window',
+  )
 })
 
 // Suns of no ray keep their occluder's distance past their shares (`occluders`, `../projection/projectionEntryWgsl.ts`), which
@@ -47,5 +62,9 @@ test('the suns’ array of suns of no ray holds an occluder’s layer past each 
   assert.equal(spread.depthOrArrayLayers, 4)
   ensureMasks(device, pagedShadow, 32, 32, { ...two, occluders: true })
   assert.equal(pagedShadow.mask?.suns, spread, 'the reserve keeps it')
-  assert.equal(ensureMask(device, pagedShadow, 32, 32, two, true).suns.depthOrArrayLayers, 2, 'rays')
+  assert.equal(
+    ensureMask(device, pagedShadow, 32, 32, two, true).suns.depthOrArrayLayers,
+    2,
+    'rays',
+  )
 })

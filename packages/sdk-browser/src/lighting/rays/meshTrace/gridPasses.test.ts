@@ -14,8 +14,7 @@ import { gridCellCount, meshGridShape } from './gridParams.ts'
 import { gridCellBytes } from './layout.ts'
 import { encodeMeshGrid, type MeshGridHeld, type MeshGridInputs } from './gridPasses.ts'
 
-const settings = () =>
-  resolveMeshFieldTrace(resolveSettings(MESH_FIELD_TRACE_RULES, {}))
+const settings = () => resolveMeshFieldTrace(resolveSettings(MESH_FIELD_TRACE_RULES, {}))
 
 /** A device with room, the grid's inputs over an image of `view` pixels in a target of 256, and a reader of its programs. */
 function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {

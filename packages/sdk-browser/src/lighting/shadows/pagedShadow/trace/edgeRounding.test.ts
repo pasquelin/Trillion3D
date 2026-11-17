@@ -11,7 +11,9 @@ import { pagedShadowSunsProjectionWgsl } from '../../../../modules/shadows/kit.f
 import { LAYOUT } from './edgeWorld.fixture.ts'
 
 const f = Math.fround
-const ROUNDING = wgslConstants(pagedShadowSunsProjectionWgsl(LAYOUT)).PAGED_SHADOW_PCF_EDGE_ROUNDING!
+const ROUNDING = wgslConstants(
+  pagedShadowSunsProjectionWgsl(LAYOUT),
+).PAGED_SHADOW_PCF_EDGE_ROUNDING!
 /** A fused multiply-add: the product exact (two f32 fit a double's mantissa), one rounding. */
 const fma = (a: number, b: number, c: number) => f(a * b + c)
 type Sum = (z: number, s: number[], d: number[], lift: number) => number

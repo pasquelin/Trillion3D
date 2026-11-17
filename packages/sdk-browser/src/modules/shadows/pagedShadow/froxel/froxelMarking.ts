@@ -110,7 +110,11 @@ function makeFroxelState(device: GPUDevice, capacity: number): FroxelState {
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     ),
     args: buffer('args', 16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT),
-    grid: buffer('grid', PAGED_SHADOW_FROXEL_GRID_BYTES, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
+    grid: buffer(
+      'grid',
+      PAGED_SHADOW_FROXEL_GRID_BYTES,
+      GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    ),
     buildKey: [],
     markKey: [],
   }
@@ -162,7 +166,15 @@ function markGroup(
   v: FroxelMarkView,
   mark: PagedShadowComputePipe,
 ) {
-  const key = [v.view, v.directLights, v.lightGrid, v.lightPagedShadowIds, v.sunMapIds, params, st.list]
+  const key = [
+    v.view,
+    v.directLights,
+    v.lightGrid,
+    v.lightPagedShadowIds,
+    v.sunMapIds,
+    params,
+    st.list,
+  ]
   if (st.mark && !key.some((resource, k) => resource !== st.markKey[k])) return st.mark
   st.markKey = key
   return (st.mark = device.createBindGroup({

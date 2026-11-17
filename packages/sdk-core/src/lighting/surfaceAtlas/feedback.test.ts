@@ -83,7 +83,10 @@ function finerPage() {
   const cache = createSurfaceAtlas(settings)
   const identity = new Float64Array(16)
   for (let k = 0; k < 4; k++) identity[k * 5] = 1
-  setPlacement(cache, 0, { world: identity, imprints: meshImprintsFromBounds(0, [-2, -2, -2, 2, 2, 2]) })
+  setPlacement(cache, 0, {
+    world: identity,
+    imprints: meshImprintsFromBounds(0, [-2, -2, -2, 2, 2, 2]),
+  })
   const first = updateSurfaceAtlas(cache, settings, {
     origins: [[0, 0, 0]],
     orthographic: false,
@@ -95,7 +98,11 @@ function finerPage() {
   )
   const imprintIndex = cache.meshImprints.at(cache.placements.get(0)!.meshImprints).firstImprint
   const resLevel = cache.imprints.at(imprintIndex).maxResLevel + 1
-  const work = processRequests(cache, [{ imprint: imprintIndex, resLevel, localPage: 0, bin: 0 }], 8)
+  const work = processRequests(
+    cache,
+    [{ imprint: imprintIndex, resLevel, localPage: 0, bin: 0 }],
+    8,
+  )
   assert.equal(work.pages.length, 1, 'the finer page is mapped')
   confirmPages(cache, [work.pages[0]!.page])
   return { cache, imprintIndex, resLevel, page: work.pages[0]!.page }
@@ -130,7 +137,11 @@ test('a single report keeps a mapped page, though it takes more to ask for one: 
   cache.feedbackFrame += 10
   assert.deepEqual(report(cache, imprintIndex, resLevel, 0, 1), [], 'mapped: nothing to ask')
   assert.equal(cache.unlocked.keyOf(page), before + 10, 'read now')
-  assert.deepEqual(report(cache, imprintIndex, resLevel + 1, 0, 1), [], 'one report asks for nothing')
+  assert.deepEqual(
+    report(cache, imprintIndex, resLevel + 1, 0, 1),
+    [],
+    'one report asks for nothing',
+  )
   assert.equal(report(cache, imprintIndex, resLevel + 1, 0, 2).length, 1, 'two do')
 })
 

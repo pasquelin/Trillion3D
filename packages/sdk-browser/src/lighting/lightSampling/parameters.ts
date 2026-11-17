@@ -8,7 +8,9 @@ export type SampledLightsSettings = SettingValues<typeof SAMPLED_LIGHTS_RULES>
 export type SampledInput = 'surface' | 'hair' | 'frontTranslucency'
 
 /** Settings a caller keeps to have an input's written into (`sampledSettingsOf`). */
-export type WrittenSampledSettings = { -readonly [K in keyof SampledLightsSettings]: SampledLightsSettings[K] }
+export type WrittenSampledSettings = {
+  -readonly [K in keyof SampledLightsSettings]: SampledLightsSettings[K]
+}
 
 /**
  * The settings an input is processed with: the nearest translucent layer takes its own filters, screen traces and fast clear, written into `into`

@@ -12,7 +12,11 @@ import { maxOf, minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { pagedShadowLayout } from '../layout.ts'
 import { pagedShadowPoolPageKernels } from '../../../../modules/shadows/kit.fixture.ts'
 
-export const LAYOUT = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
+export const LAYOUT = pagedShadowLayout({
+  coverMode: 'suns',
+  fullMapCapacity: 127,
+  sunMapCapacity: 35,
+})
 const KERNELS = pagedShadowPoolPageKernels(LAYOUT)
 const K = wgslConstants(KERNELS.edgeBuild.code)
 const PAGE = K.PAGED_SHADOW_PAGE_TEXELS
@@ -64,10 +68,15 @@ const FALLBACKS: [Key, Key][] = [
   ],
 ]
 const name = (key: Key) => key.join(':')
-const physical = (index: number) => [index & PAGED_SHADOW.poolRowMask, index >> PAGED_SHADOW.poolRowShift]
+const physical = (index: number) => [
+  index & PAGED_SHADOW.poolRowMask,
+  index >> PAGED_SHADOW.poolRowShift,
+]
 const entry = (index: number, coarser = 0) => {
   const [x, y] = physical(index)
-  const bits = coarser ? coarser << K.PAGED_SHADOW_ENTRY_COARSER_SHIFT : K.PAGED_SHADOW_ENTRY_DRAWABLE_BIT
+  const bits = coarser
+    ? coarser << K.PAGED_SHADOW_ENTRY_COARSER_SHIFT
+    : K.PAGED_SHADOW_ENTRY_DRAWABLE_BIT
   return (K.PAGED_SHADOW_ENTRY_MAPPED_BIT | bits | (y! << 10) | x!) >>> 0
 }
 const TABLE = new Map(MAPPED.map((key, i) => [name(key), entry(i)]))
@@ -189,7 +198,11 @@ export function edgeWorld(seed: number, slope: readonly [number, number], kinds:
         for (let y = 0; y < 8; y++)
           for (let x = 0; x < 8; x++) run.pagedShadowEdgeBuild([x, y, 0], [group, page, 0])
   }
-  const [W, D, S] = [K.PAGED_SHADOW_PAGE_WANTED, K.PAGED_SHADOW_META_DYNAMIC_DRAWN, K.PAGED_SHADOW_META_STATIC_DRAWN]
+  const [W, D, S] = [
+    K.PAGED_SHADOW_PAGE_WANTED,
+    K.PAGED_SHADOW_META_DYNAMIC_DRAWN,
+    K.PAGED_SHADOW_META_STATIC_DRAWN,
+  ]
   // The first frame draws every page, both layers.
   build(() => W | D | S)
   /** A frame that moves the dynamic casters of a third of the pages: their slice 0 drawn again, their bounds rebuilt. */

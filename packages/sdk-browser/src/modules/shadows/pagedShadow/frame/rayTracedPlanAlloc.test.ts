@@ -23,7 +23,10 @@ const shadows = resolveSettings(SHADOW_RULES, {
   rayTracedShadowsDenoiser: false,
   shadowFirstPersonSelfShadow: false,
 } as never) as ShadowValues
-const lights = [{ type: 'directional' }, { type: 'point' }] as unknown as PagedShadowProjectionLight[]
+const lights = [
+  { type: 'directional' },
+  { type: 'point' },
+] as unknown as PagedShadowProjectionLight[]
 const stored: Record<string, object> = {
   sun: { id: 'sun', kind: 'directional' },
   lamp: { id: 'lamp', kind: 'point' },

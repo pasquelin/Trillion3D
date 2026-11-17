@@ -6,7 +6,11 @@ import { createPagedShadowResources } from '../../../lighting/shadows/pagedShado
  *  dispatches it makes into `steps`; `passWith` adds the pass methods a test reads on top. */
 export function recordingMarking() {
   const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 63, poolPages: 256 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 63,
+    poolPages: 256,
+  })
   const marking = createPagedShadowMarking(device, res)
   const steps: string[] = []
   const passWith = (methods: object) =>

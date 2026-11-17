@@ -13,10 +13,16 @@ import { wgslFn } from '../../../../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../../../../math/src/wgsl/assemble.ts'
 
 // The tap's one caller, the read of a local map no mask lane holds; the constants of a projection pass.
-const POOL = wgslFn('pagedShadowPoolLoad', [], 'fn pagedShadowPoolLoad(t:vec2u,slice:u32)->u32{return 0u;}')
+const POOL = wgslFn(
+  'pagedShadowPoolLoad',
+  [],
+  'fn pagedShadowPoolLoad(t:vec2u,slice:u32)->u32{return 0u;}',
+)
 const CODE = wgslModule(pagedShadowSampleMapLocalWgsl(POOL))
 const K = wgslConstants(
-  pagedShadowSunsProjectionWgsl(pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })),
+  pagedShadowSunsProjectionWgsl(
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 }),
+  ),
 )
 /** A perspective map: depth −0.5 a unit of view depth (`lightViewToClip[2][2]`). */
 const CLIP = new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -0.5, 0, 0, 0, -0.1, 1])

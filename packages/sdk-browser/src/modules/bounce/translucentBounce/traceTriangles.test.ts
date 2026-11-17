@@ -33,7 +33,10 @@ test('a cone is traced once: one that hits writes its light, one whose walk is w
 })
 
 test('the cones are cast through the triangles by default, over the frame’s depth bias and nearest hit', () => {
-  assert.equal(resolveSettings(TRANSLUCENT_BOUNCE_RULES, {}).translucentBounceHardwareRayTracing, true)
+  assert.equal(
+    resolveSettings(TRANSLUCENT_BOUNCE_RULES, {}).translucentBounceHardwareRayTracing,
+    true,
+  )
   assert.ok(TRANSLUCENT_BOUNCE_FRAME.at.rays !== undefined)
   assert.ok(code.includes('gi.rays.x,gi.rays.y'))
 })

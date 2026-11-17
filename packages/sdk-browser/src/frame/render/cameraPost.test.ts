@@ -59,11 +59,7 @@ test('a number is blended by the weight from the world’s, the rest set whole, 
     'from the default where the world sets none',
   )
   assert.equal(read(context, 'exposureMethod'), 'manual', 'a choice: set whole')
-  assert.equal(
-    read(context, 'rayTracedAmbientOcclusionIntensity'),
-    0.5,
-    'set whole',
-  )
+  assert.equal(read(context, 'rayTracedAmbientOcclusionIntensity'), 0.5, 'set whole')
   assert.equal(read(context, 'filmGrainIntensity'), 0.25, 'a field the camera leaves: the world’s')
   page.postProcessBlendWeight = 4
   assert.equal(

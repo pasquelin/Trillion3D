@@ -12,8 +12,7 @@ test('a light’s channels are given to the record when they are not the default
   lamp.lightGroups = { channel0: false, channel1: true, channel2: false }
   assert.deepEqual(record().lightGroups, { channel0: false, channel1: true, channel2: false })
   assert.deepEqual(
-    light.spot({ lightGroups: { channel0: true, channel1: true, channel2: false } })
-      .lightGroups,
+    light.spot({ lightGroups: { channel0: true, channel1: true, channel2: false } }).lightGroups,
     { channel0: true, channel1: true, channel2: false },
     'a parameter of the light member',
   )

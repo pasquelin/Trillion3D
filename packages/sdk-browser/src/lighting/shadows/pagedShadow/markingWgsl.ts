@@ -119,7 +119,9 @@ export interface PagedShadowClearPlan {
 /** The tables each clear of the marking clears, and the maps it walks: the request flags of every map; a
  *  receiver cover, by the maps it holds (`coverMode`: every map's, or the suns' alone, none for no
  *  cover); the page table and its flags of every map, in one walk. */
-export function pagedShadowMarkingClears(layout: PagedShadowLayout): Record<PagedShadowClearStep, PagedShadowClearPlan> {
+export function pagedShadowMarkingClears(
+  layout: PagedShadowLayout,
+): Record<PagedShadowClearStep, PagedShadowClearPlan> {
   return {
     requests: { walk: 'all', targets: ['pageRequests'] },
     receiver: {
@@ -197,7 +199,11 @@ fn pagedShadowPagesAcross(mipLevel:u32)->u32{return PAGED_SHADOW_LEVEL0_PAGES>>m
 )
 
 /** The declarations and the walk's lines that clear `target`, the `n`-th of a clear. */
-function pagedShadowClearTable(target: PagedShadowClearTarget, n: number, layout: PagedShadowLayout) {
+function pagedShadowClearTable(
+  target: PagedShadowClearTarget,
+  n: number,
+  layout: PagedShadowLayout,
+) {
   const { numMips, sampleStride } = pagedShadowClearTargetShape(target, layout)
   const size = target === 'receiverCover' ? 'pagedShadow.coverSize' : 'pagedShadow.pageTableSize'
   const mipOffset =
@@ -240,7 +246,10 @@ fn pagedShadowClearMip${n}(pyramidLevel:u32,levelOffset:PagedShadowTableLevel,pa
  * cleared it; the clear value is 0, the only value the marking pass clears with. Entry
  * `pagedShadowClearPageTables`, 8x8; binding 4 + n is the n-th target.
  */
-export function pagedShadowResetPageTableWgsl(targets: readonly PagedShadowClearTarget[], layout: PagedShadowLayout) {
+export function pagedShadowResetPageTableWgsl(
+  targets: readonly PagedShadowClearTarget[],
+  layout: PagedShadowLayout,
+) {
   const tables = targets.map((target, n) => pagedShadowClearTable(target, n, layout))
   return wgslProgram(
     `@group(0) @binding(3) var<uniform> pagedShadowPerPage:PagedShadowMapWalkParams;
@@ -663,7 +672,9 @@ const PAGED_SHADOW_PAGE_MARKING_THROTTLED_WGSL = pageMarkingBlock(true)
 /** The page marking block of a program, throttled or not, with the prefiltered distant shadow or
  *  without. */
 export const pagedShadowPageMarkingBlock = (throttled: boolean, prefiltered = false) =>
-  (throttled ? PAGED_SHADOW_PAGE_MARKING_THROTTLED_WGSL : PAGED_SHADOW_PAGE_MARKING_WGSL)(prefiltered)
+  (throttled ? PAGED_SHADOW_PAGE_MARKING_THROTTLED_WGSL : PAGED_SHADOW_PAGE_MARKING_WGSL)(
+    prefiltered,
+  )
 
 /** The binding of the translucent front layer's depth in group 1 of the pass that marks from it. */
 export const PAGED_SHADOW_FRONT_DEPTH_BINDING = 9

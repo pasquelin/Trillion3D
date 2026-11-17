@@ -111,7 +111,12 @@ fn ${PAGED_SHADOW_PRUNE_LIGHT_GRID_ENTRY}(@builtin(global_invocation_id) id:vec3
 )
 
 /** The bindings of the pruning's one group, in order. */
-export const PAGED_SHADOW_PRUNE_BINDING = { view: 0, directLights: 1, tileLights: 2, lightGrid: 3 } as const
+export const PAGED_SHADOW_PRUNE_BINDING = {
+  view: 0,
+  directLights: 1,
+  tileLights: 2,
+  lightGrid: 3,
+} as const
 
 /** The pruning's program: the view, the lights and the light grid it reads, the shadowed lights' grid it
  *  writes. */

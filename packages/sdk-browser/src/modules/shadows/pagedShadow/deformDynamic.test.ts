@@ -12,10 +12,14 @@ import { pagedShadowRenderCandidatesWgsl } from './render/renderCandidatesWgsl.t
 import { pagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 
 const candidates = pagedShadowRenderCandidatesWgsl(),
-  { PAGED_SHADOW_RENDER_CAND_DYNAMIC, PAGED_SHADOW_RENDER_CAND_DEFORMING } = wgslConstants(candidates)
+  { PAGED_SHADOW_RENDER_CAND_DYNAMIC, PAGED_SHADOW_RENDER_CAND_DEFORMING } =
+    wgslConstants(candidates)
 const { pagedShadowRenderCandidateFlags } = shaderRun<{
   pagedShadowRenderCandidateFlags: (word: number) => number
-}>(candidates, ['pagedShadowRenderCandidateFlags'], { PAGED_SHADOW_RENDER_CAND_DYNAMIC, PAGED_SHADOW_RENDER_CAND_DEFORMING })
+}>(candidates, ['pagedShadowRenderCandidateFlags'], {
+  PAGED_SHADOW_RENDER_CAND_DYNAMIC,
+  PAGED_SHADOW_RENDER_CAND_DEFORMING,
+})
 const { pagedShadowRasterMarkBits } = shaderRun<{
   pagedShadowRasterMarkBits: (...a: boolean[]) => number
 }>(

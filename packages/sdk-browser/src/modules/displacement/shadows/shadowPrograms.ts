@@ -5,10 +5,21 @@ import { groupWidth, groupWidthConstants } from '../../../gpu/dispatch/grid.ts'
 import { tessLayoutEntries, type TessProgram } from '../../../visibility/tessellation/bindings.ts'
 import { planSource } from '../planWgsl.ts'
 import { pagedShadowBindGroupLayoutEntries } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { pagedShadowOcclusionEntries, pagedShadowRenderParamsEntry } from '../../shadows/pagedShadow/engine.ts'
+import {
+  pagedShadowOcclusionEntries,
+  pagedShadowRenderParamsEntry,
+} from '../../shadows/pagedShadow/engine.ts'
 import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
-import { PAGED_SHADOW_TESS_PROJECTION_SPECS, pagedShadowTessArgsSource, pagedShadowTessSource } from './shadowKernelsWgsl.ts'
-import { DICE_LAYERS, PAGED_SHADOW_TESS_DICE_SPECS, pagedShadowTessDiceWgsl } from './shadowDiceWgsl.ts'
+import {
+  PAGED_SHADOW_TESS_PROJECTION_SPECS,
+  pagedShadowTessArgsSource,
+  pagedShadowTessSource,
+} from './shadowKernelsWgsl.ts'
+import {
+  DICE_LAYERS,
+  PAGED_SHADOW_TESS_DICE_SPECS,
+  pagedShadowTessDiceWgsl,
+} from './shadowDiceWgsl.ts'
 import {
   PAGED_SHADOW_WINDOW_BIAS_BINDING,
   PAGED_SHADOW_WINDOW_SPECS,

@@ -1,19 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettingsInto, type SettingValues } from './settingRules.ts'
-import {
-  MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
-} from './meshFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES, resolveMeshFieldTrace } from './meshFieldTraceOptions.ts'
 
 /** The cell size the trace resolves for the setting `pixels`. */
 function cell(pixels: number) {
   const values = {} as SettingValues<typeof MESH_FIELD_TRACE_RULES>
-  resolveSettingsInto(
-    MESH_FIELD_TRACE_RULES,
-    { meshFieldTraceCullGridPixelSize: pixels },
-    values,
-  )
+  resolveSettingsInto(MESH_FIELD_TRACE_RULES, { meshFieldTraceCullGridPixelSize: pixels }, values)
   return resolveMeshFieldTrace(values).cullGridPixelSize
 }
 

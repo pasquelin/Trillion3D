@@ -17,7 +17,10 @@ export * as patchWgsl from './patchWgsl.ts'
 export { buildTessellationTable } from './table/build.ts'
 export { writtenUniform } from './uniform.fixture.ts'
 export { pagedShadowTessArgsSource, pagedShadowTessSource } from './shadows/shadowKernelsWgsl.ts'
-export { PAGED_SHADOW_TESS_DICE_TESS_GROUP, pagedShadowTessDiceWgsl } from './shadows/shadowDiceWgsl.ts'
+export {
+  PAGED_SHADOW_TESS_DICE_TESS_GROUP,
+  pagedShadowTessDiceWgsl,
+} from './shadows/shadowDiceWgsl.ts'
 export { pagedShadowWindowFillSource } from './shadows/shadowWindowWgsl.ts'
 export { PAGED_SHADOW_TESS_VIEW_WGSL } from './shadows/shadowViewWgsl.ts'
 export { createShadowPrograms } from './shadows/shadowPrograms.ts'

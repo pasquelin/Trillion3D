@@ -15,8 +15,15 @@ import {
   transformAffinePoint,
 } from '../../../../../math/src/vector/vector.ts'
 import { cross } from '../../../../../math/src/vector/vectorTuple.ts'
-import { PAGED_SHADOW_FACE_MATRIX, PAGED_SHADOW_MIN_DIRECTION_SQ, pagedShadowWorldToLightRotation } from './clipmap.ts'
-import { PAGED_SHADOW_LOCAL_NEAR_PLANE, PAGED_SHADOW_UNIT_PER_CM } from '../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_FACE_MATRIX,
+  PAGED_SHADOW_MIN_DIRECTION_SQ,
+  pagedShadowWorldToLightRotation,
+} from './clipmap.ts'
+import {
+  PAGED_SHADOW_LOCAL_NEAR_PLANE,
+  PAGED_SHADOW_UNIT_PER_CM,
+} from '../../../lighting/shadows/pagedShadow/constants.ts'
 import { directionVector } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintTypes.ts'
 import {
   coneSphereAlong,
@@ -104,7 +111,8 @@ export function localWorldToLight(
   axis: [number, number, number],
   light: LocalAxes,
 ) {
-  if (light.kind === 'spot') normalizeVector3OrZero(axis, light.direction, PAGED_SHADOW_MIN_DIRECTION_SQ)
+  if (light.kind === 'spot')
+    normalizeVector3OrZero(axis, light.direction, PAGED_SHADOW_MIN_DIRECTION_SQ)
   else {
     axis[0] = 1
     axis[1] = axis[2] = 0
@@ -161,7 +169,9 @@ export function spotMapProjection(
     axis[2] * sphereOffset,
   )
   const depthFar = Math.fround(c[2] + sphereRadius)
-  const depthNear = Math.fround(Math.max(depthFar - sphereRadius * 2, PAGED_SHADOW_LOCAL_MIN_LIGHT_W))
+  const depthNear = Math.fround(
+    Math.max(depthFar - sphereRadius * 2, PAGED_SHADOW_LOCAL_MIN_LIGHT_W),
+  )
   spotFrustum.scale = invTanOuter
   spotFrustum.near = depthNear
   spotFrustum.far = Math.fround(Math.min(depthFar, range))

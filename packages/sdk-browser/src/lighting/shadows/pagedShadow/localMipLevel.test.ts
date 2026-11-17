@@ -11,7 +11,12 @@ import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { halton } from '../../../../../math/src/sequence/halton.ts'
 
 const wgsl = shaderRun<{
-  pagedShadowLocalMipLevel: (footprint: number, map: number, pressure: number, extra: number) => number
+  pagedShadowLocalMipLevel: (
+    footprint: number,
+    map: number,
+    pressure: number,
+    extra: number,
+  ) => number
 }>(wgslModule(PAGED_SHADOW_STRUCTS_WGSL), ['pagedShadowLocalMipLevel'], { PAGED_SHADOW_MIPS })
 
 test('the WGSL local mip level is the TypeScript one, across the footprints, biases and the clamps', () => {
@@ -26,7 +31,10 @@ test('the WGSL local mip level is the TypeScript one, across the footprints, bia
     const level = Math.log2(footprint) + map + pressure + extra
     if (Math.abs(level - Math.round(level)) < 1e-3) continue
     const expected = pagedShadowLocalMipLevel(footprint, map, pressure, extra)
-    assert.equal(wgsl.pagedShadowLocalMipLevel(Math.fround(footprint), map, pressure, extra), expected)
+    assert.equal(
+      wgsl.pagedShadowLocalMipLevel(Math.fround(footprint), map, pressure, extra),
+      expected,
+    )
     compared++
     if (expected === PAGED_SHADOW_MIPS - 1) top++
     if (expected === 0) bottom++

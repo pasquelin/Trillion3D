@@ -120,7 +120,10 @@ test('the passes count their shipped constants', () => {
   const pagedShadow = pass('pagedShadow.projection').work(frame)
   assert.equal(pagedShadow.texels, frame.P * (5 + 5 * 2))
   // Four lights fill one mask layer, five two.
-  assert.equal(pass('pagedShadow.projection').work({ ...frame, L: 5 }).bytes, 21 * frame.P + 8 * frame.P)
+  assert.equal(
+    pass('pagedShadow.projection').work({ ...frame, L: 5 }).bytes,
+    21 * frame.P + 8 * frame.P,
+  )
   assert.equal(pass('visibility primary').work(frame).triangles, frame.T)
   // A reflecting block of the default level's pixels (`TRACE_SHARE`) marches one ray: 16 iterations
   // of three texels, four loads before and three at its hit.

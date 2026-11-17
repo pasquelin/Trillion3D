@@ -81,7 +81,8 @@ function createCast(rt: WebgpuPagesRuntime, view: WebgpuView) {
 }
 
 /** A sun that casts a shadow this frame. */
-const castsSun = (entry: PagedShadowFrameLight) => pagedMapShadowed(entry) && entry.light.kind === 'directional'
+const castsSun = (entry: PagedShadowFrameLight) =>
+  pagedMapShadowed(entry) && entry.light.kind === 'directional'
 
 /**
  * The offset, in metres from the eye, the view's clipmaps are centred on: the camera's `viewTarget`;

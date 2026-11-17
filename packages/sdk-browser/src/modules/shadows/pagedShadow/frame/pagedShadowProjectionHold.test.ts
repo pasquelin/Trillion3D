@@ -3,7 +3,10 @@
 // shadow pages' version, the stochastic phase, the rays and steps of the traces, the targets' size or the mask itself.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPagedShadowProjectionHold, pagedShadowTraceKey } from './pagedShadowProjectionHold.ts'
+import {
+  createPagedShadowProjectionHold,
+  pagedShadowTraceKey,
+} from './pagedShadowProjectionHold.ts'
 import { pagedShadowEffectiveRays } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
 import {
   SHADOW_RAY_COUNT_MAX,
@@ -17,7 +20,9 @@ const EIGHT_BY_FOUR = {
   ...{ shadowSamplesPerRayDirectional: 4, shadowSamplesPerRayLocal: 4 },
 }
 
-function frame(change: (inputs: ReturnType<typeof createPagedShadowProjectionHold>['inputs']) => void) {
+function frame(
+  change: (inputs: ReturnType<typeof createPagedShadowProjectionHold>['inputs']) => void,
+) {
   const hold = createPagedShadowProjectionHold()
   const set = (edit?: typeof change) => {
     const { inputs } = hold

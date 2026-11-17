@@ -113,7 +113,10 @@ export async function run(scenes: ResolveScene[]) {
     [DEFERRED_BINDINGS.pagedShadowSunMask, placeholders.pagedShadowSunMask],
     [DEFERRED_BINDINGS.pagedShadowUniforms, { buffer: placeholders.pagedShadowUniforms }],
     [DEFERRED_BINDINGS.pagedShadowPageTable, { buffer: placeholders.pagedShadowPageTable }],
-    [DEFERRED_BINDINGS.pagedShadowProjectionData, { buffer: placeholders.pagedShadowProjectionData }],
+    [
+      DEFERRED_BINDINGS.pagedShadowProjectionData,
+      { buffer: placeholders.pagedShadowProjectionData },
+    ],
     [DEFERRED_BINDINGS.pagedShadowPool, { buffer: placeholders.pagedShadowPool }],
     [DEFERRED_BINDINGS.pagedShadowView, { buffer: placeholders.pagedShadowProjectionView }],
     [DEFERRED_BINDINGS.pagedShadowLightGrid, { buffer: placeholders.pagedShadowLightGrid }],

@@ -116,9 +116,15 @@ test('the trace keeps its last rayâ€™s page only for the views; the projectionâ€
     trace,
     /pagedShadowSeen=PagedShadowSeen\(t\.levelHandle\.id,u32\(pagedShadowProjectionData\[t\.levelHandle\.id\]\.mapLevel\),t\.mapTexelXY,t\.poolTexel\);/,
   )
-  assert.match(trace, /pagedShadowSeen=PagedShadowSeen\(h\.id,mip,page\.mapTexelXY,page\.poolTexel\);/)
+  assert.match(
+    trace,
+    /pagedShadowSeen=PagedShadowSeen\(h\.id,mip,page\.mapTexelXY,page\.poolTexel\);/,
+  )
   assert.match(trace, /pagedShadowSeen\.map=NO_INDEX;/)
-  for (const code of [pagedShadowSunsProjectionWgsl(LAYOUT), pagedShadowLocalsProjectionWgsl(LAYOUT, 'rg32uint')]) {
+  for (const code of [
+    pagedShadowSunsProjectionWgsl(LAYOUT),
+    pagedShadowLocalsProjectionWgsl(LAYOUT, 'rg32uint'),
+  ]) {
     assert.doesNotMatch(code, /pagedShadowSeen|PagedShadowSeen|pagedShadowViz/)
     assert.match(code, /return pagedShadowClipmapTexel\(h,\(\*ray\)\.pages\.page,uv\);/)
   }

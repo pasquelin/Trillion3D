@@ -98,7 +98,11 @@ test('a kind of light that starts casting tessellated shadows after the first im
   const landings: number[] = []
   const context = { tessellationShadowsDirectional: false, tessellationShadowsLocal: false }
   // The maps hold a raster context for the session's graph outputs.
-  const res = createPagedShadowResources(device, { coverMode: 'suns', fullMapCapacity: 7, poolPages: 64 })
+  const res = createPagedShadowResources(device, {
+    coverMode: 'suns',
+    fullMapCapacity: 7,
+    poolPages: 64,
+  })
   pagedShadowRenderContext(res, device, shadowPageLayout(device), NO_RASTERS)
   const rt = displacedRuntime({
     context,

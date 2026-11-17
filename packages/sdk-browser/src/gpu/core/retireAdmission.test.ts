@@ -53,7 +53,11 @@ test('a part retired whole (`retireDisposable`) gives back the bytes it holds, t
   buffer(device, 100)
   assert.deepEqual([ledger.bytes, disposed], [200, 0], 'live while the image may bind it')
   destroyRetired(device, encoder)
-  assert.deepEqual([ledger.bytes, ledger.room, disposed], [100, 28, 1], 'destroyed: given back once')
+  assert.deepEqual(
+    [ledger.bytes, ledger.room, disposed],
+    [100, 28, 1],
+    'destroyed: given back once',
+  )
   retireDisposable(undefined, { bytes: 0, dispose: () => void disposed++ })
   assert.equal(disposed, 2, 'no device: disposed at once')
 })

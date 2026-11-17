@@ -154,5 +154,12 @@ ${SCREEN_PASS_VERTEX}
  }
  return vec4f(saturate(shade),1.0);
 }`,
-  [VIEW_RAY_WGSL, WORLD_AT_WGSL, SURFACE_F0_WGSL, specularOfFlags, octDecode, pagedShadowIntToColor],
+  [
+    VIEW_RAY_WGSL,
+    WORLD_AT_WGSL,
+    SURFACE_F0_WGSL,
+    specularOfFlags,
+    octDecode,
+    pagedShadowIntToColor,
+  ],
 )

@@ -57,7 +57,14 @@ const programs = oncePerDevice((device) => {
     computeTextureEntry(B.coefficients, 'float', '2d-array', stage),
     ...hizLevelZeroEntries(B.depth, stage),
     ...(sun
-      ? [computeStorageTextureEntry(B.sunMask, PAGED_SHADOW_SUN_MASK_FORMAT, 'read-write', '2d-array')]
+      ? [
+          computeStorageTextureEntry(
+            B.sunMask,
+            PAGED_SHADOW_SUN_MASK_FORMAT,
+            'read-write',
+            '2d-array',
+          ),
+        ]
       : []),
   ]
   const localLayout = device.createBindGroupLayout({

@@ -57,7 +57,8 @@ test('each kernel binds at most the eight storage buffers a stage holds: the Y p
 
 test('the filters are registered with the page management’s kernels only in a set that holds the feature', () => {
   const { device } = fakeDevice()
-  const names = (layout: typeof ON) => Object.keys(pagedShadowPageManagementPipes(device, layout, false))
+  const names = (layout: typeof ON) =>
+    Object.keys(pagedShadowPageManagementPipes(device, layout, false))
   const others = (layout: typeof ON) =>
     Object.keys({
       ...pagedShadowPoolPageKernels(layout, { stats: false }),
@@ -91,7 +92,11 @@ test('the chain: X, Y, the border, the merge down, the merged border, each by it
   assert.deepEqual(
     chain.map(({ offset }) => offset),
     [
-      ...[PAGED_SHADOW_FILTER_ARGS_SEPARABLE, PAGED_SHADOW_FILTER_ARGS_SEPARABLE, PAGED_SHADOW_FILTER_ARGS_BORDER],
+      ...[
+        PAGED_SHADOW_FILTER_ARGS_SEPARABLE,
+        PAGED_SHADOW_FILTER_ARGS_SEPARABLE,
+        PAGED_SHADOW_FILTER_ARGS_BORDER,
+      ],
       ...[PAGED_SHADOW_FILTER_ARGS_MERGE, PAGED_SHADOW_FILTER_ARGS_BORDER],
     ].map(set),
   )

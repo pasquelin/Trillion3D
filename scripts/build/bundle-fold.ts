@@ -53,7 +53,9 @@ export const FAMILY_MODULES = {
   sampledLights: ['sdk-browser/src/modules/sampledLights/sampledLightsCode.js'],
   water: ['sdk-browser/src/modules/water/passes/waterCode.js'],
   fog: ['sdk-browser/src/modules/fog/fogCode.js'],
-  translucentLightVolume: ['sdk-browser/src/modules/translucentLightVolume/translucentLightVolumeCode.js'],
+  translucentLightVolume: [
+    'sdk-browser/src/modules/translucentLightVolume/translucentLightVolumeCode.js',
+  ],
   sortedTranslucency: ['sdk-browser/src/modules/sortedTranslucency/sortedTranslucencyCode.js'],
   cubeCaptures: ['sdk-browser/src/modules/cubeCaptures/cubeCapturesCode.js'],
   planarReflections: ['sdk-browser/src/modules/planarReflections/planarReflectionsCode.js'],

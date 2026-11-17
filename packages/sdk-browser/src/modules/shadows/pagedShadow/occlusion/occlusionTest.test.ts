@@ -36,7 +36,11 @@ test('the occlusion test reads the pyramid at each page’s physical place: visi
       mask: number,
       s: boolean,
     ): boolean
-  }>(CULL, ['pagedShadowScreenRect', 'pagedShadowPagesVisible', 'pagedShadowHiddenNow'], occlusionScene())
+  }>(
+    CULL,
+    ['pagedShadowScreenRect', 'pagedShadowPagesVisible', 'pagedShadowHiddenNow'],
+    occlusionScene(),
+  )
   const map = { id: 0, tableOrigin: 0, finestMip: 0 }
   const view = [0, 0, 16384, 16384]
   const rect = (depth: number, x0 = 400, y0 = 650, x1 = 420, y1 = 660) =>
@@ -49,26 +53,60 @@ test('the occlusion test reads the pyramid at each page’s physical place: visi
     true,
     'nearer than the pyramid',
   )
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.5), stale, false), true, 'as deep: visible')
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.4), stale, false), false, 'behind it: hidden')
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.5), stale, false),
+    true,
+    'as deep: visible',
+  )
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.4), stale, false),
+    false,
+    'behind it: hidden',
+  )
   assert.equal(
     run.pagedShadowPagesVisible({ ...map, id: 0xffffffff }, 0, rect(0.4), stale, false),
     true,
     'no map, no test',
   )
   // Page (4, 5) is mapped at a coarser mip: no pyramid of its own, it hides what lies on it.
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.9, 520, 650, 530, 660), stale, false), false)
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.9, 520, 650, 530, 660), stale, false),
+    false,
+  )
   // Page (3, 6): its pyramid would show the caster, but the layer tested is not stale on it.
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.9, 400, 770, 410, 780), stale, false), false)
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.9, 400, 770, 410, 780), 0xffffffff, false), true)
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.9, 400, 770, 410, 780), stale, false),
+    false,
+  )
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.9, 400, 770, 410, 780), 0xffffffff, false),
+    true,
+  )
   // Across pages (3, 5) and (4, 5): visible on the first, so visible.
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.6, 500, 650, 520, 660), stale, false), true)
-  assert.equal(run.pagedShadowPagesVisible(map, 0, rect(0.4, 500, 650, 520, 660), stale, false), false)
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.6, 500, 650, 520, 660), stale, false),
+    true,
+  )
+  assert.equal(
+    run.pagedShadowPagesVisible(map, 0, rect(0.4, 500, 650, 520, 660), stale, false),
+    false,
+  )
   // The second cull: hidden behind the pyramid, but never a box past the near plane.
   const box = clipBox(400, 650, 420, 660, 0.4)
-  assert.equal(run.pagedShadowHiddenNow(map, 0, box, 16384, [400, 650, 420, 660], stale, false), true)
   assert.equal(
-    run.pagedShadowHiddenNow(map, 0, { ...box, pastNear: true }, 16384, [400, 650, 420, 660], stale, false),
+    run.pagedShadowHiddenNow(map, 0, box, 16384, [400, 650, 420, 660], stale, false),
+    true,
+  )
+  assert.equal(
+    run.pagedShadowHiddenNow(
+      map,
+      0,
+      { ...box, pastNear: true },
+      16384,
+      [400, 650, 420, 660],
+      stale,
+      false,
+    ),
     false,
   )
 })
@@ -88,7 +126,11 @@ test('the page test of the invalidation: seen where the pyramid shows the rect, 
       unmappedOccluded: boolean,
       staticLayer: boolean,
     ): boolean
-  }>(CULL, ['pagedShadowScreenRect', 'pagedShadowPageLevelRect', 'pagedShadowPageVisibleHzb'], occlusionScene())
+  }>(
+    CULL,
+    ['pagedShadowScreenRect', 'pagedShadowPageLevelRect', 'pagedShadowPageVisibleHzb'],
+    occlusionScene(),
+  )
   const map = { id: 0, tableOrigin: 0, finestMip: 0 }
   const rect = (depth: number) =>
     run.pagedShadowPageLevelRect(
@@ -99,7 +141,11 @@ test('the page test of the invalidation: seen where the pyramid shows the rect, 
     true,
     'nearer than the pyramid',
   )
-  assert.equal(run.pagedShadowPageVisibleHzb(map, 0, rect(0.4), 3, 5, false, true), false, 'behind it')
+  assert.equal(
+    run.pagedShadowPageVisibleHzb(map, 0, rect(0.4), 3, 5, false, true),
+    false,
+    'behind it',
+  )
   // Page (4, 5) is mapped at a coarser mip only: seen when unmapped is visible (the invalidation), hidden when not (the cull).
   assert.equal(run.pagedShadowPageVisibleHzb(map, 0, rect(0.4), 4, 5, false, true), true)
   assert.equal(run.pagedShadowPageVisibleHzb(map, 0, rect(0.4), 4, 5, true, true), false)
@@ -114,7 +160,11 @@ test('a box wider than a page lies past the page level, where the pages hold a r
     pagedShadowScreenRect(viewRect: number[], cull: object): { level: number }
     pagedShadowPageLevelRect(rect: object): { level: number; texels: number[] }
     pagedShadowBoxPastPageLevel(cull: object, levelTexels: number): boolean
-  }>(CULL, ['pagedShadowScreenRect', 'pagedShadowPageLevelRect', 'pagedShadowBoxPastPageLevel'], occlusionScene())
+  }>(
+    CULL,
+    ['pagedShadowScreenRect', 'pagedShadowPageLevelRect', 'pagedShadowBoxPastPageLevel'],
+    occlusionScene(),
+  )
   const view = [0, 0, 16384, 16384]
   const page = clipBox(128, 128, 255, 255, 0.5)
   const twoPages = clipBox(128, 128, 383, 255, 0.5)

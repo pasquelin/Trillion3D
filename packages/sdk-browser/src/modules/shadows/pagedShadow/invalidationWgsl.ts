@@ -18,7 +18,10 @@ import {
   MOBILITY_OFFSET_ALWAYS,
   MOBILITY_OFFSET_INVALIDATES,
 } from '../../../lighting/shadows/mobilityBits.ts'
-import { PAGED_SHADOW_BOX_CULL_WGSL, PAGED_SHADOW_OFFSET_GROWS_WGSL } from './invalidation/boxCullWgsl.ts'
+import {
+  PAGED_SHADOW_BOX_CULL_WGSL,
+  PAGED_SHADOW_OFFSET_GROWS_WGSL,
+} from './invalidation/boxCullWgsl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   PAGED_SHADOW_HANDLE_WGSL,
@@ -29,7 +32,10 @@ import {
   PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
   PAGED_SHADOW_PROJECTION_DATA_WGSL,
 } from '../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { pagedShadowBindingsWgsl, type PagedShadowBindingSpec } from '../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  pagedShadowBindingsWgsl,
+  type PagedShadowBindingSpec,
+} from '../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../lighting/shadows/pagedShadow/layout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'

@@ -5,7 +5,12 @@ import assert from 'node:assert/strict'
 import { closeImage } from './closeImage.ts'
 import type { SurfaceAtlasFrameState } from './frame.ts'
 
-const NO_STATS = { meshImprintsToAdd: 0, lockedImprintsToUpdate: 0, hiResPagesToAdd: 0, desiredTexels: 0 }
+const NO_STATS = {
+  meshImprintsToAdd: 0,
+  lockedImprintsToUpdate: 0,
+  hiResPagesToAdd: 0,
+  desiredTexels: 0,
+}
 const NO_ACCOUNT = { captured: 0, copied: 0, refreshed: 0, waiting: 0 }
 
 /** The part of a cache's frame state an image closes over, with the requests the image left (`stats`). */
@@ -43,7 +48,11 @@ test('an object held back for its textures keeps the cache busy, whatever else i
 })
 
 test('imprints to add or update, pages to capture again, and requests asked again each keep it busy', () => {
-  for (const stats of [{ meshImprintsToAdd: 1 }, { lockedImprintsToUpdate: 1 }, { hiResPagesToAdd: 1 }]) {
+  for (const stats of [
+    { meshImprintsToAdd: 1 },
+    { lockedImprintsToUpdate: 1 },
+    { hiResPagesToAdd: 1 },
+  ]) {
     const state = closing(stats)
     closeImage(state, NO_ACCOUNT, 0)
     assert.equal(state.busy, true, JSON.stringify(stats))

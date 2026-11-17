@@ -5,7 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pagedShadowCandidatesCopies } from './pagedShadowFarShadow.ts'
-import { pagedShadowCandidatesEntries, pagedShadowCandidatesWorldEntries } from '../render/renderParams.ts'
+import {
+  pagedShadowCandidatesEntries,
+  pagedShadowCandidatesWorldEntries,
+} from '../render/renderParams.ts'
 import { storageBufferCount, withinDefaults } from '../../../../gpu/core/stageLimits.fixture.ts'
 
 /** The candidates' pipeline layout, of copies or not. */
@@ -29,7 +32,18 @@ test('the records are bound in a session that draws copies that fade, on a devic
   const grants = (count: number) =>
     ({ limits: { maxStorageBuffersPerShaderStage: count } }) as unknown as GPUDevice
   const fading = { fadesCopies: true, placementGpu: { buffer: records } }
-  assert.equal(pagedShadowCandidatesCopies(grants(8), fading), undefined, 'eight: the plain candidates')
-  assert.equal(pagedShadowCandidatesCopies(grants(10), fading), records, 'ten: the candidates of copies')
-  assert.equal(pagedShadowCandidatesCopies(grants(10), { ...fading, fadesCopies: false }), undefined)
+  assert.equal(
+    pagedShadowCandidatesCopies(grants(8), fading),
+    undefined,
+    'eight: the plain candidates',
+  )
+  assert.equal(
+    pagedShadowCandidatesCopies(grants(10), fading),
+    records,
+    'ten: the candidates of copies',
+  )
+  assert.equal(
+    pagedShadowCandidatesCopies(grants(10), { ...fading, fadesCopies: false }),
+    undefined,
+  )
 })

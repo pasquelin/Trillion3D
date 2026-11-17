@@ -18,7 +18,11 @@ test('the probes are always updated: compiling kernels leave the imprints word, 
   settle(k, 'refused')
   assert.equal(cacheLitKernelsStep(h, k, false), 'refused', 'the device refused them')
   settle(k, 'compiling')
-  assert.equal(cacheLitKernelsStep(h, k, false), 'imprints', 'the retry does not freeze the updates')
+  assert.equal(
+    cacheLitKernelsStep(h, k, false),
+    'imprints',
+    'the retry does not freeze the updates',
+  )
   settle(k, 'ready')
   assert.equal(cacheLitKernelsStep(h, k, false), 'lit', 'the retry landed')
   settle(k, 'compiling')

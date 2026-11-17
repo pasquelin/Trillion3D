@@ -48,6 +48,10 @@ test('a table admitted grows to the next power of two beside the old one, retire
   assert.equal(ledger.room, limit - 128, 'its bytes given back at once')
   destroyRetired(gpu.device, encoder)
   assert.equal(gpu.destroyed.includes(placements), true)
-  assert.equal(tracer.writePlacements(new Uint32Array(30)), true, 'a table that fits is written in place')
+  assert.equal(
+    tracer.writePlacements(new Uint32Array(30)),
+    true,
+    'a table that fits is written in place',
+  )
   assert.equal(tracer.inPlaceBytes(), 128)
 })

@@ -169,7 +169,7 @@ test('a cell several sources wish ranks by their highest priority, then their le
   assert.equal(shared.distance, Math.min(fromCamera, fromSource))
 })
 
-test("a square cell several sources wish: the merge of their weighted distances", () => {
+test('a square cell several sources wish: the merge of their weighted distances', () => {
   const { set, camera } = setOf({}, 'spatialHash')
   // A source of a lower priority than the camera's, nearer the cell.
   const feed: PartitionFeed = { revision: 1, sources: [sourceAt(50, 0, 0, { priority: 200 })] }

@@ -48,9 +48,15 @@ test('a map is listed while it draws and for the hold after its last cluster, th
 test('the clusters are counted for their table only while the instruments module runs', () => {
   const shadows = { shadowShowStats: 'clusters' }
   const gate = { drawn: true }
-  assert.equal(pagedShadowCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), true)
+  assert.equal(
+    pagedShadowCountsClusters({ context: { instrumentsGate: gate } } as never, shadows),
+    true,
+  )
   gate.drawn = false
-  assert.equal(pagedShadowCountsClusters({ context: { instrumentsGate: gate } } as never, shadows), false)
+  assert.equal(
+    pagedShadowCountsClusters({ context: { instrumentsGate: gate } } as never, shadows),
+    false,
+  )
   assert.equal(
     pagedShadowCountsClusters({ context: {} } as never, shadows),
     true,

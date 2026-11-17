@@ -228,14 +228,22 @@ const PAGED_SHADOW_RENDER_WORLD_WGSL = wgslBlock(
       binding: B.cold,
       access: 'read',
     }),
-    frameTableWgsl('frames', { group: PAGED_SHADOW_RENDER_WORLD_GROUP, binding: B.frames, access: 'read' }),
+    frameTableWgsl('frames', {
+      group: PAGED_SHADOW_RENDER_WORLD_GROUP,
+      binding: B.frames,
+      access: 'read',
+    }),
     recordTextureWgsl(CLUSTER_TABLE, {
       name: 'clusters',
       group: PAGED_SHADOW_RENDER_WORLD_GROUP,
       binding: B.clusters,
       access: 'read',
     }),
-    worldTableWgsl('worlds', { group: PAGED_SHADOW_RENDER_WORLD_GROUP, binding: B.worlds, access: 'read' }),
+    worldTableWgsl('worlds', {
+      group: PAGED_SHADOW_RENDER_WORLD_GROUP,
+      binding: B.worlds,
+      access: 'read',
+    }),
     worldTableWgsl('previous', {
       group: PAGED_SHADOW_RENDER_WORLD_GROUP,
       binding: B.previous,
@@ -282,7 +290,12 @@ const CASTER_RESIDENT_WORDS_WGSL = wgslFn(
  */
 const PAGED_SHADOW_TIGHT_BOX_WGSL = wgslBlock(
   'PAGED_SHADOW_TIGHT_BOX_WGSL',
-  [PAGED_SHADOW_CASTER_SPHERE_WGSL, ROOT_WORDS_WGSL, casterReachWgsl, PAGED_SHADOW_RENDER_PARAMS_WGSL],
+  [
+    PAGED_SHADOW_CASTER_SPHERE_WGSL,
+    ROOT_WORDS_WGSL,
+    casterReachWgsl,
+    PAGED_SHADOW_RENDER_PARAMS_WGSL,
+  ],
   `fn pagedShadowTightBox(w:u32,lo:vec3f,hi:vec3f,reach:f32,high:vec4f,low:vec3f,axes:array<vec3f,3>,out:ptr<function,array<vec4f,2>>)->bool{
  let posed=pagedShadowRootPosedBox(w);
  let grown=casterReach(reach);

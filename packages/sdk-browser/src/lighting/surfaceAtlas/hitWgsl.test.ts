@@ -271,7 +271,11 @@ test('a hit names the object of its grid cell whose imprints gave the most weigh
   )
   const equal = hitSurface({ cell: [0, 1, NONE, NONE], instances, weights: { 107: 0.4, 108: 0.4 } })
   assert.equal(equal.surface.instance, 0)
-  assert.equal(hitSurface({ weights: {} }).surface.instance, 0xffffffff, 'no imprint gave any weight')
+  assert.equal(
+    hitSurface({ weights: {} }).surface.instance,
+    0xffffffff,
+    'no imprint gave any weight',
+  )
   assert.equal(
     hitSurface({ hitTime: 14, fade: true }).surface.instance,
     0xffffffff,

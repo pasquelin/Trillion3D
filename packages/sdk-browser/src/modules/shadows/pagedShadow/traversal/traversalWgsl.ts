@@ -133,15 +133,27 @@ import {
   MOBILITY_SHADOWLESS,
 } from '../../../../lighting/shadows/mobilityBits.ts'
 import { ROOT_WORDS_WGSL } from '../../../../lighting/shadows/casters/rootWordsWgsl.ts'
-import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_LIGHT_WORDS } from '../../../../lighting/shadows/pagedShadow/constants.ts'
+import {
+  PAGED_SHADOW_CONSTANTS_WGSL,
+  PAGED_SHADOW_LIGHT_WORDS,
+} from '../../../../lighting/shadows/pagedShadow/constants.ts'
 import { PAGED_SHADOW_HANDLE_WGSL } from '../../../../lighting/shadows/pagedShadow/pageTableWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_READ_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
-import { type PagedShadowBindingSpec, pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
+import {
+  type PagedShadowBindingSpec,
+  pagedShadowBindingsWgsl,
+} from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
 import { PAGED_SHADOW_RENDER_PARAMS_WGSL } from '../render/renderParamsWgsl.ts'
 import { pagedShadowRenderOverlapBlock } from '../render/renderOverlapWgsl.ts'
-import { pagedShadowCasterLayerBlock, PAGED_SHADOW_RENDER_EDGE_SCALE_WGSL } from '../render/renderCullWgsl.ts'
-import { PAGED_SHADOW_CASTER_SPHERE_WGSL, PAGED_SHADOW_PREV_SHIFT_WGSL } from '../render/renderCandidatesWgsl.ts'
+import {
+  pagedShadowCasterLayerBlock,
+  PAGED_SHADOW_RENDER_EDGE_SCALE_WGSL,
+} from '../render/renderCullWgsl.ts'
+import {
+  PAGED_SHADOW_CASTER_SPHERE_WGSL,
+  PAGED_SHADOW_PREV_SHIFT_WGSL,
+} from '../render/renderCandidatesWgsl.ts'
 import { PAGED_SHADOW_OCCLUSION_TEST_WGSL } from '../occlusion/occlusionTestWgsl.ts'
 import { PAGED_SHADOW_RENDER_MAP_VIEW_WGSL } from '../render/renderViewsWgsl.ts'
 import { descentDrawnText } from './descentDrawnWgsl.ts'
@@ -154,7 +166,10 @@ export const PAGED_SHADOW_DESCENT_SHAPE: DescentShape = {
   cameraSubtree: false,
   floor: 'views',
   cellOutside: 'pagedShadowDescentCellOutside(t,lo,hi)',
-  members: { groupWord: 'pagedShadowDescentGroupDraws(t)', memberTested: 'pagedShadowDescentMemberTested(k,held)' },
+  members: {
+    groupWord: 'pagedShadowDescentGroupDraws(t)',
+    memberTested: 'pagedShadowDescentMemberTested(k,held)',
+  },
   priority: 'pagedShadowDescentPriority(node,w)',
   resets: '',
 }

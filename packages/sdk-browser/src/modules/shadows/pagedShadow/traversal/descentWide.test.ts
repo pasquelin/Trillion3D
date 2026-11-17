@@ -36,12 +36,19 @@ test('a box too wide for a test of its pages is seen without a page read', () =>
       cutView: { occlusion: C.OCCLUSION_TWO_PASS, cameraWorld: [0, 0, 0] },
       cutPass: () => pass,
       ...{ pagedShadowRenderPrevShift: () => [0, 0, 0], pagedShadowRenderPrevStill: () => true },
-      ...{ descentMap: () => 3, descentMip: () => 2, pagedShadowHandleFromId: (id: number) => ({ id }) },
+      ...{
+        descentMap: () => 3,
+        descentMip: () => 2,
+        pagedShadowHandleFromId: (id: number) => ({ id }),
+      },
       pagedShadowProjectionOf: () => ({ lightKind: 1 }),
       descentHeld: { pd: { lightKind: 1 }, box, growth: 0 },
       pagedShadowDescentBox: () => box,
       ...{ pagedShadowPrevViewHolds: () => true, pagedShadowPrevBoxInView: () => prev },
-      pagedShadowBoxPastPageLevel: (cull: unknown, texels: number) => (judged.push([cull, texels]), wide),
+      pagedShadowBoxPastPageLevel: (cull: unknown, texels: number) => (
+        judged.push([cull, texels]),
+        wide
+      ),
       // Every pyramid hides the box: its width alone shows it.
       pagedShadowHiddenBefore: (...a: unknown[]) => (tested.push(a), true),
       pagedShadowDescentHiddenNow: (...a: unknown[]) => (tested.push(a), !a[5]),

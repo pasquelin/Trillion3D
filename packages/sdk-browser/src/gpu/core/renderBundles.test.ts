@@ -46,7 +46,11 @@ test('a key held replays its bundle; one that moves records once more', () => {
   assert.deepEqual(bundles[0].descriptor, LAYOUT, 'recorded for the layout the key opens with')
   frame(0, 32)
   assert.equal(bundles.length, 2, 'an offset that moved records')
-  stream.keyed({ ...LAYOUT }).word(buffer).word(0).word(32)
+  stream
+    .keyed({ ...LAYOUT })
+    .word(buffer)
+    .word(0)
+    .word(32)
   stream.execute(into.pass, device, record)
   assert.equal(bundles.length, 3, 'so does another layout')
 })

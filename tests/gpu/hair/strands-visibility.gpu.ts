@@ -68,11 +68,7 @@ async function assertScene(scene: SceneName, off: GPUFeatureName[]) {
     material.roughnessGap <= 3,
     `a roughness is ${material.roughnessGap} steps off the default`,
   )
-  assert.equal(
-    material.fixed,
-    0,
-    'specular, backlit, flags and light groups are the settings’',
-  )
+  assert.equal(material.fixed, 0, 'specular, backlit, flags and light groups are the settings’')
   assert.ok(gbuffer.pixels > 0, 'some pixels hold strands')
   // A strand's coverage is its radius over the least radius when it is thinner (the widening to the
   // least radius does not widen what it covers): the thin ribbon never covers a pixel wholly.

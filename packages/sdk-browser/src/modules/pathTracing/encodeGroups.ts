@@ -221,4 +221,3 @@ export function createPathTracingGroups() {
 /** The entries of the resolve's group 0 the hits' shade keeps, from the resolve's own list (`shadeBindEntries`). */
 export const hitShadeResolveEntries = (all: ReturnType<typeof shadeBindEntries>) =>
   all.filter((entry) => PT_SHADE_RESOURCE_BINDINGS.has(entry.binding))
-

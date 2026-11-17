@@ -29,7 +29,10 @@ test('class 1 of the one rule: the projection’s length is its former expressio
     const distance = Math.fround(2 ** (halton(i, 2) * 20 - 6)),
       inverseTangent = Math.fround(0.2 + halton(i, 3) * 6)
     const former = Math.max(floor, (PAGED_SHADOW_NORMAL_BIAS * distance) / inverseTangent)
-    assert.equal(pagedShadowNormalOffsetLength(PAGED_SHADOW_NORMAL_BIAS, distance, inverseTangent), former)
+    assert.equal(
+      pagedShadowNormalOffsetLength(PAGED_SHADOW_NORMAL_BIAS, distance, inverseTangent),
+      former,
+    )
   }
 })
 
@@ -47,7 +50,11 @@ test('class 1 of the one rule: the lighting’s length is its former product to 
     const distance = Math.fround(2 ** (halton(i, 2) * 20 - 6)),
       tangent = Math.fround(0.05 + halton(i, 3) * 4)
     const former = Math.max(floor, PAGED_SHADOW_NORMAL_BIAS * distance * tangent)
-    const now = pagedShadowNormalOffsetLength(PAGED_SHADOW_NORMAL_BIAS, distance, Math.fround(1 / tangent))
+    const now = pagedShadowNormalOffsetLength(
+      PAGED_SHADOW_NORMAL_BIAS,
+      distance,
+      Math.fround(1 / tangent),
+    )
     if (former > floor)
       assert.ok(Math.abs(now - former) <= 2 * singleUlp(former), `${now} for ${former}`)
   }

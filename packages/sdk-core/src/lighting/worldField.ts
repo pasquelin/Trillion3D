@@ -24,8 +24,7 @@ export const WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS = 8
 export const WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS = 4
 export const WORLD_FIELD_COVERAGE_PAGE_RESOLUTION = 3
 export const WORLD_FIELD_COVERAGE_DOWNSAMPLE_FACTOR =
-  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS /
-  WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS
+  WORLD_FIELD_PAGE_RESOLUTION_IN_ATLAS / WORLD_FIELD_COVERAGE_PAGE_RESOLUTION_IN_ATLAS
 /** The object grid beside the pages: the cells along an axis of a page, the objects a cell holds (a word
  *  each: the object's row in 24 bits, its distance in 8), and the number of voxel extents (half a voxel each)
  *  around a cell that its objects' imprints reach. */
@@ -34,9 +33,7 @@ export const WORLD_FIELD_OBJECT_GRID_CELL_SIZE = 4
 export const WORLD_FIELD_OBJECT_GRID_IMPRINT_INTERPOLATION_RANGE_IN_VOXELS = 3
 /** The bytes the object grid keeps for a page: its cells, 4 words each. */
 export const WORLD_FIELD_OBJECT_GRID_PAGE_BYTES =
-  WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION ** 3 *
-  WORLD_FIELD_OBJECT_GRID_CELL_SIZE *
-  4
+  WORLD_FIELD_OBJECT_GRID_PAGE_RESOLUTION ** 3 * WORLD_FIELD_OBJECT_GRID_CELL_SIZE * 4
 /** Voxels either side of a surface a clipmap stores. */
 export const WORLD_FIELD_INFLUENCE_RANGE_IN_VOXELS = 4
 /** The most steps a ray marched through the field takes in one clipmap. */

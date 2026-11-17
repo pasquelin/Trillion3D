@@ -62,7 +62,11 @@ test('a layer not lit from the volume, the setting off or the module off fetch n
 
 test('a glass joining while the volume’s code rests after a refusal waits not its pause out', async (t) => {
   // A round refused whole (`HTTP_ATTEMPTS`) a moment ago, the clock held: its pause runs.
-  const served = servedFamily('translucentLightVolume', loadTranslucentLightVolumeCode, HTTP_ATTEMPTS)
+  const served = servedFamily(
+    'translucentLightVolume',
+    loadTranslucentLightVolumeCode,
+    HTTP_ATTEMPTS,
+  )
   t.after(() => served.restore())
   t.after(stillClock(1000))
   served.open()

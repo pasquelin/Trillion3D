@@ -40,8 +40,7 @@ import { createInstrumentsGate } from '../../modules/instruments/world/engine.ts
  *  the renderer's own frame filling for it, the session following its word (`follow`,
  *  `Engine.followModule`). */
 type SlotEntry = { readonly gate: () => SlotGate } & (
-  | { readonly family: PassSlotFamily }
-  | { readonly follow: true }
+  { readonly family: PassSlotFamily } | { readonly follow: true }
 )
 
 /** Every slot module, in the order its life is made and told a session opened: those behind a row
@@ -58,7 +57,10 @@ export const SLOT_MODULES = {
   ambientOcclusion: { gate: createAmbientOcclusionGate, family: 'ambientOcclusion' },
   hair: { gate: createHairGate, family: 'hair' },
   fog: { gate: createFogGate, family: 'fog' },
-  translucentLightVolume: { gate: createTranslucentLightVolumeGate, family: 'translucentLightVolume' },
+  translucentLightVolume: {
+    gate: createTranslucentLightVolumeGate,
+    family: 'translucentLightVolume',
+  },
   cubeCaptures: { gate: createCubeCapturesGate, family: 'cubeCaptures' },
   planarReflections: { gate: createPlanarReflectionsGate, family: 'planarReflections' },
   sortedTranslucency: { gate: createSortedTranslucencyGate, family: 'sortedTranslucency' },

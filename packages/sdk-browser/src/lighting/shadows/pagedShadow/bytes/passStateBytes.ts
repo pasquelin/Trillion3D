@@ -37,7 +37,10 @@ const pagedShadowPerPageDispatcherBytes = (
 export const SLOT_COUNT = 4
 /** Cleared indirect arguments: two 4-word sets (`PAGED_SHADOW_CLEAR_ARGS_EMPTY`): the clears' (then the merge's),
  *  and the edge bounds' build's (`PAGED_SHADOW_EDGE_ARGS_WORD`). */
-export const ARGS_INIT = new Uint32Array([...PAGED_SHADOW_CLEAR_ARGS_EMPTY, ...PAGED_SHADOW_CLEAR_ARGS_EMPTY])
+export const ARGS_INIT = new Uint32Array([
+  ...PAGED_SHADOW_CLEAR_ARGS_EMPTY,
+  ...PAGED_SHADOW_CLEAR_ARGS_EMPTY,
+])
 export const ARGS_INIT_BYTES = ARGS_INIT.byteLength
 
 /** Bytes a set's page management context holds on a device of `limits`: its parameter slots, its

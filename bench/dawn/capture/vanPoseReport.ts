@@ -211,7 +211,11 @@ export function reportLines(cpu: CpuPose, gpu: GpuPose) {
     // The imprints' origin in the unit their CPU matrix holds: the one nearer (e) in it.
     const t = translation(cache.localToWorld)
     const unit = lengthOf(minus(t, e)) < lengthOf(minus(t, times(e, 1 / CM))) ? 1 : CM
-    say(`(d) gpu mesh imprints ${word(imprints.meshImprints)}, origin`, times(imprints.origin, unit), e)
+    say(
+      `(d) gpu mesh imprints ${word(imprints.meshImprints)}, origin`,
+      times(imprints.origin, unit),
+      e,
+    )
   }
   if (imprints)
     row(

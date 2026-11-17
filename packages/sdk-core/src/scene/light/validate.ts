@@ -1,10 +1,7 @@
 import { EngineError } from '../../contracts/cache.ts'
 import { LIGHT_KIND, type SceneLight } from './contracts.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
-import {
-  internLightGroups,
-  lightGroupsRefusal,
-} from '../../contracts/lightGroupsAbi.ts'
+import { internLightGroups, lightGroupsRefusal } from '../../contracts/lightGroupsAbi.ts'
 import { normalized, requiredDirection, unused, vector, direction } from './validateBasics.ts'
 import { LAMP_ONLY, validateLampFields } from './validateLamp.ts'
 import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
@@ -90,8 +87,7 @@ function validateLightGroups(light: SceneLight, validated: SceneLight) {
   const { id, lightGroups } = light
   if (lightGroups === undefined) return
   const problem = lightGroupsRefusal('lightGroups', lightGroups)
-  if (problem)
-    throw new EngineError('INVALID_SCENE_LIGHT', `${id}: ${problem}`, { lightGroups })
+  if (problem) throw new EngineError('INVALID_SCENE_LIGHT', `${id}: ${problem}`, { lightGroups })
   validated.lightGroups = internLightGroups(lightGroups)
 }
 /** The temperature of a light: whether its colour follows it, and the kelvin (a finite number,

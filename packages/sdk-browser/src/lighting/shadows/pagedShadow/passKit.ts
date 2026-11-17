@@ -93,7 +93,8 @@ export const pagedShadowComputePipe = (
   entryPoint: string,
   groups: GPUBindGroupLayoutEntry[][],
   constants?: Record<string, number>,
-): PagedShadowComputePipe => pagedShadowKit(device).of({ label, code, entryPoint, groups, constants })
+): PagedShadowComputePipe =>
+  pagedShadowKit(device).of({ label, code, entryPoint, groups, constants })
 
 /** The pipe of `pagedShadowComputePipe` for a source the session's graph outputs `held` are written into,
  *  kept while the session names them (`pagedShadowProgramKit`). */

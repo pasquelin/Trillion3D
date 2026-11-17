@@ -65,8 +65,12 @@ export function viewCull(
       pagedShadowRenderTierOf: () => 0,
       pagedShadowRenderSoftware: () => software,
       pagedShadowPrevViewHolds: () => true,
-      pagedShadowPrevBoxInView: (...args: unknown[]) => (projections.push(args), { centre: args[1] }),
-      pagedShadowHiddenBefore: (_map: object, cull: { centre: number[] }) => hiddenBefore(cull.centre),
+      pagedShadowPrevBoxInView: (...args: unknown[]) => (
+        projections.push(args),
+        { centre: args[1] }
+      ),
+      pagedShadowHiddenBefore: (_map: object, cull: { centre: number[] }) =>
+        hiddenBefore(cull.centre),
       pagedShadowHiddenNow: hiddenNow,
       pagedShadowRenderHold: (...args: unknown[]) => held.push(args),
       pagedShadowRenderEmit: (...args: unknown[]) => drawn.push(args),

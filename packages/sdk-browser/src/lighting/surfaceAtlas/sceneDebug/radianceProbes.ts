@@ -31,7 +31,10 @@ import {
   radianceProbeListWgsl,
 } from './radianceProbesWgsl.ts'
 import { retireOrDestroy } from '../../../gpu/core/frameRetire.ts'
-import { createWebgpuBindIdentity, type WebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
+import {
+  createWebgpuBindIdentity,
+  type WebgpuBindIdentity,
+} from '../../../gpu/bind/bindIdentity.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
 /**

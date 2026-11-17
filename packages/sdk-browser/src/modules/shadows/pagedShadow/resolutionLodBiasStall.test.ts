@@ -26,7 +26,9 @@ const G = fromF32Bits(f32Bits(PAGED_SHADOW_PRESSURE_BIAS_NONE) - 1)
 /** The most moves of a fall from the default limit: every move a quantum at least but the last,
  *  which may land on none from under one. */
 const MOST_MOVES =
-  PAGED_SHADOW_DEFAULT_SHADOWS.shadowDynamicResolutionMaxResolutionLodBias / PAGED_SHADOW_PRESSURE_BIAS_STEP + 1
+  PAGED_SHADOW_DEFAULT_SHADOWS.shadowDynamicResolutionMaxResolutionLodBias /
+    PAGED_SHADOW_PRESSURE_BIAS_STEP +
+  1
 
 test('after an overload the bias falls to none in at most one move a quantum, 33 from the limit, and stays there', () => {
   const cache = new PagedShadowCacheManager()
@@ -45,7 +47,8 @@ test('after an overload the bias falls to none in at most one move a quantum, 33
     cache.frameStamp = ++frame
     return (bias = cache.readPoolFeedback(1024, bias))
   }
-  for (let n = 0; n < PAGED_SHADOW_PRESSURE_CALM_FRAMES; n++) assert.equal(step(), 2, 'the wait holds it')
+  for (let n = 0; n < PAGED_SHADOW_PRESSURE_CALM_FRAMES; n++)
+    assert.equal(step(), 2, 'the wait holds it')
   let moves = 0
   // The fall is read on `last`, the bias the last move left: `bias` stays the 2 asserted above to the compiler.
   for (let last: number = bias; last !== 0 && frame < 2000; last = bias)
@@ -74,7 +77,10 @@ test('a target within a quantum of the bias moves nothing: it is taken silently,
 
 test('a bias left under 2^-54 — a limit set there — is none', () => {
   const cache = new PagedShadowCacheManager()
-  cache.shadows = { ...PAGED_SHADOW_DEFAULT_SHADOWS, shadowDynamicResolutionMaxResolutionLodBias: 2 ** -60 }
+  cache.shadows = {
+    ...PAGED_SHADOW_DEFAULT_SHADOWS,
+    shadowDynamicResolutionMaxResolutionLodBias: 2 ** -60,
+  }
   cache.frameStamp = 1
   assert.equal(cache.readPoolFeedback(-PAGED_SHADOW_POOL_PAGES, 0), 0)
 })

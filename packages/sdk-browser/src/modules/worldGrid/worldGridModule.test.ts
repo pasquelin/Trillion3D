@@ -27,10 +27,7 @@ function gridModel() {
 
 test('the world grid module is on by default, with its part hlod and no settings family', () => {
   const { name, enabledByDefault, requires, parts } = WORLD_GRID_MODULE
-  assert.deepEqual(
-    [name, enabledByDefault, requires, parts],
-    ['worldGrid', true, [], ['hlod']],
-  )
+  assert.deepEqual([name, enabledByDefault, requires, parts], ['worldGrid', true, [], ['hlod']])
   const owned = Object.values(MODULE_SETTING_FAMILIES).filter((owner) => owner === 'worldGrid')
   assert.deepEqual(owned, [])
 })

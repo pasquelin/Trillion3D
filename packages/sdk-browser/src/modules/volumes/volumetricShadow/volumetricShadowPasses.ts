@@ -26,7 +26,10 @@ export const volumetricShadowPassesOf = oncePerDeviceKey(
     return {
       convertToBeer: stage(
         'convert to Beer',
-        device.createShaderModule({ label, code: adaptiveVolumeShadowConvertToBeerProgram(format) }),
+        device.createShaderModule({
+          label,
+          code: adaptiveVolumeShadowConvertToBeerProgram(format),
+        }),
         'convertVolumeShadowMapToBeerLaw',
         [params, computeStorageEntry(1, false), computeStorageTextureEntry(2, format)],
       ),
