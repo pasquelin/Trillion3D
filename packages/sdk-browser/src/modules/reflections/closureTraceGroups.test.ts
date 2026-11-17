@@ -154,16 +154,21 @@ test('both surfaces’ accumulations bind the layers’ motion at either parity,
   assert.equal(entryOf(again.front.temporal[0]!, B.layerMotion), inputs.layerMotion)
 })
 
-test('every surface’s accumulation and meshes’ fields stage bind the movers’ list at either parity, and no other kernel: the light a mover left and a mover’s light are told there alone (#1598)', () => {
+test('every surface’s resolve, accumulation and meshes’ fields stage bind the movers’ list at either parity, and no other kernel: a ray through a place a mover left, the light a mover left and a mover’s light are told there alone (#1598)', () => {
   const { device } = fakeDevice()
   const reflection = createScreenReflection(device, 16, 8, false)
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs()
-  const groups = traceGroups(joined(reflection, { device: descriptors }), {}, layouts, inputs)
+  const groups = traceGroups(
+    joined(reflection.traced, { device: descriptors }),
+    {},
+    layouts,
+    inputs,
+  )
   for (const surface of [groups.front, groups.opaque])
-    for (const kernel of ['temporal', 'meshTrace'] as const)
+    for (const kernel of ['resolve', 'temporal', 'meshTrace'] as const)
       for (const parity of [0, 1])
         assert.deepEqual(entryOf(surface[kernel][parity]!, B.movers), { buffer: inputs.movers })
-  for (const kernel of ['resolve', 'bilateral', 'scene', 'meshCompact'] as const)
+  for (const kernel of ['bilateral', 'scene', 'meshCompact'] as const)
     assert.equal(entryOf(groups.opaque[kernel][0]!, B.movers), undefined, kernel)
 })

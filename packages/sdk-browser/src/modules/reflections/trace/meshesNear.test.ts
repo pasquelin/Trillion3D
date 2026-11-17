@@ -21,19 +21,28 @@ const onRay = (along: number, off: readonly number[] = [0, 0, 0]): MeshBox => ({
 
 test("a ray handed on having met a surface is traced through the meshes' fields from the screen's thickness short of it, twice", () => {
   const told = 1
+  // Its cell's index stood in for: where the trace begins is the same whatever cell lists the meshes, and the grid's uniform here holds no cells.
+  const cellIndex = () => 0
   const met = meshRayRun({
     R,
     field: { fieldVoxel: 0, fieldSlope: 0 },
     meets: 1e9,
     told,
     met: true,
+    cellIndex,
   })
   // The eye 10 m below the surface's point, as the stage's stand-ins put it (`view.camera`).
   const eye = Math.hypot(R[0]! * told, R[1]! * told + 10, R[2]! * told)
   const short = 2 * THICKNESS * eye
   assert.ok(Math.abs(met.begin - (told - BIAS - short) * 100) < 1e-3, `begins at ${met.begin} cm`)
   // A ray the screen met nothing with begins where it was told, as before.
-  const missed = meshRayRun({ R, field: { fieldVoxel: 0, fieldSlope: 0 }, meets: 1e9, told })
+  const missed = meshRayRun({
+    R,
+    field: { fieldVoxel: 0, fieldSlope: 0 },
+    meets: 1e9,
+    told,
+    cellIndex,
+  })
   assert.ok(Math.abs(missed.begin - (told - BIAS) * 100) < 1e-3, `begins at ${missed.begin} cm`)
 })
 
