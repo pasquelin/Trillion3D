@@ -120,9 +120,13 @@ export function skyAtQuality(sky: ResolvedSky, quality: SkyQualityValues): Resol
 /**
  * Refuses a sky option no source could hold: not `true`, `false` or an object of the parts, or a
  * part with a field it does not have or a value it does not take. A source calls it before it
- * writes its layer, so a refused option changes nothing.
+ * writes its layer, so a refused option changes nothing. Answers the option as a source holds it,
+ * read in that one check: an object's part fields under the names they have now
+ * (`currentModuleOption`), the option itself where none was renamed or it is no object.
  */
-export function checkSkyOption(option: ModuleOption) {
+export function checkSkyOption<T extends ModuleOption>(option: T): T {
   const decision = resolveModuleOption(SKY_MODULE, option)
-  if (decision) resolveSky(mergeModuleParts(SKY_MODULE, [decision]), DEFAULT_SKY_QUALITY)
+  if (!decision) return option
+  resolveSky(mergeModuleParts(SKY_MODULE, [decision]), DEFAULT_SKY_QUALITY)
+  return (typeof option === 'object' ? decision.parts : option) as T
 }

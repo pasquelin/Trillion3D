@@ -14,10 +14,7 @@ import { families } from '../host/families.ts'
 import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
 import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import {
-  currentModuleOption,
-  type ModuleOption,
-} from '../../../../sdk-core/src/modules/descriptor.ts'
+import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */
 export interface LoadOptions {
@@ -119,10 +116,10 @@ export class Scene extends Object3D {
     return this._sky
   }
   set sky(value: ModuleOption) {
-    checkSkyOption(value)
-    // Held, and saved (`toJSON`), under the names its part fields have now: a field named as before
-    // the rename, a page's or a saved scene's, never comes back under its old name.
-    const word = currentModuleOption(value)
+    // Held, and saved (`toJSON`), under the names its part fields have now, read in the one check:
+    // a field named as before the rename, a page's or a saved scene's, never comes back under its
+    // old name.
+    const word = checkSkyOption(value)
     this._sky = word
     ;(this._link as Partial<WorldSceneLink> | null)?.sky?.(word)
   }
