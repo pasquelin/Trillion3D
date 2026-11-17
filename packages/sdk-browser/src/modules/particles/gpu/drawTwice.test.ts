@@ -9,6 +9,7 @@ import { leastHeapGrowth } from '../../../../../sdk-core/src/runtime/collect.fix
 import { writtenBytes } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../../sdk-core/src/modules/particles/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { DRAW, poolClip } from '../drawWords.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -22,7 +23,7 @@ async function smoke() {
   const draw = (size: number[], holdout?: GPUTextureView) =>
     particles.draw([pool], {
       ...{ encoder: gpu.device.createCommandEncoder(), target: view, depth: view, size },
-      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 1], holdout },
+      ...{ viewProj: IDENTITY, world: IDENTITY, eye: [0, 0, 1], holdout, gate: NO_GATE },
     })
   for (let i = 0; i < 4; i++, await tick()) {
     pool.advance(1 / 60)

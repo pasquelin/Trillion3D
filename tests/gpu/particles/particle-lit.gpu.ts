@@ -12,6 +12,7 @@ import { ParticleEmitter } from '../../../packages/sdk-core/src/modules/particle
 import { createWebgpuParticles } from '../../../packages/sdk-browser/src/modules/particles/gpu/kit.fixture.ts'
 import { saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { TRANSLUCENCY_CLEAR } from '../../../packages/sdk-browser/src/blend/translucency.ts'
+import { NO_GATE } from '../../../packages/sdk-browser/src/lighting/deferred/gatedDevice.fixture.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
@@ -100,6 +101,7 @@ async function drawLit(cases: Case[]) {
         viewProj: VIEW_PROJ,
         world: WORLD,
         eye: EYE,
+        gate: NO_GATE,
       })
       device.queue.submit([encoder.finish()])
       return drawn > 0

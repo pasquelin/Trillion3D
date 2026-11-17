@@ -15,7 +15,11 @@ import { createParticlePictures, type PictureHold } from './pictures.ts'
 /** The format the pictures are held in: display colours read as linear light. */
 const PICTURE_FORMAT = 'rgba8unorm-srgb'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
-import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  gatedDevice,
+  NO_GATE,
+  tellingGate,
+} from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
   pipelinesCompiling,
@@ -44,7 +48,7 @@ function frame(
 ) {
   const encoder = gpu.device.createCommandEncoder()
   for (const p of pools) p.advance(0.01)
-  step.run(pools, encoder)
+  step.run(pools, encoder, { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, gate: NO_GATE })
   const size = [8, 8]
   return step.draw(pools, {
     encoder,
@@ -54,6 +58,7 @@ function frame(
     viewProj: IDENTITY,
     world: IDENTITY,
     eye: [0, 0, 0],
+    gate: NO_GATE,
   })
 }
 

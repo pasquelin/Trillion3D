@@ -16,12 +16,23 @@ import { createWebgpuParticles, type SeenView } from './webgpuParticles.ts'
 import { SORT_STEP } from './depthSortWgsl.ts'
 import { POOL_SORT_STAGES } from '../../../gpu/sort/sort.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
+import {
+  gatedDevice,
+  NO_GATE,
+  tellingGate,
+} from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+} from '../../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const target = {} as GPUTextureView
 /** A camera at (1, 2, 3) looking down −x: its world matrix's third column is +x. */
 const WORLD = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 2, 3, 1]
-const SEEN: SeenView = { viewProj: IDENTITY, eye: [1, 2, 3], time: 0, world: WORLD }
+const SEEN: SeenView = { viewProj: IDENTITY, eye: [1, 2, 3], time: 0, world: WORLD, gate: NO_GATE }
 /** An image whose camera the step is not told of. */
 const unseen: SeenView = { ...SEEN, world: undefined }
 
@@ -43,7 +54,7 @@ function frame(
   const encoder = gpu.device.createCommandEncoder()
   for (const p of pools) p.advance(0.01)
   const dispatches = step.run(pools, encoder, seen)
-  const view = { encoder, target, depth: target, size: [8, 8], viewProj: IDENTITY }
+  const view = { encoder, target, depth: target, size: [8, 8], viewProj: IDENTITY, gate: NO_GATE }
   return { dispatches, draws: step.draw(pools, { ...view, world: WORLD, eye: [1, 2, 3] }) }
 }
 
@@ -193,4 +204,33 @@ test('a local pool sorts from the eye and the view turned into its frame', async
       [0, 0, -1],
     ],
   )
+})
+
+// The image's view always carries the session's frame gate (`SeenView.gate`): a sort's program met
+// after the session's first image is swapped in under it — the pool waits, no frame held, a page's
+// read waits for it and its landing draws the view again —, never read alone as compiled or not.
+test("a sorted pool met after the session's first image holds no frame: its sort swapped in under the view's gate", async () => {
+  const gpu = gatedDevice(),
+    step = createWebgpuParticles(gpu.device, (e) => assert.fail(`${e}`))
+  const sorted = [pool({ sort: 'viewDepth' })]
+  // The step's and the draw's programs landed, the pool unseen: no sort asked yet.
+  for (let i = 0; i < 6; i++) {
+    frame(gpu, step, sorted, unseen)
+    await gpu.land()
+  }
+  noteFirstImage(gpu.device)
+  const gate = tellingGate()
+  const seen = { ...SEEN, gate }
+  assert.equal(frame(gpu, step, sorted, seen).draws, 0, 'compiling: the pool waits')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  assert.deepEqual(gate.told, [], 'nothing landed yet')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
+  await gpu.land()
+  await read
+  assert.ok(gate.told.length > 0, 'its landing draws the view again')
+  assert.ok(gate.told.every((cause) => cause === CAUSE.programLanded))
+  let draws = 0
+  for (let i = 0; i < 4 && !draws; i++, await gpu.land()) draws = frame(gpu, step, sorted, seen).draws
+  assert.equal(draws, 1, 'landed: sorted and drawn')
 })

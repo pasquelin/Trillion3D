@@ -32,6 +32,7 @@ import {
 } from '../../../packages/sdk-browser/src/modules/particles/batched/kit.fixture.ts'
 import type { ParticlePool } from '../../../packages/sdk-core/src/modules/particles/engine.ts'
 import { HDR_FORMAT } from '../../../packages/sdk-browser/src/scene/targetFormats.ts'
+import { NO_GATE } from '../../../packages/sdk-browser/src/lighting/deferred/gatedDevice.fixture.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
@@ -66,7 +67,7 @@ async function drawnAlone(
       if (tries > 500) throw new Error('the particle draw never compiled')
       const encoder = device.createCommandEncoder()
       const view = { encoder, target: target.createView(), depth, size, eye: [0, 0, 5] }
-      draws = particles.draw([pool], { ...view, viewProj: VIEW_PROJ, world: WORLD })
+      draws = particles.draw([pool], { ...view, viewProj: VIEW_PROJ, world: WORLD, gate: NO_GATE })
       device.queue.submit([encoder.finish()])
       if (!draws) await new Promise((done) => setTimeout(done, 10))
     }

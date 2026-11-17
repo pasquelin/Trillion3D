@@ -26,9 +26,9 @@ export type SeenView = {
   drawn?: ArrayLike<number>
   /** The camera's world matrix, whose forward axis a sorted pool's depth is along (`poolSort.ts`). */
   world?: ArrayLike<number>
-  /** The session's frame gate, which a sort's program swapped in tells as it lands (`poolSort.ts`); a view without one
-   *  (a test's) reads whether the program is compiled alone. */
-  gate?: LandingGate
+  /** The session's frame gate, which a sort's or a picture's program swapped in tells as it lands
+   *  (`poolSort.ts`, `pictures.ts`). */
+  gate: LandingGate
 }
 
 /** What plans the steps: the device, the arenas, the step's pipelines, each pool's state (`of`),

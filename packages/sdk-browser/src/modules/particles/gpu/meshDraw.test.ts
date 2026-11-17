@@ -20,6 +20,7 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -131,6 +132,7 @@ test('on the device its corners take rows of its arena’s tables, its heads hol
       viewProj: IDENTITY,
       world: IDENTITY,
       eye: [0, 0, 0],
+      gate: NO_GATE,
     })
   }
   let draws = 0
@@ -181,7 +183,7 @@ test("a sorted mesh's list and an emptied window hold its corners a particle", a
   const pool = new ParticleEmitter({ capacity: 8, lifetime: 2, mesh: TRIANGLE, sort: 'viewDepth' })
     .pool
   pool.birth(4)
-  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY }
+  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, world: IDENTITY, gate: NO_GATE }
   for (let i = 0; i < 8; i++, await tick())
     step.run([pool], gpu.device.createCommandEncoder(), seen)
   const [list] = gpu.buffers.filter((b) => b.label?.endsWith(' sorted'))

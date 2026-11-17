@@ -18,6 +18,7 @@ import { STEP } from './stepLayout.ts'
 import { CURVE_ROWS } from './curveTable.ts'
 import { lastEntries } from '../batched/batchedWorld.fixture.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
+import { NO_GATE } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 const TRIANGLE = [0, 0, 0, 1, 0, 0, 0, 1, 0]
@@ -61,7 +62,7 @@ test('a pool the view culls from its birth holds no state; culled to clear, it g
   const { gpu, frame, states } = stepper()
   const near = emitterOf().pool,
     far = emitterOf({ origin: [0, 0, -50], cull: { distance: 10 } })
-  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0 }
+  const seen = { viewProj: IDENTITY, eye: [0, 0, 0], time: 0, gate: NO_GATE }
   for (let i = 0; i < 3; i++, await tick()) frame([near, far.pool], seen)
   far.burst(3)
   frame([near, far.pool], seen)
@@ -96,6 +97,7 @@ test('one empty word for the draw, given back with it', async () => {
     viewProj: IDENTITY,
     world: IDENTITY,
     eye: [0, 0, 1],
+    gate: NO_GATE,
   })
   const empty = gpu.buffers.filter(({ label }) => label?.endsWith(' empty'))
   assert.equal(empty.length, 1)

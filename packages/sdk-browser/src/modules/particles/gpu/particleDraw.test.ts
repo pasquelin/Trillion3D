@@ -20,7 +20,11 @@ import {
   swapsSettled,
 } from '../../../lighting/deferred/compileLedger.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
-import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  gatedDevice,
+  NO_GATE,
+  tellingGate,
+} from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../../session/host/families.ts'
 import { PARTICLE_DRAW_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 
@@ -87,6 +91,7 @@ const frame = (encoder: GPUCommandEncoder) => ({
   viewProj: IDENTITY,
   world: IDENTITY,
   eye: [0, 0, 0],
+  gate: NO_GATE,
 })
 
 test('WebGPU: one pass, fire then the nearer smoke, each with its blend; none without particles', async () => {

@@ -28,10 +28,9 @@ import { drawGroup, drawLayout } from './drawGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import {
   askedWhileLoading,
-  programSwapped,
+  swappedPipeline,
   type LandingGate,
 } from '../../../lighting/deferred/compileLedger.ts'
-import type { PreparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 
 /** What the draw keeps in a pool's step state: its place in its arena (`Placement`), its words, its
  *  group with the depth and its arena's stamp it was made on (none: made again at the next
@@ -135,37 +134,28 @@ export type ParticleView = {
    *  through there, `target` unused, the others nothing. */
   holdout?: GPUTextureView
   /** The session's frame gate, which a routed or holdout program swapped in tells as it lands
-   *  (`swappedIn`); a view without one (a test's) reads whether the program is compiled alone. */
-  gate?: LandingGate
+   *  (`pipelineOf`). */
+  gate: LandingGate
 }
 
 /** A look's pipelines (`buildPipelines`). */
 type Made = DrawPipelines
 
-/** `pipeline` where it is compiled, else swapped in (`programSwapped`): asked for the session's
- *  first image, which waits for it; started after it, no frame held — the pool left out of the
- *  image, as it is until its look's plain pipeline lands —, a page's read waiting for it and its
- *  landing telling `gate`, so a view at rest is drawn again with it. A view without a gate (a
- *  test's) reads whether it is compiled alone. Compiled, it is only read. */
-function swappedIn(
-  device: GPUDevice,
-  pipeline: PreparedPipeline<GPURenderPipeline>,
-  gate: LandingGate | undefined,
-) {
-  const ready = gate ? programSwapped(device, pipeline, gate) : pipeline.ready
-  return ready ? pipeline.get() : undefined
-}
-
 /** The pipeline `view` draws `pool` with among `made`, its look's, on `device`: the alpha
  *  holdout's — a premultiplied pool's alone —, the routed one of its blend, both swapped in
- *  (`swappedIn`), or the plain one; none until it lands, and none ever where its look failed, the
- *  pool then `refused`. */
+ *  (`swappedPipeline`: asked for the session's first image, which waits for it; started after it,
+ *  no frame held — the pool left out of the image, as it is until its look's plain pipeline lands
+ *  —, a page's read waiting for it and its landing telling the view's gate, so a view at rest is
+ *  drawn again with it), or the plain one; none until it lands, and none ever where its look
+ *  failed, the pool then `refused`. */
 function pipelineOf(device: GPUDevice, pool: ParticlePool, made: Made, view: ParticleView) {
   const blend = pool.spawn.blend
   pool.refused ||= made.failed
   if (view.holdout)
-    return blend === 'premultiplied' ? swappedIn(device, made.holdout(), view.gate) : undefined
-  return view.filter ? swappedIn(device, made.routed.of(blend), view.gate) : made.plain[blend]
+    return blend === 'premultiplied'
+      ? swappedPipeline(device, made.holdout(), view.gate)
+      : undefined
+  return view.filter ? swappedPipeline(device, made.routed.of(blend), view.gate) : made.plain[blend]
 }
 
 /** A look's routed pipelines, one a blend, known ahead of the image that routes a pool: each
@@ -244,7 +234,7 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
  *  background, once a look (`DrawModules`), the first pool of a look starting them; a pool is drawn
  *  once its look's pipeline of its blend has arrived; those routed through the display layers and
  *  the alpha holdout's are known ahead by the frame entry that draws such an image (`askRouted`,
- *  `askHoldout`) and swapped in by the image that draws them (`swappedIn`), no frame held.
+ *  `askHoldout`) and swapped in by the image that draws them (`pipelineOf`), no frame held.
  *  `fail` hears a pipeline not made; the pools of that look are then `refused`. `empty`, the step's
  *  one word bound where a pool has nothing to bind, given back with it. */
 export function createWebgpuParticleDraw(
@@ -297,7 +287,7 @@ export function createWebgpuParticleDraw(
       pool: ParticlePool,
       kept: DrawState,
       encoder: GPUCommandEncoder,
-      gate: LandingGate | undefined,
+      gate: LandingGate,
     ) {
       const was = kept.picture
       // The group binds the picture: made again at the next draw.
