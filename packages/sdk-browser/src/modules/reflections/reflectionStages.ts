@@ -18,6 +18,7 @@ import { reflectionTraceShader } from './trace/trace.ts'
 import { traceLayouts } from '../../lighting/reflections/trace/traceBindings.ts'
 import { createTraceStages } from './trace/traceEncode.ts'
 import { startReflectionMeshes } from './trace/meshes.ts'
+import { startMoverList } from '../../lighting/movers/moverList.ts'
 
 /** The reflection's kernels — the tiles' classification, the trace, reuse, accumulation and filter of
  *  both surfaces — compiled once a device under one validation scope, refused with the compiler's or the device's words, with the counting of the rays
@@ -64,6 +65,8 @@ const kernelsOf = (statistics: boolean) =>
     // The meshes' fields stage, on by default, started beside them and not waited for: out of the scope, a stage the reflections run without
     // never refuses them.
     startReflectionMeshes(device, made.value.layouts, light)
+    // The movers' list the accumulation reads where it traces with its history (`moverListRun`), started beside them the same way.
+    startMoverList(device)
     return made.value
   })
 const counting = kernelsOf(true),
@@ -107,7 +110,7 @@ const kernelsAsked = new WeakSet<object>()
  *  at every ask — until the format moves or the module starts again (`forgetRefusedKernels`). */
 const kernelsRefused = new WeakMap<object, LightAtlasFormat>()
 
-/** Whether the kernels of the session whose visibility state is `vis` were refused for the format
+/** @internal Whether the kernels of the session whose visibility state is `vis` were refused for the format
  *  `light` (`kernelsRefused`): not asked again for it. */
 export const kernelsRefusedFor = (vis: object, light: LightAtlasFormat) =>
   kernelsRefused.get(vis) === light

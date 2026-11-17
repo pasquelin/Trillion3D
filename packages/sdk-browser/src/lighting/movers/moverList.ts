@@ -50,6 +50,12 @@ const moverKernels = oncePerDevice((device: GPUDevice) => {
   return { layout, stages }
 })
 
+/** The listing's kernels started on `device` off the frame, nothing listed: asked with the reflections' kernels, which the session's
+ *  preparation makes (`kernelsOf`, `../../modules/reflections/reflectionStages.ts`), so that the reflections' accumulation finds them
+ *  compiled, or compiling since the scene was prepared. Without the reflections, the view probes' rays cast through the triangles
+ *  start them at their first listing (`moverListRun`), as their own traced stage starts at its first ask: none listed until they land. */
+export const startMoverList = (device: GPUDevice) => void moverKernels(device)
+
 /** An image's listing: its kernels, its group, the placements the cut's tables hold, the dispatch's row width, the image it was asked for and
  *  the last image it was encoded at — one record the runtime keeps, written over each image. */
 export interface MoverListRun {
