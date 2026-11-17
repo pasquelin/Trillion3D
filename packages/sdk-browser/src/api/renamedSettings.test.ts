@@ -27,7 +27,9 @@ before(async () => {
 
 const TABLE: FamilyTable = SETTING_FAMILIES
 /** Each renamed setting as `[family, old, name]`: every row of `RENAMED.key` a family's rule took. */
-const ROWS = Object.entries(RENAMED.key).flatMap(([old, name]) => {
+const ROWS: (readonly [family: string, old: string, name: string])[] = Object.entries(
+  RENAMED.key,
+).flatMap(([old, name]) => {
   const family = familyOfSetting(name)
   return family ? [[family, old, name] as const] : []
 })

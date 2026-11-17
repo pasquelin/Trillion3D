@@ -50,7 +50,7 @@ test("the light power's pass made after the session's first image holds no frame
   const { told } = gate
   const power = createLightPower(device, () => {})
   noteFirstImage(device)
-  const input = { image: 1, gate } as LightPowerImage
+  const input = { image: 1, gate: gate as LandingGate } as LightPowerImage
   // Was: asked at its making and read by `get`, the frames held on it.
   assert.equal(power.encode(device.createCommandEncoder(), input), undefined, 'compiling: none')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
