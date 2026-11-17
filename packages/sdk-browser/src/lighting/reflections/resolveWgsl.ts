@@ -197,8 +197,8 @@ fn resolvePixel(coord:vec2i,layer:u32)->vec4u{
  let p=select(max(coord,vec2i(1)),coord,single||checker);
  let block=vec2f(reflectionBlock());
  let first=select((p-vec2i(1))/vec2i(reflectionBlock()),coord/vec2i(reflectionBlock()),checker);
- // In the checkerboard, a pixel that is not its block's jitter pixel takes its four texels at a quarter each.
- let borrowed=checker&&(u32(coord.x)%reflectionBlock().x)!=reflectionJitter(vec2u(first)).x;
+ // In the checkerboard, a pixel that is not the one its block's ray is cast from (\`reflectionPickedPixel\`: the jitter pixel, held inside the image) takes its four texels at a quarter each.
+ let borrowed=checker&&u32(coord.x)!=reflectionPickedPixel(vec2u(first)).x;
  var sum=vec3f(0.0);
  var total=0.0;
  var best=0.0;
