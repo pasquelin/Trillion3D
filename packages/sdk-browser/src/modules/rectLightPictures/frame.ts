@@ -199,8 +199,15 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
   if (!rectLightPicturesOn(rt) || (store.sourceTextured === 0 && !rt.lights.rectAtlas)) return
   const frame = frameOf(rt)
   const config = readAtlasConfig(rt, frame.config)
-  // The pipelines compile off the frame; the frames wait for them, and the lights are plain rectangles meanwhile.
-  if (!rectAtlasProgramsReady(device, atlasFormatFor(device, config.format), config.debugClear))
+  // The pipelines compile off the frame, swapped in: the lights are plain rectangles meanwhile, no frame held.
+  if (
+    !rectAtlasProgramsReady(
+      device,
+      rt.run.gate,
+      atlasFormatFor(device, config.format),
+      config.debugClear,
+    )
+  )
     return
   const images = rt.context.rectLightImages
   const version = images?.version ?? 0

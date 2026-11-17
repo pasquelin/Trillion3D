@@ -3,11 +3,12 @@ import { drawFullscreenTriangle } from '../gpu/shader/fullscreenTriangle.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { computeTextureEntry } from '../gpu/core/computeBindings.ts'
 import {
-  chainReady,
+  chainSwapped,
   fullscreenDescriptor,
   preparedPipeline,
   type PreparedPipeline,
 } from '../lighting/deferred/fullscreen.ts'
+import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
 import { HOLDOUT_APPLY_PASS, HOLDOUT_START_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { ALPHA_ONLY } from '../materials/surface/materialBlending.ts'
@@ -54,10 +55,11 @@ export function askHoldoutPasses(device: GPUDevice) {
 }
 
 /** Whether the holdout's passes are compiled: the start, the accumulation and the application are one
- *  chain (the visibility the layers lay replaces the image's alpha), so none runs before. */
-export const holdoutPassesReady = (device: GPUDevice) => {
+ *  chain (the visibility the layers lay replaces the image's alpha), so none runs before; swapped in,
+ *  no frame held, their landing told `gate` (`chainSwapped`). */
+export const holdoutPassesReady = (device: GPUDevice, gate: LandingGate) => {
   const { start, apply, applyCovered } = passes(device)
-  return chainReady(start, apply, applyCovered)
+  return chainSwapped(device, gate, start, apply, applyCovered)
 }
 
 const copyTarget = frameRecord(heldColour({ loadOp: 'clear', storeOp: 'store' }))

@@ -6,8 +6,9 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import {
-  chainReady,
+  chainSwapped,
   preparedComputePipeline,
   preparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
@@ -152,9 +153,11 @@ const clearProgram = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** Whether the pipelines an update with these settings draws with are compiled (the frames wait for the ones that are not, `preparedPipeline`). */
+/** Whether the pipelines an update with these settings draws with are compiled, those that are not swapped in (`chainSwapped`): no
+ *  frame held, their landing told `gate`. */
 export const rectAtlasProgramsReady = (
   device: GPUDevice,
+  gate: LandingGate,
   format: GPUTextureFormat,
   debugClear: boolean,
 ) => {
@@ -164,7 +167,7 @@ export const rectAtlasProgramsReady = (
   // All compiled, as every image after the first finds them: nothing asked, no list made.
   if (p.add.ready && p.copy.ready && p.filter.ready && picture.ready && (!clear || clear.ready))
     return true
-  return chainReady(p.add, p.copy, p.filter, picture, clear)
+  return chainSwapped(device, gate, p.add, p.copy, p.filter, picture, clear)
 }
 
 /** Clears every mip level of the atlas to transparent, or to the magenta of the debug clear: by the compute shader where the texture is a storage
