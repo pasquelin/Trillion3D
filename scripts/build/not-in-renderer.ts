@@ -135,40 +135,17 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // visibility, lighting, composition, shadow over the surfaces, debug views and their programs.
     name: 'the hair strands',
     under: ['sdk-browser/src/modules/hair/'],
-    // Their row of the pass slots and its rule (`engine.ts`, `wanted.ts`) and the call their code
-    // lends the shadow maps' projection (`surfaceShadowLent.ts`); and the read side the renderer's
-    // own passes bind over a drawn view of the strands: the words of their visibility, the tiles'
-    // pixel, the image's block, the voxels' texts a trace marches them by and the limits those
-    // texts are laid by, which the shadow maps' marking and projection, the light that bounces, the
-    // sky light's trace and the temporal pass compile, the samples' text, the boxes the macro
-    // groups are bounded by and how a kernel binds the strands' samples and voxels
-    // (`view/engine.ts`, `visibility/engine.ts`, `strandBindings.ts`); the debug lines every
-    // instrument draws its text with (`debugLines/engine.ts`); and the world's gate on their
-    // images, which the core holds and the row reads (`world/gate.ts`).
+    // Their row of the pass slots and its rule (`engine.ts`, `wanted.ts`), the call their code
+    // lends the shadow maps' projection (`surfaceShadowLent.ts`), the words of their visibility
+    // (`visibilityMath.ts`), and the world's gate on their images, which the core holds and the row
+    // reads (`world/gate.ts`). What the renderer's own passes bind over a drawn view of the strands
+    // and the debug lines' text are no longer the renderer's: none of it is held.
     held: [
       'sdk-browser/src/modules/hair/world/gate.js',
       'sdk-browser/src/modules/hair/engine.js',
       'sdk-browser/src/modules/hair/wanted.js',
       'sdk-browser/src/modules/hair/surfaceShadowLent.js',
       'sdk-browser/src/modules/hair/visibilityMath.js',
-      'sdk-browser/src/modules/hair/tilesWgsl.js',
-      'sdk-browser/src/modules/hair/imageBlock.js',
-      'sdk-browser/src/modules/hair/voxelWgsl.js',
-      'sdk-browser/src/modules/hair/voxelTraversalWgsl.js',
-      'sdk-browser/src/modules/hair/voxelRasterWgsl.js',
-      'sdk-browser/src/modules/hair/voxelMipWgsl.js',
-      'sdk-browser/src/modules/hair/voxelMath.js',
-      'sdk-browser/src/modules/hair/boundsWgsl.js',
-      'sdk-browser/src/modules/hair/macroGroups.js',
-      'sdk-browser/src/modules/hair/boxSphere.js',
-      'sdk-browser/src/modules/hair/sampleWgsl.js',
-      'sdk-browser/src/modules/hair/strandBindings.js',
-      'sdk-browser/src/modules/hair/ribbonWgsl.js',
-      'sdk-browser/src/modules/hair/ribbonCorners.js',
-      'sdk-browser/src/modules/hair/materialMath.js',
-      'sdk-browser/src/modules/hair/deepShadowMath.js',
-      'sdk-browser/src/modules/hair/debugLinesPass.js',
-      'sdk-browser/src/modules/hair/debugLinesWgsl.js',
     ],
   },
   {
@@ -224,9 +201,8 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // Their row and what decides it, which the renderer reads while the code is absent
     // (`modules/instruments/engine.ts`, `wanted.ts`), with the surface atlas's and the probes'
     // choices of a view it reads (`views.ts`, `probeTables.ts`), which the cache's own upkeep and
-    // its scene trace read too, through the row's door (`wanted.ts`); the eye's mark the lights draw
-    // (`eyeMarker.ts`); and the lines' sink the translucent light volume's spheres, drawn into the lit
-    // image, write through (`gpuLines.ts`). The shadow maps' views of what the projection drew
+    // its scene trace read too, through the row's door (`wanted.ts`); and the eye's mark the lights
+    // draw (`eyeMarker.ts`). The shadow maps' views of what the projection drew
     // (`modules/shadows/pagedShadow/debug/visualizeView.ts`) are no part of the group: a census shape
     // draws one. And the world's gate on their images, which the core holds and the row and the
     // read sides that work for the views read (`world/gate.ts`).
@@ -237,7 +213,6 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
       'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/views.js',
       'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/probeTables.js',
       'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/eyeMarker.js',
-      'sdk-browser/src/lighting/surfaceAtlas/sceneDebug/gpuLines.js',
     ],
   },
   {
