@@ -50,8 +50,10 @@ export function appendWebgpuTexture(
 }
 
 /** `replacing`: the slot the texture holds, beside which it takes another (`reseatWebgpuTexture`);
- *  that slot answered, nothing taken, when the texture let go of it during the awaits, or its
- *  picture no longer fills the entry drawn before them. */
+ *  that slot answered, nothing taken, when the texture let go of it during the awaits — its link
+ *  gone, or kept for a record that pins the slot (`MaterialTable.releaseDeferred`) —, or its picture
+ *  no longer fills the entry drawn before them. A texture that holds a slot and is taken again is
+ *  the session's again: a release a record deferred no longer stands (`MaterialTable.dropsRelease`). */
 async function appendNow(
   rt: WebgpuPagesRuntime,
   texture: Texture,
@@ -61,7 +63,10 @@ async function appendNow(
   const { vis, setup, gpu, run } = rt
   const slots = slotsOf(rt, kind)
   const held = slots.get(texture)
-  if (held !== undefined && replacing === undefined) return held
+  if (held !== undefined && replacing === undefined) {
+    vis.materialTable.dropsRelease(kind, held)
+    return held
+  }
   rt.signal.throwIfAborted()
   const pools = setup.texturePools,
     streamer = vis.textures,
@@ -93,7 +98,12 @@ async function appendNow(
   if (entry.source.kind === 'host')
     await prepareHostReductions(device, encoding, [kind], entry.lane === 'hdr')
   rt.signal.throwIfAborted()
-  if (replacing !== undefined && (slots.get(texture) !== replacing || !pictureFills(entry)))
+  if (
+    replacing !== undefined &&
+    (slots.get(texture) !== replacing ||
+      vis.materialTable.releaseDeferred(kind, replacing) ||
+      !pictureFills(entry))
+  )
     return replacing
   return appendEntry(rt, texture, a)
 }
@@ -107,12 +117,12 @@ export const takeWebgpuTexture = (
   kind: 'color' | 'data',
 ) => appendNow(rt, texture, kind)
 
-/** `slot`, which another world's session holds resident — or this one, for a record a write in
- *  place holds (`releaseSlot`) —, is the texture's in this session: no hold gives it back now
- *  (`MaterialTable.slotWorn`), and the material records that name slots are read again. */
+/** `slot`, which another world's session holds resident — or this one, for a record that pins it
+ *  (`releaseSlot`) —, is the texture's in this session: no record gives it back now
+ *  (`MaterialTable.dropsRelease`), and the material records that name slots are read again. */
 function takenSlot(rt: WebgpuPagesRuntime, texture: Texture, kind: 'color' | 'data', slot: number) {
   slotsOf(rt, kind).set(texture, slot)
-  rt.vis.materialTable.slotWorn(kind, slot)
+  rt.vis.materialTable.dropsRelease(kind, slot)
   rt.vis.materialTable.forget()
   return slot
 }
@@ -210,14 +220,13 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
 }
 
 /** A slot given back by the session — kept resident while another world's session holds it
- *  (`../../materials/virtual/streamer/residency.ts`), or while a record a write in place holds
- *  reads it, given back again once none does unless the session took it again meanwhile
- *  (`MaterialTable.keepSlot`, `takenSlot`) —: its places and source, retaining reusable pool
- *  capacity. */
+ *  (`../../materials/virtual/streamer/residency.ts`), or while a material record pins it, given
+ *  back once none does unless the session took it again meanwhile (`MaterialTable.defersRelease`,
+ *  `releasePinned`, `takenSlot`) —: its places and source, retaining reusable pool capacity. */
 export function releaseSlot(rt: WebgpuPagesRuntime, kind: 'color' | 'data', slot: number) {
   const streamer = rt.vis.textures
   if (!streamer || !rt.setup.texturePools) return
-  if (rt.vis.materialTable.keepSlot(kind, slot)) return
+  if (rt.vis.materialTable.defersRelease(kind, slot)) return
   streamer.release(kind, slot)
   slotGone(rt, kind)
 }
@@ -235,13 +244,18 @@ function slotGone(rt: WebgpuPagesRuntime, kind: 'color' | 'data') {
 }
 
 /** `texture` was disposed, its slot given back in every world (`Texture.dispose`): this world
- *  draws its material without it, said by name. */
+ *  draws its material without it, said by name; a release a record deferred no longer stands
+ *  (`MaterialTable.dropsRelease`): the slot is no longer this world's to give back. */
 export function forgetDisposedTexture(
   rt: WebgpuPagesRuntime,
   kind: 'color' | 'data',
   texture: Texture,
 ) {
-  if (!slotsOf(rt, kind).delete(texture)) return
+  const slots = slotsOf(rt, kind),
+    slot = slots.get(texture)
+  if (slot === undefined) return
+  rt.vis.materialTable.dropsRelease(kind, slot)
+  slots.delete(texture)
   slotGone(rt, kind)
   rt.diag.engineDiagnostic('texture-disposed-worn', 'A disposed texture is drawn without it', {
     kind: 'warning',
@@ -250,7 +264,10 @@ export function forgetDisposedTexture(
   })
 }
 
-/** The texture is no longer worn: its slot given back. */
+/** The texture is no longer worn: its slot given back, and its link to it. While a material
+ *  record pins the slot — held, or keeping a program that samples it —, both are kept, and go once
+ *  none does (`MaterialTable.defersRelease`, `releasePinned`): a record written again with the
+ *  program it keeps finds the texture where it lies. */
 export function releaseWebgpuTexture(
   rt: WebgpuPagesRuntime,
   texture: Texture,
@@ -259,9 +276,21 @@ export function releaseWebgpuTexture(
   const slots = slotsOf(rt, kind)
   const slot = slots.get(texture)
   if (slot === undefined) return
+  if (rt.vis.materialTable.defersRelease(kind, slot, texture)) return
   releaseSlot(rt, kind, slot)
   slots.delete(texture)
 }
+
+/** A release the material table deferred while a record pinned the slot
+ *  (`MaterialTable.defersRelease`), made once none does: the texture's with its link where a
+ *  texture let go of it, else the slot alone — one a texture left for another. What the table gives
+ *  slots back by (`MaterialTable.giveSlotsBackBy`). */
+export const releasePinned = (
+  rt: WebgpuPagesRuntime,
+  kind: 'color' | 'data',
+  slot: number,
+  texture: Texture | undefined,
+) => (texture ? releaseWebgpuTexture(rt, texture, kind) : releaseSlot(rt, kind, slot))
 
 /**
  * A texture whose picture changed size, a canvas resized, a video that learned its own: the tiles
@@ -283,6 +312,9 @@ export function reseatWebgpuTexture(
     const atlas = rt.vis.textures?.[kind],
       old = slotsOf(rt, kind).get(texture)
     if (old === undefined || !atlas || pictureFits(atlas.textures[old])) return
+    // A texture the session let go of, kept for a record that pins its slot, takes no other: the
+    // record draws the picture it holds until it lets go of it in turn.
+    if (rt.vis.materialTable.releaseDeferred(kind, old)) return
     if (videoWithoutFrame(texture.image)) return
     const largest = maxOf(sourceSize(texture)),
       limit = rt.gpu.device?.limits.maxTextureDimension2D ?? largest
@@ -293,6 +325,8 @@ export function reseatWebgpuTexture(
         limit,
       })
     if ((await appendNow(rt, texture, kind, old)) === old) return
+    // Kept while a record pins it, the record then written again over the new slot
+    // (`MaterialTable.defersRelease`): given back once none does.
     releaseSlot(rt, kind, old)
     restackWearers(rt, texture)
     // Its surfaces read another picture, as after a material written: a path traced image starts

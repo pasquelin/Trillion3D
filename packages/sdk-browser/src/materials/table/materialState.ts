@@ -38,6 +38,9 @@ export type MaterialEntry = {
    *  (`acceptHold`): every value written after is written with it in place of their graph's, until
    *  the program their graph compiles to is no longer refused. None otherwise. */
   keepsProgram: WornProgram | undefined
+  /** The atlas slots it pins while it is held or keeps a program worn, by their codes, a slot
+   *  named twice pinned twice (`materialHold.ts`, `repin`): none otherwise. */
+  pins: number[]
 }
 
 /**

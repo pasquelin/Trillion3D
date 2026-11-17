@@ -26,7 +26,7 @@ import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
 import { graphRastersHeld, graphsRefused } from './lateGraphs.ts'
-import { releaseSlot } from '../io/appendTexture.ts'
+import { releasePinned } from '../io/appendTexture.ts'
 
 /** A step of prepare: refused once the backend closed or the device was lost
  *  (`preparePages.ts`). */
@@ -110,7 +110,7 @@ export async function prepareMaterials(
       refused: (surfaces) => graphsRefused(rt, surfaces),
     }),
   )
-  vis.materialTable.giveSlotsBackBy((kind, slot) => releaseSlot(rt, kind, slot))
+  vis.materialTable.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
   // The deformation stage's compute, its pipelines asked at the prepare's start

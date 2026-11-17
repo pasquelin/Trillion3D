@@ -9,10 +9,14 @@
  * drawn over a record laid out for another, and no image waits on a compile.
  *
  * A source that joins wearing a held record waits for that hold to end (`holdEnds`,
- * `../../placement/append/classGate.ts`). An atlas slot the held record reads stays resident while
- * it is held (`keepSlot`): a held record never reads a slot given back, or another texture's taken
- * there since. So does a slot the program a record keeps worn reads (`acceptHold`), while it keeps
- * it. A slot so kept that the session wears again is the session's (`slotWorn`).
+ * `../../placement/append/classGate.ts`). A record PINS the atlas slots it reads while it is held —
+ * those its wearers' rows wore name, its graph block's, its height map's —, or while it keeps a
+ * program worn (`acceptHold`) — its graph block's, written again with that program at each write —
+ * (`repin`, `MaterialEntry.pins`): the session's release of a slot pinned waits until no record
+ * pins it, the texture's link to it kept meanwhile (`defersRelease`), so a held record never reads
+ * a slot given back, or another texture's taken there since, and a record written again with the
+ * program it keeps finds its textures where they lie. A slot so let go of that the session wears
+ * again is the session's (`dropsRelease`).
  *
  * A graph read while the material graph's compiler is absent holds nothing: the surface is read as
  * one with no graph and written again once it arrived (`awaitCompiler`).
@@ -21,12 +25,13 @@ import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { variantPlain } from '../../geometry/pages/surfaceVariant.ts'
 import type { MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
 import type { SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { ClassKeys } from '../../visibility/passes/shadeCensus.ts'
 import { PHYSICAL_COLOUR_MAP_FIELDS, PHYSICAL_MAP_FIELDS } from '../../visibility/materialType.ts'
 import type { MaterialSurface } from './materialRecord.ts'
 import { classMayMove, readAhead, type Ahead } from './materialSummary.ts'
 import { displacementSlot } from './displacementRecord.ts'
-import { graphNamesSlot } from './graphRecord.ts'
+import { graphSlots } from './graphRecord.ts'
 import { compilerAbsent } from '../graph/graphCompiler.ts'
 import { sameProgram } from '../graph/surfaceProgram.ts'
 import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialState.ts'
@@ -73,11 +78,15 @@ export const createHolds = () => ({
    *  index, so a `follow` that tries them again allocates nothing; a record is held while it is
    *  in it (`isHeld`). */
   waiting: [] as MaterialEntry[],
-  /** The atlas slots the session gave back while a held record, or the program a record keeps
-   *  worn, read them — the colour atlas's positive, the data atlas's negative, each once —, and what
-   *  gives each back once none does (`keepSlot`). */
-  kept: [] as number[],
-  giveBack: undefined as ((kind: 'color' | 'data', slot: number) => void) | undefined,
+  /** How many records pin each atlas slot (`MaterialEntry.pins`), by its code (`codeOf`); the
+   *  slots among them the session let go of meanwhile, each with the texture whose link to it goes
+   *  with it — none for a slot alone, one a texture left (`defersRelease`) —; and what gives each
+   *  back once no record pins it (`unpin`). */
+  pinned: new Map<number, number>(),
+  letGo: new Map<number, Texture | undefined>(),
+  giveBack: undefined as
+    | ((kind: 'color' | 'data', slot: number, texture: Texture | undefined) => void)
+    | undefined,
   /** The surfaces whose rows took the values they were held from since the last
    *  `followReleased`, which clears it. */
   released: new Set<MaterialSurface>(),
@@ -91,10 +100,6 @@ export const createHolds = () => ({
    *  (`rereadAccepted`). */
   accepted: new Set<MaterialEntry>(),
   rereadAccepted: false,
-  /** A record let go of the program it kept worn, or left `accepted`, since the last `follow`:
-   *  the slots kept that none reads any longer are given back at its end (`programsLetGo`), once
-   *  the write that let it go held the record or wrote it anew. */
-  keptLetGo: false,
 })
 
 /**
@@ -180,35 +185,13 @@ export function hold(p: MaterialRecords, entry: MaterialEntry) {
 }
 
 /** `entry`'s hold ended: what waits on it asks again (`holdEnds`) — what waits on another hold
- *  sleeps on —, and the slots kept for it that nothing else reads are given back. */
+ *  sleeps on —, and its pins taken anew (`repin`): the slots only the hold read let go of. */
 export function holdEnded(p: MaterialRecords, entry: MaterialEntry) {
   const place = p.waiting.indexOf(entry)
   if (place >= 0) p.waiting.splice(place, 1)
   entry.ended?.resolve()
   entry.ended = undefined
-  giveBackUnread(p)
-}
-
-/** The slots kept that no held record nor program kept worn reads any longer (`heldReads`) given
- *  back. */
-function giveBackUnread(p: MaterialRecords) {
-  for (let at = p.kept.length - 1; at >= 0; at--) {
-    const code = p.kept[at],
-      colour = code > 0,
-      slot = colour ? code : -code
-    if (heldReads(p, colour, slot)) continue
-    p.kept.splice(at, 1)
-    p.giveBack?.(colour ? 'color' : 'data', slot)
-  }
-}
-
-/** A record let go of the program it kept worn, or left `accepted` (`keptLetGo`): the slots kept
- *  that nothing reads any longer given back, read at the end of a `follow` — after the write that
- *  let it go held the record, its rows still reading them, or wrote it anew. */
-export function programsLetGo(p: MaterialRecords) {
-  if (!p.keptLetGo) return
-  p.keptLetGo = false
-  giveBackUnread(p)
+  repin(p, entry)
 }
 
 /** Settles once the hold of a held record one of `surfaces` reads ended — asked again then —; none
@@ -222,98 +205,130 @@ export function holdEnds(p: MaterialRecords, surfaces: Iterable<object>) {
   return undefined
 }
 
-/** Whether `row` names slot `slot` of the colour atlas, or of the data atlas where not `colour`:
- *  by one of its own maps, or of its lobes' (`PHYSICAL_COLOUR_MAP_FIELDS` the colour ones). */
-function rowNames(row: SurfaceRow, colour: boolean, slot: number) {
-  if (
-    colour
-      ? row.map === slot || row.emissive === slot || row.subsurface === slot
-      : row.rough === slot || row.metal === slot || row.normal === slot || row.ao === slot
-  )
-    return true
-  for (let at = 0; at < PHYSICAL_MAP_FIELDS.length; at++)
-    if (
-      row.lobeMaps[at] === slot &&
-      PHYSICAL_COLOUR_MAP_FIELDS.has(PHYSICAL_MAP_FIELDS[at]) === colour
-    )
-      return true
-  return false
+/** The code of slot `slot` of the atlas `kind` among the pins: the colour atlas's slot, the data
+ *  atlas's negative. */
+const codeOf = (kind: 'color' | 'data', slot: number) => (kind === 'color' ? slot : -slot)
+
+/** Slot `slot` of the colour atlas, or of the data atlas where not `colour`, added to `into` by its
+ *  code; slot 0 names no texture. */
+function note(into: number[], colour: boolean, slot: number) {
+  if (slot !== 0) into.push(colour ? slot : -slot)
 }
 
-/** Whether the held record of `entry` reads slot `slot` of the colour atlas, or of the data atlas
- *  where not `colour`: by the rows its wearers wore (`rowNames`), the textures of the graph its
- *  values were written for (`graphNamesSlot`), or its height map (`displacementSlot`). */
-function recordReads(p: MaterialRecords, entry: MaterialEntry, colour: boolean, slot: number) {
-  if (!colour && displacementSlot(p.displaced, entry.rank) === slot) return true
-  const { wornBy, graph } = entry
+/** The slots `row` names, by its own maps and its lobes' (`PHYSICAL_COLOUR_MAP_FIELDS` the colour
+ *  ones), added to `into`. */
+function rowSlots(row: SurfaceRow, into: number[]) {
+  note(into, true, row.map)
+  note(into, true, row.emissive)
+  note(into, true, row.subsurface)
+  note(into, false, row.rough)
+  note(into, false, row.metal)
+  note(into, false, row.normal)
+  note(into, false, row.ao)
+  for (let at = 0; at < PHYSICAL_MAP_FIELDS.length; at++)
+    note(into, PHYSICAL_COLOUR_MAP_FIELDS.has(PHYSICAL_MAP_FIELDS[at]), row.lobeMaps[at])
+}
+
+/** The slots `entry`'s record pins now, added to `into`: held, those its wearers' rows wore name
+ *  (`rowSlots`), its graph block's as last written (`graphSlots`) and its height map's
+ *  (`displacementSlot`), none of them written again until the hold ends; keeping a program worn,
+ *  its graph block's, written with that program at each write. None otherwise. */
+function slotsPinned(p: MaterialRecords, entry: MaterialEntry, into: number[]) {
+  const held = isHeld(p, entry)
+  if (!held && !entry.keepsProgram) return
+  if (entry.graph) graphSlots(p.ints, entry.graph, into)
+  if (!held) return
+  note(into, false, displacementSlot(p.displaced, entry.rank))
+  const { wornBy } = entry
   for (let at = 0; at < wornBy.length; at++) {
     const mat = wornBy[at].deref(),
       seen = mat && p.seen.get(mat)
-    if (!seen) continue
-    const { row } = seen
-    if (rowNames(row, colour, slot)) return true
-    if (colour && graph && row.graph && graphNamesSlot(p.ints, graph, row.graph, slot)) return true
+    if (seen) rowSlots(seen.row, into)
   }
-  return false
 }
 
-/** Whether the program `entry`'s record keeps worn (`MaterialEntry.keepsProgram`) reads slot
- *  `slot` of the colour atlas: its record's block, written for it (`GraphBlock.program`), names it
- *  among its textures (`graphNamesSlot`) — those of the graph it was compiled from, which the graph
- *  its surface now wears may no longer read. */
-function keptReads(p: MaterialRecords, entry: MaterialEntry, colour: boolean, slot: number) {
-  const block = entry.graph
-  return colour && !!block?.program && graphNamesSlot(p.ints, block, block.program, slot)
+/**
+ * `entry`'s pins taken anew from what its record reads now (`slotsPinned`), the new ones taken
+ * before the old are let go (`unpin`): a slot it still reads is never given back between them. The
+ * one place pins move, read wherever the record may start or stop being held or keeping a program,
+ * or its graph block was written again: at the end of each write of the record (`refresh`), and as
+ * its hold ends (`holdEnded`). Nothing made for a record that pins nothing and need not.
+ */
+export function repin(p: MaterialRecords, entry: MaterialEntry) {
+  const was = entry.pins
+  if (!was.length && !entry.keepsProgram && !isHeld(p, entry)) return
+  const now: number[] = []
+  slotsPinned(p, entry, now)
+  for (const code of now) p.pinned.set(code, (p.pinned.get(code) ?? 0) + 1)
+  entry.pins = now
+  unpin(p, was)
 }
 
-/** Whether a held record (`recordReads`), or the program a record keeps worn (`keptReads`), reads
- *  slot `slot` of the colour atlas, or of the data atlas where not `colour`. */
-function heldReads(p: MaterialRecords, colour: boolean, slot: number) {
-  for (let at = 0; at < p.waiting.length; at++)
-    if (recordReads(p, p.waiting[at], colour, slot)) return true
-  for (const entry of p.accepted) if (keptReads(p, entry, colour, slot)) return true
-  return false
+/** Each slot of `codes` pinned by one record less: one no record pins any longer that the session
+ *  let go of meanwhile (`defersRelease`) given back, with the texture's link to it where a texture
+ *  left it (`giveBack`). */
+export function unpin(p: MaterialRecords, codes: readonly number[]) {
+  for (const code of codes) {
+    const left = p.pinned.get(code)! - 1
+    if (left > 0) {
+      p.pinned.set(code, left)
+      continue
+    }
+    p.pinned.delete(code)
+    if (!p.letGo.has(code)) continue
+    const texture = p.letGo.get(code)
+    p.letGo.delete(code)
+    p.giveBack?.(code > 0 ? 'color' : 'data', Math.abs(code), texture)
+  }
 }
 
-/** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
- *  holds end and the programs kept worn are let go: a held record, or one of those programs, reads
- *  it (`heldReads`). It is given back by `MaterialRecords.giveBack` once none does (`holdEnded`,
- *  `programsLetGo`). Slot 0 names no texture. */
-export function keepSlot(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
-  const colour = kind === 'color'
-  if (slot === 0 || (!p.waiting.length && !p.accepted.size) || !heldReads(p, colour, slot))
-    return false
-  p.kept.push(colour ? slot : -slot)
+/** Whether the session's release of slot `slot` of the atlas `kind` — with `texture`'s link to it,
+ *  where a texture lets go of it — waits for the records that pin it (`MaterialEntry.pins`): noted
+ *  then, slot and link kept, and given back once none pins it (`unpin`). */
+export function defersRelease(
+  p: MaterialRecords,
+  kind: 'color' | 'data',
+  slot: number,
+  texture?: Texture,
+) {
+  const code = codeOf(kind, slot)
+  if (!p.pinned.has(code)) return false
+  if (texture || !p.letGo.has(code)) p.letGo.set(code, texture)
   return true
 }
 
-/** Slot `slot` of the atlas `kind` is worn by the session again — a texture it gave back taken anew
- *  while the slot stood resident for a hold —: the session's to give back, no longer the hold's
- *  (`keepSlot`). Given back again, it is kept once more where a hold still reads it. */
-export function slotWorn(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
-  const at = p.kept.indexOf(kind === 'color' ? slot : -slot)
-  if (at >= 0) p.kept.splice(at, 1)
+/** Whether the session let go of slot `slot` of the atlas `kind` while a record pins it, its
+ *  release deferred (`defersRelease`). */
+export const releaseDeferred = (p: MaterialRecords, kind: 'color' | 'data', slot: number) =>
+  p.letGo.has(codeOf(kind, slot))
+
+/** Slot `slot` of the atlas `kind` is the session's again — worn anew, or given back by its
+ *  texture's disposal —: its release deferred, if any, is not the pins' to make any longer. */
+export function dropsRelease(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
+  p.letGo.delete(codeOf(kind, slot))
 }
 
 /** The device's resources gone: no record is held any longer, nor keeps a program worn — the
  *  refusals were the device's —, each wearer of one written at its next read — as its version
  *  says —, what waited on a hold ending asks again, and no surface released before is handed to a
- *  reader after. The slots kept for them go with the texture streamer, destroyed beside the table
+ *  reader after. The slots they pinned go with the texture streamer, destroyed beside the table
  *  (`../../frame/io/drops.ts`): none is given back. */
 export function dropHolds(p: MaterialRecords) {
-  p.kept.length = 0
+  p.pinned.clear()
+  p.letGo.clear()
   p.released.clear()
   p.compiling.clear()
   for (const entry of p.accepted) {
     entry.keepsProgram = undefined
+    entry.pins = []
     readAtNext(p, entry)
   }
   p.accepted.clear()
   p.rereadAccepted = false
-  p.keptLetGo = false
   // Each hold ended in the order they were held, each leaving the list.
   while (p.waiting.length) {
     const entry = p.waiting[0]
+    entry.pins = []
     readAtNext(p, entry)
     holdEnded(p, entry)
   }

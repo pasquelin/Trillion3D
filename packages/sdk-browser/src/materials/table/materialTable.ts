@@ -8,21 +8,24 @@ import { takeRank, writeEntry } from './materialWrite.ts'
 import { readAhead, summarize, type Ahead } from './materialSummary.ts'
 import {
   awaitCompiler,
+  defersRelease,
   dropHolds,
+  dropsRelease,
   hold,
   holdEnded,
   holdEnds,
   holdLanded,
   isHeld,
-  keepSlot,
-  programsLetGo,
   recordWaits,
-  slotWorn,
+  releaseDeferred,
+  repin,
+  unpin,
   writeMayHold,
   type TableClasses,
 } from './materialHold.ts'
 import { freeGraphBlock } from './graphRecord.ts'
 import type { SurfaceProgram } from '../graph/surfaceProgram.ts'
+import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { compilerAbsent } from '../graph/graphCompiler.ts'
 import {
   createMaterialRecords,
@@ -123,16 +126,23 @@ class Table {
   rereadAccepted = () => {
     if (this.#p.accepted.size) this.#p.rereadAccepted = true
   }
-  /** Whether slot `slot` of the atlas `kind`, which the session gives back now, is kept until the
-   *  holds end and the programs kept worn are let go: a held record reads it through the rows worn,
-   *  or a program kept worn through its record's block (`materialHold.ts`). It is given back through
-   *  `giveSlotsBackBy`'s function once none does. */
-  keepSlot = (kind: 'color' | 'data', slot: number) => keepSlot(this.#p, kind, slot)
-  /** Slot `slot` of the atlas `kind` is worn by the session again, a texture it gave back taken
-   *  anew where the slot stood resident: no hold gives it back (`materialHold.ts`). */
-  slotWorn = (kind: 'color' | 'data', slot: number) => slotWorn(this.#p, kind, slot)
-  /** What gives back a slot kept for a hold once no hold reads it (`keepSlot`). */
-  giveSlotsBackBy = (giveBack: (kind: 'color' | 'data', slot: number) => void) => {
+  /** Whether the session's release of slot `slot` of the atlas `kind` — with `texture`'s link to
+   *  it, where a texture lets go of it — waits: a record held, or keeping a program worn, pins the
+   *  slot (`materialHold.ts`). Slot and link are kept meanwhile, and given back through
+   *  `giveSlotsBackBy`'s function once no record pins it. */
+  defersRelease = (kind: 'color' | 'data', slot: number, texture?: Texture) =>
+    defersRelease(this.#p, kind, slot, texture)
+  /** Whether the session let go of slot `slot` of the atlas `kind` while a record pins it
+   *  (`defersRelease`). */
+  releaseDeferred = (kind: 'color' | 'data', slot: number) => releaseDeferred(this.#p, kind, slot)
+  /** Slot `slot` of the atlas `kind` is the session's again — worn anew, or given back by its
+   *  texture's disposal —: its release deferred, if any, is no longer the pins' to make. */
+  dropsRelease = (kind: 'color' | 'data', slot: number) => dropsRelease(this.#p, kind, slot)
+  /** What gives back a slot whose release was deferred once no record pins it, with the texture's
+   *  link to it where a texture let go of it (`defersRelease`). */
+  giveSlotsBackBy = (
+    giveBack: (kind: 'color' | 'data', slot: number, texture: Texture | undefined) => void,
+  ) => {
     this.#p.giveBack = giveBack
   }
   /** The surfaces whose rows took the values they were held from since the last call, handed once
@@ -206,6 +216,7 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
       waits: undefined,
       ended: undefined,
       keepsProgram: undefined,
+      pins: [],
     }
     p.entries.set(plain, entry)
     p.surfaces[entry.rank] = new WeakRef(plain)
@@ -232,7 +243,9 @@ function recordOf(p: MaterialRecords, mat: MaterialSurface, layers: MaterialLaye
  * read as one with no graph, and written again once it arrived (`awaitCompiler`). A record that
  * keeps a program worn (`acceptHold`) is written with it while its graph's own is refused, every
  * other value taken, held while that moves its rows into a class not compiled yet; once it is not,
- * the program is let go and the write moves onto the graph's.
+ * the program is let go and the write moves onto the graph's. Every write ends on the record's pins
+ * taken anew (`repin`): it may have held the record, let go of the program kept, or written its
+ * graph block again.
  */
 function refresh(
   p: MaterialRecords,
@@ -262,6 +275,7 @@ function refresh(
       }
       seen.version = mat.version
       seen.epoch = entry.epoch = p.epoch
+      repin(p, entry)
       return
     }
     // A write that moves the rows back to classes they can draw ends the hold of every wearer.
@@ -274,6 +288,7 @@ function refresh(
   seen.version = mat.version
   seen.epoch = entry.epoch = p.epoch
   if (entry.source?.deref() !== mat) entry.source = new WeakRef(mat)
+  repin(p, entry)
 }
 
 /** What `mat` brings to its rows, read ahead (`ahead`, the last read made), taken into `seen`
@@ -326,12 +341,12 @@ function acceptHold(p: MaterialRecords, entry: MaterialEntry, layers: MaterialLa
   return !recordWaits(p, entry, layers)
 }
 
-/** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own, and the
- *  slots kept for that program alone are given back at the end of the follow (`programsLetGo`). */
+/** `entry` no longer keeps a program worn (`acceptHold`): its writes read its graph's own. The
+ *  write that let it go ends on its pins taken anew (`refresh`): the slots that program alone read
+ *  are let go of once the record no longer reads them — held, its rows still do. */
 function letProgramGo(p: MaterialRecords, entry: MaterialEntry) {
   entry.keepsProgram = undefined
   p.accepted.delete(entry)
-  p.keptLetGo = true
 }
 
 /** The records that keep a program worn read again once the marks were lifted (`rereadAccepted`):
@@ -385,7 +400,6 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
       if (entry && mat && entry.epoch !== p.epoch) refresh(p, mat, entry, layers)
     }
   }
-  programsLetGo(p)
   const moved = p.moved
   p.moved = false
   return moved
@@ -423,11 +437,13 @@ function rereadWearers(p: MaterialRecords, entry: MaterialEntry, layers: Materia
 }
 
 /** The places of a surface the collector took, handed out again; its record no longer waits for the
- *  material graph's compiler (`compiling`), nor keeps a program worn (`accepted`): the slots kept
- *  for that program alone are given back at the next follow's end (`programsLetGo`). */
+ *  material graph's compiler (`compiling`), nor keeps a program worn (`accepted`), nor pins a slot
+ *  (`unpin`). */
 function release(p: MaterialRecords, entry: MaterialEntry) {
   p.compiling.delete(entry)
-  if (p.accepted.delete(entry)) p.keptLetGo = true
+  p.accepted.delete(entry)
+  unpin(p, entry.pins)
+  entry.pins = []
   p.freed.push(entry.rank)
   if (entry.lobes >= 0) p.lobesFreed.push(entry.lobes)
   freeGraphBlock(p, entry)
