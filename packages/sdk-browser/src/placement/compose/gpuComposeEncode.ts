@@ -7,7 +7,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { composeGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { everyComposed, oweComposed, type ComposeState } from './gpuComposeState.ts'
-import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { stageSwapped } from '../../lighting/deferred/fullscreen.ts'
 import { composeKernels, frameParents } from './gpuComposeFrame.ts'
 import { writePassParams } from '../../gpu/core/passParams.ts'
 import { FRAME_LIST, type ComposeGpu } from './gpuComposeGpu.ts'
@@ -56,10 +56,11 @@ export function encodeComposedRoots(rt: WebgpuPagesRuntime, device: GPUDevice, o
   // Both kernels, or neither: a worlds pass without its roots pass leaves the cut's worlds behind.
   const worldsKernel = composeKernels.worlds(device),
     rootsKernel = composeKernels.roots(device)
-  // Both asked, whatever the first answers (`programSwapped`): they compile together.
-  const worldsLanded = programSwapped(device, worldsKernel, rt.run.gate)
-  const rootsLanded = !rt.run.gpuSelection || programSwapped(device, rootsKernel, rt.run.gate)
-  if (!worldsLanded || !rootsLanded) return false
+  // Both asked, whatever the first answers (`stageSwapped`): they compile together; the roots' one
+  // where the cut is selected on the GPU alone.
+  let landed = stageSwapped(device, worldsKernel, rt.run.gate)
+  landed = stageSwapped(device, rt.run.gpuSelection && rootsKernel, rt.run.gate) && landed
+  if (!landed) return false
   const worlds = worldsKernel.get()!
   const fresh = state.composedAt !== state.ranAt.worlds
   // The one parameters the worlds and roots passes read, made before their groups bind them, and

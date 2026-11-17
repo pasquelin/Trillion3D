@@ -17,6 +17,7 @@ import { SURFACE_ATLAS_LIGHTING_PASS } from '../../../diagnostic/time/stage/pass
 import type { CutTables } from '../../../geometry/dag/cut/cutReaders.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { Swapped } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { LazyComputePass } from '../../../gpu/core/lazyComputePass.ts'
 import { oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
@@ -533,12 +534,9 @@ function allReady(kernels: Record<string, { readonly ready: boolean }>) {
   return true
 }
 
-/** A kernel swapped in (`Kernel.swapped`). */
-type SwappedKernel = { readonly ready: boolean; swapped(gate: LandingGate): boolean }
-
 /** Whether every one of `kernels` has compiled, each swapped in while it is not (`Kernel.swapped`) under `gate`, the hold's:
  *  every one asked, whatever the others answer; read at each image, it makes nothing. */
-function kernelsSwapped(kernels: Record<string, SwappedKernel>, gate: LandingGate) {
+function kernelsSwapped(kernels: Record<string, Swapped>, gate: LandingGate) {
   let landed = true
   for (const name in kernels) if (!kernels[name]!.swapped(gate)) landed = false
   return landed
@@ -567,7 +565,9 @@ function kernelsPending(kernels: Record<string, { readonly pending: boolean }>) 
 }
 
 /** The kernels `make` makes over the programs `hold` holds for the pass `id` under `key`, where every one has compiled. */
-const heldKernels = <K extends Record<string, SwappedKernel & { readonly pending: boolean }>>(
+const heldKernels = <
+  K extends Record<string, Swapped & { readonly ready: boolean; readonly pending: boolean }>,
+>(
   hold: MaskHold,
   id: string,
   key: string,
