@@ -14,16 +14,74 @@ export type Delta = { rows: PublicName[]; notes: string[] }
 const SETTINGS = 'packages/sdk-core/src/runtime/settingFamilies.ts'
 const MODULES = 'packages/sdk-core/src/modules/table.ts'
 const DIAGNOSTICS = 'packages/sdk-core/src/diagnostic/views.ts'
+const RENAMED_NAMES = 'packages/sdk-core/src/contracts/renamedNames.ts'
 const SDK = /^packages\/sdk\/.*\.m?ts$/
 
+/** The names the engine only writes (a metric, an event's field), old -> new: nothing translates
+ *  them at load, as `RENAMED_NAMES` does what a page sends or a file holds. */
+export const OUTPUT_ONLY: Readonly<Record<string, string>> = {
+  reflectionCaptured: 'cubeCaptured',
+  shadowVsm: 'shadowPagedMap',
+  shadowVsmFreePages: 'shadowPagedMapFreePages',
+  shadowVsmInvalidationMs: 'shadowPagedMapInvalidationMs',
+  shadowVsmLights: 'shadowPagedMapLights',
+  shadowVsmLodBias: 'shadowPagedMapLodBias',
+  shadowVsmMaps: 'shadowPagedMapCount',
+  shadowVsmMarkingMs: 'shadowPagedMapMarkingMs',
+  shadowVsmOverflowFlags: 'shadowPagedMapOverflowFlags',
+  shadowVsmPageManagementMs: 'shadowPagedMapPageManagementMs',
+  shadowVsmPagesAllocated: 'shadowPagedMapPagesAllocated',
+  shadowVsmPagesCached: 'shadowPagedMapPagesCached',
+  shadowVsmPagesEmpty: 'shadowPagedMapPagesEmpty',
+  shadowVsmPagesRendered: 'shadowPagedMapPagesRendered',
+  shadowVsmPagesRequested: 'shadowPagedMapPagesRequested',
+  shadowVsmPagesWpoConsidered: 'shadowPagedMapPagesWpoConsidered',
+  shadowVsmProjectionMs: 'shadowPagedMapProjectionMs',
+  shadowVsmProjectionPasses: 'shadowPagedMapProjectionPasses',
+  shadowVsmRenderMs: 'shadowPagedMapRenderMs',
+  shadowVsmRootsBoxed: 'shadowPagedMapRootsBoxed',
+  shadowVsmRootsNoted: 'shadowPagedMapRootsNoted',
+}
+
+/** The section each table of `RENAMED_NAMES` is written under; its `key` table is split apart, a
+ *  setting key where a family's rules name it, an object field elsewhere. */
+const TABLE_KINDS: Readonly<Record<string, string>> = {
+  family: 'setting family',
+  module: 'module',
+  diagnosticMode: 'diagnostic mode',
+  materialDomain: 'material kind and graph domain',
+  sceneTexture: 'scene texture',
+  collisionProfile: 'collision profile',
+  collisionChannel: 'collision channel',
+}
+
+/** The sections only the load-time table and `OUTPUT_ONLY` give, written in this order after
+ *  those the tree's names give too, with the line that says how to read each, if it needs one. */
+const LATER_SECTIONS: Readonly<Record<string, string>> = {
+  'object field': '',
+  'setting value':
+    "A value is read under its field's new name: `field: old value` becomes `field: new value`.",
+  'material kind and graph domain': '',
+  'scene texture': '',
+  'collision profile': '',
+  'collision channel': '',
+  'output only':
+    'Nothing translates an output: a page reading one of these must change its code to the new name.',
+}
+const LATER = Object.keys(LATER_SECTIONS)
+
 /** Every public name the run changes: the setting families and keys, the modules, the diagnostic
- *  modes, the SDK facade's exports, read from the tree before the rename, and the map's own. */
+ *  modes, the SDK facade's exports, read from the tree before the rename; every name the load-time
+ *  migration renames (`RENAMED_NAMES`), which a tree renamed already no longer shows; the names
+ *  only written (`OUTPUT_ONLY`); and the map's own. */
 export async function publicDelta(plan: Plan): Promise<Delta> {
   const rows = new Map<string, PublicName>()
   const notes: string[] = []
+  const set = (kind: string, from: string, to: string) =>
+    rows.set(`${kind}\0${from}`, { kind, from, to })
   const add = (kind: string, from: string) => {
     const to = renameText(plan.matcher, from, { file: 'public' }).text
-    if (to !== from && !plan.kept.has(from)) rows.set(`${kind}\0${from}`, { kind, from, to })
+    if (to !== from && !plan.kept.has(from)) set(kind, from, to)
   }
   const read = async (file: string, name: string) => {
     const value = (await importFrom(plan.root, file))?.[name]
@@ -31,9 +89,13 @@ export async function publicDelta(plan: Plan): Promise<Delta> {
     return value
   }
   const families = (await read(SETTINGS, 'SETTING_FAMILIES')) as Record<string, { rules: object }>
+  const settingKeys = new Set<string>()
   for (const [family, { rules }] of Object.entries(families ?? {})) {
     add('setting family', family)
-    for (const key of Object.keys(rules)) add('setting key', key)
+    for (const key of Object.keys(rules)) {
+      settingKeys.add(key)
+      add('setting key', key)
+    }
   }
   const modules = (await read(MODULES, 'ENGINE_MODULES')) as { name: string }[] | undefined
   for (const { name } of modules ?? []) add('module', name)
@@ -41,9 +103,24 @@ export async function publicDelta(plan: Plan): Promise<Delta> {
   for (const mode of Object.keys(modes ?? {})) add('diagnostic mode', mode)
   for (const [file, text] of plan.texts)
     if (SDK.test(file)) for (const name of exportedNames(text)) add('SDK export', name)
+  type Table = Record<string, Record<string, string>>
+  const tables = ((await read(RENAMED_NAMES, 'RENAMED')) ?? {}) as Table
+  for (const [table, names] of Object.entries(tables))
+    for (const [from, to] of Object.entries(names)) {
+      const field = settingKeys.has(from) || settingKeys.has(to) ? 'setting key' : 'object field'
+      set(table === 'key' ? field : (TABLE_KINDS[table] ?? table), from, to)
+    }
+  const values = ((await read(RENAMED_NAMES, 'RENAMED_VALUES')) ?? {}) as Table
+  for (const [field, renamed] of Object.entries(values))
+    for (const [from, to] of Object.entries(renamed))
+      set('setting value', `${field}: ${from}`, `${field}: ${to}`)
+  for (const [from, to] of Object.entries(OUTPUT_ONLY)) set('output only', from, to)
   for (const name of plan.map.public) rows.set(`${name.kind}\0${name.from}`, name)
   const sorted = [...rows.values()].sort(
-    (a, b) => a.kind.localeCompare(b.kind) || a.from.localeCompare(b.from),
+    (a, b) =>
+      LATER.indexOf(a.kind) - LATER.indexOf(b.kind) ||
+      a.kind.localeCompare(b.kind) ||
+      a.from.localeCompare(b.from),
   )
   return { rows: sorted, notes }
 }
@@ -59,7 +136,9 @@ export function writeDelta(root: string, delta: Delta) {
   for (const note of delta.notes) lines.push('', `- ${note}`)
   for (const kind of [...new Set(delta.rows.map((row) => row.kind))]) {
     const rows = delta.rows.filter((row) => row.kind === kind)
-    lines.push('', `## ${kind} (${rows.length})`, '', '| Old | New |', '| --- | --- |')
+    lines.push('', `## ${kind} (${rows.length})`, '')
+    if (LATER_SECTIONS[kind]) lines.push(LATER_SECTIONS[kind], '')
+    lines.push('| Old | New |', '| --- | --- |')
     for (const { from, to } of rows) lines.push(`| \`${from}\` | \`${to}\` |`)
   }
   const file = join(root, 'scripts/rename/public-delta.md')
