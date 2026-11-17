@@ -26,14 +26,15 @@ import {
   ALLOWED,
   CONSOLE_TERM,
   CONSOLE_VARIABLE,
-  FOREIGN_SYMBOL_TERM,
   INITIALS,
   LIBRARY_NAMES,
   TERMS,
   type Allowed,
   type Term,
 } from './own-names-terms.ts'
-import { isForeignSymbol, knownNames, regionsOf, type Known } from './cited-symbols.ts'
+import { knownNames } from './cited-symbols.ts'
+import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
+import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
 /** A word of an identifier or of prose: an acronym, or a lower-case run after one capital. */
 const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
@@ -52,12 +53,6 @@ for (const term of TERMS)
     for (const key of keys) OPENERS.set(key, [...(OPENERS.get(key) ?? []), { term, words }])
   }
 for (const openers of OPENERS.values()) openers.sort((a, b) => b.words.length - a.words.length)
-
-/** One forbidden term met: where, the term, and the line it stands in (the path for a path). */
-type Hit = { file: string; line: number; term: string; context: string }
-
-/** A term met at a place of a text. */
-type Found = { index: number; term: string }
 
 const sameWord = (spelt: string, word: string, plural = false) =>
   spelt === word || (plural && spelt === `${word}s`)
@@ -138,58 +133,6 @@ export function ownNameHits(file: string, text: string): Hit[] {
   return placed(file, text, found)
 }
 
-/** A backticked word. */
-const TICKED = /`([^`\n]+)`/g
-
-/** A shader file of another engine met in prose, ticked or not (`Composite.usf`, `Common.ush:233`):
- *  our shaders are `.wgsl`. */
-const SHADER_FILE = /[A-Za-z][\w-]*\.us[fh]\b(?::\d+(?:-\d+)?)?/g
-/** A line citation that follows no file name of ours: a lone number ticked (`:877`) or opening
- *  a parenthesis or a list item (`(:76, :81)`). `file.ts:12` has a name before its colon, so is no
- *  match. */
-const BARE_LINE = /`:\d+(?:-\d+)?`|[(,] ?:\d{2,5}(?:-\d+)?\b/g
-/** What comes before a lone number that is another line of our file: the file and its line, then
- *  lone lines, each parted by a comma (`preparePages.ts:62`, `:67`). */
-const OUR_LINE_BEFORE =
-  /\.\w+:\d+(?:-\d+)?`?(?:, ?`?:\d+(?:-\d+)?`?)*, ?`?$|\.\w+:\d+(?:-\d+)?`?,?$/
-
-/** The symbols of another engine the comments of `text`, the content of `file`, cite in backticks,
- *  `known` the tree's own names (`knownNames`), in order, each with its line. */
-export function foreignSymbolHits(file: string, text: string, known: Known): Hit[] {
-  const found: Found[] = []
-  const { comments, prose } = regionsOf(text, file)
-  for (const [start, end] of comments) {
-    const comment = text.slice(start, end)
-    for (const tick of comment.matchAll(TICKED))
-      if (isForeignSymbol(tick[1]!, known))
-        found.push({ index: start + tick.index, term: FOREIGN_SYMBOL_TERM })
-    for (const match of comment.matchAll(BARE_LINE)) {
-      const lineStart = comment.lastIndexOf('\n', match.index) + 1
-      if (!OUR_LINE_BEFORE.test(comment.slice(lineStart, match.index + 1)))
-        found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
-    }
-  }
-  for (const [start, end] of prose)
-    for (const match of text.slice(start, end).matchAll(SHADER_FILE))
-      found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
-  return placed(file, text, found)
-}
-
-/** The hits of `text`, the content of `file`, at the places `found`, in order, each with its line
- *  and the line it stands in. */
-function placed(file: string, text: string, found: Found[]): Hit[] {
-  found.sort((a, b) => a.index - b.index)
-  let line = 1
-  let counted = 0
-  return found.map(({ index, term }) => {
-    line += text.slice(counted, index).split('\n').length - 1
-    counted = index
-    const end = text.indexOf('\n', index)
-    const context = text.slice(text.lastIndexOf('\n', index - 1) + 1, end === -1 ? undefined : end)
-    return { file, line, term, context: context.trim().slice(0, 160) }
-  })
-}
-
 /** The forbidden terms of each folder's name, a folder once, and of each file's, on line 0. */
 export function pathHits(files: readonly string[]): Hit[] {
   const seen = new Set<string>()
@@ -237,44 +180,12 @@ export function allow(hits: readonly Hit[], allowed: readonly Allowed[] = ALLOWE
   return { kept, unused: allowed.filter((entry) => !used.has(entry)) }
 }
 
-/** Hits counted per file and term, both in name order. */
-type Counts = Record<string, Record<string, number>>
-
-const byName = <T>(record: Record<string, T>) =>
-  Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
-
-export function countsOf(hits: readonly Hit[]): Counts {
-  const counts: Counts = {}
-  for (const { file, term } of hits) {
-    const terms = (counts[file] ??= {})
-    terms[term] = (terms[term] ?? 0) + 1
-  }
-  const sorted = Object.entries(counts).map(([file, terms]) => [file, byName(terms)] as const)
-  return byName(Object.fromEntries(sorted))
-}
-
-/** A file's count of a term against the baseline's, which stands at zero where it names none. */
-type Change = { file: string; term: string; count: number; allowed: number }
-
-/** The counts above the baseline, a new file's included, and the ones below it. */
-export function ratchet(baseline: Counts, counts: Counts) {
-  const risen: Change[] = []
-  const fallen: Change[] = []
-  for (const file of new Set([...Object.keys(baseline), ...Object.keys(counts)]))
-    for (const term of Object.keys({ ...baseline[file], ...counts[file] })) {
-      const count = counts[file]?.[term] ?? 0
-      const allowed = baseline[file]?.[term] ?? 0
-      if (count > allowed) risen.push({ file, term, count, allowed })
-      else if (count < allowed) fallen.push({ file, term, count, allowed })
-    }
-  return { risen, fallen }
-}
-
 const BASELINE = 'scripts/check/check-own-names-baseline.json'
 /** The gate's own files, which spell every term to refuse it. */
 const SELF = new Set([
   'scripts/check/check-own-names.ts',
   'scripts/check/check-own-names.test.ts',
+  'scripts/check/own-names-hits.ts',
   'scripts/check/own-names-terms.ts',
   'scripts/check/cited-symbols.ts',
   BASELINE,

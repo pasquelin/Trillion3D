@@ -33,6 +33,7 @@ export const NEVER = [
   'scripts/check/check-own-names.ts',
   'scripts/check/cited-symbols.ts',
   'scripts/check/check-own-names.test.ts',
+  'scripts/check/own-names-hits.ts',
   'scripts/check/check-own-names-baseline.json',
 ]
 
