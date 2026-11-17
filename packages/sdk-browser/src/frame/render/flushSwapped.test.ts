@@ -1,9 +1,11 @@
 // A flush ends on the scene's full image: what an image of the flush swapped in — the clouds' passes,
 // started after the session's first image once the images before made their volumes — is waited for
 // by the barrier (`swapsSettled`, `askedPipelines`' compiles in the ledger), after the pose's settle
-// as well (`settlePose`), and the image the flush ends on, which a page reads back, draws them. The
-// session is the census's lit quad under a sky word with its clouds (`censusScene`), run twice as the
-// census runs it, so that the code families it fetches have arrived.
+// as well (`settlePose`), and drawn where it landed during the settle's own waits on the device,
+// before the barrier read the ledger (`swapsLanded`): the image the flush ends on, which a page
+// reads back, draws them. The session is the census's lit quad under a sky word with its clouds
+// (`censusScene`), run twice as the census runs it, so that the code families it fetches have
+// arrived.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HDR_COMPOSITION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
