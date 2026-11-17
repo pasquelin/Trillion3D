@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import {
   noteFirstImage,
@@ -67,6 +68,29 @@ test("the cube peak's kernels, compiling after the first image, hold no frame: a
   }
   assert.equal(peak, 7, 'landed: the cube reduced')
   assert.equal(told.length, 2, 'a compiled kernel tells nothing more')
+})
+
+test("the peak's readback holds no frame, and a page's read and a flush wait for it: the light drawn before it is back is not the scene's", async () => {
+  const gpu: ReturnType<typeof fakeDevice> = fakeDevice({
+    ...BACKEND,
+    kernel: cubePeakKernel(() => gpu.textureWrites),
+  })
+  const { device } = gpu
+  noteFirstImage(device)
+  const { gate } = countingGate()
+  const cube = cubeOfOne()
+  // The images that put the faces up and reduce them, until the float is copied back: none waits.
+  for (let image = 0; image < 100 && gpu.copies.length === 0; image++) {
+    assert.equal(cubePeak(device, gate, cube, OWNER), undefined, 'no peak the image it is reduced')
+    if (gpu.copies.length === 0) await new Promise((resolve) => setTimeout(resolve))
+  }
+  assert.equal(gpu.copies.length, 1, 'the reduction submitted, its float copied back')
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  const waited = swapsSettled(device)
+  assert.ok(waited, "a page's read and a flush wait for the readback")
+  await waited
+  assert.equal(cubePeak(device, gate, cube, OWNER), 7, 'back: the peak known')
+  assert.equal(swapsSettled(device), undefined, 'nothing left to wait for')
 })
 
 test("the half cube's kernel, compiling after the first image, holds no frame: a page's read waits for it and its landing draws the view again, once", async () => {
