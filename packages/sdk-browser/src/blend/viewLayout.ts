@@ -32,7 +32,9 @@ import { lightStrengthWgsl } from '../lighting/direct/lightStrengthWgsl.ts'
  * image (`translucencyScale.ts`), which set it between passes (`selectReduced`), the vertex stage measuring the pixels of the smaller target
  * and the fragment stage scaling its pixel back to the image's (`scenePosition`); `lightView` the view of the lit image the frame is lit for
  * (`LIT_VIEW`, the opaque passes' `views.x`), zero the lit image itself, which every lit layer shows its own term of (`litViewWgsl.ts`), in the
- * word the reduced pair leaves before the struct's last 16-byte boundary.
+ * word the reduced pair leaves; `frontLit` 1 where this image packed the nearest translucent layer's sampled light where its fragments read it
+ * (`frontLightPacked`), 0 where it packed none and they walk the layer's lights, never reading the light a past image left marked lit, in the
+ * last word before the struct's 16-byte boundary: the size does not move.
  */
 const BLEND_VIEW_FIELDS = [
   ['viewProj', 'mat4x4f'],
@@ -70,6 +72,7 @@ const BLEND_VIEW_FIELDS = [
   ['normalCurvature', 'vec3f'],
   ['reduced', 'vec2f'],
   ['lightView', 'u32'],
+  ['frontLit', 'u32'],
 ] as const
 const LAYOUT = fieldLayout('BlendView', BLEND_VIEW_FIELDS)
 
