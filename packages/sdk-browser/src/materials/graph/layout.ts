@@ -111,13 +111,15 @@ export class Slots {
     return Math.max(this.vectors.length, 1) * 4
   }
 
-  /** Whether the values `fill` wrote from word `offset` of `words` name slot `slot` of the colour
-   *  atlas: the word of one of its textures — a sparse volume's names a scene node, no slot. */
-  namesSlot(words: Uint32Array, offset: number, slot: number) {
+  /** The slots of the colour atlas the values `fill` wrote from word `offset` of `words` name,
+   *  added to `into`: the words of its textures — a sparse volume's names a scene node, no slot —,
+   *  but 0, a texture with no slot. */
+  slotsNamed(words: Uint32Array, offset: number, into: number[]) {
     const first = offset + this.firstTexture
-    for (let i = 0; i < this.textures.length; i++)
-      if (this.textures[i].source === undefined && words[first + i] === slot) return true
-    return false
+    for (let i = 0; i < this.textures.length; i++) {
+      const slot = words[first + i]
+      if (this.textures[i].source === undefined && slot !== 0) into.push(slot)
+    }
   }
 
   /**

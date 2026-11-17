@@ -113,18 +113,13 @@ export function writeGraphRecord(
   }
 }
 
-/** Whether `block`, written for `program` — the id its header holds —, names slot `slot` of the
- *  colour atlas among its textures' words (`Slots.namesSlot`); a block written for another program
- *  is not read by its layout. What a record held from a write in place reads
- *  (`materialHold.ts`). */
-export function graphNamesSlot(
-  ints: Uint32Array,
-  block: GraphBlock,
-  program: SurfaceProgram,
-  slot: number,
-) {
-  const at = block.rank * MATERIAL_RECORD_WORDS
-  return ints[at] === program.id && program.compiled.slots.namesSlot(ints, at + HEADER_WORDS, slot)
+/** The slots of the colour atlas `block` names among its textures' words, as last written for its
+ *  program (`GraphBlock.program`, `Slots.slotsNamed`), added to `into`; none once it was given
+ *  back. What a record pins of its graph (`materialHold.ts`). */
+export function graphSlots(ints: Uint32Array, block: GraphBlock, into: number[]) {
+  const { program } = block
+  if (!program) return
+  program.compiled.slots.slotsNamed(ints, block.rank * MATERIAL_RECORD_WORDS + HEADER_WORDS, into)
 }
 
 /** The channels word (`channelsOf`) of a surface that wears `program`: the first texture set past the

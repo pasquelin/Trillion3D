@@ -1,7 +1,8 @@
-// An atlas slot a record held from a write in place reads (`materialHold.ts`) — through the rows
-// its wearers wore, the textures of its graph, its height map — stays resident while it is held,
-// though the session gives it back, and is given back once the hold ended; one the session wears
-// again meanwhile is the session's, never given back by the hold.
+// An atlas slot a record pins (`materialHold.ts`) — held from a write in place, through the rows its
+// wearers wore, the textures of its graph, its height map; keeping a program worn, through its graph
+// block — stays resident though the session gives it back, the texture's link with it, and is given
+// back once no record pins it; one the session wears again meanwhile is the session's, never given
+// back by the pins.
 import '../graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,6 +15,8 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { releasePinned, releaseSlot, releaseWebgpuTexture } from '../../frame/io/appendTexture.ts'
 
 type Layers = ReturnType<typeof layers>
 
@@ -71,7 +74,11 @@ test('a slot the rows of a held record name stays resident until the hold ended,
   for (const ends of ['landed', 'dropped'] as const) {
     const { table, given, worn, land } = heldOver(mapped, cut)
     assert.deepEqual(
-      [table.keepSlot('color', 3), table.keepSlot('color', 4), table.keepSlot('data', 3)],
+      [
+        table.defersRelease('color', 3),
+        table.defersRelease('color', 4),
+        table.defersRelease('data', 3),
+      ],
       [true, false, false],
       'the colour slot its rows worn name kept, no other',
     )
@@ -82,7 +89,7 @@ test('a slot the rows of a held record name stays resident until the hold ended,
   }
   const table = createMaterialTable()
   landWhenTold(table)
-  assert.equal(table.keepSlot('color', 3), false, 'none held: given back at once')
+  assert.equal(table.defersRelease('color', 3), false, 'none held: given back at once')
 })
 
 test('a slot a held record reads through its graph or its height map stays resident until the hold ended, then is given back', () => {
@@ -105,7 +112,7 @@ test('a slot a held record reads through its graph or its height map stays resid
     ],
   ] as const) {
     const { table, given, land } = heldOver(make, write)
-    assert.equal(table.keepSlot(kind, slot), true, `${what}: kept while the record is held`)
+    assert.equal(table.defersRelease(kind, slot), true, `${what}: kept while the record is held`)
     assert.deepEqual(given, [], `${what}: resident`)
     land()
     assert.deepEqual(given, [`${kind} ${slot}`], `${what}: given back once the hold ended`)
@@ -118,10 +125,10 @@ test('a slot kept for a hold that the session wears again before it ended is nev
     ['given back again', ['color 3']],
   ] as const) {
     const { table, given, land } = heldOver(mapped, cut)
-    assert.equal(table.keepSlot('color', 3), true, `${what}: kept`)
+    assert.equal(table.defersRelease('color', 3), true, `${what}: kept`)
     // Its texture taken anew by the session while the slot stood resident (`takenSlot`).
-    table.slotWorn('color', 3)
-    if (what === 'given back again') assert.equal(table.keepSlot('color', 3), true)
+    table.dropsRelease('color', 3)
+    if (what === 'given back again') assert.equal(table.defersRelease('color', 3), true)
     land()
     assert.deepEqual(given, wanted, `${what}: given back by the hold`)
   }
@@ -136,7 +143,7 @@ test('a slot the program a record keeps worn reads stays resident while it is ke
   told.refused = true
   table.follow(l)
   assert.equal(table.holding, false, 'the hold ended on the program worn')
-  assert.equal(table.keepSlot('color', 3), true, 'kept: the program worn samples it')
+  assert.equal(table.defersRelease('color', 3), true, 'pinned: the program worn samples it')
   assert.deepEqual(given, [], 'resident')
   // The device's refusal lifted: held for its graph's own program, its rows still on the kept one.
   told.refused = false
@@ -146,4 +153,88 @@ test('a slot the program a record keeps worn reads stays resident while it is ke
   assert.deepEqual(given, [], 'resident while the rows held still read it')
   land()
   assert.deepEqual(given, ['color 3'], 'given back once the program worn was let go')
+})
+
+/**
+ * The session's own release path over `table` and the layers `l`, as a session wires it
+ * (`../../frame/prepare/preparePhases.ts`): a texture let go of (`releaseWebgpuTexture`), a slot
+ * given back (`releaseSlot`), and the table giving back the releases it deferred
+ * (`releasePinned`). The slots the streamer gave back are listed.
+ */
+function sessionOver(table: ReturnType<typeof createMaterialTable>, l: Layers) {
+  const released: string[] = []
+  const rt = {
+    vis: {
+      materialTable: table,
+      mapLayer: l.mapLayer,
+      dataLayer: l.dataLayer,
+      textures: {
+        release: (kind: string, slot: number) => void released.push(`${kind} ${slot}`),
+        color: { textures: [] },
+        data: { textures: [] },
+      },
+    },
+    setup: { texturePools: { tails: {}, demand: {} } },
+    run: { gate: { resourcesChanged() {} } },
+  } as unknown as WebgpuPagesRuntime
+  table.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
+  return { rt, released }
+}
+
+/** A record that keeps worn the program of a graph sampling `tex` in slot 3, its own graph
+ *  replaced in place by one the device refuses, which samples none (`acceptHold`); over the
+ *  session's release path (`sessionOver`). */
+function keptOver(tex: WorldTexture) {
+  const held = heldOver(sampling(tex), noise)
+  const session = sessionOver(held.table, held.l)
+  held.told.refused = true
+  held.table.follow(held.l)
+  assert.equal(held.table.holding, false, 'the hold ended on the program worn')
+  assert.equal(held.table.keptPrograms.length, 1, 'kept worn')
+  return { ...held, ...session }
+}
+
+// The texture the kept program samples let go of by the session — the map of a material removed —:
+// its link is what the record, written again with that program at each write, reads its slot by.
+// Before, the slot was kept but the link deleted: the record written again named slot 0, the
+// program drawn without its texture while the slot stood resident.
+test('a texture let go of while a kept program samples it keeps its link and slot until the program is let go, then both go', () => {
+  const tex = new WorldTexture(),
+    map = tex as unknown as Texture
+  const { table, l, told, land, rt, released } = keptOver(tex)
+  releaseWebgpuTexture(rt, map, 'color')
+  assert.equal(l.mapLayer.get(map), 3, 'its link kept')
+  assert.deepEqual(released, [], 'its slot resident')
+  // The record written again with the program kept, as after any census.
+  table.forget()
+  table.follow(l)
+  assert.equal(l.mapLayer.get(map), 3, 'still linked')
+  assert.deepEqual(released, [], 'the record written again still reads the slot')
+  // The refusal lifted: held for its graph's own program, then landed.
+  told.refused = false
+  table.rereadAccepted()
+  table.follow(l)
+  assert.deepEqual(released, [], 'resident while the rows held still read it')
+  land()
+  assert.deepEqual(released, ['color 3'], 'the slot given back once the program was let go')
+  assert.equal(l.mapLayer.has(map), false, 'and the link with it')
+})
+
+// The texture the kept program samples took another slot — a canvas resized, a video that learned
+// its size (`reseatWebgpuTexture`): its append links it to the new slot and has the records written
+// again, then the old slot is given back. Before, the old slot was kept while the record still
+// named it, and nothing gave it back once the record was written over the new one: a slot more
+// resident at each resize, for as long as the program is kept.
+test('a texture a kept program samples that takes another slot has the old one given back once the record reads the new', () => {
+  const tex = new WorldTexture(),
+    map = tex as unknown as Texture
+  const { table, l, rt, released } = keptOver(tex)
+  // What the reseat does once its append took slot 5 (`appendEntry`, then `releaseSlot`).
+  l.mapLayer.set(map, 5)
+  table.forget()
+  releaseSlot(rt, 'color', 3)
+  assert.deepEqual(released, [], 'the old slot resident while the record names it')
+  table.follow(l)
+  assert.deepEqual(released, ['color 3'], 'given back once the record reads the new one')
+  assert.equal(table.defersRelease('color', 5), true, 'the new slot pinned in its place')
 })
