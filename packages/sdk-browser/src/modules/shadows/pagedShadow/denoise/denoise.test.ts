@@ -8,9 +8,12 @@ import { denoiseTileReach, pagedShadowDenoiseMarkWgsl, pagedShadowDenoiseTilesWg
 import {
   denoisePasses,
   denoiseProjected,
+  denoiseStages,
   PENUMBRA_SUN_WORDS,
+  prepareDenoise,
   writeDenoiseParams,
 } from './denoisePass.ts'
+import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { PN_REACH } from './penumbraWgsl.ts'
 import { pagedShadowDenoiseWgsl, DENOISE_PARAM_WORDS, type DenoiseKind } from './denoiseWgsl.ts'
 import { NEAR, SHADOW_MAP_DEFAULTS_FOR_TEST, SIZE, depthAt, filterOf } from './denoise.fixture.ts'
@@ -22,6 +25,26 @@ const KINDS: Exclude<DenoiseKind, 'penumbra'>[] = [
   'rg32uint',
   'rgba32uint',
 ]
+
+test('the kernels of the kinds compiled ahead are each asked once: the marking and the arguments every kind shares, a kind listed twice', (t) => {
+  const { device } = fakeDevice()
+  const kinds = ['sun', 'light', 'penumbra', 'sun'] as const
+  const kernels = [...new Set(kinds.flatMap((kind) => denoiseStages(device, kind)))]
+  const asked = new Map<object, number>()
+  for (const kernel of kernels)
+    t.mock.method(kernel, 'prepare', () => {
+      asked.set(kernel, (asked.get(kernel) ?? 0) + 1)
+      return Promise.resolve()
+    })
+  const compiles = prepareDenoise(device, kinds)
+  assert.equal(kernels.length, 8, 'a filter and a tile pass a kind, the marking and the arguments shared')
+  assert.equal(compiles?.length, kernels.length, 'one compile a kernel')
+  assert.deepEqual(
+    kernels.map((kernel) => asked.get(kernel)),
+    kernels.map(() => 1),
+    'each kernel asked once',
+  )
+})
 
 test('the pass is labelled pagedShadow.denoise', () => {
   assert.equal(PAGED_SHADOW_DENOISE_PASS, 'pagedShadow.denoise')
