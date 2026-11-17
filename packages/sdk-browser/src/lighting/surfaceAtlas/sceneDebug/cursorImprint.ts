@@ -269,7 +269,7 @@ function encodeCursorImprint(
   if (!surface?.atlases || !context || !deferred) return false
   const light = surfaceAtlasLightOf(rt, device)
   const kernels = pickOf(device, light)
-  if (!kernels.stages.ready) return false
+  if (!kernels.stages.swapped(rt.run.gate)) return false
   const { picked } = kept
   surfaceHitReads(rt, device, picked.reads, light)
   const cursorOn = view.cursorImprint

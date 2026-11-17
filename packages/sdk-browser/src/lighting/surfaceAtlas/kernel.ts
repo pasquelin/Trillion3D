@@ -1,15 +1,20 @@
 import { heldGroup, type HeldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { startedComputeStages, type ComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../deferred/compileLedger.ts'
 import { LIGHTING_PARAMS } from './lighting/layout.ts'
 
 /** One program of the surface atlas on the device. */
 export interface Kernel<E extends string> {
   /** The compiled pipeline of `entry`: read once `ready`. */
   pipeline(entry: E): GPUComputePipeline
+  /** Whether it is compiled: a pure read — a frame that runs it reads `swapped`. */
   readonly ready: boolean
   /** Whether a compile of it is in flight. */
   readonly pending: boolean
+  /** Whether it is compiled, swapped in while it is not (`ComputeStages.swapped`): the session's
+   *  first image waits for it, a page's read too, and its landing tells `gate`. */
+  swapped(gate: LandingGate): boolean
   /**
    * The bind group `at` (0 the kernel's own, then those of `layouts` of `createKernel`) of the resources `identity`
    * lists, `entries` what it is made of where one of them, or the layout, moved. Held by the kernel, as long as its
@@ -99,6 +104,9 @@ class SurfaceKernel<E extends string> implements Kernel<E> {
   }
   get pending() {
     return this.#stages.pending
+  }
+  swapped(gate: LandingGate) {
+    return this.#stages.swapped(gate)
   }
   group = (
     identity: readonly unknown[],

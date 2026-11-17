@@ -7,7 +7,8 @@ import {
   sceneMaskKey,
   type SceneMaskPrograms,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { reflectionHitLayout, reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -99,6 +100,8 @@ const kernelsOver = oncePerDeviceOverPrograms(
         for (let at = 0; at < all.length; at++) if (all[at]!.pending) return true
         return false
       },
+      /** Whether every stage is compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
+      swapped: (gate: LandingGate) => allSwapped(all, gate),
       // The pipelines, read once `ready`: the object is cached with the device before the stages are compiled.
       opaque,
     }

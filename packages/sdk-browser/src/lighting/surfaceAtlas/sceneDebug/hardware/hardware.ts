@@ -17,7 +17,7 @@ import {
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../../rays/sceneTrace/sceneMaskPrograms.ts'
-import { stagesPending, stagesReady } from '../../../rays/sceneTrace/sceneMaskHold.ts'
+import { stagesPending, stagesSwapped } from '../../../rays/sceneTrace/sceneMaskHold.ts'
 import { rayFogBindEntries, rayFogReadOf } from '../../../rays/view/rayFog.ts'
 import { sceneRaysOf } from '../../lighting/surfaceLighting.ts'
 import { surfaceHitReads } from '../../frame.ts'
@@ -395,11 +395,14 @@ function encodeSceneHardware(
     'scene debug hardware',
     '',
     traceMaker(device, 'trace'),
-    stagesReady,
+    stagesSwapped,
     stagesPending,
   )?.kernel
   const answer = answerStages(device, sceneKernelKey(light, mode, feedback, compressed))
-  if (!lists.stages.ready || !trace?.stages.ready || !answer.stages.ready) return false
+  // Swapped in, each asked whatever the others answer: the view is drawn without this one until they land, and their landing draws it again.
+  const listed = lists.stages.swapped(rt.run.gate),
+    answered = answer.stages.swapped(rt.run.gate)
+  if (!listed || !trace?.stages.ready || !answered) return false
   const fog = reflection.settings(rt.context, waterFrontOf(rt))
   const { fields } = kept
   fields.draw[0] = rect.width

@@ -200,7 +200,7 @@ export function encodeDedicatedRays(
     !lights ||
     !tone ||
     !surfacesMade(views) ||
-    !made.stages.ready ||
+    !made.stages.swapped(rt.run.gate) ||
     !target.ready
   )
     return false
