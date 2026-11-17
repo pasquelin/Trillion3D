@@ -45,7 +45,9 @@ test('an overlay released with no device left destroys its picture and its buffe
   installGpuGlobals()
   const gpu = fakeDevice()
   const device = gpu.device as unknown as GPUDevice
-  const ready = { ready: true, get: () => ({}) } as unknown as PreparedPipeline<GPUComputePipeline>
+  // A compiled program: started as the overlay starts its own, read at once.
+  const compiled = { ready: true, pending: false, get: () => ({}) }
+  const ready = { ...compiled, start: () => compiled } as unknown as PreparedPipeline<GPUComputePipeline>
   const overlay = createDebugOverlay({
     label: 'test overlay',
     blitLabel: 'test overlay blit',
