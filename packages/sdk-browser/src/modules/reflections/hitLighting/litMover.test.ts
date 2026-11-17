@@ -115,11 +115,7 @@ test('a hit to light again that stands in a mover’s box is marked so in its re
 // (as before the second) — a walk long enough tells its hit a mover's.
 test('a walk however long sets neither mark of its hit’s record', () => {
   const { stored } = shaded({ steps: 0xffffffff })
-  assert.equal(
-    ((stored & marks(REFLECTION_HIT_LIT, REFLECTION_HIT_MOVER) & ~FOUND) >>> 0) & 0xc0000000,
-    0,
-    `${stored}`,
-  )
+  assert.equal((stored & (REFLECTION_HIT_LIT | REFLECTION_HIT_MOVER)) >>> 0, 0, `${stored}`)
   assert.equal(stored & 1, 1)
 })
 
