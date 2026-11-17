@@ -211,13 +211,16 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
     // Its row of the pass slots, the fetch of its code, the word kept for it and the reading of it
     // once its family arrived, which the renderer calls where it called it before (`engine.js`,
     // the word and the reading kept in `given.js`); the world's gate on its images, which the core holds and the row reads (`world/gate.js`);
-    // whether its parts are shown, which every reader of them consults (`shown.js`);
-    // and the read side every lit pass, ray, cache and blend binds whatever the module says — the
-    // sky light's read, layout, cube texts and stand-in, the `ambientCubemap` setting's cube and its
-    // half-float, turn and peak (`skyLight/`), the blends' read of the clouds and the fog's
-    // stand-in for them, with the layouts and modes they name (`clouds/`).
+    // the sun its start makes among the world's lights, which the core holds too
+    // (`world/skyLights.js`); whether its parts are shown, which every reader of them consults
+    // (`shown.js`); and the read side every lit pass, ray, cache and blend binds whatever the
+    // module says — the sky light's read, layout, cube texts and stand-in, the `ambientCubemap`
+    // setting's cube and its half-float, turn and peak and the steps of that cube work a barrier
+    // waits on (`skyLight/`), the blends' read of the clouds and the fog's stand-in for them, with
+    // the layouts and modes they name (`clouds/`).
     held: [
       'sdk-browser/src/modules/sky/world/gate.js',
+      'sdk-browser/src/modules/sky/world/skyLights.js',
       'sdk-browser/src/modules/sky/engine.js',
       'sdk-browser/src/modules/sky/given.js',
       'sdk-browser/src/modules/sky/shown.js',
@@ -234,6 +237,7 @@ export const NOT_IN_RENDERER_LIGHTING: readonly NotInCore[] = [
       'sdk-browser/src/modules/sky/skyLight/cubePeakOwners.js',
       'sdk-browser/src/modules/sky/skyLight/cubePeakWgsl.js',
       'sdk-browser/src/modules/sky/skyLight/cubeFloatUpload.js',
+      'sdk-browser/src/modules/sky/skyLight/cubeSteps.js',
       'sdk-browser/src/modules/sky/clouds/translucentRead.js',
       'sdk-browser/src/modules/sky/clouds/cloudFogStandIn.js',
       'sdk-browser/src/modules/sky/clouds/reconstructLayout.js',
