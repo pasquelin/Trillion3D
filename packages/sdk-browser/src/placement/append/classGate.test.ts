@@ -190,28 +190,39 @@ test('a source wearing a record a value written in place holds reads its classes
 })
 
 // A source wearing a graph whose program the device refused to make the rasters' modules of is
-// refused its entry before it waits on anything (`graphsRefused`): a record held for that program
-// stays held for ever (`graphRastersHeld`), and a join waiting on its hold never ended.
-test('a source wearing a graph the device refused is refused its entry, never waiting on its record’s hold', async () => {
+// refused its entry by name at once (`graphsRefused`), no class compiled: never entering without
+// its cutout, nor waiting on the hold of its record, which ends only at the table's next follow.
+test('a source wearing a graph the device refused is refused its entry at once, no class compiled', async () => {
   const table = createMaterialTable()
+  landWhenTold(table)
   const maps = layers()
-  const graph = material.graph('surface')
-  graph.output('baseColor', graph.constant(1, 0, 0))
-  graph.output('opacityMask', graph.frac(graph.componentMask(graph.texCoord(0), 'r')))
-  const cut = surfaceOf(G.standardSurface({ graph }))
+  // A graph cut in `stripes` stripes: a program of its own.
+  const cutting = (stripes: number) => {
+    const graph = material.graph('surface')
+    graph.output('baseColor', graph.constant(1, 0, 0))
+    const along = graph.componentMask(graph.texCoord(0), 'r')
+    graph.output('opacityMask', graph.frac(graph.multiply(along, graph.constant(stripes))))
+    return graph
+  }
+  const cut = surfaceOf(G.standardSurface({ graph: cutting(2) }))
   table.surface(cut, maps)
   table.follow(maps)
-  // Its record held for ever, as a hold waiting on the refused program is.
-  Object.assign(table, { holdEnds: () => new Promise<void>(() => {}) })
+  // Another graph written in place: its record held.
+  cut.graph = cutting(3)
+  cut.version++
+  table.surface(cut, maps)
+  assert.equal(table.holding, true)
+  const asked: number[] = []
   const { rt, pages } = joiningOf(table, maps, cut, {
-    of: () => ({ prepare: () => Promise.resolve() }),
+    of: (key: number) => (asked.push(key), { prepare: () => Promise.resolve() }),
     displaced: () => ({ prepare: () => Promise.resolve() }),
   })
   // Its program, refused.
   const program = graphRastersOf([cut])
   assert.ok(program.pixelPrograms.length, 'its graph cuts')
-  refuseRasters(rt.vis.rastersRefused, program)
+  refuseRasters(rt.vis.rastersRefused, program, true)
   const gate = objectClassesCompiled(rt, pages)
   assert.equal(await settledNow(gate), true, 'it never waits on the hold')
   assert.equal(await gate, GRAPHS_REFUSED, 'refused its entry, by name')
+  assert.deepEqual(asked, [], 'no class compiled')
 })
