@@ -180,7 +180,7 @@ export interface ExplorerRuleApi {
   /** Writes the screen-space traces' setting `field` (`screenSpaceTracingOptions.ts`): the method that answers the reflections and the indirect light, and the screen reflections' and screen indirect light's quality and passes; read by the next frame. */
   setScreenSpaceTracing: FamilyWriter<'screenSpaceTracing'>
   /** Writes the lighting data format's setting `field` (`lightDataPackingOptions.ts`): the format the light is kept at between the passes of the indirect light — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
-  setLightingDataFormat: FamilyWriter<'lightDataPacking'>
+  setLightDataPacking: FamilyWriter<'lightDataPacking'>
   /** Writes the ray tracing switch's setting `field` (`rayTracingOptions.ts`): whether the features that trace the scene's triangles do, or all march the distance fields — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setRayTracing: FamilyWriter<'rayTracing'>
   /** Writes the path tracer's setting `field` (`pathTracingOptions.ts`), a render mode of the view: its samples and bounces, its
