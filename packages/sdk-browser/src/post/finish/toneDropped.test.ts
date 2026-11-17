@@ -12,11 +12,21 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { settingsWritten, trackSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { commitSubmitted, dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  pipelinesSettled,
+  swapsSettled,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { askToneBake, createToneLut } from '../../lighting/toneLut.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { WebgpuView } from '../../frame/backend/state/view.ts'
-import { encodeToneTable, toneMoving } from './toneFrame.ts'
+import { askToneTable, encodeToneTable, toneMoving } from './toneFrame.ts'
+
+/** A gate no landing is heard by: the bake is asked before the session's first image. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 installGpuGlobals()
 
@@ -37,7 +47,7 @@ function write(context: Context, settings: object) {
 async function toned() {
   const { device, dispatches } = fakeDevice()
   const lut = createToneLut(device)
-  askToneBake(device)
+  askToneBake(device, NO_GATE)
   await pipelinesSettled(device)
   const rt = {
     gpu: { deferred: { toneLut: lut } },
@@ -59,6 +69,32 @@ async function toned() {
     Object.assign(rt, { views: { active: view }, context })
   return { rt, lut, bakes, image, drawing }
 }
+
+test("the tone table's baking is known ahead once the lighting is made, the host's unlit view too: the first image waits for it; asked after it, no frame held, a page's read waits for it and its landing draws the view again", async () => {
+  const told: number[] = []
+  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
+  const rt = {
+    gpu: { deferred: {} },
+    run: { gate, diagnostic: 'beauty' },
+    lights: { store: { unlit: true, unlitAsked: true, environment: {} } },
+  } as unknown as WebgpuPagesRuntime
+  const opening = fakeDevice().device
+  askToneTable(rt, opening)
+  // Was: the unlit view asked nothing, and the image lit after it held its frames for the bake.
+  assert.equal(pipelinesCompiling(opening), true, 'the first image waits for it, the view unlit')
+  await pipelinesSettled(opening)
+  assert.deepEqual(told, [], 'made for the first image: no landing told')
+  const later = fakeDevice().device
+  noteFirstImage(later)
+  askToneTable(rt, later)
+  assert.equal(pipelinesCompiling(later), false, 'asked after the first image: no frame held')
+  const read = swapsSettled(later)
+  assert.ok(read, "a page's read waits for it")
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
+  askToneTable(rt, later)
+  assert.equal(told.length, 1, 'a compiled program is only read')
+})
 
 test('a grade whose frame is dropped after its bake is baked again, the view drawn again in it: it never rests on the grade before', async () => {
   const { rt, bakes, image } = await toned()

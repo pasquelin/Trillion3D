@@ -14,6 +14,7 @@ import {
   sequentialEntries,
 } from '../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from './deferred/compileLedger.ts'
 import { ledgerAdmitted, ledgerRoom } from '../gpu/core/deviceLedger.ts'
 import {
   commitOnSubmit,
@@ -76,9 +77,14 @@ const cubeBytes = (format: ToneTableFormat, side: number) => side ** 3 * texelBy
 const sideHolding = (format: ToneTableFormat, room: number) =>
   Math.max(LEAST_SIZE, Math.floor(Math.cbrt(Math.max(room, 0) / texelBytesOf(format))))
 
-/** Asks the baking's program of `device` off the frame, the frames held until it landed
- *  (`../frame/loop/framePipelines.ts`). */
-export const askToneBake = (device: GPUDevice) => void bakePrograms(device).stage.ask()
+/** The baking's program of `device`, known ahead of any lit image: asked while the session has not
+ *  shown its first image, which waits for it; after it swapped in, no frame held, a page's read
+ *  waiting for it and its landing telling `gate`, so a view at rest is drawn again with it
+ *  (`programSwapped`). Asked by every frame entry of a session whose lighting is made
+ *  (`../post/finish/toneFrame.ts`), so it is compiled before the first image: none after it reads a
+ *  table no bake wrote. Compiled, it is only read. */
+export const askToneBake = (device: GPUDevice, gate: LandingGate) =>
+  void programSwapped(device, bakePrograms(device).stage, gate)
 
 /** What a table needs beside its texture: the baking's program, its uniform, the reading's
  *  uniform and the sampler that interpolates the cube. */

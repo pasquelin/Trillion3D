@@ -8,7 +8,7 @@ import { createCompositions } from './compositions.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from './shaders.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { askToneBake, createToneLut } from '../toneLut.ts'
-import { pipelinesSettled } from './compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from './compileLedger.ts'
 import { BAKE_LAYOUT } from '../toneBakeWgsl.ts'
 import {
   COLOR_GRADING_RULES,
@@ -17,6 +17,9 @@ import {
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { TONE_MAPPING_RANK } from '../../../../sdk-core/src/scene/core/environment.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
+
+/** A gate no landing is heard by: the bake is asked before the session's first image. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 test('a composition binds the flags and base colour of the as-is pixels, a lit one the tone table after them', async () => {
   installGpuGlobals()
@@ -52,7 +55,7 @@ test('the tone table is baked once for settings that hold, again when a setting 
   const { device, textures, dispatches } = fakeDevice()
   const lut = createToneLut(device)
   // The baking's program, compiled off the frame before a frame bakes.
-  askToneBake(device)
+  askToneBake(device, NO_GATE)
   await pipelinesSettled(device)
   const values = (settings: object) =>
     resolveSettings(COLOR_GRADING_RULES, settings) as ColorGradingValues
@@ -80,7 +83,7 @@ test('the tone table is baked once for settings that hold, again when a setting 
   // No other limit than the device's: a cube of 64 on a device that makes 3D textures of 24 is baked at 24.
   const small = fakeDevice({ limits: { maxTextureDimension3D: 24 } })
   const capped = createToneLut(small.device)
-  askToneBake(small.device)
+  askToneBake(small.device, NO_GATE)
   await pipelinesSettled(small.device)
   capped.encode(small.device.createCommandEncoder(), values({ lutSize: 64 }), rank)
   assert.equal(capped.bytes, 24 ** 3 * 8)
