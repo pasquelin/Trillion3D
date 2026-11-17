@@ -36,7 +36,9 @@ const ROWS = Object.entries(RENAMED.key).flatMap(([old, name]) => {
   return family ? [[family, old, name] as const] : []
 })
 /** The old name of each family renamed, by its new name. */
-const OLD_FAMILY = new Map(Object.entries(RENAMED.family).map(([old, name]) => [name, old]))
+const OLD_FAMILY = new Map<string, string>(
+  Object.entries(RENAMED.family).map(([old, name]) => [name, old]),
+)
 
 const ruleOf = (family: string, field: string) =>
   (TABLE[family as keyof FamilyTable].rules as Record<string, SettingRule>)[field]!
@@ -116,7 +118,11 @@ test('every renamed setting written by name under its old name, in its family un
     const world = createWorld()
     const oldFamily = OLD_FAMILY.get(family) ?? family
     for (const [old, name, value] of rows) {
-      byName.settings.set(world, oldFamily, old, value)
+      // A page's untyped call under the family's old name, which the types no longer offer.
+      const page = byName.settings as unknown as {
+        set(world: World, family: string, key: string, value: unknown): void
+      }
+      page.set(world, oldFamily, old, value)
       assert.deepEqual(byName.settings.get(world, family, name), value, `${old} read as ${name}`)
       assert.deepEqual(byName.settings.get(world, oldFamily, old), value, `${old} read back`)
     }
