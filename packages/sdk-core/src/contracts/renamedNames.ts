@@ -217,6 +217,9 @@ export const RENAMED = {
     irradianceFieldProbeOcclusionBias: 'diffuseGridProbeOcclusionBias',
     irradianceFieldProbeResolution: 'diffuseGridProbeResolution',
     irradianceFieldShortRangeAORadius: 'diffuseGridNearOcclusionRadius',
+    maxMeshCards: 'maxMeshImprints',
+    meshCardMinDensity: 'meshImprintMinDensity',
+    meshCardNormalThreshold: 'meshImprintNormalThreshold',
     lightFunctionAtlas: 'lightPatternAtlas',
     lightFunctionAtlasSize: 'lightPatternAtlasSize',
     lightFunctionBounce: 'lightPatternBounce',
@@ -803,6 +806,18 @@ export const RENAMED = {
     pawn: 'avatar',
   },
 } as const satisfies Record<string, Readonly<Record<string, string>>>
+
+/** The manifest sections of a cache's sidecar files by the name they had in cache formats 11 and 12,
+ *  read under their new one (`PREVIOUS_FORMAT_VERSION`): the file names are in the sections, which
+ *  the manifest still holds as they were written. Not a table of `RENAMED`: a page never writes one. */
+export const RENAMED_SIDECARS: Readonly<Record<string, string>> = {
+  meshCards: 'meshImprints',
+  volumetricLightmap: 'bakedLightVolume',
+}
+
+/** The name `section` had in the earlier cache formats, none where it was never renamed. */
+export const earlierSidecarKey = (section: string) =>
+  Object.keys(RENAMED_SIDECARS).find((old) => RENAMED_SIDECARS[old] === section)
 
 /** What a table of `RENAMED` names. */
 export type RenamedKind = keyof typeof RENAMED
