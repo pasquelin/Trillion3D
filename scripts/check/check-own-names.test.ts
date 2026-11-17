@@ -1,14 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  allow,
-  countsOf,
-  foreignSymbolHits,
-  ownNameHits,
-  pathHits,
-  ratchet,
-  surfaceHits,
-} from './check-own-names.ts'
+import { allow, ownNameHits, pathHits, surfaceHits } from './check-own-names.ts'
+import { foreignSymbolHits } from './own-names-hits.ts'
+import { countsOf, ratchet } from './own-names-ratchet.ts'
 import { knownNames } from './cited-symbols.ts'
 import { LIBRARY_NAMES } from './own-names-terms.ts'
 
