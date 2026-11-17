@@ -46,11 +46,10 @@ const LIGHT_PATTERN_SIZE_RANGE = [2, 16] as const
  *  traces) read it —; `lightPatternTranslucent` (off) — the translucent layers read it. */
 export const LIGHT_PATTERN_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the light patterns are drawn: a light that wears a light pattern material
-     *  multiplies its colour, point by point, by what the material gives there; the materials are
-     *  drawn once each into one atlas that the lighting, the volumetric fog and the translucent
-     *  layers read. true by default; false draws none and every light shines plain. @defaultValue
-     *  true */
+    /** Whether the light patterns are drawn: a light that wears a light pattern material multiplies
+     *  its colour, point by point, by what the material gives there; the materials are drawn once
+     *  each into one atlas that the lighting, the volumetric fog and the translucent layers read.
+     *  true by default; false draws none and every light shines plain. @defaultValue true */
     lightPatternAtlas: flag('lightPatternAtlas', true),
     /** The texels a side of an atlas slot, one slot a material, at least 32; 128 by default. Takes
      *  a whole number from 32 to 32768. @defaultValue 128 */
@@ -68,8 +67,8 @@ export const LIGHT_PATTERN_RULES = /* @__PURE__ */ (() =>
     /** What an atlas texel holds: 'grey', the default, the mean of the colour, one channel;
      *  'colour', the three channels. Takes one of 'grey', 'colour'. @defaultValue "grey" */
     lightPatternFormat: choice('lightPatternFormat', 'grey', LIGHT_PATTERN_FORMATS),
-    /** Whether the lighting of the opaque image and the translucent light volume's injection read the
-     *  atlas (diffuse and specular alike); true by default. @defaultValue true */
+    /** Whether the lighting of the opaque image and the translucent light volume's injection read
+     *  the atlas (diffuse and specular alike); true by default. @defaultValue true */
     lightPatternDeferred: flag('lightPatternDeferred', true),
     /** Whether the volumetric fog's lights read the atlas; true by default. @defaultValue true */
     lightPatternFog: flag('lightPatternFog', true),
@@ -78,8 +77,8 @@ export const LIGHT_PATTERN_RULES = /* @__PURE__ */ (() =>
      *  above 0. @defaultValue 2 */
     lightPatternFogSupersample: positive('lightPatternFogSupersample', 2),
     /** Whether the bounce's lights read the atlas, the probes' rays and the view probes' scene
-     *  traces: a surface they hit is lit through the light patterns; true by default.
-     *  @defaultValue true */
+     *  traces: a surface they hit is lit through the light patterns; true by default. @defaultValue
+     *  true */
     lightPatternBounce: flag('lightPatternBounce', true),
     /** Whether the translucent layers read the atlas; false by default. @defaultValue false */
     lightPatternTranslucent: flag('lightPatternTranslucent', false),

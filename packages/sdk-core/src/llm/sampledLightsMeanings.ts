@@ -155,7 +155,7 @@ export const SAMPLED_LIGHTS_MEANINGS: Readonly<Record<SampledLightsField, string
   sampledLightsVisualizeShadowCasterPoorDistance:
     'In the shadow caster quality view, how far in metres the surface the rays hit may lie in front of the drawn one before it is painted mismatching (0.25, the default), relaxed at a grazing angle.',
   sampledLightsHardwareRayTracing:
-    'Whether the shadow caster views (2 and 3, and the overview) cast one ray from the eye through each pixel against the scene’s triangles and paint what it meets(true, the default; off with the project’s rayTracing switch). False, or while the scene has no triangles to trace, the views paint the surface alone. A setting of the sampled lights’ rays, not of the view: the debug views follow it.',
+    'Whether the shadow caster views (2 and 3, and the overview) cast one ray from the eye through each pixel against the scene’s triangles and paint what it meets (true, the default; off with the project’s rayTracing switch). False, or while the scene has no triangles to trace, the views paint the surface alone. A setting of the sampled lights’ rays, not of the view: the debug views follow it.',
   sampledLightsEvaluateMaterialMode:
     'Whether the shadow caster views’ rays honour the surfaces’ cut-out masks (0, none, the default: the rays meet every triangle whole; 1 and 2 evaluate the masks, which meet the same surface here). A setting of the sampled lights’ rays, not of the view.',
   sampledLightsForceTwoSided:

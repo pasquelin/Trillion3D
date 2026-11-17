@@ -220,17 +220,17 @@ export const MESH_BUILD_RULES = /* @__PURE__ */ (() =>
      *  false */
     allowMeshAssemblies: flagSetting('allowMeshAssemblies', false),
     ...DISTANCE_FIELD_RULES,
-    /** The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of
-     *  the six axis directions, that cover its surface and that a surface atlas captures the mesh
-     *  into. Takes a whole number from 0 to 32. @defaultValue 12 */
+    /** The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one
+     *  of the six axis directions, that cover its surface and that a surface atlas captures the
+     *  mesh into. Takes a whole number from 0 to 32. @defaultValue 12 */
     maxMeshImprints: integerSetting('maxMeshImprints', 12, [0, MAX_MESH_IMPRINTS]),
-    /** How much of its box's face the surfaces an imprint covers must fill for the imprint to be kept,
-     *  from 0 to 1; changing it rebuilds every mesh's imprints (default 0.2). Takes a number from 0 to
-     *  1. @defaultValue 0.2 */
+    /** How much of its box's face the surfaces an imprint covers must fill for the imprint to be
+     *  kept, from 0 to 1; changing it rebuilds every mesh's imprints (default 0.2). Takes a number
+     *  from 0 to 1. @defaultValue 0.2 */
     meshImprintMinDensity: numberSetting('meshImprintMinDensity', 0.2, [0, 1]),
-    /** How squarely a surface must face an imprint's direction to be covered by it, the cosine of the
-     *  angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default 0.25).
-     *  Takes a number from 0 to 1. @defaultValue 0.25 */
+    /** How squarely a surface must face an imprint's direction to be covered by it, the cosine of
+     *  the angle between them, from 0 to 1; changing it rebuilds every mesh's imprints (default
+     *  0.25). Takes a number from 0 to 1. @defaultValue 0.25 */
     meshImprintNormalThreshold: numberSetting('meshImprintNormalThreshold', 0.25, [0, 1]),
     ...DISPLACEMENT_BAKE_RULES,
   }))()

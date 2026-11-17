@@ -62,9 +62,9 @@ const TRANSLUCENCY_CASCADE_LAST = 1
  *  `translucentLightVolumeDebugFreezePosition`, off — the cascades stay where the image before left them, whatever the camera does. */
 export const TRANSLUCENT_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the translucent light volume is made, each image: two nested cubes of cells
-     *  around the camera into which every light is injected, the sun and the local lights each by
-     *  its own shadow map read at the cell. true by default. @defaultValue true */
+    /** Whether the translucent light volume is made, each image: two nested cubes of cells around
+     *  the camera into which every light is injected, the sun and the local lights each by its own
+     *  shadow map read at the cell. true by default. @defaultValue true */
     translucentLightVolume: flag('translucentLightVolume', true),
     /** Cells a side of each of the two cascades, a whole number from 4 to 2048, held to what the 3D
      *  textures of the device hold; 64 by default (24 at smooth and 32 at balanced). Takes a whole
@@ -83,8 +83,8 @@ export const TRANSLUCENT_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
      *  share translucentLightVolumeHistoryWeight, before the spatial blur; false by default.
      *  @defaultValue false */
     translucentLightVolumeTemporal: flag('translucentLightVolumeTemporal', false),
-    /** Share of the image before kept in each cell when translucentLightVolumeTemporal is on, from 0 to
-     *  1; 0.9 by default. Takes a number from 0 to 1. @defaultValue 0.9 */
+    /** Share of the image before kept in each cell when translucentLightVolumeTemporal is on, from
+     *  0 to 1; 0.9 by default. Takes a number from 0 to 1. @defaultValue 0.9 */
     translucentLightVolumeHistoryWeight: number('translucentLightVolumeHistoryWeight', 0.9, [0, 1]),
     /** Cells, from 0; 0 by default. Takes a finite number of at least 0. @defaultValue 0 */
     translucentLightVolumePositionOffsetRadius: nonNegative(
@@ -106,25 +106,25 @@ export const TRANSLUCENT_LIGHT_VOLUME_RULES = /* @__PURE__ */ (() =>
      *  marked first, and only those are lit and filtered; false by default. @defaultValue false */
     translucentLightVolumeMarkVoxels: flag('translucentLightVolumeMarkVoxels', false),
     /** Whether a sphere is drawn over the image at the centre of every cell of the translucent
-     *  light volume, in the light a surface facing outward from it would read there (the cell's
-     *  two bands of harmonics times the sphere's normal); false by default. @defaultValue false */
+     *  light volume, in the light a surface facing outward from it would read there (the cell's two
+     *  bands of harmonics times the sphere's normal); false by default. @defaultValue false */
     translucentLightVolumeVisualize: flag('translucentLightVolumeVisualize', false),
     /** Centimetres, from 0; 2 by default. Takes a finite number of at least 0. @defaultValue 2 */
     translucentLightVolumeVisualizeRadiusScale: nonNegative(
       'translucentLightVolumeVisualizeRadiusScale',
       2,
     ),
-    /** The one cascade whose cells translucentLightVolumeVisualize draws, 0 (inner) or 1 (outer); -1,
-     *  the default, draws both. Takes a whole number from -1 to 1. @defaultValue -1 */
+    /** The one cascade whose cells translucentLightVolumeVisualize draws, 0 (inner) or 1 (outer);
+     *  -1, the default, draws both. Takes a whole number from -1 to 1. @defaultValue -1 */
     translucentLightVolumeVisualizeCascadeIndex: integer(
       'translucentLightVolumeVisualizeCascadeIndex',
       -1,
       [-1, TRANSLUCENCY_CASCADE_LAST],
     ),
-    /** Whether the translucent light volume is described over the image: the box of each
-     *  cascade (inner green, outer yellow), the box of every cell the surfaces marked
-     *  (translucentLightVolumeMarkVoxels) in the same colours, and a table of each cascade's size, the
-     *  cells of it that the camera sees and the cells marked, as counts and shares of the cells
+    /** Whether the translucent light volume is described over the image: the box of each cascade
+     *  (inner green, outer yellow), the box of every cell the surfaces marked
+     *  (translucentLightVolumeMarkVoxels) in the same colours, and a table of each cascade's size,
+     *  the cells of it that the camera sees and the cells marked, as counts and shares of the cells
      *  (read back a few images late); false by default. @defaultValue false */
     translucentLightVolumeDebug: flag('translucentLightVolumeDebug', false),
     /** Whether the two cascades stay where the image before left them, whatever the camera does, so

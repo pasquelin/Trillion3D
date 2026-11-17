@@ -94,18 +94,18 @@ import {
  */
 export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Whether the density volumes (volumes of a sparse texture a scene declares) are drawn;
-     *  true by default. @defaultValue true */
+    /** Whether the density volumes (volumes of a sparse texture a scene declares) are drawn; true
+     *  by default. @defaultValue true */
     densityVolumes: flag('densityVolumes', true),
-    /** Whether the device profile allows the density volumes; a profile turns it off where
-     *  they cost too much, and they are drawn only while this and densityVolumes are both on
-     *  (true by default). @defaultValue true */
+    /** Whether the device profile allows the density volumes; a profile turns it off where they
+     *  cost too much, and they are drawn only while this and densityVolumes are both on (true by
+     *  default). @defaultValue true */
     densityVolumesAllowed: flag('densityVolumesAllowed', true),
-    /** Whether the density volumes cast shadows onto the scene; false by default.
-     *  @defaultValue false */
+    /** Whether the density volumes cast shadows onto the scene; false by default. @defaultValue
+     *  false */
     densityVolumesShadows: flag('densityVolumesShadows', false),
-    /** Whether the density volumes are composited with the translucent surfaces, in the order
-     *  they ask; off, they are composited after the translucency (false by default). @defaultValue
+    /** Whether the density volumes are composited with the translucent surfaces, in the order they
+     *  ask; off, they are composited after the translucency (false by default). @defaultValue
      *  false */
     densityVolumesTranslucency: flag('densityVolumesTranslucency', false),
     /** Whether the pixel where a volume turns opaque writes the velocity of the point it shows, so
@@ -131,8 +131,8 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** The step, in local units, of the rays that build the beer shadow map (2 by default). Takes a
      *  number from 0.001 to 1000000. @defaultValue 2 */
     densityVolumesShadowsStepSize: number('densityVolumesShadowsStepSize', 2, [0.001, 1e6]),
-    /** The image of the density volumes is rendered at 1 over this many pixels a side, from 1
-     *  to 8, and upsampled (1 by default). Takes a whole number from 1 to 8. @defaultValue 1 */
+    /** The image of the density volumes is rendered at 1 over this many pixels a side, from 1 to 8,
+     *  and upsampled (1 by default). Takes a whole number from 1 to 8. @defaultValue 1 */
     densityVolumesDownsampleFactor: integer('densityVolumesDownsampleFactor', 1, [1, 8]),
     /** Whether the march of a volume starts at a point jittered by blue noise; true by default.
      *  @defaultValue true */
@@ -181,11 +181,11 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
     /** Where the indirect light enters a volume: 0 not at all, 1 in the lighting cache, 2 at each
      *  step (0 by default). Takes a whole number from 0 to 2. @defaultValue 0 */
     densityVolumesIndirectLightingMode: integer('densityVolumesIndirectLightingMode', 0, [0, 2]),
-    /** The factor on the indirect light of the density volumes, 0 or more (0 by default:
-     *  none). Takes a number from 0 to 1000000. @defaultValue 0 */
+    /** The factor on the indirect light of the density volumes, 0 or more (0 by default: none).
+     *  Takes a number from 0 to 1000000. @defaultValue 0 */
     densityVolumesIndirectLighting: number('densityVolumesIndirectLighting', 0, [0, 1e6]),
-    /** The scalability of the density volumes: 0 low, 1 high, 2 higher, 3 cinematic (3 by
-     *  default). Takes a whole number from 0 to 3. @defaultValue 3 */
+    /** The scalability of the density volumes: 0 low, 1 high, 2 higher, 3 cinematic (3 by default).
+     *  Takes a whole number from 0 to 3. @defaultValue 3 */
     densityVolumesScalability: integer('densityVolumesScalability', 3, [0, 3]),
     /** Whether the lighting cache and the occlusion of a volume skip the voxels away from any
      *  extinction, found by a dilated mask of where the volume has some; true by default.
@@ -264,14 +264,12 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
      *  and the occlusion take in place of the volume's (0 by default: the volume's own). Takes a
      *  whole number from 0 to 1024. @defaultValue 0 */
     densityVolumesVolumeResolutionZ: integer('densityVolumesVolumeResolutionZ', 0, [0, 1024]),
-    /** Whether the directional light lights the density volumes; true by default.
-     *  @defaultValue true */
+    /** Whether the directional light lights the density volumes; true by default. @defaultValue
+     *  true */
     densityVolumesLightDirectional: flag('densityVolumesLightDirectional', true),
-    /** Whether the point lights light the density volumes; true by default. @defaultValue
-     *  true */
+    /** Whether the point lights light the density volumes; true by default. @defaultValue true */
     densityVolumesLightPoint: flag('densityVolumesLightPoint', true),
-    /** Whether the spot lights light the density volumes; true by default. @defaultValue
-     *  true */
+    /** Whether the spot lights light the density volumes; true by default. @defaultValue true */
     densityVolumesLightSpot: flag('densityVolumesLightSpot', true),
     /** Whether the rectangle lights light the density volumes; true by default. @defaultValue
      *  true */
@@ -459,24 +457,24 @@ export const DENSITY_VOLUME_RULES = /* @__PURE__ */ (() =>
       0.001,
       [0, 1e6],
     ),
-    /** Whether the directional light casts a volumetric shadow from the density volumes; true
-     *  by default. @defaultValue true */
+    /** Whether the directional light casts a volumetric shadow from the density volumes; true by
+     *  default. @defaultValue true */
     densityVolumesShadowsLightDirectional: flag('densityVolumesShadowsLightDirectional', true),
-    /** Whether the point lights cast a volumetric shadow from the density volumes; true by
-     *  default. @defaultValue true */
+    /** Whether the point lights cast a volumetric shadow from the density volumes; true by default.
+     *  @defaultValue true */
     densityVolumesShadowsLightPoint: flag('densityVolumesShadowsLightPoint', true),
-    /** Whether the spot lights cast a volumetric shadow from the density volumes; true by
-     *  default. @defaultValue true */
+    /** Whether the spot lights cast a volumetric shadow from the density volumes; true by default.
+     *  @defaultValue true */
     densityVolumesShadowsLightSpot: flag('densityVolumesShadowsLightSpot', true),
-    /** Whether the rectangle lights cast a volumetric shadow from the density volumes; true
-     *  by default. @defaultValue true */
+    /** Whether the rectangle lights cast a volumetric shadow from the density volumes; true by
+     *  default. @defaultValue true */
     densityVolumesShadowsLightRect: flag('densityVolumesShadowsLightRect', true),
     /** A whole number from 0 to 9 that replaces the image of the volumes by the transmittance
-     *  through the voxel grids (they are built while densityVolumesShadowsPipeline is 1), 0
-     *  for the volumes themselves (0 by default): 1 walks the grid cell by cell, 2 to 5 march it by
-     *  samples (steps of a voxel, the majorant, the greatest majorant, the majorant walked cell by
-     *  cell), 6 to 9 track it (delta, ratio, spectral ratio, the majorant walked cell by cell).
-     *  Takes a whole number from 0 to 9. @defaultValue 0 */
+     *  through the voxel grids (they are built while densityVolumesShadowsPipeline is 1), 0 for the
+     *  volumes themselves (0 by default): 1 walks the grid cell by cell, 2 to 5 march it by samples
+     *  (steps of a voxel, the majorant, the greatest majorant, the majorant walked cell by cell), 6
+     *  to 9 track it (delta, ratio, spectral ratio, the majorant walked cell by cell). Takes a
+     *  whole number from 0 to 9. @defaultValue 0 */
     densityVolumesDebug: integer('densityVolumesDebug', 0, [0, 9]),
     /** The map the volumes' cast shadows are kept in: 0 the adaptive volumetric shadow map (a list
      *  of samples along each texel's ray), 1 the beer shadow map (1 by default). Takes a whole

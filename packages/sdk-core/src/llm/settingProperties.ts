@@ -235,7 +235,7 @@ const SHADING_MEANINGS: Readonly<Record<ShadingField, string>> = /* @__PURE__ */
   shadeBatchMode:
     "How the material pass bins each material's pixels before shading them: 'auto' as the material's shading asks (by pixel for every material of the engine, whose gradients are its triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. The image is the same in each mode; only the shading's cost moves.",
   coatLayerNormal:
-    "Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives the base this normal and the normal output is the coat's, and the coat's highlight moves its half vector without the Newton step; false (the default), the coat and its base share the one normal.",
+    "Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives the base this normal and the normal output is the coat's, the difference between the two kept in 8 bits in the surface buffer, and the coat's highlight moves its half vector without the Newton step; false (the default), the coat and its base share the one normal.",
   gpuTimingDetail:
     "Whether the GPU timing goes inside the material pass: true, a frame sampled for the timing encodes the shading bins and each material class's shading as passes of their own ('Trillion3D material bins', 'Trillion3D material shading <class key>'), each with its own duration in the pass profile; false (the default), one pass for all, as cheap as can be. The image is the same either way.",
   gpuShadeStage:

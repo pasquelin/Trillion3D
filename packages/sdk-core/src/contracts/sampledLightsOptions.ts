@@ -249,7 +249,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
      *  (false, the default); the lights loop then no longer lights it. @defaultValue false */
     sampledLightsFrontLayer: flag('sampledLightsFrontLayer', false),
     /** Whether the nearest translucent layer takes only the specular light of the sampled pass, its
-     *  diffuse light left to the translucent light volume (false, the default). @defaultValue false */
+     *  diffuse light left to the translucent light volume (false, the default). @defaultValue
+     *  false */
     sampledLightsFrontLayerSpecularOnly: flag('sampledLightsFrontLayerSpecularOnly', false),
     /** Whether an area light casts a soft shadow on the nearest translucent layer (true, the
      *  default). @defaultValue true */
@@ -333,8 +334,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
      *  by 2 by 2 cells of a block share their draw. Takes a whole number from 0 to 2. @defaultValue
      *  2 */
     sampledLightsVolumeDownsample: integer('sampledLightsVolumeDownsample', 2, [0, 2]),
-    /** Whether the lights kept for a fog cell are also shadowed by the world field (true,
-     *  the default); needs the field. @defaultValue true */
+    /** Whether the lights kept for a fog cell are also shadowed by the world field (true, the
+     *  default); needs the field. @defaultValue true */
     sampledLightsVolumeWorldSpaceTraces: flag('sampledLightsVolumeWorldSpaceTraces', true),
     /** Whether a light hidden from the fog cell in the image before is drawn less (true, the
      *  default). @defaultValue true */
@@ -360,15 +361,16 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     /** Whether the translucent light volume lights its local lights from the sampled lighting
      *  (true, the default). @defaultValue true */
     sampledLightsTranslucentLightVolume: flag('sampledLightsTranslucentLightVolume', true),
-    /** Where the translucent light volume has its own samples, the cells one drawn cell covers along
-     *  each axis: 1 one, 2 two (the default). Takes a whole number from 1 to 2. @defaultValue 2 */
+    /** Where the translucent light volume has its own samples, the cells one drawn cell covers
+     *  along each axis: 1 one, 2 two (the default). Takes a whole number from 1 to 2. @defaultValue
+     *  2 */
     sampledLightsTranslucentLightVolumeDownsample: integer(
       'sampledLightsTranslucentLightVolumeDownsample',
       2,
       [1, 2],
     ),
-    /** The samples of a cell of the translucent light volume where it has its own (2, the default): 4 or
-     *  more take 4, less 2. Takes a whole number of at least 1. @defaultValue 2 */
+    /** The samples of a cell of the translucent light volume where it has its own (2, the default):
+     *  4 or more take 4, less 2. Takes a whole number of at least 1. @defaultValue 2 */
     sampledLightsTranslucentLightVolumeSamplesPerVoxel: countSetting(
       'sampledLightsTranslucentLightVolumeSamplesPerVoxel',
       2,
@@ -380,8 +382,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       'sampledLightsTranslucentLightVolumeMinSampleWeight',
       0.1,
     ),
-    /** Whether a light hidden from a translucent light volume cell in the image before is drawn less,
-     *  where it has its own samples (true, the default). @defaultValue true */
+    /** Whether a light hidden from a translucent light volume cell in the image before is drawn
+     *  less, where it has its own samples (true, the default). @defaultValue true */
     sampledLightsTranslucentLightVolumeGuideByHistory: flag(
       'sampledLightsTranslucentLightVolumeGuideByHistory',
       true,
@@ -421,9 +423,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       0.25,
     ),
     /** Whether the shadow caster views (2 and 3, and the overview) cast one ray from the eye
-     *  through each pixel against the scene’s triangles and paint what it meets
-     *  (true, the default; off with the project’s rayTracing switch).
-     *  @defaultValue true */
+     *  through each pixel against the scene’s triangles and paint what it meets (true, the default;
+     *  off with the project’s rayTracing switch). @defaultValue true */
     sampledLightsHardwareRayTracing: gatedFlag(
       'sampledLightsHardwareRayTracing',
       true,
@@ -431,8 +432,7 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
     ),
     /** Whether the shadow caster views’ rays honour the surfaces’ cut-out masks (0, none, the
      *  default: the rays meet every triangle whole; 1 and 2 evaluate the masks, which meet the same
-     *  surface here). Takes a whole number
-     *  from 0 to 2. @defaultValue 0 */
+     *  surface here). Takes a whole number from 0 to 2. @defaultValue 0 */
     sampledLightsEvaluateMaterialMode: integer('sampledLightsEvaluateMaterialMode', 0, [0, 2]),
     /** Whether the shadow caster views’ rays meet the back of one-sided triangles as well as their
      *  front (true, the default); false culls the backs. @defaultValue true */
@@ -447,8 +447,8 @@ export const SAMPLED_LIGHTS_RULES = /* @__PURE__ */ (() =>
       [0, 6],
     ),
     /** The light complexity view of one input (0, none, the default): 1 the surfaces, 2 the hair
-     *  strands, 3 the nearest translucent layer, 4 the volume, 5 the translucent light volume. Takes a
-     *  whole number from 0 to 5. @defaultValue 0 */
+     *  strands, 3 the nearest translucent layer, 4 the volume, 5 the translucent light volume.
+     *  Takes a whole number from 0 to 5. @defaultValue 0 */
     sampledLightsVisualizeLightComplexity: integer(
       'sampledLightsVisualizeLightComplexity',
       0,
