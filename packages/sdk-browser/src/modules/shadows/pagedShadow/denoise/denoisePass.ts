@@ -240,35 +240,31 @@ function pipesOf(device: GPUDevice, kind: DenoiseKind): Pipes {
       computeStorageEntry(TILE_BINDING.stats, true),
     ],
   })
-  const pipes = {
-    layout,
-    statsLayout,
-    pipeline: preparedComputePipeline(device, {
-      label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      compute: {
-        module: device.createShaderModule({
-          label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
-          code: kind === 'penumbra' ? pagedShadowPenumbraWgsl() : pagedShadowDenoiseWgsl(kind),
-        }),
-        entryPoint: 'pagedShadowDenoise',
-      },
-    }),
-    stats: preparedComputePipeline(device, {
-      label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [statsLayout] }),
-      compute: {
-        module: device.createShaderModule({
-          label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
-          // The penumbra's tiles are those of the suns' shares.
-          code: pagedShadowDenoiseTilesWgsl(kind === 'penumbra' ? 'sun' : kind),
-        }),
-        entryPoint: 'pagedShadowDenoiseTiles',
-      },
-    }),
-  }
+  const pipeline = preparedComputePipeline(device, {
+    label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    compute: {
+      module: device.createShaderModule({
+        label: `${PAGED_SHADOW_DENOISE_PASS}.${kind}`,
+        code: kind === 'penumbra' ? pagedShadowPenumbraWgsl() : pagedShadowDenoiseWgsl(kind),
+      }),
+      entryPoint: 'pagedShadowDenoise',
+    },
+  })
+  const stats = preparedComputePipeline(device, {
+    label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
+    layout: device.createPipelineLayout({ bindGroupLayouts: [statsLayout] }),
+    compute: {
+      module: device.createShaderModule({
+        label: `${PAGED_SHADOW_DENOISE_TILES_PASS}.${kind}`,
+        // The penumbra's tiles are those of the suns' shares.
+        code: pagedShadowDenoiseTilesWgsl(kind === 'penumbra' ? 'sun' : kind),
+      }),
+      entryPoint: 'pagedShadowDenoiseTiles',
+    },
+  })
   const { mark, args } = markPipesOf(device)
-  made = { ...pipes, stages: [pipes.pipeline, pipes.stats, mark, args] }
+  made = { layout, statsLayout, pipeline, stats, stages: [pipeline, stats, mark, args] }
   byKind.set(kind, made)
   return made
 }
