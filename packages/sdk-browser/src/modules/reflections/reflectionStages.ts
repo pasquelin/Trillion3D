@@ -157,7 +157,7 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
 function trackKernels(
   device: GPUDevice,
   kernels: ReturnType<typeof sessionKernels>,
-  taken: (kernels: Awaited<typeof kernels>) => void,
+  taken: (kernels: Awaited<ReturnType<typeof sessionKernels>>) => void,
   refused: (error: unknown) => void,
 ) {
   kernels.then(taken, refused)
