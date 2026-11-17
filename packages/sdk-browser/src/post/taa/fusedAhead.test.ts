@@ -1,14 +1,21 @@
-// The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) has no stand-in:
-// the blur's own flattening picks other texels. It is asked, the frames held, wherever the chain holds
-// a blur that draws, in the form of the view's projection (`askFusedVelocity`), at prepare, never first
-// by a move. The steps that read translucency drawn smaller than the image are started ahead
+// The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) is known ahead
+// wherever the chain holds a blur that draws, in the form of the view's projection
+// (`askFusedVelocity`), at prepare, never first by a move: the session's first image waits for it.
+// After it, it is swapped in (`fusedSwapped`): the blur flattens its own motion until it lands, as
+// where the device cannot bind it, no frame held. The steps that read translucency drawn smaller than the image are started ahead
 // (`startTaaReach`), on the grid step the targets are made for, none before they are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_GATE, taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
 import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import {
+  noteFirstImage,
+  pipelinesCompiling,
+  swapsSettled,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { BASE_VARIANT } from '../../modules/effects/motionBlur/kit.fixture.ts'
 import {
@@ -61,19 +68,31 @@ function flattenOf(device: GPUDevice): FusedFlatten {
   }
 }
 
-test('a moving image whose fused velocity is not compiled is held: the blur’s own flattening is another image', async () => {
+test("a moving image whose fused velocity compiles after the session's first image holds no frame: the blur flattens its own motion, a page's read waits for it, its landing draws the view again", async () => {
   const { gpu, temporal } = await landedPass()
+  noteFirstImage(gpu.device)
+  const told: number[] = []
+  const gate: LandingGate = { resourcesChanged: (cause) => void told.push(cause) }
   const flatten = flattenOf(gpu.device)
-  const image = () =>
+  // The image as the frame draws it: the program swapped in, then the pass encoded.
+  const image = () => {
+    temporal.fusedSwapped(flatten.variant, gate)
     temporal.encode(gpu.device.createCommandEncoder(), taaInputs({ flatten }), [8, 4], taaSlices())
+  }
   const before = gpu.compiled.async
   image()
-  assert.equal(gpu.compiled.async, before + 1, 'its compile is asked, the last resort')
-  assert.equal(pipelinesCompiling(gpu.device), true, 'the frames wait for it')
-  assert.equal(flatten.written, false)
+  assert.equal(gpu.compiled.async, before + 1, 'its compile is started')
+  // Was: the encode asked it, and every frame waited for it.
+  assert.equal(pipelinesCompiling(gpu.device), false, 'no frame waits for it')
+  assert.equal(flatten.written, false, 'the blur flattens its own motion meanwhile')
+  const read = swapsSettled(gpu.device)
+  assert.ok(read, "a page's read waits for it")
   await gpu.land()
+  await read
+  assert.deepEqual(told, [CAUSE.programLanded], 'its landing draws the view again, once')
   image()
   assert.equal(flatten.written, true, 'landed, the nearest velocity flattens the motion')
+  assert.equal(told.length, 1, 'a compiled program is only read')
   temporal.dispose()
 })
 

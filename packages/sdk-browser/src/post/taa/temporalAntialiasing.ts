@@ -274,8 +274,10 @@ function passMembers(
      *  (`TaaAnalysis.measure`): the flicker luma and, where the thin geometry detection runs, the
      *  material's coverage. */
     measure: analysis.measure,
-    /** Asks the nearest velocity's program that also flattens a blur's motion (`TaaAnalysis.askFused`). */
+    /** Knows ahead the nearest velocity's program that also flattens a blur's motion (`TaaAnalysis.askFused`). */
     askFused: analysis.askFused,
+    /** Whether that program is compiled, swapped in where it is not (`TaaAnalysis.fusedSwapped`). */
+    fusedSwapped: analysis.fusedSwapped,
     /** Starts the steps that read translucency drawn smaller than the image (`TaaAnalysis.startReduced`). */
     startReduced: analysis.startReduced,
     /** Compiles them, its caller waiting for them (`TaaAnalysis.prepareReduced`). */
