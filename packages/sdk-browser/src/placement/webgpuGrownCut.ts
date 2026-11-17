@@ -30,6 +30,7 @@ import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
 import { landedClassMoves, settleClassMoves } from './append/classMoveSettle.ts'
 import { askLanded } from './append/classMoves.ts'
+import { rootBoxesLanded } from './roots/rootPasses.ts'
 
 /**
  * The roots that joined since the last image join the cut, between two images: a cut made beside
@@ -46,14 +47,18 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
 }
 
 /** Whether the cut `growth` holds ready can be adopted now: it holds the session's roots it keeps
- *  (`heldBy`) and those waiting — the ranks its compaction gives those of the session — and what a
- *  copy among them joins over is made. */
+ *  (`heldBy`) and those waiting — the ranks its compaction gives those of the session —, what a
+ *  copy among them joins over is made, and the kernel that derives the roots' boxes and stretches
+ *  before its every run landed (`rootBoxesLanded`): a session's first roots, taken after its first
+ *  image before it did, join once it landed, the image drawn without them and no frame held. */
 function adoptable(rt: WebgpuPagesRuntime, growth: GrowthInFlight) {
   const ready = growth.ready
   if (!ready || heldBy(rt, ready) + growth.roots.length !== ready.roots) return false
   // A refracting copy joins over the distortion's targets, asked of the frame; a blend over the
   // front depth the targets and the Hi-Z were remade to hold.
-  return !waitsForRefraction(rt, growth.copies) && !waitsForFrontDepth(rt, growth.copies)
+  if (waitsForRefraction(rt, growth.copies) || waitsForFrontDepth(rt, growth.copies)) return false
+  const device = rt.gpu.device
+  return !device || rootBoxesLanded(rt, device)
 }
 
 /**

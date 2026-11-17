@@ -19,6 +19,7 @@ import { encodeRootBoxes, rootBoxesKernel } from './rootBoxes.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
 import { startTreeKernels, treeLeaves } from '../tree/treeLeaves.ts'
 import { abandonPart, createImagePart, submitPart } from '../../frame/render/encoder.ts'
+import { programSwapped } from '../../lighting/deferred/compileLedger.ts'
 
 /**
  * Runtime `rt`'s roots' one compute pass, held with its root worlds (`RootWorlds.pass`), made once:
@@ -82,11 +83,19 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
  *  (`GrowthInFlight.spare`). */
 const rootsRun = (rt: WebgpuPagesRuntime) => !!rt.layout.selectionRoots.length || !!rt.growth?.spare
 
-/** Asks, at a frame's entry (`../../frame/loop/framePipelines.ts`), the kernel the roots' passes
- *  bind: the root boxes pass, once they run — started ahead in every session, as the tree's
- *  kernels are (`startRootPasses`). */
+/** Whether the root boxes pass's kernel is compiled, swapped in where it is not (`programSwapped`):
+ *  asked for the session's first image, which waits for it; started after it, no frame held, a
+ *  page's read waiting for it and its landing telling the session's gate. A cut is adopted over
+ *  roots once it landed (`../webgpuGrownCut.ts`, `adoptable`): the roots it would derive no box nor
+ *  stretch for are not drawn meanwhile, the image drawn without them. */
+export const rootBoxesLanded = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+  programSwapped(device, rootBoxesKernel(device), rt.run.gate)
+
+/** At a frame's entry (`../../frame/loop/framePipelines.ts`), the kernel the roots' passes bind,
+ *  swapped in (`rootBoxesLanded`): the root boxes pass, once they run — started ahead in every
+ *  session, as the tree's kernels are (`startRootPasses`). */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (rootsRun(rt)) rootBoxesKernel(device).ask()
+  if (rootsRun(rt)) rootBoxesLanded(rt, device)
 }
 
 /** Starts, with what no frame waits for (`startProgramsAhead`), after every program the first image
@@ -94,8 +103,8 @@ export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  - the root boxes pass's kernel, in every session. One whose roots run asked it at prepare, the
  *    first image waiting (`askRootPasses`); one opened on no root and no cut kept for its first
  *    roots — the device refused that cut's room (`../../frame/prepare/cut.ts`) — takes its first
- *    roots into a cut made beside after its first image, whose adoption finds it made, where its
- *    ask would hold every frame until it landed;
+ *    roots into a cut made beside after its first image, whose adoption finds it made, or waits
+ *    for its landing, no frame held (`rootBoxesLanded`);
  *  - the kernels of the tree the cut — that one made for the first roots included — follows, or
  *    keeps asleep in its room, and of the tree of a cut made beside it, landed and not adopted yet
  *    (`GrowthInFlight.ready`): their leaves' and their refit's, of their width now. A tree fits once
