@@ -38,18 +38,19 @@ export const skyCubeOwed = (rt: WebgpuPagesRuntime, barrier: CubeBarrier) =>
  *  last image was entered, out of the ledger before the barrier read it (`swapsLanded`): an image of
  *  a barrier waits on the device, during which a compile it started lands; then, for a flush — the
  *  target `barrier` it holds (`CubeBarrier`) —, the images that step a cube the sky
- *  light's capture owes it (`skyCubeOwed`), which a capture's read never asks: its view never makes
- *  the sky light's capture (`makesCapture`); then the images that step the
+ *  light's capture owes it (`skyCubeOwed`), which a capture's read never asks — its view never makes
+ *  the sky light's capture (`makesCapture`) —, and says so (`'capture'`): no caller leaves the sky's
+ *  wait out unsaid; then the images that step the
  *  cube work still owed — a cube's faces put up, the sky light's cube written, the ambient chain
  *  filtered —, while each steps it (`cubesOwed`). None once each landed and was drawn, or was
  *  refused: a refused grant settles, a failed compile is no longer awaited, a capture that cannot
  *  step owes nothing, one whose debt its images renew owes the cubes of one debt, cube work an image
  *  did not move on owes no more. */
-export const barrierAnswer = (rt: WebgpuPagesRuntime, barrier?: CubeBarrier) =>
+export const barrierAnswer = (rt: WebgpuPagesRuntime, barrier: CubeBarrier | 'capture') =>
   deviceAnswer(rt) ??
   sortedTranslucencyCode()?.oitLanding(rt) ??
   blendWorldLanding(rt) ??
   swapsSettled(rt.gpu.device) ??
   swapsLanded(rt.gpu.device) ??
-  (barrier === undefined ? undefined : skyCubeOwed(rt, barrier)) ??
+  (barrier === 'capture' ? undefined : skyCubeOwed(rt, barrier)) ??
   cubesOwed(rt)
