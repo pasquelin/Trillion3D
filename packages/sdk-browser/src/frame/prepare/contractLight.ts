@@ -275,8 +275,10 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   // it in the middle of the session, and a toon program bound when the toon leaves is not the plain one's, which the session may never have compiled (a table precompiled for the toon
   // alone): the frame waits for the program the resolver lends for the key now (`toonUnifiedOf`).
   if (deferred.usesContract && !toonDataOn(rt) && !deferred.litProgram?.toon) return
-  // The key is the pure planned one (`pickKeyOf`), the one `bind` and the asks read, its sampled cuts as the bind reads them (`imageSampledCuts`): off while their program compiles, the frame lit
-  // meanwhile by the one that walks the lights, never held for it. A frame already lit by the toon program the choice wants, whose ask is the one last resolved, has nothing to wait for.
+  // The key is the pure planned one (`pickKeyOf`), the one the asks read, its sampled cuts as the frame's entry finds them (`imageSampledCuts`): off while their program compiles, the frame lit
+  // meanwhile by the one that walks the lights, never held for it. The image may bind another key: where its `litPass` point fails to light it, the encode turns the cuts off again, and the
+  // bind takes that key's program, compiled before, or the ready program the resolver lends while it compiles (`litResolver`) — never a frame held at the encode. A frame already lit by the
+  // toon program the choice wants, whose ask is the one last resolved, has nothing to wait for.
   const key = pickKeyOf(rt)
   imageSampledCuts(rt, key)
   const asked = askedOf(key)
@@ -516,7 +518,9 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
  * compiling, an input missing), or where the program that holds them still compiles
  * (`sampledProgramSwapped`), its local lights then walked, with the toon choice that reads the key
  * (`toonUnifiedOf`): each image binds the cuts it lit with, never the last image's. The hold reads
- * the same cuts (`litProgramPending`): the frame waits for exactly the program it binds.
+ * them at the frame's entry (`litProgramPending`), before the `litPass` point encoded: an image
+ * whose point then fails to light binds the key without them, compiled before, or a ready program
+ * lent while it compiles.
  */
 export function imageSampledCuts(rt: WebgpuPagesRuntime, into: DirectLightResources) {
   if (unlitSampledCutsOff(rt, into) || sampledProgramSwapped(rt, into))
