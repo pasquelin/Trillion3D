@@ -279,14 +279,15 @@ inline void bendLoose(Rig &rig, RagdollPartState &part, JPH::Vec3 axis, float an
 inline float weightOf(const Rig &rig) { return rig.reflexes.mass * pullOn(rig); }
 
 /// The muscle at which `part`'s joint's motor of `rig` gives `torque` N·m at most, for its page's
-/// whole muscle: one of 1 gives `muscle.loads` of its load (`ragdollDrive.cpp`).
+/// whole muscle: one of 1 gives `muscle.loads` of its strength (`RagdollPartState::strength`,
+/// `ragdollDrive.cpp`).
 inline float muscleFor(const Rig &rig, const RagdollPartState &part, float torque) {
-  return part.muscle * torque / (rig.tuned[TUNE_MUSCLE_LOADS] * std::max(part.load, 1e-3f));
+  return part.muscle * torque / (rig.tuned[TUNE_MUSCLE_LOADS] * std::max(part.strength, 1e-3f));
 }
 /// The torque `part`'s joint's motor of `rig` gives at most at `muscle`, N·m: `muscle.loads` of its
-/// load at 1.
+/// strength at 1 (`RagdollPartState::strength`).
 inline float torqueAt(const Rig &rig, const RagdollPartState &part, float muscle) {
-  return muscle * rig.tuned[TUNE_MUSCLE_LOADS] * part.load;
+  return muscle * rig.tuned[TUNE_MUSCLE_LOADS] * part.strength;
 }
 
 /// Brings `part`'s muscle `w` of the way to `muscle`.
