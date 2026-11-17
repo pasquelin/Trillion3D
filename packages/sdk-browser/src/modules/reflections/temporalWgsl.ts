@@ -67,9 +67,9 @@ export const REFLECTION_TEMPORAL_WGSL = wgslBlock(
   ],
   `@group(0) @binding(${B.historyOut}) var historyOut:texture_storage_2d<${REFLECTION_HISTORY_FORMAT},write>;
 /** Whether the pixel \`coord\`, its resolved texel \`resolved\`, is a reconstructed sample: not the pixel its block's ray was cast from
- *  (\`reflectionPickedPixel\`), its light not its own ray's. */
+ *  (\`reflectionPixelPicked\`), its light not its own ray's. */
 fn temporalReconstructed(coord:vec2i,resolved:vec2u)->bool{
- return !resolvedOwn(resolved)&&any(vec2u(coord)!=reflectionPickedPixel(vec2u(coord)/reflectionBlock()));
+ return !resolvedOwn(resolved)&&!reflectionPixelPicked(vec2u(coord));
 }
 /** The history pixel \`coord\` writes, thread \`local\` of its tile, on the surface \`layer\`. */
 fn temporalPixel(coord:vec2i,local:vec2u,layer:u32)->vec4u{

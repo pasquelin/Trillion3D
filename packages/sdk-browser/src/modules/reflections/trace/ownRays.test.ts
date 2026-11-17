@@ -236,15 +236,14 @@ test('the marking and the own rays’ trace run over the trace’s layout, readi
   assert.ok(!reached(HARDWARE, 'markOwnRays').has(B.raysRead), 'no sampled rays in that stage')
 })
 
-// Mutants: the front layer's blocks not compared — a water's finer grid would lay its texels over the own rays'; the hit lighting not read — it
-// lights the rays sent whole again (every hit where forced, through the panes with refractions), an own ray the cards' light or stopped on glass.
-test('an image casts own rays where the opaque blocks are larger than a pixel, the grid holds them exactly and the hit lighting is not asked', () => {
-  assert.equal(ownRaysRun([2, 2], [2, 2], false), true)
-  assert.equal(ownRaysRun([2, 1], [2, 1], false), true, 'the checkerboard')
-  assert.equal(ownRaysRun([2, 2], [4, 4], false), true, 'a coarser front layer')
-  assert.equal(ownRaysRun([1, 1], [1, 1], false), false, 'a ray a pixel already')
-  assert.equal(ownRaysRun([2, 2], [1, 1], false), false, 'a finer front layer’s grid')
-  assert.equal(ownRaysRun([2, 2], [2, 2], true), false, 'the hit lighting asked: the blend')
+// Mutant: the front layer's blocks not compared — a water's finer grid would lay its texels over the own rays'. Under the hit lighting as
+// without it: each round's hits are lit as the block's ray's (`ownRaysLit.test.ts`).
+test('an image casts own rays where the opaque blocks are larger than a pixel and the grid holds them exactly', () => {
+  assert.equal(ownRaysRun([2, 2], [2, 2]), true)
+  assert.equal(ownRaysRun([2, 1], [2, 1]), true, 'the checkerboard')
+  assert.equal(ownRaysRun([2, 2], [4, 4]), true, 'a coarser front layer')
+  assert.equal(ownRaysRun([1, 1], [1, 1]), false, 'a ray a pixel already')
+  assert.equal(ownRaysRun([2, 2], [1, 1]), false, 'a finer front layer’s grid')
 })
 
 /** Whether the block of a grid texel whose depth word is `depth` and whose distance word is `distance` holds its pixels' own rays. */

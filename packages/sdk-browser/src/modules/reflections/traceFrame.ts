@@ -98,7 +98,7 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
 /** This image's hit lighting where it runs, over the opaque blocks `block` and the grid `grid` it uses: the
  *  scene trace and the compiled scene stage its rays are cast through (`hardwareReflections`), none where
  *  they are marched through the field; `lit`, whether the hit lighting is asked and fits the device; and
- *  the kernels of the own rays of the outlines where the image casts them (`hardwareOwnRays`). */
+ *  the kernels of the own rays of the outlines where the image casts them (`hardwareOwnRays`, of the stage's key). */
 function hitLightingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
@@ -124,10 +124,12 @@ function hitLightingOf(
     rt.lights.store,
     rt.run.frame,
   )
-  // The own rays of the outlines (`ownRaysRun`: the opaque blocks larger than a pixel, the hit lighting not asked), once their kernels landed.
+  // The own rays of the outlines (`ownRaysRun`: the opaque blocks larger than a pixel), once their kernels landed: those of the scene stage's
+  // key, which light each round's hits as the stage's are where the hit lighting runs (`hitRun`). While its kernels compile nothing is lit
+  // (`hitUnlit`), the own rays' hits no more than the grid's.
   const own =
-    hardware && ownRaysRun(block, settings.frontBlock, lit)
-      ? hardwareOwnRays(hardware.rays, reflection.device, stages.light)
+    hardware && ownRaysRun(block, settings.frontBlock)
+      ? hardwareOwnRays(hardware.rays, reflection.device, stages.light, lit)
       : undefined
   // The view, staged before the triangles' stage was asked, is told what it does this image: whether it runs, so that the sharp rays go to it
   // whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionTrianglesWhole`) — never on an image it does not run, which would leave them unanswered —;
