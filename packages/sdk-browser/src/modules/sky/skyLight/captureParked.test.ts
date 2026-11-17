@@ -226,28 +226,19 @@ test('over drifting clouds, a page read after a drag waits for the cube that hol
   assert.equal(capture.awaited(1), false, 'the drift alone: no barrier image')
   // The drag: a sun moved at each image.
   for (let at = 0; at < 5; at++) await image(2 + at)
-  let layer = capture.read()!.layer,
-    swaps = 0
-  const swapped = () => {
-    const now = capture.read()!.layer
-    if (now !== layer) swaps++
-    layer = now
-  }
   // Its last position, then the drag stopped, the clouds drifting on.
   await image(7)
-  swapped()
+  const last = capture.schedule.changes
   assert.equal(capture.awaited(2), true, 'the last position awaited by a barrier')
   let images = 0
-  for (; capture.awaited(2) && images < 200; images++) {
-    await image(7)
-    swapped()
-  }
+  for (; capture.awaited(2) && images < 200; images++) await image(7)
   assert.equal(capture.awaited(2), false, `ended as the clouds drift: ${images} images`)
-  // The cube under way when the drag stopped, or the next where that one was begun before it.
+  const { stamps, ready, changes } = capture.schedule
   assert.ok(
-    swaps >= 1 && swaps <= 2,
-    `until a cube begun at the last position is the ready one: ${swaps} swaps`,
+    stamps[ready] >= last,
+    `the ready cube begun at the last position: ${stamps[ready]} of ${last}`,
   )
+  assert.equal(changes, last, 'the drift alone counted nothing since')
   capture.dispose()
 })
 
