@@ -55,12 +55,12 @@ function water() {
  *  lit word (`BlendView.frontLit`, db4b8fb701), the layer's sampled light read only where the image
  *  packed it (500032ae79). */
 const PINNED = {
-  module: 'ead593b6e7d925cf4feed8bd237d910fa4ca8006b7be9805f87a797ced7dd3ec',
-  front: '0df5bb6c2243c8118660d8546b28bcc933ffce1d8d2a077606b834ee5c52f8a8',
-  objectShadow: 'fb321cbccd728ed61cd41653f4e0be4d2ce72afb5fb56a29607bc958a0df6f31',
-  radianceMark: '9cb6eae69bc457bb9a3c6c23cc0b74db16b3ea0f89d6d5a794bcc3a4e8292dc5',
-  transmission: 'ed648bc9b9c676d088c098d2a38d489787bae3db1be2382ee32e6579fd3a35e5',
-  water: 'a17241865a99418b156ee7afc00dbafa1b41051def45c0d482ef6410698ffdfa',
+  module: 'dfb93242d9303929192f4a8c0a7ac6e80297e4353d41d98bd9909a1bd2c12e5d',
+  front: '46b0b9d06275d3a033f9fad166f88bff8835a92fe42f640f285f685349c59a97',
+  objectShadow: '1c78c9f4c1606ee4e04173c3c44185c982e95b3d174137dd09949f6981b9e746',
+  radianceMark: '6704356c5ecddcfde6a1938d686af445a6cadfd5d443e719a01f20504c6e1453',
+  transmission: 'f4f30c79220bc4e74e66e5549a34cfd1f6bca71d00099329be1c4767ad5fcdd8',
+  water: '12706581f1b63bced8233ff986b1df5b1fad70f50bb0b742b8dc10f16a4043f4',
   graphBlocks: '9abf3a06a815279b3c0d93dfa70089148b984621494d9d174267a560e1a77b1c',
 }
 

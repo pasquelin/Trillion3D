@@ -25,7 +25,7 @@ const BOTH = [false, true]
 const PINNED = {
   trace: '9a6edaa752c04e4b588a32f8ff8e4fdf2f441b1eecd36e7527bc490269d0c82e',
   finish: '1b0e53f15b69a5f158094322f6187803ed5bd5fd85af022c93fb3f3f06e5a214',
-  shade: '70e2815ff1880077fb0deb55ec8e0c517ee7fe9e63760201100b358d0b1ea903',
+  shade: 'eb8b77b8f11e0cfba3365fd1bd59d047842c2069c5f22948e52759fb5e08bc11',
   others: '7595bb34277d67ffe5e37f9c7514f7dbf0737e49ec97ec07dc49207db1150f97',
 }
 
