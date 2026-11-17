@@ -36,7 +36,7 @@ import {
 } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { ceilDiv } from '../../../../../../math/src/scalar/integers.ts'
 import {
-  compileOf,
+  compilesOf,
   listSwapped,
   preparedComputePipeline,
   type PreparedPipeline,
@@ -383,19 +383,11 @@ export interface DenoiseTarget {
   layers: number
 }
 
-/** The compiles of the kernels of `kinds`, started ahead of the frames that run them (`prepare`);
- *  none for a kernel compiled already (`compileOf`). */
-export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[]) => {
-  const { mark, args } = markPipesOf(device)
-  return [
-    compileOf(mark),
-    compileOf(args),
-    ...kinds.flatMap((kind) => {
-      const { pipeline, stats } = pipesOf(device, kind)
-      return [compileOf(pipeline), compileOf(stats)]
-    }),
-  ]
-}
+/** The compiles of the kernels of `kinds` (`Pipes.stages`), started ahead of the frames that run
+ *  them (`prepare`): each kernel once, the marking and the arguments every kind shares among them;
+ *  none for a kernel compiled already, none where every one is (`compilesOf`). */
+export const prepareDenoise = (device: GPUDevice, kinds: readonly DenoiseKind[]) =>
+  compilesOf([...new Set(kinds.flatMap((kind) => pipesOf(device, kind).stages))])
 
 /** The kernels a filter of `kind` runs, those `denoiseReady` waits for (`Pipes.stages`). */
 export const denoiseStages = (device: GPUDevice, kind: DenoiseKind) => pipesOf(device, kind).stages
