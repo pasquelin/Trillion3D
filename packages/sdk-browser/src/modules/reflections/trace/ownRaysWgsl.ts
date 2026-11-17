@@ -1,3 +1,4 @@
+import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
 import { REFLECTION_OWN_ROUND } from '../../../lighting/reflections/trace/traceBindings.ts'
 
@@ -14,7 +15,10 @@ export const ownRaysRun = (
 ) => block[0] * block[1] > 1 && frontBlock[0] >= block[0] && frontBlock[1] >= block[1]
 
 /** The marking (`markOwnRays`): which blocks' other pixels cast their own rays this image. */
-const MARK_WGSL = `/** What the marking reads of the ray of grid texel g where it went whole to the scene's triangles this image (valid, \`reflectionRayWhole\`):
+const MARK_WGSL = wgslBlock(
+  'REFLECTION_OWN_MARK_WGSL',
+  [],
+  `/** What the marking reads of the ray of grid texel g where it went whole to the scene's triangles this image (valid, \`reflectionRayWhole\`):
  *  the linear depth of the pixel it left, the distance to what it met (the longest ray where it met nothing), whether it met a triangle (the hits'
  *  record the trace kept, \`reflectionHitAt\`) and where it did, the point and the normal of that triangle — read only then, as two hits are judged
  *  by them only where both met one (\`reflectionOneSurface\`). The ray read as the storage the trace binds it as. */
@@ -92,10 +96,14 @@ fn markOwnRays(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgrou
  if(!reflectionOwnWanted(vec2i(g))){return;}
  textureStore(surfaceRays,vec2i(g),REFLECTION_RAY_DISTANCE,vec4u(REFLECTION_RAY_OWN,0u,0u,0u));
  pendingOut.entries[pendingOutAppend(1u,${THREADS}u)]=vec2u(x,0u);
-}`
+}`,
+)
 
 /** The own rays' trace (`traceOwnHit`) and answer (`traceOwnAnswer`) of a round, a thread a listed block. */
-const OWN_WGSL = `/** The round of the own rays a dispatch serves, from one to a block's pixels less one: a plain uniform, bound for each dispatch. */
+const OWN_WGSL = wgslBlock(
+  'REFLECTION_OWN_ROUNDS_WGSL',
+  [],
+  `/** The round of the own rays a dispatch serves, from one to a block's pixels less one: a plain uniform, bound for each dispatch. */
 @group(${REFLECTION_OWN_ROUND.group}) @binding(${REFLECTION_OWN_ROUND.binding}) var<uniform> reflectionOwnRound:u32;
 /** The pixel of block \`g\` the round serves (\`reflectionOwnRound\`): the pixel the round's count of places on past the block's picked pixel's
  *  (\`reflectionBlockPixel\`'s order, round about) names — the block's other pixels one a round, the picked pixel never, its ray the block's —;
@@ -172,7 +180,8 @@ fn traceOwnHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgrou
 fn traceOwnAnswer(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
  let own=reflectionOwnPixelOf(thread,groups);
  if(own.go){traceOwnAnswerAt(own);}
-}`
+}`,
+)
 
 /**
  * THE OWN RAYS OF THE OUTLINES of what a sharp lobe shows, in the program through the scene's triangles (`../sceneTraceHardware.ts`), where a
@@ -204,5 +213,12 @@ fn traceOwnAnswer(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
  * round, of no workgroup where no block is marked; under the hit lighting, the lit passes a round more (six, seven where the materials are
  * sorted: the emptying and the list's arguments one workgroup each, the rest indirect, of no workgroup where no hit of the round is lit), the
  * paths of the round's lit hits alone.
+ *
+ * The program through the scene's triangles lists the marking and the rounds (`reflectionTraceShader`, `trace.ts`) and declares every
+ * name their kernels read: the hits' records and the scene stage (`../sceneTraceHardware.ts`), its lists, the grid's textures, the view.
  */
-export const REFLECTION_OWN_RAYS_WGSL = `${MARK_WGSL}\n${OWN_WGSL}`
+export const REFLECTION_OWN_RAYS_WGSL = wgslBlock(
+  'REFLECTION_OWN_RAYS_WGSL',
+  [MARK_WGSL, OWN_WGSL],
+  '',
+)

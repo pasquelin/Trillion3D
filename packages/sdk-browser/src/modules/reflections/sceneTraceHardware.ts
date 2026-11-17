@@ -3,7 +3,7 @@ import {
   sceneMaskKey,
   type SceneMaskPrograms,
 } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslBlock, wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
 import { sceneMaskWgsl } from '../../lighting/rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneTraceWgsl } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
@@ -67,8 +67,12 @@ fn reflectionHitRecord(at:u32)->StHit{
 
 /** `reflectionDistantStart`: where the screen's far trace of a ray the scene's triangles missed begins: where the ray leaves the sphere of the
  *  scene trace's culling radius (`stParams.cullRadius`) about the eye, `32/31` of the exit less `1/31` of the trace's length, from the
- *  surface itself where it is outside the sphere. */
-const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
+ *  surface itself where it is outside the sphere. The stage lists it (`reflectionSceneTraceHardwareWgsl`): the scene trace it lists
+ *  declares `stParams`, its program the view (`view`). */
+const DISTANT_START_WGSL = wgslFn(
+  'reflectionDistantStart',
+  [],
+  `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)->f32{
  let local=P-view.display.yzw;
  let radius=stParams.cullRadius;
  let along=dot(R,local);
@@ -78,7 +82,8 @@ const DISTANT_START_WGSL = `fn reflectionDistantStart(P:vec3f,R:vec3f,stop:f32)-
  let exit=root-along;
  if(!(-along-root<0.0&&exit>0.0)){return 0.0;}
  return max(32.0/31.0*exit-stop/31.0,0.0);
-}`
+}`,
+)
 
 /**
  * The scene's answer to a sharp ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
@@ -132,9 +137,9 @@ export const reflectionSceneTraceHardwareWgsl = (
       surfaceHitCardsWgsl(cards, light),
       sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
+      DISTANT_START_WGSL,
     ],
     `${HITS_DECLARATION}
-${DISTANT_START_WGSL}
 /** The answer of a trace that met the triangle hit from origin along R: the light of the cards of its placement, the lit image where none
  *  gives any, the screen is traced and it holds the point, else the light a surface no card lights is taken to give (reflectionUncardedLight), seen as a
  *  surface the march met is (reflectionSeenAt), a hit. */
