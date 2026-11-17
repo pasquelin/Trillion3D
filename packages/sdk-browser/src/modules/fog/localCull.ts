@@ -95,10 +95,8 @@ function createLocalCull(device: GPUDevice) {
       hiz?: HizDepth,
     ) {
       if (!stages.plain.ready) return
-      const pyramid =
-        !!hiz &&
-        programSwapped(device, stages.pyramid, gate) &&
-        programSwapped(device, stages.volumes, gate)
+      // Both followed, whatever the first answers: one round of compiles, one landing.
+      const pyramid = !!hiz && pyramidSwapped(device, stages, gate)
       const kind = pyramid ? 'pyramid' : 'plain'
       const group = groupOf(kind, lights, tiles, pyramid ? hiz : undefined)
       const pass = steps.pass(CULL_PASS)
@@ -113,6 +111,18 @@ function createLocalCull(device: GPUDevice) {
     },
   }
   return cull
+}
+
+/** Whether the culling's two programs over the depth pyramid are compiled, each swapped in while it
+ *  is not (`programSwapped`): both followed, whatever the first answers, so they compile in one
+ *  round and land at once; compiled, only read. */
+function pyramidSwapped(
+  device: GPUDevice,
+  stages: { readonly pyramid: Parameters<typeof programSwapped>[1]; readonly volumes: Parameters<typeof programSwapped>[1] },
+  gate: LandingGate,
+) {
+  const pyramid = programSwapped(device, stages.pyramid, gate)
+  return programSwapped(device, stages.volumes, gate) && pyramid
 }
 
 /** The fog spheres' culling pass of one device (`createLocalCull`). */
