@@ -8,6 +8,9 @@ import { createWebgpuTileReduce } from '../../../packages/sdk-browser/src/module
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 
+/** The frame gate the reduction's programs tell as they land: no view here to draw again. */
+const NO_GATE = { resourcesChanged() {} }
+
 /** One image's feedback: the requests the target holds (a rank plus one, 0 none), `images` times. */
 export type FeedbackCase = {
   entries: number
@@ -30,8 +33,8 @@ export async function run(kase: FeedbackCase) {
   const feedback = createWebgpuTileFeedback(device, entries)
   const reduce = createWebgpuTileReduce(device)
   // The frame encodes the reduction only once its pipelines are compiled (`modules/virtualTextures/publish.ts`).
-  if (!reduce.ready()) await pipelinesSettled(device)
-  if (!reduce.ready()) throw new Error('the reduction did not compile')
+  if (!reduce.ready(NO_GATE)) await pipelinesSettled(device)
+  if (!reduce.ready(NO_GATE)) throw new Error('the reduction did not compile')
   const target = device.createTexture({
     size: [width, height],
     format: 'r32uint',

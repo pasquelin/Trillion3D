@@ -59,6 +59,7 @@ test('the toon profiles’ extinctions are uploaded to the view uniform once, an
     kit.writes.filter((w) => w.buffer.label === 'pagedShadow.projection.view' && w.offset === at).length
   const frame = {
     device: kit.device,
+    gate: { resourcesChanged() {} },
     hizDepth: fakeHizDepth,
     width: 64,
     height: 32,

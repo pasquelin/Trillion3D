@@ -281,9 +281,9 @@ function encodeRadiosityProbes(
   // Both swapped in, whatever the other answers: the view is drawn without the spheres until they land, no frame held.
   const listing = listingOf(device),
     { draw } = drawOf(device)
-  const listed = listing.swapped(rt.run.gate),
-    drawn = programSwapped(device, draw, rt.run.gate)
-  if (!listed || !drawn) return false
+  const listLanded = listing.swapped(rt.run.gate),
+    drawLanded = programSwapped(device, draw, rt.run.gate)
+  if (!listLanded || !drawLanded) return false
   const { spacing } = shapeOf(
     atlas.settings,
     atlases.side,

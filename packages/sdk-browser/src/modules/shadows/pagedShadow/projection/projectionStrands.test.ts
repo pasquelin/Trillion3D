@@ -150,6 +150,7 @@ test('both passes dispatch over the list of all the tiles, into the strands’ m
   }
   const frame: PagedShadowProjectionFrame = {
     device,
+    gate: { resourcesChanged() {} },
     hizDepth: fakeHizDepth,
     ...{ width: 64, height: 32, camera, frameIndex: 1, integrates: true },
     lights: [sun, point(-5)],
