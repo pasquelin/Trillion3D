@@ -2,6 +2,7 @@ import { noiseViewOn } from '../../gpu/noise/blueNoiseTextures.ts'
 import { askedKey, ensureSet, heldFor, keyCopy, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
 import { computeBufferEntry, sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -286,6 +287,8 @@ function startedSkyKernel(device: GPUDevice, mode: HairEnvironmentMode) {
     get ready() {
       return stages.ready
     },
+    /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(HAIR_ENV_ENTRY),
   }
 }
@@ -320,7 +323,7 @@ export function encodeHairEnvironment(
   if (!byMode) skyKernels.set(device, (byMode = new Map()))
   let kernel = byMode.get(env.mode)
   if (!kernel) byMode.set(env.mode, (kernel = startedSkyKernel(device, env.mode)))
-  if (!kernel.ready) return
+  if (!kernel.swapped(rt.run.gate)) return
   const pass = encoder.beginComputePass(kernel.pass)
   pass.setPipeline(kernel.pipeline())
   pass.setBindGroup(0, kernel.empty)
@@ -373,6 +376,8 @@ function startedStaticKernel(device: GPUDevice) {
     get ready() {
       return stages.ready
     },
+    /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
+    swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(HAIR_STATIC_ENTRY),
   }
 }
@@ -400,7 +405,7 @@ export function encodeHairStaticLight(
   }
   let kernel = staticKernels.get(device)
   if (!kernel) staticKernels.set(device, (kernel = startedStaticKernel(device)))
-  if (!kernel.ready) return
+  if (!kernel.swapped(rt.run.gate)) return
   const nodes = view.record.nodes
   const pipeline = kernel.pipeline()
   const binds = env.staticBinds
