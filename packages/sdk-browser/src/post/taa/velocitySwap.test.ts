@@ -14,7 +14,6 @@ import { NO_WPO } from '../../materials/graph/wpoProgram.ts'
 import { taaInputs } from './frame.fixture.ts'
 import { askVelocityProgram, createVelocity, velocityProgram } from './velocity.ts'
 
-
 /** The programs `encoder`'s passes set, in order: the displaced stage, the flat one. */
 function programsSet(encoder: GPUCommandEncoder) {
   const seen: string[] = []

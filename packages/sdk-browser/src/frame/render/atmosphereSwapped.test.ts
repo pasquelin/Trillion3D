@@ -132,7 +132,11 @@ test('work made aside over a new shape replaces the air only once the variants t
     settingsWritten(rt.context)
     await rendered(session, 4)
     assert.equal(rt.gpu.atmosphereAside?.ready, true, 'the work aside’s own programs landed')
-    assert.equal(rt.gpu.atmosphere, drawn, 'the work in place draws on while its haze apart compiles')
+    assert.equal(
+      rt.gpu.atmosphere,
+      drawn,
+      'the work in place draws on while its haze apart compiles',
+    )
     land()
     await draw(backend, 2)
     assert.notEqual(rt.gpu.atmosphere, drawn, 'replaced once it landed')

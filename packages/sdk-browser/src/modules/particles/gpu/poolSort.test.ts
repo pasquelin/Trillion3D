@@ -231,6 +231,7 @@ test("a sorted pool met after the session's first image holds no frame: its sort
   assert.ok(gate.told.length > 0, 'its landing draws the view again')
   assert.ok(gate.told.every((cause) => cause === CAUSE.programLanded))
   let draws = 0
-  for (let i = 0; i < 4 && !draws; i++, await gpu.land()) draws = frame(gpu, step, sorted, seen).draws
+  for (let i = 0; i < 4 && !draws; i++, await gpu.land())
+    draws = frame(gpu, step, sorted, seen).draws
   assert.equal(draws, 1, 'landed: sorted and drawn')
 })

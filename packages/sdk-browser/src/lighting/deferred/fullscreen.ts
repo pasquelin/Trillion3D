@@ -284,7 +284,8 @@ export function listSwapped(
   gate: LandingGate,
 ) {
   let ready = true
-  for (let at = 0; at < chain.length; at++) if (!stageSwapped(device, chain[at], gate)) ready = false
+  for (let at = 0; at < chain.length; at++)
+    if (!stageSwapped(device, chain[at], gate)) ready = false
   return ready
 }
 

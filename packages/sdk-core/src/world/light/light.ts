@@ -279,8 +279,7 @@ export class Light extends Object3D {
     castTranslucentShadows.take(this, p.castTranslucentShadows)
     lightMobility.take(this, p.mobility)
     // Checked with every option above (`checkOptions`): held through the fields' stores.
-    if (p.lightGroups)
-      storeOf(this, 'lightGroups')!.call(this, p.lightGroups as never)
+    if (p.lightGroups) storeOf(this, 'lightGroups')!.call(this, p.lightGroups as never)
     if (p.atmosphereSunIndex !== undefined) this.setSunIndex(p.atmosphereSunIndex)
     if (p.position) this.position.set(...readVec3(p.position))
     else if (AIMED.has(kind)) this.position.set(0, 1, 0)
