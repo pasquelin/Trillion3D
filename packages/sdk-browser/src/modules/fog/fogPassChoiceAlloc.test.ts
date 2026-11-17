@@ -54,7 +54,7 @@ test('the scatter an image runs is chosen allocating nothing, whichever it is', 
 test('the voxelisation of the graphs of two sets taking turns is found allocating nothing', () => {
   installGpuGlobals()
   const { device } = fakeDevice()
-  const resources = createFogVolumeResources(device, () => {})
+  const resources = createFogVolumeResources(device, () => {}, { resourcesChanged() {} })
   const setOf = (n: number) => {
     const g = material.graph('volume')
     g.output('baseColor', g.constant(n, 0, 0))
