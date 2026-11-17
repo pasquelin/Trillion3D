@@ -1,14 +1,11 @@
 import { deviceAnswer } from '../loop/deviceAnswer.ts'
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { blendWorldLanding } from '../../blend/growth.ts'
-import { swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { NEXT_IMAGE, swapsLanded, swapsSettled } from '../../lighting/deferred/compileLedger.ts'
 import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import { skyCubeAwaited } from './skyLightState.ts'
 import { cubesOwed } from './cubeStepsOwed.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-
-/** What a barrier awaits for an image it owes at once: nothing, the image drawn. */
-const NEXT_IMAGE = Promise.resolve()
 
 /** The next image, while it steps a cube the sky light's capture owes a barrier (`skyCubeAwaited`:
  *  a program it was started without landed — the clouds' tracing, once their material is made —, or

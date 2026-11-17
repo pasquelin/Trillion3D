@@ -250,6 +250,12 @@ export const trackSwapped = (
   label?: string,
 ) => enter(device, compile, SWAPPED, label)
 
+/** `compile`, a program its caller swaps in, in flight on `device` as `askedWhileLoading` starts
+ *  one: held while the session has not shown its first image — that image waits for it —, swapped
+ *  in after it (`trackSwapped`), no frame held. */
+export const trackWhileLoading = (device: GPUDevice, compile: Promise<unknown>, label: string) =>
+  enter(device, compile, firstImageShown(device) ? SWAPPED : HELD, label)
+
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
  *  named `label` where given, else as it was. A swap follows compiles asked as they started (`followLanding`): no ask of its own. */
 function enter(
@@ -358,9 +364,10 @@ export const pipelinesSettled = (device: GPUDevice | undefined, held = false) =>
  *  asks, where no interactive frame waits for them. */
 export const swapsSettled = (device: GPUDevice | undefined) => settledFrom(device, SWAPPED)
 
-/** What a barrier awaits for compiles that landed before it read the ledger: nothing, the image
- *  then drawn with them. */
-const LANDED = Promise.resolve()
+/** What a barrier awaits for an image it owes at once — compiles that landed before it read the
+ *  ledger (`swapsLanded`), cube work still stepped (`../../frame/render/cubeStepsOwed.ts`): nothing,
+ *  the image drawn. */
+export const NEXT_IMAGE = Promise.resolve()
 
 /** An image of the session drawing on `device` is entered (`../../frame/render/render.ts`): what
  *  landed before it is drawn by it, or needed by none of its passes. Allocation-free. */
@@ -377,7 +384,7 @@ export function swapsLanded(device: GPUDevice | undefined) {
   const ledger = device && ledgers.get(device)
   if (!ledger?.landed) return undefined
   ledger.landed = false
-  return LANDED
+  return NEXT_IMAGE
 }
 
 /** Settles once every compile in flight on `device` — and on the sessions' handles behind it
