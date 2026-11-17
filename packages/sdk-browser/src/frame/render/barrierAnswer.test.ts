@@ -23,6 +23,7 @@ import {
   cubesAwaited,
   newCaptureState,
   oweCubes,
+  type CubeBarrier,
 } from '../../modules/sky/skyLight/schedule.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -121,7 +122,6 @@ function skyBarrier(state: ReturnType<typeof newCaptureState>) {
     diagnostic: 'beauty',
     lastCamera: undefined as object | undefined,
     lost: true,
-    barriers: 1,
   }
   const rt = {
     views,
@@ -129,29 +129,32 @@ function skyBarrier(state: ReturnType<typeof newCaptureState>) {
     gpu: {},
     context: {},
     run,
-    skyLight: { capture: { awaited: (barrier: number) => cubesAwaited(state, true, barrier) } },
+    skyLight: {
+      capture: { awaited: (barrier: CubeBarrier) => cubesAwaited(state, true, barrier) },
+    },
   } as unknown as WebgpuPagesRuntime
   return { rt, run, views }
 }
 
 // The sky light's capture is asked last by a barrier (`skyCubeOwed`): its first answer notes the
-// moves the barrier waits for (`cubesAwaited`). A barrier ended on a lost device or with no camera
-// asks it nothing, so notes nothing.
-test('a barrier on the sky light ended by a lost device or no camera leaves no target noted for the next', () => {
+// moves the barrier waits for in the target it holds (`cubesAwaited`). A barrier ended on a lost
+// device or with no camera asks it nothing, so notes nothing.
+test('a barrier on the sky light ended by a lost device or no camera notes no target', () => {
   const state = newCaptureState()
   // A move counted: the ready cube was begun before it.
   state.changes = 1
   const { rt, run } = skyBarrier(state)
+  const barrier: CubeBarrier = new Map()
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'a lost device ends it')
-  assert.equal(state.target, undefined, 'nothing noted')
+  assert.equal(skyCubeOwed(rt, barrier), undefined, 'a lost device ends it')
+  assert.equal(barrier.get(state), undefined, 'nothing noted')
   run.lost = false
   run.lastCamera = undefined
-  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'no camera ends it')
-  assert.equal(state.target, undefined, 'nothing noted')
+  assert.equal(skyCubeOwed(rt, barrier), undefined, 'no camera ends it')
+  assert.equal(barrier.get(state), undefined, 'nothing noted')
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt, run.barriers), NEXT_IMAGE, 'a barrier that waits on the cube')
-  assert.equal(state.target, 1, 'notes the moves counted at its first answer')
+  assert.equal(skyCubeOwed(rt, barrier), NEXT_IMAGE, 'a barrier that waits on the cube')
+  assert.equal(barrier.get(state), 1, 'notes the moves counted at its first answer')
 })
 
 // A page's flush noted a sun's move, then ended through a guard before the capture's answer — the
@@ -164,28 +167,29 @@ test('a barrier ended through a guard after noting leaves the next read waiting 
   const { rt, run, views } = skyBarrier(state)
   run.lost = false
   run.lastCamera = {}
-  assert.equal(skyCubeOwed(rt, run.barriers), NEXT_IMAGE, 'the first read waits on the cube')
-  assert.equal(state.target, 1, 'the move counted then noted')
+  const first: CubeBarrier = new Map()
+  assert.equal(skyCubeOwed(rt, first), NEXT_IMAGE, 'the first read waits on the cube')
+  assert.equal(first.get(state), 1, 'the move counted then noted')
   views.active = {}
-  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'ended by the guard, its count left noted')
+  assert.equal(skyCubeOwed(rt, first), undefined, 'ended by the guard, its count left noted')
   // The view at rest made the cube that holds the first move ready; then the sun moved again.
   state.stamps[state.ready] = 1
   state.changes = 2
   views.active = views.main
-  run.barriers++
+  const next: CubeBarrier = new Map()
   assert.equal(
-    skyCubeOwed(rt, run.barriers),
+    skyCubeOwed(rt, next),
     NEXT_IMAGE,
     'the next read waits for the cube of the later move',
   )
-  assert.equal(state.target, 2, 'its own count noted')
+  assert.equal(next.get(state), 2, 'its own count noted')
   state.stamps[state.ready] = 2
-  assert.equal(skyCubeOwed(rt, run.barriers), undefined, 'ended on the cube that holds it')
+  assert.equal(skyCubeOwed(rt, next), undefined, 'ended on the cube that holds it')
 })
 
 // Two flushes under way at once — a page's wait for its pages and the lifecycle's flush, neither
 // waiting for the other — under a sun the page moves at every image: their loops ask the sky light's
-// capture in turn, each by the number it began with. Before, each answer of the other barrier
+// capture in turn, each with the target it holds. Before, each answer of the other barrier
 // noted the moves counted then again: the cube the next answer waited for was always one begun
 // later, and neither flush ended.
 test('two flushes under way at once under a sky moved at every image both end', () => {
@@ -197,9 +201,7 @@ test('two flushes under way at once under a sky moved at every image both end', 
   const { rt, run } = skyBarrier(state)
   run.lost = false
   run.lastCamera = {}
-  const first = run.barriers
-  const second = ++run.barriers
-  const open = new Set([first, second])
+  const open = new Set<CubeBarrier>([new Map(), new Map()])
   let images = 0
   for (; open.size > 0 && images < BOUND; images++) {
     // Each flush asks before its image; one answered nothing has ended.
