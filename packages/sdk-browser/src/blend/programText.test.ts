@@ -53,7 +53,7 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // rename and renamed by its map is the text the tree builds now (c8361be5ac). Retaken again when the
 // blend view came to carry the front light's lit word (`BlendView.frontLit`, db4b8fb701), the layer's
 // sampled light read only where the image packed it (500032ae79). Develop still pins the earlier digest.
-const VERTEX = '8bdd8c4c7c4d46a4242c98d7c429d7dd7f41e41d2330fc0dda1afff486755719'
+const VERTEX = '929729e80c7defda15433060f3dc6842fdf3a213fdf0642072e06a0b3415433c'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
 // module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the
@@ -146,7 +146,7 @@ const VERTEX = '8bdd8c4c7c4d46a4242c98d7c429d7dd7f41e41d2330fc0dda1afff486755719
 // rename and renamed by its map is the text the tree builds now (c8361be5ac). Retaken again when the
 // blend view came to carry the front light's lit word (`BlendView.frontLit`, db4b8fb701), the layer's
 // sampled light read only where the image packed it (500032ae79). Develop still pins the earlier digest.
-const BLEND = 'fb3826484d86dd6ae1a9a5d3dc15cfb0b947b6fea1a87e0237256d7586b3e4f0'
+const BLEND = 'f6679b7275e25729b1ad0b6879e1777d7dbf24f343c6a35372015dfea9a4e100'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */
