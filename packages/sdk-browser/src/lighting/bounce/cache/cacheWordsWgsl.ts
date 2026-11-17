@@ -86,5 +86,16 @@ fn cacheCoverageBiased(P:vec3f,bias:u32,random:f32)->CacheCoverage{
  return cacheCoverageOf(level);
 }
 /** The slot plus one of the probe that holds \`cell\` of \`level\`, zero where none does (the cell has no slot). */
-fn cacheSlotOf(level:u32,cell:vec3i)->u32{return tableEntry(cellEntry(level,probeWrap(cell)));}`,
+fn cacheSlotOf(level:u32,cell:vec3i)->u32{return tableEntry(cellEntry(level,probeWrap(cell)));}
+/** THE WAY A RAY READS A PROBE OF THE CACHE (\`cacheProbeWay\`): the ray from \`P\` along \`d\` read on the probe at \`place\` along the way from the
+ *  probe to where the ray leaves the sphere of \`radius\` round it (the far root; the ray's own way where it misses it) — the parallax
+ *  correction. A radiance is the same all along a ray: the map's light along that way is the ray's, as it is, no factor of solid angle
+ *  (#1598). Every read of the cache by a ray takes it: the view probes' (\`spCacheProbe\`) and the scene's debug view's (\`sceneProbe\`). */
+fn cacheProbeWay(P:vec3f,place:vec3f,d:vec3f,radius:f32)->vec3f{
+ let local=P-place;
+ let b=dot(d,local);
+ let reach=b*b-(dot(local,local)-radius*radius);
+ let t=select(-1.0,sqrt(max(reach,0.0))-b,reach>=0.0);
+ return local+d*t;
+}`,
 )

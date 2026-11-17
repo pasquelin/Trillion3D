@@ -21,9 +21,7 @@ test('every view-probe kernel is a module a device takes, at every level: its na
   assert.deepEqual(levels, ['high', 'ultra', 'cinematic'])
   for (const level of levels)
     for (const viewProbeHeightFogOnGI of [false, true]) {
-      const shape = kernelShapeOf(
-        viewProbeSettings({ viewProbes: level, viewProbeHeightFogOnGI }),
-      )
+      const shape = kernelShapeOf(viewProbeSettings({ viewProbes: level, viewProbeHeightFogOnGI }))
       const sources = viewProbeSources(shape, undefined, undefined, undefined, undefined, false)
       for (const [name, { code, entries, points }] of Object.entries(sources)) {
         const where = `${level} ${name}${viewProbeHeightFogOnGI ? ' with the fog' : ''}`
@@ -58,14 +56,13 @@ test('every kernel reads the blue noise where the probes need a random number â€
       undefined,
       false,
     ),
-    // The kernels the temporal filter of the probes and the levels of the filtered radiance add.
+    // The kernels the levels of the filtered radiance add.
     ...Object.fromEntries(
       Object.entries(
         viewProbeSources(
           kernelShapeOf(
             viewProbeSettings({
               viewProbes: 'ultra',
-              viewProbeTemporalFilterProbes: true,
               viewProbeGatherNumMips: 2,
             }),
           ),
@@ -75,7 +72,7 @@ test('every kernel reads the blue noise where the probes need a random number â€
           undefined,
           false,
         ),
-      ).filter(([name]) => ['probeFilter', 'fixup', 'mip1'].includes(name)),
+      ).filter(([name]) => ['fixup', 'mip1'].includes(name)),
     ),
   }
   const reads = {
@@ -85,7 +82,6 @@ test('every kernel reads the blue noise where the probes need a random number â€
       'rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))',
     ],
     convert: ['rand3dPcg16(vec3i(vec2i(texel),i32(sp.size.w%SP_TILE_JITTERS)+salt))'],
-    probeFilter: ['spTargetDither(id.xy,10)'],
     fixup: ['spTargetDither(id.xy,0)'],
     mip1: ['spTargetDither(id.xy,i32(SP_MIP_LEVEL)+13)'],
     // The texel's dither is drawn where the entry hands it its texel (`spFilterTexel(id.xy,â€¦)`, its `id`): the same noise as ever.
@@ -104,10 +100,10 @@ test('every kernel reads the blue noise where the probes need a random number â€
     screenData: ['blueNoiseScalar(pixel,sp.frames.z)'],
     // The occlusion draws its slices and steps at its texel (`id`), not at the pixel the texel stands for, which the jitter moves.
     occlusion: ['blueNoiseVec2(id.xy,sp.frames.x)', 'fourRooksJitter(cell,sp.frames.x)'],
+    // The integration draws nothing a pixel reads: its noise rounds its targets alone, the samples of its lobes unscrambled.
     integrate: [
-      'blueNoiseScalar(pixel,sp.frames.y)',
       'blueNoiseScalar(cell,sp.size.w%8u)',
-      'blueNoiseVec2(pixel,sp.frames.y)',
+      'hammersley16(i,SP_ROUGH_SAMPLES,SP_SAMPLE_SEED)',
     ],
     temporal: [
       'blueNoiseScalar(id.xy,sp.frames.z)',
@@ -124,7 +120,10 @@ test('every kernel reads the blue noise where the probes need a random number â€
   for (const [name, { code }] of Object.entries(sources)) {
     for (const call of reads[name as keyof typeof reads] ?? [])
       assert.ok(code.includes(call), `${name} reads ${call}`)
-    assert.ok(!/spNoise|rand3dPcg16\(vec3i\(vec2i\(coord/.test(code), `${name} holds no hash noise`)
+    assert.ok(
+      !/spNoise|rand3dPcg16\(vec3i\(vec2i\((coord|pixel)/.test(code),
+      `${name} holds no hash noise`,
+    )
   }
   assert.equal(BLUE_NOISE_HALF_PERIOD, 31, 'half of the frames largest index, rounded down')
 })
@@ -254,7 +253,7 @@ test('the scene stage lists a ray by its texel alone, the disocclusion is read o
     'no second word a ray',
   )
   assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&spDisoccluded/)
-  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&partial\[0\]\[10\]/)
+  assert.match(sources.screenData!.code, /spFlag\(SP_FLAG_DISOCCLUSION\)&&totals\[10\]/)
   const search = sources.occlusion.code
   assert.ok(search.includes('u32(sp.occlusion.x)') && search.includes('u32(sp.occlusion.y)'))
   assert.ok(!/const SP_(SLICES|STEPS)/.test(search), 'no constant of the level')

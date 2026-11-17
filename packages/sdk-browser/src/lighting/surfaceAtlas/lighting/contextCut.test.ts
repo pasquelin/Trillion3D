@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { CONTEXT_ENTRIES, CONTEXT_WGSL } from './contextWgsl.ts'
-import { CONTEXT_AT, CONTEXT_HEADER_WORDS, CUT_BLOCKS, CUT_NONE } from './layout.ts'
+import { CONTEXT_AT, CONTEXT_HEADER_WORDS, CONTEXT_LISTS, CUT_BLOCKS, CUT_NONE } from './layout.ts'
 import { PRIORITY_HISTOGRAM_SIZE } from '../../../../../sdk-core/src/lighting/surfaceAtlas/lightingMath.ts'
 
 /** The pages (by index) taken in the order of their index while their tiles, counted whether or not they fit, stay within `left`: the law. */
@@ -85,15 +85,23 @@ test('every page fits where the bucket’s tiles are within the budget: no cut',
 test('the program carries the cut: it assembles, the header holds its words, and the listing no longer counts the bucket in arrival order', () => {
   for (const entry of CONTEXT_ENTRIES) assertProgramAssembles(CONTEXT_WGSL, entry)
   assert.ok(CONTEXT_ENTRIES.includes('contextCut'))
-  assert.equal(CONTEXT_AT.cut, CONTEXT_AT.blockHistogram + 2 * CUT_BLOCKS * PRIORITY_HISTOGRAM_SIZE)
-  assert.ok(CONTEXT_AT.cut + 2 <= CONTEXT_HEADER_WORDS)
-  assert.match(CONTEXT_WGSL, /page<atomicLoad\(&ctx\[CTX_CUT\+c\]\)/)
+  assert.equal(
+    CONTEXT_AT.cut,
+    CONTEXT_AT.blockHistogram + CONTEXT_LISTS * CUT_BLOCKS * PRIORITY_HISTOGRAM_SIZE,
+  )
+  assert.ok(CONTEXT_AT.cut + CONTEXT_LISTS <= CONTEXT_HEADER_WORDS)
+  // The header's parts follow one another, none over the next: each list's histogram and cut, each update's counts, the arguments.
+  assert.ok(CONTEXT_AT.histogram + CONTEXT_LISTS * PRIORITY_HISTOGRAM_SIZE <= CONTEXT_AT.maxBucket)
+  assert.ok(CONTEXT_AT.maxBucket + 2 * CONTEXT_LISTS <= CONTEXT_AT.allocated)
+  assert.ok(CONTEXT_AT.args + 4 * 8 <= CONTEXT_AT.blockHistogram)
+  assert.match(CONTEXT_WGSL, /at\.y==limit&&page<atomicLoad\(&ctx\[CTX_CUT\+q\]\)/)
   assert.doesNotMatch(CONTEXT_WGSL, /CTX_ALLOCATED\+c\*2u\+1u/)
-  // One rule of bucket: the histogram the budget is cut from, the blocks' and the listing take the page's listed bucket.
+  // One rule of list and bucket: the histogram the budget is cut from, the blocks' and the listing take where the page is listed.
   assert.match(
     CONTEXT_WGSL,
-    /let bucket=listedBucket\(page,c,speed\);\n {2}atomicAdd\(&ctx\[CTX_HISTOGRAM\+c\*BUCKETS\+bucket\],tiles\)/,
+    /let at=listedAt\(page,c,lastUpdateOf\(page,c\),speed\);\n {2}atomicAdd\(&ctx\[CTX_HISTOGRAM\+at\.x\*BUCKETS\+at\.y\],tiles\)/,
   )
+  assert.match(CONTEXT_WGSL, /tryList\(page,c,listedAt\(page,c,last,speed\),tiles\)/)
   assert.doesNotMatch(CONTEXT_WGSL, /priorityBucket\(scPageW\(page,PAGE_LAST_UPDATE\+c\),speed\)/)
   assert.doesNotMatch(CONTEXT_WGSL, /contextCutHistogram|contextCutSelect/)
 })

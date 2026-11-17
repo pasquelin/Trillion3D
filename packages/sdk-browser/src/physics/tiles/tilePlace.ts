@@ -159,18 +159,35 @@ export function locate(p: Placed, tile = p.shape.tile) {
   boxTransform(p.box, 0, tile.bounds, 0, tilePose(p.model, p.instance).place.elements)
 }
 
+/** No velocities: what a walk reads before its first (`moversWalk`). */
+const NO_VELOCITY: Float32Array = new Float32Array(0)
+
+/** Where the moving bodies want ground, as `moversOf` writes it: the list (`x, y, z, reach` a body,
+ *  over its front), the velocities by slot it read, the count so far. Its owner's, made once with
+ *  it (`moversWalk`): the nested bodies' walk reads it as its `this`, so a frame makes no pair,
+ *  iterator nor closure, and no module holds a list past the walk. */
+export type MoversWalk = { readonly out: number[]; velocity: Float32Array; n: number }
+
+/** A walk writing over `out` (`MoversWalk`), made once by its owner. */
+export const moversWalk = (out: number[] = []): MoversWalk => ({
+  out,
+  velocity: NO_VELOCITY,
+  n: 0,
+})
+
 /**
  * Where each moving body wants ground: `x, y, z, reach` per dynamic body — a page's mesh, or a
  * compiled model's body moving its node (`nested`, its `velocity` by slot) —, the reach the one
  * its slot cached when it was claimed (`reachOf`) plus the way it travels in `LOOKAHEAD_S`
- * seconds; written over the front of `out`, whose values it returns the count of.
+ * seconds; written over the front of `walk.out`, whose values it returns the count of.
  */
 export function moversOf(
   slots: Pick<ReturnType<typeof createBodySlots>, 'meshes' | 'nested' | 'at'>,
   velocity: Float32Array,
-  out: number[],
+  walk: MoversWalk,
 ) {
-  const { meshes, nested } = slots
+  const { meshes, nested } = slots,
+    { out } = walk
   let n = 0
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i],
@@ -182,31 +199,22 @@ export function moversOf(
     out[n++] = mesh.position.z
     out[n++] = (owner.reach ?? 0) + length3(v.x, v.y, v.z) * LOOKAHEAD_S
   }
-  const walk = nestedWalk
-  walk.out = out
   walk.velocity = velocity
   walk.n = n
-  nested.forEach(writeNested)
-  walk.out = NO_MOVERS
-  walk.velocity = NO_VELOCITY
+  nested.forEach(writeNested, walk)
   return walk.n
 }
 
-/** The nested walk of `moversOf`, made once — its list, the velocities and the count set before
- *  each walk, the list and the velocities let go after —: a frame makes no pair, iterator nor
- *  closure. */
-const NO_MOVERS: number[] = [],
-  NO_VELOCITY: Float32Array = new Float32Array(0)
-const nestedWalk = { out: NO_MOVERS, velocity: NO_VELOCITY, n: 0 }
-function writeNested(moves: { node: Object3D; reach: number }, slot: number) {
-  const walk = nestedWalk,
-    { out, velocity } = walk,
+/** A compiled model's body moving its node, at `slot`, written into the walk it is told as its
+ *  `this` (`moversOf`). */
+function writeNested(this: MoversWalk, moves: { node: Object3D; reach: number }, slot: number) {
+  const { out, velocity } = this,
     at = worldPoseOf(moves.node).position,
     v = slot * 6
-  out[walk.n++] = at[0]
-  out[walk.n++] = at[1]
-  out[walk.n++] = at[2]
-  out[walk.n++] = moves.reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
+  out[this.n++] = at[0]
+  out[this.n++] = at[1]
+  out[this.n++] = at[2]
+  out[this.n++] = moves.reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
 }
 
 /**

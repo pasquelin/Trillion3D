@@ -62,17 +62,21 @@ export function worldScene() {
 
 export type WorldScene = ReturnType<typeof worldScene>
 
-/** The world of `worldScene` followed (`createLinkFollower`), every page resident, placement `u` in
- *  HLOD 0 cell `u` and cell file `u` — the links the fixture wrote are the follower's to make —:
- *  the first cell wished and placed; the others not wished, the second one's actor held by no cell
- *  (always loaded), the last one's held by the first. */
-export function followedScene() {
+/** The world of `worldScene` followed (`createLinkFollower`), every page resident but those `flag`
+ *  reads 0 — given up for good where `refused` reads them so —, placement `u` in HLOD 0 cell `u` and
+ *  cell file `u` — the links the fixture wrote are the follower's to make —: the first cell wished
+ *  and placed; the others not wished, the second one's actor held by no cell (always loaded), the
+ *  last one's held by the first. */
+export function followedScene(
+  flag: (page: number) => number = () => 1,
+  refused?: (page: number) => number,
+) {
   const s = worldScene()
   const world = s.packed.world!
   world.links.fill(0xffffffff)
   world.parent[2] = 0
   const follower = createLinkFollower({ packed: s.packed, cold: () => {} })!
-  follower.residency({ length: s.packed.pageCount, flag: () => 1 })
+  follower.residency({ length: s.packed.pageCount, flag, refused })
   for (let u = 0; u < s.world.leaves; u++) follower.placeInCell(u, u, 0, u, true)
   follower.show(0, 0, CELL_TOLD.wished | CELL_TOLD.placed)
   follower.sync()

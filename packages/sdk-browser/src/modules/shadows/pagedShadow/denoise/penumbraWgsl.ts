@@ -26,11 +26,11 @@
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import {
   DENOISE_GEOMETRY_WGSL,
-  DENOISE_GROUP,
   DENOISE_LIST_WGSL,
   PENUMBRA_SUNS,
   SUN_TEXELS_WGSL,
 } from './denoiseWgsl.ts'
+import { DENOISE_GROUP } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 
 /** The blocker search's taps beyond the pixel's own, and the filter's. */
 const PN_SEARCH = 16

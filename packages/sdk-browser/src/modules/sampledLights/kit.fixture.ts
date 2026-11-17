@@ -24,7 +24,12 @@ export { softwareTraceWgsl } from './softwareTraceWgsl.ts'
 export { spatialWgsl } from './spatialWgsl.ts'
 export { temporalWgsl } from './temporalWgsl.ts'
 export { tileArgsWgsl, tileBitmaskWgsl, tileListsWgsl } from './tileWgsl.ts'
-export { volumeHashText, volumeSampleText } from './volumeText.ts'
+export { volumeHashText, volumeSampleText, volumeTraceText } from './volumeText.ts'
+export {
+  volumeCompactArgsText,
+  volumeCompactResetText,
+  volumeCompactText,
+} from './volumeTraceWgsl.ts'
 export { pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
 
 /** The sampled lighting's code, loaded as its family loads it (`session/host/families.ts`): for a

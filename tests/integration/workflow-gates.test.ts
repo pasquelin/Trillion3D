@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,10 +33,18 @@ const ok = (cwd: string, ...args: string[]) => {
 const localHook = (work: string, name: string, body: string) =>
   writeFileSync(join(work, '.git/hooks', name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
 
+/** A gate the hooks run, `scripts/<name>` of `work`, written as `body`. */
+const gate = (work: string, name: string, body: string) => {
+  mkdirSync(dirname(join(work, 'scripts', name)), { recursive: true })
+  writeFileSync(join(work, 'scripts', name), body)
+}
+
 // A throwaway repository with the tracked hooks active, a bare remote, and a local
-// (tool-installed) hook that logs its calls — the situation of every developer checkout.
-function makeRepo() {
+// (tool-installed) hook that logs its calls — the situation of every developer checkout; removed,
+// remote and all, when the test `t` ends.
+function makeRepo(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'workflow-gates-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
   const remote = join(root, 'remote.git')
   const work = join(root, 'work')
   execFileSync('git', ['init', '-q', '--bare', remote])
@@ -65,8 +74,18 @@ const commit = (cwd: string, message: string) => {
   return git(cwd, 'commit', '-q', '-m', message)
 }
 
-test('pre-commit: only a branch named <issue>-<short-name> takes commits, even before its first commit', () => {
-  const work = makeRepo()
+// Mutant: the repositories left behind, red on the folder that outlives its test.
+test('a throwaway repository is removed, remote and all, when its test ends', async (t) => {
+  let work = ''
+  await t.test('one repository', (inner) => {
+    work = makeRepo(inner)
+    assert.ok(existsSync(work))
+  })
+  assert.equal(existsSync(dirname(work)), false)
+})
+
+test('pre-commit: only a branch named <issue>-<short-name> takes commits, even before its first commit', (t) => {
+  const work = makeRepo(t)
   assert.match(commit(work, 'first on develop').stderr, /branch named <issue>-<short-name>/)
   ok(work, 'switch', '-q', '-c', '1abc-not-an-issue')
   assert.equal(commit(work, 'digits then letters').status, 1)
@@ -76,8 +95,8 @@ test('pre-commit: only a branch named <issue>-<short-name> takes commits, even b
   assert.equal(commit(work, 'detached is allowed').status, 0)
 })
 
-test('pre-push: develop and main refuse a push, other branches accept it', () => {
-  const work = makeRepo()
+test('pre-push: develop and main refuse a push, other branches accept it', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   commit(work, 'one')
   assert.equal(git(work, 'push', '-q', '-u', 'origin', '12-thing').status, 0)
@@ -85,20 +104,17 @@ test('pre-push: develop and main refuse a push, other branches accept it', () =>
   assert.match(git(work, 'push', '-q', 'origin', '12-thing:main').stderr, /no push to 'main'/)
 })
 
-test('the gates of the checkout hold a commit and a push: format-staged, then check:changed', () => {
-  const work = makeRepo()
+test('the gates of the checkout hold a commit and a push: check-staged-format, then check:changed', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
-  const gate = (name: string, body: string) => {
-    execFileSync('mkdir', ['-p', dirname(join(work, 'scripts', name))])
-    writeFileSync(join(work, 'scripts', name), body)
-  }
-  gate('lint/format-staged.ts', 'process.exit(2)\n')
-  assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/format-staged\.ts failed/)
-  gate('lint/format-staged.ts', '')
+  gate(work, 'lint/check-staged-format.ts', 'process.exit(2)\n')
+  assert.match(commit(work, 'unformatted').stderr, /scripts\/lint\/check-staged-format\.ts failed/)
+  gate(work, 'lint/check-staged-format.ts', '')
   assert.equal(commit(work, 'formatted').status, 0)
   // The push is checked against origin/develop, the base the CI's pull request merges into, by
   // every gate but the tests, which stay the CI's.
   gate(
+    work,
     'check/check-changed.ts',
     "import { writeFileSync } from 'node:fs'\n" +
       "writeFileSync('base.log', [process.env.TRILLION3D_BASE_REF, ...process.argv.slice(2)].join(' '))\n" +
@@ -109,19 +125,61 @@ test('the gates of the checkout hold a commit and a push: format-staged, then ch
     /check\/check-changed\.ts failed/,
   )
   assert.equal(readFileSync(join(work, 'base.log'), 'utf8'), 'origin/develop --push')
-  gate('check/check-changed.ts', '')
+  gate(work, 'check/check-changed.ts', '')
   assert.equal(git(work, 'push', '-q', 'origin', '12-thing').status, 0)
 })
 
-test('the tool-installed hook of the same name still runs behind core.hooksPath', () => {
-  const work = makeRepo()
+/** A format check as the hook's runs `check-staged-format.ts`, by the index its git commands are
+ *  handed: a staged file not upper-cased is refused with the command that formats it; it writes
+ *  nothing. */
+const UPPER_CASE_CHECK = `import { execFileSync } from 'node:child_process'
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+const lower = (file) => {
+  const held = git('show', ':' + file)
+  return held !== held.toUpperCase()
+}
+const unformatted = git('diff', '--cached', '--name-only', '--diff-filter=ACMR')
+  .split('\\n')
+  .filter((file) => file && lower(file))
+if (unformatted.length) {
+  console.error('run: upper ' + unformatted.join(' '))
+  process.exit(1)
+}
+`
+
+test('pre-commit refuses a commit by path that holds an unformatted file, writes nothing, takes a formatted one', (t) => {
+  const work = makeRepo(t)
+  ok(work, 'switch', '-q', '-c', '12-thing')
+  gate(work, 'lint/check-staged-format.ts', UPPER_CASE_CHECK)
+  const tracked = () => ok(work, 'status', '--short', '--untracked-files=no').stdout
+  // Named by path alone: the commit's own index holds it, the real one does not; the check reads
+  // the commit's.
+  writeFileSync(join(work, 'path.txt'), 'by path\n')
+  ok(work, 'add', '-N', '--', 'path.txt')
+  const refused = git(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr, /run: upper path\.txt/, 'the command to run')
+  assert.equal(readFileSync(join(work, 'path.txt'), 'utf8'), 'by path\n', 'nothing written')
+  writeFileSync(join(work, 'path.txt'), 'BY PATH\n')
+  ok(work, 'commit', '-q', '-m', 'by path', '--', 'path.txt')
+  assert.equal(ok(work, 'show', 'HEAD:path.txt').stdout, 'BY PATH\n')
+  assert.equal(tracked(), '', 'nothing left staged older than the commit, nothing changed')
+  // Staged before, then named by path: the real index is locked while the commit runs.
+  writeFileSync(join(work, 'staged.txt'), 'STAGED BEFORE\n')
+  ok(work, 'add', '--', 'staged.txt')
+  ok(work, 'commit', '-q', '-m', 'staged before', '--', 'staged.txt')
+  assert.equal(tracked(), '', 'and the commit’s staged.txt')
+})
+
+test('the tool-installed hook of the same name still runs behind core.hooksPath', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   commit(work, 'one')
   assert.equal(execFileSync('cat', [join(work, 'local.log')], { encoding: 'utf8' }), 'ran\n')
 })
 
-test('a failing tool-installed hook still stops git, and pre-push hands it the refs on stdin', () => {
-  const work = makeRepo()
+test('a failing tool-installed hook still stops git, and pre-push hands it the refs on stdin', (t) => {
+  const work = makeRepo(t)
   ok(work, 'switch', '-q', '-c', '12-thing')
   // No shebang: sh runs it, as it ran it behind the former shell hooks.
   writeFileSync(join(work, '.git/hooks/pre-commit'), 'exit 3\n', { mode: 0o755 })

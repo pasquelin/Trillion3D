@@ -32,21 +32,13 @@ const ENGINE_ERROR_CODES = [
     'DUPLICATE_SCENE_DENSITY_VOLUME',
     'UNKNOWN_SCENE_DENSITY_VOLUME',
   ],
-  [
-    'INVALID_SCENE_FOG_SPHERE',
-    'DUPLICATE_SCENE_FOG_SPHERE',
-    'UNKNOWN_SCENE_FOG_SPHERE',
-  ],
+  ['INVALID_SCENE_FOG_SPHERE', 'DUPLICATE_SCENE_FOG_SPHERE', 'UNKNOWN_SCENE_FOG_SPHERE'],
   [
     'INVALID_SCENE_PLANAR_REFLECTION',
     'DUPLICATE_SCENE_PLANAR_REFLECTION',
     'UNKNOWN_SCENE_PLANAR_REFLECTION',
   ],
-  [
-    'INVALID_SCENE_CUBE_CAPTURE',
-    'DUPLICATE_SCENE_CUBE_CAPTURE',
-    'UNKNOWN_SCENE_CUBE_CAPTURE',
-  ],
+  ['INVALID_SCENE_CUBE_CAPTURE', 'DUPLICATE_SCENE_CUBE_CAPTURE', 'UNKNOWN_SCENE_CUBE_CAPTURE'],
   ['INVALID_MATERIAL', 'UNKNOWN_MATERIAL', 'MATERIAL_CLASS_CHANGE', 'MATERIAL_TEXTURE_SHARED'],
   ['MATERIAL_CEILING'],
   ['TEXTURE_BUDGET'],
@@ -73,6 +65,7 @@ const ENGINE_ERROR_CODES = [
   ['HEADLESS_WORLD'],
   ['SESSION_OPEN_FAILED'],
   ['FAMILY_LOAD_FAILED'],
+  ['MEMORY_REFUSED'],
   ['UNSUPPORTED_SCENE_FORMAT', 'SCENE_NOT_SAVABLE'],
   ['PHYSICS_BUDGET', 'PHYSICS_NESTED', 'PHYSICS_FAILED', 'PHYSICS_DIVERGED'],
   ['PHYSICS_FORMAT', 'PHYSICS_OFF'],
@@ -107,6 +100,7 @@ const ENGINE_ERROR_CODES = [
     'COMPILER_NO_POINTER',
     'COMPILER_LINE_LIMIT',
     'COMPILER_NOT_READY',
+    'COMPILER_MEMORY',
     'INVALID_OPTIONS',
   ],
 ] as const
@@ -131,10 +125,11 @@ function textOf(cause: unknown) {
 
 /**
  * `cause` as a named engine error. An `EngineError` of a documented code as it is — one of
- * another copy of the engine (same `name` and `code`) as this copy's. Anything else under the
- * documented code it carries in `code`, else in its whole message (the bare
- * `new Error('WEBGPU_LOST')` of the renderers; an engine error's message is prose), else under
- * `fallback`; the error thrown is kept in `details.cause`.
+ * another copy of the engine (same `name` and `code`) as this copy's; the browser refusing memory
+ * is `MEMORY_REFUSED` where the engine allocates (`allocation.ts`, `madeAt`), never read here from
+ * an error's words. Anything else under the documented code it carries in `code`, else in its
+ * whole message (the bare `new Error('WEBGPU_LOST')` of the renderers; an engine error's message
+ * is prose), else under `fallback`; the error thrown is kept in `details.cause`.
  */
 export function engineErrorOf(
   cause: unknown,

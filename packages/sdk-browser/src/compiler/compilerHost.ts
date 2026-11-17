@@ -24,13 +24,16 @@ import { ERRNO } from './wasi/wasiLayout.ts'
 import { wasiNow } from './wasi/wasiSystem.ts'
 import type { ThreadEnd, ThreadStart } from './compilerThread.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { madeAt } from '../../../sdk-core/src/contracts/allocation.ts'
+import { PAGE_BYTES, type MemoryPages } from '../wasm/wasmMemory.ts'
 
 /** What a compilation is given. */
 export interface HostJob {
-  /** The compiler's module, compiled, and the pages its imported memory starts and ends at
-   *  (`memoryLimits`). */
+  /** The compiler's module, compiled, and the pages the memory made for the job starts and ends
+   *  at: the module's start, an end that follows the job's budget (`jobMemory`). */
   module: WebAssembly.Module
-  limits: { initial: number; maximum: number }
+  memory: MemoryPages
   /** The command line after the program's name. */
   args: string[]
   /** The files placed before the run: each folder's, by absolute folder and their path from it. */
@@ -40,12 +43,14 @@ export interface HostJob {
 }
 
 /** How a compilation ended: its exit code, the files under the output folder, the trap that
- *  stopped a thread, if one did, or why the inputs could not be placed, the module never run. */
+ *  stopped a thread, if one did; or why it never ran — its inputs could not be placed (`refused`),
+ *  the browser refused it its memory (`memoryRefused`, the bytes it asked). */
 export interface HostEnd {
   exit: number
   files: Map<string, Uint8Array>
   trap?: string
   refused?: string
+  memoryRefused?: number
 }
 
 /** What the host needs of its page: a worker per thread, and where the output streams go. */
@@ -105,21 +110,41 @@ function inputTree(inputs: HostJob['inputs']) {
   return tree
 }
 
+/** A run that ends before its module starts, as `why` says. */
+const neverRun = (why: Pick<HostEnd, 'refused' | 'memoryRefused'>) => ({
+  done: Promise.resolve<HostEnd>({ exit: TRAPPED, files: new Map(), ...why }),
+  input: (_line: string | null) => {},
+})
+
+/** The shared memory `job` runs in, made through the engine's door to its stores (`madeAt`): a
+ *  shared memory reserves its maximum at once, the bytes it asks, and a renderer runs out of
+ *  address space. Where the browser refuses them, the bytes refused; a maximum no store may ask
+ *  is the engine's defect, thrown. */
+function jobMemoryOf({ memory: { initial, maximum } }: HostJob) {
+  const made = () => new WebAssembly.Memory({ initial, maximum, shared: true })
+  try {
+    return madeAt("The compilation's memory", maximum, PAGE_BYTES, made)
+  } catch (error) {
+    if (!(error instanceof EngineError && error.code === 'MEMORY_REFUSED')) throw error
+    return maximum * PAGE_BYTES
+  }
+}
+
 /**
  * Runs `job` through `port`. Settles once the module exits — its main returns, a thread calls
  * `proc_exit` or one traps —, every thread then stopped, or at once when its inputs cannot be
- * placed; `input` feeds the module's input.
+ * placed or the browser refuses it its memory; `input` feeds the module's input.
  */
 export function runCompilerHost(job: HostJob, port: HostPort) {
   const tree = inputTree(job.inputs)
-  if (typeof tree !== 'string') return runModule(job, tree, port)
-  const end: HostEnd = { exit: TRAPPED, files: new Map(), refused: tree }
-  return { done: Promise.resolve(end), input: (_line: string | null) => {} }
+  if (typeof tree === 'string') return neverRun({ refused: tree })
+  const memory = jobMemoryOf(job)
+  if (typeof memory === 'number') return neverRun({ memoryRefused: memory })
+  return runModule(job, tree, memory, port)
 }
 
-/** `job`'s module run on the files of `tree` (`runCompilerHost`). */
-function runModule(job: HostJob, tree: MemoryFiles, port: HostPort) {
-  const memory = new WebAssembly.Memory({ ...job.limits, shared: true })
+/** `job`'s module run on the files of `tree`, in `memory` (`runCompilerHost`). */
+function runModule(job: HostJob, tree: MemoryFiles, memory: WebAssembly.Memory, port: HostPort) {
   const io = hostStreams(port.output)
   const bell = new SharedArrayBuffer(4)
   const clock = new SharedArrayBuffer(8)

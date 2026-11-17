@@ -24,10 +24,23 @@ uint32_t driveVisits = 0;
 
 namespace {
 
+/// The rate, Hz, of a spring on the joint of `part` of `rig` that gives `torque` at an error of
+/// `muscle.give`, `share` of that stiffness, k = share · torque / give: √(k / I) / 2π, I what the
+/// joint turns — its part's and its parent's largest moments of inertia in series (`turning`).
+float bearingHz(const Rig &rig, const RagdollPartState &part, float torque, float share) {
+  float parent = rig.parts[size_t(part.parent)].turning, turned = part.turning * parent / std::max(part.turning + parent, 1e-9f);
+  float stiffness = share * torque / rig.tuned[TUNE_MUSCLE_GIVE];
+  return turned > 0 ? std::sqrt(stiffness / turned) / (2 * JPH_PI) : 0.0f;
+}
+
 /// Turns the motors of the joint of `part` (the constraint `joint`) of `rig` toward its drive: a
-/// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping`, no
-/// stiffer than a step resolves (`stiffestHz`), its torque at most `muscle.loads` of its load; slack
-/// — no muscle, or moved by the animation —, off (`RagdollPartState::motors`).
+/// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping` — one
+/// that bears a load (`RagdollPartState::bearing`) stiffer, by that share, till it gives its whole
+/// torque within `muscle.give` of its target (`bearingHz`): the rate of a spring is that of the
+/// inertia it turns, and the light parts a limb pressing on the ground turns give the load it
+/// bears long before its torque —, no stiffer than a step resolves (`stiffestHz`), its torque at
+/// most `muscle.loads` of its load; slack — no muscle, or moved by the animation —, off
+/// (`RagdollPartState::motors`).
 void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &rig, float dt) {
   part.motors = part.driveMuscle > 0 && !part.driveKinematic;
   if (!part.motors) {
@@ -35,9 +48,11 @@ void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &
     joint.SetTwistMotorState(EMotorState::Off);
     return;
   }
-  float hertz = std::min(rig.tuned[TUNE_MUSCLE_FREQUENCY] * part.driveMuscle, stiffestHz(dt)), damping = rig.tuned[TUNE_MUSCLE_DAMPING];
   // What its muscle gives ahead of the motor (`RagdollPartState::borne`) leaves the motor the rest.
   float torque = std::max(torqueAt(rig, part, part.driveMuscle) - part.borne, 0.0f);
+  float hertz = rig.tuned[TUNE_MUSCLE_FREQUENCY] * part.driveMuscle, damping = rig.tuned[TUNE_MUSCLE_DAMPING];
+  if (part.bearing > 0) hertz = std::max(hertz, bearingHz(rig, part, torque, part.bearing));
+  hertz = std::min(hertz, stiffestHz(dt));
   for (MotorSettings *motor : {&joint.GetSwingMotorSettings(), &joint.GetTwistMotorSettings()}) {
     motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, damping);
     motor->SetTorqueLimit(torque);
@@ -235,7 +250,7 @@ void applyDrive(Rig &rig, float dt) {
     // A slack joint whose motors are off already is left as it is.
     bool slack = part.driveMuscle <= 0 || part.driveKinematic;
     if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
-    part.borne = 0;
+    part.borne = part.bearing = 0;
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);

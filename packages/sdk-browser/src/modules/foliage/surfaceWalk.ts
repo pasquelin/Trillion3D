@@ -8,19 +8,23 @@ import { ModelInstances } from '../../session/world/models/modelInstances.ts'
 import { isHelper } from '../../session/world/helperMark.ts'
 import { heldSurface, type HeldSurface } from './modelSurface.ts'
 import { eachCopy, type Meets } from './copyIndex.ts'
-import type { SurfaceQueryOptions } from './surfaceQueries.ts'
+import type { SurfaceOverlap, SurfaceQueryOptions } from './surfaceQueries.ts'
+import type { BoxQuery, RayQuery } from './surfaceInputs.ts'
 
 /**
  * THE WALK BOTH QUERIES OF THE SURFACES MAKE (`surfaceQueries.ts`, `surfaceOverlap.ts`): the models
- * a query tests, one at a time in one record (`one`), and the worlds each stands at — its own, or
- * each copy of a model's instances that the query's shape meets —, handed to the query's own
- * functions. Nothing is made a model, a world or a copy: the records are written over, the
- * functions made once a module, and a world's set walked by `forEach`.
+ * a query tests, one at a time, and the worlds each stands at — its own, or each copy of a model's
+ * instances that the query's shape meets —, handed to the query's own functions. Nothing is made a
+ * query, a model, a world or a copy: the world's record of its queries is written over
+ * (`SurfaceWalk`), handed down to the visit of each model by `forEach`'s `this` and to each copy's
+ * by its own visit (`metCopy`), the functions made once a module.
  */
 
 /** The models a query walks: a world's set of them, or a list — walked by `forEach`, which makes no
- *  iterator. */
-export type Models = { forEach(visit: (model: Model) => void): void }
+ *  iterator, its `this` the world's record of the query. */
+export type Models = {
+  forEach(visit: (this: SurfaceWalk, model: Model) => void, walk: SurfaceWalk): void
+}
 
 /** What of a query's options picks the models it tests. */
 type Picks = Pick<SurfaceQueryOptions, 'objects' | 'skip' | 'helpers'>
@@ -47,21 +51,66 @@ function helperAbove(node: Object3D) {
 /** A model a query tests (`testOne`): its surface held, and what of it collides. */
 type Tested = { model: Model; held: HeldSurface; collides: ModelCollides | null }
 
-/** The model the query under way tests now (`testOne`): one record, written over model after
- *  model, one query at a time — a query's walk calls no page code that could ask another. */
-export const one: Tested = { model: undefined as never, held: undefined as never, collides: null }
+/** What a query does at a world of the model tested: `index` the copy (`OWN` none), `back` the
+ *  inverse of the world, `placed` the world; `true` ends the walk. */
+type Visit = (walk: SurfaceWalk, index: number, back: Float64Array, placed: Float64Array) => boolean
+
+/** The ray under way (`raycastNow`) and its best hit: the model and the copy hit (`OWN` none), the
+ *  surface, its tile and its slot. */
+type RayBest = {
+  ray: RayQuery | undefined
+  model: Model | undefined
+  index: number
+  held: HeldSurface | undefined
+  tile: number
+  slot: number
+}
+
+/** The box under way (`overlapNow`) and the first triangle it met. */
+type BoxAsked = { query: BoxQuery | undefined; found: SurfaceOverlap | null }
 
 /**
- * Whether a query of `options` tests `model`, made `one` then: shown, among `objects` when named,
- * none `skip` names nor a helper mark unless asked (`helpers`, as `world.raycast` passes them), its
- * surface read (`model.surface()`) and holding a triangle. A model that collides with nothing
- * (`collision` false) is passed by, as the physics holds no body of it — but not a model's
+ * A world's record of its queries of the surfaces (`world.raycastNow`, `world.overlapNow`), made
+ * once a world (`surfaceWalk`, `../session/world/sceneMethods.ts`) and written over at each query —
+ * one at a time: a query's walk calls no page code that could ask another —: the model tested now
+ * (`tested`, `testOne`), the visit of its copies' walk (`visit`, `eachWorld`), which the record's
+ * own visit of a copy calls (`metCopy`), and what its ray or its box found (`best`, `asked`). Each
+ * query lets go of what it held in its `finally`: nothing of a world is held past the query.
+ */
+export interface SurfaceWalk {
+  readonly tested: Tested
+  visit: Visit
+  readonly metCopy: (index: number) => boolean
+  readonly best: RayBest
+  readonly asked: BoxAsked
+}
+
+/** A world's record of its queries (`SurfaceWalk`), holding nothing. */
+export function surfaceWalk(): SurfaceWalk {
+  const walk: SurfaceWalk = {
+    tested: { model: undefined as never, held: undefined as never, collides: null },
+    visit: () => false,
+    // Whether copy `index` of the model tested stands at a world of volume, and its visit ends the
+    // walk.
+    metCopy: (index) =>
+      worldOf(walk.tested.model, index) && walk.visit(walk, index, inverse, world),
+    best: { ray: undefined, model: undefined, index: OWN, held: undefined, tile: -1, slot: -1 },
+    asked: { query: undefined, found: null },
+  }
+  return walk
+}
+
+/**
+ * Whether a query of `options` tests `model`, made `walk.tested` then: shown, among `objects` when
+ * named, none `skip` names nor a helper mark unless asked (`helpers`, as `world.raycast` passes
+ * them), its surface read (`model.surface()`) and holding a triangle. A model that collides with
+ * nothing (`collision` false) is passed by, as the physics holds no body of it — but not a model's
  * instances, which are what they are whatever a flag says: decoration to the physics, they are the
  * surface a foliage brush places and erases by. A tile whose node the physics does not hold
  * (`_collides`: set aside by `setNodeCollision`, or no placed cell drawing it) is passed by, as the
  * physics' queries pass it.
  */
-export function testOne(model: Model, options: Picks) {
+export function testOne(walk: SurfaceWalk, model: Model, options: Picks) {
   if (!shown(model)) return false
   if (model.collision === false && !(model instanceof ModelInstances)) return false
   if (options.objects && !under(model, options.objects)) return false
@@ -69,17 +118,19 @@ export function testOne(model: Model, options: Picks) {
   if (!options.helpers && helperAbove(model)) return false
   const held = heldSurface(model)
   if (!held?.tiles.length) return false
-  one.model = model
-  one.held = held
-  one.collides = model._collides?.() ?? null
+  const { tested } = walk
+  tested.model = model
+  tested.held = held
+  tested.collides = model._collides?.() ?? null
   return true
 }
 
-/** `one` let go of the model a query tested last: none held past the query. */
-export function forgetTested() {
-  one.model = undefined as never
-  one.held = undefined as never
-  one.collides = null
+/** `walk` let go of the model its query tested last: none held past the query. */
+export function forgetTested(walk: SurfaceWalk) {
+  const { tested } = walk
+  tested.model = undefined as never
+  tested.held = undefined as never
+  tested.collides = null
 }
 
 /** Scratch: a copy's matrix, a world of a model, and the inverse of an object's own world. */
@@ -120,32 +171,27 @@ export function worldOf(model: Model, index: number) {
   return inverted(inverse, world)
 }
 
-/** What a query does at a world of the model tested: `index` the copy (`OWN` none), `back` the
- *  inverse of the world, `placed` the world; `true` ends the walk. */
-type Visit = (index: number, back: Float64Array, placed: Float64Array) => boolean
-
-/** The visit of the copies' walk under way (`eachWorld`), read by `metCopy`. */
-let visiting: Visit = () => false
-
-/** Whether copy `index` of the model tested stands at a world of volume, and its visit ends the
- *  walk. */
-const metCopy = (index: number) => worldOf(one.model, index) && visiting(index, inverse, world)
-
 /**
- * Each world the model `one` names stands at with a volume, `visit(index, back, placed)` until it
- * answers `true`: a model's own, `index` `OWN`; a model's instances' at each copy drawn whose box
- * `meets` the query's shape (`eachCopy`, `copyIndex.ts`), that shape taken first into the object's
- * own frame by `into`, with that frame's inverse. An object of no volume holds no copy a query
- * meets. `into`, `meets` and `visit` are a query's own functions, made once: a walk makes none.
+ * Each world the model `walk` tests stands at with a volume, `visit(walk, index, back, placed)`
+ * until it answers `true`: a model's own, `index` `OWN`; a model's instances' at each copy drawn
+ * whose box `meets` the query's shape (`eachCopy`, `copyIndex.ts`, by the record's own visit of a
+ * copy, `metCopy`), that shape taken first into the object's own frame by `into`, with that
+ * frame's inverse. An object of no volume holds no copy a query meets. `into`, `meets` and `visit`
+ * are a query's own functions, made once: a walk makes none.
  */
-export function eachWorld(into: (back: Float64Array) => void, meets: Meets, visit: Visit) {
-  const { model, held } = one
+export function eachWorld(
+  walk: SurfaceWalk,
+  into: (walk: SurfaceWalk, back: Float64Array) => void,
+  meets: Meets,
+  visit: Visit,
+) {
+  const { model, held } = walk.tested
   if (!(model instanceof ModelInstances)) {
-    if (worldOf(model, OWN)) visit(OWN, inverse, world)
+    if (worldOf(model, OWN)) visit(walk, OWN, inverse, world)
     return
   }
   if (!inverted(own, model.matrixWorld.elements)) return
-  into(own)
-  visiting = visit
-  eachCopy(model, held.box, meets, metCopy)
+  into(walk, own)
+  walk.visit = visit
+  eachCopy(model, held.box, meets, walk.metCopy)
 }

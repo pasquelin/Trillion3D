@@ -51,7 +51,6 @@ export const indirectLight: Chart<GhostDressed> = {
   right:
     'Once all stops, the mat where the box passed is white again. While it moves, the red tint follows the box and none is left behind it.',
   proof: 'tests/gpu/ghost/indirect-light.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     const { geometry, material, object } = engine

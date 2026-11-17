@@ -2,8 +2,8 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { spCoefficientTexel } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { INTEGRATE_TILE_SIDE } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 
-/** @internal The probes along a side of a workgroup's tile of their coefficients (`spCoefficientTile`): those its pixels can read, at the jitter of a
- *  tile or less. */
+/** @internal The probes along a side of a workgroup's tile of their coefficients (`spCoefficientTile`): those its pixels can read, and a
+ *  tile's more. Read by name by `viewProbeIntegrateTile.test.ts`. */
 export const PROBE_TILE_SIDE = 5
 /** The coefficients a probe keeps: its nine spherical harmonics. */
 const COEFFICIENTS = 9
@@ -11,7 +11,7 @@ const COEFFICIENTS = 9
 const LANES = INTEGRATE_TILE_SIDE * INTEGRATE_TILE_SIDE
 
 /** `spCoefficientAt(atlas, k)`, the coefficient `k` of the probe at the atlas place `atlas`, read from the irradiance texture: what every
- *  program that holds no tile of the coefficients reads (`spPickedIrradiance`, `spProbeLuminance`), the default `spCoefficientTile` replaces. */
+ *  program that holds no tile of the coefficients reads (`spPickedIrradiance`), the default `spCoefficientTile` replaces. */
 export const spCoefficientAtTexture = (extraAo: boolean) =>
   wgslBlock(
     'SP_COEFFICIENT_AT',
@@ -23,13 +23,12 @@ export const spCoefficientAtTexture = (extraAo: boolean) =>
 /**
  * THE WORKGROUP'S TILE OF THE PROBES' COEFFICIENTS (`spFillCoefficientTile`, `spCoefficientAt`), the nine coefficients of the `PROBE_TILE_SIDE`²
  * probes of the atlas the pixels of an integration's workgroup can read, loaded once for its 64 pixels. Its names are its own: every view
- * probe program already declares `spProbeTile` (`commonWgsl.ts`, the tile a probe stands in). A pixel reads the four probes round the point it is jittered
- * to (`spInterpolation`: its pixel less the tile's jitter, under a tile's side, plus its own, a tile's side times the jitter width at most),
- * each probe's nine coefficients (`spAddCoefficients`) and its first again for the four's spread (`spProbeLuminance`): 40 texture loads a lit
- * pixel, 76 for a sheet lit from its back, some 2600 a workgroup, where the workgroup's pixels read 25 probes at most between them. The tile
- * starts at the probe of the workgroup's first pixel less a tile's side and its jitter (`spCoefficientTileOriginOf`, held to the atlas), each
- * thread loading its share of its 225 texels before the barrier of its kernel (`spIntegrateTile`); a probe the tile holds is read from the
- * workgroup's memory, any other — an adaptive probe's row, a jitter wider than a tile — from the texture, as before: the same texel either way,
+ * probe program already declares `spProbeTile` (`commonWgsl.ts`, the tile a probe stands in). A pixel reads the four probes round it
+ * (`spInterpolation`: its pixel less the tile's jitter, under a tile's side), each probe's nine coefficients (`spAddCoefficients`): 36
+ * texture loads a lit pixel, 72 for a sheet lit from its back, some 2300 a workgroup, where the workgroup's pixels read 25 probes at most
+ * between them. The tile starts at the probe of the workgroup's first pixel less a tile's side (`spCoefficientTileOriginOf`, held to the
+ * atlas), each thread loading its share of its 225 texels before the barrier of its kernel (`spIntegrateTile`); a probe the tile holds is read
+ * from the workgroup's memory, any other — an adaptive probe's row — from the texture, as before: the same texel either way,
  * so the same coefficients and the same sums, bit for bit. Where the probes keep an octahedral irradiance no coefficient is read and none is
  * loaded. Cost: 225 loads and 3.6 KiB of the workgroup's memory; saved, the loads of the coefficients of every probe a pixel reads in the tile.
  */
@@ -42,11 +41,10 @@ const SP_COEFFICIENT_TILE_TEXELS:u32=${PROBE_TILE_SIDE * PROBE_TILE_SIDE * COEFF
 var<workgroup> spCoefficientTile:array<vec3f,SP_COEFFICIENT_TILE_TEXELS>;
 /** The atlas place of the tile's first probe, none before the fill (no probe lies there: every read goes to the texture). */
 var<private> spCoefficientTileOrigin:vec2i=vec2i(-1048576);
-/** The probe the tile of a workgroup whose first pixel is \`first\` starts at: that of its pixel a tile's side and its jitter before, held to the atlas. */
+/** The probe the tile of a workgroup whose first pixel is \`first\` starts at: that of its pixel a tile's side before, held to the atlas. */
 fn spCoefficientTileOriginOf(first:vec2u)->vec2i{
  let side=f32(sp.size.z);
- let reach=side*(1.0+max(sp.spatial.z,0.0));
- return vec2i(floor(max(vec2f(first)-vec2f(reach),vec2f(0.0))/side));
+ return vec2i(floor(max(vec2f(first)-vec2f(side),vec2f(0.0))/side));
 }
 /** The tile of the workgroup whose first pixel is \`first\`, the thread \`lane\` loading its share of the texels; none where the probes keep
  *  no coefficient, the origin then left where no probe lies. */

@@ -9,7 +9,12 @@ import {
 } from '../../../../math/src/vector/vector.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../contracts/distanceFieldAbi.ts'
 import type { SurfaceAtlasSettings } from '../../contracts/surfaceAtlasOptions.ts'
-import { AXIS_DIRECTIONS, MAX_IMPRINTS_PER_MESH, RES_LEVELS, resLevelBias } from './imprintResolution.ts'
+import {
+  AXIS_DIRECTIONS,
+  MAX_IMPRINTS_PER_MESH,
+  RES_LEVELS,
+  resLevelBias,
+} from './imprintResolution.ts'
 import {
   directionIndex,
   directionVector,
@@ -168,7 +173,8 @@ function placeImprint(imprint: Imprint, instance: MeshImprintsInstance) {
     imprint.axisY[2],
   )
   orthonormalize(imprint.axisX, imprint.axisY, imprint.axisZ)
-  imprint.axisXFlipped = dotScalar3(sx0, sx1, sx2, imprint.axisX[0], imprint.axisX[1], imprint.axisX[2]) < 0
+  imprint.axisXFlipped =
+    dotScalar3(sx0, sx1, sx2, imprint.axisX[0], imprint.axisX[1], imprint.axisX[2]) < 0
   imprint.extent[0] = imprint.localExtent[0] * lengthX
   imprint.extent[1] = imprint.localExtent[1] * lengthY
   imprint.extent[2] = Math.max(imprint.localExtent[2] * lengthZ, 1)
@@ -199,7 +205,11 @@ function sharingKey(shareId: number, direction: number, biasX: number, biasY: nu
 
 /** An imprint made of `source`, the imprint `indexInMesh` of its mesh and the `indexInMeshImprints`-th the
  *  placement kept, not yet placed. */
-function makeImprint(source: MeshImprint, indexInMesh: number, indexInMeshImprints: number): Imprint {
+function makeImprint(
+  source: MeshImprint,
+  indexInMesh: number,
+  indexInMeshImprints: number,
+): Imprint {
   const axes = [source.axisX, source.axisY, source.axisZ].map(directionIndex) as [
     number,
     number,
@@ -211,7 +221,9 @@ function makeImprint(source: MeshImprint, indexInMesh: number, indexInMeshImprin
     source.direction < 0 ||
     source.direction >= AXIS_DIRECTIONS
   )
-    throw new RangeError(`mesh imprint ${indexInMesh}: its axes are not the axes of the object space`)
+    throw new RangeError(
+      `mesh imprint ${indexInMesh}: its axes are not the axes of the object space`,
+    )
   const scaled = (v: Vec3): Vec3 => [v[0] * CM, v[1] * CM, v[2] * CM]
   return {
     indexInMesh,
@@ -267,14 +279,23 @@ export function isTracked(
 
 /** The indices of the imprints of `mesh` the placement keeps, 32 at most: with `cullFaces`, those whose
  *  face, scaled by the placement, is over `minArea`. */
-function keptImprints(mesh: MeshImprints, scale: Float64Array, minArea: number, cullFaces: boolean) {
+function keptImprints(
+  mesh: MeshImprints,
+  scale: Float64Array,
+  minArea: number,
+  cullFaces: boolean,
+) {
   const kept: number[] = []
   for (let at = 0; at < mesh.imprints.length && kept.length < MAX_IMPRINTS_PER_MESH; at++) {
     const imprint = mesh.imprints[at]
     const widthAxis = directionIndex(imprint.axisX) >> 1
     const heightAxis = directionIndex(imprint.axisY) >> 1
     const area =
-      2 * imprint.extent[0] * CM * scale[widthAxis] * (2 * imprint.extent[1] * CM * scale[heightAxis])
+      2 *
+      imprint.extent[0] *
+      CM *
+      scale[widthAxis] *
+      (2 * imprint.extent[1] * CM * scale[heightAxis])
     if (!cullFaces || area > minArea) kept.push(at)
   }
   return kept
@@ -282,7 +303,8 @@ function keptImprints(mesh: MeshImprints, scale: Float64Array, minArea: number, 
 
 /** The bit masks of the imprints of each direction. */
 function fillLookup(instance: MeshImprintsInstance, imprints: readonly Imprint[]) {
-  for (const imprint of imprints) instance.lookup[imprint.direction] |= 1 << imprint.indexInMeshImprints
+  for (const imprint of imprints)
+    instance.lookup[imprint.direction] |= 1 << imprint.indexInMeshImprints
 }
 
 /** The imprints one placement keeps, and where it puts them. */
@@ -329,6 +351,7 @@ export function buildMeshImprints(
     mostlyTwoSided: mesh.mostlyTwoSided,
     emissive: properties.emissive,
     lightGroups: properties.lightGroups,
+    movedAt: 0,
     lookup: new Uint32Array(AXIS_DIRECTIONS),
     lawEyes: new Float64Array(0),
     lawSlack: 0,
@@ -341,7 +364,12 @@ export function buildMeshImprints(
     placeImprint(imprint, instance)
     placeBox(imprint, instance.scale)
     ;[imprint.resBiasX, imprint.resBiasY] = resLevelBias(imprint.extent[0] / imprint.extent[1])
-    imprint.sharingId = sharingKey(properties.shareId, imprint.direction, imprint.resBiasX, imprint.resBiasY)
+    imprint.sharingId = sharingKey(
+      properties.shareId,
+      imprint.direction,
+      imprint.resBiasX,
+      imprint.resBiasY,
+    )
   }
   fillLookup(instance, imprints)
   return { instance, imprints }

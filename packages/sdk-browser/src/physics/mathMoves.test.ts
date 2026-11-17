@@ -23,7 +23,7 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from './bodies/bodied.ts'
 import { framesOf } from './joints/jointFrames.ts'
-import { moversOf, wantedNear, type Placed } from './tiles/tilePlace.ts'
+import { moversOf, moversWalk, wantedNear, type Placed } from './tiles/tilePlace.ts'
 import { createPhysicsView } from './view.ts'
 
 /** What the last VIEW command carried. */
@@ -91,7 +91,7 @@ test('a mover reach on length3 decides every tile nearness the old one decided',
     } as unknown as Bodied
     const nested = new Map([[0, { node, reach: 0.5 }]])
     const slots = { meshes: [mesh], nested, at: () => ({ mesh, reach: 0 }) }
-    const count = moversOf(slots as never, velocity, movers)
+    const count = moversOf(slots as never, velocity, moversWalk(movers))
     // The old reaches: half size 0, then 0.5, plus the speed over `LOOKAHEAD_S`, 1 s.
     const speed = hypot3(velocity[0], velocity[1], velocity[2]) * 1
     const old = [0, 0, 0, 0 + speed, 0, 0, 0, 0.5 + speed]

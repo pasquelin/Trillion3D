@@ -9,12 +9,12 @@ import {
   ALL_BUILT,
   CELLS,
   HINTERLAND,
-  LEGS,
   drawers,
   followed,
   miscovered,
   settled,
 } from './hlodPromotedCell.fixture.ts'
+import { walkedAway } from './hlodPromotedWalk.fixture.ts'
 
 /** The tile's HLOD 0 cell, whose actor carries the tile's ground under its HLOD 1 cell. */
 const TILE = 0
@@ -28,18 +28,11 @@ const TILE = 0
 // as if the failed actor stood for nothing, the tile's area drawn by no actor: the sky through it.
 test('a promoted tile whose own actor cannot be read stays drawn by the coarser actor around it', async () => {
   for (const lag of [0, 4]) {
-    const { frame, covers, follower } = followed({ lag, fails: [TILE] })
+    const run = followed({ lag, fails: [TILE] })
     const what = `pages ${lag} frames late`
-    for (let k = 0; k < settled(lag); k++) await frame(ABOVE)
-    assert.deepEqual(miscovered(covers()), [], `${what}: above the city`)
-    assert.equal(follower.shown, true, `${what}: no cell waits for the failed actor`)
-    follower.firstImageShown()
-    for (const [name, eye] of LEGS)
-      for (let k = 0; k < settled(lag); k++) {
-        await frame(eye(k))
-        assert.deepEqual(miscovered(covers()), [], `${what}: ${name}, frame ${k}`)
-      }
-    assert.deepEqual(drawers(covers()), ['HLOD 2 actor'], what)
+    await walkedAway(run, lag, what, () =>
+      assert.equal(run.follower.shown, true, `${what}: no cell waits for the failed actor`),
+    )
   }
 })
 

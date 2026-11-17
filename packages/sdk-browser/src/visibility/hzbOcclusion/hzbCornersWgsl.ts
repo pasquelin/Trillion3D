@@ -56,7 +56,7 @@ fn hzbNeverRejected(rank:u32){
 }
 /** Whether a box (low and high corners at the render origin) is in the view or may be: one that has a corner at or behind the eye's plane is. */
 fn hzbInView(low:vec3f,high:vec3f)->bool{
- var common=0x3fu;
+ var allOutside=0x3fu;
  for(var k=0u;k<8u;k++){
   let p=select(low,high,vec3<bool>((k&1u)!=0u,(k&2u)!=0u,(k&4u)!=0u));
   let q=params.viewProj*vec4f(p,1.0);
@@ -68,9 +68,9 @@ fn hzbInView(low:vec3f,high:vec3f)->bool{
   if(q.y>q.w){code|=8u;}
   if(q.z<0.0){code|=16u;}
   if(q.z>q.w){code|=32u;}
-  common&=code;
+  allOutside&=code;
  }
- return common==0u;
+ return allOutside==0u;
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${HZB_CORNERS_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let rank=flatIndex(g,n,WORKGROUP_THREADS);

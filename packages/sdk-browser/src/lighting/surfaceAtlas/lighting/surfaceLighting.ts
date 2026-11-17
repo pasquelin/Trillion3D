@@ -967,7 +967,13 @@ function lightStep(step: LightingStep) {
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
   if (placed)
-    placed.sceneTrace.cullPlacements(encoder, placed.views, rt.run.gate, rt.vis.fadesCopies)
+    placed.sceneTrace.cullPlacements(
+      encoder,
+      placed.views,
+      rt.run.gpuSelection?.previous,
+      rt.run.gate,
+      rt.vis.fadesCopies,
+    )
   const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced, rt.run.gate)

@@ -126,15 +126,15 @@ const classicCascades = createViewCascades()
 const sunReach = { reach: 0 }
 const fade: [near: number, far: number] = [0, 0]
 
-/** Writes the block of `classic` into `out` from word `at`. Handed the record, no near plane, and worked over records written in place, the
- *  transition's clamp worked here (`clamp`'s terms): a number handed to or back from a call the optimiser leaves in place is boxed, and a
- *  fade handed back as a new pair and read apart made a pair and its iterator. */
+/** Writes the block of `classic` into `out` from word `at`. Handed the record, no near plane, and worked over records written in place: a
+ *  number handed to or back from a call the optimiser leaves in place is boxed (`clamp`, a call this small, is inlined), and a fade handed
+ *  back as a new pair and read apart made a pair and its iterator. */
 export function writeClassicView(out: Float32Array, at: number, classic: ClassicViewInputs) {
   const { suns, settings: shadows } = classic
   out.fill(0, at, at + 4 * CLASSIC_VEC4S)
   const view = viewCascadesOf(shadows, classicCascades)
   classicCascades.near = classic.nearCentimetres
-  const transitionScale = Math.min(2, Math.max(0, view.transitionScale))
+  const transitionScale = clamp(view.transitionScale, 0, 2)
   for (let slot = 0; slot < CLASSIC_SUN_SLOTS; slot++) {
     const sun = suns[slot]
     const o = at + 8 * slot

@@ -1,5 +1,6 @@
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
 import { letGoAll } from '../../../../math/src/sequence/lists.ts'
+import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../contracts/distanceFieldAbi.ts'
 import { DEFAULT_LIGHT_GROUPS_MASK } from '../../contracts/lightGroupsAbi.ts'
 import { buildMeshImprints, isTracked, moveMeshImprints } from './imprintScene.ts'
@@ -152,7 +153,8 @@ export function updateAtlasSize(
 const MOVED_IMPRINTS: Imprint[] = []
 
 /** Moves the imprints of `placement` to its matrix, and tells the tables; the law looks again at what it said of them,
- *  the eyes taken in their new space (`planMemo.ts`). */
+ *  the eyes taken in their new space (`planMemo.ts`). The instance keeps the update clock of the move
+ *  (`MeshImprintsInstance.movedAt`), which goes up with its imprints' records. */
 function moveImprints(cache: SurfaceAtlas, placement: Placement) {
   if (placement.meshImprints < 0) return
   const instance = cache.meshImprints.at(placement.meshImprints)
@@ -161,9 +163,10 @@ function moveImprints(cache: SurfaceAtlas, placement: Placement) {
   const count = instance.numImprints
   for (let k = 0; k < count; k++) MOVED_IMPRINTS[k] = cache.imprints.at(instance.firstImprint + k)
   if (MOVED_IMPRINTS.length !== count) MOVED_IMPRINTS.length = count
-  const moved = moveMeshImprints(instance, MOVED_IMPRINTS, placement.world)
+  const placed = moveMeshImprints(instance, MOVED_IMPRINTS, placement.world)
   letGoAll(MOVED_IMPRINTS)
-  if (!moved) return
+  if (!placed) return
+  instance.movedAt = cache.frame
   lookAgain(cache, instance)
   cache.changes.meshImprints.add(placement.meshImprints)
   for (let at = instance.firstImprint; at < instance.firstImprint + instance.numImprints; at++)
@@ -200,11 +203,15 @@ export function setPlacement(cache: SurfaceAtlas, id: number, source: PlacementS
     known.emissive === emissive &&
     known.opaqueOrMasked === opaqueOrMasked
   ) {
-    known.world.set(source.world)
-    updateBounds(known)
-    cullAgain(cache, known)
-    cache.changes.groups.add(id)
-    moveImprints(cache, known)
+    // A placement told again at the very bits of its matrix (its channels or its surfaces changed) did not move: its
+    // bounds, its record, its cull and its imprints stand.
+    if (!sameMatrixBits(known.world, source.world)) {
+      known.world.set(source.world)
+      updateBounds(known)
+      cullAgain(cache, known)
+      cache.changes.groups.add(id)
+      moveImprints(cache, known)
+    }
     setChannels(cache, known, lightGroups)
     return true
   }

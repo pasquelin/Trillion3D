@@ -69,7 +69,9 @@ export function encodeSsrInputBlendables(
 ) {
   const { hdrView, targetSize, allocatedSize } = rt.gpu
   const lit = rt.gpu.reflection?.lit
-  if (!hdrView || !lit?.fresh || !keepsLitImage(rt)) return 0
+  // A lit image held as beauty lights it under a view of a lighting term is beauty's whole: the
+  // HDR target holds the view's term (`lightSurfaces`, `surfaceLighting.ts`).
+  if (!hdrView || !lit?.fresh || lit.written || !keepsLitImage(rt)) return 0
   const into = lit.image.view
   const draws = overTarget(
     rt,

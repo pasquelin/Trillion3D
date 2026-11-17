@@ -68,6 +68,12 @@ export const sceneVisualizeTraced = (rt: WebgpuPagesRuntime) =>
 export const shadowCastersAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
   rt.run.diagnostic === 'paged-shadow-map-shadow-casters'
 
+/** The views of the reflections' state (`reflection-stages`, `reflection-history`): the stage that
+ *  answered each texel's ray and the state of each pixel's history
+ *  (`lighting/reflections/debugView.ts`). */
+export const reflectionViewAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
+  rt.run.diagnostic === 'reflection-stages' || rt.run.diagnostic === 'reflection-history'
+
 /** The first sun's clipmap in virtual space (`paged-shadow-map-clipmap-virtual-space`,
  *  `lighting/shadows/pagedShadow/debug/clipmapVirtual.ts`). */
 export const clipmapVirtualSpaceAsked = (rt: Pick<WebgpuPagesRuntime, 'run'>) =>
@@ -158,8 +164,8 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * Whether the image asks a debug view the row's code draws over the composed image: the shadow
- * casters, the clipmap in virtual space, the shadow maps' statistics, the sorted translucency's
+ * Whether the image asks a debug view the row's code draws over the composed image: the
+ * reflections' state, the shadow casters, the clipmap in virtual space, the shadow maps' statistics, the sorted translucency's
  * figures (`oitDebug`), the clouds' maps, the light grid (`lightGridHeatmap`), the translucent light volume's table, the world field's page statistics
  * (`worldFieldDebugShowStats`), the two atlases, the surface atlas's and the probes'
  * views. A SUPERSET of what the code draws: each view draws only where its own further conditions
@@ -170,6 +176,7 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
 export function debugViewsWanted(rt: WebgpuPagesRuntime) {
   if (!debugViewsDrawn(rt)) return false
   return (
+    reflectionViewAsked(rt) ||
     shadowCastersAsked(rt) ||
     clipmapVirtualSpaceAsked(rt) ||
     shadowStatsAsked(rt) ||

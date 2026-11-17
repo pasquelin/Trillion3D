@@ -58,6 +58,7 @@ import type { PagedShadowResourceOptions } from '../../../../lighting/shadows/pa
 import type { PagedShadowFrameScratch } from './pagedShadowEncode.ts'
 import type { PagedShadowRasterHeld } from './pagedShadowRasterScene.ts'
 import type { PagedShadowMask } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
+import type { DenoiseState } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { sunMapsOf } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import {
   createPagedShadowEngineStats,
@@ -67,6 +68,8 @@ import {
 
 /** What the engine keeps of the paged shadow maps between frames. */
 export interface EnginePagedShadow {
+  /** The device it was made on, where it is given back (`destroyEnginePagedShadow`). */
+  readonly device: GPUDevice
   res: PagedShadowResources
   /** The clipmap maps the tables' receiver cover holds (`enginePagedShadowOptions`): more grow them. */
   sunMaps: number
@@ -123,6 +126,10 @@ export interface EnginePagedShadow {
   frameEnd?: PagedShadowFrameEnd
   /** What its raster writes again at each frame (`./pagedShadowRasterScene.ts`), made at its first raster. */
   rasterScene?: PagedShadowRasterHeld
+  /** What the shadow mask denoise keeps for its masks (`denoiseHeld.ts`, its passes' state): its uniform
+   *  ring, tile lists and scratch images, made at its first filter, freed with it
+   *  (`releasePagedShadowDenoise`). */
+  denoise?: DenoiseState
   /** Diagnostics of the last frame. */
   stats: PagedShadowEngineStats
 }
@@ -180,6 +187,7 @@ export function createEnginePagedShadow(
     const overflow = new PagedShadowOverflowLog()
     const settles = createPagedShadowViewSettles(viewOf)
     return {
+      device,
       res,
       sunMaps: sunMapsOf(options),
       state,

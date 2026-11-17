@@ -45,34 +45,35 @@ test('a message of another protocol is ignored, the next valid request answers a
 // (`handedOver`, the list the worker's answer transfers): kept by the worker that ran the task,
 // they stayed till its own collection, which a worker waiting between tasks seldom runs — each
 // cut's bytes held meanwhile, past the main thread's collections —, and a field-finish request's
-// voxels and doubtful ones with them. Read on the list itself: what a thread holds of a buffer
-// moved across waits on the collections of both, whose turns no test sets. Mutant: the answer
-// handing over its own buffers alone, red.
-test("a refusal hands back the request's bytes, a field's voxels and doubtful ones beside", () => {
+// results with them. Read on the list itself: what a thread holds of a buffer moved across waits
+// on the collections of both, whose turns no test sets. Mutant: the answer handing over its own
+// buffers alone, red.
+test("a refusal hands back the request's bytes, a field's results beside", () => {
   const source = new ArrayBuffer(2)
   assert.deepEqual(handedOver({ protocol: PAGE_TASK_PROTOCOL, id: 1, op: 'cells', source }, []), [
     source,
   ])
-  const [voxels, at, settled] = [8, 4, 8].map((bytes) => new ArrayBuffer(bytes))
-  const field = { doubleSided: false, mesh: 0, voxels, doubtfulAt: at, doubtfulSettled: settled }
+  const results = new ArrayBuffer(16)
+  const field = { doubleSided: false, mesh: 0, results }
   const request: PageTaskRequest = {
     ...{ protocol: PAGE_TASK_PROTOCOL, id: 2, op: 'fieldFinish', source, field },
   }
-  assert.deepEqual(handedOver(request, []), [source, voxels, at, settled])
+  assert.deepEqual(handedOver(request, []), [source, results])
 })
 
 // A transfer refuses a buffer named twice (`DataCloneError`): one the answer transfers already,
 // or two of the request's fields name, goes once. Mutant: the request's buffers handed over beside
 // the answer's without looking at those already there, red.
 test('a buffer the answer transfers, or two fields of the request name, is handed over once', () => {
-  const [source, shared, settled, made] = [4, 4, 8, 4].map((bytes) => new ArrayBuffer(bytes))
-  const field = { doubleSided: true, voxels: shared, doubtfulAt: shared, doubtfulSettled: settled }
+  const [shared, made] = [4, 4].map((bytes) => new ArrayBuffer(bytes))
+  const field = { doubleSided: true, results: shared }
   const request: PageTaskRequest = {
     protocol: PAGE_TASK_PROTOCOL,
     id: 1,
     op: 'fieldFinish',
-    source,
+    source: shared,
     field,
   }
-  assert.deepEqual(handedOver(request, [made, source]), [made, source, shared, settled])
+  assert.deepEqual(handedOver(request, [made]), [made, shared], 'two fields of the request')
+  assert.deepEqual(handedOver(request, [made, shared]), [made, shared], 'and the answer')
 })

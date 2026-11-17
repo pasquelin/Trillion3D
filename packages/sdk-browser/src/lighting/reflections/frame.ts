@@ -1,6 +1,10 @@
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { imagesSinceChange, noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { imagesToForget } from '../bounce/screen/historyReady.ts'
+import { skyCode } from '../../modules/sky/engine.ts'
+import { skyDrawn } from '../../frame/render/skyRoots.ts'
+import { fromUnorm8, srgbToLinear } from '../../../../math/src/color/color.ts'
 import { frontStamp } from './frontLayer.ts'
 import { firstPersonBoundsOf } from './firstPersonBounds.ts'
 import type { ScreenReflection } from './gpu.ts'
@@ -27,12 +31,27 @@ import { preExposureOf } from '../../post/exposure/pre.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { taaRenderJitter } from '../../post/taa/frame.ts'
+import { moverListRun } from '../movers/moverList.ts'
+import { reflectionViewAsked } from '../../modules/instruments/engine.ts'
+import { debugViewsDrawn } from '../../modules/instruments/world/engine.ts'
 
 /** The device offset this image's view-projection is shifted by (`jitterViewProjection`): the
  *  render jitter (`taaRenderJitter`) over the target's size, none when the image is drawn steady; the
  *  scratch tuple it fills is the one every image returns. */
 const NO_JITTER = [0, 0] as const
 const jitter: [number, number] = [0, 0]
+/** The world's background a ray that meets no surface reaches where no sky light shines (`ReflectionView.background`), made again each image in
+ *  this one array: what the screen shows where nothing is drawn — the clear colour as scene radiance, as the lighting writes it
+ *  (`surfaceColourMain`) —, black where a sky is drawn, which the background does not show. */
+const background = new Float32Array(3)
+function backgroundOf(rt: WebgpuPagesRuntime) {
+  const sky = !!skyCode()?.skyBackdropWanted(rt) || skyDrawn(rt)
+  const packed = rt.run.clearColor
+  for (let k = 0; k < 3; k++)
+    background[k] = sky ? 0 : srgbToLinear(fromUnorm8((packed >> (16 - 8 * k)) & 0xff))
+  return background
+}
+
 function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
   const [x, y] = taaRenderJitter(rt, jitter)
   if (x === 0 && y === 0) return NO_JITTER
@@ -43,8 +62,14 @@ function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
 }
 
 /** The scene trace the lighting made for this image's reflections where they cast their rays through the scene's triangles: none where the settings or the view say otherwise, or the scene has no acceleration structures. */
-export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: ReflectionSettings) {
-  return wants(rt, settings) ? mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame) : undefined
+export function reflectionSceneRays(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  settings: ReflectionSettings,
+) {
+  return wants(rt, device, settings)
+    ? mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
+    : undefined
 }
 
 /**
@@ -52,7 +77,7 @@ export function reflectionSceneRays(rt: WebgpuPagesRuntime, settings: Reflection
  * (`ReflectionView.fieldVoxel`, `fieldSlope`; `reflectionFieldBand`, `../../modules/reflections/trace/meshesWgsl.ts`): the half voxel of the finest clipmap, metres, and the
  * half voxel of the clipmap that holds a point at most per metre of its distance from the eye — a point past a clipmap's half side lies in the
  * next, whose half side reaches `exponent` times as far, its half voxel `1 / resolution` of it. None where the field has no clipmap, or where
- * the scene stage does not march it (`marched` false: the scene's triangles answer, exactly, or nothing does).
+ * the scene stage does not march it (`marched` false).
  */
 export function fieldBandOf(
   field: WorldFieldSettings | undefined,
@@ -74,14 +99,12 @@ const firstPerson = new Float64Array(4)
 const fieldBand: [number, number] = [0, 0]
 
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
- *  programs read: `traced`, whether the trace runs this image, `sceneRays` the scene trace its rays
- *  are cast through (`reflectionSceneRays`); unchanged, nothing is sent. */
+ *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
 function writeFrame(
   rt: WebgpuPagesRuntime,
   reflection: ScreenReflection,
   settings: ReflectionSettings,
   traced: boolean,
-  sceneRays: ReturnType<typeof reflectionSceneRays>,
 ) {
   const { gpu, run } = rt,
     { frame } = reflection
@@ -102,6 +125,8 @@ function writeFrame(
   // The depth the last trace kept is the lit image's, where it is the same image.
   frame.depthKept = held.valid && reflection.depthImage === held.image
   frame.jitter = jitterOf(rt)
+  // The view of the stages drawn: each stage writes its colour in place of its ray's light (`stageViewWgsl.ts`).
+  frame.stageView = run.diagnostic === 'reflection-stages'
   // The engine's own stillness of the image, the velocity stage's, measured this image before the lighting (`imageStill`).
   const velocity = gpu.velocity
   frame.still = !!velocity?.measured && velocity.still
@@ -111,17 +136,25 @@ function writeFrame(
   // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
   frame.layerMovers = !velocity?.measured || velocity.layerMovers
   frame.layersOwn = layersOwnMotion(rt)
+  // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields
+  // stage and the accumulation read it), which the view tells them of; none elsewhere, and nothing of it is read.
+  reflection.traced.inputs.moverRun =
+    traced && settings.temporal ? moverListRun(rt, reflection.device) : undefined
+  frame.moversListed = !!reflection.traced.inputs.moverRun
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
   frame.imprintDepthBias = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)?.depthBias
   frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
-  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field, not
-  // where its rays go through the scene's triangles.
-  const marched = settings.marchesField && !sceneRays
-  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, marched, fieldBand)
+  frame.background = backgroundOf(rt)
+  // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every
+  // ray the stage is given, but those the triangles answer whole, which the meshes' fields stage never sees.
+  frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
   frame.hitUnlit = false
+  // Whether the triangles answer this image's sharp rays whole, and it casts its outlines' own rays: told by the trace once known (`traceReflections`).
+  frame.sceneTriangles = false
+  frame.ownRays = false
   stageReflectionImage(reflection, frame)
   reflection.stagedFrame = run.frame
 }
@@ -231,9 +264,9 @@ export function stageReflections(
       !!lights.buffer &&
       !!deferred
   // Every image whose radiance is built is staged, reflecting or not.
-  const sceneRays = reflectionSceneRays(rt, settings)
-  writeFrame(rt, reflection, settings, traced, sceneRays)
+  writeFrame(rt, reflection, settings, traced)
   if (!depth || !traced || !stages) return undefined
+  const sceneRays = reflectionSceneRays(rt, reflection.device, settings)
   return { reflection, stages, depth, lightView, surfaces, settings, sceneRays }
 }
 
@@ -247,6 +280,37 @@ const holdsLit = ({ gpu, vis }: WebgpuPagesRuntime) =>
  *  so that what is composed onto it is what they read. */
 export const keepsLitImage = (rt: WebgpuPagesRuntime) =>
   !!rt.gpu.reflection && holdsLit(rt) && reflects(rt.views.active.overrides)
+
+/** Whether the image draws a view of the reflections' state over it (`encodeReflectionDebug`, the debug views' code): the
+ *  debug views may be drawn (`debugViewsDrawn`), its mode is one of the two (`reflectionViewAsked`) and an image that traced made
+ *  the grids it reads. Read where the image's target is chosen: such an image composes into the display colour, which is
+ *  presented once the view is drawn over it. */
+export const reflectionDebugDrawn = ({
+  run,
+  gpu,
+  context,
+}: Pick<WebgpuPagesRuntime, 'run' | 'gpu' | 'context'>) =>
+  debugViewsDrawn({ context }) &&
+  reflectionViewAsked({ run }) &&
+  !!gpu.reflection?.traced.peekGrids()
+
+/** @internal The images the view's reflections take to forget a change: those their history, at the setting's images, takes to
+ *  forget it to under a display step (`imagesToForget`, `ReflectionView.forgetImages`), where the image they last staged traced them
+ *  (`traceReflections`, the rank of its depth that image's) with their history on; none else. Read by `reflectionsSettling`, and by
+ *  name by `frame/restGridHorizons.fixture.ts`. */
+export function reflectionImagesToForget(reflection: ScreenReflection | undefined) {
+  if (!reflection) return 0
+  const { frame } = reflection
+  return reflection.depthImage === frame.image && frame.settings?.temporal === true
+    ? imagesToForget(frame.settings.historyFrames)
+    : 0
+}
+
+/** Whether the view's reflections still follow its last change: fewer images have passed since it than they take to forget it
+ *  (`reflectionImagesToForget`). A history keeps the setting's images until it has stood settled that long (`temporalPixel`): a view
+ *  held sooner keeps for ever what the camera's motion left in it, which a world opened on the view does not show. */
+export const reflectionsSettling = (rt: WebgpuPagesRuntime) =>
+  imagesSinceChange(rt.run) < reflectionImagesToForget(rt.gpu.reflection)
 
 /** The image's lit colour is kept, once every surface drew into it and before the temporal resolve
  *  reads it: what the next image's reflections reproject their hits into, read as it is, the lit

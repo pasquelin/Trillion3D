@@ -66,7 +66,6 @@ export const temporalResolve: Chart<GhostDressed> = {
   right:
     'Once all stops, the wall where the bar passed is plain grey. While it moves, no green streak trails behind the bar.',
   proof: 'tests/gpu/ghost/temporal-resolve.gpu.ts',
-  owed: 'the lot of #1598: the proof arrives with the engine rules it judges',
   controls: GHOST_CONTROLS,
   dress(world, engine) {
     const { geometry, material, object } = engine

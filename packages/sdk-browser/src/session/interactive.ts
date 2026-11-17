@@ -6,7 +6,7 @@ import { sayDegraded, type ExplorerEmitters } from './session.ts'
 import { later } from '../frame/scheduling.ts'
 import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import { canvasFollower, interactiveResize, type ResizeWiring } from './interactiveResize.ts'
-import { reportUncaught } from '../diagnostic/events/thrown.ts'
+import { reportUncaught } from './thrown.ts'
 
 type Explorer = ReturnType<typeof createExplorerApi>
 

@@ -3,120 +3,47 @@
  *
  * A placement row that takes a cell's node — a cell placed — or gives it back — a cell left — tells
  * the cut which HLOD 0 cell and which cell file it lies in, and whether its file's main cell is
- * wished (`place`): its link (`setLink`, `worldLinks.ts`) and its file's counts (`worldFiles.ts`)
- * follow. A row whose root the cut does not hold yet counts in its cell and its file as a placement
- * not resident (`waitRow`). A row of an HLOD cell's instanced actor (`ACTOR_ROW`,
- * `../../hlod/hlodRows.ts`) lies in that cell, in no file, and counts in its actor's readiness.
+ * wished (`place`): its link (`setLink`, `worldLinks.ts`) and its file's counts — the HLOD 0 cell
+ * its file lies in with them (`worldFiles.ts`) — follow. A row whose root the cut does not hold
+ * yet counts in its cell and its file as a placement not resident (`waitRow`). A row of an HLOD
+ * cell's instanced actor (`ACTOR_ROW`, `../../hlod/hlodRows.ts`) lies in that cell, in no file,
+ * and counts in its actor's readiness.
  *
  * Readiness is counted by difference, moved by the residency changes the cut receives
  * (`residency`): per HLOD cell and instance, its actor's roots not resident and its actor's rows
  * not placed or not resident (`missing`) and, for an HLOD 0 cell, its placements not resident
  * (`unready`) — a row, linked whose root cover is not, or waiting for its root —; per file, the
  * same of its own placements. A root given up for good stands as a resident one (`rootStands`):
- * its bytes never come, so the cell loads the rest. A placement is counted again once a residency
- * at most: its pages moving together count it once. What moved marks its cell — its parent too,
- * for an actor's roots and rows, whose load counts them — to be switched again (`Marks`).
+ * its bytes never come, so the cell loads the rest. An actor's world DAG roots so given up are
+ * counted apart (`refused`): that actor has a hole where they lie, and one all of whose roots are
+ * given up, with no row, draws nothing, so no cell file is held under it (`worldReady.ts`,
+ * `drawsNothing`). Those are the world DAG's roots alone: an actor row's hole is its own mesh's,
+ * which the file's placement of that mesh shows alike, so its root stands as resident and the file
+ * stays held. A placement is counted again once a residency at most: its pages moving together
+ * count it once. What moved marks its cell — its parent too, for an actor's roots and rows, whose
+ * load counts them — to be switched again (`Marks`).
  */
 import type { PageResidency, ResidencyChanges } from '../../../gpu/core/selection.ts'
 import type { PackedDag } from '../types.ts'
-import { createChangedRuns } from '../../residency/ranges.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { rootOfPacked } from '../../selection/placements.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { ACTOR_ROW, checkLinkCell, LINK_WORDS, setLink, type PackedWorld } from './worldLinks.ts'
 import type { WorldFiles } from './worldFiles.ts'
+import { ROOT_STATE, createTables, type Marks, type Tables } from './worldPlacementTables.ts'
 
-/** How a count that moved reaches the switch (`worldFollow.ts`): cell slot `at` switched again, or
- *  it and its parent's, whose load counts its actor. */
-type Marks = { mark(at: number): void; markWithParent(at: number): void }
-
-/** What the world's placements count in: the tables `createWorldPlacements` hands to the functions
- *  below, with the rows' flags the cut last received and the residencies it received. */
-type Tables = {
-  packed: PackedDag
-  world: PackedWorld
-  files: WorldFiles
-  marks: Marks
-  slots: number
-  instances: number
-  ranks: number
-  instanceOf: Int32Array
-  isRoot: Uint8Array
-  rootResident: Uint8Array
-  missing: Int32Array
-  unready: Int32Array
-  covered: Uint8Array
-  recountedAt: Uint32Array
-  fileOf: Int32Array
-  mainOf: Uint8Array
-  actorOf: Uint8Array
-  waiting: Map<object, Map<number, readonly [number, number, boolean]>>
-  movedLinks: ReturnType<typeof createChangedRuns>
-  rows: PageResidency | undefined
-  residencies: number
+/** What root page `page` is in `rows` (`ROOT_STATE`): resident, given up for good (`refused`), or
+ *  missing. */
+function rootStateIn(rows: PageResidency, page: number) {
+  if (rows.flag(page) !== 0) return ROOT_STATE.resident
+  return (rows.refused?.(page) ?? 0) !== 0 ? ROOT_STATE.refused : ROOT_STATE.missing
 }
 
-function createTables(
-  packed: PackedDag,
-  world: PackedWorld,
-  files: WorldFiles,
-  marks: Marks,
-): Tables {
-  const { links, cells, roots, rootsOf, rowsOf: actorRows, hlod } = world
-  const slots = links.length / LINK_WORDS,
-    instances = roots.length,
-    ranks = hlod.length
-  /** The instance each placement of the world DAG is, -1 for any other. */
-  const instanceOf = new Int32Array(Math.max(slots, packed.worldCount)).fill(-1)
-  roots.forEach((w, k) => (instanceOf[w] = k))
-  /** Whether each world rank is a root that wears a page, and whether it was resident in each
-   *  instance. */
-  const isRoot = new Uint8Array(ranks)
-  for (const list of rootsOf) for (const rank of list) isRoot[rank] = 1
-  const rootResident = new Uint8Array(ranks * instances)
-  /** Per cell and instance: its actor's roots and rows not resident — its rows, one more while the
-   *  partition has not told them placed (`CELL_TOLD.rows`, `worldFollow.ts`) —, and its placements
-   *  not resident. */
-  const missing = new Int32Array(cells * instances),
-    unready = new Int32Array(cells * instances)
-  for (let k = 0; k < instances; k++)
-    rootsOf.forEach((list, h) => (missing[k * cells + h] = list.length + Math.sign(actorRows[h])))
-  return {
-    packed,
-    world,
-    files,
-    marks,
-    slots,
-    instances,
-    ranks,
-    instanceOf,
-    isRoot,
-    rootResident,
-    missing,
-    unready,
-    /** Per linked placement: whether its roots were resident as last counted, the residency it was
-     *  last counted at, its file's slot (-1 for none), whether it says its main cell is wished, and
-     *  whether it is a row of its cell's actor. */
-    covered: new Uint8Array(slots),
-    recountedAt: new Uint32Array(slots),
-    fileOf: new Int32Array(slots).fill(-1),
-    mainOf: new Uint8Array(slots),
-    actorOf: new Uint8Array(slots),
-    /** Per row list, the cell slot and file key each of its rows without a root counts in, -1 for
-     *  none, and whether it is a row of its cell's actor (`waitRow`). */
-    waiting: new Map(),
-    movedLinks: createChangedRuns(),
-    /** The rows' flags the cut last received. */
-    rows: undefined,
-    residencies: 0,
-  }
-}
-
-/** Whether root page `page` stands in `rows`: resident, or given up for good (`refused`) — its
- *  bytes never come, so no cell waits for it and the cell loads the rest, as the cut's readiness
- *  lets the rest of its group draw (`../../cut/readiness.ts`, `stands`). */
+/** Whether root page `page` stands in `rows`: resident, or given up for good — its bytes never
+ *  come, so no cell waits for it and the cell loads the rest, as the cut's readiness lets the rest
+ *  of its group draw (`../../cut/readiness.ts`, `stands`). */
 const rootStands = (rows: PageResidency, page: number) =>
-  rows.flag(page) !== 0 || (rows.refused?.(page) ?? 0) !== 0
+  rootStateIn(rows, page) !== ROOT_STATE.missing
 
 /** Whether every root of placement `w`'s cover stands in the rows last received (`rootStands`): a
  *  primitive without its group structure is all roots. */
@@ -167,7 +94,9 @@ function recount(t: Tables, w: number) {
   if (g >= 0) t.files.count(g, 0, 0, now ? -1 : 1)
 }
 
-/** Packed page `page`'s flags moved — resident, or given up for good —, or may have. */
+/** Packed page `page`'s flags moved — resident, or given up for good —, or may have: an actor's
+ *  root counts in its cell's actor not resident while it is missing, and among its roots given up
+ *  while it is refused. */
 function pageMoved(t: Tables, page: number) {
   const w = rootOfPacked(t.packed.pageIndex, page)
   if (w < 0) return
@@ -175,12 +104,14 @@ function pageMoved(t: Tables, page: number) {
   if (k < 0) return void recount(t, w)
   const rank = page - t.packed.cutLinks[w].pageBase
   if (!t.isRoot[rank]) return
-  const now = rootStands(t.rows!, page) ? 1 : 0,
-    seen = k * t.ranks + rank
-  if (t.rootResident[seen] === now) return
-  t.rootResident[seen] = now
+  const now = rootStateIn(t.rows!, page),
+    seen = k * t.ranks + rank,
+    was = t.rootState[seen]
+  if (was === now) return
+  t.rootState[seen] = now
   const at = k * t.world.cells + t.world.hlod[rank]
-  t.missing[at] += now ? -1 : 1
+  t.missing[at] += (now === ROOT_STATE.missing ? 1 : 0) - (was === ROOT_STATE.missing ? 1 : 0)
+  t.refused[at] += (now === ROOT_STATE.refused ? 1 : 0) - (was === ROOT_STATE.refused ? 1 : 0)
   t.marks.markWithParent(at)
 }
 
@@ -202,7 +133,7 @@ function leave(t: Tables, w: number, instance: number, file: number) {
     key = file >= 0 && instance < t.instances ? files.key(file, instance) : -1,
     stays = was >= 0 && files.keyOf(was) === key
   if (before >= 0 && !covered[w]) notResident(t, before, actorOf[w], -1)
-  if (was >= 0) files.count(was, -1, -mainOf[w], covered[w] - 1)
+  if (was >= 0) files.part(was, w, mainOf[w], 1 - covered[w])
   if (was >= 0 && !stays) files.close(was)
   return stays ? was : key >= 0 ? files.open(key) : -1
 }
@@ -233,7 +164,7 @@ function place(
   const at = linkedAt(t, w)
   covered[w] = (at >= 0 || g >= 0) && coverResident(t, w) ? 1 : 0
   if (at >= 0 && !covered[w]) notResident(t, at, actor, 1)
-  if (g >= 0) files.count(g, 1, mainOf[w], 1 - covered[w])
+  if (g >= 0) files.join(g, w, at, mainOf[w], 1 - covered[w])
 }
 
 /** What a row counted before in its cell (or actor) and its file, taken off. */
@@ -281,6 +212,7 @@ export function createWorldPlacements(
   const t = createTables(packed, world, files, marks)
   return {
     missing: t.missing,
+    refused: t.refused,
     unready: t.unready,
     movedLinks: t.movedLinks,
     residency: (next: PageResidency, changes?: ResidencyChanges) => residency(t, next, changes),
@@ -299,8 +231,9 @@ export function createWorldPlacements(
       return byteLengths(
         t.instanceOf,
         t.isRoot,
-        t.rootResident,
+        t.rootState,
         t.missing,
+        t.refused,
         t.unready,
         t.covered,
         t.recountedAt,

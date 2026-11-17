@@ -14,11 +14,18 @@ import {
 } from '../../blend/translucency.ts'
 import {
   drawFrameAt,
+  imageIntervalMs,
   renderedSize,
   scaleOfImage,
   taaRuns,
 } from '../../frame/backend/state/renderScale.ts'
-import { dropTaaHistory, followViewCut, stillReachOf } from './landing.ts'
+import {
+  countStillImage,
+  dropTaaHistory,
+  followViewCut,
+  stillReachOf,
+  viewSettled,
+} from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { guideDrawOf, temporalActive, type TaaFrameState } from './frameState.ts'
@@ -327,7 +334,7 @@ function writeImageUniform(
   cam: EngineCamera,
   { shape, slices, knobs, work, viewCode, pre, moved }: ImageTerms,
 ) {
-  const { gpu, vis, views } = rt
+  const { gpu, vis } = rt
   const { inputs, frame, filterHistory } = temporal
   historyTerms.width = shape.width
   historyTerms.height = shape.height
@@ -347,8 +354,8 @@ function writeImageUniform(
     moved,
     !!inputs.filter && filterHistory.written,
     !!vis.deformationCompute || vis.rasters.offsets.length > 0,
-    // The interval between the two last images drawn, the world's controller's (`rt.views.main`), whichever view is drawn.
-    views.main.scale.frameIntervalMs,
+    // The interval between the main view's two last images on the clock the world lives by, whichever view is drawn.
+    imageIntervalMs(rt),
     viewCode,
     knobs,
     work,
@@ -365,25 +372,33 @@ function writeImageUniform(
 /** What the layers give the history to follow this image (`TaaLayerTerms`), rewritten by each image:
  *  their own motion where this image's pass drew it whole (`layerMotionThisImage`), the refraction
  *  where it drew the distortion (`distortedThisImage`), none on an image the velocity stage found
- *  still (`Velocity.still`); and how far a still pixel's history reaches as the camera of `frame`
- *  stood (`stillReachOf`). */
-const layerTerms = { motion: false, refracted: false, still: true, reach: 0 }
+ *  still (`Velocity.still`); how far a still pixel's history reaches as the camera of `frame`
+ *  stood (`stillReachOf`), on an image where something moves alone; and whether the images before
+ *  it were still as many as settle a view (`viewSettled`), which the pass tells on a still image
+ *  alone. */
+const layerTerms = { motion: false, refracted: false, still: true, reach: 0, settled: false }
 const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
   const { gpu } = rt
+  const render = gpu.targetSize[0],
+    display = gpu.displaySize[0],
+    most = settings.temporalHistorySampleCount
   layerTerms.still = gpu.velocity?.still !== false
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
-  layerTerms.reach = stillReachOf(
-    frame,
-    gpu.targetSize[0],
-    gpu.displaySize[0],
-    settings.temporalHistorySampleCount,
-  )
+  // The reach on an image the engine finds moving alone, the verdict the still images are counted by
+  // (`keepTaaImage`, `TaaFrameState.accumulated`) and the hold reads (`taaConverged`): a view drawn
+  // for ever because something moves keeps its still pixels from shimmering; a still image weighs
+  // one whole history, so a still view forgets the view before as a history of one does
+  // (`taaForgettingImages`) and is held then.
+  layerTerms.reach = layerTerms.still ? 0 : stillReachOf(frame, render, display, most)
+  // Told on a still image alone (`writeLayers`): an image where something moves begins a run anew.
+  layerTerms.settled = layerTerms.still && viewSettled(frame, render, display, most)
   return layerTerms
 }
 
 /** Keeps what the next image reads of this one: its camera and frame, the number of
- *  still images, and the ranks of the jitter and of the lighting samples. */
+ *  still images — an image that is not still begins the run again —, and the ranks of the jitter
+ *  and of the lighting samples. */
 function keepTaaImage(
   rt: WebgpuPagesRuntime,
   state: TaaFrameState,
@@ -395,7 +410,7 @@ function keepTaaImage(
   const { targetSize } = rt.gpu
   keepImage(rt, state, cam, targetSize)
   keepFrame(state.ring, slices, holds, cam.viewProjection, cam.eye, pre.now, targetSize)
-  state.accumulated = still ? state.accumulated + 1 : 1
+  countStillImage(state, still)
   state.sample = (state.sample + 1) % state.phases
 }
 

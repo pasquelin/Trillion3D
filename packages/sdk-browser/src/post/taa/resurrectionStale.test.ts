@@ -32,6 +32,7 @@ const MEASURED = `${PROGRAM}
 struct BothBlends{last:array<f32,${ROWS}>,other:array<f32,${ROWS}>}
 fn bothMeasured(exposedInput:PxW3,exposedHistory:PxW3,other:array<vec4f,${ROWS}>)->BothBlends{
  var cellError:array<f32,${ROWS}>;var relax:array<f32,${ROWS}>;let relaxing=false;
+ var settled:array<bool,${ROWS}>;
 ${LAST}
 ${OTHER}
  return BothBlends(measured.blend,fromOther.blend);

@@ -45,7 +45,7 @@ test('hanging still by its right hand from a bar: asleep, its reflexes and its d
   ragdoll.damping = { linear: 4, angular: 4 }
   world.scene.remove(world.ground)
   world.touch()
-  const cost = restCost({ world, run })
+  const cost = restCost({ world, ragdoll, run })
   assert.ok(cost.slept, `hanging, it never slept within ${REST_WITHIN} s`)
   assert.ok(run.has(S.gripping), `it let go at ${at(run.fell.get(S.gripping))}`)
   assert.equal(cost.reflexes, 0, 'asleep, its reflexes ran')
@@ -61,7 +61,7 @@ test('stretched toward a point out of its reach on a box asleep: asleep, its ref
   const box = block(world, [0.2, 0.2, 0.2], [0.18, 1.1, -far], 2)
   run.run(1)
   ragdoll.grab(new Vector3(0.18, 1.2, -far), { object: box, hands: 1 })
-  const cost = restCost({ world, run })
+  const cost = restCost({ world, ragdoll, run })
   assert.ok(cost.slept, `reaching, it never slept within ${REST_WITHIN} s`)
   assert.equal(cost.reflexes, 0, 'asleep, its reflexes ran')
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
@@ -75,7 +75,7 @@ test('stretched toward a point out of its reach (grab.reach arms + 0.3 m): aslee
   const { world, ragdoll, run } = await standing()
   const far = tuned('grab.reach') * HUMANOID.arm + 0.3
   ragdoll.grab(new Vector3(0.18, 1.55, -far), { hands: 1 })
-  const cost = restCost({ world, run })
+  const cost = restCost({ world, ragdoll, run })
   assert.ok(cost.slept, `reaching, it never slept within ${REST_WITHIN} s`)
   assert.ok(!run.rose.has(S.gripping), `it gripped at ${at(run.rose.get(S.gripping))}`)
   assert.equal(cost.reflexes, 0, 'asleep, its reflexes ran')

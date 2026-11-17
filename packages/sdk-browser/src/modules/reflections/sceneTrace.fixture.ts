@@ -73,6 +73,16 @@ type MarchInput = {
 /** The light the stage answers a surface no imprint lights with (`reflectionUncarded`, its own proof `sceneStage.test.ts`'s). */
 export const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
 
+/** The functions a stage's run asks for: the shipped trace and the readers of its private state the fixture adds. */
+const NAMES = [
+  'reflectionSceneTrace',
+  'reflectionLobeOf',
+  'testFate',
+  'testWork',
+  'testMet',
+  'testMetShare',
+]
+
 /** What the read of the cache was asked: the ray's origin and direction (centimetres), the march's hit, the cone's
  *  tangent and the pixel the feedback is for. */
 type SurfaceRead = {
@@ -111,7 +121,8 @@ export function sceneStage(stage: SceneStage = {}) {
   const text = `${wgslModule(reflectionSceneTraceWgsl(WORD_LIGHT_FORMAT, false))}
 fn testFate()->u32{return reflectionFate;}
 fn testWork()->u32{return reflectionWork;}
-fn testMet(met:bool){reflectionScreenMet=met;}`
+fn testMet(met:bool){reflectionScreenMet=met;reflectionMetShare=0.0;}
+fn testMetShare()->vec4f{return vec4f(reflectionMetLight,reflectionMetShare);}`
   const flags =
     (traced ? REFLECTION_COUNTS.REFLECTION_SCENE_TRACES : 0) |
     (hiRes ? REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE : 0)
@@ -132,7 +143,8 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
     testFate: () => number
     testWork: () => number
     testMet: (met: boolean) => void
-  }>(text, ['reflectionSceneTrace', 'reflectionLobeOf', 'testFate', 'testWork', 'testMet'], {
+    testMetShare: () => number[]
+  }>(text, NAMES, {
     gdfView: {
       clipmaps,
       centerExtent: [[0, 0, 0, extent]],
@@ -181,7 +193,6 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
     reflectionSeenAt: (radiance: Vec3) => radiance,
     reflectionUncarded: (at: Vec3, face: Vec3) => (uncarded.push({ at, face }), UNCARDED),
     reflectionLitHolds: () => litHolds,
-    reflectionHeldWins: (held: number[]) => held[3]! > 0,
     reflectionClampRay: (color: Vec3) => color,
     reflectionRayBias: () => 0,
     reflectionEdgeNoise: () => 0.5,
@@ -191,7 +202,12 @@ fn testMet(met:bool){reflectionScreenMet=met;}`
     const lobe = run.reflectionLobeOf(direction, 0, [0, 0, 0, 0])
     run.testMet(met)
     const out = run.reflectionSceneTrace(origin, [0, 1, 0], lobe, begin, pixel, cone, false)
-    return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
+    return {
+      ...out,
+      fate: REFLECTION_FATES[run.testFate()],
+      work: run.testWork(),
+      metShare: run.testMetShare(),
+    }
   }
   return Object.assign(walk, { marches, reads, uncarded })
 }

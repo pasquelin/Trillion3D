@@ -62,17 +62,19 @@ const BLEND_ITEM_FIELDS = [
   ['opacityClip', 'f32'],
 ] as const
 const LAYOUT = fieldLayout('BlendItem', BLEND_ITEM_FIELDS)
+/** @internal What the copies' record holds past the plain one's fields: the copy's random number and
+ *  its fade group's word (`COPY_LAYOUT`). Read by name by `copyLane.fixture.ts`. */
+export const BLEND_COPY_FIELDS = [
+  ['random', 'f32'],
+  ['fade', 'u32'],
+] as const
 
 /** The record of the programs whose graphs read what a copy of a model's instances carries
  *  (`copyLane.ts`): the same fields at the same words, then the copy's random number and its fade
  *  group's word at the view's scale (`copyFades.ts`) past their end — none for any other item. No
  *  word is free for them: the record grows to 32 words, for the programs of a session one of whose
  *  graphs reads them alone (`blendItemWords`). */
-const COPY_LAYOUT = fieldLayout('BlendItem', [
-  ...BLEND_ITEM_FIELDS,
-  ['random', 'f32'],
-  ['fade', 'u32'],
-] as const)
+const COPY_LAYOUT = fieldLayout('BlendItem', [...BLEND_ITEM_FIELDS, ...BLEND_COPY_FIELDS] as const)
 
 /** Each field's first word in the record: constants, read by the writer as literal offsets were —
  *  the same in both records, the copy's own in the copies' record alone. */

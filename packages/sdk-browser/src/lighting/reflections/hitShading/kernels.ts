@@ -6,7 +6,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { SORT_BINDINGS, SORT_TRACES_WGSL } from '../translucency/sortWgsl.ts'
 import type { LitListResources } from '../../rays/hit/listPasses.ts'
 import { LIT_COMPACT_BINDINGS as C, LIT_MATERIAL_FORMAT, litCompactProgram } from './litWgsl.ts'
@@ -20,7 +20,7 @@ const SORT_ENTRIES = ['sortTracesByMaterial'] as const
 const compactLayoutOf = (device: GPUDevice, label: string, entries: GPUBindGroupLayoutEntry[]) =>
   device.createBindGroupLayout({ label: `Trillion3D reflection hit shading ${label}`, entries })
 
-/** The layout of `litCompact`'s group 0: its parameters, the rays missed, the hits, the list it fills and the materials' texture. */
+/** The layout of `litCompact`'s group 0: its parameters, the rays sent whole to the scene's triangles, the hits, the list it fills and the materials' texture. */
 export const litCompactLayout = oncePerDevice((device: GPUDevice) =>
   compactLayoutOf(device, 'compaction', [
     computeUniformEntry(C.params),
@@ -65,8 +65,21 @@ export const litSortLayout = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The module of the compaction's entries (`litCompactProgram`): its code never changes, so a device compiles it once for every host, format and set of graph masks. */
-export const litCompactModule = oncePerDevice((device: GPUDevice) =>
+const litCompactModule = oncePerDevice((device: GPUDevice) =>
   device.createShaderModule({ label: 'Trillion3D hit shading list', code: litCompactProgram() }),
+)
+
+/** The reflections' entries over the compaction's layout (`litCompactLayout`), compiled once a device and entry: the compaction (`litCompact`), and the
+ *  emptying of the list's count by a pass (`litReset`), which only a round of the own rays dispatches (`LitListKernels.reset`), bound with the compaction's group. */
+export const litCompactStages = oncePerDeviceKey(
+  (device: GPUDevice, entry: 'litCompact' | 'litReset') =>
+    startedComputeStages(
+      device,
+      `Trillion3D reflection hit shading ${entry === 'litCompact' ? 'compaction' : 'reset'}`,
+      device.createPipelineLayout({ bindGroupLayouts: [litCompactLayout(device)] }),
+      litCompactModule(device),
+      [entry],
+    ),
 )
 
 /**

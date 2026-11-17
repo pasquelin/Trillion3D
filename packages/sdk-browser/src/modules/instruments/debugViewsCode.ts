@@ -5,6 +5,7 @@
 // slots call them once the family arrived (`frame/slots/run.ts`). Their row and what decides it
 // are `./engine.ts` and `./wanted.ts`; a page that asks none of them never fetches this code.
 import type { PassSlotCode } from '../../frame/slots/passSlot.ts'
+import { encodeReflectionDebug } from '../../lighting/reflections/debugView.ts'
 import {
   disposeShadowCasterBounds,
   encodeShadowCasterBounds,
@@ -97,8 +98,8 @@ export function releaseEach(
 
 export const passSlot: PassSlotCode = {
   /** The views over the composed image, each drawn where it is asked and giving back what it
-   *  holds where it is not, in the order they lie on the image as before they moved: the shadow
-   *  casters' boxes, the clipmap in virtual space, the clipmap's statistics, the sorted
+   *  holds where it is not, in the order they lie on the image as before they moved: the
+   *  reflections' state, the shadow casters' boxes, the clipmap in virtual space, the clipmap's statistics, the sorted
    *  translucency's figures, the clusters' table, the clouds' maps, the light grid, the
    *  translucent light volume's boxes and table, the global field's page statistics, the two atlases,
    *  the surface atlas's tables and boxes. None while the instruments module is off
@@ -106,6 +107,7 @@ export const passSlot: PassSlotCode = {
    *  until it runs. */
   encode(rt, _point, { device, encoder, cam }) {
     if (!debugViewsDrawn(rt)) return
+    encodeReflectionDebug(rt, device, encoder)
     encodeShadowCasterBounds(rt, device, encoder, cam)
     encodeClipmapVirtualSpace(rt, device, encoder)
     encodeClipmapStats(rt, device, encoder, cam)

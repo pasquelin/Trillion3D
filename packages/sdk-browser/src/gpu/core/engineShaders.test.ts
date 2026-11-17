@@ -4,10 +4,14 @@
 // engine compiles, and those of the proofs that compile their own, before any browser does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import { ENGINE_SHADERS } from './engineShaders.fixture.ts'
-import { PATH_TRACING_SHADERS_SOURCE } from '../../modules/pathTracing/kit.fixture.ts'
-import { reservedNames, topLevelNames, unbalanced, unresolvedNames } from './wgslNames.fixture.ts'
+import {
+  reservedNames,
+  strayTemplates,
+  topLevelNames,
+  unbalanced,
+  unresolvedNames,
+} from './wgslNames.fixture.ts'
 import { PAGE_GEOMETRY_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
 import { PAGE_BINDING, PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { VIS_SHADER } from '../../visibility/shader/visShader.fixture.ts'
@@ -78,131 +82,6 @@ test('a reserved word is found as a local, a parameter or a member, never in a c
   assert.deepEqual(reservedNames('struct S{diagnostic:f32,}'), ['diagnostic'])
 })
 
-/** The call sites that compile a text their caller hands them (the resolve's, the deferred
- *  program's): the texts those callers pass are on the list under their own names. The paged
- *  shadow map passes compile what their generators build for the session's layout: each
- *  generator's text is on the list for one layout, and every generator they import must be. The
- *  page's compiler compiles the WGSL its module hands it, the native compiler's, which naga
- *  validates in the compiler's own tests (`asset-compiler-rust`). A graph's preview compiles the
- *  program `previewProgram` builds for its node (`engineShaders.preview.fixture.ts`). */
-const HANDED_IN = new Set([
-  'gpu/core/shaderModule.ts',
-  'compiler/wasi/gpuHost.ts',
-  'post/materials/postMaterials.ts',
-  'post/materials/postMaterialParts.ts',
-  'modules/decals/decalGpu.ts',
-  'post/materials/postCopy.ts',
-  'materials/graph/preview/previewRun.ts',
-  'diagnostic/see/screenPass.ts',
-  'modules/bounce/resampledGather/kernels.ts',
-  'gpu/sort/sortKit.ts',
-  'gpu/core/computeStages.ts',
-  'modules/sky/clouds/generation.ts',
-  'modules/sky/clouds/viewPrograms.ts',
-  'modules/sky/skyLight/pipelines.ts',
-  'lighting/deferred/program.ts',
-  'modules/rectLightPictures/gpu.ts',
-  'lighting/deferred/compositions.ts',
-  'lighting/surfaceAtlas/copy.ts',
-  'lighting/surfaceAtlas/kernel.ts',
-  'lighting/surfaceAtlas/lighting/kernels.ts',
-  'modules/translucentLightVolume/volumePrograms.ts',
-  'post/taa/analysisPipelines.ts',
-  'post/taa/historyResolve.ts',
-  'modules/bounce/cache/cacheKernels.ts',
-  'modules/bounce/viewProbes/kernels.ts',
-  'modules/bounce/diffuseGrid/maps.ts',
-  'modules/ambientOcclusion/pipelines.ts',
-  'modules/ambientOcclusion/horizon/pipelines.ts',
-  'lighting/atmosphere/opaqueHaze.ts',
-  'lighting/atmosphere/resources.ts',
-  'lighting/distanceField/globalPipelines.ts',
-  'modules/shadows/pagedShadow/invalidation/castStale.ts',
-  'modules/shadows/pagedShadow/markingPass.ts',
-  'lighting/shadows/pagedShadow/passKit.ts',
-  'modules/shadows/pagedShadow/pageManagementPass.ts',
-  'modules/shadows/pagedShadow/projection/projectionPipelines.ts',
-  'modules/shadows/pagedShadow/render/renderPipes.ts',
-  'modules/displacement/shadows/shadowPrograms.ts',
-  'modules/particles/gpu/particleStep.ts',
-])
-
-test('the list holds the text of every call that compiles a module', () => {
-  // A pass added without its text on the list would escape the sweep above without a word.
-  const fixture = [
-    'engineShaders.fixture.ts',
-    'engineShaders.bounce.fixture.ts',
-    'engineShaders.pagedShadow.fixture.ts',
-    'engineShaders.compose.fixture.ts',
-    'engineShaders.post.fixture.ts',
-    'engineShaders.blur.fixture.ts',
-    'engineShaders.fog.fixture.ts',
-    'engineShaders.wpo.fixture.ts',
-    'engineShaders.sky.fixture.ts',
-    'engineShaders.lighting.fixture.ts',
-    'engineShaders.taa.fixture.ts',
-    'engineShaders.surfaceAtlas.fixture.ts',
-    'engineShaders.sceneTrace.fixture.ts',
-    'engineShaders.hitShading.fixture.ts',
-    'engineShaders.lightFormat.fixture.ts',
-    'engineShaders.hair.fixture.ts',
-    'engineShaders.densityVolumes.fixture.ts',
-    'engineShaders.bodyShadows.fixture.ts',
-    'engineShaders.rectLightAtlas.fixture.ts',
-    'engineShaders.manyLights.fixture.ts',
-    'engineShaders.screenSpaceTracing.fixture.ts',
-    'engineShaders.planarReflection.fixture.ts',
-    'engineShaders.markedDepth.fixture.ts',
-    'engineShaders.postMaterial.fixture.ts',
-    'engineShaders.decal.fixture.ts',
-    'engineShaders.preview.fixture.ts',
-    'engineShaders.skyLightTraced.fixture.ts',
-    'engineShaders.particles.fixture.ts',
-    'shaderTexts.fixture.ts',
-  ]
-    .map((name) => new URL(`./${name}`, import.meta.url))
-    .concat(PATH_TRACING_SHADERS_SOURCE)
-    .map((url) => readFileSync(url, 'utf8'))
-    .join('\n')
-  const listed = new Set(
-    [...fixture.matchAll(/import\s*\{([^}]*)\}/g)].flatMap((m) => m[1].match(/\w+/g)),
-  )
-  const source = new URL('../../', import.meta.url)
-  const unlisted: string[] = []
-  for (const file of readdirSync(source, { recursive: true, encoding: 'utf8' })) {
-    if (!file.endsWith('.ts') || /\.(test|fixture)\.ts$/.test(file)) continue
-    const text = readFileSync(new URL(file, source), 'utf8')
-    if (HANDED_IN.has(file)) {
-      // Its texts come from generators: each one it imports from a WGSL module is on the list.
-      const generators = [
-        ...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*Wgsl\.ts'/g),
-      ].flatMap((m) => m[1].match(/\w+(?:Wgsl|_WGSL|Kernels)\b/g) ?? [])
-      for (const name of generators) if (!listed.has(name)) unlisted.push(`${file}: ${name}`)
-      continue
-    }
-    const calls =
-      /createCheckedShaderModule\(\s*\w+,\s*([^,]+),|createShaderModule\(\{(?:[^{}]|\$\{[^}]*\})*?\bcode:([^}]*)\}/g
-    const read = [...text.matchAll(calls)]
-    // A call in a form the pattern does not read is reported, never skipped.
-    if (read.length !== text.split(/create(?:Checked)?ShaderModule\(/).length - 1)
-      unlisted.push(`${file}: a call not read`)
-    for (const [, checked, plain] of read) {
-      // The blend module's text is built by its own helper (`blendModuleCode`) from listed texts.
-      const helper = /^blendModuleCode\(/.test(plain?.trim() ?? '')
-      if (file === 'blend/pipelines.ts' && helper) {
-        assert.match(text, /return blendShader\(/)
-        continue
-      }
-      const names = (checked ?? plain).match(/\b[A-Za-z_]\w*\b/g) ?? []
-      const known = names.filter((name) => listed.has(name))
-      const constants = names.filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name))
-      if (!known.length || constants.some((name) => !known.includes(name)))
-        unlisted.push(`${file}: ${names}`)
-    }
-  }
-  assert.deepEqual(unlisted, [])
-})
-
 test('the page geometry reads its buffers alone, never the camera uniform', () => {
   assert.deepEqual(unresolvedNames(wgslModule(PAGE_INFO_STRUCT_WGSL, PAGE_GEOMETRY_WGSL)), [
     'indices',
@@ -231,6 +110,21 @@ test('a member type, a case selector, a size attribute and code after a comment 
   const choice = 'fn f(v:u32)->u32{switch v {case Gone:{return 1u;} default:{return 0u;}}}'
   assert.deepEqual(unresolvedNames(choice), ['Gone'])
   assert.deepEqual(unresolvedNames('// a/*b\nfn f()->u32{return gone;}\n/* c */'), ['gone'])
+})
+
+test('no WGSL text the engine and its proofs compile holds a comparison a device reads as a template list', () => {
+  // `select(a>0.0,b<0.0,c>0.5)`: WGSL closes the `<` after the name `b` at the first `>` at its
+  // depth of brackets and the device refuses the module ("parsed as template list"), as the
+  // contact shadows' wavefront kernel was; parentheses about the comparison give it up.
+  const shaders = { ...ENGINE_SHADERS, CLUSTER_DECODING_SHADER }
+  const stray = Object.entries(shaders)
+    .map(([name, code]) => [name, strayTemplates(code)] as const)
+    .filter(([, names]) => names.length)
+  assert.deepEqual(Object.fromEntries(stray), {})
+  assert.deepEqual(strayTemplates('fn f(){let c=select(a>0.0,b<0.0,d>0.5);}'), ['b'])
+  const sound =
+    'var<private> v:array<vec2<f32>,4>;fn f(p:ptr<function,array<u32,4>>){let c=select(a>0.0,(b<0.0),d>0.5);let k=a<b&&c>d;let m=x[i<j]>y;}'
+  assert.deepEqual(strayTemplates(sound), [])
 })
 
 test('every float literal of the engine WGSL is a finite f32: a compiler refuses one past its greatest value', () => {

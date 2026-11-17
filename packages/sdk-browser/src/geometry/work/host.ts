@@ -12,6 +12,8 @@ import type {
 import type { Measured } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
 import type * as WorkCode from './workCode.ts'
 
+type FieldTaskRun = WorkCode.FieldTaskRun
+
 const counters = { checked: 0, checkMs: 0 }
 /** The admission the pool is bounded by: a session's (`configurePageWorkers`), else the one a
  *  session takes by default. A world cuts its meshes before its first session opens and configures
@@ -107,12 +109,28 @@ export async function rayTracingOffThread(buffer: ArrayBuffer, sidecar: PageTask
   return answer
 }
 
-/** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them). */
+/** The two CPU halves of a run-time mesh's distance field, in a worker where one lives (`runtimeFields.ts` puts the device between them),
+ *  each as `run` says and told what it took (`FieldTaskRun`); the requests the workers hold queued; and how many builds the workers may
+ *  measure whole at once while the device cannot (`cpuRoom`): the workers long work takes but one, none where no worker lives — a
+ *  build measured whole is never run on the main thread. */
 export const fieldTasks = {
-  plan: (positions: Float32Array, doubleSided: boolean) =>
-    onPool((code, asked) => code.fieldTasks.plan(positions, doubleSided, asked)),
-  finish: (mesh: number, positions: Float32Array, doubleSided: boolean, measured: Measured) =>
-    onPool((code, asked) => code.fieldTasks.finish(mesh, positions, doubleSided, measured, asked)),
+  plan: (positions: Float32Array, doubleSided: boolean, run?: FieldTaskRun) =>
+    onPool((code, asked) => code.fieldTasks.plan(positions, doubleSided, asked, run)),
+  finish: (
+    mesh: number,
+    positions: Float32Array,
+    doubleSided: boolean,
+    measured: Measured,
+    run?: FieldTaskRun,
+  ) =>
+    onPool((code, asked) =>
+      code.fieldTasks.finish(mesh, positions, doubleSided, measured, asked, run),
+    ),
+  waiting: () => arrivedWork()?.poolWaiting() ?? 0,
+  cpuRoom() {
+    const workers = arrivedWork()?.poolWorkers()
+    return workers ? Math.max(1, workers - 1) : 0
+  },
 }
 
 /** How many long tasks — a mesh's coarser levels being cut (`../../session/world/cuts.ts`) — may

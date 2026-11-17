@@ -21,10 +21,10 @@
  * A cell above HLOD 0 wished whose children's actors are not all held and read waits its turn to
  * load (`waiting`), as does the unit of the actors always loaded of a level (`hlodTops.ts`): in the
  * partition's one load order (`../partition/loadOrder.ts`), so many loading at once at most
- * (`../partition/loadSlots.ts`). The
- * slot is held while the reads are not done, no longer: an actor whose rows wait for room in the
- * pool is loaded, and stays undrawn (`CELL_TOLD.rows`). The holds are asked by the priority of
- * their unit's turn, the cell files' too (`hlodHolds.ts`).
+ * (`../partition/loadSlots.ts`). The slot is held while the reads are not done, no longer: an
+ * actor whose rows wait for room in the pool is loaded, and stays undrawn (`CELL_TOLD.rows`), told
+ * failed while that room is refused (`roomless`, `hlodRows.ts`). The holds are asked by the
+ * priority of their unit's turn, the cell files' too (`hlodHolds.ts`).
  *
  * A frame does only what moved: the cells wished are found around the eye (`hlodWishes.ts`), the
  * cells entering or leaving a grid's range alone told again; a cell whose word, whose turn or
@@ -189,7 +189,7 @@ const told = (s: ChainState, cell: number) => {
   if (s.dormant[cell]) word |= CELL_TOLD.dormant
   if (s.placed[cell]) word |= CELL_TOLD.placed
   if (s.lost[cell]) word |= CELL_TOLD.lost
-  if (s.holds.failed(cell)) word |= CELL_TOLD.failed
+  if (s.holds.failed(cell) || s.actorRows?.roomless(cell)) word |= CELL_TOLD.failed
   if (s.actorRows?.seated(cell)) word |= CELL_TOLD.rows
   if (s.toldWords[cell] === word) return
   s.toldWords[cell] = word

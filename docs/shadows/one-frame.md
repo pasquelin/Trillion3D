@@ -14,7 +14,10 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
    - Leaves or arrives: names its box. Static, first move: box left in the static layer, box
      entered in the dynamic.
    - Moving: both ends in the dynamic layer; a map using the receiver cover leaves them out.
-   - Settled (`shadowCacheFramesStaticThreshold` frames unchanged): box once, static.
+   - Settled (`shadowCacheFramesStaticThreshold` frames unchanged): box once, static. A still view
+     is drawn till its movers settled (`casterSettling`), those that cast into the maps alone: one
+     that casts no shadow, or pins its shadows, changes no page by settling and keeps no image drawn
+     (`casters/mobility.ts`, `settling`).
    - Deforming: cached as dynamic. Arrives often moving (`mobility` `movable`, skin, morph, or an
      offset that invalidates its shadows): starts moving, first box in the dynamic layer alone.
    - Boxes carry offset facts: dynamic layer of maps allowing the offset, static layer of others.

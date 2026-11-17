@@ -19,10 +19,12 @@ interface BendDispatch {
 }
 
 /** The dispatches of a light and the light's coordinate, the same for them all: its pixel in `x` and `y`, its depth in `z`, and in `w` 1
- *  when the light is in front of the eye (a point or spot) and −1 when behind (the sun is a direction, in front when it shines toward the eye).
+ *  when the light is in front of the eye (a point or spot) and −1 when behind (the sun is a direction, in front when it shines toward the eye);
+ *  `clipW` the clip w its pixel was divided by, held off 0 as that division holds it: the weight of its end of every line (`bendReach`).
  *  The first `count` of `dispatches` stand: a list written over in place, `BEND_MAX_DISPATCHES` records made once. */
 export interface BendDispatchList {
   readonly light: [number, number, number, number]
+  clipW: number
   readonly dispatches: readonly BendDispatch[]
   count: number
 }
@@ -30,6 +32,7 @@ export interface BendDispatchList {
 /** A list of no dispatch, to be written (`bendDispatchList`). */
 export const createBendDispatchList = (): BendDispatchList => ({
   light: [0, 0, 0, 0],
+  clipW: 0,
   dispatches: Array.from({ length: BEND_MAX_DISPATCHES }, () => ({
     groups: [0, 0, 0] as [number, number, number],
     offset: [0, 0] as [number, number],
@@ -157,5 +160,6 @@ export function bendDispatchList(
     offset[0] *= wave
     offset[1] *= wave
   }
+  into.clipW = Math.fround(w)
   return into
 }

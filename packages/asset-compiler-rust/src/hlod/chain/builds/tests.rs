@@ -44,7 +44,7 @@ fn the_estimate_reads_the_side_the_merged_actor_is_baked_at() {
         let families = builder.o.texture_formats.len();
         let sides = |layer: &crate::HlodLayer| {
             let cut = (layer.lod_selection, layer.merging.lod_screen_size);
-            let parts = merge::merged(&instances, &members, (cut, None));
+            let (parts, _) = merge::merged(&instances, &members, (cut, None));
             merged_sides(
                 &parts,
                 ((&instances[..], &members[..]), 1.0),
@@ -84,7 +84,7 @@ fn a_small_cell_is_sized_as_its_layer_asks() {
     built(&instances, |builder| {
         let layer = merged(json!({"textureSize": 256}));
         let cut = (layer.lod_selection, layer.merging.lod_screen_size);
-        let parts = merge::merged(&instances, &members, (cut, None));
+        let (parts, _) = merge::merged(&instances, &members, (cut, None));
         let families = builder.o.texture_formats.len();
         let sides = merged_sides(
             &parts,

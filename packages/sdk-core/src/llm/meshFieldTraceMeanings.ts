@@ -1,11 +1,9 @@
 import type { MeshFieldTraceField } from '../contracts/meshFieldTraceOptions.ts'
 
 /** What each setting of the meshes' fields trace means (`../contracts/meshFieldTraceOptions.ts`). The defaults and the ranges are the schema's own; lengths are centimetres. */
-export const MESH_FIELD_TRACE_MEANINGS: Readonly<
-  Record<MeshFieldTraceField, string>
-> = {
+export const MESH_FIELD_TRACE_MEANINGS: Readonly<Record<MeshFieldTraceField, string>> = {
   meshFieldTrace:
-    "Whether the rays of the indirect light and the reflections march the meshes' own distance fields over the first stretch of each ray, in place of the world field alone (off by default): more exact, and dearer where meshes overlap.",
+    "Whether the rays of the indirect light and the reflections march the meshes' own distance fields over the first stretch of each ray, in place of the world field alone (on by default): more exact — the global field holds a surface and what stands on it as one —, and dearer where meshes overlap.",
   meshFieldTraceAllow:
     "The quality's allowance of the meshes' fields trace (on by default): the trace runs only where this and meshFieldTrace are both on.",
   meshFieldDetailTraces: "The view's own switch of the detail traces (on by default).",

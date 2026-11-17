@@ -5,8 +5,9 @@
  * The cells wished and not loaded load in one order (`loadsBefore`): the cells of the source of
  * the highest priority first (`LoadingCell.source`), then, on loose grids: the higher
  * level on its grid first, then the lower grid priority — the main grid's, the job's, 0 by
- * default; an HLOD grid's 0 —, then the lower distance ratio — the squared 3D distance from the
- * eye to its box over the squared radius, at most 1, times half the cosine of the view's axis with
+ * default; an HLOD grid's 0 —, then the lower distance ratio — the squared distance from the eye
+ * to its box, on the ground for a grid that lies flat (`sourceRank.ts`), over the squared radius,
+ * at most 1, times half the cosine of the view's axis with
  * the way from the box to the eye plus a half, -1 from within it (`StreamingSource.ranked`) —;
  * `sortByExtent`, `sortByPriority` and `angleWeight` rank nothing there. On square grids: the wider
  * first — a cell's half side, or its level on its grid (`sortByExtent`) —, then the lower grid

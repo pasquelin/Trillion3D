@@ -7,11 +7,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { PN_REACH, pagedShadowPenumbraWgsl } from './penumbraWgsl.ts'
+import { depthAt, wallParams } from './denoise.fixture.ts'
 
 const SIZE = 32
-const NEAR = 0.1
-/** The reverse-Z depth of a surface `distance` from the eye. */
-const depthAt = (distance: number) => NEAR / distance
 /** The column the shadow ends at: the pixels left of it are in umbra. A pixel of the wall 10 from the eye is 20 / 32 wide. */
 const EDGE = 16
 
@@ -37,13 +35,7 @@ function penumbraOf({
 }: World) {
   const layers = suns.length
   const dn = {
-    rect: [0, 0, SIZE, SIZE],
-    depthMap: [0, NEAR, -1, 0],
-    scale: [1, 1, 2 / SIZE, 2 / SIZE],
-    row0: [1, 0, 0, 0],
-    row1: [0, 1, 0, 0],
-    row2: [0, 0, 1, 0],
-    phase: [copy ? 0 : PN_REACH, copy ? 1 : 0, 0, 1],
+    ...wallParams(SIZE, [copy ? 0 : PN_REACH, copy ? 1 : 0, 0, 1]),
     extra: [layers, layers, 0, 0],
     suns: [...suns, [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]].slice(0, 4),
   }

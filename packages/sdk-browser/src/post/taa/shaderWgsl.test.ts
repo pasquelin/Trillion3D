@@ -45,10 +45,11 @@ test('the temporal shaders assemble each fragment once, on the shared page recor
     for (let i = 0; i < size; i++) words.push(name)
   }
   assert.equal(words[PAGE_INFO.at.placement], 'placement')
-  // The speed is taken in the update's precision (`f32` here, `f16` in the 16-bit program).
+  // The speed is the slide in 32 bits — which the own texel's read compares, `ownTexel` — taken in
+  // the update's precision (`f32` here, `f16` in the 16-bit program).
   assert.match(
     TAA_SHADER,
-    /let speed=f32\(length\(vector\*view\.viewport\.xy\)\);/,
+    /let slid=length\(vector\*view\.viewport\.xy\);\s*let speed=f32\(slid\);/,
     'the motion clamp speed',
   )
   assert.match(

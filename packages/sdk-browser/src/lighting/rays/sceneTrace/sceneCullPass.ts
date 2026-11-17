@@ -1,20 +1,21 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import {
+  DAG_BINDING,
   dagReadEntries,
-  dagReadLayoutEntries,
   type DagReadTables,
 } from '../../../geometry/dag/shader/bindings.ts'
 import { startedComputeStages } from '../../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { composeGroup, heldGroup } from '../../../gpu/bind/bindIdentity.ts'
-import { bufferEntry } from '../../../gpu/bind/liveEntries.ts'
+import { bufferEntry, resourceEntry } from '../../../gpu/bind/liveEntries.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import {
   SCENE_CULL_BINDING,
   SCENE_CULL_ENTRY,
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
+  sceneCullTablesLayoutEntries,
   sceneCullWgsl,
 } from './sceneCullWgsl.ts'
 
@@ -22,14 +23,14 @@ import {
 const SCENE_CULL_LABEL = 'Trillion3D scene trace culling'
 
 /** The culling kernel of `module` on a device, compiled off the frame from the first call on (`startedComputeStages`): its layout
- *  is the cut's tables in group 0, the scene trace's parameters and table in group 1. */
+ *  is the cut's tables and the poses the previous image drew in group 0, the scene trace's parameters and table in group 1. */
 const kernelOf = (device: GPUDevice, module: GPUShaderModule) =>
   startedComputeStages(
     device,
     SCENE_CULL_LABEL,
     device.createPipelineLayout({
       bindGroupLayouts: [
-        device.createBindGroupLayout({ entries: dagReadLayoutEntries() }),
+        device.createBindGroupLayout({ entries: sceneCullTablesLayoutEntries() }),
         device.createBindGroupLayout({ entries: sceneCullLayoutEntries() }),
       ],
     }),
@@ -49,11 +50,13 @@ const copiesKernel = oncePerDevice((device: GPUDevice) =>
   ),
 )
 
-/** What a scene trace's culling binds: its parameters, the table it writes the words in, and the cut's tables. */
+/** What a scene trace's culling binds: its parameters, the table it writes the words in, the cut's tables, and the poses the last drawn
+ *  frame drew (`GpuSelection.previous`): none where no cut keeps them, the worlds then standing for them — no placement moved. */
 export interface SceneCullBound {
   params: GPUBuffer
   table: GPUBuffer
   views: DagReadTables
+  previous?: GPUTextureView
 }
 
 /** The pass's two groups, held over what `bound` names, read live (`liveEntries.ts`): made again only when the
@@ -62,7 +65,10 @@ export function createCullGroups() {
   const bound = {} as SceneCullBound
   const tables = heldGroup(),
     own = heldGroup()
-  tables.identity.entries[0] = dagReadEntries(() => bound.views)
+  tables.identity.entries[0] = [
+    ...dagReadEntries(() => bound.views),
+    resourceEntry(DAG_BINDING.previous, () => bound.previous ?? bound.views.worlds),
+  ]
   own.identity.entries[0] = [
     bufferEntry(SCENE_CULL_BINDING.params, () => bound.params),
     bufferEntry(SCENE_CULL_BINDING.culled, () => bound.table),
@@ -72,8 +78,8 @@ export function createCullGroups() {
 
 /**
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
- * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
- * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
+ * table at `stParams.cullWord` written: each placement's, nonzero under `SCENE_CULL_LEFT_OUT` where it is left out, `SCENE_CULL_MOVED`
+ * where it moved since the last drawn frame, and its world box, under every culling mode, for a ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
  * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`) by a
  * pass that has placements to cull: the session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
  * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the

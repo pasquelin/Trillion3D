@@ -24,6 +24,7 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { families } from '../../session/host/families.ts'
 import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
+import { createSceneCubeCaptureStore } from '../../../../sdk-core/src/scene/cubeCapture/store.ts'
 import type { SceneEnvironment } from '../../../../sdk-core/src/scene/core/environment.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { applySkyToRuntime } from '../../modules/sky/kit.fixture.ts'
@@ -201,4 +202,14 @@ test('a session under a sky then torn down leaves nothing its teardown forgot', 
 test('a session in a volumetric fog then torn down leaves nothing its teardown forgot', async () => {
   const fog = { environment: { fog: { baseDensity: 0.01, volumetric: true } } }
   assert.deepEqual(await litTeardown(['Trillion3D fog frame'], fog), CLEAN)
+})
+
+// A cube capture: what the captures make at the image's look — their cube array, records and
+// the depth bound where a face has none — and the rewrite of the surfaces their views draw rough,
+// its block, go with the session (`releaseCubeCaptures`, `disposeSurfaceRewrite`).
+test('a session with a cube capture then torn down leaves nothing its teardown forgot', async () => {
+  const sceneCubeCapture = createSceneCubeCaptureStore()
+  sceneCubeCapture.add({ id: 'hall' })
+  const kinds = ['Trillion3D cube captures', 'Trillion3D surface rewrite block']
+  assert.deepEqual(await litTeardown(kinds, { context: { sceneCubeCapture } }), CLEAN)
 })

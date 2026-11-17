@@ -11,8 +11,9 @@ const NAME = /^\$?[A-Za-z_]\w*$/
 /** An assignment's or an initialiser's token: an expression ends there. */
 const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '|=', '&=', '^='])
 
-/** `text`'s tokens, a JavaScript reserved word renamed. */
-export function tokens(text: string) {
+/** `text`'s tokens, a JavaScript reserved word renamed; `openers` takes the name each template list
+ *  found opens after (`templateEnds`). */
+function read(text: string, openers?: string[]) {
   const out: string[] = []
   TOKEN.lastIndex = 0
   for (let match; TOKEN.lastIndex < text.length;) {
@@ -20,7 +21,19 @@ export function tokens(text: string) {
     if (match[1]) out.push(JS_RESERVED.has(match[1]) ? `$${match[1]}` : match[1])
     else if (match[0][0] === '/') TOKEN.lastIndex = commentEnd(text, match.index)
   }
-  return templateEnds(out)
+  return templateEnds(out, openers)
+}
+
+/** `text`'s tokens, a JavaScript reserved word renamed. */
+export const tokens = (text: string) => read(text)
+
+/** The name before each `<` … `>` of `text` that WGSL's discovery of template lists reads as one
+ *  (`templateEnds`), in the order they close: a type's (`array`, `vec2`), `var`, `bitcast` — or the
+ *  left side of a comparison, which the device then takes for a template list and refuses. */
+export function templateOpeners(text: string) {
+  const openers: string[] = []
+  read(text, openers)
+  return openers
 }
 
 /**
@@ -31,29 +44,32 @@ export function tokens(text: string) {
  * past it gives the candidate up, and `&&` or `||` those at their depth. A comparison `a>=b` where
  * no candidate waits stays one token.
  */
-function templateEnds(found: readonly string[]) {
+function templateEnds(found: readonly string[], openers?: string[]) {
   const out: string[] = []
-  /** The depth of brackets of each `<` that may open a template list, the innermost last. */
-  const open: number[] = []
+  /** Each `<` that may open a template list, the innermost last: its depth of brackets and the
+   *  name before it. */
+  const open: (readonly [depth: number, name: string])[] = []
   let depth = 0
+  const waits = () => open.length > 0 && open[open.length - 1][0] === depth
+  const close = () => openers?.push(open.pop()![1])
   for (const token of found) {
-    const closing = open.length > 0 && open[open.length - 1] === depth
-    if ((token === '>' || token === '>=' || token === '>>') && closing) {
-      open.pop()
+    if ((token === '>' || token === '>=' || token === '>>') && waits()) {
+      close()
       out.push('>')
       if (token === '>=') {
         out.push('=')
         open.length = depth = 0
       } else if (token === '>>') {
-        if (open.length && open[open.length - 1] === depth) open.pop()
+        if (waits()) close()
         out.push('>')
       }
       continue
     }
-    if (token === '<' && NAME.test(out[out.length - 1] ?? '')) open.push(depth)
+    const before = out[out.length - 1] ?? ''
+    if (token === '<' && NAME.test(before)) open.push([depth, before])
     else if (token === '(' || token === '[') depth++
     else if (token === ')' || token === ']') {
-      while (open.length && open[open.length - 1] >= depth) open.pop()
+      while (open.length && open[open.length - 1][0] >= depth) open.pop()
       depth = Math.max(0, depth - 1)
     } else if (
       token === ';' ||
@@ -63,8 +79,7 @@ function templateEnds(found: readonly string[]) {
       ASSIGNS.has(token)
     )
       open.length = depth = 0
-    else if (token === '&&' || token === '||')
-      while (open.length && open[open.length - 1] === depth) open.pop()
+    else if (token === '&&' || token === '||') while (waits()) open.pop()
     out.push(token)
   }
   return out

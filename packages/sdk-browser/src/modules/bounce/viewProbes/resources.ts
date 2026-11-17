@@ -35,10 +35,10 @@ type ProbeSettings = Pick<ViewProbeSettings, 'irradianceFormat' | 'extraAo' | 'g
 
 /** The textures of the probes: their records (this image's and the last's, whose depths and light the importance
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
- *  gathered radiance — the filter's passes taking turns, the last image's final one kept —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha where
- *  the probes keep one), the radiance history this image and the last (the temporal filter of the probes: its radiance, with the images it
- *  holds in alpha, and the moving probes' code of the nearest hit beside them), and, where the settings ask it, the extra ambient occlusion
- *  by direction (the filter's passes taking turns). What a setting leaves off is a texel. */
+ *  gathered radiance — the composite's and the spatial filter's passes taking turns, the last image's final one kept for the importance
+ *  sampling —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha
+ *  where the probes keep one), and, where the settings ask it, the extra ambient occlusion by direction (the filter's passes taking turns).
+ *  What a setting leaves off is a texel. */
 function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -48,11 +48,11 @@ function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: Pro
   return {
     info: pair((side) => a.texture(`probes ${side}`, probes, F.info)),
     normal: a.texture('normals', probes, F.normal),
+    // The gather of the probe cache each probe's rays share, written by the rays' pass and read by the far stage the same image (`SP_CACHE_RECORD`).
+    cacheRecord: a.texture('cache gathers', [g.tilesX * 2, g.rows], F.cacheRecord),
     ray: a.texture('rays', traced, F.ray),
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
-    // Every probe's history where the setting asks it, else the moving probes' own (`spMovingHistory`): kept at every image.
-    probeHistory: pair((side) => a.texture(`probe radiance history ${side}`, gathered, F.gather)),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
@@ -79,11 +79,7 @@ function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: Pro
 /** The settings that shape the textures of the pixels. */
 type PixelSettings = Pick<
   ViewProbeSettings,
-  | 'occlusionDownsample'
-  | 'integrateDownsample'
-  | 'bentNormal'
-  | 'tileClassification'
-  | 'nearBounce'
+  'occlusionDownsample' | 'integrateDownsample' | 'bentNormal' | 'tileClassification' | 'nearBounce'
 >
 
 /** The history a closure's textures of the pixels are made over, where it is a layer of a texture shared by the closures (`closureTextures`): the words, and the short-range global illumination. */
@@ -95,7 +91,7 @@ interface PixelHistory {
 /** The textures of the pixels: the history's words (what the lighting reads, the young history's filter's words laid over them where they are set aside), the
  *  young history's filtered words (`youngWords`, every closure's one texture: written at those pixels alone, and read by the copy that follows, before the next
  *  closure's filter writes it; a stand-in of one texel till the view admits them on their own, `admitYoungWords`) with the list of the tiles it runs over and their marks (`young`, `youngMarks`, a
- *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading, the depth it was found at and its light's short memory (`short`), what the integration leaves for the temporal pass (the light, the
+ *  word a tile of `PIXEL_TILE_SIDE` pixels), the shading, the depth it was found at, what the integration leaves for the temporal pass (the light, the
  *  rough specular and the back in one texel, a texel for each pixel the integration runs at: one in `integrateDownsample` along each side), where the temporal pass reads them
  *  from (`offsets`, a pixel each, where the integration is downsampled), the occlusion (with the bent normal where the level keeps it). With `layers`, the history
  *  of the words and of the short-range illumination are those layers (the closure's own), not textures of their own; `tag` names the closure in the labels. */
@@ -124,7 +120,6 @@ function pixelTextures(
     keptDepth: pair((side) =>
       a.texture(`history depth ${side}${tag}`, [width, height], F.keptDepth),
     ),
-    short: pair((side) => a.texture(`history short ${side}${tag}`, [width, height], F.short)),
     integrated: a.texture(`integrated light${tag}`, cells, F.integrated),
     offsets: a.texture(
       `integration offsets${tag}`,
@@ -202,9 +197,9 @@ function closureTextures(
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
  * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
- * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that
- * empties it), the indirect arguments of the kernels over the probes in use, the tiles of pixels each integration is dispatched over (and their arguments). All written by compute passes, so every texture is a
- * storage texture and a sampled one.
+ * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that empties it),
+ * the indirect arguments of the kernels over the probes in use and the tiles of pixels each integration is dispatched over (and their
+ * arguments). All written by compute passes, so every texture is a storage texture and a sampled one.
  */
 export function createViewProbeResources(
   a: ResourceAllocator,

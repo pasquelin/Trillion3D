@@ -4,7 +4,8 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { ragdollPage, withoutPart } from './ragdoll.fixture.ts'
+import { ragdollPage } from './ragdoll.fixture.ts'
+import { withoutPart } from './ragdollHumanoid.fixture.ts'
 import { PartControl } from './ragdollParts.ts'
 import type { RagdollPartControl } from './ragdollTypes.ts'
 import { madeIn } from './ragdollWords.fixture.ts'

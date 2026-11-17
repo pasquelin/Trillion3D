@@ -10,6 +10,9 @@ import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
 
 export const WORLD_SETTINGS = createWorldSettings().table
 
+/** A resolution as read, its `standard` (not enumerable) written out. */
+export const asRead = <R extends { standard?: true }>(r: R) => ({ ...r, standard: r.standard })
+
 /** The engine's table, with the edge smoothing's and the view distance's levels written as a level
  *  of S35 would: the mechanism is proven on values it can see. */
 const LEVELS: QualityLevels = {

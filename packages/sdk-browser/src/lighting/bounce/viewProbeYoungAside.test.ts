@@ -10,7 +10,7 @@ import { temporalShader } from '../../modules/bounce/kit.fixture.ts'
 import { LONGEST, settledPixel, temporalPixel } from './temporalPixel.fixture.ts'
 import { words, asideOf, written, filterField } from './viewProbeYoung.fixture.ts'
 
-test('a settled pixel pays nothing: the temporal pass stores its four textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
+test('a settled pixel pays nothing: the temporal pass stores its three textures alone, sets no word aside and lists no tile, and the filter stores nothing', () => {
   const seen = filterField(
     { light: 1, occlusion: 0.9, frames: 8, occlusionFrames: 10 },
     { light: 0.5, occlusion: 0.5, frames: 0 },
@@ -21,8 +21,8 @@ test('a settled pixel pays nothing: the temporal pass stores its four textures a
   assert.equal(settled.aside, false, 'its words are the history’s, which the lighting reads')
   assert.equal(
     settled.stores.size,
-    4,
-    'the history’s words, the shading, the depth and the light’s short memory: no store more',
+    3,
+    'the history’s words, the shading and the depth: no store more',
   )
   assert.equal(settled.youngTiles.count, 0, 'and its tile is not listed')
   assert.ok(settled.youngMarks.every((mark) => mark === 0))
@@ -108,11 +108,7 @@ test('the temporal pass sets a young pixel’s words aside, stores no more than 
     ],
   })
   assert.ok(young.aside)
-  assert.equal(
-    young.stores.size,
-    4,
-    'the history’s words, the shading, the depth and the light’s short memory',
-  )
+  assert.equal(young.stores.size, 3, 'the history’s words, the shading and the depth')
   assert.deepEqual(
     young.youngTiles.entries,
     [1 | (1 << 16)],

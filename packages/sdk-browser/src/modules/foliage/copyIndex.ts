@@ -106,9 +106,17 @@ function indexOf(model: ModelInstances, surface: Float64Array) {
   return index
 }
 
-/** The tree's copies whose boxes `meets` — every node's on the way —, each handed to `leaf` until
- *  it answers `true`; whether one did. */
-function walked(tree: BoxTree, meets: Meets) {
+/** The copies of `index`'s tree whose boxes `meets` — every node's on the way —, each drawn of
+ *  `count` by the `kept` rule, met and visited (`leaf`) until `visit` answers `true`; whether one
+ *  did. The walk's parts are handed down, none kept past it. */
+function walked(
+  index: CopyIndex,
+  tree: BoxTree,
+  count: number,
+  kept: Kept,
+  meets: Meets,
+  visit: Visit,
+) {
   const { boxes, left, right, first, size, ranks } = tree
   let top = 0
   stack[top++] = 0
@@ -121,7 +129,7 @@ function walked(tree: BoxTree, meets: Meets) {
       continue
     }
     for (let slot = first[node]; slot < first[node] + size[node]; slot++)
-      if (leaf(ranks[slot])) return true
+      if (leaf(index, ranks[slot], count, kept, meets, visit)) return true
   }
   return false
 }
@@ -130,25 +138,15 @@ function walked(tree: BoxTree, meets: Meets) {
  *  corner, then its high one). */
 export type Meets = (boxes: ArrayLike<number>, at: number) => boolean
 
-/** The walk `eachCopy` runs now: its index, the copies drawn, the rule keeping them, its test and
- *  its visit — one record, written over at each walk, read by `leaf`, none made a walk. */
-const walking: {
-  index: CopyIndex | undefined
-  count: number
-  kept: Pick<CopyData, 'kept'> | undefined
-  meets: Meets
-  visit: (copy: number) => boolean
-} = { index: undefined, count: 0, kept: undefined, meets: () => false, visit: () => false }
+/** The rule a model's copies are kept by at its world's foliage density (`CopyData.kept`). */
+type Kept = Pick<CopyData, 'kept'> | undefined
+/** A walk's visit of a copy: `true` ends the walk. */
+type Visit = (copy: number) => boolean
 
-/** Whether the walk's copy `at`, a leaf of its tree, is drawn, met and visited to its end. */
-function leaf(at: number) {
-  const index = walking.index!
-  return (
-    !index.stale[at] &&
-    copyDrawn(at, walking.count, walking.kept) &&
-    walking.meets(index.boxes, 6 * at) &&
-    walking.visit(at)
-  )
+/** Whether copy `at` of `index`, a leaf of its tree, is drawn of `count` by the `kept` rule, met
+ *  and visited to its end. */
+function leaf(index: CopyIndex, at: number, count: number, kept: Kept, meets: Meets, visit: Visit) {
+  return !index.stale[at] && copyDrawn(at, count, kept) && meets(index.boxes, 6 * at) && visit(at)
 }
 
 /**
@@ -158,30 +156,15 @@ function leaf(at: number) {
  * `surface` is the box of the model's surface in its own frame (`HeldSurface.box`). One walk at a
  * time: a visit walks no copies itself.
  */
-export function eachCopy(
-  model: ModelInstances,
-  surface: Float64Array,
-  meets: Meets,
-  visit: (copy: number) => boolean,
-) {
+export function eachCopy(model: ModelInstances, surface: Float64Array, meets: Meets, visit: Visit) {
   const index = indexOf(model, surface),
     count = model.count
   const kept = families.modelCopies.arrived
     ? families.modelCopies.get()!.keptCopies(model)
     : undefined
-  walking.index = index
-  walking.count = count
-  walking.kept = kept
-  walking.meets = meets
-  walking.visit = visit
-  try {
-    let done = index.tree !== null && walked(index.tree, meets)
-    for (let k = 0; !done && k < index.listed; k++) {
-      const at = index.moved[k]
-      done = copyDrawn(at, count, kept) && visit(at)
-    }
-  } finally {
-    // Nothing of the copies held past their walk, a visit that threw included.
-    walking.index = walking.kept = undefined
+  let done = index.tree !== null && walked(index, index.tree, count, kept, meets, visit)
+  for (let k = 0; !done && k < index.listed; k++) {
+    const at = index.moved[k]
+    done = copyDrawn(at, count, kept) && visit(at)
   }
 }

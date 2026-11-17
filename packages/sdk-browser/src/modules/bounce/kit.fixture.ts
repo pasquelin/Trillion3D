@@ -81,6 +81,7 @@ export type { FrameAtlases } from './cache/frameAtlases.ts'
 export { createProbeCache, tracedOf } from './cache/probeCache.ts'
 export {
   irradianceEntries,
+  diffuseGridFormat,
   irradianceProgram,
   occlusionEntries,
   occlusionProgram,
@@ -97,7 +98,7 @@ export { createGpuBounceProbes } from './probes/probes.ts'
 export { imageProgram } from './resampledGather/imageWgsl.ts'
 export { resampleProgram } from './resampledGather/resampleWgsl.ts'
 export { reservoirTraceProgram } from './resampledGather/traceWgsl.ts'
-export { resetYoungTiles } from './viewProbes/encode.ts'
+export { resetYoungTiles } from './viewProbes/encodePixels.ts'
 export { placeViewProbes, traceViewProbes } from './viewProbes/frame.ts'
 export { SP_QUANTIZE } from './viewProbes/gatherWgsl.ts'
 export { passRanks } from './viewProbes/groupParts.ts'
@@ -151,9 +152,8 @@ export {
   occlusionShader,
   SP_OCCLUSION_CELLS,
 } from './viewProbes/occlusionWgsl.ts'
-export { createViewProbeParams, probeHistoryMost } from './viewProbes/params.ts'
+export { createViewProbeParams } from './viewProbes/params.ts'
 export { placeShader } from './viewProbes/placeWgsl.ts'
-export { probeFilterShader } from './viewProbes/probeFilterWgsl.ts'
 export { PROBE_TILE_SIDE } from './viewProbes/probeTileWgsl.ts'
 export { spProbeRecords, spProbeWord, spSurface, spWeights } from './viewProbes/probesWgsl.ts'
 export {
@@ -167,7 +167,7 @@ export { groupSpan, spatialFilterShader } from './viewProbes/spatialWgsl.ts'
 export { screenStageShader } from './viewProbes/stageShader.ts'
 export { stochasticShader } from './viewProbes/stochasticWgsl.ts'
 export { temporalEntries, temporalShader } from './viewProbes/temporalWgsl.ts'
-export { traceMeshShader } from './viewProbes/traceMeshWgsl.ts'
+export { compactMeshShader, traceMeshShader } from './viewProbes/traceMeshWgsl.ts'
 export {
   TRACE_SCENE_BINDINGS,
   TRACE_SCENE_HIT,
@@ -192,3 +192,4 @@ export { filterGiProgram } from './translucentBounce/filterWgsl.ts'
 export { integrateGiProgram } from './translucentBounce/integrateWgsl.ts'
 export { MARK_GI_PROGRAM } from './translucentBounce/markWgsl.ts'
 export { traceGiEntries, traceGiProgram } from './translucentBounce/traceWgsl.ts'
+export { traceGiTrianglesProgram } from './translucentBounce/traceTrianglesWgsl.ts'

@@ -4,6 +4,7 @@ import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvent
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { WebgpuResidencySets } from './sets.ts'
+import type { CoverKeys } from './coverKeys.ts'
 
 /** What the updater keeps: the keys waiting for their bytes, the cache of the running update, and
  *  the pins the image added and removed. */
@@ -81,7 +82,7 @@ const updatePins = (
   // A resize evicts pinned pages behind this path's back; a key the cover still holds waits again.
   cache.takeUnpinned((url) => {
     const key = tracking.pageCatalogIds.get(url)
-    if (key !== undefined && bootstrapKey[key] > 0) want(p, key)
+    if (key !== undefined && bootstrapKey.holders[key] > 0) want(p, key)
   })
   // The keys still waiting are pinned as their bytes arrive: each arrival is read once, never
   // the waiting keys.
@@ -99,8 +100,9 @@ const updatePins = (
 type PinOptions = {
   tracking: WebgpuPageTracking
   sets: WebgpuResidencySets
-  /** Holders per key of the root cover: what the trace names. */
-  bootstrapKey: Uint8Array
+  /** Holders per key of the root cover, read through their owner at each use (`./coverKeys.ts`):
+   *  what the trace names. */
+  bootstrapKey: CoverKeys
   deferredDrops: Set<string>
   traceEnabled: boolean
   traceDiagnostic: WebgpuDiagnosticChannel['traceDiagnostic']
@@ -136,7 +138,7 @@ export function createWebgpuPinUpdater(options: PinOptions) {
 }
 
 /** The addresses of the root cover's pages, read off its holders: what a trace names. */
-function coverUrls(tracking: WebgpuPageTracking, holders: Uint8Array) {
+function coverUrls(tracking: WebgpuPageTracking, { holders }: CoverKeys) {
   const urls: string[] = []
   for (let key = 0; key < holders.length; key++)
     if (holders[key]) urls.push(tracking.pageCatalog[key])

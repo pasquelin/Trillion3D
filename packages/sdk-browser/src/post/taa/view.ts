@@ -11,6 +11,7 @@ import { historySampleLaws } from './historyWgsl.ts'
 import { THIN_GEOMETRY_PERIODS, flickerCountRate, flickerParallaxInverse } from './flickerRates.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { stochasticSlot, type TaaFrameState } from './frameState.ts'
+import { cameraStood } from './landing.ts'
 import {
   TAA_LEVEL_KNOBS,
   type AnalysisStep,
@@ -34,12 +35,15 @@ const T = TAA_VIEW.at,
  *  `Velocity.still`: the camera, the placements, the deformations, the offsets that read a clock and
  *  the resources as they were); and, beside them, the whole histories beyond one a still pixel's
  *  history may weigh this image (`reach`, `stillReachOf`; none where untold), which an image where
- *  something moves alone reads: a still image's view is held once its history is whole. */
+ *  something moves alone is told (`layersOf`, `frame.ts`); and whether the images before it were
+ *  still as many as settle a view (`settled`, `viewSettled`; not where untold), which a still image
+ *  alone tells. */
 export interface TaaLayerTerms {
   readonly motion: boolean
   readonly refracted: boolean
   readonly still: boolean
   readonly reach?: number
+  readonly settled?: boolean
 }
 
 /** What the pass's uniform says of its history (`writeTaaView`): its size and its size over the
@@ -251,15 +255,15 @@ function writeHistory(
 }
 
 /** The last projection of the eye's move since: `previous · (lastEye − eye, 0)`, its three first
- *  columns, which anchoring at the eye leaves as they are. */
-function writeParallax(state: TaaFrameState, cam: EngineCamera) {
+ *  columns, which anchoring at the eye leaves as they are; none where the camera `stood`. */
+function writeParallax(state: TaaFrameState, cam: EngineCamera, stood: boolean) {
   const last = state.before.viewProjection,
     { eye } = cam,
     dx = state.before.eye[0] - eye[0],
     dy = state.before.eye[1] - eye[1],
     dz = state.before.eye[2] - eye[2]
   for (let row = 0; row < 4; row++)
-    packed[T.parallax + row] = transformDirectionRow(last, row, dx, dy, dz)
+    packed[T.parallax + row] = stood ? 0 : transformDirectionRow(last, row, dx, dy, dz)
 }
 
 /** The grid the shading analysis runs on (`shadingGrid`, `shadingStep`): its textures' size, its
@@ -278,13 +282,17 @@ function writeShadingGrid(
   packed[T.shadingStep + 3] = gridSideOf(render[1], step)
 }
 
-/** The frame's jitter, its noise and its stochastic slot, then the shading history's draw index. */
-function writeJitter(state: TaaFrameState) {
+/** The frame's jitter, its noise and its stochastic slot, then the shading history's draw index,
+ *  whether the camera `stood`, and the jitter's phases, the images a still witness lasts
+ *  (`stillWitness`, `reprojectWgsl.ts`). */
+function writeJitter(state: TaaFrameState, stood: boolean) {
   packed[T.jitter] = state.jitter[0]
   packed[T.jitter + 1] = state.jitter[1]
   packed[T.jitter + 2] = state.noise
   packed[T.jitter + 3] = stochasticSlot(state)
   packedWords[T.draws] = state.guideDraw
+  packedWords[T.draws + 1] = stood ? 1 : 0
+  packedWords[T.draws + 3] = state.phases
 }
 
 /** The rates: the flicker rates for a frame `frameIntervalMs` long, whether the shading rejection
@@ -317,7 +325,7 @@ function writeQuality(knobs: TaaLevelKnobs, work: AnalysisWork, settings: Tempor
  * The pass's uniform for this frame (`TaaView`, `bindingsWgsl.ts`): both matrices at the eye, the
  * display grid the history has, whether the history describes nothing (a cut), the display layers'
  * history holds the last image's (`layersKept`), a placement moved (`moved`), the `render` grid the frame
- * was drawn in, its jitter and its rank, the shading history's draw index (`draws`), the eye — and in doubles — and whether a GPU deformation moved (`deformed`);
+ * was drawn in, its jitter and its rank, the shading history's draw index and whether the camera stood (`draws`, `cameraStood`), the eye — and in doubles — and whether a GPU deformation moved (`deformed`);
  * the ratio of the pre-exposures of this image and the last (`preExposureRatio`); the flicker rates for a frame `frameIntervalMs` long; what the resolve outputs in place
  * of the accumulated colour (`output`, `taaViewCode`); the camera's parallax since the last image; the blend factor a whole shading history takes the image at (`temporalHistorySampleCount`); the
  * projection's depth terms;
@@ -364,13 +372,16 @@ export function writeTaaView(
   packed[T.params + 2] = moved ? 1 : 0
   packed[T.params + 3] = output
   writeGrid(packed, T.render, render)
-  writeJitter(state)
+  // The camera's view-projection the last image's to the bit: no point moved by the camera alone,
+  // which every pass then reads as none rather than as the residue of the two matrices' product.
+  const stood = cameraStood(state, cam)
+  writeJitter(state, stood)
   packed.set(cam.eye, T.eye)
   packed[T.eye + 3] = deformed ? 1 : 0
   packDoubles(packedWords, T.exactEye, cam.eye, 0, 3)
   const settings = history?.settings ?? TEMPORAL_DEFAULTS
   writePreExposure(state, preExposureRatio, frameIntervalMs, settings)
-  writeParallax(state, cam)
+  writeParallax(state, cam, stood)
   writeRates(render, display, frameIntervalMs, settings)
   writeThin(knobs, settings)
   writeDepthTerms(packed, cam.projection, cam.perspective !== 0, render[0])
@@ -386,17 +397,23 @@ export function writeTaaView(
 
 /** The layers' word (`TaaView.layers`), on an image that is not still (`TaaLayerTerms.still`): their
  *  own motion where they drew it, the refraction where a refracting layer's distortion was drawn,
- *  that surfaces may move apart, and how far a still pixel's history reaches beyond one whole
- *  history (`reach`). On a still image every vector is none, the one the layers would give too: the
- *  four words are 0, every pass reads the dilated vector at the pixel alone, and every history
- *  weighs one whole history at most, as the hold counts it (`taaConverged`). */
+ *  and that surfaces may move apart; then how far a still pixel's history reaches beyond one whole
+ *  history (`reach`, as told: none on a still image, `layersOf`). On a still image every vector is
+ *  none, the one the layers would give too: the first three words are 0 and every pass reads the
+ *  dilated vector at the pixel alone. Beside them, in the draws' word (`TaaView.draws.z`), whether a
+ *  still image's view settled (`settled`). */
 function writeLayers(terms: TaaLayerTerms | undefined) {
   const moving = !!terms && !terms.still
   packed[T.layers] = moving && terms.motion ? 1 : 0
   packed[T.layers + 1] = moving && terms.refracted ? 1 : 0
-  // Whether surfaces may move apart this image: the history update's box then leaves out the
-  // samples of another surface than the one a pixel follows (`otherSurface`, `resolveWgsl.ts`).
+  // Whether surfaces may move apart this image: the history update's box then takes a sample of
+  // another surface than the one a pixel follows toward the kernel's centre, by the share of the
+  // pixel its own surface cannot cover (`otherSurface`, `boxedTowardCentre`, `resolveWgsl.ts`).
   packed[T.layers + 2] = moving ? 1 : 0
   // The whole histories beyond one a still pixel's history weighs (`stillReach`, `resolveWgsl.ts`).
-  packed[T.layers + 3] = moving ? (terms.reach ?? 0) : 0
+  packed[T.layers + 3] = terms?.reach ?? 0
+  // Whether the view settled still, which a still image alone tells (`layersOf`, `frame.ts`): the
+  // shading rejection then measures a still quad's lift on its history held onto the image
+  // (`measureRejection`, `rejectionWgsl.ts`).
+  packedWords[T.draws + 2] = terms?.settled ? 1 : 0
 }

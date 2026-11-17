@@ -14,7 +14,7 @@ import {
   SETTING_FAMILIES,
   type FamilyTable,
 } from '../../../sdk-core/src/runtime/settingFamilies.ts'
-import { PLACED_IN } from '../../../sdk-core/src/world/fields/placedOption.ts'
+import { PLACED_IN } from '../../../sdk-core/src/runtime/placedOptions.ts'
 import type { World } from '../session/world/world.ts'
 import { fields, type Fields } from './fieldsFamily.ts'
 import { headless, type Headless } from './headlessFamily.ts'

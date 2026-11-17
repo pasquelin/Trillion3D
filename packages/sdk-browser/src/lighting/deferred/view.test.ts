@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createDeferredView } from './view.ts'
+import { createDeferredView, DIRECT_AT, ZERO_DIRECT } from './view.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { AMBIENT_OCCLUSION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -29,6 +29,28 @@ test('the source words are its ratio to the display and its last pixel, written 
   )
   view.writeSource([496, 448], [990, 888])
   assert.equal(written().length, 1, 'the same source writes nothing')
+})
+
+// The composition is told whether it sharpens on the word it tests (`SHARPEN_WGSL`: the viewport's
+// fourth, `view.viewport.w`, 0 no sharpening), the one the GPU holds after `write`.
+test('the sharpening a composition drops is the strength the view’s words hold', () => {
+  const gpu = fakeDevice()
+  const view = createDeferredView(gpu.device)
+  const direct: number[] = [...ZERO_DIRECT]
+  const strength = () => {
+    const whole = gpu.writes.filter((write) => write.offset === 0).at(-1)!
+    return new Float32Array(whole.data as ArrayLike<number>)[VIEW_LAYOUT.at.viewport + 3]
+  }
+  const black = { r: 0, g: 0, b: 0, a: 1 }
+  const write = () => view.write(new Float32Array(16), [0, 0, 0], 8, 4, black, false, direct)
+  write()
+  assert.deepEqual([view.sharpens(), strength()], [false, 0], 'the default: none')
+  direct[DIRECT_AT.sharpness] = 0.5
+  write()
+  assert.deepEqual([view.sharpens(), strength()], [true, 0.5])
+  direct[DIRECT_AT.sharpness] = 0
+  write()
+  assert.equal(view.sharpens(), false, 'back to none')
 })
 
 test('where no global illumination is on, the occlusion draws its passes in order and tells the lighting how to apply it', async () => {

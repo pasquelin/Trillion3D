@@ -18,7 +18,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
-import { HALF_PI } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { countLive } from '../../kit/device/liveResources.ts'
@@ -130,7 +130,7 @@ let rendered = 0
 async function frameAt(soaked: Soaked, at: number, play = false) {
   const { world, device } = soaked
   await compiledFrame(device)
-  const turn = (2 * Math.PI * at) / LOOP_FRAMES
+  const turn = (TAU * at) / LOOP_FRAMES
   world.camera.position.set(RADIUS * Math.cos(turn), EYE_HEIGHT, RADIUS * Math.sin(turn))
   world.camera.lookAt(0, 0.4, 0)
   world.camera.updateMatrixWorld(true)
@@ -234,9 +234,9 @@ async function editCycle(soaked: Soaked, members: Mesh[]) {
     mesh.position.set(-0.75 + 0.5 * (k % 4), 0.2, -1.2 - 0.5 * Math.floor(k / 4))
     return mesh
   })
-  soaked.world.scene.add(...added)
+  for (const mesh of added) soaked.world.scene.add(mesh)
   await settle()
-  soaked.world.scene.remove(...added)
+  for (const mesh of added) soaked.world.scene.remove(mesh)
   await settle()
 }
 

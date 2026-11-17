@@ -15,13 +15,13 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
-import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { createLentJitter } from '../../../packages/sdk-browser/src/frame/backend/state/viewOverrides.ts'
 import { TAA_SAMPLES, taaJitter } from '../../../packages/sdk-browser/src/post/taa/jitter.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { minOf } from '../../../packages/math/src/sequence/lists.ts'
-import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
-import { flat, held, LAMP, openWorld, pixelOf } from '../frame/referenceWorld.ts'
+import { computeReadback } from '../../kit/device/computeReadback.ts'
+import { held, LAMP, openWorld, pixelOf } from '../frame/referenceWorld.ts'
+import { heldReading } from '../frame/heldReading.ts'
 import { box, H, W } from '../frame/referenceReads.ts'
 import { lampWorld } from '../frame/referenceTruth.ts'
 
@@ -116,14 +116,7 @@ const summed = ({ lamp, bulbs, wall, jitters }: Reading) => ({
 /** The floor's mean light in the world of `kind`, at the offsets held and under the jitter. */
 async function site(kind: 'floor' | 'raw' | 'pane') {
   const lit = await openWorld(undefined, floorWorld(kind))
-  flat(lit.world)
-  const steadyHeld = await held(lit.world)
-  const rt = lit.runtime()!
-  const { gpuDevice, engine } = sessionOf(lit.world)
-  const device = gpuDevice as GPUDevice
-  const pipeline = device.createComputePipeline(
-    autoKernel(device.createShaderModule({ code: KERNEL })),
-  )
+  const { steadyHeld, rt, device, engine, pipeline } = await heldReading(lit, KERNEL)
   const regions = floorRegions()
   /** Draws `count` images, each one's floor read into `into` where it is given. */
   const frames = async (count: number, into?: Reading) => {

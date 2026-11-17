@@ -22,7 +22,13 @@
  * more have hidden — one whose actor failed hiding with it —, each in the same sync as the switch it
  * waited on — so the actor of a parent still hidden is never drawn over what its child shows, nor a
  * coplanar pair drawn for an image; a parent wished no more stays as it is, its actor drawn over a
- * child still wished.
+ * child still wished. A cell file waits so on its HLOD 0 cell: loaded while that cell, wished and
+ * waited for, is not visible and an actor is drawn over it — the cell's own, or one above it, which
+ * stands for every file of the cell —, it shows in the sync the cell turns visible, its sources
+ * never drawn under that actor (`heldBack`), one shown before that actor came hidden again as it
+ * comes; under no actor, it shows once loaded, nothing there to swap with (`worldHeld.ts`). A cell
+ * whose content is lost, or held back by a child's failed actor, waits for nothing, and holds no
+ * file back.
  *
  * A warm-up (`warmWith`, `worldWarm.ts`, `../../../frame/prepare/hlodWarm.ts`) asks an actor's
  * geometry, and its textures at the size it covers on screen, for so many frames in a row, its
@@ -30,9 +36,10 @@
  * is drawn or let go (`ActorWarmth.release`): the cell it lies in shown or hidden, the cell it
  * stands for hidden, or the cell it lies in wished no more while hidden — its actors' hold let go.
  * No switch waits on one during the initial load — till the first image is shown
- * (`firstImageShown`) —, nor while a load blocks on slow streaming (`blockingLoad`), when no cell
- * turns visible, nor any cell file but those the load waits for. The HLOD actors off
- * (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells only loaded
+ * (`firstImageShown`) —, nor while a load blocks on slow streaming (`blockingLoad`): the cells swap
+ * as they load, and no cell file shows but those the load waits for — one held under an actor with
+ * its cell (`worldHeld.ts`) —, so the first image after it draws what it waited for. The HLOD
+ * actors off (`hlodEnabled`), no cell draws its actor nor its HLOD 0 actor; the cells only loaded
  * (`activated`), none is shown — each cell and file stays loaded, wished and counted as it is, its
  * word zero —, so an actor draws wherever its cell is not shown, and the actors always loaded,
  * which no cell holds, over every cell, wished or not; those held in a cell draw as that cell,
@@ -60,6 +67,7 @@ import { writeRanges, type RangeSource, type RangeTarget } from '../runWrites.ts
 import { CELL_DRAW } from './worldLinks.ts'
 import { byteLengths } from '../../../../../math/src/sequence/byteLengths.ts'
 import { NO_SOLO } from '../../hlod/hlodSolo.ts'
+import { heldPlacements } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
@@ -96,6 +104,8 @@ function cellQueries(s: Follow) {
      *  word (-1 for none), and how many times a file took a slot or gave one back (`worldFiles.ts`). */
     fileShown: s.files.shownIn,
     fileSlot: s.files.slotIn,
+    /** Each placement of a file held back under an actor, as it stands (`worldHeld.ts`). */
+    heldPlacements: (visit: (w: number) => void) => heldPlacements(s, visit),
     /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
      *  `pageBase(instance) + r`. */
     pageBase: (instance: number) => s.packed.cutLinks[roots[instance]].pageBase,
@@ -139,13 +149,12 @@ function followerInputs(s: Follow) {
      *  ends, and a switch waits on a warm-up from now on. */
     firstImageShown: warmth.firstImageShown,
     /** The cell files of instance `instance` a load blocking on slow streaming waits for, read as
-     *  they stand at each sync, none once it blocks no more: the cells it kept hidden then switch
-     *  again. */
+     *  they stand at each sync, none once it blocks no more: the files it kept hidden, asked again
+     *  at each sync, then show. */
     blockingLoad(instance: number, waits: ReadonlySet<number>) {
       if (instance >= instances) return
       s.blockOn[instance] = waits
-      const on = s.blockOn.some((files) => !!files?.size)
-      if (warmth.blockingLoad(on) && !on) markAll(s.marks, cells * instances)
+      warmth.blockingLoad(s.blockOn.some((files) => !!files?.size))
     },
   }
 }
@@ -191,9 +200,7 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   if (!packed.world) return undefined
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
-  const { instances, files, placed, marks, unshown } = s
-  /** Whether the file `key` names stays hidden while a load blocks: one it does not wait for. */
-  const heldBack = (key: number) => !s.blockOn[key % instances]?.has(Math.floor(key / instances))
+  const { files, placed, marks, unshown } = s
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
@@ -223,7 +230,7 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
     /** Before every cut: the cells and files waiting switched — those whose switch waits on an
      *  actor warming asked again —, the links and words that moved go up; whether any did. */
     sync() {
-      const moved = settleAll(s, heldBack)
+      const moved = settleAll(s)
       send(cold, placed.movedLinks, words.link)
       send(cold, s.movedStates, words.state)
       send(cold, files.moved, words.file)

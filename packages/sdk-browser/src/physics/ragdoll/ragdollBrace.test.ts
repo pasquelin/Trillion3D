@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bareTerrain } from '../../modules/terrain/kit.fixture.ts'
-import { armAlone, ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { armAlone } from './ragdollHumanoid.fixture.ts'
 import { personJoints } from './ragdollPerson.fixture.ts'
 import {
   contactsOver,

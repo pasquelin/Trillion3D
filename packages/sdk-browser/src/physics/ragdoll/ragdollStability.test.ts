@@ -10,6 +10,7 @@
 // page gives it. Lengths in metres, a frame one fixed step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_PART_AT,
@@ -180,8 +181,8 @@ async function shaken(
   const was = ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
   const joined = ragdoll.parts.slice(1).map((_, k) => k + 1)
   const rest = {
-    past: Math.max(...joined.map((k) => pastLimits(ragdoll, joints, k))),
-    apart: Math.max(...joined.map((k) => gapOf(ragdoll, joints, k))),
+    past: maxOf(joined.map((k) => pastLimits(ragdoll, joints, k))),
+    apart: maxOf(joined.map((k) => gapOf(ragdoll, joints, k))),
   }
   let [fastest, past, apart] = [0, 0, 0]
   // Its worst joints at rest, named by their part's role and side.
@@ -198,10 +199,10 @@ async function shaken(
       was[k] = now
       return speed
     })
-    const quickest = Math.max(...speeds)
+    const quickest = maxOf(speeds)
     const pasts = joined.map((k) => pastLimits(ragdoll, joints, k))
     const gaps = joined.map((k) => gapOf(ragdoll, joints, k))
-    const [farPast, farApart] = [Math.max(...pasts), Math.max(...gaps)]
+    const [farPast, farApart] = [maxOf(pasts), maxOf(gaps)]
     fastest = Math.max(fastest, quickest)
     past = Math.max(past, farPast)
     apart = Math.max(apart, farApart)

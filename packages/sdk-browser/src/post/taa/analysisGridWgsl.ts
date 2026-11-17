@@ -1,7 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
 import { REJECTION_BITS } from './rejectionBits.ts'
-import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
+import { REPROJECTED_FLAGS_WGSL, WITNESS_SHIFT } from './reprojectWgsl.ts'
 
 /**
  * THE GRID THE SHADING ANALYSIS RUNS ON (`rejectionWgsl.ts`): a grid texel `q` is the quad of `STEP`
@@ -17,7 +17,8 @@ import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
  *   image is bound unfiltered); `quadMeasuredLuma`, the mean of the flicker luma's four (one
  *   bilinear tap at the quad's centre); by one gather each (`nearestSampler`,
  *   `heldQuad` keeping the quad inside the image): `quadWord`, the reprojection words' flags by OR —
- *   restart, pixel animation, disocclusion, off screen — and their reprojection edges' least;
+ *   restart, pixel animation, disocclusion, off screen —, their reprojection edges' least and their
+ *   still witnesses' most (`stillWitness`: a quad holds still thin geometry where a texel of it does);
  *   `quadMoving`, how far the texels move to the flicker measure (`marks`' third channel), the most;
  *   `quadClosest`, the texel of the closest surface (the greatest device depth, reversed), whose
  *   vector the quad's histories follow; `quadRestartsAlike`, whether its four texels restart
@@ -61,7 +62,8 @@ fn quadWord(q:vec2i)->u32{
  if(STEP==1){return textureLoad(reprojected,q,0).r;}
  let w=heldQuad(textureGather(0,reprojected,nearestSampler,quadGatherAt(q)),q);
  let edges=(w>>vec4u(8u))&vec4u(0xffu);
- return ((w.x|w.y|w.z|w.w)&0xffu)|(min(min(edges.x,edges.y),min(edges.z,edges.w))<<8u);
+ let witness=max(max(w.x,w.y),max(w.z,w.w))>>${WITNESS_SHIFT}u;
+ return ((w.x|w.y|w.z|w.w)&0xffu)|(min(min(edges.x,edges.y),min(edges.z,edges.w))<<8u)|(witness<<${WITNESS_SHIFT}u);
 }
 fn quadMoving(q:vec2i)->u32{
  if(STEP==1){return textureLoad(marks,q,0).b;}

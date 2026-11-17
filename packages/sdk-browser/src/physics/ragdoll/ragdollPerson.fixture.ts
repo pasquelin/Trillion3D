@@ -1,7 +1,7 @@
 /**
- * A person's joints on the T-posed humanoid of `ragdoll.fixture.ts`, whose 45° cones and ±0.4 rad
- * twists turn no head 60° aside, hang no arm, raise none forward to the eyes and bend no elbow or
- * knee as a person's does. Radians, by role, the right side's; a role `mirrored` turns the other
+ * A person's joints on the T-posed humanoid of `ragdollHumanoid.fixture.ts`, whose 45° cones and
+ * ±0.4 rad twists turn no head 60° aside, hang no arm, raise none forward to the eyes and bend no
+ * elbow or knee as a person's does. Radians, by role, the right side's; a role `mirrored` turns the other
  * way on the left.
  */
 import type {

@@ -10,6 +10,7 @@ import {
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { createHlodCells } from './hlodCells.ts'
 import { createHlodPulls, type HlodPulls } from './hlodPulls.ts'
+import type { ActorRows } from './hlodRows.ts'
 import { createCellHolds } from '../partition/cellHolds.ts'
 import { createCoarserPulls } from '../partition/coarser.ts'
 import { createLoadSlots } from '../partition/loadSlots.ts'
@@ -50,9 +51,9 @@ function sourcesOf(
 }
 
 /** The chain of `bounds` — per cell its parent, level, rung on its grid and grid —, each actor
- *  built, followed under the sources `set` (`sourcesOf`) with the chain's `pulls`; a frame from
- *  `eye`, far off unless said, the plan meeting HLOD 0 cell 0 as `leaf` says, gives whether each
- *  cell is only loaded. */
+ *  built, followed under the sources `set` (`sourcesOf`) with the chain's `pulls`, its actors'
+ *  rows `rows`; a frame from `eye`, far off unless said, the plan meeting HLOD 0 cell 0 as `leaf`
+ *  says, gives whether each cell is told `bit` — only loaded unless said. */
 function chainOf(
   cells: { parent: number[]; level: number[]; rung: number[]; grid: number[] },
   bounds: Float64Array,
@@ -69,6 +70,7 @@ function chainOf(
     grids: ReturnType<typeof grid>[],
     set: ReturnType<typeof sourcesOf>,
     pulls?: HlodPulls,
+    rows?: ActorRows,
   ) => {
     const words = new Array<number>(count).fill(0)
     const cut = {
@@ -77,12 +79,12 @@ function chainOf(
       moved() {},
     } as unknown as WorldCells
     const slots = createLoadSlots(resolveWorldStreaming(), 'hashSet')
-    const hlod = createHlodCells(world, createCellHolds(world), grids, set, slots, pulls)
+    const hlod = createHlodCells(world, createCellHolds(world), grids, set, slots, pulls, rows)
     hlod.lend(cut)
-    return (leaf?: LeafWish, eye = FAR) => {
+    return (leaf?: LeafWish, eye = FAR, bit: number = CELL_TOLD.dormant) => {
       pulls?.update()
       hlod.follow(new Map(leaf ? [[0, leaf]] : []), eye, 0)
-      return words.map((word) => (word & CELL_TOLD.dormant) !== 0)
+      return words.map((word) => (word & bit) !== 0)
     }
   }
   return { chain, follow }
@@ -111,6 +113,24 @@ test('an HLOD cell only loaded is told so; activated, it is told without it; wis
   assert.deepEqual(frame([])({ ...leaf, activated: true }), [false, false])
   const quiet = follow(grids, sourcesOf(grids, [sourceAt(0, 'loaded')], 'loaded'))
   assert.deepEqual(quiet({ ...leaf, activated: true }), [false, false])
+})
+
+// An actor whose rows wait for room the session refused (`roomless`, `hlodRows.ts`) does not come
+// while it lasts: its cell is told so (`CELL_TOLD.failed`), as one whose hold failed for good, and
+// the cut neither waits for it nor holds a file under the actor above it for good
+// (`../dag/worlds/worldReady.ts`, `failedOut`).
+test('an HLOD cell whose actor’s rows wait for room the session refused is told its actor does not come', () => {
+  const { follow } = chainOf(
+    { parent: [1, -1], level: [0, 1], rung: [0, 0], grid: [1, 2] },
+    Float64Array.of(0, -1, -1, 1, 1, 1, -2, -1, -2, 2, 1, 2),
+  )
+  const grids = [grid(5, -1), grid(5, 0), grid(5, 1)]
+  const rows = {
+    ...{ roomless: (cell: number) => cell === 0, seated: () => false },
+    ...{ turn() {}, place() {}, hold() {}, release() {} },
+  } as unknown as ActorRows
+  const frame = follow(grids, sourcesOf(grids, []), undefined, rows)
+  assert.deepEqual(frame(undefined, FAR, CELL_TOLD.failed), [true, false], 'its cell alone')
 })
 
 test('an HLOD cell above HLOD 0 takes the state the camera asks once it is written, the camera still', () => {

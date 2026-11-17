@@ -222,5 +222,6 @@
   "packages/sdk-browser/src/session/world/poses/poseSlots.ts:visited": "A scratch word array the pose slots' pass reuses from one write to the next, grown to the most slots a write visited: it holds numbers alone, names no session, and is rewritten whole before any read.",
   "packages/sdk-browser/src/diagnostic/see/debugFont.ts:OTHER_RUNS": "The glyph runs of each character past ASCII a debug text drew, made once a character and kept so a text drawn at every image makes none: numbers alone, no session named, bounded by the characters ever drawn.",
   "packages/sdk-browser/src/frame/slots/run.ts:POINT_ROWS": "The ranks of the pass-slot table's rows at each point, found once at load from the fixed table: numbers alone, no session named, never written after.",
-  "packages/sdk-browser/src/modules/fog/voxelGraph.ts:found": "A scratch table `voxelGraphSet` fills and empties within one call, emptied on every return: it holds nothing between two calls."
+  "packages/sdk-browser/src/modules/fog/voxelGraph.ts:found": "A scratch table `voxelGraphSet` fills and empties within one call, emptied on every return: it holds nothing between two calls.",
+  "packages/sdk-browser/src/wasm/sdkWasm.ts:bytes": "The bytes the page's one kernels module is instantiated from, read once and kept for its digest (`sdkWasmIdentity`)."
 }

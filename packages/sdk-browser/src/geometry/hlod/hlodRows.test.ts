@@ -176,6 +176,34 @@ test('a moving object’s row in an actor hangs under its node and follows it at
   )
 })
 
+// Rows a mesh is short of are grown for before the next frame's try (`shortage`,
+// `../partition/sizing.ts`): short at that try still, they wait for room the session refused
+// (`roomless`) — told once, so the cell above stops waiting for that actor —, never at the frame
+// they were first found short, the cut turning to follow the world included; placed, no more.
+test('an actor’s rows short past the growth asked for them wait for refused room, till placed', async () => {
+  let room = false
+  const placer = { placeActor: () => room, leaveActor() {} }
+  const actors = createActorRows(actorOf(WORLD_ROOTS_VERSION, 1, laid([STILL], 4)), placer)
+  actors.hold(0)
+  await landed()
+  const moved: number[] = []
+  const tell = (cell: number) => void moved.push(cell)
+  actors.turn(true, tell)
+  actors.place(tell)
+  assert.deepEqual(
+    [actors.shortage, actors.roomless(0), moved],
+    [1, false, []],
+    'short at its first frame: the rows grown for it before the next',
+  )
+  actors.place(tell)
+  assert.deepEqual([actors.roomless(0), moved], [true, [0]], 'short past that growth: told')
+  actors.place(tell)
+  assert.deepEqual(moved, [0], 'told once')
+  room = true
+  actors.place(tell)
+  assert.deepEqual([actors.seated(0), actors.roomless(0), moved], [true, false, [0, 0]])
+})
+
 test('a table of 39 places its actor’s rows under the scene root, at their world: a node moved moves none', async () => {
   const s = scene()
   const actors = createActorRows(actorOf(39, 2, laid([STILL, { mesh: 7, y: 12 }], 2)), s.rows)

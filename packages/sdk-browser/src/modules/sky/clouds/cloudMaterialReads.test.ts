@@ -50,34 +50,43 @@ const block = (storm: number, mask: number[]) => ({
   lightningAnimation: [1, 0.1, 0.2, 0],
 })
 
+/** A texture read: the texture `k` names, its sampler, the coordinates; its four channels. */
+type Read = (t: { k: number }, _s: unknown, uv: number[]) => number[]
+
+/** What the material's programs read beside their text: `material`, each texture by its `k`, the
+ *  footprint of the sample as a march sets it, and the reads of the textures, `grad` and `level`. */
+const scopeOf = <M extends object>(material: M, grad: Read, level: Read) => ({
+  cloudMaterial: material,
+  noiseVolume: { k: 0 },
+  layoutPattern: { k: 1 },
+  heightProfile: { k: 2 },
+  globalMask: { k: 3 },
+  lightningVolume: { k: 4 },
+  cloudSampler: {},
+  cloudDdx: [120, 30, 5],
+  cloudDdy: [-20, 90, 8],
+  cloudLayoutTileCm: 0,
+  cloudTurn: [1, 0],
+  cloudDrift: [0, 0, 0],
+  textureDimensions: () => [64, 64],
+  textureSampleGrad: grad,
+  textureSampleLevel: level,
+})
+
 function run(text: string, material: object, shift = (c: number) => c) {
   const reads = { pattern: 0, profile: 0, mask: 0 }
-  const texture = (k: number) => ({ k })
-  const scope = {
-    cloudMaterial: material,
-    noiseVolume: texture(0),
-    layoutPattern: texture(1),
-    heightProfile: texture(2),
-    globalMask: texture(3),
-    lightningVolume: texture(4),
-    cloudSampler: {},
-    // The footprint of the sample, as a march sets it.
-    cloudDdx: [120, 30, 5],
-    cloudDdy: [-20, 90, 8],
-    cloudLayoutTileCm: 0,
-    cloudTurn: [1, 0],
-    cloudDrift: [0, 0, 0],
-    textureDimensions: () => [64, 64],
-    textureSampleGrad: (t: { k: number }, _s: unknown, uv: number[]) => {
+  const scope = scopeOf(
+    material,
+    (t, _s, uv) => {
       if (t.k === 1) reads.pattern++
       if (t.k === 3) reads.mask++
       return [0, 1, 2, 3].map((c) => shift(channel(uv, t.k * 4 + c)))
     },
-    textureSampleLevel: (t: { k: number }, _s: unknown, uv: number[]) => {
+    (t, _s, uv) => {
       if (t.k === 2) reads.profile++
       return [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c))
     },
-  }
+  )
   const { cloudMaterialStart, cloudSiteAt, cloudMaterialAt, cloudConservativeDensity } = shaderRun<{
     cloudMaterialStart: (time: number) => void
     cloudSiteAt: (world: number[]) => { pattern: number[] }
@@ -140,34 +149,21 @@ test('types read at one scale take one read of the pattern, and the same values 
 
 test('the site reads the distortion with the pattern, and the material reads the erosion where it bends it', () => {
   const noise: number[][] = []
-  const scope = {
-    // No wind, no third noise: the noise volume is read for the distortion and the erosion alone.
-    cloudMaterial: { ...block(0.6, [0, 0, 0]), wind: [0.1, 0.2, 0, 0], storm: [0.6, 4, 0, 0] },
-    noiseVolume: { k: 0 },
-    layoutPattern: { k: 1 },
-    heightProfile: { k: 2 },
-    globalMask: { k: 3 },
-    lightningVolume: { k: 4 },
-    cloudSampler: {},
-    cloudDdx: [120, 30, 5],
-    cloudDdy: [-20, 90, 8],
-    cloudLayoutTileCm: 0,
-    cloudTurn: [1, 0],
-    cloudDrift: [0, 0, 0],
-    textureDimensions: () => [64, 64],
-    textureSampleGrad: (t: { k: number }, _s: unknown, uv: number[]) =>
-      [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c)),
-    textureSampleLevel: (t: { k: number }, _s: unknown, uv: number[]) => {
+  // No wind, no third noise: the noise volume is read for the distortion and the erosion alone.
+  const m = { ...block(0.6, [0, 0, 0]), wind: [0.1, 0.2, 0, 0], storm: [0.6, 4, 0, 0] }
+  const scope = scopeOf(
+    m,
+    (t, _s, uv) => [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c)),
+    (t, _s, uv) => {
       if (t.k === 0) noise.push(uv)
       return [0, 1, 2, 3].map((c) => channel(uv, t.k * 4 + c))
     },
-  }
+  )
   const { cloudMaterialStart, cloudSiteAt, cloudMaterialAt } = shaderRun<{
     cloudMaterialStart: (time: number) => void
     cloudSiteAt: (world: number[]) => { place: number[]; distortion: number }
     cloudMaterialAt: (a: number, rel: number[], time: number, l: object) => object
   }>(SOURCE, ['cloudMaterialStart', 'cloudSiteAt', 'cloudMaterialAt'], scope)
-  const m = scope.cloudMaterial
   cloudMaterialStart(3)
   const site = cloudSiteAt([1234, 5678, 90])
   const near = (a: number[], b: number[]) =>

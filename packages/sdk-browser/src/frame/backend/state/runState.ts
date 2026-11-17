@@ -11,6 +11,7 @@ import { SHADING } from '../../../materials/surface/pixelModel.ts'
 import type { WebgpuRunState } from './run.ts'
 import { newHeldCensus } from '../../../diagnostic/why/heldCensus.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
+import { createImageDelay } from '../../loop/imageDelay.ts'
 
 /** The frame's counters and what the last image showed. */
 function runCounters(
@@ -195,6 +196,7 @@ function runFlight(): Pick<
   | 'presentFrom'
   | 'presentDue'
   | 'slotPut'
+  | 'delay'
   | 'gpuFramesInFlight'
   | 'submittedDone'
   | 'submittedAt'
@@ -209,6 +211,7 @@ function runFlight(): Pick<
     presentFrom: NaN,
     presentDue: NaN,
     slotPut: false,
+    delay: createImageDelay(),
     gpuFramesInFlight: 0,
     submittedDone: undefined,
     submittedAt: undefined,

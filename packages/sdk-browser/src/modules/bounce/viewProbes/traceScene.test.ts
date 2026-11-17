@@ -29,6 +29,7 @@ const fogScope = ({ lightW, seen }: Fog) => ({
  * `hits` (its light `[1, 2, 3]`) or leaves the ray, the probe cache giving the light `[4, 5, 6]` at 12 metres (its `stored` end the ray's word keeps), with the scene
  * traces `on` or not, the height fog laid over its light where `fog` says. A `pose` says a pose moved since the last drawn frame (`SP_FLAG_POSES_MOVING`) and that the object `instance` that lit the hit went `speed` metres
  * (what `stHitVelocity` answers, asked with the hit's point from the eye, recorded in `asked`); none, the hit names no object and no pose moved.
+ * The word is its end and whether what it met moves.
  */
 function sceneRay(
   hits: boolean,
@@ -58,6 +59,7 @@ function sceneRay(
       scene: [0.05, 0.01],
       eyeXY: [1, 2, 3, 4],
       eyeZ: [5, 6, 0, 0],
+      counts: [0, 0, 0, 8],
     },
     view: { display: [0, 1, 2, 3] },
     SP_FLAG_SCENE_TRACES: 1,
@@ -249,6 +251,9 @@ test('a ray the field hits takes the speed of the placement that lit it: moving 
   ])
   const moved = sceneRay(true, 0.5, true, 0, 0, 12, undefined, { instance: 3, speed: 0.2 })
   assert.deepEqual(moved.ray.word, [20, true], '0.2 m over a depth of 10 m is past 0.005')
+  // The speed test alone: a placement that moved under the share, on a still probe, is no mover's.
+  const slow = sceneRay(true, 0.5, true, 0, 0, 12, undefined, { instance: 3, speed: 0.04 })
+  assert.deepEqual(slow.ray.word, [20, false], '0.04 m over a depth of 10 m is under 0.005')
   const alike = sceneRay(true, 0.5, true, 0.2, 0, 12, undefined, { instance: 3, speed: 0.2 })
   assert.deepEqual(alike.ray.word, [20, false], 'a probe on the placement goes as it goes')
   assert.deepEqual(

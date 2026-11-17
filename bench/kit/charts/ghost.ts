@@ -26,7 +26,7 @@ import { lerp, saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { addVector3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** The motions a ghost chart offers, by the name its `motion` control gives. */
-const MOTIONS = ['object', 'camera', 'both'] as const
+export const MOTIONS = ['object', 'camera', 'both'] as const
 export type Motion = (typeof MOTIONS)[number]
 
 /** The speeds a motion is walked at, by the factor its time is divided by, the slow one first:

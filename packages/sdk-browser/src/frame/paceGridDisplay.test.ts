@@ -1,11 +1,12 @@
 // Rule (f) of the frame pace (`paceGrid.fixture.ts`, `paceGridTable.fixture.ts`): a display whose rate
 // changes mid-session — 120 Hz falling to 60, a browser giving the page every other refresh, a tick
 // a third of a refresh late or run twice, a hidden page given no tick for five seconds — is followed
-// again within about a second of the change: from then on one delay, the two whole intervals about
-// the spacing and (c) at the ticks the page is given (listed under it down to (d)'s floor), the pace
+// again within about a second of the change: from then on one delay, one whole interval, and (c)
+// at the ticks the page is given (listed under it down to (d)'s floor), the pace
 // never turning again (no cycle), never slotting a frame on a refresh it has not measured nor on one
 // the display no longer refreshes at.
-import { createStage, play } from './paceGrid.fixture.ts'
+import { play } from './paceGrid.fixture.ts'
+import { createStage } from './paceGridStage.fixture.ts'
 import { display, type Events } from './paceGridQueue.fixture.ts'
 import { broken, floors, judge, shows, underC } from './paceGridRule.fixture.ts'
 import { FOLLOW_MS, row, table, TAIL_MS } from './paceGridTable.fixture.ts'

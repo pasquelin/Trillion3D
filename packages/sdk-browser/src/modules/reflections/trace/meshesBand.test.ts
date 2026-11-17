@@ -4,14 +4,12 @@
 // open, the sky —; there it is traced on through the meshes listed near its pixel for a hit, and is never handed to the field past where it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import type { WorldFieldSettings } from '../../../../../sdk-core/src/contracts/worldFieldOptions.ts'
-import { reflectionTraceShader } from './trace.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { fieldBandOf } from '../../../lighting/reflections/frame.ts'
 import { lanesOf, reflections } from '../../../lighting/reflections/viewLanes.fixture.ts'
+import { BIAS, MESHES_PROGRAM as PROGRAM, MSDF, floatOf, meshRayRun } from './meshesRun.fixture.ts'
 
-const PROGRAM = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
 const toward = (degrees: number) => {
   const a = (degrees * Math.PI) / 180
   return [Math.cos(a), 0, Math.sin(a)]
@@ -19,66 +17,19 @@ const toward = (degrees: number) => {
 const UP = [0, 0, 1]
 /** The ray off the mirror (the plane z = 0 at the origin, facing +z), rising 5° along +x: the camera low, the mirror far. */
 const R = toward(5)
-/** The metres along the ray its trace starts at (`ReflectionView.reach.x`). */
-const BIAS = 0.01
 /** The car's floor, 20 cm over the mirror: the centimetres from its start the ray meets it at, 2.28 m, past the 1.8 m of the trace. */
 const FLOOR = (100 * 0.2) / Math.sin((5 * Math.PI) / 180) - 100 * BIAS
 /** The field's band of the trace's default sizes: a half voxel of 2500 / 140 cm in the finest clipmap, of 2 / 140 per metre from the eye past it. */
 const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
 const NONE = { fieldVoxel: 0, fieldSlope: 0 }
-/** The farthest a mesh is traced at from the camera, and a ray through the meshes, centimetres. */
-const MSDF = { distances: [4000, 180, 0, 0] }
 
-const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
-const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0]!
 const near = (a: number, b: number, what: string) =>
   assert.ok(Math.abs(a - b) < 1e-4 * Math.max(1, Math.abs(b)), `${what}: ${a} against ${b}`)
 
 /** What the stage does with the ray the screen missed 2 cm on, its pixel 10 m from the eye, the meshes of its cell meeting it `meets`
- *  centimetres from its start: the reach it is traced to (centimetres), what it writes in the fresh grid, and its entry in the list of the
- *  rays missed after it. `carded`: whether an imprint lights the hit; none does, and the hit takes (0.7, 0.8, 0.9) (`reflectionUncardedLight`). */
-function traced(field: typeof BAND, meets: number, carded = true) {
-  const reaches: number[] = []
-  const stores: { radiance: number[]; distance: number }[] = []
-  const entries = [[3 | (4 << 16), bitsOf(0.02)]]
-  shaderRun<{ traceReflectionMeshes: (thread: number[], groups: number[]) => void }>(
-    PROGRAM,
-    ['traceReflectionMeshes'],
-    {
-      REFLECTION_LAYER: 0,
-      flatIndex: () => 0,
-      meshRaysIn: { count: 1, entries: [0] },
-      pendingMesh: { entries },
-      reflectionPickedPixel: (g: number[]) => g,
-      surfaceFlagsAt: () => 0,
-      reflectingPixelAt: () => ({ P: [0, 0, 0], N: UP, z: 10 }),
-      reflectionStoredRay: () => ({ ray: { R }, cone: 0.001 }),
-      reflectionView: { reach: [BIAS, 0, 0, 0], ...field },
-      reflectionFar: () => 100,
-      msdf: MSDF,
-      msdfCellIndex: () => 0,
-      msdfTraceCell: (ray: { maxTrace: number }) => (
-        reaches.push(ray.maxTrace),
-        { distance: Math.min(ray.maxTrace, meets), object: 0 }
-      ),
-      msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
-      view: { camera: [0, -10, 0, 1] },
-      interleavedGradientNoise: () => 0.5,
-      scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: carded }),
-      reflectionUncardedLight: () => [0.7, 0.8, 0.9],
-      reflectionHitSpread: () => 0,
-      reflectionDone: () => true,
-      reflectionFogged: (c: number[]) => c,
-      reflectionSkylightLeak: () => [0, 0, 0],
-      reflectionClampRay: (c: number[]) => c,
-      freshPack: (radiance: number[], distance: number) => ({ radiance, distance }),
-      traceOut: {},
-      textureStore: (_: unknown, __: number[], value: { radiance: number[]; distance: number }) =>
-        stores.push(value),
-    },
-  ).traceReflectionMeshes([0, 0, 0], [1, 1, 1])
-  return { reach: reaches[0]!, stores, entry: entries[0]! }
-}
+ *  centimetres from its start (`meshRayRun`, its cell's index stood in for). */
+const traced = (field: typeof BAND, meets: number, carded = true) =>
+  meshRayRun({ R, field, meets, carded, cellIndex: () => 0 })
 
 test('a ray grazing a mirror meets the floor of the car over it past the trace distance: traced on through the field’s band, the meshes answer it, where the field took it up at 1.8 m and left it open', () => {
   const cured = traced(BAND, FLOOR)

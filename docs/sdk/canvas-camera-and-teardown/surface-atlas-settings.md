@@ -99,7 +99,8 @@ surfaceAtlasDirectLightingStochasticSamplePerTexel: 2 }`.
 
 ## Reading and writing
 
-An imprint read returns albedo over π times direct and indirect light, plus emission. Limit: the
+An imprint read returns albedo over π times direct and indirect light and the environment's irradiance
+at its normal (an ambient, a sky over a ground), plus emission. Limit: the
 capture's raster is not plugged in yet, so imprints hold no surface to light. A write names changed
 settings, `null` restores a default; a value of another kind is refused by name. A change to atlas
 pages, compression, sharing or downsampling empties the atlas.

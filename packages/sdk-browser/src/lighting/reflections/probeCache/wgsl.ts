@@ -15,8 +15,9 @@ import { REFLECTION_SIDE } from '../constants.ts'
 import { REFLECTION_CLAMP_WGSL } from '../field.ts'
 import { reflectionFogWgsl, REFLECTION_SKYLIGHT_LEAK_WGSL } from '../rayLightWgsl.ts'
 import { REFLECTION_STORED_RAY_WGSL } from '../storedRayWgsl.ts'
-import { REFLECTION_SURFACES_WGSL } from '../surfacesWgsl.ts'
+import { REFLECTING_PIXEL_WGSL } from '../surfacesWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
+import { REFLECTION_STAGE_VIEW_WGSL } from '../stageViewWgsl.ts'
 import { REFLECTION_TILES_WGSL, REFLECTION_TRACE_BINDINGS as B } from '../trace/traceBindings.ts'
 import { REFLECTION_GROUP, reflectionLightViewWgsl } from '../../rays/view/viewLayout.ts'
 
@@ -86,7 +87,8 @@ fn reflectionStochasticProbe(random:f32){
 /**
  * THE TWO KERNELS OF THE REFLECTIONS' PROBE CACHE (`reflectionProbeCache`), each a thread a grid texel of a tracing tile of the opaque surface:
  *
- * - `cacheLimits`, after the ray generation, before the screen stage: a texel that casts a ray whose roughness, plus a blue noise of
+ * - `cacheLimits`, after the ray generation, before the screen stage: a texel that casts a ray the screen marches — not one sent whole to the scene's
+ *   triangles (`reflectionRayWhole`), whose walk is whole and whose answer the marking of the own rays reads as all the ray met — whose roughness, plus a blue noise of
  *   `ReflectionView.cache.z`, passes `cache.x` and whose point the cache covers (`reflectionCacheCovered`, noise `interleavedGradientNoise` of the texel
  *   at the frame modulo eight) gets a shortened ray: `cacheTrace.x` metres at that roughness to `cacheTrace.y` at `cache.y`, by the linear step between them, never under the
  *   distance the coverage asks to be traced before the cache is read, never over the longest ray. Stored in the ray's distance layer
@@ -102,7 +104,9 @@ const probeCacheKernels = wgslBlock(
   [],
   `fn cacheLimitsTexel(g:vec2u){
  let texel=vec2i(g);
- if(!reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r))){return;}
+ // A ray sent whole to the scene's triangles walks whole (\`reflectionRayWhole\`): what it meets is theirs alone to answer, never the cache's.
+ let depth=bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r);
+ if(!reflectionRayTraces(depth)||reflectionRayWhole(depth)){return;}
  let coord=vec2i(reflectionPickedPixel(g));
  let own=reflectingPixelAt(REFLECTION_LAYER,coord,surfaceFlagsAt(coord));
  let bounds=reflectionView.cache;
@@ -113,10 +117,17 @@ const probeCacheKernels = wgslBlock(
  let far=reflectionView.march.w;
  let alpha=saturate((rough-bounds.x)/(bounds.y-bounds.x));
  let reach=min(max(mix(reflectionView.cacheTrace.x,reflectionView.cacheTrace.y,alpha),cover.minTrace),far);
- textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(select(reach,-reach,reach<far*0.99)),0u,0u,0u));
+ // The word's lowest bit is the scene stage's alone: set where the ray met nothing within its distance (\`traceSceneRay\`), it hands the ray to
+ // \`cacheReads\`. Kept clear here (the limit's last bit, a ten-millionth of it): left as the float's own, it was set at about one texel in two
+ // and the cache was laid over every such ray, whichever stage had met a surface on it — the wall at the foot of a rough plate read through
+ // the probes, which hold what lies past it (a dark band).
+ textureStore(surfaceRays,texel,REFLECTION_RAY_DISTANCE,vec4u(bitcast<u32>(select(reach,-reach,reach<far*0.99))&~1u,0u,0u,0u));
 }
 fn cacheReadsTexel(g:vec2u){
  sp=spBase;
+ // A reflection's ray reads each probe through the sphere of the reflections' own scale round it (\`ReflectionView.cache.w\`, the setting's
+ // \`reflectionProbeCacheReprojectionRadiusScale\`), not the view probes' (\`sp.cache.x\`, theirs).
+ sp.cache.x=reflectionView.cache.w;
  let texel=vec2i(g);
  if(!reflectionRayTraces(bitcast<f32>(textureLoad(surfaceRays,texel,REFLECTION_RAY_DEPTH).r))){return;}
  let kept=textureLoad(surfaceRays,texel,REFLECTION_RAY_DISTANCE).r;
@@ -133,7 +144,7 @@ fn cacheReadsTexel(g:vec2u){
  let size=1.0/sqrt(max(1.0-cos(stored.cone),1e-6));
  let far=spFarOf(own.P,R,size);
  let lit=far.radiance+reflectionSkylightLeak(vec3f(0.0));
- textureStore(traceOut,texel,freshPack(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),reach));
+ textureStore(traceOut,texel,freshPack(reflectionShownBy(reflectionClampRay(reflectionFogged(lit,own.P,R*reach)),REFLECTION_STAGE_CACHE),reach,false));
 }
 @compute @workgroup_size(${REFLECTION_SIDE},${REFLECTION_SIDE})
 fn cacheLimits(@builtin(workgroup_id) tile:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
@@ -172,10 +183,11 @@ var<private> sp:ViewProbeParams;`,
       COVERAGE_WGSL,
       interleavedGradientNoise,
       blueNoiseWgsl(0, B.blue, true),
-      REFLECTION_SURFACES_WGSL,
+      REFLECTING_PIXEL_WGSL,
       REFLECTION_STORED_RAY_WGSL,
       REFLECTION_TILES_WGSL,
       REFLECTION_TEXEL_WGSL,
+      REFLECTION_STAGE_VIEW_WGSL,
       REFLECTION_CLAMP_WGSL,
       REFLECTION_SKYLIGHT_LEAK_WGSL,
       reflectionFogWgsl(B.fogCubemap, B.fogSampler),

@@ -1,7 +1,8 @@
 // What the play runs inside the page (`page.evaluate`). Playwright sends each function's text, so
 // none reads a name of this module: each reads the page's `window.__workbench` — the stats panel's
 // instruments, which the site's kit publishes on `?workbench` (`site/examples/kit/stats.ts`) — the
-// panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`.
+// panel's own controls in the document, and the play's state it keeps in `window.__sitePlay`. The
+// page's settings are given by `settings.ts`.
 
 /** A time window of the panel (`StatsKeptWindows.time`), as far as the page side reads it. */
 interface TimeWindowLike {
@@ -47,7 +48,8 @@ interface PlayState {
   everywhere<T extends Element>(selector: string): T[]
 }
 
-type Globals = { __workbench?: Workbench; __sitePlay?: PlayState }
+/** The page's globals the play reads: the panel's instruments, and the play's own state. */
+export type Globals = { __workbench?: Workbench; __sitePlay?: PlayState }
 
 /** Pictures asked of a path: the panel's series, saved to the play's server as `name`. */
 interface PageSeries {

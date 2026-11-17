@@ -47,19 +47,25 @@ test('the rays move the surface where the camera and its own motion put it, and 
   // The last image's whole rectangle counts, its edge included: a position is out only past it.
   assert.match(rays, /if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return out;\}/)
   assert.match(rays, /fn spHistoryLighting\(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u\)->vec4f/)
+  // The last image's filtered radiance alone: the spatial filter's final pass of that image, no memory of the probes beside it.
   assert.match(
     rays,
-    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf\*=share\*f32\(SP_RAYS\);/,
+    /radiance\+=textureLoad\(historyGather,vec2i\(probe\*SP_GATHER\+t\*SP_GATHER\/SP_TRACE\),0\)\.rgb;/,
+  )
+  assert.match(
+    rays,
+    /let share=unpack2x16float\(pack2x16float\(vec2f\(light\/max\(sums\[0\],1e-4\),0\.0\)\)\)\.x;\s*pdf=spRayPdf\(index,t,ray,lit,share\);/,
+  )
+  assert.match(
+    rays,
+    /if\(lit\)\{\n {2}let seen=pdf>=sp\.weights\.z;\n {2}pdf\*=share\*f32\(SP_RAYS\);/,
   )
 })
 
-test('the screen trace casts no ray from a pixel with backface diffuse light toward its backface, ends a ray toward the eye at a hundredth of its origin’s view depth under either projection, and puts the hit where the ray crossed', () => {
+// Which rays the begin of the screen stage casts — none into the probe's own surface, a sheet's back ray to the scene, hair's — is
+// `traceScreenOwnSurface.test.ts`'s, run on the shipped `spScreenBegin`.
+test('the screen trace ends a ray toward the eye at a hundredth of its origin’s view depth under either projection, and puts the hit where the ray crossed', () => {
   const trace = code('traceScreen')
-  assert.match(
-    trace,
-    /if\(\(probe\.foliage&&dot\(probe\.N,d\)<0\.0\)\|\|\(probe\.hair&&spFlag\(SP_FLAG_SKIP_HAIR_HITS\)\)\)\{return aimed;\}/,
-    'the backface ray of a pixel with backface diffuse light is not traced, nor any ray of hair where its hits are skipped (the begin of the screen stage, which both the hierarchical walk and the fixed-step cast start from)',
-  )
   assert.match(trace, /select\(1e30,-0\.99\*A\.w\/toward\.w,toward\.w<0\.0\)/)
   // Under an orthographic projection too: a hundredth of the origin's depth is left, not the way to the near plane.
   assert.match(
@@ -105,7 +111,11 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
     composite,
     /atomicAdd\(&accumulated\[base\+5u\],select\(0u,u32\(weight\*share\),spHitMoves\(hitWord\)\)\);/,
   )
-  assert.match(composite, /out=vec4f\(spQuantize\(light,e\),spHitCode\(nearest\)\);/)
+  assert.match(
+    composite,
+    /out=vec4f\(spQuantize\(light,e\),spHitCode\(nearest\)\);/,
+    'the code alone, as the spatial filter reads it: no mark beside it',
+  )
   assert.match(
     composite,
     /var out=vec4f\(0\.0,0\.0,0\.0,255\.0\);/,

@@ -20,17 +20,20 @@ async function marching() {
     device.createTexture({ size: [SIZE, SIZE, layers], format, usage })
   const inputs: BendInputs = {
     depth: texture('depth32float', GPUTextureUsage.TEXTURE_BINDING).createView(),
-    flags: texture('r32uint', GPUTextureUsage.TEXTURE_BINDING, 2).createView({
-      dimension: '2d-array',
-    }),
+    flags: texture('r32uint', GPUTextureUsage.TEXTURE_BINDING).createView(),
     target: bendTargetFor({}, device, SIZE, SIZE, BEND_MAX_LAYERS),
     layer: 0,
     size: [SIZE, SIZE],
     projection: [0, 0, 0.5, 1],
     casting: 0,
     nonCasting: 1,
+    source: [0, 0, 1, 0],
+    length: -0.1,
     min: [0, 0],
     max: [SIZE - 1, SIZE - 1],
+    inverseViewProjection: IDENTITY,
+    camera: [0, 0, 0, 1],
+    contact: [0, 0, -1, 1],
     viewToClip: IDENTITY,
     perspective: true,
     settings: { mode: 0, surfaceThickness: 0.1, fadeStart: 0, fadeLength: 1 },

@@ -8,15 +8,12 @@ import {
   FIELD_SKY_OCCLUSION_RULES,
   resolveFieldSkyOcclusion,
 } from '../../../../../sdk-core/src/contracts/fieldSkyOcclusionOptions.ts'
-import { pipelinesSettled } from '../../deferred/compileLedger.ts'
+import { NO_GATE, pipelinesSettled } from '../../deferred/compileLedger.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
 import { createNoFieldRead } from '../view.ts'
 import { sceneBindEntries } from '../sceneBindings.ts'
-import {
-  createDfaoState,
-  encodeFieldSkyOcclusion,
-  type DfaoInputs,
-} from './frame.ts'
+import { encodeFieldSkyOcclusion, type DfaoInputs } from './frame.ts'
+import type { DfaoState } from './state.ts'
 import type { DfaoImage } from './params.ts'
 
 // An image of the field-sky occlusion — the global field's cones and the meshes' own, their
@@ -110,7 +107,7 @@ function idleEncoder() {
 
 test('an image of the field-sky occlusion is encoded allocating nothing once its view and groups stand', async () => {
   const { device } = fakeDevice()
-  const state = createDfaoState()
+  const state: DfaoState = { view: undefined, why: undefined, gate: NO_GATE }
   const inputs = inputsOf(device)
   const encoder = idleEncoder()
   const image = inputs.image as { frame: number; temporalIndex: number }
@@ -126,9 +123,12 @@ test('an image of the field-sky occlusion is encoded allocating nothing once its
   // The queue's writes are the kit's to record: the measure is of the occlusion's own work.
   device.queue.writeBuffer = () => {}
   let other = 0
-  const bytes = grown((i) => {
-    if (!draw(i)) other++
-  }, [encodeFieldSkyOcclusion])
+  const bytes = grown(
+    (i) => {
+      if (!draw(i)) other++
+    },
+    [encodeFieldSkyOcclusion],
+  )
   assert.equal(other, 0, 'drawn at every image')
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} images`)
 })

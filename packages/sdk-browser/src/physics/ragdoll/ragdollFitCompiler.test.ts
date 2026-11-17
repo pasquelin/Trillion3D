@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { ragdoll } from '../../api/ragdollFamily.ts'
 import { compilerWorld } from '../../compiler/kit.fixture.ts'
 import { families } from '../../session/host/families.ts'
-import { humanoid } from './ragdoll.fixture.ts'
+import { humanoid } from './ragdollHumanoid.fixture.ts'
 import { source, withCompiler } from './ragdollFit.fixture.ts'
 
 test("a fit in a world whose compiler runs is fitted; switched off as the ragdolls' code arrives, refused before the compiler is asked", async (t) => {

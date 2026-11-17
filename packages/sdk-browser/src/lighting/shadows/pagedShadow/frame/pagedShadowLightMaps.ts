@@ -102,6 +102,29 @@ export function maskNeedsFor(
   }
 }
 
+/** The filter passes the shadow mask denoise (`shadowDenoise`) runs under `shadows` over a kind of light whose rays are counted
+ *  by `rays`, `iterations`' count; none for off, nor for a kind that takes no ray: its filtered read holds no grain to remove. */
+export const maskDenoiseIterations = (
+  shadows: ShadowValues,
+  rays: 'shadowRayCountDirectional' | 'shadowRayCountLocal',
+  iterations: 'shadowDenoiseIterationsDirectional' | 'shadowDenoiseIterations',
+) => (shadows.shadowDenoise && shadows[rays] ? shadows[iterations] : 0)
+
+/** The denoise's filter passes of the frame's suns and of its local lights (`maskDenoiseIterations`) under `shadows`, the settings
+ *  the maps are planned and projected with (`planMapSettings`: a set held for a move keeps its own), written into `into`:
+ *  what the image filters (`denoiseIterationsOf`) and what the budget funds before it (`pagedShadowAskedBytes`). */
+export function writeDenoiseIterations(
+  shadows: ShadowValues,
+  into: { suns: number; locals: number },
+) {
+  into.suns = maskDenoiseIterations(
+    shadows,
+    'shadowRayCountDirectional',
+    'shadowDenoiseIterationsDirectional',
+  )
+  into.locals = maskDenoiseIterations(shadows, 'shadowRayCountLocal', 'shadowDenoiseIterations')
+}
+
 /** The frame's casting lights (`pagedMapShadowed`) as the raster's views count them, rewritten by each
  *  `renderViewBound`. */
 const casting: PagedShadowViewLight[] = []

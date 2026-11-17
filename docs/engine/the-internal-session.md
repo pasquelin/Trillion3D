@@ -11,8 +11,12 @@ and the last one disposed gives it back. Each world keeps its own sessions, scen
 display curve, controls, pools and page cache; each session creates through its own handle, whose
 tag names it in every label, and its ledger counts what it made beside the device's shared caches
 (`gpu/core/sessionHandle.ts`, `gpu/core/deviceLedger.ts`). A session closing destroys what its
-handle made and nothing of another's (`sweepSession`); errors go to the session their labels name
-(`gpu/core/deviceOwners.ts`), and one that names none (the page's own work on its device) is a
+handle made and nothing of another's (`sweepSession`): what its holders keep between uses, declared
+held by design (`heldBuffers`), and anything its teardown forgot, which is a failure — said on the
+console and on the session's diagnostic (`teardown-forgot`, bytes by label) and tallied on the
+device's ledger (`GpuDeviceLedger.forgotten`), which the dispose and soak proofs read empty; errors
+go to the session their labels name (`gpu/core/deviceOwners.ts`), and one that names none (the
+page's own work on its device) is a
 warning, `gpu-unowned-error`, that closes no world; the retire list keeps what another session's
 open encoders may still bind (`gpu/core/frameRetire.ts`). A world's `world.budget.gpu` holds its
 session's own allocations and the device's shared caches, never another world's.
@@ -25,7 +29,6 @@ wait the losses in a row set (`REGRANT_WAITS_MS`). A device refused for good (`W
 A page may hand its worlds a device of its own (`WorldOptions.device`, `pageWorldDevice`): every
 world given it shares it and none destroys it. Lost, the engine asks for no other in the page's
 place: each world reopens and fails by name (`WEBGPU_LOST`, `final`).
-
 
 ## One set of texture pages for every world
 
@@ -40,13 +43,13 @@ its census takes the slot that already gives its tiles (the same texture record,
 and source: a host picture, or a cook's chain by its hash), or is appended by the path a texture
 created after open takes (`takeWebgpuTexture`).
 
-| Shared by every world on the device | Each world's own |
-| - | - |
-| the lane pools, page tables, places' words, slots and their tails | the image feedback, its phase and readbacks |
-| the host pictures' working textures and the cooked levels held | the requests, the pump and its budgets and clock |
-| the journal of texture writes, the headers, the residency bias | the warm-up asks, the counters of its passes |
-| the clock the places are stamped at | the bind groups, the material table and its records |
-| a graph's program (`compileOnce`), its class key and pipelines (`pipelineCache.ts`) | the sampler, the `world.budget` it draws by |
+| Shared by every world on the device                                                 | Each world's own                                    |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------- |
+| the lane pools, page tables, places' words, slots and their tails                   | the image feedback, its phase and readbacks         |
+| the host pictures' working textures and the cooked levels held                      | the requests, the pump and its budgets and clock    |
+| the journal of texture writes, the headers, the residency bias                      | the warm-up asks, the counters of its passes        |
+| the clock the places are stamped at                                                 | the bind groups, the material table and its records |
+| a graph's program (`compileOnce`), its class key and pipelines (`pipelineCache.ts`) | the sampler, the `world.budget` it draws by         |
 
 Why the right column stays a world's: the feedback is what its own views' pixels ask, at its own
 phase; its pump spends its own frame's budget; its bind groups name its own targets beside the

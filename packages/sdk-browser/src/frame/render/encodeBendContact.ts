@@ -1,4 +1,5 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import {
   transformHomogeneousPoint,
@@ -17,11 +18,11 @@ import { shadowsCode, type BendSettings, type ShadowsCode } from '../../modules/
 import { BEND_MAX_LAYERS } from '../../lighting/contactShadow/bendDispatches.ts'
 import {
   bendTargetFor,
-  clearBendTarget,
   dropBendTarget,
   writeBendRanks,
   type BendTarget,
 } from '../../lighting/contactShadow/bendTarget.ts'
+import { contactViewOf } from '../../lighting/contactShadow/frame.ts'
 import {
   castsContactShadow,
   writeContactShadow,
@@ -30,10 +31,14 @@ import { contactShadowOfLight } from '../../../../sdk-core/src/scene/light/light
 import { NO_LIGHT_SHADOW_VIEW } from '../../../../sdk-core/src/scene/light/shadowedBits.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { viewProj } from '../backend/helpers.ts'
 
 const contactView: ContactShadowView = { ...NO_CONTACT_SHADOW_VIEW }
 const shadowView = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true }
+/** The light's ray, casting and non-casting intensities, as the lit passes fold them (`writeContactShadow`). */
 const intensities = new Float32Array(3)
+/** The inverse of the matrix the depth was drawn with, made once an image. */
+const inverseDrawn = new Float64Array(16)
 
 /** The clip position a sun's march starts from, written into `out`: `viewProjection` (column-major)
  *  times `(-d, 0)`, `d` the sun's direction (a missing component 0), each row summed as
@@ -54,13 +59,14 @@ function directionClip(
   out[3] = transformPointRowOf(m[3], m[7], m[11], m[15] * 0, x, y, z)
 }
 
-/** A light the image marches: the clip position its march starts from (a sun's as a direction, w 0; a local light's as a point, w 1), its rank
- *  in the light buffer, the pixels its light can reach and its distance to the eye (a local light's). One record of the pool, written over. */
+/** A light the image marches: the clip position its march starts from (a sun's as a direction, w 0; a local light's as a point, w 1), the
+ *  same in the world (`source`), its rank in the light buffer, the pixels its light can reach and its distance to the eye (a local light's). One record of the pool, written over. */
 interface Marched {
   id: string
   rank: number
   distance: number
   readonly projection: [number, number, number, number]
+  readonly source: [number, number, number, number]
   readonly min: [number, number]
   readonly max: [number, number]
 }
@@ -70,6 +76,7 @@ const marchedRecord = (): Marched => ({
   rank: -1,
   distance: 0,
   projection: [0, 0, 0, 0],
+  source: [0, 0, 0, 0],
   min: [0, 0],
   max: [0, 0],
 })
@@ -138,16 +145,22 @@ function marchedLights(
   const { projected } = plan
   let count = 0
   for (let at = 0; at < projected.length && count < limit; at++) {
-    const sun = projected[at]!.clipmap?.light
+    const sun = projected[at]!.clipmap
     if (!sun) continue
-    const light = store.light(sun.id)
+    const light = store.light(sun.light.id)
     if (!light || !castsContactShadow(light, contactView, shadowView)) continue
     const rank = store.slotOf(light.id)
     if (rank < 0) continue
     const into = marching[count++]!
     into.id = light.id
     into.rank = rank
-    directionClip(into.projection, cam.viewProjection, sun.direction)
+    // The unit direction: the world length of its ray is along it, and its clip w weighs the far end of every line (`bendReach`).
+    const direction = sun.lightDirection
+    directionClip(into.projection, viewProj, direction)
+    into.source[0] = -direction[0]
+    into.source[1] = -direction[1]
+    into.source[2] = -direction[2]
+    into.source[3] = 0
     writeWhole(into, width, height)
   }
   const suns = count
@@ -160,7 +173,7 @@ function marchedLights(
     const rank = store.slotOf(light.id)
     if (rank < 0) continue
     const spare = marching[count]!
-    if (!reachOf(spare, cam.viewProjection, light.position, light.range, width, height)) continue
+    if (!reachOf(spare, viewProj, light.position, light.range, width, height)) continue
     const x = light.position[0],
       y = light.position[1],
       z = light.position[2]
@@ -170,7 +183,11 @@ function marchedLights(
     spare.id = light.id
     spare.rank = rank
     spare.distance = distance
-    transformHomogeneousPoint(spare.projection, cam.viewProjection, x, y, z)
+    transformHomogeneousPoint(spare.projection, viewProj, x, y, z)
+    spare.source[0] = x
+    spare.source[1] = y
+    spare.source[2] = z
+    spare.source[3] = 1
     // Slid down past the farther ones; a full pool's farthest becomes the spare.
     let place = count
     while (place > suns && distance < marching[place - 1]!.distance) {
@@ -183,11 +200,14 @@ function marchedLights(
   return count
 }
 
-/** What every layer's march shares: the depth and flags the image was drawn with, its size and the settings. */
+/** What every layer's march shares: the depth and flags the image was drawn with, its size, the settings, and what the lit passes' rays
+ *  take their length by: the inverse of the drawn matrix, the camera as one point and its forward axis with its field. */
 interface BendShared {
   depth: GPUTextureView
   flags: GPUTextureView
   settings: BendSettings
+  inverseViewProjection: ArrayLike<number>
+  contact: ArrayLike<number>
   /** The shadows' code, which marches them. */
   code: ShadowsCode
 }
@@ -203,7 +223,7 @@ const inputs = {
   max: [0, 0],
 } as unknown as Parameters<ShadowsCode['encodeBendContactShadow']>[2]
 
-/** One light's march into its layer of `target`; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
+/** One light's march into its layer of `target`; false where it is not marched (it takes no layer then). */
 function marchLayer(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -212,7 +232,7 @@ function marchLayer(
   target: BendTarget,
   layer: number,
   marched: Marched,
-  { depth, flags, settings, code }: BendShared,
+  { depth, flags, settings, inverseViewProjection, contact, code }: BendShared,
 ) {
   const light = store.light(marched.id)
   // A light with no layer or no longer in the store is not marched.
@@ -225,8 +245,13 @@ function marchLayer(
   inputs.projection = marched.projection
   inputs.casting = intensities[1]
   inputs.nonCasting = intensities[2]
+  inputs.source = marched.source
+  inputs.length = intensities[0]
   inputs.min = marched.min
   inputs.max = marched.max
+  inputs.inverseViewProjection = inverseViewProjection
+  inputs.camera = cam.viewPoint
+  inputs.contact = contact
   inputs.viewToClip = cam.projection
   inputs.perspective = cam.perspective > 0.5
   inputs.settings = settings
@@ -239,7 +264,7 @@ const size: [number, number] = [0, 0]
 /** What every layer's march shares, written at each image. */
 const shared = {} as BendShared
 
-/** Every marched light (the pool's first `count`) into its layer of `target`, in rank order; returns the marches encoded. */
+/** Each light of the pool's first `count` into the next layer of `target`, in rank order: the rank of each encoded written to the ranks' words, a layer each in that order; returns the marches encoded. */
 function marchLayers(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
@@ -249,8 +274,9 @@ function marchLayers(
   count: number,
 ) {
   let marched = 0
-  for (let layer = 0; layer < count; layer++)
-    if (marchLayer(device, encoder, cam, store, target, layer, marching[layer]!, shared)) marched++
+  for (let at = 0; at < count; at++)
+    if (marchLayer(device, encoder, cam, store, target, marched, marching[at]!, shared))
+      target.rankWords[marched++] = marching[at]!.rank
   return marched
 }
 
@@ -259,7 +285,8 @@ function marchLayers(
  * lights nearest the eye, `BEND_MAX_LAYERS` in all) into a layer of the image's array (`bendTarget.ts`), over the depth the image was drawn with and before the
  * lighting reads it: a light's term takes its layer at the pixel in place of the stochastic ray (`contactBendWgsl`), found by the light's rank in
  * the ranks the array comes with. A sun starts its march from its direction (w 0), a local light from its position (w 1) and over the pixels its sphere reaches. The kernels
- * are waited for like the other stages of the pre-light step (`bendStages`). An image that marches none gives the array up. Returns the marches encoded.
+ * are waited for like the other stages of the pre-light step (`bendStages`). An image that marches none gives the array up. No layer is cleared: a light's waves write
+ * every pixel it reaches, and only the lights encoded are given a rank. Returns the marches encoded.
  * Everything an image writes is written over in place (the pool of lights, a march's inputs, the ranks' words): nothing made once the array stands.
  */
 export function encodeBendContactShadows(
@@ -304,17 +331,18 @@ export function encodeBendContactShadows(
     return 0
   }
   const target = bendTargetFor(rt, device, width, height, count)
-  clearBendTarget(encoder, target)
-  for (let layer = 0; layer < count; layer++) target.rankWords[layer] = marching[layer]!.rank
-  writeBendRanks(device, target, count)
+  invertMatrix4(inverseDrawn, viewProj)
   size[0] = width
   size[1] = height
   inputs.size = size
   shared.depth = gpu.depthView
   shared.flags = flags
   shared.settings = settings
+  shared.inverseViewProjection = inverseDrawn
+  shared.contact = contactViewOf(cam)
   shared.code = code
   const marched = marchLayers(device, encoder, cam, store, target, count)
+  writeBendRanks(device, target, marched)
   // The image's records let go of what they named of it.
   shared.depth = shared.flags = inputs.depth = inputs.flags = undefined as never
   inputs.target = undefined as never

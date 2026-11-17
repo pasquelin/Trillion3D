@@ -114,16 +114,16 @@ test('the hit’s placement has a speed to measure only where a pose moved since
   )
 })
 
-test('the ray starts off the surface along the normal, no nearer than the bias, pulled back only if it did not reach its end', () => {
+test('the ray starts off the surface along the normal, no nearer than the bias, pulled back only if it did not reach its end — its end its reach, or past it where a mover’s cluster lies on its way (`movers.test.ts`)', () => {
   const ray = PROGRAM.slice(PROGRAM.indexOf('fn spTracedRay('), PROGRAM.indexOf('@compute'))
   const steps = [
     'var rayBias=sp.traced.x;',
     'if(probe.hair){rayBias=max(rayBias,sp.traced.z);}',
     'var tMin=max(missed,rayBias);',
-    'let tMax=max(reach,rayBias);',
+    'let origin=spTracedStart(probe,d);',
+    'let tMax=spMoversReach(origin-view.display.yzw,d,max(reach,rayBias));',
     'if(!(tMin<tMax)){return out;}',
     'tMin=max(tMin-sp.traced.w,rayBias);',
-    'let origin=spTracedStart(probe,d);',
   ]
   let at = -1
   for (const step of steps) {

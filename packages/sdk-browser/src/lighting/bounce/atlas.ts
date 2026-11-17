@@ -40,14 +40,14 @@ export const atlasEntry = (binding: number, out = false) =>
     ? computeStorageTextureEntry(binding, BOUNCE_ATLAS_FORMAT, 'write-only', '2d-array')
     : computeTextureEntry(binding, 'unfilterable-float', '2d-array')
 
-/** `tableEntry`: the slot + 1 the table names for an entry, zero for none — the entry's texel, and its lane in it. */
+/** `tableEntry`: the slot + 1 the table names for an entry, zero for none — the entry's texel (`tableLanes`, the `TABLE_LANES` entries it holds), and its lane in it. */
 export const TABLE_AT_WGSL = wgslBlock(
   'TABLE_AT_WGSL',
   [],
   `${wgslConsts({ TABLE_WIDTH, TABLE_LAYER, TABLE_LANES })}
-fn tableEntry(entry:u32)->u32{
+fn tableLanes(entry:u32)->vec4f{
  let texel=entry/TABLE_LANES;
- let lanes=textureLoad(cellTable,vec2u(texel%TABLE_WIDTH,texel/TABLE_WIDTH),TABLE_LAYER,0);
- return u32(lanes[entry%TABLE_LANES]);
-}`,
+ return textureLoad(cellTable,vec2u(texel%TABLE_WIDTH,texel/TABLE_WIDTH),TABLE_LAYER,0);
+}
+fn tableEntry(entry:u32)->u32{return u32(tableLanes(entry)[entry%TABLE_LANES]);}`,
 )

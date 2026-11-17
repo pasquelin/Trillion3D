@@ -28,17 +28,26 @@ export type { SelfShadowRect } from './firstPerson/selfShadowWindow.ts'
 export type { ObjectShadowFrame } from './perObject/objectShadowFrame.ts'
 export type { ObjectShadowProjection } from './perObject/objectShadowSetup.ts'
 export type { PagedShadowCacheManager } from './pagedShadow/cacheManager.ts'
-export type { DenoiseKind } from './pagedShadow/denoise/denoiseWgsl.ts'
 export type { EnginePagedShadow } from './pagedShadow/frame/enginePagedShadow.ts'
 export type { PagedShadowRefusal } from './pagedShadow/frame/pagedShadowGrant.ts'
-export type { PagedShadowFrameLight, PagedShadowFramePlan, PagedShadowLightAllocation } from './pagedShadow/frameSetup.ts'
+export type {
+  PagedShadowFrameLight,
+  PagedShadowFramePlan,
+  PagedShadowLightAllocation,
+} from './pagedShadow/frameSetup.ts'
 export type { PagedShadowCastState } from './pagedShadow/invalidation/castStale.ts'
 export type { PagedShadowLightCache } from './pagedShadow/lightCache.ts'
-export type { PagedShadowMarkingFrontSamples, PagedShadowMarkingSamples } from './pagedShadow/markingPass.ts'
+export type {
+  PagedShadowMarkingFrontSamples,
+  PagedShadowMarkingSamples,
+} from './pagedShadow/markingPass.ts'
 export type { PagedShadowOcclusionContext } from './pagedShadow/occlusion/occlusionPass.ts'
 export type { PagedShadowOverflowLog } from './pagedShadow/overflowLog.ts'
 export type { PagedShadowPageManagementContext } from './pagedShadow/pageManagementPass.ts'
-export type { HairProjectionHeld, PagedShadowHairMasks } from './pagedShadow/projection/hairProjectionPass.ts'
+export type {
+  HairProjectionHeld,
+  PagedShadowHairMasks,
+} from './pagedShadow/projection/hairProjectionPass.ts'
 export type { PerLightLights } from './pagedShadow/projection/perLightPass.ts'
 export type {
   PagedShadowPerLightState,

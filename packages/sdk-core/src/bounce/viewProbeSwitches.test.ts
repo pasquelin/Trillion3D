@@ -109,12 +109,10 @@ test("the probe cache: its maps' side and its probes' budget are a level's row (
     assert.throws(() => viewProbeSettings(refused as never), TypeError, JSON.stringify(refused))
 })
 
-test('the options left off carry their defaults: the probes’ temporal filter and extra ambient occlusion are off, the gather holds one level, the hair and unlit hits are kept', () => {
+test('the options left off carry their defaults: the extra ambient occlusion is off, the gather holds one level, the hair and unlit hits are kept', () => {
   const { values } = viewProbeSettings()
   assert.deepEqual(
     [
-      values.viewProbeTemporalFilterProbes,
-      values.viewProbeTemporalFilterProbesHistoryWeight,
       values.viewProbeExtraAmbientOcclusion,
       values.viewProbeExtraAmbientOcclusionMaxDistance,
       values.viewProbeExtraAmbientOcclusionExponent,
@@ -126,26 +124,18 @@ test('the options left off carry their defaults: the probes’ temporal filter a
       values.viewProbeFullSkylightLeakingDistance,
       values.viewProbeHeightFogOnGI,
     ],
-    [false, 0.5, false, 5, 0.5, 1, false, false, 0.02, 0.3, 10, false],
+    [false, 5, 0.5, 1, false, false, 0.02, 0.3, 10, false],
   )
   const settings = viewProbeSettings()
-  assert.deepEqual(
-    [settings.temporalFilterProbes, settings.extraAo, settings.gatherMips],
-    [false, false, 1],
-  )
+  assert.deepEqual([settings.extraAo, settings.gatherMips], [false, 1])
 })
 
-test('the temporal filter of the probes and the extra ambient occlusion need a level that casts; the levels of the gather are the number asked, however its side halves', () => {
-  const on = {
-    viewProbeTemporalFilterProbes: true,
-    viewProbeExtraAmbientOcclusion: true,
-  } as const
-  const ultra = viewProbeSettings(on)
-  assert.deepEqual([ultra.temporalFilterProbes, ultra.extraAo], [true, true])
-  const off = viewProbeSettings({ ...on, viewProbes: 'off' })
-  assert.deepEqual(
-    [off.temporalFilterProbes, off.extraAo],
-    [false, false],
+test('the extra ambient occlusion needs a level that casts; the levels of the gather are the number asked, however its side halves', () => {
+  const on = { viewProbeExtraAmbientOcclusion: true } as const
+  assert.equal(viewProbeSettings(on).extraAo, true)
+  assert.equal(
+    viewProbeSettings({ ...on, viewProbes: 'off' }).extraAo,
+    false,
     'a level that casts no probe',
   )
   // The levels asked are the levels made, whatever the side the gather has; a request of none, or of more than the texture holds, is refused.
@@ -194,7 +184,6 @@ test("a setting of the level's row replaces it where it is given, and a negative
     viewProbeDownsampleFactor: 32,
     viewProbeTracingResolution: 4,
     viewProbeNumAdaptiveProbes: 16,
-    viewProbeFullResolutionJitterWidth: 0.25,
     viewProbeOcclusionSlices: 1,
     viewProbeOcclusionForegroundPower: 0.05,
     viewProbeOcclusionPyramid: 1,
@@ -204,11 +193,7 @@ test("a setting of the level's row replaces it where it is given, and a negative
     [given.downsampleFactor, given.adaptiveProbes, given.occlusionSlices, given.occlusionPyramid],
     [32, 16, 1, true],
   )
-  assert.deepEqual(
-    [given.jitterWidth, given.occlusionForegroundPower],
-    [0.25, 0.1],
-    'the power is held to 0.1 at least',
-  )
+  assert.equal(given.occlusionForegroundPower, 0.1, 'the power is held to 0.1 at least')
   assert.equal(given.irradianceFormat, 'octahedral')
   assert.deepEqual(
     [level.downsampleFactor, level.adaptiveProbes, level.occlusionSlices, level.occlusionPyramid],

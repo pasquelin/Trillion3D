@@ -76,7 +76,14 @@ export type GraphTextureWire = {
 }
 /** A node of a graph its bake reads at a fixed value — the time, the camera, the pixel normal —,
  *  by its rank in the graph and its kind. */
-export type FrozenNodeWire = { node: number; kind: string }
+export type FrozenNodeWire = {
+  /** The rank of the node in the graph as it was written: for a node inside a function the graph
+   *  calls, the rank of that call. */
+  node: number
+  /** What the bake reads at a fixed value there, in words the compiler's warning names it by:
+   *  `'time'`, `'camera position'`, `'camera vector'`, `'object position'` or `'pixel normal'`. */
+  kind: string
+}
 /** One compile of a graph for the bake: `code`, its WGSL — its values, its outputs and `entry`, the
  *  function the bake calls at a point of a surface wearing it —; `values`, the words of its
  *  values; `textures`, what each of its texture slots reads; `mesh`, whether its look needs the

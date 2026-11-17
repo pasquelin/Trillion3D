@@ -1,5 +1,5 @@
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { reportUncaught, type Reporter } from '../../diagnostic/events/thrown.ts'
+import { reportUncaught, type Reporter } from '../../session/thrown.ts'
 import { taskPoster } from '../scheduling.ts'
 
 /**

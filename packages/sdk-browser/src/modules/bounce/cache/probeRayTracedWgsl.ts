@@ -25,7 +25,11 @@ const hitAnswer = (hitShaded: boolean) =>
  *
  * The ray leaves the probe's centre `origin` along `d` (nothing along the normal: it has none), from `begin` metres to the probes'
  * `reach` less the pullback bias (`cache.traced.x`, never before `begin`), ignoring the translucent primitives and culling no face, so
- * that a ray that starts inside a wall finds it and leaks less; the self-intersections are not avoided. A trace that stopped before
+ * that a ray that starts inside a wall finds it and leaks less; the self-intersections are not avoided. It passes by the placements whose
+ * pose moved since the last drawn frame (`ST_SKIP_MOVING`, the culling's word): a probe's maps are kept for the images till it is traced
+ * again, and a mover held in them stays where the ray met it, each probe its own age — the soft blotches a car leaves on a wall behind
+ * it. The cache holds the still world; a mover is found this image by the view probes' own rays, which trace past their reach where
+ * a mover's box lies on their way (`screen/moversWgsl.ts`). A trace that stopped before
  * its walk was whole (`stComplete`) and found nothing is a black hit at the end of the ray; one that found a hit keeps the hit's light. A
  * ray that hits nothing and was whole leaves the scene (`open`, the caller reading the sky along it). A hit brings the light of the imprints of the
  * placement it met (`tracedHitLight`, `tracedHitWgsl.ts`: the sampling depth bias is `cache.traced.y`, centimetres, and a hit nearer than
@@ -56,7 +60,7 @@ export const probeRayTracedWgsl = (
     `fn probeRay(origin:vec3f,d:vec3f,begin:f32,reach:f32,side:f32,coord:vec2u)->ProbeRay{
  var out=ProbeRay(vec3f(0.0),1.0,max(reach-cache.traced.x,begin),0u,true,false);
  let end=out.distance;
- let hit=stTrace(StRay(origin-cache.eye.xyz,d,begin,end,ST_SKIP_TRANSLUCENT));
+ let hit=stTrace(StRay(origin-cache.eye.xyz,d,begin,end,ST_SKIP_TRANSLUCENT|ST_SKIP_MOVING));
  out.steps=stSteps;
  if(hit.hit){
   out.front=hit.frontFace;

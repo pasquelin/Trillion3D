@@ -154,7 +154,7 @@ const blockOf = (set: { block: GPUBuffer }) =>
 test('the run builds the sky occlusion where the sky light asks: the trace, then the filter, and hands the lookups its map and matrix', async () => {
   const { kit, run, input } = await runOver({})
   const encoder = kit.device.createCommandEncoder()
-  // The filter's pipeline compiles with the run, as the maps' own do (`cloudShadowStages`), and is
+  // The filter's pipeline compiles with the run, as the maps' own do (`cloudShadowStage`), and is
   // counted before the sky shows (`CloudShadowRun.settled`): landed, the first image that wants the
   // map builds it.
   for (let tick = 0; tick < 5 && !run.settled; tick++)

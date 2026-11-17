@@ -17,6 +17,7 @@ export function dropTaaHistory(frame: TaaFrameState | undefined) {
   frame.hasHistory = false
   frame.sample = 0
   frame.accumulated = 0
+  frame.followedMotion = false
   frame.stood = 0
   dropFrames(frame.ring)
 }
@@ -55,7 +56,9 @@ export function standCamera(frame: TaaFrameState, cam: EngineCamera) {
  * camera's motion left keeps that motion's softer samples — its four, a quarter of a whole history,
  * when it fills again —: a reach of four at once would forget them four times slower and keep the
  * view softer for seconds after the camera stops; grown while a history of one forgets them, about
- * a fiftieth of the history is still theirs at full reach, by estimate.
+ * a fiftieth of the history is still theirs at full reach, by estimate. The pass gives it an image
+ * where something moves alone (`layersOf`, `frame.ts`): a still image weighs one whole history, and
+ * its view is held once a history of one forgot the view before (`taaConverging`).
  */
 export function stillReachOf(
   frame: TaaFrameState,
@@ -68,6 +71,24 @@ export function stillReachOf(
   const grown = saturate((frame.stood - filled) / Math.max(forgotten - filled, 1))
   return (STILL_HISTORIES - 1) * grown
 }
+
+/**
+ * Whether a view has settled still (`TaaLayerTerms.settled`, `TaaView.draws.z`): the images before
+ * this one still as many in a row (`TaaFrameState.accumulated`, which an image where anything
+ * moved — the camera, a placement, a deformation, the scene or its resources — or a dropped history
+ * restarts) as a history takes to forget the view before (`taaForgettingImages`), images drawn
+ * `render` pixels wide on a display `display` wide. What its history then holds, the images of that
+ * still view showed, each at its phase of the jitter: nothing in it can have left since, and what
+ * came before is forgotten under a display step. The pass tells it on a still image alone
+ * (`Velocity.still`, `writeLayers`, `view.ts`): an image where something moves restarts the count
+ * only once kept.
+ */
+export const viewSettled = (
+  frame: TaaFrameState,
+  render: number,
+  display: number,
+  maxSamples = TEMPORAL_DEFAULTS.temporalHistorySampleCount,
+) => frame.accumulated >= taaForgettingImages(frame, render, display, maxSamples)
 
 /**
  * Whether a still view's history is whole and may be held (`holdWebgpuFrame`): it accumulated the
@@ -86,6 +107,23 @@ export const taaConverged = (
   frame.sample === 0 &&
   frame.accumulated >= taaHistoryImages(frame, render, display, maxSamples)
 
+/** Counts the image just kept among the still images in a row (`TaaFrameState.accumulated`): one
+ *  more where it was still; where it was not, a run begun anew, and a motion the history followed
+ *  (`followedMotion`). */
+export function countStillImage(frame: TaaFrameState, still: boolean) {
+  frame.accumulated = still ? frame.accumulated + 1 : 1
+  frame.followedMotion ||= !still
+}
+
+/** Whether a history still forgets the view before it (`taaConverging`): the images since the view
+ *  last changed (`since`, a revision told) or since the last motion it followed — the still images
+ *  since (`TaaFrameState.accumulated`), none to forget where it followed none (`followedMotion`) —,
+ *  the fewer, short of `forgetting` (`taaForgettingImages`). A motion no revision tells, a
+ *  deformation playing, restarts the second count and not the first: held at the first alone, a
+ *  view kept about a third of what that motion left at half the display's side. */
+export const forgetsViewBefore = (frame: TaaFrameState, since: number, forgetting: number) =>
+  Math.min(since, frame.followedMotion ? frame.accumulated : Infinity) < forgetting
+
 /** The images a history accumulates before it holds its most samples (`taaConverged`): what a
  *  still view's `accumulated` climbs to. Images drawn `render` pixels wide reach each pixel of a
  *  history `display · historyScale` wide `phases · (render / history)²` times a cycle of the
@@ -100,8 +138,9 @@ export const taaHistoryImages = (
 ) => historyImages(frame, render, display, historySamples(frame.historyScale, maxSamples))
 
 /** The images a history that followed a change takes to forget the view before it, under one display
- *  step, as the other histories do (`imagesToForget`). A view held sooner keeps a residue of the view
- *  before, which a world opened on the view does not have. */
+ *  step, as the other histories do (`imagesToForget`), at one whole history: the reach a still image
+ *  gives every pixel (`stillReachOf`). A view held sooner keeps a residue of the view before, which a
+ *  world opened on the view does not have. */
 export const taaForgettingImages = (
   frame: TaaFrameState,
   render: number,

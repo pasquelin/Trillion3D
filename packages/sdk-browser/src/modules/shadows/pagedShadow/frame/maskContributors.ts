@@ -1,4 +1,5 @@
 import { denoiseLayer, type DenoisePenumbra, type DenoiseView } from '../denoise/denoisePass.ts'
+import type { DenoiseHolder } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import type { PerLightInputs } from '../projection/perLightPass.ts'
 import type { PagedShadowProjectionLight } from '../projection/projectionPass.ts'
 import type { PagedShadowPerLightMask } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
@@ -47,28 +48,31 @@ export type MaskDenoise = {
 }
 
 /** The callback the per-light path takes once a light's layer of `mask` is complete (`PerLightInputs.afterLayer`): the shadow mask
- *  denoise filters the layer over the pixels the light reaches with the local lights' passes, then the contributors lay their
- *  shadows, which need none; none without a mask, or with neither. */
+ *  denoise filters the layer over the pixels the light reaches with the local lights' passes and what `held` keeps for them, then
+ *  the contributors lay their shadows, which need none; none without a mask, or with neither. */
 export function perLightAfterLayer(
   device: GPUDevice,
+  held: DenoiseHolder,
   mask: PagedShadowPerLightMask | undefined,
   denoise: MaskDenoise | undefined,
   contributors: readonly MaskContributor[],
 ): PerLightInputs['afterLayer'] {
   if (!mask || (!denoise?.iterations.locals && !contributors.length)) return undefined
-  const held = afterLayerOf(mask)
-  held.device = device
-  held.denoise = denoise
-  held.contributors = contributors
-  held.size[0] = mask.texture.width
-  held.size[1] = mask.texture.height
-  return held.run
+  const after = afterLayerOf(mask)
+  after.device = device
+  after.held = held
+  after.denoise = denoise
+  after.contributors = contributors
+  after.size[0] = mask.texture.width
+  after.size[1] = mask.texture.height
+  return after.run
 }
 
-/** What a mask's layers are given once complete (`perLightAfterLayer`), this frame's: its device, the
- *  denoise, the contributors and the mask's size, written over at each frame; its callback made with it. */
+/** What a mask's layers are given once complete (`perLightAfterLayer`), this frame's: its device, what the
+ *  denoise keeps, the denoise, the contributors and the mask's size, written over at each frame; its callback made with it. */
 interface AfterLayer {
   device: GPUDevice
+  held: DenoiseHolder
   denoise: MaskDenoise | undefined
   contributors: readonly MaskContributor[]
   readonly size: [number, number]
@@ -88,6 +92,7 @@ function afterLayerOf(mask: PagedShadowPerLightMask) {
 function afterLayerMade(mask: PagedShadowPerLightMask) {
   const made: AfterLayer = {
     device: undefined as never,
+    held: undefined as never,
     denoise: undefined,
     contributors: [],
     size: [0, 0],
@@ -97,6 +102,7 @@ function afterLayerMade(mask: PagedShadowPerLightMask) {
       if (denoise?.iterations.locals)
         denoiseLayer(
           made.device,
+          made.held,
           encoder,
           denoise.view,
           denoise.iterations.locals,
@@ -104,7 +110,8 @@ function afterLayerMade(mask: PagedShadowPerLightMask) {
           made.size,
           rect,
         )
-      for (let k = 0; k < contributors.length; k++) contributors[k].local?.(encoder, light, layer, rect)
+      for (let k = 0; k < contributors.length; k++)
+        contributors[k].local?.(encoder, light, layer, rect)
     },
   }
   afterLayers.set(mask, made)

@@ -29,18 +29,17 @@ test('the diffuse light of a pixel that samples its BRDF is the mean of eight co
   const run = (sphere: boolean, N: number[]) => {
     const seen: number[][] = []
     const sampled = shaderRun<{
-      spSampledDiffuse: (picked: object, pixel: number[], N: number[], sphere: boolean) => number[]
+      spSampledDiffuse: (picked: object, N: number[], sphere: boolean) => number[]
     }>(code, ['spSampledDiffuse'], {
       spProbeLight: (_picked: object, direction: number[], level: number) => {
         seen.push(direction)
         assert.equal(level, 0, 'the coarsest level of a gather of one')
         return [1, 1, 1]
       },
-      spSampleSeed: () => [0, 0],
       // Eight points of the unit square, and a map of the square to a disc of radius 0.7.
       hammersley16: (index: number) => [(index + 0.5) / 8, ((index * 3) % 8) / 8 + 1 / 16],
       uniformDiskConcentric: (e: number[]) => e.map((x) => (x - 0.5) * 1.4),
-    }).spSampledDiffuse({ atlas: [], weights: [1, 0, 0, 0], valid: true }, [0, 0], N, sphere)
+    }).spSampledDiffuse({ atlas: [], weights: [1, 0, 0, 0], valid: true }, N, sphere)
     return { light: sampled, seen }
   }
   const hemisphere = run(false, [0, 0.6, 0.8])
@@ -60,9 +59,7 @@ test('the diffuse light of a pixel that samples its BRDF is the mean of eight co
 
 test('the numerical integral of the diffuse light sums the cosine of every texel of the octahedron that lies in the hemisphere over two pi of their count, the texels of the equal-area map at their centres: a sky of radiance one gives 9 pi / 8 for a normal along the map’s axis at sixteen texels a side, and the back counted too, 63 pi / 128', () => {
   const code = viewProbeSources(
-    kernelShapeOf(
-      viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 2 }),
-    ),
+    kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 2 })),
     undefined,
     undefined,
     undefined,
@@ -170,48 +167,6 @@ test('a ray the probe cache answers keeps the distance it reads, but the furthes
   assert.deepEqual(farOf(false, 655.03), { radiance: [7, 8, 9], distance: 200, stored: 200 })
 })
 
-test('the temporal filter of the probes blends the last image’s probes on the same plane at the same texel by the images their history holds, dithers the result, and leaves the radiance alone without a history', () => {
-  const all = viewProbeSources(
-    kernelShapeOf(
-      viewProbeSettings({ viewProbes: 'ultra', viewProbeTemporalFilterProbes: true }),
-    ),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    false,
-  )
-  const code = all.probeFilter!.code
-  // Where the point stood in the last image is one function (`spHistoryTile`, #1598): none behind the eye or off that image, and each
-  // reader of the history gives none there.
-  assert.match(
-    code,
-    /fn spHistoryTile\(probe:SpProbe,pixel:vec2u\)->vec3f\{\n.*\n.*\n if\(clip\.w<=0\.0\)\{return vec3f\(0\.0\);\}\n.*\n if\(any\(px<vec2f\(0\.0\)\)\|\|any\(px>size\)\)\{return vec3f\(0\.0\);\}/,
-  )
-  assert.equal(
-    code.split('let tile=spHistoryTile(probe,pixel);\n if(tile.z<=0.0){return none;}').length - 1,
-    2,
-    'both readers',
-  )
-  // The plane test is one function (`spHistoryOnPlane`), which both readers ask.
-  assert.match(
-    code,
-    /fn spHistoryOnPlane\(probe:SpProbe,neighbour:vec2u\)->bool\{[^}]*\}[^}]*return exp2\(SP_FILTER_PLANE_SCALE\*away\*away\)>SP_FILTER_MIN_WEIGHT;\n\}/,
-  )
-  assert.match(code, /if\(spHistoryOnPlane\(probe,neighbour\)\)\{/)
-  assert.match(code, /if\(!spHistoryOnPlane\(probe,neighbour\)\)\{continue;\}/)
-  assert.match(code, /const SP_FILTER_PLANE_SCALE:f32=-10000;/)
-  assert.match(code, /const SP_FILTER_MIN_WEIGHT:f32=0\.1;/)
-  assert.match(
-    code,
-    /var out=fresh;\n.*\n var images=1\.0;\n let filtering=spFlag\(SP_FLAG_PROBE_TEMPORAL\);\n if\(probe\.depth>0\.0&&filtering\)\{/,
-  )
-  assert.match(code, /let dither=spTargetDither\(id\.xy,10\);/)
-  assert.match(code, /out=vec4f\(spQuantize\(mixed,dither\),fresh\.w\);/)
-  // The composite goes into the second gathered texture, which the filter reads beside the last turn’s history; the spatial passes start from the filtered texture.
-  assert.doesNotMatch(all.composite!.code, /aoOut/)
-})
-
 test('a pixel with backface diffuse light is told apart by what its material is, not by whether the level gathers that light: its depth weights, pdf lobe, history and rays follow `foliage`, only the backface light follows `backface`', () => {
   const high = viewProbeSources(
     kernelShapeOf(viewProbeSettings({ viewProbes: 'high' })),
@@ -233,16 +188,13 @@ test('a pixel with backface diffuse light is told apart by what its material is,
   }
   assert.match(
     high.place!.code,
-    /spInterpolation\(pix,vec2f\(0\.0\),s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
+    /spInterpolation\(pix,s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
   )
   assert.match(high.place!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
-  assert.match(
-    high.integrate!.code,
-    /spInterpolation\(pixel,offset,s\.P,s\.N,depth,s\.foliage,seen\)/,
-  )
+  assert.match(high.integrate!.code, /spInterpolation\(pixel,s\.P,s\.N,depth,s\.foliage,seen\)/)
   assert.match(high.screenData!.code, /spPdfLobe\(s\.N,s\.hair\|\|s\.foliage\)/)
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)
   assert.match(high.temporal!.code, /spReproject\(id\.xy,s\.P,s\.N,s\.foliage,noise\)/)
   assert.match(high.integrate!.code, /spIntegrate\(pixel,cell,s,mode,s\.backface,/)
-  assert.match(high.traceScreen!.code, /probe\.foliage&&dot\(probe\.N,d\)<0\.0/)
+  assert.match(high.traceScreen!.code, /\(probe\.foliage\|\|!probe\.hair\)&&dot\(probe\.N,d\)<0\.0/)
 })

@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import { createClusterState } from './clusterState.ts'
-import { createClusterResidency } from './clusterResidency.ts'
+import { residencyOf } from './clusterResidency.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
 import { ANY_RANK, rootWritten } from '../selection/rootsRevision.ts'
 import { CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS } from '../dag/info/clusterInfoLayout.ts'
@@ -41,10 +41,13 @@ function twoPlacements() {
   }
   const clusters = createClusterState(PACKED, undefined, () => 0)
   const made = { classKey: 7, buffer: { size: PACKED.length * CLUSTER_INFO_BYTES } as GPUBuffer }
-  const residency = createClusterResidency({
-    ...{ clusters, packedPages: PACKED, roots },
-    follower: { sync() {}, dirty: false },
-    cacheReady: () => true,
+  const records = () => ({
+    words: new Uint32Array(CLUSTER_INFO_WORDS),
+    classKey: made.classKey,
+    clocks: WORLD_TIME,
+  })
+  const residency = residencyOf(PACKED, clusters, records, {
+    roots,
     target: () => ({
       device: { queue: { writeBuffer() {} } } as unknown as GPUDevice,
       buffer: made.buffer,
@@ -52,15 +55,7 @@ function twoPlacements() {
       placement: { baseOfRoot: placed.baseOfRoot, packedCount: PACKED.length },
       measure() {},
     }),
-    write: () => ({
-      words: new Uint32Array(CLUSTER_INFO_WORDS),
-      classKey: made.classKey,
-      clocks: WORLD_TIME,
-    }),
     ...tallies,
-    imprintClasses: createPresentClasses(),
-    displacedClasses: createPresentClasses(),
-    onResidenceChange() {},
   })
   PACKED.forEach((_, i) => clusters.touchPage(i))
   residency.sync()

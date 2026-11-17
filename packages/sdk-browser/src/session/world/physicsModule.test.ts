@@ -2,7 +2,8 @@
 // physics' life, `world.physics.enabled` writes the page's word on the module as
 // `world.modules.set('physics', …)` does, and `createWorld`'s `physics` writes that word at the
 // world's creation. A simulation a fatal failure ended reads off while its module stands on, and
-// switched on again it is asked again. `world.modules.list()` names every module of the engine.
+// switched on again — by the page or by the editor — it is asked again. `world.modules.list()`
+// names every module of the engine.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -135,22 +136,57 @@ test('createWorld with physics writes the page’s word on its module', (t) => {
   assert.equal(world.modules.list().find(({ name }) => name === 'physics')!.state.by, 'page')
 })
 
-test('a simulation a fatal failure ended starts again when switched on, its module on all along', async (t) => {
-  const refused = new EngineError('FAMILY_LOAD_FAILED', 'the physics family did not load', {
-    family: 'physics',
+/** The fatal failure of the physics' load, which stops the simulation, its module on. */
+const REFUSED = new EngineError('FAMILY_LOAD_FAILED', 'the physics family did not load', {
+  family: 'physics',
+})
+
+/** The word that switches the physics on, by who says it: the page's, or the editor's over it. */
+const SWITCHED_ON = {
+  page: (world: ReturnType<typeof createWorld>) => void (world.physics.enabled = true),
+  editor: (world: ReturnType<typeof createWorld>) => world.modules.editor.set('physics', true),
+} as const
+
+for (const [by, switchOn] of Object.entries(SWITCHED_ON))
+  test(`a simulation a fatal failure ended starts again when the ${by} switches it on, its module on all along`, async (t) => {
+    let asked = 0
+    const load = () => (++asked === 1 ? Promise.reject(REFUSED) : new Promise(() => {}))
+    const { world } = worldOf(t, { physics: true }, load)
+    await turn()
+    assert.equal(world.physics.error, REFUSED)
+    assert.deepEqual(
+      [world.physics.enabled, said(world)],
+      [false, { enabled: true, by: 'page' }],
+      'stopped by its failure, its module still on',
+    )
+    switchOn(world)
+    assert.deepEqual(
+      [world.physics.enabled, said(world).by, asked],
+      [true, by, 2],
+      'asked again, whoever said the word',
+    )
   })
+
+// Behaviour: a clear is a word too — the editor's "on" cleared, the page's "on" beneath it leaves
+// the module on, and a simulation a fatal failure ended starts again.
+test('a clear that leaves the physics on starts again a simulation a fatal failure ended', async (t) => {
   let asked = 0
-  const load = () => (++asked === 1 ? Promise.reject(refused) : new Promise(() => {}))
+  const load = () => (++asked <= 2 ? Promise.reject(REFUSED) : new Promise(() => {}))
   const { world } = worldOf(t, { physics: true }, load)
   await turn()
-  assert.equal(world.physics.error, refused)
+  world.modules.editor.set('physics', true)
+  await turn()
   assert.deepEqual(
-    [world.physics.enabled, said(world)],
-    [false, { enabled: true, by: 'page' }],
-    'stopped by its failure, its module still on',
+    [world.physics.enabled, said(world), asked],
+    [false, { enabled: true, by: 'editor' }, 2],
+    'the page and the editor say on, and the simulation failed twice',
   )
-  world.physics.enabled = true
-  assert.deepEqual([world.physics.enabled, asked], [true, 2], 'asked again')
+  world.modules.editor.clear('physics')
+  assert.deepEqual(
+    [world.physics.enabled, said(world), asked],
+    [true, { enabled: true, by: 'page' }, 3],
+    'the page’s word holds: asked again',
+  )
 })
 
 // Behaviour: the editor's word holds over the page's — a game's `world.physics.enabled = true` and

@@ -17,7 +17,7 @@ import { createNodeFollower } from '../followNode.ts'
 import { createMoveFollower } from '../nodePose.ts'
 import { createPosePlacer } from '../placer.ts'
 import { createPhysicsPoses } from '../poses.ts'
-import { moversOf } from '../tiles/tilePlace.ts'
+import { moversOf, moversWalk } from '../tiles/tilePlace.ts'
 import { cookedParts } from '../tiles/tileShapes.fixture.ts'
 import {
   crate,
@@ -33,7 +33,7 @@ import { poseRecord } from '../worker.fixture.ts'
  *  front alone. */
 const moversIn = (bodies: ReturnType<typeof modelStreamer>['bodies']) => {
   const out = [9, 9, 9, 9, 9, 9, 9, 9]
-  return out.slice(0, moversOf(bodies.slots, bodies.state.velocity, out))
+  return out.slice(0, moversOf(bodies.slots, bodies.state.velocity, moversWalk(out)))
 }
 const close = (a: ArrayLike<number>, b: number[]) => b.every((v, i) => Math.abs(a[i] - v) < 1e-6)
 

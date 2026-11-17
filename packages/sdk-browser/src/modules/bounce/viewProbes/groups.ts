@@ -43,6 +43,7 @@ function placeGroups(g: GroupParts, kernels: CastKernels) {
           args: r.args,
         }),
         vectors: inputs.vectors,
+        historyInfo: r.info[last],
       }),
     ),
     screenData: groupOf(
@@ -77,6 +78,7 @@ function rayGroups(g: GroupParts, kernels: CastKernels) {
         cacheFinal: inputs.cacheFinal,
         cacheRaw: inputs.cacheRaw,
         cacheSky: inputs.cacheSky,
+        cacheRecord: r.cacheRecord,
         vectors: inputs.vectors,
         ...buffers({
           brdf: r.brdf,
@@ -171,6 +173,7 @@ const INPUT_SLOT: Record<
   cachePdf: true,
   worlds: true,
   previous: true,
+  movers: true,
 }
 const INPUT_KEYS = Object.keys(INPUT_SLOT) as (keyof typeof INPUT_SLOT)[]
 /** The hit's resources the identity names after the inputs and the field's generation. */

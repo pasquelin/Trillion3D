@@ -44,18 +44,27 @@ const AS_IS_PIXEL = ` if(view.viewport.z==0.0){
  * test the frame's uniforms answer the same for every pixel, kept by default and dropped where the
  * frame told the pipeline its answer: `UPSCALES` false, the source is at the display's size — no
  * Catmull-Rom read of it is compiled —; `FRINGES` false, the finishing draws no colour fringe — no
- * read of the shifted red and green. A test dropped is a branch never taken: the image is the same
- * to the bit, and the program holds fewer registers, which a pixel's latency is hidden by (measured
- * on an M2 Max at 4112 × 2294: the finishing composition from 0.95 to 0.47 ms).
+ * read of the shifted red and green; `SHARPENS` false, the lit chain's sharpening strength is 0 —
+ * no read of the pixel's cross (`SHARPEN_WGSL`). A test dropped is a branch never taken: the image
+ * is the same to the bit, and the program holds fewer registers, which a pixel's latency is hidden
+ * by (measured on an M2 Max at 4112 × 2294: the finishing composition from 0.95 to 0.47 ms).
  */
 const composeOverrides = 'override UPSCALES:bool=true;'
 
-/** The pipeline constants of a composition that keeps the source's test where `upscales` and the
- *  fringe's where `fringes` (`composeOverrides`; the fringe's is declared by a finishing program
- *  alone, `FINISH_HOOKS_WGSL`). */
-export function composeConstants(finish: boolean, upscales: boolean, fringes: boolean) {
+/** The pipeline constants of a composition that keeps the source's test where `upscales`, the
+ *  fringe's where `fringes` and the sharpening's where `sharpens` (`composeOverrides`; the fringe's
+ *  is declared by a finishing program alone, `FINISH_HOOKS_WGSL`, the sharpening's by a lit one
+ *  alone, `SHARPEN_WGSL`: `lit`). */
+export function composeConstants(
+  finish: boolean,
+  upscales: boolean,
+  fringes: boolean,
+  lit: boolean,
+  sharpens: boolean,
+) {
   const constants: Record<string, number> = { UPSCALES: upscales ? 1 : 0 }
   if (finish) constants.FRINGES = fringes ? 1 : 0
+  if (lit) constants.SHARPENS = sharpens ? 1 : 0
   return constants
 }
 

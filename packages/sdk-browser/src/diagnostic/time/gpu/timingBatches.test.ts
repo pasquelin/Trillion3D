@@ -209,29 +209,32 @@ test('the occlusion’s two culls a view pass: cull, raster, pyramid, second cul
     await settled
   }
   const first = frame(false)
-  // The kept tables' three copies, the frame's lights copied into the descent's work and the shadow views'
-  // requests of the frame before read back (the requests' copy came with the shadow views' descent,
-  // `traversal/`) open the frame: the casters' list has a fixed room, its count read back by none.
+  // The kept tables' three copies and the frame's lights copied into the descent's work open the
+  // frame; the shadow views' requests are copied behind the descent that wrote them, after the
+  // frame's last raster, at the list size it wrote with (`encodePagedShadowDescentRequests` in
+  // `renderPass.ts`): the casters' list has a fixed room, its count read back by none.
   assert.deepEqual(first.commands, [
-    'copy',
     'copy',
     'copy',
     'copy',
     'copy',
     `compute ${PAGED_SHADOW_PASS_PREFIX}render.cull 0`,
     `render ${PAGED_SHADOW_PASS_PREFIX}render.raster 0`,
+    'copy',
   ])
   assert.ok(
     first.entries.includes('pagedShadowRenderCull') &&
       !first.entries.includes('pagedShadowRenderCullFirst'),
   )
   const { commands, entries } = frame(true)
-  assert.deepEqual(commands.slice(5), [
+  assert.deepEqual(commands.slice(4), [
     `compute ${PAGED_SHADOW_PASS_PREFIX}render.cull 0`,
     `render ${PAGED_SHADOW_PASS_PREFIX}render.raster 0`,
     'copy',
     `compute ${PAGED_SHADOW_PASS_PREFIX}occlusion.build`,
     `render ${PAGED_SHADOW_PASS_PREFIX}render.rasterSecond 0`,
+    // The requests' copy, behind the frame's last raster.
+    'copy',
   ])
   const after = (name: string) => entries.slice(entries.indexOf(name))
   assert.deepEqual(after('pagedShadowRenderCullFirst').slice(0, 3), [

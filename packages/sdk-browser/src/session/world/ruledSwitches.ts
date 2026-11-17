@@ -14,7 +14,7 @@ import {
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
 import type { WorldSettings } from './settings.ts'
 import { currentKey, currentKeys } from '../../../../sdk-core/src/contracts/renamedNames.ts'
-import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts'
+import { PLACED_IN } from '../../../../sdk-core/src/runtime/placedOptions.ts'
 
 /** What is said of `written`, a field of a family's object at `place` read as `name` (`currentKey`), that none of its `rules` hold:
  *  the name the page wrote, with the one it took where it was renamed, and the world member that writes it where it is a world option

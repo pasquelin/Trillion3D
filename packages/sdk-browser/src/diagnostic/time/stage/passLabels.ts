@@ -160,6 +160,9 @@ export const REFLECTION_HIT_SHADING_PASS = 'Trillion3D reflection hit shading'
 /** The reflections' denoising, each kernel timed alone, both surfaces': the clear of the tiles that trace nothing, the spatial reuse (the resolve), the
  *  temporal accumulation, the last pass over the resolve tiles (the bilateral filter), and the opaque depth kept for the next image. */
 export const REFLECTION_CLEAR_PASS = 'Trillion3D reflection clear'
+/** The own rays of the outlines of what a sharp reflection shows, the opaque surface's, between the clear and the resolve, where an image
+ *  casts them (`../../../modules/reflections/trace/ownRaysWgsl.ts`): the marking of the blocks, then each round's trace and answer. */
+export const REFLECTION_OWN_RAYS_PASS = 'Trillion3D reflection own rays'
 export const REFLECTION_RESOLVE_PASS = 'Trillion3D reflection resolve'
 export const REFLECTION_TEMPORAL_PASS = 'Trillion3D reflection temporal'
 export const REFLECTION_BILATERAL_PASS = 'Trillion3D reflection bilateral'
@@ -425,6 +428,7 @@ export const ENGINE_PASSES = [
   definePass({ label: REFLECTION_SCENE_PASS, stage: 'reflections', block: 'other' }),
   definePass({ label: REFLECTION_HIT_SHADING_PASS, stage: 'reflections', block: 'other' }),
   definePass({ label: REFLECTION_CLEAR_PASS, stage: 'reflections', block: 'other' }),
+  definePass({ label: REFLECTION_OWN_RAYS_PASS, stage: 'reflections', block: 'other' }),
   definePass({ label: REFLECTION_RESOLVE_PASS, stage: 'reflections', block: 'other' }),
   definePass({ label: REFLECTION_TEMPORAL_PASS, stage: 'reflections', block: 'other' }),
   definePass({ label: REFLECTION_BILATERAL_PASS, stage: 'reflections', block: 'other' }),

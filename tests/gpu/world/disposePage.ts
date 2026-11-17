@@ -27,6 +27,8 @@ import { watchRuntimes } from '../../kit/device/pagesRuntime.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 import { heapBytes, heapNoise, writeSnapshot } from '../../kit/device/objectHeap.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { gpuDeviceLedgerOf } from '../../../packages/sdk-browser/src/gpu/core/deviceLedger.ts'
 
 /** A world opened and drawn: what the engine's ledger counts, and its dispose. */
 type Open = { bytes(): number; dispose(): Promise<void> | void }
@@ -124,7 +126,9 @@ export const SETTLED_CYCLE = 2
 const SNAPSHOTS = process.env.TRILLION3D_DISPOSE_SNAPSHOTS ?? null
 
 /** What a dispose leaves of a world: the resources the device still holds by label, the bytes the
- *  engine's ledger still counts, and, once the collector ran, the runtimes something still reaches,
+ *  engine's ledger still counts, what the teardowns of the sessions closed on the device so far
+ *  forgot, bytes by label (`GpuDeviceLedger.forgotten`: the close's sweep destroys them, a failure
+ *  all the same), and, once the collector ran, the runtimes something still reaches,
  *  the destroyed resources it reaches, by label, the heap's bytes in use — its objects,
  *  compiled code left out, and in all —, the bytes behind its array buffers and what the program
  *  keeps, both (`heapBytes`), and the process's resident ones. */
@@ -132,6 +136,7 @@ export type Round = {
   kind: string
   labels: Record<string, number>
   bytes: number
+  forgotten: Record<string, number>
   runtimes: number
   reached: Record<string, number>
   objects: number
@@ -178,12 +183,17 @@ export const run = (worlds = CYCLES * OPENERS.length) =>
         const world = await open(device, told, runtimes.factory)
         await world.dispose()
         await counter.settled()
-        events.push(...told.filter((event) => failedEvent(event as PageProofEvent)))
+        appendAll(
+          events,
+          told.filter((event) => failedEvent(event as PageProofEvent)),
+        )
         return { labels: counter.labels(), bytes: world.bytes() }
       })()
       await collectUntil(() => runtimes.held() === 0 && counter.reachable() === 0)
+      const forgotten = Object.fromEntries(gpuDeviceLedgerOf(device)?.forgotten ?? [])
       rounds.push({
-        ...{ kind, labels, bytes, runtimes: runtimes.held(), reached: counter.reached() },
+        ...{ kind, labels, bytes, forgotten },
+        ...{ runtimes: runtimes.held(), reached: counter.reached() },
         ...heapBytes(),
         rss: process.memoryUsage().rss,
       })

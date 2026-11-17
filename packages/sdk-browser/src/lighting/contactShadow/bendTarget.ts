@@ -12,8 +12,8 @@ export const BEND_OUTPUT_FORMAT: GPUTextureFormat = 'r32float'
 /**
  * THE SCREEN-SPACE CONTACT SHADOWS OF AN IMAGE, one texture array of the image's size, a layer for each light that is marched (`BEND_MAX_LAYERS`
  * at most, the layers the lights marched in the order of `ranks`): each light's shadow, 1 where lit. The lit passes find a light's layer by its rank in the light buffer
- * (`contactBendWgsl`). Every layer is set to 1 before an image's marches, so a light that casts no march of its own, or whose march has not
- * run, leaves its pixels lit.
+ * (`contactBendWgsl`); only a light whose march was encoded has a rank there, and its waves write every pixel of the rectangle it
+ * reaches, so no layer is cleared first: a pixel past that rectangle keeps an earlier value, and no light of the layer reaches it.
  */
 export interface BendTarget {
   readonly texture: GPUTexture
@@ -21,9 +21,8 @@ export interface BendTarget {
   readonly array: GPUTextureView
   /** The ranks in the light buffer of the lights that have a layer, in the order of the layers: a uniform of `BEND_MAX_LAYERS` words. */
   readonly ranks: GPUBuffer
-  /** Each layer as a 2D view, which a march writes and a clear sets, and the pass that sets it. */
+  /** Each layer as a 2D view, which a march writes. */
   readonly layers: readonly GPUTextureView[]
-  readonly clears: readonly GPURenderPassDescriptor[]
   /** The ranks' words, written by the image's marches before they are sent (`writeBendRanks`). */
   readonly rankWords: Uint32Array<ArrayBuffer>
   /** The parameters of the marches' dispatches, `BEND_MAX_DISPATCHES` slots of `stride` bytes a
@@ -69,16 +68,15 @@ export function bendTargetFor(
   if (current) dropBendTarget(rt, device)
   const count = Math.max(layers, current?.layers.length ?? 0)
   const texture = device.createTexture({
-    label: 'Trillion3D contact shadow march',
+    label: 'Trillion3D contact shadow wavefront',
     size: [width, height, count],
     format: BEND_OUTPUT_FORMAT,
+    // `COPY_SRC` serves the proof tools, which read a layer back (`contact-wavefront.gpu.ts`).
     usage:
-      GPUTextureUsage.STORAGE_BINDING |
-      GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.RENDER_ATTACHMENT,
+      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
   })
   const ranks = device.createBuffer({
-    label: 'Trillion3D contact shadow march ranks',
+    label: 'Trillion3D contact shadow wavefront ranks',
     size: BEND_MAX_LAYERS * 4,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
@@ -88,18 +86,13 @@ export function bendTargetFor(
     size: count * BEND_MAX_DISPATCHES * stride,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
-  const layerViews = eachLayerView(texture, count)
   const target: BendTarget = {
     texture,
     ranks,
     params,
     stride,
     array: arrayView(texture),
-    layers: layerViews,
-    clears: layerViews.map((view): GPURenderPassDescriptor => ({
-      label: 'Trillion3D contact shadow march clear',
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 0, 0, 0] }],
-    })),
+    layers: eachLayerView(texture, count),
     rankWords: new Uint32Array(BEND_MAX_LAYERS),
     width,
     height,
@@ -126,10 +119,4 @@ export function writeBendRanks(device: GPUDevice, target: BendTarget, count: num
   const words = target.rankWords
   for (let at = count; at < BEND_MAX_LAYERS; at++) words[at] = NO_RANK
   device.queue.writeBuffer(target.ranks, 0, words)
-}
-
-/** Every layer of `target` set to 1 (lit), in `encoder`, through the passes made with it. */
-export function clearBendTarget(encoder: GPUCommandEncoder, target: BendTarget) {
-  const { clears } = target
-  for (let at = 0; at < clears.length; at++) encoder.beginRenderPass(clears[at]!).end()
 }
