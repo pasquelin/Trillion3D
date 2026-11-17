@@ -1,15 +1,11 @@
 // The cubes of a specified-cubemap sky light: written rescaled to fit the half float, the pair of a
-// cube and the one it blends to by one scale, a big cube face by face over the images, and the
-// captures asked again by the lower hemisphere's colour and coverage.
+// cube and the one it blends to by one scale, and a big cube face by face over the images.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   SCENE_CUBE_TURN,
   CUBE_HALF_ENTRY,
   cubePeakKernel,
-  cubemapKey,
-  lookAtScene,
-  newSceneCaptureState,
   followSkyCubemaps,
   releaseSkyCubemaps,
   type SkyCubemaps,
@@ -28,15 +24,12 @@ import {
   renewSkyLightCubemap,
   type SkyLightCubemap,
 } from '../../../../sdk-core/src/modules/sky/engine.ts'
-import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/kit.fixture.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { takeFloatCube } from '../../modules/sky/read/engine.ts'
-import type { SkyLightInputs, SkyLightTargets } from '../../modules/sky/kit.fixture.ts'
 import { NO_GATE } from '../../lighting/deferred/gatedDevice.fixture.ts'
-
-const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
+import { LIGHT } from './skyCubemaps.fixture.ts'
 
 /** The sky light of a specified cubemap of `size` texels a side filled with `fill` (a function of
  *  the channel's rank) — or holding `texels` —, blending to `destination` at 0.5 when it is given. */
@@ -277,34 +270,4 @@ test('a part written again over its texels keeps its cube; given again, written 
     await new Promise((resolve) => setTimeout(resolve))
   }
   assert.deepEqual([cubeTextures().length, halves()], [2, 2], 'measured and converted again')
-})
-
-/** The inputs a capture is keyed by, of a light whose fields are `fields`. */
-function inputs(fields: Record<string, unknown>) {
-  const part: SkyLightPart = resolveSkyLight({ ...LIGHT, ...fields }, DEFAULT_SKY_QUALITY)
-  return { part } as unknown as SkyLightInputs
-}
-
-test('a specified cubemap is captured again when its lower hemisphere’s colour or coverage changes', () => {
-  const cube = {} as GPUTexture
-  const targets = { width: 128 } as SkyLightTargets
-  const key = (fields: Record<string, unknown>) => cubemapKey(cube, 0, targets, inputs(fields), 1)
-  const base = key({})
-  assert.deepEqual(key({}), base, 'the same light, the same key')
-  assert.notDeepEqual(key({ lowerHemisphereCoverage: 0.4 }), base)
-  assert.notDeepEqual(key({ lowerHemisphereColor: [0.2, 0, 0] }), base)
-})
-
-test('a captured scene is asked again when its lower hemisphere’s colour or coverage changes, not for its flag', () => {
-  const look = (fields: Record<string, unknown>) =>
-    lookAtScene(state, inputs({ sourceType: 'capturedScene', realTimeCapture: false, ...fields }))
-  const state = newSceneCaptureState()
-  assert.equal(look({}), true, 'the first look asks')
-  state.due = false
-  assert.equal(look({}), false, 'the same light asks nothing')
-  assert.equal(look({ lowerHemisphereCoverage: 0.4 }), true)
-  state.due = false
-  assert.equal(look({ lowerHemisphereCoverage: 0.4, lowerHemisphereColor: [0.2, 0, 0] }), true)
-  state.due = false
-  assert.equal(look({ lowerHemisphereCoverage: 0.4, lowerHemisphereColor: [0.2, 0, 0] }), false)
 })
