@@ -37,18 +37,19 @@ test('the per-light callbacks are the frame’s own, handed again allocating not
 test('a complete layer is handed to the contributors through the mask’s one callback, allocating nothing', () => {
   const device = {} as GPUDevice
   const mask = { texture: { width: 16, height: 16 } } as unknown as PagedShadowPerLightMask
+  const held = {}
   let laid = 0
   const contributors: MaskContributor[] = [{ local: () => void laid++, holdKey: 1 }]
   const encoder = {} as GPUCommandEncoder,
     layer = {} as GPUTextureView,
     rect = [0, 0, 16, 16] as const
-  const afterLayer = perLightAfterLayer(device, {}, mask, undefined, contributors)
+  const afterLayer = perLightAfterLayer(device, held, mask, undefined, contributors)
   assert.ok(afterLayer)
   afterLayer(encoder, lights[0], layer, rect)
   assert.equal(laid, 1)
   let other = 0
   const bytes = grown(() => {
-    const again = perLightAfterLayer(device, {}, mask, undefined, contributors)
+    const again = perLightAfterLayer(device, held, mask, undefined, contributors)
     if (again !== afterLayer) other++
     again?.(encoder, lights[0], layer, rect)
   }, [perLightAfterLayer])
