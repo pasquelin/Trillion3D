@@ -17,7 +17,7 @@ import { createRuns, namedGroups, type Runs } from '../../gpu/core/encoderUnifor
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { commitOnSubmit, retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
-import { chainSwapped } from '../deferred/fullscreen.ts'
+import { listSwapped } from '../deferred/fullscreen.ts'
 import type { SelfShadowRect } from '../../modules/shadows/engine.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import {
@@ -525,22 +525,22 @@ function prepare(rt: WebgpuPagesRuntime, cam: EngineCamera, signal: DenoiseSigna
   return inputs && { device, state, image, inputs, lights }
 }
 
-/** Whether the denoiser runs on this image, decided once for it: its inputs held and every one of its passes compiled (the missing ones swapped in, no frame held: `chainSwapped`); `encodeShadowDenoise` then encodes every job it is given. A light that needs its result must keep its undenoised path where it is not. Allocates nothing: the state is made at encode. */
+/** Whether the denoiser runs on this image, decided once for it: its inputs held and every one of its passes compiled (the missing ones swapped in, no frame held: `listSwapped`); `encodeShadowDenoise` then encodes every job it is given. A light that needs its result must keep its undenoised path where it is not. Allocates nothing: the state is made at encode. */
 export const shadowDenoiseReady = (rt: WebgpuPagesRuntime) => {
   const ready = held(rt, 'shadow')
-  return !!ready && chainSwapped(ready.device, rt.run.gate, ...pipelinesOf(ready.device))
+  return !!ready && listSwapped(ready.device, pipelinesOf(ready.device), rt.run.gate)
 }
 
 /** The same for the occlusion's denoiser (`encodeOcclusionDenoise`): no light buffer is asked of the view. */
 export const occlusionDenoiseReady = (rt: WebgpuPagesRuntime) => {
   const ready = held(rt, 'occlusion')
-  return !!ready && chainSwapped(ready.device, rt.run.gate, ...occlusionPipelinesOf(ready.device))
+  return !!ready && listSwapped(ready.device, occlusionPipelinesOf(ready.device), rt.run.gate)
 }
 
 /** The same for the diffuse signal's denoiser (`encodeDiffuseDenoise`). */
 export const diffuseDenoiseReady = (rt: WebgpuPagesRuntime) => {
   const ready = held(rt, 'diffuse')
-  return !!ready && chainSwapped(ready.device, rt.run.gate, ...diffusePipelinesOf(ready.device))
+  return !!ready && listSwapped(ready.device, diffusePipelinesOf(ready.device), rt.run.gate)
 }
 
 /**

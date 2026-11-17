@@ -7,8 +7,7 @@ import { createTextOverlay, TEXT_LINE } from '../diagnostic/see/textOverlay.ts'
 import { DEBUG_COLORS } from '../diagnostic/see/debugLines.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { PreparedPipeline } from './deferred/fullscreen.ts'
-import { followLanding, type LandingGate } from './deferred/compileLedger.ts'
-import { CAUSE } from '../diagnostic/why/names.ts'
+import { screenPassReady } from '../diagnostic/see/screenPass.ts'
 import {
   clipOverlay,
   layOverlay,
@@ -173,19 +172,8 @@ function drawOverlayAtlas(
   layOverlay(device, encoder, options.blitLabel, target, group, rect, displaySize)
 }
 
-/**
- * Whether `pipeline` is compiled. One that is not is started, never asked — no image waits for a debug view, the session's first
- * included —, and its compile followed on `device`'s ledger (`followLanding`): `gate` is told once it lands (`CAUSE.programLanded`),
- * so a view at rest is drawn again with the overlay, and a page's read waits for it. A refused one is tried again by its own timer.
- */
-function overlayLanded(device: GPUDevice, pipeline: PreparedPipeline<unknown>, gate: LandingGate) {
-  if (pipeline.ready) return true
-  followLanding(device, pipeline.start(), gate, CAUSE.programLanded)
-  return false
-}
-
 /** Draws the view over the display image, once its pipelines are compiled; nothing, nothing made, while they are not — the image
- *  drawn without the overlay, no frame held (`overlayLanded`). */
+ *  drawn without the overlay, no frame held: each started, never asked, swapped in as a diagnostic view's pass (`screenPassReady`). */
 function encodeOverlay(
   states: WeakMap<object, OverlayState>,
   options: OverlayOptions,
@@ -199,8 +187,8 @@ function encodeOverlay(
   const target = gpu.displayView
   if (!target) return
   // Both followed, whatever the other answers.
-  const blit = overlayLanded(device, overlayBlit(device), rt.run.gate),
-    compute = overlayLanded(device, options.program(device), rt.run.gate)
+  const blit = screenPassReady(device, overlayBlit(device).start(), rt.run.gate),
+    compute = screenPassReady(device, options.program(device).start(), rt.run.gate)
   if (!blit || !compute) return
   const state: OverlayState = states.get(rt) ?? {
     text: createTextOverlay(device, rt.run.gate),

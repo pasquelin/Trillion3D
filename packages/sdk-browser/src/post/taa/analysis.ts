@@ -291,14 +291,14 @@ function createMeasures(device: GPUDevice, layouts: AnalysisLayouts, pipelines: 
  *  its own motion, as where the device cannot bind it. */
 function fusedDispatch(
   device: GPUDevice,
-  programs: Pipelines,
+  fusedOf: FusedOf,
   groups: AnalysisGroups,
   inputs: TaaInputs,
   t: AnalysisTargetViews,
 ): FusedDispatch | undefined {
   const { flatten } = inputs
   if (!flatten || !fusedVelocityFits(device.limits, flatten.variant)) return undefined
-  const fused = programs.fused(flatten.variant)
+  const fused = fusedOf(flatten.variant)
   if (!fused.ready) return undefined
   flatten.written = true
   return { pipeline: fused.get()!, group: groups.fused(inputs, t, flatten) }
@@ -324,6 +324,7 @@ function fusedDispatch(
 function createAnalysisEncoding(
   device: GPUDevice,
   programs: Pipelines,
+  fusedOf: FusedOf,
   groups: AnalysisGroups,
   targets: AnalysisTargets,
 ) {
@@ -344,7 +345,7 @@ function createAnalysisEncoding(
     // The groups first: the nearest velocity's that flattens the blur's motion follows their inputs.
     const set = groups.of(inputs, t, slices, flicker, history)
     flicker = 1 - flicker
-    const fused = fusedDispatch(device, programs, groups, inputs, t)
+    const fused = fusedDispatch(device, fusedOf, groups, inputs, t)
     const { resurrects } = slices
     dispatchAnalysis(
       steps,
@@ -374,20 +375,26 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
   }
 }
 
-/** The analysis's `fusedSwapped`: whether the nearest velocity that flattens a blur of `variant` is
- *  compiled where the device binds it, swapped in where it is not (`programSwapped`): asked for the
- *  session's first image, which waits for it; started after it, no frame held — the blur flattening
- *  its own motion meanwhile, as where the device cannot bind it —, a page's read waiting for it and
- *  its landing telling `gate`. Compiled, it is only read. The program of the last variant asked is
- *  kept: its string key (`lazily`) is made again only where the variant moves, so a moving image's
- *  ask allocates nothing. */
-function createFusedSwapped(device: GPUDevice, programs: Pipelines) {
+/** The nearest velocity's program for a blur of a variant (`lastFusedOf`). */
+type FusedOf = (variant: BlurVariant) => ReturnType<Pipelines['fused']>
+
+/** The program of the last variant asked, kept for the image's swap (`fusedSwapped`) and its
+ *  dispatch (`fusedDispatch`) alike: its string key (`lazily`) is made again only where the variant
+ *  moves, so a moving image allocates nothing. */
+function lastFusedOf(programs: Pipelines): FusedOf {
   let last: BlurVariant | undefined, fused: ReturnType<Pipelines['fused']> | undefined
-  return (variant: BlurVariant, gate: LandingGate) => {
-    if (!fusedVelocityFits(device.limits, variant)) return false
+  return (variant) => {
     if (variant !== last) fused = programs.fused((last = variant))
-    return programSwapped(device, fused!, gate)
+    return fused!
   }
+}
+
+/** The analysis's `fusedSwapped`: whether the nearest velocity that flattens a blur of `variant` is
+ *  compiled where the device binds it, swapped in where it is not (`programSwapped`) — the blur
+ *  flattening its own motion meanwhile, as where the device cannot bind it. */
+function createFusedSwapped(device: GPUDevice, fusedOf: FusedOf) {
+  return (variant: BlurVariant, gate: LandingGate) =>
+    fusedVelocityFits(device.limits, variant) && programSwapped(device, fusedOf(variant), gate)
 }
 
 /** The analysis's members that read its `targets`, each an accessor `joined` keeps as one: their
@@ -482,6 +489,7 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
+  const fusedOf = lastFusedOf(programs)
   return joined(targetMembers(targets), {
     /** Makes the targets at `w × h` for the history `shape`, the former ones dropped (the histories
      *  start empty), and asks the programs it runs beyond the pass's own (`shapeStages`). */
@@ -493,7 +501,7 @@ export async function createTaaAnalysis(
      *  device binds what it writes, known ahead (`createFusedAsk`). */
     askFused: createFusedAsk(device, programs),
     /** Whether it is compiled, swapped in where it is not (`createFusedSwapped`). */
-    fusedSwapped: createFusedSwapped(device, programs),
+    fusedSwapped: createFusedSwapped(device, fusedOf),
     /** Starts, or compiles for a caller that waits, the steps that read translucency drawn smaller
      *  than the image, on the grid of the step the targets are made for (`createReduced`). */
     ...createReduced(programs, targets),
@@ -506,7 +514,7 @@ export async function createTaaAnalysis(
       Array.from(stagesOf(programs, work, resurrects, run, reduced), ({ stage }) => stage),
     /** Encodes the measures taken before the translucency is composed onto `image` (`measures`). */
     measure: createMeasureEncoding(targets, measures),
-    encode: createAnalysisEncoding(device, programs, groups, targets),
+    encode: createAnalysisEncoding(device, programs, fusedOf, groups, targets),
     release: targets.release,
     /** Gives back what the analysis holds past its targets (`release`): the measures' uniform. */
     dispose: measures.destroy,

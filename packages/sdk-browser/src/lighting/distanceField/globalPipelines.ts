@@ -6,7 +6,7 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
@@ -222,6 +222,7 @@ export function createGlobalPipelines(device: GPUDevice) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
   const pipelines = passStages(device, layouts, textured)
+  const all = Object.values(pipelines)
   // The object grid's stage is compiled from the first frame a pass reads the grid, never for a field none does.
   let grid: ReturnType<typeof stagesOf> | undefined
   const gridStage = () =>
@@ -242,17 +243,11 @@ export function createGlobalPipelines(device: GPUDevice) {
     /** The compiled pipeline of `entry` in the stage `key`. */
     stage: (key: StageKey, entry: string) =>
       (key === 'objectGrid' ? gridStage() : pipelines[key]).pipelineOf(entry),
-    /** Whether every stage asked for is compiled. */
-    get ready() {
-      return Object.values(pipelines).every((stage) => stage.ready) && (grid?.ready ?? true)
-    },
-    /** Whether every stage asked for is compiled, each swapped in while it is not (`ComputeStages.swapped`): the session's
-     *  first image waits for them, a page's read too, and their landing tells `gate`. Every one asked; nothing allocated. */
+    /** Whether every stage asked for is compiled, each swapped in while it is not (`allSwapped`): the session's first
+     *  image waits for them, a page's read too, and their landing tells `gate`. The object grid's is asked too, once made. */
     swapped(gate: LandingGate) {
-      let landed = !grid || grid.swapped(gate)
-      for (const key in pipelines)
-        if (!pipelines[key as keyof typeof pipelines].swapped(gate)) landed = false
-      return landed
+      const gridLanded = !grid || grid.swapped(gate)
+      return allSwapped(all, gate) && gridLanded
     },
   }
 }
