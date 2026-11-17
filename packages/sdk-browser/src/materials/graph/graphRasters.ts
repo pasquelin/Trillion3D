@@ -240,10 +240,6 @@ function mark(refused: RefusedRasters, set: GraphRasters, forGood: boolean) {
     refused.offsets.set(key, forGood || refused.offsets.get(key) === true)
 }
 
-/** Every output `set` holds named in `refused` for good. */
-export const refuseRasters = (refused: RefusedRasters, set: GraphRasters) =>
-  mark(refused, set, true)
-
 /**
  * The verdict of a round refused for good (`../../frame/prepare/lateGraphs.ts`) named in
  * `refused` — each of `forGood` for good, each of `together` together —, and `aside`, the set the
