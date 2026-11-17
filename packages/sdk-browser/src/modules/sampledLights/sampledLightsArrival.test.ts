@@ -24,6 +24,7 @@ import {
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
 import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { pipelineLabel } from '../../lighting/deferred/compileLedger.ts'
 import { loadSampledLightsCode } from './kit.fixture.ts'
 import { findRecord } from './release.ts'
 import { createSampledLightsGate } from './world/engine.ts'
@@ -129,6 +130,67 @@ test('an image the sampled lighting could not light walks its local lights, neve
     )
     assert.ok(drawn.at(-1)!.cut, 'lit with it again once it lights an image')
   } finally {
+    session.close()
+    served.restore()
+  }
+})
+
+// Fails where the image after the first one the sampled lighting lit bound the cut its program
+// lacked: no image before had asked that program, none lent it, so that image drew the unlit stand-in
+// and the frames after it were held empty on its compile (the census's S6, 8 images held empty).
+test('the image after the first one the sampled lighting lit walks its lights while the program with the cut compiles, no frame held', async () => {
+  const served = servedFamily('sampledLights', loadSampledLightsCode)
+  served.open()
+  const session = sampledSession()
+  session.gate.drawn = true
+  const { rt, gpu, backend } = session
+  // The lit programs with the sampled cut compile held apart until the test lets them land, as a
+  // slower compile would; every other program lands as it comes.
+  let release = () => {}
+  const apart = new Promise<void>((done) => (release = done))
+  const build = gpu.device.createRenderPipelineAsync.bind(gpu.device)
+  gpu.device.createRenderPipelineAsync = async (descriptor) => {
+    if (/^(DIRECT|BOUNCE)\w*_SAMPLED_/.test(pipelineLabel(descriptor))) await apart
+    return build(descriptor)
+  }
+  try {
+    await backend.prepare()
+    const deferred = rt.gpu.deferred!
+    // What each draw of the lit image binds: a lit program, its cut, and the light the image left.
+    const drawn: { lit: boolean; cut: boolean; light: boolean }[] = []
+    const light = deferred.light
+    deferred.light = (...args) => {
+      const program = deferred.litProgram
+      const left = heldDirectLightResources().sampledLight !== undefined
+      drawn.push({ lit: !!program, cut: !!program?.hair.key.sampled, light: left })
+      return light(...args)
+    }
+    // Images drawn from a camera that moves, never flushed (a page's read waits for the program
+    // held apart), until two follow the first the sampled lighting lit, or forty of them.
+    const firstLit = () => drawn.findIndex(({ light }) => light)
+    for (let at = 0; at < 40 && (firstLit() < 0 || drawn.length - firstLit() < 3); at++) {
+      backend.render(cameraAt(at * 0.02, 5))
+      await new Promise((land) => setTimeout(land, 1))
+    }
+    assert.ok(firstLit() >= 0, 'the sampled lighting lit an image')
+    assert.ok(drawn.length - firstLit() >= 3, 'images drawn after it')
+    assert.equal(rt.run.imagesHeldEmpty, 0, 'no frame held empty on its compile')
+    assert.deepEqual(
+      drawn.filter(({ lit, cut }) => !lit || cut),
+      [],
+      'every image lit, its lights walked, while the program with the cut compiles',
+    )
+    // A page's read waits for it, and ends on the image lit with it.
+    let ended = false
+    const read = backend.flush().then(() => void (ended = true))
+    for (let turn = 0; turn < 100 && !ended; turn++) await new Promise((next) => setImmediate(next))
+    assert.equal(ended, false, 'the read waits for the program with the cut')
+    release()
+    await read
+    assert.deepEqual(drawn.at(-1), { lit: true, cut: true, light: true }, 'lit with it once landed')
+    assert.equal(rt.run.imagesHeldEmpty, 0, 'none held empty after it either')
+  } finally {
+    release()
     session.close()
     served.restore()
   }

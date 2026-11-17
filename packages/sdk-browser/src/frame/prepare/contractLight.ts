@@ -61,7 +61,7 @@ import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { track } from '../../lighting/deferred/compileLedger.ts'
+import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/fogSphereGpu.ts'
@@ -275,9 +275,11 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   // it in the middle of the session, and a toon program bound when the toon leaves is not the plain one's, which the session may never have compiled (a table precompiled for the toon
   // alone): the frame waits for the program the resolver lends for the key now (`toonUnifiedOf`).
   if (deferred.usesContract && !toonDataOn(rt) && !deferred.litProgram?.toon) return
-  // The key is the pure planned one (`pickKeyOf`), the one `bind` and the asks read. A frame already lit by the toon program the choice wants, whose ask is the one last resolved, has nothing to wait for.
-  const key = pickKeyOf(rt),
-    asked = askedOf(key)
+  // The key is the pure planned one (`pickKeyOf`), the one `bind` and the asks read, its sampled cuts as the bind reads them (`imageSampledCuts`): off while their program compiles, the frame lit
+  // meanwhile by the one that walks the lights, never held for it. A frame already lit by the toon program the choice wants, whose ask is the one last resolved, has nothing to wait for.
+  const key = pickKeyOf(rt)
+  imageSampledCuts(rt, key)
+  const asked = askedOf(key)
   if (deferred.litProgram?.toon === !!key.toonUnified && askedKeys.get(rt) === asked) return
   askedKeys.set(rt, asked)
   return deferred.awaited(key)
@@ -511,11 +513,36 @@ export function directLightResources(rt: WebgpuPagesRuntime) {
 /**
  * The sampled cuts of the lit program the image binds, read once its `litPass` point encoded the
  * sampled lighting: turned off where it did not light this image (`unlitSampledCutsOff`; a kernel
- * compiling, an input missing), its local lights then walked, with the toon choice that reads the key
+ * compiling, an input missing), or where the program that holds them still compiles
+ * (`sampledProgramSwapped`), its local lights then walked, with the toon choice that reads the key
  * (`toonUnifiedOf`). Taken at the resolve alone, they were the last image's: the first image a
  * lighting that was ready could not light bound a program that adds its light, over the black
- * stand-in, and drew the local lights black.
+ * stand-in, and drew the local lights black. The hold reads the same cuts (`litProgramPending`):
+ * the frame waits for exactly the program it binds.
  */
 export function imageSampledCuts(rt: WebgpuPagesRuntime, into: DirectLightResources) {
-  if (unlitSampledCutsOff(rt, into)) into.toonUnified = toonUnifiedOf(rt, litView(rt), into)
+  if (unlitSampledCutsOff(rt, into) || sampledProgramSwapped(rt, into))
+    into.toonUnified = toonUnifiedOf(rt, litView(rt), into)
+}
+
+/** The name the sampled cuts' lit program is followed under in the ledger (`sampledProgramSwapped`). */
+const SAMPLED_PROGRAM = 'sampled lit program'
+
+/**
+ * The sampled cuts of `into` turned off while the lit program that holds them lends nothing yet:
+ * that program is asked — its compile started, its landing telling the frame gate as a lit
+ * program's does (`createDeferredLighting`'s `onReady`) — and swapped in, in the ledger as such so
+ * a page's read waits for it (`trackSwapped`), the image walking its local lights meanwhile with the
+ * program already compiled. No image before the sampled lighting first lit one asked it (the cuts
+ * follow `litLast`), so the image after that one found none: it drew the unlit stand-in, and the
+ * frames after it were held empty on its compile. Whether it turned them off.
+ */
+function sampledProgramSwapped(rt: WebgpuPagesRuntime, into: DirectLightResources) {
+  const { deferred, device } = rt.gpu
+  if (!into.sampled || !deferred || !device) return false
+  const compiling = deferred.awaited(into)
+  if (!compiling) return false
+  trackSwapped(device, compiling, SAMPLED_PROGRAM)
+  into.sampled = into.sampledSun = false
+  return true
 }
