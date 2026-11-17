@@ -82,8 +82,9 @@ export const newCaptureState = (): CaptureState => ({
 })
 
 /** Why the capture owes its cubes (`oweCubes`): what the images themselves renew at each — the
- *  clouds' drift under the clock, the eye's adaptation, a film's frame — (`renewed`), or a change
- *  made once — a setting, the scene, a picture handed (`change`). */
+ *  clouds' drift under the clock, the eye's adaptation — (`renewed`), or a change — a setting, the
+ *  scene, a picture handed or written, a film's frame among them, which a barrier never chases
+ *  (`cubesAwaited`) — (`change`). */
 export type CubeDebt = 'renewed' | 'change'
 
 /** What the capture reads moved, for `why`: the cube under way was begun before it, and the next one
