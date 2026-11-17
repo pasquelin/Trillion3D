@@ -5,10 +5,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { families } from '../../session/host/families.ts'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass, type GuideViewer } from './guidePass.ts'
+
+/** A gate no landing is heard by: these images are drawn before the session's first. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 await families.guides.load()
 
@@ -21,7 +24,7 @@ async function rig() {
   const gpu = fakeDevice()
   const encoder = gpu.device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(gpu.device)
+    pass = createWebgpuGuidePass(gpu.device, NO_GATE)
   await pipelinesSettled(gpu.device)
   const encode = (viewer: GuideViewer, depth: GPUTextureView) =>
     pass.encode(

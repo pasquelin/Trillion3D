@@ -9,13 +9,16 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesSettled, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { families } from '../../session/host/families.ts'
 import { guidesMoved, guidesShown } from '../../frame/render/encodeGuides.ts'
 import { createGuideSet } from './guideSet.ts'
 import { createWebgpuGuidePass } from './guidePass.ts'
 import { GUIDE_CORNER_FLOATS } from './guidePack.ts'
+
+/** A gate no landing is heard by: these images are drawn before the session's first. */
+const NO_GATE: LandingGate = { resourcesChanged() {} }
 
 await families.guides.load()
 
@@ -78,7 +81,7 @@ test('a view draws every view’s guides and its camera’s own, each from buffe
   const { device, draws, textures, destroyed, buffers } = gpu
   const encoder = device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   const a = new Camera('perspective'),
     b = new Camera('perspective')
   guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
@@ -133,7 +136,7 @@ test('a translucent face is blended after the opaque ones, on the foreground’s
   const { device, draws, renderPipelines } = gpu
   const encoder = device.createCommandEncoder()
   const guides = createGuideSet(),
-    pass = createWebgpuGuidePass(device)
+    pass = createWebgpuGuidePass(device, NO_GATE)
   const handles = new Group()
   const glass = material.meshBasic({ color: 0x0000ff, transparent: true, opacity: 0.5 })
   handles.add(object.mesh(geometry.box(1, 1, 1), glass), object.mesh(geometry.box(1, 1, 1)))

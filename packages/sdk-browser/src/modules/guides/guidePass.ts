@@ -7,6 +7,11 @@ import {
 } from './guidePack.ts'
 import { GUIDE_UNIFORM_FLOATS, GUIDE_WGSL, writeGuideView } from './guideShaders.ts'
 import { preparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import {
+  askedWhileLoading,
+  programSwapped,
+  type LandingGate,
+} from '../../lighting/deferred/compileLedger.ts'
 import { GUIDE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import {
   computeBufferEntry,
@@ -96,9 +101,9 @@ function guidePipeline(
 
 /** The guide pass's group layout and its programs, each compiled off the frame: the segments of
  *  the scene (`segments`) started at once, the world holding a guide, shown or not
- *  (`askGuidePass`), no frame waiting for it, and asked, the frames held, once one is shown before
- *  it landed: the last resort; the others asked at their first guide. */
-function createGuidePrograms(device: GPUDevice) {
+ *  (`askGuidePass`), no frame waiting for it; every program swapped in at the first image that
+ *  draws with it (`program`). */
+function createGuidePrograms(device: GPUDevice, gate: LandingGate) {
   const module = device.createShaderModule({ label: GUIDE_PASS, code: GUIDE_WGSL })
   const layout = device.createBindGroupLayout({
     label: GUIDE_PASS,
@@ -112,9 +117,13 @@ function createGuidePrograms(device: GPUDevice) {
     (way: Way) => guidePipeline(device, pipelineLayout, module, way),
     wayId,
   )
-  /** The program of `way`, asked: none while it compiles. */
-  const program = (faces: boolean, front: boolean, blend = false) =>
-    made.of(WAYS[wayId({ faces, front, blend })]!).ask().get()
+  /** The program of `way`, none while it compiles — swapped in (`programSwapped`): asked for the
+   *  session's first image, which waits for it; started after it, no frame held, a page's read
+   *  waiting for it and its landing telling `gate`, so a view at rest is drawn again with it. */
+  const program = (faces: boolean, front: boolean, blend = false) => {
+    const way = made.of(WAYS[wayId({ faces, front, blend })]!)
+    return programSwapped(device, way, gate) ? way.get() : undefined
+  }
   const segments = made.of(WAYS[wayId({ faces: false, front: false, blend: false })]!).start()
   return { layout, program, segments }
 }
@@ -504,8 +513,12 @@ const ANY_VIEW: GuideViewer = { camera: undefined, key: {} }
  * view's depth of the foreground and the camera it looks through, and what a layer reads — the
  * scene depth, the view, the programs —, held and never made again.
  */
-function createGuideLayers(device: GPUDevice, refused: (reason: string) => void) {
-  const programs = createGuidePrograms(device)
+function createGuideLayers(
+  device: GPUDevice,
+  gate: LandingGate,
+  refused: (reason: string) => void,
+) {
+  const programs = createGuidePrograms(device, gate)
   const packings = createPackings(device, programs.layout, refused),
     fronts = createFrontDepths(device),
     cameras = createCameraPackings(packings.drop)
@@ -560,7 +573,9 @@ function createGuideLayers(device: GPUDevice, refused: (reason: string) => void)
 /**
  * The WebGPU guide pass. Nothing exists until a guide is shown: the frame entry that first finds
  * one makes the pass (`../../frame/loop/framePipelines.ts`), whose pipeline compiles off the frame
- * from then, the frame held on it; its buffers are made by the first image it draws. It draws on
+ * from then, swapped in under the session's frame gate `gate` — the session's first image waits for
+ * it, a later one is drawn without the guides until it lands, its landing drawing the view again —;
+ * its buffers are made by the first image it draws. It draws on
  * the display colour target, AFTER temporal accumulation and composition, with the camera's
  * unjittered view-projection: the guides never enter the history the next image reprojects, so a
  * moving camera cannot smear them, and a still one does not make them shimmer. It reads the opaque
@@ -580,9 +595,10 @@ function createGuideLayers(device: GPUDevice, refused: (reason: string) => void)
  */
 export function createWebgpuGuidePass(
   device: GPUDevice,
+  gate: LandingGate,
   refused: (reason: string) => void = () => {},
 ) {
-  const layers = createGuideLayers(device, refused)
+  const layers = createGuideLayers(device, gate, refused)
   return {
     /**
      * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
@@ -590,7 +606,7 @@ export function createWebgpuGuidePass(
      * pixel offset `depth` was drawn with, `scene` the size it was drawn at, the display's by
      * default; then those of the foreground over everything. Every view's guides, and those of the
      * camera `viewer` looks through. Returns false, and encodes nothing, when none is shown, or none
-     * of its layers' programs is compiled yet (asked: the frames wait for them); a layer whose
+     * of its layers' programs is compiled yet (swapped in: `createGuidePrograms`); a layer whose
      * program compiles is left out meanwhile, the other drawn.
      */
     encode(
@@ -611,9 +627,11 @@ export function createWebgpuGuidePass(
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
       return layers.layer(encoder, guides, viewer, true) || sceneDrawn
     },
-    /** Asks the program of the scene's segments, started since the world held a guide, once one
-     *  is shown: the frames wait for it where it has not landed, never drawn without it. */
-    askShown: () => void layers.segments.ask(),
+    /** The program of the scene's segments, started since the world held a guide, once one is
+     *  shown: asked while the session has not shown its first image, which waits for it — known
+     *  ahead, made ahead —, after it left to the image that draws with it (`createGuidePrograms`),
+     *  no frame held (`askedWhileLoading`). */
+    askShown: () => void askedWhileLoading(device, layers.segments),
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {
