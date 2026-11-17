@@ -33,6 +33,7 @@ import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The name each stretch of the rebuild's rounds is tracked under (`heldCompiles`). */
 const REBUILD = 'material graph rebuild'
@@ -546,7 +547,7 @@ function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRa
   const kernels = tessellationDrawable(rt)
     ? tessellationPrograms(device, !!rt.setup.clipping, next)
     : undefined
-  if (kernels) compiles.push(...(compilesOf(kernels) ?? []))
+  if (kernels) appendAll(compiles, compilesOf(kernels) ?? [])
   for (const compile of shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
     compiles.push(compile)
   return compiles

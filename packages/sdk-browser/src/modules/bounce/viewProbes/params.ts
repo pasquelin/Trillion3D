@@ -157,7 +157,7 @@ function putGi(staged: Float32Array, geometry: ViewProbeGeometry, settings: View
   const { values: v } = settings
   const at = P.at.gi
   const aoFraction = (2 * geometry.tile) / geometry.width
-  const fraction = Math.min(1, Math.max(aoFraction, v.viewProbeNearBounceMaxScreenFraction))
+  const fraction = clamp(v.viewProbeNearBounceMaxScreenFraction, aoFraction, 1)
   staged[at] = fraction
   staged[at + 1] = Math.ceil(v.viewProbeOcclusionSteps * Math.sqrt(fraction / aoFraction))
   staged[at + 2] = v.viewProbeNearBounceMaxRayIntensity

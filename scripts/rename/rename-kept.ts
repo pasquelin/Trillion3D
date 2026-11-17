@@ -7,6 +7,7 @@
 // only by strings, which are such keys.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import { escape, type Matcher } from './rename-matcher.ts'
 import { renameText, spanWalker } from './rename-text.ts'
 import { regionsOf, type Span } from '../check/cited-symbols.ts'
@@ -33,7 +34,7 @@ function listed(list: string, side: 'first' | 'last') {
 /** The names a module exports. */
 export function exportedNames(text: string) {
   const names = [...text.matchAll(EXPORTED)].map((found) => found[1]!)
-  for (const list of text.matchAll(EXPORT_LIST)) names.push(...listed(list[1]!, 'last'))
+  for (const list of text.matchAll(EXPORT_LIST)) appendAll(names, listed(list[1]!, 'last'))
   return names
 }
 
