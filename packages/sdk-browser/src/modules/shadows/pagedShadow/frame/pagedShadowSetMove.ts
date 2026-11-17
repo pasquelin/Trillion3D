@@ -66,7 +66,8 @@ function lastPlanMaps(
   if (move?.from === pagedShadow) return move.maps
   const planned = pagedShadow.state.maps
   const session = sessionMapSettings(rt)
-  if (planned !== session && planned !== PAGED_SHADOW_DEFAULT_MAPS) return planned as HeldMapSettings
+  if (planned !== session && planned !== PAGED_SHADOW_DEFAULT_MAPS)
+    return planned as HeldMapSettings
   const shadows = plannedShadowSettings(rt)
   if (!shadows) return undefined
   return { ...session, shadows: { ...shadows } }
@@ -101,7 +102,12 @@ export function setMoveHeld(
   if (!maps) return false
   // The next set's pipelines are those of the session's settings, not of the set held.
   forgetSetMove(lights)
-  const options = enginePagedShadowOptions(wanted, sunMapsFor(list), asked, mapSlotsPastOf(pagedShadow.res.layout))
+  const options = enginePagedShadowOptions(
+    wanted,
+    sunMapsFor(list),
+    asked,
+    mapSlotsPastOf(pagedShadow.res.layout),
+  )
   const next = pagedShadowLayout(options)
   const set = layoutCompiles(rt, device, next)
   // The view the diagnostic mode shows is drawn over the set swapped in from its first image.
