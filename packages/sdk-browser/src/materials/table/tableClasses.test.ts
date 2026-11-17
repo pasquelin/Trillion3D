@@ -5,7 +5,9 @@
 // class without geometry does not show.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sessionClasses } from './tableClasses.ts'
+import { sessionClasses, type RastersHeld } from './tableClasses.ts'
+import { NO_RASTERS } from '../graph/graphRasters.ts'
+import type { MaterialSurface } from './materialRecord.ts'
 import { layers } from './materialTable.fixture.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { rowFlags, surfaceRow, type SurfaceRow } from '../../geometry/rows/surfaceRow.ts'
@@ -32,7 +34,13 @@ const blockWith = (more: Partial<GeometryBlock>): GeometryBlock => ({
  * session's classes as the table asks them (`sessionClasses`) under the session's `context`, each
  * pipeline still compiling, every start noted by kind and key.
  */
-function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers, context = {}) {
+function wornOn(
+  surface: PageSurface,
+  block: GeometryBlock,
+  l: Layers,
+  context = {},
+  rastersHeld: RastersHeld = () => true,
+) {
   const attributes = {}
   const census = createShadeCensus(
     [{ material: surface, attributes, transparent: false } as unknown as PageRec],
@@ -51,9 +59,10 @@ function wornOn(surface: PageSurface, block: GeometryBlock, l: Layers, context =
     ...{ of: pipe('class'), displaced: pipe('displaced') },
     imprints: (): unknown => shadeClasses,
   }
-  const vis = { shadeClasses, shadeCensus: census }
+  const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
   const rt = { vis, context } as unknown as WebgpuPagesRuntime
-  return { classes: sessionClasses(rt), started }
+  // The rasters hold every program unless the test says (`rastersHeld`).
+  return { classes: sessionClasses(rt, rastersHeld), started }
 }
 
 /** A surface, its rows worn and ahead read through `l`. */
@@ -161,4 +170,29 @@ test('the displacement module off, a displaced class is waited on and started by
   assert.deepEqual(started, [], 'off: none started')
   context.displacementGate.drawn = true
   assert.equal(classes.landed(waits), false, 'on: its displaced pipeline waited on')
+})
+
+// A graph written in place brings a program the rasters may lack: a row that carried it would be
+// drawn without its cutout, and a class of it made over them would lack its offset. Its classes
+// are started once the rasters hold it (`graphRastersHeld`), the set found holding it read once.
+test('a surface whose graph’s program the rasters lack waits for them, no class started before', () => {
+  const l = layers()
+  const { surface, worn, ahead } = MOVES[0].move(l)
+  let held = false,
+    asked = 0
+  const rastersHeld = () => (asked++, held)
+  const { classes, started } = wornOn(surface, blockWith({ hasColor: true }), l, {}, rastersHeld)
+  const waits = {
+    keys: [] as number[],
+    displaced: [] as number[],
+    surfaces: [surface as unknown as MaterialSurface],
+  }
+  classes.added(surface, worn, ahead, waits)
+  assert.equal(classes.landed(waits), false, 'the rasters lack its program')
+  assert.deepEqual(started, [], 'no class started before the rasters hold its program')
+  held = true
+  assert.equal(classes.landed(waits), false, 'its class compiles')
+  assert.equal(started.length, 1, 'started once the rasters hold its program')
+  classes.landed(waits)
+  assert.equal(asked, 2, 'the set found holding it is not read again')
 })

@@ -29,15 +29,31 @@ import { graphNamesSlot } from './graphRecord.ts'
 import { compilerAbsent } from '../graph/graphCompiler.ts'
 import type { MaterialEntry, MaterialRecords, SurfaceSeen } from './materialState.ts'
 
+/** What a held record waits on (`MaterialEntry.waits`): the classes its wearers' rows move into
+ *  (`TableClasses.added`), and the wearers whose rows move, whose graphs' programs the rasters must
+ *  hold before the rows carry them (`TableClasses.landed`), with the set last found holding them
+ *  (`RastersFound`). */
+export type HoldWaits = ClassKeys & RastersFound & { surfaces: MaterialSurface[] }
+
+/** The rasters last found holding the programs of a hold's wearers (`TableClasses.landed`), none
+ *  since its waits were gathered anew (`recordWaits`): read again only once another set is in
+ *  place. */
+export type RastersFound = { rastersFound?: object }
+
 /** What the table asks of the session's classes (`./tableClasses.ts`, `sessionClasses`). */
 export type TableClasses = {
   /** Adds to `waits` the classes the rows of `mat` draw under once they carry `ahead` that they do
    *  not carrying `worn`, on every geometry they are worn on, each once. */
   added(mat: MaterialSurface, worn: SurfaceRow, ahead: SurfaceRow, waits: ClassKeys): void
-  /** Whether no class of `waits` still compiles in the set the frames draw with, each started now
-   *  off the thread where it is not, never asked: no frame waits on it. One the device refused
-   *  counts as landed, as an object's entry does not wait on it. */
-  landed(waits: Readonly<ClassKeys>): boolean
+  /** Whether the rasters the frames draw with hold the programs of the graphs `waits.surfaces`
+   *  wear — a row that carried one they lack would be drawn without its cutout or its offset —, and
+   *  no class of `waits` still compiles in the set the frames draw with, each started now off the
+   *  thread where it is not, never asked: no frame waits on them. The classes are started once the
+   *  rasters hold the programs: a class is made over them. One the device refused counts as landed,
+   *  as an object's entry does not wait on it. */
+  landed(
+    waits: Readonly<ClassKeys> & RastersFound & { readonly surfaces?: readonly MaterialSurface[] },
+  ): boolean
 }
 
 /** What the material table keeps of its holds (`createMaterialRecords`), none at first. */
@@ -107,7 +123,10 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
   if (!classes) return false
   const { wornBy } = entry
   let waits = entry.waits
-  if (waits) waits.keys.length = waits.displaced.length = 0
+  if (waits) {
+    waits.keys.length = waits.displaced.length = waits.surfaces.length = 0
+    waits.rastersFound = undefined
+  }
   for (let at = wornBy.length - 1; at >= 0; at--) {
     const mat = wornBy[at].deref()
     if (!mat) {
@@ -118,8 +137,9 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     if (seen?.version === undefined) continue
     const ahead = readAhead(p.ahead, mat, layers)
     if (!classMayMove(seen, ahead)) continue
-    waits ??= entry.waits = { keys: [], displaced: [] }
+    waits ??= entry.waits = { keys: [], displaced: [], surfaces: [] }
     classes.added(mat, seen.row, ahead.row, waits)
+    waits.surfaces.push(mat)
   }
   return !!waits && (waits.keys.length > 0 || waits.displaced.length > 0) && !classes.landed(waits)
 }
