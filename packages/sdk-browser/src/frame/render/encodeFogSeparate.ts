@@ -72,7 +72,7 @@ export function planSeparateFog(
     return false
   }
   const state = (gpu.fogSeparate ??= newState(rt, device))
-  if (!state.gpu.ready(binding.layout)) return false
+  if (!state.gpu.ready(binding.layout, rt.run.gate)) return false
   const { scattering } = separate
   // The textures are made at the size the targets are allocated at, so a scale change draws a rect of their corner.
   state.gpu.allocate(gpu.allocatedSize[0], gpu.allocatedSize[1], !!scattering)
@@ -107,7 +107,7 @@ function temporalInput(
 ): TemporalInput | undefined {
   const { gpu, run } = rt
   const packed = readTemporalSetting(rt, 'temporalHistoryPacked')
-  if (!gpu.depthView || !state.gpu.temporalReady(packed)) return undefined
+  if (!gpu.depthView || !state.gpu.temporalReady(packed, run.gate)) return undefined
   const before = cameraSeen(previousCameraOf(rt), state.seen)
   clipToPreviousClip(
     state.motion,
