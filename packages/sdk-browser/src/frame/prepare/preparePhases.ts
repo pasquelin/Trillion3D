@@ -25,7 +25,7 @@ import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts
 import { askSlotPrograms, slotsAsking } from '../slots/run.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 import { sessionClasses, tableRows } from '../../materials/table/tableClasses.ts'
-import { graphRastersHeld } from './lateGraphs.ts'
+import { graphRastersHeld, graphsRefused } from './lateGraphs.ts'
 import { releaseSlot } from '../io/appendTexture.ts'
 
 /** A step of prepare: refused once the backend closed or the device was lost
@@ -102,8 +102,14 @@ export async function prepareMaterials(
   // until that class landed, no frame held on it (`materialHold.ts`); a slot the held record reads
   // stays resident until then, given back after.
   vis.shadeCensus = createShadeCensus(allPages, vis.geometryBlocks, vis, tableRows(vis))
-  // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`).
-  vis.materialTable.takeClassesBy(sessionClasses(rt, (surfaces) => graphRastersHeld(rt, surfaces)))
+  // A graph written in place waits for the rasters that hold its program too (`graphRastersHeld`),
+  // unless the device refused it (`graphsRefused`): its record keeps the values it wore.
+  vis.materialTable.takeClassesBy(
+    sessionClasses(rt, {
+      held: (surfaces) => graphRastersHeld(rt, surfaces),
+      refused: (surfaces) => graphsRefused(rt, surfaces),
+    }),
+  )
   vis.materialTable.giveSlotsBackBy((kind, slot) => releaseSlot(rt, kind, slot))
   vis.writesEmissiveAo = wantsEmissiveAo(rt)
   await grantFrameTargets(rt, gpuDevice)
