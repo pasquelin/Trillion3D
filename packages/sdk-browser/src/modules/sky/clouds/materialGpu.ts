@@ -4,6 +4,8 @@ import { CLOUD_MATERIAL_FLOATS, packCloudMaterial } from './materialWgsl.ts'
 import { cloudSampler, createCloudTextures } from './textures.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
+import { trackSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 
 /**
  * THE CLOUD MATERIAL ON THE GPU, one for a world's clouds part: the material's block, its five
@@ -11,7 +13,10 @@ import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
  * bindings of the group that holds them (`cloudMaterialLayoutEntries`, from binding 0: the view
  * tracing, the sky light's capture and the shadow maps bind them at the same place). The textures
  * are generated off the frame, on the device's queue; until they land `entries` is none and no pass
- * that reads the material runs. The block is written again when the material's settings change.
+ * that reads the material runs. They land as a program swapped in does (`followLanding`): in the
+ * device's ledger meanwhile, so a page's read waits for them (`swapsSettled`), and `gate` told once
+ * they land (`programLanded`), so a view at rest is drawn again with its clouds. The block is
+ * written again when the material's settings change.
  */
 export interface CloudMaterialGpu {
   /** The seven bindings, once the textures are generated; none before. */
@@ -30,6 +35,7 @@ export function createCloudMaterialGpu(
   device: GPUDevice,
   failed: (error: unknown) => void,
   maxAnisotropy: number,
+  gate: LandingGate,
 ): CloudMaterialGpu {
   const block = device.createBuffer({
     label: 'Trillion3D cloud material',
@@ -48,7 +54,7 @@ export function createCloudMaterialGpu(
   const owned: GPUTexture[] = []
   const own = (texture: GPUTexture) => void (disposed ? texture.destroy() : owned.push(texture))
   const bind = () => sequentialEntries([{ buffer: block }, ...views, sampler])
-  createCloudTextures(device, own).then(
+  const generated = createCloudTextures(device, own).then(
     (made) => {
       if (disposed) return
       views.push(
@@ -59,6 +65,8 @@ export function createCloudMaterialGpu(
         made.lightning.createView(),
       )
       entries = bind()
+      // Landed off the frame, where no image asks for them: the view is drawn again with them.
+      gate.resourcesChanged(CAUSE.programLanded)
     },
     (error: unknown) => {
       // Never bound: those made go at once.
@@ -67,6 +75,7 @@ export function createCloudMaterialGpu(
       failed(error)
     },
   )
+  trackSwapped(device, generated, 'Trillion3D cloud material')
   return {
     get entries() {
       return entries

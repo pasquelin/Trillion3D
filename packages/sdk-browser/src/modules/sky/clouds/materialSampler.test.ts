@@ -22,7 +22,7 @@ test('a material makes its sampler at the ceiling and again only when the ceilin
     made.push(descriptor?.maxAnisotropy ?? 1)
     return create(descriptor)
   }
-  const material = createCloudMaterialGpu(device, () => {}, 8)
+  const material = createCloudMaterialGpu(device, () => {}, 8, { resourcesChanged() {} })
   assert.deepEqual(made, [8])
   assert.equal(material.setAnisotropy(8), false, 'the same ceiling: nothing made')
   assert.equal(material.setAnisotropy(2), true)

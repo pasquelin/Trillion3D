@@ -29,7 +29,7 @@ test('a material let go while its kernels compile gives back the textures made, 
     await landed
     return compile(descriptor)
   }
-  const material = createCloudMaterialGpu(device, () => {}, 8)
+  const material = createCloudMaterialGpu(device, () => {}, 8, { resourcesChanged() {} })
   const clouds = () => textures.filter(({ label }) => label?.startsWith('Trillion3D cloud'))
   for (let at = 0; at < 2000 && !clouds().some(({ label }) => label === NOISE); at++) await turn()
   const early = clouds()
