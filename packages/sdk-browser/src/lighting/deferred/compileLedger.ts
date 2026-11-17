@@ -300,8 +300,8 @@ export function trackOutcome<C extends Promise<unknown> | readonly Promise<unkno
   const outcome = (many ? Promise.allSettled(list) : list[0]) as Promise<OutcomeOf<C>>
   outcome.then(landed).then(undefined, refused)
   if (!device) return
-  const level = waits === 'swapped' || firstImageShown(device) ? SWAPPED : HELD
-  for (const each of list) enter(device, each, level, label)
+  const track = waits === 'swapped' ? trackSwapped : trackWhileLoading
+  for (const each of list) track(device, each, label)
 }
 
 /** `compile` in `device`'s ledger, `waits` what waits for it (`AHEAD`, `SWAPPED`, `HELD`): entered once, raised where more waits for it,
