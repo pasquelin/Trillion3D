@@ -214,19 +214,23 @@ test("the held set's occlusion pyramid is built as its last plan asks: over the 
 
 // The ledger follows each of the next set's programs itself: a move whose every compile is refused
 // owes a page's read no image. Before, the ledger was handed their end with the refusals settled,
-// which ended as landed, and a page's read drew an image for nothing.
+// which ended as landed; and the move's lists held the programs compiled already, whose ask lands at
+// once, after the move's image was entered: a page's read drew an image for nothing.
 test('a move whose programs are all refused is no landing in the ledger', async (t) => {
   const { session, held, hold, refuse } = await levelThree(t)
   const { rt } = session
   hold()
   Object.assign(rt.context, MOVED)
   const causes = heard(session)
-  await heldImages(session, held, 2)
   const device = rt.gpu.device!
-  // What landed before the refusal taken, as an image entered takes it.
-  swapsLanded(device)
+  // The image that asks the move: a program it lists that is compiled already is no compile.
+  await heldImages(session, held, 1)
+  assert.equal(swapsLanded(device), undefined, 'the move asked: nothing of it landed')
+  // Their end told after the refusal, not a landing heard before it.
+  const asked = causes.length
+  const told = () => causes.indexOf(CAUSE.programLanded, asked) !== -1
   refuse()
-  for (let waited = 0; waited < 200 && !causes.includes(CAUSE.programLanded); waited++) await turn()
-  assert.equal(causes.includes(CAUSE.programLanded), true, 'their end told')
+  for (let waited = 0; waited < 200 && !told(); waited++) await turn()
+  assert.equal(told(), true, 'their end told')
   assert.equal(swapsLanded(device), undefined, 'refused: no image owed to a page’s read')
 })
