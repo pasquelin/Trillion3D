@@ -284,9 +284,6 @@ function startedSkyKernel(device: GPUDevice, mode: HairEnvironmentMode) {
     empty: device.createBindGroup({ layout: empty, entries: [] }),
     /** The kernel's own pass. */
     pass: { label } as GPUComputePassDescriptor,
-    get ready() {
-      return stages.ready
-    },
     /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
     swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(HAIR_ENV_ENTRY),
@@ -373,9 +370,6 @@ function startedStaticKernel(device: GPUDevice) {
     own,
     /** The kernel's own pass. */
     pass: { label } as GPUComputePassDescriptor,
-    get ready() {
-      return stages.ready
-    },
     /** Whether the kernel is compiled, swapped in while it is not (`ComputeStages.swapped`): its landing tells `gate`. */
     swapped: (gate: LandingGate) => stages.swapped(gate),
     pipeline: () => stages.pipelineOf(HAIR_STATIC_ENTRY),

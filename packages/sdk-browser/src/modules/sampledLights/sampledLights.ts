@@ -21,6 +21,7 @@ import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
 import { SUBSURFACE_TARGET } from '../../materials/surface/subsurface.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
+import { missing } from './volumeProgram.ts'
 import { DEFERRED_BINDINGS } from '../../lighting/deferred/bindings.ts'
 import { cutsIn, variantLabel, type ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import { createPassGroup } from '../../lighting/deferred/passGroup.ts'
@@ -2194,14 +2195,6 @@ function prepareImage(
   encoder.clearBuffer(held.r.downAllocator)
   encoder.clearBuffer(held.r.compactCount)
 }
-
-/** 1 where `stage` is not compiled yet, swapped in on `device` (`programSwapped`), its landing told `gate`; 0 where it is: summed,
- *  nothing made. */
-const missing = (
-  device: GPUDevice,
-  gate: LandingGate,
-  stage: PreparedPipeline<unknown> | undefined,
-) => (!stage || programSwapped(device, stage, gate) ? 0 : 1)
 
 /**
  * Whether the pipelines the image asks for are compiled, every one not compiled swapped in (`missing`): asked for the session's first

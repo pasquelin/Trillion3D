@@ -631,7 +631,9 @@ export function createWebgpuGuidePass(
      *  shown: asked while the session has not shown its first image, which waits for it — known
      *  ahead, made ahead —, after it left to the image that draws with it (`createGuidePrograms`),
      *  no frame held (`askedWhileLoading`). */
-    askShown: () => void askedWhileLoading(device, layers.segments),
+    askShown: () => {
+      if (!layers.segments.ready) askedWhileLoading(device, layers.segments)
+    },
     releaseView: layers.releaseView,
     /** The bytes it holds: what a retire of it whole gives back (`retireDisposable`). */
     get bytes() {

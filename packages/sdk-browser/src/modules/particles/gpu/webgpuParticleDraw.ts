@@ -172,12 +172,16 @@ function pipelineOf(device: GPUDevice, pool: ParticlePool, made: Made, view: Par
  *  asked for the session's first image, which waits for it, started after it, no frame held
  *  (`askedWhileLoading`); made once. */
 function askLookRouted(device: GPUDevice, made: Made) {
-  for (let b = 0; b < PARTICLE_BLENDS.length; b++)
-    askedWhileLoading(device, made.routed.of(PARTICLE_BLENDS[b]))
+  for (let b = 0; b < PARTICLE_BLENDS.length; b++) {
+    const routed = made.routed.of(PARTICLE_BLENDS[b])
+    if (!routed.ready) askedWhileLoading(device, routed)
+  }
 }
 /** A look's alpha holdout's pipeline, known ahead as `askLookRouted` knows the routed ones. */
-const askLookHoldout = (device: GPUDevice, made: Made) =>
-  void askedWhileLoading(device, made.holdout())
+function askLookHoldout(device: GPUDevice, made: Made) {
+  const holdout = made.holdout()
+  if (!holdout.ready) askedWhileLoading(device, holdout)
+}
 
 /** What the draw draws with: its device, group layout, the word bound where a pool has no list,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the

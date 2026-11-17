@@ -51,8 +51,8 @@ function cacheView(device: GPUDevice, gate = NO_GATE) {
 test("the module's stop forgets the probe cache's group and stage of the view; the next image makes them again", async () => {
   const { device, land, bindGroups } = gatedDevice()
   const kernels = probeCacheKernels(device, WORD_LIGHT_FORMAT)
-  for (let tries = 0; tries < 5 && !kernels.programs.ready; tries++) await land()
-  assert.equal(kernels.programs.ready, true, 'the kernels landed')
+  for (let tries = 0; tries < 5 && !kernels.stages.ready; tries++) await land()
+  assert.equal(kernels.stages.ready, true, 'the kernels landed')
   const { trace, stage: drawn } = cacheView(device)
   const stage = drawn()
   assert.ok(stage)
