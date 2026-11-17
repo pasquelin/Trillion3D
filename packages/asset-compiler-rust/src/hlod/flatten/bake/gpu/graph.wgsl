@@ -119,8 +119,6 @@ fn graph_shade(t: u32, at: vec2f, steps: Footprint, s: u32) -> Shade {
         corner_uv(t, 0u, 2u) - base);
     let normal = normalized_or(bendNormal(n, frame.T, frame.B, 1.0, out.normal), n);
     let rough_metal = vec2f(out.roughness, out.metallic);
-    let alpha = graph_alpha(s, out);
-    let cover = covers(s, alpha, rough_metal.y);
-    return Shade(out.baseColor, normal, rough_metal, cover, out.emissive, out.specular, alpha,
-        out.ambientOcclusion);
+    return surface_shade(s, out.baseColor, normal, rough_metal, out.emissive, out.specular,
+        graph_alpha(s, out), out.ambientOcclusion);
 }
