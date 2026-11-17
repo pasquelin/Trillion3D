@@ -278,6 +278,13 @@ async function joinedAfter(armedRt: ReturnType<typeof armed>, surfaces: GraphSur
   return join
 }
 
+/** `rt`'s records, each wearing one of `surfaces`, as the catalogue holds them: what every set
+ *  made over the programs worn alone keeps (`liveSurfaces`). */
+function wearing(rt: ReturnType<typeof armed>['rt'], surfaces: GraphSurface[]) {
+  const allPages = surfaces.map((material) => ({ material }) as unknown as PageRec)
+  Object.assign(rt.setup, { allPages })
+}
+
 /** `device`'s shader modules whose text `refused` names refused, as a device that cannot compile
  *  them: the function returned gives it back its own. */
 function refuseModules(device: GPUDevice, refused: (code: string) => boolean) {
@@ -368,16 +375,17 @@ test('a program the device refuses alone is marked for good and said once, left 
   assert.deepEqual(said, ['material-graph-rebuild-refused'], 'said once')
 })
 
-// Programs the device refuses together but each passes alone prove none refused: nothing is marked
-// for good — the set dropped, said, an object wearing them refused until another set is in place,
-// over which they are tried again. Before, every program of the set was marked for the session.
-test('programs refused together but not alone mark nothing for good: dropped and said, tried again once another set is swapped in', async () => {
+// Programs the device refuses together, each passing joined to the set in place, prove none refused
+// for good: added one by one onto the set in place, the one that makes the set fail is marked
+// together, the other kept and swapped in; an object wearing the one marked is refused until a set
+// swapped in brings a program the rest lacked, over which it is tried again. Before, every program
+// of the set was marked for the session.
+test('programs refused together but not alone: the one that makes the set fail marked together, the other swapped in, tried again once another program joins', async () => {
   const armedRt = armed(),
     { rt, device } = armedRt
   const said = failures(rt)
   await opened(armedRt, census([5]), [{ graph: cutOut(27) }])
   noteFirstImage(device)
-  const before = rt.vis.rasters
   const one = { graph: cutOut(28) },
     two = { graph: cutOut(29) }
   const [first] = graphRastersOf([one]).pixelPrograms,
@@ -388,16 +396,80 @@ test('programs refused together but not alone mark nothing for good: dropped and
   )
   assert.equal(await joinedAfter(armedRt, [one, two]), GRAPHS_REFUSED, 'wearing both: refused')
   assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
-  assert.equal(rt.vis.rastersRefused.pixels.get(first.key), false, 'neither marked for good')
-  assert.equal(rt.vis.rastersRefused.pixels.get(second.key), false)
-  assert.equal(rt.vis.rastersAside, undefined, 'the set dropped')
-  // Its rest only leaves out the program no surface wears: no round over it, nothing swapped in.
-  assert.equal(rt.vis.rasters, before, 'the set in place kept')
+  const marks = rt.vis.rastersRefused.pixels
+  const [blamed, passed] = marks.has(first.key) ? [one, two] : [two, one]
+  const [blamedProgram] = graphRastersOf([blamed]).pixelPrograms
+  assert.equal(marks.size, 1, 'the one that makes the set fail alone marked')
+  assert.equal(marks.get(blamedProgram.key), false, 'together, not for good')
+  assert.equal(rt.vis.rastersAside, undefined)
+  assert.ok(holdsPrograms(rt.vis.rasters, [passed]), 'the other swapped in')
   restore()
   assert.equal(await joinedAfter(armedRt, [{ graph: cutOut(34) }]), undefined)
-  assert.equal(rt.vis.rastersRefused.pixels.size, 0, 'another set in place: tried again')
-  assert.equal(await joinedAfter(armedRt, [one]), undefined, 'one of them enters')
-  assert.ok(holdsPrograms(rt.vis.rasters, [one]))
+  assert.equal(marks.size, 0, 'another program joined: tried again')
+  assert.equal(await joinedAfter(armedRt, [blamed]), undefined, 'the one marked enters')
+  assert.ok(holdsPrograms(rt.vis.rasters, [blamed]))
+})
+
+// Of the programs a set adds, one that passes joined to the set in place and to those that passed
+// before it is never blamed for the others' refusal: an object wearing it alone enters. Before, where
+// none was refused alone, every program the set added was marked together, the innocent one too.
+test('a program that passes beside two refused together is kept and swapped in: an object wearing it alone enters', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  await opened(armedRt, census([5]), [{ graph: cutOut(48) }])
+  noteFirstImage(device)
+  const a = { graph: cutOut(49) },
+    b = { graph: cutOut(50) },
+    c = { graph: cutOut(51) }
+  const [first] = graphRastersOf([a]).pixelPrograms,
+    [second] = graphRastersOf([b]).pixelPrograms,
+    [third] = graphRastersOf([c]).pixelPrograms
+  refuseModules(device, (code) => code.includes(first.suffix) && code.includes(second.suffix))
+  const all = graphRastersJoined(rt, device, { surfaces: [a, b, c] })
+  const alone = graphRastersJoined(rt, device, { surfaces: [c] })
+  await rebuilt(armedRt)
+  assert.equal(await all, GRAPHS_REFUSED, 'wearing the pair: refused')
+  assert.equal(await alone, undefined, 'wearing the one that passes: it enters')
+  assert.ok(holdsPrograms(rt.vis.rasters, [c]), 'with its cutout')
+  const marks = rt.vis.rastersRefused.pixels
+  assert.equal(marks.has(third.key), false, 'the innocent one unmarked')
+  assert.equal(marks.size, 1, 'one of the pair marked')
+  assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
+})
+
+// Programs refused together are weighed over the rest swapped in, a program put aside during their
+// round among it: its swap lifts nothing, and they are not made together again in the same
+// rebuild. Before, they were weighed over the set in place: the rest's swap brought the program put
+// aside meanwhile, lifted their marks, and the pair was made and refused again.
+test('a program put aside during a round refused together is swapped in with the rest, the marks kept, said once', async () => {
+  const armedRt = armed(),
+    { rt, device } = armedRt
+  const said = failures(rt)
+  const kept = { graph: cutOut(52) }
+  wearing(rt, [kept])
+  await opened(armedRt, census([5]), [kept])
+  noteFirstImage(device)
+  const one = { graph: cutOut(53) },
+    two = { graph: cutOut(54) },
+    late = { graph: cutOut(55) }
+  const [first] = graphRastersOf([one]).pixelPrograms,
+    [second] = graphRastersOf([two]).pixelPrograms
+  refuseModules(device, (code) => code.includes(first.suffix) && code.includes(second.suffix))
+  const pair = graphRastersJoined(rt, device, { surfaces: [one, two] })
+  // Put aside while the round over the pair is made: the set aside moves, the round's does not.
+  wearing(rt, [kept, one, two, late])
+  followGraphRasters(rt, device, { surfaces: [late] })
+  await rebuilt(armedRt)
+  assert.ok(holdsPrograms(rt.vis.rasters, [kept, late]), 'the rest swapped in, the late one in it')
+  assert.equal(
+    [first, second].filter(({ key }) => rt.vis.rastersRefused.pixels.get(key) === false).length,
+    1,
+    'one of the pair still marked',
+  )
+  assert.equal(await pair, GRAPHS_REFUSED)
+  assert.equal(rt.vis.rasterRebuild, undefined, 'nothing made again for it')
+  assert.deepEqual(said, ['material-graph-rebuild-refused-together'], 'said once')
 })
 
 // A refusal together keeps the keys of the set it is weighed over, never a set: a set keys the
@@ -408,6 +480,7 @@ test('programs refused together keep the keys of the set they are weighed over, 
     { rt, device } = armedRt
   failures(rt)
   const kept = { graph: cutOut(45) }
+  wearing(rt, [kept])
   await opened(armedRt, census([5]), [kept])
   noteFirstImage(device)
   const one = { graph: cutOut(46) },
@@ -424,16 +497,17 @@ test('programs refused together keep the keys of the set they are weighed over, 
   assert.ok(together.pixels.includes(graphRastersOf([kept]).pixelPrograms[0].key))
 })
 
-// A set swapped in that only reshuffles the programs the set in place held when two were refused
-// together brings nothing that could make them pass: they stay left out, a join wearing both
-// refused at once, nothing made nor said again. Before, any swap lifted the marks: the pair was
-// made together and refused again at each swap, said each time.
+// A set swapped in that only reshuffles the programs the rest held when one was refused together
+// brings nothing that could make it pass: it stays left out, a join wearing the pair refused at
+// once, nothing made nor said again. Before, any swap lifted the marks: the pair was made together
+// and refused again at each swap, said each time.
 test('programs refused together stay left out across a swap that only reshuffles the programs held', async () => {
   const armedRt = armed(),
     { rt, device } = armedRt
   const said = failures(rt)
   const kept = { graph: cutOut(37) },
     gone = { graph: cutOut(38) }
+  wearing(rt, [kept])
   await opened(armedRt, census([5]), [kept, gone])
   noteFirstImage(device)
   const one = { graph: cutOut(39) },
@@ -442,7 +516,10 @@ test('programs refused together stay left out across a swap that only reshuffles
     [second] = graphRastersOf([two]).pixelPrograms
   refuseModules(device, (code) => code.includes(first.suffix) && code.includes(second.suffix))
   assert.equal(await joinedAfter(armedRt, [one, two]), GRAPHS_REFUSED, 'wearing both: refused')
-  // A rebuild that happens anyway, over the programs worn alone: the one no surface wears left out.
+  const marked = () =>
+    [first, second].filter(({ key }) => rt.vis.rastersRefused.pixels.get(key) === false).length
+  assert.equal(marked(), 1, 'the one that makes the set fail marked together')
+  // A rebuild that happens anyway, over the programs worn alone: the ones no surface wears left out.
   rt.vis.rastersAside = liveGraphRasters([kept], rt.vis.rasters)
   followGraphRasters(rt, device, { surfaces: [kept] })
   await rebuilt(armedRt)
@@ -451,8 +528,7 @@ test('programs refused together stay left out across a swap that only reshuffles
     graphRastersOf([kept]).pixelPrograms,
     'the reshuffle swapped in',
   )
-  assert.equal(rt.vis.rastersRefused.pixels.get(first.key), false, 'both still left out')
-  assert.equal(rt.vis.rastersRefused.pixels.get(second.key), false)
+  assert.equal(marked(), 1, 'still left out')
   assert.equal(
     await graphRastersJoined(rt, device, { surfaces: [one, two] }),
     GRAPHS_REFUSED,

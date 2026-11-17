@@ -6,9 +6,10 @@ import {
   forgetTogether,
   graphRastersOf,
   holdsPrograms,
+  joinedRasters,
   liveGraphRasters,
   rastersAdded,
-  refuseRasters,
+  refuseVerdict,
   wearsRefused,
   withoutRefused,
   type GraphRasters,
@@ -77,9 +78,10 @@ export const GRAPHS_REFUSED = 'the device refused the cutout or offset of one of
  * module again, and holds no frame.
  *
  * A program the device refuses (`WebgpuVisState.rastersRefused`, `rebuildRasters`) is left out of
- * the sets made after, the others made: for good where its own module was refused alone; where only
- * programs together were, until a set swapped in brings a program the set in place then lacked —
- * another graph joined —, one that only reshuffles those it held lifting nothing (`forgetTogether`).
+ * the sets made after, the others made: for good where it was refused joined to the set in place
+ * alone; where joined to programs that passed before it too, until a set swapped in brings a program
+ * the rest swapped in then lacked — another graph joined —, one that only reshuffles those it held
+ * lifting nothing (`forgetTogether`).
  * A record held for it ends its hold on the values it wore, its surface drawn whole with its last
  * graph (`TableClasses.refused`), and an object wearing it is refused its entry (`GRAPHS_REFUSED`):
  * neither is drawn without its cutout or offset.
@@ -207,14 +209,15 @@ export async function graphRastersJoined(
  * The set aside made and swapped in, round after round while it moved, until none is aside
  * (`roundOver`), each round tracked while the session loads: the first image waits for it, none
  * after. A round the device refused:
- * - for good (`refusedFinal`): the programs the set in place lacks each made alone, what holds it
- *   alone (`refusedAlone`). Those refused alone are marked for good; where none is — they pass alone
- *   but not together —, all of them are marked together, until a set swapped in brings a program the
- *   set in place lacked (`forgetTogether`). Said once, and left out of the set aside, which goes on
- *   without them (`refusedFor`). Where the set brought no program the set in place lacks, none is
- *   blamed: the set dropped, said by its own name (`dropped`);
- * - for a cause that may pass: nothing marked, the set aside made again once the engine's one
- *   retry waited it out (`retried`), off the frame, no image waiting for it.
+ * - for good (`refusedFinal`): the programs the set in place lacks added onto it one by one, what
+ *   holds each made (`blamed`). One that passes is kept for the next; one that fails is marked —
+ *   for good where it failed joined to the set in place alone, else together, until a set swapped in
+ *   brings a program the rest swapped in lacked (`forgetTogether`). Said once by kind, and left out
+ *   of the set aside, which goes on without them (`refusedFor`). Where the set brought no program the
+ *   set in place lacks, none is blamed: the set dropped, said by its own name (`dropped`);
+ * - for a cause that may pass, or one for good that no addition met again: nothing marked, the set
+ *   aside made again once the engine's one retry waited it out (`retried`), off the frame, no image
+ *   waiting for it.
  * A close or a lost device ends it at once, no set kept aside. The rebuild leaves `rasterRebuild`
  * in the step that finds none aside: a set put aside after starts its own.
  */
@@ -230,15 +233,16 @@ async function rebuildRasters(rt: WebgpuPagesRuntime, device: GPUDevice) {
         row.landed()
       } catch (error) {
         if (ended(rt, device)) break
-        const added = rastersAdded(next, vis.rasters)
-        const alone = refusedFinal(error, device)
-          ? await refusedAlone(rt, device, added)
-          : undefined
+        const added = rastersAdded(next, vis.rasters),
+          final = refusedFinal(error, device)
+        if (final && !added.length) {
+          dropped(rt, error)
+          continue
+        }
+        const verdict = final ? await blamed(rt, device, added) : undefined
         if (ended(rt, device)) break
-        if (!alone) await retried(rt, device, row, error)
-        else if (!added.length) dropped(rt, error)
-        else if (alone.length) refusedFor(rt, alone, true, error)
-        else refusedFor(rt, added, false, error)
+        if (verdict) refusedFor(rt, verdict, error)
+        else await retried(rt, device, row, error)
       }
     }
   } finally {
@@ -272,27 +276,61 @@ function contained(rt: WebgpuPagesRuntime, act: () => void) {
   }
 }
 
-/** Those of `added`, each a program alone (`rastersAdded`), the device refuses for good alone: what
- *  holds it made alone — its visibility module and raster pipelines (`visRasterOver`), never every
- *  reader's —, then let go. `undefined` where one is refused for a cause that may pass, or the
- *  session ended: nothing is proven then. */
-async function refusedAlone(
+/** What a round refused for good proves of the programs it added (`blamed`): those refused joined to
+ *  the set in place alone (`forGood`), and those refused joined to it and to the programs that passed
+ *  before them (`together`). */
+type Verdict = { readonly forGood: GraphRasters[]; readonly together: GraphRasters[] }
+
+/**
+ * Those of `added`, each a program alone (`rastersAdded`), that make a set the device refuses for
+ * good: each joined in turn to the set in place and to those that passed before it
+ * (`joinedRasters`), and what a round refuses made over it — its visibility module and raster
+ * pipelines, and the temporal stage and pass where it is an offset (`trialOver`) —, then let go.
+ * One that passes is kept for the next; one that fails is refused for good where nothing passed
+ * before it — joined to the set in place alone —, together otherwise: one making a program, as
+ * many as a round adds. `undefined` where one is refused for a cause that may pass, none is refused
+ * — the round's refusal not met again —, or the session ended: nothing is proven then.
+ */
+async function blamed(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   added: readonly GraphRasters[],
-) {
-  const alone: GraphRasters[] = []
+): Promise<Verdict | undefined> {
+  const inPlace = rt.vis.rasters,
+    verdict: Verdict = { forGood: [], together: [] }
+  let passed = inPlace
   for (const one of added) {
     if (ended(rt, device)) return undefined
+    const tried = joinedRasters(passed, one)
     try {
-      releasePipelines((await visRasterOver(rt, device, one)).raster)
+      await trialOver(rt, device, tried, one.offsets.length > 0)
+      passed = tried
     } catch (error) {
       if (!refusedFinal(error, device)) return undefined
-      alone.push(one)
+      ;(passed === inPlace ? verdict.forGood : verdict.together).push(one)
     }
   }
-  return alone
+  return verdict.forGood.length || verdict.together.length ? verdict : undefined
 }
+
+/** What a round refuses made over `set`, then let go (`blamed`): the visibility raster, and where
+ *  `offset` — the program tried is an offset — the temporal stage and pass over its offsets. */
+async function trialOver(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  set: GraphRasters,
+  offset: boolean,
+) {
+  releasePipelines((await visRasterOver(rt, device, set)).raster)
+  if (offset) (await temporalAside(rt, device, set.offsets, stageReach(rt))).drop()
+}
+
+/** What the velocity stage's programs are compiled for over a set made aside (`temporalAside`): the
+ *  displaced images where the image may tessellate, the strands' where it may draw strands. */
+const stageReach = (rt: WebgpuPagesRuntime) => ({
+  displaced: tessellationDrawable(rt),
+  strands: hairWanted(rt),
+})
 
 /** The set aside the next round makes: the one put aside now, where it brings a program the set in
  *  place lacks (`rastersAdded`) — one that only leaves out programs no surface wears makes no
@@ -309,24 +347,17 @@ function dropped(rt: WebgpuPagesRuntime, error: unknown) {
   rt.diag.diagnosticFailure('material-graph-rebuild-dropped', error)
 }
 
-/** A round refused for good, said once: each of `marked` named refused — `forGood`, or together over
- *  the set in place (`forgetTogether`) —, and left out of the set aside, made in the next round
- *  unless nothing of it is left that the set in place lacks (`rastersAdded`): a rest that only
- *  leaves out programs no surface wears makes no module again, and swaps nothing in. */
-function refusedFor(
-  rt: WebgpuPagesRuntime,
-  marked: readonly GraphRasters[],
-  forGood: boolean,
-  error: unknown,
-) {
+/** A round refused for good, said once by kind: the programs `verdict` blames named refused, for
+ *  good or together over the rest swapped in next (`refuseVerdict`), and left out of the set aside,
+ *  made in the next round unless nothing of it is left that the set in place lacks (`asideLeft`). */
+function refusedFor(rt: WebgpuPagesRuntime, { forGood, together }: Verdict, error: unknown) {
   const { vis } = rt
-  for (const one of marked)
-    refuseRasters(vis.rastersRefused, one, forGood ? undefined : vis.rasters)
-  asideLeft(vis, vis.rastersAside && withoutRefused(vis.rastersAside, vis.rastersRefused))
-  rt.diag.diagnosticFailure(
-    forGood ? 'material-graph-rebuild-refused' : 'material-graph-rebuild-refused-together',
-    error,
+  asideLeft(
+    vis,
+    refuseVerdict(vis.rastersRefused, forGood, together, vis.rastersAside ?? vis.rasters),
   )
+  if (forGood.length) rt.diag.diagnosticFailure('material-graph-rebuild-refused', error)
+  if (together.length) rt.diag.diagnosticFailure('material-graph-rebuild-refused-together', error)
 }
 
 /** What the retry's timer calls where the wait's end was collected (`RetryRow.refused`): nothing —
@@ -390,9 +421,8 @@ async function rastersOver(rt: WebgpuPagesRuntime, device: GPUDevice, next: Grap
     }
   }
   try {
-    const reach = { displaced: tessellationDrawable(rt), strands: hairWanted(rt) }
     ;[temporal] = await Promise.all([
-      temporalAside(rt, device, next.offsets, reach),
+      temporalAside(rt, device, next.offsets, stageReach(rt)),
       Promise.allSettled(readerCompiles(rt, device, next)),
     ])
     rt.signal.throwIfAborted()
