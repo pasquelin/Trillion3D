@@ -29,6 +29,7 @@ import {
   type PagedShadowResources,
 } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow/layout.ts'
+import { compilesOf } from '../../../../lighting/shadows/pagedShadow/passKit.ts'
 import { sharedEntries } from './projectionPipelines.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING, pagedShadowProjectionGroups } from './projectionWgsl.ts'
 import {
@@ -237,11 +238,8 @@ export function pagedShadowVisualizeCompiles(
   const drawn = pipelines(device).byLayout.get(from)
   const locals: VisualizeLocals = drawn?.locals ? 'grid' : drawn?.perLight ? 'each' : undefined
   const p = pipelinesFor(device, next, locals)
-  const stages = [p.suns]
   const localsPipeline = locals === 'grid' ? p.locals : locals && p.perLight
-  if (localsPipeline) stages.push(localsPipeline)
-  if (stages.every((stage) => stage.ready)) return
-  return stages.map((stage) => stage.prepare())
+  return compilesOf(localsPipeline ? [p.suns, localsPipeline] : [p.suns])
 }
 
 /** The views' state of `res`, if the views ever ran for it. */

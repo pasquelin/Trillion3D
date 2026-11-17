@@ -87,6 +87,20 @@ const pagedShadowProgramKit = oncePerDeviceKey(
 export const compileOf = (stage: { readonly ready: boolean; prepare(): Promise<unknown> }) =>
   stage.ready ? undefined : stage.prepare().then(() => undefined)
 
+/** The compiles of the stages of `stages` not compiled yet (`compileOf`), none where every one is:
+ *  a compiled stage's ask lands at once, so a list that held it would count a landing for a set
+ *  whose new programs were all refused (`pagedShadowSetMove.ts`). */
+export function compilesOf(
+  stages: readonly { readonly ready: boolean; prepare(): Promise<unknown> }[],
+) {
+  const compiles: Promise<undefined>[] = []
+  for (const stage of stages) {
+    const compile = compileOf(stage)
+    if (compile) compiles.push(compile)
+  }
+  return compiles.length ? compiles : undefined
+}
+
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
  *  `device` asks for that entry and overrides of that source, every later asker sharing them; one
