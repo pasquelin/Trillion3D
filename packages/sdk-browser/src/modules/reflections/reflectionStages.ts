@@ -184,6 +184,8 @@ export function forgetRefusedKernels(vis: object) {
 /**
  * The kernels of the session `rt` follow the format the surface atlas's final light is stored in (`wanted`): those held are for another, so the kernels of `wanted`
  * are asked of `device`, off the frame, and taken once built; until then the rays' hits bind the stand-ins of the format held (`surfaceHitReads`) and find no imprint.
+ * On the compile ledger meanwhile as `askReflectionKernels` puts them: before the session's first image the frames wait for them, after it
+ * no frame does, a page's read does (`trackSwapped`), and their taking draws the view again (`CAUSE.programLanded`), a still one too.
  * A refusal is told once (`rt.diag`) and kept: the kernels of that format are not asked again until the format moves.
  */
 export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -193,10 +195,14 @@ export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice)
   if (vis.reflectionPipelines.light === wanted) return void askedLight.delete(vis)
   if (askedLight.get(vis) === wanted) return
   askedLight.set(vis, wanted)
-  sessionKernels(rt, device, wanted).then(
+  const made = sessionKernels(rt, device, wanted).then(
     (next) => {
-      if (askedLight.get(vis) === wanted) vis.reflectionPipelines = next
+      if (askedLight.get(vis) !== wanted) return
+      vis.reflectionPipelines = next
+      rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
     (error: unknown) => rt.diag.diagnosticFailure(KERNELS_REFUSED, error),
   )
+  if (firstImageShown(device)) trackSwapped(device, made, KERNELS_LABEL)
+  else track(device, made, true, KERNELS_LABEL)
 }
