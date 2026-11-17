@@ -8,7 +8,7 @@ import {
   REFLECTION_TRACE_BINDINGS as B,
   traceLayouts,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
+import { limitOf } from '../../../../../../tests/kit/fakeDevice/limitRules.ts'
 import { REFLECTION_RAY_FORMAT } from '../../../lighting/reflections/grids.ts'
 import { reflectionTraceShader } from './trace.ts'
 import {
@@ -43,8 +43,8 @@ test('the field’s scene stage holds one storage buffer under the guarantee, an
     >
     return scene.entries.filter(({ buffer }) => buffer?.type?.endsWith('storage')).length
   }
-  // A device that lists no limit of its own grants WebGPU's guarantee.
-  const guarantee = stageStorageGranted({ limits: {} } as never, 'compute')
+  // WebGPU's guarantee, from the specification's table, not from the code under test.
+  const guarantee = limitOf('maxStorageBuffersPerShaderStage')
   assert.equal(buffers(false), guarantee - 1)
   assert.equal(buffers(true), guarantee)
 })

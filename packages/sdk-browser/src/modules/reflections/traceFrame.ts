@@ -95,13 +95,14 @@ function closuresOf(rt: WebgpuPagesRuntime, surfaces: ClosureInputs['surfaces'])
   return closureInputs
 }
 
-/** This image's hit lighting where it runs, over the grid `grid` it uses: the scene trace and the
- *  compiled scene stage its rays are cast through (`hardwareReflections`), none where they are
- *  marched through the field; `lit`, whether the hit lighting is asked and fits the device; and
+/** This image's hit lighting where it runs, over the opaque blocks `block` and the grid `grid` it uses: the
+ *  scene trace and the compiled scene stage its rays are cast through (`hardwareReflections`), none where
+ *  they are marched through the field; `lit`, whether the hit lighting is asked and fits the device; and
  *  the kernels of the own rays of the outlines where the image casts them (`hardwareOwnRays`). */
 function hitLightingOf(
   rt: WebgpuPagesRuntime,
   staged: StagedReflections,
+  block: readonly [number, number],
   grid: readonly [number, number],
 ) {
   const { reflection, stages, depth, lightView, settings } = staged
@@ -124,8 +125,10 @@ function hitLightingOf(
     rt.run.frame,
   )
   // The own rays of the outlines (`ownRaysRun`: the opaque blocks larger than a pixel, the hit lighting not asked), once their kernels landed.
-  const runs = ownRaysRun(blocks, settings.frontBlock, lit)
-  const own = hardware && hardwareOwnRays(hardware.rays, reflection.device, stages.light, runs)
+  const own =
+    hardware && ownRaysRun(block, settings.frontBlock, lit)
+      ? hardwareOwnRays(hardware.rays, reflection.device, stages.light)
+      : undefined
   // The view, staged before the triangles' stage was asked, is told what it does this image: whether it runs, so that the sharp rays go to it
   // whole (`REFLECTION_SCENE_TRIANGLES`, `reflectionTrianglesWhole`) — never on an image it does not run, which would leave them unanswered —;
   // made with the hit lighting's code while its kernels compile, that nothing is lit, so that it meets no translucent surface and marks no hit;
@@ -176,7 +179,7 @@ export function traceReflections(
   grid[1] = usedAxis(size[1], settings.blockY, settings.frontBlock[1])
   reconstructs[0] = settings.reconstruction
   reconstructs[1] = settings.frontReconstruction
-  const { lit, hardware, hitRun, own } = hitLightingOf(rt, staged, grid)
+  const { lit, hardware, hitRun, own } = hitLightingOf(rt, staged, blocks, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
   // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.

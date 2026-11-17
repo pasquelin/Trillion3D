@@ -37,12 +37,7 @@ import {
   REFLECTION_HARDWARE_SCENE,
   REFLECTION_OWN_ROUND,
 } from '../../../lighting/reflections/trace/traceBindings.ts'
-import {
-  hardwareTraceGroups,
-  ownRoundGroup,
-  type HardwareGroups,
-  type OwnGroups,
-} from './traceHardwareGroups.ts'
+import { hardwareTraceGroups, ownRoundGroup, type HardwareGroups } from './traceHardwareGroups.ts'
 import {
   KERNELS,
   traceGroups,
@@ -293,20 +288,20 @@ function dispatchReflectionMeshes(
   }
 }
 
-/** The own rays of the surface whose grids are `grids` (`ownRaysWgsl.ts`), in their pass (which only an image that casts them opens), over its groups
- *  through the triangles `groups`: the marking over the rays sent whole to the triangles (`triangleRays`, over their trace's group `hits`), marking their
- *  texels and listing the blocks over the rays the screen missed (`pending`, emptied before the pass, `resetOwnLists`); then a round for each pixel
- *  of a block but one, the trace and the answer of a pixel of each listed block over that list (`own`), the round's group bound (`ownRoundGroup`).
- *  Each dispatch sees the writes of the one before: a round's answer reads the records its trace wrote before the next round's trace writes them. */
+/** The own rays of the surface whose grids are `grids` (`ownRaysWgsl.ts`), their kernels `stage`, over the image's trace through the triangles
+ *  `traced` and the surface's groups through them `groups`: the marking over the rays sent whole to the triangles (`triangleRays`, over their
+ *  trace's group `hits`), marking their texels and listing the blocks over the rays the screen missed (`pending`, emptied before the pass,
+ *  `resetOwnLists`); then a round for each pixel of a block but one, the trace and the answer of a pixel of each listed block over that list
+ *  (`own`), the round's group bound (`ownRoundGroup`). Each dispatch sees the writes of the one before: a round's answer reads the records its
+ *  trace wrote before the next round's trace writes them. */
 function dispatchOwnRays(
   pass: GPUComputePassEncoder,
   run: TraceRun,
-  groups: { hits: GPUBindGroup; own: OwnGroups | undefined },
+  stage: OwnRayStage,
+  traced: TracedScene,
+  groups: Pick<HardwareGroups, 'hits' | 'own'>,
   grids: ReflectionGrids,
 ) {
-  const stage = run.own!
-  const traced = run.traced!
-  const own = groups.own!
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.maskedScene)
   pass.setPipeline(stage.mark())
   pass.setBindGroup(0, groups.hits)
@@ -314,8 +309,27 @@ function dispatchOwnRays(
   const kernels = [stage.hit(), stage.answer()] as const
   for (let round = 1; round < run.block[0] * run.block[1]; round++) {
     pass.setBindGroup(REFLECTION_OWN_ROUND.group, ownRoundGroup(run.reflection.device, round))
-    dispatchHardwareScene(pass, traced, own.hits, own.answer, grids.pending, kernels)
+    dispatchHardwareScene(pass, traced, groups.own.hits, groups.own.answer, grids.pending, kernels)
   }
+}
+
+/** The pass of the own rays (`REFLECTION_OWN_RAYS_PASS`), encoded only for an image that casts them through its trace through the triangles
+ *  (`own`, `traced`): the lists their marking fills emptied before it, then the own rays of the opaque surface and of each closure side traced
+ *  whose normals the frame binds, which its groups through the triangles are made over, in that order (`dispatchOwnRays`). */
+function encodeOwnRaysPass(encoder: GPUCommandEncoder, run: TraceRun, label: string) {
+  const { own, traced, reflection } = run
+  if (!own || !traced) return
+  resetOwnLists(encoder, run)
+  const pass = encoder.beginComputePass({ label })
+  // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
+  pass.setBindGroup(REFLECTION_GROUP, run.depthGroup)
+  dispatchOwnRays(pass, run, own, traced, traced.groups, reflection.grids)
+  for (const at of run.past) {
+    const triangles = traced.groups.closures[at]
+    const { grids } = reflection.closureSides!.sides[at]!
+    if (triangles) dispatchOwnRays(pass, run, own, traced, triangles, grids)
+  }
+  pass.end()
 }
 
 /** The lists the own rays' marking fills emptied, before the pass that runs them: the opaque surface's and the closure sides' traced this image
@@ -396,20 +410,18 @@ const traceRun = frameRecord({} as TraceRun)
 /** The image's trace through the scene's triangles, refilled at each image. */
 const tracedScene = frameRecord({} as TracedScene)
 
-/** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`, the own rays' where the image casts them (`own`). */
+/** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`. */
 function tracedSceneOf(
   reflection: TraceResources,
   inputs: TraceInputs,
   rays: NonNullable<TraceInputs['rays']>,
   hardware: HardwareStage,
   grid: readonly [number, number],
-  own: boolean,
 ) {
   tracedScene.stage = hardware
   tracedScene.groups = hardwareTraceGroups(reflection, inputs, rays, hardware.light, {
     lit: hardware.lit,
     grid,
-    own,
   })
   return tracedScene
 }
@@ -458,7 +470,7 @@ function dispatchSurfaceKernels(
 }
 
 /** What the pass `label` runs for the surface `side`: its tiles classified over the grid of this image's blocks in the trace pass, the opaque surface's hits lit
- *  again in the hit lighting pass and its own rays in theirs, its kernels `kernels`, and the opaque surface's reads of the radiance cache in the scene pass. */
+ *  again in the hit lighting pass, its kernels `kernels`, and the opaque surface's reads of the radiance cache in the scene pass. */
 function encodeSurface(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -487,8 +499,6 @@ function encodeSurface(
       run.grid,
       run.depthGroup,
     )
-  if (label === REFLECTION_OWN_RAYS_PASS && opaque)
-    dispatchOwnRays(pass, run, traced!.groups, grids)
   dispatchSurfaceKernels(pass, run, kernels, side, grids)
   // The rays that met nothing within the distance the cache shortened them to, given the cache's light (`../../../lighting/reflections/radianceCache/wgsl.ts`).
   if (label === REFLECTION_SCENE_PASS && opaque) run.cache?.reads(pass, grids.tracing)
@@ -518,18 +528,19 @@ function classifyClosure(pass: GPUComputePassEncoder, run: TraceRun, side: Closu
 }
 
 /** The kernels `kernels` of the closure side of rank `at`, the opaque surface's over the closure's own groups and lists, its scene path the opaque surface's: the
- *  meshes' fields stage, the radiance cache's limits and the triangles' trace, over `triangles`, its groups through the triangles. */
+ *  meshes' fields stage, the radiance cache's limits and the triangles' trace. */
 function dispatchClosureKernels(
   pass: GPUComputePassEncoder,
   run: TraceRun,
   kernels: readonly Kernel[],
   side: ClosureSide,
   at: number,
-  triangles: HardwareGroups['closures'][number],
 ) {
   const { reflection, stages, parity, meshes, traced } = run
   const own = run.groups.closures[at]!
   const { grids } = side
+  // The closure's groups through the triangles, none where the frame binds no normals of it.
+  const triangles = traced?.groups.closures[at]
   for (const kernel of kernels) {
     if (
       kernel === 'clearTracing' &&
@@ -550,8 +561,7 @@ function dispatchClosureKernels(
 }
 
 /** What the pass `label` runs for the closure side of rank `at`: its tiles classified over its overflow tiles in the trace pass, its hits lit again in the hit
- *  lighting pass and its own rays in theirs — where the frame binds its normals, which its groups through the triangles are made over —, its kernels
- *  `kernels`, and its reads of the radiance cache in the scene pass. */
+ *  lighting pass, its kernels `kernels`, and its reads of the radiance cache in the scene pass. */
 function encodeClosure(
   pass: GPUComputePassEncoder,
   run: TraceRun,
@@ -561,8 +571,6 @@ function encodeClosure(
 ) {
   const { reflection, inputs, lit, traced } = run
   const side = reflection.closureSides!.sides[at]!
-  // The closure's groups through the triangles, none where the frame binds no normals of it.
-  const triangles = traced?.groups.closures[at]
   if (label === REFLECTION_TRACE_PASS) classifyClosure(pass, run, side)
   if (label === REFLECTION_HIT_LIGHTING_PASS && lit && traced && inputs.rays)
     encodeHitLighting(
@@ -576,15 +584,13 @@ function encodeClosure(
       run.grid,
       run.depthGroup,
     )
-  if (label === REFLECTION_OWN_RAYS_PASS && triangles)
-    dispatchOwnRays(pass, run, triangles, side.grids)
-  dispatchClosureKernels(pass, run, kernels, side, at, triangles)
+  dispatchClosureKernels(pass, run, kernels, side, at)
   if (label === REFLECTION_SCENE_PASS) run.cache?.reads(pass, side.grids.tracing)
 }
 
 /** The pass `label` of the image's trace (`PASSES`) on `encoder`: opened, its kernels `kernels` run for each surface then each closure side traced, the depth
- *  kept in the last, and ended. The hit lighting pass exists only for an image that lights hits again, the own rays' only for one that casts them,
- *  the lists their marking fills emptied before it. */
+ *  kept in the last, and ended. The hit lighting pass exists only for an image that lights hits again; the own rays' pass is their own
+ *  (`encodeOwnRaysPass`). */
 function encodeTracePass(
   encoder: GPUCommandEncoder,
   run: TraceRun,
@@ -593,8 +599,8 @@ function encodeTracePass(
 ) {
   if (label === REFLECTION_HIT_LIGHTING_PASS && !(run.lit && run.traced && run.inputs.rays)) return
   if (label === REFLECTION_OWN_RAYS_PASS) {
-    if (!run.own) return
-    resetOwnLists(encoder, run)
+    encodeOwnRaysPass(encoder, run, label)
+    return
   }
   const pass = encoder.beginComputePass({ label })
   // The depth pyramid's group, every kernel's: set once, kept across their pipelines.
@@ -643,7 +649,7 @@ function copyUnwrittenClosures(encoder: GPUCommandEncoder, run: TraceRun) {
  * trace of the image (`inputs.rays`) the opaque surface's and the closures' scene stages are followed by the program that casts the sharp rays the
  * ray generation listed through the scene's triangles (`../sceneTraceHardware.ts`), over its own groups (`traceHardwareGroups.ts`); and with `own`, the kernels of
  * the own rays of the blocks on an outline where the image casts them (`ownRaysRun`: blocks larger than a pixel, no hit lighting asked), those are cast in a pass
- * of their own between the clear and the resolve (`dispatchOwnRays`, `ownRaysWgsl.ts`), after the answer of the sharp rays has read the hits' records. With
+ * of their own between the clear and the resolve (`encodeOwnRaysPass`, `ownRaysWgsl.ts`), after the answer of the sharp rays has read the hits' records. With
  * `meshes` (`meshes.ts`) the opaque surface's scene pass starts with the meshes' fields stage over the
  * rays the screen missed. With `cache` (`../radianceCache/stage.ts`) the opaque surface's rays are shortened before the screen stage and the ones that met nothing
  * within their distance read the radiance cache after the scene stage. The history's parity turns every call.
@@ -689,7 +695,7 @@ export function encodeReflectionTrace(
   run.groups = traceGroups(reflection, stages, stages.layouts, inputs)
   run.traced =
     hardware && inputs.rays
-      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid, !!own)
+      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid)
       : undefined
   run.own = own
   reflection.trace.parity ^= 1
