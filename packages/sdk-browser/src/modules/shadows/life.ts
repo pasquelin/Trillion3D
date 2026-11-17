@@ -7,7 +7,7 @@ import { releaseEveryView } from '../../frame/backend/state/view.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { foldsProfiles } from '../../gpu/core/objectShadowRead.ts'
-import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import { outcomeApart, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { releaseShadowCasters } from '../../lighting/shadows/casters/release.ts'
 import { releaseTranslucentCasters } from '../../lighting/shadows/perObject/translucentCasters.ts'
 import { disposeDenoise } from '../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
@@ -33,6 +33,9 @@ import { wantedPagedShadowPipelines } from './pagedShadow/frame/pagedShadowPipel
 /** The name the maps' programs asked after a session's first image are tracked under. */
 const PROGRAMS_LABEL = 'shadows maps programs'
 
+/** What a landing of those programs that threw is said as. */
+const PROGRAMS_FAILED = 'shadow-programs-landing-failed'
+
 /** The sessions, by their lights' state, whose maps' programs the code's ask is making, each with
  *  the token of its ask: a stop forgets it, so a landing after the stop lands nothing. */
 const asking = new WeakMap<object, object>()
@@ -52,10 +55,11 @@ const pageGroupDecided = (lights: WebgpuPagesRuntime['lights']) =>
  * on, while the session loads or after its first image, a quality raised from 0, the code refused at
  * the preparation — they are asked off the frame
  * (`wantedPagedShadowPipelines`), the session drawing the image of `shadowQuality: 0` meanwhile
- * (`shadowsOn`), no frame held, their round tracked as a program swapped in; their landing — each
+ * (`shadowsOn`), no frame held, each compile tracked as a program swapped in — a refused one no
+ * landing in the ledger —; the round's end — each
  * made or refused, a refused one asked again where it is first used, as at the preparation — swaps
  * the shadows in and draws the view again, told once. Before the session's first image — the module
- * turned on while it loads — the round is one more program that image waits for, as the
+ * turned on while it loads — the round's compiles are programs that image waits for, as the
  * preparation's are: the first image is drawn with the shadows, and every one after it. Where
  * every one is compiled already, or none can be listed, the session lands at once: the frame that
  * asked draws its shadows, nothing told. Nothing asked while one is under way.
@@ -76,15 +80,21 @@ export function askShadowPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (compiles.length === 0) return landShadows(lights)
   const token = {}
   asking.set(lights, token)
-  const made = Promise.allSettled(compiles).then(() => {
-    if (asking.get(lights) !== token) return
-    asking.delete(lights)
-    // Landed meanwhile by the preparation, which made them too: landed and told once.
-    if (shadowsLanded(lights)) return
-    landShadows(lights)
-    rt.run.gate.resourcesChanged(CAUSE.programLanded)
-  })
-  trackWhileLoading(device, made, PROGRAMS_LABEL)
+  // The round's end apart (`outcomeApart`), and each compile itself on the ledger, as asked now: a
+  // refused one is no landing, and owes a page's read no image.
+  outcomeApart(
+    Promise.allSettled(compiles),
+    () => {
+      if (asking.get(lights) !== token) return
+      asking.delete(lights)
+      // Landed meanwhile by the preparation, which made them too: landed and told once.
+      if (shadowsLanded(lights)) return
+      landShadows(lights)
+      rt.run.gate.resourcesChanged(CAUSE.programLanded)
+    },
+    (error: unknown) => rt.diag.diagnosticFailure(PROGRAMS_FAILED, error),
+  )
+  for (const compile of compiles) trackWhileLoading(device, compile, PROGRAMS_LABEL)
 }
 
 /** What a view of the session — its share of the GPU group `gpu` — holds of the shadows given back,

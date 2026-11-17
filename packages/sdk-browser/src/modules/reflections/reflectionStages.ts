@@ -3,7 +3,11 @@
  *  the traced reflections' code (`askReflectionKernels`, its row's ask). */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { firstImageShown, trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
+import {
+  firstImageShown,
+  outcomeApart,
+  trackWhileLoading,
+} from '../../lighting/deferred/compileLedger.ts'
 import { surfaceAtlasLightOf } from '../../lighting/surfaceAtlas/light.ts'
 import { reflectionKernelsWanted } from './wanted.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
@@ -138,29 +142,17 @@ export function askReflectionKernels(rt: WebgpuPagesRuntime, device: GPUDevice) 
   if (kernelsRefusedFor(vis, light)) return
   kernelsAsked.add(vis)
   const swapped = firstImageShown(device)
-  trackKernels(
-    device,
+  // The compile itself on the ledger as asked now, its taking and its refusal apart: a refusal is
+  // no landing (`outcomeApart`).
+  const kernels = outcomeApart(
     sessionKernels(rt, device, light),
-    (kernels) => {
+    (made) => {
       kernelsRefused.delete(vis)
-      vis.reflectionPipelines ??= kernels
+      vis.reflectionPipelines ??= made
       if (swapped) rt.run.gate.resourcesChanged(CAUSE.programLanded)
     },
     kernelsRefusal(rt, light),
   )
-}
-
-/** `kernels` on `device`'s compile ledger as asked now (`trackWhileLoading`), their taking `taken`
- *  and their refusal `refused` attached apart: the ledger follows the compile itself, so a refusal
- *  is no landing and owes a page's read no image (`swapsLanded`). Attached first, they run before
- *  the ledger lets a read waiting for the kernels go. */
-function trackKernels(
-  device: GPUDevice,
-  kernels: ReturnType<typeof sessionKernels>,
-  taken: (kernels: Awaited<ReturnType<typeof sessionKernels>>) => void,
-  refused: (error: unknown) => void,
-) {
-  kernels.then(taken, refused)
   trackWhileLoading(device, kernels, KERNELS_LABEL)
 }
 
@@ -211,8 +203,7 @@ export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice)
   if (askedLight.get(vis) === wanted) return
   askedLight.set(vis, wanted)
   const swapped = firstImageShown(device)
-  trackKernels(
-    device,
+  const kernels = outcomeApart(
     sessionKernels(rt, device, wanted),
     (next) => {
       if (askedLight.get(vis) !== wanted) return
@@ -221,4 +212,5 @@ export function followReflectionLight(rt: WebgpuPagesRuntime, device: GPUDevice)
     },
     (error: unknown) => rt.diag.diagnosticFailure(KERNELS_REFUSED, error),
   )
+  trackWhileLoading(device, kernels, KERNELS_LABEL)
 }
