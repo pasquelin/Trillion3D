@@ -55,14 +55,15 @@ function dropAside(gpu: WebgpuPagesRuntime['gpu']) {
 }
 
 /**
- * The atmosphere's GPU work, once a scene shows one, its programs swapped in
+ * The view's atmosphere's GPU work, once a scene shows one, its programs swapped in
  * (`AtmosphereGpu.swapped`): the session's first image waits for them; after it no frame is held —
  * an atmosphere added draws no air until its programs landed, as a sky not shown is hidden until
- * it is whole. A shape the quality settings made anew (`AirState.next`) is made aside, the work in
- * place drawing the air as it was meanwhile; it replaces it, and its shape is taken, at the frame
- * entry that finds its programs landed. A view that shows no air takes the new shape at once, the
- * work over the last one let go. The variants the clouds ask and the sky's draw that holds its light
- * out are swapped in likewise (`variantSwapped`, `holdoutSwapped`). A scene with none makes nothing.
+ * it is whole. Work over another shape than the one wanted — the settings made one anew
+ * (`AirState.next`), or another view took it first — is replaced by work made aside, the work in
+ * place drawing the air as it was meanwhile, at the frame entry that finds its programs landed; the
+ * shape is taken then. A view that shows no air takes the new shape at once, its work over the last
+ * one let go. The variants the clouds ask and the sky's draw that holds its light out are swapped
+ * in likewise (`variantSwapped`, `holdoutSwapped`). A scene with none makes nothing.
  */
 export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const state = airStateOf(rt),
@@ -77,14 +78,14 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
     return
   }
   const { gate } = rt.run,
-    { next } = state
+    wanted = state.next ?? state
   if (!gpu.atmosphere) {
     takeNextAirShape(state)
     gpu.atmosphere = atmosphereOver(rt, device, state.shape)
-  } else if (next) {
-    if (!gpu.atmosphereAside || airShapeKey(gpu.atmosphereAside.shape) !== next.key) {
+  } else if (airShapeKey(gpu.atmosphere.shape) !== wanted.key) {
+    if (!gpu.atmosphereAside || airShapeKey(gpu.atmosphereAside.shape) !== wanted.key) {
       dropAside(gpu)
-      gpu.atmosphereAside = atmosphereOver(rt, device, next.shape)
+      gpu.atmosphereAside = atmosphereOver(rt, device, wanted.shape)
     }
     if (gpu.atmosphereAside.swapped(device, gate)) {
       gpu.atmosphere.dispose()
@@ -92,7 +93,10 @@ export function askAtmosphere(rt: WebgpuPagesRuntime, device: GPUDevice) {
       gpu.atmosphereAside = undefined
       takeNextAirShape(state)
     }
-  } else dropAside(gpu)
+  } else {
+    dropAside(gpu)
+    takeNextAirShape(state)
+  }
   const air = gpu.atmosphere
   if (!air.swapped(device, gate)) return
   const { requests } = state
