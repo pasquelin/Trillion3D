@@ -65,8 +65,18 @@ export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export type { ModuleHooks, ModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export { createSceneRoot, SceneRoot } from '../../sdk-core/src/scene/core/root.ts'
 export type { CubeCaptureShape } from '../../sdk-core/src/scene/cubeCapture/contracts.ts'
+export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
+export type {
+  DagReport,
+  DagStall,
+  DagStallCause,
+  DagStallSummary,
+  DagWarning,
+  PrimitiveDagStall,
+  PrimitiveDagWarning,
+} from '../../sdk-core/src/contracts/dag.ts'
+export { dagWarningsDiagnostic } from '../../sdk-core/src/contracts/dagWarnings.ts'
 export {
-  currentModuleOption,
   defineModule,
   mergeModuleParts,
   resolveModuleOption,
@@ -82,17 +92,6 @@ export type {
   ModuleState,
   ModuleSwitches,
 } from '../../sdk-core/src/modules/descriptor.ts'
-export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
-export type {
-  DagReport,
-  DagStall,
-  DagStallCause,
-  DagStallSummary,
-  DagWarning,
-  PrimitiveDagStall,
-  PrimitiveDagWarning,
-} from '../../sdk-core/src/contracts/dag.ts'
-export { dagWarningsDiagnostic } from '../../sdk-core/src/contracts/dagWarnings.ts'
 export {
   DEPTH_LAYER_BIAS_UNITS,
   depthLayerUnits,
