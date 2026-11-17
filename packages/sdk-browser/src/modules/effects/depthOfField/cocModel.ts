@@ -100,7 +100,7 @@ export function compileCocModel(
     focusDistance: focus,
     squeeze,
     depthBlurRadius,
-    depthBlurExponent: 1 / (volume.depthBlurAmount * METRES_PER_KILOMETRE),
+    depthBlurExponent: 1 / (volume.blurByDepthAmount * METRES_PER_KILOMETRE),
     aperture,
     lensImageDistance: 1 / (1 / focalLength - 1 / focus),
     barrelRadius: Math.max(

@@ -43,7 +43,7 @@ import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.
 import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
+import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'

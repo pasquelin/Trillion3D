@@ -23,7 +23,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
   volumeShadowMaps?: GPUBuffer
   /** The toon buffer (`../toon/buffer.ts`): the profiles' rows, patterns and peak table the toon pixels are lit with; absent, the stand-in of no toon material. */
   toonTables?: GPUBuffer
-  /** The frame applies the toon diffuse once to the sum of the lights (`toonUnifiedDiffuse`) and a material is toon: the lit program that writes the toon data (`ContractKey.toonData`). */
+  /** The frame applies the toon diffuse once to the sum of the lights (`toonSingleDiffuse`) and a material is toon: the lit program that writes the toon data (`ContractKey.toonData`). */
   toonUnified?: boolean
   /** How many directional lights and how many local lights the light buffer holds this image: the
    *  pass of a kind that has none is not drawn. Absent, both are. */

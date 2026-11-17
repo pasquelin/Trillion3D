@@ -288,7 +288,7 @@ export function askAmbientOcclusion(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * nothing in — the switch off, an intensity of 0, no resolution, the bounce with the probes' own occlusion — keeps no
  * texture, makes no pass and binds nothing but the lighting's stand-in; one that cannot draw it just now — programs still
  * compiling, no depth drawn this image, the budget's refusal (not asked again until the device's room holds the view) — is lit
- * without it, its textures kept through a frame that lacks the depth. The method the settings name (`ambientOcclusionMethod`)
+ * without it, its textures kept through a frame that lacks the depth. The method the settings name (`ambientOcclusionAlgorithm`)
  * draws the passes. The module off, nothing of it is read, kept nor drawn (`drawOff`).
  */
 export function encodeAmbientOcclusion(

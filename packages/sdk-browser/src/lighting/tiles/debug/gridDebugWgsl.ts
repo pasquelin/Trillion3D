@@ -12,7 +12,7 @@ const BORDER = 0.25
 const DIGITS = 0.1
 
 /**
- * THE LIGHT GRID VIEW (`lightGridDebug`): over the display image, each cell of the grid in a heat colour from blue (no light) to red (`lightGridDebugMaxThreshold` lights or more) with its
+ * THE LIGHT GRID VIEW (`lightGridHeatmap`): over the display image, each cell of the grid in a heat colour from blue (no light) to red (`lightGridHeatmapMax` lights or more) with its
  * count written in its middle, and its borders in grey. A pixel not in a cell with a light keeps the image, as do those past the depth image. `grid` is the grid's buffer; the
  * display and the depth image may differ in size, a pixel being taken to its depth texel and back.
  *

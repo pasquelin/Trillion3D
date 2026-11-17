@@ -52,7 +52,7 @@ const CM = CENTIMETRES_PER_METRE
  * The settings by field:
  * - `ambientOcclusion` (on): the master switch; off, no occlusion is drawn;
  * - `ambientOcclusionIntensity` (0.5), from 0 to 1: how much of the occlusion shows; 0 is off;
- * - `ambientOcclusionStaticFraction` (1), from 0 to 1: the share of what the base pass left in the
+ * - `ambientOcclusionStaticShare` (1), from 0 to 1: the share of what the base pass left in the
  *   picture — a surface's emission — that the occlusion darkens;
  * - `ambientOcclusionRadius` (2 m): how far from a point a surface may be and occlude it; in the
  *   default view-space mode it is the radius at 4 m from the eye and grows with the distance, so that
@@ -63,25 +63,25 @@ const CM = CENTIMETRES_PER_METRE
  * - `ambientOcclusionPower` (2) and `ambientOcclusionBias` (3): the exponent the occlusion is raised
  *   to, from 0.1, and how far the point is lifted off its surface along the normal, in thousandths of its depth;
  * - `ambientOcclusionQuality` (50), from 0 up, 100 the usual best: how many resolutions the search runs at and how
- *   many samples it takes (`ambientOcclusionLevels`, `ambientOcclusionMaxQuality` hold it down or up);
+ *   many samples it takes (`ambientOcclusionPassCount`, `ambientOcclusionQualityCap` hold it down or up);
  * - `ambientOcclusionMipBlend` (0.6), `ambientOcclusionMipScale` (1.7) and
  *   `ambientOcclusionMipThreshold` (0.01): how much of the coarser result is blended into the finer,
  *   how the radius grows over the coarser resolutions, and the depth step (per centimetre, over the
  *   resolution) under which the neighbours of the setup's halving count as one surface;
- * - `ambientOcclusionLevels` (-1): the resolutions searched, 1 to 3, 0 none; -1 follows the quality;
- * - `ambientOcclusionMaxQuality` (100): a ceiling on the quality — a negative value forces the quality
+ * - `ambientOcclusionPassCount` (-1): the resolutions searched, 1 to 3, 0 none; -1 follows the quality;
+ * - `ambientOcclusionQualityCap` (100): a ceiling on the quality — a negative value forces the quality
  *   it names, its absolute value, whatever the setting says;
- * - `ambientOcclusionMipLevelFactor` (0.4): how fast the samples move to the coarser levels of the depth
+ * - `ambientOcclusionCoarseLevelBias` (0.4): how fast the samples move to the coarser levels of the depth
  *   pyramid along the search; 0 always reads the finest;
- * - `ambientOcclusionRadiusScale` (1): a scale on the radius;
+ * - `ambientOcclusionRadiusFactor` (1): a scale on the radius;
  * - `ambientOcclusionWithViewProbes` (off): occlude the view probes' light too, when their own
  *   near occlusion is off;
- * - `ambientOcclusionCompute` (0), 0 to 3: how the pass is made, 0 the pixel passes of the quality's resolutions; 1 to 3 the single
+ * - `ambientOcclusionAsCompute` (0), 0 to 3: how the pass is made, 0 the pixel passes of the quality's resolutions; 1 to 3 the single
  *   compute pass — one resolution, the normals the depth gives, no blur among a quad of pixels —, 2 and 3 naming an
  *   asynchronous queue that the device lacks, so that all three make the same pass;
- * - `ambientOcclusionComputeSmooth` (on): where the compute pass is made and the image does not accumulate in time, a
+ * - `ambientOcclusionAsComputeSoftening` (on): where the compute pass is made and the image does not accumulate in time, a
  *   smoothing pass over its result (a box of four taps two texels apart), the noise's grid otherwise showing;
- * - the method (`ambientOcclusionMethod`, `'disc'`) and the settings of the second, `'horizon'` (`ambientOcclusionHorizon…`):
+ * - the method (`ambientOcclusionAlgorithm`, `'disc'`) and the settings of the second, `'horizon'` (`ambientOcclusionHorizon…`):
  *   `./ambientOcclusionHorizon.ts`;
  * - the ray-traced occlusion (`rayTracedAmbientOcclusion…`), which takes the place of the method where it is on:
  *   `./rayTracedAmbientOcclusionOptions.ts`.
@@ -97,7 +97,7 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     ambientOcclusionIntensity: number('ambientOcclusionIntensity', 0.5, [0, 1]),
     /** The share of what the base pass left in the picture — a surface's emission — that the
      *  occlusion darkens, from 0 to 1. Takes a number from 0 to 1. @defaultValue 1 */
-    ambientOcclusionStaticFraction: number('ambientOcclusionStaticFraction', 1, [0, 1]),
+    ambientOcclusionStaticShare: number('ambientOcclusionStaticShare', 1, [0, 1]),
     /** How far from a point, in metres, a surface may be and occlude it. Takes a number of at least
      *  0.001. @defaultValue 2 */
     ambientOcclusionRadius: number('ambientOcclusionRadius', 200 / CM, atLeast(0.1 / CM)),
@@ -117,7 +117,7 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  of its depth: more avoids self-occlusion on slopes and shows less of a crease. Takes a
      *  finite number of at least 0. @defaultValue 3 */
     ambientOcclusionBias: nonNegative('ambientOcclusionBias', 3),
-    /** The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionMaxQuality,
+    /** The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionQualityCap,
      *  100 at most, holds a higher value down): it picks how many resolutions the disc search runs
      *  at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the
      *  horizon search's directions. Takes a number of at least 0. @defaultValue 50 */
@@ -136,16 +136,16 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     ambientOcclusionMipThreshold: nonNegative('ambientOcclusionMipThreshold', 0.01),
     /** The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality.
      *  Takes a whole number from -1 to 3. @defaultValue -1 */
-    ambientOcclusionLevels: integer('ambientOcclusionLevels', -1, [-1, 3]),
+    ambientOcclusionPassCount: integer('ambientOcclusionPassCount', -1, [-1, 3]),
     /** A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the
      *  quality its absolute value names. Takes a number from -100 to 100. @defaultValue 100 */
-    ambientOcclusionMaxQuality: number('ambientOcclusionMaxQuality', 100, [-100, 100]),
+    ambientOcclusionQualityCap: number('ambientOcclusionQualityCap', 100, [-100, 100]),
     /** How fast the samples of the search climb the depth pyramid's coarser levels along the
      *  search; 0 reads the finest level only, and 1 or less never leaves it. Takes a number from 0
      *  to 100. @defaultValue 0.4 */
-    ambientOcclusionMipLevelFactor: number('ambientOcclusionMipLevelFactor', 0.4, [0, 100]),
+    ambientOcclusionCoarseLevelBias: number('ambientOcclusionCoarseLevelBias', 0.4, [0, 100]),
     /** A scale on the radius, from 0.1 to 15. Takes a number from 0.1 to 15. @defaultValue 1 */
-    ambientOcclusionRadiusScale: number('ambientOcclusionRadiusScale', 1, [0.1, 15]),
+    ambientOcclusionRadiusFactor: number('ambientOcclusionRadiusFactor', 1, [0.1, 15]),
     /** Whether the occlusion is also drawn where the bounce lights the pixels (the world's probes
      *  and the view probes), occluding their light: it applies only when the view probes' own
      *  near occlusion (viewProbeNearOcclusion) is off; false by default, the probes'
@@ -155,11 +155,11 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  (the default); 1 to 3 the single compute pass, which makes one resolution at most, takes the
      *  normals the depth gives rather than the surfaces' own and blurs nothing among a quad of
      *  pixels. Takes a whole number from 0 to 3. @defaultValue 0 */
-    ambientOcclusionCompute: integer('ambientOcclusionCompute', 0, [0, 3]),
+    ambientOcclusionAsCompute: integer('ambientOcclusionAsCompute', 0, [0, 3]),
     /** Whether the compute pass is smoothed, a box of four taps two texels apart, in an image that
      *  does not accumulate in time (the noise it leaves would show); true by default. @defaultValue
      *  true */
-    ambientOcclusionComputeSmooth: flag('ambientOcclusionComputeSmooth', true),
+    ambientOcclusionAsComputeSoftening: flag('ambientOcclusionAsComputeSoftening', true),
     ...AMBIENT_OCCLUSION_HORIZON_RULES,
     ...RAY_TRACED_AMBIENT_OCCLUSION_RULES,
   }))()
@@ -179,28 +179,28 @@ export type AmbientOcclusionValues = SettingValues<typeof AMBIENT_OCCLUSION_RULE
  */
 export const AMBIENT_OCCLUSION_PRESET_LEVELS = {
   smooth: {
-    ambientOcclusionLevels: 0,
-    ambientOcclusionMaxQuality: 0,
-    ambientOcclusionMipLevelFactor: 1,
-    ambientOcclusionRadiusScale: 1.2,
+    ambientOcclusionPassCount: 0,
+    ambientOcclusionQualityCap: 0,
+    ambientOcclusionCoarseLevelBias: 1,
+    ambientOcclusionRadiusFactor: 1.2,
   },
   balanced: {
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 60,
-    ambientOcclusionMipLevelFactor: 1,
-    ambientOcclusionRadiusScale: 1.5,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 60,
+    ambientOcclusionCoarseLevelBias: 1,
+    ambientOcclusionRadiusFactor: 1.5,
   },
   fine: {
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 100,
-    ambientOcclusionMipLevelFactor: 0.6,
-    ambientOcclusionRadiusScale: 1.5,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 100,
+    ambientOcclusionCoarseLevelBias: 0.6,
+    ambientOcclusionRadiusFactor: 1.5,
   },
   cinematic: {
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 100,
-    ambientOcclusionMipLevelFactor: 0.4,
-    ambientOcclusionRadiusScale: 1,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 100,
+    ambientOcclusionCoarseLevelBias: 0.4,
+    ambientOcclusionRadiusFactor: 1,
     ambientOcclusionHorizonAngles: 4,
   },
 } as const
@@ -253,7 +253,7 @@ const ambientOcclusionQuality = (quality: number, maxQuality: number) =>
 
 /** The resolutions a quality searches: the setting (0 to 3) when it is not negative, else one more for each step
  *  of the quality over 35 and over 70; the compute pass makes one at most, and one where the setting leaves it to the quality. */
-const ambientOcclusionLevels = (levels: number, quality: number, compute: boolean) =>
+const ambientOcclusionPassCount = (levels: number, quality: number, compute: boolean) =>
   compute
     ? Math.min(levels < 0 ? 1 : levels, 1)
     : levels >= 0
@@ -274,11 +274,11 @@ const ambientOcclusionShaderQuality = (quality: number) =>
 export function resolveAmbientOcclusion(values: AmbientOcclusionValues): AmbientOcclusionSettings {
   const quality = ambientOcclusionQuality(
     values.ambientOcclusionQuality,
-    values.ambientOcclusionMaxQuality,
+    values.ambientOcclusionQualityCap,
   )
-  const compute = values.ambientOcclusionCompute > 0
-  const levels = ambientOcclusionLevels(values.ambientOcclusionLevels, quality, compute)
-  const radiusCm = values.ambientOcclusionRadius * CM * values.ambientOcclusionRadiusScale
+  const compute = values.ambientOcclusionAsCompute > 0
+  const levels = ambientOcclusionPassCount(values.ambientOcclusionPassCount, quality, compute)
+  const radiusCm = values.ambientOcclusionRadius * CM * values.ambientOcclusionRadiusFactor
   const fadeDistanceCm = values.ambientOcclusionFadeDistance * CM
   const fadeRadiusCm = Math.max(1, values.ambientOcclusionFadeRadius * CM)
   const fadeMultiplier = 1 / fadeRadiusCm
@@ -289,7 +289,7 @@ export function resolveAmbientOcclusion(values: AmbientOcclusionValues): Ambient
       radiusCm >= LEAST_RADIUS_CM &&
       levels > 0,
     intensity: values.ambientOcclusionIntensity,
-    staticFraction: values.ambientOcclusionStaticFraction,
+    staticFraction: values.ambientOcclusionStaticShare,
     radiusCm,
     radiusInWorldSpace: values.ambientOcclusionRadiusInWorldSpace,
     fadeDistanceCm,
@@ -300,16 +300,16 @@ export function resolveAmbientOcclusion(values: AmbientOcclusionValues): Ambient
     mipBlend: values.ambientOcclusionMipBlend,
     mipScale: values.ambientOcclusionMipScale,
     mipThreshold: values.ambientOcclusionMipThreshold,
-    mipLevelFactor: values.ambientOcclusionMipLevelFactor,
+    mipLevelFactor: values.ambientOcclusionCoarseLevelBias,
     quality,
     levels,
     shaderQuality: ambientOcclusionShaderQuality(quality),
     withViewProbes: values.ambientOcclusionWithViewProbes,
-    method: values.ambientOcclusionMethod,
+    method: values.ambientOcclusionAlgorithm,
     horizon: resolveHorizon(values),
     rayTraced: resolveRayTracedAmbientOcclusion(values),
     compute,
-    computeSmooth: values.ambientOcclusionComputeSmooth,
+    computeSmooth: values.ambientOcclusionAsComputeSoftening,
   }
 }
 

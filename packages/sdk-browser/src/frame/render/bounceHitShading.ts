@@ -59,7 +59,7 @@ function resolve(rt: WebgpuPagesRuntime, mine: Held): CacheHitShading | undefine
 }
 
 /**
- * WHAT THE PROBE CACHE'S HIT SHADING NEEDS OF THIS IMAGE (`hardwareRayTracingLightingMode: 'hitShading'`, the settings of the reflections' family): the settings, the light patterns' atlas and the light profiles', as the bounce's lights read them (`lightPatternBounce`), and the exposure of the view as the CPU knows it (`preExposureOf`), not the GPU's uniform every view shares.
+ * WHAT THE PROBE CACHE'S HIT SHADING NEEDS OF THIS IMAGE (`hardwareTraceShadingMode: 'hitShading'`, the settings of the reflections' family): the settings, the light patterns' atlas and the light profiles', as the bounce's lights read them (`lightPatternBounce`), and the exposure of the view as the CPU knows it (`preExposureOf`), not the GPU's uniform every view shares.
  * Checked first, so that an image where the settings do not light the probes' hits builds nothing: none then. Resolved once an image for a view, whoever asks (the view probes, the cache's queue).
  */
 export function bounceHitShadingOf(rt: WebgpuPagesRuntime): CacheHitShading | undefined {

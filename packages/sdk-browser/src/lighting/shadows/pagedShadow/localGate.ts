@@ -11,7 +11,7 @@
  * 4. the light's resolution on the screen — the radius of its bounds in pixels, times its kind's
  *    texels per pixel (`shadowTexelsPerPixelPoint`, `Spot`, `Rect`), scaled and held by the light's
  *    own scale and `shadowMaxResolution` — fades its shadow in, from `shadowMinResolution` up to
- *    `shadowFadeResolution` by `shadowFadeExponent`; a fade of 1/256 or less takes none.
+ *    `shadowFadeStartSize` by `shadowFadeCurve`; a fade of 1/256 or less takes none.
  * The sun has none of them: its clipmaps follow the eye.
  */
 import type { ShadowValues } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -60,17 +60,17 @@ export function aimGateView(
 
 /**
  * Whether a shadow of the resolution `measured` holds, in texels, fades in past 1/256 (`MIN_FADE`):
- * its fade 0 at and below `shadowMinResolution`, 1 above `shadowFadeResolution`, between them the exponent
- * `shadowFadeExponent` of its place in the range, rescaled so that its first step is 0. A least at
+ * its fade 0 at and below `shadowMinResolution`, 1 above `shadowFadeStartSize`, between them the exponent
+ * `shadowFadeCurve` of its place in the range, rescaled so that its first step is 0. A least at
  * or past the whole leaves no range between: 0 or 1. Handed the resolution in its record, the fade
  * worked and judged here: a double a call passes or returns is boxed where the optimiser leaves the
  * call in place, and the gate asks it of each local light at each frame.
  */
 function fadesIn(measured: { readonly resolution: number }, shadows: ShadowValues) {
   const resolution = measured.resolution
-  const whole = shadows.shadowFadeResolution
+  const whole = shadows.shadowFadeStartSize
   const least = shadows.shadowMinResolution
-  const exponent = shadows.shadowFadeExponent
+  const exponent = shadows.shadowFadeCurve
   if (resolution > whole) return true
   if (!(resolution > least)) return false
   const inverse = 1 / (whole - least)
@@ -82,7 +82,11 @@ function fadesIn(measured: { readonly resolution: number }, shadows: ShadowValue
  * Whether `light` takes a shadow when seen from `view`, by the gates above, `shadows` the settings
  * the session holds: a sun, or a light with no position or range to measure, always.
  */
-export function pagedShadowLocalShadowGate(light: SceneLight, view: PagedShadowGateView, shadows: ShadowValues) {
+export function pagedShadowLocalShadowGate(
+  light: SceneLight,
+  view: PagedShadowGateView,
+  shadows: ShadowValues,
+) {
   if (light.kind === 'directional' || !light.position || !light.range) return true
   const cube = light.kind !== 'spot'
   if (cube && !shadows.shadowPointLightShadows) return false

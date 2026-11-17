@@ -269,7 +269,7 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
  *
  * The method of the scene's `filmic` display curve: `tonemappingMethod` (`'filmic'`), the film
  * curve below, or `'standardAces'`, the standard output transform of the film industry's colour
- * system, in which the light is multiplied by `acesSceneColorMultiplier` (1.5) first. The
+ * system, in which the light is multiplied by `acesSceneColourGain` (1.5) first. The
  * transform has two versions, `acesVersion`: 2 (default), a perceptual model of the colour (hue,
  * colourfulness, lightness) whose tone scale is fitted to a 100-nit display, whose chroma is
  * compressed with the lightness and whose colours outside the display's gamut are pulled in along
@@ -325,7 +325,7 @@ const GRADE_RULES = /* @__PURE__ */ (() =>
  * The table: `lutSize` (32), the texels a side of the cube the colour is baked into and read
  * from, from 2 and with no other limit than the largest 3D texture the device makes — the cube is
  * baked at that side — and the memory the view may hold, which counts the cube (4 bytes a texel,
- * 8 where the device has no storage textures of a 10-bit format: 128 KiB at 32, 64 MiB at 256, twice that); `lutShaper` (`'log'`): how a light addresses the cube, by its
+ * 8 where the device has no storage textures of a 10-bit format: 128 KiB at 32, 64 MiB at 256, twice that); `colourTableShaper` (`'log'`): how a light addresses the cube, by its
  * logarithm or by the perceptual quantizer (`'pq'`, which the `cinematic` quality level writes,
  * with a table of 64 texels a side: `COLOR_GRADING_PRESET_LEVELS`).
  */
@@ -339,7 +339,7 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** The factor the light is multiplied by before the standard output transform, from 0 (default
      *  1.5); only the method 'standardAces' reads it. Takes a finite number of at least 0.
      *  @defaultValue 1.5 */
-    acesSceneColorMultiplier: nonNegative('acesSceneColorMultiplier', 1.5),
+    acesSceneColourGain: nonNegative('acesSceneColourGain', 1.5),
     /** The version of the standard output transform, 1 or 2 (default 2): 2 works on the colour's
      *  hue, colourfulness and lightness; 1, the earlier one, on its three channels, with the tone
      *  scale of a 1000-nit display cut at the 100 an sRGB display shows. Takes a whole number from
@@ -427,14 +427,16 @@ export const COLOR_GRADING_RULES = /* @__PURE__ */ (() => ({
     /** How a light addresses the cube: 'log' (default), by its logarithm, or 'pq', by the
      *  perceptual quantizer of a high-range display. Takes one of 'log', 'pq'. @defaultValue
      *  "log" */
-    lutShaper: choice('lutShaper', 'log', LUT_SHAPERS),
+    colourTableShaper: choice('colourTableShaper', 'log', LUT_SHAPERS),
   }),
   ...GRADE_RULES,
 }))()
 /** What the quality levels write of the colour settings: only `cinematic` does, a table of 64 texels a
  *  side addressed by the perceptual quantizer; every other level leaves the table of 32 texels
  *  addressed by a logarithm, the defaults (`runtime/qualityLevels.ts`). */
-export const COLOR_GRADING_PRESET_LEVELS = { cinematic: { lutSize: 64, lutShaper: 'pq' } } as const
+export const COLOR_GRADING_PRESET_LEVELS = {
+  cinematic: { lutSize: 64, colourTableShaper: 'pq' },
+} as const
 /** The field of one colour setting. */
 export type ColorGradingField = keyof typeof COLOR_GRADING_RULES
 /** The colour settings as a host writes them, by their fields: each its value, or nothing for its

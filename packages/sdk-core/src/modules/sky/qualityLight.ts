@@ -11,8 +11,8 @@ import { INT32, INT32_FROM_ZERO } from './qualityRanges.ts'
  *  for them draw shafts through the air and the clouds' edges, and `lightShaftDownsample` (2), from
  *  1 to 8: the factor the shafts are computed at under the view's size;
  *  `lightShaftTemporalFilter` (on): the shafts are filtered over the images;
- *  `lightShaftBlurPasses` (3), a whole number from 0: the radial blur passes;
- *  `lightShaftFirstPassDistance` (0.1): the fraction of the distance to the light the first pass
+ *  `lightShaftSmoothPasses` (3), a whole number from 0: the radial blur passes;
+ *  `lightShaftFirstStepDistance` (0.1): the fraction of the distance to the light the first pass
  *  blurs over. */
 export const IMAGE_EFFECTS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -25,10 +25,10 @@ export const IMAGE_EFFECTS_RULES = /* @__PURE__ */ (() =>
     lightShaftTemporalFilter: flag('lightShaftTemporalFilter', true),
     /** Radial blur passes of the light shafts, a whole number from 0. Takes a whole number from 0
      *  to 2147483647. @defaultValue 3 */
-    lightShaftBlurPasses: integer('lightShaftBlurPasses', 3, INT32_FROM_ZERO),
+    lightShaftSmoothPasses: integer('lightShaftSmoothPasses', 3, INT32_FROM_ZERO),
     /** Fraction of the distance to the light that the first radial blur pass blurs over.
      *  @defaultValue 0.1 */
-    lightShaftFirstPassDistance: number('lightShaftFirstPassDistance', 0.1, ANY_NUMBER),
+    lightShaftFirstStepDistance: number('lightShaftFirstStepDistance', 0.1, ANY_NUMBER),
   }))()
 
 /** The sky light's settings by field: `skyLightRealTimeCapture` (on), whether the platform allows
@@ -43,10 +43,10 @@ export const IMAGE_EFFECTS_RULES = /* @__PURE__ */ (() =>
  *  `skyLightDepthBuffer` (on): the capture's sky meshes are drawn with a depth buffer, so that they cover each other correctly and the
  *  height fog is laid at their distance, not along an endless ray;
  *  `skyLightResolutionOverride` (0): a side, in texels, of at least 16, that replaces the sky
- *  light's own in its real-time capture only, a lower value leaving it; `skyLightCubemapMaxResolution` (-1): above 0, the largest
+ *  light's own in its real-time capture only, a lower value leaving it; `skyLightCubemapSizeLimit` (-1): above 0, the largest
  *  side the sky light's cube may have; `skyLightCaptureSupersample` (1), from 1 to 8: the factor
  *  the faces of a captured scene are drawn larger by than the cube's side, then averaged down;
- *  `skyLightCaptureLodDistanceScale` (1): the factor the detail of a captured scene is asked at,
+ *  `skyLightCaptureDetailDistanceScale` (1): the factor the detail of a captured scene is asked at,
  *  a value of zero or less being 1. */
 export const INDIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -81,12 +81,12 @@ export const INDIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
     skyLightResolutionOverride: integer('skyLightResolutionOverride', 0, INT32),
     /** Largest side in texels of the sky light's cube when above 0; below that the sky light's own
      *  side is kept. Takes a whole number from -2147483648 to 2147483647. @defaultValue -1 */
-    skyLightCubemapMaxResolution: integer('skyLightCubemapMaxResolution', -1, INT32),
+    skyLightCubemapSizeLimit: integer('skyLightCubemapSizeLimit', -1, INT32),
     /** Factor the faces of the sky light's captured scene are drawn larger by than the cube's side
      *  and averaged down, a whole number from 1 to 8. Takes a whole number from 1 to 8.
      *  @defaultValue 1 */
     skyLightCaptureSupersample: integer('skyLightCaptureSupersample', 1, [1, 8]),
     /** Factor the detail of the sky light's captured scene is asked at: above 1 draws finer
      *  geometry in its faces; zero or less is 1. @defaultValue 1 */
-    skyLightCaptureLodDistanceScale: number('skyLightCaptureLodDistanceScale', 1, ANY_NUMBER),
+    skyLightCaptureDetailDistanceScale: number('skyLightCaptureDetailDistanceScale', 1, ANY_NUMBER),
   }))()

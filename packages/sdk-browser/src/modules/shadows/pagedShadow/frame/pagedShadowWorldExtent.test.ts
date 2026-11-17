@@ -77,9 +77,14 @@ async function shadowSet(
     assert.ok(typeof shadowed === 'number', 'the frame reports how many lights it shadows')
     return {
       shadowed,
-      tables: live(gpu.buffers, /^pagedShadow\.page(Table|Marks|Requests)/).reduce((s, b) => s + b.size, 0),
+      tables: live(gpu.buffers, /^pagedShadow\.page(Table|Marks|Requests)/).reduce(
+        (s, b) => s + b.size,
+        0,
+      ),
       // The projection's masks, one of each pass: the suns' layers (a sun a layer) and the local lights' texture.
-      sunMaskLayers: live(gpu.textures, /^pagedShadow\.engine\.sunMask$/).map((t) => t.depthOrArrayLayers),
+      sunMaskLayers: live(gpu.textures, /^pagedShadow\.engine\.sunMask$/).map(
+        (t) => t.depthOrArrayLayers,
+      ),
       localMasks: live(gpu.textures, /^pagedShadow\.engine\.localMask$/).length,
     }
   } finally {
@@ -127,7 +132,7 @@ test('a rectangle that casts takes a shadow like a point light, unless the point
   for (const off of ['shadowPointLightShadows', 'shadowPointLightCubemaps'] as const)
     assert.deepEqual(await shadowSet(2, 0, { [off]: false }, [PANEL]), first, off)
   // The fade: a minimum resolution no light reaches takes every local light's shadow away.
-  const faded = await shadowSet(2, 0, { shadowMinResolution: 1e6, shadowFadeResolution: 2e6 }, [
+  const faded = await shadowSet(2, 0, { shadowMinResolution: 1e6, shadowFadeStartSize: 2e6 }, [
     PANEL,
   ])
   assert.equal(faded.shadowed, 1, 'only the sun is left')

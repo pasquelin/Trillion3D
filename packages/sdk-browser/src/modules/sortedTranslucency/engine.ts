@@ -25,7 +25,7 @@ export const sortedTranslucencyCode = () => families.sortedTranslucency.held()
 /** Whether the session of `rt` may sort its layers: the sorted translucency module runs
  *  (`sortedTranslucencyRuns`, the world's word read live — on where no world opened the session) and
  *  its blend programs hold the stage that collects them (`vis.blendPipelines.oit`: the project switch
- *  `oitSortedPixels` on a device that grants it). Read from the module's word and the scene's
+ *  `sortedTranslucentPixels` on a device that grants it). Read from the module's word and the scene's
  *  programs alone, allocation-free: a SUPERSET of what the code draws, writes
  *  or asks — the combination is started, the buffers asked and the layers collected only by programs
  *  that hold that stage. */

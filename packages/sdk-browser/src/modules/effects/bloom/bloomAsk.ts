@@ -21,11 +21,11 @@ export function askBloomPrograms(
   if (dirtShows(bloom.dirtMask, bloom.intensity)) askDirtMask(device)
   if (bloom.method !== 'convolution') return
   const { gpu } = rt
-  const { bloomScreenPercentage } = gpu.kindSettings.peek('bloom', rt.context)
+  const { bloomResolutionShare } = gpu.kindSettings.peek('bloom', rt.context)
   askConvolutionPrograms(
     device,
     [gpu.displaySize, gpu.targetSize],
-    bloomScreenPercentage,
+    bloomResolutionShare,
     bloom.convolution,
     held,
   )

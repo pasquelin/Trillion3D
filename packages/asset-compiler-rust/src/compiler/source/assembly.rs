@@ -12,7 +12,7 @@
 //! tables, the error and the ball of its group (`rootParents`), which the cut tests before it
 //! opens the instance: far away the group's clusters draw, near the instance does.
 //!
-//! An assembly is built only where a mesh's `allowAssemblies` setting (`meshBuild`, false by
+//! An assembly is built only where a mesh's `allowMeshAssemblies` setting (`meshBuild`, false by
 //! default) allows it. A mesh
 //! that does not allow it is its own triangles alone, its `extras.assembly` left unread, and the
 //! import report tells how many such meshes there are (`assembly-not-built`).

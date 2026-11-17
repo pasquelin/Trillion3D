@@ -7,7 +7,7 @@ targets and composed onto the lit image; default: the image's size, over the sce
 - `translucencyScreenPercentage` (`100`, `0` to `100`): share of the image's size (a side is a
   whole number, one at least); depth is taken at that size (first texel of each square); the
   composition scales up.
-- `translucencyScreenPercentageBasis` (`0`): `0` render size; `1` display size (share divided by
+- `translucencyResolutionBasis` (`0`): `0` render size; `1` display size (share divided by
   the render scale).
 - `translucencyUpsampleMode` (`1`), when the share is `50` and the image's sides are even: `1` takes
   of the four texels around a pixel the one with depth nearest the scene's (bilinear when the four
@@ -26,6 +26,6 @@ Not ported: reference.
 const world = createWorld('viewer', { translucencyScreenPercentage: 50 }) // layers at half the image's size, nearest-depth upsample
 world.separateTranslucency = { translucencyUpsampleMode: 0 } // bilinear upsample
 world.separateTranslucency = { translucencyScreenPercentage: 75 } // three quarters of the size, bilinear
-world.separateTranslucency = { translucencyScreenPercentage: 100, translucencyScreenPercentageBasis: 1 } // the display's size when the render scale is below 1
+world.separateTranslucency = { translucencyScreenPercentage: 100, translucencyResolutionBasis: 1 } // the display's size when the render scale is below 1
 world.separateTranslucency = { translucencyScreenPercentage: null } // back to the default, 100
 ```

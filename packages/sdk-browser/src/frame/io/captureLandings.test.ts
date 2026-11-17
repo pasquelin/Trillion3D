@@ -39,7 +39,7 @@ test('a capture of one image asked as the sorted switch is written reads the ima
   // One image: no round trip of the device between the capture's images.
   Object.assign(rt.context, { cutViewCaptureDelay: 1 })
   const { land } = gateCompiles(gpu.device)
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   let ended = false
   const capturing = captureColorView(rt, camera(), { width: 16, height: 16 }).then(
     () => void (ended = true),

@@ -10,8 +10,8 @@ import {
  * The run-time settings of the cluster rasterization: which rasterizer takes each cluster of the
  * cut (`packages/sdk-browser/src/visibility/raster/splitWgsl.ts`) and the order the software
  * raster takes its cutout clusters in, the world options `world.softwareRaster`,
- * `world.hardwareRasterEdgePixels`, `world.depthBucketing`, `world.depthBucketsMinZ` and
- * `world.depthBucketsMaxZ`, applied from the next frame. Run-time settings, as `./settingRules.ts`
+ * `world.hardwareRasterEdgePixels`, `world.depthBinning`, `world.depthBinsMinZ` and
+ * `world.depthBinsMaxZ`, applied from the next frame. Run-time settings, as `./settingRules.ts`
  * says.
  */
 
@@ -32,10 +32,10 @@ const DEFAULT_DEPTH_BUCKETS_MAX_Z = 1000
  *  cluster, seen at the nearest point of its level-of-detail sphere, goes to the hardware
  *  rasterizer: a finite number above zero; above 64 it draws as 64 — the widest triangle the
  *  software rasterizer sets up —, every cluster whose edge projects 64 pixels or more going to the
- *  hardware rasterizer. `depthBucketing`, on, orders the software raster's
+ *  hardware rasterizer. `depthBinning`, on, orders the software raster's
  *  cutout clusters and the hardware raster's cutout slots nearest first by the view depth of their
- *  box — spread over 256 buckets by its logarithm between `depthBucketsMinZ` and
- *  `depthBucketsMaxZ`, in metres, finite numbers above zero — so that a hidden cutout pixel leaves
+ *  box — spread over 256 buckets by its logarithm between `depthBinsMinZ` and
+ *  `depthBinsMaxZ`, in metres, finite numbers above zero — so that a hidden cutout pixel leaves
  *  before its texture is read, on every scene.
  */
 export const RASTER_RULES = /* @__PURE__ */ (() =>
@@ -55,18 +55,18 @@ export const RASTER_RULES = /* @__PURE__ */ (() =>
     /** Orders the software rasterizer's cutout clusters nearest first by the view depth of their
      *  box, so that a hidden cutout pixel leaves before its texture is read; true by default, on
      *  every scene. false keeps the clusters unordered. @defaultValue true */
-    depthBucketing: flag('depthBucketing', DEFAULT_DEPTH_BUCKETING),
+    depthBinning: flag('depthBinning', DEFAULT_DEPTH_BUCKETING),
     /** Depth in metres, a finite number above zero, at which the depth buckets start; 10 by
      *  default. Takes a finite number of metres above zero. @defaultValue 10 */
-    depthBucketsMinZ: positive(
-      'depthBucketsMinZ',
+    depthBinsMinZ: positive(
+      'depthBinsMinZ',
       DEFAULT_DEPTH_BUCKETS_MIN_Z,
       'a finite number of metres above zero',
     ),
     /** Depth in metres, a finite number above zero, at which the depth buckets end; 1000 by
      *  default. Takes a finite number of metres above zero. @defaultValue 1000 */
-    depthBucketsMaxZ: positive(
-      'depthBucketsMaxZ',
+    depthBinsMaxZ: positive(
+      'depthBinsMaxZ',
       DEFAULT_DEPTH_BUCKETS_MAX_Z,
       'a finite number of metres above zero',
     ),

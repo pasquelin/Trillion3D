@@ -48,7 +48,7 @@ export interface PathTracingImageContext {
   readonly baseExposure: number
   readonly blocks: PathTracingBlocks
   readonly tiles: readonly PathTracingTile[]
-  /** The last bounce (`pathTracingMaxBounces`): every bounce is traced, shaded and finished in dispatches of its own. */
+  /** The last bounce (`pathTracingBounceLimit`): every bounce is traced, shaded and finished in dispatches of its own. */
   readonly depth: number
   /** The lights of a restart, none while the run goes on, and how many the run has. */
   readonly lights: PathTracingLights | undefined
@@ -81,11 +81,11 @@ const blockOf = (tile: number, depth: number, bounce: number, round = 0) =>
 
 /** @internal The bits of the first flags word the view asked for sets (`PT_VIEW_FLAG`, `PT_CAPTURE`): the meshes translucent whole left out where the views do not include them, and, for the views whose value only the trace knows, the field it keeps. */
 export function viewFlagsOf(settings: PathTracingSettings) {
-  const mode = settings.pathTracingVisualize
+  const mode = settings.pathTracingDebugView
   if (mode === 'none') return 0
   const capture = PT_CAPTURED_VIEW[mode as keyof typeof PT_CAPTURED_VIEW] ?? PT_CAPTURE.none
   return (
-    (settings.pathTracingVisualizeIncludeTranslucent ? 0 : PT_VIEW_FLAG.skipTranslucent) |
+    (settings.pathTracingDebugViewTranslucent ? 0 : PT_VIEW_FLAG.skipTranslucent) |
     (mode === 'HitKind' ? PT_VIEW_FLAG.keepBackFaces : 0) |
     (capture << PT_CAPTURE_SHIFT)
   )
@@ -102,31 +102,28 @@ function blockImage(context: PathTracingImageContext): PathTracingBlockImage {
   image.eye = context.eye
   image.baseExposure = context.baseExposure
   image.size = context.size
-  image.maxSamples = Math.max(settings.pathTracingSamplesPerPixel, 1)
+  image.maxSamples = Math.max(settings.pathTracingPixelSamples, 1)
   image.iteration = counters.iteration
-  image.temporalSeed = settings.pathTracingFrameIndependentTemporalSeed
-    ? counters.frameIndex
-    : counters.iteration
-  image.maxBounces = settings.pathTracingMaxBounces
-  image.misMode = settings.pathTracingMISMode
-  image.samplerType = settings.pathTracingSamplerType
-  image.maxPathIntensity = settings.pathTracingMaxPathIntensity
-  image.approximateCaustics = settings.pathTracingApproximateCaustics
-  image.backgroundAlpha = settings.pathTracingBackgroundAlpha
-  image.emissive =
-    settings.pathTracingEnableEmissive || isPayloadView(settings.pathTracingVisualize)
+  image.temporalSeed = settings.pathTracingFixedSeed ? counters.frameIndex : counters.iteration
+  image.maxBounces = settings.pathTracingBounceLimit
+  image.misMode = settings.pathTracingSampleWeighting
+  image.samplerType = settings.pathTracingSequenceKind
+  image.maxPathIntensity = settings.pathTracingPathClamp
+  image.approximateCaustics = settings.pathTracingSoftCaustics
+  image.backgroundAlpha = settings.pathTracingBackdropOpacity
+  image.emissive = settings.pathTracingEmissiveLight || isPayloadView(settings.pathTracingDebugView)
   image.viewFlags = viewFlagsOf(settings)
-  image.visibleLights = settings.pathTracingVisibleLights
+  image.visibleLights = settings.pathTracingShownLights
   image.adaptive = context.frame.adaptive
   image.lights = context.lightCount
   image.pathCapacity = gpu.tile * gpu.tile
   image.bounceLevels = gpu.bounceLevels
   image.compactionDepth = compactionDepthOf(
-    settings.pathTracingCompactionDepth,
-    settings.pathTracingMaxBounces,
+    settings.pathTracingPackDepth,
+    settings.pathTracingBounceLimit,
   )
-  image.errorThreshold = settings.pathTracingAdaptiveSamplingErrorThreshold
-  image.filterWidth = settings.pathTracingFilterWidth
+  image.errorThreshold = settings.pathTracingNoiseDrivenSamplingTolerance
+  image.filterWidth = settings.pathTracingPixelFilterWidth
   image.passRounds = context.passRounds
   return image
 }
@@ -222,7 +219,7 @@ function setArguments(s: TileSteps, bounce: number, round = 0) {
 /** The paths of a bounce: over the count the bounce before wrote (indirect), or over every path of the tile, the threads past the count ending at once (`ptFlat` lays the groups the same way). */
 function dispatchPaths(s: TileSteps, bounce: number, round = 0) {
   const { gpu, settings } = s.context
-  if (settings.pathTracingIndirectDispatch)
+  if (settings.pathTracingGpuDrivenDispatch)
     s.pass.dispatchWorkgroupsIndirect(gpu.args, (bounce * PT_STEPS + round) * 12)
   else {
     const all = ceilDiv(gpu.tile * gpu.tile, 64)
@@ -265,7 +262,7 @@ function shadeAndFinish(s: TileSteps, bounce: number, round: number) {
   shadeRound = round
   // Walked by a function made once: a loop over the set would make an iterator each round.
   context.classes.forEach(shadeClass)
-  pass.setPipeline(finishStageOf(context.pipelines, context.settings.pathTracingVisualize).get()!)
+  pass.setPipeline(finishStageOf(context.pipelines, context.settings.pathTracingDebugView).get()!)
   pass.setBindGroup(0, groups.finish0, offsetOf(s, bounce, round))
   pass.setBindGroup(1, groups.finish1)
   dispatchPaths(s, bounce, round)
@@ -292,7 +289,7 @@ function encodeTile(
   s.pass = pass
   const adaptive = frame.adaptive && counters.iteration > 0
   // A view of the payload is the first bounce alone (every other view, and the lit image, takes them all).
-  const last = isPayloadView(settings.pathTracingVisualize) ? 0 : depth
+  const last = isPayloadView(settings.pathTracingDebugView) ? 0 : depth
   for (let bounce = 0; bounce <= last; bounce++) {
     if (bounce === 0 && !adaptive) {
       // The camera's bounce over the tile puts every path in the list the rest of the bounce reads.
@@ -342,7 +339,9 @@ function copyUntraced(context: PathTracingImageContext, read: number, write: num
 }
 
 /** What the groups of an image are made of (`PathTracingGroupInputs`): one record, written by each image before its groups are asked. */
-const GROUP_INPUT = {} as { -readonly [K in keyof PathTracingGroupInputs]: PathTracingGroupInputs[K] }
+const GROUP_INPUT = {} as {
+  -readonly [K in keyof PathTracingGroupInputs]: PathTracingGroupInputs[K]
+}
 
 /**
  * The compute work of an image of the path tracer, in the order the plan gives (`planPathTracingFrame`): at a restart the lights' buffer, the light grid and the sky's table; the
@@ -369,27 +368,27 @@ export function encodePathTracingImage(context: PathTracingImageContext): 0 | 1 
       pipelines,
       gpu,
       context.lights,
-      Math.min(settings.pathTracingLightGridMaxCount, gpu.gridCapacity),
-      settings.pathTracingLightGridAxis,
+      Math.min(settings.pathTracingLightCellMaxLights, gpu.gridCapacity),
+      settings.pathTracingLightCellAxis,
     )
     // The view of the payload, with the count and the length its views take, rides in the grid's parameters (past the box and the counts); the options restart the run, so it is written with them.
     device.queue.writeBuffer(
       gpu.gridParams,
       52,
       visualizeWords(
-        settings.pathTracingVisualize,
-        settings.pathTracingVisualizeMaxCount,
-        settings.pathTracingVisualizeAmbientOcclusionMaxDistance,
+        settings.pathTracingDebugView,
+        settings.pathTracingDebugViewCap,
+        settings.pathTracingDebugViewOcclusionRange,
       ),
     )
   }
-  if (context.sky && (context.lights || !settings.pathTracingSkylightCaching))
+  if (context.sky && (context.lights || !settings.pathTracingSkyLightReuse))
     encodeSkyTable(
       device,
       encoder,
       gpu.sky,
       context.sky,
-      settings.pathTracingMISCompensation && settings.pathTracingMISMode === 2,
+      settings.pathTracingWeightingCorrection && settings.pathTracingSampleWeighting === 2,
       'Trillion3D path tracer sky table',
     )
   if (!airReady || !frame.needsMoreRays) return undefined

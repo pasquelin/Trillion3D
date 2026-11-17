@@ -16,7 +16,7 @@ test('the ambient occlusion settings read by their rules with their defaults, it
   assert.deepEqual(values, {
     ambientOcclusion: true,
     ambientOcclusionIntensity: 0.5,
-    ambientOcclusionStaticFraction: 1,
+    ambientOcclusionStaticShare: 1,
     ambientOcclusionRadius: 2,
     ambientOcclusionRadiusInWorldSpace: false,
     ambientOcclusionFadeDistance: 80,
@@ -27,16 +27,16 @@ test('the ambient occlusion settings read by their rules with their defaults, it
     ambientOcclusionMipBlend: 0.6,
     ambientOcclusionMipScale: 1.7,
     ambientOcclusionMipThreshold: 0.01,
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 100,
-    ambientOcclusionMipLevelFactor: 0.4,
-    ambientOcclusionRadiusScale: 1,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 100,
+    ambientOcclusionCoarseLevelBias: 0.4,
+    ambientOcclusionRadiusFactor: 1,
     ambientOcclusionWithViewProbes: false,
     // The pixel passes, the compute pass's smoothing on where it is made, the disc search and the horizon search's defaults: its own radius of 200 centimetres, two directions,
     // a 5 × 5 spatial filter, the thickness bias 0.5, both filters on, the temporal share 0.1.
-    ambientOcclusionCompute: 0,
-    ambientOcclusionComputeSmooth: true,
-    ambientOcclusionMethod: 'disc',
+    ambientOcclusionAsCompute: 0,
+    ambientOcclusionAsComputeSoftening: true,
+    ambientOcclusionAlgorithm: 'disc',
     ambientOcclusionHorizonNormals: false,
     ambientOcclusionHorizonFilterWidth: 5,
     ambientOcclusionHorizonThickness: 0.5,
@@ -70,10 +70,10 @@ test('the ambient occlusion settings read by their rules with their defaults, it
     ['ambientOcclusionIntensity', 1.5],
     ['ambientOcclusionPower', 0],
     ['ambientOcclusionMipBlend', 0.05],
-    ['ambientOcclusionLevels', 4],
-    ['ambientOcclusionRadiusScale', 20],
-    ['ambientOcclusionCompute', 4],
-    ['ambientOcclusionMethod', 'unknown'],
+    ['ambientOcclusionPassCount', 4],
+    ['ambientOcclusionRadiusFactor', 20],
+    ['ambientOcclusionAsCompute', 4],
+    ['ambientOcclusionAlgorithm', 'unknown'],
     ['ambientOcclusionHorizonAngles', 17],
     ['ambientOcclusionHorizonBlend', -0.1],
     ['rayTracedAmbientOcclusion', 'maybe'],
@@ -100,17 +100,17 @@ test('the quality levels write the rows of the levels under the default one, the
     'cinematic',
   ])
   assert.deepEqual(AMBIENT_OCCLUSION_PRESET_LEVELS.fine, {
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 100,
-    ambientOcclusionMipLevelFactor: 0.6,
-    ambientOcclusionRadiusScale: 1.5,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 100,
+    ambientOcclusionCoarseLevelBias: 0.6,
+    ambientOcclusionRadiusFactor: 1.5,
   })
   // The cinematic level, the row above the default one, writes the defaults and the horizon search's four directions.
   assert.deepEqual(AMBIENT_OCCLUSION_PRESET_LEVELS.cinematic, {
-    ambientOcclusionLevels: -1,
-    ambientOcclusionMaxQuality: 100,
-    ambientOcclusionMipLevelFactor: 0.4,
-    ambientOcclusionRadiusScale: 1,
+    ambientOcclusionPassCount: -1,
+    ambientOcclusionQualityCap: 100,
+    ambientOcclusionCoarseLevelBias: 0.4,
+    ambientOcclusionRadiusFactor: 1,
     ambientOcclusionHorizonAngles: 4,
   })
 })
@@ -148,23 +148,23 @@ test('the ambient occlusion’s quality picks its resolutions and its samples', 
   ])
   // The ceiling holds the quality down; a negative one names it; the levels name the resolutions.
   assert.equal(
-    settings({ ambientOcclusionQuality: 90, ambientOcclusionMaxQuality: 60 }).quality,
+    settings({ ambientOcclusionQuality: 90, ambientOcclusionQualityCap: 60 }).quality,
     60,
   )
-  assert.equal(settings({ ambientOcclusionMaxQuality: -80 }).quality, 80)
-  assert.equal(settings({ ambientOcclusionLevels: 3 }).levels, 3)
-  assert.equal(settings({ ambientOcclusionLevels: 1, ambientOcclusionQuality: 100 }).levels, 1)
+  assert.equal(settings({ ambientOcclusionQualityCap: -80 }).quality, 80)
+  assert.equal(settings({ ambientOcclusionPassCount: 3 }).levels, 3)
+  assert.equal(settings({ ambientOcclusionPassCount: 1, ambientOcclusionQuality: 100 }).levels, 1)
   // The radius scales, in centimetres.
   assert.equal(
-    settings({ ambientOcclusionRadius: 3, ambientOcclusionRadiusScale: 1.5 }).radiusCm,
+    settings({ ambientOcclusionRadius: 3, ambientOcclusionRadiusFactor: 1.5 }).radiusCm,
     450,
   )
   // Nothing draws with the switch off, an intensity of 0, no resolution, or a radius under a tenth of a centimetre.
   for (const off of [
     { ambientOcclusion: false },
     { ambientOcclusionIntensity: 0 },
-    { ambientOcclusionLevels: 0 },
-    { ambientOcclusionRadius: 0.001, ambientOcclusionRadiusScale: 0.5 },
+    { ambientOcclusionPassCount: 0 },
+    { ambientOcclusionRadius: 0.001, ambientOcclusionRadiusFactor: 0.5 },
   ])
     assert.equal(settings(off).enabled, false, JSON.stringify(off))
   // The smooth level writes no resolution at all: the first level.
@@ -176,17 +176,17 @@ test('the compute pass makes one resolution at most, one where the setting leave
   const settings = (
     options: Parameters<typeof resolveSettings<typeof AMBIENT_OCCLUSION_RULES>>[1],
   ) => resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, options))
-  const compute = (options: object) => settings({ ambientOcclusionCompute: 1, ...options })
+  const compute = (options: object) => settings({ ambientOcclusionAsCompute: 1, ...options })
   assert.deepEqual(
     [
       { ambientOcclusionQuality: 90 },
-      { ambientOcclusionLevels: 3 },
-      { ambientOcclusionLevels: 0 },
+      { ambientOcclusionPassCount: 3 },
+      { ambientOcclusionPassCount: 0 },
     ].map((options) => compute(options).levels),
     [1, 1, 0],
   )
   assert.deepEqual(
-    [0, 1, 3].map((value) => settings({ ambientOcclusionCompute: value }).compute),
+    [0, 1, 3].map((value) => settings({ ambientOcclusionAsCompute: value }).compute),
     [false, true, true],
   )
 })

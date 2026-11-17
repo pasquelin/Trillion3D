@@ -132,7 +132,7 @@ function bakeInto(
 ) {
   writeBake(params.words.f, values, rank)
   params.send()
-  const shaper = values.lutShaper === 'pq' ? 1 : 0
+  const shaper = values.colourTableShaper === 'pq' ? 1 : 0
   // The scale the baking divided by (`device.w`): the reader multiplies it back.
   reading.words.f.set([
     (size - 1) / size,

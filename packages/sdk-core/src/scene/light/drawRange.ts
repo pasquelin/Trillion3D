@@ -16,7 +16,7 @@ import { SHADOW_RULES } from '../../contracts/shadowOptions.ts'
  * them, is left out past 50 m, a larger one past `W / lightMinScreenRadius`), `factor` the view's
  * (the horizontal field of view over 90 degrees, 1 where the setting `lightDrawRangeFollowsFieldOfView`
  * is off), and, if it names a `maxDrawDistance` above 0, while `d^2 < (maxDrawDistance *
- * lightMaxDrawDistanceScale)^2` (`inDrawRange`). A directional light and an orthographic view always draw.
+ * lightCutoffDistanceScale)^2` (`inDrawRange`). A directional light and an orthographic view always draw.
  *
  * What depends on the light and the two settings alone is written into the light's record by the
  * store (`LIGHT_FIELD.drawShare`, `maxDrawDistance`; `LightRangeView`); the view's factor and eye meet
@@ -50,14 +50,14 @@ export interface LightRangeView {
    */
   lightMinScreenRadius: number
   /** The factor on the draw distances the lights name; 1 by default. */
-  lightMaxDrawDistanceScale: number
+  lightCutoffDistanceScale: number
 }
 
 /** The view with the settings' defaults. */
 export const NO_LIGHT_RANGE_VIEW: Readonly<LightRangeView> = /* @__PURE__ */ (() =>
   Object.freeze({
     lightMinScreenRadius: SHADOW_RULES.lightMinScreenRadius.default,
-    lightMaxDrawDistanceScale: SHADOW_RULES.lightMaxDrawDistanceScale.default,
+    lightCutoffDistanceScale: SHADOW_RULES.lightCutoffDistanceScale.default,
   }))()
 
 /** The share of the screen per metre of distance under which a light whose bounding sphere has the
@@ -74,7 +74,7 @@ export function drawShareOf(radius: number, view: LightRangeView) {
  *  under `view`: 0 for no limit. A scale of 0 leaves a light that names a distance out everywhere,
  *  the least normal distance. */
 export const maxDrawDistanceFor = (named: number, view: LightRangeView) =>
-  named > 0 ? Math.max(named * view.lightMaxDrawDistanceScale, FLOAT32_MIN_NORMAL) : 0
+  named > 0 ? Math.max(named * view.lightCutoffDistanceScale, FLOAT32_MIN_NORMAL) : 0
 
 /**
  * Whether a view of the factor `factor` draws a light of the share `share` (`drawShareOf`) and the greatest draw distance `farthest`

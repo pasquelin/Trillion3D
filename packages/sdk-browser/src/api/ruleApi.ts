@@ -112,7 +112,7 @@ export interface ExplorerRuleApi {
    *  fade, the distance and the delay that stagger the fade in, and the opacity; read by the next image. */
   setLightShape: FamilyWriter<'lightShape'>
   /** Writes the per-pixel sorted translucency setting `field` (`orderIndependentTranslucencyOptions.ts`): which layers are collected per pixel, how many
-   *  fragments a pixel keeps, the method, the transmittance threshold and the debug figures; read by the next image (the project switch `oitSortedPixels` too: the
+   *  fragments a pixel keeps, the method, the transmittance threshold and the debug figures; read by the next image (the project switch `sortedTranslucentPixels` too: the
    *  programs are built again for it, the layers drawn blended until they land). */
   setOrderIndependentTranslucency: FamilyWriter<'orderIndependentTranslucency'>
   /** Writes the setting `field` of the resolution of the translucent layers (`separateTranslucencyOptions.ts`): the share of the resolution they are drawn at,
@@ -179,8 +179,8 @@ export interface ExplorerRuleApi {
   setReflections: FamilyWriter<'reflections'>
   /** Writes the screen-space traces' setting `field` (`screenSpaceTracingOptions.ts`): the method that answers the reflections and the indirect light, and the screen reflections' and screen indirect light's quality and passes; read by the next frame. */
   setScreenSpaceTracing: FamilyWriter<'screenSpaceTracing'>
-  /** Writes the lighting data format's setting `field` (`lightingDataFormatOptions.ts`): the format the light is kept at between the passes of the indirect light — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
-  setLightingDataFormat: FamilyWriter<'lightingDataFormat'>
+  /** Writes the lighting data format's setting `field` (`lightDataPackingOptions.ts`): the format the light is kept at between the passes of the indirect light — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
+  setLightingDataFormat: FamilyWriter<'lightDataPacking'>
   /** Writes the ray tracing switch's setting `field` (`rayTracingOptions.ts`): whether the features that trace the scene's triangles do, or all march the distance fields — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setRayTracing: FamilyWriter<'rayTracing'>
   /** Writes the path tracer's setting `field` (`pathTracingOptions.ts`), a render mode of the view: its samples and bounces, its
@@ -270,12 +270,12 @@ export interface ExplorerRuleApi {
    *  next frame (`hardwareRasterEdgePixels`, `rasterOptions.ts`); above 64 it draws as 64. */
   setHardwareRasterEdgePixels(pixels: number): void
   /** Whether the software raster's cutout clusters are ordered nearest first by depth bucket, from
-   *  the next frame (`depthBucketing`, `rasterOptions.ts`). */
+   *  the next frame (`depthBinning`, `rasterOptions.ts`). */
   setDepthBucketing(on: boolean): void
-  /** The depth in metres the buckets start at, from the next frame (`depthBucketsMinZ`,
+  /** The depth in metres the buckets start at, from the next frame (`depthBinsMinZ`,
    *  `rasterOptions.ts`). */
   setDepthBucketsMinZ(metres: number): void
-  /** The depth in metres the buckets end at, from the next frame (`depthBucketsMaxZ`,
+  /** The depth in metres the buckets end at, from the next frame (`depthBinsMaxZ`,
    *  `rasterOptions.ts`). */
   setDepthBucketsMaxZ(metres: number): void
 }
@@ -347,8 +347,8 @@ export function createExplorerRuleApi(inputs: Inputs): ExplorerRuleApi {
     },
     setSoftwareRaster: (on) => raster('softwareRaster', on),
     setHardwareRasterEdgePixels: (pixels) => raster('hardwareRasterEdgePixels', pixels),
-    setDepthBucketing: (on) => raster('depthBucketing', on),
-    setDepthBucketsMinZ: (metres) => raster('depthBucketsMinZ', metres),
-    setDepthBucketsMaxZ: (metres) => raster('depthBucketsMaxZ', metres),
+    setDepthBucketing: (on) => raster('depthBinning', on),
+    setDepthBucketsMinZ: (metres) => raster('depthBinsMinZ', metres),
+    setDepthBucketsMaxZ: (metres) => raster('depthBinsMaxZ', metres),
   }
 }

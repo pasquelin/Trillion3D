@@ -11,7 +11,7 @@ import { BOUNCE_SLOT, bounceAhead } from './engine.ts'
 /** The settings under which the reservoirs gather the pixels: their rays cast through the scene's
  *  triangles. */
 const RESERVOIRS = {
-  finalGatherMethod: 'reservoirs',
+  finalGatherAlgorithm: 'reservoirs',
   viewProbeSceneTraces: true,
   viewProbeHardwareRayTracing: true,
 }
@@ -23,16 +23,13 @@ const runtimeOf = (asked: boolean, context: object = {}, diagnostic = 'beauty') 
 
 test('the row wants every image the bounce is asked in, whatever gathers its pixels', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true)), true)
-  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { finalGatherMethod: 'diffuseGrid' })), true)
+  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { finalGatherAlgorithm: 'diffuseGrid' })), true)
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(true, { ...RESERVOIRS })), true)
 })
 
 test('without the bounce the row wants no image, whatever gathers its pixels: the reservoirs gather none', () => {
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false)), false)
-  assert.equal(
-    BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherMethod: 'diffuseGrid' })),
-    false,
-  )
+  assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { finalGatherAlgorithm: 'diffuseGrid' })), false)
   assert.equal(BOUNCE_SLOT.wanted(runtimeOf(false, { ...RESERVOIRS })), false)
 })
 

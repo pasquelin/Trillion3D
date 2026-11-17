@@ -83,7 +83,7 @@ test('the standard output transform is the film curve’s place, with the power 
     1e-5,
   )
   near(
-    tableFor({ ...method, acesSceneColorMultiplier: 3 }, R.filmic, grey(0.18)),
+    tableFor({ ...method, acesSceneColourGain: 3 }, R.filmic, grey(0.18)),
     acesDisplay(grey(0.18), 3).map((x) => x ** (1 / 2.4)),
     'multiplier',
     1e-5,

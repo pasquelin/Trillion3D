@@ -111,7 +111,7 @@ function objectShadowSettingsOf(
 ): ObjectShadowSettings {
   const { settings } = heldOf(rt)
   settings.projectEnabled = objectShadowsOn(rt)
-  settings.maxResolution = readShadowSetting(rt, 'shadowMaxCsmResolution')
+  settings.maxResolution = readShadowSetting(rt, 'shadowCascadeMaxResolution')
   settings.maxBufferSide = maxTextureSide
   return settings
 }

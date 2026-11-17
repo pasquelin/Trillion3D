@@ -12,7 +12,7 @@ test('the horizon search reads its filter, its thickness, its directions and its
   const horizon = (
     options: Parameters<typeof resolveSettings<typeof AMBIENT_OCCLUSION_RULES>>[1],
   ) => resolveAmbientOcclusion(resolveSettings(AMBIENT_OCCLUSION_RULES, options))
-  const normal = horizon({ ambientOcclusionMethod: 'horizon' })
+  const normal = horizon({ ambientOcclusionAlgorithm: 'horizon' })
   assert.equal(normal.method, 'horizon')
   assert.equal(horizon({}).method, 'disc', 'the default method is the disc search')
   // The thickness is the share `1 − b²` of the horizon a lower sample leaves, held from 0 to 0.99.

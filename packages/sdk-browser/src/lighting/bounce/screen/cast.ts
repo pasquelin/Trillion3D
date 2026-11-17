@@ -15,13 +15,12 @@ import { bounceAsked } from '../../../frame/backend/state/bounce.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 
 /** Whether the level draws anything: a level that casts probes does. */
-const levelDraws = (rt: WebgpuPagesRuntime) =>
-  castsProbes(readViewProbeSetting(rt, 'viewProbes'))
+const levelDraws = (rt: WebgpuPagesRuntime) => castsProbes(readViewProbeSetting(rt, 'viewProbes'))
 
 /** The screen-space tracing's settings, read by the stamped reader into this one object. */
 const tracing = resolveSettings(SCREEN_SPACE_TRACING_RULES, {})
 
-/** What gathers the pixels' indirect light: the view probes (the default), the diffuse grid or the reservoirs (`finalGatherMethod`) or the screen's own indirect light (`globalIlluminationMethod`). */
+/** What gathers the pixels' indirect light: the view probes (the default), the diffuse grid or the reservoirs (`finalGatherAlgorithm`) or the screen's own indirect light (`globalIlluminationMethod`). */
 export type IndirectSource = 'probes' | 'field' | 'reservoirs' | 'screen'
 
 /**
@@ -34,11 +33,9 @@ export function indirectSourceOf(rt: WebgpuPagesRuntime): IndirectSource {
   resolveSettingsStamped(SCREEN_SPACE_TRACING_RULES, rt.context, tracing)
   if (tracing.globalIlluminationMethod === 'screen' && tracing.screenGiLevel > 0) return 'screen'
   if (!castsProbes(readViewProbeSetting(rt, 'viewProbes'))) return 'probes'
-  const method = readViewProbeSetting(rt, 'finalGatherMethod')
+  const method = readViewProbeSetting(rt, 'finalGatherAlgorithm')
   if (method === 'diffuseGrid') return 'field'
-  return method === 'reservoirs' && contextCastsThroughTriangles(rt)
-    ? 'reservoirs'
-    : 'probes'
+  return method === 'reservoirs' && contextCastsThroughTriangles(rt) ? 'reservoirs' : 'probes'
 }
 
 /** Whether the bounce lights this image's pixels by its word `on`, the rest of `bounceLitImage`'s rule read. */
@@ -92,10 +89,7 @@ export const viewProbesCut = (rt: WebgpuPagesRuntime) =>
 /** Whether the probes of a level that casts them cast the rays the screen left through the scene's triangles: the scene traces and
  *  `viewProbeHardwareRayTracing` on. The one reading of the rule, from the settings of an image or from the runtime's. */
 export const castsThroughTriangles = (
-  values: Pick<
-    ViewProbeSettings['values'],
-    'viewProbeSceneTraces' | 'viewProbeHardwareRayTracing'
-  >,
+  values: Pick<ViewProbeSettings['values'], 'viewProbeSceneTraces' | 'viewProbeHardwareRayTracing'>,
 ) => values.viewProbeSceneTraces && values.viewProbeHardwareRayTracing
 
 /** The two settings `castsThroughTriangles` reads, as the context holds them: one record, rewritten

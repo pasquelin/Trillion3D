@@ -9,7 +9,7 @@ import { uniformBlock } from '../../../gpu/core/uniformBlock.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { DISPLAY_FORMAT } from '../../../scene/targetFormats.ts'
-import { cachedLightingPreExposureOf } from '../../../post/exposure/frame.ts'
+import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
 import { preparedPipeline } from '../../deferred/fullscreen.ts'
 import { programSwapped } from '../../deferred/compileLedger.ts'
 import { toneReadEntries } from '../../toneLutRead.ts'
@@ -249,7 +249,7 @@ function writeSphereWords(
   // The radius is in centimetres, the spheres' unit is the metre.
   words[16] = view.radiosityProbeRadius / DISTANCE_FIELD_UNITS_PER_METRE
   uints[17] = view.radiosityProbesShowInvalid ? 1 : 0
-  words[18] = 1 / cachedLightingPreExposureOf(rt)
+  words[18] = 1 / storedLightExposureOf(rt)
   words[19] = 0
   words[20] = size[0]
   words[21] = size[1]

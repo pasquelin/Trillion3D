@@ -123,11 +123,8 @@ test('the settings of the trace and the denoiser travel with the view, its level
   assert.equal(high.floats('reach')[2], Math.fround(0.2), 'its foliage bar, the level’s row')
   // The checkerboard keeps the blocks one pixel high; a quality scale of 0.25 doubles the default level's blocks, above 1 it raises
   // the neighbours' rays (the level's five times the scale, at most 64); the smooth bias rides the lobe's last word.
-  assert.deepEqual(
-    [...lanes({ reflectionDownsampleCheckerboard: true }).words('grid')],
-    [64, 32, 1, 1],
-  )
-  const checker = lanes({ reflectionQuality: 'high', reflectionDownsampleCheckerboard: true })
+  assert.deepEqual([...lanes({ reflectionCheckerHalf: true }).words('grid')], [64, 32, 1, 1])
+  const checker = lanes({ reflectionQuality: 'high', reflectionCheckerHalf: true })
   assert.deepEqual([...checker.words('grid')], [32, 32, 2, 1])
   assert.deepEqual([...lanes({ reflectionQualityScale: 0.25 }).words('grid')], [32, 16, 2, 2])
   assert.equal(lanes({ reflectionQualityScale: 2 }).words('taps')[0], 10)
@@ -152,7 +149,7 @@ test('a ray through the scene’s triangles travels with the view: its biases in
       settings: reflections({
         reflectionHardwareRayTracingBias: 0.5,
         reflectionHardwareRayTracingNormalBias: 2,
-        hardwareRayTracingPullbackBias: 0.2,
+        hardwareTraceBackoffBias: 0.2,
       }),
       imprintDepthBias: 10,
     }),

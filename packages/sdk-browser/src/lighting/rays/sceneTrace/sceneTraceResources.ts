@@ -41,10 +41,10 @@ import {
 const SCENE_TRACE_LABEL = 'Trillion3D scene trace'
 
 /** How the placements the rays can meet are chosen for an image (`sceneCullWgsl.ts`): the mode
- *  (`SCENE_CULL_MODE`, `rayTracingCulling`), the radius in metres and the angle in degrees an object is far and small by
- *  (`rayTracingCullingRadius`, `rayTracingCullingAngle`), whether the distance is taken to the objects' boxes
- *  (`rayTracingCullingUseDistanceToBox`) and whether their least draw distance culls
- *  (`rayTracingCullingUseMinDrawDistance`), the direction the view looks along, and the scale the draw distances of the
+ *  (`SCENE_CULL_MODE`, `atlasTraceCulling`), the radius in metres and the angle in degrees an object is far and small by
+ *  (`atlasTraceCullingRadius`, `atlasTraceCullingAngle`), whether the distance is taken to the objects' boxes
+ *  (`atlasTraceCullingBoxDistance`) and whether their least draw distance culls
+ *  (`atlasTraceCullingNearDrawDistance`), the direction the view looks along, and the scale the draw distances of the
  *  instances of an instanced mesh are drawn at (`viewDistanceFactor`) and whether they are tested at all
  *  (`cutDrawDistanceCulling`), as the cut does. */
 interface SceneTraceCulling {

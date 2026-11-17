@@ -13,7 +13,9 @@ import { adoptEntries } from '../../../gpu/core/adoptEntries.ts'
 import { noDofBias, type PagedShadowDofBias } from './dofBias.ts'
 
 /** The settings a setup reads when its host gives none: every default. */
-export const PAGED_SHADOW_DEFAULT_SHADOWS: ShadowValues = Object.freeze(resolveSettings(SHADOW_RULES, {}))
+export const PAGED_SHADOW_DEFAULT_SHADOWS: ShadowValues = Object.freeze(
+  resolveSettings(SHADOW_RULES, {}),
+)
 
 /** What the maps' setup reads of a frame: the view's shadow settings, the image number the lights'
  *  mobility counts in (`writeLightMobility`), and the scene frame — the main view's images, which every
@@ -66,7 +68,10 @@ export const PAGED_SHADOW_DEFAULT_MAPS: PagedShadowMapSettings = {
 
 /** The clipmap levels a sun's shadows take at most — from the first level to the last, the last
  *  never below the first; an orthographic view may start coarser. */
-export const pagedShadowSunLevels = ({ shadowClipmapFirstLevel, shadowClipmapLastLevel }: ShadowValues) =>
+export const pagedShadowSunLevels = ({
+  shadowClipmapFirstLevel,
+  shadowClipmapLastLevel,
+}: ShadowValues) =>
   Math.max(shadowClipmapFirstLevel, shadowClipmapLastLevel) - shadowClipmapFirstLevel + 1
 
 /**
@@ -183,7 +188,7 @@ export interface PagedShadowClipmapConfig {
    *  each frame (`shadowForceInvalidateDirectional`; a first-person clipmap always). */
   forceInvalidate: boolean
   /** Whether such a clipmap keeps its pages on a frame where nothing it shows moved
-   *  (`classicSunMoved`): a classic sun's cascades without `shadowCsmCaching`, which keep nothing
+   *  (`classicSunMoved`): a classic sun's cascades without `shadowCascadeCaching`, which keep nothing
    *  across a change alone. */
   keepsStill: boolean
   /** Whether the depth a level's moving casters are culled by ends at the level's own radius
@@ -255,8 +260,8 @@ function viewClipmapConfig(shadows: ShadowValues) {
   config.wpoLodBias = shadows.shadowClipmapWpoDisableDistanceLodBias
   config.wpoInvalidatesOnScale = shadows.shadowClipmapWpoDisableDistanceInvalidateOnScaleChange
   // Classic cascades are drawn whole on each image that moves what they show unless
-  // `shadowCsmCaching` keeps them (the pages a sliding cascade still covers are then reused).
-  const classicWhole = !shadows.shadowVirtualEnable && !shadows.shadowCsmCaching
+  // `shadowCascadeCaching` keeps them (the pages a sliding cascade still covers are then reused).
+  const classicWhole = !shadows.shadowVirtualEnable && !shadows.shadowCascadeCaching
   config.forceInvalidate = shadows.shadowForceInvalidateDirectional || classicWhole
   config.keepsStill = classicWhole && !shadows.shadowForceInvalidateDirectional
   config.cullTightly = shadows.shadowClipmapCullDynamicTightly

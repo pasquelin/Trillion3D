@@ -40,7 +40,7 @@ async function movingFrames() {
   const world = await openFacingWorld('three-stack', {
     ...FIXED_EXPOSURE,
     temporalAntialiasing: true,
-    motionBlurScatter: true,
+    motionBlurSplat: true,
     // The measured world draws the chain it is given: the default one holds the motion blur.
     effects: createWorldEffects(),
   })

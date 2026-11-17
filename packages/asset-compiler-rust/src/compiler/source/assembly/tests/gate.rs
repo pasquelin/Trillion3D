@@ -25,7 +25,7 @@ fn job(build: Value) -> Options {
     }
 }
 
-// Behaviour: with `allowAssemblies` off — the default — nothing is read of an `assembly` extra and no
+// Behaviour: with `allowMeshAssemblies` off — the default — nothing is read of an `assembly` extra and no
 // job fails on one, whatever it holds: a name another tool wrote, an object of its own; the meshes
 // that name an object are counted in the import report, and the document is as it came.
 #[test]
@@ -54,13 +54,13 @@ fn an_assembly_is_laid_out_where_its_mesh_allows_it() {
         source.g["nodes"].as_array().map(Vec::len)
     };
     assert_eq!(built(json!({})), Some(1));
-    assert_eq!(built(json!({"allowAssemblies": true})), Some(3));
-    let ruled = json!({"objects": [{"match": "Facade0", "allowAssemblies": true}]});
+    assert_eq!(built(json!({"allowMeshAssemblies": true})), Some(3));
+    let ruled = json!({"objects": [{"match": "Facade0", "allowMeshAssemblies": true}]});
     assert_eq!(built(ruled), Some(3));
-    let other = json!({"objects": [{"match": "Roof", "allowAssemblies": true}]});
+    let other = json!({"objects": [{"match": "Roof", "allowMeshAssemblies": true}]});
     assert_eq!(built(other), Some(1));
     let mut source = loaded(scene(windows(2), 1));
-    source.g["meshes"][1]["extras"]["allowAssemblies"] = json!(true);
+    source.g["meshes"][1]["extras"]["allowMeshAssemblies"] = json!(true);
     expand_assemblies(&job(json!({})), &mut source).expect("lays out");
     assert_eq!(source.g["nodes"].as_array().map(Vec::len), Some(3));
 }
@@ -72,7 +72,7 @@ fn an_assembly_is_laid_out_where_its_mesh_allows_it() {
 fn a_bent_assembly_is_refused_only_where_the_job_builds_it() {
     let mut source = loaded(scene(windows(2), 1));
     source.bent = vec![1];
-    let refusal = expand_assemblies(&job(json!({"allowAssemblies": true})), &mut source).err();
+    let refusal = expand_assemblies(&job(json!({"allowMeshAssemblies": true})), &mut source).err();
     let refusal = refusal.expect("a bent assembly the job builds");
     assert_eq!(refusal.code, "INVALID_SPLINE_MESH");
     let mut source = loaded(scene(windows(2), 1));
@@ -146,7 +146,7 @@ fn first_part(
 // draw it, loses; a voxelized assembly voxelizes its parts.
 #[test]
 fn a_part_takes_what_its_assembly_resolves_above_every_other_source() {
-    let allowed = |rules: Value| job(json!({"allowAssemblies": true, "objects": rules}));
+    let allowed = |rules: Value| job(json!({"allowMeshAssemblies": true, "objects": rules}));
     let mut g = scene(windows(2), 1);
     g["meshes"][0]["extras"] = json!({"storedTangents": true});
     let (part, build, g) = first_part(&allowed(json!([])), g);
@@ -191,7 +191,7 @@ fn attributed(count: usize, semantic: &str, kind: &str) -> Value {
 
 /// The job that builds assemblies and their levels.
 fn climbing() -> Options {
-    let allowed = job(json!({"allowAssemblies": true}));
+    let allowed = job(json!({"allowMeshAssemblies": true}));
     Options {
         simplification: "qem-endpoints".into(),
         ..allowed

@@ -15,7 +15,7 @@
  * when it is given up, and the record it read is asked again by the next frame that wants its tile,
  * with no wait unless its server asked one (`Retry-After`), whatever the failure of the read — a
  * missing file (a 404), a refusal (a 403), a server error, the network, a record whose bytes are not
- * those it implies (`LevelBytesError`) —, `streamingNumRetries` times (a negative count: without
+ * those it implies (`LevelBytesError`) —, `streamingRetryCount` times (a negative count: without
  * end); after the last it is given up, and the record is not asked again. Its tile stays served by
  * its coarse level meanwhile (`geometry/streaming/failures.ts`, the one policy of the page
  * streamer's reads too). The failures live with the reader, one per record asked at most, till the

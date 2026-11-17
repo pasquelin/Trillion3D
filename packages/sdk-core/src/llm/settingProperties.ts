@@ -38,10 +38,7 @@ import {
   type SeparateTranslucencyField,
 } from '../contracts/separateTranslucencyOptions.ts'
 import { LIGHT_SHAPE_RULES, type LightShapeField } from '../contracts/lightShapeOptions.ts'
-import {
-  WORLD_FIELD_RULES,
-  type WorldFieldField,
-} from '../contracts/worldFieldOptions.ts'
+import { WORLD_FIELD_RULES, type WorldFieldField } from '../contracts/worldFieldOptions.ts'
 import {
   BAKED_LIGHT_VOLUME_RULES,
   type BakedLightVolumeField,
@@ -105,12 +102,12 @@ import { VIEW_PROBE_MEANINGS } from './viewProbeMeanings.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
 import { REFLECTION_MEANINGS } from './reflectionMeanings.ts'
 import { SCREEN_SPACE_TRACING_RULES } from '../contracts/screenSpaceTracingOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
+import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { CLOSURE_MEANINGS } from './closureMeanings.ts'
 import { RAY_TRACING_MEANINGS } from './rayTracingMeanings.ts'
-import { LIGHTING_DATA_FORMAT_MEANINGS } from './lightingDataFormatMeanings.ts'
+import { LIGHTING_DATA_FORMAT_MEANINGS } from './lightDataPackingMeanings.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
 import { MESH_FIELD_TRACE_MEANINGS } from './meshFieldTraceMeanings.ts'
 import { SCREEN_SPACE_TRACING_MEANINGS } from './screenSpaceTracingMeanings.ts'
@@ -139,10 +136,10 @@ const rasterMeanings = (): Readonly<Record<RasterField, string>> => ({
   softwareRaster:
     'Rasterizes in compute the clusters whose longest edge projects under hardwareRasterEdgePixels and that cross neither clip plane; the others go to the hardware rasterizer. false draws every cluster with the hardware rasterizer.',
   hardwareRasterEdgePixels: `Projected edge length in pixels, a finite number above zero, from which a cluster goes to the hardware rasterizer instead of the software one; ${DEFAULT_HARDWARE_RASTER_EDGE_PIXELS} by default. Above 64 it acts as 64, the widest triangle the software rasterizer sets up. Any other value is refused.`,
-  depthBucketing:
+  depthBinning:
     "Orders the software rasterizer's cutout clusters nearest first by the view depth of their box, so that a hidden cutout pixel leaves before its texture is read; true by default, on every scene. false keeps the clusters unordered.",
-  depthBucketsMinZ: `Depth in metres, a finite number above zero, at which the depth buckets start; ${RASTER_RULES.depthBucketsMinZ.default} by default. Any other value is refused.`,
-  depthBucketsMaxZ: `Depth in metres, a finite number above zero, at which the depth buckets end; ${RASTER_RULES.depthBucketsMaxZ.default} by default. Any other value is refused.`,
+  depthBinsMinZ: `Depth in metres, a finite number above zero, at which the depth buckets start; ${RASTER_RULES.depthBinsMinZ.default} by default. Any other value is refused.`,
+  depthBinsMaxZ: `Depth in metres, a finite number above zero, at which the depth buckets end; ${RASTER_RULES.depthBinsMaxZ.default} by default. Any other value is refused.`,
 })
 
 /** What each setting of a partitioned scene's streaming and of the HLOD warm-up means
@@ -235,9 +232,9 @@ const FOLIAGE_MEANINGS: Readonly<Record<FoliageField, string>> = {
 
 /** What each setting of the material shading means (`../contracts/shadingOptions.ts`). */
 const SHADING_MEANINGS: Readonly<Record<ShadingField, string>> = /* @__PURE__ */ (() => ({
-  shadeBinningMode:
+  shadeBatchMode:
     "How the material pass bins each material's pixels before shading them: 'auto' as the material's shading asks (by pixel for every material of the engine, whose gradients are its triangles' own), 'pixel' every pixel alone, 'quad' every pixel with its 2 × 2 quad. The image is the same in each mode; only the shading's cost moves.",
-  clearCoatNormal:
+  coatLayerNormal:
     "Whether the clear coat shading model keeps a base normal beside the coat's: true, a graph that wires the clearCoatBottomNormal output (a float3 in tangent space, like normal) gives the base this normal and the normal output is the coat's, and the coat's highlight moves its half vector without the Newton step; false (the default), the coat and its base share the one normal.",
   gpuTimingDetail:
     "Whether the GPU timing goes inside the material pass: true, a frame sampled for the timing encodes the shading bins and each material class's shading as passes of their own ('Trillion3D material bins', 'Trillion3D material shading <class key>'), each with its own duration in the pass profile; false (the default), one pass for all, as cheap as can be. The image is the same either way.",
@@ -257,15 +254,15 @@ const SHADING_MEANINGS: Readonly<Record<ShadingField, string>> = /* @__PURE__ */
     "Whether the furnace test of the shading runs: true, once the image is lit, every pixel is replaced by the light its surface returns in a uniform environment of radiance 0.5 (a surface that conserves energy shows 0.5 or less, an unlit pixel and the background 0.5), found by sampling the surface's lobes; needs shadingFurnaceTestEnableForProject. false by default.",
   shadingFurnaceTestEnableForProject:
     "Whether the furnace test of the shading is available (its code compiled and run): the project's switch that shadingFurnaceTest needs to take effect. false by default, to be set with the world.",
-  toonUnifiedDiffuse:
+  toonSingleDiffuse:
     "Whether the diffuse ramp of a toon surface is applied once to the sum of every light instead of to each light's term: true, each light adds its diffuse light, unramped, with its weight and the cosine it was lit at, to the pixel's toon data, and a pass after the lights applies the ramp at the cosine those weights average to, to the sum, so overlapping lights give one set of bands, not several; false (the default), each light applies the ramp to its own term. Only the toon surfaces of the material model 'toon' are affected; changing it redraws a still view from the next frame.",
   toonReflectionQuantization:
     "Whether the reflections of a toon surface are quantised by its profile's specular indirect ramp: true, where the profile's specularIndirectRampRepetition is above 0, the logarithm of the specular indirect light has its value repeated that many times and the fraction of it read in the ramp; false (the default), the reflections are smooth, whatever the profile says. The profile's specularIndirectScale applies in both cases. Only the toon surfaces of the material model 'toon' are affected.",
-  toonProfileResolution:
+  toonRampSize:
     'The resolution, in texels, the ramps and the pattern images of the toon profiles are baked at, 64 by default (also the least) and up to 512, rounded up to a multiple of 8; the higher, the finer a pattern image and a ramp with sharp keys, and the more memory the toon tables take (a pattern is 2 x resolution x resolution words).',
   shadingFurnaceTestSampleCount:
     "The samples of each of the three distributions (the specular lobe, the cosine hemisphere, the clear coat's lobe) the furnace test takes at each pixel, from 16 to 2048, 64 by default; the more, the less noise in the test.",
-  irisNormal:
+  eyeNormal:
     "Whether the eye shading model lights its iris by an iris normal of its own: true, the graph's clearCoatBottomNormal output (the surface's normal where it is not wired) is the iris normal, the caustic normal is the tangent output bent toward the opposite of the normal by the iris mask times its distance, and the eye's specular is held at 0.25; false (the default), the tangent output is the iris direction, in the world's axes, and the clearCoat and clearCoatRoughness outputs are the iris mask and distance.",
 }))()
 
@@ -352,12 +349,12 @@ const HIZ_MEANINGS: Readonly<Record<Exclude<HizField, HizPrimeField | HzbOcclusi
       'Whether the light grid makes the lists of its cells from chains of links taken from one shared pool: each light a cell takes asks the next link of the pool, the chains are then written out as contiguous lists in light order, and the number of lights per cell is no longer limited, only the pool as a whole (true, the default). false gives each cell its own share of the pool, lightGridMaxCulledLightsPerCell words, and keeps its first lights up to it.',
     lightGridMaxCulledLightsPerCell:
       "The light entries the view's light grid holds for each of its cells (32 by default, from 1 to 1024): the grid's pool is its cells times this. With lightGridLinkedLists on, that is a limit on the whole grid: the lights are put in the cells as they come, and those asked once the pool is used up are dropped, so a cell keeps the lights it got, in light order; with it off, each cell keeps its own first lights up to this number. The lights dropped neither light nor shadow their pixels; the engine says so once on the console, as the count it needed rises. It does nothing to the bounce's world grid.",
-    lightGridDebug:
+    lightGridHeatmap:
       'Which view of the light grid is drawn over the image, a whole number from 0 to 3: 0 off (the default), 1 the number of lights in the grid cell of each pixel depth, 2 the greatest number over the slices of the cell column but the last, 3 over all the slices; each cell in a heat colour from blue to red with its count written, its borders in grey.',
-    lightGridDebugMaxThreshold:
-      'The number of lights drawn red by the light grid view (lightGridDebug), a whole number from 1 to 1024; 8 by default.',
-    lightGridDebugSlice:
-      'The one depth slice of the light grid that its view (lightGridDebug) shows, a whole number from 0 to 1023, read no higher than the last slice; -1, the default, shows the slice of each pixel depth or the greatest count over the slices.',
+    lightGridHeatmapMax:
+      'The number of lights drawn red by the light grid view (lightGridHeatmap), a whole number from 1 to 1024; 8 by default.',
+    lightGridHeatmapSlice:
+      'The one depth slice of the light grid that its view (lightGridHeatmap) shows, a whole number from 0 to 1023, read no higher than the last slice; -1, the default, shows the slice of each pixel depth or the greatest count over the slices.',
   }
 
 /** What the baked light volume's setting means (`../contracts/bakedLightVolumeOptions.ts`). */
@@ -400,10 +397,8 @@ const FIELD_UPDATE_MEANINGS = /* @__PURE__ */ (() =>
       'Whether the static meshes are composited into a clipmap of their own, so a moving mesh recomposites the movable ones alone; true by default.',
     worldFieldPartialUpdates:
       'Whether a clipmap updates only the pages that moved or changed; true by default.',
-    worldFieldStaggeredUpdates:
-      'Whether the larger clipmaps update less often; true by default.',
-    worldFieldUpdatesPerFrame:
-      'How many clipmaps update each frame, at least 1; 2 by default.',
+    worldFieldStaggeredUpdates: 'Whether the larger clipmaps update less often; true by default.',
+    worldFieldUpdatesPerFrame: 'How many clipmaps update each frame, at least 1; 2 by default.',
     worldFieldForceFullUpdate:
       'Whether every clipmap is composited whole on every frame; false by default.',
     worldFieldForceUpdateOnce:
@@ -447,8 +442,7 @@ const FIELD_TRACE_AND_MESH_MEANINGS = /* @__PURE__ */ (() =>
       'The bricks along the first two axes of the brick atlas, a power of two; 128 by default. Read when the atlas is made.',
     meshFieldBrickAtlasDepth:
       'The bricks the atlas grows to along its third axis before it drops the finer mips; 32 by default (256 MiB).',
-    meshFieldUploadKiB:
-      'The KiB of finer mips uploaded to the atlas each frame; 8192 by default.',
+    meshFieldUploadKiB: 'The KiB of finer mips uploaded to the atlas each frame; 8192 by default.',
     meshFieldBlockBricks:
       'The bricks an allocation of the atlas holds; 16 by default. Read when the atlas is made.',
     meshFieldForceMips:
@@ -460,11 +454,10 @@ const FIELD_TRACE_AND_MESH_MEANINGS = /* @__PURE__ */ (() =>
   }) satisfies Partial<Record<WorldFieldField, string>>)()
 
 /** What each setting of the world field means (`../contracts/worldFieldOptions.ts`). */
-const WORLD_FIELD_MEANINGS: Readonly<Record<WorldFieldField, string>> =
-  /* @__PURE__ */ (() => ({
-    ...FIELD_UPDATE_MEANINGS,
-    ...FIELD_TRACE_AND_MESH_MEANINGS,
-  }))()
+const WORLD_FIELD_MEANINGS: Readonly<Record<WorldFieldField, string>> = /* @__PURE__ */ (() => ({
+  ...FIELD_UPDATE_MEANINGS,
+  ...FIELD_TRACE_AND_MESH_MEANINGS,
+}))()
 
 /** What each setting of the light patterns means (`../contracts/lightPatternOptions.ts`). */
 const LIGHT_PATTERN_MEANINGS: Readonly<Record<LightPatternField, string>> = {
@@ -493,7 +486,7 @@ const LIGHT_PATTERN_MEANINGS: Readonly<Record<LightPatternField, string>> = {
 const SEPARATE_TRANSLUCENCY_MEANINGS: Readonly<Record<SeparateTranslucencyField, string>> = {
   translucencyScreenPercentage:
     'The share, in percent from 0 to 100, of the resolution the translucent layers are drawn at, apart from the lit image; 100 by default draws them at the size of the image over the scene depth, a lower share draws them into smaller targets over the scene depth taken at their size and composes them scaled up.',
-  translucencyScreenPercentageBasis:
+  translucencyResolutionBasis:
     'The resolution the share is of: 0, the default, the render size, which follows the render scale; 1 the display size, the share divided by the render scale so the layers keep the display resolution while the render scale drops.',
   translucencyUpsampleMode:
     'How the smaller translucency targets are scaled up when composed: 0 bilinear; 1, the default, the nearest depth neighbour of the four texels around a pixel, used with a share of 50 only (any other share composes bilinear), except in the depth of field recombine, which always uses it for smaller layers.',
@@ -503,10 +496,10 @@ const SEPARATE_TRANSLUCENCY_MEANINGS: Readonly<Record<SeparateTranslucencyField,
 const ORDER_INDEPENDENT_TRANSLUCENCY_MEANINGS: Readonly<
   Record<OrderIndependentTranslucencyField, string>
 > = {
-  oitSortedPixels:
+  sortedTranslucentPixels:
     "The project switch that lets the translucent layers of blending normal or additive be collected per pixel and composed front to back, so that layers that cross are ordered right at every pixel; written while the world runs, the layers are drawn blended until what it asks is ready, then sorted; false by default. A device whose fragment stage binds fewer than ten storage buffers, or too few sampled textures for the depth the collect reads (WebGPU's sixteen, unless the translucent object shadows fold it), keeps the layers blended in drawing order.",
-  oitSortedPixelsEnable:
-    'The run-time switch, read each image, of the sorting the programs oitSortedPixels made allow; true by default.',
+  sortedTranslucentPixelsEnabled:
+    'The run-time switch, read each image, of the sorting the programs sortedTranslucentPixels made allow; true by default.',
   oitPassType:
     'The passes sorted, as bits: 1 the standard translucency, 2 the separate translucency; 3 by default. Every layer of the engine is drawn apart from the lit image, so the bit 2 decides and the bit 1 changes nothing.',
   oitMaxSampleCount:
@@ -527,13 +520,13 @@ const ORDER_INDEPENDENT_TRANSLUCENCY_MEANINGS: Readonly<
 const LIGHT_SHAPE_MEANINGS: Readonly<Record<LightShapeField, string>> = {
   visualizeLightShape:
     'Whether each point, spot and rectangle light is drawn as a wireframe of its reach over the lit image, in a colour of its own, for debugging: a sphere of its range, the cone of a spot, the rectangle with its bounding sphere. off by default. Switching it fades the shapes in or out.',
-  visualizeLightShapeFadeDuration:
+  lightShapeViewFadeTime:
     'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read; 0.5 by default.',
-  visualizeLightShapeMaxDelayDistance:
+  lightShapeViewMaxWaitDistance:
     "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read; 4000 by default.",
-  visualizeLightShapeMaxDelay:
+  lightShapeViewMaxWait:
     'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read; 2.5 by default.',
-  visualizeLightShapeMaxOpacity:
+  lightShapeViewMaxOpacity:
     'Opacity of each wireframe at full, from 0 to 1 where it is read (any number is taken); the wireframe also fades out within a metre of the surface behind it; 0.1 by default.',
 }
 
@@ -694,8 +687,8 @@ const SKY_QUALITY_MEANINGS: Readonly<
   lightShaftDownsample:
     'Factor the light shafts are computed at under the view size, a whole number from 1 to 8.',
   lightShaftTemporalFilter: 'Whether the light shafts are filtered over the images.',
-  lightShaftBlurPasses: 'Radial blur passes of the light shafts, a whole number from 0.',
-  lightShaftFirstPassDistance:
+  lightShaftSmoothPasses: 'Radial blur passes of the light shafts, a whole number from 0.',
+  lightShaftFirstStepDistance:
     'Fraction of the distance to the light that the first radial blur pass blurs over.',
   skyLightRealTimeCapture: "Whether the platform allows the sky light's real-time capture at all.",
   skyLightTimeSlicing:
@@ -712,11 +705,11 @@ const SKY_QUALITY_MEANINGS: Readonly<
     "Whether the sky meshes of the sky light's real-time capture are drawn with a depth buffer, so that they cover each other correctly and the height fog is laid at their distance; off, the fog is laid along an endless ray.",
   skyLightResolutionOverride:
     "Side in texels of the sky light's real-time capture, from 16, in place of the sky light's own; a lower value leaves its own. A captured scene and a specified cubemap keep the sky light's own side.",
-  skyLightCubemapMaxResolution:
+  skyLightCubemapSizeLimit:
     "Largest side in texels of the sky light's cube when above 0; below that the sky light's own side is kept.",
   skyLightCaptureSupersample:
     "Factor the faces of the sky light's captured scene are drawn larger by than the cube's side and averaged down, a whole number from 1 to 8.",
-  skyLightCaptureLodDistanceScale:
+  skyLightCaptureDetailDistanceScale:
     "Factor the detail of the sky light's captured scene is asked at: above 1 draws finer geometry in its faces; zero or less is 1.",
   skyLightIntensityScale:
     "Factor on the sky light's intensity: it keeps the contrast of a level that draws less occlusion.",

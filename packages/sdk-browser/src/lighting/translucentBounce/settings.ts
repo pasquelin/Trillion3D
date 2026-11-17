@@ -11,8 +11,8 @@ import {
 } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import {
   LIGHTING_DATA_FORMAT_RULES,
-  lightingDataFormatOf,
-} from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+  lightDataPackingOf,
+} from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sceneBuildsFogVolume } from '../../frame/render/fogSettings.ts'
@@ -46,15 +46,15 @@ const END_DISTANCE_VIEW_DISTANCE = 20000
  * `END_DISTANCE_VIEW_DISTANCE`, the scale held to 0.1 to 1 and the result to the setting's own range, 0.01 to 1000. The scene's view
  * distance is `worldFieldTraceViewDistance`, the distance the scene is kept to while rays are marched through the world field. The grid's slices and the levels of the volume's own probe cache that cover it follow this one distance.
  */
-export const translucentBounceEndDistanceOf = (rt: WebgpuPagesRuntime, v: TranslucentBounceValues) =>
+export const translucentBounceEndDistanceOf = (
+  rt: WebgpuPagesRuntime,
+  v: TranslucentBounceValues,
+) =>
   clamp(
     v.translucentBounceEndDistance *
       clamp(
-        readSetting(
-          WORLD_FIELD_RULES,
-          rt.context,
-          'worldFieldTraceViewDistance',
-        ) / END_DISTANCE_VIEW_DISTANCE,
+        readSetting(WORLD_FIELD_RULES, rt.context, 'worldFieldTraceViewDistance') /
+          END_DISTANCE_VIEW_DISTANCE,
         0.1,
         1,
       ),
@@ -63,10 +63,13 @@ export const translucentBounceEndDistanceOf = (rt: WebgpuPagesRuntime, v: Transl
   )
 
 /** The format of the volume's light this image: its own setting, or the shared lighting data format where its own is `global`. */
-export const translucentBounceFormatSetting = (rt: WebgpuPagesRuntime, v: TranslucentBounceValues) =>
-  lightingDataFormatOf(
+export const translucentBounceFormatSetting = (
+  rt: WebgpuPagesRuntime,
+  v: TranslucentBounceValues,
+) =>
+  lightDataPackingOf(
     v.translucentBounceLightingDataFormat,
-    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightingDataFormat'),
+    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightDataPacking'),
   )
 
 /** The probes the volume's cells read this image: its own cache's where it has one, the world's where shared, none where it reads no cache. */

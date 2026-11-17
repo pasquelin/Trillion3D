@@ -173,4 +173,4 @@ export const BACK_LAMP = spot('back', [0, 0, 6.5], [0, 0, 1])
  *  wide a lamp's shadow is some 17 texels across, under the fade's least (`shadowMinResolution`,
  *  32), and the local lights' gate takes it away (`pagedShadowLocalShadowGate`): no map, no turn of it, a
  *  row on it testing nothing. With no fade every size is whole. */
-export const LAMP_SHADOWS = { shadowFadeResolution: 0 }
+export const LAMP_SHADOWS = { shadowFadeStartSize: 0 }

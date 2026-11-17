@@ -83,7 +83,7 @@ fn skyModelSet(word:u32,at:vec2i,base:vec4f,N:vec3f,V:vec3f,rough:f32)->vec4f{
  modelTransmitDistance=view.preExposure.w;
  let model=pixelModelOf(word);
  if(model==0u){return base;}
- return setPixelModel(model,textureLoad(subsurfaceColor,at),base,N,V,rough,(u32(view.views.w)&${MODEL_SWITCH.irisNormal}u)!=0u);
+ return setPixelModel(model,textureLoad(subsurfaceColor,at),base,N,V,rough,(u32(view.views.w)&${MODEL_SWITCH.eyeNormal}u)!=0u);
 }
 // What the specular lobe of reflectance f0 leaves of the light for the diffuse under it: one minus the luminance of the lobe's energy (energyTerms, the table of the light buffer) at the roughness rough and the view cosine NoV.
 fn skyKeep(f0:vec3f,rough:f32,NoV:f32)->f32{

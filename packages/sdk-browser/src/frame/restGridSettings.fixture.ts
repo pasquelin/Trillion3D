@@ -45,7 +45,7 @@ const SETTING_PARTS = 12
 const SETTING_TICKS = 6
 /** What every grid of the sweep opens with: no view probes; a path tracer, once a row turns it
  *  on, gathering 16 samples a pixel, its declared settle 17 images and not 2,049. */
-const OPENED = { viewProbes: 'off', pathTracingSamplesPerPixel: 16 }
+const OPENED = { viewProbes: 'off', pathTracingPixelSamples: 16 }
 /** What the sweep's context holds of every setting at its opening: what a family is written back to. */
 const OPENING = resolvedFamilies(OPENED) as Record<string, unknown>
 const OPENED_ID = 'two views, no temporal pass, no view probes: opened'

@@ -211,17 +211,17 @@ export function writeLightDirectionParams(
   records: number,
   mode: number,
   settings: {
-    capsuleIndirectConeAngle: number
-    capsuleSkyAngleScale: number
-    capsuleMinSkyAngle: number
+    bodyIndirectConeAngle: number
+    bodySkyAngleScale: number
+    bodyMinSkyAngle: number
   },
 ) {
   const words = wordsOf(out)
   words[LIGHT_DIRECTION_PARAMS.counts] = records
   words[LIGHT_DIRECTION_PARAMS.counts + 1] = mode
-  out[LIGHT_DIRECTION_PARAMS.angles] = settings.capsuleIndirectConeAngle
-  out[LIGHT_DIRECTION_PARAMS.angles + 1] = settings.capsuleSkyAngleScale
-  out[LIGHT_DIRECTION_PARAMS.angles + 2] = settings.capsuleMinSkyAngle
+  out[LIGHT_DIRECTION_PARAMS.angles] = settings.bodyIndirectConeAngle
+  out[LIGHT_DIRECTION_PARAMS.angles + 1] = settings.bodySkyAngleScale
+  out[LIGHT_DIRECTION_PARAMS.angles + 2] = settings.bodyMinSkyAngle
   return out
 }
 

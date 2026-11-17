@@ -34,12 +34,12 @@ test("the path tracer's denoiser compiling holds no frame: the samples shown und
   } as unknown as WebgpuPagesRuntime
   const settings = resolveSettings(PATH_TRACING_RULES, {
     pathTracing: true,
-    pathTracingDenoiser: true,
+    pathTracingDenoiseKind: true,
   })
   const image = { state: stateOn(rt, device), settings, size: [8, 8] } as unknown as SettledImage
   const plan = planOf(device, gate, image)
   assert.equal(plan.denoiser, undefined, 'compiling: the sample planned undenoised')
-  assert.equal(plan.planned.pathTracingDenoiser, false)
+  assert.equal(plan.planned.pathTracingDenoiseKind, false)
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   assert.ok(swapsSettled(device), "a page's read waits for it")
   planOf(device, gate, image)

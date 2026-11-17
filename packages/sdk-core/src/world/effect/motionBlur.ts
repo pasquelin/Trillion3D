@@ -12,7 +12,7 @@ export type { MotionBlurOptions, ResolvedMotionBlur } from '../../contracts/moti
 /**
  * The blur a moving picture shows when the shutter of a camera stays open: each pixel gathers its
  * colour along its own motion since the last image, a streak whose length follows `amount`, the
- * frame rate it is relative to (`targetFps`) and the ceiling `max`
+ * frame rate it is relative to (`motionBlurTargetFrameRate`) and the ceiling `max`
  * (`../../contracts/motionBlurOptions.ts` says each setting and its default; how the blur is
  * drawn — its quality above all — is the world's settings'). It runs on the image the temporal
  * pass resolved, or the lit one without it, before the exposure is measured and before every other
@@ -59,11 +59,11 @@ export class MotionBlur extends EffectPass {
   }
   /** The frame rate the streak is relative to, a whole number from 0 to 120; 0 follows the page's
    *  own rate. @defaultValue 30 */
-  get targetFps() {
-    return this.held.targetFps
+  get motionBlurTargetFrameRate() {
+    return this.held.motionBlurTargetFrameRate
   }
-  set targetFps(value: number) {
-    this.put(this.written({ targetFps: value }))
+  set motionBlurTargetFrameRate(value: number) {
+    this.put(this.written({ motionBlurTargetFrameRate: value }))
   }
   /** Whether the motion of the camera blurs the image. @defaultValue true */
   get cameraMotion() {

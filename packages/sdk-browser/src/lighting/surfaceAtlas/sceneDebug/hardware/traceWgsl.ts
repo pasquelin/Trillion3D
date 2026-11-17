@@ -89,7 +89,7 @@ export const hardwareTraceSceneEntries = () => sceneMaskedLayoutEntries(HARDWARE
 
 /**
  * THE TRACE OF THE LISTED RAYS (`hardwareTrace`), a thread a listed ray: the ray from the eye through the pixel of the draw the list names (the draw is traced at its own size and shows the whole
- * display), from the first to the last distance of the trace (`HardwareParams.trace`, metres), through the scene's triangles. The translucent primitives are passed; the faces `visualizeCullingMode`
+ * display), from the first to the last distance of the trace (`HardwareParams.trace`, metres), through the scene's triangles. The translucent primitives are passed; the faces `showCullingMode`
  * names are culled. A trace that stopped before its walk was whole and held no hit is a hit with no object at the end of the ray, as the probes' rays make it; the hit is written to the hits' texture
  * at the ray's pixel for the shading kernel (`answerWgsl.ts`) to light, which is split from this one by WebGPU's limits of sampled textures.
  */

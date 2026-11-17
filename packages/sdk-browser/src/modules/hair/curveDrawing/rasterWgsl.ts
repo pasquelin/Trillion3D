@@ -8,7 +8,7 @@ import {
 } from './paramsWgsl.ts'
 import { RENDER_CURVE_PROJECT_WGSL } from './projectWgsl.ts'
 import { gridWalkAdvance } from '../gridWalkWgsl.ts'
-import { RENDER_CURVE_BIN_TILE_SIZE } from './renderCurveMath.ts'
+import { RENDER_CURVE_BIN_TILE_SIZE } from './curveDrawingMath.ts'
 
 /** The invocations of a rasterizer's group: a quarter of a bin tile's pixels, each invocation drawing four of them (a device's group holds 256 at least). */
 const RENDER_CURVE_RASTER_LANES = 256

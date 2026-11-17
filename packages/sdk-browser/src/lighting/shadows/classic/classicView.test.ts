@@ -10,7 +10,7 @@ test('the block holds a sun a slot, the biases and the view’s words, in the sh
     suns: [{ mapId: 8192 }],
     settings: PAGED_SHADOW_DEFAULT_SHADOWS,
     nearCentimetres: 10,
-    cascadeResolution: PAGED_SHADOW_DEFAULT_SHADOWS.shadowMaxCsmResolution,
+    cascadeResolution: PAGED_SHADOW_DEFAULT_SHADOWS.shadowCascadeMaxResolution,
   })
   const at = 2
   // The sun: 400 m, three times as long a cascade each, a tenth fade, four cascades.

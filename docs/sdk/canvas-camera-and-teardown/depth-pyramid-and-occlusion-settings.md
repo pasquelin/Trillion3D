@@ -28,18 +28,18 @@ world.hiz = { lightGridLinkedLists: false, lightGridMaxCulledLightsPerCell: 64 }
 
 ## Light grid debug view
 
-`lightGridDebug` (`0`, off) draws the light grid over the image (count in each cell, grey borders);
+`lightGridHeatmap` (`0`, off) draws the light grid over the image (count in each cell, grey borders);
 needs lit lights.
 
-- `1`: blue (no light) to red (`lightGridDebugMaxThreshold` lights, `8`, 1 to 1024) by light count
+- `1`: blue (no light) to red (`lightGridHeatmapMax` lights, `8`, 1 to 1024) by light count
   in the pixel's depth cell.
 - `2`: greatest count over the column's slices but the last; `3`: over all slices.
-- `lightGridDebugSlice` (`-1`): above `-1` shows only that slice (capped at the last).
+- `lightGridHeatmapSlice` (`-1`): above `-1` shows only that slice (capped at the last).
 
 ```js
-world.hiz = { lightGridDebug: 1 } // the lights in the cell of each pixel
-world.hiz = { lightGridDebug: 3, lightGridDebugMaxThreshold: 16 } // the greatest count of a column, red at 16
-world.hiz = { lightGridDebug: 1, lightGridDebugSlice: 12 } // only the twelfth slice
+world.hiz = { lightGridHeatmap: 1 } // the lights in the cell of each pixel
+world.hiz = { lightGridHeatmap: 3, lightGridHeatmapMax: 16 } // the greatest count of a column, red at 16
+world.hiz = { lightGridHeatmap: 1, lightGridHeatmapSlice: 12 } // only the twelfth slice
 ```
 
 ## Primed pyramid
@@ -80,22 +80,22 @@ next cuts until a test finds it in front.
   object untested for `hzbOcclusionFramesNotTestedToExpand` (`5`) images, for its next
   `hzbOcclusionFramesToExpandNewly` (`2`) tested images.
 
-`occlusionQueries` (off): GPU occlusion queries, while `hzbOcclusion` is `0`. World boxes are drawn
+`instanceOcclusionTests` (off): GPU occlusion queries, while `hzbOcclusion` is `0`. World boxes are drawn
 sixteen to a query against the depth; counts arrive late; an object whose group passed no sample
 leaves the next cuts until a group passes one. No box, or a box reaching the eye's plane: never
 hidden; at most 65536 objects queried.
 
 ```js
-const world = createWorld('viewer', { occlusionQueries: true })
-world.hiz = { occlusionQueries: null } // back to the default, off
+const world = createWorld('viewer', { instanceOcclusionTests: true })
+world.hiz = { instanceOcclusionTests: null } // back to the default, off
 ```
 
-`downsampledOcclusionQueries` (off): queries test a depth copy halved per side first, each texel
+`reducedOcclusionQueries` (off): queries test a depth copy halved per side first, each texel
 the farthest of four; an object is hidden only where the whole texel square hides it.
 
 ```js
-const world = createWorld('viewer', { occlusionQueries: true, downsampledOcclusionQueries: true })
-world.hiz = { downsampledOcclusionQueries: null } // back to the default, off
+const world = createWorld('viewer', { instanceOcclusionTests: true, reducedOcclusionQueries: true })
+world.hiz = { reducedOcclusionQueries: null } // back to the default, off
 ```
 
 ```js

@@ -211,10 +211,10 @@ Group settings at `max`:
   `shadowSamplesPerRayLocal` 8, `shadowMaxPoolPages` 8192 (needs a 512 MiB binding; a device
   holding less draws the largest pool that fits), `volumetricFogQuality` `'ultra'`.
 - `imageEffects`: `motionBlurQuality` `'veryHigh'`, `bloomQuality` `'highest'`,
-  `bloomScreenPercentage` 100, `gaussianFastBlurThreshold` 100, depth of field's gather at full
+  `bloomResolutionShare` 100, `gaussianFastBlurThreshold` 100, depth of field's gather at full
   size with 5 rings and the diaphragm's shape, `depthOfFieldScatterMaxRatio` 0.25,
   `depthOfFieldRecombine` `'high'` with `depthOfFieldRecombineBokeh`,
-  `ambientOcclusionHorizonAngles` 4, `lutSize` 64, `lutShaper` `'pq'`, `lightShafts` on.
+  `ambientOcclusionHorizonAngles` 4, `lutSize` 64, `colourTableShaper` `'pq'`, `lightShafts` on.
 - `indirectLight`: `viewProbes` `'cinematic'`, `reflectionQuality` `'cinematic'`,
   `skyLightIntensityScale` 1.
 - `effects`: the atmosphere's eleven settings, the sky and the haze on the surfaces marched.

@@ -17,21 +17,21 @@ sun's clipmap levels, over the geometry of the level its texels fit: two cascade
 maps, each with its own pages, cache record and bias.
 
 - A sun is drawn in cascades. Its distance (400 m by default) times `shadowDistanceScale` (0 to 2) is
-  divided in `min(4, shadowCsmMaxCascades)` cascades, each three times as long as the one before; a
-  cascade fades into the next over a tenth of its length times `shadowCsmTransitionScale` (0 to 2). A
+  divided in `min(4, shadowCascadeLimit)` cascades, each three times as long as the one before; a
+  cascade fades into the next over a tenth of its length times `shadowCascadeBlendScale` (0 to 2). A
   cascade is drawn in the clipmap level whose texels are the nearest at or above those
-  `shadowMaxCsmResolution` (2048) texels over its bounding sphere give, over the pages that sphere
-  covers. `shadowMaxCsmResolution` is held to the atlas side less a page (device limit,
+  `shadowCascadeMaxResolution` (2048) texels over its bounding sphere give, over the pages that sphere
+  covers. `shadowCascadeMaxResolution` is held to the atlas side less a page (device limit,
   `shadowWholeSceneCacheMb`), so a cascade too large for the atlas takes a coarser level, never none. An
   orthographic view draws no cascade.
 - A local light is drawn in one mip of its map, whose texels are the nearest at or under its resolution
   (the gate's, above), over every page.
-- The biases are `shadowCsmDepthBias` (10), `shadowCsmSlopeScaleDepthBias` (3),
-  `shadowCsmReceiverBias` (0.9), `shadowCsmSplitPenumbraScale` (0.5), `shadowTransitionScale` (60),
-  `shadowPointLightDepthBias` (0.02), `shadowPointLightSlopeScaleDepthBias` (3),
-  `shadowSpotLightDepthBias` (3), `shadowSpotLightSlopeScaleDepthBias` (3),
-  `shadowSpotLightTransitionScale` (60) and `shadowSpotLightReceiverBias` (0.5).
+- The biases are `shadowCascadeDepthBias` (10), `shadowCascadeSlopeBias` (3),
+  `shadowCascadeReceiverBias` (0.9), `shadowCascadeSplitSoftness` (0.5), `shadowBlendScale` (60),
+  `shadowPointDepthOffset` (0.02), `shadowPointSlopeOffset` (3),
+  `shadowSpotDepthOffset` (3), `shadowSpotLightSlopeScaleDepthBias` (3),
+  `shadowSpotBlendScale` (60) and `shadowSpotReceiverOffset` (0.5).
 
 ```js
-const world = createWorld('viewer', { shadowVirtualEnable: false, shadowCsmMaxCascades: 3 }) // classic maps, three cascades
+const world = createWorld('viewer', { shadowVirtualEnable: false, shadowCascadeLimit: 3 }) // classic maps, three cascades
 ```

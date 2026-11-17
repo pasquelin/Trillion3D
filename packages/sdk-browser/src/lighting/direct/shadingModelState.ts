@@ -27,7 +27,7 @@ var<private> scatterLuma:f32;
 var<private> modelScatter:f32;
 var<private> modelEnvironment:vec3f;
 var<private> irisMask:f32;
-var<private> irisNormal:vec3f;
+var<private> eyeNormal:vec3f;
 var<private> irisCaustic:vec3f;
 var<private> sphereNoNewton:bool;
 var<private> clearCoatBottom:bool;

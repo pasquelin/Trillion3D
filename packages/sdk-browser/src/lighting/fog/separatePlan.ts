@@ -24,22 +24,22 @@ export interface SeparateFog {
 export function separateFogOf(
   settings: Pick<
     VolumetricFogValues,
-    | 'fogSeparateComposition'
-    | 'fogScreenSpaceScattering'
-    | 'fogScreenSpaceScatteringMaxLuminance'
-    | 'fogScreenSpaceScatteringTemporal'
-    | 'fogScreenSpaceScatteringTemporalWeight'
+    | 'fogOwnComposite'
+    | 'fogScatterInScreenSpace'
+    | 'fogScatterInScreenSpaceMaxLuminance'
+    | 'fogScatterInScreenSpaceTemporal'
+    | 'fogScatterInScreenSpaceTemporalWeight'
   >,
   fog: ResolvedHeightFog | undefined,
 ): SeparateFog | undefined {
-  const scattering = settings.fogScreenSpaceScattering ? fog?.screenSpaceScattering : undefined
-  const mode = settings.fogSeparateComposition
+  const scattering = settings.fogScatterInScreenSpace ? fog?.screenSpaceScattering : undefined
+  const mode = settings.fogOwnComposite
   if (mode === 'off' || (mode === 'auto' && !scattering)) return undefined
   return {
     scattering,
-    maxLuminance: Math.max(LEAST_MAX_LUMINANCE, settings.fogScreenSpaceScatteringMaxLuminance),
-    temporal: !!scattering && settings.fogScreenSpaceScatteringTemporal,
-    temporalWeight: settings.fogScreenSpaceScatteringTemporalWeight,
+    maxLuminance: Math.max(LEAST_MAX_LUMINANCE, settings.fogScatterInScreenSpaceMaxLuminance),
+    temporal: !!scattering && settings.fogScatterInScreenSpaceTemporal,
+    temporalWeight: settings.fogScatterInScreenSpaceTemporalWeight,
   }
 }
 

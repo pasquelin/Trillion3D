@@ -11,7 +11,7 @@ const levelRow = (level: CastingLevel) => {
 /** The view probes switch, their placement, their rays, their filtering and their history. */
 const PLACEMENT_AND_FILTER_MEANINGS = /* @__PURE__ */ (() =>
   ({
-    viewProbes: `How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels, each tracing the screen, then the scene, then the world's bounce probes, filtered in space and time. A level sets the tile, the rays and the probes' format: ${levelRow('high')}; ${levelRow('ultra')}; ${levelRow('cinematic')}. off lights nothing the view probes do (the pixels' indirect light is then black while the bounce is on), and the smooth quality preset writes the bounce off with it; the balanced preset is the high level with the diffuse grid gathering the light (finalGatherMethod). true is the default level, false is off.`,
+    viewProbes: `How a pixel gets its indirect light: from probes placed on the screen, one a tile of pixels, each tracing the screen, then the scene, then the world's bounce probes, filtered in space and time. A level sets the tile, the rays and the probes' format: ${levelRow('high')}; ${levelRow('ultra')}; ${levelRow('cinematic')}. off lights nothing the view probes do (the pixels' indirect light is then black while the bounce is on), and the smooth quality preset writes the bounce off with it; the balanced preset is the high level with the diffuse grid gathering the light (finalGatherAlgorithm). true is the default level, false is off.`,
     viewProbeQuality:
       "Scale on the view probes' rays and tiles: the rays along a probe's side follow its square root (powers of two, clamped to 4 to 16); from 6 the tiles are halved, from 4 the jitter of the probes a pixel reads is.",
     viewProbeUpdateSpeed:
@@ -68,12 +68,12 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
       "Draws over the image the rays of the view probe nearest to the cursor (to the middle of the image where none is set), for debugging (off by default): a line from the probe along each ray, as long as the distance it reached, in the colour of the radiance it brought back; a ray that hit within a centimetre of its probe is drawn red and five centimetres long. The diagnostic mode 'view-probe-traces' shows it whatever the setting says.",
     viewProbeGatherVisualizeTracesFreeze:
       'Keeps the rays the traces view draws as they were at the image it was last updated at, so the camera can move round them, for debugging (off by default).',
-    visualizeUseShaderPrintForTraces:
+    showTracesInText:
       'Whether the traces views draw their lines over everything (true, the default), or against the depth, a ray behind a surface hidden by it.',
-    visualizeToneMap:
+    showToneMapped:
       "Whether the debug views that colour a light (the traces views, drawn over everything) show it through the table the image is composed with, the colour grade and the display curve at the image's exposure (true, the default), or through the display's transfer alone. The traces views drawn against the depth always use the table.",
     reflectionVisualizeTraces:
-      "Draws over the image the reflection ray of the pixel under the cursor (debugCursorX, debugCursorY; nothing where none is set), for debugging (off by default): a line from the surface along the ray, as long as the distance it reached, in the radiance it brought back as it is, with a yellow cross at its end, and the grid texel, the distance and the radiance written as text, read back from the GPU a few images late. The diagnostic mode 'reflection-traces' shows it whatever the setting says.",
+      "Draws over the image the reflection ray of the pixel under the cursor (debugPixelX, debugPixelY; nothing where none is set), for debugging (off by default): a line from the surface along the ray, as long as the distance it reached, in the radiance it brought back as it is, with a yellow cross at its end, and the grid texel, the distance and the radiance written as text, read back from the GPU a few images late. The diagnostic mode 'reflection-traces' shows it whatever the setting says.",
     probeCacheVisualize:
       "Draws over the image a sphere at every probe of the world's probes, for debugging (0 off, the default): 1 each coloured by the light it holds (by the irradiance it holds along the surface of the sphere, at an albedo of 0.3, where the diffuse grid is the indirect light: a probe inside a surface red, one moved off the surfaces tinted green, an adaptive one cyan; by its radiance otherwise), 2 by the share of its rays that left the scene. The spheres hide behind the surfaces. The diagnostic mode 'probe-cache-probes' shows 1 whatever the setting says.",
     probeCacheVisualizeRadiusScale:
@@ -86,20 +86,20 @@ const FILTER_MEANINGS = /* @__PURE__ */ (() =>
       "Whether the scene view (visualizeMode) writes the surface atlas's feedback requests, which the modes 18 and 19 (the last use of the pages) need to show anything but the oldest colour (false, the default).",
     visualizeSceneTraceProbeCache:
       "Whether the 'scene-visualization' view ends its trace where the world's probes cover the eye and reads their light past it (true), or traces the whole distance (false, the default); the probes round the eye are marked for it while it is on.",
-    visualizeHiResSurface:
+    showFineSurface:
       "Whether the 'scene-visualization' view reads the finest page of the surface atlas at a hit (true, the default) or the coarse pages that are always resident.",
-    visualizeMinTraceDistance:
+    showTraceDistanceMin:
       "The distance, in centimetres, the 'scene-visualization' view starts its trace at (0 by default).",
-    visualizeMaxTraceDistance:
+    showTraceDistanceMax:
       "The longest trace, in centimetres, of the 'scene-visualization' view (100000 by default).",
     visualizeHardwareRayTracing:
-      "Whether the 'scene-visualization' view traces its rays through the scene's triangles (true, the default) in place of marching the world field, where the scene has acceleration structures: the tiles of 8 by 8 pixels of the view are listed, a ray is listed for each pixel of them, each ray is traced through the triangles and the light of the surface atlas at its hit is shown. visualizeCullingMode, visualizeMinTraceDistance and visualizeMaxTraceDistance apply to it; visualizeSceneTraceProbeCache does not (the probes' light past the trace belongs to the march).",
-    visualizeCullingMode:
+      "Whether the 'scene-visualization' view traces its rays through the scene's triangles (true, the default) in place of marching the world field, where the scene has acceleration structures: the tiles of 8 by 8 pixels of the view are listed, a ray is listed for each pixel of them, each ray is traced through the triangles and the light of the surface atlas at its hit is shown. showCullingMode, showTraceDistanceMin and showTraceDistanceMax apply to it; visualizeSceneTraceProbeCache does not (the probes' light past the trace belongs to the march).",
+    showCullingMode:
       "The faces the rays of the 'scene-visualization' view traced through the triangles (visualizeHardwareRayTracing) pass through: 0 (the default) none, 1 the back faces, 2 the front faces.",
-    debugCursorX:
+    debugPixelX:
       "The column of the display's pixels the debug views read as the cursor, -1 (the default) for none: the views that follow the cursor take the middle of the image for the view probes' rays and draw nothing for the reflection rays.",
-    debugCursorY:
-      "The row of the display's pixels the debug views read as the cursor, -1 (the default) for none; see debugCursorX.",
+    debugPixelY:
+      "The row of the display's pixels the debug views read as the cursor, -1 (the default) for none; see debugPixelX.",
     viewProbeCacheStats:
       "Writes over the image the update statistics of the world's probes (the probes the atlas holds out of the most it can, those holding nothing yet, those not traced since the lights changed, those refused for want of a slot, those queued this image and the cells marked), for debugging (off by default); read back from the GPU a few images late. The diagnostic mode 'probe-cache-stats' shows it whatever the setting says.",
     viewProbeDebugForceTracesMoving:
@@ -133,7 +133,7 @@ const FILTER_MEANINGS_REST = /* @__PURE__ */ (() =>
   ({
     viewProbeNearBounceHistoryDepthTestRelativeThickness:
       "The relative depth thickness within which the last image's depth must agree with a sample's expected depth for the sample to give light (0.0005 by default).",
-    finalGatherMethod:
+    finalGatherAlgorithm:
       "How the indirect light of the opaque surfaces is gathered: 'viewProbes' (the default), probes placed on the screen that trace the screen and the scene, filtered in space and time, or 'diffuseGrid', the world's probes placed round the pixels, their irradiance and occlusion precomputed, interpolated to the pixels: quicker, lower quality, or 'reservoirs', one ray a tile of pixels through the scene's triangles whose hit is kept in a reservoir resampled in time and space and upsampled to the pixels: needs the scene traces and their hardware ray tracing. The diffuseGrid* settings shape the field, the resampledGather* settings the reservoirs.",
     diffuseGridNumClipmaps:
       'The levels of probes of the diffuse grid, from 1 (4 by default); each is wider than the one before by diffuseGridClipmapDistributionBase.',
@@ -276,10 +276,10 @@ const HISTORY_AND_SCREEN_TRACE_MEANINGS = /* @__PURE__ */ (() =>
     viewProbeMaxIterations:
       "The most steps the screen trace's march takes through the depth pyramid.",
     viewProbeFixedJitterIndex:
-      "From 0 on, the temporal index of the probes' jitter, of the directions of their rays and of the history they read is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image). When -1, stochasticLightingFixedStateFrameIndex holds it if that is set, else viewProbeFixedStateFrameIndex.",
+      "From 0 on, the temporal index of the probes' jitter, of the directions of their rays and of the history they read is this index held, for debugging and to inspect the sampling patterns (-1 by default: it moves with the image). When -1, randomLightingFrozenFrame holds it if that is set, else viewProbeFixedStateFrameIndex.",
     viewProbeFixedStateFrameIndex:
-      "From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the last blend of the light is drawn at is this index held, for debugging (-1 by default: it moves with the image; stochasticLightingFixedStateFrameIndex wins over it). It also holds the probes' jitter while viewProbeFixedJitterIndex and stochasticLightingFixedStateFrameIndex are -1.",
-    stochasticLightingFixedStateFrameIndex:
+      "From 0 on, the frame index the noise of the probes' screen trace, of the near occlusion and of the last blend of the light is drawn at is this index held, for debugging (-1 by default: it moves with the image; randomLightingFrozenFrame wins over it). It also holds the probes' jitter while viewProbeFixedJitterIndex and randomLightingFrozenFrame are -1.",
+    randomLightingFrozenFrame:
       "From 0 on, the frame index the noise of the stochastic lighting is drawn at is this index held, for debugging (-1 by default: it moves with the image): the pixels' history test and the texel of the occlusion each pixel reads. It also holds the noise viewProbeFixedStateFrameIndex holds, and the probes' jitter while viewProbeFixedJitterIndex is -1.",
   }) satisfies Partial<Record<ViewProbeField, string>>)()
 
@@ -328,11 +328,11 @@ const PROBE_CACHE_MEANINGS_REST = /* @__PURE__ */ (() =>
     viewProbeCacheSkyVisibility:
       'Whether the probe cache keeps the sky apart from the light: each texel holds, beside the light the rays found on surfaces, the share of its ray that left the scene, which the reader fills with the sky itself in that direction (the sky then follows the current sun without the maps being traced again); false, the sky is in the light.',
     viewProbeCacheHardwareRayTracing:
-      "Whether a world probe's rays are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less hardwareRayTracingPullbackBias, passing the translucent primitives and culling no face; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit.",
-    hardwareRayTracingPullbackBias:
+      "Whether a world probe's rays are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field: from the nearest a ray starts at, to the probes' reach less hardwareTraceBackoffBias, passing the translucent primitives and culling no face; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, the back of a one-sided primitive bringing none; a ray that hits nothing leaves the scene, and one that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit.",
+    hardwareTraceBackoffBias:
       "Metres: the pull-back bias every ray cast through the scene's triangles shares (0.08 by default, 8 centimetres): how far short of the probes' reach a world probe's ray ends (with viewProbeCacheHardwareRayTracing), and how far nearer than where the screen lost it a view probe's ray resumes (with viewProbeHardwareRayTracing).",
     viewProbeHardwareRayTracing:
-      "Whether the rays the screen left are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled back by hardwareRayTracingPullbackBias, to the reach of the probe's cell, off the probe's surface along its normal by viewProbeHardwareRayTracingNormalBias (the normal turned toward the ray on a thin double-sided sheet) and no nearer along the ray than viewProbeHardwareRayTracingBias (viewProbeHardwareRayTracingHairBias for a hair pixel), passing the translucent primitives and avoiding the geometry the ray starts on as surfaceAtlasHardwareRayTracingAvoidSelfIntersections says; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, nothing from a hit nearer than surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas nor from the back of a one-sided primitive, dithered into the ray's word; a ray that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit; the rays that hit nothing are answered by the probe cache.",
+      "Whether the rays the screen left are cast through the scene's triangles (where the scene has acceleration structures, once the program is compiled) instead of marched through the world field (with viewProbeSceneTraces on): from where the screen lost the ray, pulled back by hardwareTraceBackoffBias, to the reach of the probe's cell, off the probe's surface along its normal by viewProbeHardwareRayTracingNormalBias (the normal turned toward the ray on a thin double-sided sheet) and no nearer along the ray than viewProbeHardwareRayTracingBias (viewProbeHardwareRayTracingHairBias for a hair pixel), passing the translucent primitives and avoiding the geometry the ray starts on as surfaceAtlasHardwareRayTracingAvoidSelfIntersections says; the light of a hit is the surface atlas's, read at its point from the imprints of the placement it met with surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias, nothing from a hit nearer than surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas nor from the back of a one-sided primitive, dithered into the ray's word; a ray that stopped after surfaceAtlasHardwareRayTracingMaxIterations triangles without a hit is a black hit; the rays that hit nothing are answered by the probe cache.",
     viewProbeHardwareRayTracingBias:
       "Metres: the nearest along its direction a view probe's ray through the scene's triangles starts (0.001 by default, a tenth of a centimetre); used only with viewProbeHardwareRayTracing.",
     viewProbeHardwareRayTracingNormalBias:
@@ -374,7 +374,7 @@ const FOLIAGE_MEANINGS = /* @__PURE__ */ (() =>
       "The same roughness for the pixels of a thin double-sided sheet that transmits light (a leaf, a curtain). Negative, the default, is the row of the reflections' level (reflectionQuality): 0.4 at high, 0.8 at ultra and cinematic and where the reflections are off.",
   }) satisfies Partial<Record<ViewProbeField, string>>)()
 
-/** The resampled gather (`finalGatherMethod` 'reservoirs'). */
+/** The resampled gather (`finalGatherAlgorithm` 'reservoirs'). */
 const RESERVOIR_MEANINGS = /* @__PURE__ */ (() =>
   ({
     resampledGatherDownsampleFactor:

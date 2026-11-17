@@ -310,22 +310,22 @@ const visibilityRules = () =>
     /** Whether the curve raster pipeline runs: the strands' curves are cut into segments, binned
      *  into tiles of 32 pixels by the depth of the scene in each tile, and compacted into depth
      *  slices for a software raster; false by default, experimental. @defaultValue false */
-    renderCurve: flag('renderCurve', false),
+    curveDrawing: flag('curveDrawing', false),
     /** Whether the curve raster runs its software path, which bins and compacts the segments (true
      *  by default); the device has no mesh shader, so there is no hardware path, and with this off
      *  the pipeline does nothing. @defaultValue true */
-    renderCurveSwRaster: flag('renderCurveSwRaster', true),
+    curveDrawingSoftwareRaster: flag('curveDrawingSoftwareRaster', true),
     /** Binners the binning pass of the curve raster uses, from 1 to 256: each bins the segments of
      *  its own share of the clusters and has its own layers of counts (32 by default). Takes a
      *  whole number from 1 to 256. @defaultValue 32 */
-    renderCurveRasterNumBinners: integer('renderCurveRasterNumBinners', 32, [1, 256]),
+    curveDrawingBinnerCount: integer('curveDrawingBinnerCount', 32, [1, 256]),
     /** Rasterizers the raster pass of the curve raster uses, from 1 to 1024 (256 by default). Takes
      *  a whole number from 1 to 1024. @defaultValue 256 */
-    renderCurveRasterNumRasterizers: integer('renderCurveRasterNumRasterizers', 256, [1, 1024]),
+    curveDrawingRasterizerCount: integer('curveDrawingRasterizerCount', 256, [1, 1024]),
     /** Coverage, from 0 to 1, under which a raster step of the curve raster stops: a pixel that
      *  lets through less than this is done (0.05 by default). Takes a number from 0 to 1.
      *  @defaultValue 0.05 */
-    renderCurveRasterMinCoverage: number('renderCurveRasterMinCoverage', 0.05, [0, 1]),
+    curveDrawingMinCoverage: number('curveDrawingMinCoverage', 0.05, [0, 1]),
     /** Share of a pixel, from 0 to 1, the strands must cover for it to write the marked depth (0 by
      *  default, every pixel with strands). Takes a number from 0 to 1. @defaultValue 0 */
     hairMarkedDepthCoverageThreshold: number('hairMarkedDepthCoverageThreshold', 0, [0, 1]),
@@ -461,16 +461,16 @@ const lightRules = () =>
     hairVoxelForceTransmittanceAndShadow: flag('hairVoxelForceTransmittanceAndShadow', false),
     /** Slices of the table of the fibre's average scattering along the angle of the light (64 by
      *  default). Takes a whole number of at least 1. @defaultValue 64 */
-    hairLutIncidentAngleCount: count('hairLutIncidentAngleCount', 64, 1),
+    hairTableIncidentAngleCount: count('hairTableIncidentAngleCount', 64, 1),
     /** Slices of the table along the roughness (64 by default). Takes a whole number of at least 1.
      *  @defaultValue 64 */
-    hairLutRoughnessCount: count('hairLutRoughnessCount', 64, 1),
+    hairTableRoughnessCount: count('hairTableRoughnessCount', 64, 1),
     /** Slices of the table along the absorption, taken down to a square number (16 by default).
      *  Takes a whole number of at least 1. @defaultValue 16 */
-    hairLutAbsorptionCount: count('hairLutAbsorptionCount', 16, 1),
+    hairTableAbsorptionCount: count('hairTableAbsorptionCount', 16, 1),
     /** Multiplier on the samples that make the table (1 by default); more is slower to make and
      *  cleaner. Takes a whole number of at least 1. @defaultValue 1 */
-    hairLutSampleCountScale: count('hairLutSampleCountScale', 1, 1),
+    hairTableSampleCountScale: count('hairTableSampleCountScale', 1, 1),
     /** Whether the strands reflect light off their surface (the R lobe); true by default.
      *  @defaultValue true */
     hairComponentR: flag('hairComponentR', true),

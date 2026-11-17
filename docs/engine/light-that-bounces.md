@@ -123,7 +123,7 @@ const world = createWorld(canvas, {
   // Trace at twice the resolution the directions the pixels read most (lobes weighing above 0.2 rather than 0.1).
   viewProbeCacheSupersampleTileBrdfThreshold: 0.2,
   // The diffuse grid gathers the indirect light; its probes are moved off the surfaces before they are traced.
-  finalGatherMethod: 'diffuseGrid',
+  finalGatherAlgorithm: 'diffuseGrid',
   probeCacheIrradianceProbeOffsetMode: 'gbuffer', // 'none', 'gbuffer' (the default) or 'worldField'
 })
 ```

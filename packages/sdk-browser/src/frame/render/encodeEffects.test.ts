@@ -143,9 +143,9 @@ test('a convolution bloom reads the level as it is, an input only for another si
   const first = drawnBy(rt, device)
   assert.deepEqual(first, [1, 2], 'the half level alone: the kernel’s one pass, the transform’s')
   assert.deepEqual(drawnBy(rt, device), [first[0], 1], 'the kernel’s transform is kept')
-  Object.assign(rt.context, { bloomCacheKernel: false })
+  Object.assign(rt.context, { bloomKeptKernel: false })
   assert.deepEqual(drawnBy(rt, device), first, 'off, it is made again')
-  Object.assign(rt.context, { bloomCacheKernel: true, bloomScreenPercentage: 35.355 })
+  Object.assign(rt.context, { bloomKeptKernel: true, bloomResolutionShare: 35.355 })
   assert.equal(drawnBy(rt, device)[0], 2, 'a size the level is not: one pass brings it down')
 })
 

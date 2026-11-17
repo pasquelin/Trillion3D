@@ -44,7 +44,7 @@ const newHold = (): DiffuseGridHold => ({
 /** The hold, made where there is none. */
 const fieldHold = (bounce: WebgpuBounceState) => (bounce.diffuseGrid ??= newHold())
 
-/** Whether the image gathers its indirect light by the diffuse grid (`finalGatherMethod`) and the view probes' level lights anything. */
+/** Whether the image gathers its indirect light by the diffuse grid (`finalGatherAlgorithm`) and the view probes' level lights anything. */
 const diffuseGridWanted = (settings: ViewProbeSettings) =>
   settings.finalGather === 'diffuseGrid' && settings.enabled
 

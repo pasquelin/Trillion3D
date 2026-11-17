@@ -108,10 +108,10 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  `volumetricFogLocalShadows`, on — a point, spot or rectangle light whose shadow darkens the fog (its
  *  `shadowsFog`) reads its shadow map in the volume; off, every local light lights it whole, the sun
  *  keeping its own;
- *  `volumetricFogInjectRaytracedLights`, off — the sun and the local lights that cast their shadow by rays (`rayTracedShadows`,
+ *  `volumetricFogTracedLightInjection`, off — the sun and the local lights that cast their shadow by rays (`rayTracedShadows`,
  *  `castRayTracedShadow`) are shadowed in the volume by a ray from each cell's first sample through the scene's triangles (the first 32 lights of the light buffer),
  *  the sun's ray multiplying its other shadows, a local light's replacing its shadow map;
- *  `volumetricFogRectLightTexture`, off — a rectangle light that names a picture (`SceneLight.sourceTexture`) tints its light in the
+ *  `volumetricFogAreaLightTexture`, off — a rectangle light that names a picture (`SceneLight.sourceTexture`) tints its light in the
  *  volume by the picture's colour where the ray from the cell meets the face;
  *  `fogSphereSupport`, on — the project switch of the fog spheres (`../scene/fogSphere/contracts.ts`),
  *  decided when the world opens (`atOpen`: a write after it is refused by name): off, no program holds any of
@@ -145,17 +145,17 @@ export const VOLUMETRIC_FOG_FILTERS = ['trilinear', 'bicubic', 'tricubic'] as co
  *  `fogReadsSkyLight`, off — the project switch of the sky light lighting the height fog: only with
  *  it on does the fog's `skyLightScattering` (`../scene/core/fogHeight.ts`) read the sky light's
  *  cube;
- *  `fogSeparateComposition`, `auto` — whether the fog is drawn into textures of its own and laid over the
+ *  `fogOwnComposite`, `auto` — whether the fog is drawn into textures of its own and laid over the
  *  image by a last pass: `auto` when the scene's fog asks for the screen-space scattering
  *  (`SceneHeightFog.screenSpaceScattering`) and the setting below is on, `off` never, `on` always;
- *  `fogScreenSpaceScattering`, on — the screen-space scattering of the fog is allowed; off, the fog
+ *  `fogScatterInScreenSpace`, on — the screen-space scattering of the fog is allowed; off, the fog
  *  that asks for it is drawn plainly;
- *  `fogScreenSpaceScatteringMaxLuminance`, 10 — the most luminance a texel holds when the
+ *  `fogScatterInScreenSpaceMaxLuminance`, 10 — the most luminance a texel holds when the
  *  scattering blurs it, above 0 (held to 0.1 or more), so the blur does not saturate on the sun's disc;
- *  `fogScreenSpaceScatteringTemporal`, on — the blur chain's second level is the first level filtered in
+ *  `fogScatterInScreenSpaceTemporal`, on — the blur chain's second level is the first level filtered in
  *  time (a history of its own, the camera's motion from the depth, the history held to the box of the
  *  pixel and its neighbours) instead of a box of it, so the blurred fog does not flicker; off, the box;
- *  `fogScreenSpaceScatteringTemporalWeight`, 0.04 — the weight of the new image in that filter, in 0…1:
+ *  `fogScatterInScreenSpaceTemporalWeight`, 0.04 — the weight of the new image in that filter, in 0…1:
  *  low values blur and ghost, high ones leave the jitter showing.
  *  The fog module (`world.modules`, `fog`, on by default) is a switch over the volume's and the
  *  fog spheres' settings, never in their place: off, no volume is built and no fog sphere is drawn whatever they say, the height fog's own settings acting as before, and every
@@ -241,12 +241,12 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
      *  volume by the picture's colour where the ray from the cell meets its face, at the level the
      *  rectangle's solid angle asks; off by default, where the rectangle lights the volume with its
      *  plain colour. @defaultValue false */
-    volumetricFogRectLightTexture: flag('volumetricFogRectLightTexture', false),
+    volumetricFogAreaLightTexture: flag('volumetricFogAreaLightTexture', false),
     /** Whether the sun and the local lights that cast their shadow by rays (the view's
      *  rayTracedShadows or the light's castRayTracedShadow) are shadowed in the fog's volume by a
      *  ray from each cell's first sample through the scene's triangles, toward the light, instead
      *  of by their shadow maps; off by default. @defaultValue false */
-    volumetricFogInjectRaytracedLights: flag('volumetricFogInjectRaytracedLights', false),
+    volumetricFogTracedLightInjection: flag('volumetricFogTracedLightInjection', false),
     /** The project switch of the fog spheres, decided when the world opens (a write after it
      *  is refused by name, the value left as it was): on by default. false, no program holds any of
      *  the fog spheres' code and no pass, buffer or block is made for them: they can still be
@@ -307,29 +307,29 @@ export const VOLUMETRIC_FOG_RULES = /* @__PURE__ */ (() =>
     fogReadsSkyLight: flag('fogReadsSkyLight', false),
     /** Whether the fog is drawn into textures of its own and laid over the image by a last pass:
      *  auto, the default, when the scene's fog asks for the screen-space scattering
-     *  (heightFog.screenSpaceScattering) and fogScreenSpaceScattering is on; off never; on always,
+     *  (heightFog.screenSpaceScattering) and fogScatterInScreenSpace is on; off never; on always,
      *  the fog then drawn without the blur. Takes one of 'auto', 'off', 'on'. @defaultValue
      *  "auto" */
-    fogSeparateComposition: choice('fogSeparateComposition', 'auto', FOG_SEPARATE_COMPOSITION),
+    fogOwnComposite: choice('fogOwnComposite', 'auto', FOG_SEPARATE_COMPOSITION),
     /** Whether the screen-space scattering of the fog is allowed, on by default: the fog is blurred
      *  in the plane of the screen, with the part of the lit image its scene-colour amount names, to
      *  stand for its multiple scattering. @defaultValue true */
-    fogScreenSpaceScattering: flag('fogScreenSpaceScattering', true),
+    fogScatterInScreenSpace: flag('fogScatterInScreenSpace', true),
     /** The most luminance a texel holds when the screen-space scattering blurs it, 10 by default,
      *  held to 0.1 or more: it keeps the blur from saturating on the sun's disc or other very
      *  bright pixels. Takes a finite number above 0. @defaultValue 10 */
-    fogScreenSpaceScatteringMaxLuminance: positive('fogScreenSpaceScatteringMaxLuminance', 10),
+    fogScatterInScreenSpaceMaxLuminance: positive('fogScatterInScreenSpaceMaxLuminance', 10),
     /** Whether the second level of the screen-space scattering's blur chain is filtered in time, on
      *  by default: it is then the first level run through a temporal filter with a history of its
      *  own (the camera's motion read from the depth, the history held to the colours around the
      *  pixel), instead of a box average of it, which removes the flicker of the blurred fog.
      *  @defaultValue true */
-    fogScreenSpaceScatteringTemporal: flag('fogScreenSpaceScatteringTemporal', true),
+    fogScatterInScreenSpaceTemporal: flag('fogScatterInScreenSpaceTemporal', true),
     /** The weight of the new image in the temporal filter of the screen-space scattering, 0.04 by
      *  default, from 0 to 1: low values blur and ghost, high values leave the jitter showing. Takes
      *  a number from 0 to 1. @defaultValue 0.04 */
-    fogScreenSpaceScatteringTemporalWeight: number(
-      'fogScreenSpaceScatteringTemporalWeight',
+    fogScatterInScreenSpaceTemporalWeight: number(
+      'fogScatterInScreenSpaceTemporalWeight',
       0.04,
       [0, 1],
     ),

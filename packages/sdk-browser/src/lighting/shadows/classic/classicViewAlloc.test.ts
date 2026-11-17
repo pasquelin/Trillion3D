@@ -15,7 +15,7 @@ import { CLASSIC_VEC4S, writeClassicView, writeFieldReach } from './classicView.
 test('a classic view’s block is written at each frame with nothing allocated, its words as before', () => {
   const settings = {
     ...PAGED_SHADOW_DEFAULT_SHADOWS,
-    distanceFieldShadowing: true,
+    fieldShadowing: true,
     fieldShadowQuality: 1,
   }
   // A sun whose distance-field cascade reaches past its cascades, and one at its defaults.

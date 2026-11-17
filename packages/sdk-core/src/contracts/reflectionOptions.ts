@@ -117,7 +117,7 @@ import {
  * band on a lake; the hit shading, which lights the triangles they meet, casts them whatever this says): where the scene has acceleration
  * structures, the rays the screen missed go through the scene's
  * triangles (`../lighting/rays/sceneTrace/`) instead of being marched through the field: from `reflectionHardwareRayTracingBias` (0.1 cm) along the ray, or from where the screen
- * stopped knowing it less `hardwareRayTracingPullbackBias` (the view probes' shared one, 8 cm), off the surface by `reflectionHardwareRayTracingNormalBias`
+ * stopped knowing it less `hardwareTraceBackoffBias` (the view probes' shared one, 8 cm), off the surface by `reflectionHardwareRayTracingNormalBias`
  * (0.1 cm) along its normal as far as the ray leans on it, to the longest ray, culling the back faces of the primitives that are not
  * two-sided and passing the translucent ones but the panes the imprints hold (`ST_MEET_CARDED`); the surface atlas is read at the triangle it meets, with the cone of the ray, the
  * hit lit as the field's is where no imprint gives any light, and a trace that stopped after `surfaceAtlasHardwareRayTracingMaxIterations`
@@ -142,7 +142,7 @@ import {
  *
  * THE RAYS' DENSITY: the level's block of pixels a ray is traced for (`reflectionQuality`) is doubled by a quality
  * scale at the lowest end (`reflectionQualityScale`, at most 0.25: 2 × 2 pixels a ray) and, where the checkerboard is on
- * (`reflectionDownsampleCheckerboard`), kept one pixel high (2 × 1); the same scale, over 1, raises the neighbours' rays the
+ * (`reflectionCheckerHalf`), kept one pixel high (2 × 1); the same scale, over 1, raises the neighbours' rays the
  * reconstruction reads (the level's count times the scale, at most 64). A global bias on every surface's roughness
  * (`reflectionSmoothBias`, 0.1, 0: none. Measured on long-district's pane of roughness 0.05: its lobe, one ray a pixel, frays every edge it mirrors and washes out a
  * facade's bars wherever the history is short; at 0.1 the bars show, the still image's drift falls from 0.17 % to 0.02 %, the cost stays within the noise, a lacquered floor of 0.03 holds as well, and a map of gloss between 0.02 and
@@ -347,7 +347,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     reflectionHardwareRayTracing: gatedFlag(
       'reflectionHardwareRayTracing',
       false,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** Centimetres a reflected ray through the scene's triangles goes along itself before it can
      *  hit (0.1 by default); used only with reflectionHardwareRayTracing. Takes a finite number of
@@ -425,7 +425,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
      *  at a level that traces a ray for a block of 2 x 2 pixels they become 2 x 1, the ray's pixel
      *  alternating in a checkerboard from row to row and image to image: half the rays of a ray
      *  every pixel, but every row of the image keeps its own. @defaultValue false */
-    reflectionDownsampleCheckerboard: flag('reflectionDownsampleCheckerboard', false),
+    reflectionCheckerHalf: flag('reflectionCheckerHalf', false),
     /** A scale of the density of the reflections' rays (1 by default, at least 0.25): at 0.25 or less the level's blocks of pixels a
      *  ray is traced for are doubled to 2 x 2 pixels; above 1 the neighbours' rays the
      *  reconstruction reads grow with it, the level's count times the scale, up to 64. Takes a
@@ -736,7 +736,7 @@ function densityOf(values: ReflectionValues, knobs: ReflectionKnobs) {
   const block = clamp(knobs.downsample * (scale <= 0.25 ? 2 : 1), 1, 2)
   return {
     block,
-    blockY: values.reflectionDownsampleCheckerboard ? 1 : block,
+    blockY: values.reflectionCheckerHalf ? 1 : block,
     samples: clamp(
       Math.round(scale * knobs.reconstructionSamples),
       knobs.reconstructionSamples,
@@ -864,7 +864,7 @@ function marchOf(values: ReflectionValues, probes: ViewProbeSettings, knobs: Ref
     hiResSurface: values.reflectionHiResSurface,
     hardwareBias: values.reflectionHardwareRayTracingBias / CENTIMETRES_PER_METRE,
     hardwareNormalBias: values.reflectionHardwareRayTracingNormalBias / CENTIMETRES_PER_METRE,
-    hardwarePullbackBias: probes.values.hardwareRayTracingPullbackBias,
+    hardwarePullbackBias: probes.values.hardwareTraceBackoffBias,
     firstPersonMinimumHitDistance:
       Math.max(
         values.reflectionHardwareRayTracingFirstPersonMinimumHitDistance,

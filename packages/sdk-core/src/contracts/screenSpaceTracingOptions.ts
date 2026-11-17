@@ -19,7 +19,7 @@ import {
  * `packages/sdk-browser/src/lighting/screenSpaceTracing/`. A quality
  * preset writes none of them.
  *
- * THE METHODS. `reflectionMethod` and `globalIlluminationMethod` name what answers the view's reflections
+ * THE METHODS. `reflectionTraceKind` and `globalIlluminationMethod` name what answers the view's reflections
  * and its indirect diffuse light: `'scene'` (the default) the rays traced through the scene (the reflection
  * trace, the view probes), `'screen'` the screen-space trace of this file, `'off'` nothing — a reflection
  * method of `'off'` leaves the surfaces the cube captures and the sky light alone. The scene's method
@@ -51,7 +51,7 @@ import {
  * THE INDIRECT LIGHT (`'screen'`): `screenGiLevel` (4) is the quality, from 1 to 4 — 4, 8, 16 or 32 rays a
  * pixel —, below 1 the method is off, above 4 it is 4; the rays read the last lit image reduced to a chain
  * of five levels (`screenGiSkyDistance`: past this many metres, 100 000, a pixel of the last image is sky
- * and brings no light); `diffuseIndirectHalfRes` (on) traces at half the image's size. `screenGiDenoiser` (on) runs the screen denoiser over
+ * and brings no light); `diffuseBounceHalfResolution` (on) traces at half the image's size. `screenGiDenoiser` (on) runs the screen denoiser over
  * the light and its occlusion — a spatial reconstruction of `screenGiDenoiserSamples` (8, from 1 to 56) samples, then, with `screenGiDenoiserTemporal`
  * (on), the accumulation over time —; off, the rays' mean is the light and nothing is occluded.
  */
@@ -68,7 +68,7 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
      *  screen, a ray marched through the depth the image drew, which reads the last lit image where
      *  it meets a surface; off, nothing, so a surface reflects the captures and the sky light
      *  alone. Takes one of 'off', 'scene', 'screen', true or false. @defaultValue "scene" */
-    reflectionMethod: choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
+    reflectionTraceKind: choice('reflectionTraceKind', 'scene', SCREEN_SPACE_METHODS),
     /** What answers the indirect diffuse light: scene (the default), the view probes and the
      *  world's light; screen, cosine rays marched through the depth the image drew, which read the
      *  last lit image; off, none. Takes one of 'off', 'scene', 'screen', true or false.
@@ -156,7 +156,7 @@ export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
     screenGiSkyDistance: number('screenGiSkyDistance', 100000, [0, ANY_NUMBER[1]]),
     /** Whether the screen indirect light is traced at half the size of the image (on by default).
      *  @defaultValue true */
-    diffuseIndirectHalfRes: flag('diffuseIndirectHalfRes', true),
+    diffuseBounceHalfResolution: flag('diffuseBounceHalfResolution', true),
     /** Whether the screen indirect light goes through the screen denoiser (on by default): a
      *  reconstruction that mixes the neighbouring pixels of the same surface, then the accumulation
      *  over the images. @defaultValue true */
@@ -220,7 +220,7 @@ export function resolveScreenSpaceMethod(
  * keeps a history (`hasHistory`: a view with no state has no pyramid of its own).
  */
 export const screenReflectionsOn = (values: ScreenSpaceTracingValues, hasHistory: boolean) =>
-  values.reflectionMethod !== 'off' &&
+  values.reflectionTraceKind !== 'off' &&
   hasHistory &&
   values.screenReflectionLevel > 0 &&
   values.screenReflectionIntensity >= 1

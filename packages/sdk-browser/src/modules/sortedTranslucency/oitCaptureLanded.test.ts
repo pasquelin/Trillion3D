@@ -56,7 +56,7 @@ async function captureView() {
   startOitCombine(device)
   await pipelinesSettled(device)
   const rt = {
-    context: { oitSortedPixels: true },
+    context: { sortedTranslucentPixels: true },
     diag: s.host.diag,
     run: s.host.run,
     vis: { blendPipelines: { oit: {} } },

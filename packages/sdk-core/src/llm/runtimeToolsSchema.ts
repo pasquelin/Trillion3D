@@ -48,7 +48,7 @@ import { TRANSLUCENT_LIGHT_VOLUME_RULES } from '../contracts/translucentLightVol
 import { TRANSLUCENT_BOUNCE_RULES } from '../contracts/translucentBounceOptions.ts'
 import { VIEW_PROBE_RULES } from '../bounce/viewProbeOptions.ts'
 import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightingDataFormatOptions.ts'
+import { LIGHTING_DATA_FORMAT_RULES } from '../contracts/lightDataPackingOptions.ts'
 import { RAY_TRACING_RULES } from '../contracts/rayTracingOptions.ts'
 import { CLOSURE_RULES } from '../contracts/closureOptions.ts'
 import { MESH_FIELD_TRACE_RULES } from '../contracts/meshFieldTraceOptions.ts'
@@ -445,7 +445,7 @@ const SHADING_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_order_independent_translucency',
-    'Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch oitSortedPixels, the layers drawn blended until what it asks is ready): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.',
+    'Changes from the next frame how the normal and additive translucent layers are sorted per pixel (off by default; the project switch sortedTranslucentPixels, the layers drawn blended until what it asks is ready): the run-time switch, the passes sorted, the fragments a pixel keeps (1 to 16, 4 by default), the method name the debug shows (1 multi-layer alpha blending, 0 k-buffer; the fragments are kept the same way), the transmittance under which a fragment behind the last one stored is dropped, and the figures of one pixel written over the image.',
     ORDER_INDEPENDENT_TRANSLUCENCY_RULES,
   ),
   /* @__PURE__ */ settingTool(
@@ -568,7 +568,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_post_process_material',
-    'Changes from the next frame whether the post-process materials the image holds (world.effects.blendables) are drawn (postProcessMaterials, on by default), whether they are all turned off (postProcessDisableMaterials), whether a material with a stencil test draws only the pixels it passes (postProcessAllowStencilTest) and whether one that outputs alpha blends by it (postProcessAllowBlendModes).',
+    'Changes from the next frame whether the post-process materials the image holds (world.effects.blendables) are drawn (postProcessMaterials, on by default), whether they are all turned off (postProcessDisableMaterials), whether a material with a stencil test draws only the pixels it passes (postProcessPermitStencilTest) and whether one that outputs alpha blends by it (postProcessPermitBlendModes).',
     POST_PROCESS_MATERIAL_RULES,
   ),
   /* @__PURE__ */ settingTool(

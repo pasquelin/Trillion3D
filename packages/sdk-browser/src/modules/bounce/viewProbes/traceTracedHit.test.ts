@@ -158,7 +158,7 @@ test('the switch and its numbers carry their defaults', () => {
       values.viewProbeHardwareRayTracingBias,
       values.viewProbeHardwareRayTracingNormalBias,
       values.viewProbeHardwareRayTracingHairBias,
-      values.hardwareRayTracingPullbackBias,
+      values.hardwareTraceBackoffBias,
     ],
     [true, 0.001, 0.001, 0.02, 0.08],
   )

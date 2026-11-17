@@ -4,7 +4,7 @@ import {
   ATMOSPHERE_SLOTS,
 } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 
-/** The bits of the traced atmosphere's flags (`ptAtmo.options.x`): the air is traced, its transmittance is read from the optical depth table, the camera's rays see the planet's ground, the lamps and rectangles light a volume by a point drawn on the ray's stretch of it (`pathTracingVolumeMISMode` 1). */
+/** The bits of the traced atmosphere's flags (`ptAtmo.options.x`): the air is traced, its transmittance is read from the optical depth table, the camera's rays see the planet's ground, the lamps and rectangles light a volume by a point drawn on the ray's stretch of it (`pathTracingVolumeSampleWeighting` 1). */
 export const PT_AIR_FLAG = { enabled: 1, analytic: 2, ground: 4, volumeLights: 8 } as const
 
 /** The bindings the traced atmosphere takes in the trace and the finish programs' first group (`traceProgram.ts`): its block, the optical depth table. */

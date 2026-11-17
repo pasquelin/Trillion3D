@@ -164,7 +164,7 @@ export const MODULE_FILES = {
   // the streaming of its partitioned scenes is the engine's, whatever the module says.
   worldGrid: { families: ['partition'], workers: [], resources: [] },
   // A world whose sorted translucency is off asks it not, nor one whose blend programs hold no stage
-  // that collects the layers a pixel sorts (`oitSortedPixels` off, its default, or a device that
+  // that collects the layers a pixel sorts (`sortedTranslucentPixels` off, its default, or a device that
   // cannot bind it): its row wants no image, the layers blended in drawing order.
   sortedTranslucency: { families: ['sortedTranslucency'], workers: [], resources: [] },
   // A world whose traced reflections are off asks them not: their row wants no image, the

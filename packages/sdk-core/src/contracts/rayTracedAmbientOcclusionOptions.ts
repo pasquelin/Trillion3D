@@ -17,7 +17,7 @@ import {
  * (a scene without triangles keeps the search), and what the lighting does with the texture (`ambientOcclusionMode`) is the same. Run-time settings,
  * as `./settingRules.ts` says, its lengths in metres:
  * - `rayTracedAmbientOcclusion` (`'auto'`): `'off'`, `'on'`, or `'auto'`, which follows `rayTracedAmbientOcclusionEnabled`;
- * - `rayTracedAmbientOcclusionAllowed` (on): the project's scalability switch; it reads off while `rayTracingEnable` is off;
+ * - `rayTracedAmbientOcclusionAllowed` (on): the project's scalability switch; it reads off while `rayTracingAllowed` is off;
  * - `rayTracedAmbientOcclusionEnabled` (off) with `rayTracedAmbientOcclusionPostProcessSamplesPerPixel` (1), `rayTracedAmbientOcclusionRadius`
  *   (2 m, to 100) and `rayTracedAmbientOcclusionIntensity` (1, 0 to 1): the post-process volume's four; an intensity of 0 draws none;
  * - `rayTracedAmbientOcclusionSamplesPerPixel` (-1): the rays a pixel casts; -1 leaves it to the post-process value;
@@ -52,7 +52,7 @@ export const RAY_TRACED_AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     rayTracedAmbientOcclusionAllowed: gatedFlag(
       'rayTracedAmbientOcclusionAllowed',
       true,
-      'rayTracingEnable',
+      'rayTracingAllowed',
     ),
     /** The post-process volume's switch of the ray-traced occlusion, read where
      *  rayTracedAmbientOcclusion is 'auto'; false by default. @defaultValue false */

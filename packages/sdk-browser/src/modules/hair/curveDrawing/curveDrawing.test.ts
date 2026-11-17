@@ -2,11 +2,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unresolvedNames } from '../../../gpu/core/wgslNames.fixture.ts'
-import { renderCurveCommon } from './renderCurveMath.ts'
+import { curveDrawingCommon } from './curveDrawingMath.ts'
 import { RENDER_CURVE_SCENE_TILE_DEPTH_WGSL } from './sceneTileDepthWgsl.ts'
 
 test('the sizes follow the tiles of the image and the binners', () => {
-  const common = renderCurveCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
+  const common = curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1 << 30)
   assert.deepEqual(common.binTileRes, [60, 34])
   assert.deepEqual(common.rasterTileRes, [240, 135])
   assert.equal(common.maxTileDataCount, 60 * 34 * 32 * 2)
@@ -17,19 +17,19 @@ test('the sizes follow the tiles of the image and the binners', () => {
 })
 
 test('binners and rasterizers are held to their ranges, a few binners still make room for eight', () => {
-  const low = renderCurveCommon(64, 64, 0, 0, 2, 1 << 30)
+  const low = curveDrawingCommon(64, 64, 0, 0, 2, 1 << 30)
   assert.equal(low.numBinners, 1)
   assert.equal(low.numRasterizers, 1)
   assert.equal(low.minCoverageThreshold, 1)
   assert.equal(low.maxTileDataCount, 4 * 8 * 2)
-  const high = renderCurveCommon(64, 64, 999, 99999, -1, 1 << 30)
+  const high = curveDrawingCommon(64, 64, 999, 99999, -1, 1 << 30)
   assert.equal(high.numBinners, 256)
   assert.equal(high.numRasterizers, 1024)
   assert.equal(high.minCoverageThreshold, 0)
 })
 
 test('the room for segments is held to what a storage buffer of the device holds', () => {
-  assert.equal(renderCurveCommon(1920, 1080, 32, 256, 0.05, 1000).maxSegmentDataCount, 1000)
+  assert.equal(curveDrawingCommon(1920, 1080, 32, 256, 0.05, 1000).maxSegmentDataCount, 1000)
 })
 
 test('the scene tile depth keeps the furthest and the nearest depth of a 32 pixel tile as the float bits', () => {

@@ -145,7 +145,7 @@ function writeGrain(words: Float32Array, { film, size, frame }: FilmInput) {
   // the pattern repeats across it; the repeat steps through the van der Corput points of the
   // images of the sequence.
   const across = GRAIN_REFERENCE_WIDTH / GRAIN_TEXTURE_SIDE
-  const point = (frame % film.filmGrainSequenceLength) + 1
+  const point = (frame % film.filmGrainLoopLength) + 1
   putVec4(
     words,
     AT.grainUv,

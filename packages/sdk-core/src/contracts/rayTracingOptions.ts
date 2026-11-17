@@ -1,7 +1,7 @@
 import { flagSetting as flag, rulesOf, type SettingOptions } from './settingRules.ts'
 
 /**
- * THE PROJECT'S RAY TRACING SWITCH, one setting every feature that traces the scene's triangles hangs on: `rayTracingEnable`, on.
+ * THE PROJECT'S RAY TRACING SWITCH, one setting every feature that traces the scene's triangles hangs on: `rayTracingAllowed`, on.
  * On, each feature takes its own setting (`reflectionHardwareRayTracing`, `viewProbeHardwareRayTracing`,
  * `viewProbeCacheHardwareRayTracing`, `surfaceAtlasDirectLightingHardwareRayTracing`, `surfaceAtlasRadiosityHardwareRayTracing`,
  * `translucentBounceHardwareRayTracing`, `viewProbeNearOcclusionHardwareRayTracing`, `visualizeHardwareRayTracing`,
@@ -13,7 +13,7 @@ export const RAY_TRACING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Whether the world traces rays through the scene's triangles at all; true by default, as a
      *  new project has it. @defaultValue true */
-    rayTracingEnable: flag('rayTracingEnable', true),
+    rayTracingAllowed: flag('rayTracingAllowed', true),
   }))()
 
 /** The fields of the ray tracing switch's settings. */

@@ -60,14 +60,11 @@ export function forgetDenoiseHistory(state: DenoiseState) {
 
 /** The resources the settings ask of the denoiser. */
 export const denoiseNeedsOf = (settings: PathTracingSettings): DenoiseNeeds => ({
-  temporal: settings.pathTracingTemporalDenoiser,
+  temporal: settings.pathTracingHistoryDenoise,
   feature: keepsFeatureHistory(settings),
   fusion:
-    settings.pathTracingTemporalDenoiser &&
-    sourceIsFusion(settings.pathTracingTemporalDenoiserSource),
-  patches: settings.pathTracingTemporalDenoiser
-    ? settings.pathTracingTemporalDenoiserPatchCount
-    : 1,
+    settings.pathTracingHistoryDenoise && sourceIsFusion(settings.pathTracingHistoryDenoiseInput),
+  patches: settings.pathTracingHistoryDenoise ? settings.pathTracingHistoryDenoiseWindowCount : 1,
 })
 
 /** Lets the denoiser's resources go, and its dispatches with what they bound. */
@@ -161,11 +158,11 @@ function encodePrepass(input: DenoiseImage, passes: DenoisePasses) {
   if (frame.needsMoreRays) {
     state.working ??= state.finished === 0 ? 1 : 0
     working = state.working
-    const single = settings.pathTracingDenoiserVarianceType === 1
+    const single = settings.pathTracingDenoiseKindVarianceType === 1
     passes.params.iteration = iteration
     passes.params.flags =
       (single ? DN_FLAG_SINGLE_CHANNEL : 0) |
-      (single && settings.pathTracingDenoiserRankedLuminanceVariance ? DN_FLAG_RANKED : 0)
+      (single && settings.pathTracingDenoiseKindRankedLuminanceVariance ? DN_FLAG_RANKED : 0)
     passes.bind(
       images.radianceView,
       images.albedoView,
@@ -184,16 +181,21 @@ function encodePrepass(input: DenoiseImage, passes: DenoisePasses) {
 
 /** The spatial stage: the filter run in `DN_SPATIAL_PASSES` passes, the radiance in, the denoised image `into` (a frame of the
  *  denoiser) out, the scratch between. */
-function encodeSpatial(input: DenoiseImage, passes: DenoisePasses, into: number, variance: boolean) {
+function encodeSpatial(
+  input: DenoiseImage,
+  passes: DenoisePasses,
+  into: number,
+  variance: boolean,
+) {
   const { pipelines, dgpu, gpu, image, settings } = input
   const images = gpu.images[image]
   const width = dgpu.size[0],
     height = dgpu.size[1]
   const normalView =
-    settings.pathTracingDenoiserNormalSpace !== 0 ? gpu.cameraNormalsView : images.normalView
+    settings.pathTracingDenoiseNormalFrame !== 0 ? gpu.cameraNormalsView : images.normalView
   const flags =
     (variance ? DN_FLAG_HAS_VARIANCE : 0) |
-    (settings.pathTracingDenoiserVarianceType === 1 ? DN_FLAG_SINGLE_CHANNEL : 0)
+    (settings.pathTracingDenoiseKindVarianceType === 1 ? DN_FLAG_SINGLE_CHANNEL : 0)
   const { scratchView } = dgpu
   const intoView = dgpu.frameViews[into]!
   for (let at = 0; at < DN_SPATIAL_PASSES; at++) {
@@ -223,7 +225,7 @@ function motionImages(
   const images = gpu.images[image]
   const { historyViews: history, motion } = dgpu
   const pair = PAIR as [GPUTextureView, GPUTextureView]
-  switch (settings.pathTracingTemporalDenoiserSource) {
+  switch (settings.pathTracingHistoryDenoiseInput) {
     case 0:
       pair[0] = dgpu.frameViews[older]!
       pair[1] = dgpu.frameViews[newer]!
@@ -285,8 +287,8 @@ function encodeTemporal(
   fillPyramid(context, motion.views.older, sources[0])
   fillPyramid(context, motion.views.newer, sources[1])
   const { kappa, eta, alpha } = blendingFactors(settings, FACTORS)
-  const cutoff = Math.max(1, settings.pathTracingTemporalDenoiserDeltaEHighFrequency)
-  const patchCount = settings.pathTracingTemporalDenoiserPatchCount
+  const cutoff = Math.max(1, settings.pathTracingHistoryDenoiseColourGapDetail)
+  const patchCount = settings.pathTracingHistoryDenoiseWindowCount
   const width = dgpu.size[0],
     height = dgpu.size[1]
   const at = motion.views.offsets[0]!
@@ -363,7 +365,7 @@ export function encodeDenoise(
   if (!frame.stages.includes('denoiserPrepass')) return undenoised(state, frames)
   const target = freeFrame(state.last, -1, frames.length)!
   const final = freeFrame(state.last, target, frames.length)
-  const spatial = settings.pathTracingSpatialDenoiser
+  const spatial = settings.pathTracingNeighbourDenoise
   if (frame.denoise && !spatial)
     encoder.copyTextureToTexture(images.radianceCopy, dgpu.frameCopies[target]!, dgpu.size)
   const passes = (state.passes ??= new DenoisePasses())

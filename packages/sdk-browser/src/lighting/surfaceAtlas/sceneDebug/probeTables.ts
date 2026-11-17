@@ -26,8 +26,8 @@ export const PROBE_DEBUG_FIELDS = [
   'viewProbeGatherDebugProbePlacement',
   'viewProbeGatherVisualizeTraces',
   'viewProbeGatherVisualizeTracesFreeze',
-  'visualizeUseShaderPrintForTraces',
-  'visualizeToneMap',
+  'showTracesInText',
+  'showToneMapped',
   'visualizeMode',
   'visualizeSurfaceAtlasFeedback',
   'reflectionVisualizeTraces',
@@ -35,13 +35,13 @@ export const PROBE_DEBUG_FIELDS = [
   'probeCacheVisualizeRadiusScale',
   'probeCacheVisualizeClipmapIndex',
   'visualizeSceneTraceProbeCache',
-  'visualizeHiResSurface',
-  'visualizeMinTraceDistance',
-  'visualizeMaxTraceDistance',
+  'showFineSurface',
+  'showTraceDistanceMin',
+  'showTraceDistanceMax',
   'visualizeHardwareRayTracing',
-  'visualizeCullingMode',
-  'debugCursorX',
-  'debugCursorY',
+  'showCullingMode',
+  'debugPixelX',
+  'debugPixelY',
 ] as const
 
 /** The settings a probe debug view reads. */
@@ -76,10 +76,10 @@ export interface ProbeDebug {
   sceneHiRes: boolean
   sceneMinTrace: number
   sceneMaxTrace: number
-  /** Whether the view traces its rays through the scene's triangles (`visualizeHardwareRayTracing`) and the faces they pass (`visualizeCullingMode`: 0 none, 1 the back faces, 2 the front faces). */
+  /** Whether the view traces its rays through the scene's triangles (`visualizeHardwareRayTracing`) and the faces they pass (`showCullingMode`: 0 none, 1 the back faces, 2 the front faces). */
   sceneHardware: boolean
   sceneCulling: number
-  /** Whether the scene view's light goes through the composition's table (`visualizeToneMap`). */
+  /** Whether the scene view's light goes through the composition's table (`showToneMapped`). */
   sceneToneMap: boolean
   /** The cursor in the display's pixels, none where a coordinate is negative. */
   cursor: readonly [number, number]
@@ -112,8 +112,8 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
       : (values.viewProbeGatherDebugProbePlacement as ProbeDebug['placement'])
   into.traces = values.viewProbeGatherVisualizeTraces || mode === 'view-probe-traces'
   into.tracesFrozen = values.viewProbeGatherVisualizeTracesFreeze
-  into.tracesDepthTested = !values.visualizeUseShaderPrintForTraces
-  into.tracesTonemapped = !values.visualizeUseShaderPrintForTraces || values.visualizeToneMap
+  into.tracesDepthTested = !values.showTracesInText
+  into.tracesTonemapped = !values.showTracesInText || values.showToneMapped
   into.reflectionTraces = values.reflectionVisualizeTraces || mode === 'reflection-traces'
   into.materialProperties = mode === 'material-properties'
   into.radianceProbes =
@@ -126,12 +126,12 @@ function fillProbeDebug<T extends Omit<ProbeDebug, 'cursor'>>(
   into.sceneMode = sceneModeOf(values.visualizeMode)
   into.sceneSurfaceAtlasFeedback = values.visualizeSurfaceAtlasFeedback
   into.sceneTraceProbeCache = values.visualizeSceneTraceProbeCache
-  into.sceneHiRes = values.visualizeHiResSurface
-  into.sceneMinTrace = values.visualizeMinTraceDistance
-  into.sceneMaxTrace = values.visualizeMaxTraceDistance
+  into.sceneHiRes = values.showFineSurface
+  into.sceneMinTrace = values.showTraceDistanceMin
+  into.sceneMaxTrace = values.showTraceDistanceMax
   into.sceneHardware = values.visualizeHardwareRayTracing
-  into.sceneCulling = values.visualizeCullingMode
-  into.sceneToneMap = values.visualizeToneMap
+  into.sceneCulling = values.showCullingMode
+  into.sceneToneMap = values.showToneMapped
   return into
 }
 
@@ -145,8 +145,8 @@ export function probeDebugOf(
 ): ProbeDebug {
   const view = fillProbeDebug(into, values, mode)
   const cursor = view.cursor as [number, number]
-  cursor[0] = values.debugCursorX
-  cursor[1] = values.debugCursorY
+  cursor[0] = values.debugPixelX
+  cursor[1] = values.debugPixelY
   return view
 }
 

@@ -32,7 +32,7 @@ export const grantsOit = (device: Pick<GPUDevice, 'limits'>, objectShadow = fals
   grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS) &&
   grantsCollectDepth(device, objectShadow)
 
-/** Whether the programs of a session hold the stage that collects the layers a pixel sorts: `wanted` (the project switch `oitSortedPixels`, and no diagnostic variant where the caller has one), on a device that grants the stage (`grantsOit`, the programs reading their object's shadow or not: `objectShadow`). The one answer the programs, their layouts and the groups drawn on them ask. */
+/** Whether the programs of a session hold the stage that collects the layers a pixel sorts: `wanted` (the project switch `sortedTranslucentPixels`, and no diagnostic variant where the caller has one), on a device that grants the stage (`grantsOit`, the programs reading their object's shadow or not: `objectShadow`). The one answer the programs, their layouts and the groups drawn on them ask. */
 export const oitProgramsWanted = (
   wanted: boolean,
   device: Pick<GPUDevice, 'limits'> | undefined,
@@ -54,8 +54,8 @@ export function oitProgramsAsked(
       device,
       'device',
       grantsStageStorage(device, 'fragment', OIT_STORAGE_BUFFERS)
-        ? `oitSortedPixels asks ${bound} sampled textures a fragment stage and the device binds ${bound + spare}: the layers stay blended in drawing order`
-        : `oitSortedPixels asks ${OIT_STORAGE_BUFFERS} storage buffers a fragment stage and the device binds ${stageStorageGranted(device, 'fragment')}: the layers stay blended in drawing order`,
+        ? `sortedTranslucentPixels asks ${bound} sampled textures a fragment stage and the device binds ${bound + spare}: the layers stay blended in drawing order`
+        : `sortedTranslucentPixels asks ${OIT_STORAGE_BUFFERS} storage buffers a fragment stage and the device binds ${stageStorageGranted(device, 'fragment')}: the layers stay blended in drawing order`,
     )
   }
   return granted

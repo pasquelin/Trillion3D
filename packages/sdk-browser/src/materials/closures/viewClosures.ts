@@ -19,14 +19,14 @@ export const closureSlotsOf = (compiled: Pick<CompiledGraph, 'closures'>) => {
 }
 
 /** The closures a view keeps a pixel: the most of the materials seen `viewMax` when the count is
- *  taken from the materials, else the project's `closuresPerPixel`; held between one and the format's most. */
+ *  taken from the materials, else the project's `surfaceLayersPerPixel`; held between one and the format's most. */
 export function effectiveMaxClosures(
   fromMaterial: boolean,
   viewMax: number,
-  closuresPerPixel: number,
+  surfaceLayersPerPixel: number,
 ) {
   return clamp(
-    fromMaterial ? Math.min(viewMax, closuresPerPixel) : closuresPerPixel,
+    fromMaterial ? Math.min(viewMax, surfaceLayersPerPixel) : surfaceLayersPerPixel,
     1,
     MAX_CLOSURES,
   )

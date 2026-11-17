@@ -1,6 +1,6 @@
 // A session of the quad drawn as one translucent pane (`clustered-blend`, half opaque), which the
 // sorting collects, on the kit's device binding the ten storage buffers and the sampled textures the
-// stage that collects asks (`grantsOit`), opened with `oitSortedPixels` on and `context` over it (a
+// stage that collects asks (`grantsOit`), opened with `sortedTranslucentPixels` on and `context` over it (a
 // world's word on the module), not yet prepared — the collect passes its device recorded, what the
 // sorting holds on it, the compiles its frames wait for on its own handle of the device, and its
 // images drawn and flushed under a camera that slides, so none is a still view's. For the sorted
@@ -52,7 +52,7 @@ export function sortedSession(context: Partial<EngineContext> = {}) {
     viewport: [32, 32],
     ...fixture,
     gpuDevice: gpu.device,
-    oitSortedPixels: true,
+    sortedTranslucentPixels: true,
     ...context,
   } as EngineContext
   const rt = createWebgpuPagesRuntime(made)

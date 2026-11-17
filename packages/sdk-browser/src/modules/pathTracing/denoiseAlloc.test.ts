@@ -10,7 +10,12 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { DenoiseGpu } from './denoiseGpu.ts'
-import { denoiseNeedsOf, encodeDenoise, newDenoiseState, type DenoiseImage } from './encodeDenoise.ts'
+import {
+  denoiseNeedsOf,
+  encodeDenoise,
+  newDenoiseState,
+  type DenoiseImage,
+} from './encodeDenoise.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingFrame } from './framePlan.ts'
 import type { PathTracingGpu, PathTracingImages } from './gpuState.ts'
@@ -38,15 +43,25 @@ test('an image of the denoiser, its three stages run, makes no group, no view an
   const program = {}
   const kernel = { pipeline: { get: () => program }, layout: {} }
   const pipelines = Object.fromEntries(
-    ['mip', 'align', 'blur', 'merge', 'subtract', 'reject', 'resolve', 'fusion', 'prepass', 'texture', 'spatial'].map(
-      (name) => [name, kernel],
-    ),
+    [
+      'mip',
+      'align',
+      'blur',
+      'merge',
+      'subtract',
+      'reject',
+      'resolve',
+      'fusion',
+      'prepass',
+      'texture',
+      'spatial',
+    ].map((name) => [name, kernel]),
   ) as unknown as DenoisePipelines
   const settings = resolveSettings(PATH_TRACING_RULES, {
     pathTracing: true,
-    pathTracingDenoiser: true,
-    pathTracingSpatialDenoiser: true,
-    pathTracingTemporalDenoiser: true,
+    pathTracingDenoiseKind: true,
+    pathTracingNeighbourDenoise: true,
+    pathTracingHistoryDenoise: true,
   })
   const size = [256, 256] as const
   const dgpu = new DenoiseGpu(device, size, denoiseNeedsOf(settings))

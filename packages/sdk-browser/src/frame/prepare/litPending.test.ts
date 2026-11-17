@@ -19,7 +19,7 @@ import {
 test('the toon leaving a session that compiled the toon table alone holds the frame for the plain table, then lights it', async () => {
   const { device } = fakeDevice()
   const rt = settledRt()
-  Object.assign(rt.context, { toonUnifiedDiffuse: true })
+  Object.assign(rt.context, { toonSingleDiffuse: true })
   Object.assign(rt.run, { diagnostic: 'beauty' })
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,

@@ -13,7 +13,7 @@ import { bouncedWorld, held, startWaking, untilRigged } from './bouncedWorld.fix
 
 test('the reservoirs gathering: drawn as off while their kernels compile, the probes standing, then bounced', async (t) => {
   const world = bouncedWorld(t, {
-    finalGatherMethod: 'reservoirs',
+    finalGatherAlgorithm: 'reservoirs',
     viewProbeSceneTraces: true,
     viewProbeHardwareRayTracing: true,
   })
@@ -33,7 +33,7 @@ test('the reservoirs gathering: drawn as off while their kernels compile, the pr
 })
 
 test("the diffuse grid gathering: woken once the field's own probes stand, never an image bounced before", async (t) => {
-  const world = bouncedWorld(t, { finalGatherMethod: 'diffuseGrid' })
+  const world = bouncedWorld(t, { finalGatherAlgorithm: 'diffuseGrid' })
   world.modules.page.set('bounce', false)
   const session = world.open()
   world.served.open()
@@ -55,7 +55,7 @@ test("the diffuse grid gathering: woken once the field's own probes stand, never
 })
 
 test("a session left waking with nothing owed — the host's word off — keeps no field cache made ahead of it", async (t) => {
-  const world = bouncedWorld(t, { finalGatherMethod: 'diffuseGrid' })
+  const world = bouncedWorld(t, { finalGatherAlgorithm: 'diffuseGrid' })
   // The probes' rig held: the session stays waking, its field's cache asked ahead.
   const { session, land } = await startWaking(world, 'clearWork')
   await settleImages(session, 3)

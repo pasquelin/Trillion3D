@@ -16,7 +16,7 @@ balance, no grade.
 | `tonemappingMethod` | `'filmic'` | `'filmic'` film curve; `'standardAces'` standard output transform, unshaped by film curve settings, blue correction, correction polynomial and display gamma ratio (gamut expansion, white balance, grade apply). |
 | `acesVersion` | `2` | 1 or 2. 1 is per channel, **much brighter** (neutral 0.18 shows 0.26 in linear display light vs 0.16). Only `'standardAces'` reads it; `applyColorGrading: false` keeps it. |
 | `acesGamutCompression` | `0` | 0 to 1: past-gamut compression, version 1 only; `applyColorGrading: false` keeps it. |
-| `acesSceneColorMultiplier` | `1.5` | From 0: light multiplier before the transform; `'standardAces'` only; `applyColorGrading: false` keeps it. |
+| `acesSceneColourGain` | `1.5` | From 0: light multiplier before the transform; `'standardAces'` only; `applyColorGrading: false` keeps it. |
 | `filmSlope`, `filmToe`, `filmShoulder`, `filmBlackClip`, `filmWhiteClip` | `0.88`, `0.55`, `0.26`, `0`, `0.04` | Film curve: slope (any number but 0), toe and shoulder ranges, black and white lift. Toe above 0.8 puts middle grey on the straight run. |
 | `blueCorrection` | `0.6` | 0 to 1: saturated blues pulled toward the gamut's centre before the curve. |
 | `expandGamut` | `1` | From 0: bright saturated colour carried toward a wider gamut before the curve; 0 none. |
@@ -31,7 +31,7 @@ balance, no grade.
 | `tonemapperGamma` | `0` | 0 keeps transfer; above 1 shows colour through that gamma; under 1 read as 1 (linear). |
 | `sdrInverseEotf` | `'default'` | Transfer: `'default'` (sRGB curve for film curve, power 2.4 for `'standardAces'`), `'srgb'`, `'bt1886'` (power 2.4). |
 | `lutSize` | `32` | Cube texels a side, from 2; limited by the device's largest 3D texture and memory (4 bytes a texel, 8 without 10-bit storage textures: 128 KiB at 32, 1 MiB at 64, 64 MiB at 256, twice that without). Over budget: largest side that fits, no refusal; metrics report `toneTable: { side, bytes, why }`. |
-| `lutShaper` | `'log'` | Cube addressing: log of light over 14 stops, or `'pq'` (perceptual quantizer, 100 times the light, in nits). |
+| `colourTableShaper` | `'log'` | Cube addressing: log of light over 14 stops, or `'pq'` (perceptual quantizer, 100 times the light, in nits). |
 
 ```js
 world.colorGrading = { whiteTemperature: 4800, whiteTint: 0.1 } // warm the cold light of a scene
@@ -43,7 +43,7 @@ world.colorGrading = { tonemappingMethod: 'standardAces' } // the standard outpu
 world.colorGrading = {
   tonemappingMethod: 'standardAces',
   sdrInverseEotf: 'srgb',
-  acesSceneColorMultiplier: 1.2,
+  acesSceneColourGain: 1.2,
 }
 world.colorGrading = {
   tonemappingMethod: 'standardAces',

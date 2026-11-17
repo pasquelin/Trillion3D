@@ -2,7 +2,7 @@ import { IN_RECT, ON_BORDER } from '../overlayWgsl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 
 /**
- * THE ATLAS'S DEBUG VIEW, in WGSL (`rectLightAtlasDebug`): the atlas drawn small at the top left of the image at the chosen mip level, every
+ * THE ATLAS'S DEBUG VIEW, in WGSL (`rectLightAtlasView`): the atlas drawn small at the top left of the image at the chosen mip level, every
  * slot in use with a green border, the horizon lines of the packing with a red border and the free rectangles dimmed with a yellow one
  * (`DEBUG_WGSL`, a compute pass writing a texture of the picture's size, laid over the image by `../overlayBlit.ts`). The figures are written as text by the debug lines (`debug.ts`).
  */

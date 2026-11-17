@@ -72,19 +72,19 @@ test('the rays through the scene’s triangles: radiosity traced off at every le
 
 test('the culling of the placements the rays can meet is: mode 3, 300 m, 1 degree, the least draw distance and the box distance on, the sky excluded, and no level changes it', () => {
   const culling = {
-    rayTracingCulling: 3,
-    rayTracingCullingRadius: 30000,
-    rayTracingCullingAngle: 1,
-    rayTracingCullingUseMinDrawDistance: true,
-    rayTracingCullingUseDistanceToBox: true,
-    rayTracingExcludeSky: true,
+    atlasTraceCulling: 3,
+    atlasTraceCullingRadius: 30000,
+    atlasTraceCullingAngle: 1,
+    atlasTraceCullingNearDrawDistance: true,
+    atlasTraceCullingBoxDistance: true,
+    atlasTraceSkipSky: true,
   }
   for (const [field, value] of Object.entries(culling)) {
     for (const level of VIEW_PROBE_LEVELS)
       assert.equal(at(level)[field as keyof SurfaceAtlasSettings], value, `${field} at ${level}`)
   }
   // The mode is a whole number from 0 to 3.
-  const mode = SURFACE_ATLAS_RULES.rayTracingCulling as SettingRule
+  const mode = SURFACE_ATLAS_RULES.atlasTraceCulling as SettingRule
   assert.deepEqual(
     [0, 3].map((v) => settingFits(mode, v)),
     [true, true],

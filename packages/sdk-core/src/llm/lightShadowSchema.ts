@@ -6,11 +6,11 @@ const LIGHT_SHADOW_MEANINGS: Readonly<Record<LightShadowField, string>> = {
   shadowDistance:
     "Directional only: how far from the eye, in meters, its shadows are asked to reach, times the view's shadowDistanceScale: a classic shadow (shadowVirtualEnable off) draws its cascades that far, 0 none. It also lays the edge where its distance-field cascade begins.",
   shadowCascades:
-    "Directional only: how many near levels its shadows are cut into: the cascades a classic shadow (shadowVirtualEnable off) draws, at most the view's shadowCsmMaxCascades, and the levels of the far-shadow test's edge, at most its shadowNearLevels.",
+    "Directional only: how many near levels its shadows are cut into: the cascades a classic shadow (shadowVirtualEnable off) draws, at most the view's shadowCascadeLimit, and the levels of the far-shadow test's edge, at most its shadowNearLevels.",
   shadowCascadeExponent:
     'Directional only: how many times the span of the level before each near level takes, from 1: 1 splits the distance evenly, more puts the cascades nearer the eye.',
   shadowCascadeTransition:
-    "Directional only: the share of its span a near level overlaps into the next, 0 to 1: a classic cascade fades into the next over it, times the view's shadowCsmTransitionScale.",
+    "Directional only: the share of its span a near level overlaps into the next, 0 to 1: a classic cascade fades into the next over it, times the view's shadowCascadeBlendScale.",
   fieldShadowCascade:
     "Directional only: whether the cascade of the distance fields follows its near levels, where the scene's meshes have distance fields and the view's shadowFarField is on: it extends the edge of the far-shadow test, from the near levels' end to fieldShadowDistance. The shadow maps take every cluster caster, so no shadow is traced against the fields on the view.",
   fieldShadowDistance:

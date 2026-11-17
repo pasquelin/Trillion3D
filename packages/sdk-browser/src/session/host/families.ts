@@ -231,7 +231,7 @@ export const families = {
    *  grants, the combination that composes them and its programs, the frame's asks —
    *  (`../../modules/sortedTranslucency/sortedTranslucencyCode.ts`), behind their row of the
    *  renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of a session
-   *  whose blend programs collect the layers a pixel sorts (the project switch `oitSortedPixels`). */
+   *  whose blend programs collect the layers a pixel sorts (the project switch `sortedTranslucentPixels`). */
   sortedTranslucency: family(
     'sorted translucency',
     () => import('../../modules/sortedTranslucency/sortedTranslucencyCode.ts'),

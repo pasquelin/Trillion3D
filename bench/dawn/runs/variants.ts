@@ -19,7 +19,7 @@ const OPEN_ONLY_OPTIONS: ReadonlySet<string> = new Set([
   'shadowVirtualEnable',
   'reflectionStatistics',
   'translucentRectLights',
-  'oitSortedPixels',
+  'sortedTranslucentPixels',
 ])
 
 const fail = (text: string): never => {

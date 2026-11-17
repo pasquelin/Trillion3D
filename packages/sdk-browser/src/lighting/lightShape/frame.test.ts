@@ -50,7 +50,7 @@ test('the switch fades in from the time it is turned on and out over the fade du
   assert.equal(held.toggle, 1)
 })
 
-// The rest grid's row `lightShape.visualizeLightShapeFadeDuration = 1.5` (`restGridSettings2.test.ts`): written after the shapes had
+// The rest grid's row `lightShape.lightShapeViewFadeTime = 1.5` (`restGridSettings2.test.ts`): written after the shapes had
 // faded out over 0.5 s, the toggle 0.65 s old, a longer fade brought them back at a third of their opacity and faded them out again,
 // the view drawn 51 images for it.
 test('a fade over stays over: a longer duration or delay written after it neither brings back shapes faded out nor dims shapes faded in', () => {
@@ -95,10 +95,10 @@ test('the settings are held to their ranges where they are read', () => {
   const read = (values: Record<string, number>) => (field: string) => values[field]
   const v = lightShapeValues(
     read({
-      visualizeLightShapeFadeDuration: -1,
-      visualizeLightShapeMaxDelayDistance: 5,
-      visualizeLightShapeMaxDelay: -2,
-      visualizeLightShapeMaxOpacity: 3,
+      lightShapeViewFadeTime: -1,
+      lightShapeViewMaxWaitDistance: 5,
+      lightShapeViewMaxWait: -2,
+      lightShapeViewMaxOpacity: 3,
     }) as never,
   )
   assert.deepEqual(v, { fadeDuration: 0, maxDelayDistance: 100, maxDelay: 0, maxOpacity: 1 })

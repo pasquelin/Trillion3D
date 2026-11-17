@@ -1,4 +1,4 @@
-// Page of the sorted layers proof: the real world runtime on Dawn, its translucent layers sorted per pixel (`oitSortedPixels`). Three
+// Page of the sorted layers proof: the real world runtime on Dawn, its translucent layers sorted per pixel (`sortedTranslucentPixels`). Three
 // half-transparent panes, red, green and blue, cross at the middle of the view, each turned about the vertical by its own angle: left of
 // the middle the red one is the nearest, then the green, then the blue; right of it the order is the reverse, so no one order of the
 // panes is right on both sides — the blend in drawing order is wrong on one of them at least, the sort per pixel on neither. An opaque grey
@@ -56,7 +56,7 @@ async function openWorld(settings: object = {}, [width, height]: Size = MAIN) {
   const options = { interactive: false, pixelRatio: 1, renderScale: 1, temporalAntialiasing: false }
   const world = createWorld(canvas, {
     ...options,
-    oitSortedPixels: true,
+    sortedTranslucentPixels: true,
     ...settings,
   } as Parameters<typeof createWorld>[1])
   const close = () => (world.dispose(), canvas.remove())
@@ -221,10 +221,10 @@ async function twoViews() {
 /** The frames a toggle of the project switch is read within: the programs built again for it compile on the device meanwhile. */
 const TOGGLE_WITHIN = 1200
 
-/** `oitSortedPixels` written `on` at a still camera, the images read as the loop draws them until the view rests — on, once the sorted
+/** `sortedTranslucentPixels` written `on` at a still camera, the images read as the loop draws them until the view rests — on, once the sorted
  *  image showed —, each drawn one's kind (`kindOf`). */
 async function afterWrite(world: World, refs: Record<string, Uint8Array>, on: boolean) {
-  world.orderIndependentTranslucency = { oitSortedPixels: on }
+  world.orderIndependentTranslucency = { sortedTranslucentPixels: on }
   const images: string[] = []
   let held = 0
   for (let frame = 0; frame < TOGGLE_WITHIN; frame++) {
@@ -242,7 +242,7 @@ async function afterWrite(world: World, refs: Record<string, Uint8Array>, on: bo
  *  off, the images read as the loop draws them, each time until the view rests (`afterWrite`); the image `awaitPages` ends on once it is
  *  off, and once it is turned on again. */
 async function toggled(refs: { blended: Uint8Array; sorted: Uint8Array }) {
-  const { world, close } = await openWorld({ oitSortedPixels: false })
+  const { world, close } = await openWorld({ sortedTranslucentPixels: false })
   try {
     addPanes(world)
     await world.awaitPages()
@@ -253,7 +253,7 @@ async function toggled(refs: { blended: Uint8Array; sorted: Uint8Array }) {
     const off = await afterWrite(world, kinds, false)
     await world.awaitPages()
     const offAwaited = kindOf((await imageOf(world)).pixels, kinds)
-    world.orderIndependentTranslucency = { oitSortedPixels: true }
+    world.orderIndependentTranslucency = { sortedTranslucentPixels: true }
     await world.awaitPages()
     const { pixels, samples } = await imageOf(world)
     return {
@@ -280,7 +280,7 @@ export async function run() {
         unavailable: `the device binds ${sorted.binds} storage buffers a fragment stage`,
         errors,
       }
-    const blended = await opened({ oitSortedPixelsEnable: false })
+    const blended = await opened({ sortedTranslucentPixelsEnabled: false })
     const refs = { blended: blended.pixels, sorted: sorted.pixels }
     return {
       errors,

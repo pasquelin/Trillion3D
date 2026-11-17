@@ -76,7 +76,7 @@ function alignAndMerge(
   const width = widthAt(dgpu.size, mip),
     height = heightAt(dgpu.size, mip)
   passes.params.mip = mip
-  passes.params.metric = settings.pathTracingTemporalDenoiserDistanceMetrics
+  passes.params.metric = settings.pathTracingHistoryDenoiseMetrics
   passes.bind(previous, older, newer, motion.views.distanceLevels[mip]!)
   passes.run(pipelines.align, width, height, DN_SLICES)
   blurDistances(context, mip, width, height)

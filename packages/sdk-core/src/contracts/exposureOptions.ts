@@ -82,7 +82,7 @@ const EXPOSURE_METHODS = ['histogram', 'basic', 'manual'] as const
 export const exposureSaturationLuminance = (lens: number) => EXPOSURE_SATURATION_SPEED / lens
 
 /** The number the lighting kept from one image to the next is written multiplied by, for a
- *  `cachedLightingPreExposure` of `stops`: 2 to the minus `stops`. Its inverse is what the light
+ *  `storedLightExposure` of `stops`: 2 to the minus `stops`. Its inverse is what the light
  *  that reads it is multiplied by. */
 export const cachedPreExposure = (stops: number) => 2 ** -stops
 
@@ -125,9 +125,9 @@ const EXPOSURE_LUMINANCE_METHODS = ['uniform', 'ntsc', 'workingSpace'] as const
  *   the ratio of the two. The picture is the same either way; false writes every light as it is
  *   (a pre-exposure of 1), the pre-exposure being off for a view that is not lit or that shows
  *   raw values;
- * - `preExposureOverride` (0): above 0, the pre-exposure every light is multiplied by, in place
+ * - `forcedPreExposure` (0): above 0, the pre-exposure every light is multiplied by, in place
  *   of the exposure of the image before; 0 keeps that exposure;
- * - `cachedLightingPreExposure` (4), from −16 to 16 stops: the pre-exposure of the lighting that is
+ * - `storedLightExposure` (4), from −16 to 16 stops: the pre-exposure of the lighting that is
  *   kept from one image to the next whatever the exposure of each — the sky light's real-time
  *   capture —, 2 to the minus that number (`cachedPreExposure`): it is written multiplied by it
  *   and read multiplied by its inverse, so the half floats it is stored in neither clip nor
@@ -222,13 +222,13 @@ export const EXPOSURE_RULES = /* @__PURE__ */ (() =>
     preExposure: flag('preExposure', true),
     /** When above 0, the pre-exposure every light is multiplied by, in place of the exposure of the
      *  image before; 0 keeps that exposure. Takes a finite number of at least 0. @defaultValue 0 */
-    preExposureOverride: nonNegative('preExposureOverride', 0),
+    forcedPreExposure: nonNegative('forcedPreExposure', 0),
     /** Stops, from -16 to 16: the lighting kept from one image to the next (the sky light's
      *  real-time capture) is written multiplied by 2 to the minus this number and read multiplied
      *  by its inverse, so the half floats it is stored in neither clip nor lose precision over the
      *  exposure range: 4 covers about -8 to +12 stops of exposure, 8 about -4 to +16. Takes a
      *  number from -16 to 16. @defaultValue 4 */
-    cachedLightingPreExposure: number('cachedLightingPreExposure', 4, [-16, 16]),
+    storedLightExposure: number('storedLightExposure', 4, [-16, 16]),
     /** How the automatic exposure is found: 'histogram' the mean between two percentiles of the
      *  image's histogram of log luminance, 'basic' the weighted mean of its log luminance over a
      *  coarse grid of the image, a sixty-fourth of its size on each axis, a cheaper measure that

@@ -79,7 +79,7 @@ function dispatchClasses(
  * the feedback target are cleared first, by a pass of no draw: the background keeps the clear.
  * Then one compute pass: the shading bins, every pixel sorted by its class (`shadeBins.ts`) from
  * the shading masks the depth export wrote (`../../visibility/raster/exportWgsl.ts`), by pixel
- * or by quad as the `shadeBinningMode` setting asks (`shadeBinningQuads`); and each class of the
+ * or by quad as the `shadeBatchMode` setting asks (`shadeBinningQuads`); and each class of the
  * image's clusters shades the pixels of its bin alone — each decoding and transforming its own
  * triangle —, one indirect dispatch a class, storing them in the surfaces. Each
  * class was compiled before this image: the scene's at preparation, an object's before it joins the
@@ -115,7 +115,7 @@ export function encodeMaterialPasses(rt: WebgpuPagesRuntime, encoder: GPUCommand
   const pass = materialPass.begin(encoder)
   if (keys.length) {
     const apart = isTimedApart(encoder)
-    bins.assign(keys, shadeBinningQuads(readShadingSetting(rt, 'shadeBinningMode')))
+    bins.assign(keys, shadeBinningQuads(readShadingSetting(rt, 'shadeBatchMode')))
     bins.layFor(width, height)
     const feedback = vis.writesFeedback ? gpu.feedbackView : undefined
     if (apart) {

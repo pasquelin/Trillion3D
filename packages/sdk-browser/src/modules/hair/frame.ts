@@ -330,7 +330,7 @@ function voxelSettings(rt: WebgpuPagesRuntime): HairVoxelSettings {
 const projection = new Float64Array(16)
 
 /** The curve raster's settings, refilled in place by each image that runs it. */
-const renderCurve = { binners: 0, rasterizers: 0, minCoverage: 0 }
+const curveDrawing = { binners: 0, rasterizers: 0, minCoverage: 0 }
 
 /** Refills `inputs` with what the frame holds for the image of `cam`: the one place the passes'
  *  inputs are read from the runtime. */
@@ -383,14 +383,14 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
     'hairVisibilityComputeRasterNumRasterizersNaive',
   )
   if (
-    readHairStrandsSetting(rt, 'renderCurve') &&
-    readHairStrandsSetting(rt, 'renderCurveSwRaster')
+    readHairStrandsSetting(rt, 'curveDrawing') &&
+    readHairStrandsSetting(rt, 'curveDrawingSoftwareRaster')
   ) {
-    renderCurve.binners = readHairStrandsSetting(rt, 'renderCurveRasterNumBinners')
-    renderCurve.rasterizers = readHairStrandsSetting(rt, 'renderCurveRasterNumRasterizers')
-    renderCurve.minCoverage = readHairStrandsSetting(rt, 'renderCurveRasterMinCoverage')
-    inputs.renderCurve = renderCurve
-  } else inputs.renderCurve = undefined
+    curveDrawing.binners = readHairStrandsSetting(rt, 'curveDrawingBinnerCount')
+    curveDrawing.rasterizers = readHairStrandsSetting(rt, 'curveDrawingRasterizerCount')
+    curveDrawing.minCoverage = readHairStrandsSetting(rt, 'curveDrawingMinCoverage')
+    inputs.curveDrawing = curveDrawing
+  } else inputs.curveDrawing = undefined
   inputs.markedDepthCoverage = readHairStrandsSetting(rt, 'hairRenderMarkedDepth')
     ? readHairStrandsSetting(rt, 'hairMarkedDepthCoverageThreshold')
     : undefined
@@ -402,10 +402,10 @@ function fillInputs(rt: WebgpuPagesRuntime, cam: EngineCamera, inputs: HairFrame
   inputs.shadow = shadowInputs(rt, cam)
   inputs.voxel = readHairStrandsSetting(rt, 'hairVoxelization') ? voxelSettings(rt) : undefined
   inputs.deepShadow = deepShadowInputs(rt, cam)
-  lutSettings.angles = readHairStrandsSetting(rt, 'hairLutIncidentAngleCount')
-  lutSettings.roughnesses = readHairStrandsSetting(rt, 'hairLutRoughnessCount')
-  lutSettings.absorptions = readHairStrandsSetting(rt, 'hairLutAbsorptionCount')
-  lutSettings.sampleScale = readHairStrandsSetting(rt, 'hairLutSampleCountScale')
+  lutSettings.angles = readHairStrandsSetting(rt, 'hairTableIncidentAngleCount')
+  lutSettings.roughnesses = readHairStrandsSetting(rt, 'hairTableRoughnessCount')
+  lutSettings.absorptions = readHairStrandsSetting(rt, 'hairTableAbsorptionCount')
+  lutSettings.sampleScale = readHairStrandsSetting(rt, 'hairTableSampleCountScale')
   inputs.lut = lutSettings
   inputs.components = componentsOf(rt)
 }

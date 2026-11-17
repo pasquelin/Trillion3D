@@ -135,7 +135,7 @@ function wantedCascadeSuns(frame: PagedShadowFrame, shadows: ShadowValues, suns:
   const objects = frame.rt.distanceFields?.scene?.meshes
   const wanted =
     !shadows.shadowVirtualEnable &&
-    shadows.distanceFieldShadowing &&
+    shadows.fieldShadowing &&
     shadows.fieldShadowQuality > 0 &&
     frame.cam.perspective !== 0 &&
     !!objects &&

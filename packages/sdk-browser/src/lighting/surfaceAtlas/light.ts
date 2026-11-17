@@ -1,10 +1,10 @@
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
-import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightingDataFormatOptions.ts'
+import { LIGHTING_DATA_FORMAT_RULES } from '../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import { lightAtlasFormat, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /**
- * THE FORMAT THE SURFACE ATLAS'S LIGHT IS STORED IN: the lighting data format (`lightingDataFormat`) on the device's features (`lightAtlasFormat`), which the atlases
+ * THE FORMAT THE SURFACE ATLAS'S LIGHT IS STORED IN: the lighting data format (`lightDataPacking`) on the device's features (`lightAtlasFormat`), which the atlases
  * are made in (`atlases.ts`) and every pass that writes or reads their light is compiled for.
  */
 
@@ -14,7 +14,7 @@ export const surfaceAtlasLightWanted = (
   device: GPUDevice,
 ) =>
   lightAtlasFormat(
-    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightingDataFormat'),
+    readSetting(LIGHTING_DATA_FORMAT_RULES, rt.context, 'lightDataPacking'),
     device.features,
   )
 

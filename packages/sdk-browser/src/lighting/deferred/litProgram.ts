@@ -681,11 +681,16 @@ function resolveIndirectInputs(
 type Resolved = ReturnType<typeof resolveDirect>
 
 /** The shadow maps' buffers of the frame, an absent one by its stand-in. */
-function pagedShadowFallback(maps: DirectLightResources['pagedShadow'], placeholders: LitState['placeholders']) {
+function pagedShadowFallback(
+  maps: DirectLightResources['pagedShadow'],
+  placeholders: LitState['placeholders'],
+) {
   return {
     pagedShadowUniforms: { buffer: maps?.uniforms ?? placeholders.pagedShadowUniforms },
     pagedShadowPageTable: { buffer: maps?.pageTable ?? placeholders.pagedShadowPageTable },
-    pagedShadowProjectionData: { buffer: maps?.projectionData ?? placeholders.pagedShadowProjectionData },
+    pagedShadowProjectionData: {
+      buffer: maps?.projectionData ?? placeholders.pagedShadowProjectionData,
+    },
     pagedShadowPool: { buffer: maps?.pool ?? placeholders.pagedShadowPool },
     pagedShadowView: { buffer: maps?.view ?? placeholders.pagedShadowProjectionView },
   }
@@ -1050,7 +1055,7 @@ function indirectEntries(p: LitState, { pixel }: SharedBindings, r: Resolved) {
 }
 
 /** One step of the lit image's light, drawn over the tiles of the surfaces: the sun's pass, the local lights', the shadows' view
- *  (the share of the light they let through), the indirect light's, the toon diffuse's, applied once to the sum of the lights (`toonUnifiedDiffuse`), or, a number, the draw of that shadowed local light alone
+ *  (the share of the light they let through), the indirect light's, the toon diffuse's, applied once to the sum of the lights (`toonSingleDiffuse`), or, a number, the draw of that shadowed local light alone
  *  (`PerLightLights`, `shadowOnePassProjection` or `clusteredDeferredShading` false), or the indirect pass's variant of the indirect diffuse light alone
  *  (`indirectDiffuse`, view 5: its pipelines made at the first image that asks). */
 export type LightStep =

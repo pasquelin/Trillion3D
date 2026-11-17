@@ -52,8 +52,8 @@ const reach = (options: {
   } as unknown as WebgpuPagesRuntime
   const state = {
     settings: resolveSettings(SURFACE_ATLAS_RULES, {
-      rayTracingCulling: culling,
-      rayTracingCullingRadius: radius,
+      atlasTraceCulling: culling,
+      atlasTraceCullingRadius: radius,
     }),
   } as unknown as SurfaceAtlasFrameState
   return reachOf(rt, state)

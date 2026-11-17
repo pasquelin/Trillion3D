@@ -38,7 +38,7 @@ function figureRows(rt: WebgpuPagesRuntime, used: number, occupied: number) {
   const frame = rt.lights.rectAtlas!
   const { gpu, manager } = frame
   const mip = Math.min(
-    readRectLightAtlasSetting(rt, 'rectLightAtlasDebugMipLevel'),
+    readRectLightAtlasSetting(rt, 'rectLightAtlasViewLevel'),
     gpu.texture!.mipLevelCount - 1,
   )
   const orange = DEBUG_COLORS.orange
@@ -52,8 +52,8 @@ function figureRows(rt: WebgpuPagesRuntime, used: number, occupied: number) {
     ['Atlas format     :', atlasFormatName(gpu.texture!.format), orange],
     ...(
       [
-        ['Force Update     :', 'rectLightAtlasForceUpdate'],
-        ['Reset On Change  :', 'rectLightAtlasResetOnChange'],
+        ['Force Update     :', 'rectLightAtlasRebuildNow'],
+        ['Reset On Change  :', 'rectLightAtlasClearOnChange'],
         ['Clear Atlas      :', 'rectLightAtlasClear'],
       ] as const
     ).map(([name, setting]): OverlayRow => {
@@ -65,7 +65,7 @@ function figureRows(rt: WebgpuPagesRuntime, used: number, occupied: number) {
 }
 
 /**
- * The atlas's debug view (`rectLightAtlasDebug`), over the display image: the figures of the atlas as text, then the atlas drawn small with its
+ * The atlas's debug view (`rectLightAtlasView`), over the display image: the figures of the atlas as text, then the atlas drawn small with its
  * slots, horizon lines and free rectangles (a compute pass writing a texture of the picture's size), laid over the image. Resources are
  * given back while the setting is off; nothing is drawn while no light has a picture in the atlas.
  */

@@ -118,11 +118,11 @@ export class DepthOfField extends EffectPass {
   }
   /** The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.
    *  @defaultValue 1 @unit kilometres */
-  get depthBlurAmount() {
-    return this.held.depthBlurAmount
+  get blurByDepthAmount() {
+    return this.held.blurByDepthAmount
   }
-  set depthBlurAmount(value: number) {
-    this.put(this.written({ depthBlurAmount: value }))
+  set blurByDepthAmount(value: number) {
+    this.put(this.written({ blurByDepthAmount: value }))
   }
   /** The radius of the depth blur, in pixels of a 1920-pixel image, 0 or more; above 0 it turns the
    *  pass on. @defaultValue 0 */

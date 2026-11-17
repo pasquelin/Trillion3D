@@ -44,14 +44,14 @@ export interface SceneLightLamp {
   inverseExposureBlend?: number
   /**
    * Point, spot and rect only: the distance from the view, in metres, past which the light is left out of the image, its lighting and its
-   * shadow both, in a perspective view (scaled by the view's `lightMaxDrawDistanceScale`); 0 (absent), no limit. A directional light
+   * shadow both, in a perspective view (scaled by the view's `lightCutoffDistanceScale`); 0 (absent), no limit. A directional light
    * has none.
    */
   maxDrawDistance?: number
   /**
    * Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before the light's draw distance over which the
    * light and its shadow fade out, from whole to nothing as the view nears it (the factor on its strength falls as the share of this
-   * range the view has crossed), scaled as the draw distance by the view's `lightMaxDrawDistanceScale`; 0 (absent), the light is cut
+   * range the view has crossed), scaled as the draw distance by the view's `lightCutoffDistanceScale`; 0 (absent), the light is cut
    * whole at its draw distance.
    */
   maxDistanceFadeRange?: number

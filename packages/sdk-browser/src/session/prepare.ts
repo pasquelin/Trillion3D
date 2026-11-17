@@ -178,7 +178,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   // engine is built, then the engine's context, which `explorer.setStreaming` writes.
   let streaming: StreamingOptions = options
   const opening = openPageSources(session, inputs, live, () =>
-    readSetting(STREAMING_RULES, streaming, 'streamingNumRetries'),
+    readSetting(STREAMING_RULES, streaming, 'streamingRetryCount'),
   )
   resources.streamer = opening.streamer
   const [pageSources, loadedScene] = await Promise.all([

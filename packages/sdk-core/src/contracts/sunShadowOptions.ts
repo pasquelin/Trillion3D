@@ -23,7 +23,7 @@ import {
  *
  * - `distanceFieldDistanceScale` (1, from 0.0001 to 10 000): the factor on every light's
  *   `fieldShadowDistance`;
- * - `distanceFieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature;
+ * - `fieldShadowing` (on): whether a sun's distance-field cascade is allowed at all, the master switch of the feature;
  *   off, no cascade is laid, whatever the quality and the light say;
  * - `fieldShadowQuality` (3, from 0 to 3): the steps of a ray, 0 none (no cascade laid),
  *   1 twenty, 2 thirty-two, 3 sixty-four; `fieldShadowTileSize` (2 metres): the side, on
@@ -52,7 +52,7 @@ export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
     distanceFieldDistanceScale: number('distanceFieldDistanceScale', 1, [0.0001, 10000]),
     /** Whether a sun may have a field shadow cascade at all (true, the default): the
      *  master switch of the feature. @defaultValue true */
-    distanceFieldShadowing: flag('distanceFieldShadowing', true),
+    fieldShadowing: flag('fieldShadowing', true),
     /** The steps of a ray traced through the distance fields of the meshes: 0 lays no cascade, 1
      *  twenty, 2 thirty-two, 3 (the default) sixty-four. Takes a whole number from 0 to 3.
      *  @defaultValue 3 */
@@ -60,11 +60,7 @@ export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
     /** The side, in meters, of the tiles across the light the meshes the surface atlas's imprints
      *  trace the suns through are listed in, above 0, 2 by default: smaller tiles list fewer meshes
      *  each and more tiles. Takes a finite number of metres above 0. @defaultValue 2 */
-    fieldShadowTileSize: positive(
-      'fieldShadowTileSize',
-      2,
-      'a finite number of metres above 0',
-    ),
+    fieldShadowTileSize: positive('fieldShadowTileSize', 2, 'a finite number of metres above 0'),
     /** The factor on the distance a two-sided mesh's surface is expanded by where its distance
      *  field is traced for the imprints, 1 by default; it makes the shadows of leaves and cloth match
      *  the shadow maps'. Takes a finite number of at least 0. @defaultValue 1 */
@@ -82,10 +78,7 @@ export const SUN_SHADOW_RULES = /* @__PURE__ */ (() =>
      *  grid its origin is snapped to (4 texels a step, 4 texels off each side): the tile grid then
      *  moves in steps with the camera. Takes a whole number from 32 to 2147483647. @defaultValue
      *  2048 */
-    fieldShadowSnapResolution: integer('fieldShadowSnapResolution', 2048, [
-      32,
-      INT32_MAX,
-    ]),
+    fieldShadowSnapResolution: integer('fieldShadowSnapResolution', 2048, [32, INT32_MAX]),
     /** Whether the sun's distance-field cascade is traced at the image's size (true) or at half of
      *  it and upsampled with the depth as the weight (false, the default). @defaultValue false */
     fieldShadowFullResolution: flag('fieldShadowFullResolution', false),

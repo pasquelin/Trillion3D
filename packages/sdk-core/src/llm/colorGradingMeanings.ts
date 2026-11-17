@@ -30,7 +30,7 @@ export const COLOR_GRADING_MEANINGS: Readonly<Record<ColorGradingField, string>>
     ...GRADE_MEANINGS,
     tonemappingMethod:
       "How the scene's 'filmic' display curve turns light into colour: 'filmic' (default), the film curve; or 'standardAces', the standard output transform of the film industry's colour system, which the film curve's settings, the correction's polynomial and the display gamma's ratio do not shape.",
-    acesSceneColorMultiplier:
+    acesSceneColourGain:
       "The factor the light is multiplied by before the standard output transform, from 0 (default 1.5); only the method 'standardAces' reads it.",
     acesVersion:
       "The version of the standard output transform, 1 or 2 (default 2): 2 works on the colour's hue, colourfulness and lightness; 1, the earlier one, on its three channels, with the tone scale of a 1000-nit display cut at the 100 an sRGB display shows. Only the method 'standardAces' reads it.",
@@ -77,6 +77,6 @@ export const COLOR_GRADING_MEANINGS: Readonly<Record<ColorGradingField, string>>
       "The curve that takes the display-linear colour to its value: 'default' (default), the method's own — sRGB for the film curve, the power 2.4 for 'standardAces' —, 'srgb', or 'bt1886', the power 2.4 of a studio display.",
     lutSize:
       "The texels a side of the cube the colour is baked into once and every pixel reads (default 32), a whole number from 2: a larger cube follows the curve more closely, costs more to bake and holds 4 bytes a texel of the view's memory (8 where the device has no storage textures of a 10-bit format), up to the largest 3D texture the device makes. The quality level 'cinematic' writes 64.",
-    lutShaper:
+    colourTableShaper:
       "How a light addresses the cube: 'log' (default), by its logarithm, or 'pq', by the perceptual quantizer of a high-range display. The quality level 'cinematic' writes 'pq'.",
   }))()

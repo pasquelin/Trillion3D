@@ -67,7 +67,7 @@ test('a water exclusion volume placed at rest, no setting written, asks the cut;
 
 test('a device lost or given, no setting written, asks the sorting by what the device binds', async () => {
   const { rt, gpu } = await drawnQuad({}, undefined, GRANTS)
-  Object.assign(rt.context, { oitSortedPixels: true })
+  Object.assign(rt.context, { sortedTranslucentPixels: true })
   trackSettings(rt.context)
   assert.equal(worldVariant(rt).oit, true, 'the device binds the sorted buffers')
   rt.gpu.device = undefined
@@ -85,7 +85,7 @@ test('a build refused for one variant of the world keeps no other variant from b
   const context = {
     shadowVirtualEnable: false,
     translucentObjectShadows: false,
-    oitSortedPixels: true,
+    sortedTranslucentPixels: true,
   }
   const rt = {
     context,

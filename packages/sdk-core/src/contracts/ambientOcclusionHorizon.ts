@@ -11,7 +11,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * THE AMBIENT OCCLUSION'S SECOND METHOD, the horizon search (`ambientOcclusionMethod: 'horizon'`). The first, the disc search
+ * THE AMBIENT OCCLUSION'S SECOND METHOD, the horizon search (`ambientOcclusionAlgorithm: 'horizon'`). The first, the disc search
  * (`./ambientOcclusionOptions.ts`, the default), samples a disc round each pixel and counts what rises above the surface. This
  * one reads, along a few directions in the image, the highest horizon each side of the pixel finds in the depth, and integrates
  * the sky that is left against the surface's normal, a cosine-weighted share of the hemisphere. Each direction is a search of a
@@ -36,7 +36,7 @@ export type AmbientOcclusionMethod = (typeof AMBIENT_OCCLUSION_METHODS)[number]
 
 /**
  * The rules of the method and of the horizon search:
- * - `ambientOcclusionMethod` (`'disc'`): the method that finds the occlusion;
+ * - `ambientOcclusionAlgorithm` (`'disc'`): the method that finds the occlusion;
  * - `ambientOcclusionHorizonNormals` (off): read the surfaces' own normals rather than the normals the depth gives;
  * - `ambientOcclusionHorizonFilterWidth` (5): the side of the spatial filter, in pixels — 3 and 4 as they are, any other number the five-wide one;
  * - `ambientOcclusionHorizonThickness` (0.5), any number: a bias that takes a surface for thin or thick — more lowers the occlusion a
@@ -55,7 +55,11 @@ export const AMBIENT_OCCLUSION_HORIZON_RULES = /* @__PURE__ */ (() =>
      *  a few directions in the image, the highest horizon each side of the pixel, integrates the
      *  sky that is left against the normal, and filters the result in space and in time. Takes one
      *  of 'disc', 'horizon'. @defaultValue "disc" */
-    ambientOcclusionMethod: choice('ambientOcclusionMethod', 'disc', AMBIENT_OCCLUSION_METHODS),
+    ambientOcclusionAlgorithm: choice(
+      'ambientOcclusionAlgorithm',
+      'disc',
+      AMBIENT_OCCLUSION_METHODS,
+    ),
     /** Whether the horizon method reads the surfaces' own normals rather than the normals the depth
      *  gives; false by default. @defaultValue false */
     ambientOcclusionHorizonNormals: flag('ambientOcclusionHorizonNormals', false),

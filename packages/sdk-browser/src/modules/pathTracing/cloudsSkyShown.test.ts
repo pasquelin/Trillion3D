@@ -19,7 +19,7 @@ test('a sky not shown gives the paths no cloud; landed, its clouds', async () =>
   applySkyToRuntime(rt, word({ clouds: true }), SCENE)
   // The part followed and its material's textures landed.
   Object.assign(skyStateOf(rt)!, { part: skyStateOf(rt)!.given!.clouds, material: { entries: [] } })
-  const settings = { pathTracingEnableReferenceClouds: true } as never
+  const settings = { pathTracingExactClouds: true } as never
   const traced = () => tracedCloudsOf(rt, device, settings, true, heldClouds())
   assert.equal(traced(), undefined, 'none while hidden')
   landSky(rt)

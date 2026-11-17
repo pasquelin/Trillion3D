@@ -51,7 +51,10 @@ interface DisplayHeld {
   shown: GPUTexture
   group: GPUBindGroup
 }
-const displayHeld = new WeakMap<PathTracingGpu, [DisplayHeld | undefined, DisplayHeld | undefined]>()
+const displayHeld = new WeakMap<
+  PathTracingGpu,
+  [DisplayHeld | undefined, DisplayHeld | undefined]
+>()
 
 /** The display's group over the image `display.image` of `gpu`, made again where its layout or the radiance it shows moved. */
 function displayGroup(
@@ -105,17 +108,17 @@ export function drawPathTracingDisplay(
   floats[1] = floats[5] = height
   floats[2] = floats[3] = 0
   floats[6] = display.preExposure / display.baseExposure
-  floats[7] = settings.pathTracingAdaptiveSamplingErrorThreshold
-  ints[8] = Math.min(display.iteration, settings.pathTracingSamplesPerPixel)
-  ints[9] = settings.pathTracingSamplesPerPixel
-  ints[10] = settings.pathTracingProgressDisplay ? 1 : 0
+  floats[7] = settings.pathTracingNoiseDrivenSamplingTolerance
+  ints[8] = Math.min(display.iteration, settings.pathTracingPixelSamples)
+  ints[9] = settings.pathTracingPixelSamples
+  ints[10] = settings.pathTracingProgressBar ? 1 : 0
   signed[11] =
-    settings.pathTracingExperimental && settings.pathTracingAdaptiveSampling
-      ? settings.pathTracingAdaptiveSamplingVisualize
+    settings.pathTracingUnstableFeatures && settings.pathTracingNoiseDrivenSampling
+      ? settings.pathTracingNoiseDrivenSamplingView
       : 0
   device.queue.writeBuffer(gpu.display, 0, DISPLAY.words)
   const group = displayGroup(device, pipelines, gpu, display)
-  const wiper = settings.pathTracingWiperMode
+  const wiper = settings.pathTracingSweepMode
   const { attachment, depthAttachment } = DISPLAY_PASS
   attachment.view = target
   attachment.loadOp = wiper ? 'load' : 'clear'

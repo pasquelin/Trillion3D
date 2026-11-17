@@ -164,7 +164,7 @@ export interface CompilerEvent {
   /** How each mesh is built: `{ storedTangents, keptTriangles, trimmedError, dropNearCollapsed,
    *  alwaysResidentKib, recomputeNormals, recomputeTangents, useMikkTSpace,
    *  computeWeightedNormals, skinnedWeldPosition, skinnedWeldNormal, skinnedWeldTexture,
-   *  voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity, allowAssemblies,
+   *  voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity, allowMeshAssemblies,
    *  distanceField, distanceFieldScale, distanceFieldTwoSided, distanceFieldDensity,
    *  distanceFieldMaxResolution, maxMeshImprints, meshImprintMinDensity, meshImprintNormalThreshold,
    *  displacementMaps, displacementUvChannel, displacementEdgeSplit,

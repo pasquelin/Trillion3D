@@ -20,7 +20,7 @@ export const HARDWARE_FLAG = { hiRes: 1, fog: 2, tiled: 16 } as const
 /**
  * The parameters of a draw, one uniform for every kernel of it: `size` the pixels across and down the draw is traced at (a whole display or a tile of the overview) and then those of the display
  * it shows; `trace` the first and last distance of the trace (metres), the depth bias the imprints are read with and the nearest hit (centimetres) that takes light from them; `flags` the bits of
- * `HARDWARE_FLAG`, whether the light goes through the composition's table, the faces the rays pass (`visualizeCullingMode`) and the image's rank; `tile` the draw's corner and size in display
+ * `HARDWARE_FLAG`, whether the light goes through the composition's table, the faces the rays pass (`showCullingMode`) and the image's rank; `tile` the draw's corner and size in display
  * pixels; `fog` the least distance the sky is fogged over (metres).
  */
 export const HARDWARE_PARAMS = fieldLayout('HardwareParams', [

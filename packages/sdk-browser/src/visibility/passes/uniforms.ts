@@ -132,7 +132,7 @@ export function writeWebgpuVisibilityUniforms(
 /** Uploads the material resolve's uniform for the current cut (`SHADE_UNIFORM`): the camera, the
  *  viewport, the page count, the depth ramp, what a material graph reads of the view — the
  *  camera in the world and the clocks in seconds (`run.graphClocks`) — and the shading models'
- *  switches (`irisNormal`, `clearCoatNormal`). */
+ *  switches (`eyeNormal`, `coatLayerNormal`). */
 function writeShadeUniform(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -173,8 +173,8 @@ function writeShadeUniform(
   const { shading } = run
   const switches = shading[SHADING.switches]
   markShadingDrawn(run)
-  shadeInts[SHADE.irisNormal] = switchOn(switches, 'irisNormal')
-  shadeInts[SHADE.clearCoatNormal] = switchOn(switches, 'clearCoatNormal')
+  shadeInts[SHADE.eyeNormal] = switchOn(switches, 'eyeNormal')
+  shadeInts[SHADE.coatLayerNormal] = switchOn(switches, 'coatLayerNormal')
   // The alpha holdout: a held-out primitive's pixels are black and lit by nothing while it is in effect.
   shadeInts[SHADE.holdout] = holdoutOn(rt) ? 1 : 0
   // The curve a material's normal curvature takes its roughness by.

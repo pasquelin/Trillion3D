@@ -261,7 +261,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
       epoch++
       return true
     },
-    /** Whether the renderer takes them (the setting `allowSimpleLights`), whether hair is lit by them
+    /** Whether the renderer takes them (the setting `allowCheapLights`), whether hair is lit by them
      *  (`hairSimpleLights`) and which of them the sampled lighting takes (`sampledSimpleLights`): a change moves `epoch`. */
     configure(allow: boolean, hair: boolean, sampled = DEFAULT_SAMPLED_MODE) {
       if (allowed === allow && hairLit === hair && sampledMode === sampled) return

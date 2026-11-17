@@ -58,7 +58,7 @@ Node properties, saved with the world.
   the dynamic layer from joining; others in the static layer until they first move; back to static
   after `shadowCacheFramesStaticThreshold` frames without a move. Unset: `movable` when a skin or
   morph deforms it, `static` otherwise; an object wearing an offset or displacement arrives in the
-  dynamic layer whatever it says, unless shadow option `shadowCacheWpoPrimitives` (false) is on or
+  dynamic layer whatever it says, unless shadow option `shadowCacheMovedVertexPrimitives` (false) is on or
   `shadowCacheInvalidation = 'static'`. `undefined` restores the default.
 
 View switches:

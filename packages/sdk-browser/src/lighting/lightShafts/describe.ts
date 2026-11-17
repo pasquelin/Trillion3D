@@ -142,8 +142,8 @@ export const describeLightShaftPass = (pass: LightShaftPass, sizes: LightShaftSi
 /** What the uniform is written from, for every pass of a light's chain. */
 export interface LightShaftViewInput {
   readonly light: LightShaftLight
-  /** The sky's quality setting `lightShaftFirstPassDistance`. */
-  readonly quality: Pick<SkyQualityValues, 'lightShaftFirstPassDistance'>
+  /** The sky's quality setting `lightShaftFirstStepDistance`. */
+  readonly quality: Pick<SkyQualityValues, 'lightShaftFirstStepDistance'>
   readonly sizes: LightShaftSizes
   readonly origin: LightShaftOrigin
   /** The factor the lit image is multiplied by before the bloom reads it, and divided by when the
@@ -190,13 +190,8 @@ export function writeLightShaftView<T extends Float32Array>(
     light.shaftBloomMaxBrightness,
     exposure,
   )
-  putVec4(out, at.radial, LIGHT_SHAFT_BLUR_SAMPLES, quality.lightShaftFirstPassDistance, index, 0)
-  writeLightShaftUvPerPixel(
-    out,
-    at.uv,
-    lightShaftRead(pass, sizes),
-    lightShaftWritten(pass, sizes),
-  )
+  putVec4(out, at.radial, LIGHT_SHAFT_BLUR_SAMPLES, quality.lightShaftFirstStepDistance, index, 0)
+  writeLightShaftUvPerPixel(out, at.uv, lightShaftRead(pass, sizes), lightShaftWritten(pass, sizes))
   depthTermsAhead(input.projection, out, at.depthTerms)
   putVec4(
     out,

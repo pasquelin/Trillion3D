@@ -68,7 +68,7 @@ function projectSwitches(context: EngineContext) {
      *  `translucentRectLights` (off, a point light at its centre): decided here, as
      *  `translucentShadow` is (`../../blend/pipelines.ts`). */
     translucentRectLights: readAtOpen(SHADOW_RULES, context, 'translucentRectLights'),
-    // The project switch `oitSortedPixels` is not read here: the programs follow it at each image (`worldVariant`, `followBlendWorld`).
+    // The project switch `sortedTranslucentPixels` is not read here: the programs follow it at each image (`worldVariant`, `followBlendWorld`).
   }
 }
 

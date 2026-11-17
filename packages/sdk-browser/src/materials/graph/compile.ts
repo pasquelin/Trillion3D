@@ -80,7 +80,7 @@ export interface CompileOptions {
   /** Names them by the graph's own hash (`CompiledGraph.hash`), the suffix a program that holds
    *  several graphs gives each: found from the one compile. */
   readonly named?: boolean
-  /** The most closures a surface with a closure tree keeps (the project's `closuresPerPixel`), held between one and the format's most;
+  /** The most closures a surface with a closure tree keeps (the project's `surfaceLayersPerPixel`), held between one and the format's most;
    *  the setting's default where not given or no number. */
   readonly closureLimit?: number
   /** Whether the `shadingModel` output decides the pixels' model: only where the material says `fromMaterialExpression`. True by default. */

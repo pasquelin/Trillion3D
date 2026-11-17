@@ -168,7 +168,7 @@ export function createProbeEncoder(
     },
     /** Encodes an image's marks (`surface`: what it drew) and a probe batch, whose maps the probe cache traces through the world field — or, where the image made the scene trace (`rays`), through the scene's triangles —, its hits reading the
      *  surface atlas (`reads`), those that leave the scene reaching the sky light (`sky`), the light kept under the pre-exposure
-     *  `preExposure` (`cachedLightingPreExposureOf`). Under an orthographic view, `forward` is the
+     *  `preExposure` (`storedLightExposureOf`). Under an orthographic view, `forward` is the
      *  direction it looks along, which a probe's distance to the camera is measured along (`cameraDistanceSq`). `hit` is what lighting the hits of the rays where they stand needs of the image
      *  (`bounceHitShadingFollowOf`): `null` where the settings do not ask it, `undefined` where the image could not decide. */
     encode(

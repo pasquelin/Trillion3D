@@ -90,10 +90,10 @@ function sunAsked(
   now[10] = sun.firstLevel
   now[11] = sun.levelCount
   now[12] = maxCascadeResolution
-  now[13] = biases.shadowCsmDepthBias
-  now[14] = biases.shadowCsmSlopeScaleDepthBias
-  now[15] = biases.shadowCsmCaching ? 1 : 0
-  now[16] = biases.shadowMaxSlopeScaleDepthBias
+  now[13] = biases.shadowCascadeDepthBias
+  now[14] = biases.shadowCascadeSlopeBias
+  now[15] = biases.shadowCascadeCaching ? 1 : 0
+  now[16] = biases.shadowSlopeBiasCap
   // The light's own factors read off a record, never through `sun.user?.`, which would join a factor and nothing and box the factor.
   const user = sun.user ?? NO_USER_BIAS
   now[17] = user.bias ?? DEFAULT_SHADOW_BIAS
@@ -139,7 +139,13 @@ function workSunCascades(
       tileSide((2 * sphere.radius) / texelCm + PAGED_SHADOW_PAGE_TEXELS),
       PAGED_SHADOW_LEVEL0_TEXELS,
     )
-    cascadeDrawBias(sphere.radius * PAGED_SHADOW_UNIT_PER_CM, biases, sun.user, maxCascadeResolution, drawn)
+    cascadeDrawBias(
+      sphere.radius * PAGED_SHADOW_UNIT_PER_CM,
+      biases,
+      sun.user,
+      maxCascadeResolution,
+      drawn,
+    )
     held.constant[k] = drawn.constant
     held.slope[k] = drawn.slope
     held.maxSlope[k] = drawn.maxSlope

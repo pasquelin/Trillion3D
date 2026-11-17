@@ -215,14 +215,14 @@ export class Object3D extends TransformNode {
    *  @defaultValue true */
   declare affectDistanceFieldLighting: boolean
   /** Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights
-   *  (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow. @defaultValue false */
+   *  (`bodyDirectShadows`); `false` by default. Needs a dynamic shadow. @defaultValue false */
   declare castCapsuleDirectShadow: boolean
   /** Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the
    *  lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.
    *  @defaultValue false */
   declare castVolumetricTranslucentShadow: boolean
   /** Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light
-   *  (`capsuleIndirectShadows`); `false` by default. @defaultValue false */
+   *  (`bodyIndirectShadows`); `false` by default. @defaultValue false */
   declare castCapsuleIndirectShadow: boolean
   /** The share of the indirect light that stays under the object's indirect body shadow, from 0 to 1;
    *  0.1 by default. @defaultValue 0.1 */

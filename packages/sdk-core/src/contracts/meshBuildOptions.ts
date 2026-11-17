@@ -49,7 +49,7 @@
  *   the six `voxel…` settings are read only for a mesh drawn as voxels far away — one a `voxelize`
  *   match or its own glTF `extras` names — and, from an HLOD `voxel` layer's own `meshBuild`, for
  *   the voxels of its cells (`voxelLevel` changes nothing there: every level of a cell is voxels);
- * - `allowAssemblies`: the assembly a mesh's glTF `extras.assembly` names — `parts`, meshes by
+ * - `allowMeshAssemblies`: the assembly a mesh's glTF `extras.assembly` names — `parts`, meshes by
  *   their rank, each with an optional `materialRemap` (a glTF material for each of its primitives),
  *   and `nodes`, each a `part` and a glTF node's `matrix` or `translation`, `rotation` and `scale` —
  *   is built: each node of the assembly is a node of the scene under every node that places the
@@ -171,7 +171,7 @@ export type MeshBuildSettings = {
   /** Whether the assembly the mesh's glTF `extras.assembly` names is built, each of its nodes a node
    *  of the scene under every node that places the mesh, carrying its part's mesh; false draws the
    *  mesh's own triangles alone. @defaultValue false */
-  allowAssemblies?: boolean
+  allowMeshAssemblies?: boolean
   /** Whether the mesh's signed distance field is built, for the field-sky occlusion and the
    *  software ray tracing. @defaultValue true */
   distanceField?: boolean

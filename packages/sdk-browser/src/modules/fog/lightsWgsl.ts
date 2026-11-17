@@ -43,9 +43,9 @@ import { ML_SHADE_WGSL } from '../../lighting/lightSampling/volumeWgsl.ts'
  * `frame.tune.w`) longer, so that no cell spikes near the light — a square centimetre at least,
  * `LAMP_BIAS` —, and the window of its range, the cone of a spot; a rectangle by its form factor
  * with no normal (`rectFormOf`), times the colour of its picture where the cell sees it (`fogRectPicture`, `rectSourceAt`) while the setting
- * `volumetricFogRectLightTexture` is on (`FOG_VOLUME_FLAG.rectTexture`). A local light whose `shadowsFog` is set and that holds a shadow
+ * `volumetricFogAreaLightTexture` is on (`FOG_VOLUME_FLAG.rectTexture`). A local light whose `shadowsFog` is set and that holds a shadow
  * slot is shadowed by one sample of its map at the cell's point, as the sun is, while the setting
- * `volumetricFogLocalShadows` is on (`FOG_VOLUME_FLAG.localShadows`, which also lets a ray traced shadow darken it); where the light is one the volume holds a ray traced shadow of (`volumetricFogInjectRaytracedLights`, `fogTracedHeld`),
+ * `volumetricFogLocalShadows` is on (`FOG_VOLUME_FLAG.localShadows`, which also lets a ray traced shadow darken it); where the light is one the volume holds a ray traced shadow of (`volumetricFogTracedLightInjection`, `fogTracedHeld`),
  * the cell's bit of it (`fogTracedSeen`, whatever the light's rank) replaces that sample for a local light and multiplies the sun's other shadows. The edge of a spot's
  * cone and of a rectangle's plane fade over a number of cells (`frame.blend.z`, none by default), so
  * that they flicker less. An orthographic view's rays are parallel: the eye's direction is the

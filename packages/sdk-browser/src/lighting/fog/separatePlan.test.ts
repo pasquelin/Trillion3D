@@ -21,13 +21,13 @@ test('the fog is drawn into textures of its own where the scene asks for the sca
     temporalWeight: 0.04,
   })
   assert.equal(
-    separateFogOf(settings({ fogScreenSpaceScatteringTemporal: false }), scattering)?.temporal,
+    separateFogOf(settings({ fogScatterInScreenSpaceTemporal: false }), scattering)?.temporal,
     false,
   )
-  assert.equal(separateFogOf(settings({ fogScreenSpaceScattering: false }), scattering), undefined)
-  assert.equal(separateFogOf(settings({ fogSeparateComposition: 'off' }), scattering), undefined)
+  assert.equal(separateFogOf(settings({ fogScatterInScreenSpace: false }), scattering), undefined)
+  assert.equal(separateFogOf(settings({ fogOwnComposite: 'off' }), scattering), undefined)
   // Forced on, without the scattering: drawn into the textures, no blur.
-  assert.deepEqual(separateFogOf(settings({ fogSeparateComposition: 'on' }), plain), {
+  assert.deepEqual(separateFogOf(settings({ fogOwnComposite: 'on' }), plain), {
     scattering: undefined,
     maxLuminance: 10,
     temporal: false,
@@ -35,7 +35,7 @@ test('the fog is drawn into textures of its own where the scene asks for the sca
   })
   assert.equal(
     separateFogOf(
-      settings({ fogSeparateComposition: 'on', fogScreenSpaceScatteringMaxLuminance: 0.01 }),
+      settings({ fogOwnComposite: 'on', fogScatterInScreenSpaceMaxLuminance: 0.01 }),
       plain,
     )?.maxLuminance,
     0.1,

@@ -70,21 +70,21 @@ lit image. Fields:
 
 Clouds compose into the same textures (not blurred); `holdout` does not apply. Run settings:
 
-- `fogSeparateComposition` (`'auto'`: where the scene's fog asks; `'off'` never; `'on'` always, no blur);
-- `fogScreenSpaceScattering` (`true` allowed; `false` draws plainly);
-- `fogScreenSpaceScatteringMaxLuminance` (`10`, ≥ 0.1): most luminance a texel holds in the blur;
-- `fogScreenSpaceScatteringTemporal` (`true`): blur chain's second level filtered in time with its own
+- `fogOwnComposite` (`'auto'`: where the scene's fog asks; `'off'` never; `'on'` always, no blur);
+- `fogScatterInScreenSpace` (`true` allowed; `false` draws plainly);
+- `fogScatterInScreenSpaceMaxLuminance` (`10`, ≥ 0.1): most luminance a texel holds in the blur;
+- `fogScatterInScreenSpaceTemporal` (`true`): blur chain's second level filtered in time with its own
   history; `false` a box;
-- `fogScreenSpaceScatteringTemporalWeight` (`0.04`, 0 to 1): weight of the new image; low blurs and
+- `fogScatterInScreenSpaceTemporalWeight` (`0.04`, 0 to 1): weight of the new image; low blurs and
   ghosts, high shows jitter.
 
 ```js
 world.scene.sky = { heightFog: { screenSpaceScattering: true } } // the defaults
 world.scene.sky = { heightFog: { screenSpaceScattering: { spreadScale: 0.3, blurControl: 0.7 } } }
-world.fogScreenSpaceScatteringMaxLuminance = 4 // a darker cap on what the blur holds
-world.fogSeparateComposition = 'off' // draw the fog plainly whatever the scene asks
-world.fogScreenSpaceScatteringTemporal = false // the blur chain's second level by the box, not the temporal filter
-world.fogScreenSpaceScatteringTemporalWeight = 0.1 // more of the new image in the filter
+world.fogScatterInScreenSpaceMaxLuminance = 4 // a darker cap on what the blur holds
+world.fogOwnComposite = 'off' // draw the fog plainly whatever the scene asks
+world.fogScatterInScreenSpaceTemporal = false // the blur chain's second level by the box, not the temporal filter
+world.fogScatterInScreenSpaceTemporalWeight = 0.1 // more of the new image in the filter
 ```
 
 With the `atmosphere` part, the default fog is sky-coloured and scatters the sun (reference default).

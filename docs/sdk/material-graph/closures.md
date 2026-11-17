@@ -2,7 +2,7 @@
 
 A surface graph is one closure by default: its wired outputs are one slab. A graph can instead hold a
 closure tree: slabs (the wires of one closure's attributes) combined by operators. The tree is
-flattened to closures, at most `closuresPerPixel` (4 by default, 1 to 8); a tree with more is
+flattened to closures, at most `surfaceLayersPerPixel` (4 by default, 1 to 8); a tree with more is
 simplified by blending its deepest operators into one closure each until it fits. A graph without a
 tree is the one-closure case and compiles exactly as before.
 
@@ -35,14 +35,14 @@ graph, once a tree is set. Three settings, on the world (`world.closures`):
 
 ```ts
 world.closures = {
-  closuresPerPixel: 2,
+  surfaceLayersPerPixel: 2,
   closureCountFromMaterial: true,
   stochasticClosureLighting: false,
 }
 ```
 
 `closureCountFromMaterial` (on) makes a view keep as many closures a pixel as the most any material
-in view has, up to `closuresPerPixel`; off, every view keeps `closuresPerPixel`.
+in view has, up to `surfaceLayersPerPixel`; off, every view keeps `surfaceLayersPerPixel`.
 `stochasticClosureLighting` (off) chooses how the sampled lighting lights a pixel of several closures:
 off, it lights every closure and sums the lights by the closures' weights; on, it picks one closure at
 random for each pixel (all equally likely, the blue noise of the pixel and the frame), lights that one
@@ -52,7 +52,7 @@ A pixel of one closure is lit the same either way.
 ## What the pixel keeps
 
 A view keeps as many closures a pixel as the most any surface its scene wears has (held to
-`closuresPerPixel`, or that setting alone where `closureCountFromMaterial` is off). A view whose most
+`surfaceLayersPerPixel`, or that setting alone where `closureCountFromMaterial` is off). A view whose most
 is one closure keeps the single-closure record, byte for byte. A view that keeps several adds, to the
 surface record, two colour layers a closure past the first (base colour and metalness, then normal and
 roughness) and, to the words, the coverage of every closure and the closure offsets. The words and the normal and
@@ -60,7 +60,7 @@ roughness of each closure past the first are cleared each image (a pixel without
 are read where its coverage is not zero. The emission of every
 closure, the first too, is weighed by the closure's coverage (and by what the tops above it leave it) before it joins the pixel's emission. A tree that flattens to one closure scaled
 by a weight (`weightClosure(slab, 0.3)`) keeps that coverage: the view holds two closures for it (the record keeps the first closure's coverage only when it holds several, so
-with `closuresPerPixel` of 1 the weight is lost) and the pixel is lit and emits at its coverage; a weight of one, or no weight, is the plain one-closure graph. A coverage is the
+with `surfaceLayersPerPixel` of 1 the weight is lost) and the pixel is lit and emits at its coverage; a weight of one, or no weight, is the plain one-closure graph. A coverage is the
 product of the closure's terms from the tree's root: a weight, the foreground share of a mix or the
 background's remainder; a closure blended from several slabs is their mix, node by node: a mix
 shares by coverage, an add sums the emission, the diffuse albedo and the reflectance at normal incidence
@@ -72,7 +72,7 @@ only where the top is absent, as the separate closures' light weight does (one m
 first slab's. The tiles that hold several closures (counted from each pixel's closure offsets word) are
 listed after the resolve, one entry for each closure past the first, while a surface of the scene has
 several; a view that drops back to one closure gives its tiles back. Each runtime compiles its
-surfaces for its own `closuresPerPixel`; a change writes again only the records of surfaces with a
+surfaces for its own `surfaceLayersPerPixel`; a change writes again only the records of surfaces with a
 closure tree. A closure past the first keeps, beside its colours, its own flags (the pixel's, with the closure's specular and the mark of a lobe) and the texel of its lobes (what the first closure keeps in the lobes target), in five word layers a closure, after the coverages and before the offsets (a view of one closure holds none). The resolve computes them from the closure's slab, at the closure's own normal, as it does the first closure's; when only a closure past the first has a lobe, the first closure is marked too, with an empty texel, so that the pixel is lit by the programs that hold lobes. The lights, the indirect light, the sampled lighting (summed or picked) and the path tracer's chosen closure read the closure's own specular and lobes; the traced reflections of a closure read its flags and a lobes texture of its own. Not kept per closure: the shading model itself and what it needs beyond the surface (thin transmission, toon data, skin, eye), which are the graph's one output for the pixel (the toon light every closure adds to the toon data is taken by the closure's coverage, the ramp applied once to the sum), and a haze, which the engine has no lobe for. The pixel has one occlusion, its first closure's. A material that is hit by a ray
 of the path tracer adds the emission of all its closures, weighed by their coverage. Where the view keeps several closures, the hit
 also chooses one closure by resampling on their weights (coverage, times the light the layers above leave, times the colour the closure
@@ -111,7 +111,7 @@ Limits, all of them:
 
 | Limit                                       | Value                                                                                                                                                                                                                                                    |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| closures a pixel keeps (`closuresPerPixel`) | 1 to 8, 4 by default; the offsets word packs eight, four bits each                                                                                                                                                                                       |
+| closures a pixel keeps (`surfaceLayersPerPixel`) | 1 to 8, 4 by default; the offsets word packs eight, four bits each                                                                                                                                                                                       |
 | operators of a closure tree once simplified | 15                                                                                                                                                                                                                                                       |
 | tile of the closure lists                   | 8 by 8 pixels; a tile's coordinates take 12 bits, so a frame lists its overflow tiles up to 4096 tiles a side (32768 pixels)                                                                                                                             |
 | a frame wider or taller than that           | lists no closure tile: the closures past the first of such a frame get no view-probe integration and no traced reflection of their own, though the lights still light every closure the pixel has (a device's largest texture is below it in practice) |

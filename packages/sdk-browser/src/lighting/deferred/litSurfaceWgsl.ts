@@ -347,7 +347,7 @@ ${
  if(pixelModelId!=0u){
   modelTransmitDistance=view.preExposure.w;
   if(pixelModelId==${PIXEL_MODEL.subsurface}u){thinSubsurface=vec3f(0.0);}
-  base=setPixelModel(pixelModelId,textureLoad(subsurfaceColor,coord),base,N,V,normal.a,(modelBits&${MODEL_SWITCH.irisNormal}u)!=0u);
+  base=setPixelModel(pixelModelId,textureLoad(subsurfaceColor,coord),base,N,V,normal.a,(modelBits&${MODEL_SWITCH.eyeNormal}u)!=0u);
   if(${scattersPixelModel('pixelModelId')}){
    // Where the scattering runs, the surface's colour is multiplied back after it and the lit image holds the light apart from it.
    let sssChecker=sssLitChecker(vec2u(pixel.xy),u32(view.jitter.w));
@@ -366,7 +366,7 @@ ${
  let albedo=viewedSurface.rgb;${
    lobes
      ? `
- clearCoatBottom=(modelBits&${MODEL_SWITCH.clearCoatNormal}u)!=0u;
+ clearCoatBottom=(modelBits&${MODEL_SWITCH.coatLayerNormal}u)!=0u;
  ${readLobesStatement(PHYSICAL_SURFACE_FLAG)}`
      : ''
  }`
