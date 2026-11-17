@@ -15,8 +15,7 @@
 //! 2. an entry placed in the atlas (`merged_flat`): `M`, what lies behind, and per texel the two
 //!    sets of images and the larger of the dilation and the resize's filtered rows;
 //! 3. the atlas finished: `M`, what lies behind, `F` and per texel the atlas's images, the
-//!    dilation and the occupancy — what lies behind gone, the tree the surfaces the bake folded
-//!    are found on and the mesh they leave (`folded`) stand in its place, fewer bytes a triangle;
+//!    dilation and the occupancy;
 //! 4. the mesh given its DAG (`builds::actor`): `F`, the DAG's build and the atlas's images;
 //! 5. the images cooked side by side (`publish::images`): the DAG made, and each image's cook.
 //!

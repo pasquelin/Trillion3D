@@ -16,8 +16,7 @@
 //!   sources carry, white where a source has none.
 //!
 //! Its materials merged (`mergeMaterials`), it is one actor wearing its own flattened material:
-//! one atlas of every material it wears, each baked into its own cell (`merged_flat`), its mesh
-//! without the surfaces the bake folded into a part seen through in front of them.
+//! one atlas of every material it wears, each baked into its own cell (`merged_flat`).
 //!
 //! The mesh stays in world space: our world pages carry no actor transform, every one drawn under
 //! the identity, so no pivot is written.
