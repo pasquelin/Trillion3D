@@ -80,11 +80,11 @@ fn blendLights(in:VSOut,front:bool,g:BlendGrads,s:BlendSurface,V:vec3f)->vec3f{
 
 /** The nearest translucent layer lit by the sampled lighting (\`sampledLightsFrontLayer\`): the light the sampled lighting left for the pixel lies in the second half of the front's traced radiance
  *  (\`frontTraced\`, twice the view tall while the layer is lit by it, \`frontLayer.ts\`), as three half floats and a mark in two words; a fragment of the front's depth reads it where the mark is set,
- *  un-exposed to go through the blend's pre-exposure again. */
+ *  un-exposed to go through the blend's pre-exposure again, and only where this image packed it (\`uni.frontLit\`): an image that packed none walks the layer's lights. */
 const frontLitText =
   () => `fn frontLitRow(position:vec4f)->vec2i{return vec2i(i32(position.x),i32(position.y)+i32(textureDimensions(frontTraced).y/2u));}
 fn frontLitHere(position:vec4f)->bool{
- return textureDimensions(frontTraced).y>=2u*u32(uni.viewport.y)&&frontDepthMatches(vec2i(position.xy),position.z)&&textureLoad(frontTraced,frontLitRow(position)).y!=0u;
+ return uni.frontLit!=0u&&textureDimensions(frontTraced).y>=2u*u32(uni.viewport.y)&&frontDepthMatches(vec2i(position.xy),position.z)&&textureLoad(frontTraced,frontLitRow(position)).y!=0u;
 }
 fn frontLitLight(position:vec4f)->vec3f{
  let t=textureLoad(frontTraced,frontLitRow(position));

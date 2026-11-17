@@ -33,6 +33,23 @@ export function holdLit(rt: WebgpuPagesRuntime, on: boolean | undefined) {
 /** Whether the last lit pass of `rt` was lit with the sampled light. */
 export const litLast = (rt: WebgpuPagesRuntime) => lit.get(rt) === true
 
+/** The image each runtime last packed the nearest translucent layer's light in, where the blend's
+ *  fragments read it (`packFrontLight`). */
+const frontPacked = new WeakMap<WebgpuPagesRuntime, number>()
+
+/** Keeps that image `image` packed the layer's light. */
+export const holdFrontPacked = (rt: WebgpuPagesRuntime, image: number) =>
+  void frontPacked.set(rt, image)
+
+/**
+ * Whether this image packed the nearest translucent layer's light where the blend's fragments read
+ * it (`BlendView.frontLit`): only then do they read it. An image that packed none — its kernel
+ * compiling, the layer's lighting not ready, the code absent — leaves there the light the last pack
+ * left, still marked lit, and its fragments walk the layer's lights instead, as the opaque passes
+ * walk theirs while the sampled lighting cannot light them.
+ */
+export const frontLightPacked = (rt: WebgpuPagesRuntime) => frontPacked.get(rt) === rt.run.frame
+
 /** The samples a samples phase encoded before the shadow maps left, with the image it was encoded for. */
 type Early = {
   frame: number
@@ -208,6 +225,7 @@ export const encodeHairSamples: (
 export function forgetSampled(rt: WebgpuPagesRuntime) {
   const held = lit.has(rt)
   lit.delete(rt)
+  frontPacked.delete(rt)
   early.surface.delete(rt)
   early.front.delete(rt)
   fogVolumes.delete(rt)

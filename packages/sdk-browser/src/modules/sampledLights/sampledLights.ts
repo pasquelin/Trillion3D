@@ -956,7 +956,9 @@ function createFrontLight(device: GPUDevice, stage: StageMaker) {
     layout,
     /**
      * Copies the light the sampled lighting left for the nearest translucent layer (`composite`, the image's) into the second half of the front's traced radiance `traced` (twice
-     * the view tall), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles.
+     * the view tall), the layer's `words` marking where it holds a surface (`frontLightWgsl.ts`). False while the kernel compiles: swapped in meanwhile (`programSwapped`), asked
+     * for the session's first image, which waits for it, started after it, no frame held — the blend's fragments walking the layer's lights, as the image's view says no light was
+     * packed (`BlendView.frontLit`) —, a page's read waiting for it and its landing telling `gate`.
      */
     pack(
       group: ReturnType<typeof createPassGroup>,
@@ -965,10 +967,12 @@ function createFrontLight(device: GPUDevice, stage: StageMaker) {
       words: GPUTextureView,
       traced: GPUTextureView,
       size: readonly [number, number],
+      gate: LandingGate,
       mark: number = FRONT_MARK.lit,
     ) {
-      const made = stageOf(mark).get()
-      if (!made) return false
+      const kernel = stageOf(mark)
+      if (!programSwapped(device, kernel, gate)) return false
+      const made = kernel.get()!
       const bound = group.get([composite, words, traced], () => [
         { binding: FRONT_LIGHT_BINDINGS.composite, resource: composite },
         { binding: FRONT_LIGHT_BINDINGS.words, resource: words },
@@ -2466,7 +2470,7 @@ export function createSampledLights(
       inputs: SampledLightsInputs,
       phase: SampledPhase = 'all',
     ) => encodeImage(kit, encoder, state, inputs, phase),
-    /** Copies the layer's light to where the blend reads it, through the group of the view's `state`. */
+    /** Copies the layer's light to where the blend reads it, through the group of the view's `state`; false while its kernel compiles, its landing told `gate`. */
     packFrontLight(
       state: SampledKitState,
       encoder: GPUCommandEncoder,
@@ -2474,10 +2478,12 @@ export function createSampledLights(
       words: GPUTextureView,
       traced: GPUTextureView,
       size: readonly [number, number],
+      gate: LandingGate,
       mark?: number,
     ) {
       state.frontLight ??= createPassGroup(device, kit.frontLightLayout)
-      return frontLight.pack(state.frontLight, encoder, composite, words, traced, size, mark)
+      const group = state.frontLight
+      return frontLight.pack(group, encoder, composite, words, traced, size, gate, mark)
     },
     /** Counts image `image` of the device (once, whatever the number of views that encode it): the sampling families nobody asked for during a while are let go. */
     tick: () => kit.cache.tick(),

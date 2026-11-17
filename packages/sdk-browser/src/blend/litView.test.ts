@@ -66,7 +66,7 @@ test('the blend fragment tests the view’s word once, before its lit path, and 
     body,
     /return blendShownOut\(in,s,vec4f\(preExposedClipped\(rgb\),alpha\),unlit,masked\);/,
   )
-  assert.match(BLEND, /struct BlendView\{[^}]*reduced:vec2f,lightView:u32,\}/)
+  assert.match(BLEND, /struct BlendView\{[^}]*reduced:vec2f,lightView:u32,frontLit:u32,\}/)
 })
 
 test('under the lighting view the layer is lit as a grey of no metal, no specular and no emission, as an opaque surface is', () => {

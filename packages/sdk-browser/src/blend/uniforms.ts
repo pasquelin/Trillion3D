@@ -24,6 +24,7 @@ import {
 import { writeTranslucentLightVolumeView } from '../lighting/translucency/read.ts'
 import { writeTranslucentBounceView } from '../lighting/translucentBounce/frame.ts'
 import { densityVolumeCameraOf } from '../modules/volumes/engine.ts'
+import { frontLightPacked } from '../modules/sampledLights/engine.ts'
 import { holdoutOn } from '../frame/prepare/alphaHoldout.ts'
 
 /** Diagnostic bits that the WHOLE pass carries: they do not depend on the item. None for beauty
@@ -73,6 +74,9 @@ export function writeBlendView(rt: WebgpuPagesRuntime, device: GPUDevice) {
   // The view of the lit image the opaque surfaces are lit for (`setLightView`, set by the lit pass before the
   // layers are drawn): every lit layer shows the same term (`litViewWgsl.ts`).
   blendState.viewInts[VIEW.lightView] = rt.gpu.deferred?.lightView ?? 0
+  // Whether the layers' fragments read the light the sampled lighting packed for the nearest translucent layer (`frontLitHere`): only
+  // where this image packed it (encoded at the lit pass, before the layers), the lights walked otherwise.
+  blendState.viewInts[VIEW.frontLit] = frontLightPacked(rt) ? 1 : 0
   device.queue.writeBuffer(
     buffer,
     0,
