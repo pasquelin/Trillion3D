@@ -15,6 +15,7 @@ import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { queueTableGrowth } from '../prepare/growthQueue.ts'
 import { appendWebgpuTexture } from './appendTexture.ts'
+import { createMaterialTable } from '../../materials/table/materialTable.ts'
 
 /** The images the history ring's members take to all have been bound after a rebuild. */
 const RING_IMAGES = 5
@@ -102,7 +103,12 @@ test('an append waits in the growth queue, behind a growth asked before it', asy
   const rt = {
     setup: {},
     layout: { growing: undefined },
-    vis: { mapLayer: new Map([[texture, 3]]), dataLayer: new Map() },
+    // A session's own table: a texture taken again tells it (`MaterialTable.dropsRelease`).
+    vis: {
+      mapLayer: new Map([[texture, 3]]),
+      dataLayer: new Map(),
+      materialTable: createMaterialTable(),
+    },
   } as unknown as WebgpuPagesRuntime
   const order: string[] = []
   let release = () => {}
