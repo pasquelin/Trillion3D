@@ -127,13 +127,13 @@ test('a surface whose rows move in place waits on the classes they take on each 
       const { surface, worn, ahead } = move(l)
       const block = blockWith(attributes)
       const { classes, started } = wornOn(surface, block, l)
-      const waits = { keys: [] as number[], displaced: [] as number[] }
+      const waits = { keys: [] as number[], displaced: [] as number[], surfaces: [] }
       classes.added(surface, worn, ahead, waits)
       const key = rowFlags(ahead, block, undefined).classKey,
         named = `${what} on ${JSON.stringify(attributes)}`
       assert.deepEqual(
         waits,
-        { keys: moves ? [key] : [], displaced: displaced ? [key] : [] },
+        { keys: moves ? [key] : [], displaced: displaced ? [key] : [], surfaces: [] },
         named,
       )
       assert.equal(classes.landed(waits), !moves && !displaced, `${named}: landed`)
@@ -163,7 +163,7 @@ test('the displacement module off, a displaced class is waited on and started by
   const { surface, worn, ahead } = MOVES.find(({ what }) => what === 'a displacement')!.move(l)
   const context = { displacementGate: { drawn: false } }
   const { classes, started } = wornOn(surface, blockWith({}), l, context)
-  const waits = { keys: [] as number[], displaced: [] as number[] }
+  const waits = { keys: [] as number[], displaced: [] as number[], surfaces: [] }
   classes.added(surface, worn, ahead, waits)
   assert.equal(waits.displaced.length, 1, 'the class the rows ahead take, noted')
   assert.equal(classes.landed(waits), true, 'off: no displaced pipeline waited on')

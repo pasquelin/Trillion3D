@@ -39,11 +39,7 @@ export function screenPassPipeline(
  * `gate` told then (`followLanding`, `CAUSE.programLanded`), so a view at rest is drawn again once, with it. A refused one is tried
  * again by its own timer, its landing heard as any retry's (`onRetryLanded`).
  */
-export function screenPassReady(
-  device: GPUDevice,
-  pipeline: PreparedPipeline<GPURenderPipeline>,
-  gate: LandingGate,
-) {
+export function screenPassReady<P>(device: GPUDevice, pipeline: PreparedPipeline<P>, gate: LandingGate) {
   if (pipeline.ready) return pipeline.get()
   followLanding(device, pipeline, gate, CAUSE.programLanded)
   return undefined

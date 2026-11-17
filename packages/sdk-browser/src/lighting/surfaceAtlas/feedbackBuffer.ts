@@ -11,7 +11,7 @@ import {
 import type { SurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { advanceFeedbackFrame } from '../../../../sdk-core/src/lighting/surfaceAtlas/update.ts'
 import { bufferEntries, computeBufferEntry, wholeBuffer } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { allSwapped, startedComputeStages } from '../../gpu/core/computeStages.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import {
   dispatchRows,
@@ -124,6 +124,7 @@ function createKernels(device: GPUDevice) {
     groupWidthConstants(groupWidth(device.limits)),
   )
   const table = started(tableLayout, FEEDBACK_COMPACTION_ENTRIES)
+  const both = [args, table]
   return joined({
     argsLayout,
     tableLayout,
@@ -132,13 +133,9 @@ function createKernels(device: GPUDevice) {
     get ready() {
       return args.ready && table.ready
     },
-    /** Whether both sets are compiled, each swapped in while it is not (`ComputeStages.swapped`):
+    /** Whether both sets are compiled, each swapped in while it is not (`allSwapped`):
      *  their landing tells `gate`, a page's read waits for them. */
-    swapped(gate: LandingGate) {
-      const argsLanded = args.swapped(gate),
-        tableLanded = table.swapped(gate)
-      return argsLanded && tableLanded
-    },
+    swapped: (gate: LandingGate) => allSwapped(both, gate),
   })
 }
 

@@ -9,6 +9,7 @@ import {
   sequentialEntries,
 } from '../../gpu/core/computeBindings.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
+import { allSwapped } from '../../gpu/core/computeStages.ts'
 import { SHADING_ENERGY_ALONG_NORMAL } from '../../../../sdk-core/src/lighting/shadingEnergy.ts'
 import type { OpenPass } from '../../gpu/core/lazyComputePass.ts'
 import type { SurfaceAtlases } from './atlases.ts'
@@ -643,6 +644,8 @@ export function createCaptureKernels(
   const ctx = createCaptureContext(device, compressed, light)
   const { kernels } = ctx
   const clear = compressed ? createBlockClear(device) : undefined
+  // Every kernel, the blocks' clear included: one list, held from image to image.
+  const all = [...Object.values(kernels), ...(clear ? [clear] : [])]
 
   return joined({
     /** Whether the atlas these kernels are for is compressed, and the format of its light: the kernels are made again when it is not. */
@@ -650,17 +653,11 @@ export function createCaptureKernels(
     light,
     /** Whether every kernel is compiled. */
     get ready() {
-      return Object.values(kernels).every((k) => k.ready) && (clear?.ready ?? true)
+      return all.every((k) => k.ready)
     },
-    /** Whether every kernel is compiled, each swapped in while it is not (`ComputeStages.swapped`): the session's first
-     *  image waits for them, a page's read too, and their landing tells `gate`. Every one asked, whatever the first answers;
-     *  nothing allocated. */
-    swapped(gate: LandingGate) {
-      let landed = clear?.swapped(gate) ?? true
-      for (const name in kernels)
-        if (!kernels[name as keyof typeof kernels].swapped(gate)) landed = false
-      return landed
-    },
+    /** Whether every kernel is compiled, each swapped in while it is not (`allSwapped`): the session's first image waits
+     *  for them, a page's read too, and their landing tells `gate`. */
+    swapped: (gate: LandingGate) => allSwapped(all, gate),
     ...stagesOf(ctx),
     /**
      * Copies the blocks the last `encode` wrote into the compressed layers of `atlases`, on `encoder`: a

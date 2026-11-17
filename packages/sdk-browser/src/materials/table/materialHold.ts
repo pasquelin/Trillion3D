@@ -52,7 +52,7 @@ export type TableClasses = {
    *  rasters hold the programs: a class is made over them. One the device refused counts as landed,
    *  as an object's entry does not wait on it. */
   landed(
-    waits: Readonly<ClassKeys> & RastersFound & { readonly surfaces?: readonly MaterialSurface[] },
+    waits: Readonly<ClassKeys> & RastersFound & { readonly surfaces: readonly MaterialSurface[] },
   ): boolean
 }
 
