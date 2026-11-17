@@ -449,9 +449,6 @@
   "packages/sdk-browser/src/modules/volumes/wanted.ts": {
     "foreign symbol": 1
   },
-  "packages/sdk-browser/src/physics/character/driverState.ts": {
-    "pawn": 1
-  },
   "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
     "the reference": 1
   },
@@ -568,12 +565,6 @@
   },
   "packages/sdk-core/src/lighting/ambientCubemapMips.fixture.ts": {
     "the reference": 1
-  },
-  "packages/sdk-core/src/physics/commands.ts": {
-    "pawn": 1
-  },
-  "packages/sdk-core/src/physics/layout.ts": {
-    "pawn": 1
   },
   "packages/sdk-node/src/messages/messages.json": {
     "Unreal": 1,

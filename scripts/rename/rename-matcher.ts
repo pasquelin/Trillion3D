@@ -9,7 +9,7 @@ export type Form = readonly [from: string, to: string]
 export type Group = { term: string; forms: readonly Form[]; only?: readonly string[] }
 
 export type Kind = 'camel' | 'pascal' | 'screaming' | 'prose' | 'keep'
-export type Term = { term: string; only?: readonly string[]; prose?: Form; acronym: boolean }
+type Term = { term: string; only?: readonly string[]; prose?: Form; acronym: boolean }
 export type Candidate = {
   from: string
   to: string
