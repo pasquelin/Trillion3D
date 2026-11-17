@@ -15,7 +15,7 @@ import {
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
 import { preparedComputeStage, startedComputeStage } from '../../gpu/core/computeStages.ts'
-import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
@@ -976,8 +976,8 @@ function createFrontLight(device: GPUDevice, stage: StageMaker) {
       mark: number = FRONT_MARK.lit,
     ) {
       const kernel = stageOf(mark)
-      if (!programSwapped(device, kernel, gate)) return false
-      const made = kernel.get()!
+      const made = swappedPipeline(device, kernel, gate)
+      if (!made) return false
       const bound = group.get([composite, words, traced], () => [
         { binding: FRONT_LIGHT_BINDINGS.composite, resource: composite },
         { binding: FRONT_LIGHT_BINDINGS.words, resource: words },

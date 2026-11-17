@@ -173,6 +173,14 @@ export const programSwapped = (
   gate: LandingGate,
 ) => compiledOrSwapped(device, pipeline, gate, CAUSE.programLanded)
 
+/** `pipeline`'s compiled program, none while it is swapped in (`programSwapped`): what a pass
+ *  binds, its draw skipped meanwhile. */
+export const swappedPipeline = <P>(
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrSwapped>[1] & { get(): P | undefined },
+  gate: LandingGate,
+) => (programSwapped(device, pipeline, gate) ? pipeline.get() : undefined)
+
 /** The compiles in flight on each device through its sessions' handles (`sharedGpuDevice`), what
  *  waits for each (`AHEAD`, `SWAPPED`, `HELD`, the most any session's ledger holds) and the name it
  *  is tracked under: what a wait on the device itself takes in (`pipelinesSettled`, `swapsSettled`)

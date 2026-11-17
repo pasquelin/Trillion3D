@@ -12,7 +12,7 @@ import { releaseSized, sizedTexture, type SizedTexture } from '../../../../gpu/c
 import { retireOrDestroy } from '../../../../gpu/core/frameRetire.ts'
 import { isPending, isSwapped } from '../../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskStageOf } from '../../../../lighting/rays/sceneTrace/sceneMaskStage.ts'
-import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
+import { swappedPipeline, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { sceneTraceGroupBinder } from '../../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { sceneRaysOf } from '../../../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 import { hairVoxelsOf } from '../../frame.ts'
@@ -83,7 +83,7 @@ const kitOf = oncePerDevice((device: GPUDevice) => {
         CASTERS_HAIR_ENTRY,
         'Trillion3D sampled casters hair',
       )
-      return programSwapped(device, hairStage, gate) ? hairStage.get() : undefined
+      return swappedPipeline(device, hairStage, gate)
     },
     /** The stage of each set of graph masks the rays cut by, swapped in as the hold asks (`isSwapped`). */
     stageOf: sceneMaskStageOf(
