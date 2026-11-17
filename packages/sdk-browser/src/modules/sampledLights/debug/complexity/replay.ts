@@ -8,7 +8,8 @@ import {
   computeBufferEntry,
   computeStorageTextureEntry,
 } from '../../../../gpu/core/computeBindings.ts'
-import { askedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { startedComputeStage } from '../../../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { variantLabel, type ContractKey } from '../../../../lighting/deferred/contractCuts.ts'
 import { DEFERRED_BINDINGS } from '../../../../lighting/deferred/bindings.ts'
@@ -80,7 +81,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     usage: GPUBufferUsage.STORAGE,
   })
   const costLayout = device.createBindGroupLayout({ entries: costLayoutEntries() })
-  const costStage = askedComputeStage(
+  const costStage = startedComputeStage(
     device,
     [costLayout],
     costWgsl(),
@@ -95,7 +96,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     | {
         label: string
         layout: GPUBindGroupLayout
-        stage: ReturnType<typeof askedComputeStage>
+        stage: ReturnType<typeof startedComputeStage>
         group: ReturnType<typeof createPassGroup>
       }
     | undefined
@@ -116,7 +117,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
     return (replay = {
       label,
       layout,
-      stage: askedComputeStage(
+      stage: startedComputeStage(
         device,
         [layout],
         wgslModule(replayWgsl(image.key, image.front, image.textured)),
@@ -129,12 +130,19 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
   }
 
   return {
-    /** Encodes what `request` asks of `image` into the compute pass `pass`: nothing for a part whose pipeline compiles. */
-    encode(pass: GPUComputePassEncoder, image: ComplexityImage, request: ComplexityRequest) {
+    /** Encodes what `request` asks of `image` into the compute pass `pass`: nothing for a part whose pipeline compiles, swapped in
+     *  meanwhile (`programSwapped`): asked for the session's first image, which waits for it, started after it, no frame held, a page's
+     *  read waiting for it and its landing telling `gate`. */
+    encode(
+      pass: GPUComputePassEncoder,
+      image: ComplexityImage,
+      request: ComplexityRequest,
+      gate: LandingGate,
+    ) {
       const { result, cost } = request
       if (result) {
         const made = replayFor(image)
-        const stage = made.stage.get()
+        const stage = programSwapped(device, made.stage, gate) ? made.stage.get() : undefined
         if (stage) {
           requestWords[0] = request.cursor[0]
           requestWords[1] = request.cursor[1]
@@ -151,7 +159,7 @@ export function createLightComplexity(device: GPUDevice, failed: (error: unknown
           request.encoded('replay')
         }
       }
-      const costPipeline = cost && costStage.get()
+      const costPipeline = cost && programSwapped(device, costStage, gate) && costStage.get()
       if (cost && costPipeline) {
         const c = image.cost
         const group = costGroup.get(

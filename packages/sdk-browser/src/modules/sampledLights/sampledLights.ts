@@ -14,7 +14,8 @@ import {
   computeTextureEntry,
   COMPUTE,
 } from '../../gpu/core/computeBindings.ts'
-import { askedComputeStage, preparedComputeStage } from '../../gpu/core/computeStages.ts'
+import { preparedComputeStage, startedComputeStage } from '../../gpu/core/computeStages.ts'
+import { programSwapped, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { PHYSICAL_LOBES_TARGET } from '../../materials/surface/physicalLobes.ts'
@@ -204,6 +205,8 @@ export interface SampledLightsInputs {
   lightCount: number
   /** The lights that live in it (the store's and the simple lights' counts): the tail of `lightCount` holds none, and the history of the guide is copied for these alone. */
   liveLights: number
+  /** The frame gate a kernel swapped in tells its landing (`imageReady`). */
+  gate: LandingGate
 }
 
 /** What the first lot of passes leaves for the next: the samples and their rays, the guide this image wrote, and the sizes. */
@@ -808,14 +811,14 @@ function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker
   }
 }
 
-/** The pipelines of the rays' traces: the screen's, the maps' (virtual and classic), the distance field's and, asked at the first image that has hair to trace, the strands' voxels'. */
+/** The pipelines of the rays' traces: the screen's, the maps' (virtual and classic), the distance field's and, made at the first image that has hair to trace, the strands' voxels'. */
 function createTraceStages(
   device: GPUDevice,
   failed: (error: unknown) => void,
   layouts: Layouts,
   stage: StageMaker,
 ) {
-  const traceStage = askedComputeStage(
+  const traceStage = startedComputeStage(
     device,
     [layouts.trace, reflectionLayout(device)],
     screenTraceWgsl(),
@@ -825,7 +828,7 @@ function createTraceStages(
   )
   // The trace through the maps reads them as the virtual maps, or, with the classic shadow maps, by the classic filter.
   const pagedShadowStages = [false, true].map((classic) =>
-    askedComputeStage(
+    startedComputeStage(
       device,
       [layouts.pagedShadow, reflectionLayout(device)],
       pagedShadowTraceSamplesWgsl(classic),
@@ -836,7 +839,7 @@ function createTraceStages(
   )
   // The traces of a view whose pixels hold several closures, compiled at the first image that has one: their rays leave the normal of the closure the pixel is lit as.
   const traceClosures = lazily(() =>
-    askedComputeStage(
+    startedComputeStage(
       device,
       [layouts.trace, reflectionLayout(device)],
       screenTraceWgsl(true),
@@ -847,7 +850,7 @@ function createTraceStages(
   )
   const pagedShadowClosures = [false, true].map((classic) =>
     lazily(() =>
-      askedComputeStage(
+      startedComputeStage(
         device,
         [layouts.pagedShadow, reflectionLayout(device)],
         pagedShadowTraceSamplesWgsl(classic, true),
@@ -857,7 +860,7 @@ function createTraceStages(
       ),
     ),
   )
-  const softwareStage = askedComputeStage(
+  const softwareStage = startedComputeStage(
     device,
     [layouts.software, reflectionLayout(device)],
     softwareTraceWgsl(hasFloat32Filterable(device.features)),
@@ -865,7 +868,7 @@ function createTraceStages(
     'Trillion3D sampled software trace',
     failed,
   )
-  // The strands' voxels march of the surfaces' rays (`hairSurfaceTraceWgsl.ts`), its pipeline asked at the first image that has hair to trace.
+  // The strands' voxels march of the surfaces' rays (`hairSurfaceTraceWgsl.ts`), its pipeline made at the first image that has hair to trace.
   let hairTraceStage: Stage | undefined
   const hairTrace = () =>
     (hairTraceStage ??= stage(
@@ -898,7 +901,7 @@ function createTraceStages(
 /** The pipelines of the temporal and spatial filters, and the sampler the temporal one reads the history by. */
 function createFilterStages(device: GPUDevice, failed: (error: unknown) => void, layouts: Layouts) {
   return {
-    temporalStage: askedComputeStage(
+    temporalStage: startedComputeStage(
       device,
       [layouts.temporal, reflectionLayout(device)],
       temporalWgsl(),
@@ -906,7 +909,7 @@ function createFilterStages(device: GPUDevice, failed: (error: unknown) => void,
       'Trillion3D sampled temporal filter',
       failed,
     ),
-    spatialStage: askedComputeStage(
+    spatialStage: startedComputeStage(
       device,
       [layouts.spatial],
       spatialWgsl(),
@@ -2179,14 +2182,20 @@ function prepareImage(
   encoder.clearBuffer(held.r.compactCount)
 }
 
-/** 1 where `stage` is not compiled yet, its compile asked; 0 where it is: summed, nothing made. */
-const missing = (stage: PreparedPipeline<unknown> | undefined) => {
-  if (!stage || stage.ready) return 0
-  stage.get()
-  return 1
-}
+/** 1 where `stage` is not compiled yet, swapped in on `device` (`programSwapped`), its landing told `gate`; 0 where it is: summed,
+ *  nothing made. */
+const missing = (
+  device: GPUDevice,
+  gate: LandingGate,
+  stage: PreparedPipeline<unknown> | undefined,
+) => (!stage || programSwapped(device, stage, gate) ? 0 : 1)
 
-/** Whether the pipelines the image asks for are compiled, every one not compiled asked: stage by stage, nothing made. */
+/**
+ * Whether the pipelines the image asks for are compiled, every one not compiled swapped in (`missing`): asked for the session's first
+ * image, which waits for them; after it started, no frame held — the image lit without the sampled lighting, the lights walked one by
+ * one by the passes it leaves (`litLast`) —, a page's read waiting for them and their landing drawing a view at rest again. Stage by
+ * stage, every one followed whatever the others answer; nothing made.
+ */
 function imageReady(
   k: Kit,
   inputs: SampledLightsInputs,
@@ -2195,39 +2204,41 @@ function imageReady(
   mapTrace: boolean,
 ) {
   const { fixed, clears, compacts } = k.stages
+  const d = k.device,
+    { gate } = inputs
   let wanting =
-    missing(fixed.bitmask) +
-    missing(fixed.listView) +
-    missing(fixed.listDown) +
-    missing(fixed.args) +
-    missing(fixed.hash) +
-    missing(fixed.filterHash) +
-    missing(clears) +
-    missing(k.stages.clearResolved)
+    missing(d, gate, fixed.bitmask) +
+    missing(d, gate, fixed.listView) +
+    missing(d, gate, fixed.listDown) +
+    missing(d, gate, fixed.args) +
+    missing(d, gate, fixed.hash) +
+    missing(d, gate, fixed.filterHash) +
+    missing(d, gate, clears) +
+    missing(d, gate, k.stages.clearResolved)
   const front = inputs.frontTiles && k.stages.frontTiles
-  if (front) wanting += missing(front.list) + missing(front.args) + missing(front.bitmask)
+  if (front) wanting += missing(d, gate, front.list) + missing(d, gate, front.args) + missing(d, gate, front.bitmask)
   for (let at = 0; at < SAMPLING_MODES.length; at++) {
     const { mode } = SAMPLING_MODES[at]!
-    wanting += missing(family.stages.get(mode)) + missing(family.shading.get(mode))
+    wanting += missing(d, gate, family.stages.get(mode)) + missing(d, gate, family.shading.get(mode))
   }
   if (tracing) {
     const { traceStage, traceClosures, softwareStage, hairTrace, pagedShadowStages, pagedShadowClosures } =
       k.stages
     const closures = !!inputs.key.closures
-    wanting += missing(closures ? traceClosures() : traceStage)
-    wanting += missing(compacts[0]!.list) + missing(compacts[0]!.args)
+    wanting += missing(d, gate, closures ? traceClosures() : traceStage)
+    wanting += missing(d, gate, compacts[0]!.list) + missing(d, gate, compacts[0]!.args)
     if (inputs.field) {
-      wanting += missing(compacts[1]!.list) + missing(compacts[1]!.args) + missing(softwareStage)
-      if (inputs.hairVoxels) wanting += missing(hairTrace())
+      wanting += missing(d, gate, compacts[1]!.list) + missing(d, gate, compacts[1]!.args) + missing(d, gate, softwareStage)
+      if (inputs.hairVoxels) wanting += missing(d, gate, hairTrace())
     }
     if (mapTrace) {
       const classic = inputs.classicShadows ? 1 : 0
-      wanting += missing(compacts[2]!.list) + missing(compacts[2]!.args)
-      wanting += missing(closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!)
+      wanting += missing(d, gate, compacts[2]!.list) + missing(d, gate, compacts[2]!.args)
+      wanting += missing(d, gate, closures ? pagedShadowClosures[classic]!() : pagedShadowStages[classic]!)
     }
-    wanting += missing(k.stages.temporalStage) + missing(k.stages.spatialStage)
-    if (closures) wanting += missing(k.spatialClosures())
-    if (inputs.debugPixels) wanting += missing(k.spatialDebug(closures))
+    wanting += missing(d, gate, k.stages.temporalStage) + missing(d, gate, k.stages.spatialStage)
+    if (closures) wanting += missing(d, gate, k.spatialClosures())
+    if (inputs.debugPixels) wanting += missing(d, gate, k.spatialDebug(closures))
   }
   return wanting === 0
 }
@@ -2340,7 +2351,8 @@ function encodeImage(
   if (phase !== 'traces') {
     encodeTiles(c)
     encodeDraws(c)
-    if (inputs.complexity) k.complexity().encode(c.pass, complexityImage(c), inputs.complexity)
+    if (inputs.complexity)
+      k.complexity().encode(c.pass, complexityImage(c), inputs.complexity, inputs.gate)
   }
   if (phase !== 'samples') {
     if (tracing) {
@@ -2357,8 +2369,8 @@ function encodeImage(
   return samplesOf(state, g, r, current)
 }
 
-/** The maker of a device's stages over one group each: asked at once, prepared off the frame,
- *  `failed` hearing a compile that failed. */
+/** The maker of a device's stages over one group each: started at once, prepared off the frame and
+ *  swapped in by the images that bind them (`imageReady`), `failed` hearing a compile that failed. */
 const stageMakerOf =
   (device: GPUDevice, failed: (error: unknown) => void): StageMaker =>
   (layout, module, entry, label, constants) => {
@@ -2369,7 +2381,7 @@ const stageMakerOf =
       entry,
       constants,
       label,
-    ).ask()
+    )
     made.prepare().catch(failed)
     return made
   }
@@ -2379,7 +2391,7 @@ const stageMakerOf =
 function createAskedStages(device: GPUDevice, layouts: Layouts, failed: (error: unknown) => void) {
   const spatialDebug = [false, true].map((closures) =>
     lazily(() =>
-      askedComputeStage(
+      startedComputeStage(
         device,
         [layouts.spatialDebug],
         spatialWgsl(true, closures),
@@ -2395,7 +2407,7 @@ function createAskedStages(device: GPUDevice, layouts: Layouts, failed: (error: 
     complexity: () => (complexity ??= createLightComplexity(device, failed)),
     spatialDebug: (closures) => spatialDebug[closures ? 1 : 0]!(),
     spatialClosures: () =>
-      (spatialClosures ??= askedComputeStage(
+      (spatialClosures ??= startedComputeStage(
         device,
         [layouts.spatial],
         spatialWgsl(false, true),
@@ -2411,7 +2423,7 @@ function createAskedStages(device: GPUDevice, layouts: Layouts, failed: (error: 
 }
 
 /**
- * The sampled lighting's first lot of passes for a device: the pipelines (asked off the frame, the sampling's by key) and the resources of the
+ * The sampled lighting's first lot of passes for a device: the pipelines (started off the frame and swapped in by the images that bind them, `imageReady`; the sampling's by key) and the resources of the
  * size of the last image. `failed` hears a compile that failed.
  */
 export function createSampledLights(
