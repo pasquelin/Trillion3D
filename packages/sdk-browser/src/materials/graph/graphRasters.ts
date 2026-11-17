@@ -77,18 +77,20 @@ function holdsKey(programs: readonly RasterProgram[], key: number) {
 /**
  * The outputs the device refused to make modules of, by key — the pixel programs' (`pixels`) and the
  * offsets' (`offsets`) —, each for its own text (`../../frame/prepare/lateGraphs.ts`): true where it
- * was refused alone, for good; false where it was refused together with others, each made alone,
- * until a set swapped in brings an output the set in place then lacked (`forgetTogether`). No set
- * holds one meanwhile; the rest of the programs a set holds are made.
+ * was refused joined to the set in place alone, for good; false where it was refused joined to it
+ * and to programs that passed before it, until a set swapped in brings an output the rest swapped
+ * in then lacked (`forgetTogether`). No set holds one meanwhile; the rest of the programs a set
+ * holds are made.
  */
 export type RefusedRasters = {
   readonly pixels: Map<number, boolean>
   readonly offsets: Map<number, boolean>
-  /** The keys of the set in place when outputs were last refused together (`refuseRasters`), while
-   *  one is: a set swapped in that holds only outputs it held lifts none. Between two refusals
-   *  together only such sets were swapped in, so the later set holds no output the earlier lacked:
-   *  kept alone, it lifts the earlier marks no later than their own set would. Its keys, never the
-   *  set: a set keys the modules made of it (`rastersOwner`), which it would keep alive. */
+  /** The keys of the rest swapped in when outputs were last refused together (`refuseVerdict`),
+   *  while one is: a set swapped in that holds only outputs it held lifts none. The marks together
+   *  before were lifted where that rest brought an output their set lacked, else that rest holds
+   *  none their set lacked: kept alone, it lifts the earlier marks no later than their own set
+   *  would. Its keys, never the set: a set keys the modules made of it (`rastersOwner`), which it
+   *  would keep alive. */
   together: RastersKeys | undefined
 }
 
@@ -214,18 +216,54 @@ export function rastersAdded(set: GraphRasters, held: GraphRasters): GraphRaster
   return added
 }
 
-/** Every output `set` holds named in `refused`: for good where no set in place is given, else
- *  together over `inPlace` — its keys alone kept (`RefusedRasters.together`) — until a set swapped
- *  in brings an output it lacks (`forgetTogether`); one refused for good stays so. */
-export function refuseRasters(refused: RefusedRasters, set: GraphRasters, inPlace?: GraphRasters) {
+/** `set` and the outputs of `added` joined, each once, by key — of `added`'s textures and
+ *  closures. */
+export const joinedRasters = (set: GraphRasters, added: GraphRasters): GraphRasters => ({
+  pixelPrograms: joined(set.pixelPrograms, added.pixelPrograms),
+  offsets: joined(set.offsets, added.offsets),
+  textures: added.textures,
+  closures: added.closures,
+})
+
+/** Every output `set` holds named in `refused`, for good where `forGood`, else together; one
+ *  refused for good stays so. */
+function mark(refused: RefusedRasters, set: GraphRasters, forGood: boolean) {
   for (const { key } of set.pixelPrograms)
-    refused.pixels.set(key, !inPlace || refused.pixels.get(key) === true)
+    refused.pixels.set(key, forGood || refused.pixels.get(key) === true)
   for (const { key } of set.offsets)
-    refused.offsets.set(key, !inPlace || refused.offsets.get(key) === true)
-  if (inPlace) refused.together = keysOf(inPlace)
+    refused.offsets.set(key, forGood || refused.offsets.get(key) === true)
 }
 
-/** The outputs `refused` names together forgotten (`refuseRasters`) where `swapped`, the set swapped
+/** Every output `set` holds named in `refused` for good. */
+export const refuseRasters = (refused: RefusedRasters, set: GraphRasters) =>
+  mark(refused, set, true)
+
+/**
+ * The verdict of a round refused for good (`../../frame/prepare/lateGraphs.ts`) named in
+ * `refused` — each of `forGood` for good, each of `together` together —, and `aside`, the set the
+ * rebuild was to swap in, returned without every output `refused` then names: the rest swapped in
+ * next. Those of `together` are weighed over that rest (`RefusedRasters.together`): its swap lifts
+ * none of them. Marks together before them are lifted first where the rest brings an output their
+ * set lacked — its swap would have lifted them —, so that one set's keys weigh every mark together.
+ */
+export function refuseVerdict(
+  refused: RefusedRasters,
+  forGood: readonly GraphRasters[],
+  together: readonly GraphRasters[],
+  aside: GraphRasters,
+) {
+  const marked = noRefusals()
+  for (const one of forGood) mark(marked, one, true)
+  for (const one of together) mark(marked, one, false)
+  const rest = withoutRefused(withoutRefused(aside, refused), marked)
+  if (together.length) forgetTogether(refused, rest)
+  for (const one of forGood) mark(refused, one, true)
+  for (const one of together) mark(refused, one, false)
+  if (together.length) refused.together = keysOf(rest)
+  return rest
+}
+
+/** The outputs `refused` names together forgotten (`refuseVerdict`) where `swapped`, the set swapped
  *  in, brings one the set in place when they were refused lacked (`bringsOver`) — another graph
  *  joined —, over which they are tried again; those refused for good stay. A set that only holds
  *  outputs that set held lifts none: the same programs would be made together and refused again. */
