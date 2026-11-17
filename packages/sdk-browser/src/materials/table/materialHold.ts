@@ -209,36 +209,40 @@ export function holdEnds(p: MaterialRecords, surfaces: Iterable<object>) {
  *  atlas's negative. */
 const codeOf = (kind: 'color' | 'data', slot: number) => (kind === 'color' ? slot : -slot)
 
-/** Slot `slot` of the colour atlas, or of the data atlas where not `colour`, added to `into` by its
- *  code; slot 0 names no texture. */
-function note(into: number[], colour: boolean, slot: number) {
-  if (slot !== 0) into.push(colour ? slot : -slot)
+/** Slot `slot` of the atlas `kind` added to `into` by its code (`codeOf`); slot 0 names no
+ *  texture. */
+function note(into: number[], kind: 'color' | 'data', slot: number) {
+  if (slot !== 0) into.push(codeOf(kind, slot))
 }
 
 /** The slots `row` names, by its own maps and its lobes' (`PHYSICAL_COLOUR_MAP_FIELDS` the colour
  *  ones), added to `into`. */
 function rowSlots(row: SurfaceRow, into: number[]) {
-  note(into, true, row.map)
-  note(into, true, row.emissive)
-  note(into, true, row.subsurface)
-  note(into, false, row.rough)
-  note(into, false, row.metal)
-  note(into, false, row.normal)
-  note(into, false, row.ao)
+  note(into, 'color', row.map)
+  note(into, 'color', row.emissive)
+  note(into, 'color', row.subsurface)
+  note(into, 'data', row.rough)
+  note(into, 'data', row.metal)
+  note(into, 'data', row.normal)
+  note(into, 'data', row.ao)
   for (let at = 0; at < PHYSICAL_MAP_FIELDS.length; at++)
-    note(into, PHYSICAL_COLOUR_MAP_FIELDS.has(PHYSICAL_MAP_FIELDS[at]), row.lobeMaps[at])
+    note(
+      into,
+      PHYSICAL_COLOUR_MAP_FIELDS.has(PHYSICAL_MAP_FIELDS[at]) ? 'color' : 'data',
+      row.lobeMaps[at],
+    )
 }
 
 /** The slots `entry`'s record pins now, added to `into`: held, those its wearers' rows wore name
  *  (`rowSlots`), its graph block's as last written (`graphSlots`) and its height map's
  *  (`displacementSlot`), none of them written again until the hold ends; keeping a program worn,
- *  its graph block's, written with that program at each write. None otherwise. */
-function slotsPinned(p: MaterialRecords, entry: MaterialEntry, into: number[]) {
-  const held = isHeld(p, entry)
+ *  its graph block's, written with that program at each write. None otherwise. `held`: whether
+ *  the record is held (`isHeld`). */
+function slotsPinned(p: MaterialRecords, entry: MaterialEntry, held: boolean, into: number[]) {
   if (!held && !entry.keepsProgram) return
   if (entry.graph) graphSlots(p.ints, entry.graph, into)
   if (!held) return
-  note(into, false, displacementSlot(p.displaced, entry.rank))
+  note(into, 'data', displacementSlot(p.displaced, entry.rank))
   const { wornBy } = entry
   for (let at = 0; at < wornBy.length; at++) {
     const mat = wornBy[at].deref(),
@@ -255,10 +259,11 @@ function slotsPinned(p: MaterialRecords, entry: MaterialEntry, into: number[]) {
  * its hold ends (`holdEnded`). Nothing made for a record that pins nothing and need not.
  */
 export function repin(p: MaterialRecords, entry: MaterialEntry) {
-  const was = entry.pins
-  if (!was.length && !entry.keepsProgram && !isHeld(p, entry)) return
+  const was = entry.pins,
+    held = isHeld(p, entry)
+  if (!was.length && !entry.keepsProgram && !held) return
   const now: number[] = []
-  slotsPinned(p, entry, now)
+  slotsPinned(p, entry, held, now)
   for (const code of now) p.pinned.set(code, (p.pinned.get(code) ?? 0) + 1)
   entry.pins = now
   unpin(p, was)
