@@ -82,24 +82,9 @@ const pagedShadowProgramKit = oncePerDeviceKey(
   (device: GPUDevice, _owner: ReturnType<typeof rastersOwner>) => kitOf(device),
 )
 
-/** The compile of `stage` asked off the frame, none where it is compiled: the compiles of a list of
- *  programs, none where every one is (`preparePagedShadowPipelines`, the code's ask). */
-export const compileOf = (stage: { readonly ready: boolean; prepare(): Promise<unknown> }) =>
-  stage.ready ? undefined : stage.prepare().then(() => undefined)
-
-/** The compiles of the stages of `stages` not compiled yet (`compileOf`), none where every one is:
- *  a compiled stage's ask lands at once, so a list that held it would count a landing for a set
- *  whose new programs were all refused (`pagedShadowSetMove.ts`). */
-export function compilesOf(
-  stages: readonly { readonly ready: boolean; prepare(): Promise<unknown> }[],
-) {
-  const compiles: Promise<undefined>[] = []
-  for (const stage of stages) {
-    const compile = compileOf(stage)
-    if (compile) compiles.push(compile)
-  }
-  return compiles.length ? compiles : undefined
-}
+/** The compiles of the stages not compiled yet, one helper for every reader of a set made aside
+ *  (`preparePagedShadowPipelines`, `pagedShadowSetMove.ts`, the rasters' rebuild). */
+export { compileOf, compilesOf } from '../../deferred/fullscreen.ts'
 
 /** The compute pipeline of `code`'s `entryPoint` over groups of `groups` layout entries, labelled
  *  `label`, its overrides `constants`: its layouts and prepared pipeline made the first time
