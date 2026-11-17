@@ -64,7 +64,7 @@ export const litSortLayout = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The module of the compaction's entries (`litCompactProgram`): its code never changes, so a device compiles it once for every host, format and set of graph masks. */
-export const litCompactModule = oncePerDevice((device: GPUDevice) =>
+const litCompactModule = oncePerDevice((device: GPUDevice) =>
   device.createShaderModule({ label: 'Trillion3D hit lighting list', code: litCompactProgram() }),
 )
 
