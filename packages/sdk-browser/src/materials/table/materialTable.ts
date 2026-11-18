@@ -377,7 +377,7 @@ function follow(p: MaterialRecords, layers: MaterialLayers) {
     const entry = p.waiting[at]
     // Moved onto the program worn once (`acceptHold`): its waits, gathered for that program, are
     // then only asked whether they landed, though a wearer first read during the hold still wears
-    // the refused program in its rows.
+    // the refused program in its rows — the rasters never asked of it (`recordWaits`).
     const ends =
       !p.accepted.has(entry) && p.classes!.refused(entry.waits!)
         ? acceptHold(p, entry, layers)

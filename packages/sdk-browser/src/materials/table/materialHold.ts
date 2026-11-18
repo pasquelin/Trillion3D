@@ -161,8 +161,12 @@ export function recordWaits(p: MaterialRecords, entry: MaterialEntry, layers: Ma
     waits ??= entry.waits = { keys: [], displaced: [], surfaces: [] }
     classes.added(mat, seen.row, ahead.row, waits)
     // A wearer whose program stays wears one the rasters in place hold: asked of them alone where it
-    // moves — never where its record keeps it worn, its graph's own refused.
-    if (!sameProgram(seen.row.graph, ahead.row.graph)) waits.surfaces.push(mat)
+    // moves. Never where its record keeps a program worn, its graph's own refused: its rows move
+    // onto that program, which every set of graph outputs keeps (`MaterialTable.keptPrograms`),
+    // though a wearer first read during the hold carries the refused one in its rows — and the
+    // rasters are asked of a surface by its graph's program, the refused one, which no set holds.
+    if (!entry.keepsProgram && !sameProgram(seen.row.graph, ahead.row.graph))
+      waits.surfaces.push(mat)
   }
   return !!waits && (waits.keys.length > 0 || waits.displaced.length > 0) && !classes.landed(waits)
 }

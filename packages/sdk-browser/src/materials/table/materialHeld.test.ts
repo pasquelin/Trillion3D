@@ -10,8 +10,24 @@ import assert from 'node:assert/strict'
 import { surfaceVariant } from '../../geometry/pages/surfaceVariant.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { FLAG_DOUBLE } from '../../visibility/types.ts'
-import { paint, programId, recordAndRows, releasedOf, wearing } from './materialHeld.fixture.ts'
+import {
+  colouredOf,
+  paint,
+  programId,
+  recordAndRows,
+  releasedOf,
+  wearing,
+} from './materialHeld.fixture.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { createMaterialTable } from './materialTable.ts'
+import { layers, settledNow } from './materialTable.fixture.ts'
+import { sessionClasses, type TableRasters } from './tableClasses.ts'
+import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
+import { emptyGeometryBlock } from '../../geometry/rows/page/pageRowMaterial.ts'
+import { NO_RASTERS } from '../graph/graphRasters.ts'
+import type { GraphSurface } from '../graph/surfaceProgram.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 test('a surface whose graph is replaced in place keeps the record and the rows it wore until the new classes landed, then takes both in one follow; the device dropped, none released is kept', () => {
   const { table, state, l, drawn } = recordAndRows()
@@ -186,4 +202,71 @@ test('a hold moved onto the program worn moves once, each follow after asking on
   state.compiled = true
   table.follow(l)
   assert.equal(table.holding, false, 'the hold ends once they landed')
+})
+
+// A wearer first read while its record is held takes the program the write brings into its rows
+// (`refresh`); the device refuses that program, and the hold moves onto the program worn
+// (`acceptHold`), that wearer's rows moving onto it. Every set of graph outputs keeps the program
+// worn (`keptPrograms`), and the rasters are asked of a surface by its graph's program — the
+// refused one, which none holds. Before, that wearer was among the surfaces the rasters were asked
+// of: the hold never ended, its wearers drawn as they were, its slots pinned, and a join waiting on
+// it waited for ever. Over the session's own classes (`sessionClasses`), the rasters refusing that
+// program: the fake classes above never read the surfaces, which hid it.
+test('a hold moved onto the program worn ends once its classes landed, though a wearer first read during the hold carries the refused program', async () => {
+  const l = layers()
+  const plain = wearing(paint()),
+    late = colouredOf(plain)
+  const tinted = programId(plain),
+    refusedGraph = paint(3)
+  const noisy = programId({ ...plain, graph: refusedGraph } as GraphSurface)
+  // Both worn on one geometry, each of their classes compiling until the test says.
+  const attributes = {}
+  const census = createShadeCensus(
+    [plain, late].map(
+      (material) => ({ material, attributes, transparent: false }) as unknown as PageRec,
+    ),
+    new Map([[attributes, { ...emptyGeometryBlock(), count: 3, hasUv: true, hasNormal: true }]]),
+    l,
+  )
+  let compiling = true
+  const pipe = () => ({
+    start() {
+      return this
+    },
+    get pending() {
+      return compiling
+    },
+  })
+  const shadeClasses = { of: pipe, displaced: pipe, imprints: (): unknown => shadeClasses }
+  const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
+  const rt = { vis, context: {} } as unknown as WebgpuPagesRuntime
+  // Rasters that hold every program but the refused one, and the programs they were asked of.
+  const asked: number[] = []
+  const wears = (surface: object) => programId(surface as GraphSurface)
+  const rasters: TableRasters = {
+    held(surfaces) {
+      for (const surface of surfaces) asked.push(wears(surface))
+      return surfaces.every((surface) => wears(surface) !== noisy)
+    },
+    refused: (surfaces) => surfaces.some((surface) => wears(surface) === noisy),
+  }
+  const table = createMaterialTable()
+  table.takeClassesBy(sessionClasses(rt, rasters))
+  assert.equal(table.surface(plain, l).row.graph?.id, tinted)
+  plain.graph = refusedGraph
+  plain.version++
+  assert.equal(table.surface(plain, l).row.graph?.id, tinted, 'held: its rows wear the graph worn')
+  assert.equal(table.holding, true)
+  late.graph = refusedGraph
+  assert.equal(table.surface(late, l).row.graph?.id, noisy, 'first read during the hold')
+  const join = table.holdEnds([late])!
+  asked.length = 0
+  table.follow(l)
+  assert.equal(table.holding, true, 'on the program worn, held while its classes compile')
+  compiling = false
+  table.follow(l)
+  assert.equal(table.holding, false, 'the hold ends once they landed')
+  assert.equal(await settledNow(join), true, 'the join waiting on it wakes')
+  assert.equal(table.surface(late, l).row.graph?.id, tinted, 'its rows on the program worn')
+  assert.deepEqual(asked, [], 'the rasters never asked of the refused program again')
 })
