@@ -135,7 +135,7 @@ export function createMade(
 }
 
 /** Every channel at once, two words: what a ragdoll's stagger answers as made. */
-const EVERY_TYPE = [0xffffffff, 0xffffffff] as const
+const EVERY_CHANNEL = [0xffffffff, 0xffffffff] as const
 /** The words a RAGDOLL_COLLISION write sets itself before the head's own: `op, id, part count`. */
 const COMMAND_WORDS = 3
 
@@ -143,7 +143,7 @@ const COMMAND_WORDS = 3
  *  its parts kept apart as made, every moving body's blow a hit, none written as an event. */
 function asMade(filter: number, words: Uint32Array) {
   words.fill(filter, RAGDOLL_COLLISION_WORDS)
-  collisionHead(words, true, EVERY_TYPE, false)
+  collisionHead(words, true, EVERY_CHANNEL, false)
   return words
 }
 
@@ -160,7 +160,7 @@ function writeCollision(made: Made, writer: CommandWriter) {
   const count = RAGDOLL_COLLISION_WORDS + parts.length
   const held = made.collision ?? asMade(made.filter, new Uint32Array(count))
   const words = made.reading?.length === count ? made.reading : new Uint32Array(count)
-  collisionHead(words, selfCollision, ragdoll._struckWords ?? EVERY_TYPE, ragdoll._tellsBlows)
+  collisionHead(words, selfCollision, ragdoll._struckWords ?? EVERY_CHANNEL, ragdoll._tellsBlows)
   const own = writer.filter(ragdoll._resolved, false)
   for (let k = 0; k < parts.length; k++) {
     const its = parts[k]._resolved

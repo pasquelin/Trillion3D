@@ -143,8 +143,6 @@ export const FOREIGN_CODE_NAMES: readonly { name: string; plural?: boolean }[] =
   { name: 'OverlapAllDynamic' },
   { name: 'IgnoreOnlyAvatar' },
   { name: 'OverlapOnlyAvatar' },
-  { name: 'IgnoreOnlyPawn' },
-  { name: 'OverlapOnlyPawn' },
   { name: 'CharacterMesh' },
   { name: 'PhysicsActor' },
   { name: 'InvisibleWall' },

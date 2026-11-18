@@ -297,12 +297,14 @@ const profileMasks = new Map<CollisionProfileName, ResponseMasks>()
 /**
  * A body's collision settled from `options` and the `fallback` profile it starts from when it names
  * none: the profile's responses (every channel it does not name stopped), then `responses` over
- * them, the `channel` and the `enabled` switch over the profile's. A field, a profile, a channel, a
- * response or an `enabled` named as it was before it was renamed is read under its new name.
+ * them, the `channel` (else `fallbackChannel`, else the profile's) and the `enabled` switch over the
+ * profile's. A field, a profile, a channel, a response or an `enabled` named as it was before it was
+ * renamed is read under its new name.
  */
 export function resolveCollision(
   options: CollisionOptions | undefined,
   fallback: CollisionProfileName,
+  fallbackChannel?: CollisionOptions['channel'],
 ): ResolvedCollision {
   const given = options && currentKeys(options, 'collisionField')
   const name = renamed('collisionProfile', given?.profile ?? fallback)
@@ -325,7 +327,7 @@ export function resolveCollision(
   const { stop, sense } = overridden(given?.responses, own)
   const { query, physics } = enabledOf(given?.enabled ?? profile.enabled)
   return {
-    channel: channelIndex(given?.channel ?? profile.channel),
+    channel: channelIndex(given?.channel ?? fallbackChannel ?? profile.channel),
     stop,
     sense,
     query,
