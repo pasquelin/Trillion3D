@@ -62,8 +62,7 @@ export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
   if (list.length > MAX_TERRAIN_LAYERS)
     throw terrainRefusal(`at most ${MAX_TERRAIN_LAYERS} layers`, { layers: list.length })
   for (const layer of list) {
-    const minimum = layer.minimumWeight ?? 0
-    if (typeof layer.name !== 'string' || !(minimum >= 0 && minimum <= 1))
+    if (typeof layer.name !== 'string' || !isShare(layer.minimumWeight ?? 0))
       throw terrainRefusal('a layer is named and its minimumWeight lies within 0 to 1', { layer })
     checkedPhysicalMaterial(layer.physicalMaterial)
   }

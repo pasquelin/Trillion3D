@@ -10,7 +10,7 @@ import { compileGraph } from '../../materials/graph/compile.ts'
 import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { blendLayers } from './layerBlend.ts'
-import { checkedPhysicalMaterial, type TerrainLayer } from './layers.ts'
+import { checkedLayers, checkedPhysicalMaterial, type TerrainLayer } from './layers.ts'
 import { rowsSince } from '../../../../sdk-core/src/texture/contract.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 
@@ -35,6 +35,17 @@ test('a physical material’s restitution, rubber and print are each a number fr
       )
   const sand = { name: 'sand', restitution: 0, rubber: 0.05, print: 1 }
   assert.equal(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
+})
+
+test('a layer’s minimumWeight is a number from 0 to 1, else refused: a value any other kind is not read as one', () => {
+  for (const minimumWeight of [false, true, '0.5', [], NaN, -0.1, 1.5])
+    assert.throws(
+      () => checkedLayers([{ name: 'rock', minimumWeight } as never]),
+      { code: 'INVALID_TERRAIN' },
+      `minimumWeight ${JSON.stringify(minimumWeight)}`,
+    )
+  assert.equal(checkedLayers([{ name: 'rock', minimumWeight: 0.5 }])[0].minimumWeight, 0.5)
+  assert.equal(checkedLayers([{ name: 'rock' }]).length, 1, 'left out, 0')
 })
 
 test('weights are written and read back a sample at a time, held to 0 to 1, by layer', () => {
