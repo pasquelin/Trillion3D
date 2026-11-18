@@ -17,7 +17,7 @@ import {
   wantsCosts,
 } from './framePace.ts'
 import { delayOf } from './framePaceLaw.ts'
-import { createRing, filedFrom, firstSince, gpuOf, push } from './framePaceWindow.ts'
+import { createRing, filedFrom, gpuOf, push } from './framePaceWindow.ts'
 import { sampled } from './paceGridQueue.fixture.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 
@@ -130,7 +130,8 @@ test('a costlier image now and then is no run of late frames: the schedule moves
   for (const spike of [48.1, 60]) {
     const { schedules } = played(flat, 2, (i) => (i % 9 === 0 && i < 63 ? spike : 37))
     assert.deepEqual(schedules, ['5 late', '5'], `${spike} ms`)
-  } // One image in two for twelve images, none read: late frames past the share before two costs
+  }
+  // One image in two for twelve images, none read: late frames past the share before two costs
   // are filed, never two in a row.
   const { schedules } = played(flat, 2, (i) => (i % 2 === 0 && i < 12 ? 48.1 : 37))
   assert.deepEqual(schedules, ['5 late', '5'], 'one image in two')
@@ -184,6 +185,15 @@ test('two costs of the late frames read that the schedule held: they judge alone
   assert.equal(schedules[0], '5 late')
 })
 
+test('two costs of the late frames read that ask more time: their schedule at once, the cost before them not read with them', () => {
+  // A pair timed across the step, filed three frames on: both are costs of the late frames as
+  // these pass the share. Read with the cost filed before them, the costliest of three is left
+  // out as a spike and the two that remain read that the schedule held: refused for the next
+  // looser one, each image a refresh later, late again.
+  const { schedules } = played(flat, 1, () => 48.1, { lag: 3 })
+  assert.equal(schedules[0], '6 late')
+})
+
 test('the scale able to go down holds the pace to a spacing: frames that show more than it holds take it at once, each image a refresh later', () => {
   // 37 ms stepping to 70 with the pace bound to every seventh refresh: no schedule within it
   // holds what the late frames show. Left to the next looser schedule, the pace climbed a refresh
@@ -206,12 +216,14 @@ test("none of the late frames' costs read: the schedule is refused at the newest
   // image a refresh later. Refused at the window's mean, above the newest cost, the costs read
   // under it within a few frames: the refusal forgotten, every fourth refresh taken on costs filed
   // before the rise, its frames late.
-  const { frame, changes, clock } = onDevice(false)
+  const { pace, frame, changes, clock } = onDevice(false)
   while (clock.now < 7000) frame(34)
   let n = 0
   while (clock.now < 9500 || clock.images !== clock.sampled + 2) frame(34 - Math.min(3, 0.04 * n++))
   const event = clock.images,
     level = 34 - Math.min(3, 0.04 * n)
+  while (changes.at(-1)!.image < event) frame(1.3 * level)
+  assert.equal(pace.refusedAt, gpuOf(pace.costs, pace.costs.count - 1), 'the newest cost alone')
   while (clock.now < 14000) frame(1.3 * level)
   const schedules = changes.filter(({ image }) => image >= event).map(({ schedule }) => schedule)
   assert.equal(schedules[0], '5 late')
@@ -284,12 +296,10 @@ test('a pace begun again awaits no proof of a slowing taken before', () => {
   assert.equal(pace.unproven, Infinity)
 })
 
-test('the costs filed from a time on are counted back from the newest; their first is the newest at least', () => {
+test('the costs filed from a time on are counted back from the newest', () => {
   const costs = createRing()
   for (const at of [100, 200, 300]) push(costs, at, 10)
   assert.equal(filedFrom(costs, 150), 2)
-  assert.equal(firstSince(costs, 150), 1)
-  assert.equal(firstSince(costs, 0), 0)
+  assert.equal(filedFrom(costs, 0), 3)
   assert.equal(filedFrom(costs, 400), 0)
-  assert.equal(firstSince(costs, 400), 2, 'none filed since: the newest')
 })

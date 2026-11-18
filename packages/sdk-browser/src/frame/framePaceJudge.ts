@@ -37,7 +37,6 @@ import {
   atLeast,
   filedFrom,
   firstLate,
-  firstSince,
   gpuOf,
   lateRun,
   lateSince,
@@ -292,7 +291,7 @@ function slow(p: FramePace, now: number, period: number, most: number) {
     spacing = p.spacing,
     late = p.late
   if (judged) {
-    measure(costs, firstSince(costs, from), reading)
+    measure(costs, costs.count - own, reading)
     const vsync = vsyncOf(p, period)
     choose(comingOf(p, now, period), period, FRAME_MARGIN_MS, p.slotted, most, fit, vsync)
     // The costs ask more time for each image: theirs. Else they still read that it held: refused.
@@ -300,12 +299,12 @@ function slow(p: FramePace, now: number, period: number, most: number) {
   } else {
     // One cost of the late frames read: the window whole, that cost read beside it (`shown`); none:
     // the newest cost alone, the level the costs stand at.
-    measure(costs, own ? 0 : firstSince(costs, from), reading)
+    measure(costs, own ? 0 : costs.count - 1, reading)
   }
   refuse(p, now)
   looser(p, period, most)
-  const run = lateRun(frames),
-    level = !judged && run > LATE_SHARE * frames.count,
+  const run = judged ? 0 : lateRun(frames),
+    level = run > LATE_SHARE * frames.count,
     past = level && shown(p, period, most, run, own === 1),
     to = past ? fit : left
   set(p, to.spacing, to.late, now)
@@ -347,10 +346,10 @@ function shown(p: FramePace, period: number, most: number, run: number, one: boo
  * (`FramePace.left`), the load passed — a page landing, a burst of a few images —: back to it, as
  * the costs alone left the pace. Else the costs read what made the frames late: the slowing
  * stands, and the schedule it left is refused no more — it failed on costs that rose, not though
- * they held. One that stands past the next looser schedule leaves out the costs before the rise (`sinceRise`, from the lowest of those filed since): the schedule
- * taken holds the costs already, so nothing else reads them from the rise on, and two levels read
- * as one spread raised the reading past the cadence taken for the window's two seconds. Whether
- * the pace went back.
+ * they held. One that stands past the next looser schedule leaves out the costs before the rise
+ * (`sinceRise`, from the lowest of those filed since): the schedule taken holds the costs already,
+ * so nothing else reads them from the rise on, and two levels read as one spread raised the
+ * reading past the cadence taken for the window's two seconds. Whether the pace went back.
  */
 function proved(p: FramePace, now: number, period: number) {
   const { left, costs, reading } = p,

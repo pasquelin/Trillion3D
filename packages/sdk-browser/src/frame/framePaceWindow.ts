@@ -137,10 +137,6 @@ export function leastGpu(costs: Ring, n: number) {
   return least
 }
 
-/** The first of the costs filed from `from` ms on, the newest at least. */
-export const firstSince = (costs: Ring, from: number) =>
-  costs.count - Math.max(filedFrom(costs, from), 1)
-
 /** What the pace reads of its costs (`measure`), ms: the mean work, the GPU and CPU times' means,
  *  and both read high; when the GPU times of the mean and of the high were filed. */
 export type Reading = {
