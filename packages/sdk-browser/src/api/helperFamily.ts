@@ -244,8 +244,7 @@ export const helper = markedFamily({
    *  each `update()` (`skeletonLines`).
    *  @param model - The model to show. @param color - Colour of the lines. */
   skeleton: (model: LoadedModel, color?: ColorInput) => skeletonLines(model, color),
-  /** A ragdoll's capsules and its joints' swing cones, as the Physics Asset editor shows them, at
-   *  each `update()` where its bodies stand — a ragdoll made on any root (`ragdoll.make`), or a
+  /** A ragdoll's capsules and its joints' swing cones, at each `update()` where its bodies stand — a ragdoll made on any root (`ragdoll.make`), or a
    *  model's own (`skeleton.ragdoll`) where its bones stand —, picked by a ray and lit
    *  (`RagdollGuides`). Its code is the ragdoll
    *  family's: the group fills once it has arrived, showing what was selected and hovered before.

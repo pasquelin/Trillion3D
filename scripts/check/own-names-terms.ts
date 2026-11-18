@@ -94,6 +94,7 @@ export const TERMS: readonly Term[] = [
   plural('reflection capture'),
   plural('sequencer'),
   plural('cine camera'),
+  { name: 'physics asset', spellings: [['physics', 'asset'], ['physicsasset']], plural: true },
   { name: 'anim graph', spellings: [['anim', 'graph'], ['animgraph']], plural: true },
   { name: 'blend space', spellings: [['blend', 'space'], ['blendspace']], plural: true },
   plural('material function'),

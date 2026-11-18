@@ -1,5 +1,5 @@
 /**
- * THE CHECK OF A RAGDOLL'S ASSET, as the Physics Asset editor validates one: every problem of every
+ * THE CHECK OF A RAGDOLL'S ASSET: every problem of every
  * part — its bone, its place in the tree, its role and side, each bounded number past its bound
  * (`RAGDOLL_PART_BOUNDS`, which `RAGDOLL_SCHEMA` publishes), its frames — named by the part's rank
  * and the field at fault, the check going on past each one, so a form shows them all at once. The
