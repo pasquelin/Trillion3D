@@ -41,15 +41,15 @@ void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   Vec3 travel = vec3(q + CAST_AT_TRAVEL);
   // A trace stops at what stops its channel; what it senses is no wall to it. By the channels
   // sought it stops at the bodies on them instead, whatever they answer.
-  const Query trace = q[CAST_AT_STOP] == CAST_STOP_OBJECT_TYPES ? objectQuery(q + CAST_AT_OBJECT_TYPES)
-                                                              : traceQuery(q + CAST_AT_CHANNEL);
-  const LayerMeets blocks(trace, Meeting::Block);
+  const Query trace = q[CAST_AT_STOP] == CAST_STOP_SOUGHT ? soughtQuery(q + CAST_AT_SOUGHT)
+                                                        : traceQuery(q + CAST_AT_CHANNEL);
+  const LayerMeets stops(trace, Meeting::Stop);
   const uint32_t kind = q[CAST_AT_KIND];
   if (kind == 0) {
     RRayCast ray(origin, travel);
     RayCastResult hit;
     // A terrain's hole is passed through (`terrain.cpp`).
-    if (!castRayPastHoles(query, ray, hit, blocks, ignored)) return;
+    if (!castRayPastHoles(query, ray, hit, stops, ignored)) return;
     RVec3 point = ray.GetPointOnRay(hit.mFraction);
     return writeHit(out, hit.mBodyID, hit.mFraction, point,
                     [&](const Body &body) { return body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point); });
@@ -59,7 +59,7 @@ void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   RShapeCast sweep(shape, Vec3::sOne(), RMat44::sTranslation(origin), travel);
   ShapeCastSettings settings;
   ClosestHitCollisionCollector<CastShapeCollector> closest;
-  query.CastShape(sweep, settings, origin, closest, {}, blocks, ignored);
+  query.CastShape(sweep, settings, origin, closest, {}, stops, ignored);
   if (!closest.HadHit()) return;
   const ShapeCastResult &hit = closest.mHit;
   writeHit(out, hit.mBodyID2, hit.mFraction, origin + hit.mContactPointOn2,

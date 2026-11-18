@@ -139,8 +139,8 @@ export async function physicsRaycast(
   // The channels sought stop it where they name any, else its own channel.
   const sought = options.channels && channelMaskWords(options.channels)
   if (sought && sought[0] | sought[1]) {
-    words.set(sought, CAST_AT.objectTypes)
-    words[CAST_AT.stop] = CAST_STOP.objectTypes
+    words.set(sought, CAST_AT.sought)
+    words[CAST_AT.stop] = CAST_STOP.sought
   } else writeCastChannel(words, options.collision)
   const hit = await session.cast(words)
   const body = hit[HIT_AT.body]
