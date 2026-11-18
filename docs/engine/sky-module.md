@@ -117,7 +117,7 @@ it, where the capture is sliced; a cube made whole at each image follows a look 
 (the clouds' drift, the eye's adaptation) as a light without a backdrop follows its sky, the rays
 restarted for none of it —, and a capture whose look holds, its cubes made whole, is not stepped: a
 camera that moves costs nothing. A specified cubemap given no
-cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the Sky Picture gives
+cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as a backdrop gives
 its light its cubemap, on the same steps (`encodeRealTime`): whole in a frame for another picture or
 turn, a write (a film's frame) over the frames on the slices, the ready cube read meanwhile, at 1, the
 intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`), read alike by the programs, the fog, the rays'

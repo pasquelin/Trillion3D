@@ -12,7 +12,7 @@ import { skyLightGetsCube, skyLightSource } from './skyLight.ts'
 const picture = () =>
   new Texture({ data: new Float32Array(8), width: 2, height: 1 }, 'data', 'rgba32f')
 
-test('a backdrop shows nothing without a picture, and its settings default to the Sky Picture’s', () => {
+test('a backdrop shows nothing without a picture, and its settings take their defaults', () => {
   assert.equal(resolveBackdrop({}), undefined)
   assert.equal(resolveBackdrop({ intensity: 2, map: null }), undefined)
   const map = picture()

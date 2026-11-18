@@ -18,11 +18,11 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  * where no surface is, with no mesh: no parallax, no distance past which a surface is hidden, in
  * every view, orthographic ones included, the fog and the clouds laid over it as over a sky
  * material. A part with no `map` shows nothing. Run-time settings, as
- * `../../contracts/settingRules.ts` says, the Sky Picture's own:
+ * `../../contracts/settingRules.ts` says:
  * - `intensity` (1): what the picture's light is multiplied by, in the image and in the sky light
- *   it gives (`Intensity`);
+ *   it gives;
  * - `rotation` (0, degrees): the picture turned about the up axis, counter-clockwise seen from
- *   above, the sky light's picture with it (the actor's yaw);
+ *   above, the sky light's picture with it;
  * - `visible` (true): off, the backdrop is neither drawn nor the sky light's picture — the light
  *   takes its own sky —, its picture kept on the device, so showing it again sends nothing;
  * - `map`, the field that is no setting: the picture, any texture of a picture or of raw texels
@@ -32,8 +32,8 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  */
 export const BACKDROP_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Factor on the picture's light, in the image and in the sky light it gives (the Sky Picture's
-     *  Intensity). Takes a finite number of at least 0. @defaultValue 1 */
+    /** Factor on the picture's light, in the image and in the sky light it gives. Takes a finite
+     *  number of at least 0. @defaultValue 1 */
     intensity: nonNegative('intensity', 1),
     /** Degrees the picture is turned about the up axis, counter-clockwise seen from above; the sky
      *  light turns with it. @defaultValue 0 */
