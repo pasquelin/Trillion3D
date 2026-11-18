@@ -222,7 +222,8 @@ test("none of the late frames' costs read: the schedule is refused at the newest
   while (clock.now < 9500 || clock.images !== clock.sampled + 2) frame(34 - Math.min(3, 0.04 * n++))
   const event = clock.images,
     level = 34 - Math.min(3, 0.04 * n)
-  while (changes.at(-1)!.image < event) frame(1.3 * level)
+  while (changes.at(-1)!.image < event && clock.now < 14000) frame(1.3 * level)
+  assert.ok(changes.at(-1)!.image >= event, 'slowed')
   assert.equal(pace.refusedAt, gpuOf(pace.costs, pace.costs.count - 1), 'the newest cost alone')
   while (clock.now < 14000) frame(1.3 * level)
   const schedules = changes.filter(({ image }) => image >= event).map(({ schedule }) => schedule)
