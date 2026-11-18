@@ -140,7 +140,8 @@ float steerInput(const Vehicle &vehicle, const JPH::Body &body);
 /// the air's drag.
 void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, float dt);
 /// The throttle `forward` (below 0 in reverse) held to what a car's or a motorcycle's driven
-/// tyres grip, its `traction` of it, as the last step of `dt` s left them; free off the ground.
+/// tyres grip, its `traction` of it, as the last step of `dt` s left them, with what spins up their
+/// wheels and its engine as it speeds up; free off the ground.
 float tractionThrottle(const Vehicle &vehicle, float forward, float dt);
 
 }  // namespace trillion

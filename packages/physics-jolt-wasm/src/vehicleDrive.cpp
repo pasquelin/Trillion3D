@@ -135,29 +135,54 @@ float tractionThrottle(const Vehicle &v, float forward, float dt) {
   if (v.kind == TRACKED || forward == 0 || !(v.traction < FLT_MAX)) return forward;
   const auto &controller = *static_cast<const WheeledVehicleController *>(v.constraint->GetController());
   const float ratio = std::abs(controller.GetTransmission().GetCurrentRatio());
-  const float full = controller.GetEngine().GetTorque(1.0f);
+  const VehicleEngine &engine = controller.GetEngine();
+  const float full = engine.GetTorque(1.0f);
   if (ratio == 0 || full <= 0) return forward;
-  // The most engine torque each differential's tyres on the ground take, through its gearing and
-  // its share of the engine: their friction at the last step times the weight on them, at their
-  // radius. A differential none of whose wheels touches holds nothing back.
+  // What a driven tyre on the ground grips, N: its friction at the last step times the weight on
+  // it; below 0 off the ground.
   const Wheels &wheels = v.constraint->GetWheels();
+  const auto gripOf = [&](int at) {
+    if (at < 0 || !wheels[at]->HasContact()) return -1.0f;
+    const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
+    return wheel.mCombinedLongitudinalFriction * std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
+  };
+  // How fast the body speeds up, its driven tyres pushing it with their share of their grip and
+  // gravity along the way it goes.
+  const Body &body = *v.constraint->GetVehicleBody();
+  const MotionProperties &motion = *body.GetMotionProperties();
+  float pushed = 0;
+  for (const VehicleDifferentialSettings &d : controller.GetDifferentials())
+    if (d.mEngineTorqueRatio > 0)
+      for (int at : {d.mLeftWheel, d.mRightWheel}) pushed += std::max(gripOf(at), 0.0f);
+  const Vec3 gravity = v.constraint->IsGravityOverridden() ? v.constraint->GetGravityOverride()
+                                                             : world().system->GetGravity() * motion.GetGravityFactor();
+  const float downhill = std::copysign(1.0f, forward) * gravity.Dot(body.GetRotation() * FORWARD);
+  const float speeding = std::max(v.traction * pushed * motion.GetInverseMass() + downhill, 0.0f);
+  // The most engine torque each differential's tyres on the ground take, through its gearing and
+  // its share of the engine: their share of their grip at their radius, and what spins up their
+  // wheels and the engine with the body. Without the spin, the tyres of the car in first gear met
+  // 0.7 of their grip, not 0.9: it gathered speed slower than with its wheels spinning, still in
+  // second gear after 10 s of full throttle, and the motorcycle in first. A differential none of
+  // whose wheels touches holds nothing back.
   float most = FLT_MAX;
   for (const VehicleDifferentialSettings &d : controller.GetDifferentials()) {
     if (d.mEngineTorqueRatio <= 0) continue;
-    float grip = 0;
+    const float gearing = ratio * d.mDifferentialRatio;
+    float wheel = 0, spin = 0;
     bool touches = false;
     for (int at : {d.mLeftWheel, d.mRightWheel}) {
-      if (at < 0) continue;
-      const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
-      if (!wheel.HasContact()) continue;
+      const float grip = gripOf(at);
+      if (grip < 0) continue;
       touches = true;
-      const float weight = std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
-      grip += wheel.mCombinedLongitudinalFriction * weight * wheel.GetSettings()->mRadius;
+      const WheelSettingsWV &tyre = *static_cast<const WheelWV &>(*wheels[at]).GetSettings();
+      const float turning = speeding / tyre.mRadius;
+      wheel += v.traction * grip * tyre.mRadius + tyre.mInertia * turning;
+      spin = std::max(spin, gearing * turning);
     }
-    if (touches) most = std::min(most, grip / (ratio * d.mDifferentialRatio * d.mEngineTorqueRatio));
+    if (touches) most = std::min(most, engine.mInertia * spin + wheel / (gearing * d.mEngineTorqueRatio));
   }
   if (most == FLT_MAX) return forward;
-  return std::copysign(std::min(std::abs(forward), v.traction * most / full), forward);
+  return std::copysign(std::min(std::abs(forward), most / full), forward);
 }
 
 }  // namespace trillion
