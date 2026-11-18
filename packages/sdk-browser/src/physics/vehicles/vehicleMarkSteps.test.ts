@@ -3,11 +3,12 @@
 // two ticks of one step each — a slide of a single step marks whatever the display's rate.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HALF_PI, NO_INDEX } from '../../../../math/src/constants.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { DEFAULT_PHYSICS_BUDGET, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { FOUR, rig } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
 import {
   VEHICLE_STATE_WORDS,
   WHEEL_POSE_WORDS,
@@ -15,9 +16,6 @@ import {
   WHEEL_TYRE_AT,
   WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
-import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createMarksGate } from '../../modules/marks/world/engine.ts'
 import { holdMarkStore } from '../../modules/marks/kit.fixture.ts'
@@ -40,17 +38,8 @@ function carRig() {
     fixedStep: PHYSICS_STEP,
   })
   const vehicles = createPhysicsVehicles(writer, bodies, () => {})
-  const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
+  const { body, wheels } = rig(FOUR)
   body.physics = 'dynamic'
-  const wheels = [-1.25, 1.25].flatMap((z) =>
-    [-0.8, 0.8].map((x) => {
-      const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), new Material('meshStandard'))
-      wheel.position.set(x, -0.3, z)
-      wheel.rotation.z = HALF_PI
-      body.add(wheel)
-      return wheel
-    }),
-  )
   scene.add(body)
   const car = vehicle.car(body, { wheels })
   const marks = createMarksGate()
@@ -68,8 +57,10 @@ function carRig() {
     for (let w = 0; w < 4; w++) {
       const t = VEHICLE_STATE_WORDS + 4 * WHEEL_POSE_WORDS + w * WHEEL_TYRE_WORDS
       floats[t + WHEEL_TYRE_AT.onGround] = 1
-      floats[t + WHEEL_TYRE_AT.contactPoint] = x + (w < 2 ? -1.25 : 1.25)
-      floats[t + WHEEL_TYRE_AT.contactPoint + 2] = w % 2 ? 0.8 : -0.8
+      // The car rolls along x: each wheel's own z ahead of it, its x across the road.
+      const [across, ahead] = FOUR[w]
+      floats[t + WHEEL_TYRE_AT.contactPoint] = x + ahead
+      floats[t + WHEEL_TYRE_AT.contactPoint + 2] = across
       words[t + WHEEL_TYRE_AT.contactBody] = NO_INDEX
       floats[t + WHEEL_TYRE_AT.normalY] = 1
       floats[t + WHEEL_TYRE_AT.load] = 4000

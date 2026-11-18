@@ -101,46 +101,44 @@ function madeOf(vehicle: Vehicle, body: number): Made {
   return { vehicle, body, rest, from, to, arcs: new Float64Array(count * 3) }
 }
 
-/** The `length` words of vehicle records `words` read into what the page reads of each (`speed`,
- *  `rpm`, `gear`, `wheelStates`), one gone or made again since skipped: as a tick comes, or held
- *  for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is allocated. */
-function noteStates(
-  live: Pick<VehicleLive, 'ids' | 'made'>,
+/** What is done with one vehicle record of `words` (`floats` the same words): its vehicle, the
+ *  record's first word, and its tyres' (`WHEEL_TYRE_AT`), after its wheels' poses. */
+type RecordVisit = (
+  vehicle: Vehicle,
   words: Uint32Array,
   floats: Float32Array,
-  length: number,
-) {
-  for (let at = 0; at < length;) {
-    const vehicle = live.ids.of(words[at]),
-      items = at + VEHICLE_STATE_WORDS
-    if (vehicle && live.made.has(vehicle)) {
-      vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
-      // Its tyres follow its wheels' poses: read when the page reads them.
-      vehicle._noteTyres(words, items + words[at + 1] * WHEEL_POSE_WORDS)
-    }
-    at = items + words[at + 1] * WHEEL_STATE_WORDS
-  }
-}
+  at: number,
+  tyres: number,
+) => void
 
-/** The tyre marks the wheels leave, laid from the `length` words of vehicle records `words`
- *  (`floats` the same words) each step of a tick wrote, in their order (`TickRecords.steps`), so
- *  a slide of one step marks whatever the steps a tick takes: each record's tyres handed to its
- *  world's marks (`layVehicleMarks`), one gone or made again since skipped. Nothing is allocated
- *  but a vehicle's first marks. */
-function layStepMarks(
+/** Hands `visit` each of the `length` words of vehicle records `words` whose vehicle is still the
+ *  one made under its id, one gone or made again since skipped. */
+function eachMadeRecord(
   live: Pick<VehicleLive, 'ids' | 'made'>,
   words: Uint32Array,
   floats: Float32Array,
   length: number,
+  visit: RecordVisit,
 ) {
   for (let at = 0; at < length;) {
     const vehicle = live.ids.of(words[at]),
       items = at + VEHICLE_STATE_WORDS
     if (vehicle && live.made.has(vehicle))
-      layVehicleMarks(vehicle, words, floats, items + words[at + 1] * WHEEL_POSE_WORDS)
+      visit(vehicle, words, floats, at, items + words[at + 1] * WHEEL_POSE_WORDS)
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }
 }
+
+/** A record read into what the page reads of its vehicle (`speed`, `rpm`, `gear`, its tyres
+ *  following its wheels' poses, read when the page reads them). */
+const noteState: RecordVisit = (vehicle, words, floats, at, tyres) => {
+  vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
+  vehicle._noteTyres(words, tyres)
+}
+
+/** A record's tyres handed to its world's marks (`layVehicleMarks`). */
+const layMarks: RecordVisit = (vehicle, words, floats, _at, tyres) =>
+  layVehicleMarks(vehicle, words, floats, tyres)
 
 /** What a session's vehicles are read and drawn by (`createPhysicsVehicles`). */
 type VehicleLive = {
@@ -274,12 +272,16 @@ export function createPhysicsVehicles(
       tuned.clear()
     },
     receive: (records: TickRecords | null, steps: number) => receiveStates(live, records, steps),
-    /** Vehicle records read into what the page reads of each (`noteStates`). */
+    /** The `length` words of vehicle records `words` (`floats` the same words) read into what the
+     *  page reads of each (`noteState`): as a tick comes, or held for the per-step hooks' delay
+     *  (`../step/stepReads.ts`). Nothing is allocated. */
     note: (words: Uint32Array, floats: Float32Array, length: number) =>
-      noteStates(live, words, floats, length),
-    /** Each step's vehicle records laid into the tyre marks (`layStepMarks`). */
+      eachMadeRecord(live, words, floats, length, noteState),
+    /** The tyre marks the wheels leave, laid from the records each step of a tick wrote, in their
+     *  order (`TickRecords.steps`), so a slide of one step marks whatever the steps a tick takes
+     *  (`layMarks`). Nothing is allocated but a vehicle's first marks. */
     lay: (words: Uint32Array, floats: Float32Array, length: number) =>
-      layStepMarks(live, words, floats, length),
+      eachMadeRecord(live, words, floats, length, layMarks),
     /** Draws every moving vehicle's wheels at `t` of their step (`along`), `waiting` while the
      *  page waits for the worker's next state; whether any is still on its way. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),

@@ -109,6 +109,10 @@ struct Vehicle {
    *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
+  /** By wheel, read once at each step of a car or a motorcycle (`vehicleDrive.cpp` clutchStep): its
+   *  spin once Jolt damps it within the step, and whether its tyre grips the ground along itself. */
+  std::vector<float> spins;
+  std::vector<uint8_t> tied;
   /** The clutch's own strength (`clutch`), engaged: `tractionThrottle` lowers it to what hands the
    *  wheels the clutch's torque (`clutchStrengthOf`). */
   float clutchStrength = 0;
@@ -236,5 +240,7 @@ void combineFriction(JPH::uint wheel, float &longitudinal, float &lateral, const
 /// The gravity `vehicle`'s `body` falls in, read at each step as a page may change it
 /// (`vehicleDrive.cpp`): the constraint's own, else the system's by the body's gravity factor.
 JPH::Vec3 gravityOf(const Vehicle &vehicle, const JPH::Body &body);
+/// The speed of `body` along its forward axis, m/s: negative rolling back.
+float forwardSpeed(const JPH::Body &body);
 
 }  // namespace trillion
