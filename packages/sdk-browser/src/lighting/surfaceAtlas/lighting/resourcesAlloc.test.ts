@@ -1,6 +1,6 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
-import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
