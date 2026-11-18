@@ -396,6 +396,18 @@ const COMMON = {
   antiLock: 0.04,
 } as const
 
+/** `value` copied whole and frozen, every list and object in it too — a typed array as a list —:
+ *  a spec the page cannot change under the vehicle once it was checked (`vehicle.set`), nor a
+ *  machine of `VEHICLE_SPECS` every vehicle starts from. */
+export function frozenCopy<T>(value: T): T {
+  if (!value || typeof value !== 'object') return value
+  if (ArrayBuffer.isView(value)) return Object.freeze(Array.from(value as never)) as T
+  if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy)) as T
+  const copy: Record<string, unknown> = {}
+  for (const [key, field] of Object.entries(value)) copy[key] = frozenCopy(field)
+  return Object.freeze(copy) as T
+}
+
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]
 const BIKE_GEARS = [2.27, 1.63, 1.3, 1.09, 0.96, 0.88]
 const TRACK_GEARS = [4, 3, 2, 1]
@@ -413,9 +425,9 @@ export interface VehicleSpecs {
   tracked: VehicleSpec
 }
 
-/** The three machines a vehicle starts as, by kind. */
-export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
-  car: Object.freeze<VehicleSpec>({
+/** The three machines a vehicle starts as, by kind, frozen whole. */
+export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
+  car: {
     ...COMMON,
     torquePerKg: 475 / 1470,
     idleRPM: 700,
@@ -433,8 +445,8 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
     airDrag: dragOf(0.29 * 1.95, 1470),
-  }),
-  motorcycle: Object.freeze<VehicleSpec>({
+  },
+  motorcycle: {
     ...COMMON,
     torquePerKg: 84 / (239 + 80),
     idleRPM: 1100,
@@ -459,8 +471,8 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
     airDrag: dragOf(0.5, 239 + 80),
-  }),
-  tracked: Object.freeze<VehicleSpec>({
+  },
+  tracked: {
     ...COMMON,
     torquePerKg: 5090 / 61300,
     idleRPM: 500,
@@ -480,5 +492,5 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     engineDamping: VEHICLE_MODULE_OWN.engineDamping,
     rollingResistance: 0.015,
     engineBraking: 0.1,
-  }),
+  },
 })
