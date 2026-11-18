@@ -282,8 +282,9 @@ test('the costs before a rise are left out where the slowing went past the next 
   }
 })
 
-test('a pace begun again awaits no proof of a slowing taken before', () => {
+test('a pace new or begun again awaits no proof of a slowing taken before', () => {
   const { pace, frame, clock } = onDevice(false)
+  assert.equal(pace.proving, -Infinity, 'new')
   while (clock.now < 9000 || clock.images !== clock.sampled + 2) frame(37)
   for (let i = 0; i < 6; i++) frame(48.1)
   assert.ok(pace.proving >= 0, 'a slowing unproven')
