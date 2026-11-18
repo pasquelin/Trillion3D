@@ -99,6 +99,46 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
   assert.ok(spinning.speed < rolling.speed, `${spinning.speed} m/s against ${rolling.speed}`)
 })
 
+test('four driven wheels, the front ones on ice: past the centre limited slip the rear axle takes the torque', async () => {
+  // Between the differentials, past `centreLimitedSlip` (1.4) of their speeds the slower takes all
+  // the torque (Jolt's split, `WheeledVehicleController::PostCollide`); the clutch hands each
+  // driven wheel its share by that split (`vehicleDrive.cpp` readClutch). Its front tyres peak at
+  // 0.05 along themselves (0.19 met on stone): at half throttle in first, half the torque spins
+  // them, the rear tyres gripping all of it. Open between them, the front axle spins on at even
+  // torque; limited, it turns at no more than 1.4 times the rear's or so. Each wheel's share read
+  // from the differentials' own share alone, the limited one spun as the open one.
+  const ice = {
+    longitudinalGrip: [
+      [0, 0],
+      [0.06, 0.05],
+      [0.2, 0.04],
+    ],
+  } as const
+  const axles = async (centreLimitedSlip: number) => {
+    const rig = await vehicleRig('car', {
+      ...UNAIDED,
+      drive: 'all',
+      centreLimitedSlip,
+      wheelSpecs: [ice, ice],
+    })
+    // Over its last half second: the split is read at each step, so the front axle runs past the
+    // limit for a step and is handed nothing at the next.
+    let front = 0,
+      rear = 0
+    for (let s = 0; s < 90; s++) {
+      rig.hold({ throttle: 0.5 }, 1 / 60)
+      if (s < 60) continue
+      const spins = rig.vehicle.wheelStates.map((wheel) => Math.abs(wheel.angularVelocity))
+      front += spins[0] + spins[1]
+      rear += spins[2] + spins[3]
+    }
+    return front / rear
+  }
+  const [limited, open] = [await axles(1.4), await axles(Infinity)]
+  assert.ok(open > 2.5, `open, the icy axle spins on: ${open} times the rear's spin`)
+  assert.ok(limited < 1.7, `limited, it turns at ${limited} times the rear's spin`)
+})
+
 test('a tracked vehicle’s wheels tell their ground and their spin, and no slip: tracks have none', async () => {
   const rig = await vehicleRig('tracked')
   rig.hold({ throttle: 1 }, 1)

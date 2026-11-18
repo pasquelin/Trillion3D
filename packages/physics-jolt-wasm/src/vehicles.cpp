@@ -47,7 +47,7 @@ namespace {
 /// turned as it did rolling. A turning wheel's tread grips the ground, its own curves' then; at a
 /// walking pace and below a slide's direction is no tyre's, and the brakes hold the wheel still as
 /// they would a parked vehicle. A wheel the anti-lock brakes is held still only by a brake past
-/// what its tyre grips at the step (`antiLockWheels`), a tread truly sliding.
+/// what its tyre grips at the step (`driveWheels`), a tread truly sliding.
 void slideGrip(const VehicleConstraint &constraint, uint i, float &along, float &across, float lift,
                float frictionAlong, float frictionAcross, float angle) {
   along = frictionAlong * lift, across = frictionAcross * lift;
@@ -122,10 +122,11 @@ void add(const VehicleWords &v) {
                                            float frictionAcross, float, float angle, float) {
           slideGrip(*made, i, along, across, lift, frictionAlong, frictionAcross, angle);
         });
-    // Its anti-lock's brakes, once Jolt's controller has turned its wheels and before its tyres
-    // meet the ground: by index, `vehicles` moving as it grows.
+    // Its clutch's torque on its driven wheels and its anti-lock's brakes, once Jolt's controller
+    // has turned its wheels and before its tyres meet the ground: by index, `vehicles` moving as it
+    // grows.
     vehicle.constraint->SetPostStepCallback([index](VehicleConstraint &, const PhysicsStepListenerContext &step) {
-      antiLockWheels(vehicles[index], step.mDeltaTime);
+      driveWheels(vehicles[index], step.mDeltaTime);
     });
   }
   tuneVehicle(vehicle, v);
@@ -153,7 +154,7 @@ void add(const VehicleWords &v) {
 /// one idles at once. A tracked vehicle pivoting on the spot is parked too, but drives: its engine
 /// runs. A car's or a motorcycle's foot brakes past a walking pace are its anti-lock's
 /// (`takeBrakes`), applied within the step once Jolt's controller has turned its wheels
-/// (`antiLockWheels`, the constraint's post-step callback).
+/// (`driveWheels`, the constraint's post-step callback).
 void applyInput(Vehicle &v, float dt) {
   Body &body = *v.constraint->GetVehicleBody();
   float speed = forwardSpeed(body);
@@ -194,11 +195,11 @@ void applyInput(Vehicle &v, float dt) {
     brake = 1;
     if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
   } else slowVehicle(v, body, forward, brake, dt);
-  // What its engine loses within the step: a car's or a motorcycle's once its clutch is read
-  // (`tractionThrottle`).
+  // What a tracked vehicle's engine loses within the step, its tracks' ratios set (`holdEngine`);
+  // a car's or a motorcycle's engine and clutch are `tractionThrottle`'s.
   if (v.kind == TRACKED) {
-    holdEngine(v, forward, false);
-    return static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
+    static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
+    return holdEngine(v, forward, dt);
   }
   // Leaned from the gravity it falls in, a motorcycle brakes less, or it slides out from under its
   // rider.
@@ -384,11 +385,6 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->braked);
   out.Write(vehicle->reversing);
   out.Write(vehicle->reverseGaveWay);
-  // The body's speed and its clutch's push at the last step, its speed-up besides it read from
-  // them at the next (`ClutchStep`): left out, the fresh module would read the body sped up from
-  // rest within a step.
-  out.Write(vehicle->ahead);
-  out.Write(vehicle->pushed);
   // The last step's length, the tyres' loads read over it: the fresh module's first run, of no
   // step, writes them as the module replaced did.
   out.Write(stepped);
@@ -419,8 +415,6 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->braked);
   in.Read(vehicle->reversing);
   in.Read(vehicle->reverseGaveWay);
-  in.Read(vehicle->ahead);
-  in.Read(vehicle->pushed);
   in.Read(stepped);
   for (Wheel *wheel : vehicle->constraint->GetWheels()) {
     SubShapeID::Type part = 0;
