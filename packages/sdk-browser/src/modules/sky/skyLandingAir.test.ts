@@ -11,7 +11,7 @@ import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { programsHeld, skySession, start, untilShown, type Session } from './skyLanding.fixture.ts'
+import { programsHeld, skySession, start, untilShown, type Session } from './session/kit.fixture.ts'
 
 /** The labels of the air's variants the sky wants: the haze apart, the haze around the capture. */
 const VARIANTS = /air haze apart|air capture haze/

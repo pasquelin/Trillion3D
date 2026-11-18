@@ -27,7 +27,7 @@ import {
   startedShown,
   traced,
   untilShown,
-} from './skyLanding.fixture.ts'
+} from './session/kit.fixture.ts'
 
 test('turned on after the first image: no part of the sky while its programs compile, then every part in one image, told once', async () => {
   const { served, gate, session } = skySession()

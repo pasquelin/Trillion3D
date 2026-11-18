@@ -7,7 +7,7 @@ import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
+import { programsHeld, skySession, start, untilShown } from './session/kit.fixture.ts'
 
 const FILTER = /cloud sky occlusion filter/
 

@@ -8,7 +8,12 @@ import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, turn } from '../slots/passSlot.fixture.ts'
-import { programsHeld, skySession, start, untilShown } from '../../modules/sky/kit.fixture.ts'
+import {
+  programsHeld,
+  skySession,
+  start,
+  untilShown,
+} from '../../modules/sky/session/kit.fixture.ts'
 import { airRequests, airStateOf } from './airState.ts'
 import { askAtmosphere } from './encodeAtmosphere.ts'
 

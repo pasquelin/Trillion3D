@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draw } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
+import { programsHeld, skySession, start, untilShown } from './session/kit.fixture.ts'
 
 test('a view of no lit scene lands the sky without waiting for the clouds it cannot draw', async () => {
   const { served, gate, session } = skySession()

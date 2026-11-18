@@ -1,23 +1,25 @@
-// The sky's landing tests' shared steps (`skyLanding*.test.ts`): a session's compiles held or
-// refused by label, what its readers show of the sky, the module started on it, images drawn until
-// its sky is shown, a backdrop's picture and what the sky pass would draw of it, the view's traced
-// sky light alive.
-import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
-import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
-import { engineCamera } from '../../camera/camera.fixture.ts'
-import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
-import { word } from '../../frame/render/skyFollow.fixture.ts'
-import { heldSkyLight } from '../../frame/render/skyLightHeld.ts'
-import { skyLightReadOf } from '../../frame/render/skyLightState.ts'
-import { draw, litSession, servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
-import { liveOf } from '../../frame/slots/censusFacts.fixture.ts'
-import { texture } from '../../materials/live/index.ts'
-import { skyLightStandIn } from './skyLight/standIn.ts'
-import { skyShown } from './shown.ts'
-import { backdropDrawOf } from './frame/skyBackdrop.ts'
-import { createSkyGate } from './world/engine.ts'
-import { untag } from '../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
+// The sky session's kit: the steps the sky's landing tests (`../skyLanding*.test.ts`) and the tests
+// outside that draw a sky share — a session's compiles held or refused by label, what its readers
+// show of the sky, the module started on it, images drawn until its sky is shown, a backdrop's
+// picture and what the sky pass would draw of it, the view's traced sky light alive. A door of its
+// own beside the sky's kit (`../kit.fixture.ts`), so the kit's readers load no session: the pass
+// slot's fixture, the fake device and the live materials stay this kit's readers' alone.
+import { createSceneLightStore } from '../../../../../sdk-core/src/scene/light/store.ts'
+import { SUN } from '../../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
+import { cameraAt } from '../../../frame/backend/twoPlaces.fixture.ts'
+import { engineCamera } from '../../../camera/camera.fixture.ts'
+import { cloudShadowOf } from '../../../frame/render/encodeCloudShadow.ts'
+import { word } from '../../../frame/render/skyFollow.fixture.ts'
+import { heldSkyLight } from '../../../frame/render/skyLightHeld.ts'
+import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
+import { draw, litSession, servedFamily, turn } from '../../../frame/slots/passSlot.fixture.ts'
+import { liveOf } from '../../../frame/slots/censusFacts.fixture.ts'
+import { texture } from '../../../materials/live/index.ts'
+import { skyLightStandIn } from '../skyLight/standIn.ts'
+import { skyShown } from '../shown.ts'
+import { backdropDrawOf } from '../frame/skyBackdrop.ts'
+import { createSkyGate } from '../world/engine.ts'
+import { untag } from '../../../../../../tests/kit/fakeDevice/fakeWebgpuDevice.ts'
 
 export type Session = ReturnType<typeof litSession>
 
@@ -93,7 +95,7 @@ export async function untilShown(session: Session, most = 200) {
 }
 
 /** The sky's family served by the test, behind its gate: the engine's own code. */
-export const servedSky = () => servedFamily('sky', () => import('./skyCode.ts'))
+export const servedSky = () => servedFamily('sky', () => import('../skyCode.ts'))
 
 /** The sky's family served and open, a world's gate on the sky, and the lit quad's session opened
  *  under it, not prepared — its sun casting the clouds' shade where `shaded`
