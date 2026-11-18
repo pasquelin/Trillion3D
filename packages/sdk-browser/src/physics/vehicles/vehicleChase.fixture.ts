@@ -222,27 +222,28 @@ function countHits(events: Uint32Array, hits: { vehicles: number; crates: number
 type Stepped = Pick<JoltModule, 'step' | 'poses' | 'events' | 'vehicles'>
 
 /**
- * The chase run on `jolt` for `steps` steps of 1/60 s: the SHA-256 of each step's words — its
- * poses by slot, its events as a set (`sortedEvents`) and its vehicles' states with their wheels'
- * —, each body's last pose by slot, each vehicle's last state by id, and the collisions told.
+ * The chase run on the physics module for `steps` steps of 1/60 s: the SHA-256 of each step's
+ * words — its poses by slot, its events as a set (`sortedEvents`) and its vehicles' states with
+ * their wheels' —, each body's last pose by slot, each vehicle's last state by id, and the
+ * collisions told.
  */
-export function chase(jolt: Stepped, steps = 600) {
+export function chase(physics: Stepped, steps = 600) {
   const writer = new CommandWriter()
   const cast = setUp(writer)
-  jolt.step(writer.take(), 0)
+  physics.step(writer.take(), 0)
   const hashes: string[] = []
   const poses = new Map<number, number[]>(),
     states = new Map<number, number[]>(),
     hits = { vehicles: 0, crates: 0 }
   for (let s = 0; s < steps; s++) {
     script(writer, cast, s)
-    const posed = jolt.step(writer.take(), 1 / 60)
+    const posed = physics.step(writer.take(), 1 / 60)
     const hash = createHash('sha256')
-    hashPoses(hash, jolt.poses(posed), poses)
-    const events = sortedEvents(jolt.events())
+    hashPoses(hash, physics.poses(posed), poses)
+    const events = sortedEvents(physics.events())
     hash.update(events)
     countHits(events, hits)
-    hashVehicles(hash, jolt.vehicles(), states)
+    hashVehicles(hash, physics.vehicles(), states)
     hashes.push(hash.digest('hex'))
   }
   return { hashes, poses, states, hits }

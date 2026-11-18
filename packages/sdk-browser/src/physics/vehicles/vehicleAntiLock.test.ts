@@ -146,8 +146,8 @@ test('braked flat out in gear, every tyre is held near its peak’s slip, the dr
   // so that the pedal never falls short of the anti-lock's torque. Past 10 m/s its automatic
   // gearbox is in gear, shifting down a gear at a time — it lets go in neutral only from first —,
   // its clutch tying the driven rear wheels to the engine but while it shifts: the module turns
-  // them toward the engine's spin before any brake (`WheeledVehicleController::PostCollide`), and
-  // the anti-lock read before that braked them as if free.
+  // them toward the engine's spin before any brake (its split of the torque), and the anti-lock
+  // read before that braked them as if free.
   const { ahead, behind, gears, some } = await stop({ brakeGrip: 3 }, {}, FROM, FAST)
   assert.equal(some, 0, 'no wheel locked')
   const geared = gears.filter((gear) => gear > 0).length
