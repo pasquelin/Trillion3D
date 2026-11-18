@@ -16,23 +16,6 @@ import { poolSliceBytes } from '../../lighting/shadows/pagedShadow/layoutBytes.t
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
 
-/** The paged shadow maps of one sun at the default pool when this golden was taken, every part
- *  the shadow share sums (`shadowBudgetBytes.test.ts`): the set's buffers, the raster's two record lists
- *  at the records its rule gives them (`pagedShadowRecordCapacity`: 2²² · 1.5 records each, 134 217 728
- *  B more than 2²¹ records did). A change to any of them moves this number, and the share must be
- *  retaken with it. Retaken when the raster's chunks gave way to one cull and one raster a view pass:
- *  671 291 332 less the 2²¹ pairs, commands and order places (36 B each) plus the 2²¹ records and
- *  sorted records (32 B each), 8 MiB less. Retaken when the shadow maps took their occlusion culling:
- *  662 902 724 plus its depth pyramid (89 473 024 B: 8192 × 2048 r32float texels at level 0, seven
- *  levels), both frame sets' kept tables (33 554 432 B: a page table, its marks and the stale rects
- *  each), its page list and arguments, and the projection records' 96 more bytes over both frames.
- *  Retaken when the full maps' ids began past the 8192 reserved for the maps of one page, with 1024 more map slots by default:
- *  1024 projection records over both frames, next-map records and per-page ids, 643 072 B.
- *  Retaken when the pool kept the edge bounds of its pages (`edgeBoundsWgsl.ts`): two words a 4×4 texels, 33 554 432 B, and
- *  16 B of their build's indirect arguments.
- *  The receiver cover is the default settings' (`coverMode` `'suns'`, `pagedShadowCoverModeOf`); that of every map (`'all'`) is 23 592 600 B more. */
-const ONE_SUN_SHADOW_MAP_BYTES = 955_946_856
-
 const budget = (
   frame: Partial<FrameMetrics> | null,
   asked: Omit<Pools, 'pageCache'> = {},
@@ -81,15 +64,13 @@ test("the default totals split into each pool's own default", () => {
   assert.equal(handle.geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
 })
 
-test('the shadow share holds the paged shadow maps of one sun, within a MiB', () => {
-  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 }),
-    bytes = ONE_SUN_SHADOW_MAP_BYTES
+// The share's bytes are held to the maps they stand for by `shadowBudgetBytes.test.ts`.
+test("the shadow share is one sun's maps at the default pool, split as declared", () => {
+  const layout = pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 63, sunMapCapacity: 18 })
   // One page-table row; 4096 pool pages a slice, each slice one 256 MiB buffer.
   assert.equal(layout.pageTableRows, 1)
   assert.equal(layout.poolPages, 4096)
   assert.equal(poolSliceBytes(layout), 2 ** 28)
-  assert.ok(bytes <= SHADOW_POOL_BYTES, `${bytes} bytes of maps, ${SHADOW_POOL_BYTES} held`)
-  assert.ok(SHADOW_POOL_BYTES - bytes < MIB, `${SHADOW_POOL_BYTES - bytes} bytes beside the maps`)
   assert.equal(budget(null).split.shadowPool, SHADOW_POOL_BYTES)
 })
 
@@ -122,9 +103,7 @@ test('a GPU total redraws every pool by the split, and the pools never sum past 
 // of one sun at the default pool, whatever the device (a device that binds less holds a smaller pool), the screen
 // sizing none of it (the projection's mask is a frame target) —, and a total below 512 MiB never
 // lets the pools sum past it.
-test('the shadow maps fit their share on any device, and totals below 512 MiB never overflow', () => {
-  const { shadowPool } = budget(null).split
-  assert.ok(ONE_SUN_SHADOW_MAP_BYTES <= shadowPool)
+test('totals below the fixed shares are refused, and the least one never overflows', () => {
   for (const total of [64 * MIB, 256 * MIB, 511 * MIB, FIXED - 1]) {
     const pools = worldPools()
     const handle = budget(null, {}, pools)

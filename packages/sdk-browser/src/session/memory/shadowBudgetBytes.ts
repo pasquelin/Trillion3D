@@ -15,6 +15,6 @@ export const SHADOW_POOL_BYTES = 912 * MIB
 /**
  * GPU bytes of the bounce probes' table, the one that names the probe each cell of the levels
  * holds: fixed whatever the scene. Declared, as `SHADOW_POOL_BYTES` is, and held by
- * `shadowBudgetBytes.test.ts` equal to the table's own size at the cascades' settings.
+ * `session/world/budget.test.ts` equal to the table's own size, a city's cascades or a room's.
  */
 export const BOUNCE_PROBE_BYTES = 1_769_472
