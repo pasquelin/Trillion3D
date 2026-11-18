@@ -52,6 +52,12 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   own default gearbox is five gears, 2.66 to 0.74; the car's sixth, 0.50, is kept on purpose
  *   (a game wanting five gives `gears`). The module has no final-drive ratio on its gearbox: it
  *   is the differentials' (`finalDrive`).
+ * - REDLINE: at its redline an engine's limiter cuts its fuel, so that in a gear a vehicle tops
+ *   out at the speed the gear turns its redline at: its torque is held to what keeps it there
+ *   through its engaged clutch (`vehicleDrive.cpp` tractionThrottle). The module has no limiter: it
+ *   holds an engine its clutch's solve turned past its redline back at it, and the wheels keep the
+ *   torque that spun it, some Δt·T / Ie at the clutch a step — the car's 30 rad/s at half its
+ *   redline in one gear, its wheels some 9 % past that redline's speed.
  * - CLUTCH: a road vehicle's clutch, engaged, does not slip: its friction holds the engine to the
  *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
  *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
@@ -163,10 +169,16 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     0.1: a free power turbine brakes its tracks little. At its idle, its governor holds the
  *     engine there (the module's idle). A car's or a motorcycle's engine has no damping of its own
  *     (`engineDamping` 0): the law is all its friction, and its torque curve its engine's at the
- *     flywheel, a dyno's, its friction already taken from it. A damping a page gives falls with the
- *     throttle as the braking does, its torque cut through an automatic's shift aside (the
- *     module's, by its clutch's friction). The module's own damping, 0.2 of the spin a second, took
- *     44 N·m of the car's 475 at 4,400 rpm left on at full throttle, and braked nothing at idle.
+ *     flywheel, a dyno's, its friction already taken from it. The braking, and a damping a page
+ *     gives, fall as the engine drives: its throttle open, and its torque not cut through an
+ *     automatic's shift — the module's cut, by its clutch's friction, an engine control's fuel cut;
+ *     a launch is none (LAUNCH) —, so that cut through a shift a car's or a motorcycle's engine
+ *     slows by its friction onto its wheels' speed in the next gear, within the module's step
+ *     (`vehicleDrive.cpp` holdEngine), whose gearbox shifts up only while the engine does not slow.
+ *     Braked by the throttle alone, the engine cut through a shift ran on at its speed, and through
+ *     a second's shift the gearbox shifted on through its gears. The module's own damping, 0.2 of
+ *     the spin a second, took 44 N·m of the car's 475 at 4,400 rpm left on at full throttle, and
+ *     braked nothing at idle.
  *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
  *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
  *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
