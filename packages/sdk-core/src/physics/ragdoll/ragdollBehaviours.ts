@@ -2365,11 +2365,11 @@ export const RAGDOLL_BEHAVIOURS = [
   row(
     'collisions',
     'config',
-    'Chooses while it lives what its parts collide with, by the engine’s collision channels and their answers: set to ignore what a thrown crate is, the crate passes through it; set to block it again, the crate strikes it.',
+    'Chooses while it lives what its parts collide with, by the engine’s collision channels and their answers: set to ignore what a thrown crate is, the crate passes through it; set to stop it again, the crate strikes it.',
     { kind: 'setting', path: 'collision' },
     {
       params: {
-        channel: option('physicsBody', ENGINE_CHANNELS),
+        channel: option('prop', ENGINE_CHANNELS),
         response: option('ignore', RESPONSE_NAMES),
       },
       // A 2 kg box thrown from a table some steps before it, as `catchObject`'s.

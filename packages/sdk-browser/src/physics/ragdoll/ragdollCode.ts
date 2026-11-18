@@ -39,5 +39,5 @@ export function makeRagdoll(
   const parts = asset ?? ownAsset(root)
   if (!parts)
     throw new RangeError(`${skeletonOf(root).label} carries no ragdoll: give one (its asset).`)
-  return new RagdollHandle(root, parts, options.collision ?? { profile: 'Ragdoll' })
+  return new RagdollHandle(root, parts, options.collision ?? { profile: 'ragdoll' })
 }

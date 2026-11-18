@@ -344,7 +344,7 @@ export const RAGDOLL_SCHEMA = {
     collision: {
       ...collisionProperty(),
       description:
-        "What its parts are to the other bodies and the queries while it lives, each part not given its own (partControl.collision) from the next step, what it now passes through or lay on it woken; the 'Ragdoll' profile as made: the physics body channel, the avatar and the visibility channel ignored.",
+        "What its parts are to the other bodies and the queries while it lives, each part not given its own (partControl.collision) from the next step, what it now passes through or lay on it woken; the 'ragdoll' profile as made: the prop channel, the avatar and the sight channel ignored.",
     },
     selfCollision: {
       type: 'boolean',
@@ -364,10 +364,10 @@ export const RAGDOLL_SCHEMA = {
             description: 'A channel by its rank.',
           },
         ],
-        description: 'An object type.',
+        description: 'A channel.',
       },
       description:
-        "The object types of the moving bodies whose blows its stagger answers as hits — a thrown crate, a car (tuning.bump), each told (on('struck')) —; left out or null, every moving body's; an empty list, none: no moving body's blow counts, its parts still colliding as collision says. A static body's never is.",
+        "The channels of the moving bodies whose blows its stagger answers as hits — a thrown crate, a car (tuning.bump), each told (on('struck')) —; left out or null, every moving body's; an empty list, none: no moving body's blow counts, its parts still colliding as collision says. A static body's never is.",
     },
   },
   /** A part's own controls: its muscle strength and how much of its simulation is drawn. */

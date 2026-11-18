@@ -19,7 +19,7 @@ test('a sphere swept every frame past a character keeps the module whole', async
   standCharacter(jolt, writer.take(), [0, 0, 0])
   const query = new Uint32Array(CAST_WORDS)
   writeCast(query, [0, 1, 2], [0, 0, -1], 10, 0xffffffff, { type: 'sphere', radius: 0.2 })
-  query.set(channelWords(resolveCollision({ objectType: 'camera' }, 'BlockAll')), CAST_AT.channel)
+  query.set(channelWords(resolveCollision({ channel: 'camera' }, 'solid')), CAST_AT.channel)
   for (let frame = 0; frame < 60; frame++) {
     assert.equal(jolt.cast(query)[HIT_AT.body], 64, `frame ${frame}: the character's capsule`)
     jolt.step(null, 1 / 60)
@@ -35,10 +35,7 @@ test('two queries in one cast message are answered at their own words', async ()
   for (let i = 0; i < 2; i++) {
     const query = words.subarray(i * CAST_WORDS, (i + 1) * CAST_WORDS)
     writeCast(query, [i, 10, 0], [0, -1, 0], 20, 0xffffffff)
-    query.set(
-      channelWords(resolveCollision({ objectType: 'visibility' }, 'BlockAll')),
-      CAST_AT.channel,
-    )
+    query.set(channelWords(resolveCollision({ channel: 'sight' }, 'solid')), CAST_AT.channel)
   }
   const hits = jolt.cast(words)
   assert.deepEqual([hits[0], hits[8]], [0, 0], 'both meet the floor')

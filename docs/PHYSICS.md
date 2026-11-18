@@ -186,54 +186,57 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   start — a tick's events in step order; a `leave` told because a body left, the step the world was
   sent to then (`tickResults.test.ts`, `touching.test.ts`);
   merged in body pair key order (`contactThreads.test.ts`). `contact` is a real touch: a pair that
-  passes through each other — a sensor, or channels that `overlap` — tells `enter` and `leave`
+  passes through each other — a sensor, or channels it `sense`s — tells `enter` and `leave`
   alone, at no impulse (`touching.test.ts`, `ragdollCollision.test.ts`).
 
 ## Collision channels and responses
 
-Body = one of 64 channels; answers each channel `ignore`, `overlap` or `block`. Two bodies meet by
-the lesser of the two answers: both block = collide; lesser overlap = pass through and report
+A body is on one of 64 channels and answers each channel `ignore`, `sense` or `stop`. Two bodies
+meet by the lesser of the two answers: both stop = collide; lesser sense = pass through and report
 (`enter` / `leave`); either ignores = no meeting. Channels 0–63, name or number:
-eight engine's (`worldStatic`, `worldDynamic`, `avatar`, `visibility`, `camera`, `physicsBody`,
-`vehicle`, `destructible`), six reserved (`engineTrace1`..`6`), fifty game's (`gameTrace1`..`50`).
+eight engine's (`scenery`, `mover`, `avatar`, `sight`, `camera`, `prop`, `vehicle`, `breakable`),
+six reserved (`reserved1`..`6`), fifty game's (`custom1`..`50`).
 
-`collision: { profile, objectType, responses, enabled }`. **Profile** sets object type and a
-response per channel (unnamed = `block`): `NoCollision`, `BlockAll`, `OverlapAll`, `BlockAllDynamic`,
-`OverlapAllDynamic`, `IgnoreOnlyAvatar`, `OverlapOnlyAvatar`, `Avatar`, `Spectator`, `CharacterMesh`,
-`PhysicsActor`, `Destructible`, `InvisibleWall`, `InvisibleWallDynamic`, `Trigger`, `Ragdoll`,
-`Vehicle`, `UI`. `responses` overrides channels, `objectType` the channel, `enabled` (`'noCollision'
-| 'queryOnly' | 'physicsOnly' | 'queryAndPhysics'`); unsimulated = sensor. Left out: static `BlockAll`, dynamic `PhysicsActor`, kinematic
-`BlockAllDynamic`, `sensor` `OverlapAllDynamic`, `decorative` debris `block` to `worldStatic`,
-`ignore` to rest. Set at body creation.
+`collision: { profile, channel, responses, enabled }`. **Profile** sets the channel and a
+response per channel (unnamed = `stop`): `ghost`, `solid`, `zone`, `movingSolid`, `movingZone`,
+`walkThrough`, `avatarZone`, `avatar`, `observer`, `avatarSkin`, `prop`, `breakable`, `clearWall`,
+`movingClearWall`, `trigger`, `ragdoll`, `vehicle`, `interface`. `responses` overrides channels,
+`channel` the channel, `enabled` (`'off' | 'queries' | 'simulation' | 'both'`); unsimulated =
+sensor. Left out: static `solid`, dynamic `prop`, kinematic `movingSolid`, `sensor` `movingZone`,
+`decorative` debris `stop` to `scenery`, `ignore` to rest. Set at body creation. A channel, profile,
+response, `enabled` or field written as before the collision words were renamed is read under its
+new one, said once on the console (`RENAMED`, `renamedCollision.test.ts`; old -> new in
+`scripts/rename/public-delta.md`).
 
 ```ts
 // A trigger that only the avatar sets off, and a crate on a channel of the game's own.
 door.physics = {
   type: 'static',
   sensor: true,
-  collision: { profile: 'Trigger', responses: { avatar: 'overlap', physicsBody: 'ignore' } },
+  collision: { profile: 'trigger', responses: { avatar: 'sense', prop: 'ignore' } },
 }
-crate.physics = { collision: { objectType: 'gameTrace1', responses: { avatar: 'overlap' } } }
+crate.physics = { collision: { channel: 'custom1', responses: { avatar: 'sense' } } }
 ```
 
 ## Overlap queries
 
 `await world.physics.overlap(shape, options)`: what a `sphere`, `box` or `capsule` meets at
-`options.at` (`rotation`). `channel` (`{ objectType, responses }`, default visibility
-channel, all blocked): by the rule above; `objectTypes: [...]`: every body of those channels. `mode`: `'multi'` (all, default), `'any'` (first met), `'blocking'` (first blocking);
-`ignore` names a body to pass through. Answer `{ hits: { object, blocking, material }[], blocking }`,
-engine-id order; physics off throws `PHYSICS_OFF`.
+`options.at` (`rotation`). `collision` (`{ channel, responses }`, default the scenery channel, all
+stopped): by the rule above; `channels: [...]`: every body on those channels. `mode`: `'multi'`
+(all, default), `'any'` (first met), `'stopping'` (first that stops it); `ignore` names a body to
+pass through. Answer `{ hits: { object, stops, material }[], stops }`, engine-id order; physics
+off throws `PHYSICS_OFF`.
 
 ```ts
-const { hits, blocking } = await world.physics.overlap(
+const { hits, stops } = await world.physics.overlap(
   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-  { at: door.position, channel: { objectType: 'avatar' }, mode: 'multi' },
+  { at: door.position, collision: { channel: 'avatar' }, mode: 'multi' },
 )
 const anyCrate =
   (
     await world.physics.overlap(
       { type: 'sphere', radius: 2 },
-      { at, objectTypes: ['physicsBody'], mode: 'any' },
+      { at, channels: ['prop'], mode: 'any' },
     )
   ).hits.length > 0
 ```
@@ -1042,12 +1045,12 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   overlaps at rest, as made); `partsApart` reads those pairs, from its asset on its skeleton at rest
   (every pair with `selfCollision` false). A part meeting another of its own body is told to no
   listener: hearing it would ask every contact the world makes whether both sides are one body's.
-  `struckBy` lists the object types whose moving bodies' blows its stagger answers (`null`: every
+  `struckBy` lists the channels whose moving bodies' blows its stagger answers (`null`: every
   one; `[]`: none, its parts colliding all the same). `on('struck', fn)` tells each such blow its
   reflexes answer, `fn(part, by)` — the part struck and what struck it —, through the step's event
   words; while none listens the module writes none (RAGDOLL_COLLISION's `struck` flag). Row
   `collisions`: a crate thrown at it passes through a body set to ignore its channel, and is
-  stopped once set to block it.
+  stopped once set to stop it.
 - **Bullets** (`tuning.bullet`, row `bullets`; none of it at the defaults). Past its push and the
   shot's reactions, a bullet WOUNDS: the struck part and all hanging from it give `give` as a
   hit's stagger gives, whatever the push, for `weak`, then gather over `recover`; it WEARS the
@@ -1255,16 +1258,17 @@ triangle's glTF `material`), body on its shape.
 - `{ shape: { type: 'sphere', radius } }` (or `box` with `halfExtents`, `capsule` with `halfHeight`,
   `radius`) sweeps that shape.
 - `maxDistance` defaults `camera.far`; `ignore` names a body to pass through.
-- `channel` (`{ objectType, responses }`, default visibility channel, all blocked): stops at blockers.
-- `objectTypes: [...]`: stops at bodies of those types, whatever they answer
-  (`{ exact: true, objectTypes: ['worldStatic', 'worldDynamic'] }`: level and movable bodies,
-  triggers included).
+- `collision` (`{ channel, responses }`, default the sight channel, all stopped): stops at what
+  stops its channel.
+- `channels: [...]`: stops at bodies on those channels, whatever they answer
+  (`{ exact: true, channels: ['scenery', 'mover'] }`: level and movable bodies, triggers
+  included).
 - The `'character'` controls' capsule is named by `world.camera`: a hit on it names the camera,
   `ignore: world.camera` passes through it.
 - A ragdoll's body: the hit names its root (`object`) and the part met (`part`, a
   `RagdollPartControl`, absent on any other body), which `ragdoll.hit` and `ragdoll.shot` take; an
-  overlap's hits too, one a part met. The `Ragdoll` profile ignores the visibility channel: ask
-  `{ exact: true, objectTypes: ['physicsBody'] }`.
+  overlap's hits too, one a part met. The `ragdoll` profile ignores the sight channel: ask
+  `{ exact: true, channels: ['prop'] }`.
 
 **Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
 holds back no step, at any rate: a move written since waits for the frame's step, as the frame
@@ -1279,7 +1283,7 @@ hit:
 ```js
 const hit = await world.raycast(new Ray(pivot, back), {
   shape: { type: 'sphere', radius: 0.2 },
-  channel: { objectType: 'camera' },
+  collision: { channel: 'camera' },
   ignore: world.camera,
   maxDistance: armLength,
 })

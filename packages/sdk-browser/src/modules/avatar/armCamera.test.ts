@@ -67,7 +67,7 @@ test('the probe sweeps from the origin to the camera in `armProbeChannel`, and t
     void asked.push({ from: Array.from(from), to: Array.from(to), radius, channel, answer })
   const s = {
     ...ARM_CAMERA_DEFAULTS,
-    armProbeChannel: 'visibility' as const,
+    armProbeChannel: 'sight' as const,
     armTargetOffset: [0, 2, 0] as const,
   }
   let moved = 0
@@ -76,7 +76,7 @@ test('the probe sweeps from the origin to the camera in `armProbeChannel`, and t
   arm.place(mountAt([0, 0, 0]), 0, probe)
   assert.deepEqual(
     asked.map(({ from, to, radius, channel }) => [from, to, radius, channel]),
-    [[[0, 2, 0], [0, 2, 3], 0.12, 'visibility']],
+    [[[0, 2, 0], [0, 2, 3], 0.12, 'sight']],
   )
   arm.place(mountAt([0, 0, 0]), 1 / 60, probe)
   assert.equal(asked.length, 1, 'one sweep at a time')

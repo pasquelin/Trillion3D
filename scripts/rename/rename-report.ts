@@ -29,6 +29,12 @@ const LATER_SECTIONS: Readonly<Record<string, string>> = {
   'scene texture': '',
   'collision profile': '',
   'collision channel': '',
+  'collision enabled': '',
+  'collision response': '',
+  'collision field': '',
+  'query field':
+    "A field of a physics query's options (`world.raycast` asked of the physics, `world.physics.overlap`); a body's collision keeps its own `channel` (`collision field`).",
+  'overlap mode': '',
   'output only':
     'Nothing translates an output: a page reading one of these must change its code to the new name.',
 }

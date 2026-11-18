@@ -134,7 +134,7 @@ export function createMade(
   }
 }
 
-/** Every object type at once, two words: what a ragdoll's stagger answers as made. */
+/** Every channel at once, two words: what a ragdoll's stagger answers as made. */
 const EVERY_TYPE = [0xffffffff, 0xffffffff] as const
 /** The words a RAGDOLL_COLLISION write sets itself before the head's own: `op, id, part count`. */
 const COMMAND_WORDS = 3

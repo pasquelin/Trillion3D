@@ -80,14 +80,14 @@ export interface PhysicsBodyOptions {
   /** Reports contacts without colliding: a trigger volume. @defaultValue false */
   sensor?: boolean
   /**
-   * What the body is to the others: its object type, a response to each of 64 channels (`ignore`,
-   * `overlap`, `block`) and whether it takes part in the simulation, in the scene queries or both.
-   * Two bodies collide when each blocks the other's channel, pass through each other and report it
-   * when the lesser answer is `overlap`, and do not meet when either ignores. Left out, a static body
-   * is `BlockAll`, a dynamic one `PhysicsActor`, a kinematic one `BlockAllDynamic`, a sensor
-   * `OverlapAllDynamic`; debris meets the static world alone. Set when the body is made.
-   * @example obj.physics = { type: 'static', collision: { profile: 'Trigger' }, sensor: true }
-   * @example crate.physics = { collision: { objectType: 'gameTrace1', responses: { avatar: 'overlap' } } }
+   * What the body is to the others: the channel it is on, a response to each of 64 channels
+   * (`ignore`, `sense`, `stop`) and whether it takes part in the simulation, in the scene queries
+   * or both. Two bodies collide when each stops the other's channel, pass through each other and
+   * report it when the lesser answer is `sense`, and do not meet when either ignores. Left out, a
+   * static body is `solid`, a dynamic one `prop`, a kinematic one `movingSolid`, a sensor
+   * `movingZone`; debris meets the scenery alone. Set when the body is made.
+   * @example obj.physics = { type: 'static', collision: { profile: 'trigger' }, sensor: true }
+   * @example crate.physics = { collision: { channel: 'custom1', responses: { avatar: 'sense' } } }
    */
   collision?: CollisionOptions
   /** Continuous collision, for fast small bodies that would pass through thin walls. @defaultValue false */

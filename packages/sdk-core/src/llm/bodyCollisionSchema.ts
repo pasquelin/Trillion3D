@@ -48,9 +48,9 @@ export const collisionProperty = (): JsonSchemaProperty => ({
   description: `Which channels the body meets and how, over a profile: left out, the profile its motion names (${motionWords()}).`,
   properties: {
     profile: word(Object.keys(COLLISION_PROFILES), 'The profile it starts from.'),
-    objectType: word(
+    channel: word(
       COLLISION_CHANNELS,
-      "The channel it is, what the others answer to; left out, the profile's.",
+      "The channel it is on, what the others answer to; left out, the profile's.",
     ),
     responses: {
       type: 'object',

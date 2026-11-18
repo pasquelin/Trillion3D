@@ -70,8 +70,8 @@ function ownBody(session: PhysicsSession, node: Object3D | null) {
 }
 
 /** Every line on the physics: one scene query of `CAST_WORDS` each in one message, on the
- *  visibility channel, every channel blocked (`writeCastChannel`): a body that overlaps or ignores
- *  visibility lets it through. */
+ *  sight channel, every channel stopped (`writeCastChannel`): a body that senses or ignores the
+ *  sight channel lets it through. */
 async function physicsLines(session: PhysicsSession, lines: Line[]) {
   const words = new Uint32Array(CAST_WORDS * lines.length)
   const reaches = lines.map(({ from, to, ignore }, k) => {
@@ -115,10 +115,10 @@ async function drawnLine(engine: Engine | undefined, { from, to, ignore }: Line)
 }
 
 /**
- * THE LINE-OF-SIGHT QUERY OF ONE WORLD, on the visibility channel: what first blocks the line from
+ * THE LINE-OF-SIGHT QUERY OF ONE WORLD, on the sight channel: what first stops the line from
  * one point to another, or `null` when it is clear. Every line asked in one tick goes in one batch:
- * one scene query of the physics, when it is on — its bodies answer by their visibility response, so
- * a body that overlaps or ignores it (a pane of glass, a hedge set so) lets the line through —, else
+ * one scene query of the physics, when it is on — its bodies answer by their response to sight, so
+ * a body that senses or ignores it (a pane of glass, a hedge set so) lets the line through —, else
  * one dispatch of the engine's ray query on what the world draws, where a blended, transmissive or
  * cut-out surface lets it through. `ignore` names the node a sound hangs on: on what is drawn it is
  * passed through with its subtree, on the physics the nearest body at it or above it is. It needs

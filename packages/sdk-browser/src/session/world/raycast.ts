@@ -223,8 +223,8 @@ export type WorldRaycast = {
       shape?: OverlapShape
       maxDistance?: number
       ignore?: Object3D
-      channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
-      objectTypes?: readonly (CollisionChannel | number)[]
+      collision?: Pick<CollisionOptions, 'channel' | 'responses'>
+      channels?: readonly (CollisionChannel | number)[]
     },
   ): Promise<(Intersection & { material: number; part?: RagdollPartControl }) | null>
 }

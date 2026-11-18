@@ -19,6 +19,7 @@ import type {
   CollisionOptions,
   CollisionResponse,
 } from '../../../../sdk-core/src/physics/collisionChannels.ts'
+import { renamed } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { isJointPart } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/options.ts'
 import type {
@@ -135,8 +136,20 @@ function isPoint(value: unknown) {
   return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)
 }
 
+/** `value` of an option among `options` under its new name where it names a collision channel or
+ *  response as it was before it was renamed and the list holds the new one; else as it came. */
+function currentOption(options: readonly (string | number)[], value: unknown) {
+  if (options.includes(value as string | number)) return value
+  for (const kind of ['collisionChannel', 'collisionResponse'] as const) {
+    const now = renamed(kind, value)
+    if (now !== value && options.includes(now as string | number)) return now
+  }
+  return value
+}
+
 /** `given` for `row`: each of its params at its default unless given, a number within its bounds,
- *  an option one of its list and a point one of the world, else a `RangeError`; a name the row
+ *  an option one of its list (a collision channel or response named as before read under its new
+ *  name, `currentOption`) and a point one of the world, else a `RangeError`; a name the row
  *  lacks — one of its own, never one every object inherits — is one too, but its `object`, and the
  *  point `at` a row that strikes the body is given (`RagdollPerformParams.at`). */
 function paramsOf(row: RagdollBehaviour, given: RagdollPerformParams) {
@@ -146,8 +159,9 @@ function paramsOf(row: RagdollBehaviour, given: RagdollPerformParams) {
       throw new RangeError(`The behaviour '${row.id}' takes no '${name}'.`)
   const values: Record<string, number | string | XYZLike | RagdollBodyPoint> = {}
   for (const [name, param] of Object.entries<RagdollParam>(row.params)) {
-    const value = given[name] ?? param.default
+    let value = given[name] ?? param.default
     if ('options' in param) {
+      value = currentOption(param.options, value) as typeof value
       if (!param.options.includes(value as string | number))
         throw new RangeError(`'${row.id}': ${name} is one of ${param.options.join(', ')}.`)
     } else if ('minimum' in param) {

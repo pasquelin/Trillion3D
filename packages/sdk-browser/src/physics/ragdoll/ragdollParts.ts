@@ -56,11 +56,11 @@ export const LASTING = RAGDOLL_STATUS.torn | RAGDOLL_STATUS.broken
  *  (broken, torn): its first 32 parts. */
 export const bitAt = (bits: number, k: number) => k < 32 && ((bits >>> k) & 1) === 1
 
-/** What `options` resolve to for a ragdoll's body (`resolveCollision` over the `Ragdoll` profile)
+/** What `options` resolve to for a ragdoll's body (`resolveCollision` over the `ragdoll` profile)
  *  and the key of the filter that makes (`filterKey`): an `EngineError`, nothing made, for one that
  *  does not resolve. */
 export function resolvedOf(options: CollisionOptions) {
-  const resolved = resolveCollision(options, 'Ragdoll')
+  const resolved = resolveCollision(options, 'ragdoll')
   return { resolved, filter: filterKey(resolved, false) }
 }
 
