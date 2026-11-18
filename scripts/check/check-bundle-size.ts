@@ -35,8 +35,7 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  326 837: the 19.7 kB of margin is the room of the lots then in review.
  *  Raised to 400 500 (18 Nov. 2026), the gate having gone unrun for a week of merges that took the
  *  core to 459 052: what left it then is out (the sky its world read through the read side's door,
- *  the ragdoll catalogue's tables now in `trillion3d/llm`, the frame pace a view's cap rule pulled,
- *  the shadow budget's derivation, 61.8 kB), and what stays at 397 237 is read synchronously — every
+ *  the frame pace a view's cap rule pulled, the shadow budget's derivation, 61.8 kB), and what stays at 397 237 is read synchronously — every
  *  engine setting a world validates at `createWorld` (about 20 kB more since the settings were all
  *  exposed), the earlier names a saved scene or an option is still read under (about 10 kB, the
  *  accessors set on the prototypes), the scene's contents the handles read. The lever left is the

@@ -5,7 +5,7 @@
  * body's tuning (`RAGDOLL_TUNING`), so each fits any body; several run at once, each by its weight.
  * The module's laws: `packages/physics-jolt-wasm/src/ragdollActs.h`.
  */
-import type { RAGDOLL_ACT } from './ragdollLayout.ts'
+import { RAGDOLL_ACT } from './ragdollLayout.ts'
 import type { RagdollTuningSpec } from './ragdollTuning.ts'
 
 /** An act's name (`RAGDOLL_ACTS`). */
@@ -544,5 +544,5 @@ export const RAGDOLL_ACTS = {
   },
 } as const satisfies Record<RagdollActName, RagdollActSpec>
 
-// The acts' names, declared apart so that the package's main entry exports them without this table.
-export { RAGDOLL_ACT_NAMES } from './ragdollNames.ts'
+/** The names of the acts, in the module's order (`RAGDOLL_ACT`). */
+export const RAGDOLL_ACT_NAMES = Object.keys(RAGDOLL_ACT) as readonly RagdollActName[]
