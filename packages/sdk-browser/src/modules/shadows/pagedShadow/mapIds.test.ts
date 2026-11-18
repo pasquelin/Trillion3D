@@ -4,19 +4,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
-import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
-import { createPagedShadowFrameState } from './frameState.ts'
-import {
-  commitPagedShadowMaps,
-  finishPagedShadowMaps,
-  markPagedShadowMapsRendered,
-  planPagedShadowMaps,
-} from './frameSetup.ts'
 import { PagedShadowMapIds } from './mapIds.ts'
 import { PagedShadowLightCache } from './lightCache.ts'
 import { PagedShadowCacheManager } from './cacheManager.ts'
+import { framed } from './lightSeen.fixture.ts'
 import {
   PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS,
   PAGED_SHADOW_RECORD_MAP_COUNT,
@@ -110,18 +101,8 @@ test('nothing moves until the claims are committed, and the ids more than a reco
 // the rest; the same lights asked again keep their ids, and a full-map light that comes does not move a
 // distant one.
 test('a plan lays the ids by range: the distant lights, the sun, then the lights in view', () => {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const state = createPagedShadowFrameState(device, res)
-  const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  const camera = {
-    ...{ view, eye: [0, 0, 0], perspective: true },
-    projection: perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1),
-  }
+  // The light-seen tests' frame state: the same square 90° view, 1000 pixels a side.
+  const { planned } = framed()
   const base = { color: [1, 1, 1] as [number, number, number], intensity: 1, castsShadow: true }
   const sun: SceneLight = { ...base, id: 'sun', kind: 'directional', direction: [0, -1, 0] }
   const lamp = (id: string, z: number, range: number): SceneLight => ({
@@ -129,18 +110,8 @@ test('a plan lays the ids by range: the distant lights, the sun, then the lights
     position: [0, 3, z],
   })
   const far = lamp('far', -6000, 1)
-  const plan = (lights: SceneLight[]) => {
-    const frame = planPagedShadowMaps(
-      state,
-      lights.map((light) => ({ light })),
-      camera,
-      { width: 1000, height: 1000 },
-    )
-    commitPagedShadowMaps(state, frame)
-    markPagedShadowMapsRendered(frame, frame.lights)
-    finishPagedShadowMaps(state, frame)
-    return new Map(frame.lights.map((l) => [l.id, l]))
-  }
+  const plan = (lights: SceneLight[]) =>
+    new Map(planned(lights.map((light) => ({ light }))).lights.map((l) => [l.id, l]))
   const first = plan([lamp('near', -10, 5), far, sun])
   assert.equal(first.get('far')!.entry.distant, true, 'a small lamp far away is distant')
   assert.equal(first.get('near')!.entry.distant, false)

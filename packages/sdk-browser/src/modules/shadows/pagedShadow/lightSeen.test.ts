@@ -5,44 +5,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
-import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createPagedShadowResources } from '../../../lighting/shadows/pagedShadow/resources.ts'
 import { LIGHT_KIND } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { spotConesOf } from '../../../../../sdk-core/src/scene/light/fields.ts'
 import { PAGED_SHADOW_MAP_UNSEEN } from '../../../lighting/shadows/pagedShadow/constants.ts'
-import { createPagedShadowFrameState } from './frameState.ts'
 import { pagedShadowCacheKey } from './lightCache.ts'
-import {
-  commitPagedShadowMaps,
-  finishPagedShadowMaps,
-  markPagedShadowMapsRendered,
-  planPagedShadowMaps,
-} from './frameSetup.ts'
 import { pagedShadowLightSeen } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../lighting/shadows/pagedShadow/mapSettings.ts'
-import { HEIGHT, WIDTH, lamp, lampAt, planes, projection, view } from './lightSeen.fixture.ts'
-
-/** A frame state on a device of the tests, and its frame for the lights asked from the fixture's
- *  view: planned, committed, its maps rendered and finished. */
-function framed() {
-  const { device } = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
-  const res = createPagedShadowResources(device, {
-    coverMode: 'suns',
-    fullMapCapacity: 63,
-    poolPages: 256,
-  })
-  const state = createPagedShadowFrameState(device, res)
-  const camera = { view, projection, eye: [0, 0, 0], perspective: true }
-  const viewport = { width: WIDTH, height: HEIGHT }
-  const planned = (lights: Parameters<typeof planPagedShadowMaps>[1]) => {
-    const frame = planPagedShadowMaps(state, lights, camera, viewport)
-    commitPagedShadowMaps(state, frame)
-    markPagedShadowMapsRendered(frame, frame.lights)
-    finishPagedShadowMaps(state, frame)
-    return frame
-  }
-  return { state, planned }
-}
+import { framed, lamp, lampAt, planes } from './lightSeen.fixture.ts'
 
 test('a lamp behind the eye is not seen; a sun always is', () => {
   assert.equal(pagedShadowLightSeen(lamp([0, 0, 20], 5), 0, planes), false)

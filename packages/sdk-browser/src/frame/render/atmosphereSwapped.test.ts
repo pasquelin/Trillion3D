@@ -14,6 +14,7 @@ import {
   start,
   untilShown,
 } from '../../modules/sky/session/kit.fixture.ts'
+import { airBuilt, drawnWithAir } from './airDrawn.fixture.ts'
 import { airRequests, airStateOf } from './airState.ts'
 import { askAtmosphere } from './encodeAtmosphere.ts'
 
@@ -22,10 +23,6 @@ import { askAtmosphere } from './encodeAtmosphere.ts'
 const AIR = /^Trillion3D (air |sky$|opaque haze$)/
 
 type Session = ReturnType<typeof litSession>
-
-/** The images whose air was built: one compute pass of the air an image. */
-const airBuilt = ({ gpu }: Session) =>
-  gpu.commands.filter((command) => command === 'compute Trillion3D air').length
 
 /** `count` images rendered, not flushed — a flush waits for what is swapped in —, each drawn, none
  *  held on the atmosphere's programs; how many of them built the air. */
@@ -43,13 +40,6 @@ async function drawnWithout(session: Session, count: number) {
     )
   }
   return airBuilt(session) - air
-}
-
-/** The session lit by an atmosphere, prepared and drawn twice: its air built. */
-async function drawnWithAir({ rt, backend }: Session) {
-  rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
-  await backend.prepare()
-  await draw(backend, 2)
 }
 
 /** The quality settings written over a shape of the air other than the one drawn: the sky view's
