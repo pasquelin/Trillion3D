@@ -238,6 +238,12 @@ export const ALLOWED: readonly Allowed[] = [
     file: 'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActsHits.test.ts',
     line: /channel: 'physicsBody'/,
   },
+  // A behaviour's option given an earlier channel's name where its list holds none: refused, no
+  // rename said.
+  {
+    file: 'packages/sdk-browser/src/physics/ragdoll/ragdollPerformStrike.test.ts',
+    line: /pawn/,
+  },
   // The type checker's own field of an indexed access type (`T[K]`), which a script of the SDK's
   // names reads: the language's word, none of that engine.
   { file: 'scripts/sdkApi/declared-names.ts', line: /node\.objectType\b/ },
