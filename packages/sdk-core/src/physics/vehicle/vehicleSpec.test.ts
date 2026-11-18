@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { VEHICLE_SPECS } from './vehicleSpec.ts'
+import { VEHICLE_MASSES, VEHICLE_SPECS } from './vehicleSpec.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 
@@ -127,16 +127,15 @@ test('the wheels, the engine and what slows a vehicle are a real machine’s', (
   )
   const bar = (spec: typeof car, mass: number, litres: number) =>
     (spec.engineBraking * spec.torquePerKg * mass * 4 * Math.PI) / (litres * 1e-3) / 1e5
-  for (const pressure of [bar(car, 1470, 5.7), bar(motorcycle, 319, 0.9)])
+  const { car: carMass, motorcycle: bikeMass } = VEHICLE_MASSES
+  for (const pressure of [bar(car, carMass, 5.7), bar(motorcycle, bikeMass, 0.9)])
     assert.ok(pressure > 4 && pressure < 4.5, `${pressure} bar at the redline`)
   // A drag area of 0.5 to 0.65 m² for a sports car, 0.4 to 0.6 for a street motorcycle and its
   // rider, ½ ρ Cd A / m at ρ 1.2 (AIR DRAG).
   const area = (spec: typeof car, mass: number) => (spec.airDrag * mass) / 0.6
-  assert.ok(area(car, 1470) > 0.5 && area(car, 1470) < 0.65, `car ${area(car, 1470)} m²`)
-  assert.ok(
-    area(motorcycle, 319) > 0.4 && area(motorcycle, 319) < 0.6,
-    `${area(motorcycle, 319)} m²`,
-  )
+  const [carArea, bikeArea] = [area(car, carMass), area(motorcycle, bikeMass)]
+  assert.ok(carArea > 0.5 && carArea < 0.65, `car ${carArea} m²`)
+  assert.ok(bikeArea > 0.4 && bikeArea < 0.6, `${bikeArea} m²`)
   // An automatic shifts up at full throttle at the engine's peak power, short of a redline past
   // it (SHIFTS): the car's 5,600 rpm, the motorcycle's 9,000; the turbine's 90 % of its governor.
   assert.deepEqual(
