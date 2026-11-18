@@ -8,6 +8,8 @@
 //   kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break in prose;
 // - the initials that engine gives two of its systems, opening a name of code (`hvView`,
 //   `TV_SH_WGSL`: `INITIALS`);
+// - the names its code gave its collision words, spelt as it spells them or as constants
+//   (`worldStatic`, `OBJECT_TYPES`: `FOREIGN_CODE_NAMES`);
 // - the world's setting families and keys (`settings:<family>`) and the module names (`modules`);
 // - the backticked words of comments and docs, never of code, that cite a symbol of another
 //   engine's sources (`foreign symbol`, `cited-symbols.ts`): one of its source files, a class of
@@ -26,6 +28,7 @@ import {
   ALLOWED,
   CONSOLE_TERM,
   CONSOLE_VARIABLE,
+  FOREIGN_CODE_NAMES,
   INITIALS,
   LIBRARY_NAMES,
   TERMS,
@@ -111,6 +114,29 @@ function termAt(
   return null
 }
 
+/** A name of camel words as a constant: `physicsBody` is `PHYSICS_BODY`. */
+const constantOf = (name: string) => name.replace(/(?<=[a-z])(?=[A-Z])/g, '_').toUpperCase()
+
+/** Each name of `FOREIGN_CODE_NAMES` by its spellings, its plural's too: in camel case, then as a
+ *  constant. */
+const CODE_NAMES = new Map<string, string>()
+for (const { name, plural } of FOREIGN_CODE_NAMES)
+  for (const spelt of [name, constantOf(name)]) {
+    CODE_NAMES.set(spelt, name)
+    if (plural) CODE_NAMES.set(spelt === name ? `${spelt}s` : `${spelt}S`, name)
+  }
+/** One of `CODE_NAMES`, the longest first: a camel one glued to no letter, digit, `_` or `$` before
+ *  it nor a small letter after it; a constant glued to no capital or digit on either side. */
+const CODE_NAME = new RegExp(
+  [...CODE_NAMES.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((spelt) =>
+      /[a-z]/.test(spelt) ? `(?<![\\w$])${spelt}(?![a-z])` : `(?<![A-Z0-9])${spelt}(?![A-Z0-9])`,
+    )
+    .join('|'),
+  'g',
+)
+
 /** Every forbidden term of `text`, the content of `file`, in order, each with its line. */
 export function ownNameHits(file: string, text: string): Hit[] {
   const found: Found[] = []
@@ -130,6 +156,9 @@ export function ownNameHits(file: string, text: string): Hit[] {
     for (const match of text.matchAll(pattern))
       if (!inBlob(text, match.index, match.index + match[0].length))
         found.push({ index: match.index, term: name })
+  for (const match of text.matchAll(CODE_NAME))
+    if (!inBlob(text, match.index, match.index + match[0].length))
+      found.push({ index: match.index, term: CODE_NAMES.get(match[0])! })
   return placed(file, text, found)
 }
 

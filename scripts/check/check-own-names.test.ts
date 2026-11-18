@@ -62,6 +62,30 @@ test("another engine's initials opening a name of code are caught, the same lett
   ])
 })
 
+test("another engine's collision names are caught spelt as its code spells them, the same words otherwise not", () => {
+  const code = [
+    "{ profile: 'BlockAllDynamic', objectType: 'worldStatic', enabled: 'queryOnly' }",
+    'CAST_AT_OBJECT_TYPES; query.objectTypes; objectTypeWords(types); IgnoreOnlyPawn',
+  ].join('\n')
+  assert.deepEqual(found(code), [
+    [1, 'BlockAllDynamic'],
+    [1, 'objectType'],
+    [1, 'worldStatic'],
+    [1, 'queryOnly'],
+    [2, 'objectType'],
+    [2, 'objectType'],
+    [2, 'objectType'],
+    [2, 'IgnoreOnlyPawn'],
+    [2, 'pawn'],
+  ])
+  const ours = [
+    'PhysicsBodyOptions; type ObjectType; createWorldDynamic(); createBlockAllocator()',
+    'cNoCollisionValue; field.IsNoCollision(i, j); model.noCollision; isQueryOnlyish',
+    '// an object type, a world static and dynamic, no collision, physics only',
+  ].join('\n')
+  assert.deepEqual(found(ours), [])
+})
+
 test('the universal words of 3D are no hit', () => {
   const universal =
     'clipmap froxel hzb HZB_MIP distanceField finalGather bentNormal skyLight hairStrands ' +
