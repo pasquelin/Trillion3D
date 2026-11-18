@@ -59,6 +59,7 @@ import {
   delayOf,
   FRAME_MARGIN_MS,
   holds,
+  shownBy,
   stay,
   type Schedule,
 } from './framePaceLaw.ts'
@@ -99,9 +100,9 @@ export function repace(p: FramePace, now: number, period: number, gap: number) {
     return
   }
   measure(costs, 0, reading)
-  if (p.filed - p.unproven >= PROOF_COSTS && proved(p, now, period)) return
+  if (p.proving >= PROOF_COSTS && proved(p, now, period)) return
   // A slowing not yet proven holds a tighter schedule back, as a late frame of the window does.
-  const held = late + (p.unproven < Infinity ? 1 : 0)
+  const held = late + (p.proving >= 0 ? 1 : 0)
   // A loop on time at every refresh is never slowed on its costs alone, nor turned at every
   // refresh: its images keep the delay their work gives them. Nor where a frame of its window came
   // late while its work fits a refresh: one spike moves nothing — slowed on the costs it then
@@ -192,8 +193,8 @@ function take(p: FramePace, fit: Schedule, most: number, period: number, now: nu
  *  tick —: they go on the canvas at their slot, `w − 1` refreshes on (`framePaceLaw.ts`
  *  `shownBy`), and a frame begun on an idle device, its script and work as `r` reads them — the
  *  costs by default —, ends past the margin and the display's refresh its image is shown at. */
-function lateAt(p: FramePace, w: number, period: number, { cpu, gpu }: Reading = p.reading) {
-  return p.slotted && cpu + gpu + FRAME_MARGIN_MS > (w - 1) * period + vsyncOf(p, period)
+function lateAt(p: FramePace, w: number, period: number, r: Reading = p.reading) {
+  return p.slotted && r.cpu + r.gpu + FRAME_MARGIN_MS > shownBy(w, period, vsyncOf(p, period))
 }
 
 /** The schedule `spacing`, `late` in force from `now` (`changedAt` where it is another). */
@@ -309,7 +310,7 @@ function slow(p: FramePace, now: number, period: number, most: number) {
     to = past ? fit : left
   set(p, to.spacing, to.late, now)
   if (!level || (!past && !own)) return
-  p.unproven = p.filed
+  p.proving = 0
   p.past = past
   if (!own) return
   left.spacing = spacing
@@ -353,8 +354,8 @@ function shown(p: FramePace, period: number, most: number, run: number, one: boo
  */
 function proved(p: FramePace, now: number, period: number) {
   const { left, costs, reading } = p,
-    own = p.filed - p.unproven
-  p.unproven = Infinity
+    own = p.proving
+  p.proving = -Infinity
   if (holds(left, reading, period, p.slotted, vsyncOf(p, period), FRAME_MARGIN_MS)) {
     set(p, left.spacing, left.late, now)
     return true

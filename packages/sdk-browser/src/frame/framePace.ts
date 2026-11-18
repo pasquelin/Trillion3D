@@ -71,14 +71,13 @@ export function createFramePace() {
     /** When the pace last took another schedule, ms: the frames late at it are those drawn since
      *  (`framePaceWindow.ts` `lateSince`). */
     changedAt: -Infinity,
-    /** How many paced costs were filed, ever: a count the window's sliding leaves whole. */
-    filed: 0,
-    /** `filed` as the pace slowed on what its late frames showed, Infinity where no such slowing
-     *  awaits its proof (`framePaceJudge.ts` `slow`, `proved`): till two costs are filed after
-     *  it, no tighter schedule is taken. `left`: the schedule the pace goes back to where the
-     *  window then holds it; `past`: whether the slowing went past the next looser schedule —
-     *  proven, the costs before the rise are left out. */
-    unproven: Infinity,
+    /** The paced costs filed since the pace slowed on what its late frames showed, a count the
+     *  window's sliding leaves whole; -Infinity where no such slowing awaits its proof
+     *  (`framePaceJudge.ts` `slow`, `proved`): till two are filed, no tighter schedule is taken.
+     *  `left`: the schedule the pace goes back to where the window then holds it; `past`: whether
+     *  the slowing went past the next looser schedule — proven, the costs before the rise are left
+     *  out. */
+    proving: -Infinity,
     left: { spacing: 1, late: false } as Schedule,
     past: false,
     /** The most refreshes the pace may space its frames by: the cadence an automatic scale aims at
@@ -194,7 +193,7 @@ function restart(p: FramePace) {
   p.dense = false
   forgetRefusal(p)
   p.changedAt = -Infinity
-  p.unproven = Infinity
+  p.proving = -Infinity
   clearRing(p.frames)
   clearRing(p.steady)
 }
@@ -227,7 +226,8 @@ export function paceCost(
   const ring = drawnPaced ? p.costs : p.steady
   if (drawnPaced) {
     clearRing(p.steady)
-    p.filed++
+    // -Infinity, no slowing awaiting its proof, counts nothing: it stays so.
+    p.proving++
   }
   push(ring, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
   slide(ring, now)

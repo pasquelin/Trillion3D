@@ -1,5 +1,6 @@
 // The frame pace's window (`framePace.ts`): the drawn frames and their costs of the last two
 // seconds, in typed arrays, and what the pace reads of them.
+import { selectByKey } from '../../../math/src/select.ts'
 
 /** The span of drawn frames the pace is judged over, ms. */
 export const SAMPLE_MS = 2000
@@ -112,20 +113,23 @@ export function lateRun(frames: Ring) {
   return n
 }
 
-const gaps = new Float64Array(CAPACITY)
+const gaps = new Float64Array(CAPACITY),
+  itself = (gap: number) => gap
 /** The refreshes the last `n` frames each began after the frame before it (`GAP`): the middle one,
  *  the lower of two — what half of them reached at least, where a cost swaying about a refresh
- *  begins some a refresh sooner. */
+ *  begins some a refresh sooner. Selected in place: a view and a sort make objects in a frame. */
 export function middleGap(frames: Ring, n: number) {
   for (let j = 0; j < n; j++)
     gaps[j] = frames.values[slot(frames, frames.count - 1 - j) * COLUMNS + GAP]
-  return gaps.subarray(0, n).sort()[(n - 1) >> 1]
+  const middle = (n - 1) >> 1
+  selectByKey(gaps, itself, 0, n, middle)
+  return gaps[middle]
 }
 
 /** How many of the costs were filed from `from` ms on. */
 export function filedFrom(costs: Ring, from: number) {
   let n = 0
-  while (n < costs.count && costs.at[slot(costs, costs.count - 1 - n)] >= from) n++
+  while (n < costs.count && timeOf(costs, costs.count - 1 - n) >= from) n++
   return n
 }
 

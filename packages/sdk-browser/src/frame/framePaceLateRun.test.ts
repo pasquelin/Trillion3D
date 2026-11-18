@@ -67,20 +67,22 @@ function onDevice(asked: boolean, lag = LAG) {
  * image begun next is `after` images past the last one the timer's cadence sampled — 1, the event's
  * first image is the second of a pair, read; 2, the event begins right after a pair, none of its
  * images read for ten —, then `then` ms an image (image `i` of the event), with `unread` ms the
- * timer does not read, to 14 s. The schedules taken from the event on, each with the image of the
- * event it came at; the pace.
+ * timer does not read, to 14 s, the pace held to `bound` refreshes from the event on
+ * (`FramePace.bound`). The schedules taken from the event on, each with the image of the event it
+ * came at; the pace.
  */
 function played(
   before: (n: number) => number,
   after: number,
   then: (i: number) => number,
-  { asked = false, lag = LAG, unread = 0 } = {},
+  { asked = false, lag = LAG, unread = 0, bound = Infinity } = {},
 ) {
   const { pace, frame, changes, clock } = onDevice(asked, lag)
   let n = 0
   while (clock.now < 9000 || (clock.images !== clock.sampled + after && clock.now < 12000))
     frame(before(n++))
   assert.equal(clock.images, clock.sampled + after, 'the event begins where the timer asked')
+  pace.bound = bound
   const event = clock.images
   while (clock.now < 14000) frame(then(clock.images - event), unread)
   const taken = changes
@@ -198,17 +200,9 @@ test('the scale able to go down holds the pace to a spacing: frames that show mo
   // 37 ms stepping to 70 with the pace bound to every seventh refresh: no schedule within it
   // holds what the late frames show. Left to the next looser schedule, the pace climbed a refresh
   // at each share of late frames: each image six on, seven, then eight.
-  const { pace, frame, changes, clock } = onDevice(false)
-  while (clock.now < 9000 || clock.images !== clock.sampled + 2) frame(37)
-  pace.bound = 7
-  const event = clock.images
-  while (clock.now < 14000) frame(70)
-  const taken = changes.filter(({ image }) => image >= event)
-  assert.deepEqual(
-    taken.map(({ schedule }) => schedule),
-    ['7 late'],
-  )
-  assert.ok(taken[0].image - event <= 6, `turned ${taken[0].image - event} images into the step`)
+  const { taken, schedules } = played(flat, 2, () => 70, { bound: 7 })
+  assert.deepEqual(schedules, ['7 late'])
+  assert.ok(taken[0].at <= 6, `turned ${taken[0].at} images into the step`)
 })
 
 test("none of the late frames' costs read: the schedule is refused at the newest cost, the level the costs stand at — a fall under way before the frames came late forgets no refusal", () => {
@@ -282,7 +276,7 @@ test('the costs before a rise are left out where the slowing went past the next 
     const { pace, frame, clock } = onDevice(false)
     while (clock.now < 9000 || clock.images !== clock.sampled + 1) frame(37)
     for (let i = 0; i < 16; i++) frame(step)
-    assert.equal(pace.unproven, Infinity, `${step} ms: proven`)
+    assert.equal(pace.proving, -Infinity, `${step} ms: proven`)
     // The oldest cost kept: one of the step where those before it were left out.
     assert.equal(gpuOf(pace.costs, 0), past ? step : 37, `${step} ms`)
   }
@@ -292,7 +286,7 @@ test('a pace begun again awaits no proof of a slowing taken before', () => {
   const { pace, frame, clock } = onDevice(false)
   while (clock.now < 9000 || clock.images !== clock.sampled + 2) frame(37)
   for (let i = 0; i < 6; i++) frame(48.1)
-  assert.ok(pace.unproven < Infinity, 'a slowing unproven')
+  assert.ok(pace.proving >= 0, 'a slowing unproven')
   resetPace(pace)
-  assert.equal(pace.unproven, Infinity)
+  assert.equal(pace.proving, -Infinity)
 })
