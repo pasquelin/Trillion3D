@@ -253,6 +253,12 @@ function switchesOf(
   }
 }
 
+/** The view probes' settings of nothing written: every default, resolved once and shared — read
+ *  only, as every resolved settings are. */
+let defaults: ViewProbeSettings | undefined
+export const defaultViewProbes = () =>
+  (defaults ??= resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {})))
+
 /**
  * The numbers a view's view probes run on, from its settings: the level's values, the quality's scales
  * (rays along a side the power of two over the truncated `√quality · tracingResolution`, four to sixteen; the tile
@@ -260,9 +266,6 @@ function switchesOf(
  * resolution (the tracing one over the whole number nearest the inverse of the gather scale), and the individual
  * switches. A tile is never under four pixels nor over sixty-four.
  */
-/** The view probes' settings of nothing written: every default. */
-export const defaultViewProbes = () => resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {}))
-
 export function resolveViewProbes(
   asked: ViewProbeValues,
   light: LightDataPacking = 'r11g11b10',

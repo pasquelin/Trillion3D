@@ -305,7 +305,6 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
   const writeTrace = createTraceWriter(staged)
   /** The inverse of the lit image's view-projection, made again at each call into the same doubles. */
   const inverse = new Float64Array(16)
-  let defaults: ReflectionSettings | undefined
   return (frame: ReflectionFrame, held: HeldImage) => {
     const m = frame.viewProjection
     copyMatrix4(staged, m, REFLECTION_VIEW_AT.viewProj)
@@ -321,7 +320,7 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[2] = frame.frameIndex ?? 0
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
-    const trace = frame.settings ?? (defaults ??= defaultReflections())
+    const trace = frame.settings ?? defaultReflections()
     writeTrace(
       trace,
       frame.size,
