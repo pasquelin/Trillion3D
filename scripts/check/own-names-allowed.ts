@@ -137,7 +137,7 @@ export const ALLOWED: readonly Allowed[] = [
 
 /** `hits` without the allowed ones, and the entries of `allowed` that allow none: a guard moved
  *  or gone takes its entry with it. */
-export function allow(hits: readonly Hit[], allowed: readonly Allowed[] = ALLOWED) {
+export function allow(hits: readonly Hit[], allowed: readonly Allowed[]) {
   const used = new Set<Allowed>()
   const kept = hits.filter((hit) => {
     const entry = allowed.find(
