@@ -142,8 +142,8 @@ type Hit = { file: string; line: number; term: string; context: string }
 type Gate = {
   ownNameHits: (file: string, text: string) => Hit[]
   pathHits: (files: readonly string[]) => Hit[]
-  allow: (hits: readonly Hit[], allowed?: readonly object[]) => { kept: Hit[] }
 }
+type Allowance = { allow: (hits: readonly Hit[], allowed?: readonly object[]) => { kept: Hit[] } }
 
 /** What the own-names gate reads, as it reads it. */
 const GATE_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
@@ -161,7 +161,9 @@ const counted = (file: string) =>
  *  null where the tree has no gate. */
 async function projectGate(plan: Plan) {
   const gate = (await importFrom(plan.root, 'scripts/check/check-own-names.ts')) as Gate | null
-  if (!gate?.ownNameHits) return null
+  const allowed = 'scripts/check/own-names-allowed.ts'
+  const allowance = (await importFrom(plan.root, allowed)) as Allowance | null
+  if (!gate?.ownNameHits || !allowance?.allow) return null
   const edits = new Map(plan.edits.map((edit) => [edit.from, edit]))
   const moved = new Map(plan.moves)
   const files = plan.files.filter((file) => !file.startsWith(OWN))
@@ -175,8 +177,8 @@ async function projectGate(plan: Plan) {
   }
   const allowedAfter = plan.allowed.map((entry) => ({ ...entry, file: plan.rename(entry.file) }))
   return {
-    before: gate.allow(before, plan.allowed).kept,
-    after: gate.allow(after, allowedAfter).kept,
+    before: allowance.allow(before, plan.allowed).kept,
+    after: allowance.allow(after, allowedAfter).kept,
   }
 }
 

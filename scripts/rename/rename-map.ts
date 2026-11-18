@@ -26,18 +26,21 @@ export type RenameMap = {
 
 export const loadMap = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as RenameMap
 
-/** The gate that counts the names, the module that tells its cited symbols, its test and its
+/** The gate that counts the names, the module that tells its cited symbols, its tests and its
  *  baseline: never touched, whatever the map says. */
 export const NEVER = [
   'scripts/check/own-names-terms.ts',
+  'scripts/check/own-names-allowed.ts',
   'scripts/check/check-own-names.ts',
   'scripts/check/cited-symbols.ts',
   'scripts/check/check-own-names.test.ts',
+  'scripts/check/own-names-allowed.test.ts',
+  'scripts/check/own-names-hits.test.ts',
   'scripts/check/own-names-hits.ts',
   'scripts/check/check-own-names-baseline.json',
 ]
 
-/** A place the gate allows to name a product (`ALLOWED` of `own-names-terms.ts`). */
+/** A place the gate allows to name a product (`ALLOWED` of `own-names-allowed.ts`). */
 export type Allowed = { file: string; line?: RegExp }
 
 /** A file's new content and what each step did to it. */

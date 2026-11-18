@@ -21,13 +21,13 @@
 // Today's names are counted per file and term in `check-own-names-baseline.json`, a ratchet that
 // falls to empty with the rename: a count above it fails, a file it lacks included; one below it
 // passes and asks for the baseline to be lowered. A place that must name a product is in
-// `ALLOWED`, with why. `--record` writes today's counts; `--list` prints every hit.
+// `ALLOWED` (`own-names-allowed.ts`), with why. `--record` writes today's counts; `--list` prints
+// every hit.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, REPOSITORY_ROOT, repositoryFiles } from '../git/repository-files.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import {
-  ALLOWED,
   CONSOLE_TERM,
   CONSOLE_VARIABLE,
   FOREIGN_CODE_NAMES,
@@ -35,9 +35,9 @@ import {
   LIBRARY_NAMES,
   OTHER_PRODUCTS,
   TERMS,
-  type Allowed,
   type Term,
 } from './own-names-terms.ts'
+import { allow } from './own-names-allowed.ts'
 import { knownNames } from './cited-symbols.ts'
 import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
@@ -204,29 +204,15 @@ export function surfaceHits(
   return hits
 }
 
-/** `hits` without the allowed ones, and the entries of `allowed` that allow none: a guard moved
- *  or gone takes its entry with it. */
-export function allow(hits: readonly Hit[], allowed: readonly Allowed[] = ALLOWED) {
-  const used = new Set<Allowed>()
-  const kept = hits.filter((hit) => {
-    const entry = allowed.find(
-      (place) =>
-        ('file' in place ? place.file === hit.file : hit.file.startsWith(place.under)) &&
-        (!place.line || place.line.test(hit.context)) &&
-        (!place.terms || place.terms.includes(hit.term)),
-    )
-    if (entry) used.add(entry)
-    return !entry
-  })
-  return { kept, unused: allowed.filter((entry) => !used.has(entry)) }
-}
-
 const BASELINE = 'scripts/check/check-own-names-baseline.json'
 /** The gate's own files, which spell every term to refuse it. */
 const SELF = new Set([
   'scripts/check/check-own-names.ts',
   'scripts/check/check-own-names.test.ts',
+  'scripts/check/own-names-allowed.ts',
+  'scripts/check/own-names-allowed.test.ts',
   'scripts/check/own-names-hits.ts',
+  'scripts/check/own-names-hits.test.ts',
   'scripts/check/own-names-terms.ts',
   'scripts/check/cited-symbols.ts',
   BASELINE,
@@ -280,7 +266,7 @@ async function main() {
   }
   if (risen.length)
     console.error(
-      "Name it in the engine's own words; a place that must name a product goes in `ALLOWED` (scripts/check/own-names-terms.ts), with why.",
+      "Name it in the engine's own words; a place that must name a product goes in `ALLOWED` (scripts/check/own-names-allowed.ts), with why.",
     )
   for (const entry of unused)
     console.error(

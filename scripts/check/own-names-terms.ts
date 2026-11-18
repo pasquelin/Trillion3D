@@ -1,11 +1,11 @@
 // The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): one engine maker's
 // products, its console variables, the names it gave its systems and their initials, "the
 // reference" written for that engine, and the symbols of its sources our comments cite; and the
-// other products named in comparison (engines, physics libraries, scene libraries); the names
-// of the libraries we read, which are none of them; and the few places that must name a product,
-// each with why. The universal words of 3D — clipmap, froxel, hierarchical Z, distance field,
-// radiosity, reservoir, final gather, bent normal, sky light, hair strands, light shafts, HLOD,
-// virtual texturing, cascades — are none of them.
+// other products named in comparison (engines, physics libraries, scene libraries); and the names
+// of the libraries we read, which are none of them. The few places that must name a product, each
+// with why, are in `own-names-allowed.ts`. The universal words of 3D — clipmap, froxel,
+// hierarchical Z, distance field, radiosity, reservoir, final gather, bent normal, sky light, hair
+// strands, light shafts, HLOD, virtual texturing, cascades — are none of them.
 
 /** A forbidden term: its name in a report and in the baseline, and the spellings of its words.
  *  `plural`: its last word may end in `s`. `proper`: alone and in lower case it is an English word
@@ -30,9 +30,10 @@ const one = (name: string, extra: Omit<Term, 'name' | 'spellings'> = {}): Term =
 })
 const plural = (name: string) => one(name, { plural: true })
 
-/** The two products `ALLOWED` names by their term, written once so that a rename moves both. */
-const UNITY = 'Unity'
-const THREE_JS = 'three.js'
+/** The two products `ALLOWED` (`own-names-allowed.ts`) names by their term, written once so that a
+ *  rename moves both. */
+export const UNITY = 'Unity'
+export const THREE_JS = 'three.js'
 
 /** "the reference" followed by one of these is a picture or a number compared with, no engine. */
 const COMPARED_WORDS = `image images picture pictures frame frames render renders capture captures
@@ -246,135 +247,4 @@ export const LIBRARY_NAMES: readonly string[] = [
   'AsyncRunner',
   'RssAnon',
   'VkFormat',
-]
-
-/** A place allowed to name a product: one file (`file`) or every path that opens with a prefix
- *  (`under`: a string the path starts with, not a folder — `…/scene/unity` covers `unity.rs`,
- *  `unity/…` and `unitypackage.rs`), the lines of it that may (`line`: all when none), and the
- *  terms it allows (`terms`: the names a hit reports, `'Unity'`, `'three.js'`; all when none). An
- *  entry that exists for one product names it in `terms`, so that no other term passes with it. */
-export type Allowed = ({ file: string } | { under: string }) & {
-  line?: RegExp
-  terms?: readonly string[]
-}
-
-/** The pattern each guard test below lists the products in. */
-const GUARD = /unreal\|epic/i
-/** The licences an asset is sold under, named by their vendor's identifiers. */
-const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
-
-export const ALLOWED: readonly Allowed[] = [
-  // The rename that takes those names out spells each one it replaces: its map, its tests and its
-  // replace, and the delta it writes of the public names it replaced, old beside new, for the site
-  // and the editor.
-  { file: 'scripts/rename/own-names-map.json' },
-  { file: 'scripts/rename/public-delta.md' },
-  // The pass census records each part as a hash of base64 letters, which may happen to hold two
-  // capitals the gate reads as a product's initials: a recorded value, no word; it names no term,
-  // whatever name a hash happens to spell.
-  {
-    file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
-    line: /^\s*"\w+": "[\w-]{12} \d+",?$/,
-  },
-  // The delta's writer, whose lists of the names only written and of the SDK exports spell the old
-  // names it writes beside the new.
-  { file: 'scripts/rename/rename-delta-names.ts' },
-  { file: 'scripts/rename/rename-own-names.test.ts' },
-  { file: 'scripts/rename/rename-own-names-plan.test.ts' },
-  { file: 'scripts/rename/rename-text.ts' },
-  { file: 'scripts/rename/rename-article.ts' },
-  // The engine reads what a page or a saved file still writes under a name the rename replaced: its
-  // table spells each old name beside the new one it is read as.
-  { file: 'packages/sdk-core/src/contracts/renamedNames.ts' },
-  // Its tests write old names as a page writes them, to prove they are read as the new ones.
-  { file: 'packages/sdk-core/src/contracts/renamedNames.test.ts' },
-  { file: 'packages/sdk-browser/src/api/renamedFields.test.ts' },
-  // A body's collision and a physics query written under their old names, to prove they are read
-  // as the new ones; a ragdoll's behaviour asked under an old channel name, likewise.
-  { file: 'packages/sdk-core/src/physics/renamedCollision.test.ts' },
-  { file: 'packages/sdk-browser/src/physics/renamedQuery.test.ts' },
-  {
-    file: 'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActsHits.test.ts',
-    line: /channel: 'physicsBody'/,
-    terms: ['physicsBody'],
-  },
-  // A behaviour's option given an earlier channel's name where its list holds none: refused, no
-  // rename said.
-  {
-    file: 'packages/sdk-browser/src/physics/ragdoll/ragdollPerformStrike.test.ts',
-    line: /pawn/,
-    terms: ['pawn'],
-  },
-  // The type checker's own field of an indexed access type (`T[K]`), which a script of the SDK's
-  // names reads: the language's word, none of that engine.
-  {
-    file: 'scripts/sdkApi/declared-names.ts',
-    line: /node\.objectType\b/,
-    terms: ['objectType'],
-  },
-  // A licence's own identifier, which names its vendor: the audit must read it as written.
-  { file: 'scripts/release/asset-license-audit.ts', line: LICENCE_IDS },
-  // The same identifiers, handed to the audit by its test.
-  { file: 'scripts/release/asset-license-audit.test.ts', line: LICENCE_IDS },
-  // Each test below asserts that no product name reaches the text of a generated shader, so its
-  // pattern lists the names it refuses; its other lines are counted.
-  // The object shadow pass's program.
-  { file: 'packages/sdk-browser/src/blend/objectShadow/objectShadow.test.ts', line: GUARD },
-  // The shadow casters' debug colouring program.
-  {
-    file: 'packages/sdk-browser/src/lighting/shadows/pagedShadow/debug/casterColor.test.ts',
-    line: GUARD,
-  },
-  // The resampled bounce gather's programs.
-  {
-    file: 'packages/sdk-browser/src/modules/bounce/resampledGather/resampledGather.test.ts',
-    line: GUARD,
-  },
-  // The path tracer's cloud program.
-  { file: 'packages/sdk-browser/src/modules/pathTracing/cloudWgsl.test.ts', line: GUARD },
-  // The path tracer's programs.
-  { file: 'packages/sdk-browser/src/modules/pathTracing/programs.test.ts', line: GUARD },
-  // The path tracer's hit shading program.
-  { file: 'packages/sdk-browser/src/modules/pathTracing/shadeHitWgsl.test.ts', line: GUARD },
-  // The cube captures' programs.
-  { file: 'packages/sdk-browser/src/modules/cubeCaptures/wgsl.test.ts', line: GUARD },
-  // The per-object shadow projection's local and sun programs.
-  {
-    file: 'packages/sdk-browser/src/modules/shadows/perObject/objectShadowProject.test.ts',
-    line: GUARD,
-  },
-  // The paged shadows' debug view program.
-  {
-    file: 'packages/sdk-browser/src/modules/shadows/pagedShadow/projection/visualize.test.ts',
-    line: GUARD,
-  },
-  // The compiler reads that scene library's scenes and packages: its driver and their tests are
-  // named by the format they read, and each neighbour that names the driver is counted on its other
-  // terms.
-  { under: 'packages/asset-compiler-rust/src/plugins/scene/unity', terms: [UNITY] },
-  { under: 'packages/asset-compiler-rust/src/tests/formats/unity/', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/plugins/scene.rs', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/plugins/scene/pour.rs', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/plugins/scene/pour/tables.rs', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/plugins/scene/request.rs', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/plugins/scene/route.rs', terms: [UNITY] },
-  { file: 'packages/asset-compiler-rust/src/tests/formats/world/marks.rs', terms: [UNITY] },
-  // The driver's messages to the person who loads such a scene.
-  { file: 'packages/sdk-node/src/messages/messages.json', terms: [UNITY] },
-  // The fixtures of that format (`unity/` and `unitypackage/`) and their guide, and the documents
-  // of the formats the compiler reads.
-  { under: 'tests/fixtures/formats/unity', terms: [UNITY] },
-  { file: 'tests/fixtures/formats/README.md', terms: [UNITY] },
-  { file: 'docs/compiler/input-formats.md', terms: [UNITY] },
-  { file: 'docs/COMPILER.md', terms: [UNITY] },
-  // The guide that moves a scene library's code to ours is named by it, and so is the line that
-  // links it.
-  { file: 'docs/sdk/migration-from-threejs.md', terms: [THREE_JS] },
-  { file: 'docs/SDK.md', terms: [THREE_JS] },
-  // The guard that proves the package ships none of that library names it to refuse it.
-  { file: 'tests/integration/installed-package.test.ts', terms: [THREE_JS] },
-  // The bench loads that library as a witness whose frames ours are compared with: its two files
-  // that name it.
-  { file: 'bench/perf/browser/support/scenesLoading.ts', terms: [THREE_JS] },
-  { file: 'bench/runner/trajectory/poses.ts', terms: [THREE_JS] },
 ]
