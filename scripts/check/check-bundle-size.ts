@@ -32,8 +32,16 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  Raised to 346 500 (5 Nov. 2026) for the 2.9 kB of issue 1527: a frame's costs paid in code, each
  *  measured against its bytes, the rows' runs, the marks, a kernel's copies, the metrics by name.
  *  Kept at 346 500 (11 Nov. 2026) when issue 1286's core diet took the core from 344 467 bytes to
- *  326 837: the 19.7 kB of margin is the room of the lots then in review. */
-const CORE_BUDGET_BYTES = 346_500
+ *  326 837: the 19.7 kB of margin is the room of the lots then in review.
+ *  Raised to 400 500 (18 Nov. 2026), the gate having gone unrun for a week of merges that took the
+ *  core to 459 052: what left it then is out (the sky its world read through the read side's door,
+ *  the ragdoll catalogue's tables now in `trillion3d/llm`, the frame pace a view's cap rule pulled,
+ *  the shadow budget's derivation, 61.8 kB), and what stays at 397 237 is read synchronously — every
+ *  engine setting a world validates at `createWorld` (about 20 kB more since the settings were all
+ *  exposed), the earlier names a saved scene or an option is still read under (about 10 kB, the
+ *  accessors set on the prototypes), the scene's contents the handles read. The lever left is the
+ *  scene's contents behind the session's family (about 29 kB), a lot of its own. */
+const CORE_BUDGET_BYTES = 400_500
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
