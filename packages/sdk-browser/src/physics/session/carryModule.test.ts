@@ -88,9 +88,9 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
     if (s === 1) {
       // Spinning as it spun: the rear wheel's spin over the step against the body's speed. At full
       // throttle it spins past its rolling, as far as its throttle held to its tyres' grip lets it
-      // (`tractionLimit`, which reads the slip and friction they last met: carried too): a spin
-      // the body's speed does not give back, the carry alone hands it on. Read as a turn under a
-      // quarter of one, which the angle between two turns never folds.
+      // (`tractionLimit`, which reads the weight the last step left on them, in Jolt's own state):
+      // a spin the body's speed does not give back, the carry alone hands it on. Read as a turn
+      // under a quarter of one, which the angle between two turns never folds.
       const spun = between(turns[REAR], then[REAR])
       assert.ok(spun > 0.1 && spun < Math.PI / 2, `the module never replaced spins: ${spun} rad`)
       const slip = (turn: number[], speed: number) =>

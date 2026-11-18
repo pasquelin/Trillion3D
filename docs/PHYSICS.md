@@ -57,8 +57,9 @@ those taken out kept out, each soft body made in its page's rest shape; then the
 dynamic body — a page's mesh, a model's body that moves its node, a ragdoll's part, a vehicle's
 chassis: its place, turn, velocities and sleep —, each soft body's vertices with their velocities,
 each vehicle's engine rpm, gear, clutch and shift timers, wheel spin, angle and suspension, the
-slip and friction its tyres last met, the foot on its pedals and the hand on its wheel, and the
-character's drive — its velocity in the air, its jump held, its floor — is read out of the module that ends, after the steps sent to it, and into the new one after the
+foot on its pedals and the hand on its wheel, and the character's drive — its velocity in the air,
+its jump held, its floor — is read out of the module that ends, after the steps sent to it, and
+into the new one after the
 commands that make the same things and before its first step, by Jolt's own `SaveState` and
 `RestoreState` as it rolls a system back (`jolt_carry_save`, `jolt_carry_load`,
 `sessionCarry.ts`); a body carried asleep is told asleep, and the page draws every body where the

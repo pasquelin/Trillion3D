@@ -71,7 +71,8 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
     ],
   }
   /** The car of `options` after a second and a half at a third of its torque — the default tyre
-   *  carries it —, its rear left wheel's slip at each step of the last half second. */
+   *  carries it —, its rear left wheel's slip at each step of the last half second, its rear
+   *  wheels' mean spin. */
   const rearLeft = async (options: Partial<VehicleOptions>) => {
     const rig = await vehicleRig('car', options)
     const slips: number[] = []
@@ -79,7 +80,12 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
       rig.hold({ throttle: 0.3 }, 1 / 60)
       if (s >= 60) slips.push(rig.vehicle.wheelStates[2].longitudinalSlip)
     }
-    return { speed: rig.vehicle.speed, wheel: rig.vehicle.wheelStates[2], slips }
+    const [, , left, right] = rig.vehicle.wheelStates
+    return {
+      speed: rig.vehicle.speed,
+      spin: (left.angularVelocity + right.angularVelocity) / 2,
+      slips,
+    }
   }
   const [rolling, spinning] = [await rearLeft(free), await rearLeft(ice)]
   // Every step read: a wheel gripping at one and sliding at the next is no rolling tyre.
@@ -87,7 +93,9 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
     least = minOf(spinning.slips)
   assert.ok(most < 0.15, `the default tyre rolls: slips up to ${most}, ${rolling.slips}`)
   assert.ok(least > 0.5, `the icy tyre spins: slips from ${least}`)
-  const rim = spinning.wheel.angularVelocity * 0.33
+  // Both rear wheels' rims: the differential hands the spin from one to the other step by step,
+  // one wheel read at one step reading either.
+  const rim = spinning.spin * 0.33
   assert.ok(rim > spinning.speed + 2, `its rim at ${rim} m/s, the car at ${spinning.speed}`)
   assert.ok(spinning.speed < rolling.speed, `${spinning.speed} m/s against ${rolling.speed}`)
 })

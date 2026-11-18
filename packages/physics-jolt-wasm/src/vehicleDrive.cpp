@@ -17,6 +17,7 @@
 #include <cfloat>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
 
 using namespace JPH;
 
@@ -138,13 +139,21 @@ float tractionThrottle(const Vehicle &v, float forward, float dt) {
   const VehicleEngine &engine = controller.GetEngine();
   const float full = engine.GetTorque(1.0f);
   if (ratio == 0 || full <= 0) return forward;
-  // What a driven tyre on the ground grips, N: its friction at the last step times the weight on
-  // it; below 0 off the ground.
+  // What a driven tyre on the ground grips at most, N: the peak of its curve along itself met on
+  // its ground (`combineFriction`), times the weight the last step left on it; below 0 off the
+  // ground. Not the friction it met at the last step: that one follows its slip — none rolling at
+  // rest, more as it slides toward its peak —, so a throttle held to it shut the launch, then let
+  // the tyre spin on.
   const Wheels &wheels = v.constraint->GetWheels();
+  const BodyLockInterfaceNoLock &bodies = world().system->GetBodyLockInterfaceNoLock();
   const auto gripOf = [&](int at) {
     if (at < 0 || !wheels[at]->HasContact()) return -1.0f;
     const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
-    return wheel.mCombinedLongitudinalFriction * std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
+    const LinearCurve &along = wheel.GetSettings()->mLongitudinalFriction;
+    float most = along.GetValue(peakOf(along)), aside = 0;
+    if (const Body *ground = bodies.TryGetBody(wheel.GetContactBodyID()))
+      combineFriction(uint(at), most, aside, *ground, wheel.GetContactSubShapeID());
+    return most * std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
   };
   // How fast the body speeds up, its driven tyres pushing it with their share of their grip and
   // gravity along the way it goes.
@@ -159,27 +168,37 @@ float tractionThrottle(const Vehicle &v, float forward, float dt) {
   const float downhill = std::copysign(1.0f, forward) * gravity.Dot(body.GetRotation() * FORWARD);
   const float speeding = std::max(v.traction * pushed * motion.GetInverseMass() + downhill, 0.0f);
   // The most engine torque each differential's tyres on the ground take, through its gearing and
-  // its share of the engine: their share of their grip at their radius, and what spins up their
-  // wheels and the engine with the body. Without the spin, the tyres of the car in first gear met
-  // 0.7 of their grip, not 0.9: it gathered speed slower than with its wheels spinning, still in
-  // second gear after 10 s of full throttle, and the motorcycle in first. A differential none of
-  // whose wheels touches holds nothing back.
+  // its share of the engine: each tyre's share of its grip at its radius, and what spins up its
+  // wheel, by the share of the differential's torque it is handed this step (Jolt's own split,
+  // `CalculateTorqueRatio`), the engine spun up with them — and what their damping and the
+  // engine's take back at the speeds they turn at, Jolt slowing each in proportion to its spin:
+  // left out, the more it revved the more the motorcycle's throttle was held back, its tyre never
+  // near its peak: 16 m/s after 4 s of full throttle against 18 free, still in second gear after
+  // 10 s. The tyre holding the least for its
+  // share sets it: summed over both, an open differential handed the one lighter on its spring
+  // more than it grips, and the rear tyres of the car spun one after the other at full throttle.
+  // Without the spin, the tyres of the car in first gear met 0.7 of their grip, not 0.9: it
+  // gathered speed slower than with its wheels spinning. A differential none of whose wheels
+  // touches holds nothing back.
+  const float revving = engine.mAngularDamping * engine.GetCurrentRPM() / VehicleEngine::cAngularVelocityToRPM;
   float most = FLT_MAX;
   for (const VehicleDifferentialSettings &d : controller.GetDifferentials()) {
     if (d.mEngineTorqueRatio <= 0) continue;
     const float gearing = ratio * d.mDifferentialRatio;
-    float wheel = 0, spin = 0;
-    bool touches = false;
-    for (int at : {d.mLeftWheel, d.mRightWheel}) {
+    const bool both = d.mLeftWheel >= 0 && d.mRightWheel >= 0;
+    float left = 1, right = 1;
+    if (both) d.CalculateTorqueRatio(wheels[d.mLeftWheel]->GetAngularVelocity(), wheels[d.mRightWheel]->GetAngularVelocity(), left, right);
+    float held = FLT_MAX, spin = 0;
+    for (const auto [at, share] : {std::pair{d.mLeftWheel, left}, std::pair{d.mRightWheel, right}}) {
       const float grip = gripOf(at);
       if (grip < 0) continue;
-      touches = true;
       const WheelSettingsWV &tyre = *static_cast<const WheelWV &>(*wheels[at]).GetSettings();
       const float turning = speeding / tyre.mRadius;
-      wheel += v.traction * grip * tyre.mRadius + tyre.mInertia * turning;
       spin = std::max(spin, gearing * turning);
+      const float damped = tyre.mAngularDamping * std::abs(wheels[at]->GetAngularVelocity());
+      if (share > 0) held = std::min(held, (v.traction * grip * tyre.mRadius + tyre.mInertia * (turning + damped)) / share);
     }
-    if (touches) most = std::min(most, engine.mInertia * spin + wheel / (gearing * d.mEngineTorqueRatio));
+    if (spin > 0 || held < FLT_MAX) most = std::min(most, engine.mInertia * (spin + revving) + held / (gearing * d.mEngineTorqueRatio));
   }
   if (most == FLT_MAX) return forward;
   return std::copysign(std::min(std::abs(forward), most / full), forward);
