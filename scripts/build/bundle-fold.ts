@@ -73,6 +73,7 @@ export const FAMILY_MODULES = {
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
   modelImages: ['sdk-browser/src/session/world/models/modelImagesCode.js'],
   modelArrival: ['sdk-browser/src/session/world/models/modelArrivalCode.js'],
+  assemblies: ['sdk-browser/src/session/world/assemblies/assemblies.js'],
   modelSurface: ['sdk-browser/src/modules/foliage/surfaceCode.js'],
   modelCapture: ['sdk-browser/src/api/capture/modelCapture.js'],
   fields: ['sdk-browser/src/api/fieldsCode.js'],
