@@ -53,7 +53,9 @@ export function appendWebgpuTexture(
  *  that slot answered, nothing taken, when the texture let go of it during the awaits — its link
  *  gone, or kept for a record that pins the slot (`MaterialTable.releaseDeferred`) —, or its picture
  *  no longer fills the entry drawn before them. A texture that holds a slot and is taken again is
- *  the session's again: a release a record deferred no longer stands (`MaterialTable.dropsRelease`). */
+ *  the session's again: a release a record deferred no longer stands (`MaterialTable.dropsRelease`),
+ *  and a picture that changed size meanwhile, which took no other slot then
+ *  (`reseatWebgpuTexture`), is followed now (`retaken`). */
 async function appendNow(
   rt: WebgpuPagesRuntime,
   texture: Texture,
@@ -64,7 +66,7 @@ async function appendNow(
   const slots = slotsOf(rt, kind)
   const held = slots.get(texture)
   if (held !== undefined && replacing === undefined) {
-    vis.materialTable.dropsRelease(kind, held)
+    retaken(rt, texture, kind, held)
     return held
   }
   rt.signal.throwIfAborted()
@@ -106,6 +108,21 @@ async function appendNow(
   )
     return replacing
   return appendEntry(rt, texture, a)
+}
+
+/** `texture`, linked to `slot`, taken again by the session: a release a record deferred no longer
+ *  stands (`MaterialTable.dropsRelease`). While its release was deferred, a picture that changed
+ *  size took no other slot (`reseatWebgpuTexture`), and the frame tells a size once for each
+ *  version of the picture: where its slot no longer fits it, this session is told now as a frame
+ *  tells it (`SeatHooks.onPictureSize`), its new slot taken in the growth queue, never awaited
+ *  here. The deferral is read before it is dropped. */
+function retaken(rt: WebgpuPagesRuntime, texture: Texture, kind: 'color' | 'data', slot: number) {
+  const table = rt.vis.materialTable,
+    streamer = rt.vis.textures
+  const letGo = table.releaseDeferred(kind, slot)
+  table.dropsRelease(kind, slot)
+  const entry = letGo ? streamer?.[kind].textures[slot] : undefined
+  if (entry && !pictureFits(entry)) streamer!.seat.hooks.onPictureSize(texture, kind)
 }
 
 /** A texture taken by the session where its slot is already resident, appended where not
