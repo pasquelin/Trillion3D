@@ -37,7 +37,7 @@ import {
   TERMS,
   type Term,
 } from './own-names-terms.ts'
-import { allow } from './own-names-allowed.ts'
+import { ALLOWED, allow } from './own-names-allowed.ts'
 import { knownNames } from './cited-symbols.ts'
 import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
@@ -246,7 +246,7 @@ async function repositoryHits(): Promise<Hit[]> {
 }
 
 async function main() {
-  const { kept, unused } = allow(await repositoryHits())
+  const { kept, unused } = allow(await repositoryHits(), ALLOWED)
   const counts = countsOf(kept)
   const path = join(REPOSITORY_ROOT, BASELINE)
   if (process.argv.includes('--record')) {
