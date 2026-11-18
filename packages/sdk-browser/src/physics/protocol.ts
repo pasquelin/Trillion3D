@@ -91,11 +91,15 @@ export type ToPhysics =
  * A tick's records of one kind (`recordTick.ts`), `id, count, …` then `count` items each: in
  * `words`, each where its last step left it; in `befores`, at the same words, a record the tick's
  * step before wrote too as that step left it, any other's id word inverted, naming none (`null`
- * when the tick wrote none twice). The page draws between the two (`step/twoSteps.ts`).
+ * when the tick wrote none twice). The page draws between the two (`step/twoSteps.ts`). The
+ * vehicles' alone hold `steps`: the records each step of the tick wrote, whole, one step's after
+ * the step's before (`null` when no run took a step), which the tyre marks are laid from step by
+ * step (`vehicles/vehicles.ts`, `lay`).
  */
 export interface TickRecords {
   words: Uint32Array
   befores: Uint32Array | null
+  steps?: Uint32Array | null
 }
 
 /** One tick's results: the poses and events of every step it took, in one buffer. */

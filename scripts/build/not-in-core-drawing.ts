@@ -55,20 +55,22 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
   {
     // The tyre marks: their row, their pass, its program and the nodes' copy, fetched with the
     // renderer and their family by the first image of a session whose world's vehicles laid a mark
-    // while their module runs; and the ring's laying, fetched with the physics that runs it.
+    // while their module runs; and the ring's laying, fetched with the physics that runs it through
+    // its own door (`sdk-core/src/modules/marks/laying/engine.ts`).
     name: 'the tyre marks',
     under: ['sdk-browser/src/modules/marks/', 'sdk-core/src/modules/marks/'],
     // The module's price, which the core reads through its light doors
     // (`modules/marks/world/engine.ts`, `sdk-core/src/modules/marks/ring/engine.ts`,
     // `sdk-core/src/modules/marks/engine.ts`): the world's gate, which its marks are, and the
     // settings the world follows into them (`session/world/slotModules.ts`, `worldParts.ts`); the
-    // ring's store the gate makes, `world.clearMarks` clears and the engine stats count; the check
-    // of a vehicle's marks, which `vehicle.set` runs (`physics/vehicle/vehicleRefusals.ts`); and
-    // the descriptor the table lists.
+    // ring's store the gate makes, `world.clearMarks` clears and the engine stats count, with the
+    // layout of a node it holds (`MARK_NODE`); the check of a vehicle's marks, which `vehicle.set`
+    // runs (`physics/vehicle/vehicleRefusals.ts`); and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/marks/world/gate.js',
       'sdk-browser/src/modules/marks/world/follow.js',
       'sdk-core/src/modules/marks/ring/markStore.js',
+      'sdk-core/src/modules/marks/ring/markLayout.js',
       'sdk-core/src/modules/marks/ring/vehicleMarks.js',
       'sdk-core/src/modules/marks/descriptor.js',
     ],

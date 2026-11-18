@@ -18,18 +18,23 @@ const HELD = 2 * STEP_DELAY
 
 /** Where what the page reads of a tick goes: the bodies' (`../poses.ts`) — which a tick writes
  *  itself while the reads keep up, held back from it (`lag`) while they lag — and the vehicles'
- *  (`../vehicles/vehicles.ts`); `generation` the bodies' slots' now. */
+ *  (`../vehicles/vehicles.ts`): their newest records (`note`), and each step's, in order, which
+ *  their tyre marks are laid from (`lay`); `generation` the bodies' slots' now. */
 type Readers = {
   poses: {
     lag(on: boolean): void
     note(words: Uint32Array, floats: Float32Array, count: number, generation: Uint8Array): void
   }
-  vehicles: { note(words: Uint32Array, floats: Float32Array, length: number): void }
+  vehicles: {
+    note(words: Uint32Array, floats: Float32Array, length: number): void
+    lay(words: Uint32Array, floats: Float32Array, length: number): void
+  }
   bodies: { readonly generation: Uint8Array }
 }
 
-/** One tick held: the page's step its states stand at, its pose records and its vehicles' records,
- *  each beside a float view of the same words, made as they grow — never per tick. */
+/** One tick held: the page's step its states stand at, its pose records, its vehicles' records and
+ *  their records of each step (`TickRecords.steps`), each beside a float view of the same words,
+ *  made as they grow — never per tick. */
 type Held = {
   step: number
   poses: Uint32Array
@@ -38,22 +43,33 @@ type Held = {
   vehicles: Uint32Array
   vehicleFloats: Float32Array
   vehicleWords: number
+  steps: Uint32Array
+  stepFloats: Float32Array
+  stepWords: number
 }
 
 const emptyHeld = (): Held => ({
   ...{ step: 0, poses: new Uint32Array(0), poseFloats: new Float32Array(0), poseCount: 0 },
   ...{ vehicles: new Uint32Array(0), vehicleFloats: new Float32Array(0), vehicleWords: 0 },
+  ...{ steps: new Uint32Array(0), stepFloats: new Float32Array(0), stepWords: 0 },
 })
 
+/** The float view beside each kind of words a tick holds. */
+const FLOATS = { poses: 'poseFloats', vehicles: 'vehicleFloats', steps: 'stepFloats' } as const
+
 /** Copies `length` words of `from` into `held`'s `kind` words, grown to hold them. */
-function keep(held: Held, kind: 'poses' | 'vehicles', from: Uint32Array, length: number) {
+function keep(held: Held, kind: keyof typeof FLOATS, from: Uint32Array, length: number) {
   if (held[kind].length < length) {
     held[kind] = resized(held[kind], length)
-    held[kind === 'poses' ? 'poseFloats' : 'vehicleFloats'] = new Float32Array(held[kind].buffer)
+    held[FLOATS[kind]] = new Float32Array(held[kind].buffer)
   }
   const to = held[kind]
   for (let k = 0; k < length; k++) to[k] = from[k]
 }
+
+/** The float view of `words`. */
+const floatsOf = (words: Uint32Array) =>
+  new Float32Array(words.buffer, words.byteOffset, words.length)
 
 /**
  * What the page reads of the simulation, a fixed delay behind the steps its hooks run at
@@ -74,6 +90,7 @@ export function createStepReads(readers: Readers) {
     const held = ring[first]
     readers.poses.note(held.poses, held.poseFloats, held.poseCount, readers.bodies.generation)
     readers.vehicles.note(held.vehicles, held.vehicleFloats, held.vehicleWords)
+    readers.vehicles.lay(held.steps, held.stepFloats, held.stepWords)
     first = (first + 1) % HELD
     count--
   }
@@ -91,14 +108,15 @@ export function createStepReads(readers: Readers) {
       readers.poses.lag(on)
     },
     /** A tick's states, the page's `step` they stand at: `poseCount` records of `words`, and its
-     *  vehicles'. Read at once while the reads keep up — the bodies' by the tick itself —, else
-     *  held. */
+     *  vehicles' — their newest and each step's. Read at once while the reads keep up — the
+     *  bodies' by the tick itself —, else held. */
     receive(words: Uint32Array, poseCount: number, vehicles: TickRecords | null, step: number) {
       if (!lagging) {
         if (!vehicles) return
-        const { words: from } = vehicles
-        const floats = new Float32Array(from.buffer, from.byteOffset, from.length)
-        return readers.vehicles.note(from, floats, from.length)
+        const { words: from, steps } = vehicles
+        readers.vehicles.note(from, floatsOf(from), from.length)
+        if (steps) readers.vehicles.lay(steps, floatsOf(steps), steps.length)
+        return
       }
       if (count === HELD) readOldest()
       const held = ring[(first + count++) % HELD]
@@ -107,6 +125,8 @@ export function createStepReads(readers: Readers) {
       keep(held, 'poses', words, poseCount * POSE_WORDS)
       held.vehicleWords = vehicles?.words.length ?? 0
       if (vehicles) keep(held, 'vehicles', vehicles.words, held.vehicleWords)
+      held.stepWords = vehicles?.steps?.length ?? 0
+      if (vehicles?.steps) keep(held, 'steps', vehicles.steps, held.stepWords)
     },
   }
   return reads

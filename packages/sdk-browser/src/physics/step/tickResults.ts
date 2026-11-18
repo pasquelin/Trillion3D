@@ -144,6 +144,7 @@ function sendResults(
   for (const kind of Object.values(records)) {
     if (kind) transfer.push(kind.words.buffer)
     if (kind?.befores) transfer.push(kind.befores.buffer)
+    if (kind?.steps) transfer.push(kind.steps.buffer)
   }
   send({ type: 'results', buffer, ...message }, transfer)
 }
