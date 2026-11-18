@@ -132,6 +132,9 @@ void add(const VehicleWords &v) {
   world().system->AddStepListener(vehicle.constraint);
 }
 
+/// The body's speed along its forward axis, m/s: negative rolling back.
+float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() * body.GetLinearVelocity()).Dot(FORWARD); }
+
 /// Hands the driver's input to the controller, its pedals and its wheel as the foot and the hand
 /// have moved them so far (`pressPedals`): the brake pedal backs a vehicle up once it stands
 /// still, and goes on backing it while it is held without the throttle, the accelerator brakes

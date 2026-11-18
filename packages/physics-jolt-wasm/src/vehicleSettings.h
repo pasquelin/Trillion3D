@@ -102,11 +102,19 @@ struct Peak {
 };
 
 /// A limited slip differential's friction between two of its drivetrain's shafts over a step
-/// (`vehicleDrive.cpp` readSlips): its share of the impulse the clutch carries that it may hold,
-/// Jolt's law at the speeds the step starts at, the impulse it holds so far, N·m·s, and the inverse
-/// of the drivetrain's inverse inertia along it, `1 / (hᵀ·M⁻¹·h)`.
+/// (`vehicleDrive.cpp` readSplit, readyFrictions): its share of the impulse the clutch carries that
+/// it may hold, Jolt's law at the speeds the step starts at, the impulse it holds so far, N·m·s, the
+/// inverse of the drivetrain's inverse inertia along it, `1 / (hᵀ·M⁻¹·h)`, and `uᵀ·h`, `u = g/Iw`,
+/// the engine's spin per N·m·s of it by `κ`.
 struct SlipFriction {
-  float share = 0, impulse = 0, mass = 0;
+  float share = 0, impulse = 0, mass = 0, along = 0;
+};
+
+/// Where the anti-lock brings a braked wheel within a step (`vehicleDrive.cpp` antiLockAim): the
+/// spin it brings it to the ground's way, rad/s, what its tyre grips back there at its radius, N·m,
+/// and the ground's way, 1 or −1.
+struct BrakeAim {
+  float target = 0, grip = 0, way = 0;
 };
 
 /// A car's or a motorcycle's drivetrain (`vehicleDrive.cpp`): its engine, clutch, gearbox and
@@ -115,14 +123,15 @@ struct SlipFriction {
 /// engine at `Σ gᵢ·ωᵢ`, an ideal differential's —, whose inverse is `diag(1/Iw) − κ·u·uᵀ`, `u = g/Iw`
 /// and `κ = Ie / (1 + Ie·Σ gᵢ²/Iwᵢ)`; the clutch slipping, each wheel turns by itself.
 struct Drivetrain {
-  /** By wheel, at each step: its differential's ratio and its share of the clutch's torque as the
-   *  differentials split it open (none on a wheel the engine does not drive); its gearing `g`, the
-   *  gear's ratio by those, none out of gear; its share by Jolt's split, its limited slips' too
+  /** By wheel, at each step: its differential's ratio; its gearing `g`, the gear's ratio by that and
+   *  by its share of the clutch's torque as the differentials split it open, none out of gear or on
+   *  a wheel the engine does not drive; its share by Jolt's split, its limited slips' too
    *  (`readSplit`); the most its tyre grips along itself, N (`tractionTorque`); whether the
-   *  anti-lock brakes it; and room for the spins and impulses the step's torques leave
-   *  (`coupledStep`) and for each tyre's grip across (`solveTyres`). */
-  std::vector<float> axles, splits, gearing, shares, grips, spins, pushes, across;
+   *  anti-lock brakes it, and where to (`BrakeAim`); and room for the spins and impulses the step's
+   *  torques leave (`coupledStep`) and for each tyre's grip across (`solveTyres`). */
+  std::vector<float> axles, gearing, shares, grips, spins, pushes, across;
   std::vector<uint8_t> eased;
+  std::vector<BrakeAim> aims;
   /** The limited slips' frictions of the step, and by friction then wheel the impulse each wheel
    *  takes from it per N·m·s, `h`, and its spin per N·m·s of it, `M⁻¹·h`. */
   std::vector<SlipFriction> slips;
@@ -285,7 +294,5 @@ void combineFriction(JPH::uint wheel, float &longitudinal, float &lateral, const
 /// The gravity `vehicle`'s `body` falls in, read at each step as a page may change it
 /// (`vehicleDrive.cpp`): the constraint's own, else the system's by the body's gravity factor.
 JPH::Vec3 gravityOf(const Vehicle &vehicle, const JPH::Body &body);
-/// The speed of `body` along its forward axis, m/s: negative rolling back.
-float forwardSpeed(const JPH::Body &body);
 
 }  // namespace trillion
