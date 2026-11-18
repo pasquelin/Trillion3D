@@ -36,7 +36,8 @@ export const delayOf = ({ spacing, late }: Schedule) => Math.ceil(spacing) + (la
  *  tick's own where the display refreshes at the ticks, sooner where the browser gives the page
  *  fewer (`refreshClock.ts` `vsync`). An image whose work ends after that refresh is shown at a
  *  later one of the display's: one delay only for images done by it. */
-const shownBy = (delay: number, period: number, vsync: number) => (delay - 1) * period + vsync
+export const shownBy = (delay: number, period: number, vsync: number) =>
+  (delay - 1) * period + vsync
 
 /** How late a frame begins after an interval of `k` refreshes its script read high passes. */
 const lateBy = (r: Reading, k: number, period: number) => Math.max(0, r.cpu - k * period)
