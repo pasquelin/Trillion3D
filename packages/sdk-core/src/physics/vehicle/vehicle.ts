@@ -1,12 +1,11 @@
 import { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import { refuse } from './vehicleRefusals.ts'
-import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
+import { frozenCopy, VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
-import { isRecord } from '../../contracts/nameMatch.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
@@ -138,13 +137,13 @@ function readTyres(
 const REBUILT = ['suspensionTravel', 'suspensionDirection', 'wheelRadius', 'wheelWidth'] as const
 /** The spec's fields the page alone reads, which write no word to the physics (`VehicleSpec.marks`). */
 const PAGE_ONLY: ReadonlySet<string> = new Set(['marks'])
-/** `options` over `base`, frozen, its `marks` a frozen copy of the page's: a page changing its own
- *  object after it was checked (`refuse`) changes nothing of the spec — a contact width of 0, or
- *  a full slide at its start, which the marks divide by. One not an object is held to be refused. */
+/** `options` over `base`, frozen, each of the page's lists and objects a frozen copy
+ *  (`frozenCopy`), once a `set`: a page changing its own after they were checked (`refuse`) changes
+ *  nothing of the spec — its `gears` lengthened past the gearbox's, a curve's points out of order,
+ *  a differential's wheel past the last, a marks' contact width of 0 the marks divide by. `base`,
+ *  a machine of `VEHICLE_SPECS` or a spec made here, is frozen whole already. */
 function specOf(base: Readonly<VehicleSpec>, options: Partial<VehicleSpec>): Readonly<VehicleSpec> {
-  const spec: VehicleSpec = { ...base, ...options }
-  if (isRecord(options.marks)) spec.marks = Object.freeze({ ...options.marks })
-  return Object.freeze(spec)
+  return Object.freeze({ ...base, ...frozenCopy(options) })
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether the vehicle of `count` wheels whose spec goes from `before` to `after` is made again:
