@@ -217,9 +217,23 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
   },
   {
     // The frames' pace and the cadence it sets with the cap, which the session's scale reads
-    // (`frame/scale/`): the world's views read the cap's rule alone (`frame/capRule.ts`).
+    // (`frame/scale/`): the world's views read the cap's rule alone (`frame/capRule.ts`). The
+    // pace's entry is a prefix: `framePace.js` and every `framePace*.js` beside it.
     name: 'the frame pace',
     under: ['sdk-browser/src/frame/cadence.js', 'sdk-browser/src/frame/framePace'],
+    held: [],
+  },
+  {
+    // The ragdoll catalogue's tables, which the LLM kit (`trillion3d/llm`) and
+    // `ragdoll.catalogue()` hand: the main entry exports the closed lists their rows name alone
+    // (`physics/ragdoll/ragdollNames.ts`).
+    name: "the ragdoll catalogue's tables",
+    under: [
+      'sdk-core/src/physics/ragdoll/ragdollBehaviours.js',
+      'sdk-core/src/physics/ragdoll/ragdollActs.js',
+      'sdk-core/src/physics/ragdoll/ragdollStaging.js',
+      'sdk-core/src/physics/ragdoll/ragdollTuning.js',
+    ],
     held: [],
   },
 ]
