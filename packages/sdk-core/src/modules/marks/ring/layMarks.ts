@@ -39,7 +39,7 @@ import { resolveVehicleMarks } from './vehicleMarks.ts'
  * its removal lets its tracks go (`dropVehicleMarks`). Nothing is allocated past a vehicle's first
  * marks, each `vehicle.set` and each making: a step's functions hand each other no fractional
  * number, which V8 boxes where it does not inline the call (`../../../world/animation/handOver.ts`)
- * — the sample in `fresh`, the reach in `reached`, the rest load in `tyre` —, and compute their
+ * — the sample in `fresh`, the reach in `reached`, the rest load in `restLoad` —, and compute their
  * lengths, shares and steps as expressions.
  */
 
@@ -52,6 +52,8 @@ const MOST_SEGMENTS = 64
 const fresh = new Float64Array(TRACK_SAMPLE_WORDS)
 /** The distance from a wheel's last node to its held sample, as `owedReach` wrote it. */
 const reached = new Float64Array(1)
+/** The load a wheel lays its full share on, as `writeRest` wrote it for the vehicle's step. */
+const restLoad = new Float64Array(1)
 
 /** Each vehicle's wheels' widths, m, as the physics was given them when it was made
  *  (`vehicleMarksMade`). */
@@ -249,14 +251,15 @@ function carryStrip(store: MarkStore, tracks: VehicleTracks, w: number) {
 const rankOf = (word: number) => (word >= 0 ? Math.round(word) : -1)
 
 /** A wheel as `noteWheel` reads it: a step's state words (`floats` the same words, over any buffer,
- *  a shared one included), its tyre's at `t`, `rest` its full share's load (`writeRest`). */
-type TyreRead = { words: Uint32Array; floats: Float32Array; t: number; rest: number }
+ *  a shared one included), its tyre's at `t`. */
+type TyreRead = { words: Uint32Array; floats: Float32Array; t: number }
 
-/** Wheel `w` of `tracks` after a step, its tyre words at `t`, `rest` its full share's load:
+/** Wheel `w` of `tracks` after a step, its tyre words at `t`, its full share's load in `restLoad`:
  *  the sample it marks with made (`fresh`) and its strip carried on (`carryStrip`), or its strip
  *  cut where it marks nothing. */
 function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: TyreRead) {
-  const { words, floats, t, rest } = tyre,
+  const { words, floats, t } = tyre,
+    rest = restLoad[0],
     { state, marks } = tracks,
     at = w * TRACK_WORDS
   const nx = floats[t + WHEEL_TYRE_AT.normalX],
@@ -294,13 +297,13 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   carryStrip(store, tracks, w)
 }
 
-/** Writes into `tyre` the load a wheel of `tracks` lays its full share on: its marks' `loadRest`,
+/** Writes into `restLoad` the load a wheel of `tracks` lays its full share on: its marks' `loadRest`,
  *  else the mean load of its wheels on the ground, their tyre words from `first`; 0 where none
  *  touches it. */
 function writeRest(tracks: VehicleTracks, floats: Float32Array, first: number) {
   const given = tracks.marks.loadRest
   if (given !== null) {
-    tyre.rest = given
+    restLoad[0] = given
     return
   }
   let sum = 0,
@@ -311,14 +314,14 @@ function writeRest(tracks: VehicleTracks, floats: Float32Array, first: number) {
     sum += floats[t + WHEEL_TYRE_AT.load]
     on++
   }
-  tyre.rest = on ? sum / on : 0
+  restLoad[0] = on ? sum / on : 0
 }
 
 /** No words: what `tyre` holds between two steps, so it keeps no step's buffer. */
 const NO_WORDS = new Uint32Array(0),
   NO_FLOATS = new Float32Array(0)
 /** What a step's words of one wheel are read through, rewritten in place for each. */
-const tyre: TyreRead = { words: NO_WORDS, floats: NO_FLOATS, t: 0, rest: 0 }
+const tyre: TyreRead = { words: NO_WORDS, floats: NO_FLOATS, t: 0 }
 
 /**
  * The marks `vehicle`'s wheels leave after a step, read from its state's words (`words`, `floats`
