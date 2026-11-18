@@ -408,14 +408,14 @@ void turnBy(const Vehicle &v, const std::vector<float> &push, std::vector<float>
 }
 
 /// The most engine torque, N·m, the driven tyres of `v` take under its traction limit
-/// (vehicleSpec.ts TRACTION LIMIT), its pedal at `forward` (below 0 in reverse), its clutch `c`
-/// read, the engine losing `losses` within the step of `dt` s; `FLT_MAX` where none holds it back,
-/// no driven tyre on the ground. Sets the most clutch torque the tyres take, `Clutch::taken`: each
-/// driven tyre's share of its grip at its peak (`gripOf`) at its radius, and what spins up its wheel
-/// as the body speeds up with their push and gravity along the way it goes, and what its damping
-/// takes back at the speed it turns at, over its part of the clutch's torque (Jolt's split): the
-/// tyre holding the least for its part sets it — summed over both, an open differential would hand
-/// the one lighter on its spring more than it grips. A prediction from the last step, which lags at
+/// (vehicleSpec.ts TRACTION LIMIT), its clutch `c` read, the engine losing `losses` within the step
+/// of `dt` s; `FLT_MAX` where none holds it back, no driven tyre on the ground. Sets the most clutch
+/// torque the tyres take, `Clutch::taken`: each driven tyre's share of its grip at its peak
+/// (`gripOf`) at its radius, and what spins up its wheel as the body speeds up with their push and
+/// gravity along the way its gear drives it, and what its damping takes back at the speed it turns
+/// at, over its part of the clutch's torque (Jolt's split): the tyre holding the least for its part
+/// sets it — summed over both, an open differential would hand the one lighter on its spring more
+/// than it grips. A prediction from the last step, which lags at
 /// a launch, the weight on each spring rocking and a limited slip differential handing the torque
 /// from wheel to wheel: so a tyre spinning at the last step is handed less still, by the slip it
 /// may spin at over its own, until it grips again — the loop a traction control closes. The engine
@@ -431,7 +431,7 @@ void turnBy(const Vehicle &v, const std::vector<float> &push, std::vector<float>
 /// 90 km/h. Brought onto its wheels below its idle, where it never goes, a manual gearbox's engine
 /// was asked within a step to fall from its idle to a standstill, and its throttle shut: in gear
 /// from rest it never moved the car.
-float tractionTorque(Vehicle &v, const WheeledVehicleController &controller, Clutch &c, float forward, float losses, float dt) {
+float tractionTorque(Vehicle &v, const WheeledVehicleController &controller, Clutch &c, float losses, float dt) {
   Drivetrain &d = v.drive;
   const Wheels &wheels = v.constraint->GetWheels();
   const Body &body = *v.constraint->GetVehicleBody();
@@ -445,9 +445,10 @@ float tractionTorque(Vehicle &v, const WheeledVehicleController &controller, Clu
     pushed += d.grips[at];
   }
   // How fast the body speeds up, its driven tyres pushing it with their share of their grip and
-  // gravity along the way it goes.
-  const float way = forward != 0 ? forward : ratio;
-  const float downhill = std::copysign(1.0f, way) * gravityOf(v, body).Dot(body.GetRotation() * FORWARD);
+  // gravity along the way its gear drives it, whichever way its pedal is pressed: read off the
+  // pedal, a manual gearbox's reverse, driven back under the throttle, met the slope's gravity
+  // reckoned the other way.
+  const float downhill = std::copysign(1.0f, ratio) * gravityOf(v, body).Dot(body.GetRotation() * FORWARD);
   const float speeding = std::max(v.traction * pushed * body.GetMotionProperties()->GetInverseMass() + downhill, 0.0f);
   float taken = FLT_MAX, rise = 0;
   for (size_t at = 0; at < wheels.size(); ++at) {
@@ -809,7 +810,7 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   const float losses = (closedBraking(v, engine) + v.engineDamping * c.inertia * c.engine) * (1 - pedal * passed);
   float torque = pedal * full * passed;
   if (c.geared && v.traction < FLT_MAX && full > 0)
-    torque = std::min(torque, std::max(tractionTorque(v, controller, c, forward, losses, dt), 0.0f));
+    torque = std::min(torque, std::max(tractionTorque(v, controller, c, losses, dt), 0.0f));
   // An automatic gearbox's engine behind its wheels at the clutch through a shift — onto a larger
   // ratio, down or into a gear from neutral on the move, or its own braking having brought it below
   // them through one — is blipped as its engine control does: it lands on the wheels' speed, its
