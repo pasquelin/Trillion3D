@@ -270,12 +270,11 @@ function imageOf(
   const environment = rt.lights.store.environment
   allocated.width = gpu.allocatedSize[0]
   allocated.height = gpu.allocatedSize[1]
-  const input = planInput
-  input.quality = quality
-  input.lights = state.lights
-  input.count = state.count
-  input.temporal = !!gpu.temporal?.frame.active
-  const plan = planLightShafts(input, state.plan)
+  planInput.quality = quality
+  planInput.lights = state.lights
+  planInput.count = state.count
+  planInput.temporal = !!gpu.temporal?.frame.active
+  const plan = planLightShafts(planInput, state.plan)
   // The mask is read by the fog and the haze alone: with neither, nothing is drawn for it.
   if (!(environment?.fog || environment?.atmosphere)) plan.occlusions = 0
   const programs = lightShaftPrograms(device)

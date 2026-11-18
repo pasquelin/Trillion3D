@@ -1,5 +1,4 @@
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { VIEW_PROBE_CONSTANTS as C } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
@@ -152,12 +151,13 @@ function putTraced(staged: Float32Array, settings: ViewProbeSettings, image: Vie
 
 /** The short-range global illumination's numbers: its furthest reach as a share of the image's width (never under the occlusion's two tiles, never over
  *  one) and the steps a slice takes to reach it (the occlusion's, over the square root of the two
- *  reaches). Each written where it is computed (`putWeights`), the reach held to its bounds here as `clamp` holds it. */
+ *  reaches). Each written where it is computed (`putWeights`), the reach held to its bounds here. */
 function putGi(staged: Float32Array, geometry: ViewProbeGeometry, settings: ViewProbeSettings) {
   const { values: v } = settings
   const at = P.at.gi
   const aoFraction = (2 * geometry.tile) / geometry.width
-  const fraction = clamp(v.viewProbeNearBounceMaxScreenFraction, aoFraction, 1)
+  // eslint-disable-next-line no-restricted-syntax -- `clamp` called here boxes its number (`fieldShadowAlloc.test.ts`)
+  const fraction = Math.min(1, Math.max(aoFraction, v.viewProbeNearBounceMaxScreenFraction))
   staged[at] = fraction
   staged[at + 1] = Math.ceil(v.viewProbeOcclusionSteps * Math.sqrt(fraction / aoFraction))
   staged[at + 2] = v.viewProbeNearBounceMaxRayIntensity

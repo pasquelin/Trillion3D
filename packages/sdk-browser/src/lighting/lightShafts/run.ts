@@ -150,15 +150,14 @@ function drawTemporal(
   const { state, camera, applied, pre, frameExposure } = f.temporal!
   const exposure = technique === 'bloom' ? applied : pre
   const before = cameraSeen(f.cameras.before, history.seen)
-  const input = temporalInput
-  input.sizes = f.sizes
-  input.state = state
-  input.camera = camera
-  input.history = history
-  input.before = before
-  input.exposure = exposure
-  input.frameExposure = frameExposure
-  const slot = f.targets.slot(writeLightShaftTemporalView(words, input))
+  temporalInput.sizes = f.sizes
+  temporalInput.state = state
+  temporalInput.camera = camera
+  temporalInput.history = history
+  temporalInput.before = before
+  temporalInput.exposure = exposure
+  temporalInput.frameExposure = frameExposure
+  const slot = f.targets.slot(writeLightShaftTemporalView(words, temporalInput))
   const { temporal } = f.programs
   const pipeline = temporal.pipeline.get()
   // Not compiled: nothing drawn, the history is left as it was and the chain goes on with `source`.
@@ -193,13 +192,12 @@ export function drawLightShaftChain(
   loadMask: boolean,
 ) {
   const { scratch, mask } = f.images
-  const input = viewInput
-  input.light = light.settings
-  input.quality = f.quality
-  input.sizes = f.sizes
-  input.origin = light.origin
-  input.exposure = f.exposure
-  input.projection = f.projection
+  viewInput.light = light.settings
+  viewInput.quality = f.quality
+  viewInput.sizes = f.sizes
+  viewInput.origin = light.origin
+  viewInput.exposure = f.exposure
+  viewInput.projection = f.projection
   let current: GPUTextureView = scratch[0]
   for (let at = 0; at < chain.stepCount; at++) {
     const step = chain.steps[at]
@@ -209,13 +207,13 @@ export function drawLightShaftChain(
     }
     const { pass } = step
     if (pass === 'occlusion' || pass === 'bloom') {
-      drawPass(f, input, pass, 0, f.lit, scratch[0], false)
+      drawPass(f, viewInput, pass, 0, f.lit, scratch[0], false)
       current = scratch[0]
     } else if (pass === 'blur') {
       const target = current === scratch[0] ? scratch[1] : scratch[0]
-      drawPass(f, input, pass, step.index, current, target, false)
+      drawPass(f, viewInput, pass, step.index, current, target, false)
       current = target
-    } else if (pass === 'finish') drawPass(f, input, pass, 0, current, mask, loadMask)
-    else drawPass(f, input, pass, 0, current, f.lit, true)
+    } else if (pass === 'finish') drawPass(f, viewInput, pass, 0, current, mask, loadMask)
+    else drawPass(f, viewInput, pass, 0, current, f.lit, true)
   }
 }

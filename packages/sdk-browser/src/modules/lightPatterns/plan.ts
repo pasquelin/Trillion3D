@@ -9,7 +9,6 @@ import { writeDefaultEntry, writeEntry } from '../../lighting/lightPattern/entri
 import { ENTRY_STEP, tableRows } from '../../lighting/lightPattern/layout.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
-import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The atlas's shape: slots a side, a slot's texels a side, and the texture's side. */
 export interface AtlasShape {
@@ -252,14 +251,10 @@ function grant(planner: Planner, allowed: number, cells: number) {
   return granted
 }
 
-/** The planner whose cells `placeHeld` and `placeNew` fill, for their callbacks: let go at a
- *  session's close. */
-const placing = frameRecord({ planner: undefined as unknown as Planner })
-
 /** A material kept: dropped where this walk did not meet it; its cell kept where it was given one and stands in the grid, else
  *  given back. */
-function placeHeld(kept: Held, material: Material) {
-  const { cells, held, walk } = placing.planner
+function placeHeld(this: Planner, kept: Held, material: Material) {
+  const { cells, held, walk } = this
   if (kept.met !== walk) held.delete(material)
   else if (kept.picked !== walk || kept.cell >= cells.length) kept.cell = -1
   else if (kept.cell >= 0) cells[kept.cell] = material
@@ -269,23 +264,24 @@ function placeHeld(kept: Held, material: Material) {
 let free = 0
 
 /** A material given a cell this walk that had none: the first free. */
-function placeNew(kept: Held, material: Material) {
-  if (kept.picked !== placing.planner.walk || kept.cell >= 0) return
-  const { cells } = placing.planner
+function placeNew(this: Planner, kept: Held, material: Material) {
+  if (kept.picked !== this.walk || kept.cell >= 0) return
+  const { cells } = this
   while (cells[free] !== undefined) free++
   cells[free] = material
   kept.cell = free
 }
 
-/** The cells of the materials given one, `room` of them: a material keeps its cell, a new one takes the first free. */
+/** The cells of the materials given one, `room` of them: a material keeps its cell, a new one
+ *  takes the first free. The planner is the callbacks' `this`, so no module record holds it past
+ *  the call. */
 function placeCells(planner: Planner, room: number) {
   const { cells, held } = planner
   cells.length = room
   cells.fill(undefined)
-  placing.planner = planner
-  held.forEach(placeHeld)
+  held.forEach(placeHeld, planner)
   free = 0
-  held.forEach(placeNew)
+  held.forEach(placeNew, planner)
 }
 
 /** The plan's slots written from the cells, in their order, in place; whether one moved. */
