@@ -230,6 +230,26 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
   assert.ok(share > 0.7, `but at it: ${share}`)
 })
 
+test('at a full-throttle launch the engine runs at the bottom of its torque band, its clutch slipping, then turns with its wheels', async () => {
+  // A road car's automatic launches as its torque converter stalls, near the bottom of the
+  // engine's torque band (some 2,000 to 2,500 rpm for a V8), and a driver launching a manual holds
+  // his engine there as his clutch slips (`vehicleSpec.ts` LAUNCH): the car's curve first reaches
+  // 90 % of its peak at 2,330 rpm. Held at its idle as the clutch slipped, its engine handed the
+  // wheels no more than its idle's torque cut by the clutch's rising friction, and the car's
+  // launch fell some 0.7 m/s short of its tyres' push over its first 1.5 s.
+  const rig = await vehicleRig('car')
+  rig.hold({ throttle: 1 }, 1.2)
+  const { rpm, gear } = rig.vehicle
+  assert.equal(gear, 1)
+  assert.ok(Math.abs(rpm - 2330) < 100, `its engine at its launch speed: ${rpm} rpm`)
+  assert.ok(clutchSlip(rig) > 500, `its clutch slipping: ${clutchSlip(rig)} rpm`)
+  // Past 32 km/h (2,330 rpm in first) the wheels have caught the engine: the clutch grips.
+  reach(rig, 10, 4)
+  assert.equal(rig.vehicle.gear, 1)
+  const slip = Math.abs(clutchSlip(rig))
+  assert.ok(slip < 10, `the engine turns with its wheels at the clutch: ${slip} rpm apart`)
+})
+
 test('throttled past their peak grip, the driven tyres are cut back near it: they never spin on', async () => {
   // Tyres that grip little along themselves, peaking at 0.15 (0.32 met on stone, as on ice in
   // `vehicleGrip.test.ts`), asked twice their peak: past it their curve falls to 0.8 of it, and

@@ -61,6 +61,20 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   in gear at full throttle, its engine never turning with its wheels, and let go it pushed the
  *   car on for some 80 ms. A tracked hull has none: the tracked controller couples its engine to
  *   the tracks without reading one.
+ * - LAUNCH: an automatic gearbox launches as a torque converter does, its engine near the bottom
+ *   of its torque band — a V8's converter stalls at some 2,000 to 2,500 rpm, and a driver
+ *   launching a manual holds 2,500 to 3,500 as his clutch slips —: the engine speed where its
+ *   full-throttle curve first reaches 90 % of its peak, its idle at least and its `shiftDownRPM` at
+ *   most, so that a launch never shifts: the car's 2,330 rpm, the motorcycle's 5,250 (a rider's
+ *   hard launch, 4,000 to 6,000). While the driven wheels turn below it at the clutch, the clutch
+ *   slips handing what the tyres take (TRACTION LIMIT), no more than its capacity as it grips over
+ *   `clutchReleaseTime`, and the engine, rising with what torque it has left, is held there; past
+ *   it the clutch grips and the engine turns with the wheels. A launch is no shift: the module cuts
+ *   an automatic's engine torque by its clutch's rising friction, as an engine control does through
+ *   a shift, and the launch is handed it back (`vehicleDrive.cpp` tractionThrottle). Held at its
+ *   idle and cut, the car's engine handed its wheels the friction's share of their take over the
+ *   clutch's first 0.3 s, and its launch fell some 0.7 m/s short of its tyres' push in 1.5 s. A
+ *   manual gearbox's clutch is its driver's.
  * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
  *   motorcycle's drive, bars and tracks; a car's lean and tracks.
@@ -122,8 +136,13 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     N·m at 3,200 rpm, 143 at 4,400 and 200 at the redline: a mean effective pressure of 2.2, 3.2
  *     and 4.4 bar on its 5.7 litres (`T = p V / 4π`; its 475 N·m peak is 10.5 bar), where a petrol
  *     engine's friction and closed-throttle pumping measure some 2 to 3 bar at 3,000 rpm, 3 to 3.5
- *     at 4,500 and 4 to 4.5 at 6,000. The turbine's 0.1: a free power turbine brakes its tracks
- *     little.
+ *     at 4,500 and 4 to 4.5 at 6,000. A car's or a motorcycle's engine damping falls with the
+ *     throttle as its engine braking does, its torque cut through an automatic's shift aside (the
+ *     module's, by its clutch's friction: the engine slows by its friction meanwhile): its torque
+ *     curve is its engine's at the flywheel, a dyno's, its own friction already taken from it.
+ *     Left on at full throttle, the damping took
+ *     44 N·m of the car's 475 at 4,400 rpm and 15 of the motorcycle's 79 at its 8,550 rpm shift
+ *     up, a fifth of it. The turbine's 0.1: a free power turbine brakes its tracks little.
  *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
  *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
  *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
@@ -166,10 +185,13 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     torque, their part of it (CLUTCH): at a launch the engine idles faster than the wheels turn at the
  *     clutch, and it slips handing them what their tyres take, as a driver's foot lets it, the gap
  *     as the module solves it at the step's end (`vehicleDrive.cpp` clutchStrengthOf). An engine
- *     running ahead of its wheels at the clutch — past its idle at a launch, after a shift up — is
- *     handed less, so that it lands on them, or on its idle, over `clutchReleaseTime`, as an
- *     automatic gearbox's engine control cuts its torque through a shift: spun up at the wheels'
- *     pace, the gap a shift left stayed open, the clutch slipping on through the gear.
+ *     off its wheels at the clutch — ahead of them after a shift up, behind after a shift down — is
+ *     handed less, or more, so that it lands on them by the time its clutch grips, over what is
+ *     left of `clutchReleaseTime`, at once once it grips, as an automatic gearbox's engine control
+ *     cuts its torque through a shift and its inertia phase ends as its clutch locks; at a launch
+ *     it is held at its launch speed (LAUNCH). Spun up at the wheels' pace, the gap a shift left
+ *     stayed open, the clutch slipping on through the gear; brought down at a rate of its gap over
+ *     `clutchReleaseTime`, it never closed, some 35 rpm at 90 km/h.
  *     0.8 and not 0.9: the weight the last step left on each spring rocks at a launch, and at 0.9 a
  *     rear tyre still spun for a step at a time under 4 m/s (12 steps in the first 4 s of the car
  *     at full throttle, none at 0.8, 14.5 m/s reached against 16.1); the motorcycle's one driven
