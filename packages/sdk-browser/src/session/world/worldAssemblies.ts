@@ -9,11 +9,22 @@ import type { createWorldAssemblies } from './assemblies/assemblies.ts'
 /** The code of the run-time assemblies, the `assemblies` family's (`assemblies/assemblies.ts`). */
 type AssembliesCode = { createWorldAssemblies: typeof createWorldAssemblies }
 type Assemblies = ReturnType<typeof createWorldAssemblies>
+/** The family that brings the code, as the shell asks it (`../host/onDemand.ts`):
+ *  `families.assemblies`, another in a test. */
+type AssembliesFamily = {
+  get(): unknown
+  waitArrival(
+    holder: Held,
+    tell: (held: Held, code: AssembliesCode) => void,
+    paused: (held: Held) => void,
+  ): void
+}
 
-/** What a world's assemblies hold before their code arrives: what they are made of, the
- *  assemblies once made, and whether the world is gone. */
+/** What a world's assemblies hold before their code arrives: what they are made of, the family
+ *  that brings it, the assemblies once made, and whether the world is gone. */
 type Held = {
   parts: Parts
+  family: AssembliesFamily
   made: Assemblies | undefined
   disposed: boolean
 }
@@ -28,27 +39,46 @@ function arrive(held: Held, code: AssembliesCode) {
   for (const [mesh, { batch }] of held.parts.batches.seats) made.seated(mesh, batch)
 }
 
+/** Whether a mesh seated in `batch` may join an assembly, now or once what keeps it out is lifted:
+ *  its cut took its roots and is not dynamic — what the assemblies' own groups ask first
+ *  (`assemblies/cells.ts`, `assemblyGroup`). One whose roots come later, or that turns static, is
+ *  seated again then (`../contents.ts`, `followRooted`). */
+const mayJoin = (batch: Batch) => !!batch.cut.runtime.roots && !batch.cut.dynamic
+
+/** A refused round's pause ended (`waitArrival`'s `paused`): the family is asked again while the
+ *  world stands and a mesh it seats may join an assembly — a static page seats every mesh once, and
+ *  no seat would come to ask it. */
+function pauseEnded(held: Held) {
+  if (held.disposed) return
+  for (const { batch } of held.parts.batches.seats.values())
+    if (mayJoin(batch)) return void held.family.get()
+}
+
 /**
  * The run-time assemblies of a world (`assemblies/assemblies.ts`), whose code is the `assemblies`
- * family's (`../host/families.ts`), fetched by the first mesh the world seats: a page that seats
- * none downloads none of it. No image waits on a merge — a cell merges once quiet, its placements
- * drawing themselves meanwhile — and none waits on the family either: until it arrives no
+ * family's (`../host/families.ts`), fetched by the first mesh the world seats that may join one
+ * (`mayJoin`): a page that seats none downloads none of it. No image waits on a merge — a cell
+ * merges once quiet, its placements drawing themselves meanwhile — and none waits on the family
+ * either, whose refusal is a notice, not an error (`aside`): until it arrives no
  * placement joins a group, no merged cell is live (`owns`), a step waits on nothing, and what moves
  * or leaves undoes nothing, there being nothing merged; once it arrives, every mesh seated then
- * joins its group, quiet from then (`arrive`). A family refused is asked again by the next seat.
+ * joins its group, quiet from then (`arrive`). A family refused is asked again at the end of its
+ * round's pause, while a mesh seated may join (`pauseEnded`), and by the next such seat.
  */
-export function worldAssemblies(parts: Parts) {
-  const held: Held = { parts, made: undefined, disposed: false }
-  // Awaited from the start, fetching nothing (`waitArrival`): the first seat asks the family.
-  families.assemblies.waitArrival(held, arrive)
+export function worldAssemblies(parts: Parts, family: AssembliesFamily = families.assemblies) {
+  const held: Held = { parts, family, made: undefined, disposed: false }
+  // Awaited from the start, fetching nothing (`waitArrival`): the first seat that may join asks
+  // the family, and the end of a refused round's pause asks it again.
+  family.waitArrival(held, arrive, pauseEnded)
   return {
     /** Whether `mesh` is the mesh a live merged cell is drawn by (`Assemblies.owns`). */
     owns: (mesh: Mesh) => held.made?.owns(mesh) ?? false,
     /** `mesh` is seated in `batch`: it joins its group, or leaves the one it was in; before the
-     *  code arrived, the family is asked, and the mesh joins once it has (`arrive`). */
+     *  code arrived, the family is asked where the mesh may join one (`mayJoin`), and the mesh
+     *  joins once it has (`arrive`). */
     seated(mesh: Mesh, batch: Batch) {
       if (held.made) held.made.seated(mesh, batch)
-      else if (!held.disposed) families.assemblies.get()
+      else if (!held.disposed && mayJoin(batch)) family.get()
     },
     /** `mesh` no longer draws. */
     left: (mesh: Mesh) => held.made?.left(mesh),

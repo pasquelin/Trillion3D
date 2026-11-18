@@ -10,8 +10,11 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from '../scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from '../runtime.fixture.ts'
+import { families } from '../../host/families.ts'
 
 test('a world’s assemblies ask its session a frame once quiet, and leave out what it names', async () => {
+  // The merge's code there before the first seat, its family's (`../worldAssemblies.ts`).
+  await families.assemblies.load()
   const { session } = sessionStandIn()
   let asked = () => {}
   session.invalidate = () => asked()
