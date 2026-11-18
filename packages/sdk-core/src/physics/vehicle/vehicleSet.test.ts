@@ -64,6 +64,42 @@ test('its marks are held as they were checked: the page changing its own object 
   assert.throws(() => car.set({ marks: 'none' as never }), /marks is an object/)
 })
 
+test('its lists and objects are held as they were checked: the page changing its own after changes nothing', () => {
+  // Held by reference, a page's `gears` lengthened after `set` handed the gearbox more gears than
+  // it holds, never checked; a curve, a differential, a wheel's own spec the same.
+  const { body, wheels } = rig(FOUR)
+  const torqueCurve: [number, number][] = [
+    [0, 1],
+    [1, 0.8],
+  ]
+  const car = vehicle.car(body, { wheels, torqueCurve })
+  torqueCurve[1][1] = -5
+  assert.deepEqual(car.spec.torqueCurve, [
+    [0, 1],
+    [1, 0.8],
+  ])
+  const gears = [3, 2, 1]
+  const differentials = [
+    { left: 0, right: 1, ratio: 3.42, split: 0.5, limitedSlip: 1.4, torqueShare: 1 },
+  ]
+  const wheelSpecs = [{ grip: 0.9 }]
+  car.set({ gears, differentials, wheelSpecs })
+  gears.push(...Array(20).fill(1))
+  differentials[0].right = 9
+  wheelSpecs[0].grip = -1
+  assert.deepEqual(car.spec.gears, [3, 2, 1], 'as set')
+  assert.equal(car.spec.differentials?.[0].right, 1)
+  assert.equal(car.spec.wheelSpecs[0].grip, 0.9)
+  for (const held of [car.spec.gears, car.spec.torqueCurve[1], car.spec.differentials?.[0]])
+    assert.ok(Object.isFrozen(held), 'and frozen')
+  // The machines every vehicle starts from are frozen whole: a page's change to one vehicle's
+  // `spec.gears` would have reached every other.
+  assert.ok(
+    Object.isFrozen(VEHICLE_SPECS.car.gears) && Object.isFrozen(VEHICLE_SPECS.car.torqueCurve[0]),
+  )
+  assert.ok(Object.isFrozen(vehicle.car(body, { wheels }).spec.gears))
+})
+
 test("a wheel's size, travel or axis, or a track's sprocket, makes the vehicle again", () => {
   const { body, wheels } = rig(FOUR)
   const car = vehicle.car(body, { wheels })
