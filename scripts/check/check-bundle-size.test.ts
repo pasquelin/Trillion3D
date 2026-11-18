@@ -6,6 +6,7 @@ import { basename, join } from 'node:path'
 import { FAMILY_MODULES } from '../build/bundle-fold.ts'
 import { ciNode, coreFiles, coreSize } from './check-bundle-size.ts'
 import { BUNDLE_SOURCES, coreSources } from '../build/core-sources.ts'
+import { NOT_IN_CORE } from '../build/not-in-core.ts'
 
 function bundle(files: Record<string, string>) {
   const dist = mkdtempSync(join(tmpdir(), 'trillion3d-core-'))
@@ -116,6 +117,9 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
   } finally {
     rmSync(clean, { recursive: true, force: true })
   }
+  /** A source a group's entry covers: a file under a folder, a prefix's own file, a file itself. */
+  const plantedUnder = (entry: string) =>
+    entry.endsWith('/') ? `${entry}planted.js` : entry.endsWith('.js') ? entry : `${entry}.js`
   for (const source of [
     'sdk-browser/src/measurement/measurementCode.js',
     'sdk-browser/src/frame/backend/pages.js',
@@ -123,16 +127,16 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     'sdk-browser/src/lighting/shadows/casters/pageRequests.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/allocWgsl.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/render/renderPass.js',
-    // The shadows' size modules: the memory budget declares their share.
-    'sdk-browser/src/lighting/shadows/pagedShadow/layout.js',
-    // The frames' pace: a view reads the cap's rule alone.
-    'sdk-browser/src/frame/framePace.js',
     'sdk-browser/src/diagnostic/time/window.js',
     'sdk-browser/src/diagnostic/time/gpu/timingState.js',
     // A reader no entry names: under the instruments' folders, the core refuses it.
     'sdk-browser/src/diagnostic/time/newReader.js',
     'sdk-browser/src/modules/stats/collect.js',
     'sdk-core/src/modules/stats/report.js',
+    // Every group's every entry, read from the table: a group added is refused with no line here.
+    ...NOT_IN_CORE.flatMap(({ under, held }) =>
+      under.map(plantedUnder).filter((source) => !held.includes(source)),
+    ),
   ]) {
     const dist = held({ [source]: 10 })
     try {
