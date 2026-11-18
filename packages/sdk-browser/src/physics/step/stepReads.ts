@@ -59,7 +59,7 @@ function keep(kept: Kept, from: Uint32Array | null | undefined, length = from?.l
   if (!from) return
   if (kept.words.length < length) {
     kept.words = resized(kept.words, length)
-    kept.floats = new Float32Array(kept.words.buffer)
+    kept.floats = floatsOf(kept.words)
   }
   const to = kept.words
   for (let k = 0; k < length; k++) to[k] = from[k]
