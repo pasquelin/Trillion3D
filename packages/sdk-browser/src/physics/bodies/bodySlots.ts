@@ -5,7 +5,7 @@ import type { CookedMadeBody, NodeMove } from '../cooked/cookedBodies.ts'
 import type { CookedMade } from '../soft/cookedSoft.ts'
 import type { RagdollPartControl } from '../ragdoll/ragdollTypes.ts'
 import { createSimulatedIds } from '../simulatedIds.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { bodyMoves, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Model, Placed } from '../tiles/tilePlace.ts'
 
 /** Who holds a body slot: a page's mesh with the `physics` it was made with and the world `scale`
@@ -59,6 +59,15 @@ function namedBy(of: SlotIds['of']) {
     physicsOf(id: number) {
       const owner = of(id)
       return owner && 'mesh' in owner ? owner.physics : null
+    },
+    /** Whether the body an engine id names moves — dynamic or kinematic (`bodyMoves`) —, as the
+     *  physics made it: a page's mesh's by the `physics` it was made with; a cooked body (dynamic,
+     *  or kinematic as its model moves it), a cooked soft body and a ragdoll's part always; a
+     *  cooked tile, static, never — nor an id that names nothing. */
+    moves(id: number) {
+      const owner = of(id)
+      if (!owner) return false
+      return 'mesh' in owner ? bodyMoves(owner.physics) : !('tile' in owner)
     },
     /** The model whose cooked tile or body an engine id names — a ragdoll's root for one of its
      *  parts —, or `null`. */

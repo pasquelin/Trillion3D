@@ -10,7 +10,12 @@ import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
 /** The tunes `made` tells its world, each whether it makes the vehicle again. */
 function heard(made: Vehicle) {
   const told: boolean[] = []
-  made._host = { drive: () => {}, tune: (_, rebuild) => told.push(rebuild), meshOf: () => null }
+  made._host = {
+    drive: () => {},
+    tune: (_, rebuild) => told.push(rebuild),
+    meshOf: () => null,
+    moves: () => false,
+  }
   return told
 }
 
@@ -152,7 +157,7 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
   }
   // A step's tyres, its first wheel on the ground at (1, 2, 3), on the body of engine id 7.
   const named: number[] = []
-  car._host = { drive() {}, tune() {}, meshOf: (id) => (named.push(id), body) }
+  car._host = { drive() {}, tune() {}, meshOf: (id) => (named.push(id), body), moves: () => false }
   const words = new Uint32Array(2 + 4 * WHEEL_TYRE_WORDS),
     floats = new Float32Array(words.buffer)
   floats.set([1, 0.5], 2 + WHEEL_TYRE_AT.onGround)
