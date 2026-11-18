@@ -27,11 +27,10 @@ export const createRing = () => ({
 export type Ring = ReturnType<typeof createRing>
 
 /** An entry taken at `at`: a cost's `work`, `gpu` and `cpu` times, or a frame's lateness and the
- *  refreshes it began after the last (`GAP`). One taken
- *  the sample time or more after the newest starts the window again: the entries before, older than
- *  any it spans, would judge the first ones back alone — a hidden page's last frame before it, its
- *  pace slowed at its return and turned back once its window filled; the costs of an opening read
- *  with the first of a pace begun seconds on. */
+ *  refreshes it began after the last (`GAP`). One taken the sample time or more after the newest
+ *  starts the window again: the entries before, older than any it spans, would judge the first ones
+ *  back alone — a hidden page's last frame before it, its pace slowed at its return and turned back
+ *  once its window filled; the costs of an opening read with the first of a pace begun seconds on. */
 export function push(ring: Ring, at: number, work: number, gpu = 0, cpu = 0) {
   if (ring.count && at - ring.at[slot(ring, ring.count - 1)] >= SAMPLE_MS) clearRing(ring)
   if (ring.count === CAPACITY) drop(ring)

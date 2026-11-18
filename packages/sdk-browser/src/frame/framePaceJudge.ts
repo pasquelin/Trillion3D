@@ -180,24 +180,19 @@ function within(
   take(p, same, most, period, now)
 }
 
-/** The schedule `fit` taken at `now`, the whole spacing `most` where none holds within it — but
- *  one as tight as the schedule refused while its wait runs (`refuse`): the looser one in force
- *  kept. */
+/** The schedule `fit` taken at `now`, the whole spacing `most` where none holds within it (`lateAt`)
+ *  — but one as tight as the schedule refused while its wait runs (`refuse`): the looser one in
+ *  force kept. */
 function take(p: FramePace, fit: Schedule, most: number, period: number, now: number) {
-  if (!(fit.spacing <= most)) return wholeAt(p, most, period, now)
+  if (!(fit.spacing <= most)) return set(p, most, lateAt(p, most, period), now)
   if (now < p.retryAt && asTight(fit, p.refused) && !asTight(p, fit)) return
   set(p, fit.spacing, fit.late, now)
 }
 
-/** The whole spacing `w` at `now`, its images a refresh later — at the next frame's tick — where a
- *  frame begun on an idle device ends past the margin and the display's refresh its image is shown
- *  at, put on the canvas `w − 1` refreshes on (`framePaceLaw.ts` `shownBy`). */
-function wholeAt(p: FramePace, w: number, period: number, now: number) {
-  set(p, w, lateAt(p, w, period), now)
-}
-
-/** Whether a cadence of `w` refreshes shows the costs as read a refresh later: its images go on the
- *  canvas at their slot, and a frame's script and work, with the margin, end past it. */
+/** Whether a cadence of `w` refreshes shows its images a refresh later — at the next frame's
+ *  tick —: they go on the canvas at their slot, `w − 1` refreshes on (`framePaceLaw.ts`
+ *  `shownBy`), and a frame begun on an idle device, its script and work as the costs read them,
+ *  ends past the margin and the display's refresh its image is shown at. */
 function lateAt(p: FramePace, w: number, period: number) {
   const { cpu, gpu } = p.reading
   return p.slotted && cpu + gpu + FRAME_MARGIN_MS > (w - 1) * period + vsyncOf(p, period)
@@ -244,8 +239,8 @@ export function takeHeld(p: FramePace, period: number, now: number) {
  * (`LONGEST_WAIT` at most): 2, 4, 8 s… A schedule a passing load failed comes back a window on —
  * where it was refused for good, a cadence of three refreshes held 22 ms at four, a third of each
  * interval idle —; one that fails for good is tried ever more rarely, each try a fraction of a
- * second of late frames. Meanwhile the next looser schedule (`looser`), or the one its late frames
- * showed (`shown`).
+ * second of late frames. Meanwhile the schedule the slowing takes (`slow`): the next looser one
+ * (`looser`), or the one its late frames showed (`shown`).
  */
 function refuse(p: FramePace, now: number) {
   const { refused } = p
@@ -304,7 +299,11 @@ function slow(p: FramePace, now: number, period: number, most: number) {
     choose(comingOf(p, now, period), period, FRAME_MARGIN_MS, p.slotted, most, fit, vsync)
     // The costs ask more time for each image: theirs. Else they still read that it held: refused.
     if (!asTight(fit, p)) return take(p, fit, most, period, now)
-  } else measure(costs, own ? 0 : firstSince(costs, from), reading)
+  } else {
+    // One cost of the late frames read: the window whole, that cost read beside it (`shown`); none:
+    // the newest cost alone, the level the costs stand at.
+    measure(costs, own ? 0 : firstSince(costs, from), reading)
+  }
   // A refusal that stands as frames come late again: the costs do not read what makes them late.
   const blind = p.refused.spacing > 0
   refuse(p, now)
@@ -315,9 +314,13 @@ function slow(p: FramePace, now: number, period: number, most: number) {
   if (!level || own >= PROOF_COSTS || (!past && !own)) return
   p.unproven = p.filed
   p.past = past
-  if (!blind && !own) return
-  left.spacing = blind ? to.spacing : spacing
-  left.late = blind ? to.late : late
+  if (blind) {
+    left.spacing = to.spacing
+    left.late = to.late
+  } else if (own) {
+    left.spacing = spacing
+    left.late = late
+  }
 }
 
 /**
