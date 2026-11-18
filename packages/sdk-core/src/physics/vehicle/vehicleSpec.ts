@@ -132,12 +132,15 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *     slid off its front tyres, or spun.
  *   - TRACTION LIMIT 0.9, a car's and a motorcycle's: the throttle asks the engine for no more
  *     than 0.9 of what the driven tyres grip at that step — their friction at the last step times
- *     the weight on them, through the gear and the differentials. At full throttle, all a key
- *     gives, the car's 475 N·m through first gear pushed its rear tyres with 11 kN where they grip
- *     some 9: they spun, and the module, which shifts up only while no driven wheel spins, held
- *     first gear to the redline. Under the peak, a spinning tyre's friction falls and the limit
- *     with it, so it grips again; at the peak itself a spin would neither grow nor end. Off the
- *     ground the throttle is free, nothing to grip.
+ *     the weight on them, through the gear and the differentials —, and what spins up their
+ *     wheels and the engine as the vehicle gathers speed at it: some 0.3 more in the car's first
+ *     gear, without which its tyres met 0.7 of their grip and it gathered speed slower than with
+ *     them spinning. At full throttle, all a key gives, the car's 475 N·m through first gear
+ *     pushed its rear tyres with 11 kN where they grip some 9: they spun, and the module, which
+ *     shifts up only while no driven wheel spins, held first gear to the redline. Under the peak,
+ *     a spinning tyre's friction falls and the limit with it, so it grips again; at the peak
+ *     itself a spin would neither grow nor end. Off the ground the throttle is free, nothing to
+ *     grip.
  */
 
 /** What a vehicle is made of: its engine, gearbox, suspension, steering and brakes, every
