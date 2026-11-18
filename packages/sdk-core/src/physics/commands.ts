@@ -116,10 +116,10 @@ export class CommandWriter {
     const record = this.filterRecord
     record[FILTER_AT.op] = OP.filter
     record[FILTER_AT.id] = id
-    record[FILTER_AT.objectType] = collision.channel
+    record[FILTER_AT.channel] = collision.channel
     record[FILTER_AT.switches] = bits
-    record.set(maskWords(collision.stop), FILTER_AT.block)
-    record.set(maskWords(collision.sense), FILTER_AT.overlap)
+    record.set(maskWords(collision.stop), FILTER_AT.stop)
+    record.set(maskWords(collision.sense), FILTER_AT.sense)
     this.put(record)
     return id
   }

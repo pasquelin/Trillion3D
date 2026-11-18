@@ -43,8 +43,8 @@ const MISS = Uint32Array.of(NO_INDEX)
 /** The cast query, written whole before each post (the post copies it), its channels sought fixed:
  *  the bodies of every one stop it, the channel words are not read. */
 const query = new Uint32Array(CAST_WORDS)
-query.set(channelMaskWords(COLLISION_CHANNELS), CAST_AT.objectTypes)
-query[CAST_AT.stop] = CAST_STOP.objectTypes
+query.set(channelMaskWords(COLLISION_CHANNELS), CAST_AT.sought)
+query[CAST_AT.stop] = CAST_STOP.sought
 
 /** The distance, in metres, to the first body of a hit asked of `reach` metres, or `null` for none. */
 export function rayHitDistance(hit: Uint32Array, reach: number) {

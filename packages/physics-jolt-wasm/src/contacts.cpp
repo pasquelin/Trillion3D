@@ -76,7 +76,7 @@ namespace {
 /// Bodies that overlap by their filters (`filters.h`) pass through each other and report it: their
 /// contact is a sensor's, no collision response.
 void passThrough(const Body &a, const Body &b, ContactSettings &settings) {
-  if (takenLayers(a.GetObjectLayer(), b.GetObjectLayer()) == Meeting::Overlap)
+  if (takenLayers(a.GetObjectLayer(), b.GetObjectLayer()) == Meeting::Sense)
     settings.mIsSensor = true;
 }
 

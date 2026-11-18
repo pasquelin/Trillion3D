@@ -28,8 +28,8 @@ struct Touch {
 
 SoftBodyValidateResult Listener::OnSoftBodyContactValidate(const Body &soft, const Body &other,
                                                            SoftBodyContactSettings &settings) {
-  // Bodies that overlap by their filters pass through each other: a sensor's contact.
-  if (takenLayers(soft.GetObjectLayer(), other.GetObjectLayer()) == Meeting::Overlap)
+  // Bodies that sense each other by their filters pass through each other: a sensor's contact.
+  if (takenLayers(soft.GetObjectLayer(), other.GetObjectLayer()) == Meeting::Sense)
     settings.mIsSensor = true;
   // A sensor meets a soft body for its events alone: none wanted, it is passed by, as with no
   // listener. The static body its pins hang inside is passed through: it would push the cloth

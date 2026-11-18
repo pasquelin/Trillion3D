@@ -52,9 +52,9 @@ test('a cast stops at the bodies of every channel, through the body it names', (
   const cast = createViewOriginCast(() => s)
   cast.post([1, 2, 3], [0, 0, -1], 50, body, () => {})
   const [query] = asked
-  assert.equal(query[CAST_AT.stop], CAST_STOP.objectTypes)
+  assert.equal(query[CAST_AT.stop], CAST_STOP.sought)
   assert.deepEqual(
-    [query[CAST_AT.objectTypes], query[CAST_AT.objectTypes + 1]],
+    [query[CAST_AT.sought], query[CAST_AT.sought + 1]],
     [...channelMaskWords(COLLISION_CHANNELS)],
   )
   assert.equal(query[CAST_AT.ignored], 3)
