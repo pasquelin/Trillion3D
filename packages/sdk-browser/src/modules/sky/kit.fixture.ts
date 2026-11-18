@@ -1,7 +1,9 @@
 /**
  * The sky's kit: what the tests, the fixtures and the benches read of the module's files beyond its
- * doors — the frame steps, the captures and their schedule, the programs' sources and the sessions
- * the landing's tests draw — re-exported from the files that declare them. Named as a fixture, no bundle and no production gate reads it.
+ * doors — the frame steps, the captures and their schedule, the programs' sources — re-exported
+ * from the files that declare them; the sessions the landing's tests draw are the sky session's kit
+ * (`./session/kit.fixture.ts`), so this one loads none. Named as a fixture, no bundle and no
+ * production gate reads it.
  */
 
 export { BACKDROP_CODE } from './backdrop/backdropWgsl.ts'
@@ -44,7 +46,6 @@ export { followSkyCubemaps, releaseSkyCubemaps } from './frame/skyCubemaps.ts'
 export type { SkyCubemaps } from './frame/skyCubemaps.ts'
 export { cloudShadowSourceOf } from './frame/skyModuleSources.ts'
 export { landSky } from './shown.ts'
-export { programsHeld, skySession, start, untilShown } from './skyLanding.fixture.ts'
 export { capturedClouds } from './skyLight/captureClouds.ts'
 export type { SkyLightBackdrop, SkyLightInputs } from './skyLight/captureInputs.ts'
 export type { SceneCaptureHost } from './skyLight/captureScene.ts'
