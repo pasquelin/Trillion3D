@@ -1,7 +1,7 @@
 import { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import { refuse } from './vehicleRefusals.ts'
-import { frozenCopy, VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
+import { frozenSpec, VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
@@ -138,12 +138,12 @@ const REBUILT = ['suspensionTravel', 'suspensionDirection', 'wheelRadius', 'whee
 /** The spec's fields the page alone reads, which write no word to the physics (`VehicleSpec.marks`). */
 const PAGE_ONLY: ReadonlySet<string> = new Set(['marks'])
 /** `options` over `base`, frozen, each of the page's lists and objects a frozen copy
- *  (`frozenCopy`), once a `set`: a page changing its own after they were checked (`refuse`) changes
+ *  (`frozenSpec`), once a `set`: a page changing its own after they were checked (`refuse`) changes
  *  nothing of the spec — its `gears` lengthened past the gearbox's, a curve's points out of order,
  *  a differential's wheel past the last, a marks' contact width of 0 the marks divide by. `base`,
  *  a machine of `VEHICLE_SPECS` or a spec made here, is frozen whole already. */
 function specOf(base: Readonly<VehicleSpec>, options: Partial<VehicleSpec>): Readonly<VehicleSpec> {
-  return frozenCopy(options, base)
+  return frozenSpec(options, base)
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether the vehicle of `count` wheels whose spec goes from `before` to `after` is made again:
