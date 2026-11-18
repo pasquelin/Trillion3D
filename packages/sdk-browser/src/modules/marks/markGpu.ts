@@ -51,8 +51,9 @@ const layouts = oncePerDevice((device: GPUDevice) =>
  *  alpha the share `s` of the ground it covers (`1 − (1 − a)(1 − print)`) —, the metalness the
  *  target times that; the roughness `src.a · rubber + dst · (1 − src.a)`, the normal kept. Layers
  *  of rubber alone give the same whatever their order (`s = a`); with a print, two layers of
- *  rubber `a1`, `a2` covering `s1`, `s2` give the same either way only where `a1 · s2 = a2 · s1`. The instances are drawn in one fixed order — the ring's, then the heads' —,
- *  so a pixel composes its layers alike from one image to the next and never flickers. */
+ *  rubber `a1`, `a2` covering `s1`, `s2` give the same either way only where `a1 · s2 = a2 · s1`.
+ *  The instances are drawn in one fixed order — the ring's, then the heads' —, so a pixel composes
+ *  its layers alike from one image to the next and never flickers. */
 const BASE: GPUBlendState = {
   color: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' },
   alpha: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha', operation: 'add' },
