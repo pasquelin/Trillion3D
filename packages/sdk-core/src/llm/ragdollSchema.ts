@@ -1,6 +1,6 @@
 /**
  * The schema of a ragdoll (`model.ragdoll`): every field of its asset — a part, its joint, its
- * tuning — and every control a page or the Physics Asset editor sets, each with its kind, default,
+ * tuning — and every control a page or an editor sets, each with its kind, default,
  * bounds and meaning, read from the tables the runtime holds them by
  * (`../physics/ragdoll/ragdollSpec.ts`, `ragdollTuning.ts`, `DEFAULT_PHYSICS_BUDGET`), as
  * `SKY_SCHEMA` and `STRUCTURED_FIELDS_SCHEMA` publish theirs.
