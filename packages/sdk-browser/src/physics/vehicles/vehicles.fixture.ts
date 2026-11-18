@@ -10,6 +10,7 @@ import {
   type VehicleKind,
   type VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { VEHICLE_MASSES } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 
 /** Each kind's body — size, mass, wheels `[x, y, z]` from its centre, wheel radius and width —
  *  drawn from the machines of `VEHICLE_SPECS`. */
@@ -25,21 +26,21 @@ export const MACHINES: Record<
 > = {
   car: {
     size: [1.8, 0.5, 4.4],
-    mass: 1470,
+    mass: VEHICLE_MASSES.car,
     wheels: [-1, 1].flatMap((z) => [-0.8, 0.8].map((x) => [x, -0.3, z * 1.33])),
     radius: 0.33,
     width: 0.25,
   },
   motorcycle: {
     size: [0.4, 0.6, 1.5],
-    mass: 319,
+    mass: VEHICLE_MASSES.motorcycle,
     wheels: [-0.75, 0.75].map((z) => [0, -0.35, z]),
     radius: 0.31,
     width: 0.12,
   },
   tracked: {
     size: [3.4, 1, 6.4],
-    mass: 61300,
+    mass: VEHICLE_MASSES.tracked,
     wheels: [-2.4, -1.2, 0, 1.2, 2.4].flatMap((z) => [-1.5, 1.5].map((x) => [x, -0.6, z])),
     radius: 0.4,
     width: 0.6,

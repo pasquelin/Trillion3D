@@ -27,7 +27,7 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   0.50, reverse 2.90, final drive 3.42.
  * - MOTORCYCLE, a 900 cm³ four-cylinder street motorcycle: 84 N·m
  *   at 7,000 rpm of a 9,500 rpm redline, peak power at 9,000, idling at 1,100; 239 kg dry and a
- *   rider of 80 kg (`HUMAN_BODY.mass`), so 0.26 N·m per kilogram. Six-speed ratios, primary and
+ *   rider of 80 kg, so 0.26 N·m per kilogram. Six-speed ratios, primary and
  *   final drive (1.93 × 40 / 16), read from the bike's gear table.
  * - TRACKED, a main battle tank of 61.3 t driven by a 1,500 hp gas turbine: 5,090 N·m, so 0.083
  *   N·m per kilogram; a free turbine's torque is highest at stall and about halves by its rated
@@ -396,6 +396,17 @@ const COMMON = {
   antiLock: 0.04,
 } as const
 
+/** The machines' masses, kg, the body each per-kilogram number of `VEHICLE_SPECS` is read for —
+ *  its engine's torque, its air drag —, and the mass a test gives a body to drive as the machine
+ *  does: the car's 1,470 kg at the kerb (CAR), the motorcycle's 239 kg dry and its rider's 80
+ *  (MOTORCYCLE), the tank's 61.3 t in combat order (TRACKED), each read from the production
+ *  machine of its class. */
+export const VEHICLE_MASSES: Readonly<Record<keyof VehicleSpecs, number>> = Object.freeze({
+  car: 1470,
+  motorcycle: 239 + 80,
+  tracked: 61300,
+})
+
 /** `value` copied whole and frozen, every list and object in it too — a typed array as a list —:
  *  a spec the page cannot change under the vehicle once it was checked (`vehicle.set`), nor a
  *  machine of `VEHICLE_SPECS` every vehicle starts from. */
@@ -429,7 +440,7 @@ export interface VehicleSpecs {
 export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
   car: {
     ...COMMON,
-    torquePerKg: 475 / 1470,
+    torquePerKg: 475 / VEHICLE_MASSES.car,
     idleRPM: 700,
     maxRPM: 6000,
     torqueCurve: [
@@ -444,11 +455,11 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     ...shifts(5600, 6000, CAR_GEARS),
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
-    airDrag: dragOf(0.29 * 1.95, 1470),
+    airDrag: dragOf(0.29 * 1.95, VEHICLE_MASSES.car),
   },
   motorcycle: {
     ...COMMON,
-    torquePerKg: 84 / (239 + 80),
+    torquePerKg: 84 / VEHICLE_MASSES.motorcycle,
     idleRPM: 1100,
     maxRPM: 9500,
     torqueCurve: [
@@ -470,11 +481,11 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     engineBraking: 0.36,
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
-    airDrag: dragOf(0.5, 239 + 80),
+    airDrag: dragOf(0.5, VEHICLE_MASSES.motorcycle),
   },
   tracked: {
     ...COMMON,
-    torquePerKg: 5090 / 61300,
+    torquePerKg: 5090 / VEHICLE_MASSES.tracked,
     idleRPM: 500,
     maxRPM: 4000,
     torqueCurve: [
@@ -488,7 +499,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     wheelCast: 'ray',
     suspensionFrequency: 1,
     suspensionTravel: 0.3,
-    airDrag: dragOf(8.5, 61300),
+    airDrag: dragOf(8.5, VEHICLE_MASSES.tracked),
     engineDamping: VEHICLE_MODULE_OWN.engineDamping,
     rollingResistance: 0.015,
     engineBraking: 0.1,
