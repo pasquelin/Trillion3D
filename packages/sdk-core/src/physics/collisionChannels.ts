@@ -244,6 +244,19 @@ export const COLLISION_ENABLED = {
   both: { query: true, physics: true },
 } as const satisfies Record<CollisionEnabled, { query: boolean; physics: boolean }>
 
+/** What the `enabled` named `name` turns on, refused when it names none of the four. An `enabled`
+ *  named as it was before it was renamed is read under its new name. */
+function enabledOf(name: unknown): { query: boolean; physics: boolean } {
+  const enabled = renamed('collisionEnabled', name) as CollisionEnabled
+  if (!Object.hasOwn(COLLISION_ENABLED, enabled))
+    throw new EngineError(
+      'COLLISION_ENABLED',
+      `Collision enabled ${JSON.stringify(name)} does not exist: ${Object.keys(COLLISION_ENABLED).join(', ')}.`,
+      { enabled: name },
+    )
+  return COLLISION_ENABLED[enabled]
+}
+
 /** The masks of the channels a response table stops and senses. */
 interface ResponseMasks {
   stop: bigint
@@ -310,8 +323,7 @@ export function resolveCollision(
       })),
     )
   const { stop, sense } = overridden(given?.responses, own)
-  const { query, physics } =
-    COLLISION_ENABLED[renamed('collisionEnabled', given?.enabled ?? profile.enabled)]
+  const { query, physics } = enabledOf(given?.enabled ?? profile.enabled)
   return {
     channel: channelIndex(given?.channel ?? profile.channel),
     stop,
