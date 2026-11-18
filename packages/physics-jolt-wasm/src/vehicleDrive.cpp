@@ -223,6 +223,11 @@ struct ClutchStep {
   /// The engine's spin it is brought to by the time its clutch grips, rad/s (`tractionHeld`): the
   /// wheels' at the clutch, its idle at least — or at a launch its launch speed.
   float target = 0;
+  /// Jolt's clutch's friction this step; its capacity at full friction, N·m, its reserve of the
+  /// engine's peak torque (vehicleSpec.ts CLUTCH); the engine's idle, rad/s; and the time left
+  /// until the clutch grips, s: what is left of its release time as its friction rises, a step at
+  /// least.
+  float friction = 0, reserve = 0, idle = 0, within = 0;
   /// At a launch: an automatic gearbox's wheels turning at the clutch below its engine's launch
   /// speed (vehicleSpec.ts LAUNCH), where its clutch slips handing what the tyres take, as a
   /// torque converter does, and its engine runs at that speed. Stuck: the engine turning with the
@@ -240,14 +245,20 @@ bool tiedOf(const Vehicle &v, const Body &body, const Wheel &wheel, size_t at, f
   return std::abs(rim - ground) <= v.peaks[at].ends * std::max(std::abs(ground), WALKING_PACE);
 }
 
-/// The speed of `body` along its forward, m/s.
-float aheadOf(const Body &body) { return body.GetLinearVelocity().Dot(body.GetRotation() * FORWARD); }
+/// The share of its engine's torque Jolt passes through the gearbox of `v` this step
+/// (`WheeledVehicleController::PostCollide`): an automatic's clutch friction, as an engine control
+/// cuts its torque through a shift — none cut at a `launch`, which is no shift —; all of it else,
+/// and on a tracked vehicle, whose engine's damping is its own (`holdEngine`).
+float passedShare(const Vehicle &v, const VehicleTransmission &gearbox, bool launch) {
+  return v.kind != TRACKED && gearbox.mMode == ETransmissionMode::Auto && !launch ? gearbox.GetClutchFriction() : 1.0f;
+}
 
 /// The driven wheels' part of Jolt's clutch of `v` over the step of `dt` s, the foot brake at
 /// `brake` (`ClutchStep`), the engine's read once its losses are set (`readEngine`); false in
-/// neutral or with no driven wheel.
-bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, float brake, float dt, ClutchStep &step) {
-  const float ratio = controller.GetTransmission().GetCurrentRatio();
+/// neutral or with no driven wheel. Each wheel's damped spin and grip set first (`Vehicle::spins`).
+bool clutchStep(Vehicle &v, const WheeledVehicleController &controller, float brake, float dt, ClutchStep &step) {
+  const VehicleTransmission &gearbox = controller.GetTransmission();
+  const float ratio = gearbox.GetCurrentRatio();
   if (ratio == 0) return false;
   const VehicleEngine &engine = controller.GetEngine();
   const float rpm = VehicleEngine::cAngularVelocityToRPM;
@@ -256,14 +267,17 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
   const Body &body = *v.constraint->GetVehicleBody();
   // The body and the wheels on the ground turning with it, kg, each wheel's inertia at its tyre.
   float mass = 1 / body.GetMotionProperties()->GetInverseMass();
-  for (size_t at = 0; at < wheels.size(); ++at)
-    if (tiedOf(v, body, *wheels[at], at, dampedSpin(*wheels[at], dt))) {
+  for (size_t at = 0; at < wheels.size(); ++at) {
+    v.spins[at] = dampedSpin(*wheels[at], dt);
+    v.tied[at] = tiedOf(v, body, *wheels[at], at, v.spins[at]);
+    if (v.tied[at]) {
       const auto &tyre = static_cast<const WheelSettingsWV &>(*wheels[at]->GetSettings());
       mass += tyre.mInertia / (tyre.mRadius * tyre.mRadius);
     }
+  }
   // Its speed-up at the last step, of the world's fixed length, besides its clutch's push
   // (`ClutchStep`): none at its first.
-  const float sped = last > 0 ? (aheadOf(body) - v.ahead) / dt - v.pushed / mass : 0;
+  const float sped = last > 0 ? (forwardSpeed(body) - v.ahead) / dt - v.pushed / mass : 0;
   // Over the driven wheels: their count, their spins at the clutch, `Σ R²·F/Iw` and `Σ R·τ/Iw`;
   // and of them on the road, those of the wheels that slide, those that grip `Σ R/r` and `Σ R·F/r`.
   float count = 0, clutched = 0, yielding = 0, slowed = 0;
@@ -272,12 +286,12 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
     const float gearing = ratio * d.mDifferentialRatio;
     float left = 1, right = 1;
     if (d.mLeftWheel >= 0 && d.mRightWheel >= 0)
-      d.CalculateTorqueRatio(dampedSpin(*wheels[d.mLeftWheel], dt), dampedSpin(*wheels[d.mRightWheel], dt), left, right);
+      d.CalculateTorqueRatio(v.spins[d.mLeftWheel], v.spins[d.mRightWheel], left, right);
     for (const auto [at, share] : {std::pair{d.mLeftWheel, left}, std::pair{d.mRightWheel, right}}) {
       if (at < 0) continue;
       const Wheel &wheel = *wheels[at];
       const auto &tyre = static_cast<const WheelSettingsWV &>(*wheel.GetSettings());
-      const float spin = dampedSpin(wheel, dt);
+      const float spin = v.spins[at];
       const float braking = brake * tyre.mMaxBrakeTorque + v.handbrake * tyre.mMaxHandBrakeTorque;
       float outside = braking > 0 ? (spin != 0 ? Sign(spin) : Sign(ratio)) * dt * braking : 0;
       if (wheel.HasContact()) outside += scale * wheel.GetLongitudinalLambda() * tyre.mRadius;
@@ -286,7 +300,7 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
       clutched += gearing * spin;
       yielding += gearing * handed / tyre.mInertia;
       slowed += gearing * outside / tyre.mInertia;
-      if (tiedOf(v, body, wheel, size_t(at), spin)) {
+      if (v.tied[at]) {
         tied += gearing / tyre.mRadius;
         push += handed / tyre.mRadius;
       } else {
@@ -302,9 +316,13 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
   step.push = push;
   step.roadSlowed = (slid - dt * tied * sped) / count;
   step.roadYield = dt / engine.mInertia + dt * (sliding + tied * push / mass) / count;
-  const float launch = v.launchRPM / rpm, idle = engine.mMinRPM / rpm;
+  step.friction = gearbox.GetClutchFriction();
+  step.reserve = CLUTCH_RESERVE * engine.mMaxTorque;
+  step.idle = engine.mMinRPM / rpm;
+  step.within = std::max((1 - step.friction) * gearbox.mClutchReleaseTime, dt);
+  const float launch = v.launchRPM / rpm;
   step.launching = !v.manual && step.wheels < launch;
-  step.target = step.launching ? launch : std::max(step.wheels, idle);
+  step.target = step.launching ? launch : std::max(step.wheels, step.idle);
   return true;
 }
 
@@ -317,7 +335,7 @@ void readEngine(const Vehicle &v, const VehicleEngine &engine, float dt, ClutchS
   step.free = step.engine - step.wheels + step.slowed;
   step.road = step.engine - step.wheels + step.roadSlowed;
   const float slip = std::abs(step.engine - step.wheels);
-  step.stuck = !step.launching && slip <= STUCK_SLIP && slip * v.clutchStrength <= CLUTCH_RESERVE * engine.mMaxTorque;
+  step.stuck = !step.launching && slip <= STUCK_SLIP && slip * v.clutchStrength <= step.reserve;
 }
 
 /// The clutch strength, N·m·s/rad, Jolt's clutch of `v` is handed for `step` of `dt` s, its engine
@@ -341,17 +359,15 @@ void readEngine(const Vehicle &v, const VehicleEngine &engine, float dt, ClutchS
 /// a step at a time (a rim at 8 m/s, the car at 0.6). Held to the engine's whole torque, its
 /// spin-up in it, the clutch handed the wheels some 22 % past the traction limit.
 float clutchStrengthOf(const Vehicle &v, const WheeledVehicleController &controller, const ClutchStep &step, float taken, float torque, float dt) {
-  const VehicleTransmission &gearbox = controller.GetTransmission();
   const VehicleEngine &engine = controller.GetEngine();
-  const float friction = gearbox.GetClutchFriction();
+  const float friction = step.friction;
   if (friction <= 0) return -1;
   const float spun = dt * torque / engine.mInertia, locks = (step.road + spun) / step.roadYield;
   // Stuck, it holds the wheels up to its capacity; slipping, no more than their tyres take either
   // way, until the engine and the wheels meet. Held to the tyres' take while stuck, it would slip
   // on, some 20 rpm by hand: the throttle's prediction of the wheels' spin-up runs past theirs by
   // what rolling and the air take.
-  const float reserve = CLUTCH_RESERVE * engine.mMaxTorque;
-  const float most = step.stuck ? friction * reserve : std::min(taken, friction * reserve);
+  const float most = step.stuck ? friction * step.reserve : std::min(taken, friction * step.reserve);
   // It pushes the wheels with no more than leaves the engine at its idle; at a launch, slipping as
   // a torque converter does, with what the engine drives it with and the spin it runs past its
   // launch speed: let go, the engine falls back by its own braking. Free to close the gap within
@@ -359,8 +375,7 @@ float clutchStrengthOf(const Vehicle &v, const WheeledVehicleController &control
   // lifted, at what the tyres took, and its spin, some 32 N·m·s at the clutch a second into a
   // full-throttle launch, shoved the car on by some 0.6 m/s, worked by hand. Its drag, the wheels
   // pulling a slower engine, is the same as in gear: the engine brakes through it.
-  const float idle = engine.mMinRPM / VehicleEngine::cAngularVelocityToRPM;
-  const float spare = step.launching ? std::max(step.engine - step.target, 0.0f) : step.engine - idle;
+  const float spare = step.launching ? std::max(step.engine - step.target, 0.0f) : step.engine - step.idle;
   const float pushes = std::max(std::min(most, torque + engine.mInertia * spare / dt), 0.0f);
   const float handed = Clamp(locks, -most, pushes), ends = step.free + spun;
   if (handed * ends <= 0) return 0;
@@ -375,6 +390,8 @@ Vec3 gravityOf(const Vehicle &v, const Body &body) {
              ? v.constraint->GetGravityOverride()
              : world().system->GetGravity() * body.GetMotionProperties()->GetGravityFactor();
 }
+
+float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() * body.GetLinearVelocity()).Dot(FORWARD); }
 
 void tuneDriving(Vehicle &vehicle, const VehicleWords &v) {
   vehicle.steerRate = rateOf(v.at(VEHICLE_AT_STEER_TIME));
@@ -399,6 +416,8 @@ void tuneDriving(Vehicle &vehicle, const VehicleWords &v) {
   if (vehicle.kind != TRACKED) {
     vehicle.peaks.resize(vehicle.wheels.size());
     vehicle.grips.resize(vehicle.wheels.size());
+    vehicle.spins.resize(vehicle.wheels.size());
+    vehicle.tied.resize(vehicle.wheels.size());
     vehicle.brakes.resize(vehicle.wheels.size());
     vehicle.antiLocking.assign(vehicle.wheels.size(), 0);
     for (size_t at = 0; at < vehicle.wheels.size(); ++at) {
@@ -528,9 +547,7 @@ void holdEngine(Vehicle &v, float forward, bool launch) {
   // whatever its throttle: the module's tracked controller turns its engine with its tracks.
   VehicleEngine &engine = engineOf(v);
   const VehicleTransmission &gearbox = gearboxOf(v);
-  const float open = std::min(std::abs(forward), 1.0f);
-  const bool cut = v.kind != TRACKED && gearbox.mMode == ETransmissionMode::Auto && !launch;
-  const float drives = open * (cut ? gearbox.GetClutchFriction() : 1.0f);
+  const float drives = std::min(std::abs(forward), 1.0f) * passedShare(v, gearbox, launch);
   v.engineDamped = v.kind == TRACKED ? v.engineDamping : v.engineDamping * (1 - drives);
   v.engineHeld = closedBraking(v, engine) * (1 - drives);
   dampEngine(v, engine);
@@ -622,14 +639,12 @@ float tractionHeld(Vehicle &v, const WheeledVehicleController &controller, const
   // air take. Stuck, it is left be: it slips the torque it hands over its strength. An automatic's
   // engine behind its wheels, out of a launch, is brought up by its own blip (`tractionThrottle`),
   // never by the throttle besides it.
-  const VehicleTransmission &gearbox = controller.GetTransmission();
-  const float friction = gearbox.GetClutchFriction();
   const float following = step.wheels >= step.target ? 1.0f : 0.0f;
-  const float within = step.launching ? dt : std::max((1 - friction) * gearbox.mClutchReleaseTime, dt);
+  const float within = step.launching ? dt : step.within;
   const float off = step.engine - step.target;
   const float landing = step.stuck ? 0.0f : (step.launching || v.manual ? off : std::max(off, 0.0f)) / within;
   // What the clutch hands at most as its friction rises, its capacity (`clutchStrengthOf`).
-  const float capacity = friction * CLUTCH_RESERVE * engine.mMaxTorque;
+  const float capacity = step.friction * step.reserve;
   // The engine torque allowed, and of it the clutch's torque the wheels take, N·m: the least over
   // the differentials.
   float most = FLT_MAX;
@@ -674,7 +689,6 @@ float tractionHeld(Vehicle &v, const WheeledVehicleController &controller, const
 }  // namespace
 
 float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
-  if (v.kind == TRACKED) return forward;
   // The clutch open: an automatic gearbox's while the handbrake holds a driven wheel, the throttle
   // let go, as a driver's foot opens it for a handbrake turn (vehicleSpec.ts ANTI-LOCK). Held,
   // Jolt's clutch solve (`WheeledVehicleController::PostCollide`) tied the wheel to an engine it
@@ -690,7 +704,7 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   const bool launch = geared && step.launching && !gearbox.IsSwitchingGear();
   holdEngine(v, forward, launch);
   // What the next step reads the body's speed-up besides its clutch from (`ClutchStep`).
-  v.ahead = aheadOf(*v.constraint->GetVehicleBody()), v.pushed = 0;
+  v.ahead = forwardSpeed(*v.constraint->GetVehicleBody()), v.pushed = 0;
   if (!geared) return forward;
   VehicleEngine &engine = engineOf(v);
   readEngine(v, engine, dt, step);
@@ -704,8 +718,7 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   // soon as the clutch can. Cut, the car's engine, held at its idle, handed its wheels the friction's
   // share of their take over the clutch's first 0.3 s: 4.9 m/s after 1.5 s of full throttle, some
   // 0.7 m/s short of its tyres' push, worked by hand (vehicleSpec.ts LAUNCH).
-  const float friction = gearbox.GetClutchFriction();
-  const float passed = gearbox.mMode == ETransmissionMode::Auto && !launch ? friction : 1.0f;
+  const float friction = step.friction, passed = passedShare(v, gearbox, launch);
   // At its redline the engine's limiter cuts its torque to what holds it there through its clutch
   // (vehicleSpec.ts REDLINE), as a rev limiter cuts its fuel: the clutch engaged, the engine ends
   // the step at `e + dt·(T − C)/Ie`, `C` the torque that closes `road + dt·T/Ie` over `roadYield`
@@ -731,12 +744,11 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   // hand. Read from its spin after its braking, the blip left it one step's braking past the wheels
   // as Jolt's step ended. A manual gearbox's engine is its driver's to blip.
   float blip = 0;
-  const float synced = Clamp(step.wheels, engine.mMinRPM / VehicleEngine::cAngularVelocityToRPM, top);
+  const float synced = Clamp(step.wheels, step.idle, top);
   if (!v.manual && !step.stuck && friction < 1 && step.engine < synced) {
-    const float within = std::max((1 - friction) * gearbox.mClutchReleaseTime, dt);
     const float spin = engine.GetAngularVelocity();
     const float losing = v.engineHeld + engine.mInertia * v.engineDamped * spin;
-    blip = Clamp(engine.mInertia * (synced - spin) / within + losing, 0.0f, full);
+    blip = Clamp(engine.mInertia * (synced - spin) / step.within + losing, 0.0f, full);
     engine.ApplyTorque(blip, dt);
   }
   // The clutch a friction clutch, engaged at every step (`clutchStrengthOf`): it holds the engine

@@ -32,38 +32,35 @@ type Readers = {
   bodies: { readonly generation: Uint8Array }
 }
 
-/** One tick held: the page's step its states stand at, its pose records, its vehicles' records and
- *  their records of each step (`TickRecords.steps`), each beside a float view of the same words,
- *  made as they grow — never per tick. */
-type Held = {
-  step: number
-  poses: Uint32Array
-  poseFloats: Float32Array
-  poseCount: number
-  vehicles: Uint32Array
-  vehicleFloats: Float32Array
-  vehicleWords: number
-  steps: Uint32Array
-  stepFloats: Float32Array
-  stepWords: number
-}
+/** Words held, a float view of the same words beside them — made as they grow, never per tick —,
+ *  and how many of them the tick brought. */
+type Kept = { words: Uint32Array; floats: Float32Array; length: number }
 
+/** One tick held: the page's step its states stand at, its pose records, its vehicles' records and
+ *  their records of each step (`TickRecords.steps`). */
+type Held = { step: number; poses: Kept; vehicles: Kept; steps: Kept }
+
+const emptyKept = (): Kept => ({
+  words: new Uint32Array(0),
+  floats: new Float32Array(0),
+  length: 0,
+})
 const emptyHeld = (): Held => ({
-  ...{ step: 0, poses: new Uint32Array(0), poseFloats: new Float32Array(0), poseCount: 0 },
-  ...{ vehicles: new Uint32Array(0), vehicleFloats: new Float32Array(0), vehicleWords: 0 },
-  ...{ steps: new Uint32Array(0), stepFloats: new Float32Array(0), stepWords: 0 },
+  step: 0,
+  poses: emptyKept(),
+  vehicles: emptyKept(),
+  steps: emptyKept(),
 })
 
-/** The float view beside each kind of words a tick holds. */
-const FLOATS = { poses: 'poseFloats', vehicles: 'vehicleFloats', steps: 'stepFloats' } as const
-
-/** Copies `length` words of `from` into `held`'s `kind` words, grown to hold them. */
-function keep(held: Held, kind: keyof typeof FLOATS, from: Uint32Array, length: number) {
-  if (held[kind].length < length) {
-    held[kind] = resized(held[kind], length)
-    held[FLOATS[kind]] = new Float32Array(held[kind].buffer)
+/** Copies `length` words of `from` (none when absent) into `kept`, grown to hold them. */
+function keep(kept: Kept, from: Uint32Array | null | undefined, length: number) {
+  kept.length = from ? length : 0
+  if (!from) return
+  if (kept.words.length < length) {
+    kept.words = resized(kept.words, length)
+    kept.floats = new Float32Array(kept.words.buffer)
   }
-  const to = held[kind]
+  const to = kept.words
   for (let k = 0; k < length; k++) to[k] = from[k]
 }
 
@@ -87,10 +84,11 @@ export function createStepReads(readers: Readers) {
     lagging = false
   /** Reads the oldest tick held into what the page reads. */
   const readOldest = () => {
-    const held = ring[first]
-    readers.poses.note(held.poses, held.poseFloats, held.poseCount, readers.bodies.generation)
-    readers.vehicles.note(held.vehicles, held.vehicleFloats, held.vehicleWords)
-    readers.vehicles.lay(held.steps, held.stepFloats, held.stepWords)
+    const { poses, vehicles, steps } = ring[first]
+    const { generation } = readers.bodies
+    readers.poses.note(poses.words, poses.floats, poses.length / POSE_WORDS, generation)
+    readers.vehicles.note(vehicles.words, vehicles.floats, vehicles.length)
+    readers.vehicles.lay(steps.words, steps.floats, steps.length)
     first = (first + 1) % HELD
     count--
   }
@@ -121,12 +119,9 @@ export function createStepReads(readers: Readers) {
       if (count === HELD) readOldest()
       const held = ring[(first + count++) % HELD]
       held.step = step
-      held.poseCount = poseCount
-      keep(held, 'poses', words, poseCount * POSE_WORDS)
-      held.vehicleWords = vehicles?.words.length ?? 0
-      if (vehicles) keep(held, 'vehicles', vehicles.words, held.vehicleWords)
-      held.stepWords = vehicles?.steps?.length ?? 0
-      if (vehicles?.steps) keep(held, 'steps', vehicles.steps, held.stepWords)
+      keep(held.poses, words, poseCount * POSE_WORDS)
+      keep(held.vehicles, vehicles?.words, vehicles?.words.length ?? 0)
+      keep(held.steps, vehicles?.steps, vehicles?.steps?.length ?? 0)
     },
   }
   return reads
