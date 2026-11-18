@@ -7,9 +7,15 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 /** Who hears a family's final refusal (`FAMILY_LOAD_FAILED`): each open world, on its error
  *  channel (`world.diagnostic.error`, `world/handles.ts`), until it closes. */
 export const familyRefusals = createListeners<[error: EngineError]>()
-/** One family of the table: its name, the one loader (`onDemand.ts`), its refusal told. */
-const family = <M>(name: string, load: () => Promise<M>) =>
-  onDemand(name, load, (error) => familyRefusals.emit(error))
+/** Who hears the final refusal of a family the image is right without (`family`'s `aside`): each
+ *  open world, told as a notice (`family-load-failed`, a warning, on its diagnostic channel), never
+ *  on its error channel. */
+export const familyNotices = createListeners<[error: EngineError]>()
+/** One family of the table: its name, the one loader (`onDemand.ts`), its refusal told — an error
+ *  (`familyRefusals`), or a notice for a family nothing drawn depends on (`aside`: the image is
+ *  right without it, only slower to draw; `familyNotices`). */
+const family = <M>(name: string, load: () => Promise<M>, aside = false) =>
+  onDemand(name, load, (error) => (aside ? familyNotices : familyRefusals).emit(error))
 
 /**
  * The engine's optional families, each the code of one module the CDN bundle makes a chunk
@@ -152,10 +158,12 @@ export const families = {
   ),
   /** The run-time assemblies (`../../session/world/assemblies/assemblies.ts`): the static
    *  placements a page made, merged cell by cell once quiet, fetched by the first mesh a world seats
-   *  (`../world/worldAssemblies.ts`); until it lands, each placement draws itself. */
+   *  that may join one (`../world/worldAssemblies.ts`); until it lands, each placement draws itself.
+   *  Aside: refused, the image is the same, so it is told as a notice, not an error. */
   assemblies: family(
     'run-time assemblies',
     () => import('../../session/world/assemblies/assemblies.ts'),
+    true,
   ),
   /** A compiled model's collision surface on the page (`../../modules/foliage/surfaceCode.ts`): read and
    *  held by `model.surface()`, which fetches it, and queried at once by `world.raycastNow` and

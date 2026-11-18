@@ -159,7 +159,11 @@ Optional families ([README](../../README.md#public-sdk)), the world stream and e
 chunks imported on first use, a failed import tried once more at once; what still fails is
 `FAMILY_LOAD_FAILED` (`T3D-E090`, `details.family`) on `world.diagnostic.error` (and
 `world.physics.error`), asked again at the next use, ten seconds later at the soonest. Frames that
-need a family wait for it. A page downloads only the renderer it draws with.
+need a family wait for it. A page downloads only the renderer it draws with. A family the image is
+the same without — the run-time assemblies, which merge a page's static meshes once quiet — is
+told instead as a warning notice, `family-load-failed` (`{ kind: 'warning', code, family }`), on
+the world's diagnostic channel, never on `world.diagnostic.error`, and asked again at the end of
+each pause: its meshes draw one by one meanwhile.
 
 **Debug mode** (`createWorld(target, { debug: true })`, `world.diagnostic.debug = true`, `?profile`
 in the address) files frames into `world.cpuSteps` and the frame report (`EngineProfiler`). The pass

@@ -8,7 +8,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { families, familyRefusals } from '../host/families.ts'
+import { families, familyNotices, familyRefusals } from '../host/families.ts'
 import { createWorld } from './world.ts'
 
 /** A canvas in no document, and a page's device that is never lost: no session opens on them, as
@@ -72,7 +72,8 @@ function timersArmedBy(make: () => void) {
 
 test('a world refused as it is made holds nothing: refused before its device is asked, it reads no navigator.gpu and runs no benchmark; after, it gives back its share of the device and its hearing of the families’ refusals, and the next world once the last is gone asks the device anew', async (t) => {
   const asked = countedGpu(t)
-  const hearing = familyRefusals.size
+  const hearing = familyRefusals.size,
+    noticing = familyNotices.size
   // Its preset, a group's level: under `auto`, its default, a world looks for its benchmark as it is made.
   const early = [
     [{ preset: 'nope' as never }, /^Error: QUALITY_PRESET: no preset nope$/],
@@ -96,6 +97,7 @@ test('a world refused as it is made holds nothing: refused before its device is 
   await turns()
   assert.equal(asked.adapters, 2, 'each refused once its device was asked, and gave it back')
   assert.equal(familyRefusals.size, hearing, 'neither hears the families’ refusals still')
+  assert.equal(familyNotices.size, noticing, 'nor those told as notices')
   for (const adapters of [3, 4]) {
     createWorld(canvas(), made).dispose()
     await turns()
