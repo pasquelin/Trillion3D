@@ -71,6 +71,17 @@ export function createFramePace() {
     /** When the pace last took another schedule, ms: the frames late at it are those drawn since
      *  (`framePaceWindow.ts` `lateSince`). */
     changedAt: -Infinity,
+    /** How many paced costs were filed, ever: a count the window's sliding leaves whole. */
+    filed: 0,
+    /** `filed` as the pace slowed on what its late frames showed, Infinity where no such slowing
+     *  awaits its proof (`framePaceJudge.ts` `slow`, `proved`): till two costs are filed after
+     *  it, no tighter schedule is taken. `left`: the schedule the pace goes back to where the
+     *  window then holds it, the one taken itself where it is taken for good; `past`: whether
+     *  the slowing went past the next looser schedule — proven, the costs before the rise are
+     *  left out. */
+    unproven: Infinity,
+    left: { spacing: 1, late: false } as Schedule,
+    past: false,
     /** The most refreshes the pace may space its frames by: the cadence an automatic scale aims at
      *  while it can still go down (`scale/scaleAim.ts` `boundOf`) — a frame that costs more lowers
      *  the scale first —, none else. */
@@ -83,7 +94,8 @@ export function createFramePace() {
      *  (`refreshClock.ts` `vsync`, as the scale's tick reads it); NaN where its ticks are the
      *  display's (`vsyncOf`). */
     vsync: Number.NaN,
-    /** The window's drawn frames, 1 a late one; the window's frame costs. */
+    /** The window's drawn frames, 1 a late one, with the refreshes each began after the last; the
+     *  window's frame costs. */
     frames: createRing(),
     costs: createRing(),
     /** The costs of a loop on time at every refresh, apart from the pace's, and what is read of
@@ -183,6 +195,7 @@ function restart(p: FramePace) {
   p.dense = false
   forgetRefusal(p)
   p.changedAt = -Infinity
+  p.unproven = Infinity
   clearRing(p.frames)
   clearRing(p.steady)
 }
@@ -213,7 +226,10 @@ export function paceCost(
   // the pace's costs stay its paced frames' — one heavy image that began the pace is never one of
   // its first, read alone. Their first ends the loop's sample on time.
   const ring = drawnPaced ? p.costs : p.steady
-  if (drawnPaced) clearRing(p.steady)
+  if (drawnPaced) {
+    clearRing(p.steady)
+    p.filed++
+  }
   push(ring, now, Math.max(gpuMs, cpuMs), gpuMs, cpuMs)
   slide(ring, now)
 }
@@ -244,7 +260,7 @@ export function paceFrame(
 ) {
   if (!(gap > 0 && gap < PAUSE_MS)) return
   const withheld = p.tickGap >= 1.5 * period && cpu <= gap - period
-  push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0)
+  push(p.frames, now, !withheld && gap >= (spans + 0.5) * period ? 1 : 0, gap / period)
   slide(p.frames, now)
   const own = p.slotted && Math.abs(gap - p.interval * period) < 0.5 * period
   p.ahead = own ? p.ahead + p.spacing - p.interval : 0

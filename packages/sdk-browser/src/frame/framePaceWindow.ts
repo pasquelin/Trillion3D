@@ -6,12 +6,14 @@ export const SAMPLE_MS = 2000
 /** The entries a window holds: two seconds of frames up to 500 Hz, the fastest display sought
  *  (`refreshClock.ts`); past it the oldest go first. */
 export const CAPACITY = 1024
-/** What each entry of a ring holds: a frame's work — the larger of its GPU and CPU times, or a
- *  frame's lateness, 1 or 0 —, its GPU time and its CPU time, ms. */
+/** What each entry of a ring holds: a cost's work — the larger of its GPU and CPU times —, its GPU
+ *  time and its CPU time, ms; or a frame's lateness, 1 or 0, and the refreshes it began after the
+ *  frame before it (`GAP`). */
 export const WORK = 0
 const GPU = 1,
   CPU = 2,
-  COLUMNS = 3
+  COLUMNS = 3,
+  GAP = GPU
 
 /** A ring of timed entries, the oldest first: `at` when each was taken, ms, `values` its numbers
  *  (`COLUMNS` an entry), `sums` theirs over the ring. */
@@ -24,7 +26,8 @@ export const createRing = () => ({
 })
 export type Ring = ReturnType<typeof createRing>
 
-/** An entry taken at `at`: a frame's `work` (or its lateness), its `gpu` and `cpu` times. One taken
+/** An entry taken at `at`: a cost's `work`, `gpu` and `cpu` times, or a frame's lateness and the
+ *  refreshes it began after the last (`GAP`). One taken
  *  the sample time or more after the newest starts the window again: the entries before, older than
  *  any it spans, would judge the first ones back alone — a hidden page's last frame before it, its
  *  pace slowed at its return and turned back once its window filled; the costs of an opening read
@@ -99,6 +102,40 @@ export function sinceRise(costs: Ring, high: number) {
   while (k < costs.count - 2 && costs.values[slot(costs, k) * COLUMNS + GPU] < high) k++
   for (let j = 0; j < k; j++) drop(costs)
   return k > 0
+}
+
+/** How many frames in a row, up to the newest, came late: a run of them is a level the schedule no
+ *  longer holds, each frame's work ended past its refresh; a late frame now and then is one
+ *  costlier image, which shows what that image took, not what each does. */
+export function lateRun(frames: Ring) {
+  let n = 0
+  while (n < frames.count && frames.values[slot(frames, frames.count - 1 - n) * COLUMNS + WORK]) n++
+  return n
+}
+
+const gaps = new Float64Array(CAPACITY)
+/** The refreshes the last `n` frames each began after the frame before it (`GAP`): the middle one,
+ *  the lower of two — what half of them reached at least, where a cost swaying about a refresh
+ *  begins some a refresh sooner. */
+export function middleGap(frames: Ring, n: number) {
+  for (let j = 0; j < n; j++)
+    gaps[j] = frames.values[slot(frames, frames.count - 1 - j) * COLUMNS + GAP]
+  return gaps.subarray(0, n).sort()[(n - 1) >> 1]
+}
+
+/** How many of the costs were filed from `from` ms on. */
+export function filedFrom(costs: Ring, from: number) {
+  let n = 0
+  while (n < costs.count && costs.at[slot(costs, costs.count - 1 - n)] >= from) n++
+  return n
+}
+
+/** The least GPU time of the `n` costs filed last, ms. */
+export function leastGpu(costs: Ring, n: number) {
+  let least = Infinity
+  for (let k = Math.max(0, costs.count - n); k < costs.count; k++)
+    least = Math.min(least, gpuOf(costs, k))
+  return least
 }
 
 /** The first of the costs filed from `from` ms on, the newest at least. */
@@ -211,6 +248,15 @@ export function shift(reading: Reading, by: number, out: Reading) {
   out.cpu = reading.cpu
   out.gpuAt = reading.gpuAt
   out.gpuHighAt = reading.gpuHighAt
+  return out
+}
+
+/** `reading` with its GPU time `gpu` ms at least — its mean, its high and its work —, into `out`. */
+export function atLeast(reading: Reading, gpu: number, out: Reading) {
+  shift(reading, 0, out)
+  out.gpuMean = Math.max(out.gpuMean, gpu)
+  out.gpu = Math.max(out.gpu, gpu)
+  out.work = Math.max(out.work, gpu)
   return out
 }
 
