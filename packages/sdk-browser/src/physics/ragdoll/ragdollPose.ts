@@ -37,11 +37,11 @@ function takeScale(frame: Frame, s: ArrayLike<number>) {
   return same
 }
 
-/** What a pose keeps: its rig and root; the animation's locals and worlds and the drawn worlds,
- *  by bone of the rig; what each part's bone was last left holding and its recovery snapshot, by
- *  part; the world of the bones' top parent (the root, or a node under it) and a
- *  scratch frame; the parts' bodies at the frame's time (`sim`), their targets, and the bones a
- *  draw wrote, told to the world at its end. */
+/** What a pose keeps: its rig and root; the animation's locals and worlds and the drawn worlds —
+ *  each walk's own, those of the pose a recovery blends too (`blendTargets`) —, by bone of the rig;
+ *  what each part's bone was last left holding and its recovery snapshot, by part; the world of the
+ *  bones' top parent (the root, or a node under it) and a scratch frame; the parts' bodies at the
+ *  frame's time (`sim`), their targets, and the bones a draw wrote, told to the world at its end. */
 function createPoseState(rig: RagdollRig, root: Object3D) {
   const bones = rig.nodes.length,
     parts = rig.partAt.length
@@ -124,12 +124,12 @@ function readPose(st: PoseState) {
   return moved
 }
 
-/** Each part's animated frame in the world into `targets` (`PART_POSE_WORDS` a part, unscaled);
- *  whether any changed. */
-function targetPose({ rig, animWorld, targets }: PoseState) {
+/** Each part's frame of `frames` (by bone) in the world into `targets` (`PART_POSE_WORDS` a part,
+ *  unscaled); whether any changed. */
+function targetFrom({ rig, targets }: PoseState, frames: Frame[]) {
   let changed = false
   for (let k = 0; k < rig.partAt.length; k++) {
-    const { p, q } = animWorld.at[rig.partAt[k]],
+    const { p, q } = frames[rig.partAt[k]],
       o = k * PART_POSE_WORDS
     for (let i = 0; i < PART_POSE_WORDS; i++) {
       const value = Math.fround(i < 3 ? p[i] : q[i - 3])
@@ -138,6 +138,23 @@ function targetPose({ rig, animWorld, targets }: PoseState) {
     }
   }
   return changed
+}
+
+/** Each part's frame in the world into `targets`, of the pose a recovery draws the fraction
+ *  `weight` of the way from the animation to its snapshot — each part's bone blended in its
+ *  parent's frame, its children following (`drawPose`) —; whether any changed. A get-up set on its
+ *  ground sets its bodies on it (`RAGDOLL_GROUNDED`): from where they lay into its clip, never
+ *  carried there at once. */
+function blendTargets(st: PoseState, weight: number) {
+  const { rig, anim, drawWorld, world } = st,
+    { parentAt, partOf, nodes } = rig
+  for (let c = 0; c < nodes.length; c++) {
+    const parent = parentAt[c] < 0 ? world : drawWorld.at[parentAt[c]],
+      k = partOf[c]
+    const source = k >= 0 && weight > 0 ? blendBone(st, c, k, parent, weight, true) : anim.at[c]
+    compose(drawWorld.at[c], parent, source)
+  }
+  return targetFrom(st, drawWorld.at)
 }
 
 /** Bone `c`'s local pose drawn the fraction `weight` of the way from the animation to part `k`'s
@@ -231,10 +248,14 @@ export function createRagdollPose(rig: RagdollRig, root: Object3D) {
   return {
     /** The parts' frames in the world the simulation gives at the frame's time. */
     sim: st.sim,
-    /** The parts' animated frames in the world, as `target` left them. */
+    /** The parts' targets in the world, as `target` or `blendTargets` left them. */
     targets: st.targets,
     read: () => readPose(st),
-    target: () => targetPose(st),
+    /** Its targets on the animation (`targetFrom`); whether any changed. */
+    target: () => targetFrom(st, animWorld.at),
+    /** Its targets on the pose its recovery draws at `weight` of its snapshot (`blendTargets`);
+     *  whether any changed. */
+    blendTargets: (weight: number) => blendTargets(st, weight),
     /** Draws its bones by `weights`, from the snapshot (`fromSnapshot`) but for the parts of
      *  `bodies`, drawn from their bodies (`drawPose`). */
     draw: (weights: Float32Array, fromSnapshot: boolean, bodies = 0) =>

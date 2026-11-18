@@ -2,6 +2,7 @@
 // its own parts passed over — the ground a fall strikes, a drop's edge, a wall's face and top.
 #pragma once
 
+#include "contacts.h"
 #include "ragdollShared.h"
 #include "terrain.h"
 
@@ -51,8 +52,14 @@ private:
   JPH::CollisionGroup::GroupID own;
 };
 
-/// Casts through the scene since the module started (`jolt_scene_cast_visits`): a reflex with
-/// nothing to answer casts none.
+/// Whether `body` stands firm against `rig`'s whole body (`Reflexes::mass`): static, kinematic, or a
+/// moving body heavier than it — what its kinematic parts are set on as ground
+/// (`ragdollGrounded.cpp`), and what a hand's grip the page asked hangs from rather than holds fast
+/// (`ragdollGrab.cpp`). A lighter one gives way to it.
+inline bool standsFirm(const Rig &rig, const JPH::Body &body) { return inverseMass(body) * rig.reflexes.mass < 1; }
+
+/// Casts since the module started (`jolt_scene_cast_visits`), through the scene or against one body
+/// of it (`ragdollGrounded.cpp`'s `Rising`): a reflex with nothing to answer casts none.
 inline uint32_t sceneCasts = 0;
 
 /// The cosine of the tilt under which ground is level: half a degree. A foot lies on it as planted.

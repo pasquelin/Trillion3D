@@ -75,9 +75,10 @@ export function writeRagdoll(
   writer.put(parts)
 }
 
-/** What ragdoll `id` is asked for: its `mode` (`RAGDOLL_MODE`), then in `drive` its reflexes'
- *  strengths and its damping (`RAGDOLL_DRIVE_FLOATS`) and per part `muscle, hold, kinematic`
- *  (`RAGDOLL_DRIVE_PART_WORDS` floats a part). */
+/** What ragdoll `id` is asked for: its `mode` (`RAGDOLL_MODE`; animated, `RAGDOLL_GROUNDED` over it
+ *  for one set on its ground), then in `drive` its reflexes' strengths and its damping
+ *  (`RAGDOLL_DRIVE_FLOATS`) and per part `muscle, hold, kinematic` (`RAGDOLL_DRIVE_PART_WORDS`
+ *  floats a part). */
 export function writeRagdollDrive(
   writer: CommandWriter,
   id: number,

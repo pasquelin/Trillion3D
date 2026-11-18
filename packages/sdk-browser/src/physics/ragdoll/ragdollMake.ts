@@ -151,15 +151,17 @@ const statusHeld = (r: RagdollHandle) =>
  *  body is made there and goes on from that one (`framesNow`, `goesOnFrom`). */
 const placed = (part: PartControl) => part._framed && !part.torn
 
-/** Where `r`'s bodies are made: where its parts stand when they were simulated (made again) and
- *  it is neither asked `'animated'` nor carried away (`carriedAway`) since, else on the animation
- *  (`targets`), `PART_POSE_WORDS` a part. A part no body framed — a bone an asset swapped in gave
- *  a part (`setAsset`) — or a part torn off, which the rig made again holds whole, hangs from its
- *  nearest framed part above it, or, for the root, from the first framed part, as the animation
- *  holds it: never joined to its parent across the gap it lies at. */
+/** Where `r`'s bodies are made: where its parts stand when they were shown (`_shown`: simulated, or
+ *  a get-up's set on its ground) and it is neither asked `'animated'` (`_recover`) nor carried away
+ *  (`carriedAway`) since, else on the animation (`targets`), `PART_POSE_WORDS` a part. A part no
+ *  body framed — a bone an asset swapped in gave a part (`setAsset`) — or a part torn off, which the
+ *  rig made again holds whole, hangs from its nearest framed part above it, or, for the root, from
+ *  the first framed part, as the animation holds it: never joined to its parent across the gap it
+ *  lies at. */
 function framesNow(r: RagdollHandle, targets: Float32Array) {
   const framed = r.parts.findIndex(placed)
-  if (!r._shown || r.mode === 'animated' || framed < 0 || carriedAway(r, targets)) return targets
+  const asked = r.mode === 'animated' && r._recover !== null
+  if (!r._shown || asked || framed < 0 || carriedAway(r, targets)) return targets
   const now = new Float32Array(targets.length)
   r.parts.forEach((part, k) => {
     if (!placed(part)) return
