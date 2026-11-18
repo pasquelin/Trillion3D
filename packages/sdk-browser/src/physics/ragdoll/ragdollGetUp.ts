@@ -144,8 +144,9 @@ function placeModel(made: Made) {
   const body = pose.part(0, true),
     clip = pose.part(0, false)
   multiplyQuaternion(turn, body.q, conjugateQuaternion(inverse, clip.q))
-  const norm = length2(turn[1], turn[3]) || 1
-  yaw.set([0, turn[1] / norm, 0, turn[3] / norm])
+  const norm = length2(turn[1], turn[3])
+  if (norm > 0) yaw.set([0, turn[1] / norm, 0, turn[3] / norm])
+  else yaw.set([0, 0, 0, 1])
   const [ox, oy, oz] = worldPoseOf(model).position
   const my = groundOf(made) - oy
   rotateByQuaternion(out, yaw, clip.p[0] - ox, clip.p[1] - oy, clip.p[2] - oz)
