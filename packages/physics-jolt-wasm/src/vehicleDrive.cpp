@@ -203,7 +203,8 @@ struct Clutch {
   float ratio = 0;
   /// The engine's spin and the driven wheels' at the clutch, `Σ gᵢ·ωᵢ`, rad/s; the engine's idle,
   /// its redline, and the least it drives the wheels down to: its idle, Jolt holding it there
-  /// (`VehicleEngine::ClampRPM`) as an idle governor does, at a launch its launch speed.
+  /// (`VehicleEngine::ClampRPM`) as an idle governor does, at a launch its launch speed — the
+  /// wheels turning it, its idle still (`floorOf`).
   float engine = 0, wheels = 0, idle = 0, top = 0, floor = 0;
   /// Its capacity, N·m: its friction by its reserve of the engine's peak torque (`CLUTCH_RESERVE`),
   /// so that it grips as its friction rises over its release time after a shift, a manual one as
@@ -217,9 +218,22 @@ struct Clutch {
   float taken = FLT_MAX;
   /// In gear, a driven wheel on the gearbox; and an automatic gearbox's driven wheels turning at the
   /// clutch below its engine's launch speed (vehicleSpec.ts LAUNCH): its clutch slips as a torque
-  /// converter does, handing what the engine drives it with, its engine held at its launch speed.
+  /// converter does while the engine drives them, handing what the engine drives it with, its
+  /// engine held at its launch speed.
   bool geared = false, launching = false;
 };
+
+/// The least the driven wheels at clutch `c` hold its engine at, rad/s, the clutch carrying
+/// `carried` from the engine to them — its torque engaged, its slip slipping —: its floor while the
+/// engine drives them, at a launch its launch speed, as a torque converter's engine runs ahead of
+/// its turbine; its idle while they turn it, coasting, as a converter's turbine turns its engine
+/// (vehicleSpec.ts LAUNCH, COASTING). Floored at its launch speed whichever way, an automatic's
+/// clutch never engaged below it: coasting in first after a shift down, the engine ahead of its
+/// wheels was handed nothing and fell a step by its braking, 61 rpm at 2,000, and behind them was
+/// handed the clutch's capacity past the slip it closes — its stiffness by the step over the
+/// engine's inertia, 140 times its slip on the car —, thrown back past them: as its clutch gripped
+/// it ran 57 rpm below them.
+float floorOf(const Clutch &c, float carried) { return carried > 0 ? c.floor : c.idle; }
 
 /// The driven wheels of `v` at the clutch, rad/s: `Σ gᵢ·ωᵢ` (`Drivetrain`).
 float wheelsAtClutch(const Vehicle &v) {
@@ -261,25 +275,26 @@ bool readGearing(Vehicle &v, const WheeledVehicleController &controller, bool op
 /// The clutch of `v` engaged or let slip as the last step of `last` s left it (`Drivetrain::locked`),
 /// its engine `engine`, `c` read. Engaged, it lets go once the torque it carried over the last step
 /// — the engine's, less its losses and what spun it, `Drivetrain::held` — passes its capacity, the
-/// wheels fall below the engine's floor, or the gear is no longer the one it engaged in — a manual
-/// gearbox's driver shifting with his clutch let up, a tune's ratios —: the engine goes on at its
-/// speed, and the clutch slips it onto the wheels in the new gear. Held, the engine was set to the
-/// new gear's speed at the clutch, its angular momentum lost or made from nothing. Slipping, it
-/// engages once its slip turned the other way over a step it carried torque in, or what it hands
-/// closes it within a step — its stiffness by the slip, up to its capacity —: the engine and the
-/// driven wheels meet then as one body, their angular momentum kept, by the impulse at the clutch
-/// `P = slip / (1/Ie + Σ gᵢ²/Iwᵢ)`.
+/// wheels fall below the engine's floor the way it carried (`floorOf`), or the gear is no longer the
+/// one it engaged in — a manual gearbox's driver shifting with his clutch let up, a tune's ratios
+/// —: the engine goes on at its speed, and the clutch slips it onto the wheels in the new gear.
+/// Held, the engine was set to the new gear's speed at the clutch, its angular momentum lost or
+/// made from nothing. Slipping, it
+/// engages, the wheels at the engine's floor the way it slips at least, once its slip turned the
+/// other way over a step it carried torque in, or what it hands closes it within a step — its
+/// stiffness by the slip, up to its capacity —: the engine and the driven wheels meet then as one
+/// body, their angular momentum kept, by the impulse at the clutch `P = slip / (1/Ie + Σ gᵢ²/Iwᵢ)`.
 void settleClutch(Vehicle &v, VehicleEngine &engine, const Clutch &c, float last, float dt) {
   Drivetrain &d = v.drive;
-  const bool holds = c.geared && c.capacity > 0 && c.wheels >= c.floor;
+  const auto holds = [&](float carried) { return c.geared && c.capacity > 0 && c.wheels >= floorOf(c, carried); };
   if (d.locked) {
     const float hold = last > 0 ? d.held / last : 0.0f;
-    if (holds && c.ratio == d.ratio && std::abs(hold) <= c.capacity) return;
+    if (holds(hold) && c.ratio == d.ratio && std::abs(hold) <= c.capacity) return;
     d.locked = false, d.way = hold > 0 ? 1 : (hold < 0 ? -1 : 0);
     return;
   }
-  if (!holds) return;
   const float slip = engine.GetAngularVelocity() - c.wheels, give = 1 / c.inertia + d.spread;
+  if (!holds(slip)) return;
   const bool turned = d.held != 0 && slip * float(d.way) < 0;
   if (!turned && std::abs(slip) / give > std::min(c.capacity, c.stiffness * std::abs(slip)) * dt) return;
   const float impulse = slip / give;
@@ -532,9 +547,9 @@ void brakeWheel(Vehicle &v, const Body &body, size_t at, float brake, float hand
 /// brings each wheel it eases to its aim (`antiLockAim`) through the drivetrain's inertia,
 /// `(M⁻¹)ₕₕ⁻¹ = diag(Iw) + κ·g·gᵀ / (1 − κ·Σₕ gᵢ²/Iwᵢ)` over those wheels, its tyre gripping back
 /// what it grips there, each within the pedal's. False, nothing applied, where they cannot turn as
-/// one: a brake would stop a driven wheel, the wheels would fall below the engine's floor, or the
-/// clutch would carry past its capacity — `hold`, N·m, what it would carry: the engine's torque less
-/// its losses and what spins it up.
+/// one: a brake would stop a driven wheel, the wheels would fall below the engine's floor the way
+/// the clutch would carry (`floorOf`), or the clutch would carry past its capacity — `hold`, N·m,
+/// what it would carry: the engine's torque less its losses and what spins it up.
 bool coupledStep(Vehicle &v, const Body &body, const Clutch &c, float torque, float losses, float brake, float hand, float dt,
                  float &hold) {
   Drivetrain &d = v.drive;
@@ -588,7 +603,7 @@ bool coupledStep(Vehicle &v, const Body &body, const Clutch &c, float torque, fl
     ends += d.gearing[at] * d.spins[at];
   }
   hold = torque - losses - c.inertia * (ends - c.wheels) / dt;
-  if (stopped || ends < c.floor || std::abs(hold) > c.capacity) return false;
+  if (stopped || ends < floorOf(c, hold) || std::abs(hold) > c.capacity) return false;
   for (size_t at = 0; at < n; ++at)
     if (d.gearing[at] != 0) {
       auto &wheel = static_cast<WheelWV &>(*wheels[at]);

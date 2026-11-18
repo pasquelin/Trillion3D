@@ -106,6 +106,10 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   slips handing what the tyres take (TRACTION LIMIT), no more than its capacity as it grips over
  *   `clutchReleaseTime`, and the engine, rising with what torque it has left, is held there
  *   (`vehicleDrive.cpp` clutchTorque); past it the clutch grips and the engine turns with the
+ *   wheels. So while the engine drives them: turning it, coasting, they hold it to them down to its
+ *   idle, the clutch gripping, as a converter's turbine turns its engine (COASTING,
+ *   `vehicleDrive.cpp` floorOf) — held at its launch speed whichever way, the car's clutch never
+ *   gripped below it, and coasting in first after a shift down its engine ran 57 rpm off its
  *   wheels. Through a
  *   shift an automatic's engine torque is cut by its clutch's rising friction, as an engine
  *   control cuts its fuel (`vehicleDrive.cpp` passedShare); a launch is no shift and is never cut.
