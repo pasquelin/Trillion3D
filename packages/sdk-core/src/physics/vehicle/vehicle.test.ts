@@ -62,8 +62,7 @@ test("a gearbox the module cannot run is refused by name, and the module's own i
   refused({ clutch: 0 }, /clutch above 0/)
   refused({ shiftUpRPM: 2000, shiftDownRPM: 2000 }, /shiftDownRPM .* below shiftUpRPM/)
   refused({ shiftDownRPM: -1 }, /shiftDownRPM/)
-  // The physics module's own bounds on its engine and gearbox (`WheeledVehicleController`, its
-  // constructor).
+  // The physics module's own bounds on its engine and gearbox, as its wheeled controller is made.
   refused({ shiftDownRPM: 0 }, /shiftDownRPM above 0/)
   refused({ shiftUpRPM: VEHICLE_SPECS.car.maxRPM }, /shiftUpRPM below maxRPM/)
   refused({ maxRPM: 5000 }, /shiftUpRPM below maxRPM/)

@@ -101,9 +101,9 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
 
 test('four driven wheels, the front ones on ice: past the centre limited slip the rear axle takes the torque', async () => {
   // Between the differentials, past `centreLimitedSlip` (1.4) of their speeds the slower takes all
-  // the torque (Jolt's split, `WheeledVehicleController::PostCollide`): a friction between the
-  // differentials' inputs holds them together up to what that split moves (`vehicleDrive.cpp`
-  // readSplit, solveSlips). Its front tyres peak at
+  // the torque (the physics module's split): a friction between the differentials' inputs holds
+  // them together up to what that split moves (`vehicleDrive.cpp` readSplit, solveSlips). Its
+  // front tyres peak at
   // 0.05 along themselves (0.19 met on stone): at half throttle in first, half the torque spins
   // them, the rear tyres gripping all of it. Open between them, the front axle spins on at even
   // torque; limited, it turns at no more than 1.4 times the rear's or so. Each wheel's share read

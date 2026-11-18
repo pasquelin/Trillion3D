@@ -147,8 +147,8 @@ export const DRIVE_WORDS = 8
  *  vehicle, the track's driven wheel (its sprocket). */
 export const WHEEL_ROLE = { steers: 1, driven: 2, handbrake: 4, sprocket: 8 } as const
 /**
- * The vehicles' state after a step (`jolt_vehicles`): per vehicle `id, wheel count, speed (m/s
- * forward), rpm, gear`, then each wheel's pose in the body's frame (`WHEEL_POSE_WORDS`: `x, y, z,
+ * The vehicles' state after a step (the module's `vehicles()`): per vehicle `id, wheel count,
+ * speed (m/s forward), rpm, gear`, then each wheel's pose in the body's frame (`WHEEL_POSE_WORDS`: `x, y, z,
  * qx, qy, qz, qw`), then each wheel's tyre (`WHEEL_TYRE_WORDS`, at `WHEEL_TYRE_AT`): whether it
  * touches ground (1 or 0), its compression (0 at full droop, 1 at full bump), its longitudinal slip
  * ratio and its lateral slip angle (radians; 0 on a tracked vehicle), its spin (rad/s), the contact
