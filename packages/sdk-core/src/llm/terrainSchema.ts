@@ -27,8 +27,9 @@ const componentProperties = (): Record<string, JsonSchemaProperty> => ({
   z: { type: 'integer', minimum: 0, description: 'The component along z.' },
 })
 
-/** A physical material: its name (`surfaceAt` gives it back), its friction and restitution, as
- *  the terrain checks them (`checkedPhysicalMaterial`). */
+/** A physical material: its name (`surfaceAt` gives it back), its friction and restitution, and
+ *  what a tyre leaves on it (its rubber and print), as the terrain checks them
+ *  (`checkedPhysicalMaterial`). */
 function physicalMaterialProperty(description: string): JsonSchemaProperty {
   return {
     type: 'object',
@@ -45,6 +46,20 @@ function physicalMaterialProperty(description: string): JsonSchemaProperty {
         minimum: 0,
         maximum: 1,
         description: 'Restitution (bounciness), 0 to 1.',
+      },
+      rubber: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description:
+          "The share of a sliding tyre's rubber it keeps, 0 to 1: 1 a road (the default), near 0 sand, snow or mud.",
+      },
+      print: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description:
+          'The share of print a loaded tyre or track presses into it, 0 to 1: 0 a hard ground (the default), up to 1 deep mud.',
       },
     },
     required: ['name'],

@@ -37,6 +37,7 @@ export const UNMEASURED: FrameMetrics = {
   uncoveredTriangles: null,
   drawnTriangles: null,
   lightsActive: null,
+  tyreMarks: null,
   shadowPagedMapLights: null,
   shadowPagedMapCount: null,
   shadowPagedMapPagesRequested: null,

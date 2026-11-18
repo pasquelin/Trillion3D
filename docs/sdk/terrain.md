@@ -65,7 +65,7 @@ turn or scale it as any node.
 | `loadingRange`                                                        | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
 | `writeHeights(region, heights)`                                       | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
 | `readHeights(region, out?)`                                           | The heights of `region`, into `out` when given.                                                       |
-| `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z,  in metres.                    |
+| `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z, in metres.                                                 |
 | `writeHoles(region, holes)`                                           | One flag a quad over the quads of `region`: non-zero a hole, neither drawn nor hit; zero solid again. |
 | `setComponent(x, z, present)`                                         | A component absent (nothing drawn, nothing solid, nothing held) or present again.                     |
 | `hasComponent(x, z)`                                                  | Whether it is present.                                                                                |
@@ -92,8 +92,9 @@ the meshes it draws with — and `scene.fromJSON` makes it again in the scene's 
 as painted: a page painting weight-blended layers keeps a sample's weights summing to 1. Each layer names how the surface mixes it (`blend`: `'weight'`,
 `'height'`, `'alpha'`), what
 its quads are made of where it dominates (`physicalMaterial`: `name`, `friction` 0 and up,
-`restitution` 0 to 1 — any other is refused, `INVALID_TERRAIN`, as it is for the terrain's and a
-component's) and the least weight that lets it dominate (`minimumWeight`).
+`restitution` 0 to 1, and what a tyre leaves there, `rubber` (1) and `print` (0), each 0 to 1
+([Tyre marks](../engine/tyre-marks.md)) — any other is refused, `INVALID_TERRAIN`, as it is for the
+terrain's and a component's) and the least weight that lets it dominate (`minimumWeight`).
 
 The agents' tools (`trillion3d_create_terrain`, `trillion3d_write_terrain_*`,
 `trillion3d_set_terrain_*`, `trillion3d_get_terrain_surface`, `trillion3d_dispose_terrain`) name

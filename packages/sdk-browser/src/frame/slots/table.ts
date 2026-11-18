@@ -3,6 +3,7 @@
 // module's light door; `./run.ts` reads it.
 import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'
 import { DECALS_SLOT } from '../../modules/decals/engine.ts'
+import { MARKS_SLOT } from '../../modules/marks/engine.ts'
 import { PATH_TRACING_SLOT } from '../../modules/pathTracing/engine.ts'
 import { VOLUMES_SLOT } from '../../modules/volumes/engine.ts'
 import { SUBSURFACE_SLOT } from '../../modules/subsurface/engine.ts'
@@ -23,8 +24,10 @@ import { SHADOWS_SLOT } from '../../modules/shadows/engine.ts'
 import { SKY_SLOT } from '../../modules/sky/engine.ts'
 import type { PassSlot } from './passSlot.ts'
 
-/** The rows: the decals' before the path tracing's, so at the lit surfaces (`overLitImage`) the
- *  decals' emissions are added before a traced image is laid over them, and the sampled lighting's
+/** The rows: the decals' before the tyre marks', so over the written surfaces (`writtenSurfaces`)
+ *  the rubber lies over a road's painted lines; the decals' before the path tracing's, so at the lit
+ *  surfaces (`overLitImage`) the decals' emissions are added before a traced image is laid over
+ *  them, and the sampled lighting's
  *  before the subsurface scattering's, so over the composed image (`overImage`) the sampled
  *  lighting's debug views lie under the scattering's, as they were before either moved; the hair
  *  strands' before both, so their debug views lie under them, as they did before the strands
@@ -38,6 +41,7 @@ import type { PassSlot } from './passSlot.ts'
 export const PASS_SLOTS: readonly PassSlot[] = [
   AMBIENT_OCCLUSION_SLOT,
   DECALS_SLOT,
+  MARKS_SLOT,
   PATH_TRACING_SLOT,
   VOLUMES_SLOT,
   HAIR_SLOT,

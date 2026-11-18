@@ -2,27 +2,27 @@
 
 One WebGPU image is one command buffer, encoded in this order — but for an image that fills (below):
 
-| Stage | Code |
-| - | - |
-| Frame gate: camera copy, held-frame test, pipelines asked | `gate/gateCore.ts`, `frame/loop/hold.ts`, `src/frame/render/render.ts` |
-| World poses uploaded | `src/frame/render/worldUpload.ts` |
-| GPU deformation | `deformation/compute.ts` |
-| Composed placements | `compose/gpuCompose.ts` |
-| Cut: GPU selection, the engine's one cut | `src/frame/render/gpuCut.ts` |
-| Decode and bins of the cut's main pass's visible clusters | `visibility/decode/decode.ts`, `visibility/bins/bins.ts` |
-| Visibility raster, the cut's post pass between its halves | `visibility/passes/passes.ts` |
-| Material surfaces, one dispatch per class | `materials/classes/materialPasses.ts` |
-| Surface atlas: imprint pages captured, once a raster is plugged | `lighting/surfaceAtlas/frame.ts` |
-| Surface atlas: the imprints' texels lit, after the lights go up | `lighting/surfaceAtlas/lighting/frame.ts` |
-| Light buffer, bounce, light grid, paged shadow maps | `src/frame/render/encodeLights.ts` |
-| Lit image: tile classes, colour, sun, local lights, indirect | `lighting/deferred/deferred.ts` |
-| Sky, height fog, haze on the surfaces, clouds | `src/frame/render/encodeClouds.ts`, the clouds `src/modules/sky/clouds/encodeViewClouds.ts` |
-| Transparents, distortion, particles | `src/frame/render/encodeBlend.ts` |
-| Temporal resolve | `taa/frame.ts` |
-| Exposure: histogram and update of the image composed | `post/exposure/meter.ts`, the measure `modules/autoExposure/measured.ts` |
-| Finishing: scene chain, local exposure's grid and blur | `post/finish/frame.ts` |
-| Effect chain (bloom) | `src/frame/render/encodeEffects.ts` |
-| Composition, presentation, submission | `lighting/deferred/deferred.ts`, `src/frame/render/encoder.ts` |
+| Stage                                                           | Code                                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Frame gate: camera copy, held-frame test, pipelines asked       | `gate/gateCore.ts`, `frame/loop/hold.ts`, `src/frame/render/render.ts`                      |
+| World poses uploaded                                            | `src/frame/render/worldUpload.ts`                                                           |
+| GPU deformation                                                 | `deformation/compute.ts`                                                                    |
+| Composed placements                                             | `compose/gpuCompose.ts`                                                                     |
+| Cut: GPU selection, the engine's one cut                        | `src/frame/render/gpuCut.ts`                                                                |
+| Decode and bins of the cut's main pass's visible clusters       | `visibility/decode/decode.ts`, `visibility/bins/bins.ts`                                    |
+| Visibility raster, the cut's post pass between its halves       | `visibility/passes/passes.ts`                                                               |
+| Material surfaces, one dispatch per class                       | `materials/classes/materialPasses.ts`                                                       |
+| Surface atlas: imprint pages captured, once a raster is plugged | `lighting/surfaceAtlas/frame.ts`                                                            |
+| Surface atlas: the imprints' texels lit, after the lights go up | `lighting/surfaceAtlas/lighting/frame.ts`                                                   |
+| Light buffer, bounce, light grid, paged shadow maps             | `src/frame/render/encodeLights.ts`                                                          |
+| Lit image: tile classes, colour, sun, local lights, indirect    | `lighting/deferred/deferred.ts`                                                             |
+| Sky, height fog, haze on the surfaces, clouds                   | `src/frame/render/encodeClouds.ts`, the clouds `src/modules/sky/clouds/encodeViewClouds.ts` |
+| Transparents, distortion, particles                             | `src/frame/render/encodeBlend.ts`                                                           |
+| Temporal resolve                                                | `taa/frame.ts`                                                                              |
+| Exposure: histogram and update of the image composed            | `post/exposure/meter.ts`, the measure `modules/autoExposure/measured.ts`                    |
+| Finishing: scene chain, local exposure's grid and blur          | `post/finish/frame.ts`                                                                      |
+| Effect chain (bloom)                                            | `src/frame/render/encodeEffects.ts`                                                         |
+| Composition, presentation, submission                           | `lighting/deferred/deferred.ts`, `src/frame/render/encoder.ts`                              |
 
 `src/frame/render/surfaceLighting.ts` encodes the stages from the light buffer on.
 
@@ -30,10 +30,12 @@ One WebGPU image is one command buffer, encoded in this order — but for an ima
 the first image that wants it, has a row in one fixed table (`PASS_SLOTS`, `table.ts`), always
 loaded and light: its family, the points of the frame its passes stand at (`PassPoint`), and what
 the frame reads of it while its code is absent. The renderer reads the rows through `run.ts` alone:
+
 - `encodePoint(rt, point, …)`, one call at each point, where the module's passes were called before
   they moved, runs the arrived code of the rows at that point in the table's order; the
   `occlusion` point stands after the reflections, before the lighting (`render/preLight.ts`);
-  `writtenSurfaces` once the opaque resolve wrote the surfaces, before any pass reads them;
+  `writtenSurfaces` once the opaque resolve wrote the surfaces, before any pass reads them — the
+  decals laid, then the tyre marks over them by the table's order ([Tyre marks](tyre-marks.md));
   `litImage` once the lighting is set up, before the lit image is drawn — a row may stand in for
   it (`slotsReplaceLighting`: the lighting is then not drawn) —, and `overLitImage` over the lit
   surfaces, before the sky lit by rays, the decals' emissions added there ahead of a traced image
@@ -193,4 +195,4 @@ turns draws its own maps again, the cache keeping its frame). The field's debug 
 turns (`worldFieldPartialUpdates` off, `worldFieldForceFullUpdate`,
 `worldFieldForceRecacheOnStreaming`) make every image that composites one a fill, cut
 after it: a submit more an image, beside the whole clipmap's work the setting asks.
-`FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts. 
+`FrameMetrics.imagesCut` and `imageCutParts` count the images cut and their parts.

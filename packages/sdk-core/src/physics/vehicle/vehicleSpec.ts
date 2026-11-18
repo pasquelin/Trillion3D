@@ -9,6 +9,7 @@ import {
   type VehicleTrackSpec,
 } from './vehicleSpecParts.ts'
 import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
+import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
 /*
  * THE VEHICLES A BODY STARTS AS: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
@@ -146,9 +147,43 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *     rear tyre still spun for a step at a time under 4 m/s (12 steps in the first 4 s of the car
  *     at full throttle, none at 0.8, 14.5 m/s reached against 16.1); the motorcycle's one driven
  *     tyre, handed no torque from another, never spun at 0.9. As a traction control closes its
- *     loop, a tyre that slipped past its curve's peak at the last step is handed less, by the
- *     peak's slip over its own, until it grips again. Off the ground the throttle is free, nothing
- *     to grip.
+ *     loop, a tyre whose rim ran past the ground under it at the last step by more than twice the
+ *     slip its curve's peak ends at (0.12 of the ground's speed on the default curve, a walking
+ *     pace's at least) is handed less, by that slip over its own, until it grips again — read at
+ *     the first slip of the peak, 0 on a curve held flat from rest to its peak, no tyre was ever
+ *     handed less. Off the ground the throttle is free, nothing to grip.
+ *   - ANTI-LOCK 0.04, a car's and a motorcycle's: past a walking pace (1 m/s, the ground's under
+ *     each wheel), each braked wheel is handed at each step the brake that brings its spin, within
+ *     the step, to the ground's under it short by the slip it holds — past the slip its curve's
+ *     peak ends at by 0.04: 0.10 on the default curve, where it grips 95 % of its peak, 97 % of it
+ *     met on stone (the friction met is the root of the tyre's by the ground's), as an anti-lock
+ *     system holds a tyre at 10 to 20 % slip —: what its tyre grips at that slip, on its ground
+ *     under the weight the last step left on it, at its radius, and the spin to take off past it;
+ *     never more than the pedal's. A wheel left past that slip is braked less at the next step,
+ *     one short of it more. The physics module brakes a wheel before its tyre grips within a step,
+ *     and stops it outright under a brake past its spin's worth, whatever its tyre gives back in
+ *     the same step: below some 7 m/s (where the tyre's peak grip by its radius over its inertia,
+ *     times the step, passes its spin: the kit's car on stone, 1/60 s steps) a wheel braked at its
+ *     tyre's grip locked within the step and stayed locked — eased, it was let go and locked
+ *     again, braking next to nothing one step in two. Such a lock of a wheel the anti-lock brakes,
+ *     its brake leaving its tyre no more than it grips at the step, is its tyre's to undo
+ *     (`vehicleDrive.cpp` unlockWheels): its spin set past rest by the brake's impulse past it, the
+ *     tyre turns it on within the step, as the module does a wheel its brake only slows. So no
+ *     braked wheel locks past a walking pace: its tyre grips near its peak, and the vehicle steers
+ *     as it stops, down to a walk. Without it, brakes that lock a wheel at a friction of 1 under
+ *     its share of the weight at rest (BRAKES) lock it once its tyre grips less — a rear one
+ *     lightened as the car pitches forward, a driven one once its clutch lets go of it (held, it
+ *     ties the wheel to the engine, which the module never lets fall below its idle) —, and the
+ *     front ones, loaded, only under stronger brakes; a locked tyre slides at its curve's least,
+ *     against its slide (`vehicles.cpp` slideGrip): on stone (0.7) the default tyre slides at 0.84
+ *     where its peak holds 0.92, and steers nothing. At a walking pace and below the whole brake:
+ *     a stopped vehicle stays held on its brakes. The handbrake is never eased, nor the foot brake
+ *     of a wheel it holds while it is pulled: it locks the rear wheels on purpose, for a slide.
+ *     Pulled on a driven wheel with the throttle let go, it opens an automatic gearbox's clutch, as
+ *     a driver's foot does for a handbrake turn: held, the module's clutch ties the wheel to the
+ *     engine, which it never lets fall below its idle, so the handbrake slows the engine with it
+ *     and locks nothing until the gearbox lets go in neutral — the car's rear wheels braked from
+ *     20 m/s still turned at 24 rad/s 0.3 s later.
  */
 
 /** What a vehicle is made of: its engine, gearbox, suspension, steering and brakes, every
@@ -212,6 +247,7 @@ export interface VehicleSpec
   /** What each wheel overrides of the vehicle's, in the order of `wheels`: `wheelSpecs[i].grip`
    *  is wheel `i`'s grip. As many as the wheels at most. @defaultValue [] */
   wheelSpecs: readonly WheelSpec[]
+  /** What its tyres mark the ground with (the tyre marks), set live. */ marks?: VehicleMarksOptions
 }
 
 /** The shift points of a gearbox (see SHIFTS). */
@@ -252,6 +288,7 @@ const COMMON = {
   centreTime: 0.15,
   steerGrip: 0.8,
   tractionLimit: 0.8,
+  antiLock: 0.04,
 } as const
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]

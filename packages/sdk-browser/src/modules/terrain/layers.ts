@@ -12,6 +12,12 @@ export type TerrainPhysicalMaterial = {
   friction?: number
   /** Restitution (bounciness), 0 to 1. Left out, the world's default, 0. */
   restitution?: number
+  /** The share of a sliding tyre's rubber it keeps, 0 to 1 (the tyre marks, `world.marks`): 1 a
+   *  road, near 0 a loose or soft ground. Left out, 1. */
+  rubber?: number
+  /** The share of print a loaded tyre or track presses into it, 0 to 1: 0 a hard ground, 0.5 sand,
+   *  0.6 snow, 0.8 mud (`PHYSICS_MATERIALS`). Left out, 0. */
+  print?: number
 }
 
 /** A painted layer: its weight a sample, blended in the surface (`blendLayers`), and what its quads
@@ -29,18 +35,24 @@ export type TerrainLayer = {
   minimumWeight?: number
 }
 
-/** `material` checked: none, or named, its friction a number from 0 up, its restitution within 0
- *  to 1 — what the physics takes (`PhysicsHeightField.materials`). */
+/** Whether `share` lies within 0 to 1. */
+const isShare = (share: number) => share >= 0 && share <= 1
+
+/** `material` checked: none, or named, its friction a number from 0 up, its restitution, rubber
+ *  and print within 0 to 1 — what the physics and the tyre marks take
+ *  (`PhysicsHeightField.materials`). */
 export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | undefined) {
   if (material === undefined) return material
-  const { name, friction = 0, restitution = 0 } = material
+  const { name, friction = 0, restitution = 0, rubber = 1, print = 0 } = material
   if (
     typeof name !== 'string' ||
     !(Number.isFinite(friction) && friction >= 0) ||
-    !(restitution >= 0 && restitution <= 1)
+    !isShare(restitution) ||
+    !isShare(rubber) ||
+    !isShare(print)
   )
     throw terrainRefusal(
-      'a physical material is named, its friction 0 and up, its restitution within 0 to 1',
+      'a physical material is named, its friction 0 and up, its restitution, rubber and print within 0 to 1',
       { material },
     )
   return material

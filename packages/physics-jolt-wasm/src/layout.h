@@ -96,7 +96,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 3804162516u;
+constexpr uint32_t LAYOUT_DIGEST = 2836058599u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -161,7 +161,7 @@ constexpr uint32_t CHARACTER_STATE_WORDS = 9;
 constexpr uint32_t SOFT_WORDS = 24;
 constexpr uint32_t SOFT_VERTEX_WORDS = 4;
 constexpr uint32_t SOFT_STATE_WORDS = 2;
-constexpr uint32_t VEHICLE_WORDS = 62;
+constexpr uint32_t VEHICLE_WORDS = 63;
 constexpr uint32_t VEHICLE_HEAD_WORDS = 6;
 constexpr uint32_t VEHICLE_AT_OP = 0;
 constexpr uint32_t VEHICLE_AT_ID = 1;
@@ -221,6 +221,7 @@ constexpr uint32_t VEHICLE_AT_PEDAL_TIME = 58;
 constexpr uint32_t VEHICLE_AT_CENTRE_TIME = 59;
 constexpr uint32_t VEHICLE_AT_STEER_GRIP = 60;
 constexpr uint32_t VEHICLE_AT_TRACTION_LIMIT = 61;
+constexpr uint32_t VEHICLE_AT_ANTI_LOCK = 62;
 constexpr uint32_t WHEEL_WORDS = 34;
 constexpr uint32_t WHEEL_AT_X = 0;
 constexpr uint32_t WHEEL_AT_Y = 1;
@@ -253,7 +254,7 @@ constexpr uint32_t UNVEHICLE_WORDS = 2;
 constexpr uint32_t DRIVE_WORDS = 8;
 constexpr uint32_t VEHICLE_STATE_WORDS = 5;
 constexpr uint32_t WHEEL_POSE_WORDS = 7;
-constexpr uint32_t WHEEL_TYRE_WORDS = 9;
+constexpr uint32_t WHEEL_TYRE_WORDS = 16;
 constexpr uint32_t WHEEL_TYRE_AT_ON_GROUND = 0;
 constexpr uint32_t WHEEL_TYRE_AT_COMPRESSION = 1;
 constexpr uint32_t WHEEL_TYRE_AT_LONGITUDINAL_SLIP = 2;
@@ -261,7 +262,14 @@ constexpr uint32_t WHEEL_TYRE_AT_LATERAL_SLIP = 3;
 constexpr uint32_t WHEEL_TYRE_AT_ANGULAR_VELOCITY = 4;
 constexpr uint32_t WHEEL_TYRE_AT_CONTACT_POINT = 5;
 constexpr uint32_t WHEEL_TYRE_AT_CONTACT_BODY = 8;
-constexpr uint32_t WHEEL_STATE_WORDS = 16;
+constexpr uint32_t WHEEL_TYRE_AT_NORMAL_X = 9;
+constexpr uint32_t WHEEL_TYRE_AT_NORMAL_Y = 10;
+constexpr uint32_t WHEEL_TYRE_AT_NORMAL_Z = 11;
+constexpr uint32_t WHEEL_TYRE_AT_LOAD = 12;
+constexpr uint32_t WHEEL_TYRE_AT_SLIDE_ALONG = 13;
+constexpr uint32_t WHEEL_TYRE_AT_SLIDE_ACROSS = 14;
+constexpr uint32_t WHEEL_TYRE_AT_GROUND_MATERIAL = 15;
+constexpr uint32_t WHEEL_STATE_WORDS = 23;
 constexpr uint32_t TORQUE_POINTS = 16;
 constexpr uint32_t MAX_GEARS = 16;
 constexpr uint32_t GRIP_POINTS = 8;

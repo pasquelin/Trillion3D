@@ -28,7 +28,7 @@ values, nothing while it is off; `modules/instruments/debugViewsWanted.test.ts` 
 instruments' views are exactly the modes their row wants.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucentLightVolume, cubeCaptures, planarReflections, lightProfiles, lightPatterns, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, avatar, worldGrid, sortedTranslucency, reflections, bounce, shadows), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, marks, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucentLightVolume, cubeCaptures, planarReflections, lightProfiles, lightPatterns, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, avatar, worldGrid, sortedTranslucency, reflections, bounce, shadows), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door: a
 descriptor draws in nothing past the core.

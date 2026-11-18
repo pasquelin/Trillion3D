@@ -36,7 +36,7 @@ function machineWords(s: VehicleSpec) {
   put('leanIntegral', s.leanIntegral, s.leanIntegralDecay, s.leanSmoothing)
   put('leanControl', s.leanControl, s.leanSteerLimit)
   put('rollingResistance', s.rollingResistance, s.airDrag, s.engineBraking, s.coastBrake)
-  put('pedalTime', s.pedalTime, s.centreTime, s.steerGrip, s.tractionLimit)
+  put('pedalTime', s.pedalTime, s.centreTime, s.steerGrip, s.tractionLimit, s.antiLock)
   return words
 }
 

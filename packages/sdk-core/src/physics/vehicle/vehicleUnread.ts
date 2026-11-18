@@ -70,6 +70,7 @@ export const VEHICLE_UNREAD_OPTIONS: {
     maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
     steerGrip: 'it has no steered wheels, it steers by its tracks',
     tractionLimit: 'its tracks grip by their own friction, through no tyre',
+    antiLock: 'its tracks brake whole, through no tyre',
     antiRoll: 'its wheels carry no anti-roll bars',
     antiRollBars: 'its wheels carry no anti-roll bars',
     ...NO_DIFFERENTIAL,

@@ -104,6 +104,7 @@ export function renderPass(
     },
     setViewport() {},
     setScissorRect() {},
+    setBlendConstant() {},
     setVertexBuffer() {},
     setIndexBuffer() {},
     pushDebugGroup() {},

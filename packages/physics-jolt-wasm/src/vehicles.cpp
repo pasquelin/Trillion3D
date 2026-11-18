@@ -2,8 +2,9 @@
 // or tracked controller — engine, gearbox, differentials, suspension and anti-roll bars are
 // the physics module's, never rewritten, set from the page's machine (`vehicleSettings.cpp`) and
 // set again in place by its tunes (`vehicleTune.cpp`). Here only the driver's pedals, wheel and gear
-// become the controller's input, the wheels meet the ground's own friction, and each step's wheels —
-// their poses and their tyres — are written back for the page. Word layouts:
+// become the controller's input, the wheels meet the ground's own friction, a locked tyre slides
+// against its slide, and each step's wheels — their poses and their tyres — are written back for
+// the page. Word layouts:
 // `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, VEHICLE_TUNE, UNVEHICLE, DRIVE).
 #include "binding.h"
 #include "slotLists.h"
@@ -36,6 +37,26 @@ void combineFriction(uint, float &longitudinal, float &lateral, const Body &grou
 
 namespace {
 
+/// The most tyre `i` of the vehicle `constraint` grips along and across itself at a step, N·s
+/// (Jolt's `TireMaxImpulseCallback`; `lift` the impulse its spring pressed it with, `angle` the
+/// angle of its slide to the wheel): Jolt's own, its friction along and across times `lift`, each
+/// by itself — but for a tyre its brakes hold still while it slides past a walking pace. A locked
+/// tread slides on the ground as any block does, its friction all against its slide: its friction
+/// along, its curve's at its slip, shared between along and across by the slide's angle. Each held
+/// by itself, a locked tyre gripped across as one rolling, and a car steered on its locked tyres
+/// turned as it did rolling. A turning wheel's tread grips the ground, its own curves' then; at a
+/// walking pace and below a slide's direction is no tyre's, and the brakes hold the wheel still as
+/// they would a parked vehicle. A wheel the anti-lock brakes is held still only by a brake past
+/// what its tyre grips at the step (`unlockWheels`), a tread truly sliding.
+void slideGrip(const VehicleConstraint &constraint, uint i, float &along, float &across, float lift,
+               float frictionAlong, float frictionAcross, float angle) {
+  along = frictionAlong * lift, across = frictionAcross * lift;
+  const Wheel &wheel = *constraint.GetWheel(i);
+  if (wheel.GetAngularVelocity() != 0 || patchVelocity(*constraint.GetVehicleBody(), wheel).Length() <= WALKING_PACE)
+    return;
+  across = along * std::sin(angle), along *= std::cos(angle);
+}
+
 /// Below this forward speed a vehicle stands still: the brake pedal then backs it up, and a
 /// tracked vehicle steered turns on the spot (m/s; 0.1 and 1).
 constexpr float STOPPED = 0.1f, PIVOT = 1.0f;
@@ -52,6 +73,8 @@ SlotLists<uint32_t> onBody;
 /** After a step, the vehicles' state (`VEHICLE_STATE_WORDS`, then `WHEEL_POSE_WORDS` per wheel,
  *  then `WHEEL_TYRE_WORDS` per wheel). */
 std::vector<uint32_t> state;
+/** The length of the last step taken, s: the tyres' loads are the impulses of its springs over it. */
+float stepped = 0;
 
 void remove(Vehicle &vehicle) {
   if (vehicle.constraint) {
@@ -79,6 +102,17 @@ void add(const VehicleWords &v) {
   vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = v.kind();
   vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(v, vehicle));
   vehicle.constraint->SetCombineFriction(combineFriction);
+  if (vehicle.kind != TRACKED) {
+    const VehicleConstraint *made = vehicle.constraint;
+    static_cast<WheeledVehicleController *>(vehicle.constraint->GetController())
+        ->SetTireMaxImpulseCallback([made](uint i, float &along, float &across, float lift, float frictionAlong,
+                                           float frictionAcross, float, float angle, float) {
+          slideGrip(*made, i, along, across, lift, frictionAlong, frictionAcross, angle);
+        });
+    // Its wheels braked, before its tyres meet the ground: by index, `vehicles` moving as it grows.
+    vehicle.constraint->SetPostStepCallback(
+        [index](VehicleConstraint &, const PhysicsStepListenerContext &) { unlockWheels(vehicles[index]); });
+  }
   tuneVehicle(vehicle, v);
   // It starts at idle, its tune having held Jolt's own start to its speeds.
   VehicleEngine &started = engineOf(vehicle);
@@ -103,7 +137,9 @@ float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() *
 /// Jolt lets a vehicle sleep only once its engine idles (`VehicleEngine::AllowSleep`): left to spin
 /// down from 2,500 rpm for seven seconds, a car braked to a stop stayed awake, its body shaking
 /// 0.4 mm a step on its brakes, so a parked one idles at once. A tracked vehicle pivoting on the
-/// spot is parked too, but drives: its engine runs.
+/// spot is parked too, but drives: its engine runs. A car's or a motorcycle's brakes are eased as
+/// its anti-lock asks (`easeBrakes`), the locks Jolt then makes of them handed to their tyres
+/// within the step (`unlockWheels`, the constraint's post-step callback).
 void applyInput(Vehicle &v, float dt) {
   Body &body = *v.constraint->GetVehicleBody();
   float speed = forwardSpeed(body);
@@ -140,6 +176,7 @@ void applyInput(Vehicle &v, float dt) {
     float lean = std::abs(-gravityOf(v, body).NormalizedOr(-UP).Cross(up).Dot(ahead));
     brake *= (1 - lean) * (1 - lean);
   }
+  easeBrakes(v, body, brake, dt);
   static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, steerInput(v, body), brake, v.handbrake);
 }
 
@@ -183,6 +220,7 @@ void dropVehicles(uint32_t index) {
 
 void driveVehicles(float dt) {
   if (dt <= 0) return;
+  stepped = dt;
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   for (Vehicle &vehicle : vehicles) {
     if (!vehicle.constraint) continue;
@@ -204,8 +242,42 @@ namespace {
 /// Writes a float word of the vehicles' state.
 void put(float value) { putF32(&state.emplace_back(), value); }
 
+/// The speed of `wheel`'s rim after the step, m/s, positive rolling forward: on a tracked vehicle
+/// its track's, turned at its sprocket's radius, which Jolt hands its wheels only as the next step
+/// starts (`WheelTV::Update`).
+float rimSpeed(const Vehicle &vehicle, const Wheel &wheel) {
+  if (vehicle.kind != TRACKED) return wheel.GetAngularVelocity() * wheel.GetSettings()->mRadius;
+  const auto &tracked = *static_cast<const TrackedVehicleController *>(vehicle.constraint->GetController());
+  const VehicleTrack &track = tracked.GetTracks()[static_cast<const WheelTV &>(wheel).mTrackIndex];
+  return track.mAngularVelocity * vehicle.constraint->GetWheel(track.mDrivenWheel)->GetSettings()->mRadius;
+}
+
+/// Writes what `wheel` of `vehicle` presses and slides on after the step (`WHEEL_TYRE_AT` from
+/// `normalX`): the ground's normal, the tyre's load — its spring's impulse over the step —, its
+/// tread's slide along the wheel — its rim's speed less the ground's under it — and across, and the
+/// rank of the terrain material it touches; none off the ground, and no slide asleep, its body
+/// still whatever its wheels last turned at: a parked vehicle's last words draw no mark.
+void putGround(const Vehicle &vehicle, const Wheel &wheel) {
+  Vec3 normal = Vec3::sZero();
+  float load = 0, along = 0, across = 0, rank = -1;
+  if (wheel.HasContact()) {
+    const Body &body = *vehicle.constraint->GetVehicleBody();
+    normal = wheel.GetContactNormal();
+    load = stepped > 0 ? std::max(wheel.GetSuspensionLambda(), 0.0f) / stepped : 0;
+    if (body.IsActive()) {
+      const Vec3 moving = patchVelocity(body, wheel);
+      along = rimSpeed(vehicle, wheel) - moving.Dot(wheel.GetContactLongitudinal());
+      across = moving.Dot(wheel.GetContactLateral());
+    }
+    if (const Body *ground = world().system->GetBodyLockInterfaceNoLock().TryGetBody(wheel.GetContactBodyID()))
+      rank = float(terrainRankAt(*ground, wheel.GetContactSubShapeID()));
+  }
+  for (float value : {normal.GetX(), normal.GetY(), normal.GetZ(), load, along, across, rank}) put(value);
+}
+
 /// Writes wheel `i`'s tyre after the step (`WHEEL_TYRE_AT`): whether it touches ground, its
-/// compression, its slips (none on a track), its spin, where it touches and what.
+/// compression, its slips (none on a track), its spin, where it touches and what, then its ground
+/// (`putGround`).
 void putTyre(const Vehicle &vehicle, uint32_t i) {
   const Wheel &wheel = *vehicle.constraint->GetWheel(i);
   const WheelSettings &settings = *wheel.GetSettings();
@@ -218,15 +290,20 @@ void putTyre(const Vehicle &vehicle, uint32_t i) {
                       float(at.GetX()), float(at.GetY()), float(at.GetZ())})
     put(value);
   state.push_back(touches ? world().engineOf[wheel.GetContactBodyID().GetIndex()] : MISS);
+  putGround(vehicle, wheel);
 }
 
-/// Jolt's wheel, to set the part of its ground it touches, which it keeps to itself and its
-/// `VehicleConstraint::SaveState` leaves out (its ground's body it carries): a class of its own
-/// reaches it, as a pointer to the member of Jolt's. Never made.
+/// Jolt's wheel, to reach what it keeps to itself of its ground and its
+/// `VehicleConstraint::SaveState` leaves out (its ground's body, the point and the normal it
+/// touches it at it carries): the part of its ground it touches, that ground's velocity there, and
+/// the way the wheel rolls along it — a class of its own reaches them, as pointers to the members
+/// of Jolt's. Never made.
 struct WheelGround final : Wheel {
   static void set(Wheel &wheel, SubShapeID::Type part) {
     (wheel.*&WheelGround::mContactSubShapeID).SetValue(part);
   }
+  template <class W> static auto &moving(W &wheel) { return wheel.*&WheelGround::mContactPointVelocity; }
+  template <class W> static auto &along(W &wheel) { return wheel.*&WheelGround::mContactLongitudinal; }
 };
 
 }  // namespace
@@ -262,13 +339,18 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->parked);
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
-  // What Jolt's own state leaves out of each wheel and the next step reads before it casts the
-  // wheels again: the part of its ground it touches — whose friction a quad of a painted height
-  // field has, Jolt's friction on a step that casts no wheel and the throttle's
-  // (`tractionThrottle`) at the first — and, but on a track, the slip its tyre last met, which
-  // holds back the throttle of a tyre spinning past its peak.
+  // What Jolt's own state leaves out of each wheel and is read before Jolt casts the wheels again:
+  // the part of its ground it touches — whose friction a quad of a painted height field has,
+  // Jolt's friction on a step that casts no wheel and the throttle's (`tractionThrottle`) at the
+  // first —; the ground's velocity there and the way the wheel rolls along it, the ground's speed
+  // under the wheel the throttle's spin cut and the anti-lock read at the first step
+  // (`groundAlong`) — left out, the fresh module would read a driven wheel turning on over no
+  // ground, a spin past any slip, and cut its throttle —; and, but on a track, the slip its tyre
+  // last met, which the page reads of a step that takes none, the carry's own.
   for (const Wheel *wheel : vehicle->constraint->GetWheels()) {
     out.Write(wheel->GetContactSubShapeID().GetValue());
+    out.Write(WheelGround::moving(*wheel));
+    out.Write(WheelGround::along(*wheel));
     if (vehicle->kind != TRACKED) out.Write(static_cast<const WheelWV *>(wheel)->mLongitudinalSlip);
   }
   return true;
@@ -286,6 +368,8 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
     SubShapeID::Type part = 0;
     in.Read(part);
     WheelGround::set(*wheel, part);
+    in.Read(WheelGround::moving(*wheel));
+    in.Read(WheelGround::along(*wheel));
     if (vehicle->kind != TRACKED) in.Read(static_cast<WheelWV *>(wheel)->mLongitudinalSlip);
   }
   return true;

@@ -1,17 +1,19 @@
 // How the kit's car drives under a player's keys, on the committed module (`vehicleSpec.ts`
 // DRIVING, `vehicleDrive.cpp`): let go, it slows to a stop; at full steering it turns as hard as
 // its tyres grip and no harder, at a walk's pace as at speed, never spinning; a key tapped presses
-// a pedal part way; at full throttle its driven wheels grip; held at rest, the brake backs it up.
+// a pedal part way; at full throttle its driven wheels grip, and throttled past their grip its
+// traction control holds them near it; held at rest, the brake backs it up.
 // Every number a driving game's: what a player who lifts off, steers flat out or floors the
 // accelerator expects of a road car, with the margin a fixed step's simulation needs.
 // Needs the module built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { turnOf, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import { MACHINES, turnOf, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
 
 /** Kilometres an hour, in metres a second. */
 const kmh = (speed: number) => speed / 3.6
@@ -138,6 +140,42 @@ test('at full throttle from a standstill, the driven wheels grip: no spin', asyn
   const most = maxOf(slips)
   assert.ok(most < 0.2, `its rear tyres roll: slip up to ${most}`)
   assert.ok(rig.vehicle.speed > 10, `and drive it: ${rig.vehicle.speed} m/s in 4 s`)
+})
+
+test('throttled past their peak grip, the driven tyres are cut back near it: they never spin on', async () => {
+  // Tyres that grip little along themselves, peaking at 0.15 (0.32 met on stone, as on ice in
+  // `vehicleGrip.test.ts`), asked twice their peak: past it their curve falls to 0.8 of it, and
+  // the throttle held to twice the peak still asks the engine in first gear some 220 N·m, of
+  // which their tail takes 80. Uncut, they spin on, their rims at the engine's redline (23 m/s)
+  // within some 2 s, the car near 3 m/s: a slip of 4 to 6. The traction control hands a tyre
+  // spinning past twice the slip its curve's peak ends at (0.12) less, by that slip over its own:
+  // the throttle settles where it spins at some three times that slip, its rim a metre a second
+  // or so past the ground. Read at the first slip of the peak — 0 on a curve held flat from rest
+  // to it, as every curve along a tyre is — the cut never acted; and on the kit's own tyres at
+  // 1.2 of their peak the engine barely outpulls their tail: they spun 0.3 at most on average,
+  // cut or not.
+  const rig = await vehicleRig('car', {
+    tractionLimit: 2,
+    longitudinalGrip: [
+      [0, 0],
+      [0.06, 0.15],
+      [0.2, 0.12],
+    ],
+  })
+  const slips: number[] = []
+  for (let s = 0; s < 3 * 60; s++) {
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
+    const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
+    if (s >= 60) slips.push(rearLeft.longitudinalSlip, rearRight.longitudinalSlip)
+  }
+  const slip = mean(slips)
+  assert.ok(slip < 1, `its rear tyres held near their peak's slip: ${slip} on average`)
+  // Both rear rims after 3 s: uncut, at the redline.
+  const spins = rig.vehicle.wheelStates.slice(2).map((wheel) => Math.abs(wheel.angularVelocity))
+  const rim = mean(spins) * MACHINES.car.radius
+  const { speed } = rig.vehicle
+  assert.ok(rim < speed + 3, `their rims at ${rim} m/s, the car at ${speed}`)
+  assert.ok(speed > 2.5, `and drive it: ${speed} m/s in 3 s`)
 })
 
 test('held at a standstill, the brake backs the car up', async () => {

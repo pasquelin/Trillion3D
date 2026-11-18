@@ -117,6 +117,9 @@ const ROWS: readonly Row[] = [
   car({ centreTime: 1 }),
   car({ steerGrip: 0.2 }),
   car({ tractionLimit: 0.3 }),
+  // Brakes past the tyres' grip, which the anti-lock holds to it: none, they lock. The drive brakes
+  // below 7 m/s, where the anti-lock once handed the whole brake: it acts down to a walk.
+  car({ antiLock: Infinity }, { options: { brakeGrip: 2 } }),
   // Each wheel.
   car({ suspensionFrequency: 2.5 }),
   car({ suspensionDamping: 0.2 }),

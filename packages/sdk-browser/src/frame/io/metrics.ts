@@ -65,6 +65,7 @@ import { restFrameRecords } from '../frameRecord.ts'
 import { dropCaptureRing } from '../../gpu/core/heldReadback.ts'
 import type { ImageDelay } from '../loop/imageDelay.ts'
 import type { ScaleControl } from '../scale/scaleControl.ts'
+import { marksHeldIn } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
 
 /** Geometry bytes beside the page pool: the float pool's three lists. */
 export function vertexBytesOf(
@@ -272,6 +273,7 @@ function writeLightMetrics(
   out.voxelStepsMean = steps?.mean ?? null
   out.voxelStepsMax = steps?.max ?? null
   out.lightsActive = lights.lightsActive
+  out.tyreMarks = marksHeldIn(rt.context.marksGate)
   out.bounce = bounceState(rt.bounce)
   out.surfaceAtlas = surfaceAtlasMetrics(rt)
   out.reflections = gpu.reflection?.census.metrics() ?? null
