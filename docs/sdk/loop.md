@@ -30,8 +30,10 @@ with no margin but its copies, so the delay turns only past that band, never to 
 without the costliest of two seconds: one heavy image moves nothing; a rise is followed within two
 samples, a fall once the costlier ones leave the two seconds and half a second more. A loop on
 time at every tick is never slowed on its costs; more than a tenth of two seconds of frames late
-slow it, in one step, to what the frames since the first late one hold, a whole tick at least
-where they hold the spacing in force, never a pause apart; none late, it comes back once the
+slow it, in one step: to what the costs of the late frames hold, two of them read; with fewer read
+and the late frames in a row, to what those frames show — each begun as many ticks after the last
+as its work took —, kept or left at the second cost read after it; a whole tick at least where the
+costs hold the spacing in force, never a pause apart; none late, it comes back once the
 window has held a better schedule at its delay half a second, so a cost that sways or drifts about a bound turns the delay once
 a crossing, never to and fro within it. Images
 withheld while the view loads pace nothing: the play is paced by its own cost from its first
