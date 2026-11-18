@@ -248,6 +248,58 @@ test('coasting, an automatic shifting down blips its engine up to its wheels by 
   )
 })
 
+test('shifted on the move, its clutch let up, a manual gearbox’s engine slips onto its wheels in the new gear and hands the car the spin it sheds', async () => {
+  // Engaged, the clutch lets go once its gear is no longer the one it engaged in (`vehicleSpec.ts`
+  // CLUTCH, `vehicleDrive.cpp` settleClutch): the engine goes on at its speed and the clutch slips
+  // it onto the wheels in the new gear, a step at 0.3 of its grip shedding some 120 rpm, then
+  // engages, angular momentum kept as a friction clutch keeps it. Held, the engine was set to the
+  // new gear's speed within the step: from second into third at 15 m/s it fell some 710 rpm at
+  // once, the 18 N·m·s of spin it shed lost where, handed through the clutch, they speed the car
+  // up by some 0.16 m/s. Nothing slows the car but its clutch: no engine braking, rolling, air
+  // drag nor wheel drag; let up to 0.3 of its grip, a driver's foot easing it, so that its tyres
+  // take what it hands.
+  const inertia = 0.24
+  const rig = await vehicleRig('car', {
+    gearbox: 'manual',
+    engineInertia: inertia,
+    engineBraking: 0,
+    rollingResistance: 0,
+    airDrag: 0,
+    wheelDamping: 0,
+  })
+  for (let s = 0; s < 10 * 60 && rig.vehicle.speed < 15; s++)
+    rig.hold({ throttle: 1, gear: 2 }, PHYSICS_STEP)
+  rig.hold({ gear: 2 }, 0.5)
+  assert.equal(rig.vehicle.gear, 2)
+  assert.ok(Math.abs(clutchSlip(rig)) < 10, `engaged in second: ${clutchSlip(rig)} rpm apart`)
+  const [from, speed] = [rig.vehicle.rpm, rig.vehicle.speed]
+  assert.ok(speed >= 15, `rolls at ${speed} m/s`)
+  // The engine's speed in third at the wheels' speed in second.
+  const third = (from * CAR.gears[2]) / CAR.gears[1]
+  rig.hold({ gear: 3, clutch: 0.3 }, PHYSICS_STEP)
+  assert.equal(rig.vehicle.gear, 3)
+  const shed = from - rig.vehicle.rpm
+  assert.ok(
+    shed > 0 && shed < 0.5 * (from - third),
+    `a step after the shift, ${shed} rpm of the ${from - third} to third shed`,
+  )
+  // Its tyres grip back what spun their wheels past the road, the clutch slipping again while they
+  // pull harder than it holds: two seconds settle it.
+  rig.hold({ gear: 3, clutch: 0.3 }, 2)
+  assert.ok(Math.abs(clutchSlip(rig)) < 10, `engaged in third: ${clutchSlip(rig)} rpm apart`)
+  // The angular impulse the clutch took off the engine, `Ie·Δω`, through third gear's ratio at the
+  // road moves the car and spins up its four wheels with it.
+  const impulse = (inertia * (from - rig.vehicle.rpm) * TAU) / 60
+  const road = (CAR.gears[2] * CAR.finalDrive) / MACHINES.car.radius
+  const moved = MACHINES.car.mass + (4 * CAR.wheelInertia) / MACHINES.car.radius ** 2
+  const handed = (impulse * road) / moved
+  const gained = rig.vehicle.speed - speed
+  assert.ok(
+    Math.abs(gained - handed) < 0.1 * handed,
+    `${gained} m/s gained, ${handed} handed through the clutch`,
+  )
+})
+
 test('a car rolling free, nothing slowing it, keeps its speed: its body has no damping of its own', async () => {
   // What slows a vehicle is its tyres' rolling, the air and its engine (`vehicleSpec.ts` DRIVING),
   // each a real one's. A body's own linear damping, 0.01 of its speed a second, took 370 N off the
