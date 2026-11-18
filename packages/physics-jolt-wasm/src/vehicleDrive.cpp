@@ -199,6 +199,8 @@ float passedShare(const Vehicle &v, const VehicleTransmission &gearbox, bool lau
 
 /// A car's or a motorcycle's clutch over a step (vehicleSpec.ts CLUTCH), read as it starts.
 struct Clutch {
+  /// The gear's ratio, none with the clutch opened for a handbrake turn.
+  float ratio = 0;
   /// The engine's spin and the driven wheels' at the clutch, `Σ gᵢ·ωᵢ`, rad/s; the engine's idle,
   /// its redline, and the least it drives the wheels down to: its idle, Jolt holding it there
   /// (`VehicleEngine::ClampRPM`) as an idle governor does, at a launch its launch speed.
@@ -258,18 +260,21 @@ bool readGearing(Vehicle &v, const WheeledVehicleController &controller, bool op
 
 /// The clutch of `v` engaged or let slip as the last step of `last` s left it (`Drivetrain::locked`),
 /// its engine `engine`, `c` read. Engaged, it lets go once the torque it carried over the last step
-/// — the engine's, less its losses and what spun it, `Drivetrain::held` — passes its capacity, or
-/// the wheels fall below the engine's floor: the engine goes on at its speed. Slipping, it engages
-/// once its slip turned the other way over a step it carried torque in, or what it hands closes it
-/// within a step — its stiffness by the slip, up to its capacity —: the engine and the driven wheels
-/// meet then as one body, their angular momentum kept, by the impulse at the clutch
+/// — the engine's, less its losses and what spun it, `Drivetrain::held` — passes its capacity, the
+/// wheels fall below the engine's floor, or the gear is no longer the one it engaged in — a manual
+/// gearbox's driver shifting with his clutch let up, a tune's ratios —: the engine goes on at its
+/// speed, and the clutch slips it onto the wheels in the new gear. Held, the engine was set to the
+/// new gear's speed at the clutch, its angular momentum lost or made from nothing. Slipping, it
+/// engages once its slip turned the other way over a step it carried torque in, or what it hands
+/// closes it within a step — its stiffness by the slip, up to its capacity —: the engine and the
+/// driven wheels meet then as one body, their angular momentum kept, by the impulse at the clutch
 /// `P = slip / (1/Ie + Σ gᵢ²/Iwᵢ)`.
 void settleClutch(Vehicle &v, VehicleEngine &engine, const Clutch &c, float last, float dt) {
   Drivetrain &d = v.drive;
   const bool holds = c.geared && c.capacity > 0 && c.wheels >= c.floor;
   if (d.locked) {
     const float hold = last > 0 ? d.held / last : 0.0f;
-    if (holds && std::abs(hold) <= c.capacity) return;
+    if (holds && c.ratio == d.ratio && std::abs(hold) <= c.capacity) return;
     d.locked = false, d.way = hold > 0 ? 1 : (hold < 0 ? -1 : 0);
     return;
   }
@@ -282,7 +287,7 @@ void settleClutch(Vehicle &v, VehicleEngine &engine, const Clutch &c, float last
   for (size_t at = 0; at < wheels.size(); ++at)
     if (d.gearing[at] != 0)
       wheels[at]->SetAngularVelocity(wheels[at]->GetAngularVelocity() + d.gearing[at] * impulse / tyreOf(v, at).mInertia);
-  d.locked = true, d.way = 0;
+  d.locked = true, d.way = 0, d.ratio = c.ratio;
   engine.SetCurrentRPM((engine.GetAngularVelocity() - impulse / c.inertia) * VehicleEngine::cAngularVelocityToRPM);
 }
 
@@ -751,6 +756,7 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   // tied the wheel to an engine Jolt never lets fall below its idle (`VehicleEngine::ClampRPM`).
   const bool opened = forward == 0 && hand > 0 && !v.manual && handbrakeDrives(v);
   Clutch c;
+  c.ratio = opened ? 0.0f : gearbox.GetCurrentRatio();
   c.geared = readGearing(v, controller, opened);
   c.inertia = engine.mInertia;
   c.idle = engine.mMinRPM / rpm, c.top = engine.mMaxRPM / rpm;
@@ -772,7 +778,7 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
     static_cast<WheelWV *>(wheels[at])->Update(at, dt, constraint);
     tyre.mAngularDamping = damping;
   }
-  readSplit(v, controller, opened ? 0.0f : gearbox.GetCurrentRatio());
+  readSplit(v, controller, c.ratio);
   // Which wheels the anti-lock brakes (vehicleSpec.ts ANTI-LOCK): past a walking pace each braked
   // wheel on the ground; one the handbrake holds, pulled, is the driver's to lock, for a slide, and
   // a stopped vehicle brakes as Jolt brakes it.

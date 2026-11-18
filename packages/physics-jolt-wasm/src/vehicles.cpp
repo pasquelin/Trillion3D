@@ -378,11 +378,12 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->braked);
   out.Write(vehicle->reversing);
   out.Write(vehicle->reverseGaveWay);
-  // Its drivetrain's clutch as the last step left it (`Drivetrain`): engaged or not, the way it
-  // slipped, what it carried, and the engine's speed as that step started, which Jolt's gearbox
-  // reads the engine against; the module replaced engages it, lets it go and shifts as the fresh
-  // one does.
+  // Its drivetrain's clutch as the last step left it (`Drivetrain`): engaged or not and in which
+  // gear, the way it slipped, what it carried, and the engine's speed as that step started, which
+  // Jolt's gearbox reads the engine against; the module replaced engages it, lets it go and shifts
+  // as the fresh one does.
   out.Write(vehicle->drive.locked);
+  out.Write(vehicle->drive.ratio);
   out.Write(vehicle->drive.way);
   out.Write(vehicle->drive.held);
   out.Write(vehicle->drive.readRPM);
@@ -417,6 +418,7 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->reversing);
   in.Read(vehicle->reverseGaveWay);
   in.Read(vehicle->drive.locked);
+  in.Read(vehicle->drive.ratio);
   in.Read(vehicle->drive.way);
   in.Read(vehicle->drive.held);
   in.Read(vehicle->drive.readRPM);

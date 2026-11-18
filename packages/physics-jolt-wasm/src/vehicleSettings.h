@@ -129,8 +129,10 @@ struct Drivetrain {
   std::vector<float> axes, turns;
   /** `Σ gᵢ²/Iwᵢ`, kg⁻¹·m⁻², and `κ`, kg·m², none while the clutch slips. */
   float spread = 0, kappa = 0;
-  /** Its clutch engaged, the engine turning with the driven wheels (saved with the vehicle). */
+  /** Its clutch engaged, the engine turning with the driven wheels (saved with the vehicle), and
+   *  the gear's ratio it engaged in (saved): another gear, it lets go. */
   bool locked = false;
+  float ratio = 0;
   /** The way its clutch slips, the engine's spin over the wheels' at the clutch: 1 ahead, −1
    *  behind, 0 neither (saved). */
   int8_t way = 0;
