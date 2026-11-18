@@ -2,7 +2,7 @@
  * THE BOOKKEEPING OF A REFLECTED IMAGE, the engine's (`frame.ts`) and every proof's alike: what the
  * image tells its view.
  */
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import type { ScreenReflection } from './gpu.ts'
 import type { ReflectionFrame } from './viewWrite.ts'
 

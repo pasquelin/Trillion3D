@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 
 /** A settled runtime whose view keeps its lit image (`keepsLitImage`), one held already, its last image staged as the reflections'
  *  seventh and traced (the rank of the trace's depth that image's) under `settings`; its view last changed at image 261. */

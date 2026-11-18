@@ -19,7 +19,7 @@ import { depthField } from '../../../packages/sdk-browser/src/lighting/reflectio
 import { reflectionRunner } from '../../../packages/sdk-browser/src/modules/reflections/kit.fixture.ts'
 import { viewOf } from '../../../packages/sdk-browser/src/lighting/reflections/sceneView.fixture.ts'
 import { REFLECTION_CONSTANTS } from '../../../packages/sdk-browser/src/lighting/reflections/constants.ts'
-import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
 import { EYE } from './glassView.ts'
 import type { SceneDump } from './glassDump.ts'
