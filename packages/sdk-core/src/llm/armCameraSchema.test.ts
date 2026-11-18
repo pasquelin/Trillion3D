@@ -61,3 +61,18 @@ test('a field whose character default differs says so; the others do not', () =>
   }
   assert.match(ARM_CAMERA_SCHEMA.armLength.description, /defaults to 0\./)
 })
+
+test("the arm's collision says what stops the camera in the collision's own answers", () => {
+  // It said "what blocks", a word no collision answers: a body answers a channel ignore, sense or
+  // stop, and the kit's reader looks for those.
+  const printed = OBJECT_DEFAULTS_SCHEMA.fields
+  for (const name of ['armCollision', 'armProbeChannel'] as const)
+    for (const description of [
+      ARM_CAMERA_SCHEMA[name].description,
+      printed.ArmCameraSettings[name]!.description,
+      printed.CharacterArmSettings[name]!.description,
+    ]) {
+      assert.match(description, /answers (it )?`stop`/, name)
+      assert.doesNotMatch(description, /\bblock/i, name)
+    }
+})

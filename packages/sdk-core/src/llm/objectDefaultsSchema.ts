@@ -4046,7 +4046,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armCollision: {
         type: 'boolean',
         description:
-          'With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.',
+          'With physics: whether the arm shortens so that the camera stops short of what answers `stop` to `armProbeChannel`; true by default.',
       },
       armProbeRadius: {
         type: 'number',
@@ -4057,7 +4057,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armProbeChannel: {
         type: 'string',
         description:
-          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default.",
+          "The collision channel the arm's sphere is swept in: what answers it `stop` stops the camera; `'camera'` by default.",
       },
       armLag: {
         type: 'boolean',
@@ -4168,7 +4168,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armCollision: {
         type: 'boolean',
         description:
-          'With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default.',
+          'With physics: whether the arm shortens so that the camera stops short of what answers `stop` to `armProbeChannel`; true by default.',
       },
       armProbeRadius: {
         type: 'number',
@@ -4180,7 +4180,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armProbeChannel: {
         type: 'string',
         description:
-          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default.",
+          "The collision channel the arm's sphere is swept in: what answers it `stop` stops the camera; `'camera'` by default.",
       },
       armLag: {
         type: 'boolean',

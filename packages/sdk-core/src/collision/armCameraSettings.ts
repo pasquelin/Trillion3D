@@ -11,8 +11,8 @@ import type { Object3D } from '../world/object/object3d.ts'
  * back along that rotation from the lagged origin, moved by `armOffset` in the arm's frame. With
  * physics a sphere of `armProbeRadius` is swept in `armProbeChannel` from the origin to the camera,
  * through the avatar's own bodies — every one under its node —, and the camera stops where it meets
- * what blocks: the module answers the sweep between two frames, so a frame draws the clear share
- * the last answer gave.
+ * what answers `stop` to that channel: the module answers the sweep between two frames, so a frame
+ * draws the clear share the last answer gave.
  * Lengths in metres, angles in radians, speeds per second, times in seconds. Its fields fall in
  * four categories: the camera's place (`ArmReach`), its turn (`ArmTurn`), its collision
  * (`ArmCollision`), its lag (`ArmLag`).
@@ -71,13 +71,13 @@ export interface ArmTurn {
 
 /** What stops the camera short of a wall. */
 export interface ArmCollision {
-  /** With physics: whether the arm shortens so that the camera stops short of what blocks
-   * `armProbeChannel`; true by default. @defaultValue true */
+  /** With physics: whether the arm shortens so that the camera stops short of what answers `stop`
+   * to `armProbeChannel`; true by default. @defaultValue true */
   armCollision: boolean
   /** Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12
    *  by default. @defaultValue 0.12 @unit metres */
   armProbeRadius: number
-  /** The collision channel the arm's sphere is swept in, what blocks it stopping the camera;
+  /** The collision channel the arm's sphere is swept in: what answers it `stop` stops the camera;
    *  `'camera'` by default. @defaultValue "camera" */
   armProbeChannel: CollisionChannel
 }
