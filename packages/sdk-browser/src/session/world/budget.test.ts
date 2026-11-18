@@ -99,10 +99,9 @@ test('a GPU total redraws every pool by the split, and the pools never sum past 
   }
 })
 
-// What the shadows take is sized inside `split.shadowPool` — the paged shadow maps
-// of one sun at the default pool, whatever the device (a device that binds less holds a smaller pool), the screen
-// sizing none of it (the projection's mask is a frame target) —, and a total below 512 MiB never
-// lets the pools sum past it.
+// A total below the fixed shares (the shadows' and the bounce probes') is refused and leaves the
+// one in place; the least total accepted never lets the pools sum past it. The shadows' share
+// itself is held by `shadowBudgetBytes.test.ts`.
 test('totals below the fixed shares are refused, and the least one never overflows', () => {
   for (const total of [64 * MIB, 256 * MIB, 511 * MIB, FIXED - 1]) {
     const pools = worldPools()
