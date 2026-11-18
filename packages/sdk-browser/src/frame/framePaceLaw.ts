@@ -138,11 +138,18 @@ export function choose(
   return out
 }
 
-/** Whether `now`, the schedule in force, still holds the `reading` with no margin but its images'
- *  presents: the band that keeps it while a cost sways within its margin. `vsync`, as `choose`
- *  reads it. */
-export function holds(now: Schedule, r: Reading, period: number, slotted: boolean, vsync = period) {
-  return leastAt(delayOf(now), r, period, 0, slotted, vsync) <= now.spacing
+/** Whether the schedule `now` holds the `reading` with `margin` to spare — none by default, but its
+ *  images' presents: the band that keeps the schedule in force while a cost sways within its
+ *  margin. `vsync`, as `choose` reads it. */
+export function holds(
+  now: Schedule,
+  r: Reading,
+  period: number,
+  slotted: boolean,
+  vsync = period,
+  margin = 0,
+) {
+  return leastAt(delayOf(now), r, period, margin, slotted, vsync) <= now.spacing
 }
 
 /** The least schedule at `delay` that holds the `reading` with `margin` to spare, into `out`:
