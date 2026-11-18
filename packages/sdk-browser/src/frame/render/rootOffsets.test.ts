@@ -89,6 +89,28 @@ test('a body that stops moving is heard as one that starts: what it carried take
   assert.equal(noMarks(), 0)
 })
 
+test('a soft body set by the page moves, as a cooked one does: it and what it carries take no tyre mark', () => {
+  const plank = object.mesh(geometry.box(1, 1, 1)),
+    tag = object.mesh(geometry.box(1, 1, 1))
+  plank.add(tag)
+  const noMarks = (node: typeof plank) => objectOffsetRow(node, [0, 0, 0]).bits & PLACEMENT_NO_MARKS
+  const before = offsetSwitchEdits()
+  plank.physics = { type: 'volume' }
+  assert.ok(offsetSwitchEdits() > before, 'heard as a moving body is: the rows read again')
+  assert.equal(noMarks(plank), PLACEMENT_NO_MARKS, 'the soft body takes no mark')
+  assert.equal(noMarks(tag), PLACEMENT_NO_MARKS, 'nor its child')
+  const soft = offsetSwitchEdits()
+  plank.physics = 'dynamic'
+  assert.equal(
+    offsetSwitchEdits(),
+    soft,
+    'a soft body turned dynamic still moves: no row read again',
+  )
+  plank.physics = 'static'
+  assert.ok(offsetSwitchEdits() > soft, 'turned static: the rows read again')
+  assert.equal(noMarks(plank), 0)
+})
+
 test('a held row says what changed: nothing, or any word of the row', () => {
   const held = createRootOffsets()
   assert.equal(held.hold(0, row(PLACEMENT_HOLDOUT)), true, 'a first row')

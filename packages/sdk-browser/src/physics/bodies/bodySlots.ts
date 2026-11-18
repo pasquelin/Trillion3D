@@ -60,7 +60,7 @@ function namedBy(of: SlotIds['of']) {
       const owner = of(id)
       return owner && 'mesh' in owner ? owner.physics : null
     },
-    /** Whether the body an engine id names moves — dynamic or kinematic (`bodyMoves`) —, as the
+    /** Whether the body an engine id names moves — any but a static one (`bodyMoves`) —, as the
      *  physics made it: a page's mesh's by the `physics` it was made with; a cooked body (dynamic,
      *  or kinematic as its model moves it), a cooked soft body and a ragdoll's part always; a
      *  cooked tile, static, never — nor an id that names nothing. */
