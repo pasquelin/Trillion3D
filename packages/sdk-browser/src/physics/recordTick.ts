@@ -47,10 +47,12 @@ export function createSoftTick() {
 
 /**
  * The vehicles' state of one tick (`vehicleLayout.ts`): a vehicle at rest is written by the module
- * only as it comes to rest (`vehicles.cpp`), so the tick holds only the vehicles that moved.
+ * only as it comes to rest (`vehicles.cpp`), so the tick holds only the vehicles that moved. Each
+ * step's records are kept too, in their order (`TickRecords.steps`): the tyre marks are laid step
+ * by step, whatever the steps a tick takes.
  */
 export function createVehicleTick() {
-  return createRecordTick(VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS)
+  return createRecordTick(VEHICLE_STATE_WORDS, WHEEL_STATE_WORDS, true)
 }
 
 /** The ragdolls' state of one tick (`ragdollLayout.ts`): a resting ragdoll is written by the module
@@ -82,17 +84,25 @@ export function createFeetTick() {
  * by id (`rewriteRecord`), so the page hears every record the tick wrote once, where its last step
  * left it, and, of a record two steps wrote, its copy of the step before beside it
  * (`TickRecords.befores`): the page draws it between its last two steps as it draws the bodies.
- * The words grow to the tick's size once, and are reused.
+ * Where `everyStep`, each run that took a step also keeps its records whole after the last's
+ * (`TickRecords.steps`). The words grow to the tick's size once, and are reused.
  */
-function createRecordTick(head: number, item: number) {
+function createRecordTick(head: number, item: number, everyStep = false) {
   let words = new Uint32Array(0),
     befores = new Uint32Array(0),
+    steps = new Uint32Array(0),
     length = 0,
+    stepsLength = 0,
     twice = false
   const at = new Map<number, number>()
   return {
     /** Keeps the records of a run, `stepped` when it took a step. */
     gather(fresh: Uint32Array, stepped: boolean) {
+      if (everyStep && stepped && fresh.length) {
+        steps = resized(steps, stepsLength + fresh.length)
+        steps.set(fresh, stepsLength)
+        stepsLength += fresh.length
+      }
       for (let from = 0; from < fresh.length;) {
         const id = fresh[from],
           size = head + fresh[from + 1] * item
@@ -114,9 +124,13 @@ function createRecordTick(head: number, item: number) {
     /** The tick's records, copied out (`null` when none), and the tick emptied. */
     take(): TickRecords | null {
       const out = length
-        ? { words: words.slice(0, length), befores: twice ? befores.slice(0, length) : null }
+        ? {
+            words: words.slice(0, length),
+            befores: twice ? befores.slice(0, length) : null,
+            steps: stepsLength ? steps.slice(0, stepsLength) : null,
+          }
         : null
-      ;[length, twice] = [0, false]
+      ;[length, stepsLength, twice] = [0, 0, false]
       at.clear()
       return out
     },

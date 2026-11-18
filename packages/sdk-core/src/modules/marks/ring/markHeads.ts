@@ -1,5 +1,4 @@
-import { cutTracks, TREAD_PERIOD } from './layMarks.ts'
-import { MARK_NODE, MARK_NODE_WORDS } from './markLayout.ts'
+import { MARK_NODE, MARK_NODE_WORDS, TREAD_PERIOD } from './markLayout.ts'
 import {
   nodeHeld,
   TRACK,
@@ -8,18 +7,6 @@ import {
   type MarkStore,
   type VehicleTracks,
 } from './markStore.ts'
-
-/** The vehicles the physics took out (`Vehicle._host` none): their strips cut, their tracks let go. */
-function forgetGone(store: MarkStore) {
-  const { tracks } = store
-  for (let v = tracks.length - 1; v >= 0; v--) {
-    const gone = tracks[v]
-    if (gone.owner._host) continue
-    cutTracks(store, gone)
-    store.byOwner.delete(gone.owner)
-    tracks.splice(v, 1)
-  }
-}
 
 /** Writes wheel `w`'s head at node `at` of `into`: under its wheel as drawn — the wheel's centre
  *  brought down along its last sample's normal onto that sample's ground —, with that sample's
@@ -35,7 +22,7 @@ function writeHead(
     k = w * TRACK_WORDS,
     s = k + TRACK.sample,
     n = s + TRACK_SAMPLE.normal
-  const e = tracks.wheels[w].matrixWorld.elements
+  const e = tracks.owner.wheels[w].matrixWorld.elements
   const above =
     (e[12] - state[s]) * state[n] +
     (e[13] - state[s + 1]) * state[n + 1] +
@@ -61,20 +48,21 @@ function writeHead(
 /**
  * THE HEADS OF THE STRIPS UNDER WAY, one a wheel that marks now: the segment from its strip's last
  * node to the tyre as the frame draws it (`writeHead`), written each frame into `into` from its
- * start, `most` of them at most — a vehicle the physics took out let go first, its strips cut.
- * How many there are, written or not: the copy that holds fewer grows to it.
+ * start, `most` of them at most; a vehicle the physics took out holds none, its tracks let go as it
+ * left (`dropVehicleMarks`). How many there are, written or not: the copy that holds fewer grows to
+ * it.
  */
 export function writeMarkHeads(store: MarkStore, into: Float32Array, most: number) {
-  forgetGone(store)
   let heads = 0
-  for (const tracks of store.tracks)
-    for (let w = 0; w < tracks.wheels.length; w++) {
-      const k = w * TRACK_WORDS,
-        { state } = tracks
+  for (const tracks of store.tracks) {
+    const { state } = tracks
+    for (let w = 0; w < tracks.owner.wheels.length; w++) {
+      const k = w * TRACK_WORDS
       if (!state[k + TRACK.marking] || state[k + TRACK.last] < 0) continue
       if (!nodeHeld(store, state[k + TRACK.lastSeq])) continue
       if (heads < most) writeHead(store, tracks, w, into, heads * MARK_NODE_WORDS)
       heads++
     }
+  }
   return heads
 }

@@ -1,17 +1,28 @@
 // The world's ring of tyre marks: full, it writes its oldest node over, a strip whose last node went
-// beginning anew; the heads of the strips under way stand under the wheels as drawn; a clear lets
-// every mark go, the module off holds nothing; a vehicle's own marks are set live; a step allocates
-// nothing once a vehicle's tracks are made.
+// beginning anew; the heads of the strips under way stand under the wheels as drawn; a vehicle taken
+// out lets its tracks go at once, drawn or not; a clear lets every mark go, the module off holds
+// nothing; a vehicle's own marks are set live, its strips as wide as its wheels were made, steered
+// or not; a quiet view is drawn again while the oldest node alive fades; a step allocates nothing
+// once a vehicle's tracks are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { MARKS_MODULE } from '../descriptor.ts'
-import { layVehicleMarks } from './layMarks.ts'
-import { MARK_NODE, MARK_NODE_WORDS } from './markLayout.ts'
+import { dropVehicleMarks, layVehicleMarks } from './layMarks.ts'
+import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
 import { writeMarkHeads } from './markHeads.ts'
-import { clearMarks, nodeHeld, TRACK, TRACK_WORDS } from './markStore.ts'
+import {
+  clearMarks,
+  createMarkStore,
+  marksFadeNow,
+  nodeHeld,
+  TRACK,
+  TRACK_WORDS,
+  writeMarkSettings,
+  writeNode,
+} from './markStore.ts'
 import { carAt, heldNodes, markRig } from './marks.fixture.ts'
 import { vehicleMarksFault } from './vehicleMarks.ts'
 
@@ -60,9 +71,56 @@ test('a head stands under its wheel as drawn, on its last sample’s ground, aft
     assert.equal(into[at + MARK_NODE.birth], Math.fround(store.clock![0]), 'born now')
   }
   assert.equal(writeMarkHeads(store, into, 2), 4, 'how many, whatever the room')
-  made._host = null
-  assert.equal(writeMarkHeads(store, into, 8), 0, 'a vehicle taken out marks no more')
-  assert.equal(store.tracks.length, 0, 'its tracks let go')
+  dropVehicleMarks(made)
+  assert.equal(store.tracks.length, 0, 'a vehicle taken out: its tracks let go')
+  assert.equal(writeMarkHeads(store, into, 8), 0, 'it marks no more')
+})
+
+test('vehicles made and taken out without an image drawn hold no track: their tracks go with them', () => {
+  const { store, step, another, words, floats } = markRig()
+  step((w) => ({ ...carAt(0)(w), along: 8 }))
+  for (let k = 0; k < 50; k++) {
+    const { car } = another()
+    layVehicleMarks(car, words, floats, 0)
+    assert.equal(store.tracks.length, 2, 'the first and this one')
+    dropVehicleMarks(car)
+  }
+  assert.equal(store.tracks.length, 1, 'the first alone')
+  assert.ok(store.count > 0, 'what they laid stays in the ring')
+})
+
+test('a strip is as wide as its wheel was made, whatever its steer when its tracks are made again', () => {
+  const { store, step, wheels } = markRig()
+  step((w) => ({ ...carAt(0)(w), along: 8 }))
+  // The front wheels steered, then a new capacity: the tracks made again at the next step.
+  for (const wheel of wheels.slice(0, 2)) wheel.rotation.y = 0.6
+  writeMarkSettings(store, 30000, 0.25, 0.1)
+  step((w) => ({ ...carAt(0.3)(w), along: 8 }))
+  const halfWidths = store.tracks[0].halfWidths
+  for (const half of halfWidths) assert.ok(Math.abs(half - (0.2 * 0.85) / 2) < 1e-6, `${half}`)
+})
+
+test('a quiet view is drawn again while the oldest node alive fades, not while a younger burst waits', () => {
+  const store = createMarkStore()
+  store.clock = Float64Array.of(0)
+  const sample = new Float64Array(10)
+  /** A burst of two nodes laid at `time`. */
+  const burst = (time: number) => {
+    store.clock![0] = time
+    writeNode(store, sample, 0, writeNode(store, sample, 0, NO_PREVIOUS))
+  }
+  burst(0)
+  burst(200)
+  /** Whether a node fades at `time`, the lifetime 300 s, the fade 60 s. */
+  const fadesAt = (time: number) => {
+    store.clock![0] = time
+    return marksFadeNow(store, 300, 60)
+  }
+  assert.equal(fadesAt(100), false, 'every node whole')
+  assert.equal(fadesAt(250), true, 'the first burst fades')
+  assert.equal(fadesAt(320), false, 'the first gone, the second whole: nothing to draw again')
+  assert.equal(fadesAt(450), true, 'the second fades')
+  assert.equal(fadesAt(500), false, 'every node gone')
 })
 
 test('a clear lets every mark go and cuts each strip; the module off holds nothing at the next step', () => {

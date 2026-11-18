@@ -1,15 +1,16 @@
 // A world's marks under a vehicle the tests drive by its tyre words alone, as the physics writes
 // them after a step (`WHEEL_TYRE_AT`): the grounds it may touch, by engine id — asphalt (0), sand
-// (1), a crate that moves (2), a kerb of its own (3) —, the world's clock, and a step that writes
-// each wheel's words and lays the marks (`layVehicleMarks`).
+// (1), a crate that moves (2), a kerb of its own (3), a sand height field that names no material
+// (4), a group's body (5) —, the world's clock, and a step that writes each wheel's words and lays
+// the marks (`layVehicleMarks`); more vehicles made in the same world (`another`).
 import { DEG2RAD, HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
 import { Mesh } from '../../../world/object/mesh.ts'
-import { Group } from '../../../world/object/object3d.ts'
+import { Group, type Object3D } from '../../../world/object/object3d.ts'
 import { vehicle, type PhysicsMaterialPreset, type VehicleKind } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
-import { layVehicleMarks } from './layMarks.ts'
+import { layVehicleMarks, vehicleMarksMade } from './layMarks.ts'
 import { MARK_NODE, MARK_NODE_WORDS } from './markLayout.ts'
 import { createMarkStore, holdMarkStore, writeMarkSettings } from './markStore.ts'
 
@@ -63,19 +64,46 @@ export interface Tyre {
   normal?: readonly [number, number, number]
 }
 
+/** A static height field of sand, 3 samples a side, that names no material of its own. */
+function sandField() {
+  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: 'sand' }))
+  const heights = new Float32Array(9)
+  mesh.physics = {
+    type: 'static',
+    shape: { type: 'heightField', sampleCount: 3, quad: 1, heights },
+  }
+  return mesh
+}
+
+/** A group's static body, a box. */
+function groupGround() {
+  const group = new Group()
+  group.physics = { type: 'static', shape: { type: 'box', halfExtents: [1, 1, 1] } }
+  return group
+}
+
 /** The grounds' engine ids. */
-export const GROUNDS = { asphalt: 0, sand: 1, crate: 2, kerb: 3 } as const
+export const GROUNDS = { asphalt: 0, sand: 1, crate: 2, kerb: 3, sandField: 4, group: 5 } as const
 
 /** A `kind` of vehicle (four wheels, a tracked one six) in a world's marks of `capacity` nodes; its
  *  `step` writes each wheel's tyre (`null`: off the ground) and lays the marks, the clock `dt`
  *  seconds on. */
 export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
   const root = new Group()
-  const { body, wheels } = chassis(kind === 'tracked' ? PAIRS.tracked : PAIRS.car)
-  root.add(body)
-  const grounds = [ground('asphalt'), ground('sand'), ground('wood', 'dynamic'), ground('stone')]
-  const made = vehicle[kind](body, { wheels })
-  made._host = { drive() {}, tune() {}, meshOf: (id) => grounds[id] ?? null }
+  const grounds: Object3D[] = [
+    ...[ground('asphalt'), ground('sand'), ground('wood', 'dynamic'), ground('stone')],
+    ...[sandField(), groupGround()],
+  ]
+  /** A `kind` of vehicle made in the world, as the physics makes one (`vehicleMarksMade`). */
+  const another = () => {
+    const { body, wheels } = chassis(kind === 'tracked' ? PAIRS.tracked : PAIRS.car)
+    root.add(body)
+    const car = vehicle[kind](body, { wheels })
+    car._host = { drive() {}, tune() {}, meshOf: (id) => grounds[id] ?? null }
+    vehicleMarksMade(car)
+    return { car, wheels }
+  }
+  const { car: made, wheels } = another()
   const store = createMarkStore()
   store.clock = Float64Array.of(0)
   writeMarkSettings(store, capacity, 0.25, 8 * DEG2RAD)
@@ -102,7 +130,7 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
     }
     layVehicleMarks(made, words, floats, 0)
   }
-  return { store, made, step, wheels, root, words, floats }
+  return { store, made, step, wheels, root, words, floats, another }
 }
 
 /** The nodes the ring holds, oldest first: each its ring index and words by name. */

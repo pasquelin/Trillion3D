@@ -13,7 +13,7 @@ import {
 /** The most nodes the tyre marks hold: their copy on the GPU, 48 bytes a node, stays within the
  *  128 MiB a storage binding is granted on every device (`maxStorageBufferBindingSize`), and a
  *  node's previous one, its index, is held exactly by a 32-bit float (`MARK_NODE.previous`). */
-export const MAX_MARK_NODES = 1 << 21
+const MAX_MARK_NODES = 1 << 21
 
 /** An angle in radians short of a right one, above 0. */
 const ANGLE = 'an angle in radians above 0 and below π/2'

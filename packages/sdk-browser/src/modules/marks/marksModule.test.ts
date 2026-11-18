@@ -2,11 +2,16 @@
 // ground, their code fetched by the first image of a session whose world holds a mark, never by
 // one whose vehicles laid none. Off, nothing is laid nor drawn and nothing fetched; the stop gives
 // back all the session's marks hold on the GPU, destroyed at once where no open image may name it,
-// and the world's ring with it. Their row stands after the decals', where the surfaces are written.
+// and the world's ring with it. A session closed — a device lost and the world opened again — keeps
+// the world's ring, which the next session's first image sends whole. Their row stands after the
+// decals', where the surfaces are written.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { writeNode } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
-import { NO_PREVIOUS } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
+import {
+  MARK_NODE_WORDS,
+  NO_PREVIOUS,
+} from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import { createWorldModules } from '../../session/world/worldModules.ts'
 import { createSlotLife } from '../../session/world/slotLife.ts'
 import { draw, litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -16,14 +21,14 @@ import { createMarksGate } from './world/gate.ts'
 import { MARKS_SLOT } from './engine.ts'
 import { loadMarkCode } from './kit.fixture.ts'
 
-/** The marks' buffers, by their label: the view's uniform and the nodes' copy. */
-const BUFFER = /^Trillion3D tyre marks (view|nodes)$/
+/** The marks' buffers, by their label: the view's uniform, the nodes' and the heads' copies. */
+const BUFFER = /^Trillion3D tyre marks (view|nodes|heads)$/
 
 /** A world's marks holding one strip of two nodes across the lit quad, born now. */
 function withStrip(store = createMarksGate()) {
   store.clock ??= Float64Array.of(1)
-  // Point, normal, rubber, print, half width, tread's phase (`TRACK_SAMPLE`).
-  const sample = Float64Array.of(-0.5, 0, 0, 0, 0, 1, 1, 0, 0.1, 0)
+  // Point, normal, half width, rubber, print, tread's phase (`TRACK_SAMPLE`).
+  const sample = Float64Array.of(-0.5, 0, 0, 0, 0, 1, 0.1, 1, 0, 0)
   const first = writeNode(store, sample, 0, NO_PREVIOUS)
   sample[0] = 0.5
   sample[9] = 25
@@ -104,7 +109,7 @@ test('off: no mark drawn, all they held given back at once — the world’s rin
   await session.backend.prepare()
   await drawnUntil(session, () => markPasses(session) > 0)
   const buffers = session.gpu.buffers.filter((buffer) => BUFFER.test(buffer.label ?? ''))
-  assert.equal(buffers.length, 2, 'the view’s uniform and the nodes’ copy')
+  assert.equal(buffers.length, 3, 'the view’s uniform, the nodes’ and the heads’ copies')
   // The module's stop, as its life writes it: the gate off, then what the session holds given back.
   marks.drawn = false
   assert.equal(MARKS_SLOT.wanted(session.rt), false, 'its code is asked no more')
@@ -120,4 +125,29 @@ test('off: no mark drawn, all they held given back at once — the world’s rin
   withStrip(marks)
   await drawnUntil(session, () => markPasses(session) > before)
   assert.ok(markPasses(session) > before, 'laid again')
+})
+
+test('a session closed keeps the world’s ring: the next one’s first image sends it whole', async (t) => {
+  const marks = withStrip()
+  const served = servedFamily('marks', loadMarkCode)
+  served.open()
+  t.after(() => served.restore())
+  const first = litSession({ marksGate: marks })
+  await first.backend.prepare()
+  await drawnUntil(first, () => markPasses(first) > 0)
+  // The close a device's loss runs (`disposeSession`): every row's code gives back what it holds.
+  first.close()
+  assert.deepEqual([marks.count, marks.laid], [2, 2], 'the ring the world’s, whole')
+  const session = litSession({ marksGate: marks })
+  t.after(() => session.close())
+  await session.backend.prepare()
+  await drawnUntil(session, () => markPasses(session) > 0)
+  assert.ok(markPasses(session) > 0, 'laid again by the next session')
+  const copy = session.gpu.buffers.find((made) => made.label === 'Trillion3D tyre marks nodes')!
+  const sent = new Float32Array((copy as unknown as { data: Uint8Array }).data.slice().buffer)
+  assert.deepEqual(
+    [...sent.subarray(0, 2 * MARK_NODE_WORDS)],
+    [...marks.nodes!.subarray(0, 2 * MARK_NODE_WORDS)],
+    'both nodes sent to the new copy',
+  )
 })

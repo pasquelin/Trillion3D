@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
-import { TREAD_PERIOD } from '../../../../sdk-core/src/modules/marks/ring/layMarks.ts'
+import { TREAD_PERIOD } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import { NO_MARKS_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
 import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 
@@ -19,14 +19,15 @@ import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
  * contact ahead and behind, softened too. Its cover fades by its age, by its rank in the ring past
  * the last sixteenth, and is held to `marksMaxOpacity`. It lays the rubber: the base colour pulled
  * toward the rubber's, the metalness toward 0 and the roughness toward the rubber's — by blend
- * constants, so marks laid over one another compose as layers of one colour do, in any order —;
+ * constants, so marks laid over one another compose as layers of one colour do, drawn in one fixed
+ * order (`markGpu.ts`, `BASE`) —;
  * and the print: the ground's base colour darkened, by a tyre's chevrons or a track's links along
  * the strip. The normal is never written.
  */
 
-/** The bindings of the pass's one group: the view, the nodes, the scene's depth, the surfaces'
- *  flags. */
-export const MARK_BINDINGS = { view: 0, nodes: 1, depth: 2, flags: 3 } as const
+/** The bindings of the pass's one group: the view, the ring's nodes, the heads, the scene's depth,
+ *  the surfaces' flags. */
+export const MARK_BINDINGS = { view: 0, nodes: 1, heads: 2, depth: 3, flags: 4 } as const
 
 /** The words of the view's uniform: the view-projection the scene was drawn with and its inverse,
  *  the eye, the drawn size (then its inverse), the fade (now, the lifetime, the fade time, the
@@ -50,21 +51,31 @@ export const MARK_BOX_VERTICES = 36
 const SCENE = `struct MarkView{viewProj:mat4x4f,inverseViewProj:mat4x4f,eye:vec4f,viewport:vec4f,fade:vec4f,shape:vec4f,ring:vec4u,}
 @group(0) @binding(${MARK_BINDINGS.view}) var<uniform> markView:MarkView;
 @group(0) @binding(${MARK_BINDINGS.nodes}) var<storage,read> markNodes:array<vec4f>;
+@group(0) @binding(${MARK_BINDINGS.heads}) var<storage,read> markHeads:array<vec4f>;
 @group(0) @binding(${MARK_BINDINGS.depth}) var markDepth:texture_depth_2d;
 @group(0) @binding(${MARK_BINDINGS.flags}) var markFlags:texture_2d<u32>;
 const MARK_TREAD_PERIOD=${TREAD_PERIOD}.0;
 /** A node of the ring or a head (\`MARK_NODE\`): three vec4f. */
 struct MarkNode{point:vec3f,normal:vec3f,halfWidth:f32,rubber:f32,print:f32,birth:f32,tread:f32,previous:i32,}
-fn markNode(slot:u32)->MarkNode{
- let a=markNodes[slot*3u];let b=markNodes[slot*3u+1u];let c=markNodes[slot*3u+2u];
- return MarkNode(a.xyz,vec3f(a.w,b.x,b.y),b.z,b.w,c.x,c.y,c.z,i32(c.w));
-}
+fn markNodeOf(a:vec4f,b:vec4f,c:vec4f)->MarkNode{return MarkNode(a.xyz,vec3f(a.w,b.x,b.y),b.z,b.w,c.x,c.y,c.z,i32(c.w));}
+/** The ring's node at ring index \`slot\`. */
+fn markNode(slot:u32)->MarkNode{return markNodeOf(markNodes[slot*3u],markNodes[slot*3u+1u],markNodes[slot*3u+2u]);}
+/** The \`k\`th head. */
+fn markHead(k:u32)->MarkNode{return markNodeOf(markHeads[k*3u],markHeads[k*3u+1u],markHeads[k*3u+2u]);}
 /** The rank of ring index \`slot\` from the newest node, 0, up. */
 fn markRank(slot:u32)->u32{let cap=markView.ring.x;return (markView.ring.z+cap-1u-slot)%cap;}
 /** The direction from \`origin\` to \`toward\`, none where they meet: the travel at a node. */
 fn markTravel(origin:vec3f,toward:vec3f)->vec3f{let d=toward-origin;let l=length(d);return select(vec3f(0.0),d/l,l>1e-6);}
 /** A direction across the normal \`n\`: the axis of a segment of no length. */
 fn markAcross(n:vec3f)->vec3f{return normalize(cross(n,select(vec3f(1.0,0.0,0.0),vec3f(0.0,0.0,1.0),abs(n.x)>0.9)));}
+/** A segment's axis for its \`travel\` over the ground of normal \`n\`, and 1 where the travel gives
+ *  it a side (\`w\`): a travel of no length, or one that runs along the normal (a contact that
+ *  trembled up and down), has none of its own — the axis is then across the normal, its side
+ *  never the normalised cross of two parallel directions. */
+fn markAxis(n:vec3f,travel:vec3f)->vec4f{
+ let c=cross(n,travel);let sided=dot(c,c)>1e-6;
+ return vec4f(select(markAcross(n),travel,sided),select(0.0,1.0,sided));
+}
 /** A segment as its fragments read it, the same in all of them: its first node's point and its
  *  length, its last node's point and the first's cap (below 0: none, a plane), its axis and the
  *  last's cap, the travel at its first node and its half width there, its side and its half width
@@ -84,24 +95,30 @@ struct MarkSegment{
 
 /** The vertex stage: the segment of instance \`i\` — the ring's \`i\`th node, or past the ring's
  *  nodes the \`i − count\`th head —, none where its node starts a strip, its previous one was written
- *  over, or both are past their lifetime; its box's back faces. */
+ *  over, both are past their lifetime, or a ring node's travel gives it no side (\`markAxis\`); its
+ *  box's back faces. A travel that gives no side is no plane either: the segment after it caps its
+ *  start. */
 const VERTEX = `fn markOff()->MarkSegment{var s:MarkSegment;s.at=vec4f(0.0,0.0,2.0,1.0);return s;}
 fn markOlder(slot:i32,than:u32)->bool{if(slot<0){return false;}let r=markRank(u32(slot));return r<markView.ring.y&&r>than;}
 @vertex fn markVs(@builtin(vertex_index) v:u32,@builtin(instance_index) i:u32)->MarkSegment{
  let ring=markView.ring;let head=i>=ring.y;
- let slot=select(i,ring.x+i-ring.y,head);
- let nb=markNode(slot);
+ var nb:MarkNode;
+ if(head){nb=markHead(i-ring.y);}else{nb=markNode(i);}
  if(nb.previous<0){return markOff();}
  let rankA=markRank(u32(nb.previous));
  // A ring node's previous one is older than it and still held; a head's is still held.
- if(rankA>=ring.y||(!head&&rankA<=markRank(slot))){return markOff();}
+ if(rankA>=ring.y||(!head&&rankA<=markRank(i))){return markOff();}
  let na=markNode(u32(nb.previous));
- let len=distance(na.point,nb.point);
- if(markView.fade.x-nb.birth>=markView.fade.y||(len<=1e-6&&!head)){return markOff();}
- let opened=markOlder(na.previous,rankA);
- let travelA=select(vec3f(0.0),markTravel(markNode(u32(max(na.previous,0))).point,na.point),opened);
+ if(markView.fade.x-nb.birth>=markView.fade.y){return markOff();}
  let n=normalize(select(nb.normal,na.normal+nb.normal,dot(na.normal+nb.normal,na.normal+nb.normal)>1e-6));
- let axis=select(markAcross(n),markTravel(na.point,nb.point),len>1e-6);
+ let along=markAxis(n,markTravel(na.point,nb.point));
+ if(along.w==0.0&&!head){return markOff();}
+ // A head whose travel gives no side is one of no length: its patch about its first node.
+ let len=select(0.0,distance(na.point,nb.point),along.w==1.0);
+ let before=markAxis(n,markTravel(markNode(u32(max(na.previous,0))).point,na.point));
+ let opened=markOlder(na.previous,rankA)&&before.w==1.0;
+ let travelA=select(vec3f(0.0),before.xyz,opened);
+ let axis=along.xyz;
  let side=normalize(cross(n,axis));let up=cross(axis,side);
  let capA=select(na.halfWidth,-1.0,opened);let capB=select(-1.0,nb.halfWidth,head);
  let w=max(na.halfWidth,nb.halfWidth);let t=markView.shape.x;
@@ -139,15 +156,24 @@ fn markStep(xy:vec2i,by:vec2i,p:vec3f)->vec3f{
  let b=p-markPoint(vec2f(q1)+0.5,textureLoad(markDepth,q1,0));
  return select(b,a,dot(a,a)>0.0&&(dot(a,a)<=dot(b,b)||dot(b,b)==0.0));
 }
+/** Whether \`p\` lies within the segment's hard bounds, which need no pixel's size: its thickness,
+ *  and the planes at its ends where they are planes (no cap). */
+fn markInside(s:MarkSegment,p:vec3f)->bool{
+ let q=p-s.a.xyz;
+ if(abs(dot(q,s.up.xyz))>markView.shape.x){return false;}
+ if(s.b.w<0.0&&dot(q,s.start.xyz)<0.0){return false;}
+ return !(s.axis.w<0.0&&dot(p-s.b.xyz,s.axis.xyz)>=0.0);
+}
 /** How much of the segment covers \`p\`, a point \`pix\` metres across on its surface, and how far
- *  along it, 0 to 1: the planes at its ends hard, its caps, sides and edges softened by the pixel. */
+ *  along it, 0 to 1: the planes at its ends hard (\`markInside\`), its caps, sides and edges softened
+ *  by the pixel. */
 fn markCover(s:MarkSegment,p:vec3f,pix:f32)->vec2f{
+ if(!markInside(s,p)){return vec2f(0.0);}
  let q=p-s.a.xyz;let len=s.a.w;
  let along=dot(q,s.axis.xyz);let lateral=dot(q,s.side.xyz);
- if(abs(dot(q,s.up.xyz))>markView.shape.x){return vec2f(0.0);}
  var cover=1.0;
- if(s.b.w<0.0){if(dot(q,s.start.xyz)<0.0){return vec2f(0.0);}}else{cover*=saturate((along+s.b.w)/pix+0.5);}
- if(s.axis.w<0.0){if(dot(p-s.b.xyz,s.axis.xyz)>=0.0){return vec2f(0.0);}}else{cover*=saturate((len+s.axis.w-along)/pix+0.5);}
+ if(!(s.b.w<0.0)){cover*=saturate((along+s.b.w)/pix+0.5);}
+ if(!(s.axis.w<0.0)){cover*=saturate((len+s.axis.w-along)/pix+0.5);}
  let t=select(0.0,saturate(along/len),len>1e-6);
  let w=mix(s.start.w,s.side.w,t);
  cover*=saturate((w-abs(lateral))/pix+0.5);
@@ -171,6 +197,8 @@ const FRAGMENT = `struct MarkOut{@location(0) base:vec4f,@location(1) rough:vec4
  let z=textureLoad(markDepth,xy,0);let flags=textureLoad(markFlags,xy,0).x;
  if(z<=0.0||(flags&${SURFACE_MODEL_MASK}u)==0u||(flags&${NO_MARKS_SURFACE_FLAG}u)!=0u){discard;}
  let p=markPoint(s.at.xy,z);
+ // The bounds that need no neighbour first: most of a box's pixels lie past them.
+ if(!markInside(s,p)){discard;}
  let dx=markStep(xy,vec2i(1,0),p);let dy=markStep(xy,vec2i(0,1),p);
  var normal=normalize(cross(dx,dy));
  normal=select(normal,-normal,dot(normal,markView.eye.xyz-p)<0.0);

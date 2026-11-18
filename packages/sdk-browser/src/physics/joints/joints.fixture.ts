@@ -87,8 +87,11 @@ export async function jointRig(
         if (broken.length) joints.broke(broken)
         const records = jolt.vehicles().slice()
         vehicles.receive({ words: records, befores: null }, 1)
-        // What the page reads of them, as a session reads a tick (`../step/stepReads.ts`).
-        vehicles.note(records, new Float32Array(records.buffer), records.length)
+        // What the page reads of them, as a session reads a tick (`../step/stepReads.ts`): this
+        // step's records, the newest, and the tyre marks laid from them.
+        const vehicleFloats = new Float32Array(records.buffer)
+        vehicles.note(records, vehicleFloats, records.length)
+        vehicles.lay(records, vehicleFloats, records.length)
         vehicles.apply(1, live)
       }
     },

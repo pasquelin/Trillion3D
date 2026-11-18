@@ -3,10 +3,13 @@
 // as it slides faster and as it is loaded more, none under the slide's start; a print on soft ground
 // without a slide, a track's links its opposite; a strip cut where the tyre leaves the ground,
 // touches another body or one that moves, and bent over a bump of its own ground; a node every
-// segment's length, as wide as the contact.
+// segment's length, as wide as the contact; a tyre spinning on the spot, its contact trembling, lays
+// no node in place; the ground's matter read as the physics reads it, a height field's quad that
+// says nothing the body's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
+import { DEFAULT_MATTER } from '../../../physics/body/engine.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { TRACK, TRACK_SAMPLE, TRACK_WORDS } from './markStore.ts'
 
@@ -165,4 +168,38 @@ test('soft ground takes a print without a slide, its tread’s phase along the s
     heldNodes(tracked.store).every((n) => n.print === -0.5),
     'a track’s links',
   )
+})
+
+test('a tyre spinning on the spot, its contact trembling a few millimetres, lays no node in place', () => {
+  const { store, step } = markRig()
+  // A slide forward first: each strip's segment has a direction.
+  for (let k = 0; k < 6; k++) step((w) => ({ ...carAt(k * 0.3)(w), along: 8 }))
+  const driven = store.laid
+  // Then ten seconds on the spot, the rear tyres spinning at 12 m/s, each contact a few mm about.
+  let seed = 1
+  const tremble = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.006
+  for (let k = 0; k < 600; k++)
+    step((w) => {
+      const at = carAt(1.5)(w)
+      return { x: at.x + tremble(), z: at.z + tremble(), along: w < 2 ? 0 : 12 }
+    })
+  assert.ok(store.laid - driven <= 4, `${store.laid - driven} nodes laid on the spot`)
+})
+
+test('the ground’s matter is the body’s as the physics reads it: a sand height field that names no material, a group’s body', () => {
+  const field = markRig()
+  for (let k = 0; k < 6; k++)
+    field.step((w) => ({ ...carAt(k * 0.3)(w), body: GROUNDS.sandField, rank: 0 }))
+  const sand = PHYSICS_MATERIALS.sand
+  assert.ok(field.store.count > 0, 'it takes a print')
+  assert.ok(
+    heldNodes(field.store).every((n) => n.print === sand.print && n.rubber === 0),
+    'the body’s sand, a print and no rubber without a slide',
+  )
+  const group = markRig()
+  for (let k = 0; k < 6; k++)
+    group.step((w) => ({ ...carAt(k * 0.3)(w), along: 8, body: GROUNDS.group }))
+  const { state } = group.store.byOwner.get(group.made)!
+  assert.equal(state[TRACK.groundRubber], DEFAULT_MATTER.rubber, 'a group wears no material')
+  assert.equal(state[TRACK.groundPrint], DEFAULT_MATTER.print)
 })

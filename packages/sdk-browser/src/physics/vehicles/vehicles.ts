@@ -20,7 +20,11 @@ import { createSimulatedIds, engineIdOf } from '../simulatedIds.ts'
 import { interpolateAll, landAll } from '../drawnPoses.ts'
 import type { TickRecords } from '../protocol.ts'
 import { createTwoSteps, drawEach, eachRecord } from '../step/twoSteps.ts'
-import { layVehicleMarks } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
+import {
+  dropVehicleMarks,
+  layVehicleMarks,
+  vehicleMarksMade,
+} from '../../../../sdk-core/src/modules/marks/laying/engine.ts'
 
 /** Each wheel's pose as the page placed it, given back when the vehicle leaves the simulation. */
 type Rest = { position: Vector3; quaternion: Quaternion }[]
@@ -97,11 +101,9 @@ function madeOf(vehicle: Vehicle, body: number): Made {
   return { vehicle, body, rest, from, to, arcs: new Float64Array(count * 3) }
 }
 
-/** The `length` words of vehicle records `words` (`floats` the same words) read into what the page
- *  reads of each (`speed`, `rpm`, `gear`, `wheelStates`) and into the tyre marks its wheels leave
- *  (`layVehicleMarks`), one gone or made again since skipped: as a tick comes, or held for the
- *  per-step hooks' delay (`../step/stepReads.ts`). Nothing is allocated but a vehicle's first
- *  marks. */
+/** The `length` words of vehicle records `words` read into what the page reads of each (`speed`,
+ *  `rpm`, `gear`, `wheelStates`), one gone or made again since skipped: as a tick comes, or held
+ *  for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is allocated. */
 function noteStates(
   live: Pick<VehicleLive, 'ids' | 'made'>,
   words: Uint32Array,
@@ -113,12 +115,29 @@ function noteStates(
       items = at + VEHICLE_STATE_WORDS
     if (vehicle && live.made.has(vehicle)) {
       vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
-      // Its tyres follow its wheels' poses: read when the page reads them, and the marks they
-      // leave laid in its world's (`layVehicleMarks`).
-      const tyres = items + words[at + 1] * WHEEL_POSE_WORDS
-      vehicle._noteTyres(words, tyres)
-      layVehicleMarks(vehicle, words, floats, tyres)
+      // Its tyres follow its wheels' poses: read when the page reads them.
+      vehicle._noteTyres(words, items + words[at + 1] * WHEEL_POSE_WORDS)
     }
+    at = items + words[at + 1] * WHEEL_STATE_WORDS
+  }
+}
+
+/** The tyre marks the wheels leave, laid from the `length` words of vehicle records `words`
+ *  (`floats` the same words) each step of a tick wrote, in their order (`TickRecords.steps`), so
+ *  a slide of one step marks whatever the steps a tick takes: each record's tyres handed to its
+ *  world's marks (`layVehicleMarks`), one gone or made again since skipped. Nothing is allocated
+ *  but a vehicle's first marks. */
+function layStepMarks(
+  live: Pick<VehicleLive, 'ids' | 'made'>,
+  words: Uint32Array,
+  floats: Float32Array,
+  length: number,
+) {
+  for (let at = 0; at < length;) {
+    const vehicle = live.ids.of(words[at]),
+      items = at + VEHICLE_STATE_WORDS
+    if (vehicle && live.made.has(vehicle))
+      layVehicleMarks(vehicle, words, floats, items + words[at + 1] * WHEEL_POSE_WORDS)
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }
 }
@@ -186,6 +205,8 @@ function connectVehicle(
   writeVehicle(writer, id, body, vehicle)
   writeDrive(writer, id, vehicle)
   live.made.set(vehicle, madeOf(vehicle, body))
+  // Its wheels at the pose the physics read their sizes in: the widths its marks are laid by.
+  vehicleMarksMade(vehicle)
   vehicle._host = host
   vehicle._id = id
 }
@@ -195,8 +216,9 @@ function connectVehicle(
  * generation). A vehicle is made once its body is simulated, and taken out when the body leaves
  * or is rebuilt, or the vehicle is removed; a spec set (`vehicle.set`) is sent once a tick, in
  * place (VEHICLE_TUNE), or by making the vehicle again where it asks. Its speed, engine, gear and
- * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state, as it comes or held for
- * the per-step hooks' delay (`note`, `../step/stepReads.ts`); its wheels are drawn at
+ * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state, and its tyre marks laid
+ * from each step's, as it comes or held for the per-step hooks' delay (`note`, `lay`,
+ * `../step/stepReads.ts`); its wheels are drawn at
  * the bodies' time between their two states (`../step/twoSteps.ts`), a wheel's place on their
  * line and its turn on their arc, as a body is (`interpolateAll`); past the newest, while the next
  * tick is late, on along that line and arc: their last step continued, the law of everything the
@@ -225,12 +247,17 @@ export function createPhysicsVehicles(
     meshOf: bodies.meshOf,
   }
   const drop = (vehicle: Vehicle) => dropVehicle(live, writer, vehicle)
+  /** `vehicle` taken out for good, not made again: its tyre marks' tracks let go with it. */
+  const remove = (vehicle: Vehicle) => {
+    drop(vehicle)
+    dropVehicleMarks(vehicle)
+  }
   const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
   return {
     /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies. */
     reconcile(vehicles: ReadonlySet<Vehicle>) {
       for (const [vehicle, { body }] of made)
-        if (!vehicles.has(vehicle) || engineIdOf(bodies, vehicle.body) !== body) drop(vehicle)
+        if (!vehicles.has(vehicle) || engineIdOf(bodies, vehicle.body) !== body) remove(vehicle)
       for (const vehicle of vehicles) if (!made.has(vehicle)) connect(vehicle)
     },
     /** Sends each spec set since the last tick: in place, or by making the vehicle again. */
@@ -250,11 +277,14 @@ export function createPhysicsVehicles(
     /** Vehicle records read into what the page reads of each (`noteStates`). */
     note: (words: Uint32Array, floats: Float32Array, length: number) =>
       noteStates(live, words, floats, length),
+    /** Each step's vehicle records laid into the tyre marks (`layStepMarks`). */
+    lay: (words: Uint32Array, floats: Float32Array, length: number) =>
+      layStepMarks(live, words, floats, length),
     /** Draws every moving vehicle's wheels at `t` of their step (`along`), `waiting` while the
      *  page waits for the worker's next state; whether any is still on its way. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),
     clear() {
-      for (const vehicle of [...made.keys()]) drop(vehicle)
+      for (const vehicle of [...made.keys()]) remove(vehicle)
       tuned.clear()
     },
   }
