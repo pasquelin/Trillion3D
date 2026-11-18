@@ -3,10 +3,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { driveCar, type VehicleRig } from './vehicles.fixture.ts'
+import { driveCar, UNLIMITED, type VehicleRig } from './vehicles.fixture.ts'
 
 // The engine and gearbox options of a car, set against its machine's own value on the committed
 // module: each test fails if `vehicleSettings.cpp` ignores the option or reads it at another word.
+// Where full throttle would ask more than the driven tyres grip, the throttle is left free of
+// them (`UNLIMITED`): the traction limit holds every engine at their grip, whatever its torque,
+// redline or reverse.
 
 const CAR = VEHICLE_SPECS.car
 /** The car's wheel radius in the rig (`vehicles.fixture.ts`), m. */
@@ -14,10 +17,11 @@ const RADIUS = 0.33
 /** The speed at which the engine's redline turns the wheels through `ratio`, m/s. */
 const redlineSpeed = (ratio: number) => (CAR.maxRPM / 60) * TAU * (RADIUS / ratio)
 
-/** The steps a car of `options` takes to reach 10 m/s at full throttle. */
+/** The steps a car of `options` takes to reach 10 m/s at full throttle, free of its tyres' grip. */
 async function until10(options: Partial<VehicleOptions>) {
   let steps = 0
-  await driveCar(options, { throttle: 1 }, 5, (rig) => (steps += +(rig.vehicle.speed < 10)))
+  const free = { ...UNLIMITED, ...options }
+  await driveCar(free, { throttle: 1 }, 5, (rig) => (steps += +(rig.vehicle.speed < 10)))
   return steps
 }
 
@@ -83,7 +87,7 @@ test('maxRPM: half the redline caps one gear at half the speed', async () => {
   // One gear: its shifts, below the redline as the physics module bounds them, never happen.
   const top = async (maxRPM: number) => {
     const shifts = { shiftUpRPM: 0.9 * maxRPM, shiftDownRPM: 0.5 * maxRPM }
-    const options = { gears: [1], finalDrive: 30, maxRPM, ...shifts }
+    const options = { ...UNLIMITED, gears: [1], finalDrive: 30, maxRPM, ...shifts }
     return (await driveCar(options, { throttle: 1 }, 5)).vehicle.speed
   }
   const [own, half] = [await top(CAR.maxRPM), await top(CAR.maxRPM / 2)]
@@ -102,7 +106,7 @@ test('finalDrive: the redline caps one gear at the speed its ratio turns the whe
 
 test('reverse: the redline caps backing up at the speed the reverse ratio turns the wheels at', async () => {
   const back = async (reverse: number) =>
-    -(await driveCar({ reverse }, { brake: 1 }, 5)).vehicle.speed
+    -(await driveCar({ ...UNLIMITED, reverse }, { brake: 1 }, 5)).vehicle.speed
   const [own, short] = [await back(CAR.reverse), await back(12)]
   const cap = redlineSpeed(12 * CAR.finalDrive)
   assert.ok(short > 0.5 * cap && short < 1.05 * cap, `capped at ${short} of ${cap}`)

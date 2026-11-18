@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { driveCar, type VehicleRig, vehicleRig } from './vehicles.fixture.ts'
+import { driveCar, UNAIDED, type VehicleRig, vehicleRig } from './vehicles.fixture.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 // The chassis options of every vehicle — suspension, steering, brakes, driven wheels, tracks and
@@ -129,8 +129,10 @@ test('trackTurn, on the move: the inner track at the outer’s speed keeps the h
 })
 
 test('maxLean: a motorcycle leans no further than its greatest lean', async () => {
+  // At the speed 0.15 of its throttle held in the turn, as its own lean was set for: its engine
+  // braking would take back most of that, slowing it through the turn (`UNAIDED`).
   const leaned = async (maxLean: number) => {
-    const rig = await vehicleRig('motorcycle', { maxLean })
+    const rig = await vehicleRig('motorcycle', { ...UNAIDED, maxLean })
     rig.hold({ throttle: 1 }, 2)
     let most = 0
     for (let s = 0; s < 180; s++) {
