@@ -88,6 +88,28 @@ test('a height field of under 3 samples, a height not finite or a rank of no mat
   assert.doesNotThrow(() => resolveShape(box(), unit, 'static', noGround), 'no ground is a height')
 })
 
+test('a height field whose material leaves a rubber or a print not a share of 0 to 1 is refused', () => {
+  // A page's own values, any kind: what the types would hold the page to, the check holds it to.
+  const refused = (material: Record<string, unknown>) =>
+    assert.throws(
+      () =>
+        resolveShape(
+          box(),
+          unit,
+          'static',
+          { ...field(), materials: [{}, material as { rubber?: number; print?: number }] },
+          'ground',
+        ),
+      { code: 'PHYSICS_FAILED', message: /"ground".*rubber and the print/ },
+    )
+  for (const share of [NaN, -0.1, 1.5, null, true, '0.7']) {
+    refused({ rubber: share })
+    refused({ print: share })
+  }
+  const shares = { ...field(), materials: [{ rubber: 0 }, { rubber: 1, print: 0.5 }] }
+  assert.doesNotThrow(() => resolveShape(box(), unit, 'static', shares), 'shares within 0 to 1')
+})
+
 test('a region written again: its header, then its values row by row from the field', () => {
   const writer = new CommandWriter(),
     shape = field()

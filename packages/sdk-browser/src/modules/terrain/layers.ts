@@ -1,4 +1,4 @@
-import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, isShare } from '../../../../math/src/scalar/reals.ts'
 import { checkedRegion, terrainRefusal, type TerrainRegion } from './grid.ts'
 import { MAX_TERRAIN_LAYERS } from '../../../../sdk-core/src/modules/terrain/terrainOptions.ts'
 import type { TerrainSamples } from './samples.ts'
@@ -34,9 +34,6 @@ export type TerrainLayer = {
    *  @defaultValue 0 */
   minimumWeight?: number
 }
-
-/** Whether `share` lies within 0 to 1. */
-const isShare = (share: number) => share >= 0 && share <= 1
 
 /** `material` checked: none, or named, its friction a number from 0 up, its restitution, rubber
  *  and print within 0 to 1 — what the physics and the tyre marks take

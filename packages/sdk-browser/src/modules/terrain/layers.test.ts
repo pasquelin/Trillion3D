@@ -10,7 +10,7 @@ import { compileGraph } from '../../materials/graph/compile.ts'
 import { COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { blendLayers } from './layerBlend.ts'
-import type { TerrainLayer } from './layers.ts'
+import { checkedPhysicalMaterial, type TerrainLayer } from './layers.ts'
 import { rowsSince } from '../../../../sdk-core/src/texture/contract.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 
@@ -24,6 +24,18 @@ const layers: TerrainLayer[] = [
   { name: 'mud' },
 ]
 const options = { components: [2, 2] as [number, number], grain: 16 as const, layers }
+
+test('a physical material’s restitution, rubber and print are each a number from 0 to 1, else refused', () => {
+  for (const field of ['restitution', 'rubber', 'print'])
+    for (const share of [null, true, '0.7', NaN, -0.1, 1.5])
+      assert.throws(
+        () => checkedPhysicalMaterial({ name: 'sand', [field]: share } as never),
+        { code: 'INVALID_TERRAIN' },
+        `${field} ${String(share)}`,
+      )
+  const sand = { name: 'sand', restitution: 0, rubber: 0.05, print: 1 }
+  assert.equal(checkedPhysicalMaterial(sand), sand, 'shares within 0 to 1')
+})
 
 test('weights are written and read back a sample at a time, held to 0 to 1, by layer', () => {
   const { terrain } = bareTerrain(options)

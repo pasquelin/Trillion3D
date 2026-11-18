@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
+import { isShare } from '../../../math/src/scalar/reals.ts'
 import { EngineError } from '../contracts/cache.ts'
 import type { XYZLike } from '../world/math/likes.ts'
 import { isFieldHeight, isQuadRank, quadMaterialCount } from './heightFieldRegion.ts'
@@ -31,8 +32,8 @@ function firstFailing(values: ArrayLike<number>, fails: (value: number) => boole
 }
 
 /** `field` checked: static, a whole sample count of 3 and up (Jolt's two blocks of 2 at least),
- *  arrays of its sizes, finite heights, at most 254 materials, each quad's rank one of them or the
- *  hole, a positive scale (`s`) and quad. */
+ *  arrays of its sizes, finite heights, at most 254 materials, each one's rubber and print given
+ *  within 0 to 1, each quad's rank one of them or the hole, a positive scale (`s`) and quad. */
 function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: string) {
   const count = field.sampleCount,
     materials = quadMaterialCount(field),
@@ -49,6 +50,16 @@ function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: s
     throw refusal(name, 'has (sampleCount − 1)² quad materials', { quadMaterials: ranks.length })
   if (!(materials >= 1 && materials < HEIGHT_FIELD_HOLE))
     throw refusal(name, `has 1 to ${HEIGHT_FIELD_HOLE - 1} materials`, { materials })
+  const shares = field.materials ?? []
+  const unshared = shares.findIndex(
+    ({ rubber, print }) =>
+      (rubber !== undefined && !isShare(rubber)) || (print !== undefined && !isShare(print)),
+  )
+  if (unshared >= 0)
+    throw refusal(name, 'has the rubber and the print of each material within 0 to 1', {
+      at: unshared,
+      material: shares[unshared],
+    })
   const rank = firstFailing(ranks ?? [], (r) => !isQuadRank(r, materials))
   if (rank >= 0)
     throw refusal(name, `has quad ranks of its ${materials} materials or the hole`, {
