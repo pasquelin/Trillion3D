@@ -243,6 +243,7 @@ export function createPhysicsVehicles(
       invalidate()
     },
     meshOf: bodies.meshOf,
+    moves: bodies.moves,
   }
   const drop = (vehicle: Vehicle) => dropVehicle(live, writer, vehicle)
   /** `vehicle` taken out for good, not made again: its tyre marks' tracks let go with it. */
