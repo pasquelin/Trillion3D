@@ -1,0 +1,156 @@
+// How the kit's car drives under a player's keys, on the committed module (`vehicleSpec.ts`
+// DRIVING, `vehicleDrive.cpp`): let go, it slows to a stop; at full steering it turns as hard as
+// its tyres grip and no harder, at a walk's pace as at speed, never spinning; a key tapped presses
+// a pedal part way; at full throttle its driven wheels grip; held at rest, the brake backs it up.
+// Every number a driving game's: what a player who lifts off, steers flat out or floors the
+// accelerator expects of a road car, with the margin a fixed step's simulation needs.
+// Needs the module built with the vehicle sources (layout 34).
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+
+const STEP = 1 / 60
+/** Kilometres an hour, in metres a second. */
+const kmh = (speed: number) => speed / 3.6
+const DEGREE = Math.PI / 180
+
+/** Full throttle until the car runs at `speed` m/s, within `seconds`. */
+function reach(rig: VehicleRig, speed: number, seconds: number) {
+  for (let s = 0; s < seconds * 60 && rig.vehicle.speed < speed; s++)
+    rig.hold({ throttle: 1 }, STEP)
+  assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
+}
+
+/** The angle from `a` to `b`, radians, in (−π, π]. */
+const turnOf = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
+/** `seconds` of `input` given each step (`steer`'s throttle as `input(rig)` asks), read after the
+ *  first `settle` seconds: the most slip angle of the front tyres and of the rear ones, the yaw
+ *  turned and the ground covered over that time. */
+function steady(
+  rig: VehicleRig,
+  input: (rig: VehicleRig) => Partial<VehicleInput>,
+  seconds: number,
+  settle: number,
+) {
+  const front: number[] = [],
+    rear: number[] = []
+  let yaw = rig.yaw(rig.body),
+    turned = 0,
+    covered = 0,
+    at = rig.at(rig.body)
+  for (let s = 0; s < seconds * 60; s++) {
+    rig.hold(input(rig), STEP)
+    const [nowYaw, now] = [rig.yaw(rig.body), rig.at(rig.body)]
+    if (s >= settle * 60) {
+      const [l, r, rl, rr] = rig.vehicle.wheelStates.map((wheel) => wheel.lateralSlip)
+      front.push(l, r)
+      rear.push(rl, rr)
+      turned += turnOf(yaw, nowYaw)
+      covered += Math.hypot(now[0] - at[0], now[2] - at[2])
+    }
+    yaw = nowYaw
+    at = now
+  }
+  return { front: maxOf(front), rear: maxOf(rear), turned: Math.abs(turned), covered }
+}
+
+test('let go at 90 km/h, the car slows at once, falls below 20 km/h within 20 s and stops within 30 s', async () => {
+  // A road car lifting off in gear slows by its engine, its tyres and the air, 1 to 2.5 m/s² at
+  // 90 km/h; a driving game's comes to rest, never rolling on free. Before the cure the module's
+  // gearbox went to neutral below 44 km/h with no throttle and nothing but 1.5 % of the speed a
+  // second slowed it: still past 30 km/h 20 s after.
+  const rig = await vehicleRig('car')
+  reach(rig, kmh(90), 20)
+  const from = rig.vehicle.speed
+  rig.hold({}, 1)
+  const lost = from - rig.vehicle.speed
+  assert.ok(lost > 1.5, `slows by ${lost} m/s in its first second let go`)
+  let slow = -1,
+    stopped = -1
+  for (let s = 60; s < 30 * 60 && stopped < 0; s++) {
+    rig.hold({}, STEP)
+    if (slow < 0 && rig.vehicle.speed < kmh(20)) slow = s / 60
+    if (Math.abs(rig.vehicle.speed) < 0.1) stopped = s / 60
+  }
+  assert.ok(slow >= 0 && slow < 20, `below 20 km/h ${slow} s after: ${rig.vehicle.speed} m/s`)
+  assert.ok(stopped >= 0 && stopped < 30, `stops ${stopped} s after: ${rig.vehicle.speed} m/s`)
+})
+
+test('full steering at 30 km/h turns a tight circle within the tyres’ grip, without a spin', async () => {
+  // A road car at 30 km/h turns on a circle of 10 m or so at its tyres' grip, about 1 g: its full
+  // lock, a 5.5 m circle, asks 1.3 g. Before the cure the front wheels went to that lock at any
+  // speed: the front tyres slid past 10°, plowing on, or the car spun.
+  const rig = await vehicleRig('car')
+  reach(rig, kmh(30), 10)
+  const hold = (r: VehicleRig) => ({ steer: 1, throttle: r.vehicle.speed < kmh(30) ? 0.5 : 0 })
+  const { front, rear, turned, covered } = steady(rig, hold, 4, 1.5)
+  const radius = covered / turned
+  assert.ok(front < 6 * DEGREE, `its front tyres within their grip: ${front / DEGREE}°`)
+  assert.ok(rear < 10 * DEGREE, `its rear tyres hold, no spin: ${rear / DEGREE}°`)
+  assert.ok(radius < 15, `a tight circle: ${radius} m`)
+  assert.ok(rig.vehicle.speed > kmh(20), `at its pace: ${rig.vehicle.speed} m/s`)
+})
+
+test('full steering at 120 km/h, the throttle let go, turns the car without a spin', async () => {
+  // Lifting off while steering flat out is how a car spins: a player's car turns at its grip and
+  // keeps its tail. Before the cure the front wheels went to their 29° lock in a quarter second.
+  const rig = await vehicleRig('car')
+  reach(rig, kmh(120), 30)
+  const { front, rear, turned } = steady(rig, () => ({ steer: 1 }), 3, 0)
+  assert.ok(front < 6 * DEGREE, `its front tyres within their grip: ${front / DEGREE}°`)
+  assert.ok(rear < 8 * DEGREE, `its rear tyres hold, no spin: ${rear / DEGREE}°`)
+  assert.ok(turned > 20 * DEGREE, `it turns: ${turned / DEGREE}° in 3 s`)
+  assert.ok(rig.vehicle.speed > kmh(70), `rolling on forward: ${rig.vehicle.speed} m/s`)
+})
+
+test('a key tapped presses the brake part way; held, fully within a fifth of a second', async () => {
+  // A key is all or nothing: a step of it was the whole pedal at once, a jolt. Pressed as a foot
+  // presses it (`pedalTime`, 0.2 s), a step's tap brakes a twelfth of a full step's. Two cars
+  // driven alike, one tapping the brake for a step, both then let go: the tap's own loss.
+  const [coasting, tapped] = [await vehicleRig('car'), await vehicleRig('car')]
+  for (const rig of [coasting, tapped]) reach(rig, 20, 15)
+  assert.equal(tapped.vehicle.speed, coasting.vehicle.speed, 'alike up to the tap')
+  coasting.hold({}, STEP)
+  tapped.hold({ brake: 1 }, STEP)
+  for (const rig of [coasting, tapped]) rig.hold({}, 4 * STEP)
+  const tap = coasting.vehicle.speed - tapped.vehicle.speed
+  // A full step of brakes locking the wheels at 1 g takes 0.16 m/s off.
+  assert.ok(tap > 0 && tap < 0.05, `a tap takes ${tap} m/s off`)
+  const before = tapped.vehicle.speed
+  tapped.hold({ brake: 1 }, 0.2)
+  const from = tapped.vehicle.speed
+  tapped.hold({ brake: 1 }, 0.2)
+  const held = (from - tapped.vehicle.speed) / 0.2
+  assert.ok(held > 6, `held, the brakes are full: ${held} m/s² (${before - from} m/s ramping)`)
+})
+
+test('at full throttle from a standstill, the driven wheels grip: no spin', async () => {
+  // The car's 475 N·m through first gear pushed its rear tyres past their grip: they spun, and
+  // the module, shifting up only while no driven wheel spins, held first gear to the redline.
+  // Held to 0.9 of their grip (`tractionLimit`), they roll.
+  const rig = await vehicleRig('car')
+  const slips: number[] = []
+  for (let s = 0; s < 4 * 60; s++) {
+    rig.hold({ throttle: 1 }, STEP)
+    const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
+    if (s >= 60) slips.push(rearLeft.longitudinalSlip, rearRight.longitudinalSlip)
+  }
+  const most = maxOf(slips)
+  assert.ok(most < 0.2, `its rear tyres roll: slip up to ${most}`)
+  assert.ok(rig.vehicle.speed > 10, `and drive it: ${rig.vehicle.speed} m/s in 4 s`)
+})
+
+test('held at a standstill, the brake backs the car up', async () => {
+  // A player's brake key, held once the car stands, is reverse. The module did so before the
+  // cure (`vehicles.cpp` applyInput): this guards it under the pedals' ramp.
+  const rig = await vehicleRig('car')
+  rig.hold({ brake: 1 }, 3)
+  assert.ok(rig.vehicle.speed < -1, `backs up: ${rig.vehicle.speed} m/s`)
+  assert.equal(rig.vehicle.gear, -1)
+  rig.hold({}, 0.5)
+  rig.hold({ throttle: 1 }, 1)
+  assert.ok(rig.vehicle.speed > -1, `the throttle brakes the backing: ${rig.vehicle.speed} m/s`)
+})
