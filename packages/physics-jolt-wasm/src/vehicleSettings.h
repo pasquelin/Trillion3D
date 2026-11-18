@@ -72,6 +72,14 @@ struct Peak {
   float slip = 0, grip = 0, ends = 0;
 };
 
+/// A stretch of the driven wheels' answer to a car's or a motorcycle's clutch over a step
+/// (`vehicleDrive.cpp` readWheels): their mean spin at the clutch at the step's end,
+/// `wheels + yield·C` rad/s for the torque `C` the clutch hands, N·m, from `from` up to the next
+/// stretch's — over one set of tyres holding their wheels to the ground and sliding past their grip.
+struct ClutchPiece {
+  float from = 0, wheels = 0, yield = 0;
+};
+
 /// A vehicle in the world: Jolt's constraint and what the page's commands keep beside it.
 struct Vehicle {
   JPH::Ref<JPH::VehicleConstraint> constraint;
@@ -117,6 +125,15 @@ struct Vehicle {
   std::vector<float> spins;
   std::vector<uint8_t> tied;
   std::vector<float> gearing, shares, clutched;
+  /** By driven wheel, read with the clutch (`vehicleDrive.cpp` readWheels): its spin at the step's
+   *  end with neither clutch nor tyre, rad/s — damped, less its brake —, the ground's speed under it
+   *  along it, m/s, the most its tyre grips along itself within the step, N·s (none off the
+   *  ground), and whether its tyre holds it to the ground (0) or slides past its grip, its rim ahead
+   *  of the ground (1) or behind it (−1); and the stretches of the driven wheels' answer to the
+   *  clutch's torque, held here so that a step allocates none. */
+  std::vector<float> loose, grounds, holds;
+  std::vector<int8_t> slides;
+  std::vector<ClutchPiece> pieces;
   /** The clutch's stiffness engaged (`clutch`), N·m·s: the torque it hands per rad/s of slip, up to
    *  its capacity (`vehicleDrive.cpp` Clutch). */
   float clutchStrength = 0;

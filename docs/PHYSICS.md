@@ -333,7 +333,16 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   engaged, it holds the engine to the wheels up to its capacity, 1.3 times the engine's peak
   torque, and slips handing that past it, and as it grips over `clutchReleaseTime` after a shift —
   the engine held to its wheels as the road turns them, a driven wheel whose tyre grips turning
-  with the body, so its torque follows the engine's at once. Read before Jolt's step, the engine
+  with the body, so its torque follows the engine's at once; one whose tyre the clutch's torque
+  drives past its grip slides, pushing at that grip, its friction at the slip the module reads as
+  the step starts under the last step's weight, and turns with the engine as one body, the car's
+  mass left out (`vehicleDrive.cpp` readWheels: each tyre holds or slides as the torque asks, the
+  wheels' spin at the step's end straight by stretches of the clutch's torque). Read with the last
+  step's impulse for a sliding tyre's push, and a gripping tyre held to the ground however hard it
+  was driven, the wheels missed their spin by up to what a sliding tyre takes off its wheel in a
+  step, its grip's impulse by its radius over its inertia: floored in first free of its tyres, the
+  engine ran 1,130 rpm off its wheels, and in one gear of 30 to 1 the car crawled at 0.88 m/s, its
+  wheels thrown past the redline and its tyres sliding back as often as on. Read before Jolt's step, the engine
   is handed its spin at the step's end, which Jolt's gearbox reads within the step, and each driven
   wheel its part of the clutch's torque (`R·F·C`, Jolt's split between differentials, their centre
   limited slip and each one's own), in Jolt's post-step callback before Jolt's brake as Jolt orders
