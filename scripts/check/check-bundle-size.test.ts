@@ -123,6 +123,8 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     'sdk-browser/src/lighting/shadows/casters/pageRequests.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/allocWgsl.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/render/renderPass.js',
+    // The frames' pace: a view reads the cap's rule alone.
+    'sdk-browser/src/frame/framePace.js',
     'sdk-browser/src/diagnostic/time/window.js',
     'sdk-browser/src/diagnostic/time/gpu/timingState.js',
     // A reader no entry names: under the instruments' folders, the core refuses it.
