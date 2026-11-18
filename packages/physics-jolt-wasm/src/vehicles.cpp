@@ -91,23 +91,24 @@ void add(const VehicleWords &v) {
 /// The body's speed along its forward axis, m/s: negative rolling back.
 float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() * body.GetLinearVelocity()).Dot(FORWARD); }
 
-/// Hands the driver's input to the controller: the brake pedal backs a vehicle up once it stands
+/// Hands the driver's input to the controller, its pedals and its wheel as the foot and the hand
+/// have moved them so far (`pressPedals`): the brake pedal backs a vehicle up once it stands
 /// still, the accelerator brakes one rolling back first — an automatic gearbox's; a manual one's
 /// driver shifts to reverse himself —, and a steered tracked vehicle slows its
 /// inner track, or turns on the spot at a standstill. Parked — not driven
 /// since it was made or since it last stood still with its pedals released — a vehicle holds its
 /// brakes: set down on a slope it stays where it landed instead of rolling down it forever, and
-/// Jolt lets it sleep (`parkedVehicles.test.ts`). Driven then released, it coasts until it stops.
+/// Jolt lets it sleep (`parkedVehicles.test.ts`). Driven then released, it slows until it stops
+/// (`slowVehicle`), its steered wheels held to their grip (`steerInput`).
 /// Jolt lets a vehicle sleep only once its engine idles (`VehicleEngine::AllowSleep`): left to spin
 /// down from 2,500 rpm for seven seconds, a car braked to a stop stayed awake, its body shaking
 /// 0.4 mm a step on its brakes, so a parked one idles at once. A tracked vehicle pivoting on the
 /// spot is parked too, but drives: its engine runs.
 void applyInput(Vehicle &v, float dt) {
-  const Body &body = *v.constraint->GetVehicleBody();
+  Body &body = *v.constraint->GetVehicleBody();
   float speed = forwardSpeed(body);
-  float turn = dt * v.steerRate;
-  v.steered += Clamp(v.steer - v.steered, -turn, turn);
-  float forward = v.throttle, brake = v.brake;
+  pressPedals(v, dt);
+  float forward = v.pressed, brake = v.braked;
   if (forward > 0 || brake > 0) v.parked = false;
   else if (std::abs(speed) < STOPPED) v.parked = true;
   // An engine of no torque (`maxTorque` 0) drives nothing: Jolt holds an engine at its idle whatever its torque
@@ -128,7 +129,8 @@ void applyInput(Vehicle &v, float dt) {
   if (v.parked && forward == 0) {
     brake = 1;
     if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
-  }
+  } else slowVehicle(v, body, forward, brake, dt);
+  forward = tractionThrottle(v, forward, dt);
   if (v.kind == TRACKED)
     return static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
   // Leaned, a motorcycle brakes less, or it slides out from under its rider.
@@ -137,7 +139,7 @@ void applyInput(Vehicle &v, float dt) {
     float lean = std::abs(-world().system->GetGravity().NormalizedOr(-UP).Cross(up).Dot(ahead));
     brake *= (1 - lean) * (1 - lean);
   }
-  static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, v.steered, brake, v.handbrake);
+  static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, steerInput(v, body), brake, v.handbrake);
 }
 
 /// The vehicle the page's id `id` names, or none: taken out, or its slot another's since.
@@ -189,8 +191,9 @@ void driveVehicles(float dt) {
     // wheels meets the body and wakes it, and the wheels are cast again once it is awake.
     const Slot &slot = world().slots[vehicle.body];
     vehicle.constraint->SetNumStepsBetweenCollisionTestInactive(slot.restWrites >= REST_WRITES ? 0 : 1);
-    // A vehicle driven, or whose wheel still turns back, stays awake.
-    if (vehicle.throttle > 0 || vehicle.brake > 0 || vehicle.handbrake > 0 || vehicle.steered != 0)
+    // A vehicle driven, or whose wheel still turns back or pedal still lets go, stays awake.
+    if (vehicle.throttle > 0 || vehicle.brake > 0 || vehicle.handbrake > 0 || vehicle.steered != 0 || vehicle.pressed > 0 ||
+        vehicle.braked > 0)
       bodies.ActivateBody(vehicle.constraint->GetVehicleBody()->GetID());
   }
 }
@@ -247,6 +250,8 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   vehicle->constraint->SaveState(out);
   out.Write(vehicle->steered);
   out.Write(vehicle->parked);
+  out.Write(vehicle->pressed);
+  out.Write(vehicle->braked);
   return true;
 }
 
@@ -256,6 +261,8 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   vehicle->constraint->RestoreState(in);
   in.Read(vehicle->steered);
   in.Read(vehicle->parked);
+  in.Read(vehicle->pressed);
+  in.Read(vehicle->braked);
   return true;
 }
 

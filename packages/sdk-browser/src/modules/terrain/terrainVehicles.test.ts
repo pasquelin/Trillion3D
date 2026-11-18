@@ -1,7 +1,7 @@
 // A vehicle's wheels pass a height field's holes as every ray does (`WheelRay`, `WheelCylinder`,
 // `terrainWheels.cpp`): driven onto a hole, or set down over one, it falls through. Its tyres grip
 // by the material of the quads they roll on (`vehicles.cpp` combineFriction).
-// Needs the module built with `terrainWheels.cpp` (layout 25) and `combineFriction` (layout 33).
+// Needs the module built with `terrainWheels.cpp` (layout 25) and `combineFriction` (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HEIGHT_FIELD_HOLE } from '../../../../sdk-core/src/physics/engine.ts'

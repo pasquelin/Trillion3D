@@ -35,6 +35,8 @@ function machineWords(s: VehicleSpec) {
   put('maxLean', s.maxLean, s.leanFrequency, s.leanDamping, s.leanStiffness, s.leanDampingRate)
   put('leanIntegral', s.leanIntegral, s.leanIntegralDecay, s.leanSmoothing)
   put('leanControl', s.leanControl, s.leanSteerLimit)
+  put('rollingResistance', s.rollingResistance, s.airDrag, s.engineBraking, s.coastBrake)
+  put('pedalTime', s.pedalTime, s.centreTime, s.steerGrip, s.tractionLimit)
   return words
 }
 
