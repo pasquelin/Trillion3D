@@ -252,6 +252,14 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->parked);
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
+  // What its throttle reads of its tyres' last step (`tractionThrottle`), which Jolt's state
+  // leaves to the next step to find again.
+  if (vehicle->kind != TRACKED)
+    for (const Wheel *wheel : vehicle->constraint->GetWheels()) {
+      const auto &tyre = static_cast<const WheelWV &>(*wheel);
+      out.Write(tyre.mLongitudinalSlip);
+      out.Write(tyre.mCombinedLongitudinalFriction);
+    }
   return true;
 }
 
@@ -263,6 +271,12 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->parked);
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
+  if (vehicle->kind != TRACKED)
+    for (Wheel *wheel : vehicle->constraint->GetWheels()) {
+      auto &tyre = static_cast<WheelWV &>(*wheel);
+      in.Read(tyre.mLongitudinalSlip);
+      in.Read(tyre.mCombinedLongitudinalFriction);
+    }
   return true;
 }
 
