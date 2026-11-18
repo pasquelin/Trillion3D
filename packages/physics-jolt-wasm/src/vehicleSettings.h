@@ -115,9 +115,12 @@ struct Vehicle {
   /** The engine speed an automatic gearbox launches at, rpm: the bottom of its torque band, below
    *  its shift down (`tuneDriving`, `tractionThrottle`). */
   float launchRPM = 0;
-  /** The engine's own damping of its spin (`engineDamping`), its throttle shut: `slowVehicle` hands
-   *  Jolt less of it as the throttle opens. */
+  /** The engine's own damping of its spin (`engineDamping`), its throttle shut: `holdEngine` hands
+   *  Jolt less of it as the engine drives. */
   float engineDamping = 0;
+  /** What the engine loses within the step (`holdEngine`): its damping, of its spin a second, and
+   *  its friction and pumping, N·m, by the share of its torque that does not drive. */
+  float engineDamped = 0, engineHeld = 0;
   /** How far past the slip its peak ends at (`Peak::ends`) the anti-lock holds a braked tyre's
    *  slip (`antiLockWheels`); infinite, none eased. */
   float antiLock = 0;
@@ -178,13 +181,15 @@ void pressPedals(Vehicle &vehicle, float dt);
 /// The wheel the controller is handed, a share of the steered wheels' lock: as turned at a walk,
 /// and past it the slip angle it asks of them from where their axle goes, held to their lock.
 float steerInput(const Vehicle &vehicle, const JPH::Body &body);
+/// What the engine of `vehicle` loses within the step, its pedal at `forward` (below 0 in reverse),
+/// set on Jolt's engine damping, which Jolt takes as its step starts: its friction and pumping,
+/// rising straight with its speed, and a car's or a motorcycle's engine damping, both falling to
+/// none as the engine drives — its throttle open, and its torque not cut through an automatic
+/// gearbox's shift, but at a `launch`, which is none —; a tracked vehicle's damping its own.
+void holdEngine(Vehicle &vehicle, float forward, bool launch);
 /// What slows the driven `vehicle` on `body` over `dt` s, its controller handed `forward` (below 0
-/// in reverse) and `brake`: its engine's braking, its friction and pumping rising straight with its
-/// speed, and a car's or a motorcycle's engine damping, both falling to none as the throttle opens
-/// — the damping as the engine drives, its torque not cut through an automatic gearbox's shift —,
-/// its automatic gearbox holding its gear while it coasts,
-/// its wheels' rolling resistance — and once in neutral, coasting, its coasting brake — and the
-/// air's drag.
+/// in reverse) and `brake`: its automatic gearbox holding its gear while it coasts, its wheels'
+/// rolling resistance — and once in neutral, coasting, its coasting brake — and the air's drag.
 void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, float dt);
 /// The throttle `forward` (below 0 in reverse) held to what a car's or a motorcycle's driven
 /// tyres grip at their peak on their ground, its `traction` of it, under the weight the last step of
@@ -192,9 +197,10 @@ void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, 
 /// wheels and its engine as it speeds up, less for a tyre that spun at the last step; free off the
 /// ground; the engine brought onto its wheels at the clutch by the time the clutch grips — at an
 /// automatic gearbox's launch, while the wheels turn below its launch speed, onto that speed, its
-/// torque never cut by the gearbox's shift; behind them through an automatic's shift onto a larger
-/// ratio, blipped up to them by its own torque. Its clutch a friction clutch at every step, the
-/// foot brake at `brake` (`takeBrakes` first): stuck, it holds the engine to the wheels up to its
+/// torque never cut by the gearbox's shift; behind them through an automatic's shift, blipped up to
+/// them by its own torque; at its redline, its torque cut to what holds it there (a rev limiter);
+/// what the engine loses within the step set first (`holdEngine`). Its clutch a friction clutch at
+/// every step, the foot brake at `brake` (`takeBrakes` first): stuck, it holds the engine to the wheels up to its
 /// capacity; past it, or slipping, it hands that much — slipping, no more than the tyres take, at a
 /// launch no more than the engine drives it with —, the engine kept at its idle; opened while the
 /// handbrake holds a driven wheel, the throttle let go.

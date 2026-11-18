@@ -339,7 +339,10 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `shiftDownRPM`: the car's 2,330 rpm, the motorcycle's 5,250 —, the clutch slips handing what the
   tyres take and the engine is held at that speed, its torque never cut as Jolt cuts it through a
   shift (`vehicleDrive.cpp` tractionThrottle); let go, it hands the wheels no more than the engine
-  drives it with, the engine falling back by its own braking. The car's default stays a sports
+  drives it with, the engine falling back by its own braking. At its redline an engine's limiter
+  holds its torque to what keeps it there through its clutch, so a gear tops out at the speed it
+  turns the redline at; Jolt, which has none, held the engine at its redline and left the wheels
+  the torque that spun it past, some 9 % past that speed at half the car's redline. The car's default stays a sports
   car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
 'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
   to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
@@ -352,9 +355,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   closed-throttle pumping, an affine law of its speed: at the redline 0.4 of the car's peak torque,
   0.36 of the motorcycle's — 4.2 bar of mean effective pressure, `T = p V / 4π` —, 0.22 of that at
   no speed; the tank's 0.1; a car's and a motorcycle's `engineDamping` 0, the law all their
-  friction, their torque curves a dyno's, a page's damping falling with the throttle) through an
-  automatic gearbox that, both pedals released, shifts down only below twice its idle, blipping
-  its engine up to its wheels at each shift onto a larger ratio, then once in neutral
+  friction, their torque curves a dyno's; the braking and a page's damping fall as the engine
+  drives, so that an automatic's engine, its torque cut through a shift, slows by its friction onto
+  its wheels in the next gear, within Jolt's step, whose gearbox then never shifts on through the
+  shift) through an automatic gearbox that, both pedals released, shifts down only below twice its
+  idle, blipping its engine up to its wheels at each shift onto a larger ratio, then once in neutral
   `coastBrake` (1 m/s²) brings it to rest. A vehicle's body keeps none of its own linear damping
   while it acts. The engine turns with 5e-4 kg·m² per N·m of its peak torque (the car's 0.24, the
   motorcycle's 0.042), a car's wheel with 0.9 and a motorcycle's with 0.6, their bearings and pads

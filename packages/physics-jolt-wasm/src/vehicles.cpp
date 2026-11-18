@@ -180,8 +180,12 @@ void applyInput(Vehicle &v, float dt) {
     brake = 1;
     if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
   } else slowVehicle(v, body, forward, brake, dt);
-  if (v.kind == TRACKED)
+  // What its engine loses within the step: a car's or a motorcycle's once its clutch is read
+  // (`tractionThrottle`).
+  if (v.kind == TRACKED) {
+    holdEngine(v, forward, false);
     return static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
+  }
   // Leaned from the gravity it falls in, a motorcycle brakes less, or it slides out from under its
   // rider.
   if (v.kind == MOTORCYCLE && brake > 0) {
