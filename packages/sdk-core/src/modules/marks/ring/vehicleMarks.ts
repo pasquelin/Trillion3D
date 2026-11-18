@@ -1,3 +1,5 @@
+import { isRecord, unknownFieldOf } from '../../../contracts/nameMatch.ts'
+
 /**
  * WHAT A VEHICLE'S TYRES MARK THE GROUND WITH (`vehicle.set({ marks })`, `VehicleSpec.marks`), each
  * field live: read at the vehicle's next step, the vehicle never made again.
@@ -27,12 +29,7 @@ export interface VehicleMarksOptions {
 }
 
 /** A vehicle's marks, resolved: every field its value, the pitch its kind's where none is given. */
-export interface VehicleMarks {
-  readonly enabled: boolean
-  readonly slideStart: number
-  readonly slideFull: number
-  readonly loadRest: number | null
-  readonly contactWidth: number
+export type VehicleMarks = Readonly<Required<Omit<VehicleMarksOptions, 'treadPitch'>>> & {
   readonly treadPitch: number
 }
 
@@ -45,29 +42,34 @@ const DEFAULTS = {
   contactWidth: 0.85,
 } as const
 
+/** The fields a vehicle's marks hold. */
+const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'treadPitch']
+
 /** A tyre's tread pitch and a track's link pitch, metres. */
-export const TREAD_PITCH = { tyre: 0.04, links: 0.15 } as const
+const TREAD_PITCH = { tyre: 0.04, links: 0.15 } as const
 
 /** A positive finite number. */
-const positive = (value: unknown) => typeof value === 'number' && value > 0 && value < Infinity
+const positive = (value: unknown): value is number =>
+  typeof value === 'number' && value > 0 && value < Infinity
 
 /** The first fault of `options` (`VehicleMarksOptions`), in words; none for options a vehicle
  *  takes. An unknown field is one. */
 export function vehicleMarksFault(options: VehicleMarksOptions | undefined): string | undefined {
   if (options === undefined) return undefined
-  if (typeof options !== 'object' || options === null) return 'marks is an object'
-  for (const key of Object.keys(options))
-    if (!['enabled', ...Object.keys(DEFAULTS), 'treadPitch'].includes(key))
-      return `marks has no field ${key}`
+  if (!isRecord(options)) return 'marks is an object'
+  const unknown = unknownFieldOf(options, FIELDS)
+  if (unknown !== undefined) return `marks has no field ${unknown}`
   const { enabled, slideStart, slideFull, loadRest, contactWidth, treadPitch } = options
   if (enabled !== undefined && typeof enabled !== 'boolean') return 'marks.enabled is a boolean'
+  // Read as the page gave them: any value, a number checked as one.
   const start = slideStart ?? DEFAULTS.slideStart,
     full = slideFull ?? DEFAULTS.slideFull
-  if (!(start >= 0 && positive(full) && full > start))
+  if (!(typeof start === 'number' && start >= 0 && positive(full) && full > start))
     return 'marks.slideStart is at least 0 and below marks.slideFull, a finite number'
   if (loadRest != null && !positive(loadRest)) return 'marks.loadRest is above 0, or null'
   const width = contactWidth ?? DEFAULTS.contactWidth
-  if (!(width > 0 && width <= 1)) return 'marks.contactWidth lies in (0, 1]'
+  if (!(typeof width === 'number' && width > 0 && width <= 1))
+    return 'marks.contactWidth lies in (0, 1]'
   if (treadPitch != null && !positive(treadPitch)) return 'marks.treadPitch is above 0, or null'
   return undefined
 }
