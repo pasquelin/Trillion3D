@@ -251,6 +251,13 @@ export function createPhysicsVehicles(
     dropVehicleMarks(vehicle)
   }
   const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
+  /** `vehicle` made again (a size of its wheels set): one that cannot be (a wheel destroyed) is out
+   *  for good, its tracks let go with it. */
+  const remake = (vehicle: Vehicle) => {
+    drop(vehicle)
+    connect(vehicle)
+    if (!made.has(vehicle)) dropVehicleMarks(vehicle)
+  }
   return {
     /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies. */
     reconcile(vehicles: ReadonlySet<Vehicle>) {
@@ -264,10 +271,7 @@ export function createPhysicsVehicles(
         const own = made.get(vehicle)
         if (!own) continue
         if (!rebuild) writeVehicleTune(writer, vehicle._id, own.body, vehicle)
-        else {
-          drop(vehicle)
-          connect(vehicle)
-        }
+        else remake(vehicle)
       }
       tuned.clear()
     },
