@@ -61,9 +61,8 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
   // Its throttle free to ask more than its tyres grip: a traction limit would hold the icy one
   // rolling. Its engine unbraked: at a third of the throttle, its engine braking would take back
   // most of the third of its torque the icy tyre is spun by, at the revs it spins it to.
-  const free = UNAIDED
   const ice: Partial<VehicleOptions> = {
-    ...free,
+    ...UNAIDED,
     longitudinalGrip: [
       [0, 0],
       [0.06, 0.15],
@@ -87,7 +86,7 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
       slips,
     }
   }
-  const [rolling, spinning] = [await rearLeft(free), await rearLeft(ice)]
+  const [rolling, spinning] = [await rearLeft(UNAIDED), await rearLeft(ice)]
   // Every step read: a wheel gripping at one and sliding at the next is no rolling tyre.
   const most = maxOf(rolling.slips),
     least = minOf(spinning.slips)

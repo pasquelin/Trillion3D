@@ -25,7 +25,7 @@ const CAR = {
   engineDamping: 0.21,
   clutch: 11,
   switchTime: 0.51,
-  clutchReleaseTime: 0.31,
+  clutchReleaseTime: 0.33,
   switchLatency: 0.52,
   finalDrive: 3.41,
   steerTime: 0.26,
@@ -41,12 +41,12 @@ const CAR = {
   wheelCastRounding: 0.2,
   rollingResistance: 0.016,
   airDrag: 0.00025,
-  engineBraking: 0.31,
-  coastBrake: 1.1,
-  pedalTime: 0.21,
+  engineBraking: 0.32,
+  coastBrake: 1.15,
+  pedalTime: 0.22,
   centreTime: 0.16,
   steerGrip: 0.81,
-  tractionLimit: 0.91,
+  tractionLimit: 0.93,
 } as const
 /** The engine's speeds, by word and by option. */
 const RPM = { idleRpm: 701, maxRpm: 6001, shiftUpRpm: 5001, shiftDownRpm: 2001 } as const

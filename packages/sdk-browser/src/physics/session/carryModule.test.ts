@@ -2,10 +2,12 @@
 // same scene made in a fresh module, the old one's state read in after the commands that make it
 // and before its first step, steps on as the module never replaced does, step for step — a car
 // driven hard keeps its speed, engine, gear and wheels turning, its rear wheels' spin past their
-// rolling too (no slip at the first step), a cloth mid-swing its vertices where they were and as
-// they moved, a falling ragdoll its parts'
-// velocities. What it does not carry — the contacts' and joints' last impulses — leaves a gap
-// within the tolerances. Run on the committed module: red until it is built with `carry.cpp`.
+// rolling too (no slip at the first step) and the slip its tyres last met, a cloth mid-swing its
+// vertices where they were and as they moved, a car on a painted height field's ice its drive,
+// the part of its ground each wheel touches carried, a falling ragdoll its parts' velocities.
+// What it does not carry — the contacts' and joints' last impulses — leaves a gap within the
+// tolerances. Run on the committed module: red until it is built with `carry.cpp`, the car on
+// the ice until `vehicles.cpp` carries its wheels' ground parts and its tyres' slips.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
@@ -23,10 +25,11 @@ import {
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { gap } from '../joints/joints.fixture.ts'
+import { fieldOf } from '../heightField.fixture.ts'
+import { gap, jointRig } from '../joints/joints.fixture.ts'
 import { ragdollWorld } from '../ragdoll/ragdoll.fixture.ts'
 import { engineIdOf } from '../simulatedIds.ts'
-import { flatRig, placeVehicle } from '../vehicles/vehicles.fixture.ts'
+import { flatRig, placeVehicle, RELEASED } from '../vehicles/vehicles.fixture.ts'
 import type { ToPhysics } from '../protocol.ts'
 import { carryIn, carryOut } from './sessionCarry.ts'
 import type { SessionParts } from './sessionParts.ts'
@@ -48,6 +51,26 @@ async function scene() {
   return { rig, body, vehicle, radius: machine.radius, bodies }
 }
 
+/** A car facing −z on the ice of a height field 96 m a side of two materials, near the field's
+ *  +z edge, its commands written, none run: the field's road of its own friction, ice of rank 1
+ *  below x −32, the car at x −40. With the hole's, Jolt holds three, a quad's rank in two bits,
+ *  one of the four naming none. */
+async function paintedScene() {
+  const rig = await jointRig()
+  const ground = new Mesh(undefined, new Material('meshStandard', { physics: 'stone' }))
+  ground.position.set(-48, 0, -48)
+  const field = fieldOf(
+    97,
+    () => 0,
+    (i) => (i < 16 ? 1 : 0),
+  )
+  ground.physics = { type: 'static', shape: { ...field, materials: [{}, { friction: 0.02 }] } }
+  rig.scene.add(ground)
+  const { body, vehicle } = placeVehicle(rig, 'car', {}, [-40, 0, 40])
+  rig.run(0)
+  return { rig, body, vehicle, bodies: Uint32Array.of(engineIdOf(rig.bodies, body)) }
+}
+
 /** Each wheel's turn in the body's frame after the last step. */
 function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
   const words = rig.jolt.vehicles()
@@ -56,6 +79,17 @@ function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
     const at = VEHICLE_STATE_WORDS + i * WHEEL_POSE_WORDS + 3
     return Array.from(floats.subarray(at, at + 4))
   })
+}
+
+type Carried = Pick<Awaited<ReturnType<typeof paintedScene>>, 'rig' | 'body' | 'vehicle'>
+
+/** The carried car `b` where the car never carried `a` is at `step`, as fast, as revved, in its
+ *  gear. */
+function drivesAlike(b: Carried, a: Carried, step: string) {
+  assert.ok(gap(b.rig.at(b.body), a.rig.at(a.body)) < 1e-3, step)
+  assert.ok(Math.abs(b.vehicle.speed - a.vehicle.speed) < 0.02, `${step}: speed`)
+  assert.ok(Math.abs(b.vehicle.rpm - a.vehicle.rpm) < 20, `${step}: rpm`)
+  assert.equal(b.vehicle.gear, a.vehicle.gear, `${step}: gear`)
 }
 
 /** The angle between two turns, radians. */
@@ -88,7 +122,8 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
     if (s === 1) {
       // Spinning as it spun: the rear wheel's spin over the step against the body's speed. At full
       // throttle it spins past its rolling, as far as its throttle held to its tyres' grip lets it
-      // (`tractionLimit`, which reads the weight the last step left on them, in Jolt's own state):
+      // (`tractionLimit`, which reads the weight the last step left on them, in Jolt's own state,
+      // and the slip its tyre last met, in the carry's: one past its curve's peak is handed less):
       // a spin the body's speed does not give back, the carry alone hands it on. Read as a turn
       // under a quarter of one, which the angle between two turns never folds.
       const spun = between(turns[REAR], then[REAR])
@@ -99,16 +134,39 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
       assert.ok(Math.abs(slip(now[REAR], b.vehicle.speed) - kept) < 0.02, 'no slip at the carry')
     }
     const step = `step ${s}`
-    assert.ok(gap(b.rig.at(b.body), a.rig.at(a.body)) < 1e-3, step)
-    assert.ok(Math.abs(b.vehicle.speed - a.vehicle.speed) < 0.02, `${step}: speed`)
-    assert.ok(Math.abs(b.vehicle.rpm - a.vehicle.rpm) < 20, `${step}: rpm`)
-    assert.equal(b.vehicle.gear, a.vehicle.gear, `${step}: gear`)
+    drivesAlike(b, a, step)
     now.forEach((turn, i) => assert.ok(between(turn, then[i]) < 0.01, `${step}: wheel ${i}`))
     const [cloth, kept] = [Array.from(b.rig.jolt.soft()), Array.from(a.rig.jolt.soft())]
     assert.deepEqual(cloth.slice(0, SOFT_STATE_WORDS), kept.slice(0, SOFT_STATE_WORDS))
     const [moved, swung] = [vertices(cloth), vertices(kept)]
     swung.forEach((value, i) => assert.ok(Math.abs(moved[i] - value) < 1e-3, `${step}: ${i}`))
     turns = then
+  }
+})
+
+test('a car carried into a fresh module on a painted height field drives on as in the module never replaced', async () => {
+  const full = { ...RELEASED, throttle: 1 }
+  const a = await paintedScene()
+  a.rig.jolt.step(a.rig.writer.take(), 0)
+  a.vehicle.drive(full)
+  // On the ice its rear tyres push it at a fraction of what they would on the road: it gathers
+  // speed slowly, its engine near its idle.
+  a.rig.run(240)
+  const words = a.rig.jolt.carryOut(a.bodies, Uint32Array.of(a.vehicle._id))
+  assert.ok(a.vehicle.speed > 1, `driven: ${a.vehicle.speed} m/s`)
+  const b = await paintedScene()
+  b.vehicle.drive(full)
+  b.rig.jolt.carryIn(words, b.bodies, Uint32Array.of(b.vehicle._id))
+  b.rig.jolt.step(b.rig.writer.take(), 0)
+  // The fresh module's first step holds its throttle to its tyres' grip on their ground before
+  // Jolt casts its wheels again: their ground's body in Jolt's own state, its part — the ice's
+  // quad — and their slips in the carry's (`saveVehicle`). An empty part reads the field's own
+  // friction (`terrain.cpp`), the road's: the throttle would hand the tyres some six times what
+  // they grip on the ice, and they would spin where those of the module never replaced grip.
+  for (let s = 1; s <= 5; s++) {
+    a.rig.run(1)
+    b.rig.run(1)
+    drivesAlike(b, a, `step ${s}`)
   }
 })
 

@@ -36,10 +36,12 @@ public:
   const bool hole;
 };
 
-/// The terrain material of sub-shape `id` of `body`, none for any other shape or material.
+/// The terrain material of sub-shape `id` of `body`, none for any other shape or material, nor for
+/// no sub-shape: Jolt's state carries no wheel's ground part into a fresh module, and the field
+/// decodes an empty id as a quad off its grid, reading its material past the field's ranks.
 const TerrainMaterial *terrainMaterialOf(const Body &body, const SubShapeID &id) {
   const Shape *shape = body.GetShape();
-  if (shape->GetSubType() != EShapeSubType::HeightField) return nullptr;
+  if (id.IsEmpty() || shape->GetSubType() != EShapeSubType::HeightField) return nullptr;
   const PhysicsMaterial *material = shape->GetMaterial(id);
   if (material == nullptr || material->GetDebugName() != TERRAIN_MATERIAL) return nullptr;
   return static_cast<const TerrainMaterial *>(material);

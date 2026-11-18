@@ -1,9 +1,8 @@
 import { TAU } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { driveCar, UNLIMITED, type VehicleRig } from './vehicles.fixture.ts'
+import { driveCar, UNLIMITED, until10, type VehicleRig } from './vehicles.fixture.ts'
 
 // The engine and gearbox options of a car, set against its machine's own value on the committed
 // module: each test fails if `vehicleSettings.cpp` ignores the option or reads it at another word.
@@ -16,14 +15,6 @@ const CAR = VEHICLE_SPECS.car
 const RADIUS = 0.33
 /** The speed at which the engine's redline turns the wheels through `ratio`, m/s. */
 const redlineSpeed = (ratio: number) => (CAR.maxRPM / 60) * TAU * (RADIUS / ratio)
-
-/** The steps a car of `options` takes to reach 10 m/s at full throttle, free of its tyres' grip. */
-async function until10(options: Partial<VehicleOptions>) {
-  let steps = 0
-  const free = { ...UNLIMITED, ...options }
-  await driveCar(free, { throttle: 1 }, 5, (rig) => (steps += +(rig.vehicle.speed < 10)))
-  return steps
-}
 
 test('torquePerKg: half the torque reaches 10 m/s later', async () => {
   const [full, half] = [await until10({}), await until10({ torquePerKg: CAR.torquePerKg / 2 })]

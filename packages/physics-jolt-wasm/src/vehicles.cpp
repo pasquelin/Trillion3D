@@ -133,10 +133,11 @@ void applyInput(Vehicle &v, float dt) {
   forward = tractionThrottle(v, forward, dt);
   if (v.kind == TRACKED)
     return static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
-  // Leaned, a motorcycle brakes less, or it slides out from under its rider.
+  // Leaned from the gravity it falls in, a motorcycle brakes less, or it slides out from under its
+  // rider.
   if (v.kind == MOTORCYCLE && brake > 0) {
     Vec3 up = body.GetRotation() * UP, ahead = body.GetRotation() * FORWARD;
-    float lean = std::abs(-world().system->GetGravity().NormalizedOr(-UP).Cross(up).Dot(ahead));
+    float lean = std::abs(-gravityOf(v, body).NormalizedOr(-UP).Cross(up).Dot(ahead));
     brake *= (1 - lean) * (1 - lean);
   }
   static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, steerInput(v, body), brake, v.handbrake);
@@ -219,6 +220,15 @@ void putTyre(const Vehicle &vehicle, uint32_t i) {
   state.push_back(touches ? world().engineOf[wheel.GetContactBodyID().GetIndex()] : MISS);
 }
 
+/// Jolt's wheel, to set the part of its ground it touches, which it keeps to itself and its
+/// `VehicleConstraint::SaveState` leaves out (its ground's body it carries): a class of its own
+/// reaches it, as a pointer to the member of Jolt's. Never made.
+struct WheelGround final : Wheel {
+  static void set(Wheel &wheel, SubShapeID::Type part) {
+    (wheel.*&WheelGround::mContactSubShapeID).SetValue(part);
+  }
+};
+
 }  // namespace
 
 void writeVehicles() {
@@ -252,6 +262,15 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->parked);
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
+  // What Jolt's own state leaves out of each wheel and the next step reads before it casts the
+  // wheels again: the part of its ground it touches — whose friction a quad of a painted height
+  // field has, Jolt's friction on a step that casts no wheel and the throttle's
+  // (`tractionThrottle`) at the first — and, but on a track, the slip its tyre last met, which
+  // holds back the throttle of a tyre spinning past its peak.
+  for (const Wheel *wheel : vehicle->constraint->GetWheels()) {
+    out.Write(wheel->GetContactSubShapeID().GetValue());
+    if (vehicle->kind != TRACKED) out.Write(static_cast<const WheelWV *>(wheel)->mLongitudinalSlip);
+  }
   return true;
 }
 
@@ -263,6 +282,12 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->parked);
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
+  for (Wheel *wheel : vehicle->constraint->GetWheels()) {
+    SubShapeID::Type part = 0;
+    in.Read(part);
+    WheelGround::set(*wheel, part);
+    if (vehicle->kind != TRACKED) in.Read(static_cast<WheelWV *>(wheel)->mLongitudinalSlip);
+  }
   return true;
 }
 

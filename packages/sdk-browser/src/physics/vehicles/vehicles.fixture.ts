@@ -114,6 +114,9 @@ export async function flatRig(step = PHYSICS_STEP) {
   return rig
 }
 
+/** The angle from `a` to `b`, radians, in (−π, π]. */
+export const turnOf = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
+
 /**
  * A rig on flat stone 2 km wide, with one vehicle of `kind` resting on its wheels at the middle,
  * facing −z. `options` goes over its spec.
@@ -145,9 +148,7 @@ export async function vehicleRig(kind: VehicleKind, options: Partial<VehicleOpti
       const yaw = rig.yaw(body)
       driven.drive({ ...RELEASED, ...input })
       rig.run(Math.round(seconds * 60))
-      const turned = Math.abs(
-        Math.atan2(Math.sin(rig.yaw(body) - yaw), Math.cos(rig.yaw(body) - yaw)),
-      )
+      const turned = Math.abs(turnOf(yaw, rig.yaw(body)))
       return Math.atan((driven.speed * turned) / seconds / 9.81)
     },
     /** How far the body's up leans from the world's, radians. */
@@ -183,4 +184,14 @@ export async function driveCar(
     watch(rig)
   }
   return rig
+}
+
+/** The steps a car of `options` takes to reach 10 m/s at full throttle, free of its tyres' grip
+ *  (`UNLIMITED`): the traction limit would hold every engine at that grip, whatever its torque. */
+export async function until10(options: Partial<VehicleOptions>) {
+  let steps = 0
+  await driveCar({ ...UNLIMITED, ...options }, { throttle: 1 }, 5, (rig) => {
+    steps += +(rig.vehicle.speed < 10)
+  })
+  return steps
 }

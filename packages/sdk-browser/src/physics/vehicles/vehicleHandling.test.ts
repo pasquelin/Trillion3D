@@ -7,24 +7,21 @@
 // Needs the module built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import { turnOf, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
 
-const STEP = 1 / 60
 /** Kilometres an hour, in metres a second. */
 const kmh = (speed: number) => speed / 3.6
-const DEGREE = Math.PI / 180
 
 /** Full throttle until the car runs at `speed` m/s, within `seconds`. */
 function reach(rig: VehicleRig, speed: number, seconds: number) {
   for (let s = 0; s < seconds * 60 && rig.vehicle.speed < speed; s++)
-    rig.hold({ throttle: 1 }, STEP)
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
   assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
 }
-
-/** The angle from `a` to `b`, radians, in (−π, π]. */
-const turnOf = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 /** `seconds` of `input` given each step (`steer`'s throttle as `input(rig)` asks), read after the
  *  first `settle` seconds: the most slip angle of the front tyres and of the rear ones, the yaw
@@ -42,7 +39,7 @@ function steady(
     covered = 0,
     at = rig.at(rig.body)
   for (let s = 0; s < seconds * 60; s++) {
-    rig.hold(input(rig), STEP)
+    rig.hold(input(rig), PHYSICS_STEP)
     const [nowYaw, now] = [rig.yaw(rig.body), rig.at(rig.body)]
     if (s >= settle * 60) {
       const [l, r, rl, rr] = rig.vehicle.wheelStates.map((wheel) => wheel.lateralSlip)
@@ -71,7 +68,7 @@ test('let go at 90 km/h, the car slows at once, falls below 20 km/h within 20 s 
   let slow = -1,
     stopped = -1
   for (let s = 60; s < 30 * 60 && stopped < 0; s++) {
-    rig.hold({}, STEP)
+    rig.hold({}, PHYSICS_STEP)
     if (slow < 0 && rig.vehicle.speed < kmh(20)) slow = s / 60
     if (Math.abs(rig.vehicle.speed) < 0.1) stopped = s / 60
   }
@@ -88,8 +85,8 @@ test('full steering at 30 km/h turns a tight circle within the tyres’ grip, wi
   const hold = (r: VehicleRig) => ({ steer: 1, throttle: r.vehicle.speed < kmh(30) ? 0.5 : 0 })
   const { front, rear, turned, covered } = steady(rig, hold, 4, 1.5)
   const radius = covered / turned
-  assert.ok(front < 6 * DEGREE, `its front tyres within their grip: ${front / DEGREE}°`)
-  assert.ok(rear < 10 * DEGREE, `its rear tyres hold, no spin: ${rear / DEGREE}°`)
+  assert.ok(front < 6 * DEG2RAD, `its front tyres within their grip: ${front / DEG2RAD}°`)
+  assert.ok(rear < 10 * DEG2RAD, `its rear tyres hold, no spin: ${rear / DEG2RAD}°`)
   assert.ok(radius < 15, `a tight circle: ${radius} m`)
   assert.ok(rig.vehicle.speed > kmh(20), `at its pace: ${rig.vehicle.speed} m/s`)
 })
@@ -100,9 +97,9 @@ test('full steering at 120 km/h, the throttle let go, turns the car without a sp
   const rig = await vehicleRig('car')
   reach(rig, kmh(120), 30)
   const { front, rear, turned } = steady(rig, () => ({ steer: 1 }), 3, 0)
-  assert.ok(front < 6 * DEGREE, `its front tyres within their grip: ${front / DEGREE}°`)
-  assert.ok(rear < 8 * DEGREE, `its rear tyres hold, no spin: ${rear / DEGREE}°`)
-  assert.ok(turned > 20 * DEGREE, `it turns: ${turned / DEGREE}° in 3 s`)
+  assert.ok(front < 6 * DEG2RAD, `its front tyres within their grip: ${front / DEG2RAD}°`)
+  assert.ok(rear < 8 * DEG2RAD, `its rear tyres hold, no spin: ${rear / DEG2RAD}°`)
+  assert.ok(turned > 20 * DEG2RAD, `it turns: ${turned / DEG2RAD}° in 3 s`)
   assert.ok(rig.vehicle.speed > kmh(70), `rolling on forward: ${rig.vehicle.speed} m/s`)
 })
 
@@ -113,9 +110,9 @@ test('a key tapped presses the brake part way; held, fully within a fifth of a s
   const [coasting, tapped] = [await vehicleRig('car'), await vehicleRig('car')]
   for (const rig of [coasting, tapped]) reach(rig, 20, 15)
   assert.equal(tapped.vehicle.speed, coasting.vehicle.speed, 'alike up to the tap')
-  coasting.hold({}, STEP)
-  tapped.hold({ brake: 1 }, STEP)
-  for (const rig of [coasting, tapped]) rig.hold({}, 4 * STEP)
+  coasting.hold({}, PHYSICS_STEP)
+  tapped.hold({ brake: 1 }, PHYSICS_STEP)
+  for (const rig of [coasting, tapped]) rig.hold({}, 4 * PHYSICS_STEP)
   const tap = coasting.vehicle.speed - tapped.vehicle.speed
   // A full step of brakes locking the wheels at 1 g takes 0.16 m/s off.
   assert.ok(tap > 0 && tap < 0.05, `a tap takes ${tap} m/s off`)
@@ -130,11 +127,11 @@ test('a key tapped presses the brake part way; held, fully within a fifth of a s
 test('at full throttle from a standstill, the driven wheels grip: no spin', async () => {
   // The car's 475 N·m through first gear pushed its rear tyres past their grip: they spun, and
   // the module, shifting up only while no driven wheel spins, held first gear to the redline.
-  // Held to 0.9 of their grip (`tractionLimit`), they roll.
+  // Held to 0.8 of their grip (`tractionLimit`), the clutch slipping at the launch, they roll.
   const rig = await vehicleRig('car')
   const slips: number[] = []
   for (let s = 0; s < 4 * 60; s++) {
-    rig.hold({ throttle: 1 }, STEP)
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
     const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
     if (s >= 60) slips.push(rearLeft.longitudinalSlip, rearRight.longitudinalSlip)
   }

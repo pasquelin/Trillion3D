@@ -57,7 +57,8 @@ those taken out kept out, each soft body made in its page's rest shape; then the
 dynamic body — a page's mesh, a model's body that moves its node, a ragdoll's part, a vehicle's
 chassis: its place, turn, velocities and sleep —, each soft body's vertices with their velocities,
 each vehicle's engine rpm, gear, clutch and shift timers, wheel spin, angle and suspension, the
-foot on its pedals and the hand on its wheel, and the character's drive — its velocity in the air,
+slip its tyres last met and the part of its ground each touches, the foot on its pedals and the
+hand on its wheel, and the character's drive — its velocity in the air,
 its jump held, its floor — is read out of the module that ends, after the steps sent to it, and
 into the new one after the
 commands that make the same things and before its first step, by Jolt's own `SaveState` and
@@ -327,8 +328,9 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   A car's steered wheels, past a walk, point where their axle goes, turned into it by
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
   grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
-  lock at any speed. `tractionLimit` (0.9; `Infinity` none) holds the throttle to that share of
-  what the driven tyres grip, so they never spin (`vehicleHandling.test.ts`).
+  lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
+  what the driven tyres grip, so they never spin: a tyre that slipped past its curve's peak is
+  handed less until it grips again (`vehicleHandling.test.ts`).
 - **Every setting.** Each wheel's spring (by frequency, or `suspensionStiffness` +
   `suspensionDampingRate`), `suspensionPreload`, `suspensionDirection`, `steeringAxis`, `camber`,
   `toe`, `suspensionForcePoint`, brakes (`brakeTorque`, `handbrakeTorque`), `wheelInertia`,
@@ -345,7 +347,9 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `VEHICLE_SPECS` says (`vehicleSpec.test.ts`). Words: `vehicleLayout.ts` (`VEHICLE_AT`, `WHEEL_AT`,
   counted lists; VEHICLE_TUNE carries the same words).
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
-  below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
+  below 0 or beside `torquePerKg`, a driving field (`rollingResistance`, `airDrag`,
+  `engineBraking`, `coastBrake`, `pedalTime`, `centreTime`, `steerGrip`) below 0 or not finite,
+  `tractionLimit` not above 0 (`Infinity` none), `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind never reads, named with why, in the vehicle's options or a wheel's own (car: lean, tracks;
   motorcycle: `drive`, `steerGrip`, bars, tracks; tracked: `clutch`, `drive`, steering,
   `steerGrip`, `tractionLimit`, bars, differentials, tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form

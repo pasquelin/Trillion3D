@@ -130,17 +130,25 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *     rear's, at the lateral grip's least past its peak (1 by default, √(1 / 1.2) = 0.91 of its
  *     peak), still hold the 0.8 the front ones ask: no spin. At full lock at any speed, the car
  *     slid off its front tyres, or spun.
- *   - TRACTION LIMIT 0.9, a car's and a motorcycle's: the throttle asks the engine for no more
- *     than 0.9 of what each driven tyre grips at its peak — the top of its curve along itself on
+ *   - TRACTION LIMIT 0.8 a car's, 0.9 a motorcycle's: the throttle asks the engine for no more than
+ *     that share of what each driven tyre grips at its peak — the top of its curve along itself on
  *     the ground it touches, times the weight the last step left on it —, by the share of the
  *     torque its differential hands it, through the gear; with what spins up the wheels and the
  *     engine as the vehicle gathers speed, and what their damping takes back at the speed they
- *     turn. At full throttle, all a key gives, the car's 475 N·m through first gear pushed its
- *     rear tyres with 11 kN where they grip some 9: they spun, and the module, which shifts up
- *     only while no driven wheel spins, held first gear to the redline. Held to the friction a
- *     tyre met at the last step instead of its peak, a launch found none and a spinning tyre more:
- *     the rear wheels spun one after the other. Off the ground the throttle is free, nothing to
- *     grip.
+ *     turn. At full throttle, all a key gives, the car's 475 N·m through first gear pushed its rear
+ *     tyres with 11 kN where they grip some 9: they spun, and the module, which shifts up only
+ *     while no driven wheel spins, held first gear to the redline. Held to the friction a tyre met
+ *     at the last step instead of its peak, a launch found none and a spinning tyre more: the rear
+ *     wheels spun one after the other. The clutch is held to the same torque: at a launch the
+ *     engine idles faster than the wheels turn at the clutch, and Jolt's clutch hands them its
+ *     strength times that gap whatever the throttle — it slips instead, as a driver's foot lets it.
+ *     0.8 and not 0.9: the weight the last step left on each spring rocks at a launch, and at 0.9 a
+ *     rear tyre still spun for a step at a time under 4 m/s (12 steps in the first 4 s of the car
+ *     at full throttle, none at 0.8, 14.5 m/s reached against 16.1); the motorcycle's one driven
+ *     tyre, handed no torque from another, never spun at 0.9. As a traction control closes its
+ *     loop, a tyre that slipped past its curve's peak at the last step is handed less, by the
+ *     peak's slip over its own, until it grips again. Off the ground the throttle is free, nothing
+ *     to grip.
  */
 
 /** What a vehicle is made of: its engine, gearbox, suspension, steering and brakes, every
@@ -243,7 +251,7 @@ const COMMON = {
   pedalTime: 0.2,
   centreTime: 0.15,
   steerGrip: 0.8,
-  tractionLimit: 0.9,
+  tractionLimit: 0.8,
 } as const
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]
@@ -299,6 +307,9 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     finalDrive: (1.93 * 40) / 16,
     ...shifts(9000, 9500, BIKE_GEARS),
     clutch: 2,
+    // One driven tyre, no differential to hand its torque on: it never spun at 0.9
+    // (TRACTION LIMIT).
+    tractionLimit: 0.9,
     wheelCastRounding: 1,
     suspensionFrequency: 2,
     suspensionTravel: 0.13,

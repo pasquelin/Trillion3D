@@ -144,12 +144,10 @@ void tuneConstraint(Vehicle &vehicle, const VehicleWords &v) {
 void tuneVehicle(Vehicle &vehicle, const VehicleWords &v) {
   Body &body = *vehicle.constraint->GetVehicleBody();
   const Load load = loadOf(v, body);
-  const float steerTime = v.at(VEHICLE_AT_STEER_TIME);
-  vehicle.steerRate = steerTime > 0 ? 1.0f / steerTime : FLT_MAX;
   vehicle.trackTurn = Clamp(v.at(VEHICLE_AT_TRACK_TURN), 0.01f, 1.0f);
   vehicle.manual = uint32_t(v.at(VEHICLE_AT_GEARBOX)) == GEARBOX_MANUAL;
   tuneWheels(vehicle, v, load);
-  tuneDriving(vehicle, v, load.gravity);
+  tuneDriving(vehicle, v);
   VehicleController *controller = vehicle.constraint->GetController();
   if (vehicle.kind == TRACKED) {
     auto &tracked = *static_cast<TrackedVehicleController *>(controller);
