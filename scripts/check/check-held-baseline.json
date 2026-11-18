@@ -141,6 +141,8 @@
   "packages/sdk-browser/src/wasm/sdkWasm.ts:identity": "The digest of the engine's kernels module bytes, taken once for the page.",
   "packages/sdk-browser/src/wasm/sdkWasm.ts:pending": "The page's one instantiation of the engine's kernels module, shared by every session.",
   "packages/sdk-browser/src/wasm/sdkWasm.ts:ready": "The page's one instance of the engine's kernels module, shared by every session.",
+  "packages/sdk-core/src/bounce/viewProbeResolve.ts:defaults": "The view probes' settings of nothing written, resolved once from the module's rules and shared read only: constants of the page, naming no session.",
+  "packages/sdk-core/src/contracts/reflectionResolve.ts:defaults": "The reflections' settings of nothing written, resolved once from the module's rules and shared read only: constants of the page, naming no session.",
   "packages/sdk-core/src/lighting/surfaceAtlas/placements.ts:MOVED_IMPRINTS": "Filled with a placement's imprints and emptied (length 0) within the same moveImprints call: it names no imprint between two calls.",
   "packages/sdk-core/src/physics/collisionChannels.ts:DEBRIS_COLLISIONS": "The resolved collision of each default profile for decorative bodies, made from the module's constants: one per profile name.",
   "packages/sdk-core/src/physics/collisionChannels.ts:PLAIN_COLLISIONS": "The resolved collision of each default profile, made from the module's constants: one per profile name.",
