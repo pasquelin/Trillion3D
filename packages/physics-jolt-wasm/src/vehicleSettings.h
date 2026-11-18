@@ -28,7 +28,7 @@ const JPH::Vec3 FORWARD(0, 0, -1), UP(0, 1, 0), RIGHT(1, 0, 0);
 /// A walking pace, m/s: a tyre's slip is read against the ground's speed but never against less
 /// — a rim turning a little faster than a car rolling off from rest is no spin —, and below it no
 /// brake is eased, the whole brake holding a stopped vehicle, nor tyre held sliding
-/// (`tractionThrottle`, `takeBrakes`, `vehicles.cpp` slideGrip).
+/// (`vehicleDrive.cpp` tractionTorque, `takeBrakes`, `vehicles.cpp` slideGrip).
 constexpr float WALKING_PACE = 1.0f;
 
 /// What an anti-roll bar is made of, kept to make its stiffness again at another fixed step
@@ -104,39 +104,36 @@ struct Vehicle {
   JPH::Vec3 axle = JPH::Vec3::sZero();
   /** The share of its driven tyres' grip its throttle may ask; infinite, none held. */
   float traction = 0;
-  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`, `antiLockWheels`): the peak of each one's
+  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`, `driveWheels`): the peak of each one's
    *  friction along itself, set by `tuneDriving`, and the most each driven one grips at this step,
    *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
-  /** By wheel, read once at each step of a car or a motorcycle (`vehicleDrive.cpp` clutchStep): its
-   *  spin once Jolt damps it within the step, and whether its tyre grips the ground along itself. */
+  /** By wheel, read at each step of a car or a motorcycle before Jolt's (`vehicleDrive.cpp`
+   *  readClutch): its spin once Jolt damps it within the step, whether its tyre grips the ground
+   *  along itself, its gearing from the engine and its share of the clutch's torque (none on a
+   *  wheel the engine does not drive), and the spin its clutch's torque hands it within the step,
+   *  rad/s (`driveWheels`). */
   std::vector<float> spins;
   std::vector<uint8_t> tied;
-  /** The clutch's own strength (`clutch`), engaged: `tractionThrottle` lowers it to what hands the
-   *  wheels the clutch's torque (`clutchStrengthOf`). */
+  std::vector<float> gearing, shares, clutched;
+  /** The clutch's stiffness engaged (`clutch`), N·m·s: the torque it hands per rad/s of slip, up to
+   *  its capacity (`vehicleDrive.cpp` Clutch). */
   float clutchStrength = 0;
-  /** At the last step (`tractionThrottle`): the body's speed along its forward as its driver's
-   *  input was read, m/s, and the force its clutch pushed it with through the driven tyres that
-   *  grip, N — what the body's own speed-up besides it is read from (`ClutchStep`). */
-  float ahead = 0, pushed = 0;
   /** The engine speed an automatic gearbox launches at, rpm: the bottom of its torque band, below
    *  its shift down (`tuneDriving`, `tractionThrottle`). */
   float launchRPM = 0;
-  /** The engine's own damping of its spin (`engineDamping`), its throttle shut: `holdEngine` hands
-   *  Jolt less of it as the engine drives. */
+  /** The engine's own damping of its spin (`engineDamping`), its throttle shut: less of it as the
+   *  engine drives (`tractionThrottle`); a tracked vehicle's whatever its throttle (`holdEngine`). */
   float engineDamping = 0;
-  /** What the engine loses within the step (`holdEngine`): its damping, of its spin a second, and
-   *  its friction and pumping, N·m, by the share of its torque that does not drive. */
-  float engineDamped = 0, engineHeld = 0;
   /** How far past the slip its peak ends at (`Peak::ends`) the anti-lock holds a braked tyre's
-   *  slip (`antiLockWheels`); infinite, none eased. */
+   *  slip (`driveWheels`); infinite, none eased. */
   float antiLock = 0;
   /** A wheeled vehicle's brake torque by wheel at full pedal, N·m, as its tune set it: each step
    *  hands it to Jolt, or to the anti-lock (`takeBrakes`). */
   std::vector<float> brakes;
   /** By wheel, whether the anti-lock brakes it this step, Jolt handed none of its foot brake
-   *  (`takeBrakes`, `antiLockWheels`); and the foot brake's pedal of the step. */
+   *  (`takeBrakes`, `driveWheels`); and the foot brake's pedal of the step. */
   std::vector<uint8_t> antiLocking;
   float footBrake = 0;
   /** Not driven since it was made, or standing still with no throttle, its brake held or let go:
@@ -192,43 +189,47 @@ void pressPedals(Vehicle &vehicle, float dt);
 /// The wheel the controller is handed, a share of the steered wheels' lock: as turned at a walk,
 /// and past it the slip angle it asks of them from where their axle goes, held to their lock.
 float steerInput(const Vehicle &vehicle, const JPH::Body &body);
-/// What the engine of `vehicle` loses within the step, its pedal at `forward` (below 0 in reverse),
-/// set on Jolt's engine damping, which Jolt takes as its step starts: its friction and pumping,
-/// rising straight with its speed, and a car's or a motorcycle's engine damping, both falling to
-/// none as the engine drives — its throttle open, and its torque not cut through an automatic
-/// gearbox's shift, but at a `launch`, which is none —; a tracked vehicle's damping its own.
-void holdEngine(Vehicle &vehicle, float forward, bool launch);
+/// What a tracked `vehicle`'s engine loses within the step of `dt` s, its pedal at `forward` (below 0
+/// in reverse), its driver's input handed to its controller: its friction and pumping, rising
+/// straight with its speed and falling to none as the engine drives — in gear handed its tracks
+/// through the gear as Jolt hands them its torque, out of gear set on Jolt's engine damping beside
+/// its own (`engineDamping`).
+void holdEngine(Vehicle &vehicle, float forward, float dt);
 /// What slows the driven `vehicle` on `body` over `dt` s, its controller handed `forward` (below 0
 /// in reverse) and `brake`: its automatic gearbox holding its gear while it coasts, its wheels'
 /// rolling resistance — and once in neutral, coasting, its coasting brake — and the air's drag.
 void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, float dt);
-/// The throttle `forward` (below 0 in reverse) held to what a car's or a motorcycle's driven
-/// tyres grip at their peak on their ground, its `traction` of it, under the weight the last step of
-/// `dt` s left on them, with what spins up their
-/// wheels and its engine as it speeds up, less for a tyre that spun at the last step; free off the
-/// ground; the engine brought onto its wheels at the clutch by the time the clutch grips — at an
-/// automatic gearbox's launch, while the wheels turn below its launch speed, onto that speed, its
-/// torque never cut by the gearbox's shift; behind them through an automatic's shift, blipped up to
-/// them by its own torque; at its redline, its torque cut to what holds it there (a rev limiter);
-/// what the engine loses within the step set first (`holdEngine`). Its clutch a friction clutch at
-/// every step, the foot brake at `brake` (`takeBrakes` first): stuck, it holds the engine to the wheels up to its
-/// capacity; past it, or slipping, it hands that much — slipping, no more than the tyres take, at a
-/// launch no more than the engine drives it with —, the engine kept at its idle; opened while the
-/// handbrake holds a driven wheel, the throttle let go.
+/// A car's or a motorcycle's engine and clutch over its step of `dt` s, its pedal at `forward`
+/// (below 0 in reverse) and its foot brake at `brake` (`takeBrakes` first), before Jolt's step; returns the throttle Jolt's controller is handed, the
+/// pedal's way alone, its gearbox's to read. The engine drives by its throttle, held to what its
+/// driven tyres grip at their peak on their ground, its `traction` of it, under the weight the last
+/// step left on them, with what spins up their wheels and its engine as it speeds up, less for a
+/// tyre that spun at the last step; free off the ground; brought onto its wheels at the clutch by
+/// the time the clutch grips — at an automatic gearbox's launch, while the wheels turn below its
+/// launch speed, onto that speed, its torque never cut by the gearbox's shift; behind them through
+/// an automatic's shift, blipped up to them by its own torque; at its redline, its torque cut to
+/// what holds it there (a rev limiter). It loses its friction and pumping, less as it drives. Its
+/// clutch a friction clutch, Jolt's left open: engaged, it holds the engine to the wheels as the
+/// road turns them up to its capacity; past it, or slipping, it hands that much — slipping, no more
+/// than the tyres take, at a launch no more than the engine drives it with —, the engine kept at
+/// its idle; opened while the handbrake holds a driven wheel, the throttle let go. The engine is
+/// handed its spin at the step's end, which Jolt's gearbox reads within the step, and each driven
+/// wheel the spin its clutch hands it (`driveWheels`).
 float tractionThrottle(Vehicle &vehicle, float forward, float brake, float dt);
 /// Hands Jolt the foot brake of each wheel of a car or a motorcycle the anti-lock leaves to it,
 /// at the pedal `brake` (vehicleSpec.ts ANTI-LOCK), set in the wheels' settings Jolt reads at the
 /// step: the handbrake always, and the foot brake of a wheel it holds while it is pulled, of one
 /// off the ground or at a walking pace at the last step, and of every wheel with no anti-lock.
-/// Each other braked wheel is the anti-lock's, Jolt handed none of its brake (`antiLockWheels`).
+/// Each other braked wheel is the anti-lock's, Jolt handed none of its brake (`driveWheels`).
 void takeBrakes(Vehicle &vehicle, const JPH::Body &body, float brake);
-/// The anti-lock's brakes of `vehicle` for its step of `dt` s, once Jolt's controller has turned
-/// its wheels — damped, the driven ones brought toward the engine by the clutch — and braked the
-/// others, before its tyres meet the ground (the constraint's post-step callback, `vehicles.cpp`;
-/// `WheeledVehicleController::PostCollide`): each read on the wheel's spin there, and applied as
-/// Jolt applies a brake, but for one past the spin's worth that its tyre grips back within the
-/// step, its spin set past rest by the brake's impulse past it, for its tyre to turn it on.
-void antiLockWheels(Vehicle &vehicle, float dt);
+/// The wheels of a car or a motorcycle `vehicle` turned within its step of `dt` s, once Jolt's
+/// controller has damped them and braked them, before its tyres meet the ground (the constraint's
+/// post-step callback, `vehicles.cpp`; `WheeledVehicleController::PostCollide`): each driven one
+/// handed the spin its clutch hands it (`tractionThrottle`), before Jolt's brake as Jolt orders
+/// them; then the anti-lock's brakes, each read on the wheel's spin there and applied as Jolt
+/// applies a brake, but for one past the spin's worth that its tyre grips back within the step, its
+/// spin set past rest by the brake's impulse past it, for its tyre to turn it on.
+void driveWheels(Vehicle &vehicle, float dt);
 /// The velocity of `body`'s point where `wheel` touches its ground over the ground's own there, in
 /// the ground's plane, as Jolt reads its tyre's slips (`WheelWV::Update`); `wheel` on the ground.
 JPH::Vec3 patchVelocity(const JPH::Body &body, const JPH::Wheel &wheel);

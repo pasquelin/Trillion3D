@@ -115,6 +115,25 @@ test('tracked: steered at a standstill, it turns on the spot', async () => {
   assert.ok(rig.vehicle.rpm > 1.1 * idle, `pivoting at ${rig.vehicle.rpm} rpm, idle ${idle}`)
 })
 
+test('tracked: rolling free in gear, its engine brakes it', async () => {
+  // A tank's turbine brakes its tracks through its gear, 0.1 of its peak torque at its redline
+  // (`vehicleSpec.ts` ENGINE BRAKING): some 325 N·m at 2,150 rpm, 0.4 m/s² or so through second gear.
+  // The module's tracked controller sets its engine's speed from its tracks in gear and damps it
+  // only out of gear: the braking set on that damping never braked a tank in gear, which rolled
+  // on as one with none. Each read a second let go, in gear, its pedal up.
+  const lost = async (engineBraking: number) => {
+    const rig = await vehicleRig('tracked', { engineBraking })
+    rig.hold({ throttle: 1 }, 4)
+    rig.hold({}, 0.2)
+    const from = rig.vehicle.speed
+    rig.hold({}, 1)
+    assert.ok(rig.vehicle.gear >= 1, `in gear at ${rig.vehicle.speed} m/s: ${rig.vehicle.gear}`)
+    return from - rig.vehicle.speed
+  }
+  const [braked, free] = [await lost(VEHICLE_SPECS.tracked.engineBraking), await lost(0)]
+  assert.ok(braked > free + 0.2, `${braked} m/s lost braked, ${free} m/s unbraked`)
+})
+
 test('the handbrake holds the car on its rear wheels', async () => {
   const rig = await vehicleRig('car')
   rig.hold({ throttle: 1, handbrake: true }, 2)
