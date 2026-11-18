@@ -19,18 +19,18 @@ import type { MarchLanes } from './screenMarchLanes.ts'
  * contact shadow skips it.
  *
  * Two walks read the pyramid, by the setting `hizTrace` (`hizOptions.ts`), which the host sends in
- * the levels uniform with the pyramid built for it (`GpuHiz.planes`): the reference's, the default
- * (`screenMarchReference`), over the closest depth of each texel's centre; the engine's own
- * (`screenMarchPlanes`), over the planes of the pixels. The reference's walk goes down to the
+ * the levels uniform with the pyramid built for it (`GpuHiz.planes`): the closest-depth walk, the default
+ * (`screenMarchReference`), over the closest depth of each texel's centre; the planes walk
+ * (`screenMarchPlanes`), over the planes of the pixels. The closest-depth walk goes down to the
  * full-resolution depth, or, `full` false, stops at the half-resolution level (`hizFullResDepth`,
  * read by the view probes' trace; the reflections' goes down). The surface's thickness is two values, the march picking its own: `pixels`
- * for the planes' march, in pixels of footprint, and `relative` for the reference's walk, a share
+ * for the planes' march, in pixels of footprint, and `relative` for the closest-depth walk, a share
  * of the surface's depth (`reflectionRelativeDepthThickness` or `viewProbeRelativeDepthThickness`, `screenRelativeThickness`).
  *
- * `smooth` (off by default; the first-person self shadow's): the reference walk's full-resolution depth is the lower of the pixel's and its bilinear
+ * `smooth` (off by default; the first-person self shadow's): the closest-depth walk's full-resolution depth is the lower of the pixel's and its bilinear
  * filter, with no depth plane at the base level (`screenMarchReference`); it needs `full`.
  *
- * `lanes` (`screenMarchLanes.ts`): the reference walk gives up when no more than `occupancy` lanes of its subgroup are still walking (the call takes
+ * `lanes` (`screenMarchLanes.ts`): the closest-depth walk gives up when no more than `occupancy` lanes of its subgroup are still walking (the call takes
  * that last argument), the reflections' minimum occupancy; `none`, the default, is the walk without that test, which the view probes read. Under
  * `polyfill` every thread of the workgroup must call `screenMarch`, in uniform control flow, a thread with no ray calling it with `end` zero.
  */

@@ -36,7 +36,7 @@ const MOVABLE_PASS: GPUComputePassDescriptor = {
  * ONE FRAME OF THE WORLD FIELD'S UPDATE, encoded. Given the plan of the clipmaps
  * (`updateRegions.ts`), it writes the blocks, regions and records the passes read, then for each
  * cache — the static meshes first, then the movable ones over them — one compute pass whose
- * dispatches follow the stages in the order of the reference: the placements culled to the clipmaps,
+ * dispatches follow the stages in this order: the placements culled to the clipmaps,
  * the update regions turned into page tiles and culling cells, the placements culled to the cells,
  * the pages allocated, the free pages returned, the pages composited, their coverage written and flagged
  * (while a ray is marched through the field) and their object grid composited (while a pass reads it),

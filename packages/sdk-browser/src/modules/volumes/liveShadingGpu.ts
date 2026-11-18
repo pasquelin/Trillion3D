@@ -16,8 +16,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 /**
  * The voxels of the lighting cache of a volume of `resolution` voxels: the resolution over the
  * downsample factor — the override when it is above 0, else the volume's own (`lightingDownsample`)
- * —, held to 1 up to 1024, 1024 and 512 a side (`GetLightingCacheResolution`,
- *); the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
+ * —, held to 1 up to 1024, 1024 and 512 a side; the volume's own factor is made coarser by the level of detail's (`lodFactor`, `volumeLod.ts`), the whole
  * held to 1/8 or more. Written into `out`, which a frame holds, making nothing.
  */
 export function lightingCacheResolution(
@@ -41,8 +40,8 @@ const RESOLUTION_AXES = [
   'densityVolumesVolumeResolutionZ',
 ] as const
 
-/** The resolution a volume is baked, lit and occluded at: its own, an axis replaced by the setting where above 0, each held to 1 up to 1024
- * (`GetVolumeResolution`). Written into `out`, which a frame holds, making nothing. */
+/** The resolution a volume is baked, lit and occluded at: its own, an axis replaced by the setting where above 0, each held to 1 up to 1024.
+ * Written into `out`, which a frame holds, making nothing. */
 export function volumeResolutionOf(
   resolution: readonly [number, number, number],
   settings: (field: DensityVolumeField) => number,
@@ -55,7 +54,7 @@ export function volumeResolutionOf(
   return out
 }
 
-/** The size of the image of the volumes at `factor` times fewer pixels a side (`GetDownsampledResolution`). */
+/** The size of the image of the volumes at `factor` times fewer pixels a side. */
 export const downsampledSize = (size: readonly [number, number], factor: number) =>
   [ceilDiv(size[0], factor), ceilDiv(size[1], factor)] as const
 

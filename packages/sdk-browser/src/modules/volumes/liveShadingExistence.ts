@@ -3,8 +3,7 @@ import type { State } from './liveShadingState.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
- * The existence mask of a volume at a grid of `size` voxels (`RenderExistenceMaskWithLiveShading` then `DilateExistenceMask`,
- *): a first pass marks each voxel whose centre has extinction, a second
+ * The existence mask of a volume at a grid of `size` voxels: a first pass marks each voxel whose centre has extinction, a second
  * dilates the mark to the voxels round it. Returned as the texture the lighting cache and the occlusion read to skip the voxels
  * where the volume is empty; none while the pipelines compile. `rawGroup` makes the bind group of the pass that writes the mask
  * into `raw`, `dilateGroup` that of the pass that reads `raw` and writes `dilated`. Both textures are kept by `key` and size.

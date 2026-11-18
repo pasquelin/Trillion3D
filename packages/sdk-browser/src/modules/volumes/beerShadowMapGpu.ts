@@ -77,7 +77,7 @@ export interface ShadowLight {
   readonly faces: number
 }
 
-/** The setting that lets each kind of light cast a volumetric shadow (`SupportsShadowForLightType`). */
+/** The setting that lets each kind of light cast a volumetric shadow. */
 export const shadowLightSettingOf = (kind: number): DensityVolumeField =>
   kind === LIGHT_KIND.directional
     ? 'densityVolumesShadowsLightDirectional'
@@ -88,7 +88,7 @@ export const shadowLightSettingOf = (kind: number): DensityVolumeField =>
         : 'densityVolumesShadowsLightRect'
 
 /** The lights of the store that cast a shadow into the fog (the kernel skips the others): a directional light does by default. `kinds` says which kinds of
- *  light may cast a volumetric shadow (`SupportsShadowForLightType`, the `LIGHT_KIND` of the light). Written into `out` by index, its records rewritten
+ *  light may cast a volumetric shadow (the `LIGHT_KIND` of the light). Written into `out` by index, its records rewritten
  *  and the list cut to their count only where it changed: a frame that holds it makes nothing. */
 export function shadowLightsOf(
   store: {

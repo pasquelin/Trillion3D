@@ -357,7 +357,7 @@ const lastShown = (state: DenoiseState, frames: readonly GPUTexture[]) =>
   state.last === undefined ? undefined : frames[state.last]
 
 /**
- * THE DENOISER OF AN IMAGE, in the order the reference runs it: the prepass keeps each pixel's mean and variance while samples are gathered; when it is time to denoise (`frame.denoise`), the spatial
+ * THE DENOISER OF AN IMAGE, in this order: the prepass keeps each pixel's mean and variance while samples are gathered; when it is time to denoise (`frame.denoise`), the spatial
  * stage filters the radiance (or the radiance is kept as it is), the temporal stage blends the last denoised image, warped by the motion found between the two, into it where one is held, the features of the image
  * are kept for the next, and the variance run is finished. Returns the image the display shows (the last denoised one, none before the first) and what the views draw.
  */

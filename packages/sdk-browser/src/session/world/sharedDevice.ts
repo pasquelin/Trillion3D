@@ -43,9 +43,8 @@ function sharedDevice(hold: (told: (lostAt: number) => void) => WorldDevice) {
 }
 
 /** @internal
- * THE ENGINE'S ONE DEVICE FOR EVERY WORLD THAT NAMES NONE, as the reference renders every
- * viewport of a process with one device: the first world asks it (`holdWorldDevice`), every later
- * one draws on it — each with its own sessions, scene, sky, exposure, display curve and controls,
+ * THE ENGINE'S ONE DEVICE FOR EVERY WORLD THAT NAMES NONE: the first world asks it
+ * (`holdWorldDevice`), every later one draws on it — each with its own sessions, scene, sky, exposure, display curve and controls,
  * each session's allocations its own (`../../gpu/core/sessionHandle.ts`), given back with it —,
  * and the last one disposed gives it back. A loss reaches every world on it: each reopens on the
  * next device granted, after the one wait (`REGRANT_WAITS_MS`). A device refused for good

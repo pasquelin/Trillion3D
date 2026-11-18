@@ -6,10 +6,10 @@ import type { ModelInstances } from './modelInstances.ts'
 import { foliageDrawnIn } from '../../../modules/foliage/world/engine.ts'
 
 /**
- * THE FOLIAGE'S DENSITY THE COPIES OF MODELS' INSTANCES ARE DRAWN AT (`enableDensityScaling`, the
- * reference's `foliage.DensityScale`): their world's setting (`world.foliage.foliageDensityScale`,
- * the preset's or the page's), which the first copies that scale with it in a world follow from
- * then on — a new value writes each of them again (`SceneLink.instances`) and nothing else. Out of
+ * THE FOLIAGE'S DENSITY THE COPIES OF MODELS' INSTANCES ARE DRAWN AT (`enableDensityScaling`): their
+ * world's setting (`world.foliage.foliageDensityScale`, the preset's or the page's), which the
+ * first copies that scale with it in a world follow from then on — a new value writes each of them
+ * again (`SceneLink.instances`) and nothing else. Out of
  * a world, and for copies that scale with none, every copy is drawn. While the world's foliage
  * module is off they are drawn at a density of 0, none of them, the setting kept as written, and
  * each turn of the module writes them again (`densityTurned`). Cost: nothing in the core, and

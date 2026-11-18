@@ -1,6 +1,5 @@
 // A frame that writes a few roots of a forest polls the surface atlas's placements those roots
-// stand for alone — a placement of a mesh of two primitives when either is written —, as the
-// reference's scene updates the primitives an update marked; what the cache holds is what a poll of
+// stand for alone — a placement of a mesh of two primitives when either is written —; what the cache holds is what a poll of
 // them all leaves. Too many writes, or one that names no root, poll them all.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'

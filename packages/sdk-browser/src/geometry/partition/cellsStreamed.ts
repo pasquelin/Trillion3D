@@ -9,11 +9,11 @@
  * activated meets shown as its main cell (`fileShows`) — placed, where those that meet it ask only
  * to load —, one refused for good (`failed`) waiting for nothing, a file no HLOD 0 cell covers
  * met by its main grid's own range as the plan met it; a wished HLOD 0 cell one meets with its
- * files placed now, or one lost; a cell above HLOD 0 one meets with its
- * children's actors held and read; and no page of the index the walk reached waits to open within
- * its reach of one of their eyes. A cell some other source wishes is not waited for. As the
- * reference skips the HLOD cells while they are off, the actors off wait for no actor. Of what
- * the cells hang in, the root's world alone is read again (`stands`), not a core parent's frame.
+ * files placed now, or one lost; a cell above HLOD 0 one meets with its children's actors held and
+ * read; and no page of the index the walk reached waits to open within its reach of one of their
+ * eyes. A cell some other source wishes is not waited for. With the HLOD cells off, the actors off
+ * wait for no actor. Of what the cells hang in, the root's world alone is read again (`stands`),
+ * not a core parent's frame.
  * With no quantization (`worldStreamingLocationQuantization` 0), a camera moved at each
  * tick before the query stands past the frame's key each time: never complete until it stands.
  *

@@ -59,9 +59,8 @@ const STAMP_TILES_WGSL = wgslFn(
  * it, and its place is used at `clock`: the one its entry names, the tile or the ancestor serving it.
  * `bias` is the log2 of the ratio of the pixel's texture to the sibling (`stacks.ts`): the sibling's
  * level is the pixel's less `bias`, held at its finest, where its tile is the pixel's tile shifted
- * down by the levels it was held up — a stack of maps of several sizes reads one image, as the
- * reference's mip bias of a stack's layers does. A missing tile is asked of nobody on its siblings'
- * behalf; the request stays the pixel's pick's.
+ * down by the levels it was held up — a stack of maps of several sizes reads one image. A missing
+ * tile is asked of nobody on its siblings' behalf; the request stays the pixel's pick's.
  */
 const stampTileWgsl = (k: 'color' | 'data') =>
   wgslFn(

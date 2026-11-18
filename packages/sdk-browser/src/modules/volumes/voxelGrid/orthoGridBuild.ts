@@ -59,7 +59,7 @@ export interface OrthoGrid {
 }
 
 /**
- * THE ORTHO GRID BUILT (`BuildOrthoVoxelGrid`): the bounds of the volumes the view's frustum meets and the smallest voxel they ask give the top
+ * THE ORTHO GRID BUILT: the bounds of the volumes the view's frustum meets and the smallest voxel they ask give the top
  * level's resolution; each top-level cell a volume's box meets takes the size of voxel its distance asks (`highGridCellSize`); the
  * bottom level is sized (`allocateLowGrid`), cut into raster tiles, every volume rasterized in turn, and the majorants (and, where the
  * settings ask, the bitmask of the occupied cells) taken. Nothing where no volume meets the view's frustum.

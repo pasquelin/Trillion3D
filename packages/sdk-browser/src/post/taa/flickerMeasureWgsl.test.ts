@@ -1,4 +1,4 @@
-// The flicker measure, the first stage of the shading rejection's program as the reference runs it: where
+// The flicker measure, the first stage of the shading rejection's program: where
 // it runs, what it writes, and what the rejection reads of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'

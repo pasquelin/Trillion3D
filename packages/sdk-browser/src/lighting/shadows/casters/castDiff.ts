@@ -7,12 +7,11 @@
  * GPU too (a parent composing them), so the comparison is the GPU's, against the boxes the roots pass derives
  * (`../../../placement/roots/rootBoxes.ts`).
  *
- * It runs when the event may have happened — a placement's world was written
- * (the roots pass wrote boxes), a placement's word was written, the roots grew — and never otherwise:
- * a still scene pays no thread. It walks the placements those writers listed (`castDiffList.ts`), as
- * the reference walks the instances its updates name: one mover costs its own threads, never one a
- * placement. What it followed is remembered when it is encoded, so a frame that never encodes it
- * leaves the next one to.
+ * It runs when the event may have happened — a placement's world was written (the roots pass wrote
+ * boxes), a placement's word was written, the roots grew — and never otherwise: a still scene pays
+ * no thread. It walks the placements those writers listed (`castDiffList.ts`): one mover costs its
+ * own threads, never one a placement. What it followed is remembered when it is encoded, so a
+ * frame that never encodes it leaves the next one to.
  */
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'

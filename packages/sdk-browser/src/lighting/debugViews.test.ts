@@ -1,8 +1,7 @@
 // Debug views are output untouched: a normal or depth material is never exposed nor tone
 // mapped, so on WebGPU a normal or depth surface carries one flag through the resolve and the
 // lighting pass, and the composition draws it after the temporal pass and the chain from the
-// surfaces — its flag and its base colour at the render texel under the display pixel — as the
-// reference's buffer visualisation does.
+// surfaces — its flag and its base colour at the render texel under the display pixel.
 // Every expression is read out of the shipped shader text and run by the shared WGSL run, so a
 // shader edit is what the tests see. (The composition weighed a share — the flags', or one the
 // temporal pass accumulated beside the colour —, which is gone.)

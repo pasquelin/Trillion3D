@@ -1,6 +1,7 @@
-// The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): the products of another
-// engine's maker, its console variables, the names it gave its systems and their initials, "the
-// reference" written for that engine, and the symbols of its sources our comments cite; the names
+// The names `check:own-names` refuses (`scripts/check/check-own-names.ts`): one engine maker's
+// products, its console variables, the names it gave its systems and their initials, "the
+// reference" written for that engine, and the symbols of its sources our comments cite; and the
+// other products named in comparison (engines, physics libraries, scene libraries); the names
 // of the libraries we read, which are none of them; and the few places that must name a product,
 // each with why. The universal words of 3D — clipmap, froxel, hierarchical Z, distance field,
 // radiosity, reservoir, final gather, bent normal, sky light, hair strands, light shafts, HLOD,
@@ -29,6 +30,10 @@ const one = (name: string, extra: Omit<Term, 'name' | 'spellings'> = {}): Term =
 })
 const plural = (name: string) => one(name, { plural: true })
 
+/** The two products `ALLOWED` names by their term, written once so that a rename moves both. */
+const UNITY = 'Unity'
+const THREE_JS = 'three.js'
+
 /** "the reference" followed by one of these is a picture or a number compared with, no engine. */
 const COMPARED_WORDS = `image images picture pictures frame frames render renders capture captures
 strip strips value values matrix matrices vector point points pixel pixels colour color data result
@@ -50,6 +55,20 @@ export const TERMS: readonly Term[] = [
   one('Niagara'),
   one('Chaos', { proper: true }),
   { name: 'Metahuman', spellings: [['metahuman'], ['meta', 'human']], plural: true },
+  // The other products, engines and libraries, named in comparison. `proper` where the lower-case
+  // word is English (`unity`, `frostbite`); a name that is an identifier of ours in lower case
+  // (`physX`), spelt with a dot (`three.js`) or of two words that are prose alone (`natural
+  // motion`, `play canvas`) is in `OTHER_PRODUCTS`.
+  one('Euphoria'),
+  one(UNITY, { proper: true }),
+  one('Godot'),
+  one('Havok'),
+  // A scene library spelt without its dot, one name with its dotted spelling of `OTHER_PRODUCTS`.
+  { name: THREE_JS, spellings: [['threejs']] },
+  { name: THREE_JS, spellings: [['three', 'js']], identifier: true },
+  { name: 'Babylon.js', spellings: [['babylonjs']] },
+  { name: 'Babylon.js', spellings: [['babylon', 'js']], identifier: true },
+  one('Frostbite', { proper: true }),
   // The names its systems were given.
   plural('virtual shadow map'),
   plural('virtual shadow'),
@@ -122,6 +141,37 @@ export const INITIALS: readonly { name: string; pattern: RegExp }[] = [
   { name: 'TV initials', pattern: /(?<![\w$])(?:[tT]v[A-Z]|TV_[A-Z0-9])/g },
 ]
 
+/** A name of two English words, counted joined (`naturalmotion`, `naturalMotion`, `NaturalMotion`,
+ *  `natural_motion`, `NATURAL_MOTION`) or with both words capitalised (`Natural Motion`), never
+ *  with the second in lower case after a space: `Natural motion of the arms` and `Play canvas`
+ *  may open a sentence. */
+const pair = (first: string, second: string) => {
+  const cap = (word: string) => word[0]!.toUpperCase() + word.slice(1)
+  const [F, S] = [cap(first), cap(second)]
+  const joined = `${first}_?(?:${second}|${S})|${F}(?:_?${S}|${second})|${F}[ -]${S}`
+  const upper = `${first.toUpperCase()}_?${second.toUpperCase()}`
+  return new RegExp(`(?<![A-Za-z])(?:${joined}|${upper})(?![a-z])|(?<=[a-z])${F}${S}(?![a-z])`, 'g')
+}
+
+/** The other products the word scanner cannot spell, counted by their pattern: `PhysX` (and the
+ *  constant `PHYSX`) with that capital X, which our own field `physX` (a physical x) has not, and
+ *  `physx` alone, a package name; `three.js` or `Babylon.js` with their dot or their hyphen and
+ *  not another word (`three.encode()`, `three js files`, `three-jsons`), `THREE.` before a
+ *  capital (`THREE.Mesh`), and `three` as a module specifier (`from 'three'`, `import("three/x.js")`,
+ *  `require('three')`), never a `'three'` in a list of words; and the two-word names of `pair`.
+ *  Each is tested like `INITIALS`. */
+export const OTHER_PRODUCTS: readonly { name: string; pattern: RegExp }[] = [
+  { name: 'PhysX', pattern: /PhysX|(?<![A-Z0-9])PHYSX(?![A-Z0-9])/g },
+  { name: 'PhysX', pattern: /(?<![\w$.])physx(?![\w$])/g },
+  { name: THREE_JS, pattern: /(?<![\w$.])three[.-]js(?![\w$])/gi },
+  { name: THREE_JS, pattern: /(?<![\w$.])THREE\.[A-Z]/g },
+  { name: THREE_JS, pattern: /\b(?:from|import|require)\s*\(?\s*(['"`])three(?:\/[^'"`]*)?\1/g },
+  { name: 'Babylon.js', pattern: /(?<![\w$.])babylon[.-]js(?![\w$])/gi },
+  { name: 'NaturalMotion', pattern: pair('natural', 'motion') },
+  { name: 'PlayCanvas', pattern: pair('play', 'canvas') },
+  { name: 'CryEngine', pattern: pair('cry', 'engine') },
+]
+
 /** The names of code another engine gave its collision words — its channels, its profiles, the
  *  switches of what a body takes part in, the field of the channel a body is on —, which ours
  *  replaced (`collisionChannels.ts`; the old ones read in `renamedNames.ts`). Each is counted only
@@ -185,11 +235,10 @@ export const LIBRARY_NAMES: readonly string[] = [
   'TransparencyFactor',
   'TransparentColor',
   'UsdLux',
-  // A scene library's faces and geometry, which a bench oracle and the sphere's parts follow.
+  // A scene library's faces, which a bench oracle follows.
   'BackSide',
   'DoubleSide',
   'FrontSide',
-  'SphereGeometry',
   // The physics library's settings our vehicle reads.
   'VehicleTransmissionSettings',
   // An image container's format, the system's resident memory counter, the WebGPU
@@ -199,11 +248,20 @@ export const LIBRARY_NAMES: readonly string[] = [
   'VkFormat',
 ]
 
-/** A place allowed to name a product: a file, and the lines of it that may (all when none). */
-export type Allowed = { file: string; line?: RegExp }
+/** A place allowed to name a product: one file (`file`) or every path that opens with a prefix
+ *  (`under`: a string the path starts with, not a folder — `…/scene/unity` covers `unity.rs`,
+ *  `unity/…` and `unitypackage.rs`), the lines of it that may (`line`: all when none), and the
+ *  terms it allows (`terms`: the names a hit reports, `'Unity'`, `'three.js'`; all when none). An
+ *  entry that exists for one product names it in `terms`, so that no other term passes with it. */
+export type Allowed = ({ file: string } | { under: string }) & {
+  line?: RegExp
+  terms?: readonly string[]
+}
 
 /** The pattern each guard test below lists the products in. */
 const GUARD = /unreal\|epic/i
+/** The licences an asset is sold under, named by their vendor's identifiers. */
+const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
 
 export const ALLOWED: readonly Allowed[] = [
   // The rename that takes those names out spells each one it replaces: its map, its tests and its
@@ -212,7 +270,8 @@ export const ALLOWED: readonly Allowed[] = [
   { file: 'scripts/rename/own-names-map.json' },
   { file: 'scripts/rename/public-delta.md' },
   // The pass census records each part as a hash of base64 letters, which may happen to hold two
-  // capitals the gate reads as a product's initials: a recorded value, no word.
+  // capitals the gate reads as a product's initials: a recorded value, no word; it names no term,
+  // whatever name a hash happens to spell.
   {
     file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
     line: /^\s*"\w+": "[\w-]{12} \d+",?$/,
@@ -237,18 +296,26 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: 'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActsHits.test.ts',
     line: /channel: 'physicsBody'/,
+    terms: ['physicsBody'],
   },
   // A behaviour's option given an earlier channel's name where its list holds none: refused, no
   // rename said.
   {
     file: 'packages/sdk-browser/src/physics/ragdoll/ragdollPerformStrike.test.ts',
     line: /pawn/,
+    terms: ['pawn'],
   },
   // The type checker's own field of an indexed access type (`T[K]`), which a script of the SDK's
   // names reads: the language's word, none of that engine.
-  { file: 'scripts/sdkApi/declared-names.ts', line: /node\.objectType\b/ },
+  {
+    file: 'scripts/sdkApi/declared-names.ts',
+    line: /node\.objectType\b/,
+    terms: ['objectType'],
+  },
   // A licence's own identifier, which names its vendor: the audit must read it as written.
-  { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
+  { file: 'scripts/release/asset-license-audit.ts', line: LICENCE_IDS },
+  // The same identifiers, handed to the audit by its test.
+  { file: 'scripts/release/asset-license-audit.test.ts', line: LICENCE_IDS },
   // Each test below asserts that no product name reaches the text of a generated shader, so its
   // pattern lists the names it refuses; its other lines are counted.
   // The object shadow pass's program.
@@ -281,4 +348,33 @@ export const ALLOWED: readonly Allowed[] = [
     file: 'packages/sdk-browser/src/modules/shadows/pagedShadow/projection/visualize.test.ts',
     line: GUARD,
   },
+  // The compiler reads that scene library's scenes and packages: its driver and their tests are
+  // named by the format they read, and each neighbour that names the driver is counted on its other
+  // terms.
+  { under: 'packages/asset-compiler-rust/src/plugins/scene/unity', terms: [UNITY] },
+  { under: 'packages/asset-compiler-rust/src/tests/formats/unity/', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/plugins/scene.rs', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/plugins/scene/pour.rs', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/plugins/scene/pour/tables.rs', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/plugins/scene/request.rs', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/plugins/scene/route.rs', terms: [UNITY] },
+  { file: 'packages/asset-compiler-rust/src/tests/formats/world/marks.rs', terms: [UNITY] },
+  // The driver's messages to the person who loads such a scene.
+  { file: 'packages/sdk-node/src/messages/messages.json', terms: [UNITY] },
+  // The fixtures of that format (`unity/` and `unitypackage/`) and their guide, and the documents
+  // of the formats the compiler reads.
+  { under: 'tests/fixtures/formats/unity', terms: [UNITY] },
+  { file: 'tests/fixtures/formats/README.md', terms: [UNITY] },
+  { file: 'docs/compiler/input-formats.md', terms: [UNITY] },
+  { file: 'docs/COMPILER.md', terms: [UNITY] },
+  // The guide that moves a scene library's code to ours is named by it, and so is the line that
+  // links it.
+  { file: 'docs/sdk/migration-from-threejs.md', terms: [THREE_JS] },
+  { file: 'docs/SDK.md', terms: [THREE_JS] },
+  // The guard that proves the package ships none of that library names it to refuse it.
+  { file: 'tests/integration/installed-package.test.ts', terms: [THREE_JS] },
+  // The bench loads that library as a witness whose frames ours are compared with: its two files
+  // that name it.
+  { file: 'bench/perf/browser/support/scenesLoading.ts', terms: [THREE_JS] },
+  { file: 'bench/runner/trajectory/poses.ts', terms: [THREE_JS] },
 ]

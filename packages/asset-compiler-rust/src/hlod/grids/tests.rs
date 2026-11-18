@@ -253,7 +253,7 @@ fn a_layer_no_job_layer_bears_or_a_square_scheme_refuses_the_list() {
 // Behaviour: each grid has the name a streaming source targets it by: a main grid the job's; under `hashSet` an HLOD grid its main grid's and its first
 // layer's (`main:layer`); under `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`.
 #[test]
-fn each_grid_is_named_as_the_reference_names_its_runtime_grid() {
+fn each_grid_is_named_by_the_name_a_streaming_source_targets_it_by() {
     let hlod = near_trees_rocks_far();
     let levels = hlod.levels([0, 1, 2]);
     let job = json!({"partitionGrid": {"cellSize": 100, "loadingRange": 200,
