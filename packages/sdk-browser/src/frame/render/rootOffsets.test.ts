@@ -61,6 +61,34 @@ test('a body set on a group or a mesh is heard by the readers of the rows: what 
   assert.equal(offsetSwitchEdits(), still, 'a body that still moves: no row read again')
 })
 
+test('a body that stops moving is heard as one that starts: what it carried takes tyre marks again; a static body is heard by none', () => {
+  const crate = object.group(),
+    plank = object.mesh(geometry.box(1, 1, 1))
+  crate.add(plank)
+  const noMarks = () => objectOffsetRow(plank, [0, 0, 0]).bits & PLACEMENT_NO_MARKS
+  const shape = { type: 'box', halfExtents: [1, 1, 1] } as const
+  const quiet = offsetSwitchEdits()
+  crate.physics = { type: 'static', shape }
+  assert.equal(offsetSwitchEdits(), quiet, 'a static group body: no row read again')
+  assert.equal(noMarks(), 0, 'a static body takes marks')
+  crate.physics = { type: 'dynamic', shape }
+  assert.equal(noMarks(), PLACEMENT_NO_MARKS)
+  const moving = offsetSwitchEdits()
+  crate.physics = { type: 'static', shape }
+  assert.ok(offsetSwitchEdits() > moving, 'a moving body turned static: the rows read again')
+  assert.equal(noMarks(), 0, 'its child takes marks again')
+  crate.physics = { type: 'kinematic', shape }
+  const carried = offsetSwitchEdits()
+  crate.physics = null
+  assert.ok(offsetSwitchEdits() > carried, 'a moving body gone: the rows read again')
+  assert.equal(noMarks(), 0)
+  plank.physics = 'dynamic'
+  const own = offsetSwitchEdits()
+  plank.physics = null
+  assert.ok(offsetSwitchEdits() > own, 'a mesh’s moving body gone heard too')
+  assert.equal(noMarks(), 0)
+})
+
 test('a held row says what changed: nothing, or any word of the row', () => {
   const held = createRootOffsets()
   assert.equal(held.hold(0, row(PLACEMENT_HOLDOUT)), true, 'a first row')
