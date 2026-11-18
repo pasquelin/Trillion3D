@@ -1,8 +1,8 @@
 import {
   VIEW_PROBE_RULES,
-  resolveViewProbes,
   type ViewProbeSettings,
 } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { BOUNCE_SETTINGS, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'

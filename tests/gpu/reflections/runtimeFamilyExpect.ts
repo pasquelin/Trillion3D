@@ -15,7 +15,7 @@ import { gridPixels, type FamilyCase, type Rgb } from './runtimeFamilyCases.ts'
 import { crossings, radiance } from './runtimeFamilyRays.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { clamp } from '../../../packages/math/src/scalar/reals.ts'
-import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 
 /**
  * The lobe's reference samples: the mean of the GGX lobe over this many directions, on every floor — the

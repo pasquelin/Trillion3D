@@ -9,7 +9,8 @@ import {
 } from './contracts.ts'
 import { DEFAULT_VIEW_PROBE_LEVEL, VIEW_PROBE_LEVEL_KNOBS } from './viewProbeLevels.ts'
 import { viewProbeSettings } from './viewProbeOptions.fixture.ts'
-import { REFLECTION_RULES, resolveReflections } from '../contracts/reflectionOptions.ts'
+import { REFLECTION_RULES } from '../contracts/reflectionOptions.ts'
+import { resolveReflections } from '../contracts/reflectionResolve.ts'
 import { resolveSettings, type SettingRule } from '../contracts/settingRules.ts'
 
 /** The probes a frame queues for `budget`, at the temporary atlas's factor the settings default to. */

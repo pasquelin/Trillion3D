@@ -1,10 +1,8 @@
 // The settings and the view lanes a still frame of the reflections writes, shared by the view's lane tests.
 import { REFLECTION_VIEW_AT } from '../rays/view/viewLayout.ts'
 import { stillView } from './viewWrite.fixture.ts'
-import {
-  REFLECTION_RULES,
-  resolveReflections,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { REFLECTION_RULES } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { resolveReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 

@@ -11,10 +11,8 @@ import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { usedAxis } from './grids.ts'
 import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
-import {
-  defaultReflections,
-  type ReflectionSettings,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { REFLECTION_COUNTS, REFLECTION_NOISE_TURNS } from './constants.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
 

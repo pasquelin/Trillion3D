@@ -1,15 +1,15 @@
 import {
-  resolveViewProbes,
   VIEW_PROBE_RULES,
   type ViewProbeOptions,
 } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { resolveViewProbes } from '../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import {
   REFLECTION_RULES,
-  resolveReflections,
   type ReflectionOptions,
   type ReflectionSettings,
   type WaterFrontSettings,
 } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { resolveReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { reflectionsRun } from '../../modules/reflections/world/engine.ts'
 

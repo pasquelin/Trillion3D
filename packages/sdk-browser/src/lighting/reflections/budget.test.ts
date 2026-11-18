@@ -10,7 +10,7 @@ import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { reflectionRunner, sceneFromDepth } from '../../modules/reflections/kit.fixture.ts'
 import { camera } from './boxes.fixture.ts'
 import { REFLECTION_CONSTANTS } from './constants.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 
 const RAYS = 100_000
 const SCENES = 40

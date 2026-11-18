@@ -1,7 +1,5 @@
-import {
-  translucentMarkSettings,
-  type TranslucentMarkSettings,
-} from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import type { TranslucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { translucentMarkSettings } from '../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { standInBuffer, standInTexture } from '../gpu/core/standIns.ts'
 import { createWebgpuBindIdentity } from '../gpu/bind/bindIdentity.ts'
 import { sizedImage } from '../post/filters/sizedImage.ts'

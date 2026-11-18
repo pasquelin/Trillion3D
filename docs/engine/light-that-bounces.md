@@ -182,7 +182,7 @@ queued, placements holding a box (`geometry/dag/placement/placementBoxes.ts`).
 ## What pixels read of view probes
 
 Code `bounce/viewProbes/`, settings `viewProbe…` in
-`bounce/viewProbeOptions.ts`. A view probe ray the screen did not answer is answered by one
+`bounce/viewProbeOptions.ts`, resolved in `bounce/viewProbeResolve.ts`. A view probe ray the screen did not answer is answered by one
 scene stage (`traceSceneWgsl.ts`, one pass), in order:
 
 - The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
@@ -482,7 +482,7 @@ The memory of the light:
 
 Code `lighting/reflections/` (the view, what the lighting, the probes and the forward programs
 read whatever the trace does) and `modules/reflections/` (the trace, its kernels and its
-accumulation), settings `contracts/reflectionOptions.ts`, levels
+accumulation), settings `contracts/reflectionOptions.ts`, resolved in `contracts/reflectionResolve.ts`, levels
 `contracts/reflectionLevels.ts`. Level (`reflectionQuality`) sets the pixel-block side one grid
 texel traces one ray for: one pixel at default and cinematic, 2 × 2 at `medium` and `high`; `medium` marches the screen alone (no scene march, far trace or probe cache).
 The trace is the `reflections` module, on by default, a switch over `reflectionQuality`: off, the

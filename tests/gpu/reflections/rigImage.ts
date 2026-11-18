@@ -2,7 +2,7 @@
 // fixed count of images drawn as a frame loop draws them — one image an animation frame —, enough
 // for the history to fill (`reflectionMaxFramesAccumulated`, twice over), its reflection target read back.
 import { animationFrame } from '../../kit/device/frame.ts'
-import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 import { openRig } from './rig.ts'
 import type { RigFrame } from './rigFrame.ts'
 

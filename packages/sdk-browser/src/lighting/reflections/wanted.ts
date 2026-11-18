@@ -5,10 +5,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
-import {
-  castsSceneRays,
-  type ReflectionSettings,
-} from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { castsSceneRays } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import {
   tracedTranslucencyOn,
   type TracedTranslucencyValues,
