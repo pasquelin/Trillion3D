@@ -45,7 +45,7 @@ const SCREEN_MARCH_NUDGE = 2 ** -8
  * under the ray a coarse cell would cross unmet — a lobe's rays, each its own direction, then meeting
  * a wall or missing it at random.
  *
- * The iterations are bounded by the caller's one cap (`cap`, the reference's maximum of iterations, a setting): each cell of a level
+ * The iterations are bounded by the caller's one cap (`cap`, the maximum of iterations, a setting): each cell of a level
  * is crossed once, two levels' worth of ascents and descents around each pixel the ray crosses, and the levels once more; a ray in front of the
  * surfaces climbs a level an iteration, so `n` iterations cover up to 2ⁿ pixels of empty screen, and
  * a ray that leaves its surface takes O(log reach) of them. A pixel a ray crosses is never stepped

@@ -41,7 +41,7 @@ test('the view uniform carries the pixel scale, the held image, the slab and whe
     [...words.slice(REFLECTION_VIEW_AT.slab + 1, REFLECTION_VIEW_AT.slab + 4)],
     [0, Math.fround(0.1), 1],
   )
-  // The reference walk's thickness: a perspective's scale is 1.
+  // The closest-depth walk's thickness: a perspective's scale is 1.
   assert.equal(words[REFLECTION_VIEW_AT.thickness], Math.fround(0.005))
   assert.deepEqual(
     [words[REFLECTION_VIEW_AT.radiance], words[REFLECTION_VIEW_AT.radiance + 1]],

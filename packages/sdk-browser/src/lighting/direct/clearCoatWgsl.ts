@@ -7,8 +7,7 @@ import { LAMP_LOBE_WGSL } from './lampLobeWgsl.ts'
 import { SHADING_MODEL_STATE_WGSL } from './shadingModelState.ts'
 
 /**
- * THE CLEAR COAT, as one light sees it (`coatedLight`): a dielectric layer over the base, lit as the
- * reference's clear coat shading model lights it, step for step.
+ * THE CLEAR COAT, as one light sees it (`coatedLight`): a dielectric layer over the base.
  *
  * The coat's weight `c` (`lobes.coat`), its roughness (held at the roughness floor, `lobeRoughness`) and its normal `Nspec`
  * (`lobes.coatN`, the base's own unless the clear coat keeps a bottom normal, `coatLayerNormal`) make the top

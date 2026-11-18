@@ -324,8 +324,8 @@ export function encodeBlend(
   const prepared = cpuNow()
   // The draws of the layers (`layerDraws`): each expands and draws the items of its own passes alone.
   const draws = layerDraws(rt)
-  // The camera under the water has the layers drawn before the water, composed at once into the image the water is shaded over (the
-  // reference's under-water translucency view); the others have the water first, then the layers.
+  // The camera under the water has the layers drawn before the water, composed at once into the
+  // image the water is shaded over; the others have the water first, then the layers.
   const before = waterViewOf(rt).stage === 'before'
   if (before) drawLayers(rt, device, encoder, contract, tone, draws, true, undefined)
   // The thin water (its pass slot's row), over the scene without it, before the layers that

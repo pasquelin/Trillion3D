@@ -2419,8 +2419,8 @@
       "id": "T3D-E100",
       "code": "INVALID_LIGHTMAP",
       "level": "error",
-      "message": "The volumetric lightmap could not be encoded.",
-      "cause": "The baked bricks do not fit the lightmap's layout: an atlas that is not whole padded bricks, an empty volume or a layout past a byte, bounds that are not a box; the message names which.",
+      "message": "The baked light volume could not be encoded.",
+      "cause": "The baked bricks do not fit the light volume's layout: an atlas that is not whole padded bricks, an empty volume or a layout past a byte, bounds that are not a box; the message names which.",
       "action": "Report it as a compiler bug, with the model if you can share it."
     },
     {
@@ -2596,7 +2596,7 @@
       "code": "graph-node-frozen",
       "level": "warn",
       "message": "A material graph's HLOD bake reads nodes at a fixed value; the note names the world actor, the material and the nodes.",
-      "cause": "The graph (`materials[name].graph`) reads the time, the camera, the pixel normal or the object's position: its HLOD bakes the time at zero, the camera at the world's origin looking along the surface's normal, the pixel normal as the vertex normal and the object at the world's origin, as Unreal bakes a material; the objects themselves keep drawing the graph live",
+      "cause": "The graph (`materials[name].graph`) reads the time, the camera, the pixel normal or the object's position: its HLOD bakes the time at zero, the camera at the world's origin looking along the surface's normal, the pixel normal as the vertex normal and the object at the world's origin; the objects themselves keep drawing the graph live",
       "action": "None needed when a still HLOD is right; otherwise keep the moving part out of the graph's baked outputs, or the object out of the HLOD (`hlodInclude: false`)."
     },
     {

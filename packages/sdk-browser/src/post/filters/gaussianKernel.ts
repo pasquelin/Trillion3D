@@ -26,9 +26,10 @@ export const gaussianRadius = (width: number, percent: number) => (width * perce
  *  pass of a blur a little softer along x, which shows more the narrower the blur. */
 export const gaussianHalvesWidth = (radius: number, threshold: number) => radius >= threshold
 
-/** The most reads a pass makes under the loop mode `mode` (`gaussianLoopMode`): 32 under 0, 128 under
- *  1 and 2. The mode also says how the reference runs the reads — unrolled, or by a loop with a stop
- *  test —, which here is one loop whose count the uniform holds: 1 and 2 are the same. */
+/** The most reads a pass makes under the loop mode `mode` (`gaussianLoopMode`): mode 0 keeps the 32
+ *  reads of the default (a kernel of 63 texels at most), mode 1 raises the cap to the 128 the
+ *  uniform holds (255 texels), and mode 2 does the same: a pass is one loop over the reads its
+ *  uniform holds whatever the mode, so 1 and 2 are the same. */
 export const gaussianTapCap = (mode: number) => (mode === 0 ? UNROLLED_TAPS : GAUSSIAN_MAX_TAPS)
 
 /** The scale of a blur's reach as the setting is read: `gaussianSampleScale`, from 0.1 to 10. */

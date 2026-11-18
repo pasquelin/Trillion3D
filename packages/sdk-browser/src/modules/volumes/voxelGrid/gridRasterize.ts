@@ -72,7 +72,7 @@ function runIndirect(
 }
 
 /**
- * The tiles of a grid the volumes are rasterized in, cut and counted on the GPU (`GenerateRasterTiles`, then `SetRasterizeBottomLevelGridIndirectArgs`),
+ * The tiles of a grid the volumes are rasterized in, cut and counted on the GPU,
  * the buffer of the samples their voxels take, and the arguments of the dispatches over them.
  */
 export function encodeRasterTiles(
@@ -133,7 +133,7 @@ export function encodeRasterTiles(
 }
 
 /**
- * One volume rasterized into a grid (`RasterizeBottomLevelOrthoGridCS` and `RasterizeBottomLevelFrustumGridCS`, in three steps over the same tiles): the positions of
+ * One volume rasterized into a grid (in three steps over the same tiles): the positions of
  * the tiles' voxels, the volume's material at them (by the volume's program, `source.sample`), and the samples folded into the grid.
  */
 export function encodeRasterizeVolume(

@@ -63,9 +63,9 @@ ${plain('')}
 }
 
 /**
- * THE REFERENCE WALK OF THE PYRAMID (`screenMarchReference`): the closest depth of the opaque image
- * (the nearest layer built without the planes, `hizTrace` `'reference'`), each texel at its centre,
- * walked mip by mip from the first texel of its base level up and down again (stackless:
+ * THE CLOSEST-DEPTH WALK OF THE PYRAMID (`screenMarchReference`): the closest depth of the opaque
+ * image (the nearest layer built without the planes, `hizTrace` `'reference'`), each texel at its
+ * centre, walked mip by mip from the first texel of its base level up and down again (stackless:
  * the mip moves one step an iteration, up when the ray passes above the tile, down when it does
  * not). `screenMarch` calls it for the settings' default.
  *
@@ -96,8 +96,8 @@ ${plain('')}
  * flat: its plane has no slopes, and its pixel is the centre of the tile.
  *
  * Level `l` of the pyramid is the mip `l - 1` here: the first level holds the closest of 2 × 2
- * pixels, as the reference's half-resolution mip 0 does, and the mip −1 is the depth image
- * (`hizFrontDepth`, the level 0 the pyramid is built from). A mip past the last reads the last.
+ * pixels, and the mip −1 is the depth image (`hizFrontDepth`, the level 0 the pyramid is built
+ * from). A mip past the last reads the last.
  */
 export const SCREEN_MARCH_REFERENCE_WGSL = (
   group: number,

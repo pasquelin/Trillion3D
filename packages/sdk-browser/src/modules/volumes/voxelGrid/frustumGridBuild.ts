@@ -48,7 +48,7 @@ export interface FrustumGrid {
 }
 
 /**
- * THE FRUSTUM GRID BUILT (`BuildFrustumVoxelGrid`): the view cut into slices between a near and a far plane, a top-level cell for each block of
+ * THE FRUSTUM GRID BUILT: the view cut into slices between a near and a far plane, a top-level cell for each block of
  * its bottom level's voxels on the screen and in depth, wide as the shading rate asks. The cells a volume's bounds meet get a bottom level
  * (`markHighGridCellsForViewGrid`), the volumes are rasterized into them in turn, and a cell whose extinction sums to nothing keeps none. Nothing
  * where no volume meets the view's frustum.

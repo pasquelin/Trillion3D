@@ -185,7 +185,7 @@ export const HIZ_LEVELS_STRUCT_WGSL = wgslBlock('HIZ_LEVELS_STRUCT_WGSL', [], HI
  * it); `hizCellFarthest` and `hizCellNearest` a cell of a level from 1 up, its farthest depth of the
  * finished image and its nearest, each its own read, in the pyramid built for `hizTrace` `'planes'`
  * (`hizTracePlanes`); `hizCellCullFarthest` a cell's farthest depth of the opaque image alone, the
- * culling layer's — the farthest of the reference's pyramid, built in every mode; `hizCellFurthest` the farthest the reference's walk reads: the finished
+ * culling layer's — the farthest of the closest-depth pyramid, built in every mode; `hizCellFurthest` the farthest the closest-depth walk reads: the finished
  * depth's where the pyramid is built with the planes, else the culling layer's, the same depth. All clamp the cell
  * to the level: the last texel of a level covers the image's edge.
  */

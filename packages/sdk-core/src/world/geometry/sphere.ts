@@ -22,9 +22,9 @@ export function turnPoint(fraction: number, start = 0, length = TAU) {
   return [Math.cos(angle), Math.sin(angle)] as const
 }
 
-/** The part of a sphere `sphereArrays` builds, as three.js's `SphereGeometry` names it: the
- *  longitudes from `phiStart` over `phiLength`, the latitudes from `thetaStart` (the north pole, 0)
- *  over `thetaLength`, radians. The whole sphere by default. */
+/** The part of a sphere `sphereArrays` builds: the longitudes from `phiStart` over `phiLength`, the
+ *  latitudes from `thetaStart` (the north pole, 0) over `thetaLength`, radians. The whole sphere by
+ *  default. */
 export interface SphereSpan {
   phiStart?: number
   phiLength?: number

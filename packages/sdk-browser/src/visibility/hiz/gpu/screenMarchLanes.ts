@@ -1,11 +1,11 @@
 import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 
-/** How the reference walk counts the lanes of its subgroup that are still walking (`screenMarchReference`): not at all (`none`, the
+/** How the closest-depth walk counts the lanes of its subgroup that are still walking (`screenMarchReference`): not at all (`none`, the
  *  text the view probes read), by the subgroup's own sum (`native`, the `subgroups` feature) or, where the device has none or no subgroup
  *  of 32 lanes, by a count the threads of the workgroup keep in its memory (`polyfill`), the same number. */
 export type MarchLanes = 'none' | 'native' | 'polyfill'
 
-/** The lanes of a subgroup the walk counts over: 32, the subgroup the reference's early exit is written for (it is only on where the device runs
+/** The lanes of a subgroup the walk counts over: 32, the subgroup the early exit is written for (it is only on where the device runs
  *  subgroups of 32). The polyfill's virtual subgroups are this many consecutive threads of the workgroup. */
 export const MARCH_VIRTUAL_LANES = 32
 /** The workgroup size the polyfill counts for unless the kernel says another: the reflections' kernels hold 8 × 8 threads. */
@@ -15,7 +15,7 @@ const WORKGROUP_THREADS = 64
  * THE LANES STILL WALKING, for a walk that gives up when no more than `occupancy` lanes of its subgroup are still walking (zero: it never gives up).
  *
  * Native (`screenMarchHolds`): the number of active lanes of the subgroup, one summed over them (`subgroupAdd`), read in the loop's condition by the lanes
- * that reach it — the lanes still walking, as the reference counts them.
+ * that reach it — the lanes still walking.
  *
  * Polyfill, the same number: every thread of the workgroup takes part in every round of the walk, those that walk and those that do not (finished, given
  * up, or with no ray), so that the workgroup is in uniform control flow at the round's barriers. A round (`screenMarchRound`): each thread

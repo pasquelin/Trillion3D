@@ -6,11 +6,10 @@
  * the view's shape for its grid's range meets the bounds it streams by (`StreamingSource.meets`),
  * or while a wished cell of a grid that asks it pulls it in (`hlodPulls.ts`) — an HLOD 0 cell as
  * the plan finds it (`../partition/plan.ts`). While the sources split, a cell wished by none that
- * asks the cells activated is only loaded (`dormant`, told `CELL_TOLD.dormant`): as the
- * reference's loaded cell, nothing in it is drawn — its own content, and the actors of its children
- * — though it loads as an activated one does; it keeps its last state once wished no more. A
- * cell's actor is content of the
- * cell it lies in, its parent in the chain: held while that parent loads or has loaded — from its
+ * asks the cells activated is only loaded (`dormant`, told `CELL_TOLD.dormant`): nothing in it is
+ * drawn — its own content, and the actors of its children — though it loads as an activated one
+ * does; it keeps its last state once wished no more. A cell's actor is content of the cell it lies
+ * in, its parent in the chain: held while that parent loads or has loaded — from its
  * turn to load (`LoadSlots`) until it is wished no more —, or is still visible until it is made
  * invisible, a cell unloaded only once hidden; always for an actor always loaded — built by a
  * layer not spatially loaded, or held whole by no cell below its grid's top (`src/hlod/cells.rs`).

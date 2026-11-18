@@ -15,8 +15,7 @@
  *   set's textures — `kept[0]` with `frames[0]`,
  *   `kept[1]` with `frames[1]` —: the next frame's first cull reads them as the previous frame's,
  *   this frame's second cull as its own. Textures and not buffers: the cull binds the eight storage
- *   buffers a stage holds already, and reads these by load as sampled textures, r32uint as the
- *   reference's page table and flags are.
+ *   buffers a stage holds already, and reads these by load as sampled textures, r32uint.
  * - The build's page list, its two dispatches' arguments and their cleared copy, its parameters
  *   (`occlusionPass.ts`).
  */

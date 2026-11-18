@@ -55,9 +55,12 @@ test('documented marketplace uses match; raw redistribution and reference-only p
       const rejected = await result(root, { ...asset, license, usage: 'raw-distribution' })
       assert.equal(rejected.status, 'rejected')
     }
-    assert.equal(
-      (await result(root, { ...asset, license: 'quixel-epic-engine' })).status,
-      'rejected',
+    const engineOnly = await result(root, { ...asset, license: 'quixel-epic-engine' })
+    assert.equal(engineOnly.status, 'rejected')
+    assert.ok(
+      engineOnly.findings.some(
+        (f) => f.kind === 'policy' && f.code === 'single-engine-plan-not-usable-in-trillion3d',
+      ),
     )
   })
 })

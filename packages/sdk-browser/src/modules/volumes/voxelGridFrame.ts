@@ -3,7 +3,7 @@ import { encodeVoxelGridDebug } from './voxelGridDebug.ts'
 import { encodeVoxelGridShadows } from './voxelGridShadows.ts'
 import { gridDebugModeOf, usesVoxelGrids } from './voxelGridSettings.ts'
 
-/** Whether the voxel grids are built for this image: while the shadows are made through them (`ShouldBuildVoxelGrids`). */
+/** Whether the voxel grids are built for this image: while the shadows are made through them. */
 const buildsVoxelGrids = (c: Pick<FrameContext, 'settings'>) => usesVoxelGrids(c.settings)
 
 /**

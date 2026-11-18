@@ -157,10 +157,10 @@ step.
   and the scale cubes (`cubeScale`, below 5 ÷ `tipScale`, each scale shaft ending where its cube
   begins) a share of what `tipScale` gives, in the colours asked (`colors`: `x`, `y`, `z`,
   `center`, `active`); a share or a flag that is none is refused (`INVALID_TRANSFORM_HANDLES`).
-  As three.js draws them, if asked: each axis's tip and scale cube on
+  If asked: each axis's tip and scale cube on
   its negative side too, with no shaft (`bothSides`), plane squares in scale mode, clear of the
   centre cube, scaling along their two axes (`scalePlanes`); plane squares and centre translucent
-  (`planeOpacity`, `centerOpacity`, three.js's 0.5 and 0.25; opaque while lit); shafts as lines
+  (`planeOpacity`, `centerOpacity`; opaque while lit); shafts as lines
   `stemWidth` CSS pixels wide; in rotate mode, a ring facing the camera that turns freely (`xyz`) and an outer one half as large again that turns about the view's axis
   (`screen`; `screenRings`, colour `colors.screen`), each axis ring as its half facing the eye,
   whole while the view looks down its axis (`halfRings`); an octahedron at the centre that moves

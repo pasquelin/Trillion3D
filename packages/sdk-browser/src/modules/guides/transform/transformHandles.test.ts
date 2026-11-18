@@ -55,7 +55,7 @@ test('the ends on the negative side of each axis, when asked, point out and drag
   const sides = (style: TransformStyle, mode: string) =>
     handles(style)(mode, 'x').map((mesh) => Math.sign(mesh.position.x))
   assert.deepEqual(sides({}, 'translate'), [1, 1], 'the positive side alone by default')
-  // As three.js draws them: a shaft on the positive side alone, the tip or the cube on both.
+  // A shaft on the positive side alone, the tip or the cube on both.
   assert.deepEqual(sides({ bothSides: true }, 'translate'), [1, 1, -1], 'a tip each side')
   assert.deepEqual(sides({ bothSides: true }, 'scale'), [1, 1, -1], 'a cube each side')
   // Each tip points away from the centre: its apex, built at `+y`, turned onto its own side.

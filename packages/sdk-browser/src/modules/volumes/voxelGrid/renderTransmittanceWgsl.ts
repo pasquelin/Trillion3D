@@ -7,7 +7,7 @@ import {
 } from '../liveShadingProgram.ts'
 import { VG_TRACKING_WGSL } from './gridTrackingWgsl.ts'
 
-/** @internal The ways the transmittance through the grids can be found, the debug mode less one (`RenderTransmittanceWithVoxelGridCS` permutations). */
+/** @internal The ways the transmittance through the grids can be found, the debug mode less one. */
 export const VG_TRANSMITTANCE_MODES = [
   'dda-marching',
   'sample-marching',
@@ -24,7 +24,7 @@ export const VG_TRANSMITTANCE_MODES = [
 export const VG_TRANSMITTANCE_PARAMS_BYTES = 16
 
 /**
- * THE TRANSMITTANCE THROUGH THE VOXEL GRIDS SEEN FROM THE CAMERA (`RenderTransmittanceWithVoxelGridCS`), one program for each way of finding it
+ * THE TRANSMITTANCE THROUGH THE VOXEL GRIDS SEEN FROM THE CAMERA, one program for each way of finding it
  * (`VG_TRANSMITTANCE_MODES`, the permutation `mode`): the ray of each pixel of the volumes' image, as far as the opaque surface or the
  * farthest trace, is followed through the grids, and the pixel takes the transmittance's luminance in its alpha, and in its colour what the
  * way gathers: one minus the transmittance for the ways by samples, the radiance and the emission of the opacity left by the ways by tracking,

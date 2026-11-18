@@ -76,7 +76,7 @@ export function plane(width = 1, height = 1, ws = 1, hs = 1) {
 
 /**
  * A sphere, `ws` meridians and `hs` parallels, the poles on the `y` axis (`sphereArrays`) — or a
- * part of one, its edges open, as three.js's `SphereGeometry` takes it: a dome, a band, a wedge.
+ * part of one, its edges open: a dome, a band, a wedge.
  * @param radius - Distance from the centre to the surface.
  * @param ws - Slices around, like the lines on a globe.
  * @param hs - Slices from pole to pole.

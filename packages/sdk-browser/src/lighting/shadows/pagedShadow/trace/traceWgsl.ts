@@ -153,8 +153,7 @@ ${
  *  light with no ray, then the ray's reach, its disk, its slopes and its dither. */
 const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
-  // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`, where the
-  // reference takes one unfiltered tap), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
+  // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
   // lane that read holds its result and does not march.
   if(rays==0u){
    if(directional){result=pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}

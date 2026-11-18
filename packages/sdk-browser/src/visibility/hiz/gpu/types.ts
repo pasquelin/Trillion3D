@@ -38,7 +38,7 @@ export type GpuHiz = {
   front(wanted: boolean): GPUTextureView | undefined
   /** Whether the nearest layer is built as the planes' corners, with the finished depth's farthest
    *  layer and each pixel's slopes (`hizTrace` `'planes'`), or as the closest depth of each texel's
-   *  centre, the pyramid the reference's trace walks: its words sent when they move, so that an
+   *  centre, the pyramid the closest-depth walk reads: its words sent when they move, so that an
    *  image builds and a reader reads the mode it was told. */
   planes(wanted: boolean): void
   resize(device: GPUDevice, width: number, height: number): boolean

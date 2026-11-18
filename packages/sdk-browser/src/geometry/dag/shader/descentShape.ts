@@ -1,8 +1,7 @@
 /**
  * THE SHAPE OF A DESCENT: what the one level-by-level descent (`levelWgsl.ts`, its lists
- * `listsWgsl.ts`, the placement tree's share `placementTreeWgsl.ts`) is written for, as the
- * reference's persistent hierarchy culling runs over every view of a pass, each candidate node
- * carrying the view that tests it.
+ * `listsWgsl.ts`, the placement tree's share `placementTreeWgsl.ts`) is written for: one descent
+ * over every view of a pass, each candidate node carrying the view that tests it.
  *
  * The camera's cut is one view (`CAMERA_DESCENT`): an entry is a node and its placement, the view
  * the cut's uniform block. A descent over a list of views (`views`) carries the view of each entry

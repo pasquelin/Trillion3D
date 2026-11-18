@@ -111,8 +111,7 @@ test('each operation of the grade does its own work, over the zone it is set for
   // A grey is the film curve's channel curve alone, so the grade's effect is the light it gives it.
   same(at({ colorGainMaster: 2 }, greyAt(0.2)), at({}, greyAt(0.4)), 'gain')
   same(at({ colorOffsetMaster: 0.05 }, greyAt(0.01)), at({}, greyAt(0.06)), 'offset')
-  // A light of exactly 0 has no chroma to expand (0 over 0): the texel is not a number and is stored 0, offset or not, as the
-  // reference's table stores it.
+  // A light of exactly 0 has no chroma to expand (0 over 0): the texel is not a number and is stored 0, offset or not.
   same(at({ colorOffsetMaster: 0.05 }, greyAt(0)), greyAt(0), 'a black light stays black')
   same(at({ colorContrastMaster: 2 }, greyAt(0.36)), at({}, greyAt(0.72)), 'contrast, about 0.18')
   same(at({ colorGammaMaster: 2 }, greyAt(0.25)), at({}, greyAt(0.5)), 'gamma, the power 1/2')

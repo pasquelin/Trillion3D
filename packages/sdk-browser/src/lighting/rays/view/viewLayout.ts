@@ -18,7 +18,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    a unit clip `w` (`x`), the depth at an infinite distance under a perspective, the eye's plane
  *    under an orthographic projection (`y`), its numerator over the distance, the depth a pixel's
  *    thickness spans (`z`), and whether the projection is a perspective (`w`);
- *  - `thickness`, the share of a surface's depth the reference walk takes for its thickness:
+ *  - `thickness`, the share of a surface's depth the closest-depth walk takes for its thickness:
  *    `reflectionRelativeDepthThickness` times the projection's scale, `screenRelativeThickness`;
  *  - `historyThickness`, how far the depth the last image kept where a screen hit lands may lie from the depth the hit is expected
  *    at there, in device depth: `reflectionHistoryDepthTestRelativeThickness` times the projection's scale (`screenRelativeThickness`);

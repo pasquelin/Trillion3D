@@ -120,8 +120,8 @@ const STANDING = () => 0
  * A session's one clock a frame (`EngineContext.frameBudget`, `MAIN_THREAD_FRAME_MS`): on the CPU's
  * clock; for a world on a fixed time step (`WorldOptions.fixedTimeStep`), on one that stands, so
  * every stage admits all that arrived before the frame and none is put off for the machine's speed
- * — two runs of one sequence of frames integrate the same pieces at the same frames, as the
- * reference's `-FixedTimeStep` runs do (#1598). Its other bounds, counts and bytes, hold either way.
+ * — two runs of one sequence of frames integrate the same pieces at the same frames (#1598). Its
+ * other bounds, counts and bytes, hold either way.
  */
 export const sessionFrameBudget = (fixedTimeStep: number | undefined) =>
   createFrameBudget(

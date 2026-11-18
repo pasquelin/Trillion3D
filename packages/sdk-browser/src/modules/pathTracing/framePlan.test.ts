@@ -1,4 +1,4 @@
-// The stages an image of the path tracer runs, in the order the reference runs them.
+// The stages an image of the path tracer runs, in order.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'

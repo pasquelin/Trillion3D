@@ -5,7 +5,8 @@ import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.t
 import { hizDepthWgsl } from './pyramidTexture.ts'
 
 /** The floor of the surface depth a relative thickness is a share of (`screenRelativeBack`), in
- *  centimetres, as the walk's reference counts: the world's unit is the metre. */
+ *  centimetres, turned to metres where it is read (`SCREEN_DEPTH_FLOOR`, below): the world's unit
+ *  is the metre. */
 const DEPTH_FLOOR_CENTIMETRES = 1e-5
 
 /** The share of the step `d` from 'o' that stays within the rectangle of 'size', one at the most: where a march ends at the border of the image (a pure function of its arguments). */
@@ -40,7 +41,7 @@ export const SCREEN_MARCH_END_WGSL = wgslBlock(
  * `screenBackAt`.
  *
  * `screenRelativeBack` is the same point for a thickness `relative` that is a share of the surface's
- * own depth, not pixels (the reference walk's, `screenRelativeThickness`): the point `relative` of
+ * own depth, not pixels (the closest-depth walk's, `screenRelativeThickness`): the point `relative` of
  * the surface's distance behind it, `screenBackAt` with `k = r`, the distance floored at a hundred
  * thousandth of a centimetre (`DEPTH_FLOOR_CENTIMETRES`, in metres here): a ray lies in front of
  * that point when it is less far behind the surface than `r · max(distance, floor)`. Under an

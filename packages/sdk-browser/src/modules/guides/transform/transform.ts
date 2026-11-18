@@ -25,9 +25,8 @@ export type TransformHost = {
   /** Runs `hook` after each frame drawn; returns what stops it. */
   onFrame(hook: () => void): () => void
   /** The rectangle of `canvas` the camera is seen through, CSS pixels from its top left — a view
-   *  over a part of the canvas (`world.viewport`, `WorldView.viewport`), as three.js's
-   *  `TransformControls` reads the pointer in its viewport —: the pointer is read in it, and one
-   *  outside it is left alone, so the controls of four views on one canvas each hear their own.
+   *  over a part of the canvas (`world.viewport`, `WorldView.viewport`): the pointer
+   *  is read in it, and one outside it is left alone, so the controls of four views on one canvas each hear their own.
    *  The whole canvas when unset. */
   readonly viewport?: ViewRect
 }

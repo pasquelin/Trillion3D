@@ -1,4 +1,4 @@
-// three.js's parts of the handles, when asked: translucent squares and centre, shafts drawn as
+// The optional parts of the handles, when asked: translucent squares and centre, shafts drawn as
 // lines, the octahedron that moves on the view's plane, the rings of the screen and the half axis
 // rings turned toward the camera.
 import test from 'node:test'

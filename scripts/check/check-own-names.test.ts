@@ -104,6 +104,78 @@ test('a product is caught in any case, the English word and the unit alone left'
   assert.deepEqual(found("const mark = '\\ue000'"), [])
 })
 
+test('a physics or animation product is caught in any case, the English words left', () => {
+  assert.deepEqual(termsOf('Euphoria EUPHORIA euphoria'), ['Euphoria', 'Euphoria', 'Euphoria'])
+  assert.deepEqual(termsOf('NaturalMotion and Natural Motion'), ['NaturalMotion', 'NaturalMotion'])
+  assert.deepEqual(found('the most natural motion of a body'), [])
+  assert.deepEqual(termsOf('Godot Havok'), ['Godot', 'Havok'])
+  assert.deepEqual(termsOf('PhysX createPhysXWorld PHYSX_STEP'), ['PhysX', 'PhysX', 'PhysX'])
+  // Our own field, a physical x, is no product.
+  assert.deepEqual(found('page.physX; const physX = 0\nphysX: 0'), [])
+})
+
+test('Unity is caught capitalised or inside an identifier, the English word alone is not', () => {
+  assert.deepEqual(termsOf('Unity unityScene UNITY_TOOLS'), ['Unity', 'Unity', 'Unity'])
+  assert.deepEqual(found('they live in unity with the rest'), [])
+})
+
+test('a scene or game library is caught, its look-alike words are not', () => {
+  assert.deepEqual(termsOf('three.js Three.js threejs'), ['three.js', 'three.js', 'three.js'])
+  assert.deepEqual(termsOf('const threeJs = THREE_JS'), ['three.js', 'three.js'])
+  assert.deepEqual(found('three js files, three.encode(), three.json'), [])
+  assert.deepEqual(termsOf('babylon.js babylonjs babylonJs BABYLON_JS'), [
+    'Babylon.js',
+    'Babylon.js',
+    'Babylon.js',
+    'Babylon.js',
+  ])
+  assert.deepEqual(termsOf('PlayCanvas, Babylon.js, CryEngine and Frostbite'), [
+    'PlayCanvas',
+    'Babylon.js',
+    'CryEngine',
+    'Frostbite',
+  ])
+  assert.deepEqual(found('a display canvas, babylon in prose, a play canvas, frostbite'), [])
+})
+
+test('a two-word product is caught joined or with both words capitalised, not as prose', () => {
+  assert.deepEqual(
+    termsOf('naturalmotion naturalMotion NaturalMotion NATURAL_MOTION Natural Motion'),
+    Array(5).fill('NaturalMotion'),
+  )
+  assert.deepEqual(
+    termsOf('playcanvas playCanvas PlayCanvas PLAY_CANVAS Play Canvas'),
+    Array(5).fill('PlayCanvas'),
+  )
+  assert.deepEqual(
+    termsOf('cryengine cryEngine CryEngine CRY_ENGINE Cry Engine'),
+    Array(5).fill('CryEngine'),
+  )
+  const prose = [
+    'Natural motion of the arms, the most natural motion',
+    'Play canvas, a play canvas',
+    'Cry engine, a cry engine',
+  ].join('\n')
+  assert.deepEqual(found(prose), [])
+})
+
+test('the kebab, namespace, module and package spellings of a library are caught, look-alikes are not', () => {
+  assert.deepEqual(termsOf('three-js babylon-js'), ['three.js', 'Babylon.js'])
+  assert.deepEqual(found('three-jsons, babylon-jsons'), [])
+  assert.deepEqual(termsOf('new THREE.Mesh(THREE.Box3)'), ['three.js', 'three.js'])
+  assert.deepEqual(found('THREE alone, three.encode(), THREE.x'), [])
+  const modules = [
+    "import { Mesh } from 'three'",
+    "import 'three'",
+    'const x = await import("three/addons/x.js")',
+    "const t = require('three')",
+  ].join('\n')
+  assert.deepEqual(termsOf(modules), Array(4).fill('three.js'))
+  assert.deepEqual(found("const list = ['one', 'two', 'three']; from 'threeish'"), [])
+  assert.deepEqual(termsOf('install physx and @x/physx-js'), ['PhysX', 'PhysX'])
+  assert.deepEqual(found('page.physX; physXs; physx_x'), [])
+})
+
 test('"the reference" meaning another engine is caught, a reference picture or number is not', () => {
   const text = [
     'as the reference does',
@@ -201,6 +273,46 @@ test('an allowed line passes, the rest of its file is counted, and an idle entry
     [[2, 'Unreal']],
   )
   assert.deepEqual(unused, [idle])
+})
+
+test('a prefix entry allows every path under it, a path hit included, and its idle one is reported', () => {
+  const text = '// a Unity scene, as Unreal does'
+  const hits = [
+    ...ownNameHits('driver/unity/a.rs', text),
+    ...ownNameHits('driver/other.rs', text),
+    ...pathHits(['driver/Unity-things/a.rs']),
+  ]
+  const under = { under: 'driver/unity', terms: ['Unity'] }
+  const folder = { under: 'driver/Unity', terms: ['Unity'] }
+  const idle = { under: 'nowhere/' }
+  const { kept, unused } = allow(hits, [under, folder, idle])
+  assert.deepEqual(
+    kept.map((hit) => [hit.file, hit.term]),
+    [
+      ['driver/unity/a.rs', 'Unreal'],
+      ['driver/other.rs', 'Unity'],
+      ['driver/other.rs', 'Unreal'],
+    ],
+  )
+  assert.deepEqual(unused, [idle])
+})
+
+test('an entry with terms allows those terms and no other, one without allows every term', () => {
+  const hits = ownNameHits('a.ts', 'unityScene(); // as Unreal does, with three.js')
+  assert.deepEqual(
+    hits.map((hit) => hit.term),
+    ['Unity', 'Unreal', 'three.js'],
+  )
+  const some = { file: 'a.ts', terms: ['Unity', 'three.js'] }
+  const missing = { file: 'a.ts', terms: ['Godot'] }
+  const partial = allow(hits, [some, missing])
+  assert.deepEqual(
+    partial.kept.map((hit) => hit.term),
+    ['Unreal'],
+  )
+  assert.deepEqual(partial.unused, [missing])
+  const all = { file: 'a.ts' }
+  assert.deepEqual(allow(hits, [all]), { kept: [], unused: [] })
 })
 
 test('a symbol of another engine cited in a comment or a doc is counted, a name of ours is not', () => {

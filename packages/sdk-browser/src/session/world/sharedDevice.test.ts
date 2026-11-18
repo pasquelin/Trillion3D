@@ -1,5 +1,5 @@
-// Every world that names no device draws on the engine's one device, as the reference renders every
-// viewport with one: asked once, kept while a world draws on it, given back with the last; a loss
+// Every world that names no device draws on the engine's one device:
+// asked once, kept while a world draws on it, given back with the last; a loss
 // reaches each world, which reopens on the next device; a device refused for good is handed to no
 // later world. A page's own device is shared by the worlds given it and destroyed by none of them.
 import assert from 'node:assert/strict'

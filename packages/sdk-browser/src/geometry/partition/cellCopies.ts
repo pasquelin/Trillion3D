@@ -2,9 +2,8 @@
  * THE ONE CELL OF A PARTITION, PLACED AT EVERY COPY OF A MODEL'S INSTANCES
  * (`session/world/models/modelInstances.ts`). A full-scope compile partitions even a small model:
  * its objects stream on the main grid, all of them in one cell, the core holding none of its meshes
- * (`asset-compiler-rust/src/compiler/tables/partition.rs`). Copied as the reference's instanced
- * static mesh copies its mesh, that cell is the model's whole content, always there whatever the
- * view: each copy places every node of it on a row of its mesh as a cell does (`placements.ts`) —
+ * (`asset-compiler-rust/src/compiler/tables/partition.rs`). That cell is the model's whole content,
+ * always there whatever the view: each copy places every node of it on a row of its mesh as a cell does (`placements.ts`) —
  * its track, distances, far field and assembly parent seated (`seatRow`), drawn from its core
  * parent's own mesh where it says so (`rowSource`) —, each row knowing its node, the source node it
  * draws and its copy, the placement of the model it lies at (`RowCell.instance`: what a hit and a

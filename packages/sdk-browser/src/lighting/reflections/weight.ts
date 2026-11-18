@@ -287,7 +287,7 @@ fn resolvedReflection(coord:vec2i,rgb:vec3f,metal:f32,occluded:f32,N:vec3f,V:vec
    * The bounce program's indirect light at the pixel `coord` (`resolvedIndirect`): its bounce and its reflection, a column
    * each. The bounce is the view probes' light where they read the pixel (`screenDiffuse`), none where they gather light and did not read it, and
    * the sky light's (`bounceLighting`) under the view probes' occlusion alone (`screenNearOcclusion`) where the level gathers none or they did not run. The reflection is the
-   * reference's composition of a pixel's specular light: what the rays answer of its lobes (`resolvedReflectionTexel`, the
+   * composition of a pixel's specular light: what the rays answer of its lobes (`resolvedReflectionTexel`, the
    * trace's, whole under a roughness of 0.3 and none past 0.4, `reflectionTraceShare`, for a bare lobe; the whole of a clear coat's and none of the base lobe's under it), plus the rest of each lobe
    * (`reflectionLeftShare` for the base lobe, `resolvedCoatLeft` for the coat: the whole of the base
    * lobe where flagged `REFLECTION_PROBES_LEFT`, no ray being traced for it) times the one rough light the lobes share — the view probes' where they

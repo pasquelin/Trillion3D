@@ -257,7 +257,7 @@ fn buildHiz(@builtin(workgroup_id) wg:vec3u,@builtin(local_invocation_id) lid:ve
  *  - the setting `hizTrace` `'reference'`, the default (`hizUni.planes` zero, `GpuHiz.planes`), builds
  *    the NEAREST layer another way: its level 1 and up the closest — the MAXIMUM — of the depths of
  *    the pixels' centres under a texel, no slope, no corner, and the whole-depth farthest layer
- *    left unwritten and unread: the closest pyramid the reference's walk reads
+ *    left unwritten and unread: the closest pyramid the closest-depth walk reads
  *    (`screenMarchReference.ts`), one read of the depth a pixel and no tile of workgroup memory.
  *
  * Per image of N pixels, M = N/3 the words of the levels from 1 up: the culling build reads the

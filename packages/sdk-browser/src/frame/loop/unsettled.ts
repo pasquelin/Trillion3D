@@ -80,10 +80,11 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // A shadow page stale and read, a request report on its way: each must find a frame
   // (`shadowsUnsettled`).
   if (shadowsUnsettled(lights)) mask |= BIT.shadowsPending
-  // A caster that moved stays cached as dynamic until enough still frames are drawn (`mobility.settle`): a view held before shows other shadows.
-  // The age advances in the shadows' plan, and turns a caster static only over a previous frame's maps (`acceptsInvalidations`, the
-  // reference's cache data and slots): with none, nothing is cached and nothing waits. An image that plans no shadow, no lamp left or a
-  // view of no light, ages no caster and shows no shadow of one: nothing waits either.
+  // A caster that moved stays cached as dynamic until enough still frames are drawn
+  // (`mobility.settle`): a view held before shows other shadows. The age advances in the shadows'
+  // plan, and turns a caster static only over a previous frame's maps (`acceptsInvalidations`):
+  // with none, nothing is cached and nothing waits. An image that plans no shadow, no lamp left or
+  // a view of no light, ages no caster and shows no shadow of one: nothing waits either.
   if (
     lights.mobility?.settling &&
     litByLamps(rt) &&

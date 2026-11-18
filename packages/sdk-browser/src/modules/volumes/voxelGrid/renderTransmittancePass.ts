@@ -55,7 +55,7 @@ const transmittancePassOf = oncePerDeviceKey((device: GPUDevice, mode: number) =
 })
 
 /**
- * Encodes the transmittance through the grids over the volumes' image `image` of `size` pixels (`RenderTransmittanceWithVoxelGrid`): a grid not built
+ * Encodes the transmittance through the grids over the volumes' image `image` of `size` pixels: a grid not built
  * is bound to `stand`, a buffer no kernel reads. `view` is the volume view's uniform (`packView`), `grids` the grids' parameters
  * (`gridParamsOf`) in a uniform buffer.
  */

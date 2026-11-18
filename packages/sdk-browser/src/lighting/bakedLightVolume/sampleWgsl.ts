@@ -17,8 +17,8 @@ import { IRRADIANCE_TERMS } from '../../../../sdk-core/src/scene/core/irradiance
  *
  * A view block of zeros (no lightmap, or hidden) answers black from every function: the first
  * returns the origin of the black one-texel textures that are bound then (`textures.ts`).
- * The bent normal of a lightmap without one reads (-1, -1, -1) from that black, as black does
- * in the reference: whoever reads it asks for static shadowing only where the sky light wants it.
+ * The bent normal of a lightmap without one reads (-1, -1, -1) from that black:
+ * whoever reads it asks for static shadowing only where the sky light wants it.
  *
  * The bindings are consecutive from `first` in the bind group `group`: the view block, the
  * sampler, the indirection volume (a read-only storage texture, read by load alone: it spends none

@@ -85,10 +85,9 @@ const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
  * The world ray through a canvas point, as `camera` draws it: the point is read on the canvas's CSS
  * box, the picture's shape is the drawing buffer's the frame is drawn at. Through `viewport`, a
  * rectangle of the canvas a view is drawn over (`world.addView({ viewport })`, `world.viewport`),
- * the point is read in that rectangle and the picture is that view's, as three.js's
- * `TransformControls` reads its viewport: four views on one canvas each cast their own rays. A
- * camera that keeps its own shape (`Camera.constrainAspectRatio`) is read in its picture, inside
- * the black bars (`drawnRect`).
+ * the point is read in that rectangle and the picture is that view's: four views on one canvas
+ * each cast their own rays. A camera that keeps its own shape (`Camera.constrainAspectRatio`) is
+ * read in its picture, inside the black bars (`drawnRect`).
  */
 export function canvasRay(
   camera: Camera,

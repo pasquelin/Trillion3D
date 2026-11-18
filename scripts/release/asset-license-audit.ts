@@ -63,7 +63,7 @@ async function auditAsset(root: string, asset: Asset, digests: Digests): Promise
   requireEvidence('acquisition')
   switch (asset.license) {
     case 'quixel-epic-engine':
-      add('policy', 'epic-engine-plan-not-usable-in-trillion3d')
+      add('policy', 'single-engine-plan-not-usable-in-trillion3d')
       break
     case 'fab-standard':
     case 'unity-asset-store':

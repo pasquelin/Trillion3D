@@ -51,8 +51,7 @@ const VOXEL = `(page.flags&${FLAG_VOXEL}u)!=0u`
  *
  * Vertex colours: quantized on the page, at the tail of the source UV buffer otherwise
  * (`../../gpu/core/vertexColors.ts`). The resolve multiplies the base colour by them, and the
- * rasters cut a masked row at its base map alpha times the vertex alpha (`pageMaskAlpha`), as the
- * reference multiplies the diffuse alpha by the vertex colour before its alpha test.
+ * rasters cut a masked row at its base map alpha times the vertex alpha (`pageMaskAlpha`).
  *
  * The text reads the geometry's buffers alone — `indices`, `positions`, `uvs`, declared by the
  * pass that includes it — and never the camera: a pass with no camera uniform, such as a decode

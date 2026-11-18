@@ -1,4 +1,4 @@
-// The view probes' rays, trace and gather as the reference runs them: the directions' probability, the screen trace's start, stop and hit, and the gathered light as the 8-bit and 11-11-10 targets hold it.
+// The view probes' rays, trace and gather: the directions' probability, the screen trace's start, stop and hit, and the gathered light as the 8-bit and 11-11-10 targets hold it.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'

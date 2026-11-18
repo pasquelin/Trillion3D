@@ -2,7 +2,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /**
- * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME (`CalcLOD`): how many times coarser than its own resolution a
+ * THE CONTINUOUS LEVEL OF DETAIL OF A VOLUME: how many times coarser than its own resolution a
  * volume may be sampled from where the view sees it. The level is the log of the volume's smallest side in voxels over the pixels its bounds cover,
  * held between 0 and the coarsest level (the log of that side), and 2 to the level plus the bias is the factor the lighting cache, the occlusion, the
  * baked grid and the march's steps are made coarser by. A volume outside the view's frustum takes the coarsest level.

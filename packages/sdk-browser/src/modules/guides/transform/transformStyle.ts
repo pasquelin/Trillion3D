@@ -38,29 +38,29 @@ export interface TransformStyle {
   /** Each axis's ends on its negative side too — a tip to move, a cube to scale, no shaft.
    *  @defaultValue false */
   bothSides?: boolean
-  /** Plane squares in scale mode too, scaling along their two axes, as three.js draws them.
+  /** Plane squares in scale mode too, scaling along their two axes.
    *  @defaultValue false */
   scalePlanes?: boolean
   /** The plane squares' opacity, above 0 and at most 1: below 1 they are blended over what is
-   *  behind them — three.js draws them at 0.5 —, opaque again while lit. @defaultValue 1 */
+   *  behind them, opaque again while lit. @defaultValue 1 */
   planeOpacity?: number
   /** The centre's opacity — the scale cube, the octahedron (`centerMove`), the free turn's ring
-   *  (`screenRings`) —, as `planeOpacity`: three.js draws them at 0.25. @defaultValue 1 */
+   *  (`screenRings`) —, as `planeOpacity`. @defaultValue 1 */
   centerOpacity?: number
   /** The shafts drawn as lines this many CSS pixels wide, as thin at every size and distance —
    *  thinner than a shaft of `thickness` can be drawn whole —, taken within `pickTolerance` all the
    *  same; cylinders `thickness` thick when unset. */
   stemWidth?: number
-  /** Two rings facing the camera in rotate mode, as three.js draws them: one as large as the axis
+  /** Two rings facing the camera in rotate mode: one as large as the axis
    *  rings that turns freely, and one half as large again that turns about the view's axis
    *  (`screen`). @defaultValue false */
   screenRings?: boolean
-  /** Each axis ring drawn as its half nearer the camera, turned toward it as the view moves, as
-   *  three.js draws them — whole while the view looks down its axis. Whole rings otherwise.
+  /** Each axis ring drawn as its half nearer the camera, turned toward it as the view moves —
+   *  whole while the view looks down its axis. Whole rings otherwise.
    *  @defaultValue false */
   halfRings?: boolean
   /** An octahedron at the centre in translate mode that moves the object on the plane facing the
-   *  view, as three.js draws it, as large as a tip is long. @defaultValue false */
+   *  view, as large as a tip is long. @defaultValue false */
   centerMove?: boolean
   /** How far from a handle the pointer still takes it, in CSS pixels: a handle under the
    *  pointer first, else the nearest one within this distance; 0 takes one under the pointer
