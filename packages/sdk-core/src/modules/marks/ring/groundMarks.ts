@@ -30,7 +30,8 @@ export function readGround(
   // Its material as the physics reads it (`physics/bodies/bodies.ts`): a group's body wears none.
   const worn = mesh && (mesh as { readonly material?: Material | Material[] }).material
   let { rubber, print } = worn ? physicsMatterOf(worn) : DEFAULT_MATTER
-  const shape = mesh ? bodyOfNode(mesh)?.shape : undefined
+  const physics = mesh ? bodyOfNode(mesh) : undefined
+  const shape = physics?.shape
   if (shape?.type === 'heightField' && rank >= 0) {
     const own = shape.materials?.[rank]
     rubber = own?.rubber ?? rubber
