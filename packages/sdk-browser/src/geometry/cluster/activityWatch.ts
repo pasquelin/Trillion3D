@@ -1,3 +1,4 @@
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
@@ -18,8 +19,6 @@ type Watch = {
   seen: number
   quiet(): void
 }
-
-const failsNothing = () => {}
 
 /**
  * THE ONE CLOCK OF EVERY WATCH: the watches waiting, in the order their waits end — each is
@@ -81,9 +80,9 @@ export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()
   const leave = followSignal(stop, caller)
   const watch: Watch = {
-    ...{ landed: 0, failBody: failsNothing, due: 0, seen: 0 },
+    ...{ landed: 0, failBody: nothing, due: 0, seen: 0 },
     end() {
-      watch.failBody = failsNothing
+      watch.failBody = nothing
       leave()
       waiting.delete(watch)
     },

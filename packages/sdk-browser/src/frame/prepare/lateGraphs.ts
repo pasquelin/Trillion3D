@@ -1,3 +1,4 @@
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import { trackWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import { compilesOf, refusedFinal, RetryRow } from '../../lighting/deferred/fullscreen.ts'
 import { deviceLost, lostSignal } from '../../gpu/core/deviceOwners.ts'
@@ -29,7 +30,6 @@ import { hairWanted } from '../../modules/hair/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { isCancelled } from '../../session/engine/common.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { NOTHING } from '../io/captureSlot.ts'
 import { rasterPipelinesOver, takeRasterPipelines } from './visibilitySteps.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
@@ -459,7 +459,7 @@ function refusedFor(rt: WebgpuPagesRuntime, { forGood, together }: Verdict, erro
  *  —, nothing marked: said at the first refusal of a row, then waited out by the engine's one retry
  *  (`RetryRow`), longer at each refusal in a row. A close or a lost device ends the wait at once.
  *  The wait's end is held by its listeners alone, the timer's weakly: once a close ended it, the
- *  timer keeps nothing of the session: where the wait's end was collected, it calls `NOTHING`. */
+ *  timer keeps nothing of the session: where the wait's end was collected, it calls `nothing`. */
 function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error: unknown) {
   const lost = lostSignal(device)
   return new Promise<void>((resolve) => {
@@ -470,7 +470,7 @@ function retried(rt: WebgpuPagesRuntime, device: GPUDevice, row: RetryRow, error
     }
     rt.signal.addEventListener('abort', over)
     lost.addEventListener('abort', over)
-    if (row.refused(over, NOTHING))
+    if (row.refused(over, nothing))
       rt.diag.diagnosticFailure('material-graph-rebuild-retried', error)
   })
 }

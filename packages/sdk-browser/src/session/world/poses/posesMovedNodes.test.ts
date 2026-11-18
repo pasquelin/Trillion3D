@@ -1,5 +1,6 @@
 // A frame walks its moved nodes in the order first moved, each once: the rows, the links and the
 // models it writes follow that order, whatever a slot reused or a pose that throws left behind.
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -9,8 +10,6 @@ import type { LoadedModel } from '../models/loadedModel.ts'
 import { createWorldPoses } from './poses.ts'
 import { loadedModel, noModels } from '../models/models.fixture.ts'
 import { sameNodes } from '../../../scene/host/world/sameNodes.fixture.ts'
-
-const noSend = () => {}
 
 /** Seats whose reads are told: the walk's order. */
 function toldSeats() {
@@ -26,11 +25,11 @@ test('each moved node is walked once, in the order first moved', () => {
     { read, seats } = toldSeats()
   for (const node of [c, a, c, b, a]) poses.moved(node)
   assert.equal(poses.pending, true)
-  poses.apply(scene, seats, noModels(), noSend)
+  poses.apply(scene, seats, noModels(), nothing)
   sameNodes(read, [c, a, b])
   assert.equal(poses.pending, false)
   read.length = 0
-  poses.apply(scene, seats, noModels(), noSend)
+  poses.apply(scene, seats, noModels(), nothing)
   sameNodes(read, [], 'nothing moved: nothing walked')
 })
 
@@ -42,7 +41,7 @@ test('a node under another moved node is walked with it, in the order of the top
   const poses = createWorldPoses(),
     { read, seats } = toldSeats()
   for (const node of [leaf, lone, top]) poses.moved(node)
-  poses.apply(scene, seats, noModels(), noSend)
+  poses.apply(scene, seats, noModels(), nothing)
   sameNodes(read, [lone, top, leaf])
 })
 
@@ -60,7 +59,7 @@ test('a node destroyed in the batch and the node that took its slot are told apa
   scene.add(taker)
   taker.add(child)
   for (const node of [child, taker, gone, taker]) poses.moved(node)
-  poses.apply(scene, seats, noModels(), noSend)
+  poses.apply(scene, seats, noModels(), nothing)
   sameNodes(read, [taker, child], 'the child through its parent, the dead node nowhere')
 })
 
@@ -90,19 +89,19 @@ test('a model is posed once, in the order its nodes first moved, and after a thr
   const poses = createWorldPoses(),
     seats = new Map<Mesh, Seat>()
   for (const node of [second.nodes[0], first.nodes[0], first.nodes[1]]) poses.moved(node)
-  poses.apply(scene, seats, models, noSend)
+  poses.apply(scene, seats, models, nothing)
   sameNodes(posed, [second.loaded, first.loaded])
   posed.length = 0
-  poses.apply(scene, seats, models, noSend)
+  poses.apply(scene, seats, models, nothing)
   sameNodes(posed, [], 'none kept for the next frame')
   // A throw leaves what moved to the next frame, and of the models only what it finds again.
   refuse = true
   poses.moved(first.nodes[0])
-  assert.throws(() => poses.apply(scene, seats, models, noSend), /pose/)
+  assert.throws(() => poses.apply(scene, seats, models, nothing), /pose/)
   refuse = false
   posed.length = 0
   first.nodes[0].destroy()
   poses.moved(second.nodes[0])
-  poses.apply(scene, seats, models, noSend)
+  poses.apply(scene, seats, models, nothing)
   sameNodes(posed, [second.loaded], 'the model of the node gone is not posed from memory')
 })

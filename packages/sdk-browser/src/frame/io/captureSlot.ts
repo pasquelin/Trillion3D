@@ -1,3 +1,4 @@
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { MAX_CUBE_CAPTURES } from '../../lighting/cubeCapture/layout.ts'
@@ -55,16 +56,13 @@ export function drawingAside(capture: WebgpuCaptureState) {
   }
 }
 
-/** A callback that does nothing: a promise's handlers, a wait's redraw, a timer's call. */
-export const NOTHING = () => {}
-
 /** The engine capture just started (`skyLightSubmitted`'s `startDue`) is over once `owner`
  *  settles — what it drew applied (its cube filtered, its records written, its light told),
  *  refused or cut short —, not as it lets the slot go: what waits for it waits for that. Nothing
  *  where `owner` took no slot. */
 export function drawnBy(capture: WebgpuCaptureState, owner: Promise<unknown>) {
   if (!capture.capturing) return
-  const done = owner.then(NOTHING, NOTHING)
+  const done = owner.then(nothing, nothing)
   capture.drawing = done
   // Cleared first: what waited for it, going on, finds none under way but a capture it starts.
   void done.then(() => {
@@ -117,7 +115,7 @@ export async function waitOutCaptures(capture: WebgpuCaptureState, redraw: () =>
  *  result of the explorer's `captureSurfaceView` kept is none under way: a second capture is
  *  refused as ever, its dispose the caller's. */
 export const waitForSlot = (capture: WebgpuCaptureState, waited: number) =>
-  waitOutCaptures(capture, NOTHING, waited)
+  waitOutCaptures(capture, nothing, waited)
 
 /** Whether an engine capture refused with `error` is asked again at a later look, the one rule of
  *  the sky light's scene and the cube captures: the slot held by another capture

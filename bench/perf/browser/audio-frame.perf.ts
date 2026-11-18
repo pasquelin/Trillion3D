@@ -3,6 +3,7 @@
 // sounds against its twin holding none moved the same way (the witness): the gap is the audio
 // pass — the listener read, the voices whose node or listener moved heard again, the occlusion
 // traces due within their budget, the voices ranked.
+import { nothing } from '../../../packages/sdk-core/src/runtime/nothing.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
@@ -37,7 +38,6 @@ const frameAfter = (move: (scene: Scene) => void) => (input: Scene) => {
   move(input)
   input.world.frame()
 }
-const still = () => {}
 const carts = (input: Scene) => {
   input.step++
   for (const cart of input.carts) cart.position.y = Math.sin(input.step * 0.01)
@@ -64,7 +64,7 @@ const files = [
   'packages/sdk-browser/src/modules/audio/attenuation.ts',
 ]
 const measured = [
-  await measure({ name: 'a still frame', fichier: files, options, ...(await cases(still)) }),
+  await measure({ name: 'a still frame', fichier: files, options, ...(await cases(nothing)) }),
   await measure({ name: 'every sound moved', fichier: files, options, ...(await cases(carts)) }),
   await measure({
     name: 'the listener moved',

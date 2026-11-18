@@ -1,7 +1,7 @@
+import { nothing } from '../nothing.ts'
 import { disposeOwned } from './jobDisposal.ts'
 import { followSignal } from '../followSignal.ts'
 
-const noop = () => {}
 /** Where a job stands: waiting, running, done, cancelled or failed. */
 export type JobStatus = 'queued' | 'running' | 'completed' | 'cancelled' | 'failed'
 /** How far a job has got. */
@@ -81,7 +81,7 @@ export function createJob<T>(
 ) {
   const controller = new AbortController(),
     // Read once: the caller may reuse or edit its options object while the job runs.
-    { signal: external, telemetry = noop, disposeResult = noop } = options
+    { signal: external, telemetry = nothing, disposeResult = nothing } = options
   const { publish, getSnapshot, subscribe } = createSnapshotFeed<T>(id, telemetry)
   const unfollow = followSignal(controller, external)
   const promise = Promise.resolve().then(async () => {

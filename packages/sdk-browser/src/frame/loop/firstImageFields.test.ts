@@ -3,6 +3,7 @@
 // whole objects at half the level, then met them as they landed 1.0 to 1.6 s later — the image jumping (#1599). A field asked before the
 // first image is in when that image is released. Its bound, the reach of the view's traces: `sessionFields.test.ts`.
 // Mutant: `|| fieldsHoldFirstImage(rt)` dropped from `viewLoading`, red: the first image released with the build under way.
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VoxelKernel } from '../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
@@ -13,7 +14,6 @@ import {
   settle,
   tasksIn,
   treeOf,
-  uncounted,
 } from '../../lighting/distanceField/runtime/runtimeFields.fixture.ts'
 import { followFirstImage } from './firstImage.ts'
 import { settledRt } from './hold.fixture.ts'
@@ -29,7 +29,7 @@ test('a field asked before the first image is in when the first image is release
   const lands: (() => void)[] = []
   const held: VoxelKernel = (job, land) =>
     new Promise((done) => lands.push(() => done(dropping(job, land))))
-  const fields = createRuntimeFields(() => held, tasksIn(), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => held, tasksIn(), assert.ifError, nothing)
   const mesh = root(treeOf(1))
   Object.assign(rt.layout, { selectionRoots: [mesh] })
   // At the load's pace while the first image is not shown (`VoxelPace.loading`).
