@@ -223,17 +223,4 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: ['sdk-browser/src/frame/cadence.js', 'sdk-browser/src/frame/framePace'],
     held: [],
   },
-  {
-    // The ragdoll catalogue's tables, which the LLM kit (`trillion3d/llm`) and
-    // `ragdoll.catalogue()` hand: the main entry exports the closed lists their rows name alone
-    // (`physics/ragdoll/ragdollNames.ts`).
-    name: "the ragdoll catalogue's tables",
-    under: [
-      'sdk-core/src/physics/ragdoll/ragdollBehaviours.js',
-      'sdk-core/src/physics/ragdoll/ragdollActs.js',
-      'sdk-core/src/physics/ragdoll/ragdollStaging.js',
-      'sdk-core/src/physics/ragdoll/ragdollTuning.js',
-    ],
-    held: [],
-  },
 ]
