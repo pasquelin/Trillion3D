@@ -8,7 +8,7 @@ import { allSwapped, startedComputeStages } from '../../../gpu/core/computeStage
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { SORT_BINDINGS, SORT_TRACES_WGSL } from '../translucency/sortWgsl.ts'
-import type { LitListResources } from '../../rays/hit/listPasses.ts'
+import type { LitListKernels, LitListResources } from '../../rays/hit/listPasses.ts'
 import { LIT_COMPACT_BINDINGS as C, LIT_MATERIAL_FORMAT, litCompactProgram } from './litWgsl.ts'
 
 const SORT_ENTRIES = ['sortTracesByMaterial'] as const
@@ -192,6 +192,50 @@ export function litListKernels<C extends string, D extends string, F extends str
     /** Whether every pass is compiled, each swapped in while it is not (`allSwapped`): what the frame that runs them reads. */
     swapped: (gate: LandingGate) => allSwapped(all, gate),
   }
+}
+
+/**
+ * The pipelines a host's passes read (`LitListKernels`), every host's — the probe cache's, the view probes' and the
+ * reflections' —, each read once its stages are `ready`, by its entry in `entries`: the emptying of the list (`reset`) only
+ * where the host runs one, from its own stages (`stages.reset`) or else from its compaction's. `own`, the host's fields
+ * beside them, is joined with its getters kept.
+ */
+export function litPipelinesOf<
+  C extends string,
+  D extends string,
+  F extends string,
+  H extends object = Record<never, never>,
+>(
+  stages: {
+    readonly reset?: LitHostStages<C>
+    readonly compact: LitHostStages<C>
+    readonly list: ReturnType<typeof litListStages>
+    readonly direct: LitHostStages<D>
+    readonly finish: LitHostStages<F>
+  },
+  entries: { readonly reset?: C; readonly compact: C; readonly direct: D; readonly finish: F },
+  own?: H,
+) {
+  const { reset } = entries
+  const pipelines: LitListKernels = {
+    get reset() {
+      return reset === undefined ? undefined : (stages.reset ?? stages.compact).pipelineOf(reset)
+    },
+    get compact() {
+      return stages.compact.pipelineOf(entries.compact)
+    },
+    list: stages.list,
+    get direct() {
+      return stages.direct.pipelineOf(entries.direct)
+    },
+    get finish() {
+      return stages.finish.pipelineOf(entries.finish)
+    },
+  }
+  return Object.defineProperties(
+    pipelines,
+    Object.getOwnPropertyDescriptors(own ?? {}),
+  ) as LitListKernels & H
 }
 
 /**
