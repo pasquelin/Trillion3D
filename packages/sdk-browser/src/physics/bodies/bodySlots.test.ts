@@ -15,7 +15,7 @@ test('a body moves as the physics made it: a cooked one, which no mesh names, to
   const slots = createBodySlots(8)
   const model = {} as Model
   /** A page's mesh of a body `type`, its slot taken: its engine id. */
-  const page = (type: 'static' | 'dynamic' | 'kinematic') => {
+  const page = (type: 'static' | 'dynamic' | 'kinematic' | 'volume') => {
     const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard'))
     mesh.physics = { type }
     return slots.take({ mesh: mesh as Bodied, physics: mesh.physics! })
@@ -28,6 +28,7 @@ test('a body moves as the physics made it: a cooked one, which no mesh names, to
   assert.equal(slots.moves(page('dynamic')), true)
   assert.equal(slots.moves(page('kinematic')), true)
   assert.equal(slots.moves(page('static')), false)
+  assert.equal(slots.moves(page('volume')), true, 'a page’s soft body moves, as a cooked one does')
   slots.release(cooked & BODY_INDEX)
   assert.equal(slots.moves(cooked), false, 'nor an id whose body left its slot')
 })

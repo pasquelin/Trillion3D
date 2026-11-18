@@ -489,10 +489,11 @@ defineOffsetSwitches(Object3D.prototype)
 // its field under the new one, said once.
 defineRenamedFields(Object3D.prototype)
 
-/** Whether `body` moves — dynamic or kinematic —: all a node's rows and its children's read of the
- *  body that carries them (no tyre mark, `PLACEMENT_NO_MARKS`). */
+/** Whether `body` moves — any but a static one: dynamic, kinematic, or a soft body (a cloth, a rope,
+ *  a volume) —: all a node's rows and its children's read of the body that carries them (no tyre
+ *  mark, `PLACEMENT_NO_MARKS`). */
 export const bodyMoves = (body: ObjectPhysics | null | undefined) =>
-  body?.type === 'dynamic' || body?.type === 'kinematic'
+  !!body && body.type !== 'static'
 
 /** `node`'s body set, `before` the one it held: its rows and its children's carry whether a body
  *  that moves carries them (no tyre mark), so where that turns (`bodyMoves`) their readers hear it
