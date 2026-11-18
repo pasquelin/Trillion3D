@@ -485,11 +485,12 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
  *  are held as given: numbers and words, and anything the spec does not know, an object of the
  *  world a page passed along — never walked into, its parents and children a cycle. `base`, frozen
  *  already, is spread as it is. */
-export function frozenCopy<T extends Partial<VehicleSpec>, B extends object = object>(
-  spec: T,
-  base: B = {} as B,
-): Readonly<B & T> {
-  const held: Record<string, unknown> = { ...base }
+export function frozenCopy<
+  T extends Partial<VehicleSpec>,
+  B extends Partial<VehicleSpec> = Partial<VehicleSpec>,
+>(spec: T, base: B = {} as B): Readonly<B & T> {
+  const given: Partial<VehicleSpec> = base
+  const held: Record<string, unknown> = { ...given }
   for (const name of Object.keys(spec)) {
     const value = (spec as Record<string, unknown>)[name]
     held[name] = Object.hasOwn(HELD, name) ? HELD[name as HeldField](value) : value
