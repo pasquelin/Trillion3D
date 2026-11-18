@@ -4,6 +4,7 @@ import {
   VEHICLE_MODULE_OWN,
   type VehicleChassisSpec,
   type VehicleDrivelineSpec,
+  type VehicleDrivingSpec,
   type VehicleLeanSpec,
   type VehicleTrackSpec,
 } from './vehicleSpecParts.ts'
@@ -69,7 +70,7 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *   motorcycle's full lock fits a 5.5 m circle too. The steered wheels' lock is the angle that
  *   radius asks of the vehicle's own wheelbase, `asin(wheelbase / radius)`. A hand turns the wheel
  *   from centre to lock in 0.25 s (a step steer ramps in 0.1 to 0.2 s); keys are all or
- *   nothing, and a motorcycle steered at once falls.
+ *   nothing, and a motorcycle steered at once falls. At speed a car's lock is its grip's (DRIVING).
  * - BRAKES: a road vehicle's brakes lock its wheels on dry asphalt, whose peak friction is about 1
  *   (0.8 to 1.0): each wheel brakes with the torque that locks it under its share of the weight,
  *   on Earth. The handbrake holds the rear wheels with twice that: it locks them outright.
@@ -88,6 +89,55 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
  *   2.4 % faster (1.05 / 1.025); top speed and the pivot's final rate do not change.
  * - TRACK TURN 0.6, a game's choice, declared: steering slows the inner track
  *   to 0.6 of the outer; below 1 m/s the tracks turn opposite ways, a pivot turn.
+ * - DRIVING, what the physics module's controller lacks for a vehicle to drive as a player
+ *   expects (`vehicleDrive.cpp`). Without it a released car coasted on: the module's engine has no
+ *   friction of its own but a damping of 0.2 of its spin a second, its automatic gearbox drops to
+ *   neutral once the engine falls below `shiftDownRPM` with no throttle (3,250 rpm on the car, so
+ *   at 44 km/h in first), and nothing else but the body's 0.01 a second of linear damping slowed
+ *   it, and its wheels' own damping: let go below 44 km/h, the car lost some 1.5 % of its speed a
+ *   second, and took near a minute to fall from 40 to 20 km/h.
+ *   - ROLLING RESISTANCE 0.015 of the weight, a car tyre's on asphalt (0.010 to 0.015), every
+ *     kind's: a track's own rollers are its `trackDamping`.
+ *   - AIR DRAG, ½ ρ Cd A / m with ρ 1.225 kg/m³: the car's Cd 0.29 on 1.95 m², 0.57 m² over 1,470
+ *     kg, 2.4e-4 per metre (a top speed past 300 km/h by the drag alone, its class's); the
+ *     motorcycle and an upright rider, 0.45 m² over 319 kg, 8.6e-4; the tank's 8.5 m² over
+ *     61.3 t, 8.5e-5.
+ *   - ENGINE BRAKING 0.3 of the peak torque at the redline, none at idle, as the throttle closes: a
+ *     petrol engine's friction and pumping with its throttle shut, 1 to 3 bar of a 12 bar peak, the
+ *     most at high revs. The turbine's 0.1: a free power turbine brakes its tracks little.
+ *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
+ *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
+ *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
+ *     shifts down at under a pedal. Once in neutral, released, it comes to rest at 1 m/s², a game's
+ *     choice, declared: rolled free, the car would take some 25 s to stop from 20 km/h, where a
+ *     player lifting off expects it to come to rest. By these numbers the car let go at 90 km/h
+ *     in second slows at about 2.4 m/s², 1.4 at 55 km/h, and stands within some 20 s
+ *     (`vehicleHandling.test.ts`).
+ *   - PEDALS take 0.2 s from released to pressed and let go in 0.1 s, a foot's, so that a key, all
+ *     or nothing, presses them as a foot would: a tap presses them part way, a held key never
+ *     jolts the drive in one step. A gamepad's analog pedals pass through the same, a foot faster
+ *     than it never asks.
+ *   - THE WHEEL goes back from lock to centre in 0.15 s, faster than it turns in (`steerTime`):
+ *     the self-aligning pull of a road wheel let go.
+ *   - STEER GRIP 0.8, a car's: past 2 m/s and fully from 5 m/s, its steered wheels point where
+ *     their axle goes, turned into it by `steerGrip²` of the slip angle of their lateral grip's
+ *     peak (3° by default), at most their lock. The friction a tyre meets is the root of its own
+ *     by the ground's, so on the default curve, rising straight to its peak, full steering asks
+ *     0.8 of the front tyres' grip on any ground, at any speed: its lock at walking pace, a few
+ *     degrees past where the car goes at speed, its turn calmer as the car goes faster (the same
+ *     grip, a yaw rate falling with the speed), and the wheel let go points them where the car
+ *     goes, against a slide. The front tyres never go past their peak into a slide, and the
+ *     rear's, at the lateral grip's least past its peak (1 by default, √(1 / 1.2) = 0.91 of its
+ *     peak), still hold the 0.8 the front ones ask: no spin. At full lock at any speed, the car
+ *     slid off its front tyres, or spun.
+ *   - TRACTION LIMIT 0.9, a car's and a motorcycle's: the throttle asks the engine for no more
+ *     than 0.9 of what the driven tyres grip at that step — their friction at the last step times
+ *     the weight on them, through the gear and the differentials. At full throttle, all a key
+ *     gives, the car's 475 N·m through first gear pushed its rear tyres with 11 kN where they grip
+ *     some 9: they spun, and the module, which shifts up only while no driven wheel spins, held
+ *     first gear to the redline. Under the peak, a spinning tyre's friction falls and the limit
+ *     with it, so it grips again; at the peak itself a spin would neither grow nor end. Off the
+ *     ground the throttle is free, nothing to grip.
  */
 
 /** What a vehicle is made of: its engine, gearbox, suspension, steering and brakes, every
@@ -99,6 +149,7 @@ export interface VehicleSpec
     VehicleWheelsSpec,
     VehicleChassisSpec,
     VehicleDrivelineSpec,
+    VehicleDrivingSpec,
     VehicleLeanSpec,
     VehicleTrackSpec {
   /** Engine peak torque per kilogram of the body, N·m/kg. */ torquePerKg: number
@@ -183,6 +234,13 @@ const COMMON = {
   maxTorque: null,
   wheelRadius: null,
   wheelWidth: null,
+  rollingResistance: 0.015,
+  engineBraking: 0.3,
+  coastBrake: 1,
+  pedalTime: 0.2,
+  centreTime: 0.15,
+  steerGrip: 0.8,
+  tractionLimit: 0.9,
 } as const
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]
@@ -221,6 +279,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     ...shifts(5600, 6000, CAR_GEARS),
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
+    airDrag: 2.4e-4,
   }),
   motorcycle: Object.freeze<VehicleSpec>({
     ...COMMON,
@@ -240,6 +299,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     wheelCastRounding: 1,
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
+    airDrag: 8.6e-4,
   }),
   tracked: Object.freeze<VehicleSpec>({
     ...COMMON,
@@ -257,5 +317,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     wheelCast: 'ray',
     suspensionFrequency: 1,
     suspensionTravel: 0.3,
+    airDrag: 8.5e-5,
+    engineBraking: 0.1,
   }),
 })

@@ -316,6 +316,18 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
   to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
   (`vehicle.test.ts`, `vehicleCommands.test.ts`; each time timed on the module, `vehicleShifts.test.ts`).
+- **Handling** (`VehicleDrivingSpec`, `vehicleDrive.cpp`; `vehicleSpec.ts` DRIVING): what the
+  module's controller lacks for a player. Let go, a vehicle slows: `rollingResistance` (0.015 of
+  its weight), `airDrag` (½ ρ Cd A / m, per metre: car 2.4e-4), `engineBraking` (0.3 of the peak
+  torque at the redline, none at idle; the tank's 0.1) through an automatic gearbox that, both
+  pedals released, shifts down only below twice its idle, then once in neutral `coastBrake`
+  (1 m/s²) brings it to rest. Its pedals take `pedalTime` (0.2 s) to press and let go twice as
+  fast, so a key tapped presses part way; its wheel goes back to centre in `centreTime` (0.15 s).
+  A car's steered wheels, past a walk, point where their axle goes, turned into it by
+  `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
+  grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
+  lock at any speed. `tractionLimit` (0.9; `Infinity` none) holds the throttle to that share of
+  what the driven tyres grip, so they never spin (`vehicleHandling.test.ts`).
 - **Every setting.** Each wheel's spring (by frequency, or `suspensionStiffness` +
   `suspensionDampingRate`), `suspensionPreload`, `suspensionDirection`, `steeringAxis`, `camber`,
   `toe`, `suspensionForcePoint`, brakes (`brakeTorque`, `handbrakeTorque`), `wheelInertia`,
@@ -327,15 +339,15 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `engineDamping`, `differentials`, `limitedSlip`, `centreLimitedSlip`, `antiRollBars`), a
   motorcycle's lean controller (`leanFrequency` + `leanDamping` or `leanStiffness` +
   `leanDampingRate`, `leanIntegral`, `leanIntegralDecay`, `leanSmoothing`, `leanControl`,
-  `leanSteerLimit`) and a tracked vehicle's tracks (`sprockets`, `trackInertia`, `trackDamping`,
-  `trackBrakeTorque`) (`vehicleSpecParts.ts`). Defaults are the module's own, the machines' where
+  `leanSteerLimit`), a tracked vehicle's tracks (`sprockets`, `trackInertia`, `trackDamping`,
+  `trackBrakeTorque`) and the handling's above (`vehicleSpecParts.ts`). Defaults are the module's own, the machines' where
   `VEHICLE_SPECS` says (`vehicleSpec.test.ts`). Words: `vehicleLayout.ts` (`VEHICLE_AT`, `WHEEL_AT`,
   counted lists; VEHICLE_TUNE carries the same words).
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind never reads, named with why, in the vehicle's options or a wheel's own (car: lean, tracks;
-  motorcycle: `drive`, bars, tracks; tracked: `clutch`, `drive`, steering, bars, differentials,
-  tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form
+  motorcycle: `drive`, `steerGrip`, bars, tracks; tracked: `clutch`, `drive`, steering,
+  `steerGrip`, `tractionLimit`, bars, differentials, tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form
   leaves out of a kind), a cast's option beside another cast, two ways to give one value
   (`reverse` / `reverseGears`, `antiRoll` / `antiRollBars`, `differentials` / `drive`,
   `limitedSlip`, `finalDrive`, a spring's or a lean's frequency / stiffness), each value past the

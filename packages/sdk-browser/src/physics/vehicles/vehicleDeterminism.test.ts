@@ -5,7 +5,7 @@
 // threads. Read by id: a step's poses by slot, its events as a set. The module is deterministic for
 // one binary; the one-thread and threaded modules are two, built without cross-platform
 // determinism: whether they agree is told by the step they first part at.
-// Needs the modules built with the vehicle sources (layout 33).
+// Needs the modules built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { startModule, startThreaded } from '../module.fixture.ts'

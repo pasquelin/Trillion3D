@@ -70,8 +70,24 @@ struct Vehicle {
    *  gearbox's gear and clutch. */
   float throttle = 0, brake = 0, steer = 0, handbrake = 0, steered = 0, clutch = 1;
   int gear = 1;
+  /** The accelerator and the brake pedal as the foot has pressed them so far (`pedalTime`). */
+  float pressed = 0, braked = 0;
   /** Of full lock per second, and a tracked vehicle's inner track ratio (vehicleSpec.ts). */
   float steerRate = 4, trackTurn = 0.6f;
+  /** Of full lock per second back to centre, and of a full pedal per second pressed (vehicleSpec.ts
+   *  DRIVING). */
+  float centreRate = 1 / 0.15f, pedalRate = 5;
+  /** What slows it (vehicleSpec.ts DRIVING): its wheels' rolling resistance and its coasting
+   *  brake as decelerations, m/s²; its air drag per metre; its engine's braking at the redline, a
+   *  share of its peak torque; and its gearbox's own shift down, rpm. */
+  float rolling = 0, coastBrake = 0, airDrag = 0, engineBraking = 0, shiftDownRPM = 0;
+  /** Its steered wheels (`vehicleDrive.cpp`): their lock, the most slip angle full steering asks of
+   *  them at speed (radians; 0 steers them to their lock at any speed), and their attachments'
+   *  middle in the body's frame. */
+  float lock = 0, steerSlip = 0;
+  JPH::Vec3 axle = JPH::Vec3::sZero();
+  /** The share of its driven tyres' grip its throttle may ask; infinite, none held. */
+  float traction = 0.9f;
   /** Not driven since it was made or last stood still: it holds its brakes (`applyInput`). Its
    *  gearbox is the driver's to shift. */
   bool parked = true, manual = false;
@@ -98,7 +114,7 @@ JPH::VehicleConstraintSettings settingsOf(const VehicleWords &words, Vehicle &ve
 
 /// Sets every live field of the made `vehicle` to `words` in place (`vehicleTune.cpp`): its
 /// springs, axes, brakes, tyres, engine, gearbox, differentials, bars, lean, tracks, wheel cast,
-/// gravity and solver; nothing is made but a wheel cast of another kind. Its engine, gear and
+/// gravity, solver and driving (`tuneDriving`); nothing is made but a wheel cast of another kind. Its engine, gear and
 /// wheels' spin go on.
 void tuneVehicle(Vehicle &vehicle, const VehicleWords &words);
 
@@ -108,5 +124,23 @@ JPH::VehicleTransmission &gearboxOf(Vehicle &vehicle);
 /// Its gear held to its gearbox's ratios, so that no step reads a ratio past their end: a manual
 /// gearbox put in the driver's gear, at his clutch.
 void holdGear(Vehicle &vehicle);
+
+/// The driving fields of `words` on the made `vehicle` (`vehicleDrive.cpp`), its wheels tuned:
+/// what slows it, its pedals' and its wheel's rates, its steered wheels; `gravity` its weight's.
+void tuneDriving(Vehicle &vehicle, const VehicleWords &words, float gravity);
+/// The pedals and the wheel moved toward the driver's over `dt` s: each pedal pressed in
+/// `pedalTime`, let go twice as fast; the wheel turned in at `steerRate`, back at `centreRate`.
+void pressPedals(Vehicle &vehicle, float dt);
+/// The wheel the controller is handed, a share of the steered wheels' lock: as turned at a walk,
+/// and past it the slip angle it asks of them from where their axle goes, held to their lock.
+float steerInput(const Vehicle &vehicle, const JPH::Body &body);
+/// What slows the driven `vehicle` on `body` over `dt` s, its controller handed `forward` (below 0
+/// in reverse) and `brake`: its engine's braking, its automatic gearbox holding its gear while it
+/// coasts, its wheels' rolling resistance — and once in neutral, coasting, its coasting brake — and
+/// the air's drag.
+void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, float dt);
+/// The throttle `forward` (below 0 in reverse) held to what a car's or a motorcycle's driven
+/// tyres grip, its `traction` of it, as the last step of `dt` s left them; free off the ground.
+float tractionThrottle(const Vehicle &vehicle, float forward, float dt);
 
 }  // namespace trillion

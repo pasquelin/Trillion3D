@@ -2,8 +2,9 @@
  * THE PARTS OF A VEHICLE BEYOND ITS WHEELS (`VehicleSpec`): how the module holds and solves it,
  * how its wheels find their ground, its engine's inertia and its gearbox's kind, its
  * differentials and anti-roll bars as a game gives them, a motorcycle's lean controller and a
- * tracked vehicle's tracks. Every default is the physics module's own, but where a machine of
- * `VEHICLE_SPECS` says otherwise (`vehicleSpec.ts`); every one is set live by `vehicle.set` but the
+ * tracked vehicle's tracks, and how it answers its driver. Every default is the physics module's
+ * own, but where a machine of `VEHICLE_SPECS` says otherwise and how it answers its driver, which
+ * the module lacks (`vehicleSpec.ts` DRIVING); every one is set live by `vehicle.set` but the
  * sprockets, which make the vehicle again.
  */
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -141,6 +142,41 @@ export interface VehicleTrackSpec {
   /** Each track's brake at its sprocket at full pedal, N·m; `null` locks it at `brakeGrip` under
    *  its side's weight. @defaultValue null @unit newtonMetres */
   trackBrakeTorque: number | null
+}
+
+/** How a vehicle answers its driver beyond the module's own controller (`vehicleSpec.ts` DRIVING):
+ *  what slows it once the throttle lets go, how its pedals and its wheel move under keys, and how
+ *  far its steered wheels turn at speed. */
+export interface VehicleDrivingSpec {
+  /** The share of the vehicle's weight its wheels resist rolling with, 0 and up, while they touch
+   *  ground: a road tyre's on asphalt by default. @defaultValue 0.015 */
+  rollingResistance: number
+  /** The air's drag over the vehicle's mass, per metre, 0 and up: it loses this times its speed
+   *  squared each second, half the air's density times its drag area over its mass. */
+  airDrag: number
+  /** What the engine resists with, its throttle closed, at its redline: a share of its peak
+   *  torque, 0 and up, falling to none at its idle, and as the throttle opens. It holds the
+   *  vehicle back through its gear. */
+  engineBraking: number
+  /** The deceleration, m/s², a vehicle with an automatic gearbox, both pedals released, comes to
+   *  rest at once its gearbox has let go of its engine (in neutral), 0 and up: it slows to a stop
+   *  where it would roll on free. @defaultValue 1 @unit metresPerSecondSquared */
+  coastBrake: number
+  /** Seconds a pedal takes from released to fully pressed, 0 and up; it lets go twice as fast, so
+   *  a key tapped presses it part way. @defaultValue 0.2 @unit seconds */
+  pedalTime: number
+  /** Seconds the wheel takes from full lock back to centre, let go or turned the other way, 0 and
+   *  up. @defaultValue 0.15 @unit seconds */
+  centreTime: number
+  /** The share of the steered tyres' grip full steering asks of them once the car rolls past a
+   *  walk, 0 and up: its steered wheels turn at most this far into their grip from where their
+   *  axle goes, never past it into a slide, and follow it as the car slides; 0 turns them to their
+   *  lock whatever the speed. A car's only. @defaultValue 0.8 */
+  steerGrip: number
+  /** The share of its driven tyres' grip the throttle may ask of them, above 0: past it the
+   *  throttle is held back, so they never spin; `Infinity` holds none, the engine spinning them.
+   *  A car's or a motorcycle's. @defaultValue 0.9 */
+  tractionLimit: number
 }
 
 /** The physics module's own: what no machine of `VEHICLE_SPECS` sets otherwise (THE REST). */

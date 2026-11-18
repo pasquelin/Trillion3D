@@ -58,6 +58,7 @@ export const VEHICLE_UNREAD_OPTIONS: {
   car: Object.freeze({ ...TRACKS, ...LEAN }),
   motorcycle: Object.freeze({
     drive: 'its rear wheel drives',
+    steerGrip: 'its lean holds its steering to what its speed allows (leanSteerLimit)',
     ...TRACKS,
     antiRoll: 'its two wheels are in line, on no shared axle',
     antiRollBars: 'its two wheels are in line, on no shared axle',
@@ -67,6 +68,8 @@ export const VEHICLE_UNREAD_OPTIONS: {
     drive: 'the rearmost wheel of each track drives',
     turnRadius: 'it has no steered wheels, it steers by its tracks',
     maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
+    steerGrip: 'it has no steered wheels, it steers by its tracks',
+    tractionLimit: 'its tracks grip by their own friction, through no tyre',
     antiRoll: 'its wheels carry no anti-roll bars',
     antiRollBars: 'its wheels carry no anti-roll bars',
     ...NO_DIFFERENTIAL,
