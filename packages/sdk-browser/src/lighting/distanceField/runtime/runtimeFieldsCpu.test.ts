@@ -2,6 +2,7 @@
 // — the device took the first build and every build behind it idled (#1599). The workers now measure builds whole meanwhile, as the
 // assembly measures the voxels a device dropped, and the device races them once its program is ready (`cpuMeasure.ts`); each build's
 // parts are told once it ends (`FieldBuildRecord`).
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VoxelKernel } from '../../../../../sdk-core/src/lighting/distanceFieldGpu.ts'
@@ -17,7 +18,6 @@ import {
   settle,
   tasksIn,
   treeOf,
-  uncounted,
 } from './runtimeFields.fixture.ts'
 import type { KernelProgram } from './voxelKernel.ts'
 
@@ -57,7 +57,7 @@ test('a build’s record tells when it was asked, the workers’ queue when it p
     () => dropping,
     tasks,
     assert.ifError,
-    uncounted,
+    nothing,
     (record) => records.push(record),
   )
   const before = performance.now()
@@ -114,7 +114,7 @@ test('while the program is not ready, the workers measure a build whole: the dev
         () => kernel,
         tasks,
         assert.ifError,
-        uncounted,
+        nothing,
         (record) => records.push(record),
       )
       const placed = { ...root(tree), doubleSided }
@@ -122,7 +122,7 @@ test('while the program is not ready, the workers measure a build whole: the dev
         () => measuring(tree, doubleSided),
         tasksIn(),
         assert.ifError,
-        uncounted,
+        nothing,
       )
       fields.fieldOf(placed)
       device.fieldOf(placed)
@@ -151,7 +151,7 @@ test('once the program is ready, the device races a build the workers measure, a
       asked.signal!.addEventListener('abort', () => refuse(asked.signal!.reason)),
     )
   })
-  const fields = createRuntimeFields(() => kernel, held, assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => kernel, held, assert.ifError, nothing)
   const placed = root(treeOf(1))
   fields.fieldOf(placed)
   await settle()
@@ -172,7 +172,7 @@ test('the workers take as many builds whole as they have room for, the next as o
     1,
     (_, finish) => new Promise((done) => finishes.push(() => done(finish()))),
   )
-  const fields = createRuntimeFields(() => kernel, tasks, assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => kernel, tasks, assert.ifError, nothing)
   const placed = [1, 2].map((size) => root(treeOf(size)))
   placed.forEach((one) => fields.fieldOf(one))
   await settle()

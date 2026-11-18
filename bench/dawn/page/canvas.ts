@@ -2,6 +2,7 @@
 // texture of that size — the engine draws into it as into a window's canvas, and nothing is shown.
 // One texture is kept across animation frames, unless the page asks it as a browser hands it
 // (`freshTextureEachFrame`).
+import { nothing } from '../../../packages/sdk-core/src/runtime/nothing.ts'
 import { FakeElement } from './elements.ts'
 
 /** The animation frames the page's browser has begun (`animationFrameBegins`). */
@@ -45,7 +46,6 @@ const ANSWERS = new Map<string | symbol, (...args: never[]) => unknown>([
   ],
   ['createImageData', newPixels],
 ])
-const nothing = () => {}
 const answerOf = (key: string | symbol) => ANSWERS.get(key) ?? nothing
 
 /** A 2D context that draws nothing: the kit's sparklines keep their own numbers, and a page that

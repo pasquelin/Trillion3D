@@ -1,3 +1,4 @@
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -22,8 +23,6 @@ const ended = () =>
     'PHYSICS_OFF',
     'The physics session this query asked ended before it answered: ask the running one again.',
   )
-/** A query's refusal nobody waits on (`castTo`). */
-const unheard = () => {}
 
 /** The query `query` posted to the worker as a `type` message, its hits given to `answer`; handed
  *  over (`transfer`: kept, the worker sent a copy), or copied, which leaves `query` to its owner.
@@ -40,7 +39,8 @@ function ask(
   query: Uint32Array,
   transfer: boolean,
   answer: (hits: Uint32Array) => void,
-  refuse: (error: EngineError) => void = unheard,
+  // A refusal nobody waits on (`castTo`).
+  refuse: (error: EngineError) => void = nothing,
 ) {
   if (c.s.ended) return askNext(c, ended(), type, query, transfer, answer, refuse)
   if (!c.s.ready) {

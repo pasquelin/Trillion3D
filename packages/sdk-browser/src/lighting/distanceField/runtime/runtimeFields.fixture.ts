@@ -63,6 +63,3 @@ export function measuring(tree: RayTracingTree, doubleSided: boolean) {
 
 /** Lets the queued builds run. */
 export const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
-
-/** Where a test does not count the fields built (`createRuntimeFields`'s `built`). */
-export const uncounted = () => {}

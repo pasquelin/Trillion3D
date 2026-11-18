@@ -8,6 +8,7 @@
 // answering `Infinity` (a field past the reach holds the first image); `rootVisible(root)` dropped from `reachesField` (a hidden mesh
 // holds it); `fields.awaits(root)` as `fields.building` (a field built holds it while another builds); `upNext` keeping the order asked
 // while loading; `takeNext` as `fields.line.shift()`; `plansAhead` answering 1 while loading, or the workers' room once shown.
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
@@ -20,7 +21,7 @@ import type { TrackedRoot } from '../objectTable.ts'
 import type { FieldBuildRecord } from './buildClock.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
-import { dropping, settle, tasksIn, treeOf, uncounted } from './runtimeFields.fixture.ts'
+import { dropping, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 import { askRuntimeFieldsAhead, fieldsHoldFirstImage } from './sessionFields.ts'
 import { createImagePace, createVoxelKernel, imageShareMs } from './voxelKernel.ts'
 import { device } from './voxelKernel.fixture.ts'
@@ -52,7 +53,7 @@ test('the fields of the meshes made at run time a session opens on are asked as 
     (signal) => createVoxelKernel(gpu, pace, signal),
     tasksIn(),
     assert.ifError,
-    uncounted,
+    nothing,
     (record) => records.push(record),
     { loading: () => true, reaches: () => true },
   )
@@ -79,7 +80,7 @@ test('the fields of the meshes made at run time a session opens on are asked as 
 
 test('the first image waits for the fields under way its view’s traces reach, never for one past them nor of a hidden mesh', async () => {
   const { kernel, lands } = heldKernel()
-  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
   // The defaults: the outermost clipmap 200 m about the camera, 221 m with its snap and influence.
   const near = placed(treeOf(1), 0)
   const far = placed(treeOf(2), 10_000)
@@ -125,7 +126,7 @@ test('while the first image is not shown the fields it waits for go first, plann
       () => measuring,
       told,
       assert.ifError,
-      uncounted,
+      nothing,
       undefined,
       order,
     )
