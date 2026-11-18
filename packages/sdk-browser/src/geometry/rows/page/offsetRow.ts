@@ -10,7 +10,7 @@ import {
 import { storedChannelsOf } from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 import { markedDepthWord } from '../../../../../sdk-core/src/contracts/markedDepthAbi.ts'
 import type { SurfaceRow } from '../surfaceRow.ts'
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { bodyMoves, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { bodyOfNode } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
 import {
   holdsOffsetSwitches,
@@ -109,13 +109,11 @@ export const switchesOfObject = (node: object | undefined) =>
 export const objectHoldsSwitches = (node: object) =>
   holdsOffsetSwitches(node) || !!(node as Answering).placedSwitches
 
-/** Whether a body that moves — dynamic or kinematic — carries `node`: it, or a node above it, is one. A tyre mark
- *  laid on the ground would not follow it (`PLACEMENT_NO_MARKS`). */
+/** Whether a body that moves (`bodyMoves`) carries `node`: it, or a node above it, is one. A tyre
+ *  mark laid on the ground would not follow it (`PLACEMENT_NO_MARKS`). */
 export function carriedByMovingBody(node: Object3D | undefined) {
-  for (let at: Object3D | null | undefined = node; at; at = at.parent) {
-    const type = bodyOfNode(at)?.type
-    if (type === 'dynamic' || type === 'kinematic') return true
-  }
+  for (let at: Object3D | null | undefined = node; at; at = at.parent)
+    if (bodyMoves(bodyOfNode(at))) return true
   return false
 }
 
