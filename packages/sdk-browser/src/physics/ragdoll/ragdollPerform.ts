@@ -19,7 +19,7 @@ import type {
   CollisionOptions,
   CollisionResponse,
 } from '../../../../sdk-core/src/physics/collisionChannels.ts'
-import { renamed } from '../../../../sdk-core/src/contracts/renamedNames.ts'
+import { RENAMED, renamed } from '../../../../sdk-core/src/contracts/renamedNames.ts'
 import { isJointPart } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { GRAVITY_PRESETS } from '../../../../sdk-core/src/physics/options.ts'
 import type {
@@ -137,12 +137,14 @@ function isPoint(value: unknown) {
 }
 
 /** `value` of an option among `options` under its new name where it names a collision channel or
- *  response as it was before it was renamed and the list holds the new one; else as it came. */
+ *  response as it was before it was renamed and the list holds the new one, the rename said then
+ *  alone (`renamed`); else as it came, nothing said: an earlier channel's name given a list of
+ *  roles is refused under the name the page wrote. */
 function currentOption(options: readonly (string | number)[], value: unknown) {
-  if (options.includes(value as string | number)) return value
+  if (typeof value !== 'string' || options.includes(value)) return value
   for (const kind of ['collisionChannel', 'collisionResponse'] as const) {
-    const now = renamed(kind, value)
-    if (now !== value && options.includes(now as string | number)) return now
+    const table: Readonly<Record<string, string>> = RENAMED[kind]
+    if (Object.hasOwn(table, value) && options.includes(table[value]!)) return renamed(kind, value)
   }
   return value
 }
