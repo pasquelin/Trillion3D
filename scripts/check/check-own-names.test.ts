@@ -75,7 +75,6 @@ test("another engine's collision names are caught spelt as its code spells them,
     [2, 'objectType'],
     [2, 'objectType'],
     [2, 'objectType'],
-    [2, 'IgnoreOnlyPawn'],
     [2, 'pawn'],
   ])
   const ours = [

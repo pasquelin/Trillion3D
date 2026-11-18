@@ -70,8 +70,6 @@ export interface OverlapResult {
 }
 
 const SHAPE = { sphere: CAST.sphere, box: CAST.box, capsule: CAST.capsule } as const
-/** The module's mode of each mode a query of its own channel names (`OverlapOptions.mode`). */
-const MODE = { multi: OVERLAP.multi, any: OVERLAP.any, stopping: OVERLAP.stopping } as const
 
 /**
  * What `shape` meets at a place, asked of the running physics between two steps (`jolt_overlap`):
@@ -97,7 +95,7 @@ export async function physicsOverlap(
     ? mode === 'multi'
       ? OVERLAP.multiSought
       : OVERLAP.anySought
-    : MODE[mode]
+    : OVERLAP[mode]
   words[OVERLAP_AT.shape] = SHAPE[shape.type]
   writeShapeExtents(floats, OVERLAP_AT.extents, shape)
   floats.set([options.at.x, options.at.y, options.at.z], OVERLAP_AT.position)

@@ -49,6 +49,7 @@ const COUNTS = {
   ...atTable('ADD_AT_', layout.ADD_AT),
   PART_WORDS: layout.PART_WORDS,
   FILTER_WORDS: layout.FILTER_WORDS,
+  ...atTable('FILTER_AT_', layout.FILTER_AT),
   MAX_FILTERS: layout.MAX_FILTERS,
   CAST_WORDS: layout.CAST_WORDS,
   ...atTable('CAST_AT_', layout.CAST_AT),

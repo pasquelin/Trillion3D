@@ -160,7 +160,7 @@ export async function physicsRaycast(
 
 /** The words of the channel a trace runs on when it names none: the sight channel, every channel
  *  stopped. */
-const DEFAULT_CAST_CHANNEL = channelWords(resolveCollision({ channel: 'sight' }, 'solid'))
+const DEFAULT_CAST_CHANNEL = channelWords(resolveCollision(undefined, 'solid', 'sight'))
 
 /** Writes into a cast query (`CAST_WORDS`) the channel it traces on and its answers to channels,
  *  from `CAST_AT.channel`: the sight channel, every channel stopped, unless `collision` says
@@ -169,9 +169,8 @@ export function writeCastChannel(
   words: Uint32Array,
   collision?: Pick<CollisionOptions, 'channel' | 'responses'>,
 ) {
-  const given = collision && currentKeys(collision, 'collisionField')
-  const asked = given
-    ? channelWords(resolveCollision({ ...given, channel: given.channel ?? 'sight' }, 'solid'))
+  const asked = collision
+    ? channelWords(resolveCollision(collision, 'solid', 'sight'))
     : DEFAULT_CAST_CHANNEL
   words.set(asked, CAST_AT.channel)
 }

@@ -3,8 +3,8 @@
 // (`packages/sdk-browser/src/physics/character/characterDriver.ts`). Jolt resolves the contacts: it slides
 // along walls, climbs stairs, stands on slopes up to its angle, is carried by what it stands on
 // and pushed by what moves into it, and pushes dynamic bodies with at most its strength. An inner
-// kinematic capsule lets the bodies meet it in turn. It meets what its filter blocks and passes
-// through what it overlaps (`filters.h`), crouches to a shorter capsule where the room is. Word
+// kinematic capsule lets the bodies meet it in turn. It meets what its filter stops and passes
+// through what it senses (`filters.h`), crouches to a shorter capsule where the room is. Word
 // layouts: `layout.ts` (CHARACTER, CHARACTER_MOVE, CHARACTER_STATE_WORDS).
 #include "binding.h"
 #include "terrain.h"
@@ -35,16 +35,16 @@ bool due = false, grounded = false;
 /** `present, feet x y z, ground state, ground velocity x y z, crouched` (layout.ts). */
 float state[CHARACTER_STATE_WORDS] = {};
 
-/// What the character collides with: the bodies that block its filter. Bodies it overlaps pass
-/// through it and are not met here.
-class Blocks final : public ObjectLayerFilter {
+/// What the character collides with: the bodies its filter stops. Bodies it senses pass through
+/// it and are not met here.
+class Stops final : public ObjectLayerFilter {
 public:
   bool ShouldCollide(ObjectLayer other) const override {
     return taken(filterOf(layer), filterOf(other)) == Meeting::Stop;
   }
 };
 
-/// What the character meets of the bodies it blocks: all but a terrain's holes (`terrain.h`).
+/// What the character meets of the bodies it stops: all but a terrain's holes (`terrain.h`).
 class PastHoles final : public CharacterContactListener {
 public:
   bool OnContactValidate(const CharacterVirtual *, const CharacterContact &contact) override {
@@ -77,7 +77,7 @@ bool reshape(bool crouch) {
   for (int attempt = 0; attempt < (crouch || keepsBase ? 1 : 2); ++attempt) {
     character->SetPosition(feet + RVec3(0, shifts[attempt], 0));
     if (character->SetShape(shape, 1.5f * world.system->GetPhysicsSettings().mPenetrationSlop,
-                            world.system->GetDefaultBroadPhaseLayerFilter(layer), Blocks(), {}, {}, *world.temp)) {
+                            world.system->GetDefaultBroadPhaseLayerFilter(layer), Stops(), {}, {}, *world.temp)) {
       character->SetInnerBodyShape(shape);
       return true;
     }
@@ -166,7 +166,7 @@ void moveCharacter(float dt) {
   settings.mStickToFloorStepDown = grounded ? Vec3(0, -stepHeight, 0) : Vec3::sZero();
   settings.mWalkStairsStepUp = grounded ? Vec3(0, stepHeight, 0) : Vec3::sZero();
   character->ExtendedUpdate(dt, world.system->GetGravity(), settings,
-                            world.system->GetDefaultBroadPhaseLayerFilter(layer), Blocks(), {}, {}, *world.temp);
+                            world.system->GetDefaultBroadPhaseLayerFilter(layer), Stops(), {}, {}, *world.temp);
 }
 
 bool isCharacterBody(const BodyID &id) { return character && character->GetInnerBodyID() == id; }

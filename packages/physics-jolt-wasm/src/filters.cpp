@@ -10,8 +10,7 @@ namespace trillion {
 
 namespace {
 
-// Words of a FILTER command (layout.ts FILTER) and of a trace's channel and answers (layout.ts CAST).
-constexpr uint32_t FILTER_ID = 1, FILTER_CHANNEL = 2, FILTER_SWITCHES = 3, FILTER_STOP = 4, FILTER_SENSE = 6;
+// Words of a trace's channel and answers (layout.ts CAST); a FILTER command's are `FILTER_AT_*`.
 constexpr uint32_t QUERY_CHANNEL = 0, QUERY_STOP = 1, QUERY_SENSE = 3;
 
 constexpr uint32_t NO_RANK = ~uint32_t(0);
@@ -61,15 +60,15 @@ bool layersCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) {
 }
 
 bool defineFilter(const uint32_t *w) {
-  const uint32_t id = w[FILTER_ID];
-  if (id >= MAX_FILTERS || w[FILTER_CHANNEL] > 63) return false;
+  const uint32_t id = w[FILTER_AT_ID];
+  if (id >= MAX_FILTERS || w[FILTER_AT_CHANNEL] > 63) return false;
   Filter f;
-  f.channel = uint8_t(w[FILTER_CHANNEL]);
-  f.query = (w[FILTER_SWITCHES] & FILTER_QUERY) != 0;
-  f.physics = (w[FILTER_SWITCHES] & FILTER_PHYSICS) != 0;
-  f.still = (w[FILTER_SWITCHES] & FILTER_STILL) != 0;
-  f.stop = u64(w + FILTER_STOP);
-  f.sense = u64(w + FILTER_SENSE);
+  f.channel = uint8_t(w[FILTER_AT_CHANNEL]);
+  f.query = (w[FILTER_AT_SWITCHES] & FILTER_QUERY) != 0;
+  f.physics = (w[FILTER_AT_SWITCHES] & FILTER_PHYSICS) != 0;
+  f.still = (w[FILTER_AT_SWITCHES] & FILTER_STILL) != 0;
+  f.stop = u64(w + FILTER_AT_STOP);
+  f.sense = u64(w + FILTER_AT_SENSE);
   f.defined = true;
   if (id >= table.size()) table.resize(id + 1);
   // A filter never changes: the same one sent again is accepted, another under its id is not.
