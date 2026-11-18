@@ -87,8 +87,8 @@ test('a file is listed with every module whose roots alone reach it, sorted, and
     'core.js': output([]),
     'fallback.js': output([]),
     // Each family links the entry; the physics' asks the panel, which counts for the stats alone.
-    'physics.js': output(['entry.js', 'core.js', 'physicsOnly.js', 'shared.js'], ['panel.js']),
-    'physicsOnly.js': output([]),
+    'physics.js': output(['entry.js', 'core.js', 'physicsAlone.js', 'shared.js'], ['panel.js']),
+    'physicsAlone.js': output([]),
     'panel.js': output(['entry.js', 'shared.js']),
     'shared.js': output([]),
     'physics.js.map': output([]),
@@ -109,7 +109,7 @@ test('a file is listed with every module whose roots alone reach it, sorted, and
     ['joltPhysics.wasm', ['physics']],
     ['panel.js', ['stats']],
     ['physics.js', ['physics']],
-    ['physicsOnly.js', ['physics']],
+    ['physicsAlone.js', ['physics']],
     ['physicsWorker.js', ['physics']],
     ['shared.js', ['physics', 'stats']],
   ])

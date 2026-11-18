@@ -210,13 +210,20 @@
     "the reference": 1
   },
   "packages/physics-jolt-wasm/src/layout.h": {
+    "objectType": 3,
     "the reference": 1
+  },
+  "packages/physics-jolt-wasm/src/overlap.cpp": {
+    "objectType": 1
   },
   "packages/physics-jolt-wasm/src/ragdollActs.h": {
     "the reference": 2
   },
   "packages/physics-jolt-wasm/src/ragdollBalance.cpp": {
     "the reference": 1
+  },
+  "packages/physics-jolt-wasm/src/restore.cpp": {
+    "objectType": 2
   },
   "packages/sdk-browser/src/api/runtimeMaterials.ts": {
     "material function": 1
@@ -452,8 +459,14 @@
   "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
     "the reference": 1
   },
+  "packages/sdk-browser/src/physics/overlap.ts": {
+    "objectType": 1
+  },
   "packages/sdk-browser/src/physics/ragdoll/ragdollEdgeWindow.fixture.ts": {
     "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/raycast.ts": {
+    "objectType": 2
   },
   "packages/sdk-browser/src/physics/soft/soft.fixture.ts": {
     "the reference": 1
@@ -469,6 +482,12 @@
   },
   "packages/sdk-browser/src/physics/tiles/tileNear.test.ts": {
     "the reference": 1
+  },
+  "packages/sdk-browser/src/physics/viewOriginCast.test.ts": {
+    "objectType": 3
+  },
+  "packages/sdk-browser/src/physics/viewOriginCast.ts": {
+    "objectType": 2
   },
   "packages/sdk-browser/src/scene/drive/scene.test.ts": {
     "the reference": 1
@@ -565,6 +584,12 @@
   },
   "packages/sdk-core/src/lighting/ambientCubemapMips.fixture.ts": {
     "the reference": 1
+  },
+  "packages/sdk-core/src/physics/commands.ts": {
+    "objectType": 1
+  },
+  "packages/sdk-core/src/physics/layout.ts": {
+    "objectType": 4
   },
   "packages/sdk-node/src/messages/messages.json": {
     "Unreal": 1,

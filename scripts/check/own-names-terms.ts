@@ -121,6 +121,39 @@ export const INITIALS: readonly { name: string; pattern: RegExp }[] = [
   { name: 'TV initials', pattern: /(?<![\w$])(?:[tT]v[A-Z]|TV_[A-Z0-9])/g },
 ]
 
+/** The names of code another engine gave its collision words — its channels, its profiles, the
+ *  switches of what a body takes part in, the field of the channel a body is on —, which ours
+ *  replaced (`collisionChannels.ts`; the old ones read in `renamedNames.ts`). Each is counted only
+ *  spelt as that engine's code spells it, or as a constant (`physicsBody`, `PHYSICS_BODY`), glued
+ *  to no letter before it nor a small letter after it, its last word a plural where `plural`: in
+ *  another case or glued so, the same words are ours, English or a library's —
+ *  `PhysicsBodyOptions`, a script's `ObjectType`, `createWorldDynamic`, `createBlockAllocator`, a
+ *  saved model's `noCollision` list, the physics library's `cNoCollisionValue`. */
+export const FOREIGN_CODE_NAMES: readonly { name: string; plural?: boolean }[] = [
+  { name: 'worldStatic' },
+  { name: 'worldDynamic' },
+  { name: 'physicsBody' },
+  { name: 'engineTrace' },
+  { name: 'gameTrace' },
+  { name: 'NoCollision' },
+  { name: 'BlockAll' },
+  { name: 'BlockAllDynamic' },
+  { name: 'OverlapAll' },
+  { name: 'OverlapAllDynamic' },
+  { name: 'IgnoreOnlyAvatar' },
+  { name: 'OverlapOnlyAvatar' },
+  { name: 'IgnoreOnlyPawn' },
+  { name: 'OverlapOnlyPawn' },
+  { name: 'CharacterMesh' },
+  { name: 'PhysicsActor' },
+  { name: 'InvisibleWall' },
+  { name: 'InvisibleWallDynamic' },
+  { name: 'queryOnly' },
+  { name: 'physicsOnly' },
+  { name: 'queryAndPhysics' },
+  { name: 'objectType', plural: true },
+]
+
 /** A backticked word of a comment or a doc citing a symbol of another engine's sources
  *  (`cited-symbols.ts`). */
 export const FOREIGN_SYMBOL_TERM = 'foreign symbol'
@@ -198,6 +231,17 @@ export const ALLOWED: readonly Allowed[] = [
   // Its tests write old names as a page writes them, to prove they are read as the new ones.
   { file: 'packages/sdk-core/src/contracts/renamedNames.test.ts' },
   { file: 'packages/sdk-browser/src/api/renamedFields.test.ts' },
+  // A body's collision and a physics query written under their old names, to prove they are read
+  // as the new ones; a ragdoll's behaviour asked under an old channel name, likewise.
+  { file: 'packages/sdk-core/src/physics/renamedCollision.test.ts' },
+  { file: 'packages/sdk-browser/src/physics/renamedQuery.test.ts' },
+  {
+    file: 'packages/sdk-browser/src/physics/ragdoll/ragdollBehaviourActsHits.test.ts',
+    line: /channel: 'physicsBody'/,
+  },
+  // The type checker's own field of an indexed access type (`T[K]`), which a script of the SDK's
+  // names reads: the language's word, none of that engine.
+  { file: 'scripts/sdkApi/declared-names.ts', line: /node\.objectType\b/ },
   // A licence's own identifier, which names its vendor: the audit must read it as written.
   { file: 'scripts/release/asset-license-audit.ts', line: /quixel-epic-engine/ },
   // Each test below asserts that no product name reaches the text of a generated shader, so its
