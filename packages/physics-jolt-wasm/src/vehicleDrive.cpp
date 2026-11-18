@@ -32,14 +32,14 @@ constexpr float COAST_SHIFT = 2.0f;
 /// wheel turns them to turned into their grip from where their axle goes (vehicleSpec.ts STEER
 /// GRIP): below a walk, the way an axle goes is no tyre's.
 constexpr float GRIP_FROM = 2.0f, GRIP_FULL = 5.0f;
+/// The least ground speed a tyre's spin is read against, m/s, a walking pace's: under it, a rim
+/// turning a little faster than a car rolling off from rest is no spin (`tractionThrottle`).
+constexpr float SPIN_FROM = 1.0f;
+/// How many times its peak's slip a driven tyre spins past before its torque is cut.
+constexpr float SPUN = 2.0f;
 
 /// The rate of a whole travel a second that takes `time` seconds; at once for none.
 float rateOf(float time) { return time > 0 ? 1.0f / time : FLT_MAX; }
-
-/// The top of a tyre's friction curve: the slip it is met at, and the friction.
-struct Peak {
-  float slip = 0, grip = 0;
-};
 
 /// The top of `curve`, the first point reaching it: the least slip that grips the most, however
 /// the curve's flat top is written (Jolt holds a curve's last value past its last point). A curve
@@ -79,13 +79,11 @@ void tuneDriving(Vehicle &vehicle, const VehicleWords &v) {
   vehicle.lock = 0, vehicle.axle = Vec3::sZero();
   float peak = FLT_MAX, steered = 0;
   if (vehicle.kind != TRACKED) {
-    vehicle.peakGrip.resize(vehicle.wheels.size());
-    vehicle.peakSlip.resize(vehicle.wheels.size());
+    vehicle.peaks.resize(vehicle.wheels.size());
     vehicle.grips.resize(vehicle.wheels.size());
     for (size_t at = 0; at < vehicle.wheels.size(); ++at) {
       const auto &tyre = static_cast<const WheelSettingsWV &>(*vehicle.wheels[at]);
-      const Peak along = peakOf(tyre.mLongitudinalFriction);
-      vehicle.peakGrip[at] = along.grip, vehicle.peakSlip[at] = along.slip;
+      vehicle.peaks[at] = peakOf(tyre.mLongitudinalFriction);
       const float lock = std::abs(tyre.mMaxSteerAngle);
       if (lock <= 0) continue;
       vehicle.lock = std::max(vehicle.lock, lock);
@@ -188,7 +186,7 @@ float tractionThrottle(Vehicle &v, float forward, float dt) {
       grip = -1;
       if (!wheels[at]->HasContact()) continue;
       const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
-      float most = v.peakGrip[at], aside = 0;
+      float most = v.peaks[at].grip, aside = 0;
       if (const Body *ground = bodies.TryGetBody(wheel.GetContactBodyID()))
         combineFriction(uint(at), most, aside, *ground, wheel.GetContactSubShapeID());
       grip = most * std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
@@ -210,6 +208,7 @@ float tractionThrottle(Vehicle &v, float forward, float dt) {
   // last step is handed less still, by its peak's slip over its own, until it grips again — the
   // loop a traction control closes (vehicleSpec.ts TRACTION LIMIT).
   const float revving = engine.mAngularDamping * engine.GetAngularVelocity();
+  const float ground = std::abs(motion.GetLinearVelocity().Dot(body.GetRotation() * FORWARD));
   float most = FLT_MAX;
   for (const VehicleDifferentialSettings &d : controller.GetDifferentials()) {
     if (d.mEngineTorqueRatio <= 0) continue;
@@ -227,8 +226,13 @@ float tractionThrottle(Vehicle &v, float forward, float dt) {
       const float turning = speeding / tyre.mRadius;
       spin = std::max(spin, gearing * turning);
       const float damped = tyre.mAngularDamping * std::abs(wheel.GetAngularVelocity());
-      const float peak = v.peakSlip[at], slip = wheel.mLongitudinalSlip;
-      const float gripping = peak > 0 && slip > peak ? peak / slip : 1;
+      // Spinning: its rim faster than the ground under it by more than twice its peak's slip of
+      // the ground's speed, a walking pace's at least — a tyre pushing hard rolls near its peak's
+      // slip, which is no spin; Jolt's own slip, over the ground's speed alone, grows without end
+      // near a stop, and is as large for a locked wheel.
+      const float rim = std::abs(wheel.GetAngularVelocity()) * tyre.mRadius;
+      const float spun = (rim - ground) / std::max(ground, SPIN_FROM), past = SPUN * v.peaks[at].slip;
+      const float gripping = past > 0 && spun > past ? past / spun : 1;
       const float torque = v.traction * grip * tyre.mRadius + tyre.mInertia * (turning + damped);
       if (share > 0) held = std::min(held, gripping * torque / share);
     }
@@ -241,6 +245,9 @@ float tractionThrottle(Vehicle &v, float forward, float dt) {
   // then the other a step at a time (a rim at 8 m/s, the car at 0.6). Held so that it hands no
   // more than the tyres take, the clutch slips as a driver's foot lets it, the engine revs up.
   const float ahead = engine.GetAngularVelocity() - controller.GetWheelSpeedAtClutch() / VehicleEngine::cAngularVelocityToRPM;
+  // Held to the whole torque allowed, the engine's own spin-up in it: Jolt solves the step at its
+  // end, where the gap the clutch reads has closed, so held to the wheels' part alone it handed
+  // them less than they take (the car driven hard in `carryModule.test.ts` at 3.7 m/s, short).
   if (ahead > 0) gearbox.mClutchStrength = std::min(v.clutchStrength, most / ahead);
   return std::copysign(std::min(std::abs(forward), most / full), forward);
 }
