@@ -145,6 +145,9 @@ struct Vehicle {
   /** An automatic gearbox's driver backing up on the brake pedal, pressed at a standstill and held
    *  since without the throttle (`applyInput`). */
   bool reversing = false;
+  /** Its reverse gave way, engaged and rolled forward on, since the brake pedal was pressed: the
+   *  pedal holds the brakes until it is let go (`applyInput`). */
+  bool reverseGaveWay = false;
   /** Its anti-roll bars' springs, in the constraint's order: made again at a new step. */
   std::vector<BarSpring> bars;
   /** Its wheels' settings, which the constraint's wheels read every step: set in place. */
