@@ -218,7 +218,9 @@ test('coasting, an automatic shifting down blips its engine up to its wheels by 
   // and the clutch pulled it up at the car's cost, some 0.65 m/s, worked by hand. Landed over the
   // clutch's release alone, the switch's time left unread, it met its wheels 0.2 s before the clutch
   // could grip: a quarter second in, it had closed 0.83 of its gap, where landing as the clutch
-  // grips closes 0.31.
+  // grips closes 0.31. Its wheels in first below the engine's launch speed, a clutch that held the
+  // engine at that speed whichever way never gripped there: ahead of its wheels it fell a step by
+  // its braking, behind them it was thrown past them, and it ran 57 rpm below them.
   const rig = await vehicleRig('car')
   reachInGear(rig, kmh(90), 20)
   assert.equal(rig.vehicle.gear, 2)
