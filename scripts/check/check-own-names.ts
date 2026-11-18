@@ -42,8 +42,10 @@ import { knownNames } from './cited-symbols.ts'
 import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
-/** A word of an identifier or of prose: an acronym, or a lower-case run after one capital. */
-const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g
+/** A word of an identifier or of prose: an acronym, or a small-letter run after at most one
+ *  capital, of any script with case, each letter with the marks written apart after it (`reçue`,
+ *  `ŞEKİL` one word each). A letter without case (Arabic, Han, Hangul) parts words, as a space. */
+const WORD = /(?:\p{Lu}\p{M}*)+(?![\p{Ll}\p{M}])|(?:\p{Lu}\p{M}*)?(?:\p{Ll}\p{M}*)+/gu
 /** What may part two words of one term: nothing (camel), `_`, `-`, spaces, or a line's break and
  *  the comment mark that opens the next line. */
 const JOINS = /^(?:[ _-]?|\s+|\s*\n\s*(?:\/\/[/!]?|\*|#+|>)\s*)$/
@@ -63,15 +65,23 @@ for (const openers of OPENERS.values()) openers.sort((a, b) => b.words.length - 
 const sameWord = (spelt: string, word: string, plural = false) =>
   spelt === word || (plural && spelt === `${word}s`)
 
-/** Whether the word at `start`..`end` sits in an identifier: glued to a letter, a digit, `_`
- *  or `-`. */
-const glued = (text: string, start: number, end: number) =>
-  /[\w-]/.test(text[start - 1] ?? '') || /[\w-]/.test(text[end] ?? '')
-
-/** Whether the one word at `start`..`end` is glued, as in a name of code, to a letter, a digit or
- *  `_`. */
-const inCode = (text: string, start: number, end: number) =>
-  /\w/.test(text[start - 1] ?? '') || /\w/.test(text[end] ?? '')
+/** What glues a word to a name: a letter of a script with case (before the word, with its marks),
+ *  a digit or `_`. A letter without case does not: it parts words for `WORD` too. */
+const NAME_GLUE = String.raw`\w\p{Lu}\p{Ll}`
+/** Whether the word at `start`..`end` touches one of `glue`'s characters on either side. */
+function gluer(glue: string) {
+  const before = new RegExp(`(?<=[${glue}]\\p{M}*)`, 'uy')
+  const after = new RegExp(`[${glue}]`, 'uy')
+  return (text: string, start: number, end: number) => {
+    before.lastIndex = start
+    after.lastIndex = end
+    return before.test(text) || after.test(text)
+  }
+}
+/** Whether the word at `start`..`end` sits in an identifier: glued to `NAME_GLUE` or `-`. */
+const glued = gluer(`${NAME_GLUE}-`)
+/** Whether the one word at `start`..`end` is glued, as in a name of code, to `NAME_GLUE`. */
+const inCode = gluer(NAME_GLUE)
 
 /** Whether the word at `start`..`end` lies in a long run of base-64 characters. */
 function inBlob(text: string, start: number, end: number) {
@@ -136,11 +146,13 @@ const spellings = (camel: boolean) =>
     .sort((a, b) => b.length - a.length)
     .join('|')
 /** One of `CODE_NAMES`: a camel one glued to no letter, digit, `_` or `$` before it nor a small
- *  letter after it; a constant glued to no capital or digit on either side. Each side's assertions
- *  are written once around its alternation, tested once a position rather than once a name. */
+ *  letter after it; a constant glued to no capital or digit on either side. A letter is any
+ *  script's with case, marks included, as `WORD` reads one. Each side's assertions are written once
+ *  around its alternation, tested once a position, not once a name. */
 const CODE_NAME = new RegExp(
-  `(?<![\\w$])(?:${spellings(true)})(?![a-z])|(?<![A-Z0-9])(?:${spellings(false)})(?![A-Z0-9])`,
-  'g',
+  `(?<![${NAME_GLUE}$]\\p{M}*)(?:${spellings(true)})(?![\\p{Ll}\\p{M}])|` +
+    `(?<![\\p{Lu}0-9]\\p{M}*)(?:${spellings(false)})(?![\\p{Lu}\\p{M}0-9])`,
+  'gu',
 )
 
 /** The terms counted by their pattern, built once for every call of `ownNameHits`. */
@@ -149,10 +161,10 @@ const PATTERN_TERMS = [...INITIALS, ...OTHER_PRODUCTS]
 /** Every forbidden term of `text`, the content of `file`, in order, each with its line. */
 export function ownNameHits(file: string, text: string): Hit[] {
   const found: Found[] = []
-  const word = new RegExp(WORD.source, 'g')
+  // `WORD` itself: `next` sets its start before each read, and this scan runs to its end unbroken.
   const next = (from: number) => {
-    word.lastIndex = from
-    return word.exec(text)
+    WORD.lastIndex = from
+    return WORD.exec(text)
   }
   for (let token = next(0); token;) {
     const term = termAt(text, token, next)
@@ -209,6 +221,7 @@ const BASELINE = 'scripts/check/check-own-names-baseline.json'
 const SELF = new Set([
   'scripts/check/check-own-names.ts',
   'scripts/check/check-own-names.test.ts',
+  'scripts/check/check-own-names-letters.test.ts',
   'scripts/check/own-names-allowed.ts',
   'scripts/check/own-names-allowed.test.ts',
   'scripts/check/own-names-hits.ts',

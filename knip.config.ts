@@ -18,6 +18,9 @@ const config: KnipConfig = {
         'packages/math/src/scalar/reals.ts',
         'packages/math/src/constants.ts',
         'packages/sdk-browser/src/modules/stats/index.ts',
+        // What the site's name check (its `scripts/check-names-allowed.ts`) imports from the same
+        // checkout: the licence identifiers its scan allows too.
+        'scripts/check/own-names-allowed.ts',
         'packages/sdk-browser/src/geometry/work/pageWorker.ts',
         'packages/sdk-browser/src/geometry/integration/pageIntegrationWorker.ts',
         'packages/sdk-browser/src/physics/physicsWorker.ts',
