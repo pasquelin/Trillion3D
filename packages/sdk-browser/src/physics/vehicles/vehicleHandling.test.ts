@@ -127,12 +127,12 @@ test('let go at 90 km/h, the car slows at once, falls below 20 km/h within 20 s 
 
 test('in gear past a shift, the clutch holds the engine to its wheels; let go, the car never speeds up once the pedal is up', async () => {
   // A road car's clutch, engaged, does not slip: its friction holds the engine to the wheels up to
-  // its capacity (`vehicleSpec.ts` CLUTCH). Jolt's viscous clutch at its own strength, 10 N·m·s,
-  // slipped by the engine's torque over it, and the traction limit, spinning the engine up at its
-  // wheels' pace, kept open the gap each shift left: at 90 km/h in third at full throttle the
-  // engine ran some 540 rpm past the wheels at the clutch, and let go it pushed the car on, from
-  // 25.03 to 25.27 m/s in 83 ms. Engaged, it slips the torque over its strength, some 2 rpm. Let
-  // go, the car speeds up only while the pedal lifts, in half of `pedalTime`.
+  // its capacity (`vehicleSpec.ts` CLUTCH). The module's viscous clutch at its own strength,
+  // 10 N·m·s, slipped by the engine's torque over it, and the traction limit, spinning the engine
+  // up at its wheels' pace, kept open the gap each shift left: at 90 km/h in third at full
+  // throttle the engine ran some 540 rpm past the wheels at the clutch, and let go it pushed the
+  // car on, from 25.03 to 25.27 m/s in 83 ms. Engaged, it slips the torque over its strength, some
+  // 2 rpm. Let go, the car speeds up only while the pedal lifts, in half of `pedalTime`.
   const rig = await vehicleRig('car')
   reachInGear(rig, kmh(90), 20)
   const slips: number[] = []
@@ -169,12 +169,12 @@ for (const [limit, options] of [
 ] as const)
   test(`floored in first, its throttle ${limit}, the clutch holds the engine to its wheels as the pedal goes down`, async () => {
     // A friction clutch engaged hands the wheels the engine's torque at once: the engine speeds up
-    // with them (`vehicleSpec.ts` CLUTCH). Jolt's viscous clutch, reckoning the ground's last
-    // impulse a torque outside a wheel free of the body, passed 0.082 of the engine's torque in
-    // first and 0.917 of its own last a step: as the pedal went down in 0.2 s, the engine ran some
-    // 250 rpm ahead of its wheels and the traction limit cut its throttle, a jolt; free of the
-    // limit it ran away for some 12 steps. Engaged, it slips the torque over its stiffness, some
-    // 2 rpm, and a step's rolling and air the clutch reads at the next.
+    // with them (`vehicleSpec.ts` CLUTCH). The module's viscous clutch, reckoning the ground's
+    // last impulse a torque outside a wheel free of the body, passed 0.082 of the engine's torque
+    // in first and 0.917 of its own last a step: as the pedal went down in 0.2 s, the engine ran
+    // some 250 rpm ahead of its wheels and the traction limit cut its throttle, a jolt; free of
+    // the limit it ran away for some 12 steps. Engaged, it slips the torque over its stiffness,
+    // some 2 rpm, and a step's rolling and air the clutch reads at the next.
     const rig = await inFirst(options, 0.3)
     const slips: number[] = []
     for (let s = 0; s < 30; s++) {
@@ -188,9 +188,9 @@ for (const [limit, options] of [
 
 test('let go in first, the clutch holds the engine to its wheels as the pedal comes up', async () => {
   // Let go in 0.1 s, the engine's torque falls to its braking and the clutch follows it at once.
-  // Jolt's clutch, its strength lowered to the torque meant, read the gap with the wrong sign and
-  // opened for a step: the engine fell some 100 rpm below its wheels, then was pulled back at the
-  // car's cost.
+  // The module's clutch, its strength lowered to the torque meant, read the gap with the wrong sign
+  // and opened for a step: the engine fell some 100 rpm below its wheels, then was pulled back at
+  // the car's cost.
   const rig = await inFirst({}, 0)
   const slips: number[] = []
   for (let s = 0; s < 20; s++) {

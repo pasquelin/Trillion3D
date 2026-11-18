@@ -33,8 +33,8 @@ const VEHICLE_PAIRS = [
   ['leanStiffness', 'leanFrequency'],
   ['leanStiffness', 'leanDamping'],
 ] as const
-/** The engine and gearbox the module cannot run, past its own bounds (`WheeledVehicleController`'s
- *  constructor): a ratio not above 0 (a reverse's is given positive, the module negates it), a
+/** The engine and gearbox the module cannot run, past its own bounds (as its wheeled controller is
+ *  made): a ratio not above 0 (a reverse's is given positive, the module negates it), a
  *  redline not above 0, an idle below 0 or past the redline, a shift down not above 0 nor below
  *  the shift up, a shift up not below the redline, a shift time below 0, a clutch not above 0. */
 function refuseGearbox(spec: VehicleSpec, need: Need) {

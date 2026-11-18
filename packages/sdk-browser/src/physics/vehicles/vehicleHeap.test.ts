@@ -1,7 +1,7 @@
 // A vehicle taken out frees all the module made for it — its constraint and controller, its
 // wheels' settings and grip curves, its lists, its wheel cast —: vehicles of each kind made,
 // driven, tuned to a new wheel cast and taken out, round after round, leave the module's heap
-// where the first rounds left it (`jolt_heap_bytes`), whether a vehicle leaves before its body or
+// where the first rounds left it (its `heap()`), whether a vehicle leaves before its body or
 // with it.
 // Needs the module built with the vehicle sources and `heap.cpp`.
 import assert from 'node:assert/strict'
