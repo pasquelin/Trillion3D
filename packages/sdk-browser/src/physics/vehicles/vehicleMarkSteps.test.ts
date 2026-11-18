@@ -76,7 +76,7 @@ function carRig() {
     const { steps: each } = records.take()!
     vehicles.lay(each!, new Float32Array(each!.buffer), each!.length)
   }
-  return { marks, record, tick }
+  return { marks, record, tick, car, vehicles, wheels }
 }
 
 test('a drive laid two steps a tick lays the nodes it lays one step a tick, each step’s slide among them', () => {
@@ -96,4 +96,16 @@ test('a drive laid two steps a tick lays the nodes it lays one step a tick, each
     [...one.marks.nodes!.subarray(0, words)],
     'the same nodes',
   )
+})
+
+test('a vehicle not made again at a set (a wheel destroyed since) lets its tracks go', () => {
+  const rig = carRig()
+  for (let k = 0; k < 4; k++) rig.tick([rig.record(k * 0.15, 8)])
+  assert.equal(rig.marks.tracks.length, 1, 'its tracks laid')
+  // A wheel's size set, then the wheel destroyed before the tick sends it: made again, it is not.
+  rig.car.set({ wheelWidth: 0.3 })
+  rig.wheels[0].destroy()
+  rig.vehicles.flush()
+  assert.equal(rig.car._host, null, 'not made again')
+  assert.equal(rig.marks.tracks.length, 0, 'no track left to draw a head from, nor holding it')
 })
