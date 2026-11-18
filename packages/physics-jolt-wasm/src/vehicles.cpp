@@ -158,8 +158,17 @@ void applyInput(Vehicle &v, float dt) {
   bool drives = engine.mMaxTorque > 0;
   // The brake pedal is an automatic's reverse from a standstill on, while it is held without the
   // throttle: not past one, or a car sliding back fast after a spin, braked, had its brakes let go
-  // and its reverse gear pushing the slide on.
-  v.reversing = drives && !v.manual && brake > 0 && forward == 0 && (v.reversing || stopped);
+  // and its reverse gear pushing the slide on. Rolling forward, it brakes: held reversing whatever
+  // its way, a car stopped facing down a slope steeper than its tyres back it up (some 20° on
+  // stone, 6° on ice) ran down it, its brakes let go. Rolling forward once its reverse is in and its
+  // clutch grips, its reverse gave way: the pedal holds it parked until let go, where braking and
+  // backing up again at each stop crept it down. While the reverse goes in, braked to a stop it
+  // backs up again: on a gentle slope it rolls forward until the reverse pushes and climbs it.
+  const bool backing = drives && !v.manual && brake > 0 && forward == 0;
+  const VehicleTransmission &gearbox = gearboxOf(v);
+  const bool engaged = gearbox.GetCurrentGear() < 0 && !gearbox.IsSwitchingGear() && gearbox.GetClutchFriction() >= 1;
+  v.reverseGaveWay = backing && (v.reverseGaveWay || (v.reversing && engaged && speed >= STOPPED));
+  v.reversing = backing && !v.reverseGaveWay && (stopped || (v.reversing && speed < STOPPED));
   if (forward > 0 || v.reversing || (brake > 0 && !stopped)) v.parked = false;
   else if (stopped) v.parked = true;
   if (!drives) forward = 0;
@@ -361,6 +370,7 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
   out.Write(vehicle->reversing);
+  out.Write(vehicle->reverseGaveWay);
   // The body's speed and its clutch's push at the last step, its speed-up besides it read from
   // them at the next (`ClutchStep`): left out, the fresh module would read the body sped up from
   // rest within a step.
@@ -395,6 +405,7 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
   in.Read(vehicle->reversing);
+  in.Read(vehicle->reverseGaveWay);
   in.Read(vehicle->ahead);
   in.Read(vehicle->pushed);
   in.Read(stepped);
