@@ -229,7 +229,7 @@ test('a body’s collision and shape name every value the engine takes, read fro
   const { collision, shape } = STRUCTURED_FIELDS_SCHEMA.body
   const enabled = (collision.properties?.enabled?.enum ?? []) as CollisionEnabled[]
   const natures = enabled.map((name) => {
-    const { query, physics } = resolveCollision({ enabled: name }, 'BlockAll')
+    const { query, physics } = resolveCollision({ enabled: name }, 'solid')
     return `${query} ${physics}`
   })
   assert.equal(new Set(natures).size, 4, 'each name its own of the four natures')
@@ -238,7 +238,7 @@ test('a body’s collision and shape name every value the engine takes, read fro
     declaredLiterals('PhysicsBodyOptions', 'PhysicsShape', 'type').sort(),
   )
   const responses = collision.properties?.responses?.properties ?? {}
-  assert.deepEqual(responses.avatar?.enum, ['ignore', 'overlap', 'block'])
+  assert.deepEqual(responses.avatar?.enum, ['ignore', 'sense', 'stop'])
 })
 
 test('the atmosphere publishes every default the engine resolves a scene naming none to', () => {

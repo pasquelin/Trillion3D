@@ -35,7 +35,7 @@ import type { HeightFieldRegion, HeightFieldWritten } from './heightFieldRegion.
 /** The floats of a command that has none. */
 const NO_FLOATS: readonly number[] = []
 /** What the character is to the others. */
-const AVATAR = resolveCollision({ profile: 'Avatar' }, 'Avatar')
+const AVATAR = resolveCollision({ profile: 'avatar' }, 'avatar')
 
 /**
  * A growable command buffer: the page writes a frame's commands, then hands the words over in one
@@ -116,10 +116,10 @@ export class CommandWriter {
     const record = this.filterRecord
     record[FILTER_AT.op] = OP.filter
     record[FILTER_AT.id] = id
-    record[FILTER_AT.objectType] = collision.objectType
+    record[FILTER_AT.objectType] = collision.channel
     record[FILTER_AT.switches] = bits
-    record.set(maskWords(collision.block), FILTER_AT.block)
-    record.set(maskWords(collision.overlap), FILTER_AT.overlap)
+    record.set(maskWords(collision.stop), FILTER_AT.block)
+    record.set(maskWords(collision.sense), FILTER_AT.overlap)
     this.put(record)
     return id
   }

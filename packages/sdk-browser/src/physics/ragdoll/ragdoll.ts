@@ -6,7 +6,7 @@
  * module (`ragdollSession.ts`); every live ragdoll is listed in `liveRagdolls` for it to find.
  */
 import {
-  objectTypeWords,
+  channelMaskWords,
   resolveCollision,
   type CollisionChannel,
   type CollisionOptions,
@@ -225,7 +225,7 @@ export class RagdollHandle implements Ragdoll {
   /** What its parts are to the other bodies (`RagdollOptions.collision`, `collision`), what that
    *  resolves to — the one object a frame's writer finds its filter by, resolved once — and the key
    *  of that filter once set (`filterKey`), whether they meet each other, and whose blows its
-   *  stagger answers and their two words (`objectTypeWords`; none: every type's); the count of
+   *  stagger answers and their two words (`channelMaskWords`; none: every channel's); the count of
    *  their changes, written at the next frame (`writeCollision`). */
   #collision: CollisionOptions
   #resolved: ResolvedCollision | null = null
@@ -345,7 +345,7 @@ export class RagdollHandle implements Ragdoll {
   }
   /** What `collision` resolves to, resolved once (`resolveCollision`). */
   get _resolved() {
-    return (this.#resolved ??= resolveCollision(this.#collision, 'Ragdoll'))
+    return (this.#resolved ??= resolveCollision(this.#collision, 'ragdoll'))
   }
   get selfCollision() {
     return this.#selfCollision
@@ -375,11 +375,11 @@ export class RagdollHandle implements Ragdoll {
   get struckBy() {
     return this.#struckBy
   }
-  set struckBy(types: readonly (CollisionChannel | number)[] | null) {
+  set struckBy(channels: readonly (CollisionChannel | number)[] | null) {
     // Each channel checked before the list is kept; a copy, frozen: the page's list is its own.
-    const words = types && objectTypeWords(types)
-    this.#struckBy = types && Object.freeze(types.slice())
-    // The same object types as it held: nothing the module holds changes.
+    const words = channels && channelMaskWords(channels)
+    this.#struckBy = channels && Object.freeze(channels.slice())
+    // The same channels as it held: nothing the module holds changes.
     const held = this._struckWords
     if (words?.[0] === held?.[0] && words?.[1] === held?.[1]) return
     this._struckWords = words

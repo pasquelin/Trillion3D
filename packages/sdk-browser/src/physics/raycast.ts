@@ -1,7 +1,8 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { currentKeys } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import {
+  channelMaskWords,
   channelWords,
-  objectTypeWords,
   resolveCollision,
   type CollisionChannel,
   type CollisionOptions,
@@ -40,13 +41,13 @@ export interface PhysicsRaycastOptions {
   /** A body the ray or shape passes through: the asker's own, looking round itself — the camera
    *  of the `character` controls names the character's capsule, as a hit on it does. */
   ignore?: Object3D
-  /** The channel the trace is in and the answers it gives to channels, as a body has them
-   *  (`PhysicsBodyOptions.collision`): the trace stops at what blocks its channel and passes
-   *  through what it overlaps or ignores. Left out, the visibility channel, every channel blocked. */
-  channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
-  /** Stop at the bodies of these object types, whatever they answer: every one met blocks. Takes
-   *  the place of `channel`; a list that names none is no list. */
-  objectTypes?: readonly (CollisionChannel | number)[]
+  /** The channel the trace is on and the answers it gives to channels, as a body has them
+   *  (`PhysicsBodyOptions.collision`): the trace stops at what stops its channel and passes
+   *  through what it senses or ignores. Left out, the sight channel, every channel stopped. */
+  collision?: Pick<CollisionOptions, 'channel' | 'responses'>
+  /** Stop at the bodies on these channels, whatever they answer: every one met stops it. Takes
+   *  the place of `collision`; a list that names none is no list. */
+  channels?: readonly (CollisionChannel | number)[]
 }
 
 /** A physics hit: the object — the compiled model, the mesh of a body, or the root of a ragdoll —,
@@ -76,7 +77,7 @@ export function writeShapeExtents(floats: Float32Array, at: number, shape: Overl
 
 /** Writes into the cast query `words` (`CAST_AT` its fields) a ray of `reach` metres from `origin`
  *  along `direction`, or the `shape` swept along it, through the body `ignored`; what stops it
- *  (`CAST_AT.stop`, the channel or the object types) is left to the caller. `floats` views the
+ *  (`CAST_AT.stop`, its channel or the channels it seeks) is left to the caller. `floats` views the
  *  words as numbers: a query written each frame holds its own (`castFloats`), none made per cast. */
 export function writeCast(
   words: Uint32Array,
@@ -116,29 +117,31 @@ const hitVector = (hit: Uint32Array, at: number) =>
 
 /**
  * One query against the simulation, between two steps (`jolt_cast`): the nearest hit along the
- * ray, or the first that blocks the swept `shape`, or `null`. It reads the bodies where the last
+ * ray, or the first that stops the swept `shape`, or `null`. It reads the bodies where the last
  * step left them and holds back no step, whatever the rate it is asked at: an arm camera's sweep
- * each frame. The physics must be on: the tiles it tests are the ones it streams.
+ * each frame. The physics must be on: the tiles it tests are the ones it streams. A field named as
+ * it was before it was renamed is read under its new name (`RENAMED.queryField`).
  */
 export async function physicsRaycast(
   session: PhysicsSession | null,
   ray: Ray,
-  options: PhysicsRaycastOptions,
+  given: PhysicsRaycastOptions,
   far: number,
 ): Promise<PhysicsIntersection | null> {
   if (!session)
     throw new EngineError('PHYSICS_OFF', 'An exact raycast asks the physics: turn it on first.')
+  const options = currentKeys(given, 'queryField')
   const reach = options.maxDistance ?? far
   const words = new Uint32Array(CAST_WORDS)
   const ignored = ignoredWord(session, options.ignore)
   const { origin, direction } = ray
   writeCast(words, origin.elements, direction.elements, reach, ignored, options.shape)
-  // The object types stop it where they name any, else the channel.
-  const types = options.objectTypes && objectTypeWords(options.objectTypes)
-  if (types && types[0] | types[1]) {
-    words.set(types, CAST_AT.objectTypes)
+  // The channels sought stop it where they name any, else its own channel.
+  const sought = options.channels && channelMaskWords(options.channels)
+  if (sought && sought[0] | sought[1]) {
+    words.set(sought, CAST_AT.objectTypes)
     words[CAST_AT.stop] = CAST_STOP.objectTypes
-  } else writeCastChannel(words, options.channel)
+  } else writeCastChannel(words, options.collision)
   const hit = await session.cast(words)
   const body = hit[HIT_AT.body]
   const object: Object3D | null = body === NO_INDEX ? null : session.objectOf(body)
@@ -155,26 +158,20 @@ export async function physicsRaycast(
   }
 }
 
-/** The words of the channel a trace runs in when it names none: the visibility channel, every
- *  channel blocked. */
-const DEFAULT_CAST_CHANNEL = channelWords(
-  resolveCollision({ objectType: 'visibility' }, 'BlockAll'),
-)
+/** The words of the channel a trace runs on when it names none: the sight channel, every channel
+ *  stopped. */
+const DEFAULT_CAST_CHANNEL = channelWords(resolveCollision({ channel: 'sight' }, 'solid'))
 
-/** Writes into a cast query (`CAST_WORDS`) the channel it traces in and its answers to channels,
- *  from `CAST_AT.channel`: the visibility channel, every channel blocked, unless `channel` says
- *  otherwise. */
+/** Writes into a cast query (`CAST_WORDS`) the channel it traces on and its answers to channels,
+ *  from `CAST_AT.channel`: the sight channel, every channel stopped, unless `collision` says
+ *  otherwise, its fields named as before read under their new names (`RENAMED.collisionField`). */
 export function writeCastChannel(
   words: Uint32Array,
-  channel?: Pick<CollisionOptions, 'objectType' | 'responses'>,
+  collision?: Pick<CollisionOptions, 'channel' | 'responses'>,
 ) {
-  const asked = channel
-    ? channelWords(
-        resolveCollision(
-          { ...channel, objectType: channel.objectType ?? 'visibility' },
-          'BlockAll',
-        ),
-      )
+  const given = collision && currentKeys(collision, 'collisionField')
+  const asked = given
+    ? channelWords(resolveCollision({ ...given, channel: given.channel ?? 'sight' }, 'solid'))
     : DEFAULT_CAST_CHANNEL
   words.set(asked, CAST_AT.channel)
 }

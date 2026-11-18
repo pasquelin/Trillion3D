@@ -6,8 +6,9 @@
  * (`Material`, `checkOptions`), a node's and a light's field written on it (`defineRenamedFields`), a saved node's
  * switches (`offsetSwitchValues`) and light (`readLight`), a module's word (`resolveModuleOption`,
  * the module manager), a material graph (`MaterialGraph`, `addNode`), a body's collision
- * (`resolveCollision`, `channelIndex`) and the view mode (`world.diagnostic.mode`,
- * `setDiagnostic`). Each old name is said once on the console, with the name it took; where an object
+ * (`resolveCollision`, `channelIndex`), a physics query (`physicsRaycast`, `physicsOverlap`) and
+ * the view mode (`world.diagnostic.mode`, `setDiagnostic`). Each old name is said once on the
+ * console, with the name it took; where an object
  * gives both, the new one holds.
  *
  * The rows are those of `scripts/rename/public-delta.md` that a page sends or a file holds (the
@@ -15,6 +16,10 @@
  * and what that list leaves out: the fields of the objects by name and the values of the fields and
  * settings, read off the field tables (`FIELD_KINDS`) and the rules' lists before and after #1527.
  */
+
+/** `old1` to `old<count>`, each to the new name of the same number (`new1` to `new<count>`). */
+const numbered = (old: string, name: string, count: number): Record<string, string> =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`${old}${i + 1}`, `${name}${i + 1}`]))
 
 /** Each table of old names, by what the name is. */
 export const RENAMED = {
@@ -997,13 +1002,66 @@ export const RENAMED = {
   },
   /** A body's collision profile (`CollisionOptions.profile`). */
   collisionProfile: {
-    Pawn: 'Avatar',
-    IgnoreOnlyPawn: 'IgnoreOnlyAvatar',
-    OverlapOnlyPawn: 'OverlapOnlyAvatar',
+    Pawn: 'avatar',
+    IgnoreOnlyPawn: 'walkThrough',
+    OverlapOnlyPawn: 'avatarZone',
+    NoCollision: 'ghost',
+    BlockAll: 'solid',
+    OverlapAll: 'zone',
+    BlockAllDynamic: 'movingSolid',
+    OverlapAllDynamic: 'movingZone',
+    IgnoreOnlyAvatar: 'walkThrough',
+    OverlapOnlyAvatar: 'avatarZone',
+    Avatar: 'avatar',
+    Spectator: 'observer',
+    CharacterMesh: 'avatarSkin',
+    PhysicsActor: 'prop',
+    Destructible: 'breakable',
+    InvisibleWall: 'clearWall',
+    InvisibleWallDynamic: 'movingClearWall',
+    Trigger: 'trigger',
+    Ragdoll: 'ragdoll',
+    Vehicle: 'vehicle',
+    UI: 'interface',
   },
-  /** A collision channel by name (`CollisionOptions.objectType`, `responses`, a query's types). */
+  /** A collision channel by name (`CollisionOptions.channel`, `responses`, a query's `channels`):
+   *  the first eight's, then the six reserved and the fifty a game names, by their number. */
   collisionChannel: {
     pawn: 'avatar',
+    worldStatic: 'scenery',
+    worldDynamic: 'mover',
+    visibility: 'sight',
+    physicsBody: 'prop',
+    destructible: 'breakable',
+    ...numbered('engineTrace', 'reserved', 6),
+    ...numbered('gameTrace', 'custom', 50),
+  },
+  /** What a body's collision turns on (`CollisionOptions.enabled`). */
+  collisionEnabled: {
+    noCollision: 'off',
+    queryOnly: 'queries',
+    physicsOnly: 'simulation',
+    queryAndPhysics: 'both',
+  },
+  /** What a body answers to a channel (`CollisionOptions.responses`, `RESPONSE`). */
+  collisionResponse: {
+    overlap: 'sense',
+    block: 'stop',
+  },
+  /** A field of a body's collision (`CollisionOptions`), read where it is settled
+   *  (`resolveCollision`, `currentKeys`). */
+  collisionField: {
+    objectType: 'channel',
+  },
+  /** A field of a physics query's options (`world.raycast` asked of the physics,
+   *  `world.physics.overlap`), read where the query is written (`currentKeys`). */
+  queryField: {
+    channel: 'collision',
+    objectTypes: 'channels',
+  },
+  /** What an overlap query stops at (`OverlapOptions.mode`). */
+  overlapMode: {
+    blocking: 'stopping',
   },
 } as const satisfies Record<string, Readonly<Record<string, string>>>
 
@@ -1115,31 +1173,37 @@ export function defineRenamedFields(
   }
 }
 
-/** The name the field `field` of an object by name took (`RENAMED.key`), `field` itself where it
- *  kept it; nothing said: what `currentKeys` reads `field` as, for a caller to name the field the
- *  page wrote beside it. */
-export const currentKey = (field: string): string => {
-  const keys: Readonly<Record<string, string>> = RENAMED.key
+/** The tables of `RENAMED` whose names are the fields of an object: the objects by name of the
+ *  world, a material, a light, a mesh (`key`), a body's collision (`collisionField`) and a physics
+ *  query's options (`queryField`), each read apart: a field's name means another thing in each. */
+export type RenamedFields = 'key' | 'collisionField' | 'queryField'
+
+/** The name the field `field` of an object by name took (`RENAMED.key`, or the fields of `kind`),
+ *  `field` itself where it kept it; nothing said: what `currentKeys` reads `field` as, for a caller
+ *  to name the field the page wrote beside it. */
+export const currentKey = (field: string, kind: RenamedFields = 'key'): string => {
+  const keys: Readonly<Record<string, string>> = RENAMED[kind]
   return Object.hasOwn(keys, field) ? keys[field]! : field
 }
 
 /**
  * `options`, an object of fields by name, with each field the engine renamed under its new name
- * (`RENAMED.key`) and each value renamed under its field (`renamedValue`), each said once; the new
- * name, given too, holds, the old one left out. `options` itself where none was: no copy, its
- * identity kept, which a page writing the same object each tick allocates nothing for.
+ * (`RENAMED.key`, or the fields of `kind`) and each value renamed under its field (`renamedValue`),
+ * each said once; the new name, given too, holds, the old one left out. `options` itself where none
+ * was: no copy, its identity kept, which a page writing the same object each tick allocates nothing
+ * for.
  */
-export function currentKeys<T extends object>(options: T): T {
+export function currentKeys<T extends object>(options: T, kind: RenamedFields = 'key'): T {
   let current: Record<string, unknown> | undefined
   const given = options as Readonly<Record<string, unknown>>
   for (const field in given) {
     if (!Object.hasOwn(given, field)) continue
-    const name = currentKey(field)
+    const name = currentKey(field, kind)
     // The old name given beside its new one is left out, its value never read: none said of it.
     if (name !== field && Object.hasOwn(given, name)) {
       current ??= { ...given }
       delete current[field]
-      say('key', field, name, true)
+      say(kind, field, name, true)
       continue
     }
     const value = given[field]
@@ -1148,7 +1212,7 @@ export function currentKeys<T extends object>(options: T): T {
     current ??= { ...given }
     if (name !== field) {
       delete current[field]
-      say('key', field, name)
+      say(kind, field, name)
     }
     current[name] = taken
   }

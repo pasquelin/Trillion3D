@@ -1,5 +1,5 @@
 // A camera's sweep, as an arm camera casts it each frame: `world.raycast(at, { shape })` stops at
-// the first body that blocks its channel, as wide as its shape, and passes the character it follows.
+// the first body that stops its channel, as wide as its shape, and passes the character it follows.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../math/src/constants.ts'
@@ -18,30 +18,30 @@ import { body } from './records.fixture.ts'
 import { fakeWorkers, loaded } from './worker.fixture.ts'
 import { worldPhysicsAlone } from './worldPhysics.fixture.ts'
 
-const CAMERA = { objectType: 'camera' } as const
+const CAMERA = { channel: 'camera' } as const
 const SPHERE = { type: 'sphere', radius: 0.2 } as const
 const BACK = new Vector3(0, 0, -1)
 /** The engine id of the character's capsule in `startModule`'s module of 64 bodies: the slot past
  *  them. */
 const CAPSULE = 64
 
-test('a swept sphere stops at the first blocking body, as wide as its radius', async () => {
+test('a swept sphere stops at the first body that stops it, as wide as its radius', async () => {
   const rig = await jointRig()
-  // Along −z: a trigger the camera channel overlaps, a wall, a farther wall.
+  // Along −z: a trigger that senses the camera channel, a wall, a farther wall.
   const trigger = rig.cube(0, 1, -2, 'static')
-  trigger.physics = { type: 'static', collision: { responses: { camera: 'overlap' } } }
+  trigger.physics = { type: 'static', collision: { responses: { camera: 'sense' } } }
   const wall = rig.cube(0, 1, -4, 'static')
   rig.cube(0, 1, -6, 'static')
   rig.run(1)
-  const sweep = { shape: SPHERE, channel: CAMERA, maxDistance: 10 }
+  const sweep = { shape: SPHERE, collision: CAMERA, maxDistance: 10 }
   const hit = await rig.raycast(new Ray(new Vector3(0, 1, 0), BACK), sweep)
   assert.equal(hit?.object, wall, 'the trigger is passed through, the farther wall never reached')
   assert.ok(Math.abs(hit!.distance - 3.3) < 0.01, `the sphere stops 0.2 m short: ${hit!.distance}`)
   // Beside the wall a ray passes by; the sphere, 0.2 m wide, meets its edge.
   const beside = new Ray(new Vector3(0.6, 1, 0), BACK)
-  assert.equal(await rig.raycast(beside, { exact: true, channel: CAMERA, maxDistance: 10 }), null)
+  assert.equal(await rig.raycast(beside, { exact: true, collision: CAMERA, maxDistance: 10 }), null)
   assert.equal((await rig.raycast(beside, sweep))?.object, wall)
-  // Short of the wall, what it overlaps is no hit.
+  // Short of the wall, what it senses is no hit.
   const short = await rig.raycast(new Ray(new Vector3(0, 1, 0), BACK), { ...sweep, maxDistance: 3 })
   assert.equal(short, null)
 })
@@ -55,7 +55,7 @@ async function sweepFromInside(ignored: number) {
   standCharacter(jolt, writer.take(), [0, 0, 0])
   const query = new Uint32Array(CAST_WORDS)
   writeCast(query, [0, 1, 0], [0, 0, -1], 10, ignored, SPHERE)
-  query.set(channelWords(resolveCollision(CAMERA, 'BlockAll')), CAST_AT.channel)
+  query.set(channelWords(resolveCollision(CAMERA, 'solid')), CAST_AT.channel)
   return jolt.cast(query)[HIT_AT.body]
 }
 

@@ -207,9 +207,9 @@ export class WorldListener {
     this.audio?.mixClass(name, mix)
   }
   /**
-   * What first blocks the line from `from` to `to` on the visibility channel, or `null` when it is
-   * clear: on the physics' bodies while the physics runs — a body that overlaps or ignores
-   * visibility, a pane of glass set so, lets the line through —, else on what the world draws,
+   * What first stops the line from `from` to `to` on the sight channel, or `null` when it is
+   * clear: on the physics' bodies while the physics runs — a body that senses or ignores the
+   * sight channel, a pane of glass set so, lets the line through —, else on what the world draws,
    * where a blended, transmissive or cut-out surface lets it through. Every line asked in one tick
    * goes in one batch, answered a frame or so later; the sounds' occlusion asks its own the same way.
    * It fetches nothing of the sound. A line the world was disposed before answering, or asked

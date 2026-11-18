@@ -429,8 +429,8 @@ export type RagdollGuides = Group & {
 
 /** How a ragdoll is made (`ragdoll.make(root, asset, options)`, `model.ragdoll(asset, options)`). */
 export interface RagdollOptions {
-  /** What its parts are to the other bodies and the scene queries; the `Ragdoll` profile by
-   *  default: the physics body channel, the avatar and the visibility channel ignored. @defaultValue {"profile": "Ragdoll"} */
+  /** What its parts are to the other bodies and the scene queries; the `ragdoll` profile by
+   *  default: the prop channel, the avatar and the sight channel ignored. @defaultValue {"profile": "ragdoll"} */
   collision?: CollisionOptions
 }
 
@@ -571,7 +571,7 @@ export interface Ragdoll {
    *  `RagdollOptions.collision` —: set, every part not given its own (`RagdollPartControl.collision`)
    *  collides so from the next step, what it now passes through or lay on it woken; set as it stands, nothing is
    *  sent. An `EngineError` for a profile, a channel or a response that does not exist, nothing
-   *  changed. Read, what was set. @defaultValue {"profile": "Ragdoll"} */
+   *  changed. Read, what was set. @defaultValue {"profile": "ragdoll"} */
   collision: CollisionOptions
   /** Whether its parts meet each other — each but its parent and those it overlaps at rest, as it
    *  is made (`partsApart`) —; `false`, none of them does: a body folded, carried or crowded
@@ -586,7 +586,7 @@ export interface Ragdoll {
    *  skeleton at rest, made or not, and its tears; a new list each read. A part meeting another
    *  part of the same body is told to no listener: no contact event names both sides of one body. */
   readonly partsApart: readonly (readonly [RagdollPartControl, RagdollPartControl])[]
-  /** The object types (`CollisionChannel`, by name or number) of the moving bodies whose blows its
+  /** The channels (`CollisionChannel`, by name or number) of the moving bodies whose blows its
    *  stagger answers as hits — a thrown crate, a car (`tuning.bump`), each told (`on('struck')`)
    *  —; `null`, every moving body's; `[]`, none: no moving body's blow counts, its parts still
    *  colliding as `collision` says. A static body's never is. Read, what was set.

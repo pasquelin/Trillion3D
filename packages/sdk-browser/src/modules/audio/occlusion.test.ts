@@ -1,4 +1,4 @@
-// What stands between a sound and the listener muffles it: traced on the visibility channel within a
+// What stands between a sound and the listener muffles it: traced on the sight channel within a
 // budget a frame, every line of a tick in one batch, glass and leaves letting the line through.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -104,7 +104,7 @@ test('the traces of a frame stay within the budget, the sounds due taken in turn
   assert.equal(origins.size, 10, 'every sound traced once')
 })
 
-test('on the physics, every line of a tick goes in one query on the visibility channel, past the owner', async () => {
+test('on the physics, every line of a tick goes in one query on the sight channel, past the owner', async () => {
   const asked: Uint32Array[] = []
   const radio = object.group()
   const session = {

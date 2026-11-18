@@ -279,9 +279,9 @@ const physicsHandle = (
        * touches, met by the rule two bodies meet by (`PhysicsBodyOptions.collision`). The physics
        * must be on.
        * @example
-       * const { hits, blocking } = await world.physics.overlap(
+       * const { hits, stops } = await world.physics.overlap(
        *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-       *   { at: door.position, channel: { objectType: 'avatar' }, mode: 'blocking' },
+       *   { at: door.position, collision: { channel: 'avatar' }, mode: 'stopping' },
        * )
        */
       overlap: async (shape: OverlapShape, options: OverlapOptions) =>

@@ -119,7 +119,7 @@
 //    those hanging from it yield, y = stagger·min(1, |J| / (m·`stagger.speed`)) of their muscle and
 //    hold, fading over `stagger.time`; its momentum moves the centre of mass, and the balance
 //    steps to catch it or loses it, a hard hit only. A BUMP: of a body's blow — one moving, of an
-//    object type the ragdoll answers (`Rig::struckBy`, RAGDOLL_COLLISION) —, its reflexes feel
+//    channel the ragdoll answers (`Rig::struckBy`, RAGDOLL_COLLISION) —, its reflexes feel
 //    `bump.felt` of J, `bump.share` of the way (none as made) to the share that body brings: its own
 //    speed into the part over the floor the ragdoll stands on, over the speed the two closed at —
 //    none of a thing the body runs into, all of one striking it where it stands, on a moving deck as

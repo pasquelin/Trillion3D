@@ -42,20 +42,26 @@ async function crateEnds(
   return { ragdoll, at: run.poses[0].position }
 }
 
-test('collisions: set to ignore what a thrown crate is, the crate goes through the body and lands behind it; set to block it, it is stopped before it', async () => {
+test('collisions: set to ignore what a thrown crate is, the crate goes through the body and lands behind it; set to stop it, it is stopped before it', async () => {
   // Its place at z 0, its front -z: the crate comes from 1.5 m before it, at its chest.
   const through = await crateEnds('collisions', {})
-  const stopped = await crateEnds('collisions', { response: 'block' })
+  const stopped = await crateEnds('collisions', { response: 'stop' })
   assert.ok(through.at.z > 0.2, `ignored, the crate ends ${n(through.at.z)} m behind its place`)
-  assert.ok(stopped.at.z < 0, `blocked, the crate ends ${n(stopped.at.z)} m before its place`)
+  assert.ok(stopped.at.z < 0, `stopped, the crate ends ${n(stopped.at.z)} m before its place`)
   assert.ok(through.ragdoll.is('standing') && stopped.ragdoll.is('standing'), 'on its feet')
 })
 
-test("a part's own collision stands over its ragdoll's: the body set to ignore the crate, its chest set to block it, the crate is stopped", async () => {
+test('collisions: a channel and a response named as before their rename are read as their new names', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const before = await crateEnds('collisions', { channel: 'physicsBody', response: 'block' })
+  assert.ok(before.at.z < 0, `stopped, the crate ends ${n(before.at.z)} m before its place`)
+})
+
+test("a part's own collision stands over its ragdoll's: the body set to ignore the crate, its chest set to stop it, the crate is stopped", async () => {
   const { at } = await crateEnds('collisions', {}, (ragdoll) => {
-    ragdoll.part('chest').collision = { profile: 'Ragdoll' }
+    ragdoll.part('chest').collision = { profile: 'ragdoll' }
   })
-  assert.ok(at.z < 0, `its chest blocking it, the crate ends ${n(at.z)} m before its place`)
+  assert.ok(at.z < 0, `its chest stopping it, the crate ends ${n(at.z)} m before its place`)
 })
 
 /** A bullet's push as the `bullets` row gives it — its shot's speed on the body's mass —, N·s. */

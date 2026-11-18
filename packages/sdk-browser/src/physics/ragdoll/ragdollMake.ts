@@ -195,7 +195,7 @@ function readMade({ writer, failed }: RagdollParts, r: RagdollHandle) {
     const rigged = rigOf(r)
     rigged.pose.read()
     rigged.pose.target()
-    return { ...rigged, filter: writer.filter(resolveCollision(r.collision, 'Ragdoll'), false) }
+    return { ...rigged, filter: writer.filter(resolveCollision(r.collision, 'ragdoll'), false) }
   } catch (error) {
     failed(engineErrorOf(error, 'PHYSICS_FAILED', 'A ragdoll was left out'))
     return null

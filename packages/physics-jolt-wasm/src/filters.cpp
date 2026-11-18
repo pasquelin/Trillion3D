@@ -109,14 +109,14 @@ void clearFilters() {
   ranks.clear();
   layers.clear();
   pairs.clear();
-  // The four the page names without defining (layout.ts BUILT_IN_FILTER): static ground that
-  // blocks all, a moving physics body, debris that meets the static ground alone, the avatar.
+  // The four the page names without defining (layout.ts BUILT_IN_FILTER): still ground that
+  // stops all (`solid`), a loose object (`prop`), debris that meets the scenery alone, the avatar.
   const uint64_t all = ~uint64_t(0);
   const uint32_t def[4][8] = {
       {FILTER, 0, 0, FILTER_QUERY | FILTER_PHYSICS | FILTER_STILL, uint32_t(all), uint32_t(all >> 32), 0, 0},
       {FILTER, 1, 5, FILTER_QUERY | FILTER_PHYSICS, uint32_t(all), uint32_t(all >> 32), 0, 0},
       {FILTER, 2, 5, FILTER_QUERY | FILTER_PHYSICS, 1, 0, 0, 0},
-      // The avatar: channel 2, blocking every channel but the visibility's (3).
+      // The avatar: channel 2, stopping every channel but the sight channel (3).
       {FILTER, 3, 2, FILTER_QUERY | FILTER_PHYSICS, uint32_t(all & ~(uint64_t(1) << 3)), uint32_t(all >> 32), 0, 0}};
   for (const auto &w : def) defineFilter(w);
 }

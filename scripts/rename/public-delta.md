@@ -982,26 +982,143 @@ A value is read under its field's new name: `field: old value` becomes `field: n
 | --- | --- |
 | `customDepth` | `markedDepth` |
 
-## collision profile (3)
+## collision profile (21)
 
 | Old | New |
 | --- | --- |
-| `IgnoreOnlyPawn` | `IgnoreOnlyAvatar` |
-| `OverlapOnlyPawn` | `OverlapOnlyAvatar` |
-| `Pawn` | `Avatar` |
+| `Avatar` | `avatar` |
+| `BlockAll` | `solid` |
+| `BlockAllDynamic` | `movingSolid` |
+| `CharacterMesh` | `avatarSkin` |
+| `Destructible` | `breakable` |
+| `IgnoreOnlyAvatar` | `walkThrough` |
+| `IgnoreOnlyPawn` | `walkThrough` |
+| `InvisibleWall` | `clearWall` |
+| `InvisibleWallDynamic` | `movingClearWall` |
+| `NoCollision` | `ghost` |
+| `OverlapAll` | `zone` |
+| `OverlapAllDynamic` | `movingZone` |
+| `OverlapOnlyAvatar` | `avatarZone` |
+| `OverlapOnlyPawn` | `avatarZone` |
+| `Pawn` | `avatar` |
+| `PhysicsActor` | `prop` |
+| `Ragdoll` | `ragdoll` |
+| `Spectator` | `observer` |
+| `Trigger` | `trigger` |
+| `UI` | `interface` |
+| `Vehicle` | `vehicle` |
 
-## collision channel (1)
+## collision channel (62)
 
 | Old | New |
 | --- | --- |
+| `destructible` | `breakable` |
+| `engineTrace1` | `reserved1` |
+| `engineTrace2` | `reserved2` |
+| `engineTrace3` | `reserved3` |
+| `engineTrace4` | `reserved4` |
+| `engineTrace5` | `reserved5` |
+| `engineTrace6` | `reserved6` |
+| `gameTrace1` | `custom1` |
+| `gameTrace10` | `custom10` |
+| `gameTrace11` | `custom11` |
+| `gameTrace12` | `custom12` |
+| `gameTrace13` | `custom13` |
+| `gameTrace14` | `custom14` |
+| `gameTrace15` | `custom15` |
+| `gameTrace16` | `custom16` |
+| `gameTrace17` | `custom17` |
+| `gameTrace18` | `custom18` |
+| `gameTrace19` | `custom19` |
+| `gameTrace2` | `custom2` |
+| `gameTrace20` | `custom20` |
+| `gameTrace21` | `custom21` |
+| `gameTrace22` | `custom22` |
+| `gameTrace23` | `custom23` |
+| `gameTrace24` | `custom24` |
+| `gameTrace25` | `custom25` |
+| `gameTrace26` | `custom26` |
+| `gameTrace27` | `custom27` |
+| `gameTrace28` | `custom28` |
+| `gameTrace29` | `custom29` |
+| `gameTrace3` | `custom3` |
+| `gameTrace30` | `custom30` |
+| `gameTrace31` | `custom31` |
+| `gameTrace32` | `custom32` |
+| `gameTrace33` | `custom33` |
+| `gameTrace34` | `custom34` |
+| `gameTrace35` | `custom35` |
+| `gameTrace36` | `custom36` |
+| `gameTrace37` | `custom37` |
+| `gameTrace38` | `custom38` |
+| `gameTrace39` | `custom39` |
+| `gameTrace4` | `custom4` |
+| `gameTrace40` | `custom40` |
+| `gameTrace41` | `custom41` |
+| `gameTrace42` | `custom42` |
+| `gameTrace43` | `custom43` |
+| `gameTrace44` | `custom44` |
+| `gameTrace45` | `custom45` |
+| `gameTrace46` | `custom46` |
+| `gameTrace47` | `custom47` |
+| `gameTrace48` | `custom48` |
+| `gameTrace49` | `custom49` |
+| `gameTrace5` | `custom5` |
+| `gameTrace50` | `custom50` |
+| `gameTrace6` | `custom6` |
+| `gameTrace7` | `custom7` |
+| `gameTrace8` | `custom8` |
+| `gameTrace9` | `custom9` |
 | `pawn` | `avatar` |
+| `physicsBody` | `prop` |
+| `visibility` | `sight` |
+| `worldDynamic` | `mover` |
+| `worldStatic` | `scenery` |
 
-## output only (21)
+## collision enabled (4)
+
+| Old | New |
+| --- | --- |
+| `noCollision` | `off` |
+| `physicsOnly` | `simulation` |
+| `queryAndPhysics` | `both` |
+| `queryOnly` | `queries` |
+
+## collision response (2)
+
+| Old | New |
+| --- | --- |
+| `block` | `stop` |
+| `overlap` | `sense` |
+
+## collision field (1)
+
+| Old | New |
+| --- | --- |
+| `objectType` | `channel` |
+
+## query field (2)
+
+A field of a physics query's options (`world.raycast` asked of the physics, `world.physics.overlap`); a body's collision keeps its own `channel` (`collision field`).
+
+| Old | New |
+| --- | --- |
+| `channel` | `collision` |
+| `objectTypes` | `channels` |
+
+## overlap mode (1)
+
+| Old | New |
+| --- | --- |
+| `blocking` | `stopping` |
+
+## output only (22)
 
 Nothing translates an output: a page reading one of these must change its code to the new name.
 
 | Old | New |
 | --- | --- |
+| `blocking` | `stops` |
 | `reflectionCaptured` | `cubeCaptured` |
 | `shadowVsm` | `shadowPagedMap` |
 | `shadowVsmFreePages` | `shadowPagedMapFreePages` |

@@ -11,9 +11,9 @@ import { CAST_AT, HIT_AT } from '../../../../sdk-core/src/physics/layout.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { createArmProbe } from './armSweep.ts'
 
-/** The words a sweep in `channel` stops by: that channel, every channel blocked. */
+/** The words a sweep in `channel` stops by: that channel, every channel stopped. */
 const wordsOf = (channel: CollisionChannel) =>
-  Array.from(channelWords(resolveCollision({ objectType: channel }, 'BlockAll')))
+  Array.from(channelWords(resolveCollision({ channel }, 'solid')))
 
 test('each sweep is asked in the channel it names, whichever came before', () => {
   const asked: number[][] = []
@@ -21,15 +21,15 @@ test('each sweep is asked in the channel it names, whichever came before', () =>
     (query) => void asked.push(Array.from(query.subarray(CAST_AT.channel, CAST_AT.channel + 5))),
     () => 0,
   )
-  for (const channel of ['camera', 'camera', 'visibility', 'camera'] as const)
+  for (const channel of ['camera', 'camera', 'sight', 'camera'] as const)
     probe([0, 0, 0], [0, 0, 1], 0.1, channel, () => {})
   assert.deepEqual(asked, [
     wordsOf('camera'),
     wordsOf('camera'),
-    wordsOf('visibility'),
+    wordsOf('sight'),
     wordsOf('camera'),
   ])
-  assert.notDeepEqual(wordsOf('camera'), wordsOf('visibility'))
+  assert.notDeepEqual(wordsOf('camera'), wordsOf('sight'))
 })
 
 test('a sweep passes through the body it names, or the ignore set it names, read at each sweep', () => {

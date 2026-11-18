@@ -340,7 +340,7 @@ export const RAGDOLL_JOINT_POSE_WORDS = 6
  * (`Ragdoll.collision`, `RagdollPartControl.collision`, `Ragdoll.selfCollision`,
  * `Ragdoll.struckBy`, `Ragdoll.on('struck')`): `op, id, part count, flags, struck by low, struck by
  * high`, then per part the id of its filter (`FILTER_WORDS`, defined before) — `flags` the bits of
- * `RAGDOLL_COLLISION_FLAG`; `struck by` the object types (a mask of channels, two words, the low
+ * `RAGDOLL_COLLISION_FLAG`; `struck by` the channels (a mask, two words, the low
  * first) whose moving bodies' blows its reflexes answer as hits (`contacts.cpp`). A part whose
  * filter changed is woken, and every body about it, from the next step on. A count that is not the
  * ragdoll's, or a filter not defined, is refused.

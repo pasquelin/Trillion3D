@@ -5,6 +5,7 @@
 /** The names the engine only writes (a metric, an event's field), old -> new: nothing translates
  *  them at load, as `RENAMED_NAMES` does what a page sends or a file holds. */
 export const OUTPUT_ONLY: Readonly<Record<string, string>> = {
+  blocking: 'stops',
   reflectionCaptured: 'cubeCaptured',
   shadowVsm: 'shadowPagedMap',
   shadowVsmFreePages: 'shadowPagedMapFreePages',
@@ -67,4 +68,9 @@ export const TABLE_KINDS: Readonly<Record<string, string>> = {
   sceneTexture: 'scene texture',
   collisionProfile: 'collision profile',
   collisionChannel: 'collision channel',
+  collisionEnabled: 'collision enabled',
+  collisionResponse: 'collision response',
+  collisionField: 'collision field',
+  queryField: 'query field',
+  overlapMode: 'overlap mode',
 }

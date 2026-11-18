@@ -24,12 +24,12 @@ const CAPSULE = 64
 async function clearShare(
   walled: boolean,
   self = CAPSULE,
-  camera: CollisionResponse = 'block',
+  camera: CollisionResponse = 'stop',
   channel: CollisionChannel = 'camera',
 ) {
   const jolt = await startModule()
   const writer = new CommandWriter()
-  const collision = { responses: { camera, visibility: 'ignore' as const } }
+  const collision = { responses: { camera, sight: 'ignore' as const } }
   const filter = writer.filter(bodyCollision({ type: 'static', collision }), true)
   if (walled) writer.add({ ...body(1, 0, 1, 0.5), position: [0, 1.5, 4], filter })
   standCharacter(jolt, writer.take(), [0, 0, 0])
@@ -54,11 +54,11 @@ test('the arm’s sweep stops short of a wall by its radius and passes through t
   assert.equal(await clearShare(false), 1, 'nothing behind: all of it')
   const own = await clearShare(true, NO_INDEX)
   assert.ok(own < 0.05, `its own capsule stops a sweep that does not pass it: ${own}`)
-  // The camera channel's: a wall that lets the camera through, or only overlaps it, holds no arm.
+  // The camera channel's: a wall that lets the camera through, or only senses it, holds no arm.
   assert.equal(await clearShare(true, CAPSULE, 'ignore'), 1)
-  assert.equal(await clearShare(true, CAPSULE, 'overlap'), 1)
-  // Swept in another channel (`armProbeChannel`): a wall the visibility channel passes holds none.
-  assert.equal(await clearShare(true, CAPSULE, 'block', 'visibility'), 1)
+  assert.equal(await clearShare(true, CAPSULE, 'sense'), 1)
+  // Swept in another channel (`armProbeChannel`): a wall the sight channel passes holds none.
+  assert.equal(await clearShare(true, CAPSULE, 'stop', 'sight'), 1)
 })
 
 test('a sweep of no length is clear, and asks nothing of the physics', async () => {

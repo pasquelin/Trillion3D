@@ -170,8 +170,8 @@ test('a physics ray names the part of a ragdoll it meets, an overlap each part m
     engineIdOf: () => -1,
     materialOf: () => -1,
   } as unknown as PhysicsSession
-  // A ragdoll's bodies ignore the visibility channel: a ray asks for them by their object type.
-  const BODIES = { exact: true, objectTypes: ['physicsBody'] } as const
+  // A ragdoll's bodies ignore the sight channel: a ray asks for them by their channel.
+  const BODIES = { exact: true, channels: ['prop'] } as const
   const toward = (at: { x: number; y: number; z: number }) =>
     new Ray(new Vector3(at.x, at.y, at.z + 5), new Vector3(0, 0, -1))
   for (const part of [

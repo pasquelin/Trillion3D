@@ -1,11 +1,11 @@
 // The cast of the view origin (`viewOriginCast.ts`): its revision never goes back across sessions, its
-// query stops at the bodies of every object type, and a hit is read as a distance.
+// query stops at the bodies of every channel, and a hit is read as a distance.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import {
   COLLISION_CHANNELS,
-  objectTypeWords,
+  channelMaskWords,
 } from '../../../sdk-core/src/physics/collisionChannels.ts'
 import { CAST_AT, CAST_STOP, HIT_AT, HIT_WORDS } from '../../../sdk-core/src/physics/layout.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -47,7 +47,7 @@ test('the revision only grows, whichever sessions come and go', () => {
   assert.equal(cast.revision(), seen[5], 'a read moves nothing')
 })
 
-test('a cast stops at the bodies of every object type, through the body it names', () => {
+test('a cast stops at the bodies of every channel, through the body it names', () => {
   const { session: s, asked } = session()
   const cast = createViewOriginCast(() => s)
   cast.post([1, 2, 3], [0, 0, -1], 50, body, () => {})
@@ -55,7 +55,7 @@ test('a cast stops at the bodies of every object type, through the body it names
   assert.equal(query[CAST_AT.stop], CAST_STOP.objectTypes)
   assert.deepEqual(
     [query[CAST_AT.objectTypes], query[CAST_AT.objectTypes + 1]],
-    [...objectTypeWords(COLLISION_CHANNELS)],
+    [...channelMaskWords(COLLISION_CHANNELS)],
   )
   assert.equal(query[CAST_AT.ignored], 3)
   cast.post([1, 2, 3], [0, 0, -1], 50, undefined, () => {})

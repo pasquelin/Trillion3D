@@ -190,7 +190,7 @@ struct Rig {
   float low = 0;
   std::vector<RagdollPartState> parts;
   RagdollController controller = nullptr;
-  /// The object types whose bodies' blows its reflexes answer (RAGDOLL_COLLISION, `collide`;
+  /// The channels whose bodies' blows its reflexes answer (RAGDOLL_COLLISION, `collide`;
   /// `ragdollReacts`, read on each strike beside `controller`): all of them as made; and whether a
   /// blow they answer is written for the page (RAGDOLL_COLLISION's `struck`, `noteRagdollHit`) —
   /// in the padding before the flags below: none as made.

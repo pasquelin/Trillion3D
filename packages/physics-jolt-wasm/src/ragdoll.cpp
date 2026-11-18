@@ -738,7 +738,7 @@ Ref<GroupFilter> allApart(uint32_t count) {
 
 /// Takes the RAGDOLL_COLLISION at `w`: each part's filter set in place where it changed — and in
 /// its settings, which the casts read what the ragdoll collides with by (`castScene`) —, its parts
-/// kept apart as made or all of them (`self`), the object types whose bodies' blows it answers
+/// kept apart as made or all of them (`self`), the channels whose bodies' blows it answers
 /// (`Rig::struckBy`) and whether it writes them (`struck`, `Rig::tellsBlows`); false when its part
 /// count is not the ragdoll's or a filter is not defined. A
 /// part whose collision changed wakes, and every body about it: what lay on it falls through it, what

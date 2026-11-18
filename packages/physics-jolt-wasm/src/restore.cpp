@@ -39,8 +39,8 @@ void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   const NarrowPhaseQuery &query = world().system->GetNarrowPhaseQuery();
   RVec3 origin(vec3(q + CAST_AT_ORIGIN));
   Vec3 travel = vec3(q + CAST_AT_TRAVEL);
-  // A trace stops at what blocks its channel; what it overlaps is no wall to it. By object types
-  // it stops at the bodies of those types instead, whatever they answer.
+  // A trace stops at what stops its channel; what it senses is no wall to it. By the channels
+  // sought it stops at the bodies on them instead, whatever they answer.
   const Query trace = q[CAST_AT_STOP] == CAST_STOP_OBJECT_TYPES ? objectQuery(q + CAST_AT_OBJECT_TYPES)
                                                               : traceQuery(q + CAST_AT_CHANNEL);
   const LayerMeets blocks(trace, Meeting::Block);

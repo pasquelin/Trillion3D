@@ -1,6 +1,6 @@
 // Overlap queries: the bodies in a shape at a place, asked between steps (`jolt_overlap`) the way a
 // trace is (`restore.cpp`). A shape meets a body as a body meets a body (`filters.h`): by channel,
-// by what each answers to the other's channel, or by object type, the bodies of the types sought.
+// by what each answers to the other's channel, or by the channels sought, the bodies on them.
 // Word layouts: `packages/sdk-core/src/physics/layout.ts` (OVERLAP, OVERLAP_HIT).
 #include "binding.h"
 #include "restore.h"
