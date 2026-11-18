@@ -1,7 +1,7 @@
 /**
  * The bytes of every buffer `createPagedShadowResources` makes for a layout (`resources.ts`), without a
- * device: only constants and arithmetic, so the memory budget reads the shadows' share here without
- * the passes (`../../../session/memory/shadowBudgetBytes.ts`).
+ * device: only constants and arithmetic, so the shadows' share is counted here without the passes —
+ * the one the memory budget declares is held to it by `../../../session/memory/shadowBudgetBytes.test.ts`.
  */
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import {
