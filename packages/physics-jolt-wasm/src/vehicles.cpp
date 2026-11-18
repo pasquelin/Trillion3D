@@ -226,7 +226,12 @@ uint32_t vehicleCommand(const uint32_t *w) {
     readVehicle(w, words);
     // A tune of another kind, or of other wheels, is not this vehicle's: the page makes it again.
     if (w[0] == VEHICLE) add(words);
-    else if (vehicle && vehicle->kind == words.kind() && vehicle->wheels.size() == words.count()) tuneVehicle(*vehicle, words);
+    // A tune in place wakes its body: a parked car asleep acts on it at once — its grip set to
+    // ice's on a slope, it slides —, not once something strikes it.
+    else if (vehicle && vehicle->kind == words.kind() && vehicle->wheels.size() == words.count()) {
+      tuneVehicle(*vehicle, words);
+      world().system->GetBodyInterfaceNoLock().ActivateBody(vehicle->constraint->GetVehicleBody()->GetID());
+    }
     return w[VEHICLE_AT_WORDS];
   }
   if (w[0] == UNVEHICLE) {

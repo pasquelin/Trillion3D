@@ -128,3 +128,15 @@ test('a car backs up a gentle slope it faces down on the brake pedal', async () 
   rig.run(240)
   assert.ok(car.speed < -0.5, `backing up the slope: ${car.speed} m/s`)
 })
+
+test('a parked vehicle asleep wakes to a tune in place', async (t) => {
+  // A drive sent again unchanged wakes nothing; a tune did not wake it either: a car parked on a
+  // slope, its grip set to that of ice, slept on where it stood until something struck it.
+  const { rig, vehicle: car, body } = await onSlope('car', 8 * DEG2RAD)
+  assert.equal(writes(t, rig, car, 300).at(-1), false, 'parked, asleep')
+  const at = rig.at(body)
+  car.set({ grip: 0.05 })
+  assert.ok(writes(t, rig, car, 120).some(Boolean), 'woken: its state is written again')
+  const slid = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  assert.ok(slid > 0.1, `it slides down on its locked tyres: ${slid} m`)
+})
