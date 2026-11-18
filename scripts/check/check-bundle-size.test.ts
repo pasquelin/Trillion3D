@@ -142,7 +142,7 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     try {
       const { fits, forbidden } = coreSize(dist)
       assert.equal(fits, false, source)
-      assert.match(forbidden[0], new RegExp(`holds .*\\(${source}\\), which it must never hold`))
+      assert.ok(forbidden[0]?.includes(`(${source}), which it must never hold`), forbidden[0])
     } finally {
       rmSync(dist, { recursive: true, force: true })
     }
