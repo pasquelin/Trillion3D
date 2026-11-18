@@ -2,10 +2,11 @@
 // DRIVING, `vehicleDrive.cpp`): let go, it slows to a stop; at full steering it turns as hard as
 // its tyres grip and no harder, at a walk's pace as at speed, never spinning; a key tapped presses
 // a pedal part way; at full throttle its driven wheels grip, and throttled past their grip its
-// traction control holds them near it; held at rest, the brake backs it up.
+// traction control holds them near it, a launch pushing at its traction limit and no harder; held at
+// rest, the brake backs it up, sliding back fast it brakes.
 // Every number a driving game's: what a player who lifts off, steers flat out or floors the
 // accelerator expects of a road car, with the margin a fixed step's simulation needs.
-// Needs the module built with the vehicle sources (layout 34).
+// Needs the module built with the vehicle sources (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -142,6 +143,35 @@ test('at full throttle from a standstill, the driven wheels grip: no spin', asyn
   assert.ok(rig.vehicle.speed > 10, `and drive it: ${rig.vehicle.speed} m/s in 4 s`)
 })
 
+test('at a full-throttle launch, the driven tyres push the car at its traction limit and no harder', async () => {
+  // Over the car's first second the clutch slips, the engine turning faster than the wheels at the
+  // clutch: held so that it hands them what their tyres take at 0.8 of their peak grip
+  // (`tractionLimit`), read where the module solves the step, at its end (`vehicleDrive.cpp`
+  // clutchHolding). Held to the engine's whole torque, its own spin-up in it, the clutch handed
+  // them some 22 % past it. Free of rolling resistance, air drag and engine braking, the car speeds
+  // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and its body's own
+  // damping: their push over their peak grip under their load reads 0.8 and a little less; 0.82
+  // leaves 2.5 % for the load the limit reads, the last step's, a step behind the load as the car
+  // squats.
+  const rig = await vehicleRig('car', { rollingResistance: 0, airDrag: 0, engineBraking: 0 })
+  // The default tyre's peak, 1.2, met on stone, 0.7: the root of their product (`vehicles.cpp`
+  // combineFriction).
+  const peak = Math.sqrt(1.2 * 0.7)
+  const shares: number[] = []
+  let speed = rig.vehicle.speed
+  for (let s = 0; s < 60; s++) {
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
+    const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
+    const push = (MACHINES.car.mass * (rig.vehicle.speed - speed)) / PHYSICS_STEP
+    speed = rig.vehicle.speed
+    // Past the pedal's ramp (0.2 s).
+    if (s >= 15) shares.push(push / (peak * (rearLeft.load + rearRight.load)))
+  }
+  const share = mean(shares)
+  assert.ok(share < 0.82, `no harder than the limit: ${share} of their peak grip`)
+  assert.ok(share > 0.7, `but at it: ${share}`)
+})
+
 test('throttled past their peak grip, the driven tyres are cut back near it: they never spin on', async () => {
   // Tyres that grip little along themselves, peaking at 0.15 (0.32 met on stone, as on ice in
   // `vehicleGrip.test.ts`), asked twice their peak: past it their curve falls to 0.8 of it, and
@@ -194,4 +224,22 @@ test('held at a standstill, the brake backs the car up', async () => {
   assert.ok(braked > 6, `the throttle brakes the backing: ${braked} m/s in 1 s from ${backing}`)
   rig.hold({ throttle: 1 }, 1)
   assert.ok(rig.vehicle.speed > -0.1, `and stops it: ${rig.vehicle.speed} m/s`)
+})
+
+test('sliding back fast, the brake held brakes the car: it backs up only from a standstill', async () => {
+  // After a spin a car slides back at speed, its player on the brake. The brake pedal is reverse
+  // from a standstill alone (`vehicles.cpp` applyInput): before the cure any speed under 0.1 m/s
+  // forward, backward ones too, made it reverse, so the brakes were let go and the reverse gear
+  // pushed the slide on.
+  const rig = await vehicleRig('car')
+  // 10 m/s backward (+z, the car faces −z).
+  rig.writer.impulse(rig.body.physics!._index, [0, 0, 10 * MACHINES.car.mass])
+  rig.hold({ brake: 1 }, PHYSICS_STEP)
+  const from = rig.vehicle.speed
+  assert.ok(from < -8, `slides back: ${from} m/s`)
+  rig.hold({ brake: 1 }, 1)
+  // Braked near its tyres' grip, some 8 m/s² past the pedal's ramp.
+  const braked = rig.vehicle.speed - from
+  assert.ok(braked > 5, `braked: ${braked} m/s in 1 s from ${from}`)
+  assert.ok(rig.vehicle.speed < 0, `still sliding back: ${rig.vehicle.speed} m/s`)
 })

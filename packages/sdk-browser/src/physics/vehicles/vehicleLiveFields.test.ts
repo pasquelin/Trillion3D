@@ -7,7 +7,7 @@
 // gearbox's timings, a reverse for the reverse gears, a hop for a lean's sum fading off the
 // ground, a release coasting for a coasting brake. Every field of `VehicleSpec` but those that
 // make the vehicle again has its row.
-// Needs the module built with the vehicle sources (layout 34).
+// Needs the module built with the vehicle sources (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'

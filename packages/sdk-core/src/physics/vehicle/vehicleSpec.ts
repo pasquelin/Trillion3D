@@ -140,18 +140,19 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     tyres with 11 kN where they grip some 9: they spun, and the module, which shifts up only
  *     while no driven wheel spins, held first gear to the redline. Held to the friction a tyre met
  *     at the last step instead of its peak, a launch found none and a spinning tyre more: the rear
- *     wheels spun one after the other. The clutch is held to the same torque: at a launch the
- *     engine idles faster than the wheels turn at the clutch, and Jolt's clutch hands them its
- *     strength times that gap whatever the throttle — it slips instead, as a driver's foot lets it.
+ *     wheels spun one after the other. The clutch is held to the same torque, the wheels' part of
+ *     it: at a launch the engine idles faster than the wheels turn at the clutch, and Jolt's clutch
+ *     hands them its strength times that gap whatever the throttle, the gap as the module solves
+ *     it at the step's end — held to hand them what their tyres take, it slips instead, as a
+ *     driver's foot lets it (`vehicleDrive.cpp` clutchHolding).
  *     0.8 and not 0.9: the weight the last step left on each spring rocks at a launch, and at 0.9 a
  *     rear tyre still spun for a step at a time under 4 m/s (12 steps in the first 4 s of the car
  *     at full throttle, none at 0.8, 14.5 m/s reached against 16.1); the motorcycle's one driven
  *     tyre, handed no torque from another, never spun at 0.9. As a traction control closes its
  *     loop, a tyre whose rim ran past the ground under it at the last step by more than twice the
  *     slip its curve's peak ends at (0.12 of the ground's speed on the default curve, a walking
- *     pace's at least) is handed less, by that slip over its own, until it grips again — read at
- *     the first slip of the peak, 0 on a curve held flat from rest to its peak, no tyre was ever
- *     handed less. Off the ground the throttle is free, nothing to grip.
+ *     pace's at least) is handed less, by that slip over its own, until it grips again. Off the
+ *     ground the throttle is free, nothing to grip.
  *   - ANTI-LOCK 0.04, a car's and a motorcycle's: past a walking pace (1 m/s, the ground's under
  *     each wheel), each braked wheel is handed at each step the brake that brings its spin, within
  *     the step, to the ground's under it short by the slip it holds — past the slip its curve's
@@ -160,17 +161,19 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     system holds a tyre at 10 to 20 % slip —: what its tyre grips at that slip, on its ground
  *     under the weight the last step left on it, at its radius, and the spin to take off past it;
  *     never more than the pedal's. A wheel left past that slip is braked less at the next step,
- *     one short of it more. The physics module brakes a wheel before its tyre grips within a step,
- *     and stops it outright under a brake past its spin's worth, whatever its tyre gives back in
- *     the same step: below some 7 m/s (where the tyre's peak grip by its radius over its inertia,
- *     times the step, passes its spin: the kit's car on stone, 1/60 s steps) a wheel braked at its
- *     tyre's grip locked within the step and stayed locked — eased, it was let go and locked
- *     again, braking next to nothing one step in two. Such a lock of a wheel the anti-lock brakes,
- *     its brake leaving its tyre no more than it grips at the step, is its tyre's to undo
- *     (`vehicleDrive.cpp` unlockWheels): its spin set past rest by the brake's impulse past it, the
- *     tyre turns it on within the step, as the module does a wheel its brake only slows. So no
- *     braked wheel locks past a walking pace: its tyre grips near its peak, and the vehicle steers
- *     as it stops, down to a walk. Without it, brakes that lock a wheel at a friction of 1 under
+ *     one short of it more. The anti-lock brakes the wheel itself, the physics module handed none
+ *     of its foot brake (`vehicleDrive.cpp` takeBrakes, antiLockWheels): within the step, once the
+ *     module has turned its wheels — damped, a driven one brought toward its engine by the clutch,
+ *     which ties it there in gear, so that a brake read before it braked a driven wheel as if free
+ *     —, and before its tyres meet the ground, read on the spin they turn at there. A brake past the
+ *     spin's worth the module stops a wheel with outright, whatever its tyre gives back in the same
+ *     step: below some 7 m/s (where the tyre's peak grip by its radius over its inertia, times the
+ *     step, passes its spin: the kit's car on stone, 1/60 s steps) a wheel braked at its tyre's grip
+ *     locked within the step and stayed locked. The anti-lock's, leaving its tyre no more than it
+ *     grips at the step, sets its spin past rest by the brake's impulse past it, and the tyre turns
+ *     it on within the step, as the module does a wheel its brake only slows. So no braked wheel
+ *     locks past a walking pace: its tyre grips near its peak, and the vehicle steers as it stops,
+ *     down to a walk. Without it, brakes that lock a wheel at a friction of 1 under
  *     its share of the weight at rest (BRAKES) lock it once its tyre grips less — a rear one
  *     lightened as the car pitches forward, a driven one once its clutch lets go of it (held, it
  *     ties the wheel to the engine, which the module never lets fall below its idle) —, and the

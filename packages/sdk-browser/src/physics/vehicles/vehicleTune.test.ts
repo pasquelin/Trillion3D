@@ -2,7 +2,7 @@
 // tell after each step (`WHEEL_TYRE_AT`), a manual gearbox and a sphere cast: the module driven by
 // the page's own words, a tune written by hand under the made vehicle's id; then the page's own
 // side, `vehicle.set` sent once a tick (`vehicles.ts`) and `vehicle.wheelStates` read.
-// Needs the module built with `vehicleTune.cpp` (layout 34).
+// Needs the module built with `vehicleTune.cpp` (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_INDEX } from '../../../../math/src/constants.ts'

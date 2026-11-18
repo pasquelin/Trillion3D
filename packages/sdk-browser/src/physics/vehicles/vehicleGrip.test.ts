@@ -3,7 +3,7 @@
 // tyre that grips little along itself spins its driven wheel where the default one rolls at every
 // step — its throttle free of the grip and its engine unbraked (`UNAIDED`), all of a third of its
 // torque spinning it —, and a track's wheels tell no slip.
-// Needs the module built with the vehicle sources (layout 34).
+// Needs the module built with the vehicle sources (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'

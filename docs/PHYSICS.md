@@ -59,8 +59,9 @@ chassis: its place, turn, velocities and sleep —, each soft body's vertices wi
 each vehicle's engine rpm, gear, clutch and shift timers, wheel spin, angle and suspension, the
 slip its tyres last met, the part of its ground each touches, that ground's velocity there and the
 way the wheel rolls along it (the ground's speed under each wheel its throttle and anti-lock read
-before the wheels are cast again), the foot on its pedals and the
-hand on its wheel, and the character's drive — its velocity in the air,
+before the wheels are cast again), the foot on its pedals — backing up on the brake or not — and
+the hand on its wheel, the last step's length its tyres' loads are read over (written again by
+the new module's first run, of no step, a tyre mark goes on unbroken), and the character's drive — its velocity in the air,
 its jump held, its floor — is read out of the module that ends, after the steps sent to it, and
 into the new one after the
 commands that make the same things and before its first step, by Jolt's own `SaveState` and
@@ -298,7 +299,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   rear-driven, leans. Tracked: ≥2 per side, steered by slowing one track.
 - **Driving.** A vehicle is a `VehicleDriver`: `world.controls.vehicle = v` (keys,
   [Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#camera-controllers)),
-  `v.drive(input)`. `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, and
+  `v.drive(input)`; a drive sent again unchanged wakes nothing. An automatic's brake pedal, held
+  at a standstill, backs it up, and goes on backing it while held without the throttle; sliding
+  back fast after a spin, the brake brakes it. Standing still with no throttle, its pedals let go
+  — or its brake held, but by an automatic backing up on it —, a vehicle parks: its whole brakes
+  hold it, its engine idles and it sleeps, on a slope too (`parkedVehicles.test.ts`, `vehicleAntiLock.test.ts`, `vehicleHandling.test.ts`).
+  `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, and
   `v.wheelStates[i]` of the last tick: `onGround`, `compression` (0 droop to 1 bump),
   `longitudinalSlip`, `lateralSlip` (rad; 0 on tracks), `angularVelocity` (rad/s), `contactPoint`,
   `contactBody` (the mesh, or `null`) (`vehicleTune.test.ts`), `contactNormal` (world; 0 off the
@@ -338,20 +344,25 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
   grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
   lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
-  what the driven tyres grip, so they never spin: a tyre whose rim runs past the ground under it
+  what the driven tyres grip, so they never spin — at a launch the clutch slips, held to hand the
+  wheels what their tyres take at the step's end, where the module solves the engine's and the
+  wheels' spins together (`vehicleDrive.cpp` clutchHolding) —: a tyre whose rim runs past the ground under it
   by more than twice the slip its curve's peak ends at is handed less, by that slip over its own,
   until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `Infinity` none), a car's
   and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
   wheel is handed at each step the brake that brings its spin, within the step, to the ground's
   short by the slip its curve's peak ends at and `antiLock` (0.10 on the default curve): what its
   tyre grips there, on its ground under the last step's weight, and the spin to take off, never
-  more than the pedal's. The module brakes a wheel before its tyre grips and stops it outright
-  under a brake past its spin's worth, so below some 7 m/s (the kit's car on stone) a wheel
-  braked at its tyre's grip locked within the step: such a lock, its brake no more than its tyre
-  grips at the step, is undone before the tyre meets the ground — the wheel's spin set past rest
-  by the brake's impulse past it, its tyre turning it on within the step (the constraint's
-  post-step callback, `vehicleDrive.cpp` unlockWheels). So no braked wheel locks past a walking
-  pace, and the car steers as it stops. At a walking pace and below, and on a wheel the handbrake
+  more than the pedal's. One stage: the module is handed none of such a wheel's foot brake, the
+  anti-lock applies it itself once the module's controller has turned the wheels — damped, a
+  driven one brought toward its engine by the clutch, which in gear ties it there — and before
+  the tyres meet the ground, read on that spin (the constraint's post-step callback,
+  `vehicleDrive.cpp` takeBrakes, antiLockWheels). The module stops a wheel outright under a brake
+  past its spin's worth, so below some 7 m/s (the kit's car on stone) a wheel braked at its tyre's
+  grip locked within the step: the anti-lock's brake, no more than its tyre grips at the step,
+  sets the wheel's spin past rest by its impulse past it instead, its tyre turning it on within
+  the step. So no braked wheel locks past a walking pace, each tyre held near its peak's slip,
+  the driven ones in gear too, and the car steers as it stops. At a walking pace and below, and on a wheel the handbrake
   holds while it is pulled, the whole brake; the handbrake pulled on a driven wheel, the throttle
   let go, opens an automatic gearbox's clutch, which held the wheel to an engine the module never
   lets fall below its idle. A tyre locked while it slides past a walking pace grips as a sliding

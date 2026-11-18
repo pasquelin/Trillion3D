@@ -47,12 +47,14 @@ namespace {
 /// turned as it did rolling. A turning wheel's tread grips the ground, its own curves' then; at a
 /// walking pace and below a slide's direction is no tyre's, and the brakes hold the wheel still as
 /// they would a parked vehicle. A wheel the anti-lock brakes is held still only by a brake past
-/// what its tyre grips at the step (`unlockWheels`), a tread truly sliding.
+/// what its tyre grips at the step (`antiLockWheels`), a tread truly sliding.
 void slideGrip(const VehicleConstraint &constraint, uint i, float &along, float &across, float lift,
                float frictionAlong, float frictionAcross, float angle) {
   along = frictionAlong * lift, across = frictionAcross * lift;
   const Wheel &wheel = *constraint.GetWheel(i);
-  if (wheel.GetAngularVelocity() != 0 || patchVelocity(*constraint.GetVehicleBody(), wheel).Length() <= WALKING_PACE)
+  // Called at each of the solver's velocity steps: the slide's square against the pace's, no root.
+  if (wheel.GetAngularVelocity() != 0 ||
+      patchVelocity(*constraint.GetVehicleBody(), wheel).LengthSq() <= WALKING_PACE * WALKING_PACE)
     return;
   across = along * std::sin(angle), along *= std::cos(angle);
 }
@@ -109,9 +111,11 @@ void add(const VehicleWords &v) {
                                            float frictionAcross, float, float angle, float) {
           slideGrip(*made, i, along, across, lift, frictionAlong, frictionAcross, angle);
         });
-    // Its wheels braked, before its tyres meet the ground: by index, `vehicles` moving as it grows.
-    vehicle.constraint->SetPostStepCallback(
-        [index](VehicleConstraint &, const PhysicsStepListenerContext &) { unlockWheels(vehicles[index]); });
+    // Its anti-lock's brakes, once Jolt's controller has turned its wheels and before its tyres
+    // meet the ground: by index, `vehicles` moving as it grows.
+    vehicle.constraint->SetPostStepCallback([index](VehicleConstraint &, const PhysicsStepListenerContext &step) {
+      antiLockWheels(vehicles[index], step.mDeltaTime);
+    });
   }
   tuneVehicle(vehicle, v);
   // It starts at idle, its tune having held Jolt's own start to its speeds.
@@ -127,32 +131,39 @@ float forwardSpeed(const Body &body) { return (body.GetRotation().Conjugated() *
 
 /// Hands the driver's input to the controller, its pedals and its wheel as the foot and the hand
 /// have moved them so far (`pressPedals`): the brake pedal backs a vehicle up once it stands
-/// still, the accelerator brakes one rolling back first — an automatic gearbox's; a manual one's
-/// driver shifts to reverse himself —, and a steered tracked vehicle slows its
-/// inner track, or turns on the spot at a standstill. Parked — not driven
-/// since it was made or since it last stood still with its pedals released — a vehicle holds its
-/// brakes: set down on a slope it stays where it landed instead of rolling down it forever, and
-/// Jolt lets it sleep (`parkedVehicles.test.ts`). Driven then released, it slows until it stops
-/// (`slowVehicle`), its steered wheels held to their grip (`steerInput`).
-/// Jolt lets a vehicle sleep only once its engine idles (`VehicleEngine::AllowSleep`): left to spin
-/// down from 2,500 rpm for seven seconds, a car braked to a stop stayed awake, its body shaking
-/// 0.4 mm a step on its brakes, so a parked one idles at once. A tracked vehicle pivoting on the
-/// spot is parked too, but drives: its engine runs. A car's or a motorcycle's brakes are eased as
-/// its anti-lock asks (`easeBrakes`), the locks Jolt then makes of them handed to their tyres
-/// within the step (`unlockWheels`, the constraint's post-step callback).
+/// still, and goes on backing it while it is held without the throttle, the accelerator brakes
+/// one rolling back first — an automatic gearbox's; a manual one's driver shifts to reverse
+/// himself —, and a steered tracked vehicle slows its inner track, or turns on the spot at a
+/// standstill. Parked — not driven since it was made, or standing still with no throttle, its
+/// brake pedal held or let go, but backing up on it — a vehicle holds its whole brakes: set down
+/// or braked to a stop on a slope it stays where it stopped instead of creeping down it on brakes
+/// a velocity constraint alone holds, and Jolt lets it sleep (`parkedVehicles.test.ts`,
+/// `vehicleAntiLock.test.ts`). Driven then released, it slows until it stops (`slowVehicle`), its
+/// steered wheels held to their grip (`steerInput`). Jolt lets a vehicle sleep only once its
+/// engine idles (`VehicleEngine::AllowSleep`): left to spin down from 2,500 rpm for seven seconds,
+/// a car braked to a stop stayed awake, its body shaking 0.4 mm a step on its brakes, so a parked
+/// one idles at once. A tracked vehicle pivoting on the spot is parked too, but drives: its engine
+/// runs. A car's or a motorcycle's foot brakes past a walking pace are its anti-lock's
+/// (`takeBrakes`), applied within the step once Jolt's controller has turned its wheels
+/// (`antiLockWheels`, the constraint's post-step callback).
 void applyInput(Vehicle &v, float dt) {
   Body &body = *v.constraint->GetVehicleBody();
   float speed = forwardSpeed(body);
   pressPedals(v, dt);
   float forward = v.pressed, brake = v.braked;
-  if (forward > 0 || brake > 0) v.parked = false;
-  else if (std::abs(speed) < STOPPED) v.parked = true;
+  const bool stopped = std::abs(speed) < STOPPED;
   // An engine of no torque (`maxTorque` 0) drives nothing: Jolt holds an engine at its idle whatever its torque
   // (`VehicleEngine::ClampRPM`), which in gear would creep the vehicle. It stays in neutral.
   VehicleEngine &engine = engineOf(v);
   bool drives = engine.mMaxTorque > 0;
+  // The brake pedal is an automatic's reverse from a standstill on, while it is held without the
+  // throttle: not past one, or a car sliding back fast after a spin, braked, had its brakes let go
+  // and its reverse gear pushing the slide on.
+  v.reversing = drives && !v.manual && brake > 0 && forward == 0 && (v.reversing || stopped);
+  if (forward > 0 || v.reversing || (brake > 0 && !stopped)) v.parked = false;
+  else if (stopped) v.parked = true;
   if (!drives) forward = 0;
-  else if (!v.manual && brake > 0 && forward == 0 && speed < STOPPED) forward = -brake, brake = 0;
+  else if (v.reversing) forward = -brake, brake = 0;
   else if (!v.manual && forward > 0 && speed < -STOPPED) brake = forward, forward = 0;
   VehicleController *controller = v.constraint->GetController();
   float left = 1, right = 1;
@@ -166,7 +177,6 @@ void applyInput(Vehicle &v, float dt) {
     brake = 1;
     if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
   } else slowVehicle(v, body, forward, brake, dt);
-  forward = tractionThrottle(v, forward, dt);
   if (v.kind == TRACKED)
     return static_cast<TrackedVehicleController *>(controller)->SetDriverInput(forward, left, right, std::max(brake, v.handbrake));
   // Leaned from the gravity it falls in, a motorcycle brakes less, or it slides out from under its
@@ -176,7 +186,8 @@ void applyInput(Vehicle &v, float dt) {
     float lean = std::abs(-gravityOf(v, body).NormalizedOr(-UP).Cross(up).Dot(ahead));
     brake *= (1 - lean) * (1 - lean);
   }
-  easeBrakes(v, body, brake, dt);
+  takeBrakes(v, body, brake);
+  forward = tractionThrottle(v, forward, brake, dt);
   static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, steerInput(v, body), brake, v.handbrake);
 }
 
@@ -202,10 +213,15 @@ uint32_t vehicleCommand(const uint32_t *w) {
     return UNVEHICLE_WORDS;
   }
   if (vehicle) {
-    vehicle->throttle = f32(w + 2), vehicle->brake = f32(w + 3), vehicle->steer = f32(w + 4), vehicle->handbrake = f32(w + 5);
-    vehicle->gear = int(f32(w + 6)), vehicle->clutch = f32(w + 7);
+    const float throttle = f32(w + 2), brake = f32(w + 3), steer = f32(w + 4), handbrake = f32(w + 5), clutch = f32(w + 7);
+    const int gear = int(f32(w + 6));
+    // A new input wakes it: the page's drive sent again as it was, a parked vehicle sleeps on.
+    const bool changed = throttle != vehicle->throttle || brake != vehicle->brake || steer != vehicle->steer ||
+                         handbrake != vehicle->handbrake || gear != vehicle->gear || clutch != vehicle->clutch;
+    vehicle->throttle = throttle, vehicle->brake = brake, vehicle->steer = steer, vehicle->handbrake = handbrake;
+    vehicle->gear = gear, vehicle->clutch = clutch;
     if (vehicle->manual) holdGear(*vehicle);
-    world().system->GetBodyInterfaceNoLock().ActivateBody(vehicle->constraint->GetVehicleBody()->GetID());
+    if (changed) world().system->GetBodyInterfaceNoLock().ActivateBody(vehicle->constraint->GetVehicleBody()->GetID());
   }
   return DRIVE_WORDS;
 }
@@ -230,9 +246,11 @@ void driveVehicles(float dt) {
     // wheels meets the body and wakes it, and the wheels are cast again once it is awake.
     const Slot &slot = world().slots[vehicle.body];
     vehicle.constraint->SetNumStepsBetweenCollisionTestInactive(slot.restWrites >= REST_WRITES ? 0 : 1);
-    // A vehicle driven, or whose wheel still turns back or pedal still lets go, stays awake.
-    if (vehicle.throttle > 0 || vehicle.brake > 0 || vehicle.handbrake > 0 || vehicle.steered != 0 || vehicle.pressed > 0 ||
-        vehicle.braked > 0)
+    // A vehicle driven, or whose wheel still turns back or pedal still lets go, stays awake, its
+    // handbrake pulled too; one its foot brake holds parked sleeps (`applyInput`).
+    const bool braking = vehicle.brake > 0 || vehicle.braked > 0;
+    if (vehicle.throttle > 0 || vehicle.pressed > 0 || vehicle.steered != 0 || vehicle.handbrake > 0 ||
+        (braking && !vehicle.parked))
       bodies.ActivateBody(vehicle.constraint->GetVehicleBody()->GetID());
   }
 }
@@ -263,14 +281,13 @@ void putGround(const Vehicle &vehicle, const Wheel &wheel) {
   if (wheel.HasContact()) {
     const Body &body = *vehicle.constraint->GetVehicleBody();
     normal = wheel.GetContactNormal();
-    load = stepped > 0 ? std::max(wheel.GetSuspensionLambda(), 0.0f) / stepped : 0;
+    load = stepped > 0 ? liftOf(wheel) / stepped : 0;
     if (body.IsActive()) {
       const Vec3 moving = patchVelocity(body, wheel);
       along = rimSpeed(vehicle, wheel) - moving.Dot(wheel.GetContactLongitudinal());
       across = moving.Dot(wheel.GetContactLateral());
     }
-    if (const Body *ground = world().system->GetBodyLockInterfaceNoLock().TryGetBody(wheel.GetContactBodyID()))
-      rank = float(terrainRankAt(*ground, wheel.GetContactSubShapeID()));
+    if (const Body *ground = groundOf(wheel)) rank = float(terrainRankAt(*ground, wheel.GetContactSubShapeID()));
   }
   for (float value : {normal.GetX(), normal.GetY(), normal.GetZ(), load, along, across, rank}) put(value);
 }
@@ -339,6 +356,10 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->parked);
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
+  out.Write(vehicle->reversing);
+  // The last step's length, the tyres' loads read over it: the fresh module's first run, of no
+  // step, writes them as the module replaced did.
+  out.Write(stepped);
   // What Jolt's own state leaves out of each wheel and is read before Jolt casts the wheels again:
   // the part of its ground it touches — whose friction a quad of a painted height field has,
   // Jolt's friction on a step that casts no wheel and the throttle's (`tractionThrottle`) at the
@@ -364,6 +385,8 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->parked);
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
+  in.Read(vehicle->reversing);
+  in.Read(stepped);
   for (Wheel *wheel : vehicle->constraint->GetWheels()) {
     SubShapeID::Type part = 0;
     in.Read(part);
