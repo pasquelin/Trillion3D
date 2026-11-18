@@ -1,6 +1,7 @@
 // What the page reads lags the steps its hooks run at (`stepReads.ts`): each tick held while a hook
 // is, read in order once the hooks reach its step, the oldest at once past the ring, all of them
-// as the last hook goes; a body's physics reads the lagging state, drawn at the newest.
+// as the last hook goes; a body's physics reads the lagging state, drawn at the newest; the
+// vehicles' records of each step follow their tick, in order, which the tyre marks are laid from.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
@@ -25,7 +26,7 @@ test('held ticks are read in order as the hooks reach their step, the oldest at 
   const [bodies, vehicles, lags]: [number[], number[], boolean[]] = [[], [], []]
   const reads = createStepReads({
     poses: { lag: (on) => lags.push(on), note: (_, floats) => bodies.push(floats[1]) },
-    vehicles: { note: (words, _, length) => vehicles.push(length && words[0]) },
+    vehicles: { note: (words, _, length) => vehicles.push(length && words[0]), lay() {} },
     bodies: { generation: new Uint8Array(1) },
   })
   /** A tick of the page's `step`, its body record and its vehicle record naming it. */
@@ -62,7 +63,7 @@ test('lagging, a body’s physics reads a tick’s velocity once the hooks reach
   crate.physics._attach({} as PhysicsHost, 0, poses.state)
   const slot = { meshes: [crate], nested: new Map(), generation: new Uint8Array(4) }
   const posed = { ...slot, slots: { physicsAt: () => crate.physics }, retire() {} }
-  const reads = createStepReads({ poses, vehicles: { note() {} }, bodies: slot })
+  const reads = createStepReads({ poses, vehicles: { note() {}, lay() {} }, bodies: slot })
   /** The tick of the page's `step`, the crate falling at `vy`, received as a session does. */
   const tick = (step: number, vy: number) => {
     const words = record(0, vy)
@@ -83,4 +84,40 @@ test('lagging, a body’s physics reads a tick’s velocity once the hooks reach
   reads.follow(false)
   assert.equal(vy(), -3, 'caught up: the newest')
   assert.equal(poses.state.asleep[1], 1, 'the body made meanwhile still told asleep')
+})
+
+test('each step’s vehicle records go with their tick, in order, kept up with or held', () => {
+  const laid: number[][] = []
+  const reads = createStepReads({
+    poses: { lag() {}, note() {} },
+    vehicles: { note() {}, lay: (words, _, length) => laid.push([...words.subarray(0, length)]) },
+    bodies: { generation: new Uint8Array(1) },
+  })
+  /** A tick of the page's `step` whose two steps wrote `step·10 + 1` then `step·10 + 2`. */
+  const tick = (step: number) =>
+    reads.receive(
+      record(step),
+      1,
+      {
+        words: Uint32Array.of(10 * step + 2),
+        befores: null,
+        steps: Uint32Array.of(10 * step + 1, 10 * step + 2),
+      },
+      step,
+    )
+  tick(1)
+  assert.deepEqual(laid, [[11, 12]], 'keeping up: laid at once, its steps in order')
+  reads.follow(true)
+  tick(2)
+  tick(3)
+  assert.equal(laid.length, 1, 'lagging: held')
+  reads.reach(3)
+  assert.deepEqual(
+    laid.slice(1),
+    [
+      [21, 22],
+      [31, 32],
+    ],
+    'read in order as the hooks reach them',
+  )
 })

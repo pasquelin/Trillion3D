@@ -64,21 +64,23 @@ export const NOT_IN_RENDERER: readonly NotInCore[] = [
     // The tyre marks, fetched with their family (`modules/marks/markCode.ts`) by the first image
     // of a session whose world's vehicles laid a mark while their module runs: their pass, its
     // program and the nodes' copy on the GPU; and the ring's laying, which the physics' page side
-    // runs.
+    // runs through its own door (`sdk-core/src/modules/marks/laying/engine.ts`), which the
+    // renderer's door to the ring does not re-export (`ring/engine.ts`).
     name: 'the tyre marks',
     under: ['sdk-browser/src/modules/marks/', 'sdk-core/src/modules/marks/'],
     // Their row of the pass slots and what decides it, which the renderer reads while the code is
     // absent (`engine.ts`, `wanted.ts`): the world's marks and the module's word read, no pass; and
     // what the core holds of them (`NOT_IN_CORE_DRAWING`): the world's gate, which its marks are,
     // and the settings it follows into them (`world/gate.ts`, `world/follow.ts`), the ring's store
-    // the gate, the clear and the engine stats' count read, a vehicle's marks' check, and the
-    // descriptor the table lists.
+    // the gate, the clear and the engine stats' count read, with the layout of a node it holds
+    // (`ring/markLayout.ts`), a vehicle's marks' check, and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/marks/world/gate.js',
       'sdk-browser/src/modules/marks/world/follow.js',
       'sdk-browser/src/modules/marks/engine.js',
       'sdk-browser/src/modules/marks/wanted.js',
       'sdk-core/src/modules/marks/ring/markStore.js',
+      'sdk-core/src/modules/marks/ring/markLayout.js',
       'sdk-core/src/modules/marks/ring/vehicleMarks.js',
       'sdk-core/src/modules/marks/descriptor.js',
     ],

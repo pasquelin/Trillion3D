@@ -1,14 +1,10 @@
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { writeVector3 } from '../../../../math/src/vector/vector.ts'
 import { readMarksSetting } from '../../../../sdk-core/src/contracts/marksOptions.ts'
+import { RING_FADE_SHARE } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import {
-  MARK_NODE,
-  MARK_NODE_WORDS,
-  RING_FADE_SHARE,
-} from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
-import {
+  marksFadeNow,
   markTime,
-  releaseMarks,
   type MarkStore,
 } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -16,7 +12,8 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { clockMoves, WORLD_TIME } from '../../materials/graph/clocks.ts'
-import { SURFACE_COLOUR_LAYERS, SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
+import { FLAGS_VIEW, viewOf } from '../../materials/surface/surfaceOutputs.ts'
+import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { drawsLit } from '../../visibility/shader/shadeMode.ts'
 import { createMarkGpu, type MarkGpu } from './markGpu.ts'
 import { MARK_VIEW } from './markWgsl.ts'
@@ -32,7 +29,8 @@ import { drawnMarks } from './wanted.ts'
  * none is drawn, its landing drawing the view again. A quiet view is drawn again while a node fades
  * on the world's clock (`marksFading`). Behind the marks' row of the pass slots (`./engine.ts`,
  * `./markCode.ts`): while the marks module is off nothing is laid nor asked (`drawnMarks`), and its
- * stop gives back all a session holds of them and the world's ring (`releaseMarkPass`).
+ * stop or a session's close gives back all that session holds of them (`releaseMarkPass`); the
+ * world's ring, the module's stop alone.
  */
 
 /** The marks' GPU state of each device, by the world's marks it draws. */
@@ -46,10 +44,10 @@ const image = frameRecord({
   flags: undefined as unknown as GPUTextureView,
   size: [0, 0] as [number, number],
 })
-/** The views of the surfaces' base and normal layers, by their texture, and of their flags. */
-const layerViews = new WeakMap<GPUTexture, readonly [GPUTextureView, GPUTextureView]>()
-const flagViews = new WeakMap<GPUTexture, GPUTextureView>()
 const inverseViewProj = new Float64Array(16)
+/** The places of the surfaces' base and normal layers in their views (`SurfaceBuffer.views`). */
+const BASE_VIEW = viewOf('baseMetal'),
+  NORMAL_VIEW = viewOf('normalRough')
 
 function gpuOf(device: GPUDevice, store: MarkStore) {
   let byStore = states.get(device)
@@ -59,25 +57,13 @@ function gpuOf(device: GPUDevice, store: MarkStore) {
   return gpu
 }
 
-/** The views an image lays the marks over: the surfaces' base and normal layers and the flags,
- *  each made once a texture. */
-function targetsOf(surfaces: { colours: GPUTexture; words: GPUTexture }) {
-  let layers = layerViews.get(surfaces.colours)
-  if (!layers) {
-    const layer = (at: number) =>
-      surfaces.colours.createView({ dimension: '2d', baseArrayLayer: at, arrayLayerCount: 1 })
-    layers = [layer(SURFACE_COLOUR_LAYERS.base), layer(SURFACE_COLOUR_LAYERS.normal)]
-    layerViews.set(surfaces.colours, layers)
-  }
-  let flags = flagViews.get(surfaces.words)
-  if (!flags) {
-    const at = SURFACE_WORDS.flags
-    flags = surfaces.words.createView({ dimension: '2d', baseArrayLayer: at, arrayLayerCount: 1 })
-    flagViews.set(surfaces.words, flags)
-  }
-  image.base = layers[0]
-  image.normal = layers[1]
-  image.flags = flags
+/** The views an image lays the marks over: the surfaces' base and normal layers and the flags, as
+ *  the surfaces' record holds them. */
+function targetsOf(surfaces: Pick<SurfaceBuffer, 'views'>) {
+  const views = surfaces.views()
+  image.base = views[BASE_VIEW]
+  image.normal = views[NORMAL_VIEW]
+  image.flags = views[FLAGS_VIEW]
 }
 
 /** The view's uniform: the view-projection and its inverse, the eye, the drawn size, the fade (now,
@@ -155,28 +141,28 @@ export function askMarkProgram(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Whether a quiet view is drawn again for the marks: the world's time moved (`clockMoves`, not a
- *  paused world's, nor while a reference stands it) while the ring's oldest node is fading and its
- *  newest is not gone yet. */
+ *  paused world's, nor while a reference stands it) while a node fades — the oldest still alive
+ *  past its lifetime less its fade time (`marksFadeNow`). */
 export function marksFading(rt: WebgpuPagesRuntime) {
   const store = drawnMarks(rt)
-  if (!store?.nodes || allGone(rt, store)) return false
-  const oldest = ((store.laid - store.count) % store.capacity) * MARK_NODE_WORDS
-  const age = markTime(store) - store.nodes[oldest + MARK_NODE.birth]
-  const fading = age > readMarksSetting(rt, 'marksLifetime') - readMarksSetting(rt, 'marksFadeTime')
+  if (!store) return false
+  const lifetime = readMarksSetting(rt, 'marksLifetime')
+  const fading = marksFadeNow(store, lifetime, readMarksSetting(rt, 'marksFadeTime'))
   return fading && clockMoves(rt, WORLD_TIME)
 }
 
 /**
- * The marks module stopped (`PassSlotCode.release`): what the session `rt` holds of the marks
- * given back at once — its world's marks' state on its device (`MarkGpu.release`: the program, the
- * view's uniform, the nodes' copy, each buffer retired with the image that may still name it), the
- * views the last image read —, and the world's marks themselves let go (`releaseMarks`): off, the
- * module holds nothing. Whether it held any.
+ * What the session `rt` holds of the marks given back at once (`PassSlotCode.release`): its
+ * world's marks' state on its device (`MarkGpu.release`: the program, the view's uniform, the
+ * nodes' and the heads' copies, each buffer retired with the image that may still name it), and
+ * the views the last image read — the marks module stopped, or the session closing (a device lost
+ * and the world opened again among them). The world's marks are the world's, not the session's:
+ * kept, the next session's copy is sent the whole ring at its first image; the module's stop alone
+ * lets them go (`createMarkStore`). Whether it held any.
  */
 export function releaseMarkPass(rt: WebgpuPagesRuntime) {
   image.base = image.normal = image.depth = image.flags = undefined as unknown as GPUTextureView
   const store = rt.context.marksGate
-  if (store) releaseMarks(store)
   const byStore = rt.gpu.device ? states.get(rt.gpu.device) : undefined
   const gpu = store && byStore?.get(store)
   if (!store || !byStore || !gpu) return false

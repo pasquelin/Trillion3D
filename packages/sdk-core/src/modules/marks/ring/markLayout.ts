@@ -26,6 +26,9 @@ export const MARK_NODE = {
 export const MARK_NODE_WORDS = 12
 /** A strip's first node: none before it. */
 export const NO_PREVIOUS = -1
+/** A node's tread's phase is kept modulo it: a 32-bit float holds it to a thousandth of a pitch,
+ *  and the pattern repeats every pitch. */
+export const TREAD_PERIOD = 4096
 
 /** The share of the ring, from its oldest node, a full ring fades out over: a node about to be
  *  written over is drawn faint already, never cut off at once. */

@@ -5,12 +5,11 @@ import {
   wheelsOf,
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
-import { readGround, type BodyNamer } from './groundMarks.ts'
-import { NO_PREVIOUS } from './markLayout.ts'
+import { readGround } from './groundMarks.ts'
+import { NO_PREVIOUS, TREAD_PERIOD } from './markLayout.ts'
 import {
   markStoreOf,
   nodeHeld,
-  releaseMarks,
   resetTrack,
   TRACK,
   TRACK_SAMPLE,
@@ -33,67 +32,113 @@ import { resolveVehicleMarks } from './vehicleMarks.ts'
  * (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
  * leaves the ground, lays nothing, touches another body, touches a body that moves, or jumps
  * farther than a step can go. Each sample is owed to the ring until the next one shows how far it
- * went: laid where it stands `marksSegmentLength` from the last node or turns past `marksTurnAngle`,
- * dropped else; the strip's end is the frame's head (`markHeads`), drawn up to the tyre as drawn,
- * so it never runs ahead of it. A strip's first sample is laid at once. Nothing is allocated past
- * a vehicle's first marks and each `vehicle.set`: a step's functions hand each other no fractional
+ * went: laid where it stands `marksSegmentLength` from the last node or, past the strip's half
+ * width, turns past `marksTurnAngle`, dropped else; the strip's end is the frame's head
+ * (`markHeads`), drawn up to the tyre as drawn, so it never runs ahead of it. A strip's first
+ * sample is laid at once. Its width is the wheel's as the vehicle was made (`vehicleMarksMade`), and
+ * its removal lets its tracks go (`dropVehicleMarks`). Nothing is allocated past a vehicle's first
+ * marks, each `vehicle.set` and each making: a step's functions hand each other no fractional
  * number, which V8 boxes where it does not inline the call (`../../../world/animation/handOver.ts`)
  * — the sample in `fresh`, the reach in `reached`, the rest load in `tyre` —, and compute their
  * lengths, shares and steps as expressions.
  */
 
-/** A tread's phase is kept modulo it: a 32-bit float holds it to a thousandth of a pitch, and the
- *  pattern repeats every pitch. */
-export const TREAD_PERIOD = 4096
 /** The most segments a strip goes in one step: farther, the vehicle was placed elsewhere and a new
  *  strip begins. */
 const MOST_SEGMENTS = 64
 
-/** A sample made before it is held: point, normal, rubber, print, half width, tread's phase
- *  (`TRACK.sample`'s order). */
+/** A sample made before it is held: point, normal, half width, rubber, print, tread's phase
+ *  (`TRACK_SAMPLE`'s order). */
 const fresh = new Float64Array(TRACK_SAMPLE_WORDS)
 /** The distance from a wheel's last node to its held sample, as `owedReach` wrote it. */
 const reached = new Float64Array(1)
 
-/** Each wheel's width, m, as the physics was given it (`WHEEL_AT.width`): its spec's, else its
- *  bounds'. Read at a vehicle's first step — its wheels as the page placed them, unsteered — and
- *  again only where its wheels' sizes are set (`wheelWidth`, `wheelSpecs`). */
-const widthsOf = (vehicle: Vehicle) =>
+/** Each vehicle's wheels' widths, m, as the physics was given them when it was made
+ *  (`vehicleMarksMade`). */
+const madeWidths = new WeakMap<Vehicle, Float64Array>()
+
+/** Each wheel's width, m, as the physics is given it (`WHEEL_AT.width`): its spec's, else its
+ *  bounds' in its pose now. */
+const readWidths = (vehicle: Vehicle) =>
   Float64Array.from(wheelsOf(vehicle).words, (wheel) => wheel[WHEEL_AT.width])
 
-/** `vehicle`'s tracks in `store` as its spec last read (`readTracks`), none while its marks are
- *  off. Nothing is allocated where its spec is the one they were read from: the step's path, kept
- *  apart from `readTracks`, whose closure would make the context it captures at every call. */
+/**
+ * `vehicle` made in the simulation — at first, and each time it is made again (`vehicle.set` of
+ * its wheels' sizes) —: the widths its wheels were given read now, as the physics reads them, its
+ * wheels at the pose the page placed them at, unsteered. A strip's width is read from them alone,
+ * never from a wheel's pose during a step, where a steered wheel's bounds are wider.
+ */
+export function vehicleMarksMade(vehicle: Vehicle) {
+  madeWidths.set(vehicle, readWidths(vehicle))
+}
+
+/** `vehicle`'s wheels' widths as it was made (`vehicleMarksMade`); read now for one whose making
+ *  was not told, once. */
+function widthsOf(vehicle: Vehicle) {
+  let widths = madeWidths.get(vehicle)
+  if (!widths) madeWidths.set(vehicle, (widths = readWidths(vehicle)))
+  return widths
+}
+
+/** The world's marks each vehicle's tracks stand in, so its removal finds them whatever world its
+ *  body is in by then (`dropVehicleMarks`). */
+const tracksIn = new WeakMap<Vehicle, MarkStore>()
+
+/** `vehicle`'s tracks in `store` as its spec and its making last read (`readTracks`), none while
+ *  its marks are off. Nothing is allocated where they are the ones they were read from: the step's
+ *  path, kept apart from `readTracks`, whose closure would make the context it captures at every
+ *  call. */
 function tracksOf(store: MarkStore, vehicle: Vehicle): VehicleTracks | undefined {
   const held = store.byOwner.get(vehicle)
   const tracks =
-    held !== undefined && held.spec === vehicle.spec ? held : readTracks(store, vehicle, held)
+    held !== undefined && held.spec === vehicle.spec && held.widths === madeWidths.get(vehicle)
+      ? held
+      : readTracks(store, vehicle, held)
   return tracks.marks.enabled ? tracks : undefined
 }
 
 /** `vehicle`'s tracks in `store`, `held` those it held: made at its first step and read again at
- *  each `vehicle.set` — its options (`VehicleSpec.marks`), whether it lays a track's links, each
- *  wheel's strip half width (`contactWidth` of its width, `widthsOf`) —, every strip they held cut
- *  where its marks are now off. */
+ *  each `vehicle.set` and each making — its options (`VehicleSpec.marks`), whether it lays a
+ *  track's links, each wheel's strip half width (`contactWidth` of its width, `widthsOf`) —, every
+ *  strip they held cut where its marks are now off. Tracks it held in another world's marks let go
+ *  first (`dropVehicleMarks`). */
 function readTracks(store: MarkStore, vehicle: Vehicle, held: VehicleTracks | undefined) {
   const { spec } = vehicle
   const links = vehicle.kind === 'tracked'
   const marks = resolveVehicleMarks(spec.marks, links)
-  const sized = held?.sizedBy === spec.wheelWidth && held.sizesBy === spec.wheelSpecs
-  const widths = sized ? held.widths : widthsOf(vehicle)
+  const widths = widthsOf(vehicle)
   const halfWidths = widths.map((width) => (width * marks.contactWidth) / 2)
-  const sizing = { widths, sizedBy: spec.wheelWidth, sizesBy: spec.wheelSpecs }
   if (held) {
     if (!marks.enabled) cutTracks(store, held)
-    return Object.assign(held, { spec, marks, links, halfWidths, ...sizing })
+    return Object.assign(held, { spec, marks, links, widths, halfWidths })
   }
+  if (tracksIn.get(vehicle) !== store) dropVehicleMarks(vehicle)
   const state = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
-  const { wheels } = vehicle
-  const tracks = { owner: vehicle, spec, marks, links, wheels, halfWidths, state, ...sizing }
+  const tracks = { owner: vehicle, spec, marks, links, widths, halfWidths, state }
   for (let at = 0; at < state.length; at += TRACK_WORDS) resetTrack(state, at)
   store.tracks.push(tracks)
   store.byOwner.set(vehicle, tracks)
+  tracksIn.set(vehicle, store)
   return tracks
+}
+
+/**
+ * `vehicle` taken out of the simulation for good (`physics/vehicles/vehicles.ts`, not made again):
+ * its strips cut — each ending where its tyre last marked — and its tracks let go of its world's
+ * marks at once, so they hold the vehicle no longer, whether a frame draws them or not. What its
+ * strips laid stays in the ring.
+ */
+export function dropVehicleMarks(vehicle: Vehicle) {
+  const store = tracksIn.get(vehicle)
+  tracksIn.delete(vehicle)
+  const tracks = store?.byOwner.get(vehicle)
+  if (!store || !tracks) return
+  cutTracks(store, tracks)
+  store.byOwner.delete(vehicle)
+  const list = store.tracks,
+    at = list.indexOf(tracks),
+    last = list.pop()!
+  if (last !== tracks) list[at] = last
 }
 
 /** Writes into `reached` the distance from the last node of the wheel whose track is at `at` to its
@@ -136,21 +181,26 @@ function cutStrip(store: MarkStore, tracks: VehicleTracks, w: number) {
     owedReach(state, at)
     if (reached[0] > 0) layOwed(store, tracks, w)
   }
-  state[at + TRACK.last] = -1
+  state[at + TRACK.last] = NO_PREVIOUS
   state[at + TRACK.marking] = state[at + TRACK.owed] = 0
 }
 
 /** Every strip of `tracks` cut (`cutStrip`). */
 export function cutTracks(store: MarkStore, tracks: VehicleTracks) {
-  for (let w = 0; w < tracks.wheels.length; w++) cutStrip(store, tracks, w)
+  for (let w = 0; w < tracks.owner.wheels.length; w++) cutStrip(store, tracks, w)
 }
 
 /** Whether wheel `w`'s held sample is worth a node, `reached` from its last: `marksSegmentLength`
- *  from it, or turned from the segment that reached it past `marksTurnAngle`. */
-function worthNode(store: MarkStore, state: Float64Array, at: number) {
-  const reach = reached[0]
+ *  from it, or turned from the segment that reached it past `marksTurnAngle` once it went its
+ *  strip's half width at least — closer, the turn read is the contact's own tremble (a tyre spinning
+ *  on the spot, its contact a few millimetres about), which would lay node after node in place and
+ *  turn the ring in minutes. */
+function worthNode(store: MarkStore, tracks: VehicleTracks, w: number) {
+  const { state } = tracks,
+    at = w * TRACK_WORDS,
+    reach = reached[0]
   if (reach >= store.segmentLength) return true
-  if (!(reach > 0)) return false
+  if (!(reach >= tracks.halfWidths[w])) return false
   const s = at + TRACK.sample
   let along = 0
   for (let k = 0; k < 3; k++)
@@ -176,7 +226,7 @@ function carryStrip(store: MarkStore, tracks: VehicleTracks, w: number) {
   }
   if (open && state[at + TRACK.owed]) {
     owedReach(state, at)
-    if (worthNode(store, state, at)) layOwed(store, tracks, w)
+    if (worthNode(store, tracks, w)) layOwed(store, tracks, w)
   }
   // Copied word by word: the typed array's `set` is a call that allocates.
   for (let k = 0; k < TRACK_SAMPLE_WORDS; k++) state[at + TRACK.sample + k] = fresh[k]
@@ -217,9 +267,10 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   if (floats[t + WHEEL_TYRE_AT.onGround] !== 1 || !normal) return cutStrip(store, tracks, w)
   const body = words[t + WHEEL_TYRE_AT.contactBody],
     rank = rankOf(floats[t + WHEEL_TYRE_AT.groundMaterial])
-  if (body !== state[at + TRACK.body]) cutStrip(store, tracks, w)
-  if (body !== state[at + TRACK.body] || rank !== state[at + TRACK.rank])
-    readGround(tracks.owner._host as BodyNamer, body, rank, state, at)
+  const otherBody = body !== state[at + TRACK.body]
+  if (otherBody) cutStrip(store, tracks, w)
+  if (otherBody || rank !== state[at + TRACK.rank])
+    readGround(tracks.owner._host, body, rank, state, at)
   if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
   // The load's share, `2k / (1 + k)` of `k = load / rest`; none without load or rest.
   const load = floats[t + WHEEL_TYRE_AT.load],
@@ -254,7 +305,7 @@ function writeRest(tracks: VehicleTracks, floats: Float32Array, first: number) {
   }
   let sum = 0,
     on = 0
-  for (let w = 0; w < tracks.wheels.length; w++) {
+  for (let w = 0; w < tracks.owner.wheels.length; w++) {
     const t = first + w * WHEEL_TYRE_WORDS
     if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
     sum += floats[t + WHEEL_TYRE_AT.load]
@@ -272,9 +323,10 @@ const tyre: TyreRead = { words: NO_WORDS, floats: NO_FLOATS, t: 0, rest: 0 }
 /**
  * The marks `vehicle`'s wheels leave after a step, read from its state's words (`words`, `floats`
  * the same words) whose tyres begin at `first` (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel): laid in
- * its world's marks (`markStoreOf`, by its body's scene) while the marks module runs — off, all they
- * held let go —, none for a vehicle in no world or whose marks are off (`VehicleMarksOptions`).
- * Allocation-free but at a vehicle's first marks and after each `vehicle.set`.
+ * its world's marks (`markStoreOf`, by its body's scene) while the marks module runs — its stop let
+ * them go (`createMarkStore`) —, none for a vehicle in no world or whose marks are off
+ * (`VehicleMarksOptions`). Allocation-free but at a vehicle's first marks, after each `vehicle.set`
+ * and each making.
  */
 export function layVehicleMarks(
   vehicle: Vehicle,
@@ -283,14 +335,10 @@ export function layVehicleMarks(
   first: number,
 ) {
   const store = markStoreOf(vehicle.body)
-  if (!store) return
-  if (!store.drawn) {
-    if (store.nodes || store.tracks.length) releaseMarks(store)
-    return
-  }
+  if (!store?.drawn) return
   const tracks = tracksOf(store, vehicle)
   if (!tracks) return
-  const count = tracks.wheels.length
+  const count = tracks.owner.wheels.length
   tyre.words = words
   tyre.floats = floats
   writeRest(tracks, floats, first)

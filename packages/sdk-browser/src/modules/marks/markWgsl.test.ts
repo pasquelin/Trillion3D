@@ -1,7 +1,8 @@
 // The tyre marks' program: its text — the flags it reads, the targets it writes, the normal never —,
 // and its helpers run in JavaScript: a segment covers the points between its two planes, within its
 // half width and its thickness, its sides and caps softened by the pixel, the plane two segments
-// share laying a point once; the tread's pattern, its mean where a pixel spans a pitch.
+// share laying a point once; a travel along the normal no side of its own; the tread's pattern, its
+// mean where a pixel spans a pitch.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -17,7 +18,8 @@ const run = () =>
     markCover: Cover
     markTread(phase: number, across: number, step: number, links: boolean): number
     markTravel(from: number[], to: number[]): number[]
-  }>(markWgsl(), ['markCover', 'markTread', 'markTravel'], {
+    markAxis(n: number[], travel: number[]): number[]
+  }>(markWgsl(), ['markCover', 'markTread', 'markTravel', 'markAxis'], {
     markView: { shape: [0.15, 0.5, 0, 0] },
   })
 
@@ -60,6 +62,22 @@ test('a strip’s first node and a head reach their cap, softened', () => {
   assert.equal(markCover(first, [-0.05, 0, 0], 0.01)[0], 1, 'within the cap')
   assert.equal(markCover(head, [0.05, 0, 0], 0.01)[0], 1, 'a head of no length, its patch')
   assert.deepEqual(run().markTravel([1, 2, 3], [1, 2, 3]), [0, 0, 0], 'no travel between one point')
+})
+
+test('a travel of no length, or along the normal, gives a segment no side: its axis lies across the normal, finite', () => {
+  const { markAxis } = run()
+  const up = [0, 1, 0]
+  assert.deepEqual(markAxis(up, [1, 0, 0]), [1, 0, 0, 1], 'a travel over the ground, its own')
+  for (const travel of [
+    [0, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0.0001, 1, 0],
+  ]) {
+    const [x, y, z, sided] = markAxis(up, travel)
+    assert.equal(sided, 0, `${travel}: no side of its own`)
+    assert.ok(Math.abs(Math.hypot(x, y, z) - 1) < 1e-6 && Math.abs(y) < 1e-6, `${travel}: across`)
+  }
 })
 
 test('the tread presses its blocks and less its grooves, its mean where a pixel spans a pitch', () => {
