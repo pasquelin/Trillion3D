@@ -323,8 +323,8 @@ export const ASLEEP_BIT = 0x80000000
 /** Words of one event record: `type, engine id a, engine id b, impulse, px, py, pz`. */
 export const EVENT_WORDS = 7
 /** Event types: a pair of bodies started touching, or stopped; a pair that passes through each
- *  other — a sensor and what it senses, or two bodies whose channels overlap
- *  (`collisionChannels.ts`) — started overlapping, at no impulse, its end an `end`; a ragdoll's part
+ *  other — a sensor and what it senses, or two bodies whose channels sense
+ *  each other (`collisionChannels.ts`) — started overlapping, at no impulse, its end an `end`; a ragdoll's part
  *  (`a`) struck by a moving body (`b`) whose blow its reflexes answered, `impulse` the blow's
  *  N·s, written for a ragdoll that asks it alone (RAGDOLL_COLLISION's `struck`). */
 export const EVENT = { begin: 1, end: 2, overlap: 3, struck: 4 } as const
@@ -335,7 +335,7 @@ export const MODULE_ERROR = ['NONE', 'BODY_LIMIT', 'UNKNOWN_BODY', 'BAD_SHAPE', 
 /**
  * Words of CHARACTER: `op, radius, height, maxSlope, stepHeight, mass, pushStrength, feet x, y, z,
  * filter, crouched height, crouch keeps base`. It puts the world's one character at rest with its
- * feet there, replacing any before; a radius of 0 removes it. The character is the object type and
+ * feet there, replacing any before; a radius of 0 removes it. The character is the channel and
  * answers of its `filter` (`FILTER_WORDS`); the crouched height is the capsule's total height when
  * crouched, and a crouch keeps the capsule's base in place when `crouch keeps base` is 1 and its
  * centre in place otherwise.

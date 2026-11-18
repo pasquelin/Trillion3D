@@ -125,15 +125,18 @@ for (const { name, plural } of FOREIGN_CODE_NAMES)
     CODE_NAMES.set(spelt, name)
     if (plural) CODE_NAMES.set(spelt === name ? `${spelt}s` : `${spelt}S`, name)
   }
-/** One of `CODE_NAMES`, the longest first: a camel one glued to no letter, digit, `_` or `$` before
- *  it nor a small letter after it; a constant glued to no capital or digit on either side. */
-const CODE_NAME = new RegExp(
+/** The spellings of `CODE_NAMES` that `camel` says (in camel case, else as a constant), the longest
+ *  first, as one alternation. */
+const spellings = (camel: boolean) =>
   [...CODE_NAMES.keys()]
+    .filter((spelt) => /[a-z]/.test(spelt) === camel)
     .sort((a, b) => b.length - a.length)
-    .map((spelt) =>
-      /[a-z]/.test(spelt) ? `(?<![\\w$])${spelt}(?![a-z])` : `(?<![A-Z0-9])${spelt}(?![A-Z0-9])`,
-    )
-    .join('|'),
+    .join('|')
+/** One of `CODE_NAMES`: a camel one glued to no letter, digit, `_` or `$` before it nor a small
+ *  letter after it; a constant glued to no capital or digit on either side. Each side's assertions
+ *  are written once around its alternation, tested once a position rather than once a name. */
+const CODE_NAME = new RegExp(
+  `(?<![\\w$])(?:${spellings(true)})(?![a-z])|(?<![A-Z0-9])(?:${spellings(false)})(?![A-Z0-9])`,
   'g',
 )
 
