@@ -16,8 +16,9 @@ type Allowed = ({ file: string } | { under: string }) & {
 
 /** The pattern each guard test below lists the products in. */
 const GUARD = /unreal\|epic/i
-/** The licences an asset is sold under, named by their vendor's identifiers. */
-const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
+/** The licences an asset is sold under, named by their vendor's identifiers; the public site's scan
+ *  of its texts reads them too. */
+export const LICENCE_IDS = /quixel-epic-engine|unity-asset-store/
 
 export const ALLOWED: readonly Allowed[] = [
   // The rename that takes those names out spells each one it replaces: its map, its tests and its

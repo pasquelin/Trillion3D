@@ -11,9 +11,9 @@
  *  `plural`: its last word may end in `s`. `proper`: alone and in lower case it is an English word
  *  or a unit (`lumen`, `chaos`), counted only capitalised or inside an identifier. `identifier`: in
  *  any case it is English (`heterogeneous`, `short range`), counted only as a name of code — its
- *  words joined by nothing or `_` (`shortRange`, `SHORT_RANGE`), one word glued to a letter, a digit
- *  or `_` (`heterogeneousCameraOf`). `notBefore`: the words after it that give it another
- *  meaning. */
+ *  words joined by nothing or `_` (`shortRange`, `SHORT_RANGE`), one word glued to a letter of a
+ *  script with case, a digit or `_` (`heterogeneousCameraOf`). `notBefore`: the words after it that
+ *  give it another meaning. */
 export type Term = {
   name: string
   spellings: readonly (readonly string[])[]
@@ -42,6 +42,11 @@ results output outputs solution file files run runs measure measurement count sa
 scenes table list copy path tracer time times curve plane position direction length size
 implementation set level white`
 const COMPARED = new Set(COMPARED_WORDS.split(/\s+/))
+/** What follows `reference` in a term of its own (`reference engine`, plural). */
+const REFERENCE_NOUNS = ['engine', 'editor']
+/** What "the reference" is not before: a word of `COMPARED`, or a word of `REFERENCE_NOUNS`,
+ *  singular or plural, whose term counts it under its own name. */
+const NOT_THE_REFERENCE = new Set([...COMPARED, ...REFERENCE_NOUNS.flatMap((w) => [w, `${w}s`])])
 
 export const TERMS: readonly Term[] = [
   // Products and their maker.
@@ -120,8 +125,8 @@ export const TERMS: readonly Term[] = [
   plural('material function'),
   plural('radiance cache'),
   // The engine named without its name.
-  one('the reference', { notBefore: COMPARED }),
-  plural('reference engine'),
+  one('the reference', { notBefore: NOT_THE_REFERENCE }),
+  ...REFERENCE_NOUNS.map((noun) => plural(`reference ${noun}`)),
 ]
 
 /** A console variable of that engine (`r.Lumen.*`, `r.Shadow.Virtual.Cache`): `r.` and

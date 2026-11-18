@@ -184,13 +184,27 @@ test('"the reference" meaning another engine is caught, a reference picture or n
     'a reference engine',
     'the',
     '// reference does',
+    'a reference editor, two reference editors',
+    'as the reference editor does',
+    'the referenceEngine field',
+    'the reference engines',
+    'the reference engineering team',
+    'the reference',
+    '// editor does',
   ].join('\n')
   assert.deepEqual(found(text), [
     [1, 'the reference'],
     [3, 'the reference'],
-    [5, 'the reference'],
+    [5, 'reference engine'],
     [7, 'reference engine'],
     [8, 'the reference'],
+    [10, 'reference editor'],
+    [10, 'reference editor'],
+    [11, 'reference editor'],
+    [12, 'reference engine'],
+    [13, 'reference engine'],
+    [14, 'the reference'],
+    [15, 'reference editor'],
   ])
 })
 
