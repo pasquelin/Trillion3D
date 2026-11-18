@@ -187,8 +187,8 @@ export async function planRename(root: string, map: RenameMap): Promise<Plan> {
   const plain = pathRenamer(matcher, [], map.files, excluded, new Map())
   const { files, tracked } = listFiles(root)
   const { moves, blocked } = planMoves(files, rename)
-  const gateTerms = await importFrom(root, 'scripts/check/own-names-terms.ts')
-  const allowed = (gateTerms?.ALLOWED ?? []) as Allowed[]
+  const gateAllowed = await importFrom(root, 'scripts/check/own-names-allowed.ts')
+  const allowed = (gateAllowed?.ALLOWED ?? []) as Allowed[]
   const { texts, known } = readTexts(root, files, (file) => isContent(map, file) && !excluded(file))
   const roots = map.contentRoots.filter((r) => r.endsWith('/')).map((r) => r.slice(0, -1))
   const tails = partialMoves(folders, plain)
