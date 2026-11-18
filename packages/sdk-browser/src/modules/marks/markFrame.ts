@@ -3,6 +3,7 @@ import { writeVector3 } from '../../../../math/src/vector/vector.ts'
 import { readMarksSetting } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import { RING_FADE_SHARE } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import {
+  marksAllGone,
   marksFadeNow,
   markTime,
   type MarkStore,
@@ -100,10 +101,6 @@ function writeView(rt: WebgpuPagesRuntime, gpu: MarkGpu, cam: EngineCamera, stor
   gpu.view.send()
 }
 
-/** Whether every node of `store` is past its lifetime: none is drawn. */
-const allGone = (rt: WebgpuPagesRuntime, store: MarkStore) =>
-  markTime(store) - store.newest >= readMarksSetting(rt, 'marksLifetime')
-
 /**
  * Lays the world's marks over the surfaces the opaque resolve wrote, after the decals and before
  * anything reads them: returns the draws encoded, one or none.
@@ -120,7 +117,8 @@ export function encodeMarks(
   const gpu = gpuOf(device, store)
   gpu.ahead()
   const heads = gpu.heads(store)
-  if (!heads && allGone(rt, store)) return 0
+  // Every node past its lifetime and no wheel marking: none is drawn.
+  if (!heads && marksAllGone(store, readMarksSetting(rt, 'marksLifetime'))) return 0
   const program = gpu.ready(rt.run.gate)
   if (!program) return 0
   gpu.send(store, heads)

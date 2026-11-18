@@ -80,8 +80,10 @@ export interface VehicleTracks {
  * the vehicles lay by (`marksCapacity`, `marksSegmentLength`, the cosine of `marksTurnAngle`), the
  * ring of nodes (`MARK_NODE`, made at the first node laid), the nodes ever laid since the last clear
  * (`laid`, a node's sequence number: its ring index is it modulo the capacity), those the ring holds
- * (`count`), the birth of the newest, the clears (`revision`), and every vehicle's tracks, listed
- * for the frame's heads and by their vehicle.
+ * (`count`), the clears (`revision`), and every vehicle's tracks, listed for the frame's heads and
+ * by their vehicle. Every word a step writes is a whole number: the times live in the ring and the
+ * clock, never in a field, where V8 boxes a fractional number at each write once the store's shape
+ * holds it tagged.
  */
 export interface MarkStore {
   drawn: boolean
@@ -92,7 +94,6 @@ export interface MarkStore {
   nodes: Float32Array<ArrayBuffer> | undefined
   laid: number
   count: number
-  newest: number
   revision: number
   tracks: VehicleTracks[]
   byOwner: WeakMap<object, VehicleTracks>
@@ -118,7 +119,6 @@ export function createMarkStore(): MarkStore {
     nodes: undefined,
     laid: 0,
     count: 0,
-    newest: -Infinity,
     revision: 0,
     tracks: [],
     byOwner: new WeakMap(),
@@ -147,7 +147,6 @@ export function resetTrack(state: Float64Array, at: number) {
  *  GPU's copy hears. */
 export function clearMarks(store: MarkStore) {
   store.laid = store.count = 0
-  store.newest = -Infinity
   store.revision++
   for (const { state } of store.tracks)
     for (let at = 0; at < state.length; at += TRACK_WORDS) resetTrack(state, at)
@@ -209,6 +208,17 @@ export function marksFadeNow(store: MarkStore, lifetime: number, fadeTime: numbe
   return age > lifetime - fadeTime
 }
 
+/** Whether every node `store` holds is past `lifetime` seconds on the world's clock: the newest's
+ *  birth read in the ring (the births grow with the sequence numbers), as the program fades it.
+ *  None held, all gone. Allocation-free. */
+export function marksAllGone(store: MarkStore, lifetime: number) {
+  const { nodes } = store
+  if (!nodes || !store.count) return true
+  const now = store.clock ? store.clock[0] : 0
+  const newest = ((store.laid - 1) % store.capacity) * MARK_NODE_WORDS + MARK_NODE.birth
+  return now - nodes[newest] >= lifetime
+}
+
 /** Whether the node of sequence number `seq` is still in the ring: none written over it. */
 export const nodeHeld = (store: MarkStore, seq: number) =>
   seq >= 0 && seq < store.laid && store.laid - seq <= store.capacity
@@ -235,6 +245,5 @@ export function writeNode(store: MarkStore, from: Float64Array, at: number, prev
   nodes[to + MARK_NODE.previous] = previous
   store.laid++
   store.count = Math.min(store.count + 1, capacity)
-  store.newest = birth
   return index
 }

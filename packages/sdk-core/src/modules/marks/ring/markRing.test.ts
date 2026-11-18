@@ -16,6 +16,7 @@ import { writeMarkHeads } from './markHeads.ts'
 import {
   clearMarks,
   createMarkStore,
+  marksAllGone,
   marksFadeNow,
   nodeHeld,
   TRACK,
@@ -103,6 +104,7 @@ test('a strip is as wide as its wheel was made, whatever its steer when its trac
 test('a quiet view is drawn again while the oldest node alive fades, not while a younger burst waits', () => {
   const store = createMarkStore()
   store.clock = Float64Array.of(0)
+  assert.equal(marksAllGone(store, 300), true, 'none held, all gone')
   const sample = new Float64Array(10)
   /** A burst of two nodes laid at `time`. */
   const burst = (time: number) => {
@@ -121,6 +123,13 @@ test('a quiet view is drawn again while the oldest node alive fades, not while a
   assert.equal(fadesAt(320), false, 'the first gone, the second whole: nothing to draw again')
   assert.equal(fadesAt(450), true, 'the second fades')
   assert.equal(fadesAt(500), false, 'every node gone')
+  // The newest node's birth, read in the ring, says whether any is still drawn.
+  store.clock![0] = 499
+  assert.equal(marksAllGone(store, 300), false, 'the second burst still drawn')
+  store.clock![0] = 500
+  assert.equal(marksAllGone(store, 300), true, 'the second burst past its lifetime')
+  clearMarks(store)
+  assert.equal(marksAllGone(store, 300), true, 'a clear lets every one go')
 })
 
 test('a clear lets every mark go and cuts each strip; the module off holds nothing at the next step', () => {
