@@ -19,6 +19,7 @@ import {
   RAGDOLL_COLLISION_WORDS,
   RAGDOLL_DRIVE_FLOATS,
   RAGDOLL_DRIVE_PART_WORDS,
+  RAGDOLL_GROUNDED,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_MODE,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
@@ -27,7 +28,7 @@ import {
   type RagdollMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { getUpFrame } from './ragdollGetUp.ts'
+import { blendsUp, eased, getUpFrame } from './ragdollGetUp.ts'
 import { bitAt, LASTING, POSE_TURNS } from './ragdollParts.ts'
 import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
@@ -59,14 +60,18 @@ export interface Made {
   /** RAGDOLL_DRIVE's floats: the reflexes and the damping, then each part's asks. */
   readonly drive: Float32Array
   readonly weights: Float32Array
-  /** What it last sent: its asks' count and the mode; whether the level of detail lets it go. */
+  /** What it last sent: its asks' count, the mode and whether, animated, it is set on its ground
+   *  (`RAGDOLL_GROUNDED`: its get-up's, `writeDrive`); whether the level of detail lets it go. */
   asked: number
   mode: number
+  grounded: boolean
   demoted: boolean
   remakes: number
-  /** A recovery's seconds left and in all; whether it drew its bones last frame, and whether its
-   *  bodies moved since. */
-  readonly recovery: { left: number; total: number }
+  /** A recovery's seconds left and in all, and the share of its first snapshot its ease had left
+   *  when it took its own (`recoveryShare`: 1, but for one that goes on from where an earlier one
+   *  had brought its pose, `blendOn`); whether it drew its bones last frame, and whether its bodies
+   *  moved since. */
+  readonly recovery: { left: number; total: number; snapped: number }
   drew: boolean
   moved: boolean
   /** Its body's measures, its tuning's count it last wrote and the floats it writes it with
@@ -122,8 +127,8 @@ export function createMade(
     list: Int32Array.from({ length: parts }, (_, k) => k),
     drive: new Float32Array(RAGDOLL_DRIVE_FLOATS + parts * RAGDOLL_DRIVE_PART_WORDS),
     weights: new Float32Array(parts),
-    ...{ asked: -1, mode: -1, demoted: false, remakes: ragdoll._remakes },
-    ...{ recovery: { left: 0, total: 0 }, drew: false, moved: false },
+    ...{ asked: -1, mode: -1, grounded: false, demoted: false, remakes: ragdoll._remakes },
+    ...{ recovery: { left: 0, total: 0, snapped: 1 }, drew: false, moved: false },
     measures: ragdoll.measures,
     tuned: -1,
     tune: new Float32Array(RAGDOLL_TUNING_COUNT),
@@ -221,15 +226,26 @@ function writeLimits(made: Made, writer: CommandWriter) {
 /** The key its states are kept under (`createTwoSteps`). */
 export const keyOf = (made: Made) => made.id & BODY_INDEX
 
-/** Writes `made`'s drive in `mode` (`sentMode`) when what it asks or its mode changed: its reflexes
- *  and damping, then per part its muscle, hold and whether the animation moves it. */
+/** Whether `made`'s bodies are what it shows in `mode`, set on its ground or not (`grounded`):
+ *  simulated, or animated and raised onto its ground by the module (`RAGDOLL_GROUNDED`). */
+export const showsBodies = (mode: number, grounded: boolean) =>
+  mode !== RAGDOLL_MODE.animated || grounded
+
+/** Whether `made`, sent in `mode`, rises by its get-up's blend (`blendsUp`): animated, its bodies
+ *  set on that blend (`writeTargets`). */
+const blendsIn = (made: Made, mode: number) => mode === RAGDOLL_MODE.animated && blendsUp(made)
+
+/** Writes `made`'s drive in `mode` (`sentMode`) — animated, set on its ground while it rises by its
+ *  get-up's blend (`blendsIn`) — when what it asks, its mode or that changed: its reflexes and
+ *  damping, then per part its muscle, hold and whether the animation moves it. */
 export function writeDrive(
   made: Made,
   writer: CommandWriter,
   mode = sentMode(made.ragdoll, made.demoted),
 ) {
   const { ragdoll, drive } = made
-  if (made.asked === ragdoll._asks && made.mode === mode) return
+  const grounded = blendsIn(made, mode)
+  if (made.asked === ragdoll._asks && made.mode === mode && made.grounded === grounded) return
   const { strength, hold } = ragdoll
   ragdoll.reflexes.writeInto(drive)
   ragdoll.damping.writeInto(drive)
@@ -241,16 +257,19 @@ export function writeDrive(
     // In 'active', a part showing none of its simulation is the animation's.
     drive[o + 2] = mode === RAGDOLL_MODE.active && ragdoll._blends[k] === 0 ? 1 : 0
   }
-  writeRagdollDrive(writer, made.id, mode, drive)
-  // Taken by the simulation from the animation, its bodies start where the animation stands; made,
-  // where they were made.
+  writeRagdollDrive(writer, made.id, grounded ? mode | RAGDOLL_GROUNDED : mode, drive)
+  // Its bodies shown from now on where the animation was — taken by the simulation from it, or set
+  // on their ground —, they start where the animation stands; made, where they were made. Shown
+  // already — out of a get-up set on its ground into the simulation, or into it from the
+  // simulation —, its states hold where they stand.
   const was = made.mode
-  if ((was === RAGDOLL_MODE.animated || was < 0) && mode !== RAGDOLL_MODE.animated) {
+  if ((was < 0 || !showsBodies(was, made.grounded)) && showsBodies(mode, grounded)) {
     made.pose.startAt(was < 0 ? made.start : made.pose.targets)
     copyStates(made)
   }
   made.asked = ragdoll._asks
   made.mode = mode
+  made.grounded = grounded
 }
 
 /** Both of `made`'s states set to where its pose's bodies stand (`RagdollPose.sim`). */
@@ -267,57 +286,82 @@ function copyStates(made: Made) {
 
 /** The frame's targets, in `mode`: sent while the module follows the animation (an animated or
  *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`.
- *  A limp one keeps the last: where the animation would hold it, what its fall is measured against.
- *  Before the drive: a ragdoll the animation takes back is put on these. */
+ *  Rising by its get-up's blend (`blendsIn`), they are the pose its recovery blends, `blending` of
+ *  its snapshot left (`blendTargets`) — its bodies go from where they lay into the clip at the
+ *  blend's eased pace: what a body carries takes its speed —, and once its blend is done, the
+ *  animation's at each frame, moved or not. A limp one keeps the last: where the animation would
+ *  hold it, what its fall is measured against. Before the drive: a ragdoll the animation takes
+ *  back is put on these — set on its ground, it goes on toward them from where its bodies stand. */
 function writeTargets(
   made: Made,
   writer: CommandWriter,
   moved: boolean,
   mode: number,
   steps: number,
+  blending: number,
 ) {
-  const changed = moved && made.pose.target()
+  const rising = blendsIn(made, mode)
+  const changed =
+    rising && blending > 0
+      ? made.pose.blendTargets(blending)
+      : (moved || rising) && made.pose.target()
   const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
   if (following && (changed || mode !== made.mode))
     writeRagdollPose(writer, made.id, steps, made.pose.targets)
 }
 
 /** Each part's drawn weight, in `simulated`: its blend, else none — but a part torn off's, whole
- *  whatever its blend: it lies where its body went in every mode —; whether one changed. */
+ *  whatever its blend: it lies where its body went in every mode —, and every part's set on its
+ *  ground (`Made.grounded`): its body is the pose its get-up sets, raised onto it; whether one
+ *  changed. */
 function weigh(made: Made, simulated: boolean) {
   const { _blends: blends, _torn: torn } = made.ragdoll
   let changed = false
   for (let k = 0; k < made.weights.length; k++) {
-    const weight = torn && bitAt(torn, k) ? 1 : simulated ? blends[k] : 0
+    const whole = made.grounded || (torn && bitAt(torn, k))
+    const weight = whole ? 1 : simulated ? blends[k] : 0
     changed ||= made.weights[k] !== weight
     made.weights[k] = weight
   }
   return changed
 }
 
+/** `made`'s recovery moved on by `seconds` of the simulation: the share of its snapshot its pose
+ *  keeps, eased (`eased`) — the blend leaves the pose drawn and lands on the animation without a
+ *  jump in speed —; none once it is done, or with none going on. One whose snapshot was taken part
+ *  way through that ease, x₀ of its time left (made again in a get-up's blend, `blendOn`), holds
+ *  the pose the ease had brought it to, s(x₀) of the first snapshot left in it (`snapped`): what is
+ *  left of it is the ease's share over that, s(x) / s(x₀). Its pose goes on from the one drawn at
+ *  the ease's pace; but that pose holds the animation's of the frame it was taken at, by
+ *  1 − s(x₀): the animation's own motion since is left out by (1 − s(x₀)) s(x) / s(x₀) of it —
+ *  that whole share at once as it is made again, 16 % of the clip's speed three quarters of the
+ *  blend's time from its end —, none by its end. */
+function recoveryShare(made: Made, seconds: number) {
+  const { recovery } = made
+  if (recovery.left <= 0) return 0
+  recovery.left = Math.max(0, recovery.left - seconds)
+  return eased(recovery.left / recovery.total) / recovery.snapped
+}
+
 /** Draws `made`'s bones: blended with its bodies while simulated and they, the animation
- *  (`moved`) or a weight changed, from its snapshot while it recovers (`seconds` of the simulation
- *  on) — a part torn off from its body still —, given back to the animation once neither. Returns
- *  whether a recovery goes on. */
-function drawMade(made: Made, moved: boolean, seconds: number) {
-  const { pose, recovery } = made
-  if (recovery.left > 0) {
-    recovery.left = Math.max(0, recovery.left - seconds)
-    const x = recovery.left / recovery.total
-    // Eased: the blend leaves the pose drawn and lands on the animation without a jump in speed.
-    made.weights.fill(x * x * (3 - 2 * x))
-    if (recovery.left > 0) {
-      const { _torn: torn } = made.ragdoll
-      for (let k = 0; torn && k < made.weights.length; k++) if (bitAt(torn, k)) made.weights[k] = 1
-      pose.draw(made.weights, true, torn)
-      made.drew = true
-      return true
-    }
+ *  (`moved`) or a weight changed, from its snapshot while it recovers (`share` of it left) — a
+ *  part torn off from its body still —, given back to the animation once neither. Set on its
+ *  ground (`Made.grounded`), its bodies are the pose its recovery blends raised onto it
+ *  (`writeTargets`): drawn from them, blend and all. Returns whether a recovery goes on. */
+function drawMade(made: Made, moved: boolean, share: number) {
+  const { pose } = made
+  if (share > 0 && !made.grounded) {
+    made.weights.fill(share)
+    const { _torn: torn } = made.ragdoll
+    for (let k = 0; torn && k < made.weights.length; k++) if (bitAt(torn, k)) made.weights[k] = 1
+    pose.draw(made.weights, true, torn)
+    made.drew = true
+    return true
   }
   const simulated = made.mode !== RAGDOLL_MODE.animated
-  // Drawn from its bodies while simulated, or while a part torn off lies where it went; an
-  // animated one weighs nothing, its weights left as they are.
-  if (simulated || made.ragdoll._torn) {
+  // Drawn from its bodies while they are what it shows (`showsBodies`), or while a part torn off
+  // lies where it went; an animated one weighs nothing, its weights left as they are.
+  if (showsBodies(made.mode, made.grounded) || made.ragdoll._torn) {
     const weighed = weigh(made, simulated)
     if (weighed || made.moved || moved || !made.drew) pose.draw(made.weights, false)
     made.drew = true
@@ -326,12 +370,12 @@ function drawMade(made: Made, moved: boolean, seconds: number) {
     made.drew = false
   }
   made.moved = false
-  return false
+  return share > 0
 }
 
 /** Starts the recovery `made`'s ragdoll asked for, in place of one going on: the pose drawn now is
- *  kept, the drawing blends from it to the animation over its seconds (none — a mode set —: at
- *  once). */
+ *  kept, and blends from it to the animation over its seconds (none — a mode set —: at once) —
+ *  drawn, or, rising by its get-up, its bodies set on it (`writeTargets`). */
 function beginRecovery(made: Made) {
   const seconds = made.ragdoll._recover
   if (seconds === null) return
@@ -340,12 +384,13 @@ function beginRecovery(made: Made) {
   // None — a mode set —: the recovery going on ends, nothing kept to blend from.
   if (seconds > 0) made.pose.snap()
   made.recovery.left = made.recovery.total = seconds
+  made.recovery.snapped = 1
 }
 
-/** `made`'s parts' frames into its ragdoll's: where its bodies stand while simulated, else where
- *  the animation holds them. */
+/** `made`'s parts' frames into its ragdoll's: where its bodies stand while simulated or set on
+ *  their ground (`showsBodies`), else where the animation holds them. */
 export function showParts(made: Made) {
-  const simulated = made.mode !== RAGDOLL_MODE.animated,
+  const simulated = showsBodies(made.mode, made.grounded),
     { parts, _torn: torn } = made.ragdoll
   made.ragdoll._shown = simulated
   for (let k = 0; k < parts.length; k++) {
@@ -357,11 +402,12 @@ export function showParts(made: Made) {
   }
 }
 
-/** `made`'s frame: its get-up and recovery begun, the animation read, the targets of the frame's
- *  `steps`, its tuning, its joints' limits and its drive sent, then where its head and hands reach,
- *  what it is asked to do, its parts' poses and the hits and shots asked since — on its bodies as the drive left them —, its bones drawn — a
- *  recovery moved on by `seconds` —, its parts shown; whether a recovery or a get-up goes on. Its
- *  commands go in the page's waking message `flush` (`SessionState.wakes`). */
+/** `made`'s frame: its get-up and recovery begun, the animation read, a recovery moved on by
+ *  `seconds`, the targets of the frame's `steps`, its tuning, its joints' limits and its drive
+ *  sent, then where its head and hands reach, what it is asked to do, its parts' poses and the hits
+ *  and shots asked since — on its bodies as the drive left them —, its bones drawn, its parts
+ *  shown; whether a recovery or a get-up goes on. Its commands go in the page's waking message
+ *  `flush` (`SessionState.wakes`). */
 export function frameMade(
   made: Made,
   writer: CommandWriter,
@@ -373,8 +419,10 @@ export function frameMade(
   beginRecovery(made)
   const moved = made.pose.read(),
     was = made.mode,
-    mode = sentMode(made.ragdoll, made.demoted)
-  writeTargets(made, writer, moved, mode, steps)
+    wasGrounded = made.grounded,
+    mode = sentMode(made.ragdoll, made.demoted),
+    share = recoveryShare(made, seconds)
+  writeTargets(made, writer, moved, mode, steps, share)
   writeTune(made, writer)
   writeLimits(made, writer)
   writeCollision(made, writer)
@@ -395,8 +443,8 @@ export function frameMade(
     ragdoll._woken = 1
     ragdoll._wokenAt = flush
   }
-  const shown = moved || made.moved || mode !== was
-  const recovering = drawMade(made, moved, seconds)
+  const shown = moved || made.moved || mode !== was || made.grounded !== wasGrounded
+  const recovering = drawMade(made, moved, share)
   made.ragdoll._recovering = recovering
   if (shown) showParts(made)
   return recovering || gettingUp

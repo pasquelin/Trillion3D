@@ -13,6 +13,14 @@
  * or they lie still and asleep (a limp ragdoll the page's level of detail let go of).
  */
 export const RAGDOLL_MODE = { animated: 0, active: 1, limp: 2, asleep: 3 } as const
+/**
+ * A bit over RAGDOLL_DRIVE's mode: an animated ragdoll set on its ground — its kinematic parts on
+ * the animation's pose raised as one onto the highest ground any of them is asked under, and
+ * written back, the page drawing its bodies (`packages/physics-jolt-wasm/src/ragdollGrounded.cpp`).
+ * A get-up's (`ragdollGetUp.ts`): its clip, made on a floor of its own, never takes its body through
+ * the world's.
+ */
+export const RAGDOLL_GROUNDED = 256
 
 /** What a part is in a body (`RagdollRole`), by number: the module's reflexes find the pelvis,
  *  the legs, the arms and the head by it (`ragdollReflexes.cpp`); a tail's, a wing's and an

@@ -106,9 +106,10 @@ export function ragdollPage(
       scene.add(model)
       return { model, asset, ragdoll: makeRagdoll(model) as Ragdoll }
     },
-    /** A frame's page side: the scene reconciled when it changed, the frame's ragdolls, its
-     *  commands sent in a waking message (`s.wakes`). */
-    frame(seconds = PHYSICS_STEP) {
+    /** A frame's page side: the scene reconciled when it changed, the frame's ragdolls — the frame
+     *  owing `steps` fixed steps, one by default: a page drawn slower than the physics steps, or a
+     *  frame catching up, owes more —, its commands sent in a waking message (`s.wakes`). */
+    frame(seconds = PHYSICS_STEP, steps = 1) {
       if (dirty) {
         bodies.reconcile(new Set(), failed)
         vehicles.reconcile(driven)
@@ -116,7 +117,7 @@ export function ragdollPage(
         joints.reconcile(wanted)
         dirty = false
       }
-      ragdolls.frame(1, false, 1, seconds, view.eye, view.reach)
+      ragdolls.frame(1, false, steps, seconds, view.eye, view.reach)
       s.wakes++
     },
     /** The scene changed: reconciled at the next frame. */
@@ -173,11 +174,12 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     /** One fixed step of the module, the frame's commands first — its water's buoyancy before
      *  them, as the worker runs it. */
     step: () => water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, steps++),
-    /** The step's tick, as the worker hands it: its ragdolls', and its vehicles' while one is held
-     *  (their speed, engine and gear). */
-    receive() {
-      ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, 1, page.s.wakes)
-      if (driven.size) vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, 1)
+    /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
+     *  one by default —: its ragdolls', and its vehicles' while one is held (their speed, engine and
+     *  gear). */
+    receive(steps = 1) {
+      ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, steps, page.s.wakes)
+      if (driven.size) vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, steps)
     },
     /** `frames` frames of one fixed step each (`frame`, `step`, `receive`); `animate(frame)` writes
      *  the animation first, as a clip does. */

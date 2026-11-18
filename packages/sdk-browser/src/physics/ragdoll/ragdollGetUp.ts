@@ -8,8 +8,18 @@
  * the clip posed at its first frame — lies where its body's lies, turned by the yaw between them,
  * and set on the ground it lies on — its body's lowest point: fallen off a ledge, it rises where it
  * landed, not toward a model left up there —; its pose is drawn from its bodies there, kept, and
- * blended into the animation as `recover` blends it, over its tuning's `getUp.blend`. The clip
+ * blended over its tuning's `getUp.blend` into the animation as `recover` blends it. The clip
  * plays as a get-up montage, over the model's own animation, and blends out into it at its end.
+ * Its bodies are set on that blend (`blendTargets`): from where they lay into the clip at the
+ * blend's eased pace, never carried there in one step — a body thrown half a metre in a step throws
+ * what lies on it or against it. Its model's height is one height, the ground it lay on; the clip
+ * was made on a floor of its own: a pose it presses a hand or lays a shin under that floor in, the
+ * 2 cm a body at rest sinks into what it lies on, a mat's raised top beside the floor, would each
+ * take a part through the world's ground. So each step its bodies are that pose raised as one by
+ * the module onto the highest ground any part is asked under, let down again no faster than they
+ * would fall (`RAGDOLL_GROUNDED`, `ragdollGrounded.cpp`), and it is drawn from them through its
+ * blend and its clip (`Made.grounded`): what is drawn is what the physics holds, and no part goes
+ * under the ground it is over.
  * Once the blend is done and the clip has played, it is `'active'` again and tells `'gotUp'`.
  * With none, a body with two arms is asked `act('rise')` — up by its own muscles against the ground,
  * where it lies (`ragdollActs.h` law 14), no blend —; once the module tells it on its feet it is let
@@ -43,9 +53,10 @@ import { bitAt } from './ragdollParts.ts'
 /** A ragdoll's get-up: the seconds it has rested — rising by its own muscles, those it has lain
  *  since asked, no answer yet —, the mixer and the action of the clip it rises by, whether it
  *  rises, whether by its own muscles (`act('rise')`), whether it has been down (fallen) since that
- *  rise was asked, whether the module has told it out of its rest since, and how many of its rises
- *  by its own muscles in a row lay back. Its ragdoll's, kept over its remakes: a rise goes on on
- *  its new bodies. */
+ *  rise was asked, whether the module has told it out of its rest since, how many of its rises by
+ *  its own muscles in a row lay back, and the seconds its blend had left at its last frame and in
+ *  all. Its ragdoll's, kept over its remakes: a rise goes on on its new bodies, its blend with it
+ *  (`blendOn`). */
 export function createGetUp() {
   return {
     rested: 0,
@@ -56,6 +67,7 @@ export function createGetUp() {
     down: false,
     stirred: false,
     failed: 0,
+    blend: { left: 0, total: 0 },
   }
 }
 
@@ -70,6 +82,14 @@ export function pageRise(getUp: ReturnType<typeof createGetUp>, asked: boolean) 
     getUp.rested = 0
     getUp.stirred = getUp.down = false
   } else if (!asked && getUp.unaided) getUp.rising = getUp.unaided = false
+}
+
+/** Whether `made`'s ragdoll rises by a blend into its clip or its animation (`rise`), `'animated'`
+ *  meanwhile: its bodies set on that blend (`blendTargets`). One rising by its own muscles is
+ *  simulated: its contacts hold it. */
+export function blendsUp(made: Made) {
+  const getUp = made.ragdoll._getUp
+  return getUp.rising && !getUp.unaided
 }
 
 /** Scratch: the yaw, a turn, the parent's turn and its inverse, a vector. */
@@ -115,8 +135,9 @@ function groundOf(made: Made) {
 }
 
 /** Turns `made`'s model about up and moves it, in its parent's frame, so that its animation's
- *  pelvis (the root part) lies over its body's — by the twist about up of the turn between them —
- *  and the model stands on the ground its body lies on (`groundOf`). */
+ *  pelvis (the root part) lies over its body's — by the twist about up of the turn between them;
+ *  a half turn about a level axis has none, and turns it by none —, and the model stands on the
+ *  ground its body lies on (`groundOf`). */
 function placeModel(made: Made) {
   const { pose, ragdoll } = made,
     { model } = ragdoll
@@ -181,8 +202,9 @@ const animates = (made: Made) => made.link?.animates() ?? true
 /** `made`'s ragdoll rises: with no clip for the side it lies on — or one its world does not play,
  *  its animation module off (`animates`) — and two arms, asked to by its own
  *  muscles (`act('rise')`); else its model placed onto its body, its targets and its pose taken
- *  there, the pose drawn, then recovered (`recover`, begun by this frame) into the clip, or into its
- *  animation with none — the frame's own read then sees no move: the targets it sends are these. */
+ *  there, the pose drawn from its bodies as they lie — what its blend and they start from —, then
+ *  recovered (`recover`, begun by this frame) into the clip, or into its animation with none — the
+ *  frame's own read then sees no move. */
 function rise(made: Made) {
   const { ragdoll, pose } = made,
     getUp = ragdoll._getUp
@@ -201,12 +223,39 @@ function rise(made: Made) {
     return
   }
   getUp.action = clip ? startClip(made, clip) : null
+  getUp.blend.left = getUp.blend.total = ragdoll.tuning.getUp.blend
   pose.read()
   placeModel(made)
   pose.read()
   pose.target()
+  made.weights.fill(1)
   pose.draw(made.weights, false)
   ragdoll.recover(ragdoll.tuning.getUp.blend)
+}
+
+/** The ease of a recovery, `x` of its time left: smoothstep, 1 to 0 with no speed at either end —
+ *  the share of its snapshot its pose keeps (`recoveryShare`, `ragdollMade.ts`), and of a get-up's
+ *  blend as its ragdoll is made again in it (`blendOn`). */
+export const eased = (x: number) => x * x * (3 - 2 * x)
+
+/** `made`, made again while its ragdoll's get-up blended (`setAsset`, or its module lost it), its
+ *  new made holding no recovery: it blends on from where its new bodies stand — made where its last
+ *  frame drew the ones they replace (`framesNow`), on the targets the frame before it set, `left`
+ *  of the blend's `total` seconds from its end as that last frame kept them (`blend`) —, its pose
+ *  drawn from them and kept, as `rise` starts it; and its ease goes on from there, never begun
+ *  again from rest (`recoveryShare`): its bodies keep the ease's pace on its way — the clip's own
+ *  motion counting the less for the clip's pose its kept one holds —, the frame behind the old ones
+ *  its page drew them at. */
+function blendOn(made: Made, { left, total }: { left: number; total: number }) {
+  const { pose } = made
+  pose.read()
+  made.weights.fill(1)
+  pose.draw(made.weights, false)
+  pose.snap()
+  made.drew = true
+  made.recovery.left = left
+  made.recovery.total = total
+  made.recovery.snapped = eased(left / total)
 }
 
 /** `made`'s ragdoll rising by its own muscles: up once the module tells it on its feet after it has
@@ -244,12 +293,15 @@ function risenUnaided(made: Made, asked: boolean, seconds: number) {
 /** `made`'s ragdoll rising: by its own muscles (`risenUnaided`); else up once its blend is done and
  *  its clip played — or, its world's animation switched off meanwhile, its clip let go of where
  *  it stands, the model's own animation holding again —, `'active'` again; let go of when the page
- *  set a mode or asked a recovery meanwhile (`_recover`). */
+ *  set a mode or asked a recovery meanwhile (`_recover`). Made again while it blends, it blends on
+ *  (`blendOn`). */
 function risen(made: Made, seconds: number) {
   const { ragdoll } = made,
     getUp = ragdoll._getUp
   const asked = ragdoll._recover !== null
   if (getUp.unaided) return risenUnaided(made, asked, seconds)
+  if (!asked && made.recovery.total === 0 && getUp.blend.left > 0) blendOn(made, getUp.blend)
+  getUp.blend.left = made.recovery.left
   const plays = getUp.action?.playingNow === true
   if (!asked && (made.recovery.left > 0 || (plays && animates(made)))) return
   getUp.rising = false

@@ -98,6 +98,8 @@ bool add(const uint32_t *w) {
   if (!body) return (world.error = BODY_LIMIT, false);
   bool asleep = type == EMotionType::Static || (flags & ASLEEP);
   world.system->GetBodyInterfaceNoLock().AddBody(body->GetID(), asleep ? EActivation::DontActivate : EActivation::Activate);
+  // It may lie in a ragdoll set on its ground (`World::addedEpoch`).
+  ++world.addedEpoch;
   Slot &slot = world.slots[index];
   slot = {};
   slot.id = body->GetID();

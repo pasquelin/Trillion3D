@@ -242,6 +242,15 @@ void applyDrive(Rig &rig, float dt) {
   bool aloft = rig.aimed && rig.reflexes.aloft && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
   std::optional<Given> given;
   if (aloft) given.emplace(Given{rig.reflexes.own});
+  // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one onto what is under
+  // its parts at this step (`groundPose`) — read while its targets move, and while its ground may
+  // have changed since it was read (`idle`, `groundHolds`): what bore it taken away, its targets
+  // still, it comes down —: its kinematic parts move there.
+  Vec3 raised = Vec3::sZero();
+  if (rig.grounded) {
+    groundPose(rig, dt);
+    raised = upward() * rig.lift;
+  }
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
@@ -252,9 +261,10 @@ void applyDrive(Rig &rig, float dt) {
     if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
     part.borne = part.bearing = 0;
     if (part.driveKinematic) {
-      // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
+      // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves — raised
+      // onto its ground, set on it.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
-      else if (rig.moving) bodies.MoveKinematic(id, RVec3(part.at), part.atTurn, dt);
+      else if (rig.moving) bodies.MoveKinematic(id, RVec3(part.at + raised), part.atTurn, dt);
       continue;
     }
     // A target on its way wakes a driven part; one standing still lets it sleep where it holds.

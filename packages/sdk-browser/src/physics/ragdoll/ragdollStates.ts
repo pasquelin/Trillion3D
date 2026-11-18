@@ -13,7 +13,7 @@ import {
 import { interpolateAll, landAll } from '../drawnPoses.ts'
 import { keptBefore, type TickRecords } from '../protocol.ts'
 import { createTwoSteps } from '../step/twoSteps.ts'
-import { keyOf, type Made } from './ragdollMade.ts'
+import { keyOf, showsBodies, type Made } from './ragdollMade.ts'
 
 /** `made`'s bodies drawn at `t` of their step: between its two states, past 1 their step
  *  continued (`interpolateAll`), at 1 on the newest. */
@@ -29,19 +29,16 @@ function placeBodies(made: Made, t: number) {
 const floatsOf = (words: Uint32Array | null) =>
   words && new Float32Array(words.buffer, words.byteOffset, words.length)
 
-/** The states of the ragdolls `ids` names, under keys below `capacity`. */
-export function createRagdollStates(capacity: number, ids: { of(id: number): Made | null }) {
-  const steps2 = createTwoSteps(capacity)
-  const byKey: (Made | undefined)[] = []
-  const alive = (key: number) => byKey[key] !== undefined
-  const drawAll = (moving: Readonly<Int32Array>, count: number, t: number) => {
-    for (let i = 0; i < count; i++) placeBodies(byKey[moving[i]]!, t)
-  }
-  // A ragdoll a stepped tick said nothing of stands where its last step left it.
-  const land = (key: number) => byKey[key] && placeBodies(byKey[key], 1)
+/** The taker of the records of the ragdolls `ids` names into `steps2`, each kept under its key in
+ *  `byKey`: made once, so a record taken builds nothing. */
+function recordTaker(
+  steps2: ReturnType<typeof createTwoSteps>,
+  byKey: (Made | undefined)[],
+  ids: { of(id: number): Made | null },
+) {
   /** Takes the record at `at` of a tick that had `heard` the page's first waking messages; whether
    *  it changed its ragdoll's states. */
-  const take = (
+  return (
     records: TickRecords,
     floats: Float32Array,
     earlier: Float32Array | null,
@@ -51,8 +48,9 @@ export function createRagdollStates(capacity: number, ids: { of(id: number): Mad
     const { words, befores } = records,
       m = ids.of(words[at])
     // A record of a ragdoll the page gave back to the animation since, nothing to draw — but one
+    // set on its ground, whose bodies are its animation raised onto it (`showsBodies`), and one
     // with a part torn off, which lies where it went in every mode.
-    if (!m || (m.mode === RAGDOLL_MODE.animated && !words[at + 4])) return false
+    if (!m || (!showsBodies(m.mode, m.grounded) && !words[at + 4])) return false
     // Given back to the animation on the page, a record its bodies wrote before the module took the
     // mode changes none of its states: a bit that rose meanwhile is told by the next record after
     // a mode set back first, never once `'animated'` is sent.
@@ -69,6 +67,19 @@ export function createRagdollStates(capacity: number, ids: { of(id: number): Mad
     }
     return true
   }
+}
+
+/** The states of the ragdolls `ids` names, under keys below `capacity`. */
+export function createRagdollStates(capacity: number, ids: { of(id: number): Made | null }) {
+  const steps2 = createTwoSteps(capacity)
+  const byKey: (Made | undefined)[] = []
+  const alive = (key: number) => byKey[key] !== undefined
+  const drawAll = (moving: Readonly<Int32Array>, count: number, t: number) => {
+    for (let i = 0; i < count; i++) placeBodies(byKey[moving[i]]!, t)
+  }
+  // A ragdoll a stepped tick said nothing of stands where its last step left it.
+  const land = (key: number) => byKey[key] && placeBodies(byKey[key], 1)
+  const take = recordTaker(steps2, byKey, ids)
   return {
     /** Draws every ragdoll on its way at `t` of its step; whether one still is. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),

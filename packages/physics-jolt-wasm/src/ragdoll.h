@@ -229,6 +229,18 @@ struct Rig {
   /// no foot —, set at the make and as its limits change: what a foot laid on a slope is held
   /// within (`fitFoot`).
   JPH::SwingTwistConstraintPart footLimits[2];
+  /// Animated and set on its ground (RAGDOLL_DRIVE's `RAGDOLL_GROUNDED`, `groundPose`): how far,
+  /// metres, its parts stand over the animation's pose along up, and how fast that comes down
+  /// toward what the ground asks, m/s — as a body let down falls: from rest, none while the ground
+  /// holds it. Both none while it is not set on its ground (`drive`).
+  bool grounded = false;
+  float lift = 0, sinking = 0;
+  /// What bears that lift as its ground was last read (`groundNeed`) — the body under the part
+  /// that asked the most, none while that asked none —, and the world's static and added epochs
+  /// then (`World::staticEpoch`, `World::addedEpoch`): its targets still, its ground is read again
+  /// only once it may have changed (`groundHolds`).
+  JPH::BodyID bearer;
+  uint32_t bearerEpoch = 0, addedEpoch = 0;
 };
 
 /// The stiffest a spring of a ragdoll's is driven at over a step of `dt` seconds, Hz: a quarter of
@@ -302,6 +314,19 @@ void tuneBreaks(Rig &rig);
 /// Moves the rig's targets one step on (`at` toward `to`, `before` where it stood), the steps left
 /// counted down.
 void stepTargets(Rig &rig);
+/// How far, metres, `rig`'s pose must rise as one along up to stand clear of the ground under each
+/// part where the animation holds it this step (`at`, `atTurn`): read from where its body stood at
+/// the step before or, `put` on its pose at once (`placeAll`), from its target; what bears it there
+/// kept (`Rig::bearer`) (`ragdollGrounded.cpp`).
+float groundNeed(Rig &rig, bool put);
+/// Whether `rig`'s ground stands as it was last read: one not set on its ground has none to read;
+/// set on it, raised or not, what bears it (`Rig::bearer`) is there still and at rest — static, or
+/// asleep —, nothing that stands still changed and no body was added since, and no kinematic body
+/// not its own moves within the reach its sweeps read (`ragdollGrounded.cpp`).
+bool groundHolds(const Rig &rig);
+/// Sets `rig`'s lift (`Rig::lift`) for a step of `dt` seconds onto what its ground asks
+/// (`groundNeed`), its parts moving while the lift changes (`Rig::moving`).
+void groundPose(Rig &rig, float dt);
 
 // A part's pose asked by the page (`ragdollJointPose.cpp`); a rig with none runs none of it.
 /// Takes the RAGDOLL_JOINT_POSE at `w` for `rig`, turned to over the next steps; false for a part

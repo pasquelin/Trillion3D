@@ -464,18 +464,23 @@ bool make(const uint32_t *w) {
   return true;
 }
 
-/// Puts every part of `rig` on its target at once, still: the page carried its model, or the
-/// animation takes the ragdoll back.
+/// Puts every part of `rig` on its target at once, still: the page carried its model — set on its
+/// ground, raised as one out of what its pose is put into, read where it is put (`groundNeed`) —,
+/// or the animation takes the ragdoll back, from the simulation or from its ground (`drive`).
 void placeAll(Rig &rig) {
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  for (size_t i = 0; i < rig.parts.size(); ++i) {
-    RagdollPartState &part = rig.parts[i];
+  for (RagdollPartState &part : rig.parts) {
     part.at = part.before = part.to;
     part.atTurn = part.beforeTurn = part.toTurn;
+  }
+  if (rig.grounded) rig.lift = groundNeed(rig, true), rig.sinking = 0;
+  const Vec3 raised = upward() * rig.lift;
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    const RagdollPartState &part = rig.parts[i];
     // A part torn off is a body of its own: it lies where it went.
     if (part.torn) continue;
     BodyID id = rig.ragdoll->GetBodyID(int(i));
-    bodies.SetPositionAndRotation(id, RVec3(part.at), part.atTurn, EActivation::DontActivate);
+    bodies.SetPositionAndRotation(id, RVec3(part.at + raised), part.atTurn, EActivation::DontActivate);
     bodies.SetLinearAndAngularVelocity(id, Vec3::sZero(), Vec3::sZero());
   }
   rig.left = 0;
@@ -484,8 +489,35 @@ void placeAll(Rig &rig) {
   resetReflexes(rig);
 }
 
-/// Takes the RAGDOLL_DRIVE at `w`: the mode and each part's asks; false when its part count is not
-/// the ragdoll's. Taken back by the animation, the parts are put on its pose at once.
+/// Takes `rig` into its animation set on its ground (`RAGDOLL_GROUNDED`, a get-up's) — from the
+/// simulation, from the plain animation, or made again where its bodies stood (`goOn` keeps its
+/// mode) —: its parts' targets of this step stand where its bodies do, and the steps carry them
+/// from there onto the page's (`stepTargets`), each step set on its ground (`groundPose`) from the
+/// animation's own height — no lift nor fall of an earlier grounding kept (`drive`). Kinematic, a
+/// body moves what it touches at its own speed: put on a target half a metre off in a step, it would
+/// throw what lies on it or against it; stepped from a target it does not stand on, a frame of two
+/// steps would carry it half way there and back. The page sets those targets on the pose its get-up
+/// blends, from where the body lay into its clip (`ragdollGetUp.ts`). A part torn off is a body of
+/// its own.
+void takeFromBodies(Rig &rig) {
+  const BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    if (part.torn) continue;
+    RVec3 at;
+    bodies.GetPositionAndRotation(rig.ragdoll->GetBodyID(int(i)), at, part.atTurn);
+    part.at = part.before = Vec3(at);
+    part.beforeTurn = part.atTurn;
+  }
+}
+
+/// Takes the RAGDOLL_DRIVE at `w`: the mode — animated, set on its ground or not
+/// (`RAGDOLL_GROUNDED`) — and each part's asks; false when its part count is not the ragdoll's.
+/// Set on their ground from now on — from the simulation, the plain animation, or made again where
+/// its bodies stood in the mode it was in (`goOn`) —, the parts go on from where they stand
+/// (`takeFromBodies`); taken back by the plain animation — from the simulation or from their
+/// ground, their lift let go of —, they are put on its pose at once, still, never driven down at
+/// speed (`placeAll`).
 bool drive(Rig &rig, const uint32_t *w) {
   if (w[3] != rig.parts.size()) return false;
   // Made again where it lay at rest (`lieAtRest`), it was a ragdoll asleep: its first drive wakes
@@ -493,7 +525,11 @@ bool drive(Rig &rig, const uint32_t *w) {
   bool lay = rig.lies;
   rig.lies = false;
   uint32_t was = lay ? RAGDOLL_LIMP : rig.mode;
-  rig.mode = w[2];
+  bool wasGrounded = rig.grounded;
+  rig.mode = w[2] & ~RAGDOLL_GROUNDED;
+  rig.grounded = rig.mode == RAGDOLL_ANIMATED && (w[2] & RAGDOLL_GROUNDED) != 0;
+  // Not set on its ground, its parts stand at the animation's own height: no lift nor fall kept.
+  if (!rig.grounded) rig.lift = rig.sinking = 0;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const uint32_t *p = w + RAGDOLL_DRIVE_WORDS + i * RAGDOLL_DRIVE_PART_WORDS;
     RagdollPartState &part = rig.parts[i];
@@ -523,18 +559,31 @@ bool drive(Rig &rig, const uint32_t *w) {
   bool wakes = !lay && (was == RAGDOLL_ASLEEP || rig.mode != RAGDOLL_ANIMATED);
   if (rig.mode == RAGDOLL_ASLEEP) bodies.DeactivateBodies(ids.data(), int(ids.size()));
   else if (wakes) bodies.ActivateBodies(ids.data(), int(ids.size()));
-  if (rig.mode == RAGDOLL_ANIMATED && was != RAGDOLL_ANIMATED) placeAll(rig);
+  // Set on its ground, or given back to the plain animation, from this drive on (above).
+  bool plain = rig.mode == RAGDOLL_ANIMATED && !rig.grounded, wasPlain = was == RAGDOLL_ANIMATED && !wasGrounded;
+  if (rig.grounded && !wasGrounded) takeFromBodies(rig);
+  else if (plain && !wasPlain) placeAll(rig);
   if (rig.mode == RAGDOLL_ANIMATED) rig.status = 0;
   return true;
 }
 
+/// Where `rig`'s root body stands now, its frame's origin: its target while it has none.
+Vec3 rootNow(const Rig &rig) {
+  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), rig.ragdoll->GetBodyID(0));
+  return lock.Succeeded() ? Vec3(lock.GetBody().GetPosition()) : rig.parts[0].at;
+}
+
 /// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next; a root carried past
 /// its `body.teleport` — the page moved its model — puts every part on its target at once rather
-/// than its drive flinging it across.
+/// than its drive flinging it across. A model set down where its bodies lie carries none of them,
+/// however far it moved: a get-up sets its model on the body it rises from (`ragdollGetUp.ts`) —
+/// a metre or more from where it stood for a body felled forward —, whose bodies go on from where
+/// they lie, set on their ground from there (`groundPose`).
 bool pose(Rig &rig, const uint32_t *w) {
   if (w[2] != rig.parts.size()) return false;
   const uint32_t *first = w + RAGDOLL_POSE_WORDS;
-  bool carried = (vec3(first) - rig.parts[0].at).Length() > rig.tuned[TUNE_BODY_TELEPORT];
+  const float teleport = rig.tuned[TUNE_BODY_TELEPORT];
+  bool carried = (vec3(first) - rig.parts[0].at).Length() > teleport && (vec3(first) - rootNow(rig)).Length() > teleport;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const uint32_t *p = first + i * PART_POSE_WORDS;
     rig.parts[i].to = vec3(p);
@@ -598,12 +647,15 @@ void measureStatus(Rig &rig) {
   rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | bits;
 }
 
-/// Whether the pose follower has nothing to drive in `rig`: animated and standing still, or limp —
-/// its kinematic parts rest and a plain ragdoll needs no drive —; active, its targets still and
-/// every body asleep — its motors hold what they were last set to and no hold moves a sleeping
-/// body: nothing to drive until one wakes.
+/// Whether the pose follower has nothing to drive in `rig`: animated and standing still — but one
+/// set on its ground whose ground may have changed since it was read (`groundHolds`), read again
+/// (`groundPose`): taken from under it, it comes down onto what is left; come under it, it rises on
+/// it —, or limp — its kinematic parts rest and a plain ragdoll needs no drive —; active, its
+/// targets still and every body asleep — its motors hold what they were last set to and no hold
+/// moves a sleeping body: nothing to drive until one wakes. Still on a ground that holds, raised or
+/// not, nothing is read: a clip held still in its get-up costs no cast.
 bool idle(const Rig &rig) {
-  if (rig.mode == RAGDOLL_ANIMATED) return !rig.moving;
+  if (rig.mode == RAGDOLL_ANIMATED) return !rig.moving && groundHolds(rig);
   return rig.mode == RAGDOLL_LIMP || (!rig.moving && sleeps(rig));
 }
 
@@ -871,12 +923,13 @@ void driveRagdolls(float dt) {
 void writeRagdolls() {
   state.clear();
   for (Rig &rig : rigs) {
-    // The animation draws an animated ragdoll — a part torn off its own body still (`ragdollTear.cpp`):
-    // told torn, written where it went.
-    if (!rig.ragdoll || (rig.mode == RAGDOLL_ANIMATED && !rig.torn)) continue;
+    // The animation draws an animated ragdoll — but one set on its ground, whose bodies are its pose
+    // raised onto it (`groundPose`), drawn from them, and a part torn off its own body still
+    // (`ragdollTear.cpp`), told torn: written where they stand.
+    if (!rig.ragdoll || (rig.mode == RAGDOLL_ANIMATED && !rig.torn && !rig.grounded)) continue;
     // What lasts for its rig's life — a part torn off, a joint broken — told as the page keeps it.
     if (rig.mode == RAGDOLL_ANIMATED)
-      rig.status = RAGDOLL_STATUS_TORN | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0) | (sleeps(rig) ? RAGDOLL_STATUS_ASLEEP : 0);
+      rig.status = (rig.torn ? RAGDOLL_STATUS_TORN : 0) | (rig.broken ? RAGDOLL_STATUS_BROKEN : 0) | (sleeps(rig) ? RAGDOLL_STATUS_ASLEEP : 0);
     else measureStatus(rig);
     bool asleep = rig.status & RAGDOLL_STATUS_ASLEEP;
     if (asleep && !rig.fresh && rig.restWrites >= REST_WRITES) continue;
