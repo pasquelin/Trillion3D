@@ -331,7 +331,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `clutchReleaseTime` (0.3 s), `switchLatency` (0.5 s), Jolt's own defaults. The clutch is a
   friction clutch (`vehicleDrive.cpp` clutchStrengthOf): engaged, it holds the engine to the wheels
   up to its capacity, 1.3 times the engine's peak torque, and slips handing that past it, and as
-  it grips over `clutchReleaseTime` after a shift; `clutch` is its strength engaged, Jolt's
+  it grips over `clutchReleaseTime` after a shift — the engine held to its wheels as the road
+  turns them, a driven wheel whose tyre grips turning with the body, so its torque follows the
+  engine's at once (Jolt's, reckoning the ground's last impulse a torque outside a free wheel,
+  kept 0.91 of its last a step: let go, the car's engine fell 360 rpm below its wheels and was
+  pulled back at the car's cost) —; `clutch` is its strength engaged, Jolt's
   viscous torque per rad/s of slip, 2,000 for the car and 500 for the motorcycle (a slip of some
   2 rpm at the peak torque; Jolt's own 10 slipped 500 rpm). An automatic launches as a torque
   converter does (`vehicleSpec.ts` LAUNCH): while the driven wheels turn below the engine's
