@@ -1,9 +1,5 @@
-import {
-  VIEW_PROBE_RULES,
-  type ViewProbeSettings,
-} from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
-import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { defaultViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { createBounceCascades } from '../../../../../sdk-core/src/bounce/cascades.ts'
 import { BOUNCE_SETTINGS, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import { tableBytes, tableExtent } from '../../../lighting/bounce/atlas.ts'
@@ -25,7 +21,7 @@ export type GpuBounceProbes = Awaited<ReturnType<typeof createGpuBounceProbes>>
 /** The view probes' settings at their defaults: what the probes follow where no view names its own. */
 const defaultViewProbeSettings = (() => {
   let made: ViewProbeSettings | undefined
-  return () => (made ??= resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {})))
+  return () => (made ??= defaultViewProbes())
 })()
 
 /** What a cache of probes is made to: the shape of its levels and pool, and whether the image's surfaces mark its cells (the world's probes) or
