@@ -191,16 +191,35 @@ float dampedSpin(const Wheel &wheel, float dt) {
 /// `yield = dt/Ie + dt·(1/N)·Σ R²·F/Iw`. The ground's last impulse weighs the most: at a launch, it
 /// keeps open the gap the clutch closes. Read at the step's start, the gap alone, the clutch handed
 /// the wheels less than they take.
+///
+/// On the road, a wheel whose tyre grips (`tiedOf`) turns with the body: Jolt's tyre brings it to
+/// the ground's speed within the step and hands the body what it was handed
+/// (`SolveLongitudinalAndLateralConstraints`). The clutch's torque `C` then speeds up the body,
+/// `m` its mass and the wheels' turning with it, by `dt·C·Σ R·F/r / m`, `r` a tyre's radius, and
+/// such a wheel by that over `r`; the rest of the body's speed-up, `a`, is its last step's less the
+/// clutch's push then. So on the road `G' = road + dt·T/Ie − roadYield·C`: such a wheel adds
+/// `−dt·R·a/r` to `road` and `dt·(R/r)·Σ R·F/r / m` to `roadYield`, a sliding or a lifted one what
+/// it adds to `free` and `yield`. Jolt's own reckoning, the ground's last impulse a torque outside
+/// a wheel of 0.9 kg·m², is that of a wheel free of the 1,470 kg it rolls under: in the car's
+/// first gear `dt/Ie` is 0.070 and its driven wheels' part of `yield` 0.77, where the body's is
+/// 0.0085 — so Jolt lands the engine on wheels slowed by the ground's last impulse, the clutch's own
+/// last torque the tyres carried on, and its clutch keeps 0.91 of its last torque a step, where on
+/// the road it follows the engine's at once. The pedal let go, the clutch drew the car's engine
+/// 360 rpm below its wheels, pushing the car on with its spin, and pulled it back at the car's
+/// cost: 0.075 m/s off it, rolled free.
 struct ClutchStep {
   /// The engine's spin once Jolt has damped it, within its idle and its redline, and the driven
   /// wheels' mean spin at the clutch once damped, rad/s.
   float engine = 0, wheels = 0;
   /// What their brakes and their ground take of the driven wheels' spin within the step at the
-  /// clutch, rad/s: `(1/N)·Σ R·τ/Iw`.
-  float slowed = 0;
+  /// clutch, rad/s: `(1/N)·Σ R·τ/Iw` — and on the road (`road`).
+  float slowed = 0, roadSlowed = 0;
   /// The gap at the step's end, rad/s, the engine and the clutch handing nothing; and how far
-  /// each N·m the clutch hands closes it.
-  float free = 0, yield = 0;
+  /// each N·m the clutch hands closes it: Jolt's own, and on the road.
+  float free = 0, yield = 0, road = 0, roadYield = 0;
+  /// The force along its forward each N·m the clutch hands pushes the body with through the driven
+  /// tyres that grip, N: `Σ R·F/r`.
+  float push = 0;
   /// The engine's spin it is brought to by the time its clutch grips, rad/s (`tractionHeld`): the
   /// wheels' at the clutch, its idle at least — or at a launch its launch speed.
   float target = 0;
@@ -210,6 +229,19 @@ struct ClutchStep {
   /// wheels within the slip its strength leaves at its capacity, never at a launch.
   bool launching = false, stuck = false;
 };
+
+/// Whether the tyre of wheel `at` of `v`, turning at `spin`, grips the ground along itself (Jolt's
+/// tyre holding it there): on the ground, its rim within the slip its curve's peak ends at of the
+/// ground under it (`Peak::ends`), of a walking pace at least — past it, it slides.
+bool tiedOf(const Vehicle &v, const Body &body, const Wheel &wheel, size_t at, float spin) {
+  if (!wheel.HasContact()) return false;
+  const float ground = groundAlong(body, wheel);
+  const float rim = spin * static_cast<const WheelSettingsWV &>(*wheel.GetSettings()).mRadius;
+  return std::abs(rim - ground) <= v.peaks[at].ends * std::max(std::abs(ground), WALKING_PACE);
+}
+
+/// The speed of `body` along its forward, m/s.
+float aheadOf(const Body &body) { return body.GetLinearVelocity().Dot(body.GetRotation() * FORWARD); }
 
 /// The driven wheels' part of Jolt's clutch of `v` over the step of `dt` s, the foot brake at
 /// `brake` (`ClutchStep`), the engine's read once its losses are set (`readEngine`); false in
@@ -221,8 +253,21 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
   const float rpm = VehicleEngine::cAngularVelocityToRPM;
   const float last = LastStep::of(controller), scale = last > 0 ? dt / last : 0;
   const Wheels &wheels = v.constraint->GetWheels();
-  // Over the driven wheels: their count, their spins at the clutch, `Σ R²·F/Iw` and `Σ R·τ/Iw`.
+  const Body &body = *v.constraint->GetVehicleBody();
+  // The body and the wheels on the ground turning with it, kg, each wheel's inertia at its tyre.
+  float mass = 1 / body.GetMotionProperties()->GetInverseMass();
+  for (size_t at = 0; at < wheels.size(); ++at)
+    if (tiedOf(v, body, *wheels[at], at, dampedSpin(*wheels[at], dt))) {
+      const auto &tyre = static_cast<const WheelSettingsWV &>(*wheels[at]->GetSettings());
+      mass += tyre.mInertia / (tyre.mRadius * tyre.mRadius);
+    }
+  // Its speed-up at the last step, of the world's fixed length, besides its clutch's push
+  // (`ClutchStep`): none at its first.
+  const float sped = last > 0 ? (aheadOf(body) - v.ahead) / dt - v.pushed / mass : 0;
+  // Over the driven wheels: their count, their spins at the clutch, `Σ R²·F/Iw` and `Σ R·τ/Iw`;
+  // and of them on the road, those of the wheels that slide, those that grip `Σ R/r` and `Σ R·F/r`.
   float count = 0, clutched = 0, yielding = 0, slowed = 0;
+  float sliding = 0, slid = 0, tied = 0, push = 0;
   for (const VehicleDifferentialSettings &d : controller.GetDifferentials()) {
     const float gearing = ratio * d.mDifferentialRatio;
     float left = 1, right = 1;
@@ -236,16 +281,27 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
       const float braking = brake * tyre.mMaxBrakeTorque + v.handbrake * tyre.mMaxHandBrakeTorque;
       float outside = braking > 0 ? (spin != 0 ? Sign(spin) : Sign(ratio)) * dt * braking : 0;
       if (wheel.HasContact()) outside += scale * wheel.GetLongitudinalLambda() * tyre.mRadius;
+      const float handed = gearing * d.mEngineTorqueRatio * share;
       ++count;
       clutched += gearing * spin;
-      yielding += gearing * gearing * d.mEngineTorqueRatio * share / tyre.mInertia;
+      yielding += gearing * handed / tyre.mInertia;
       slowed += gearing * outside / tyre.mInertia;
+      if (tiedOf(v, body, wheel, size_t(at), spin)) {
+        tied += gearing / tyre.mRadius;
+        push += handed / tyre.mRadius;
+      } else {
+        sliding += gearing * handed / tyre.mInertia;
+        slid += gearing * outside / tyre.mInertia;
+      }
     }
   }
   if (count == 0) return false;
   step.wheels = clutched / count;
   step.slowed = slowed / count;
   step.yield = dt / engine.mInertia + dt * yielding / count;
+  step.push = push;
+  step.roadSlowed = (slid - dt * tied * sped) / count;
+  step.roadYield = dt / engine.mInertia + dt * (sliding + tied * push / mass) / count;
   const float launch = v.launchRPM / rpm, idle = engine.mMinRPM / rpm;
   step.launching = !v.manual && step.wheels < launch;
   step.target = step.launching ? launch : std::max(step.wheels, idle);
@@ -253,12 +309,13 @@ bool clutchStep(const Vehicle &v, const WheeledVehicleController &controller, fl
 }
 
 /// The engine's part of Jolt's clutch `step` over a step of `dt` s, its damping set for the step
-/// (`holdEngine`): its spin once Jolt damps it, the gap left free at the step's end, and whether it
-/// is stuck.
+/// (`holdEngine`): its spin once Jolt damps it, the gap left free at the step's end, Jolt's and on
+/// the road, and whether it is stuck.
 void readEngine(const Vehicle &v, const VehicleEngine &engine, float dt, ClutchStep &step) {
   step.engine = Clamp(engine.GetCurrentRPM() * std::max(0.0f, 1.0f - engine.mAngularDamping * dt), engine.mMinRPM, engine.mMaxRPM) /
                 VehicleEngine::cAngularVelocityToRPM;
   step.free = step.engine - step.wheels + step.slowed;
+  step.road = step.engine - step.wheels + step.roadSlowed;
   const float slip = std::abs(step.engine - step.wheels);
   step.stuck = !step.launching && slip <= STUCK_SLIP && slip * v.clutchStrength <= CLUTCH_RESERVE * engine.mMaxTorque;
 }
@@ -267,10 +324,13 @@ void readEngine(const Vehicle &v, const VehicleEngine &engine, float dt, ClutchS
 /// driving with `torque` N·m this step, its driven tyres taking `taken` N·m at most at the clutch
 /// (`FLT_MAX` for no limit); below 0 where its own holds: the clutch open, its friction none. A
 /// friction clutch (vehicleSpec.ts CLUTCH): engaged, it holds the engine to the wheels — the
-/// torque that closes the gap within the step, `free + dt·T/Ie` over `yield`, handed at its own
-/// strength, which leaves a slip of that torque over it —, as long as that torque is within what
-/// it may hand; past it, it slips, handing just that much, until the engine and the wheels meet
-/// again. Its capacity both ways: its friction by its reserve of the engine's peak torque, so that
+/// torque that closes the gap on the road within the step, `road + dt·T/Ie` over `roadYield`
+/// (`ClutchStep`) —, as long as that torque is within what it may hand; past it, it slips, handing
+/// just that much, until the engine and the wheels meet again. Jolt's clutch of strength `S`
+/// hands `f·S·E / (1 + f·S·yield)`, `f` its friction and `E` Jolt's own gap `free + dt·T/Ie`: from
+/// none at no strength to `E / yield` stiff, so it is handed the strength that hands the torque
+/// meant, its own stiff past it, none the other way. Its capacity both ways: its friction by its
+/// reserve of the engine's peak torque, so that
 /// it grips as Jolt's friction rises over the clutch's release time after a shift, and a manual
 /// one as its pedal lets it; slipping, also what the tyres take; the engine driving the wheels, no
 /// more than leaves the engine at its idle: Jolt never lets it fall below it
@@ -285,7 +345,7 @@ float clutchStrengthOf(const Vehicle &v, const WheeledVehicleController &control
   const VehicleEngine &engine = controller.GetEngine();
   const float friction = gearbox.GetClutchFriction();
   if (friction <= 0) return -1;
-  const float ends = step.free + dt * torque / engine.mInertia, locks = ends / step.yield;
+  const float spun = dt * torque / engine.mInertia, locks = (step.road + spun) / step.roadYield;
   // Stuck, it holds the wheels up to its capacity; slipping, no more than their tyres take either
   // way, until the engine and the wheels meet. Held to the tyres' take while stuck, it would slip
   // on, some 20 rpm by hand: the throttle's prediction of the wheels' spin-up runs past theirs by
@@ -302,9 +362,10 @@ float clutchStrengthOf(const Vehicle &v, const WheeledVehicleController &control
   const float idle = engine.mMinRPM / VehicleEngine::cAngularVelocityToRPM;
   const float spare = step.launching ? std::max(step.engine - step.target, 0.0f) : step.engine - idle;
   const float pushes = std::max(std::min(most, torque + engine.mInertia * spare / dt), 0.0f);
-  if (locks >= -most && locks <= pushes) return v.clutchStrength;
-  const float handed = Clamp(locks, -most, pushes);
-  return handed == 0 ? 0 : handed / ((ends - step.yield * handed) * friction);
+  const float handed = Clamp(locks, -most, pushes), ends = step.free + spun;
+  if (handed * ends <= 0) return 0;
+  if (std::abs(handed) * step.yield >= std::abs(ends)) return v.clutchStrength;
+  return handed / ((ends - step.yield * handed) * friction);
 }
 
 }  // namespace
@@ -628,6 +689,8 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   const bool geared = !opened && clutchStep(v, controller, brake, dt, step);
   const bool launch = geared && step.launching && !gearbox.IsSwitchingGear();
   holdEngine(v, forward, launch);
+  // What the next step reads the body's speed-up besides its clutch from (`ClutchStep`).
+  v.ahead = aheadOf(*v.constraint->GetVehicleBody()), v.pushed = 0;
   if (!geared) return forward;
   VehicleEngine &engine = engineOf(v);
   readEngine(v, engine, dt, step);
@@ -645,15 +708,15 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   const float passed = gearbox.mMode == ETransmissionMode::Auto && !launch ? friction : 1.0f;
   // At its redline the engine's limiter cuts its torque to what holds it there through its clutch
   // (vehicleSpec.ts REDLINE), as a rev limiter cuts its fuel: the clutch engaged, the engine ends
-  // the step at `e + dt·(T − C)/Ie`, `C` the torque that closes `free + dt·T/Ie` over `yield`
-  // (`ClutchStep`), so `T = (top − e + a·free/yield) / (a·(1 − a/yield))` with `a = dt/Ie` lands
-  // it on its redline `top`, its wheels with it. Jolt has no limiter: it holds an engine its
+  // the step at `e + dt·(T − C)/Ie`, `C` the torque that closes `road + dt·T/Ie` over `roadYield`
+  // (`ClutchStep`), so `T = (top − e + a·road/roadYield) / (a·(1 − a/roadYield))` with `a = dt/Ie`
+  // lands it on its redline `top`, its wheels with it. Jolt has no limiter: it holds an engine its
   // clutch's solve turned past its redline back at it (`VehicleEngine::ClampRPM`) and leaves the
   // wheels the torque that spun it, some `dt·T/Ie` at the clutch a step — at one gear's top the
   // car's wheels ran 8.7 % past the speed half its redline turns them at, and 6 % past it backing up.
   const float lever = dt / engine.mInertia, top = engine.mMaxRPM / VehicleEngine::cAngularVelocityToRPM;
-  if (full > 0 && passed > 0 && step.yield > lever) {
-    const float holds = (top - step.engine + lever * step.free / step.yield) / (lever * (1 - lever / step.yield));
+  if (full > 0 && passed > 0 && step.roadYield > lever) {
+    const float holds = (top - step.engine + lever * step.road / step.roadYield) / (lever * (1 - lever / step.roadYield));
     throttle = Clamp(holds / (full * passed), std::min(LEAST_THROTTLE, throttle), throttle);
   }
   const float torque = throttle * full * passed;
@@ -680,7 +743,12 @@ float tractionThrottle(Vehicle &v, float forward, float brake, float dt) {
   // to the wheels, and slips handing what it may at most, the tyres' take under the traction limit.
   const float strength = clutchStrengthOf(v, controller, step, taken, torque + blip, dt);
   if (strength >= 0) gearbox.mClutchStrength = std::min(v.clutchStrength, strength);
-  if (launch && friction < 1) engine.ApplyTorque((1 - friction) * throttle * full, dt);
+  const float relaunched = launch && friction < 1 ? (1 - friction) * throttle * full : 0.0f;
+  if (relaunched > 0) engine.ApplyTorque(relaunched, dt);
+  // The torque Jolt's clutch hands this step (`clutchStrengthOf`), and so the body's push.
+  const float held = friction * gearbox.mClutchStrength;
+  const float gap = step.free + dt * (torque + blip + relaunched) / engine.mInertia;
+  v.pushed = step.push * held * gap / (1 + held * step.yield);
   // Its losses held to their torque at the speed the engine enters Jolt's step at.
   dampEngine(v, engine);
   return std::copysign(throttle, forward);

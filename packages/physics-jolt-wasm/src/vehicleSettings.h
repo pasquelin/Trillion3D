@@ -109,9 +109,13 @@ struct Vehicle {
    *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
-  /** The clutch's own strength (`clutch`), engaged: `tractionThrottle` lowers it where the clutch
-   *  slips, at a launch, through a shift. */
+  /** The clutch's own strength (`clutch`), engaged: `tractionThrottle` lowers it to what hands the
+   *  wheels the clutch's torque (`clutchStrengthOf`). */
   float clutchStrength = 0;
+  /** At the last step (`tractionThrottle`): the body's speed along its forward as its driver's
+   *  input was read, m/s, and the force its clutch pushed it with through the driven tyres that
+   *  grip, N — what the body's own speed-up besides it is read from (`ClutchStep`). */
+  float ahead = 0, pushed = 0;
   /** The engine speed an automatic gearbox launches at, rpm: the bottom of its torque band, below
    *  its shift down (`tuneDriving`, `tractionThrottle`). */
   float launchRPM = 0;
