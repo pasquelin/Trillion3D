@@ -4,34 +4,28 @@
 // lands once they did, and the air is asked them from then on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
+import { airBuilt, drawnWithAir } from '../../frame/render/airDrawn.fixture.ts'
 import { airRequests } from '../../frame/render/airState.ts'
 import { cloudShadowStateOf } from '../../frame/render/encodeCloudShadow.ts'
 import { skyLightReady, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { skyShown } from './shown.ts'
-import { programsHeld, skySession, start, untilShown, type Session } from './session/kit.fixture.ts'
+import { programsHeld, skySession, start, untilShown } from './session/kit.fixture.ts'
 
 /** The labels of the air's variants the sky wants: the haze apart, the haze around the capture. */
 const VARIANTS = /air haze apart|air capture haze/
-
-/** The images whose air was built: one compute pass of the air an image. */
-const airBuilt = ({ gpu }: Session) =>
-  gpu.commands.filter((command) => command === 'compute Trillion3D air').length
 
 test("over an atmosphere, the air's variants the sky wants hold no frame while it is not shown: the images keep their air, the sky lands once they compiled", async () => {
   // The sun casting the clouds' shade: a map asked, which the maps build while the sky is hidden.
   const { served, gate, session } = skySession(true)
   const { rt } = session
-  rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
   // The variants alone held: every other part of the sky lands meanwhile.
   const { hold, land } = programsHeld(session, VARIANTS)
   // Every other part ready: the capture's cube whole, the clouds' shade built.
   const othersReady = () => !!skyLightReady(skyLightStateOf(rt)) && !!cloudShadowStateOf(rt).set
   try {
-    await session.backend.prepare()
-    await draw(session.backend, 2)
+    await drawnWithAir(session)
     hold()
     // Clouds whose haze starts past the ground (the haze apart), in the sky light's capture (its haze around).
     start(session, gate, { skyLight: true, clouds: { hazeMieStartKm: 2 } })
