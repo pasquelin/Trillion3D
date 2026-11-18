@@ -8,7 +8,7 @@ import { DEG2RAD, HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
 import { Mesh } from '../../../world/object/mesh.ts'
-import { bodyMoves, Group, type Object3D } from '../../../world/object/object3d.ts'
+import { bodyMoves, Group } from '../../../world/object/object3d.ts'
 import { vehicle, type PhysicsMaterialPreset, type VehicleKind } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { layVehicleMarks, vehicleMarksMade } from './layMarks.ts'
@@ -99,7 +99,7 @@ export const GROUNDS = {
  *  seconds on. */
 export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
   const root = new Group()
-  const grounds: Object3D[] = [
+  const grounds: (Mesh | Group)[] = [
     ...[ground('asphalt'), ground('sand'), ground('wood', 'dynamic'), ground('stone')],
     ...[sandField(), groupGround()],
   ]
