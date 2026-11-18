@@ -45,9 +45,9 @@ export type PhysicsHeightField = {
   /** `sampleCount²` heights, metres, finite: `FLOAT32_MAX` is no ground, no quad about it met. */
   heights: ArrayLike<number>
   /** What each rank of `quadMaterials` is made of, at most 254: a friction or a restitution left
-   *  out is the body's; the shares of rubber and print a tyre leaves on it (`PhysicsMatter`), read
-   *  by the tyre marks alone, the default matter's where left out. Left out, one material: the
-   *  body's. */
+   *  out is the body's; the shares of rubber and print a tyre leaves on it (`PhysicsMatter`), each
+   *  0 to 1, read by the tyre marks alone, the body's too where left out. Left out, one material:
+   *  the body's. */
   materials?: readonly {
     friction?: number
     restitution?: number
