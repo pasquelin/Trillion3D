@@ -186,7 +186,7 @@ function cutStrip(store: MarkStore, tracks: VehicleTracks, w: number) {
 }
 
 /** Every strip of `tracks` cut (`cutStrip`). */
-export function cutTracks(store: MarkStore, tracks: VehicleTracks) {
+function cutTracks(store: MarkStore, tracks: VehicleTracks) {
   for (let w = 0; w < tracks.owner.wheels.length; w++) cutStrip(store, tracks, w)
 }
 
