@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { EngineError } from '../contracts/cache.ts'
 import {
   channelIndex,
   channelsMeet,
@@ -63,6 +64,23 @@ test('responses, channel and enabled override the profile, by name or by number'
     /does not exist: ignore, sense, stop/,
   )
   assert.throws(() => resolveCollision({ profile: 'Nope' as never }, 'solid'), /Nope/)
+})
+
+test('an enabled that names none of the four is refused by its own code, the four listed', () => {
+  assert.throws(
+    () => resolveCollision({ enabled: 'nope' as never }, 'solid'),
+    (error: unknown) => {
+      assert.ok(error instanceof EngineError)
+      assert.equal(error.code, 'COLLISION_ENABLED')
+      assert.match(error.message, /"nope" does not exist: off, queries, simulation, both\./)
+      assert.deepEqual(error.details, { enabled: 'nope' })
+      return true
+    },
+  )
+  // A word every object inherits is no switch either.
+  assert.throws(() => resolveCollision({ enabled: 'toString' as never }, 'solid'), {
+    code: 'COLLISION_ENABLED',
+  })
 })
 
 test('two bodies meet by the lesser of what each answers to the other', () => {
