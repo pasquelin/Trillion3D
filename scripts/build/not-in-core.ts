@@ -209,6 +209,13 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // The run-time assemblies, fetched with the assemblies family by the first mesh a world seats
+    // (`session/world/worldAssemblies.ts`): the core holds that shell alone.
+    name: 'the run-time assemblies',
+    under: ['sdk-browser/src/session/world/assemblies/'],
+    held: [],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',
