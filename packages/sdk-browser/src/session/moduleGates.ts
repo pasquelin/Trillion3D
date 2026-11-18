@@ -4,6 +4,7 @@
 // (`./engine/types.ts`, `EngineContext`) both take, and one copy from the first into the second
 // (`moduleGatesOf`), which the types hold to every word of the list.
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
+import type { MarkStore } from '../../../sdk-core/src/modules/marks/ring/engine.ts'
 import type { SlotGate } from './world/worldModules.ts'
 
 /** Each module's word on the world's sessions, absent in a measurement's session, which draws as
@@ -22,6 +23,10 @@ export interface WorldModuleGates {
   /** The decals module's word on the scene's decals (`SlotGate`), read live by the frame and by
    *  the code it asks: absent, they draw (a measurement's session). */
   decalsGate?: SlotGate
+  /** The tyre marks module's word on the world's marks — the world's marks themselves
+   *  (`MarkStore`, a `SlotGate`) —, read live by the frame and by the code it asks: absent, no
+   *  mark is drawn (a measurement's session, whose world laid none). */
+  marksGate?: MarkStore
   /** The subsurface module's word on the world's images (`SlotGate`), read live by the frame
    *  and by the code it asks: absent, they scatter (a measurement's session). */
   subsurfaceGate?: SlotGate
@@ -138,6 +143,7 @@ export const moduleGatesOf = (from: WorldModuleGates): EveryModuleGate => ({
   pathTracingGate: from.pathTracingGate,
   volumesGate: from.volumesGate,
   decalsGate: from.decalsGate,
+  marksGate: from.marksGate,
   subsurfaceGate: from.subsurfaceGate,
   deformationGate: from.deformationGate,
   sampledLightsGate: from.sampledLightsGate,

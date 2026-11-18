@@ -10,6 +10,7 @@ import type { SlotGate } from './worldModules.ts'
 import { createPathTracingGate } from '../../modules/pathTracing/world/engine.ts'
 import { createVolumesGate } from '../../modules/volumes/world/engine.ts'
 import { createDecalsGate } from '../../modules/decals/world/engine.ts'
+import { createMarksGate } from '../../modules/marks/world/engine.ts'
 import { createSubsurfaceGate } from '../../modules/subsurface/world/engine.ts'
 import { createDeformationGate } from '../../modules/deformation/world/engine.ts'
 import { createSampledLightsGate } from '../../modules/sampledLights/world/engine.ts'
@@ -51,6 +52,7 @@ export const SLOT_MODULES = {
   pathTracing: { gate: createPathTracingGate, family: 'pathTracing' },
   volumes: { gate: createVolumesGate, family: 'volumes' },
   decals: { gate: createDecalsGate, family: 'decals' },
+  marks: { gate: createMarksGate, family: 'marks' },
   subsurface: { gate: createSubsurfaceGate, family: 'subsurface' },
   sampledLights: { gate: createSampledLightsGate, family: 'sampledLights' },
   water: { gate: createWaterGate, family: 'water' },
@@ -105,8 +107,9 @@ type GateName = Exclude<keyof WorldModuleGates, 'effectsGate'>
 /** The gates the world makes: the deformation's and each slot module's, each one the sessions read. */
 type MadeGate = Within<`${SlotModule}Gate` | 'deformationGate', GateName>
 
-/** The world's gates, each a gate the sessions read — and each gate they read one the world makes. */
-type SlotGates = Record<Within<GateName, MadeGate>, SlotGate>
+/** The world's gates, each a gate the sessions read — and each gate they read one the world makes —,
+ *  each of the type the sessions read it as (the tyre marks' is the world's marks, `MarkStore`). */
+type SlotGates = { [K in Within<GateName, MadeGate>]-?: NonNullable<WorldModuleGates[K]> }
 
 /** Each module's word on the world's sessions but the effects' (`WorldModuleGates`), one for the
  *  world's life, held with its switches and handed by reference to every session it opens
@@ -114,8 +117,9 @@ type SlotGates = Record<Within<GateName, MadeGate>, SlotGate>
  *  `createDeformationLife`). Each starts at its module's default (its `create…Gate`): on, but the
  *  path tracer's, the sampled lighting's and the sky's, off until their module starts. */
 export const slotGates = (): SlotGates => {
-  // Filled at once below, every name of the table: the types hold the table to the list.
-  const gates = { deformationGate: createDeformationGate() } as SlotGates
+  // Filled at once below, every name of the table: the types hold the table to the list, and each
+  // entry's gate to the type its sessions read.
+  const gates: Record<string, SlotGate> = { deformationGate: createDeformationGate() }
   for (const name of SLOT_MODULE_NAMES) gates[`${name}Gate`] = SLOT_MODULES[name].gate()
-  return gates
+  return gates as SlotGates
 }

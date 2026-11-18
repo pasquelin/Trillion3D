@@ -30,16 +30,19 @@ import {
   PLACEMENT_LAYER_MASK,
   PLACEMENT_LAYER_SHIFT,
   PLACEMENT_NO_CONTACT_SHADOW,
+  PLACEMENT_NO_MARKS,
   PLACEMENT_OBJECT_BITS,
   PLACEMENT_PAGE_MARKS,
   PLACEMENT_VELOCITY,
 } from '../geometry/dag/info/placementInfoLayout.ts'
 import {
+  CAPSULE_CASTER_SURFACE_FLAG,
   EMISSIVE_AO_SURFACE_FLAG,
   FIRST_PERSON_SURFACE_FLAG,
   FOG_FREE_SURFACE_FLAG,
   HOLDOUT_SURFACE_FLAG,
   NO_CONTACT_SHADOW_SURFACE_FLAG,
+  NO_MARKS_SURFACE_FLAG,
 } from '../materials/surface/surfaceModel.ts'
 import { SURFACE_MODEL_MASK } from '../materials/surface/surfaceModelWord.ts'
 import { PIXEL_MODEL_MASK, PIXEL_MODEL_SHIFT } from '../materials/surface/pixelModel.ts'
@@ -89,6 +92,7 @@ test('a placement’s switches: the object’s bits, its coplanar layer, then th
     noContact: PLACEMENT_NO_CONTACT_SHADOW,
     channels: PLACEMENT_CHANNELS_MASK,
     capsuleCaster: PLACEMENT_CAPSULE_INDIRECT_CASTER,
+    noMarks: PLACEMENT_NO_MARKS,
     layer: PLACEMENT_LAYER_MASK * 2 ** PLACEMENT_LAYER_SHIFT,
     hlod: 0xf * 2 ** PLACEMENT_HLOD_SHIFT,
   })
@@ -117,6 +121,8 @@ test('the surface flags: the marks of the page sit apart from the model, the spe
     specular: SPECULAR_FLAG_MASK,
     noContact: NO_CONTACT_SHADOW_SURFACE_FLAG,
     channels: bits(LIGHT_GROUP_COUNT, LIGHT_GROUPS_SURFACE_SHIFT),
+    capsuleCaster: CAPSULE_CASTER_SURFACE_FLAG,
+    noMarks: NO_MARKS_SURFACE_FLAG,
     firstPerson: FIRST_PERSON_SURFACE_FLAG,
     pixelModel: PIXEL_MODEL_MASK * 2 ** PIXEL_MODEL_SHIFT,
     holdout: HOLDOUT_SURFACE_FLAG,

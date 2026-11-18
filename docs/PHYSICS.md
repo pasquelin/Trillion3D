@@ -57,7 +57,9 @@ those taken out kept out, each soft body made in its page's rest shape; then the
 dynamic body — a page's mesh, a model's body that moves its node, a ragdoll's part, a vehicle's
 chassis: its place, turn, velocities and sleep —, each soft body's vertices with their velocities,
 each vehicle's engine rpm, gear, clutch and shift timers, wheel spin, angle and suspension, the
-slip its tyres last met and the part of its ground each touches, the foot on its pedals and the
+slip its tyres last met, the part of its ground each touches, that ground's velocity there and the
+way the wheel rolls along it (the ground's speed under each wheel its throttle and anti-lock read
+before the wheels are cast again), the foot on its pedals and the
 hand on its wheel, and the character's drive — its velocity in the air,
 its jump held, its floor — is read out of the module that ends, after the steps sent to it, and
 into the new one after the
@@ -153,7 +155,9 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   drives kinematic there over the frame's fixed steps, pushing what it meets, and stops it there: a
   node that stops moving leaves its body still (`cookedMove.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
-'metal' | 'rubber' | 'ice' | 'stone' | 'glass'`, own `density`, `friction`, `restitution`; body
+'metal' | 'rubber' | 'ice' | 'stone' | 'glass' | 'asphalt' | 'sand' | 'snow' | 'grass' | 'mud'`
+  (each preset also the `rubber` a tyre leaves and the `print` it presses, the tyre marks'), own
+  `density`, `friction`, `restitution`; body
   `friction`, `restitution` override. `damping: { linear, angular }` = share
   of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
   set at creation. `mesh.physics.ccd = true` set later: motion quality changes at the next step.
@@ -297,7 +301,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `v.drive(input)`. `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, and
   `v.wheelStates[i]` of the last tick: `onGround`, `compression` (0 droop to 1 bump),
   `longitudinalSlip`, `lateralSlip` (rad; 0 on tracks), `angularVelocity` (rad/s), `contactPoint`,
-  `contactBody` (the mesh, or `null`) (`vehicleTune.test.ts`).
+  `contactBody` (the mesh, or `null`) (`vehicleTune.test.ts`), `contactNormal` (world; 0 off the
+  ground), `load` (N, its spring's push), `slideAlong` (m/s, the rim's speed less the ground's:
+  above 0 spinning, below 0 braked or locked; a track's sprocket's) and `slideAcross` (m/s, to the
+  wheel's right) — both 0 off the ground and asleep, so a parked vehicle's last state slides
+  nowhere —, and `groundMaterial` (the terrain material's rank, −1 on any other ground), what a
+  tyre mark is drawn from (`vehicleTyreWords.test.ts`).
 - **Live.** `v.set(partial)` refuses as `vehicle.*` does, then is sent once a tick in place
   (VEHICLE_TUNE: engine, gear and spin kept, no allocation in the module); a wheel's size, travel
   or axis of travel, or a sprocket, makes the vehicle again (new id, engine at idle). `v.grip = 0.7`
@@ -329,8 +338,27 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
   grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
   lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
-  what the driven tyres grip, so they never spin: a tyre that slipped past its curve's peak is
-  handed less until it grips again (`vehicleHandling.test.ts`).
+  what the driven tyres grip, so they never spin: a tyre whose rim runs past the ground under it
+  by more than twice the slip its curve's peak ends at is handed less, by that slip over its own,
+  until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `Infinity` none), a car's
+  and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
+  wheel is handed at each step the brake that brings its spin, within the step, to the ground's
+  short by the slip its curve's peak ends at and `antiLock` (0.10 on the default curve): what its
+  tyre grips there, on its ground under the last step's weight, and the spin to take off, never
+  more than the pedal's. The module brakes a wheel before its tyre grips and stops it outright
+  under a brake past its spin's worth, so below some 7 m/s (the kit's car on stone) a wheel
+  braked at its tyre's grip locked within the step: such a lock, its brake no more than its tyre
+  grips at the step, is undone before the tyre meets the ground — the wheel's spin set past rest
+  by the brake's impulse past it, its tyre turning it on within the step (the constraint's
+  post-step callback, `vehicleDrive.cpp` unlockWheels). So no braked wheel locks past a walking
+  pace, and the car steers as it stops. At a walking pace and below, and on a wheel the handbrake
+  holds while it is pulled, the whole brake; the handbrake pulled on a driven wheel, the throttle
+  let go, opens an automatic gearbox's clutch, which held the wheel to an engine the module never
+  lets fall below its idle. A tyre locked while it slides past a walking pace grips as a sliding
+  block, its friction along its curve at its slip all against its slide, shared along and across
+  by the slide's angle (`vehicles.cpp` slideGrip): a car on
+  locked tyres steers nothing, one under its anti-lock steers as it stops
+  (`vehicleAntiLock.test.ts`).
 - **Every setting.** Each wheel's spring (by frequency, or `suspensionStiffness` +
   `suspensionDampingRate`), `suspensionPreload`, `suspensionDirection`, `steeringAxis`, `camber`,
   `toe`, `suspensionForcePoint`, brakes (`brakeTorque`, `handbrakeTorque`), `wheelInertia`,
@@ -345,19 +373,31 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `leanSteerLimit`), a tracked vehicle's tracks (`sprockets`, `trackInertia`, `trackDamping`,
   `trackBrakeTorque`) and the handling's above (`vehicleSpecParts.ts`). Defaults are the module's own, the machines' where
   `VEHICLE_SPECS` says (`vehicleSpec.test.ts`). Words: `vehicleLayout.ts` (`VEHICLE_AT`, `WHEEL_AT`,
-  counted lists; VEHICLE_TUNE carries the same words).
+  counted lists; VEHICLE_TUNE carries the same words). `marks` (`VehicleMarksOptions`), live, is
+  the page's alone: it writes no word, a `set` of it alone sends no VEHICLE_TUNE ([engine/tyre-marks.md](engine/tyre-marks.md)).
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, a driving field (`rollingResistance`, `airDrag`,
   `engineBraking`, `coastBrake`, `pedalTime`, `centreTime`, `steerGrip`) below 0 or not finite,
-  `tractionLimit` not above 0 (`Infinity` none), `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
+  `tractionLimit` not above 0, `antiLock` below 0 (each `Infinity` none), `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind never reads, named with why, in the vehicle's options or a wheel's own (car: lean, tracks;
   motorcycle: `drive`, `steerGrip`, bars, tracks; tracked: `clutch`, `drive`, steering,
-  `steerGrip`, `tractionLimit`, bars, differentials, tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form
+  `steerGrip`, `tractionLimit`, `antiLock`, bars, differentials, tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form
   leaves out of a kind), a cast's option beside another cast, two ways to give one value
   (`reverse` / `reverseGears`, `antiRoll` / `antiRollBars`, `differentials` / `drive`,
   `limitedSlip`, `finalDrive`, a spring's or a lean's frequency / stiffness), each value past the
   module's own bounds, a wheel's named by its index (`vehicleRefusals.test.ts`), `suspensionTravel`
-  not longer than sag `9.81 / (2π suspensionFrequency)²` less `suspensionPreload`.
+  not longer than sag `9.81 / (2π suspensionFrequency)²` less `suspensionPreload`, a `marks` field
+  unknown or out of its bounds (`vehicleMarksFault`).
+- **Tyre marks** ([engine/tyre-marks.md](engine/tyre-marks.md)): after each step a tyre that slides
+  lays rubber, by its slide and its load, and one on soft ground presses a print — a track its links
+  —, as strips in the world's ring (`world.marks`, `world.clearMarks()`; the `marks` module).
+  `v.set({ marks: { enabled, slideStart, slideFull, loadRest, contactWidth, treadPitch } })` sets a
+  vehicle's own, live: `true`, 1.5 m/s, 6 m/s, `null` (its wheels' mean load), 0.85 of
+  `wheelWidth`, `null` (0.04 m, a track's 0.15 m). The ground keeps `rubber` and takes `print`
+  (0 to 1): a material's `PHYSICS_MATERIALS` preset — `asphalt` (1, 0), `sand` (0.05, 0.5), `snow`
+  (0.05, 0.6), `grass` (0.1, 0.3), `mud` (0, 0.8), the others hard — or a terrain's
+  `TerrainPhysicalMaterial.rubber`, `.print` at the wheel's `groundMaterial`. A body that is not
+  static takes none.
 
 ## Ragdolls
 

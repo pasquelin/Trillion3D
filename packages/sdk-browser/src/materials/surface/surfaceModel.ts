@@ -63,6 +63,11 @@ export const noContactShadow = wgslFn(
  *  less of that shadow (`capsuleIndirectSelfShadowingIntensity`). Written by the opaque resolve beside the other marks, read by the body shadows
  *  (`capsuleCastsIndirect`); above the light groups' three bits. */
 export const CAPSULE_CASTER_SURFACE_FLAG = 1 << 20
+/** The surface flags' twenty-second bit marks a pixel of an object that takes no tyre mark: a
+ *  `movable` one, or one a body that moves carries (`PLACEMENT_NO_MARKS`) — a mark laid on the
+ *  ground would not follow it. Written by the opaque resolve beside the other marks, read by the
+ *  marks' pass (`modules/marks/markWgsl.ts`); above the capsule caster's bit. */
+export const NO_MARKS_SURFACE_FLAG = 1 << 21
 /** The surface flags' thirtieth bit marks a pixel of a held-out primitive (`PLACEMENT_HOLDOUT`,
  *  `FLAG_HOLDOUT`) the resolve drew black, lit by nothing, where the alpha holdout is in effect: the colour pass gives
  *  it an alpha of 1, a hole in the image's. Beside the unlit model, above the pixel model's four bits. */

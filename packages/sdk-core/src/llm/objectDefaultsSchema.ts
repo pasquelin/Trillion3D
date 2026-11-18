@@ -1027,7 +1027,19 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       physics: {
         type: 'string',
-        enum: ['wood', 'metal', 'rubber', 'ice', 'stone', 'glass'],
+        enum: [
+          'wood',
+          'metal',
+          'rubber',
+          'ice',
+          'stone',
+          'glass',
+          'asphalt',
+          'sand',
+          'snow',
+          'grass',
+          'mud',
+        ],
         description:
           'Physics matter preset of the bodies wearing it; unset, the default matter: 1000 kg/m³, friction 0.7, restitution 0.3.',
         nullable: true,

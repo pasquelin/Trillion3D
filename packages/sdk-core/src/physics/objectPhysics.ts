@@ -305,3 +305,11 @@ export class ObjectPhysics {
     this.handlers.get(name)?.tell(report, event)
   }
 }
+
+/** The body `node` holds — its `physics` an `ObjectPhysics`, which a mesh's or a group's accessor
+ *  makes of what is set —, `null` for none: a page's own data under that name on a node of none (a
+ *  light, a bare node, a model) is no body. */
+export const bodyOfNode = (node: object): ObjectPhysics | null => {
+  const physics = (node as { physics?: unknown }).physics
+  return physics instanceof ObjectPhysics ? physics : null
+}

@@ -108,7 +108,12 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
   const soft = Array.from(a.rig.jolt.soft())
   let turns = wheelTurns(a.rig)
   const words = a.rig.jolt.carryOut(a.bodies, Uint32Array.of(a.vehicle._id))
-  assert.ok(a.vehicle.speed > 5 && a.vehicle.rpm > 1000, `driven: ${a.vehicle.speed} m/s`)
+  // Driven hard: its engine revved, its rear wheel turning past 0.1 rad a step (`spun` below)
+  // from 2 m/s. Its launch's spins — the clutch, slipping while the engine idles, hands its rear
+  // tyres the engine's own spin-up too — are cut by its traction control (`tractionThrottle`):
+  // run on uncut, at their curve's tail, 0.91 of their peak, past the 0.8 of it its traction limit
+  // asks, they pushed it past 5 m/s in 2 s; cut, 4.6.
+  assert.ok(a.vehicle.speed > 4 && a.vehicle.rpm > 1000, `driven: ${a.vehicle.speed} m/s`)
   assert.ok(soft.length > SOFT_STATE_WORDS, 'the cloth still swings')
   const b = await scene()
   b.vehicle.drive(HARD)
@@ -123,9 +128,10 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
       // Spinning as it spun: the rear wheel's spin over the step against the body's speed. At full
       // throttle it spins past its rolling, as far as its throttle held to its tyres' grip lets it
       // (`tractionLimit`, which reads the weight the last step left on them, in Jolt's own state,
-      // and the slip its tyre last met, in the carry's: one past its curve's peak is handed less):
-      // a spin the body's speed does not give back, the carry alone hands it on. Read as a turn
-      // under a quarter of one, which the angle between two turns never folds.
+      // and its rim against the ground under it, the way it rolls along that ground in the
+      // carry's: one spinning past twice its peak's slip is handed less): a spin the body's speed
+      // does not give back, the carry alone hands it on. Read as a turn under a quarter of one,
+      // which the angle between two turns never folds.
       const spun = between(turns[REAR], then[REAR])
       assert.ok(spun > 0.1 && spun < Math.PI / 2, `the module never replaced spins: ${spun} rad`)
       const slip = (turn: number[], speed: number) =>

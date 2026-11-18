@@ -55,6 +55,14 @@ export const RENDERER_MODULES = [
     folders: ['packages/sdk-browser/src/modules/decals/', 'packages/sdk-core/src/modules/decals/'],
     held: true,
   },
+  // The tyre marks, behind the renderer's pass slots too: their code the `marks` family; their
+  // doors the slots' row, the world's word on them, their binding to the world (`world/`), and the
+  // ring the vehicles lay in (`ring/`, in the core).
+  {
+    name: 'marks',
+    folders: ['packages/sdk-browser/src/modules/marks/', 'packages/sdk-core/src/modules/marks/'],
+    held: true,
+  },
   // The subsurface scattering, behind the renderer's pass slots too: its code the `subsurface`
   // family; its doors the slots' row and the world's word on it (`world/`).
   {

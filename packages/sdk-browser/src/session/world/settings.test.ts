@@ -57,6 +57,7 @@ import { AMBIENT_CUBEMAP_RULES } from '../../../../sdk-core/src/contracts/ambien
 import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptureOptions.ts'
 import { LIGHT_PATTERN_RULES } from '../../../../sdk-core/src/contracts/lightPatternOptions.ts'
 import { FOLIAGE_RULES } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
+import { MARKS_RULES } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
@@ -167,6 +168,8 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(CUBE_CAPTURE_RULES, {}),
   // The foliage: every copy drawn and the grass at its own density.
   ...resolveSettings(FOLIAGE_RULES, {}),
+  // The tyre marks: a ring of 20 000 nodes, each drawn five minutes, the last one fading out.
+  ...resolveSettings(MARKS_RULES, {}),
   // The light patterns: their atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),
   // The light profiles' atlas.

@@ -16,6 +16,7 @@ import {
   foliageProperties,
   streamingProperties,
 } from './settingProperties.ts'
+import { marksProperties } from './marksMeanings.ts'
 
 /** The exact mode: the image a rendering technique is held to. */
 const REFERENCE_OPTION: JsonSchemaProperty = {
@@ -122,6 +123,7 @@ const QUALITY_OPTIONS = /* @__PURE__ */ (() =>
     ...rasterProperties(),
     ...settingRuleProperties(),
     ...foliageProperties(),
+    ...marksProperties(),
     bounce: {
       type: 'boolean',
       default: explorerSwitchDefault('bounce'),

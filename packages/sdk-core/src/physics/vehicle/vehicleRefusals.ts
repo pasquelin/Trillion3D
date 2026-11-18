@@ -19,6 +19,7 @@ import {
 } from './vehicleWheelRefusals.ts'
 import { wheelSpecOf } from './vehicleWheelSpec.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
+import { vehicleMarksFault } from '../../modules/marks/ring/engine.ts'
 
 /** The pairs of which a spec holds one: the first set (not `null`), the second given beside it. */
 const VEHICLE_PAIRS = [
@@ -92,10 +93,12 @@ const DRIVING = [
   'centreTime',
   'steerGrip',
 ] as const
-/** Each of `DRIVING` 0 or above, and finite; the traction limit above 0. */
+/** Each of `DRIVING` 0 or above, and finite; the traction limit above 0, the anti-lock 0 or
+ *  above, either `Infinity` for none. */
 function refuseDriving(spec: VehicleSpec, need: Need) {
   for (const name of DRIVING) need(atLeast(spec[name], 0), `a ${name} of 0 or above`)
   need(spec.tractionLimit > 0, 'a tractionLimit above 0, Infinity for none')
+  need(spec.antiLock >= 0, 'an antiLock of 0 or above, Infinity for none')
 }
 
 /** A motorcycle's lean controller, and a tracked vehicle's tracks. */
@@ -215,4 +218,6 @@ export function refuse(made: Refused, options: Partial<VehicleSpec>) {
   refuseLeanAndTracks(made, need)
   refuseLists(made, need)
   refuseWheels(made, need, fail)
+  const fault = vehicleMarksFault(spec.marks)
+  if (fault) fail(fault)
 }

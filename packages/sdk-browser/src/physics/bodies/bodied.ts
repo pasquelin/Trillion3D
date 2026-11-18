@@ -11,7 +11,7 @@
  */
 
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import { bodyOfNode } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
@@ -23,8 +23,7 @@ export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
  *  accessor makes of what is set. A page's own data under that name on a node of none — a light,
  *  a bare node, a model — is no body. A world may hold objects of any kind, and only the ones the
  *  simulation was given a body for are stepped, posed, read back and saved. */
-export const hasBody = (node: Object3D): node is Bodied =>
-  (node as { physics?: unknown }).physics instanceof ObjectPhysics
+export const hasBody = (node: Object3D): node is Bodied => bodyOfNode(node) !== null
 
 /** Refused: a dynamic or soft body is not a direct child of the scene `root`. */
 export function assertDirectChild(mesh: Bodied, root: Object3D) {

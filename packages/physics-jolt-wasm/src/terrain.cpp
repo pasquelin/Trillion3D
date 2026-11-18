@@ -23,17 +23,19 @@ namespace trillion {
 
 namespace {
 
-/// What a terrain's quads are made of: a friction and a restitution (NaN: the body's own), told
-/// apart from Jolt's own materials by their name's address (the module is built without RTTI).
+/// What a terrain's quads are made of: a friction and a restitution (NaN: the body's own), and its
+/// rank in the field's materials, the page's (the hole's −1), told apart from Jolt's own materials
+/// by their name's address (the module is built without RTTI).
 const char TERRAIN_MATERIAL[] = "terrain material";
 
 class TerrainMaterial final : public PhysicsMaterial {
 public:
-  TerrainMaterial(float friction, float restitution, bool hole)
-      : friction(friction), restitution(restitution), hole(hole) {}
+  TerrainMaterial(float friction, float restitution, bool hole, int rank)
+      : friction(friction), restitution(restitution), hole(hole), rank(rank) {}
   const char *GetDebugName() const override { return TERRAIN_MATERIAL; }
   const float friction, restitution;
   const bool hole;
+  const int rank;
 };
 
 /// The terrain material of sub-shape `id` of `body`, none for any other shape or material, nor for
@@ -194,8 +196,8 @@ RefConst<Shape> heightFieldShape(const uint32_t *data, uint32_t words, Vec3 scal
   // The terrain's materials, then the hole's, last: a quad's rank names one.
   PhysicsMaterialList materials;
   for (uint32_t m = 0; m < materialCount; ++m)
-    materials.push_back(new TerrainMaterial(f32(data + 2 + 2 * m), f32(data + 3 + 2 * m), false));
-  materials.push_back(new TerrainMaterial(0, 0, true));
+    materials.push_back(new TerrainMaterial(f32(data + 2 + 2 * m), f32(data + 3 + 2 * m), false, int(m)));
+  materials.push_back(new TerrainMaterial(0, 0, true, -1));
   const uint32_t *heights = data + 2 + 2 * materialCount, *quads = heights + count * count;
   std::vector<float> samples(size_t(count) * count);
   for (size_t k = 0; k < samples.size(); ++k) samples[k] = f32(heights + k);
@@ -256,6 +258,11 @@ ValidateResult validateTerrain(const Body &a, const SubShapeID &sa, const Body &
 float frictionAt(const Body &body, const SubShapeID &id) {
   const TerrainMaterial *material = terrainMaterialOf(body, id);
   return material != nullptr && !std::isnan(material->friction) ? material->friction : body.GetFriction();
+}
+
+int terrainRankAt(const Body &body, const SubShapeID &id) {
+  const TerrainMaterial *material = terrainMaterialOf(body, id);
+  return material != nullptr ? material->rank : -1;
 }
 
 float restitutionAt(const Body &body, const SubShapeID &id) {

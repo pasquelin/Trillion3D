@@ -47,6 +47,7 @@ import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
+import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
 const startingState = (): WorldState => ({
@@ -485,6 +486,7 @@ function builtParts(
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
   followModuleSettings({ switches, modules })
+  followWorldMarks(switches.held.marksGate, scene, switches.settings, frames.clock)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)

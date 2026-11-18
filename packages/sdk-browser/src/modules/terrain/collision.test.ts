@@ -77,12 +77,12 @@ test('each held component is a hidden static height field of its samples, at its
     assert.deepEqual(
       field.materials,
       [
-        { friction: 0.6, restitution: undefined },
-        { friction: 0.9, restitution: undefined },
-        { friction: 0.6, restitution: undefined },
-        { friction: 0.4, restitution: 0.3 },
+        { friction: 0.6, restitution: undefined, rubber: undefined, print: undefined },
+        { friction: 0.9, restitution: undefined, rubber: undefined, print: undefined },
+        { friction: 0.6, restitution: undefined, rubber: undefined, print: undefined },
+        { friction: 0.4, restitution: 0.3, rubber: undefined, print: undefined },
       ],
-      "the terrain's own, then each layer's, the terrain's where it names none",
+      "the terrain's own, then each layer's, the terrain's where it names none, with what a tyre leaves on each",
     )
     assert.ok(
       (field.quadMaterials as Uint8Array).every((rank) => rank === 0),
@@ -157,18 +157,17 @@ test('a physical material changed makes the colliders again, their samples kept'
   const { terrain, state } = heldTerrain()
   const before = colliderOf(state, 1, 1).physics!,
     heightsBefore = fieldOf(colliderOf(state, 1, 1)).heights
-  terrain.setComponentPhysicalMaterial(1, 1, { name: 'ice', friction: 0.05 })
+  terrain.setComponentPhysicalMaterial(1, 1, { name: 'ice', friction: 0.05, rubber: 0.15 })
   const after = colliderOf(state, 1, 1).physics!
   assert.ok(after !== before, 'a new body: its materials are made with it')
   assert.ok(fieldOf(colliderOf(state, 1, 1)).heights === heightsBefore, 'its heights kept')
-  assert.deepEqual(fieldOf(colliderOf(state, 1, 1)).materials![0], {
-    friction: 0.05,
-    restitution: undefined,
-  })
-  assert.deepEqual(fieldOf(colliderOf(state, 1, 1)).materials![2], {
-    friction: 0.05,
-    restitution: undefined,
-  })
+  const ice = { friction: 0.05, restitution: undefined, rubber: 0.15, print: undefined }
+  assert.deepEqual(
+    fieldOf(colliderOf(state, 1, 1)).materials![0],
+    ice,
+    'the rubber a tyre leaves too',
+  )
+  assert.deepEqual(fieldOf(colliderOf(state, 1, 1)).materials![2], ice)
   assert.equal(fieldOf(colliderOf(state, 0, 0)).materials![0].friction, 0.6, 'another kept')
   const worn = new Material('meshStandard')
   terrain.material = worn

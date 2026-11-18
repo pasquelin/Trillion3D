@@ -18,6 +18,7 @@ import { INSTRUMENTS_MODULE } from './instruments/engine.ts'
 import { GLTF_EXPORT_MODULE } from './gltfExport/engine.ts'
 import { LIGHT_PATTERNS_MODULE } from './lightPatterns/engine.ts'
 import { LIGHT_PROFILES_MODULE } from './lightProfiles/engine.ts'
+import { MARKS_MODULE } from './marks/engine.ts'
 import { PARTICLES_MODULE } from './particles/engine.ts'
 import { PATH_TRACING_MODULE } from './pathTracing/engine.ts'
 import { AVATAR_MODULE } from './avatar/engine.ts'
@@ -61,6 +62,7 @@ export const ENGINE_MODULES = Object.freeze([
   COMPILER_MODULE,
   VOLUMES_MODULE,
   DECALS_MODULE,
+  MARKS_MODULE,
   SUBSURFACE_MODULE,
   SAMPLED_LIGHTS_MODULE,
   DEFORMATION_MODULE,

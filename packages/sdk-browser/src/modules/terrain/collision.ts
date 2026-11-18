@@ -16,10 +16,16 @@ import type { TerrainSamples } from './samples.ts'
  */
 
 /** The physics materials of component `rank`'s quads: its own first (the component's, else the
- *  terrain's), then each layer's, its own where the layer names none. */
+ *  terrain's), then each layer's, its own where the layer names none — with what a tyre leaves on
+ *  each, which the tyre marks read at a wheel's terrain rank (`readGround`). */
 function colliderMaterials(data: TerrainSamples, rank: number) {
   const own = data.componentMaterials[rank] ?? data.physicalMaterial
-  const matter = (m: typeof own) => ({ friction: m?.friction, restitution: m?.restitution })
+  const matter = (m: typeof own) => ({
+    friction: m?.friction,
+    restitution: m?.restitution,
+    rubber: m?.rubber,
+    print: m?.print,
+  })
   return [matter(own), ...data.layers.map((layer) => matter(layer.physicalMaterial ?? own))]
 }
 

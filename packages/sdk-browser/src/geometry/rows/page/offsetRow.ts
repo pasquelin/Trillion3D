@@ -5,11 +5,13 @@ import {
   PLACEMENT_HOLDOUT,
   PLACEMENT_CAPSULE_INDIRECT_CASTER,
   PLACEMENT_NO_CONTACT_SHADOW,
+  PLACEMENT_NO_MARKS,
 } from '../../dag/info/placementInfoLayout.ts'
 import { storedChannelsOf } from '../../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 import { markedDepthWord } from '../../../../../sdk-core/src/contracts/markedDepthAbi.ts'
 import type { SurfaceRow } from '../surfaceRow.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { bodyOfNode } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
 import {
   holdsOffsetSwitches,
   offsetSwitchesOf,
@@ -62,12 +64,14 @@ export const OBJECT_VIEW_BITS = OBJECT_NOT_IN_CAPTURES | OBJECT_OWNER_NO_SEE | O
 
 /** The bits of an object whose node has switches `s` (`RootOffsetRow.bits`): the placement's own bits for the
  *  object (`PLACEMENT_OBJECT_BITS`: first person, holdout, no contact shadow, its light groups stored from
- *  `PLACEMENT_CHANNELS_SHIFT` where they are not the default), then what its views see of it (`OBJECT_VIEW_BITS`). */
+ *  `PLACEMENT_CHANNELS_SHIFT` where they are not the default, no tyre mark on a `movable` one), then what its views
+ *  see of it (`OBJECT_VIEW_BITS`). */
 export const objectBits = (s: ReturnType<typeof switchesOfObject>) =>
   (s.firstPerson ? PLACEMENT_FIRST_PERSON : 0) |
   (s.holdout ? PLACEMENT_HOLDOUT : 0) |
   (s.castContactShadow ? 0 : PLACEMENT_NO_CONTACT_SHADOW) |
   (s.castCapsuleIndirectShadow ? PLACEMENT_CAPSULE_INDIRECT_CASTER : 0) |
+  (s.mobility === 'movable' ? PLACEMENT_NO_MARKS : 0) |
   (storedChannelsOf(s.lightGroups) << PLACEMENT_CHANNELS_SHIFT) |
   (s.ownerNoSee ? OBJECT_OWNER_NO_SEE : 0) |
   (s.onlyOwnerSee ? OBJECT_ONLY_OWNER_SEE : 0) |
@@ -105,9 +109,19 @@ export const switchesOfObject = (node: object | undefined) =>
 export const objectHoldsSwitches = (node: object) =>
   holdsOffsetSwitches(node) || !!(node as Answering).placedSwitches
 
+/** Whether a body that moves — dynamic or kinematic — carries `node`: it, or a node above it, is one. A tyre mark
+ *  laid on the ground would not follow it (`PLACEMENT_NO_MARKS`). */
+export function carriedByMovingBody(node: Object3D | undefined) {
+  for (let at: Object3D | null | undefined = node; at; at = at.parent) {
+    const type = bodyOfNode(at)?.type
+    if (type === 'dynamic' || type === 'kinematic') return true
+  }
+  return false
+}
+
 /** The row of an object: `node`'s switches (the defaults for none; `s` when the caller has read them) and its order, the
  *  centre of its bounds and what its surfaces ask (`facts`: the greatest offset, whether one always evaluates; none, it wears
- *  none). */
+ *  none); its bits take no tyre mark where a body that moves carries it (`carriedByMovingBody`). */
 export function objectOffsetRow(
   node: Object3D | undefined,
   centre: readonly [number, number, number],
@@ -123,7 +137,7 @@ export function objectOffsetRow(
     worn: !!facts,
     always: facts?.always === true,
     cache: s.shadowCache,
-    bits: objectBits(s),
+    bits: objectBits(s) | (carriedByMovingBody(node) ? PLACEMENT_NO_MARKS : 0),
     markedDepth: markedDepthWord(
       s.renderMarkedDepth,
       s.markedDepthStencilValue,

@@ -175,8 +175,15 @@ export interface VehicleDrivingSpec {
   steerGrip: number
   /** The share of its driven tyres' grip the throttle may ask of them, above 0: past it the
    *  throttle is held back, so they never spin; `Infinity` holds none, the engine spinning them.
-   *  A car's or a motorcycle's. @defaultValue 0.9 */
+   *  A car's or a motorcycle's. @defaultValue 0.8 */
   tractionLimit: number
+  /** The slip a braked tyre is held at past the slip its curve's peak ends at, a slip ratio, 0 and
+   *  up (0.10 on the default curve, 95 % of its peak): above a walking pace each braked wheel is
+   *  handed at each step the brake that brings it there, so the brakes never lock it and the
+   *  vehicle steers as it stops, down to a walk; at a walking pace and below the whole brake holds
+   *  it. `Infinity` eases none, the brakes locking the wheels. A wheel the handbrake holds is never
+   *  eased while it is pulled. A car's or a motorcycle's. @defaultValue 0.04 */
+  antiLock: number
 }
 
 /** The physics module's own: what no machine of `VEHICLE_SPECS` sets otherwise (THE REST). */

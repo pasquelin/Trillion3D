@@ -67,13 +67,39 @@ export interface VehicleWheelState {
   /** What it rolls on — a mesh, a terrain's collider —; `null` on none, or on a body the page did
    *  not make. */
   readonly contactBody: Object3D | null
+  /** The ground's normal where it touches it, in the world; (0, 0, 0) while it touches none. */
+  readonly contactNormal: Vector3
+  /** The weight its spring presses its tyre on the ground with, N; 0 off the ground.
+   *  @unit newtons */
+  readonly load: number
+  /** How fast its tread slides over the ground along the wheel, m/s: its rim's speed less the
+   *  ground's under it, above 0 spinning, below 0 braked or locked; for a track, its sprocket's.
+   *  0 off the ground, and asleep. @unit metresPerSecond */
+  readonly slideAlong: number
+  /** How fast its tread slides over the ground across the wheel, m/s, positive to the wheel's
+   *  right; 0 off the ground, and asleep. @unit metresPerSecond */
+  readonly slideAcross: number
+  /** The rank of the terrain material under it — its index in the height field's `materials` —,
+   *  or −1 on any other ground, and off the ground. */
+  readonly groundMaterial: number
 }
 /** A wheel's state as the simulation writes it. */
 type WheelState = { -readonly [K in keyof VehicleWheelState]: VehicleWheelState[K] }
 const restingWheel = (): WheelState => ({
   ...{ onGround: false, compression: 0, longitudinalSlip: 0, lateralSlip: 0, angularVelocity: 0 },
-  ...{ contactPoint: new Vector3(), contactBody: null },
+  ...{ contactPoint: new Vector3(), contactBody: null, contactNormal: new Vector3() },
+  ...{ load: 0, slideAlong: 0, slideAcross: 0, groundMaterial: -1 },
 })
+/** `tyre` at rest, off the ground: its points set in place. */
+function restTyre(tyre: WheelState) {
+  tyre.onGround = false
+  tyre.compression = tyre.longitudinalSlip = tyre.lateralSlip = tyre.angularVelocity = 0
+  tyre.load = tyre.slideAlong = tyre.slideAcross = 0
+  tyre.groundMaterial = -1
+  tyre.contactPoint.set(0, 0, 0)
+  tyre.contactNormal.set(0, 0, 0)
+  tyre.contactBody = null
+}
 
 /** Each of `tyres` read from its words of a step (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel;
  *  `floats` the same words): the body a wheel touches the mesh `meshOf` names. */
@@ -96,6 +122,12 @@ function readTyres(
     // An engine id is a whole word, never read as a float.
     const body = words[t + WHEEL_TYRE_AT.contactBody]
     tyre.contactBody = body === NO_INDEX ? null : meshOf(body)
+    const n = t + WHEEL_TYRE_AT.normalX
+    tyre.contactNormal.set(floats[n], floats[n + 1], floats[n + 2])
+    tyre.load = floats[t + WHEEL_TYRE_AT.load]
+    tyre.slideAlong = floats[t + WHEEL_TYRE_AT.slideAlong]
+    tyre.slideAcross = floats[t + WHEEL_TYRE_AT.slideAcross]
+    tyre.groundMaterial = floats[t + WHEEL_TYRE_AT.groundMaterial]
   }
 }
 
@@ -181,7 +213,11 @@ export class Vehicle implements VehicleDriver {
     const spec = Object.freeze({ ...before, ...options })
     refuse({ kind: this.kind, body: this.body, wheels: this.wheels, spec }, options)
     this._spec = spec
-    this._host?.tune(this, rebuilds(before, spec, this.wheels.length))
+    // Its marks are the page's alone (`VehicleSpec.marks`): a set of them only writes no word to
+    // the physics. Any other set is sent, an empty one too (a tune that changes nothing).
+    const names = Object.keys(options)
+    if (names.length !== 1 || names[0] !== 'marks')
+      this._host?.tune(this, rebuilds(before, spec, this.wheels.length))
   }
   /** A scale on every tyre's grip (`VehicleSpec.grip`), 0 and up: set while driving, the vehicle
    *  drives on (`v.grip = 0.7` in the rain). @defaultValue 1 */
@@ -244,12 +280,7 @@ export class Vehicle implements VehicleDriver {
   _rest() {
     this._state(0, 0, 0)
     this._tyresOwed = false
-    for (const tyre of this._tyres) {
-      tyre.onGround = false
-      tyre.compression = tyre.longitudinalSlip = tyre.lateralSlip = tyre.angularVelocity = 0
-      tyre.contactPoint.set(0, 0, 0)
-      tyre.contactBody = null
-    }
+    for (const tyre of this._tyres) restTyre(tyre)
   }
 }
 

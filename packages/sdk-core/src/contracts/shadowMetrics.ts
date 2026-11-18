@@ -166,6 +166,9 @@ export interface ShadowFrameMetrics {
   shadowPagedMapProjectionMs?: number | null
   /** `SceneLight` contract lights that the frame lit. Null on an engine that ignores them. */
   lightsActive?: number | null
+  /** Nodes the world's tyre marks hold (`world.marks`, the ring's `marksCapacity` at most): 0 while
+   *  the marks module is off or no vehicle laid one. Null on an engine that holds none. */
+  tyreMarks?: number | null
   /**
    * GPU durations of the three direct-lighting passes, read by their label in the same
    * timestamp sample as `gpuPassMs`: per-tile light lists, shadow atlas, deferred resolve.

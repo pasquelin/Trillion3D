@@ -7,7 +7,8 @@ type MatterSource = Pick<Material, 'physics' | 'density' | 'friction' | 'restitu
 
 /**
  * The matter of a body wearing `material` (the first, for a mesh with several): its preset, then
- * its own `density`, `friction` and `restitution` over it.
+ * its own `density`, `friction` and `restitution` over it; the rubber and the print a tyre leaves,
+ * its preset's.
  */
 export function physicsMatterOf(material: MatterSource | MatterSource[]): PhysicsMatter {
   const m = firstMaterial(material)
@@ -16,5 +17,7 @@ export function physicsMatterOf(material: MatterSource | MatterSource[]): Physic
     density: m?.density ?? preset.density,
     friction: m?.friction ?? preset.friction,
     restitution: m?.restitution ?? preset.restitution,
+    rubber: preset.rubber,
+    print: preset.print,
   }
 }

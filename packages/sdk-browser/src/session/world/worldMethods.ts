@@ -12,6 +12,7 @@ import type { WorldListener } from '../../modules/audio/engine.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/modules/audio/engine.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
 import { worldGrid } from '../../api/partitionFamily.ts'
+import { clearMarks } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
 
 /** The world's listener (`world.listener`, made with its parts), filed under its scene's link, the
  *  runtime's: the sounds and audio volumes entering the scene ask it (`playSoundsThrough`). */
@@ -33,6 +34,16 @@ function worldClock({ frames, physics, diagnostic, invalidate }: WorldParts) {
   })
   return clock
 }
+
+/** What the page does to the world's tyre marks (`world.marks` holds their settings). */
+const worldMarks = ({ switches, invalidate }: WorldParts) => ({
+  /** Lets go of every tyre mark the world's vehicles laid: the ground bare from the next frame,
+   *  each wheel that marks beginning a new strip. */
+  clearMarks() {
+    clearMarks(switches.held.marksGate)
+    invalidate()
+  },
+})
 
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
@@ -76,6 +87,7 @@ export function worldMethods(parts: WorldParts) {
     /** The world's clock: its time, its pause and its dilation, which every clocked part
      *  of it steps by (`WorldClock`). */
     clock: worldClock(parts),
+    ...worldMarks(parts),
     ...worldMaterialMethods(live, invalidate, parts.headless),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */

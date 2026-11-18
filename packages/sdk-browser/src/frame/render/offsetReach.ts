@@ -5,6 +5,7 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import {
   OBJECT_VIEW_BITS,
   objectBits,
+  carriedByMovingBody,
   objectHoldsSwitches,
   objectOffsetRow,
   switchesOfObject,
@@ -171,13 +172,15 @@ function readRoots(rt: WebgpuPagesRuntime) {
     const node = rootSource(root),
       switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
     // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
-    // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, what its
-    // views see of it), its marked depth — a node that holds no switch has none of them — or its order (`ordered`).
+    // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, takes no
+    // tyre mark, what its views see of it), its marked depth — a node that holds no switch has none of them —, its
+    // order (`ordered`), or that a body that moves carries it (`carriedByMovingBody`): it takes no tyre mark.
     const row =
       facts ||
       switches?.shadowCache === 'always' ||
       (switches && (objectBits(switches) !== 0 || switches.renderMarkedDepth)) ||
-      ordered(node)
+      ordered(node) ||
+      carriedByMovingBody(node)
         ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches)
         : undefined
     // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own

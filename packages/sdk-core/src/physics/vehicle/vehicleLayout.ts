@@ -95,9 +95,10 @@ export const VEHICLE_AT = {
   centreTime: 59,
   steerGrip: 60,
   tractionLimit: 61,
+  antiLock: 62,
 } as const
 /** Words of VEHICLE (and VEHICLE_TUNE) before its lists: the header and `VEHICLE_AT`. */
-export const VEHICLE_WORDS = 62
+export const VEHICLE_WORDS = 63
 /** Words of the header the module reads as whole words; the rest are floats. */
 export const VEHICLE_HEAD_WORDS = 6
 
@@ -151,13 +152,17 @@ export const WHEEL_ROLE = { steers: 1, driven: 2, handbrake: 4, sprocket: 8 } as
  * qx, qy, qz, qw`), then each wheel's tyre (`WHEEL_TYRE_WORDS`, at `WHEEL_TYRE_AT`): whether it
  * touches ground (1 or 0), its compression (0 at full droop, 1 at full bump), its longitudinal slip
  * ratio and its lateral slip angle (radians; 0 on a tracked vehicle), its spin (rad/s), the contact
- * point in the world and the engine id of the body it touches (`NO_INDEX`: none). The poses lead,
- * one after another, so that a drawer copies them whole. A vehicle at rest is written only as it
- * comes to rest (`vehicles.cpp`).
+ * point in the world and the engine id of the body it touches (`NO_INDEX`: none), the ground's
+ * normal there in the world, the tyre's load (N), its tread's slide over the ground along the
+ * wheel — its rim's speed less the ground's under it, m/s: above 0 spinning, below 0 braked or
+ * locked — and across it (m/s, to the wheel's right), and the rank of the terrain material it
+ * touches (−1: none, its ground no height field). Off the ground, the normal, the load and the
+ * slides are 0. The poses lead, one after another, so that a drawer copies them whole. A vehicle
+ * at rest is written only as it comes to rest (`vehicles.cpp`), asleep, its tyres sliding nowhere.
  */
 export const VEHICLE_STATE_WORDS = 5
 export const WHEEL_POSE_WORDS = 7
-export const WHEEL_TYRE_WORDS = 9
+export const WHEEL_TYRE_WORDS = 16
 export const WHEEL_TYRE_AT = {
   onGround: 0,
   compression: 1,
@@ -166,6 +171,13 @@ export const WHEEL_TYRE_AT = {
   angularVelocity: 4,
   contactPoint: 5,
   contactBody: 8,
+  normalX: 9,
+  normalY: 10,
+  normalZ: 11,
+  load: 12,
+  slideAlong: 13,
+  slideAcross: 14,
+  groundMaterial: 15,
 } as const
 /** Words of each wheel in a vehicle's state, its pose's and its tyre's. */
 export const WHEEL_STATE_WORDS = WHEEL_POSE_WORDS + WHEEL_TYRE_WORDS

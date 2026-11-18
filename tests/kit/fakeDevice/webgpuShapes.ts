@@ -11,13 +11,14 @@ const timestamps: Table<GPURenderPassTimestampWrites> = {
   beginningOfPassWriteIndex: KEPT,
   endOfPassWriteIndex: KEPT,
 }
+const colour: Table<GPUColorDict> = { r: KEPT, g: KEPT, b: KEPT, a: KEPT }
 const renderPass: Table<GPURenderPassDescriptor> = {
   label: KEPT,
   colorAttachments: {
     view: KEPT,
     depthSlice: KEPT,
     resolveTarget: KEPT,
-    clearValue: { r: KEPT, g: KEPT, b: KEPT, a: KEPT },
+    clearValue: colour,
     loadOp: KEPT,
     storeOp: KEPT,
   },
@@ -199,6 +200,7 @@ export const CALLS = {
   ...kept<GPUQueue>('submit', 'onSubmittedWorkDone'),
   ...kept<GPUDevice>('destroy'),
   ...({ setBindGroup: [KEPT, KEPT, LIST, KEPT, KEPT] } satisfies Calls<GPUBindingCommandsMixin>),
+  ...({ setBlendConstant: [colour] } satisfies Calls<Pass>),
   ...({
     beginRenderPass: [renderPass],
     beginComputePass: [computePass],

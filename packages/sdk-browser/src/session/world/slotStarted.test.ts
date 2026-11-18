@@ -15,6 +15,7 @@ const SLOT_MODULES = [
   ['pathTracing', false],
   ['volumes', true],
   ['decals', true],
+  ['marks', true],
   ['subsurface', true],
   ['sampledLights', false],
   ['water', true],

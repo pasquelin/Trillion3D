@@ -16,6 +16,7 @@ import {
   FIRST_PERSON_SURFACE_FLAG,
   HOLDOUT_SURFACE_FLAG,
   NO_CONTACT_SHADOW_SURFACE_FLAG,
+  NO_MARKS_SURFACE_FLAG,
 } from './surfaceModel.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
@@ -23,6 +24,7 @@ import {
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HOLDOUT,
   PLACEMENT_NO_CONTACT_SHADOW,
+  PLACEMENT_NO_MARKS,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -148,7 +150,7 @@ test('every flag the resolve writes fits the flags word unchanged, in eight bits
   }
 })
 
-test('a surface wears the marks of its object in its flags: first person, lets the contact shadow rays through, its light groups', () => {
+test('a surface wears the marks of its object in its flags: first person, lets the contact shadow rays through, its light groups, takes no tyre mark', () => {
   const { withPageMarks } = shaderRun<{
     withPageMarks: (out: { flags: number }, marks: number) => { flags: number }
   }>(SHADE_SHADER, ['withPageMarks'], {})
@@ -157,6 +159,11 @@ test('a surface wears the marks of its object in its flags: first person, lets t
   assert.equal(flagsOf(0), lit, 'no mark, no bit')
   assert.equal(flagsOf(PLACEMENT_FIRST_PERSON), lit | FIRST_PERSON_SURFACE_FLAG)
   assert.equal(flagsOf(PLACEMENT_NO_CONTACT_SHADOW), lit | NO_CONTACT_SHADOW_SURFACE_FLAG)
+  assert.equal(
+    flagsOf(PLACEMENT_NO_MARKS),
+    lit | NO_MARKS_SURFACE_FLAG,
+    'a moving object takes no tyre mark',
+  )
   assert.equal(
     flagsOf(1 << PLACEMENT_CHANNELS_SHIFT),
     lit | (NO_CONTACT_SHADOW_SURFACE_FLAG << 1),
