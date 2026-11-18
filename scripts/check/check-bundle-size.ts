@@ -40,15 +40,16 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  players' code read for their interface (about 23 kB), every engine setting a world validates at
  *  `createWorld` (about 20 kB more since the settings were all exposed), the earlier names a saved
  *  scene or an option is still read under (about 10 kB, the accessors set on the prototypes), the
- *  scene's contents the handles read. Out since: the run-time assemblies, a family fetched by the
- *  first mesh seated (16.5 kB minified), and the view probes' and the reflections' resolution,
- *  which the renderer alone reads (`viewProbeResolve.ts`, `reflectionResolve.ts`). The levers
+ *  scene's contents the handles read. Lowered to 415 000 the same day, the core at 412 101 once out
+ *  of it: the run-time assemblies, a family fetched by the first mesh that may join one (16.5 kB
+ *  minified), and the view probes' and the reflections' resolution, which the renderer alone reads
+ *  (`viewProbeResolve.ts`, `reflectionResolve.ts`). The levers
  *  left, a lot of their own: the rest of the scene's contents — its cuts, materials, batches,
  *  poses and model joins, about 59 kB minified — behind the session's family, the catalogue's
  *  sentences apart from its rows, and the smaller settings' resolutions still beside their rules
  *  (ambient occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace,
  *  the screen tracing: a few kB minified). */
-const CORE_BUDGET_BYTES = 424_000
+const CORE_BUDGET_BYTES = 415_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
