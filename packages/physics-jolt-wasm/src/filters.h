@@ -55,7 +55,7 @@ inline Meeting taken(const Filter &a, const Filter &b) {
 }
 
 /// A scene query's side of a meeting: a channel and the answers it gives to channels (`filter`), or
-/// the object types it seeks (`byObject`, `objects` their channels' bits).
+/// the channels it seeks (`byObject`, `objects` their bits).
 struct Query {
   Filter filter;
   uint64_t objects = 0;
@@ -63,8 +63,8 @@ struct Query {
 };
 
 /// What `query` meets in `body`: only a body that takes part in the queries is met; by channel,
-/// by what each answers to the other's channel; by object type, a body whose channel is among
-/// the types, as a block.
+/// by what each answers to the other's channel; by the channels sought, a body on one of them,
+/// as a stop (`Block`).
 inline Meeting queried(const Query &query, const Filter &body) {
   if (!body.query) return Meeting::Ignore;
   if (query.byObject) return (body.bit() & query.objects) ? Meeting::Block : Meeting::Ignore;
@@ -108,11 +108,11 @@ private:
   const std::vector<uint32_t> &engines;
 };
 
-/// The channel of a query and the answers it gives, read from five words: `channel, block low,
-/// block high, overlap low, overlap high` (layout.ts CAST, OVERLAP).
+/// The channel of a query and the answers it gives, read from five words: `channel, stop low,
+/// stop high, sense low, sense high` (layout.ts CAST, OVERLAP).
 Query traceQuery(const uint32_t *w);
-/// The query that seeks the bodies whose channel is among the object types of two words, `low,
-/// high` (layout.ts CAST, OVERLAP): each one it meets blocks, whatever it answers.
+/// The query that seeks the bodies whose channel is among the channels sought, a mask of two
+/// words `low, high` (layout.ts CAST, OVERLAP): each one it meets stops it, whatever it answers.
 Query objectQuery(const uint32_t *w);
 
 /// How the simulation takes the bodies of layers `a` and `b` (`taken`), from a table filled as the

@@ -89,21 +89,18 @@ export function events(jolt: Module) {
   })
 }
 
-/** The query of a ray from `origin` along `travel`, as far as it reaches, in the visibility
+/** The query of a ray from `origin` along `travel`, as far as it reaches, on the sight
  *  channel. */
 function rayQuery(origin: readonly number[], travel: readonly number[]) {
   const query = new Uint32Array(CAST_WORDS)
   query[CAST_AT.kind] = CAST.ray
   query[CAST_AT.ignored] = NO_INDEX
   new Float32Array(query.buffer).set([...origin, ...travel], CAST_AT.origin)
-  query.set(
-    channelWords(resolveCollision({ objectType: 'visibility' }, 'BlockAll')),
-    CAST_AT.channel,
-  )
+  query.set(channelWords(resolveCollision({ channel: 'sight' }, 'solid')), CAST_AT.channel)
   return query
 }
 
-/** The query of a ray straight down at `x`, from y = 5 for 10 m, in the visibility channel. */
+/** The query of a ray straight down at `x`, from y = 5 for 10 m, on the sight channel. */
 export const rayDown = (x: number) => rayQuery([x, 5, 0], [0, -10, 0])
 
 /** A ray down at `x` through the module, straight (`rayDown`): its hit words. */

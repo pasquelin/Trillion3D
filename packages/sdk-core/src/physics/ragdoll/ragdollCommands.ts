@@ -220,8 +220,8 @@ export function writeRagdollJointPose(
 
 /** Writes into the head of RAGDOLL_COLLISION `words` (`ragdollLayout.ts`) whether its parts meet
  *  each other as its make lets them (`self`) and whether the blows its reflexes answer are written
- *  (`struck`: a page listens, `Ragdoll.on('struck')`), and the two words of the object types whose
- *  bodies' blows its reflexes answer (`objectTypeWords`). */
+ *  (`struck`: a page listens, `Ragdoll.on('struck')`), and the two words of the channels whose
+ *  bodies' blows its reflexes answer (`channelMaskWords`). */
 export function collisionHead(
   words: Uint32Array,
   self: boolean,

@@ -204,10 +204,10 @@ function heardFrame(world: World, contacts: ReturnType<typeof contactsOf>) {
   return events(world.jolt).filter(([type]) => type === EVENT.struck).length
 }
 
-test('a part on overlap with a static body passes into it: that body hears its enter, naming the part, never a contact of it, while the parts that block touch it for real', async () => {
+test('a part that senses a static body passes into it: that body hears its enter, naming the part, never a contact of it, while the parts that stop it touch it for real', async () => {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
-  ragdoll.part('head').collision = { profile: 'Ragdoll', responses: { worldStatic: 'overlap' } }
+  ragdoll.part('head').collision = { profile: 'ragdoll', responses: { scenery: 'sense' } }
   const heard: string[] = []
   for (const name of ['enter', 'contact'] as const)
     world.ground.physics!.on(name, ({ part }) => heard.push(`${name} ${part?.role ?? 'none'}`))

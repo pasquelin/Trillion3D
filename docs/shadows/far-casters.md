@@ -84,7 +84,7 @@ pivot; fly, first-person and character controls frame none.
 
 Where the camera frames none, `shadowOrthoRayCastViewOrigin` (true) centres the clipmap on the first
 physics body the line of sight meets (eye along the view, as far as the projection's depth, all
-object types, complex collision, through the view camera's own body). Needs a casting sun and
+every channel, complex collision, through the view camera's own body). Needs a casting sun and
 `world.physics.enabled`; no hit leaves the clipmap on the eye; the previous physics answer is used.
 
 ```ts

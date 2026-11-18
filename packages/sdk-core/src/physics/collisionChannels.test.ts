@@ -12,88 +12,85 @@ import {
 
 test('there are 64 channels: the engine eight, six reserved, fifty the game names', () => {
   assert.equal(COLLISION_CHANNELS.length, 64)
-  assert.equal(channelIndex('worldStatic'), 0)
-  assert.equal(channelIndex('destructible'), 7)
-  assert.equal(channelIndex('engineTrace1'), 8)
-  assert.equal(channelIndex('gameTrace1'), 14)
-  assert.equal(channelIndex('gameTrace50'), 63)
+  assert.equal(channelIndex('scenery'), 0)
+  assert.equal(channelIndex('breakable'), 7)
+  assert.equal(channelIndex('reserved1'), 8)
+  assert.equal(channelIndex('custom1'), 14)
+  assert.equal(channelIndex('custom50'), 63)
   assert.equal(channelIndex(20), 20)
   assert.throws(() => channelIndex(64), /COLLISION_CHANNEL|does not exist/)
   assert.throws(() => channelIndex('nope' as never), /does not exist/)
 })
 
-test('a profile blocks every channel it does not name', () => {
-  const blockAll = resolveCollision({ profile: 'BlockAll' }, 'BlockAll')
-  assert.equal(blockAll.block, (1n << 64n) - 1n)
-  assert.equal(blockAll.overlap, 0n)
-  assert.equal(blockAll.objectType, 0)
-  assert.deepEqual([blockAll.query, blockAll.physics], [true, true])
-  const avatar = resolveCollision({ profile: 'Avatar' }, 'BlockAll')
-  assert.equal(avatar.objectType, channelIndex('avatar'))
-  assert.equal(avatar.block & (1n << BigInt(channelIndex('visibility'))), 0n)
+test('a profile stops every channel it does not name', () => {
+  const solid = resolveCollision({ profile: 'solid' }, 'solid')
+  assert.equal(solid.stop, (1n << 64n) - 1n)
+  assert.equal(solid.sense, 0n)
+  assert.equal(solid.channel, 0)
+  assert.deepEqual([solid.query, solid.physics], [true, true])
+  const avatar = resolveCollision({ profile: 'avatar' }, 'solid')
+  assert.equal(avatar.channel, channelIndex('avatar'))
+  assert.equal(avatar.stop & (1n << BigInt(channelIndex('sight'))), 0n)
 })
 
-test('overlapAll overlaps the eight engine channels and blocks the rest, on queries alone', () => {
-  const all = resolveCollision({ profile: 'OverlapAll' }, 'BlockAll')
+test('a zone senses the eight engine channels and stops the rest, on queries alone', () => {
+  const zone = resolveCollision({ profile: 'zone' }, 'solid')
   const engine = COLLISION_CHANNELS.slice(0, 8)
   assert.equal(
-    all.overlap,
+    zone.sense,
     engine.reduce((mask, channel) => mask | (1n << BigInt(channelIndex(channel))), 0n),
   )
-  assert.equal(all.block, ((1n << 64n) - 1n) ^ all.overlap)
-  assert.deepEqual([all.query, all.physics], [true, false])
+  assert.equal(zone.stop, ((1n << 64n) - 1n) ^ zone.sense)
+  assert.deepEqual([zone.query, zone.physics], [true, false])
 })
 
-test('responses, object type and enabled override the profile, by name or by number', () => {
+test('responses, channel and enabled override the profile, by name or by number', () => {
   const body = resolveCollision(
     {
-      profile: 'PhysicsActor',
-      objectType: 'gameTrace3',
-      responses: { avatar: 'ignore', 30: 'overlap' },
-      enabled: 'physicsOnly',
+      profile: 'prop',
+      channel: 'custom3',
+      responses: { avatar: 'ignore', 30: 'sense' },
+      enabled: 'simulation',
     },
-    'BlockAll',
+    'solid',
   )
-  assert.equal(body.objectType, 16)
-  assert.equal(body.block & (1n << 2n), 0n)
-  assert.equal(body.overlap, 1n << 30n)
+  assert.equal(body.channel, 16)
+  assert.equal(body.stop & (1n << 2n), 0n)
+  assert.equal(body.sense, 1n << 30n)
   assert.deepEqual([body.query, body.physics], [false, true])
   assert.throws(
-    () => resolveCollision({ responses: { avatar: 'stop' as never } }, 'BlockAll'),
-    /does not exist/,
+    () => resolveCollision({ responses: { avatar: 'nope' as never } }, 'solid'),
+    /does not exist: ignore, sense, stop/,
   )
-  assert.throws(() => resolveCollision({ profile: 'Nope' as never }, 'BlockAll'), /Nope/)
+  assert.throws(() => resolveCollision({ profile: 'Nope' as never }, 'solid'), /Nope/)
 })
 
 test('two bodies meet by the lesser of what each answers to the other', () => {
-  const stone = resolveCollision(undefined, 'BlockAll')
-  const crate = resolveCollision(undefined, 'PhysicsActor')
-  const trigger = resolveCollision({ profile: 'Trigger' }, 'BlockAll')
-  const ghost = resolveCollision(
-    { profile: 'PhysicsActor', responses: { worldStatic: 'ignore' } },
-    'BlockAll',
-  )
-  assert.equal(channelsMeet(stone, crate), 'block')
-  assert.equal(channelsMeet(crate, crate), 'block')
-  assert.equal(channelsMeet(trigger, crate), 'overlap')
-  assert.equal(channelsMeet(crate, trigger), 'overlap')
+  const stone = resolveCollision(undefined, 'solid')
+  const crate = resolveCollision(undefined, 'prop')
+  const trigger = resolveCollision({ profile: 'trigger' }, 'solid')
+  const ghost = resolveCollision({ profile: 'prop', responses: { scenery: 'ignore' } }, 'solid')
+  assert.equal(channelsMeet(stone, crate), 'stop')
+  assert.equal(channelsMeet(crate, crate), 'stop')
+  assert.equal(channelsMeet(trigger, crate), 'sense')
+  assert.equal(channelsMeet(crate, trigger), 'sense')
   assert.equal(channelsMeet(ghost, stone), 'ignore')
   assert.equal(channelsMeet(stone, ghost), 'ignore')
 })
 
-test('a body names its profile by its motion: static blocks all, dynamic is a physics actor', () => {
-  assert.equal(defaultProfile('static'), 'BlockAll')
-  assert.equal(defaultProfile('dynamic'), 'PhysicsActor')
-  assert.equal(defaultProfile('kinematic'), 'BlockAllDynamic')
-  assert.equal(defaultProfile('dynamic', true), 'OverlapAllDynamic')
-  assert.ok(Object.keys(COLLISION_PROFILES).includes('Trigger'))
+test('a body names its profile by its motion: static is solid, dynamic a prop', () => {
+  assert.equal(defaultProfile('static'), 'solid')
+  assert.equal(defaultProfile('dynamic'), 'prop')
+  assert.equal(defaultProfile('kinematic'), 'movingSolid')
+  assert.equal(defaultProfile('dynamic', true), 'movingZone')
+  assert.ok(Object.keys(COLLISION_PROFILES).includes('trigger'))
 })
 
 test('two collisions of one filter share a key, a static one and a moving one do not', () => {
-  const a = resolveCollision(undefined, 'PhysicsActor')
+  const a = resolveCollision(undefined, 'prop')
   assert.equal(
     filterKey(a, false),
-    filterKey(resolveCollision({ profile: 'PhysicsActor' }, 'BlockAll'), false),
+    filterKey(resolveCollision({ profile: 'prop' }, 'solid'), false),
   )
   assert.notEqual(filterKey(a, false), filterKey(a, true))
 })

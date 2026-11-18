@@ -1,7 +1,8 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { currentKeys, renamed } from '../../../sdk-core/src/contracts/renamedNames.ts'
 import {
+  channelMaskWords,
   channelWords,
-  objectTypeWords,
   resolveCollision,
   type CollisionChannel,
   type CollisionOptions,
@@ -19,8 +20,8 @@ import type { RagdollPartControl } from './ragdoll/ragdollTypes.ts'
 import { ignoredWord, writeShapeExtents, type OverlapShape } from './raycast.ts'
 import type { PhysicsSession } from './session/session.ts'
 
-/** The words of the channel an overlap tests in when it names none: the channel, then the masks of what it blocks and overlaps (`OVERLAP_AT`). */
-const DEFAULT_OVERLAP_CHANNEL = channelWords(resolveCollision(undefined, 'BlockAll'))
+/** The words of the channel an overlap tests on when it names none: the channel, then the masks of what it stops and senses (`OVERLAP_AT`). */
+const DEFAULT_OVERLAP_CHANNEL = channelWords(resolveCollision(undefined, 'solid'))
 
 /** What `world.physics.overlap` asks, beyond the shape. */
 export interface OverlapOptions {
@@ -29,82 +30,86 @@ export interface OverlapOptions {
   /** A unit quaternion `[x, y, z, w]`. @defaultValue [0, 0, 0, 1] */
   rotation?: readonly [number, number, number, number]
   /**
-   * The channel the query is in and the answers it gives to channels, as a body has them
+   * The channel the query is on and the answers it gives to channels, as a body has them
    * (`CollisionOptions`): the query meets a body by the lesser of what each answers to the other's
-   * channel — both `block`, the body blocks the query; either `overlap`, it overlaps it; either
+   * channel — both `stop`, the body stops the query; either `sense`, the query senses it; either
    * `ignore`, it is not met. A body that takes part in no query is never met. Left out, the
-   * visibility channel, every channel blocked.
+   * scenery channel, every channel stopped.
    */
-  channel?: Pick<CollisionOptions, 'objectType' | 'responses'>
-  /** Seek the bodies of these object types, whatever they answer: every one met blocks. Takes the
-   *  place of `channel`. */
-  objectTypes?: readonly (CollisionChannel | number)[]
-  /** `multi` lists every body met; `any` stops at the first met; `blocking` at the first that
-   *  blocks. @defaultValue "multi" */
-  mode?: 'multi' | 'any' | 'blocking'
+  collision?: Pick<CollisionOptions, 'channel' | 'responses'>
+  /** Seek the bodies on these channels, whatever they answer: every one met stops the query. Takes
+   *  the place of `collision`. */
+  channels?: readonly (CollisionChannel | number)[]
+  /** `multi` lists every body met; `any` stops at the first met; `stopping` at the first that
+   *  stops the query. @defaultValue "multi" */
+  mode?: 'multi' | 'any' | 'stopping'
   /** A body the query passes through: the asker's own. */
   ignore?: Object3D
 }
 
-/** A body a shape met: its object, whether it blocks the query (else it overlaps it), the glTF
+/** A body a shape met: its object, whether it stops the query (else the query senses it), the glTF
  *  material of the cooked triangle met (`-1` for a body's own shape) and, for a ragdoll's body, the
  *  part met: a ragdoll gives one hit a part the shape meets, each naming its root. */
 export interface OverlapHit {
   /** The object of the body met. */
   object: Object3D
-  /** Whether the body blocks the query; false, it overlaps it. */
-  blocking: boolean
+  /** Whether the body stops the query; false, the query senses it. */
+  stops: boolean
   /** The glTF material index of the cooked triangle met, `-1` for a body's own shape. */
   material: number
   /** The ragdoll part met, for a ragdoll's body; absent otherwise. */
   part?: RagdollPartControl
 }
 
-/** What a shape met: the bodies in the order of their engine ids, and whether one blocks. */
+/** What a shape met: the bodies in the order of their engine ids, and whether one stops it. */
 export interface OverlapResult {
   /** The bodies met, in the order of their engine ids. */
   hits: OverlapHit[]
-  /** Whether any body met blocks the query. */
-  blocking: boolean
+  /** Whether any body met stops the query. */
+  stops: boolean
 }
 
 const SHAPE = { sphere: CAST.sphere, box: CAST.box, capsule: CAST.capsule } as const
+/** The module's mode of each mode a query of its own channel names (`OverlapOptions.mode`). */
+const MODE = { multi: OVERLAP.multi, any: OVERLAP.any, stopping: OVERLAP.blocking } as const
 
 /**
  * What `shape` meets at a place, asked of the running physics between two steps (`jolt_overlap`):
  * the bodies it overlaps or touches, by the rules two bodies meet by. Reads the last step's
- * bodies; the physics must be on.
+ * bodies; the physics must be on. A field or a mode named as it was before it was renamed is read
+ * under its new name (`RENAMED.queryField`, `RENAMED.overlapMode`).
  * @example
- * const { hits } = await world.physics.overlap({ type: 'sphere', radius: 2 }, { at: crate.position, channel: { objectType: 'avatar' } })
+ * const { hits } = await world.physics.overlap({ type: 'sphere', radius: 2 }, { at: crate.position, collision: { channel: 'avatar' } })
  */
 export async function physicsOverlap(
   session: PhysicsSession | null,
   shape: OverlapShape,
-  options: OverlapOptions,
+  given: OverlapOptions,
 ): Promise<OverlapResult> {
   if (!session)
     throw new EngineError('PHYSICS_OFF', 'An overlap query asks the physics: turn it on first.')
+  const options = currentKeys(given, 'queryField')
   const words = new Uint32Array(OVERLAP_WORDS)
   const floats = new Float32Array(words.buffer)
-  const byObject = !!options.objectTypes
-  const mode = options.mode ?? 'multi'
-  words[OVERLAP_AT.mode] = byObject
+  const bySought = !!options.channels
+  const mode = renamed('overlapMode', options.mode ?? 'multi')
+  words[OVERLAP_AT.mode] = bySought
     ? mode === 'multi'
       ? OVERLAP.multiByObject
       : OVERLAP.anyByObject
-    : OVERLAP[mode]
+    : MODE[mode]
   words[OVERLAP_AT.shape] = SHAPE[shape.type]
   writeShapeExtents(floats, OVERLAP_AT.extents, shape)
   floats.set([options.at.x, options.at.y, options.at.z], OVERLAP_AT.position)
   floats.set(options.rotation ?? [0, 0, 0, 1], OVERLAP_AT.rotation)
   // The query answers like a body of its own: the channel and responses are a body's.
   words.set(
-    options.channel
-      ? channelWords(resolveCollision(options.channel, 'BlockAll'))
+    options.collision
+      ? channelWords(resolveCollision(options.collision, 'solid'))
       : DEFAULT_OVERLAP_CHANNEL,
     OVERLAP_AT.channel,
   )
-  words.set(objectTypeWords(options.objectTypes), OVERLAP_AT.objectTypes)
+  words.set(channelMaskWords(options.channels), OVERLAP_AT.objectTypes)
   words[OVERLAP_AT.ignored] = ignoredWord(session, options.ignore)
   const reply = await session.overlap(words)
   const hits: OverlapHit[] = []
@@ -114,10 +119,10 @@ export async function physicsOverlap(
     const part = session.partOf(reply[i])
     hits.push({
       object,
-      blocking: (reply[i + 1] & OVERLAP_HIT.blocking) !== 0,
+      stops: (reply[i + 1] & OVERLAP_HIT.blocking) !== 0,
       material: session.materialOf(reply[i]),
       ...(part && { part }),
     })
   }
-  return { hits, blocking: hits.some((hit) => hit.blocking) }
+  return { hits, stops: hits.some((hit) => hit.stops) }
 }

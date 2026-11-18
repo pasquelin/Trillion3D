@@ -1,7 +1,7 @@
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import {
   COLLISION_CHANNELS,
-  objectTypeWords,
+  channelMaskWords,
 } from '../../../sdk-core/src/physics/collisionChannels.ts'
 import { CAST_AT, CAST_STOP, CAST_WORDS, HIT_AT } from '../../../sdk-core/src/physics/layout.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -24,7 +24,7 @@ export interface ViewOriginCast {
   /**
    * Casts from `origin` along the unit `direction`, for `reach` metres, through the body of
    * `ignore` — the camera the view is drawn from, if it has one —, against the bodies of every
-   * object type, complex collision (a compiled model is met on its cooked triangles). Then
+   * channel, complex collision (a compiled model is met on its cooked triangles). Then
    * `onHit` is given the hit's words, read by `rayHitDistance`; one that meets nothing, and a world
    * whose physics is off, give a miss.
    */
@@ -40,10 +40,10 @@ export interface ViewOriginCast {
 /** The words of a cast's hit whose first body is none. */
 const MISS = Uint32Array.of(NO_INDEX)
 
-/** The cast query, written whole before each post (the post copies it), its object types fixed:
+/** The cast query, written whole before each post (the post copies it), its channels sought fixed:
  *  the bodies of every one stop it, the channel words are not read. */
 const query = new Uint32Array(CAST_WORDS)
-query.set(objectTypeWords(COLLISION_CHANNELS), CAST_AT.objectTypes)
+query.set(channelMaskWords(COLLISION_CHANNELS), CAST_AT.objectTypes)
 query[CAST_AT.stop] = CAST_STOP.objectTypes
 
 /** The distance, in metres, to the first body of a hit asked of `reach` metres, or `null` for none. */

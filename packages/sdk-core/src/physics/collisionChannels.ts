@@ -1,29 +1,30 @@
 import { EngineError } from '../contracts/cache.ts'
-import { renamed } from '../contracts/renamedNames.ts'
+import { currentKeys, renamed } from '../contracts/renamedNames.ts'
 
 /**
- * COLLISION CHANNELS AND RESPONSES. A body has an object type, one of 64 channels, and a response to
- * each channel — `ignore`, `overlap` or `block`. Two bodies meet by what each answers to the other's
- * channel, the lesser of the two answers deciding: both `block` and they collide; the lesser an
- * `overlap` and they pass through each other and report that they overlap; either `ignore`s and
- * they do not know each other. A scene query has a channel and responses of its own and meets the
- * bodies by the same rule (`channelsMeet`).
+ * COLLISION CHANNELS AND RESPONSES. A body is on one of 64 channels, and answers each channel in
+ * one of three ways — `ignore`, `sense` or `stop`. Two bodies meet by what each answers to the
+ * other's channel, the lesser of the two answers deciding: both `stop` and they collide; the lesser
+ * a `sense` and they pass through each other and report it; either `ignore`s and they do not know
+ * each other. A scene query is on a channel and answers channels of its own, and meets the bodies
+ * by the same rule (`channelsMeet`).
  *
- * The first eight channels are the engine's own; six more are reserved, and fifty are the game's, to
- * name as it pleases. A named PROFILE sets an object type, which bodies move or sense, and a response
- * to every channel in one word; the profiles below are the engine's defaults.
+ * The first eight channels are the engine's own; six more are kept for it, and fifty are the
+ * game's, to use as it pleases. A named PROFILE sets in one word the channel a body is on, whether
+ * it takes part in the simulation and the queries, and its answer to every channel; the profiles
+ * below are the engine's defaults.
  */
 export const COLLISION_CHANNELS = [
-  'worldStatic',
-  'worldDynamic',
+  'scenery',
+  'mover',
   'avatar',
-  'visibility',
+  'sight',
   'camera',
-  'physicsBody',
+  'prop',
   'vehicle',
-  'destructible',
-  ...Array.from({ length: 6 }, (_, i) => `engineTrace${i + 1}` as const),
-  ...Array.from({ length: 50 }, (_, i) => `gameTrace${i + 1}` as const),
+  'breakable',
+  ...Array.from({ length: 6 }, (_, i) => `reserved${i + 1}` as const),
+  ...Array.from({ length: 50 }, (_, i) => `custom${i + 1}` as const),
 ] as const
 /** A channel by name. */
 export type CollisionChannel = (typeof COLLISION_CHANNELS)[number]
@@ -49,23 +50,23 @@ export const RESPONSE = {
   /** The body does not know the channel. */
   ignore: 0,
   /** The body passes through it and reports it. */
-  overlap: 1,
+  sense: 1,
   /** The body stops against it. */
-  block: 2,
+  stop: 2,
 } as const
 /** The response of each code of `RESPONSE`. */
-export const RESPONSE_NAMES = ['ignore', 'overlap', 'block'] as const
+export const RESPONSE_NAMES = ['ignore', 'sense', 'stop'] as const
 /** A response by name. */
 export type CollisionResponse = keyof typeof RESPONSE
 
-/** Which of a body's two natures are on: it takes part in the simulation (`physics`) and in the
- *  scene queries and overlaps (`query`). */
-export type CollisionEnabled = 'noCollision' | 'queryOnly' | 'physicsOnly' | 'queryAndPhysics'
+/** Which of a body's two natures are on: it takes part in the scene queries and overlaps
+ *  (`queries`), in the simulation (`simulation`), in `both` or in neither (`off`). */
+export type CollisionEnabled = 'off' | 'queries' | 'simulation' | 'both'
 
-/** One profile: what its bodies are, and the responses that differ from `block`. */
+/** One profile: what its bodies are, and the responses that differ from `stop`. */
 interface ProfileSpec {
   enabled: CollisionEnabled
-  objectType: CollisionChannel
+  channel: CollisionChannel
   responses?: Partial<Record<CollisionChannel, CollisionResponse>>
 }
 
@@ -77,91 +78,96 @@ const engineEight = (response: CollisionResponse) =>
     Record<CollisionChannel, CollisionResponse>
   >
 
-/** The engine's collision profiles. Every channel not named answers `block`. */
+/** The engine's collision profiles. Every channel not named answers `stop`. */
 export const COLLISION_PROFILES = {
-  /** A static body in no simulation or query; visibility and camera traces ignore it. */
-  NoCollision: {
-    enabled: 'noCollision',
-    objectType: 'worldStatic',
-    responses: { visibility: 'ignore', camera: 'ignore' },
+  /** A still body in no simulation and no query; sight and camera rays ignore it. */
+  ghost: {
+    enabled: 'off',
+    channel: 'scenery',
+    responses: { sight: 'ignore', camera: 'ignore' },
   },
-  /** A static body that blocks every channel, in the simulation and in the queries. */
-  BlockAll: { enabled: 'queryAndPhysics', objectType: 'worldStatic' },
-  /** A static query-only volume that overlaps every engine channel and blocks none. */
-  OverlapAll: {
-    enabled: 'queryOnly',
-    objectType: 'worldStatic',
-    responses: engineEight('overlap'),
+  /** A still body that stops every channel, in the simulation and in the queries. */
+  solid: { enabled: 'both', channel: 'scenery' },
+  /** A still volume, in the queries alone, that senses every engine channel and stops none. */
+  zone: {
+    enabled: 'queries',
+    channel: 'scenery',
+    responses: engineEight('sense'),
   },
-  /** A dynamic body that blocks every channel, in the simulation and in the queries. */
-  BlockAllDynamic: { enabled: 'queryAndPhysics', objectType: 'worldDynamic' },
-  /** A dynamic query-only volume that overlaps every engine channel and blocks none. */
-  OverlapAllDynamic: {
-    enabled: 'queryOnly',
-    objectType: 'worldDynamic',
-    responses: engineEight('overlap'),
+  /** A moving body that stops every channel, in the simulation and in the queries. */
+  movingSolid: { enabled: 'both', channel: 'mover' },
+  /** A moving volume, in the queries alone, that senses every engine channel and stops none. */
+  movingZone: {
+    enabled: 'queries',
+    channel: 'mover',
+    responses: engineEight('sense'),
   },
-  /** A dynamic query-only volume that ignores avatars and vehicles, and blocks the rest. */
-  IgnoreOnlyAvatar: {
-    enabled: 'queryOnly',
-    objectType: 'worldDynamic',
+  /** A moving volume, in the queries alone, that avatars and vehicles walk through; it stops the
+   *  rest. */
+  walkThrough: {
+    enabled: 'queries',
+    channel: 'mover',
     responses: { avatar: 'ignore', vehicle: 'ignore' },
   },
-  /** A dynamic query-only volume that overlaps avatars and vehicles and ignores cameras. */
-  OverlapOnlyAvatar: {
-    enabled: 'queryOnly',
-    objectType: 'worldDynamic',
-    responses: { avatar: 'overlap', vehicle: 'overlap', camera: 'ignore' },
+  /** A moving volume, in the queries alone, that senses avatars and vehicles and ignores
+   *  cameras. */
+  avatarZone: {
+    enabled: 'queries',
+    channel: 'mover',
+    responses: { avatar: 'sense', vehicle: 'sense', camera: 'ignore' },
   },
-  /** An avatar body, in the simulation and the queries, that ignores visibility traces. */
-  Avatar: { enabled: 'queryAndPhysics', objectType: 'avatar', responses: { visibility: 'ignore' } },
-  /** A query-only avatar body that ignores the engine channels but blocks the static world. */
-  Spectator: {
-    enabled: 'queryOnly',
-    objectType: 'avatar',
-    responses: { ...engineEight('ignore'), worldStatic: 'block' },
+  /** An avatar's body, in the simulation and the queries, that sight rays pass through. */
+  avatar: { enabled: 'both', channel: 'avatar', responses: { sight: 'ignore' } },
+  /** An avatar's body in the queries alone that ignores the engine channels but the scenery,
+   *  which stops it. */
+  observer: {
+    enabled: 'queries',
+    channel: 'avatar',
+    responses: { ...engineEight('ignore'), scenery: 'stop' },
   },
-  /** A query-only avatar body that ignores avatars, vehicles and visibility traces. */
-  CharacterMesh: {
-    enabled: 'queryOnly',
-    objectType: 'avatar',
-    responses: { avatar: 'ignore', vehicle: 'ignore', visibility: 'ignore' },
+  /** The skin an avatar is drawn with, in the queries alone, ignoring avatars, vehicles and sight
+   *  rays. */
+  avatarSkin: {
+    enabled: 'queries',
+    channel: 'avatar',
+    responses: { avatar: 'ignore', vehicle: 'ignore', sight: 'ignore' },
   },
-  /** A dynamic physics body, in the simulation and the queries, that blocks every channel. */
-  PhysicsActor: { enabled: 'queryAndPhysics', objectType: 'physicsBody' },
-  /** A destructible body, in the simulation and the queries, that blocks every channel. */
-  Destructible: { enabled: 'queryAndPhysics', objectType: 'destructible' },
-  /** A static wall, in the simulation and the queries, that visibility traces pass through. */
-  InvisibleWall: {
-    enabled: 'queryAndPhysics',
-    objectType: 'worldStatic',
-    responses: { visibility: 'ignore' },
+  /** A loose object the simulation moves, in the queries too, that stops every channel. */
+  prop: { enabled: 'both', channel: 'prop' },
+  /** A body that breaks, in the simulation and the queries, that stops every channel. */
+  breakable: { enabled: 'both', channel: 'breakable' },
+  /** A still wall, in the simulation and the queries, that sight rays pass through. */
+  clearWall: {
+    enabled: 'both',
+    channel: 'scenery',
+    responses: { sight: 'ignore' },
   },
-  /** A dynamic wall, in the simulation and the queries, that visibility traces pass through. */
-  InvisibleWallDynamic: {
-    enabled: 'queryAndPhysics',
-    objectType: 'worldDynamic',
-    responses: { visibility: 'ignore' },
+  /** A moving wall, in the simulation and the queries, that sight rays pass through. */
+  movingClearWall: {
+    enabled: 'both',
+    channel: 'mover',
+    responses: { sight: 'ignore' },
   },
-  /** A dynamic query-only trigger that overlaps the engine channels and ignores visibility. */
-  Trigger: {
-    enabled: 'queryOnly',
-    objectType: 'worldDynamic',
-    responses: { ...engineEight('overlap'), visibility: 'ignore' },
+  /** A moving trigger, in the queries alone, that senses the engine channels and ignores sight. */
+  trigger: {
+    enabled: 'queries',
+    channel: 'mover',
+    responses: { ...engineEight('sense'), sight: 'ignore' },
   },
-  /** A ragdoll's physics body, in the simulation and the queries, ignoring avatars and visibility. */
-  Ragdoll: {
-    enabled: 'queryAndPhysics',
-    objectType: 'physicsBody',
-    responses: { avatar: 'ignore', visibility: 'ignore' },
+  /** A ragdoll's part, in the simulation and the queries, ignoring avatars and sight rays. */
+  ragdoll: {
+    enabled: 'both',
+    channel: 'prop',
+    responses: { avatar: 'ignore', sight: 'ignore' },
   },
-  /** A vehicle body, in the simulation and the queries, that blocks every channel. */
-  Vehicle: { enabled: 'queryAndPhysics', objectType: 'vehicle' },
-  /** A dynamic query-only interface volume that overlaps the engine channels, blocks visibility. */
-  UI: {
-    enabled: 'queryOnly',
-    objectType: 'worldDynamic',
-    responses: { ...engineEight('overlap'), visibility: 'block' },
+  /** A vehicle's body, in the simulation and the queries, that stops every channel. */
+  vehicle: { enabled: 'both', channel: 'vehicle' },
+  /** A moving volume of an interface, in the queries alone, that senses the engine channels and
+   *  stops sight rays. */
+  interface: {
+    enabled: 'queries',
+    channel: 'mover',
+    responses: { ...engineEight('sense'), sight: 'stop' },
   },
 } as const satisfies Record<string, ProfileSpec>
 /** A profile by name. */
@@ -169,11 +175,11 @@ export type CollisionProfileName = keyof typeof COLLISION_PROFILES
 
 /** A body's collision, as `obj.physics` takes it: a profile, then what differs from it. */
 export interface CollisionOptions {
-  /** A profile to start from; left out, by the body: `BlockAll` when it is static, `PhysicsActor`
-   *  when it is dynamic, `BlockAllDynamic` when it is kinematic. */
+  /** A profile to start from; left out, by the body: `solid` when it is static, `prop` when it is
+   *  dynamic, `movingSolid` when it is kinematic. */
   profile?: CollisionProfileName
-  /** The channel the body is: what the others answer to; left out, the profile's. */
-  objectType?: CollisionChannel | number
+  /** The channel the body is on: what the others answer to; left out, the profile's. */
+  channel?: CollisionChannel | number
   /** What the body answers to channels, over the profile's; a channel is a name or its number. */
   responses?:
     Partial<Record<CollisionChannel, CollisionResponse>> | Record<number, CollisionResponse>
@@ -182,12 +188,12 @@ export interface CollisionOptions {
   enabled?: CollisionEnabled
 }
 
-/** A body's collision settled: its channel, and which channels it blocks and overlaps as bit
- *  masks (bit `i` is channel `i`). */
+/** A body's collision settled: its channel, and which channels it stops and senses as bit masks
+ *  (bit `i` is channel `i`). */
 export interface ResolvedCollision {
-  /** The channel, from 0. */ objectType: number
-  /** Bit `i` set: the body blocks channel `i`. */ block: bigint
-  /** Bit `i` set: the body overlaps channel `i`. */ overlap: bigint
+  /** The channel, from 0. */ channel: number
+  /** Bit `i` set: the body stops channel `i`. */ stop: bigint
+  /** Bit `i` set: the body senses channel `i`. */ sense: bigint
   /** Takes part in the scene queries and overlaps. */ query: boolean
   /** Takes part in the simulation. */ physics: boolean
 }
@@ -212,45 +218,46 @@ export function channelIndex(channel: CollisionChannel | number): number {
 const channelMask = (channels: readonly (CollisionChannel | number)[]) =>
   channels.reduce((mask, channel) => mask | channelBit(channelIndex(channel)), 0n)
 
-/** The two words (`maskWords`) of the object types a query seeks, both 0 for no list. */
-export const objectTypeWords = (types?: readonly (CollisionChannel | number)[]) =>
-  maskWords(types ? channelMask(types) : 0n)
+/** The two words (`maskWords`) of the channels a query seeks, both 0 for no list. */
+export const channelMaskWords = (channels?: readonly (CollisionChannel | number)[]) =>
+  maskWords(channels ? channelMask(channels) : 0n)
 
 /** The profile a body is made with when it names none (`CollisionOptions.profile`). */
 export const defaultProfile = (
   type: 'static' | 'dynamic' | 'kinematic',
   sensor = false,
-): CollisionProfileName => (sensor ? 'OverlapAllDynamic' : MOTION_PROFILES[type])
+): CollisionProfileName => (sensor ? 'movingZone' : MOTION_PROFILES[type])
 
 /** The profile of a body that is not a sensor, by its motion. */
 export const MOTION_PROFILES = {
-  static: 'BlockAll',
-  dynamic: 'PhysicsActor',
-  kinematic: 'BlockAllDynamic',
+  static: 'solid',
+  dynamic: 'prop',
+  kinematic: 'movingSolid',
 } as const satisfies Record<'static' | 'dynamic' | 'kinematic', CollisionProfileName>
 
 /** What each `CollisionEnabled` name turns on of a body's two natures: the names a body's `enabled`
  *  takes, which the LLM kit publishes (`STRUCTURED_FIELDS_SCHEMA.body.collision`). */
 export const COLLISION_ENABLED = {
-  noCollision: { query: false, physics: false },
-  queryOnly: { query: true, physics: false },
-  physicsOnly: { query: false, physics: true },
-  queryAndPhysics: { query: true, physics: true },
+  off: { query: false, physics: false },
+  queries: { query: true, physics: false },
+  simulation: { query: false, physics: true },
+  both: { query: true, physics: true },
 } as const satisfies Record<CollisionEnabled, { query: boolean; physics: boolean }>
 
-/** The masks of the channels a response table blocks and overlaps. */
+/** The masks of the channels a response table stops and senses. */
 interface ResponseMasks {
-  block: bigint
-  overlap: bigint
+  stop: bigint
+  sense: bigint
 }
 
-/** The response named `name`, refused when no response. */
+/** The response named `name`, refused when no response. A response named as it was before it was
+ *  renamed is read under its new name. */
 function responseOf(name: unknown, channel: unknown): number {
-  const response = RESPONSE[name as CollisionResponse]
+  const response = RESPONSE[renamed('collisionResponse', name) as CollisionResponse]
   if (response === undefined)
     throw new EngineError(
       'COLLISION_RESPONSE',
-      `Collision response ${JSON.stringify(name)} for channel ${JSON.stringify(channel)} does not exist: ignore, overlap or block.`,
+      `Collision response ${JSON.stringify(name)} for channel ${JSON.stringify(channel)} does not exist: ${RESPONSE_NAMES.join(', ')}.`,
       { channel, response: name },
     )
   return response
@@ -259,16 +266,16 @@ function responseOf(name: unknown, channel: unknown): number {
 /** The masks `masks` become when the responses of `table`, a record by channel name or number, are
  *  set over them: each channel it names takes the answer it gives. */
 function overridden(table: CollisionOptions['responses'], masks: ResponseMasks): ResponseMasks {
-  let { block, overlap } = masks
+  let { stop, sense } = masks
   for (const [channel, name] of Object.entries(table ?? {})) {
     const bit = channelBit(
       channelIndex(/^\d+$/.test(channel) ? Number(channel) : (channel as CollisionChannel)),
     )
     const response = responseOf(name, channel)
-    block = response === RESPONSE.block ? block | bit : block & ~bit
-    overlap = response === RESPONSE.overlap ? overlap | bit : overlap & ~bit
+    stop = response === RESPONSE.stop ? stop | bit : stop & ~bit
+    sense = response === RESPONSE.sense ? sense | bit : sense & ~bit
   }
-  return { block, overlap }
+  return { stop, sense }
 }
 
 /** The masks of each profile, made when first asked. */
@@ -276,15 +283,16 @@ const profileMasks = new Map<CollisionProfileName, ResponseMasks>()
 
 /**
  * A body's collision settled from `options` and the `fallback` profile it starts from when it names
- * none: the profile's responses (every channel not named `block`), then `responses` over them, the
- * channel `objectType` and the `enabled` switch over the profile's. A profile or a channel named as
- * it was before it was renamed is read under its new name.
+ * none: the profile's responses (every channel it does not name stopped), then `responses` over
+ * them, the `channel` and the `enabled` switch over the profile's. A field, a profile, a channel, a
+ * response or an `enabled` named as it was before it was renamed is read under its new name.
  */
 export function resolveCollision(
   options: CollisionOptions | undefined,
   fallback: CollisionProfileName,
 ): ResolvedCollision {
-  const name = renamed('collisionProfile', options?.profile ?? fallback)
+  const given = options && currentKeys(options, 'collisionField')
+  const name = renamed('collisionProfile', given?.profile ?? fallback)
   const profile: ProfileSpec | undefined = COLLISION_PROFILES[name]
   if (!profile)
     throw new EngineError(
@@ -297,16 +305,17 @@ export function resolveCollision(
     profileMasks.set(
       name,
       (own = overridden(profile.responses as CollisionOptions['responses'], {
-        block: (1n << BigInt(CHANNEL_COUNT)) - 1n,
-        overlap: 0n,
+        stop: (1n << BigInt(CHANNEL_COUNT)) - 1n,
+        sense: 0n,
       })),
     )
-  const { block, overlap } = overridden(options?.responses, own)
-  const { query, physics } = COLLISION_ENABLED[options?.enabled ?? profile.enabled]
+  const { stop, sense } = overridden(given?.responses, own)
+  const { query, physics } =
+    COLLISION_ENABLED[renamed('collisionEnabled', given?.enabled ?? profile.enabled)]
   return {
-    objectType: channelIndex(options?.objectType ?? profile.objectType),
-    block,
-    overlap,
+    channel: channelIndex(given?.channel ?? profile.channel),
+    stop,
+    sense,
     query,
     physics,
   }
@@ -315,12 +324,8 @@ export function resolveCollision(
 /** The response `a` and `b` meet with: each answers to the other's channel, the lesser deciding. */
 export function channelsMeet(a: ResolvedCollision, b: ResolvedCollision): CollisionResponse {
   const seen = (mine: ResolvedCollision, other: ResolvedCollision) => {
-    const bit = channelBit(other.objectType)
-    return mine.block & bit
-      ? RESPONSE.block
-      : mine.overlap & bit
-        ? RESPONSE.overlap
-        : RESPONSE.ignore
+    const bit = channelBit(other.channel)
+    return mine.stop & bit ? RESPONSE.stop : mine.sense & bit ? RESPONSE.sense : RESPONSE.ignore
   }
   const met = Math.min(seen(a, b), seen(b, a))
   return RESPONSE_NAMES[met]
@@ -328,9 +333,9 @@ export function channelsMeet(a: ResolvedCollision, b: ResolvedCollision): Collis
 
 /** The channel, then the two words of each of the masks of a collision: the five words a scene query holds its answers in. */
 export const channelWords = (r: ResolvedCollision): readonly number[] => [
-  r.objectType,
-  ...maskWords(r.block),
-  ...maskWords(r.overlap),
+  r.channel,
+  ...maskWords(r.stop),
+  ...maskWords(r.sense),
 ]
 
 /** What a collision's key holds before the motion class, made once for a collision (a body made with no options shares its). */
@@ -343,14 +348,14 @@ export function filterKey(r: ResolvedCollision, isStatic: boolean) {
   if (stem === undefined)
     keyStems.set(
       r,
-      (stem = `${r.objectType}/${r.block.toString(16)}/${r.overlap.toString(16)}/${+r.query}${+r.physics}`),
+      (stem = `${r.channel}/${r.stop.toString(16)}/${r.sense.toString(16)}/${+r.query}${+r.physics}`),
     )
   return stem + +isStatic
 }
 
-/** What debris answers: it meets the static world alone, every other channel ignored. */
+/** What debris answers: it meets the scenery alone, every other channel ignored. */
 const DEBRIS_RESPONSES: CollisionOptions['responses'] = Object.fromEntries(
-  COLLISION_CHANNELS.map((name) => [name, name === 'worldStatic' ? 'block' : 'ignore']),
+  COLLISION_CHANNELS.map((name) => [name, name === 'scenery' ? 'stop' : 'ignore']),
 ) as Record<CollisionChannel, CollisionResponse>
 
 /** The debris' options, one object. */
