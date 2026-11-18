@@ -22,6 +22,7 @@ import {
   placeVehicle,
   RELEASED,
   sent,
+  UNLIMITED,
   vehicleRig,
   type VehicleRig,
 } from './vehicles.fixture.ts'
@@ -91,11 +92,12 @@ test('the handbrake locks the rear wheels: they slide unturned, the front ones r
 
 test('a tune sets the grip in place: none left, the driven wheels spin, its engine and gear go on', async () => {
   // Its throttle free to ask more than its tyres grip: a traction limit would hold it shut on none.
-  const rig = await vehicleRig('car', { tractionLimit: Infinity })
+  // A tune is the whole machine, so the tune keeps it free too, or it brings back the default.
+  const rig = await vehicleRig('car', UNLIMITED)
   rig.hold({ throttle: 1 }, 1.5)
   const [speed, rpm, gear] = [rig.vehicle.speed, rig.vehicle.rpm, rig.vehicle.gear]
   assert.ok(speed > 5 && gear >= 1, `drives: ${speed} m/s in ${gear}`)
-  tune(rig, { grip: 0 })
+  tune(rig, { ...UNLIMITED, grip: 0 })
   rig.hold({ throttle: 1 }, 1 / 60)
   // Made again, it would idle in neutral: tuned, it is the vehicle it was.
   assert.ok(rig.vehicle.rpm > 0.5 * rpm && rig.vehicle.gear >= 1, `${rig.vehicle.rpm} rpm`)

@@ -49,6 +49,22 @@ export const MACHINES: Record<
 /** The released pedals and wheel. */
 export const RELEASED: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false }
 
+/** The throttle free of the driven tyres' grip (`tractionLimit`, `vehicleSpec.ts` DRIVING): for
+ *  a test of the engine, the gearbox or a tyre's own slip, which the limit would hold under the
+ *  grip — the drive as fast as the engine turns the wheels, spinning them past it. */
+export const UNLIMITED: Partial<VehicleOptions> = { tractionLimit: Infinity }
+
+/** Nothing of the drive's own beyond the module's controller slowing a vehicle or holding its
+ *  throttle (`vehicleSpec.ts` DRIVING): no engine braking — which at a part throttle takes back
+ *  most of what the engine gives —, rolling resistance nor air drag, the throttle free of the
+ *  tyres' grip. For a law read at the speed a part throttle holds, written before them. */
+export const UNAIDED: Partial<VehicleOptions> = {
+  ...UNLIMITED,
+  engineBraking: 0,
+  rollingResistance: 0,
+  airDrag: 0,
+}
+
 /**
  * The meshes of a vehicle of `kind` as its machine is made (`MACHINES`): its body, of no physics
  * yet, its wheels on it, and how high its centre rests above the ground its wheels stand on.

@@ -1,8 +1,8 @@
 // What a vehicle's grip does to how it drives, read through the page (`vehicle.grip`,
 // `vehicle.wheelStates`): a lower grip scale lowers the hardest turn a car takes in proportion, a
 // tyre that grips little along itself spins its driven wheel where the default one rolls at every
-// step — its throttle held to no grip (`tractionLimit`), the engine spinning it —, and a track's
-// wheels tell no slip.
+// step — its throttle free of the grip and its engine unbraked (`UNAIDED`), all of a third of its
+// torque spinning it —, and a track's wheels tell no slip.
 // Needs the module built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -11,7 +11,7 @@ import type {
   VehicleInput,
   VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import { UNAIDED, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
 
 /** The steps the car's body is read apart, to measure its acceleration: a twentieth of a second,
  *  so that no single step's jolt of its springs reads as a turn. */
@@ -59,8 +59,9 @@ test('half the grip, about half the hardest turn: a car at full steering turns a
 
 test('a tyre that grips little along itself spins its driven wheel, where the default one rolls at every step', async () => {
   // Its throttle free to ask more than its tyres grip: a traction limit would hold the icy one
-  // rolling.
-  const free: Partial<VehicleOptions> = { tractionLimit: Infinity }
+  // rolling. Its engine unbraked: at a third of the throttle, its engine braking would take back
+  // most of the third of its torque the icy tyre is spun by, at the revs it spins it to.
+  const free = UNAIDED
   const ice: Partial<VehicleOptions> = {
     ...free,
     longitudinalGrip: [
