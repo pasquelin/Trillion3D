@@ -16,7 +16,13 @@ import { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { SurfaceDisplacement } from '../../visibility/materialType.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { releasePinned, releaseSlot, releaseWebgpuTexture } from '../../frame/io/appendTexture.ts'
+import {
+  appendWebgpuTexture,
+  releasePinned,
+  releaseSlot,
+  releaseWebgpuTexture,
+  reseatWebgpuTexture,
+} from '../../frame/io/appendTexture.ts'
 
 type Layers = ReturnType<typeof layers>
 
@@ -159,10 +165,12 @@ test('a slot the program a record keeps worn reads stays resident while it is ke
  * The session's own release path over `table` and the layers `l`, as a session wires it
  * (`../../frame/prepare/preparePhases.ts`): a texture let go of (`releaseWebgpuTexture`), a slot
  * given back (`releaseSlot`), and the table giving back the releases it deferred
- * (`releasePinned`). The slots the streamer gave back are listed.
+ * (`releasePinned`). The slots the streamer gave back are listed, and the pictures its seat told
+ * of a size their slot no longer fits (`SeatHooks.onPictureSize`).
  */
 function sessionOver(table: ReturnType<typeof createMaterialTable>, l: Layers) {
-  const released: string[] = []
+  const released: string[] = [],
+    sized: Texture[] = []
   const rt = {
     vis: {
       materialTable: table,
@@ -172,13 +180,15 @@ function sessionOver(table: ReturnType<typeof createMaterialTable>, l: Layers) {
         release: (kind: string, slot: number) => void released.push(`${kind} ${slot}`),
         color: { textures: [] },
         data: { textures: [] },
+        seat: { hooks: { onPictureSize: (texture: Texture) => void sized.push(texture) } },
       },
     },
     setup: { texturePools: { tails: {}, demand: {} } },
+    layout: { growing: undefined },
     run: { gate: { resourcesChanged() {} } },
   } as unknown as WebgpuPagesRuntime
   table.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
-  return { rt, released }
+  return { rt, released, sized }
 }
 
 /** A record that keeps worn the program of a graph sampling `tex` in slot 3, its own graph
@@ -237,4 +247,34 @@ test('a texture a kept program samples that takes another slot has the old one g
   table.follow(l)
   assert.deepEqual(released, ['color 3'], 'given back once the record reads the new one')
   assert.equal(table.defersRelease('color', 5), true, 'the new slot pinned in its place')
+})
+
+// A texture let go of while a held record pins its slot keeps its link and slot, and a picture that
+// changed size meanwhile takes no other slot (`reseatWebgpuTexture`): the frame told its size once.
+// Taken again by the session, the texture is told its size again where its slot no longer fits it,
+// and takes its new slot by that path. Before, it was handed back its old slot, laid out at the old
+// size: drawn cut or stretched until its picture moved again, for good for a canvas that stays.
+test('a texture let go of under a pin whose picture changed size is told its size when taken again; one that fits or was never let go is not', async () => {
+  for (const [what, letGo, side, told] of [
+    ['let go of, resized', true, 4, true],
+    ['let go of, its size kept', true, 2, false],
+    ['never let go of, resized', false, 4, false],
+  ] as const) {
+    const { table, l } = heldOver(mapped, cut)
+    const { rt, sized } = sessionOver(table, l)
+    const [map] = l.mapLayer.keys()
+    // Slot 3 laid out at 2 × 2, its picture now `side` × `side`.
+    const picture = G.dataTexture(new Uint8Array(side * side * 4), side, side)
+    const entries = rt.vis.textures!.color.textures as unknown as object[]
+    entries[3] = { layout: { width: 2, height: 2 }, source: { kind: 'host', map: picture } }
+    if (letGo) {
+      releaseWebgpuTexture(rt, map, 'color')
+      await reseatWebgpuTexture(rt, map, 'color')
+      assert.equal(l.mapLayer.get(map), 3, `${what}: no other slot taken while let go of`)
+    }
+    assert.equal(table.releaseDeferred('color', 3), letGo, `${what}: its release deferred`)
+    assert.equal(await appendWebgpuTexture(rt, map, 'color'), 3, `${what}: its slot handed back`)
+    assert.equal(table.releaseDeferred('color', 3), false, `${what}: the session's again`)
+    assert.deepEqual(sized, told ? [map] : [], `${what}: told its size`)
+  }
 })
