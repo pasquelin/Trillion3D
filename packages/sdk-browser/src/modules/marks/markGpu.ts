@@ -86,15 +86,15 @@ export interface MarkTargets {
   readonly size: readonly [number, number]
 }
 
-/** The usage of the nodes' and the heads' copies: read by the program, written by the queue. */
-const COPY_USAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-
 /** The nodes' copies on the GPU. The ring's, of the ring's capacity — made again where it changes,
  *  written whole then —, and what it holds of the ring: the nodes laid up to `sent`, under the
  *  marks' revision `revision`. The heads' own (`room` of them, `written` as the CPU writes them),
  *  grown by the engine's rule for a buffer the CPU grows (`sizedBuffer`), so more heads never make
  *  the ring again nor send it whole. */
 function nodeCopy(device: GPUDevice) {
+  // The usage of both copies: read by the program, written by the queue. WebGPU's flags are read
+  // here, never at the module's load, which runs where there is no WebGPU (a test under Node).
+  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
   const copy = {
     ring: undefined as GPUBuffer | undefined,
     capacity: 0,
@@ -110,7 +110,7 @@ function nodeCopy(device: GPUDevice) {
       copy.ring = device.createBuffer({
         label: `${LABEL} nodes`,
         size: copy.capacity * NODE_BYTES,
-        usage: COPY_USAGE,
+        usage,
       })
       copy.sent = 0
       copy.revision = -1
@@ -119,7 +119,7 @@ function nodeCopy(device: GPUDevice) {
      *  fewer (`sizedBuffer`, the device's largest at most), the CPU's words to its size. */
     fitHeads(heads: number) {
       const bytes = Math.max(heads, FIRST_HEADS) * NODE_BYTES
-      copy.heads = sizedBuffer(device, copy.heads, bytes, COPY_USAGE, `${LABEL} heads`)
+      copy.heads = sizedBuffer(device, copy.heads, bytes, usage, `${LABEL} heads`)
       copy.room = Math.floor(copy.heads.size / NODE_BYTES)
       if (copy.written.length < copy.room * MARK_NODE_WORDS)
         copy.written = new Float32Array(copy.room * MARK_NODE_WORDS)
