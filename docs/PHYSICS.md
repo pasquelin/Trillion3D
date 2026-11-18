@@ -329,37 +329,51 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   the module negates it) or `reverseGears` (1 to 16), `finalDrive` (the differentials' ratio; Jolt's
   gearbox has none), `shiftUpRPM` / `shiftDownRPM`, `clutch`, and `switchTime` (0.5 s),
   `clutchReleaseTime` (0.3 s), `switchLatency` (0.5 s), Jolt's own defaults. The clutch is a
-  friction clutch, the module's own, Jolt's left open (`vehicleDrive.cpp` Clutch, clutchTorque):
-  engaged, it holds the engine to the wheels up to its capacity, 1.3 times the engine's peak
-  torque, and slips handing that past it, and as it grips over `clutchReleaseTime` after a shift —
-  the engine held to its wheels as the road turns them, a driven wheel whose tyre grips turning
-  with the body, so its torque follows the engine's at once; one whose tyre the clutch's torque
-  drives past its grip slides, pushing at that grip, its friction at the slip the module reads as
-  the step starts under the last step's weight, and turns with the engine as one body, the car's
-  mass left out (`vehicleDrive.cpp` readWheels: each tyre holds or slides as the torque asks, the
-  wheels' spin at the step's end straight by stretches of the clutch's torque). Read with the last
-  step's impulse for a sliding tyre's push, and a gripping tyre held to the ground however hard it
-  was driven, the wheels missed their spin by up to what a sliding tyre takes off its wheel in a
-  step, its grip's impulse by its radius over its inertia: floored in first free of its tyres, the
-  engine ran 1,130 rpm off its wheels, and in one gear of 30 to 1 the car crawled at 0.88 m/s, its
-  wheels thrown past the redline and its tyres sliding back as often as on. Read before Jolt's step, the engine
-  is handed its spin at the step's end, which Jolt's gearbox reads within the step, and each driven
-  wheel its part of the clutch's torque (`R·F·C`, Jolt's split between differentials, their centre
-  limited slip and each one's own), in Jolt's post-step callback before Jolt's brake as Jolt orders
-  them, and before the tyres meet the ground (`driveWheels`). Jolt's viscous clutch reckons the
+  friction clutch solved with the tyres: a car's and a motorcycle's controller is the module's
+  own (`Car`, `Motorcycle`), Jolt's but for its engine, clutch and brakes, applied once before
+  the tyres meet the ground in Jolt's order — each wheel's update, the clutch, the gearbox, the
+  brakes (`vehicleDrive.cpp` stepDrivetrain, in place of `WheeledVehicleController::PostCollide`)
+  —, and its tyre solve (`solveTyres`, in place of `SolveLongitudinalAndLateralConstraints`, the
+  motorcycle's lean Jolt's own after it). Engaged, up to its capacity, 1.3 times the engine's
+  peak torque, the engine and the driven wheels turn as one body: the engine at `Σ gᵢ·ωᵢ`, `gᵢ`
+  the gear's ratio by the differential's and by the wheel's share of the torque open (an ideal
+  differential's, its work in its work out), of inertia `M = diag(Iw) + Ie·g·gᵀ`, whose inverse
+  is `diag(1/Iw) − κ·u·uᵀ`, `u = g/Iw`, `κ = Ie / (1 + Ie·Σ gᵢ²/Iwᵢ)`. A driven wheel answers its
+  tyre's impulse with `1/(M⁻¹)ᵢᵢ`, Jolt's tyre code else unchanged, and hands `(M⁻¹)ⱼᵢ` of it to
+  each other driven wheel and the engine; Jolt's velocity steps converge it as they do every
+  contact, the open differential's mode by `(a/(1 + a))²` a step, `a = Ie·gᵢ²/Iwᵢ` (the car's first
+  gear 5.5: 0.72, 4 % left after Jolt's 10 steps; fourth 0.8: 0.2). The engine's net torque and
+  the driven wheels' brakes and drag turn them through `M⁻¹` before the solve; a brake that would
+  stop a driven wheel, wheels below the engine's idle, or a clutch carrying past its capacity let
+  it slip for the step. It lets go once what it carried over a step, read on the engine — its
+  torque less its losses and what spun it —, passes its capacity. Slipping, the engine turns
+  apart, and the clutch hands it and each driven wheel, by `gᵢ`, `clutch` — its stiffness, the
+  torque per rad/s of slip, 2,000 for the car and 500 for the motorcycle — by the slip, up to its
+  capacity, and no more than the tyres take; it engages once its slip turned the other way over a
+  step, or once what it hands would close it within one, angular momentum kept. A limited slip
+  differential is an open one whose outputs a friction holds together, solved with the tyres
+  (`readSplit`, `solveSlips`): up to what Jolt's law moves from the faster to the slower
+  (`CalculateTorqueRatio`, its centre's between differentials), `α` of the faster's share of what
+  the clutch carries, between an axle's wheels and between each differential's input and the
+  slowest's; a friction opposes the slip whichever way the torque goes, where Jolt's split handed an
+  engine braking through the slower more of it. Jolt's gearbox reads the engine as the last solve
+  left it, a step later than Jolt's clutch's estimate, and the one it read the step before
+  (`rpm ≥ old`). Read before Jolt's step, the wheels' spin at its end was predicted, each tyre
+  holding or sliding as the clutch's torque asked (its last mechanism): what the coupled solve did
+  to a sliding tyre was missed, and floored in first free of its tyres the engine ran 18 to 34 rpm
+  off its wheels. Jolt's viscous clutch reckons the
   ground's last impulse a torque outside a wheel free of the body: it passed 0.082 of the engine's
   torque in the car's first gear and 0.917 of its own last a step, so floored in 0.2 s the engine
   ran 250 rpm ahead of its wheels, and let go it fell 100 rpm below them, pulled back at the car's
-  cost. `clutch` is its stiffness engaged, the torque per rad/s of slip it hands up to its
-  capacity, 2,000 for the car and 500 for the motorcycle (a slip of some 2 rpm at the peak
-  torque). An automatic launches as a torque
+  cost. An automatic launches as a torque
   converter does (`vehicleSpec.ts` LAUNCH): while the driven wheels turn below the engine's
   launch speed at the clutch — where its curve first reaches 90 % of its peak, within its idle and
   `shiftDownRPM`: the car's 2,330 rpm, the motorcycle's 5,250 —, the clutch slips handing what the
   tyres take and the engine is held at that speed, its torque never cut as Jolt cuts it through a
-  shift (`vehicleDrive.cpp` tractionThrottle); let go, it hands the wheels no more than the engine
+  shift (`vehicleDrive.cpp` stepDrivetrain, clutchTorque); let go, it hands the wheels no more than the engine
   drives it with, the engine falling back by its own braking. At its redline an engine's limiter
-  holds its torque to what keeps it there through its clutch, so a gear tops out at the speed it
+  holds its torque to what brings it there, with the wheels it turns with or through what its
+  slipping clutch hands, so a gear tops out at the speed it
   turns the redline at; Jolt, which has none, held the engine at its redline and left the wheels
   the torque that spun it past, some 9 % past that speed at half the car's redline. The car's default stays a sports
   car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
@@ -401,11 +415,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   wheel is handed at each step the brake that brings its spin, within the step, to the ground's
   short by the slip its curve's peak ends at and `antiLock` (0.10 on the default curve): what its
   tyre grips there, on its ground under the last step's weight, and the spin to take off, never
-  more than the pedal's. One stage: the module is handed none of such a wheel's foot brake, the
-  anti-lock applies it itself once the wheels have turned this step — damped by the module's
-  controller, a driven one handed its clutch's torque, which in gear ties it to its engine — and
-  before the tyres meet the ground, read on that spin (the constraint's post-step callback,
-  `vehicleDrive.cpp` takeBrakes, driveWheels). The module stops a wheel outright under a brake
+  more than the pedal's. One stage: the controller applies every brake, the anti-lock's among
+  them, once the wheels have turned this step — damped, a driven one handed the engine's torque
+  — and before the tyres meet the ground, read on that spin; a driven wheel its clutch ties to
+  its engine in gear is braked through the drivetrain's inertia, so that the anti-lock's brakes on
+  the driven wheels bring each to its aim together (`vehicleDrive.cpp` stepDrivetrain,
+  coupledStep, antiLockAim). The module stops a wheel outright under a brake
   past its spin's worth, so below some 7 m/s (the kit's car on stone) a wheel braked at its tyre's
   grip locked within the step: the anti-lock's brake, no more than its tyre grips at the step,
   sets the wheel's spin past rest by its impulse past it instead, its tyre turning it on within

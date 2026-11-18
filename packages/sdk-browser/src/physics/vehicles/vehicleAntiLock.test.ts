@@ -1,5 +1,5 @@
 // The kit's car braked flat out on the committed module (`vehicleSpec.ts` ANTI-LOCK,
-// `vehicleDrive.cpp` takeBrakes, driveWheels): under its anti-lock no wheel locks down to a
+// `vehicleDrive.cpp` stepDrivetrain, antiLockAim): under its anti-lock no wheel locks down to a
 // walking pace, from 90 km/h as from 8 m/s — below the 7 m/s where the module's brakes alone lock
 // a wheel braked at its tyre's grip within a step —, it steers as it stops, and in no more ground
 // than on locked tyres; each tyre, the driven ones its automatic gearbox's clutch ties to the
