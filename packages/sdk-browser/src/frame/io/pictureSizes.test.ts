@@ -11,7 +11,7 @@ import { quadScene } from '../backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { disposeWebgpuPages } from './metrics.ts'
-import { releaseWebgpuTexture, reseatWebgpuTexture } from './appendTexture.ts'
+import { appendWebgpuTexture, releaseWebgpuTexture, reseatWebgpuTexture } from './appendTexture.ts'
 import { followPictureMoved, followPictureSize } from './pictureSizes.ts'
 import { pictureFits } from '../../materials/virtual/live.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
@@ -97,6 +97,48 @@ test('a picture that moved during its turn is followed at the end; one whose tur
     followPictureSize(rt, map, 'color')
     await turnsRun(rt)
     assert.deepEqual([turns, fits(rt, map)], [4, true], 'its record moved: it asks again')
+    assert.deepEqual(refused, [])
+  } finally {
+    await close()
+  }
+})
+
+// A texture let go of while a record pins its slot, its canvas resized: its turn is asked, and the
+// page takes it again before that turn ran, the append queued right behind it. The turn ends short,
+// its release still deferred; the append drops the deferral and tells its size (`retaken`) while the
+// turn is not yet over, under the same version. Before, that notice was swallowed — ignored while
+// its turn ran, the turn's end asking again only for a new version —: the texture kept its old slot,
+// drawn cut or stretched for good for a canvas that stays.
+test('a picture told its size while its turn runs — taken again under a pin before the turn — takes a slot of its new size at the end', async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1)
+  const { rt, refused, close } = await session({ map })
+  try {
+    const old = rt.vis.mapLayer.get(map)!
+    // A record pins the old slot: its release is deferred, the link and slot kept, until the
+    // session takes the texture again (`MaterialTable.defersRelease`, `dropsRelease`).
+    const table = rt.vis.materialTable,
+      letGo = new Set<number>()
+    const real = {
+      defers: table.defersRelease,
+      deferred: table.releaseDeferred,
+      drops: table.dropsRelease,
+    }
+    const pinned = (kind: string, slot: number) => kind === 'color' && slot === old
+    table.defersRelease = (kind, slot, texture) =>
+      pinned(kind, slot) ? (letGo.add(slot), true) : real.defers(kind, slot, texture)
+    table.releaseDeferred = (kind, slot) =>
+      pinned(kind, slot) ? letGo.has(slot) : real.deferred(kind, slot)
+    table.dropsRelease = (kind, slot) =>
+      pinned(kind, slot) ? letGo.delete(slot) : real.drops(kind, slot)
+    releaseWebgpuTexture(rt, map, 'color')
+    assert.equal(rt.vis.mapLayer.get(map), old, 'let go of under the pin: its link kept')
+    map.image = twoByTwo()
+    followPictureSize(rt, map, 'color')
+    const taken = appendWebgpuTexture(rt, map, 'color')
+    assert.equal(await taken, old, 'taken again: its slot handed back')
+    await turnsRun(rt)
+    assert.notEqual(rt.vis.mapLayer.get(map), old, 'another slot taken')
+    assert.equal(fits(rt, map), true, 'of its new size')
     assert.deepEqual(refused, [])
   } finally {
     await close()
