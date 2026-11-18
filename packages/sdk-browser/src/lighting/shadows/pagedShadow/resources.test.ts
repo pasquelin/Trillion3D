@@ -29,16 +29,12 @@ import {
   PAGED_SHADOW_INIT_RECT_SPECS,
   PAGED_SHADOW_PIXELS_SPECS,
 } from './markingWgsl.ts'
-import { SHADOW_POOL_BYTES } from '../../../session/memory/shadowBudgetBytes.ts'
 import { pagedShadowLayout, type PagedShadowResourceOptions } from './layout.ts'
 import { pagedShadowResourceBytes } from './layoutBytes.ts'
 import { MIB } from '../../../../../math/src/constants.ts'
 import { madeTextureBytes } from '../../../gpu/core/textureBytes.ts'
 import { PAGED_SHADOW_KEPT_RECTS_WIDTH } from './constants.ts'
 
-/** The shadows' GPU share in MiB (`SHADOW_POOL_BYTES`), the occlusion culling's resources in it, the receiver cover the default
- *  settings' (`'suns'`): the 955 303 784 B of `session/world/budget.test.ts` (911.05 MiB) rounded up to whole MiB. */
-const SHADOW_MIB = 912
 /** Directional maps a sun takes: its clipmap levels (`encodePagedShadow.ts`). */
 const LEVELS = 17
 const SHARED = ['pageTable', 'receiverCover', 'staleRects'] as const
@@ -189,7 +185,7 @@ test("no pass binds a shared member as last frame's: such a spec is refused at i
   for (const specs of lists) assert.doesNotThrow(() => pagedShadowBindingsWgsl(0, specs, layout))
 })
 
-test('the projection buffer is a 400-byte record a slot, and the shadows hold their MiB of the GPU', () => {
+test("the projection buffer is a 400-byte record a slot, and the set's sum is the buffers made", () => {
   // `shadowBudgetBytes.test.ts` holds the declared share to `pagedShadowResourceBytes`, which a record
   // size that moved would move with the sizes it counts: the numbers are here, off the buffers made.
   const fake = deviceFor()
@@ -206,16 +202,6 @@ test('the projection buffer is a 400-byte record a slot, and the shadows hold th
   // terms): 304 before.
   for (const buffer of records) assert.equal(buffer.size, res.layout.mapSlots * 400)
   assert.equal(pagedShadowResourceBytes(res.layout), madeBytes(fake))
-  // 633 MiB, 8 less than the 641 of the chunked raster: its 2²¹ pairs, commands and order took 36 B
-  // a pair, the cull's records and the same sorted by tier take 32 (2²¹ of them), at 2²² · 1.5 records
-  // now (`pagedShadowRecordCapacity`: 128 MiB more than at 2²¹). Then
-  // the occlusion culling: its pyramid (85⅓ MiB at 4096 pages: 8192 × 2048 texels at level 0, seven
-  // levels), both frame sets' kept tables (32 MiB: a page table, its marks and the stale rects each),
-  // its page list and arguments, and the records' 96 more bytes (6.3 MiB over both frames); then
-  // the receiver cover, the suns' alone at the default settings (every map's, which the local mask asks, is 22.5 MiB more: the
-  // budget grants it where it is asked); then the edge bounds, two words a 4×4 texels of the pool (32 MiB at 4096 pages,
-  // `edgeBoundsWgsl.ts`), and their build's indirect arguments.
-  assert.equal(SHADOW_POOL_BYTES / MIB, SHADOW_MIB)
 })
 
 // The occlusion's kept tables take only what the frame's maps hold (`encodeKeptTables`): the page
