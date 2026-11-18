@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { listen } from '../../../../sdk-core/src/world/observed.ts'
-import { vehicleRig } from './vehicles.fixture.ts'
+import { UNAIDED, vehicleRig } from './vehicles.fixture.ts'
 
 /** Per kind, the gear and the speed (m/s) ten seconds of full throttle reach at least: the car
  *  and the motorcycle into third, the 61 t hull into its fourth and last. */
@@ -93,7 +93,9 @@ test('car: full lock at speed does not roll it over, its anti-roll bars at their
 })
 
 test('motorcycle: in a steady turn it leans as the turn asks, atan(v² / (r g))', async () => {
-  const rig = await vehicleRig('motorcycle')
+  // Steady at 0.15 of its throttle as the turn was set: its engine braking would take back most of
+  // that, slowing it through the turn (`UNAIDED`).
+  const rig = await vehicleRig('motorcycle', UNAIDED)
   rig.hold({ throttle: 1 }, 2)
   rig.turning({ throttle: 0.15, steer: 0.4 }, 2)
   const asked = rig.turning({ throttle: 0.15, steer: 0.4 }, 1)

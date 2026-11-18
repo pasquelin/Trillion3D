@@ -4,15 +4,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { driveCar, vehicleRig } from './vehicles.fixture.ts'
+import { driveCar, UNLIMITED, vehicleRig } from './vehicles.fixture.ts'
 
 /** The car's peak torque in the rig: its 1,470 kg at the sports car's 475 / 1,470 N·m per kg. */
 const CAR_PEAK_TORQUE = 475
 
-/** The steps a car of `options` takes to reach 10 m/s at full throttle. */
+/** The steps a car of `options` takes to reach 10 m/s at full throttle, free of its tyres' grip
+ *  (`UNLIMITED`): the traction limit holds the full torque and its half alike at that grip. */
 async function until10(options: Partial<VehicleOptions>) {
   let steps = 0
-  await driveCar(options, { throttle: 1 }, 5, (rig) => (steps += +(rig.vehicle.speed < 10)))
+  const free = { ...UNLIMITED, ...options }
+  await driveCar(free, { throttle: 1 }, 5, (rig) => (steps += +(rig.vehicle.speed < 10)))
   return steps
 }
 
