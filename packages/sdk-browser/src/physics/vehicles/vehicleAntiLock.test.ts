@@ -17,11 +17,7 @@ import type {
   VehicleInput,
   VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { jointRig, type Rig } from '../joints/joints.fixture.ts'
-import { MACHINES, placeVehicle, RELEASED, turnOf, vehicleRig } from './vehicles.fixture.ts'
+import { driveOn, MACHINES, slopeRig, turnOf, vehicleRig } from './vehicles.fixture.ts'
 
 /** The speeds the car is braked from, m/s: 90 km/h, and 8 m/s — below some 7 m/s a wheel braked
  *  at its tyre's grip was locked within a step by the module's brakes (`vehicleSpec.ts`
@@ -173,42 +169,16 @@ for (const from of [FROM, SLOW])
     assert.ok(eased.covered <= locked.covered, `${eased.covered} m against ${locked.covered} m`)
   })
 
-/** A rig on stone sloping down toward −z by `slope` radians, a car of `options` resting on it at
- *  the middle, facing down it. */
-async function slopeRig(slope: number, options: Partial<VehicleOptions>) {
-  const rig = await jointRig()
-  const ground = new Mesh(box(400, 1, 400), new Material('meshStandard', { physics: 'stone' }))
-  ground.position.set(0, -0.5, 0)
-  ground.rotation.x = -slope
-  ground.physics = 'static'
-  rig.scene.add(ground)
-  const car = placeVehicle(rig, 'car', options, [0, 0.3, 0])
-  car.body.rotation.x = -slope
-  rig.run(60)
-  return { rig, ...car }
-}
-
-/** `rig`'s `car` driven with `input` for `seconds`. */
-function drive(
-  rig: Rig,
-  car: ReturnType<typeof placeVehicle>,
-  input: Partial<VehicleInput>,
-  seconds: number,
-) {
-  car.vehicle.drive({ ...RELEASED, ...input })
-  rig.run(Math.round(seconds * 60))
-}
-
 test('braked down a slope, the car stops, parks and stays where it stopped', async () => {
   // At a walking pace and below nothing is eased: the brakes hold it. A manual gearbox in
   // neutral, so that the brake pedal held at a standstill never backs it up.
   const { rig, ...car } = await slopeRig(15 * DEG2RAD, { gearbox: 'manual' })
-  drive(rig, car, { throttle: 1, gear: 1 }, 2)
+  driveOn(rig, car, { throttle: 1, gear: 1 }, 2)
   assert.ok(car.vehicle.speed > 5, `rolls down: ${car.vehicle.speed} m/s`)
-  drive(rig, car, { brake: 1, gear: 0 }, 4)
+  driveOn(rig, car, { brake: 1, gear: 0 }, 4)
   assert.ok(Math.abs(car.vehicle.speed) < 0.05, `stopped: ${car.vehicle.speed} m/s`)
   const at = rig.at(car.body)
-  drive(rig, car, { brake: 1, gear: 0 }, 2)
+  driveOn(rig, car, { brake: 1, gear: 0 }, 2)
   const crept = Math.hypot(...rig.at(car.body).map((v, i) => v - at[i]))
   // Freed, it would roll 5 m in these 2 s (g sin 15°, 2.5 m/s²). The module's brakes hold a wheel
   // by a velocity constraint alone, which leaves the body some millimetres a second: before the

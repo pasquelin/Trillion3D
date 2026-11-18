@@ -115,6 +115,32 @@ export async function flatRig(step = PHYSICS_STEP) {
   return rig
 }
 
+/** A rig on stone sloping down toward −z by `slope` radians, a car of `options` resting on it at
+ *  the middle, facing down it. */
+export async function slopeRig(slope: number, options: Partial<VehicleOptions>) {
+  const rig = await jointRig()
+  const ground = new Mesh(box(400, 1, 400), new Material('meshStandard', { physics: 'stone' }))
+  ground.position.set(0, -0.5, 0)
+  ground.rotation.x = -slope
+  ground.physics = 'static'
+  rig.scene.add(ground)
+  const car = placeVehicle(rig, 'car', options, [0, 0.3, 0])
+  car.body.rotation.x = -slope
+  rig.run(60)
+  return { rig, ...car }
+}
+
+/** `rig`'s `car` driven with `input` for `seconds`. */
+export function driveOn(
+  rig: Rig,
+  car: ReturnType<typeof placeVehicle>,
+  input: Partial<VehicleInput>,
+  seconds: number,
+) {
+  car.vehicle.drive({ ...RELEASED, ...input })
+  rig.run(Math.round(seconds * 60))
+}
+
 /** The angle from `a` to `b`, radians, in (−π, π]. */
 export const turnOf = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
