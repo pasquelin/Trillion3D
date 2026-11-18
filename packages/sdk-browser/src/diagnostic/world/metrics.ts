@@ -115,6 +115,7 @@ function publishShadowMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.textureScratchBuilds = from.textureScratchBuilds ?? null
   into.textureLiveBytes = from.textureLiveBytes ?? null
   into.lightsActive = from.lightsActive ?? null
+  into.tyreMarks = from.tyreMarks ?? null
   into.shadowPagedMapLights = from.shadowPagedMapLights ?? null
   into.shadowPagedMapCount = from.shadowPagedMapCount ?? null
   into.shadowPagedMapPagesRequested = from.shadowPagedMapPagesRequested ?? null

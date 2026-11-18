@@ -200,6 +200,11 @@ export const families = {
    *  records, behind their row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched
    *  by the first image of a session whose scene holds a decal its module draws. */
   decals: family('decals', () => import('../../modules/decals/decalCode.ts')),
+  /** The tyre marks' pass (`../../modules/marks/markCode.ts`): the world's marks laid over the
+   *  surfaces the resolve wrote, after the decals, their program and the nodes' copy, behind their
+   *  row of the renderer's pass slots (`../../frame/slots/table.ts`), fetched by the first image of
+   *  a session whose world's vehicles laid a mark its module draws. */
+  marks: family('tyre marks', () => import('../../modules/marks/markCode.ts')),
   /** The subsurface scattering's passes, their programs and debug views
    *  (`../../modules/subsurface/subsurfaceCode.ts`), behind its row of the renderer's pass slots
    *  (`../../frame/slots/table.ts`), fetched by the first image that wants it. */

@@ -1,5 +1,6 @@
 import type { AnimationOptions } from '../../../../sdk-core/src/contracts/animationOptions.ts'
 import type { FoliageOptions } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
+import type { MarksOptions } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import type { CutOptions } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { DynamicResolutionOptions } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type {
@@ -50,4 +51,14 @@ export interface WorldSceneSettings {
    *  setting does not take is refused. */
   get foliage(): FamilyValues<'foliage'>
   set foliage(options: FoliageOptions)
+  /** The tyre marks the world's vehicles leave (the marks module): the nodes the ring holds
+   *  (`marksCapacity`), how long a node is drawn and fades (`marksLifetime`, `marksFadeTime`), the
+   *  rubber's colour, roughness and most cover (`marksRubberColor`, `marksRubberRoughness`,
+   *  `marksMaxOpacity`), the surfaces that take a mark (`marksThickness`, `marksMaxSurfaceAngle`)
+   *  and how a strip is cut into nodes (`marksSegmentLength`, `marksTurnAngle`), each setting by its
+   *  field (`WorldOptions`), resolved over the page. Written, the settings named apply from the
+   *  next frame — one `null` gives it back to its default, one left out stays —; one a setting does
+   *  not take is refused. `world.clearMarks()` lets every mark go. */
+  get marks(): FamilyValues<'marks'>
+  set marks(options: MarksOptions)
 }

@@ -45,8 +45,15 @@ export type PhysicsHeightField = {
   /** `sampleCount²` heights, metres, finite: `FLOAT32_MAX` is no ground, no quad about it met. */
   heights: ArrayLike<number>
   /** What each rank of `quadMaterials` is made of, at most 254: a friction or a restitution left
-   *  out is the body's. Left out, one material: the body's. */
-  materials?: readonly { friction?: number; restitution?: number }[]
+   *  out is the body's; the shares of rubber and print a tyre leaves on it (`PhysicsMatter`), read
+   *  by the tyre marks alone, the default matter's where left out. Left out, one material: the
+   *  body's. */
+  materials?: readonly {
+    friction?: number
+    restitution?: number
+    rubber?: number
+    print?: number
+  }[]
   /** `(sampleCount − 1)²` ranks into `materials`, 255 a hole. Left out, every quad of the first. */
   quadMaterials?: ArrayLike<number>
 }
@@ -142,21 +149,37 @@ export const GRAVITY_PRESETS = {
 /** A gravity preset's name. */
 export type GravityPreset = keyof typeof GRAVITY_PRESETS
 
-/** The matter a body is made of: density (kg/m³), friction and restitution. */
+/** The matter a body is made of: density (kg/m³), friction and restitution, and what a tyre leaves
+ *  on it (the tyre marks, `world.marks`): the share of a sliding tyre's rubber it keeps, and the
+ *  share of print a loaded tyre presses into it — 0 for a hard ground, up to 1 for a soft one. */
 export interface PhysicsMatter {
   /** kg/m³, for a body's mass. */ density: number
   /** How much a body grips, 0 and up. */ friction: number
   /** How much a body bounces, 0 to 1. */ restitution: number
+  /** The share of a sliding tyre's rubber it keeps, 0 to 1. */ rubber: number
+  /** The share of print a loaded tyre presses into it, 0 to 1. */ print: number
 }
 
-/** Named matters for `material.physics`, from handbook values rounded. */
+/** Named matters for `material.physics`, from handbook values rounded; the grounds' friction is a
+ *  tyre's on them, their rubber and print what a tyre leaves there. */
 export const PHYSICS_MATERIALS = {
-  /** Wood. */ wood: { density: 600, friction: 0.5, restitution: 0.3 },
-  /** Steel. */ metal: { density: 7800, friction: 0.4, restitution: 0.2 },
-  /** Rubber. */ rubber: { density: 1100, friction: 0.9, restitution: 0.8 },
-  /** Ice. */ ice: { density: 917, friction: 0.03, restitution: 0.05 },
-  /** Stone. */ stone: { density: 2600, friction: 0.7, restitution: 0.1 },
-  /** Glass. */ glass: { density: 2500, friction: 0.4, restitution: 0.4 },
+  /** Wood. */ wood: { density: 600, friction: 0.5, restitution: 0.3, rubber: 0.6, print: 0 },
+  /** Steel. */ metal: { density: 7800, friction: 0.4, restitution: 0.2, rubber: 0.7, print: 0 },
+  /** Rubber. */ rubber: { density: 1100, friction: 0.9, restitution: 0.8, rubber: 0.5, print: 0 },
+  /** Ice: a tyre polishes it more than it marks it. */
+  ice: { density: 917, friction: 0.03, restitution: 0.05, rubber: 0.15, print: 0 },
+  /** Stone. */ stone: { density: 2600, friction: 0.7, restitution: 0.1, rubber: 1, print: 0 },
+  /** Glass. */ glass: { density: 2500, friction: 0.4, restitution: 0.4, rubber: 0.5, print: 0 },
+  /** Dry asphalt: a road, which keeps all of a sliding tyre's rubber. */
+  asphalt: { density: 2300, friction: 0.9, restitution: 0.05, rubber: 1, print: 0 },
+  /** Dry sand: loose, it takes a tyre's print and almost none of its rubber. */
+  sand: { density: 1600, friction: 0.6, restitution: 0.02, rubber: 0.05, print: 0.5 },
+  /** Packed snow: slippery, deep prints. */
+  snow: { density: 300, friction: 0.3, restitution: 0.02, rubber: 0.05, print: 0.6 },
+  /** Grass on soil: its blades flattened by a loaded tyre. */
+  grass: { density: 1200, friction: 0.55, restitution: 0.1, rubber: 0.1, print: 0.3 },
+  /** Wet mud: the softest ground, the deepest print, no rubber left. */
+  mud: { density: 1700, friction: 0.35, restitution: 0.01, rubber: 0, print: 0.8 },
 } as const satisfies Record<string, PhysicsMatter>
 /** A matter preset's name. */
 export type PhysicsMaterialPreset = keyof typeof PHYSICS_MATERIALS
@@ -167,11 +190,14 @@ export const WATER_DENSITY = 1000
  *  weighs a closed mesh by: printed into `physics-jolt-wasm/src/layout.h` and
  *  `physics_cook/rules.rs`, which no TypeScript code reads. */
 export const SHAPE_DENSITY = 1000
-/** A shape's density, and a surface's friction and restitution: what a material that says nothing is made of. */
+/** A shape's density, and a surface's friction and restitution: what a material that says nothing is made of, a hard
+ *  ground that keeps a sliding tyre's rubber and takes no print. */
 export const DEFAULT_MATTER: PhysicsMatter = {
   density: SHAPE_DENSITY,
   friction: 0.7,
   restitution: 0.3,
+  rubber: 1,
+  print: 0,
 }
 
 /** The fixed envelopes of a world's physics; never read from the machine. */

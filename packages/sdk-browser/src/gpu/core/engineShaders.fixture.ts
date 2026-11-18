@@ -75,6 +75,7 @@ import { PLANAR_REFLECTION_SHADERS } from './engineShaders.planarReflection.fixt
 import { MARKED_DEPTH_SHADERS } from './engineShaders.markedDepth.fixture.ts'
 import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
+import { markWgsl } from '../../modules/marks/kit.fixture.ts'
 import { PREVIEW_SHADERS } from './engineShaders.preview.fixture.ts'
 import { BLEND_SHADER } from './shaderTexts.fixture.ts'
 import {
@@ -254,6 +255,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...MARKED_DEPTH_SHADERS,
   ...POST_MATERIAL_SHADERS,
   ...DECAL_SHADERS,
+  // The tyre marks' one program (`../../modules/marks/markWgsl.ts`).
+  MARKS_WGSL: markWgsl(),
   ...PREVIEW_SHADERS,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,

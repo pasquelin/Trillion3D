@@ -20,6 +20,7 @@ import { createSimulatedIds, engineIdOf } from '../simulatedIds.ts'
 import { interpolateAll, landAll } from '../drawnPoses.ts'
 import type { TickRecords } from '../protocol.ts'
 import { createTwoSteps, drawEach, eachRecord } from '../step/twoSteps.ts'
+import { layVehicleMarks } from '../../../../sdk-core/src/modules/marks/ring/engine.ts'
 
 /** Each wheel's pose as the page placed it, given back when the vehicle leaves the simulation. */
 type Rest = { position: Vector3; quaternion: Quaternion }[]
@@ -97,9 +98,10 @@ function madeOf(vehicle: Vehicle, body: number): Made {
 }
 
 /** The `length` words of vehicle records `words` (`floats` the same words) read into what the page
- *  reads of each (`speed`, `rpm`, `gear`, `wheelStates`), one gone or made again since skipped:
- *  as a tick comes, or held for the per-step hooks' delay (`../step/stepReads.ts`). Nothing is
- *  allocated. */
+ *  reads of each (`speed`, `rpm`, `gear`, `wheelStates`) and into the tyre marks its wheels leave
+ *  (`layVehicleMarks`), one gone or made again since skipped: as a tick comes, or held for the
+ *  per-step hooks' delay (`../step/stepReads.ts`). Nothing is allocated but a vehicle's first
+ *  marks. */
 function noteStates(
   live: Pick<VehicleLive, 'ids' | 'made'>,
   words: Uint32Array,
@@ -111,8 +113,11 @@ function noteStates(
       items = at + VEHICLE_STATE_WORDS
     if (vehicle && live.made.has(vehicle)) {
       vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
-      // Its tyres follow its wheels' poses: read when the page reads them.
-      vehicle._noteTyres(words, items + words[at + 1] * WHEEL_POSE_WORDS)
+      // Its tyres follow its wheels' poses: read when the page reads them, and the marks they
+      // leave laid in its world's (`layVehicleMarks`).
+      const tyres = items + words[at + 1] * WHEEL_POSE_WORDS
+      vehicle._noteTyres(words, tyres)
+      layVehicleMarks(vehicle, words, floats, tyres)
     }
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }

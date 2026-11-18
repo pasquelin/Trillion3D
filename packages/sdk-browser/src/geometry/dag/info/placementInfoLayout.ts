@@ -89,11 +89,14 @@ export const PLACEMENT_EVALUATE = 1,
 export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) + 1
 /** The object casts an indirect body shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
 export const PLACEMENT_CAPSULE_INDIRECT_CASTER = 1 << (PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT)
+/** The object takes no tyre mark (a `movable` object, or one a body that moves carries,
+ *  `objectOffsetRow`): its pages carry the bit in `PageInfo.marks`, above the capsule caster's. */
+export const PLACEMENT_NO_MARKS = PLACEMENT_CAPSULE_INDIRECT_CASTER << 1
 /** The bits the deepest coplanar layer takes (`MAX_DEPTH_LAYER`): four. */
 const PLACEMENT_LAYER_BITS = 32 - Math.clz32(MAX_DEPTH_LAYER)
-/** The placement's coplanar layer, from the bit above the capsule caster's, in bits no other switch
- *  holds — the record does not grow —, and the mask of its value. */
-export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT + 1,
+/** The placement's coplanar layer, from the bit above the no-mark's, in bits no other switch holds —
+ *  the record does not grow —, and the mask of its value. */
+export const PLACEMENT_LAYER_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHT_GROUP_COUNT + 2,
   PLACEMENT_LAYER_MASK = (1 << PLACEMENT_LAYER_BITS) - 1
 /** The HLOD index the placement draws as, from the bit above the coplanar layer's: the last field of
  *  the word, read by a shift alone. */
@@ -118,10 +121,12 @@ export const PLACEMENT_PAGE_MARKS =
   PLACEMENT_FIRST_PERSON |
   PLACEMENT_NO_CONTACT_SHADOW |
   PLACEMENT_CHANNELS_MASK |
-  PLACEMENT_CAPSULE_INDIRECT_CASTER
+  PLACEMENT_CAPSULE_INDIRECT_CASTER |
+  PLACEMENT_NO_MARKS
 /**
  * THE BITS OF AN OBJECT, one word a root (`RootOffsetRow.bits`, `objectBits`): what its node says that a placement, a page, a
- * blend item reads, in the placement's own bits, under the HLOD index (first person, holdout, no contact shadow, the channels).
+ * blend item reads, in the placement's own bits, under the HLOD index (first person, holdout, no contact shadow, the channels,
+ * the capsule caster, no tyre mark).
  * What a view reads of an object (`Object3D.ownerNoSee`, `onlyOwnerSee`) sits above them in the same word (`OBJECT_VIEW_BITS`,
  * `../../rows/page/offsetRow.ts`), out of this mask: no placement carries it.
  */

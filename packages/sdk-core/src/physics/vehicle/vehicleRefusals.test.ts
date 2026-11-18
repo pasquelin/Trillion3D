@@ -150,7 +150,7 @@ test('a wheel with no geometry is a wheel once its own sizes are given, whatever
   )
 })
 
-test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the traction limit above 0', () => {
+test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the traction limit above 0, the anti-lock 0 and up', () => {
   // Written out, not read from the module under test: a field dropped from its list would lose
   // its refusal and this test of it together.
   for (const name of [
@@ -169,5 +169,27 @@ test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the t
   refused('car', { tractionLimit: 0 }, /a tractionLimit above 0, Infinity for none/)
   taken('car', { tractionLimit: Infinity })
   taken('motorcycle', { tractionLimit: 0.5, pedalTime: 0, coastBrake: 0 })
+  refused('car', { antiLock: -0.01 }, /an antiLock of 0 or above, Infinity for none/)
+  refused('car', { antiLock: NaN }, /an antiLock of 0 or above, Infinity for none/)
+  taken('car', { antiLock: 0 })
+  taken('motorcycle', { antiLock: Infinity })
   taken('tracked', { engineBraking: 0, airDrag: 0, centreTime: 0 })
+})
+
+test('what its tyres mark the ground with: an object of known fields, each within its bounds', () => {
+  refused('car', { marks: 3 as never }, /^A car: marks is an object/)
+  refused('car', { marks: null as never }, /marks is an object/)
+  refused('car', { marks: { width: 1 } as never }, /marks has no field width/)
+  refused('car', { marks: { enabled: 1 as never } }, /marks\.enabled is a boolean/)
+  refused('car', { marks: { slideStart: -1 } }, /marks\.slideStart is at least 0 and below/)
+  refused('car', { marks: { slideStart: 7 } }, /below marks\.slideFull/)
+  refused('car', { marks: { slideFull: Infinity } }, /a finite number/)
+  refused('car', { marks: { loadRest: 0 } }, /marks\.loadRest is above 0, or null/)
+  refused('car', { marks: { contactWidth: 0 } }, /marks\.contactWidth lies in \(0, 1\]/)
+  refused('car', { marks: { contactWidth: 1.01 } }, /marks\.contactWidth/)
+  refused('tracked', { marks: { treadPitch: -0.1 } }, /marks\.treadPitch is above 0, or null/)
+  taken('car', { marks: {} })
+  taken('car', { marks: { enabled: false, slideStart: 0, slideFull: 0.1, contactWidth: 1 } })
+  taken('motorcycle', { marks: { loadRest: null, treadPitch: null } })
+  taken('tracked', { marks: { loadRest: 4000, treadPitch: 0.2 } })
 })

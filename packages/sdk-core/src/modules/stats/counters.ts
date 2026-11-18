@@ -79,6 +79,7 @@ export const STATS_COUNTERS = [
   { field: 'geometryPoolAllocatedBytes', key: 'scene.poolUsed', tab: 'scene', unit: 'MiB' },
   { field: 'geometryPoolBytes', key: 'scene.poolCapacity', tab: 'scene', unit: 'MiB' },
   { field: 'lightsActive', key: 'scene.lights', tab: 'scene', unit: 'count' },
+  { field: 'tyreMarks', key: 'scene.tyreMarks', tab: 'scene', unit: 'count' },
 ] as const satisfies readonly {
   field: keyof FrameMetrics
   key: string

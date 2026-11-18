@@ -47,6 +47,7 @@ const CAR = {
   centreTime: 0.16,
   steerGrip: 0.81,
   tractionLimit: 0.93,
+  antiLock: 0.05,
 } as const
 /** The engine's speeds, by word and by option. */
 const RPM = { idleRpm: 701, maxRpm: 6001, shiftUpRpm: 5001, shiftDownRpm: 2001 } as const

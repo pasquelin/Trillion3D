@@ -25,6 +25,11 @@ namespace trillion {
 enum VehicleKind : uint32_t { CAR, MOTORCYCLE, TRACKED };
 /// The engine's objects face −z, up +y: so do its vehicles, in their body's frame.
 const JPH::Vec3 FORWARD(0, 0, -1), UP(0, 1, 0), RIGHT(1, 0, 0);
+/// A walking pace, m/s: a tyre's slip is read against the ground's speed but never against less
+/// — a rim turning a little faster than a car rolling off from rest is no spin —, and below it no
+/// brake is eased, the whole brake holding a stopped vehicle, nor tyre held sliding
+/// (`tractionThrottle`, `easeBrakes`, `vehicles.cpp` slideGrip).
+constexpr float WALKING_PACE = 1.0f;
 
 /// What an anti-roll bar is made of, kept to make its stiffness again at another fixed step
 /// (`restepVehicles`): its own push per metre, the mass felt at its two wheels, and their springs'
@@ -59,9 +64,12 @@ struct VehicleWords {
 /// The command at `w` read into `into`, whose wheel list keeps its storage from one to the next.
 void readVehicle(const uint32_t *w, VehicleWords &into);
 
-/// The top of a tyre's friction curve: the slip it is met at, and the friction.
+/// The top of a tyre's friction curve: the least slip it is met at, the friction, and the most
+/// slip still meeting it, past which the friction falls — on a curve along a tyre, which
+/// `setGripAlong` holds flat from slip 0 to the page's peak, that peak's slip (`slip` there 0): a
+/// spin and a braked tyre's slip are read against `ends`.
 struct Peak {
-  float slip = 0, grip = 0;
+  float slip = 0, grip = 0, ends = 0;
 };
 
 /// A vehicle in the world: Jolt's constraint and what the page's commands keep beside it.
@@ -94,12 +102,22 @@ struct Vehicle {
   JPH::Vec3 axle = JPH::Vec3::sZero();
   /** The share of its driven tyres' grip its throttle may ask; infinite, none held. */
   float traction = 0;
-  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`): the peak of each one's friction along
-   *  itself, set by `tuneDriving`, and the most each driven one grips at this step, N. */
+  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`, `easeBrakes`): the peak of each one's
+   *  friction along itself, set by `tuneDriving`, and the most each driven one grips at this step,
+   *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
   /** The clutch's own strength (`clutchStrength`), which `tractionThrottle` lowers at a launch. */
   float clutchStrength = 0;
+  /** How far past the slip its peak ends at (`Peak::ends`) the anti-lock holds a braked tyre's
+   *  slip (`easeBrakes`); infinite, none eased. */
+  float antiLock = 0;
+  /** A wheeled vehicle's brake torque by wheel at full pedal, N·m, as its tune set it: each step
+   *  hands Jolt its share of it (`easeBrakes`). */
+  std::vector<float> brakes;
+  /** By wheel, whether the anti-lock set its brake for this step: its lock within the step is its
+   *  tyre's to undo (`unlockWheels`). */
+  std::vector<uint8_t> antiLocking;
   /** Not driven since it was made or last stood still: it holds its brakes (`applyInput`). Its
    *  gearbox is the driver's to shift. */
   bool parked = true, manual = false;
@@ -138,7 +156,8 @@ JPH::VehicleTransmission &gearboxOf(Vehicle &vehicle);
 void holdGear(Vehicle &vehicle);
 
 /// The driving fields of `words` on the made `vehicle` (`vehicleDrive.cpp`), its wheels tuned:
-/// what slows it, its pedals' and its wheel's rates, its steered wheels.
+/// what slows it, its pedals' and its wheel's rates, its steered wheels, its tyres' peaks and its
+/// brakes' full torques, its traction limit and its anti-lock.
 void tuneDriving(Vehicle &vehicle, const VehicleWords &words);
 /// The pedals and the wheel moved toward the driver's over `dt` s: each pedal pressed in
 /// `pedalTime`, let go twice as fast; the wheel turned in at `steerRate`, back at `centreRate`.
@@ -154,9 +173,25 @@ void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, 
 /// The throttle `forward` (below 0 in reverse) held to what a car's or a motorcycle's driven
 /// tyres grip at their peak on their ground, its `traction` of it, under the weight the last step of
 /// `dt` s left on them, with what spins up their
-/// wheels and its engine as it speeds up, less for a tyre that slipped past its curve's peak at
-/// the last step; free off the ground.
+/// wheels and its engine as it speeds up, less for a tyre that spun at the last step; free off the
+/// ground. Its clutch opened while the handbrake holds a driven wheel, the throttle let go.
 float tractionThrottle(Vehicle &vehicle, float forward, float dt);
+/// Each brake of a car or a motorcycle as its anti-lock eases it, at the pedal `brake` over `dt`
+/// s (vehicleSpec.ts ANTI-LOCK): set in the wheels' settings Jolt reads at the step, the full
+/// torque where nothing eases it; the handbrake never, nor a wheel it holds while it is pulled.
+void easeBrakes(Vehicle &vehicle, const JPH::Body &body, float brake, float dt);
+/// After Jolt's controller has braked the wheels of `vehicle` within its step and before its tyres
+/// meet the ground (the constraint's post-step callback, `vehicles.cpp`): each wheel the anti-lock
+/// braked that Jolt locked, its brake leaving its tyre no more than it grips at its slip, handed
+/// to its tyre instead (vehicleSpec.ts ANTI-LOCK). Jolt brakes a wheel before its tyre grips, and
+/// stops it outright under a brake past its spin's worth, whatever its tyre would give back in
+/// the same step (`WheeledVehicleController::PostCollide`): below some 7 m/s, the kit's car on
+/// stone, a wheel braked at its tyre's grip locked, and stayed locked. Its spin is set past rest by
+/// the brake's impulse past it, for its tyre to turn it on, as Jolt does a wheel its brake slows.
+void unlockWheels(Vehicle &vehicle);
+/// The velocity of `body`'s point where `wheel` touches its ground over the ground's own there, in
+/// the ground's plane, as Jolt reads its tyre's slips (`WheelWV::Update`); `wheel` on the ground.
+JPH::Vec3 patchVelocity(const JPH::Body &body, const JPH::Wheel &wheel);
 /// The friction a wheel meets on `ground` at its `part`, from its tyre's own (`vehicles.cpp`).
 void combineFriction(JPH::uint wheel, float &longitudinal, float &lateral, const JPH::Body &ground,
                      const JPH::SubShapeID &part);

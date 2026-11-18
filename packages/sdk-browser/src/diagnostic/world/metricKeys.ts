@@ -97,6 +97,7 @@ export const ENGINE_METRIC_KEYS = [
   'textureScratchBuilds',
   'textureLiveBytes',
   'lightsActive',
+  'tyreMarks',
   'shadowPagedMapLights',
   'shadowPagedMapCount',
   'shadowPagedMapPagesRequested',

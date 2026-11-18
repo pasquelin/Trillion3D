@@ -33,6 +33,21 @@ test('set goes over the spec and is told in place; a refused one leaves the vehi
   assert.deepEqual(told, [false], 'one tune, in place')
 })
 
+test('its marks alone are the page’s: set alone they tell the physics nothing, set beside another field they are told with it', () => {
+  const { body, wheels } = rig(FOUR)
+  const car = vehicle.car(body, { wheels })
+  const told = heard(car)
+  const marks = { slideStart: 2, contactWidth: 0.9 }
+  car.set({ marks })
+  assert.deepEqual(car.spec.marks, marks, 'held in the spec')
+  assert.deepEqual(told, [], 'no tune')
+  assert.throws(() => car.set({ marks: { slideStart: -1 } }), RangeError)
+  assert.deepEqual([car.spec.marks, told], [marks, []], 'a refused one changes nothing')
+  car.set({ marks: { enabled: false }, tractionLimit: 0.6 })
+  assert.deepEqual([car.spec.marks, car.spec.tractionLimit], [{ enabled: false }, 0.6])
+  assert.deepEqual(told, [false], 'one tune, in place')
+})
+
 test("a wheel's size, travel or axis, or a track's sprocket, makes the vehicle again", () => {
   const { body, wheels } = rig(FOUR)
   const car = vehicle.car(body, { wheels })
@@ -68,13 +83,20 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
   const car = vehicle.car(body, { wheels })
   const rest = {
     ...{ onGround: false, compression: 0, longitudinalSlip: 0, lateralSlip: 0 },
-    ...{ angularVelocity: 0, contactBody: null },
+    ...{ angularVelocity: 0, contactBody: null, load: 0, slideAlong: 0, slideAcross: 0 },
+    groundMaterial: -1,
   }
   assert.equal(car.wheelStates.length, 4)
   for (const state of car.wheelStates) {
-    const { contactPoint, ...others } = state
+    const { contactPoint, contactNormal, ...others } = state
     assert.deepEqual(others, rest)
-    assert.deepEqual(contactPoint.toArray(), [0, 0, 0])
+    assert.deepEqual(
+      [contactPoint.toArray(), contactNormal.toArray()],
+      [
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+    )
   }
   // A step's tyres, its first wheel on the ground at (1, 2, 3), on the body of engine id 7.
   const named: number[] = []
@@ -84,6 +106,8 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
   floats.set([1, 0.5], 2 + WHEEL_TYRE_AT.onGround)
   floats.set([1, 2, 3], 2 + WHEEL_TYRE_AT.contactPoint)
   words[2 + WHEEL_TYRE_AT.contactBody] = 7
+  // Its ground: a normal, a load, its slides along and across, a terrain's second material.
+  floats.set([0, 1, 0, 3600, 2.5, -0.75, 1], 2 + WHEEL_TYRE_AT.normalX)
   for (let i = 1; i < 4; i++) words[2 + i * WHEEL_TYRE_WORDS + WHEEL_TYRE_AT.contactBody] = ~0
   car._noteTyres(words, 2)
   words.fill(0)
@@ -94,11 +118,21 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
     [true, 0.5, [1, 2, 3], body],
     'its words as the step wrote them',
   )
+  assert.deepEqual(
+    [first.contactNormal.toArray(), first.load, first.slideAlong, first.slideAcross],
+    [[0, 1, 0], 3600, 2.5, -0.75],
+    'its ground as the step wrote it',
+  )
+  assert.equal(first.groundMaterial, 1)
   assert.deepEqual([car.wheelStates[1].contactBody, named], [null, [7]], 'read once')
   car._state(10, 3000, 2)
   car._rest()
   assert.deepEqual([car.speed, car.rpm, car.gear], [0, 0, 0])
-  const { contactPoint, ...left } = car.wheelStates[0]
-  assert.deepEqual([left, contactPoint.toArray()], [rest, [0, 0, 0]])
+  const { contactPoint, contactNormal, ...left } = car.wheelStates[0]
+  assert.deepEqual(
+    [left, contactPoint.toArray(), contactNormal.toArray()],
+    [rest, [0, 0, 0], [0, 0, 0]],
+  )
   assert.equal(car.wheelStates[0].contactPoint, contactPoint, 'the same point, set in place')
+  assert.equal(car.wheelStates[0].contactNormal, contactNormal, 'the same normal, set in place')
 })

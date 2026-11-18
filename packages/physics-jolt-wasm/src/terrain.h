@@ -45,6 +45,9 @@ JPH::ValidateResult validateTerrain(const JPH::Body &a, const JPH::SubShapeID &s
 /// material's on a height field, where it names one, else the body's own.
 float frictionAt(const JPH::Body &body, const JPH::SubShapeID &id);
 float restitutionAt(const JPH::Body &body, const JPH::SubShapeID &id);
+/// The rank of the terrain material sub-shape `id` of `body` is made of — its index in the height
+/// field's materials, as the page gave them —, or −1 on any other shape or material.
+int terrainRankAt(const JPH::Body &body, const JPH::SubShapeID &id);
 /// The friction two materials of frictions `a` and `b` meet at: the mean of theirs, the world's
 /// rule for every contact (`world.cpp`) and a ragdoll sole's grip on its ground alike.
 inline float combinedFriction(float a, float b) { return 0.5f * (a + b); }

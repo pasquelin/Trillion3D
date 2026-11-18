@@ -156,6 +156,7 @@ test('the options each kind never reads are published, frozen, and each refused 
   const taken: Partial<VehicleSpec> = {
     ...{ trackTurn: 0.5, maxLean: 0.5, drive: 'all', antiRoll: 1 },
     ...{ clutch: 10, turnRadius: 5, maxSteerAngle: 0.5, steerGrip: 0.6, tractionLimit: 0.8 },
+    antiLock: 0.1,
     ...{ leanFrequency: 2, leanDamping: 1, leanStiffness: 4000, leanDampingRate: 900 },
     ...{ leanIntegral: 1, leanIntegralDecay: 2, leanSmoothing: 0.5 },
     ...{ leanControl: false, leanSteerLimit: false },

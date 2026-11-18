@@ -1106,6 +1106,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Bytes the geometry pool may hold at most (`geometryPoolBytes`); a scene with fewer pages holds less.',
   ),
   'scene.lights': word('Lights', 'Scene lights that lit the frame.'),
+  'scene.tyreMarks': word(
+    'Tyre marks',
+    "Nodes of the tyre marks the world's vehicles laid that the ring holds (`marksCapacity` at most).",
+  ),
 
   // The GPU passes, by `pass.<short name>`: the label's `Trillion3D ` prefix and version dropped, `._-` as spaces (`statsPassWord`).
   'pass.compose roots': word(
@@ -2638,6 +2642,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
   'term.densityVolumesPlaying': word('playing volumes', 'A density volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
+  'term.tyreMarks': word('tyre marks', "A tyre mark fades on the world's clock."),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
