@@ -73,8 +73,9 @@ fn markAcross(n:vec3f)->vec3f{return normalize(cross(n,select(vec3f(1.0,0.0,0.0)
  *  trembled up and down), has none of its own — the axis is then across the normal, its side
  *  never the normalised cross of two parallel directions. */
 fn markAxis(n:vec3f,travel:vec3f)->vec4f{
- let c=cross(n,travel);let sided=dot(c,c)>1e-6;
- return vec4f(select(markAcross(n),travel,sided),select(0.0,1.0,sided));
+ let c=cross(n,travel);
+ if(dot(c,c)>1e-6){return vec4f(travel,1.0);}
+ return vec4f(markAcross(n),0.0);
 }
 /** A segment as its fragments read it, the same in all of them: its first node's point and its
  *  length, its last node's point and the first's cap (below 0: none, a plane), its axis and the
@@ -115,9 +116,12 @@ fn markOlder(slot:i32,than:u32)->bool{if(slot<0){return false;}let r=markRank(u3
  if(along.w==0.0&&!head){return markOff();}
  // A head whose travel gives no side is one of no length: its patch about its first node.
  let len=select(0.0,distance(na.point,nb.point),along.w==1.0);
- let before=markAxis(n,markTravel(markNode(u32(max(na.previous,0))).point,na.point));
- let opened=markOlder(na.previous,rankA)&&before.w==1.0;
- let travelA=select(vec3f(0.0),before.xyz,opened);
+ // The node before its first read only where it opens the segment: a strip's own, still held.
+ var opened=false;var travelA=vec3f(0.0);
+ if(markOlder(na.previous,rankA)){
+  let before=markAxis(n,markTravel(markNode(u32(na.previous)).point,na.point));
+  opened=before.w==1.0;travelA=select(vec3f(0.0),before.xyz,opened);
+ }
  let axis=along.xyz;
  let side=normalize(cross(n,axis));let up=cross(axis,side);
  let capA=select(na.halfWidth,-1.0,opened);let capB=select(-1.0,nb.halfWidth,head);

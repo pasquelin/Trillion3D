@@ -59,6 +59,10 @@ const restLoad = new Float64Array(1)
  *  (`vehicleMarksMade`). */
 const madeWidths = new WeakMap<Vehicle, Float64Array>()
 
+/** The world's marks each vehicle's tracks stand in, so its removal finds them whatever world its
+ *  body is in by then (`dropVehicleMarks`). */
+const tracksIn = new WeakMap<Vehicle, MarkStore>()
+
 /** Each wheel's width, m, as the physics is given it (`WHEEL_AT.width`): its spec's, else its
  *  bounds' in its pose now. */
 const readWidths = (vehicle: Vehicle) =>
@@ -72,6 +76,10 @@ const readWidths = (vehicle: Vehicle) =>
  */
 export function vehicleMarksMade(vehicle: Vehicle) {
   madeWidths.set(vehicle, readWidths(vehicle))
+  // Tracks it holds already are read again at its next step (`tracksOf`): told here, never asked
+  // at each step.
+  const held = tracksIn.get(vehicle)?.byOwner.get(vehicle)
+  if (held) held.spec = undefined
 }
 
 /** `vehicle`'s wheels' widths as it was made (`vehicleMarksMade`); read now for one whose making
@@ -82,20 +90,14 @@ function widthsOf(vehicle: Vehicle) {
   return widths
 }
 
-/** The world's marks each vehicle's tracks stand in, so its removal finds them whatever world its
- *  body is in by then (`dropVehicleMarks`). */
-const tracksIn = new WeakMap<Vehicle, MarkStore>()
-
-/** `vehicle`'s tracks in `store` as its spec and its making last read (`readTracks`), none while
- *  its marks are off. Nothing is allocated where they are the ones they were read from: the step's
- *  path, kept apart from `readTracks`, whose closure would make the context it captures at every
- *  call. */
+/** `vehicle`'s tracks in `store` as its spec and its making last read (`readTracks`; a making
+ *  forgets the spec they were read from, `vehicleMarksMade`), none while its marks are off.
+ *  Nothing is allocated where they are the ones they were read from: the step's path, kept apart
+ *  from `readTracks`, whose closure would make the context it captures at every call. */
 function tracksOf(store: MarkStore, vehicle: Vehicle): VehicleTracks | undefined {
   const held = store.byOwner.get(vehicle)
   const tracks =
-    held !== undefined && held.spec === vehicle.spec && held.widths === madeWidths.get(vehicle)
-      ? held
-      : readTracks(store, vehicle, held)
+    held !== undefined && held.spec === vehicle.spec ? held : readTracks(store, vehicle, held)
   return tracks.marks.enabled ? tracks : undefined
 }
 
