@@ -1,4 +1,5 @@
 import { Object3D } from './object3d.ts'
+import { noteRowField } from './offsetSwitches.ts'
 import type { Listeners } from '../../runtime/listeners.ts'
 import { Geometry } from '../geometry/geometry.ts'
 import { Material } from '../material/material.ts'
@@ -145,6 +146,9 @@ export class Mesh<M extends object = Material> extends Object3D {
     this._physics =
       option === null || option instanceof ObjectPhysics ? option : new ObjectPhysics(option)
     this.heard()
+    // Its rows and its children's carry whether a body that moves carries them (no tyre mark):
+    // their readers hear it as they hear a switch's write.
+    noteRowField(this)
   }
   /** A shallow clone shares this mesh's geometry and material, and keeps its primitive. */
   protected override blank(): this {
