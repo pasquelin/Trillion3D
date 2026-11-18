@@ -28,6 +28,15 @@ function arrive(held: Held, code: AssembliesCode) {
   for (const [mesh, { batch }] of held.parts.batches.seats) made.seated(mesh, batch)
 }
 
+/** The family asked — again after a refused round —, its arrival awaited once (`arrive`). */
+function ask(held: Held) {
+  if (!held.waiting) {
+    held.waiting = true
+    families.assemblies.waitArrival(held, arrive)
+  }
+  families.assemblies.get()
+}
+
 /**
  * The run-time assemblies of a world (`assemblies/assemblies.ts`), whose code is the `assemblies`
  * family's (`../host/families.ts`), fetched by the first mesh the world seats: a page that seats
@@ -45,13 +54,8 @@ export function worldAssemblies(parts: Parts) {
     /** `mesh` is seated in `batch`: it joins its group, or leaves the one it was in; before the
      *  code arrived, the family is asked, and the mesh joins once it has (`arrive`). */
     seated(mesh: Mesh, batch: Batch) {
-      if (held.made) return held.made.seated(mesh, batch)
-      if (held.disposed) return
-      if (!held.waiting) {
-        held.waiting = true
-        families.assemblies.waitArrival(held, arrive)
-      }
-      families.assemblies.get()
+      if (held.made) held.made.seated(mesh, batch)
+      else if (!held.disposed) ask(held)
     },
     /** `mesh` no longer draws. */
     left: (mesh: Mesh) => held.made?.left(mesh),
