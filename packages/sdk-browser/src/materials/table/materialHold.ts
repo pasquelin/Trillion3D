@@ -311,10 +311,10 @@ export const releaseDeferred = (p: MaterialRecords, kind: 'color' | 'data', slot
   p.letGo.has(codeOf(kind, slot))
 
 /** Slot `slot` of the atlas `kind` is the session's again — worn anew, or given back by its
- *  texture's disposal —: its release deferred, if any, is not the pins' to make any longer. */
-export function dropsRelease(p: MaterialRecords, kind: 'color' | 'data', slot: number) {
+ *  texture's disposal —: its release deferred, if any, is not the pins' to make any longer.
+ *  Whether one was (`releaseDeferred`, read as it is dropped). */
+export const dropsRelease = (p: MaterialRecords, kind: 'color' | 'data', slot: number) =>
   p.letGo.delete(codeOf(kind, slot))
-}
 
 /** The device's resources gone: no record is held any longer, nor keeps a program worn — the
  *  refusals were the device's —, each wearer of one written at its next read — as its version

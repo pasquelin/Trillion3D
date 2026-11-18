@@ -237,7 +237,7 @@ test('a hold moved onto the program worn ends once its classes landed, though a 
       return compiling
     },
   })
-  const shadeClasses = { of: pipe, displaced: pipe, imprints: (): unknown => shadeClasses }
+  const shadeClasses = { of: pipe, displaced: pipe }
   const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
   const rt = { vis, context: {} } as unknown as WebgpuPagesRuntime
   // Rasters that hold every program but the refused one, and the programs they were asked of.
