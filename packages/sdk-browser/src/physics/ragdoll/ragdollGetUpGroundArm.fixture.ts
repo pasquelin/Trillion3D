@@ -1,0 +1,172 @@
+import {
+  writeRagdollDrive,
+  writeRagdollPose,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
+import {
+  PART_POSE_WORDS,
+  RAGDOLL_GROUNDED,
+  RAGDOLL_MODE,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { block, lowestOf, made, STEP, type World } from './ragdollBehaviour.fixture.ts'
+import { massOf } from './ragdollBehaviourObjects.fixture.ts'
+import {
+  bodiesOf,
+  type Capsule,
+  capsuleIn,
+  capsuleNow,
+  depthOf,
+  madeOf,
+  type Surface,
+  surfaceOf,
+} from './ragdollGetUpGround.fixture.ts'
+import { armAlone } from './ragdollHumanoid.fixture.ts'
+import type { Made } from './ragdollMade.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
+
+/** How far over the ground the arm alone is laid, m: its upper arm's lowest point 5 mm over it,
+ *  its thinner forearm's a centimetre more, the forearm's top some 9 cm up — as a hand lies on the
+ *  ground (`ragdollGetUp.test.ts`). */
+const LAID = 0.005
+/** The arm's forearm, by rank: its end, its hand. */
+export const HAND = 1
+
+/** An arm alone (`armAlone`), its upper arm the root, laid along the ground `LAID` over it and
+ *  plain animated: its world and ragdoll, its made record and the frames its parts' targets stand
+ *  at (`PART_POSE_WORDS` a part), its bodies there. */
+export async function laidArm() {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = made(world, [0, 0, 0], { asset: (a) => armAlone(a, -1) })
+  world.run(2)
+  model.position.y += LAID - Math.min(lowestOf(ragdoll, 0), lowestOf(ragdoll, 1))
+  world.run(2)
+  const arm = madeOf(world)
+  return { world, ragdoll, arm, pose: arm.pose.targets.slice() }
+}
+
+/** Sends `arm`'s drive set on its ground (`RAGDOLL_GROUNDED`), as a get-up sends it, two frames on
+ *  — what was just laid by it made in the world —; its page holds it plain animated, sending
+ *  nothing more while its model stands. */
+export function setOnGround(world: World, arm: Made) {
+  world.run(2)
+  writeRagdollDrive(world.writer, arm.id, RAGDOLL_MODE.animated | RAGDOLL_GROUNDED, arm.drive)
+}
+
+/** A box of `size` centred at `at` — static, or of `mass` kg —: its mesh and its surface, told as
+ *  `name`. */
+export function boxAt(
+  world: World,
+  size: readonly number[],
+  at: readonly number[],
+  mass = 0,
+  name = 'box',
+) {
+  return { mesh: block(world, size, at, mass), surface: surfaceOf(name, size, at) }
+}
+
+/** Runs `world` `frames` frames of one step each; its ragdoll's bodies as the last step that wrote
+ *  them left them (`bodiesOf`), `kept` while none did. */
+export function runOn(world: World, frames: number, kept: Float32Array | null = null) {
+  for (let f = 0; f < frames; f++) {
+    world.run(1)
+    kept = bodiesOf(world) ?? kept
+  }
+  return kept
+}
+
+/** The height of `capsule`'s top, m. */
+export const topOf = ({ centre, line, halfHeight, radius }: Capsule) =>
+  centre.y + Math.abs(line.y) * halfHeight + radius
+
+/** The height of the top of `ragdoll`'s highest part as it stands, m: the arm's, its upper arm's. */
+export const armTop = (ragdoll: Ragdoll) =>
+  maxOf(ragdoll.parts.map((_, k) => topOf(capsuleNow(ragdoll, k))))
+
+/** `ragdoll`'s hand as it stands, and the way along the arm from its root out to it. */
+export function alongArm(ragdoll: Ragdoll) {
+  const hand = capsuleNow(ragdoll, HAND)
+  return { hand, way: hand.centre.clone().sub(capsuleNow(ragdoll, 0).centre).normalize() }
+}
+
+/** Runs `world` `frames` frames of one step each, `move(f)` setting the arm's targets of frame `f`
+ *  (from 1) first, `targets` where they hold its root: whether its bodies were written, how far, m,
+ *  its root stood at most over where its targets held it, and how deep, at most, any part of
+ *  `ragdoll` went into any of `surfaces`, and which. */
+export function watchArm(
+  world: World,
+  ragdoll: Ragdoll,
+  targets: Float32Array,
+  surfaces: readonly Surface[],
+  frames: number,
+  move?: (frame: number) => void,
+) {
+  let bodies: Float32Array | null = null
+  let [most, deepest, into] = [0, -Infinity, '']
+  for (let f = 1; f <= frames; f++) {
+    move?.(f)
+    bodies = runOn(world, 1, bodies)
+    if (!bodies) continue
+    most = Math.max(most, bodies[1] - targets[1])
+    for (let k = 0; k < ragdoll.parts.length; k++)
+      for (const surface of surfaces) {
+        const depth = depthOf(capsuleIn(ragdoll, bodies, k), surface)
+        if (depth > deepest) [deepest, into] = [depth, surface.name]
+      }
+  }
+  return { written: bodies !== null, most, deepest, into }
+}
+
+/** A kerb's or a stair's step, m: taller than a hand lying on the ground — the forearm's top some
+ *  9 cm up —, a few centimetres under a stair's riser. */
+export const KERB = 0.15
+
+/** How far past its hand's end, m, what the arm is carried into lies; how far the arm is carried
+ *  along its length over half a second, its forearm onto what lies there. */
+export const GAP = 0.03
+const CARRIED = 0.3
+
+/** The arm of `laidArm` set on its ground and carried along its length into a box of `size` (its
+ *  first side along the arm) `gap` past its hand's end — static, or `weight` times as heavy as the
+ *  whole arm (`massOf`); on the ground, or its underside `clear` over the arm's top (`armTop`);
+ *  `mats` static mats `topped` thick laid on its top, one on another, each a body of its own,
+ *  where given —: whether its bodies were written, how far, m, its root stood at most over where
+ *  its targets held it, and how deep, at most, any part of it went where the box and the mats were
+ *  laid, and which (`watchArm`). */
+export async function carriedInto(
+  size: readonly number[],
+  weight = 0,
+  clear: number | null = null,
+  gap = GAP,
+  topped = 0,
+  mats = 1,
+) {
+  const { world, ragdoll, arm, pose } = await laidArm()
+  const { hand, way } = alongArm(ragdoll)
+  const past = hand.halfHeight + hand.radius + gap + size[0] / 2
+  const centre = hand.centre.clone().addScaledVector(way, past)
+  const under = clear === null ? 0 : armTop(ragdoll) + clear
+  const box = boxAt(
+    world,
+    size,
+    [centre.x, under + size[1] / 2, centre.z],
+    weight * massOf(ragdoll),
+  )
+  const laid = [box.surface]
+  for (let k = 0; topped > 0 && k < mats; k++) {
+    const top = [centre.x, under + size[1] + (k + 0.5) * topped, centre.z]
+    const name = k === 0 ? 'mat on it' : 'mat on the mat'
+    laid.push(boxAt(world, [size[0], topped, size[2]], top, 0, name).surface)
+  }
+  setOnGround(world, arm)
+  const targets = pose.slice()
+  const frames = Math.round(0.5 / STEP)
+  return watchArm(world, ragdoll, targets, laid, frames, (f) => {
+    const along = (CARRIED * f) / frames
+    for (let o = 0; o < targets.length; o += PART_POSE_WORDS) {
+      targets[o] = pose[o] + way.x * along
+      targets[o + 2] = pose[o + 2] + way.z * along
+    }
+    writeRagdollPose(world.writer, arm.id, 1, targets)
+  })
+}

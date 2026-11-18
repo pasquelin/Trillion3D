@@ -135,6 +135,10 @@ struct World {
    *  written — and of up (gravity): the ground proved under the ragdolls' soles stands while it
    *  does not move on (`Leg::proved`). A body added only adds to what a cast meets. */
   uint32_t staticEpoch = 1;
+  /** Counts the bodies added (ADD): a ragdoll set on its ground, its targets still, reads its ground
+   *  again (`groundHolds`) — a body added may lie in its parts. Apart from `staticEpoch`: an add
+   *  takes away nothing a sole's ground was proved by. */
+  uint32_t addedEpoch = 1;
   /** The bodies whose friction changed (MATERIAL) since the ragdolls last read their grips: what a
    *  planted sole on one of them grips by is read anew (`Leg::grip`), no ground looked for again —
    *  no other sole read. */

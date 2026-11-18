@@ -80,11 +80,11 @@ bool pausedBody(BodyID id) { return !id.IsInvalid() && ragdollPaused(slotIndexOf
 /// joint of the page, and no ragdoll's part, which its own joints move — no heavier than the body;
 /// for a grab an act took to bear what it closes on (`Targets::carries`), whatever it weighs: what
 /// the hand moves of it is its arm's strength's to say (`bearsAtMost`, its muscles), a load past it
-/// strained on. A page's grab of a heavier one hangs from it.
+/// strained on. A page's grab of a heavier one hangs from it (`standsFirm`).
 bool holdsFast(const Rig &rig, int s, const Body &body) {
   if (!body.IsDynamic()) return false;
   bool bears = (rig.reflexes.targets.carries & handBit(s)) != 0;
-  if (!bears && body.GetMotionPropertiesUnchecked()->GetInverseMass() * rig.reflexes.mass < 1) return false;
+  if (!bears && standsFirm(rig, body)) return false;
   uint32_t slot = slotIndexOf(body.GetID());
   return !world().slots[slot].part && !jointHolds(slot);
 }
