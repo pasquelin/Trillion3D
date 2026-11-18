@@ -4,6 +4,7 @@ import { HALF_PI } from '../../../../math/src/constants.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { VEHICLE_MASSES } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { box, cylinder, plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -25,7 +26,7 @@ export function scene(world: World) {
 /** A car on its four wheels at `x`, held by `world.physics`. */
 function car(world: World, x: number) {
   const body = new Mesh(box(1.8, 0.5, 4.4), new Material('meshStandard'))
-  body.physics = { mass: 1470 }
+  body.physics = { mass: VEHICLE_MASSES.car }
   body.position.set(x, 0.63, 0)
   const wheels = [-1, 1].flatMap((z) =>
     [-0.8, 0.8].map((side) => {
