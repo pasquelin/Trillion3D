@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 import { RAGDOLL_STAGING_DOCS, RAGDOLL_TUNING_DOCS } from './ragdollTuningDocs.ts'
-import type { RagdollPart } from '../physics/index.ts'
+import { RAGDOLL_TUNING_NAMES, tuningSpec, type RagdollPart } from '../physics/index.ts'
 import { ragdollOption } from './ragdollOptionSchema.ts'
 import type { JsonSchemaProperty } from './types.ts'
 import { boundedReflex, part } from '../physics/ragdoll/kit.fixture.ts'
@@ -19,8 +19,6 @@ import {
   RAGDOLL_SHOT_ARM_MODES,
   RAGDOLL_BEHAVIOURS,
   RAGDOLL_STATES,
-  RAGDOLL_TUNING_NAMES,
-  tuningSpec,
   type RagdollTuningSpec,
   DEFAULT_PHYSICS_BUDGET,
   RAGDOLL_CENTRE_BOUNDS,

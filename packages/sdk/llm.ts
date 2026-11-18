@@ -26,17 +26,6 @@ export { checkRagdollAsset } from '../sdk-core/src/physics/ragdoll/ragdollCheck.
 export type { RagdollProblem } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 export { COMPILER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/compilerOptionsSchema.ts'
 export {
-  defaultTuning,
-  patchTuning,
-  RAGDOLL_PROPORTIONS,
-  RAGDOLL_REFERENCE_BODY,
-  RAGDOLL_TUNING,
-  RAGDOLL_TUNING_NAMES,
-  scaledTuning,
-  tuningScale,
-  tuningSpec,
-} from '../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-export {
   EXPLORER_OPTIONS_SCHEMA,
   WORLD_OPTIONS_SCHEMA,
 } from '../sdk-core/src/llm/explorerOptionsSchema.ts'
@@ -63,13 +52,7 @@ export { materialBlend } from '../sdk-core/src/llm/materialBlend.ts'
 export type { MaterialBlend, MaterialBlendState } from '../sdk-core/src/llm/materialBlend.ts'
 export { OBJECT_DEFAULTS_SCHEMA } from '../sdk-core/src/llm/objectDefaultsSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
-export { RAGDOLL_ACTS } from '../sdk-core/src/physics/ragdoll/ragdollActs.ts'
-export {
-  RAGDOLL_BEHAVIOURS,
-  ragdollBehaviour,
-} from '../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
-export { RAGDOLL_STAGING, stagingValues } from '../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 export { RAGDOLL_TUNING_DOCS } from '../sdk-core/src/llm/ragdollTuningDocs.ts'
 export type { SettingUnit } from '../sdk-core/src/llm/fieldUnits.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'

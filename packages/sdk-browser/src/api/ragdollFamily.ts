@@ -107,9 +107,7 @@ export interface RagdollCalls {
    * with its scales (`RAGDOLL_TUNING`, `defaultTuning`, `scaledTuning`) — what a gallery, an
    * editor or a form lists —, a family of its own fetched by the first call, which runs nothing
    * and loads no ragdoll's code: a page that lists none never downloads it. Each value is the very
-   * object the package's synchronous export of that name is: the closed lists the main entry's,
-   * the tables and their helpers the LLM kit's (`trillion3d/llm`), out of what a page downloads
-   * before its first image.
+   * object the package's synchronous export of that name is.
    * @returns The catalogue (`RagdollCatalogue`), the same object at every call.
    * @throws EngineError `FAMILY_LOAD_FAILED` where the family could not load; a later call tries
    *   again.

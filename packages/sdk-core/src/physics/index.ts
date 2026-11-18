@@ -66,11 +66,15 @@ export type {
   RagdollSoftLimit,
   RagdollVector,
 } from './ragdoll/ragdollAsset.ts'
-// The catalogue's closed lists of names; its tables — the behaviours, the acts, the staging and the
-// tuning — are the LLM kit's (`trillion3d/llm`, `./llm.ts`) and the ragdoll's catalogue's
-// (`ragdoll.catalogue()`), never the main entry's, which a page downloads before its first image.
 export {
   RAGDOLL_ACT_NAMES,
+  RAGDOLL_ACTS,
+  type RagdollActName,
+  type RagdollActSpec,
+  type RagdollActTake,
+} from './ragdoll/ragdollActs.ts'
+export {
+  RAGDOLL_BEHAVIOURS,
   RAGDOLL_CALLS,
   RAGDOLL_FAMILIES,
   RAGDOLL_NEEDS,
@@ -80,23 +84,21 @@ export {
   RAGDOLL_STIMULI,
   RAGDOLL_TRIGGERS,
   RAGDOLL_WAYS,
+  ragdollBehaviour,
+  type RagdollBehaviour,
+  type RagdollBehaviourId,
+  type RagdollBodyPoint,
   type RagdollCall,
   type RagdollFamily,
+  type RagdollNeed,
+  type RagdollParam,
+  type RagdollParamUnit,
   type RagdollSetting,
   type RagdollStart,
   type RagdollState,
+  type RagdollStimulus,
+  type RagdollTrigger,
   type RagdollWay,
-} from './ragdoll/ragdollNames.ts'
-export type { RagdollActName, RagdollActSpec, RagdollActTake } from './ragdoll/ragdollActs.ts'
-export type {
-  RagdollBehaviour,
-  RagdollBehaviourId,
-  RagdollBodyPoint,
-  RagdollNeed,
-  RagdollParam,
-  RagdollParamUnit,
-  RagdollStimulus,
-  RagdollTrigger,
 } from './ragdoll/ragdollBehaviours.ts'
 export {
   RAGDOLL_CONTROLS,
@@ -114,19 +116,30 @@ export {
   type RagdollShotArms,
   type RagdollShotName,
 } from './ragdoll/ragdollSpec.ts'
-export type {
-  RagdollStagingGroup,
-  RagdollStagingPatch,
-  RagdollStagingValues,
+export {
+  RAGDOLL_STAGING,
+  stagingValues,
+  type RagdollStagingGroup,
+  type RagdollStagingPatch,
+  type RagdollStagingValues,
 } from './ragdoll/ragdollStaging.ts'
-export type {
-  RagdollBodyMeasures,
-  RagdollMeasures,
-  RagdollTuningGroup,
-  RagdollTuningPatch,
-  RagdollTuningSpec,
-  RagdollTuningUnit,
-  RagdollTuningValues,
+export {
+  defaultTuning,
+  patchTuning,
+  RAGDOLL_PROPORTIONS,
+  RAGDOLL_REFERENCE_BODY,
+  RAGDOLL_TUNING,
+  RAGDOLL_TUNING_NAMES,
+  scaledTuning,
+  tuningScale,
+  tuningSpec,
+  type RagdollBodyMeasures,
+  type RagdollMeasures,
+  type RagdollTuningGroup,
+  type RagdollTuningPatch,
+  type RagdollTuningSpec,
+  type RagdollTuningUnit,
+  type RagdollTuningValues,
 } from './ragdoll/ragdollTuning.ts'
 export { VEHICLE_SPECS, type VehicleSpec, type VehicleSpecs } from './vehicle/vehicleSpec.ts'
 export { VEHICLE_UNREAD_OPTIONS, type VehicleUnreadOptions } from './vehicle/vehicleUnread.ts'

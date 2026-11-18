@@ -1120,13 +1120,9 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   `RAGDOLL_CONTROLS`, `RAGDOLL_REFLEXES`, `RAGDOLL_SHOT`…), the staging (`RAGDOLL_STAGING`,
   `stagingValues`) and the tuning with its scales (`RAGDOLL_TUNING`, `defaultTuning`,
   `scaledTuning`, `tuningScale`…) — 33 values, each the very object the package's synchronous
-  export of that name is: the closed lists (`RAGDOLL_STATES`, `RAGDOLL_ACT_NAMES`, the asset's)
-  from `trillion3d`, the tables and their helpers (`RAGDOLL_BEHAVIOURS`, `ragdollBehaviour`,
-  `RAGDOLL_ACTS`, `RAGDOLL_STAGING`, `stagingValues`, `RAGDOLL_TUNING`, `defaultTuning`…) from
-  `trillion3d/llm` alone, out of what a page downloads before its first image. A family of its
-  own (`ragdollCatalogue`), fetched by the first call, the same object at every call: it runs
-  nothing as it loads and loads no ragdoll's code, so a gallery, an editor or a form lists the
-  catalogue without the ragdoll family.
+  export of that name is. A family of its own (`ragdollCatalogue`), fetched by the first call, the
+  same object at every call: it runs nothing as it loads and loads no ragdoll's code, so a gallery,
+  an editor or a form lists the catalogue without the ragdoll family.
 
 ## Soft bodies
 

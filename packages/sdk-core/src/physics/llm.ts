@@ -1,9 +1,7 @@
 /**
  * The physics' face to the LLM kit (`../llm/`), its only reader: the collision channels and
  * profiles, the body options' words and defaults and the ragdoll catalogue its schemas are written
- * from, and what of it the kit publishes (`check:module-borders`): a ragdoll asset's check and the
- * catalogue's tables — the behaviours, the acts, the staging and the tuning with its scales —,
- * which the package's main entry leaves out, a page downloading it before its first image.
+ * from, and a ragdoll asset's check it publishes (`check:module-borders`).
  */
 export {
   COLLISION_CHANNELS,
@@ -24,12 +22,8 @@ export {
   RAGDOLL_ACTS,
   type RagdollActSpec,
 } from './ragdoll/ragdollActs.ts'
-export {
-  RAGDOLL_BEHAVIOURS,
-  RAGDOLL_STATES,
-  ragdollBehaviour,
-} from './ragdoll/ragdollBehaviours.ts'
-export { RAGDOLL_STAGING, stagingValues } from './ragdoll/ragdollStaging.ts'
+export { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from './ragdoll/ragdollBehaviours.ts'
+export { RAGDOLL_STAGING } from './ragdoll/ragdollStaging.ts'
 export {
   RAGDOLL_ACT_WEIGHT,
   RAGDOLL_CENTRE_BOUNDS,
@@ -50,15 +44,7 @@ export {
   type RagdollReflexName,
 } from './ragdoll/ragdollSpec.ts'
 export {
-  defaultTuning,
-  patchTuning,
-  RAGDOLL_PROPORTIONS,
-  RAGDOLL_REFERENCE_BODY,
   RAGDOLL_TUNING,
-  RAGDOLL_TUNING_NAMES,
-  scaledTuning,
-  tuningScale,
-  tuningSpec,
   type RagdollTuningSpec,
   type RagdollTuningUnit,
 } from './ragdoll/ragdollTuning.ts'
