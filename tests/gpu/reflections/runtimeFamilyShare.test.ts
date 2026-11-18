@@ -8,7 +8,7 @@ import { shaderRun } from '../../../packages/sdk-browser/src/materials/texture/s
 import { wgslModule } from '../../../packages/math/src/wgsl/assemble.ts'
 import { REFLECTION_REACH_WGSL } from '../../../packages/sdk-browser/src/lighting/reflections/reach.ts'
 import { REFLECTION_SURFACES_WGSL } from '../../../packages/sdk-browser/src/lighting/reflections/surfacesWgsl.ts'
-import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 import { tracedShare } from './runtimeFamilyExpect.ts'
 
 test('the family weighs a floor’s lobe by the share the engine’s rays answer, by the shipped rule at the default settings', () => {

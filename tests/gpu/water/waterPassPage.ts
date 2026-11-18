@@ -12,7 +12,7 @@ import {
   type ScenePreparee,
 } from '../../kit/device/sharedSceneProof.ts'
 import { image } from '../../kit/device/sceneImageProof.ts'
-import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../packages/sdk-core/src/contracts/reflectionResolve.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
 import {

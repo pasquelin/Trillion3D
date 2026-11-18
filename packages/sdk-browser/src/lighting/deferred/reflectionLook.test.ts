@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createDeferredView, ZERO_DIRECT } from './view.ts'
 import { VIEW_LAYOUT } from './worldAtWgsl.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 
 const OFFSET = VIEW_LAYOUT.at.reflection * 4
 

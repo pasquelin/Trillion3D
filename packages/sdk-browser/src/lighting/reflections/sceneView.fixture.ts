@@ -12,7 +12,7 @@ import {
 import { REFLECTION_COUNTS } from './constants.ts'
 import { hitLightWord } from '../rays/hit/constants.ts'
 import { hitLightFlags } from './viewWrite.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
 
 /** The reflection's view uniform, its fields the layout's (`REFLECTION_VIEW_AT`): its matrices

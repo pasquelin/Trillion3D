@@ -1,10 +1,8 @@
 // The near occlusion cast through the scene's triangles: its settings and its program.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  resolveViewProbes,
-  VIEW_PROBE_RULES,
-} from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { VIEW_PROBE_RULES } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { kernelShapeOf } from './kernels.ts'
 import { occlusionTrianglesEntries, occlusionTrianglesProgram } from './occlusionTrianglesWgsl.ts'

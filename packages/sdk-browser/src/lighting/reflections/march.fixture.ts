@@ -3,7 +3,7 @@
 import { reflectionRunner } from '../../modules/reflections/kit.fixture.ts'
 import { viewOf } from './sceneView.fixture.ts'
 import { depthField, depthImage } from './depthField.fixture.ts'
-import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
+import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
 
 /** An orthographic view of `width × height` pixels whose world is its NDC: depth along +z, toward
  *  the eye. */

@@ -7,10 +7,10 @@ import {
 } from '../../../../../sdk-core/src/contracts/lightDataPackingOptions.ts'
 import {
   VIEW_PROBE_RULES,
-  resolveViewProbes,
   type ViewProbeOptions,
   type ViewProbeSettings,
 } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 
 /** The settings of the probes, read again where an option moved. */
 export function createSettingsReader() {

@@ -6,10 +6,8 @@
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  resolveViewProbes,
-  VIEW_PROBE_RULES,
-} from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { VIEW_PROBE_RULES } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { resolveViewProbes } from '../../../../../sdk-core/src/bounce/viewProbeResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { occlusionTrianglesStageOf } from './occlusionTriangles.ts'
