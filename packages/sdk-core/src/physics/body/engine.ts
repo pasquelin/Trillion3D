@@ -1,6 +1,7 @@
 /**
  * The body part's light door to the rest of the engine: the body a node declares — its option
- * (`PhysicsOption`, a body's or a soft body's), its physics (`ObjectPhysics`), a group's body read
+ * (`PhysicsOption`, a body's or a soft body's), its physics (`ObjectPhysics`, `bodyOfNode` the one a
+ * node holds, which the tyre marks read of a ground), a group's body read
  * off its option (`groupBodyOf`), a material's preset of its matter and the matter it gives
  * (`physicsMatterOf`, the default's, which the tyre marks read of a ground), a height field's
  * shape — and a body's collision: its channels and options, which the scene's objects, the arm
@@ -10,14 +11,14 @@
  * already, so the objects reach neither the worker's words nor another part
  * (`check:module-borders`).
  */
-export type {
-  PhysicsBodyOptions,
-  PhysicsHeightField,
-  PhysicsMaterialPreset,
-  PhysicsOption,
+export {
+  DEFAULT_MATTER,
+  type PhysicsBodyOptions,
+  type PhysicsHeightField,
+  type PhysicsMaterialPreset,
+  type PhysicsOption,
 } from '../options.ts'
 export { groupBodyOf } from '../groupBody.ts'
-export { DEFAULT_MATTER } from '../options.ts'
 export { physicsMatterOf } from '../matter.ts'
-export { ObjectPhysics } from '../objectPhysics.ts'
+export { bodyOfNode, ObjectPhysics } from '../objectPhysics.ts'
 export { channelIndex, type CollisionChannel, type CollisionOptions } from '../collisionChannels.ts'
