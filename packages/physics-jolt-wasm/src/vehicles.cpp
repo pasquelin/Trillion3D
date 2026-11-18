@@ -364,6 +364,11 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
   out.Write(vehicle->reversing);
+  // The body's speed and its clutch's push at the last step, its speed-up besides it read from
+  // them at the next (`ClutchStep`): left out, the fresh module would read the body sped up from
+  // rest within a step.
+  out.Write(vehicle->ahead);
+  out.Write(vehicle->pushed);
   // The last step's length, the tyres' loads read over it: the fresh module's first run, of no
   // step, writes them as the module replaced did.
   out.Write(stepped);
@@ -393,6 +398,8 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
   in.Read(vehicle->reversing);
+  in.Read(vehicle->ahead);
+  in.Read(vehicle->pushed);
   in.Read(stepped);
   for (Wheel *wheel : vehicle->constraint->GetWheels()) {
     SubShapeID::Type part = 0;
