@@ -59,6 +59,11 @@ struct VehicleWords {
 /// The command at `w` read into `into`, whose wheel list keeps its storage from one to the next.
 void readVehicle(const uint32_t *w, VehicleWords &into);
 
+/// The top of a tyre's friction curve: the slip it is met at, and the friction.
+struct Peak {
+  float slip = 0, grip = 0;
+};
+
 /// A vehicle in the world: Jolt's constraint and what the page's commands keep beside it.
 struct Vehicle {
   JPH::Ref<JPH::VehicleConstraint> constraint;
@@ -88,11 +93,11 @@ struct Vehicle {
   float lock = 0, steerSlip = 0;
   JPH::Vec3 axle = JPH::Vec3::sZero();
   /** The share of its driven tyres' grip its throttle may ask; infinite, none held. */
-  float traction = 0.8f;
-  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`): each one's peak friction along
-   *  itself and the slip it is met at, set by `tuneDriving`, and the most each driven one grips at
-   *  this step, N. */
-  std::vector<float> peakGrip, peakSlip, grips;
+  float traction = 0;
+  /** A wheeled vehicle's tyres by wheel (`tractionThrottle`): the peak of each one's friction along
+   *  itself, set by `tuneDriving`, and the most each driven one grips at this step, N. */
+  std::vector<Peak> peaks;
+  std::vector<float> grips;
   /** The clutch's own strength (`clutchStrength`), which `tractionThrottle` lowers at a launch. */
   float clutchStrength = 0;
   /** Not driven since it was made or last stood still: it holds its brakes (`applyInput`). Its
