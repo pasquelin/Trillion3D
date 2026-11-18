@@ -83,6 +83,33 @@ test('an enabled that names none of the four is refused by its own code, the fou
   })
 })
 
+test('a response or a profile named by a word every object inherits is refused by its own code, naming it', () => {
+  // Read off the tables as any key, `toString` was a response neither stop nor sense — ignored,
+  // silently — and a profile of no fields, refused as an enabled of `undefined`.
+  for (const response of ['toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.throws(
+      () => resolveCollision({ responses: { avatar: response as never } }, 'solid'),
+      (error: unknown) => {
+        assert.ok(error instanceof EngineError)
+        assert.equal(error.code, 'COLLISION_RESPONSE')
+        assert.match(error.message, new RegExp(`"${response}" for channel "avatar" does not exist`))
+        assert.deepEqual(error.details, { channel: 'avatar', response })
+        return true
+      },
+    )
+  for (const profile of ['toString', 'constructor', '__proto__', 'valueOf']) {
+    const refused = (error: unknown) => {
+      assert.ok(error instanceof EngineError)
+      assert.equal(error.code, 'COLLISION_PROFILE', profile)
+      assert.match(error.message, new RegExp(`"${profile}" does not exist`))
+      assert.deepEqual(error.details, { profile })
+      return true
+    }
+    assert.throws(() => resolveCollision({ profile: profile as never }, 'solid'), refused)
+    assert.throws(() => resolveCollision(undefined, profile as never), refused, 'as a fallback')
+  }
+})
+
 test('two bodies meet by the lesser of what each answers to the other', () => {
   const stone = resolveCollision(undefined, 'solid')
   const crate = resolveCollision(undefined, 'prop')
