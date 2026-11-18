@@ -1,4 +1,8 @@
-import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
+import {
+  BODY_INDEX,
+  GENERATION_SHIFT,
+  GENERATIONS,
+} from '../../../../sdk-core/src/physics/layout.ts'
 import {
   VEHICLE_STATE_WORDS,
   WHEEL_POSE_WORDS,
@@ -111,20 +115,34 @@ type RecordVisit = (
   at: number,
 ) => void
 
-/** Hands `visit` each of the `length` words of vehicle records `words` whose vehicle is still the
- *  one made under its id, one gone or made again since skipped. */
+/** The vehicle a record under `id` is of: the one its slot holds (`VehicleLive.tenants`) where
+ *  `id`'s generation is one of its tenure's — its id now, or one it held before it was made again,
+ *  whose records, the steps it took before, are still on their way —, else `null`: a vehicle gone,
+ *  or one that held the slot before it. */
+function vehicleUnder(live: Pick<VehicleLive, 'ids' | 'tenants' | 'since'>, id: number) {
+  const slot = id & BODY_INDEX,
+    vehicle = live.tenants[slot]
+  if (!vehicle) return null
+  const since = live.since[slot],
+    age = ((id >>> GENERATION_SHIFT) - since + GENERATIONS) % GENERATIONS,
+    span = (live.ids.generation[slot] - since + GENERATIONS) % GENERATIONS
+  return age <= span ? vehicle : null
+}
+
+/** Hands `visit` each of the `length` words of vehicle records `words` whose vehicle is still made
+ *  (`vehicleUnder`), under its id or under one it held before it was made again, one gone
+ *  skipped. */
 function eachMadeRecord(
-  live: Pick<VehicleLive, 'ids' | 'made'>,
+  live: Pick<VehicleLive, 'ids' | 'tenants' | 'since'>,
   words: Uint32Array,
   floats: Float32Array,
   length: number,
   visit: RecordVisit,
 ) {
   for (let at = 0; at < length;) {
-    const vehicle = live.ids.of(words[at]),
+    const vehicle = vehicleUnder(live, words[at]),
       items = at + VEHICLE_STATE_WORDS
-    if (vehicle && live.made.has(vehicle))
-      visit(vehicle, words, floats, items + words[at + 1] * WHEEL_POSE_WORDS, at)
+    if (vehicle) visit(vehicle, words, floats, items + words[at + 1] * WHEEL_POSE_WORDS, at)
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }
 }
@@ -140,6 +158,12 @@ const noteState: RecordVisit = (vehicle, words, floats, tyres, at) => {
 type VehicleLive = {
   ids: ReturnType<typeof createSimulatedIds<Vehicle>>
   made: Map<Vehicle, Made>
+  /** By an id's slot, the vehicle that holds it through each of its makings, from the one that took
+   *  it until it is taken out for good: made again, a vehicle takes the slot it left
+   *  (`createSimulatedIds` takes the last freed first). `null` once none holds it. */
+  tenants: (Vehicle | null)[]
+  /** By an id's slot, the generation its tenant first took it at. */
+  since: number[]
   steps2: ReturnType<typeof createTwoSteps>
   byKey: (Made | undefined)[]
   draw: (key: number, t: number) => void
@@ -195,7 +219,14 @@ function connectVehicle(
 ) {
   const body = engineIdOf(bodies, vehicle.body)
   if (body < 0 || vehicle._host || vehicle.wheels.some((wheel) => !wheel._alive)) return
-  const id = live.ids.take(vehicle)
+  const id = live.ids.take(vehicle),
+    slot = id & BODY_INDEX
+  // Made again, it holds the slot it left: its tenure runs on, the records it left on their way
+  // read as its own. Another slot's, or its first making: a tenure begins.
+  if (live.tenants[slot] !== vehicle) {
+    live.tenants[slot] = vehicle
+    live.since[slot] = id >>> GENERATION_SHIFT
+  }
   writeVehicle(writer, id, body, vehicle)
   writeDrive(writer, id, vehicle)
   live.made.set(vehicle, madeOf(vehicle, body))
@@ -226,7 +257,7 @@ export function createPhysicsVehicles(
   const made = new Map<Vehicle, Made>()
   const ids = createSimulatedIds<Vehicle>()
   const { steps2, byKey, draw, drawAll, alive } = createVehicleDrawing(bodies.generation.length)
-  const live: VehicleLive = { ids, made, steps2, byKey, draw }
+  const live: VehicleLive = { ids, made, tenants: [], since: [], steps2, byKey, draw }
   /** The vehicles whose spec was set since the last tick, each whether it is made again. */
   const tuned = new Map<Vehicle, boolean>()
   const host: NonNullable<Vehicle['_host']> = {
@@ -242,19 +273,25 @@ export function createPhysicsVehicles(
     moves: bodies.moves,
   }
   const drop = (vehicle: Vehicle) => dropVehicle(live, writer, vehicle)
-  /** `vehicle` taken out for good, not made again: its tyre marks' tracks let go with it. */
+  /** `vehicle` taken out for good, not made again: its slot's tenure ended, so its records still on
+   *  their way are read no more, and its tyre marks' tracks let go with it. */
   const remove = (vehicle: Vehicle) => {
+    live.tenants[vehicle._id & BODY_INDEX] = null
     drop(vehicle)
     dropVehicleMarks(vehicle)
   }
   const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
   /** `vehicle` made again (its body rebuilt, or a size of its wheels set): its tracks run on
-   *  through it; one that cannot be (a wheel destroyed, its body out) is out for good, its tracks
-   *  let go with it. */
+   *  through it, laid from the records of the steps it took before as they come (`vehicleUnder`),
+   *  so a strip goes on along its curve; one that cannot be (a wheel destroyed, its body out) is out
+   *  for good, its tenure ended and its tracks let go with it. */
   const remake = (vehicle: Vehicle) => {
+    const slot = vehicle._id & BODY_INDEX
     drop(vehicle)
     connect(vehicle)
-    if (!made.has(vehicle)) dropVehicleMarks(vehicle)
+    if (made.has(vehicle)) return
+    live.tenants[slot] = null
+    dropVehicleMarks(vehicle)
   }
   return {
     /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies: one

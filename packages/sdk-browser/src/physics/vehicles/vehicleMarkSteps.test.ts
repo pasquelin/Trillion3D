@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { DEFAULT_PHYSICS_BUDGET, PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
@@ -17,6 +18,10 @@ import {
   WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import {
+  MARK_NODE,
+  MARK_NODE_WORDS,
+} from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import { createMarksGate } from '../../modules/marks/world/engine.ts'
 import { holdMarkStore } from '../../modules/marks/kit.fixture.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
@@ -121,4 +126,76 @@ test('a vehicle made again on its rebuilt body keeps its tracks running', () => 
   rig.vehicles.reconcile(new Set([rig.car]))
   assert.ok(rig.car._host, 'made again')
   assert.deepEqual(rig.marks.tracks, [tracks], 'the same tracks, not let go')
+})
+
+test('a vehicle made again in a slide round a curve lays the strip it lays made once: the steps it took before, still on their way, mark under its old id', () => {
+  // The car drives round a circle of 8 m, 0.15 m a step, its tyres sliding all the way.
+  const radius = 8,
+    step = 0.15
+  const curve = (rig: ReturnType<typeof carRig>, k: number) => {
+    const words = rig.record(0, 8),
+      floats = new Float32Array(words.buffer),
+      heading = (k * step) / radius,
+      [cos, sin] = [Math.cos(heading), Math.sin(heading)]
+    for (let w = 0; w < 4; w++) {
+      const t = VEHICLE_STATE_WORDS + 4 * WHEEL_POSE_WORDS + w * WHEEL_TYRE_WORDS,
+        [across, ahead] = FOUR[w]
+      floats[t + WHEEL_TYRE_AT.contactPoint] = radius * sin + ahead * cos - across * sin
+      floats[t + WHEEL_TYRE_AT.contactPoint + 2] = radius * (1 - cos) + ahead * sin + across * cos
+    }
+    return words
+  }
+  const once = carRig(),
+    again = carRig()
+  for (let k = 0; k < 24; k++) once.tick([curve(once, k)])
+  for (let k = 0; k < 10; k++) again.tick([curve(again, k)])
+  // Four steps the worker took before it hears of the making: their records come after it.
+  const onTheirWay = [10, 11, 12, 13].map((k) => curve(again, k)),
+    before = again.car._id
+  again.bodies.reconcile(new Set([again.body]), (error) => {
+    throw error
+  })
+  again.vehicles.reconcile(new Set([again.car]))
+  assert.notEqual(again.car._id, before, 'made again under another id')
+  for (const words of onTheirWay) again.tick([words])
+  for (let k = 14; k < 24; k++) again.tick([curve(again, k)])
+  assert.ok(once.marks.count > 0, `${once.marks.count} nodes laid`)
+  assert.equal(again.marks.count, once.marks.count, 'as many nodes')
+  const nodes = again.marks.nodes!
+  assert.deepEqual(
+    [...nodes.subarray(0, again.marks.count * MARK_NODE_WORDS)],
+    [...once.marks.nodes!.subarray(0, once.marks.count * MARK_NODE_WORDS)],
+    'the same nodes',
+  )
+  // No segment cuts the curve across the making: none longer than three of a wheel's steps.
+  for (let n = 0; n < again.marks.count; n++) {
+    const at = n * MARK_NODE_WORDS,
+      previous = nodes[at + MARK_NODE.previous]
+    if (previous < 0) continue
+    const from = previous * MARK_NODE_WORDS,
+      length = Math.hypot(
+        nodes[at + MARK_NODE.x] - nodes[from + MARK_NODE.x],
+        nodes[at + MARK_NODE.y] - nodes[from + MARK_NODE.y],
+        nodes[at + MARK_NODE.z] - nodes[from + MARK_NODE.z],
+      )
+    assert.ok(length < 3 * step, `node ${n}: a segment of ${length.toFixed(3)} m`)
+  }
+})
+
+test('a vehicle taken out lays nothing from its records still on their way, nor does the one that takes its slot', () => {
+  const rig = carRig()
+  for (let k = 0; k < 4; k++) rig.tick([rig.record(k * 0.15, 8)])
+  const onTheirWay = [4, 5].map((k) => rig.record(k * 0.15, 8)),
+    before = rig.car._id
+  rig.vehicles.reconcile(new Set())
+  const laid = rig.marks.count
+  rig.tick([onTheirWay[0]])
+  assert.equal(rig.marks.count, laid, 'taken out: nothing laid')
+  // Another car on the same body takes the slot the first left.
+  const next = vehicle.car(rig.body, { wheels: rig.wheels })
+  rig.vehicles.reconcile(new Set([next]))
+  assert.equal(next._id & BODY_INDEX, before & BODY_INDEX, 'the same slot')
+  rig.tick([onTheirWay[1]])
+  assert.equal(rig.marks.count, laid, 'the first car’s steps are not the next one’s')
+  assert.equal(rig.marks.tracks.length, 0, 'no tracks made for it')
 })
