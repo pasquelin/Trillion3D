@@ -273,9 +273,10 @@ export function pagedShadowLocalMipLevel(
 
 // ---- Defaults of the tunables ----------------------------------------------------------------
 /** Declared: the pool's pool pages by default, 4096 of 64 KiB per slice (the default quality
- *  level's): the pool the setting's default asks. The global shadow memory
- *  budget derives from it (`SHADOW_POOL_BYTES`), not the reverse: more pages, more memory and fewer
- *  coarser fallbacks under load; fewer, the global resolution bias rises sooner. */
+ *  level's): the pool the setting's default asks. The shadows' GPU share is declared apart
+ *  (`SHADOW_POOL_BYTES`, `session/memory/shadowBudgetBytes.ts`), and its test holds it equal to the
+ *  maps of this pool summed from their layout: more pages, more memory and fewer coarser fallbacks
+ *  under load; fewer, the global resolution bias rises sooner. */
 export const PAGED_SHADOW_POOL_PAGES = 4096
 // The traces.
 /** The depth samples the screen ray takes (`pagedShadowScreenRayFrom`): more catch thinner occluders on
