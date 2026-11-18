@@ -338,19 +338,28 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   launch speed at the clutch — where its curve first reaches 90 % of its peak, within its idle and
   `shiftDownRPM`: the car's 2,330 rpm, the motorcycle's 5,250 —, the clutch slips handing what the
   tyres take and the engine is held at that speed, its torque never cut as Jolt cuts it through a
-  shift (`vehicleDrive.cpp` tractionThrottle). The car's default stays a sports
+  shift (`vehicleDrive.cpp` tractionThrottle); let go, it hands the wheels no more than the engine
+  drives it with, the engine falling back by its own braking. The car's default stays a sports
   car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
 'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
   to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
   (`vehicle.test.ts`, `vehicleCommands.test.ts`; each time timed on the module, `vehicleShifts.test.ts`).
 - **Handling** (`VehicleDrivingSpec`, `vehicleDrive.cpp`; `vehicleSpec.ts` DRIVING): what the
-  module's controller lacks for a player. Let go, a vehicle slows: `rollingResistance` (0.015 of
-  its weight), `airDrag` (½ ρ Cd A / m, per metre: car 2.4e-4), `engineBraking` (0.3 of the peak
-  torque at the redline, none at idle; the tank's 0.1 — a car's and a motorcycle's
-  `engineDamping` falling with the throttle as it does, their torque curves a dyno's, friction
-  in them) through an automatic gearbox that, both
-  pedals released, shifts down only below twice its idle, then once in neutral `coastBrake`
-  (1 m/s²) brings it to rest. Its pedals take `pedalTime` (0.2 s) to press and let go twice as
+  module's controller lacks for a player, every number a real machine's. Let go, a vehicle slows:
+  `rollingResistance` (0.010 of its weight a car's, a modern road tyre's; 0.015 a motorcycle's and
+  a tracked vehicle's), `airDrag` (½ ρ Cd A / m at ρ 1.2, per metre: the car's 0.29 on 1.95 m²,
+  2.3e-4; the motorcycle and its rider's 0.5 m², 9.4e-4), `engineBraking` (its friction and
+  closed-throttle pumping, an affine law of its speed: at the redline 0.4 of the car's peak torque,
+  0.36 of the motorcycle's — 4.2 bar of mean effective pressure, `T = p V / 4π` —, 0.22 of that at
+  no speed; the tank's 0.1; a car's and a motorcycle's `engineDamping` 0, the law all their
+  friction, their torque curves a dyno's, a page's damping falling with the throttle) through an
+  automatic gearbox that, both pedals released, shifts down only below twice its idle, blipping
+  its engine up to its wheels at each shift onto a larger ratio, then once in neutral
+  `coastBrake` (1 m/s²) brings it to rest. A vehicle's body keeps none of its own linear damping
+  while it acts. The engine turns with 5e-4 kg·m² per N·m of its peak torque (the car's 0.24, the
+  motorcycle's 0.042), a car's wheel with 0.9 and a motorcycle's with 0.6, their bearings and pads
+  dragging 0.04 of their spin a second; an automatic shifts up at full throttle at the engine's
+  peak power (the car's 5,600 rpm, the motorcycle's 9,000). Its pedals take `pedalTime` (0.2 s) to press and let go twice as
   fast, so a key tapped presses part way; its wheel goes back to centre in `centreTime` (0.15 s).
   A car's steered wheels, past a walk, point where their axle goes, turned into it by
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
