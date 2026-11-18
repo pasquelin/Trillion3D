@@ -18,12 +18,6 @@ import { createProbeEncoder, type ProbeParts, type ProbeScene } from './probeEnc
 
 export type GpuBounceProbes = Awaited<ReturnType<typeof createGpuBounceProbes>>
 
-/** The view probes' settings at their defaults: what the probes follow where no view names its own. */
-const defaultViewProbeSettings = (() => {
-  let made: ViewProbeSettings | undefined
-  return () => (made ??= defaultViewProbes())
-})()
-
 /** What a cache of probes is made to: the shape of its levels and pool, and whether the image's surfaces mark its cells (the world's probes) or
  *  only the engine's other passes do (a cache of its own, like the translucent light volume's). */
 export interface ProbeOptions {
@@ -153,7 +147,7 @@ export async function createGpuBounceProbes(
   /** The declared-light buffer, read at each encode: it is replaced when the scene outgrows it. */
   lights: () => GPUBuffer,
   /** The settings the probe cache follows (the view probes', or a cache of its own), read at each image. */
-  settings: () => ViewProbeSettings = defaultViewProbeSettings,
+  settings: () => ViewProbeSettings = defaultViewProbes,
   options: ProbeOptions = {},
 ) {
   const light = lightAtlasFormat(settings().cache.light, device.features)
