@@ -114,8 +114,7 @@ function frozenAsset(root: Object3D, asset: RagdollAsset): RagdollAsset {
   return frozenCopy(bound.asset)
 }
 
-/** Refuses a second ragdoll on `root`: a root holds one, as a skeletal mesh component holds one
- *  physics asset, swapped in place (`setAsset`). */
+/** Refuses a second ragdoll on `root`: a root holds one, swapped in place (`setAsset`). */
 function refuseSecond(root: Object3D) {
   if (liveRagdolls.on(root)?.size)
     throw new RangeError(

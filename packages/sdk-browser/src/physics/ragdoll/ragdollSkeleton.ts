@@ -1,6 +1,6 @@
 /**
- * THE SKELETON A RAGDOLL IS MADE ON (`RagdollSkeleton`), each body on the component's bone of its name (`USkeletalMeshComponent::
- * InstantiatePhysicsAsset`): a root node and its bones by rank and by the name their file gives
+ * THE SKELETON A RAGDOLL IS MADE ON (`RagdollSkeleton`), each body on the bone of its name: a
+ * root node and its bones by rank and by the name their file gives
  * them, whatever the loader made of it (`sourceName`) — what an asset binds its parts by
  * (`ragdollBind.ts`) —, each bone's node and its frame at rest. A compiled model's are its file's
  * nodes at their rest pose (`LoadedModel.skeleton`, `LoadedModel.bone`); any other root's, the

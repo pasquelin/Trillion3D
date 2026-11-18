@@ -411,7 +411,7 @@ export interface RagdollPick {
 }
 
 /** A ragdoll's guides (`helper.ragdoll`): the group the page adds to its scene, placed at each
- *  `update()` where the parts stand, picked and lit as the Physics Asset editor's are. */
+ *  `update()` where the parts stand, picked and lit. */
 export type RagdollGuides = Group & {
   /** Places each capsule and cone where its part stands now; a ragdoll's guides made again first
    *  when its asset changed (`setAsset`), its selection and hover kept where their parts are. */
@@ -531,8 +531,7 @@ export interface Ragdoll {
    *  driven toward the animation by its muscles and its `hold`, it reacts to hits and still looks
    *  animated; `'limp'`: a plain ragdoll. Set `'animated'` from another, it is back on the
    *  animation at once — its bodies put on the animated pose, still, its bones the animation's,
-   *  neither fallen nor settled, a paused world's included —, as the Physics Asset editor's
-   *  simulation stops (`recover` eases it back instead). Set during a `recover` or a get-up, any
+   *  neither fallen nor settled, a paused world's included — (`recover` eases it back instead). Set during a `recover` or a get-up, any
    *  mode ends it at once. @defaultValue "animated" */
   mode: RagdollMode
   /** Every part's muscle at once, a multiple of each one's `strength`. From 0 to 4. @defaultValue 1 */
@@ -580,8 +579,7 @@ export interface Ragdoll {
    *  ground, a grab) meet it. @defaultValue true */
   selfCollision: boolean
   /** The pairs of its parts that never meet each other: with `selfCollision`, each part and its
-   *  parent and each two whose capsules touch or overlap at rest — what its make keeps apart, as a
-   *  physics asset keeps its jointed and overlapping bodies apart —; without, every pair; but a
+   *  parent and each two whose capsules touch or overlap at rest — what its make keeps apart —; without, every pair; but a
    *  pair of a part torn off and one it left (`torn`), which meet. Read from its asset on its
    *  skeleton at rest, made or not, and its tears; a new list each read. A part meeting another
    *  part of the same body is told to no listener: no contact event names both sides of one body. */
@@ -839,8 +837,8 @@ export interface Ragdoll {
   on(event: 'struck', listener: (part: RagdollPartControl, by: Object3D | null) => void): () => void
   /** Hears `event`; returns what stops it. */
   on(event: RagdollEvent, listener: () => void): () => void
-  /** Swaps its whole asset and makes it again where it stands — the Physics Asset editor's live
-   *  edit, one call an undoable edit: its bodies and joints made again, each part on a bone a part
+  /** Swaps its whole asset and makes it again where it stands — an editor's live edit, one
+   *  call an undoable edit: its bodies and joints made again, each part on a bone a part
    *  moved before keeping that part's frame, strength, blend and pose, a part on another bone hanging
    *  from the part above it as the animation holds it, and its mode, strength and hold kept. In
    *  motion — in mid-fall —, it goes on as it moved: each part at its body's speed and spin (one on

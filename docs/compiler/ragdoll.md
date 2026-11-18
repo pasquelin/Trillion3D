@@ -250,8 +250,8 @@ most — are refused by name, as a setting out of its range is.
 
 ## Fit at run time
 
-The Physics Asset editor regenerates its bodies with other settings, or adds a body to a bone, by
-this very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invocation),
+An editor regenerates a ragdoll's bodies with other settings, or adds a body to a bone, by this
+very fit, never a second: `--fit-ragdoll` ([Invocation](invocation.md#invocation),
 `rust/compiler/build/fitting.rs`) opens and picks the source as a compile does and answers its
 `ragdoll`, compiling nothing else; `--fit-ragdoll=[ranks]` makes the bones of those node ranks parts
 too (`forced`: never folded by their name, never joined to their parent, kept whatever their size

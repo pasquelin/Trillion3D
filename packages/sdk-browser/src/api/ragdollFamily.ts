@@ -27,8 +27,8 @@ export type RagdollPartFitOptions = RagdollFitOptions & {
   asset?: RagdollAsset | null
 }
 
-/** The page's `ragdoll` family: a ragdoll made on any skeleton, what the Physics Asset editor asks
- *  of a ragdoll's asset, and the catalogue a gallery lists (`catalogue`); its code the ragdoll
+/** The page's `ragdoll` family: a ragdoll made on any skeleton, what an editor asks of a
+ *  ragdoll's asset, and the catalogue a gallery lists (`catalogue`); its code the ragdoll
  *  family's, fetched by the first call — the catalogue's a family of its own. A skeleton is a
  *  root's — a compiled model, whose bones are its file's nodes at rest (`model.skeleton`), or any
  *  node whose subtree holds skinned meshes, whose bones are their skeletons' joints
@@ -55,7 +55,7 @@ export interface RagdollCalls {
   make(root: Object3D, asset: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll>
   /**
    * Every problem of `asset` (`checkRagdollAsset`), by part and field, the check going on past
-   * each, as the Physics Asset editor validates a body: no part; a part out of the tree's order; a
+   * each: no part; a part out of the tree's order; a
    * bone name `root`'s skeleton binds none by; a bone `root`'s skeleton lacks (any rank from 0 with
    * no root), or two parts on one bone; a role or a side none of the contract's; a radius, half
    * height, mass, cone or twist limit, a cone's middle or a soft limit's number past its bound
