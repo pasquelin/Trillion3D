@@ -40,6 +40,15 @@ test("a row's hit and shot strike the part of their role, on its capsule's side 
   assert.equal(ragdoll.parts[strikes.at(-1)!.part].role, 'head', "its showing's hit")
 })
 
+test("an earlier channel's name given a list of roles is refused under the name written, no rename said (no module)", (t) => {
+  // Every option went through the channels' and responses' renames, each said before the list
+  // was checked: « "pawn" is now "avatar" », then refused.
+  const { ragdoll } = placed()
+  const warned = t.mock.method(console, 'warn', () => {})
+  assert.throws(() => ragdoll.perform('hit', { role: 'pawn' as never }), /'hit': role is one of/)
+  assert.equal(warned.mock.callCount(), 0, 'nothing said of a rename the list refuses')
+})
+
 test('shown before its first frame, a row strikes where the animation holds the body, its push whole (no module)', () => {
   const { ragdoll, strikes } = placed(true)
   ragdoll.show('hit')
