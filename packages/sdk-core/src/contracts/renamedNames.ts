@@ -17,9 +17,18 @@
  * settings, read off the field tables (`FIELD_KINDS`) and the rules' lists before and after #1527.
  */
 
-/** `old1` to `old<count>`, each to the new name of the same number (`new1` to `new<count>`). */
-const numbered = (old: string, name: string, count: number): Record<string, string> =>
-  Object.fromEntries(Array.from({ length: count }, (_, i) => [`${old}${i + 1}`, `${name}${i + 1}`]))
+/** `named`, then each series `[old, new, count]`: `old1` to `old<count>`, each to the new name of
+ *  the same number. One call marked pure, so a bundle that reads no earlier name keeps none of the
+ *  table (a spread in the table's own literal would keep it). */
+const withNumbered = (
+  named: Record<string, string>,
+  series: readonly (readonly [string, string, number])[],
+): Record<string, string> => {
+  const table = { ...named }
+  for (const [old, name, count] of series)
+    for (let i = 1; i <= count; i++) table[`${old}${i}`] = `${name}${i}`
+  return table
+}
 
 /** Each table of old names, by what the name is. */
 export const RENAMED = {
@@ -1026,16 +1035,20 @@ export const RENAMED = {
   },
   /** A collision channel by name (`CollisionOptions.channel`, `responses`, a query's `channels`):
    *  the first eight's, then the six reserved and the fifty a game names, by their number. */
-  collisionChannel: {
-    pawn: 'avatar',
-    worldStatic: 'scenery',
-    worldDynamic: 'mover',
-    visibility: 'sight',
-    physicsBody: 'prop',
-    destructible: 'breakable',
-    ...numbered('engineTrace', 'reserved', 6),
-    ...numbered('gameTrace', 'custom', 50),
-  },
+  collisionChannel: /* @__PURE__ */ withNumbered(
+    {
+      pawn: 'avatar',
+      worldStatic: 'scenery',
+      worldDynamic: 'mover',
+      visibility: 'sight',
+      physicsBody: 'prop',
+      destructible: 'breakable',
+    },
+    [
+      ['engineTrace', 'reserved', 6],
+      ['gameTrace', 'custom', 50],
+    ],
+  ),
   /** What a body's collision turns on (`CollisionOptions.enabled`). */
   collisionEnabled: {
     noCollision: 'off',
