@@ -9,9 +9,18 @@ import { reseatWebgpuTexture, slotsOf } from './appendTexture.ts'
 
 /** The room a picture was refused in: the size it asked, the lanes' tails, which a slot taken or given back writes anew, and the budget. */
 type Refused = { size: string; tails: unknown; budget: number }
-/** The pictures of one atlas of a session taking a slot, and where each was last refused. */
-type PictureSizes = { reseating: Set<Texture>; refused: WeakMap<Texture, Refused> }
-const pictureSizes = (): PictureSizes => ({ reseating: new Set(), refused: new WeakMap() })
+/** The pictures of one atlas of a session taking a slot, those told their size meanwhile, and
+ *  where each was last refused. */
+type PictureSizes = {
+  reseating: Set<Texture>
+  owed: Set<Texture>
+  refused: WeakMap<Texture, Refused>
+}
+const pictureSizes = (): PictureSizes => ({
+  reseating: new Set(),
+  owed: new Set(),
+  refused: new WeakMap(),
+})
 const sizes = new WeakMap<WebgpuPagesRuntime, Record<'color' | 'data', PictureSizes>>()
 
 /** A session closed or its device lost refuses nothing by its budget, and asks nothing more. */
@@ -36,8 +45,11 @@ export function followPictureSize(
   if (videoWithoutFrame(texture.image)) return
   let atlases = sizes.get(rt)
   if (!atlases) sizes.set(rt, (atlases = { color: pictureSizes(), data: pictureSizes() }))
-  const { reseating, refused } = atlases[kind]
-  if (reseating.has(texture)) return
+  const { reseating, owed, refused } = atlases[kind]
+  if (reseating.has(texture)) {
+    owed.add(texture)
+    return
+  }
   const size = sourceSize(texture).join('x'),
     { version } = texture,
     tails = rt.setup.texturePools?.tails[kind],
@@ -57,7 +69,8 @@ export function followPictureSize(
     })
     .finally(() => {
       reseating.delete(texture)
-      if (closed(rt) || texture.version === version) return
+      const told = owed.delete(texture)
+      if (closed(rt) || (!told && texture.version === version)) return
       const slot = slotsOf(rt, kind).get(texture),
         entry = slot === undefined ? undefined : rt.vis.textures?.[kind].textures[slot]
       if (entry && !pictureFits(entry)) followPictureSize(rt, texture, kind)
