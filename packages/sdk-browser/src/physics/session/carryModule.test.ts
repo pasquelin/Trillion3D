@@ -2,7 +2,8 @@
 // same scene made in a fresh module, the old one's state read in after the commands that make it
 // and before its first step, steps on as the module never replaced does, step for step — a car
 // driven hard keeps its speed, engine, gear and wheels turning, its rear wheels' spin past their
-// rolling too (no slip at the first step) and the slip its tyres last met, a cloth mid-swing its
+// rolling too (no slip at the first step), the slip its tyres last met and the load each told at
+// the last step, written again by the fresh module's first run of no step, a cloth mid-swing its
 // vertices where they were and as they moved, a car on a painted height field's ice its drive,
 // the part of its ground each wheel touches carried, a falling ragdoll its parts' velocities.
 // What it does not carry — the contacts' and joints' last impulses — leaves a gap within the
@@ -21,6 +22,8 @@ import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft
 import {
   VEHICLE_STATE_WORDS,
   WHEEL_POSE_WORDS,
+  WHEEL_TYRE_AT,
+  WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -81,6 +84,15 @@ function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
   })
 }
 
+/** Each tyre's load after the last step, N (`WHEEL_TYRE_AT` load). */
+function tyreLoads(rig: Awaited<ReturnType<typeof scene>>['rig']) {
+  const words = rig.jolt.vehicles()
+  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
+  const count = words[1]
+  const first = VEHICLE_STATE_WORDS + count * WHEEL_POSE_WORDS + WHEEL_TYRE_AT.load
+  return Array.from({ length: count }, (_, i) => floats[first + i * WHEEL_TYRE_WORDS])
+}
+
 type Carried = Pick<Awaited<ReturnType<typeof paintedScene>>, 'rig' | 'body' | 'vehicle'>
 
 /** The carried car `b` where the car never carried `a` is at `step`, as fast, as revved, in its
@@ -107,12 +119,11 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
   a.rig.run(120)
   const soft = Array.from(a.rig.jolt.soft())
   let turns = wheelTurns(a.rig)
+  const loads = tyreLoads(a.rig)
   const words = a.rig.jolt.carryOut(a.bodies, Uint32Array.of(a.vehicle._id))
   // Driven hard: its engine revved, its rear wheel turning past 0.1 rad a step (`spun` below)
-  // from 2 m/s. Its launch's spins — the clutch, slipping while the engine idles, hands its rear
-  // tyres the engine's own spin-up too — are cut by its traction control (`tractionThrottle`):
-  // run on uncut, at their curve's tail, 0.91 of their peak, past the 0.8 of it its traction limit
-  // asks, they pushed it past 5 m/s in 2 s; cut, 4.6.
+  // from 2 m/s, its launch pushed at its traction limit, its clutch slipping to hand the rear
+  // tyres what they take (`vehicleHandling.test.ts`).
   assert.ok(a.vehicle.speed > 4 && a.vehicle.rpm > 1000, `driven: ${a.vehicle.speed} m/s`)
   assert.ok(soft.length > SOFT_STATE_WORDS, 'the cloth still swings')
   const b = await scene()
@@ -120,6 +131,13 @@ test('a car driven hard and a cloth mid-swing, carried into a fresh module, step
   b.rig.jolt.carryIn(words, b.bodies, Uint32Array.of(b.vehicle._id))
   b.rig.jolt.step(b.rig.writer.take(), 0)
   assert.deepEqual(Array.from(b.rig.jolt.soft()), soft, 'every vertex where it swung to')
+  // Its springs' last impulses over the last step's length, which the carry hands on: read over
+  // none, the fresh module wrote no load, and a tyre mark lost a segment at the carry.
+  assert.ok(
+    loads.every((load) => load > 0),
+    `loaded: ${loads}`,
+  )
+  assert.deepEqual(tyreLoads(b.rig), loads, 'each tyre loaded as it was')
   for (let s = 1; s <= 5; s++) {
     a.rig.run(1)
     b.rig.run(1)
