@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type { Vehicle, VehicleKind } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -56,24 +56,31 @@ test('a parked vehicle something falls on wakes and writes again', async (t) => 
   assert.ok(Number.isFinite(after) && after < y + 0.5, 'still on its wheels')
 })
 
+/** A rig on stone tilted `slope` radians about x, and a vehicle of `kind` set down on it: facing
+ *  up it (−z rising) at a slope above 0, down it below. */
+async function onSlope(kind: VehicleKind, slope: number) {
+  const rig = await jointRig()
+  const ground = new Mesh(box(200, 1, 200), new Material('meshStandard', { physics: 'stone' }))
+  ground.position.set(0, -0.5, 0)
+  ground.rotation.x = slope
+  ground.physics = 'static'
+  rig.scene.add(ground)
+  const parked = placeVehicle(rig, kind, {}, [0, 0.3, 0])
+  parked.body.rotation.x = slope
+  return { rig, ...parked }
+}
+
 test('a vehicle parked on a slope holds its brakes, stays where it stopped and goes quiet', async (t) => {
   // A valley's floor is never flat: released, a vehicle would creep down it for good, so its
   // body and wheels moved every step and every shadow page they cover was drawn again.
   const slope = 8 * DEG2RAD
   for (const kind of ['car', 'motorcycle', 'tracked'] as const) {
-    const rig = await jointRig()
-    const ground = new Mesh(box(200, 1, 200), new Material('meshStandard', { physics: 'stone' }))
-    ground.position.set(0, -0.5, 0)
-    ground.rotation.x = slope
-    ground.physics = 'static'
-    rig.scene.add(ground)
-    const parked = placeVehicle(rig, kind, {}, [0, 0.3, 0])
-    parked.body.rotation.x = slope
-    const settle = writes(t, rig, parked.vehicle, 300)
-    const at = rig.at(parked.body)
+    const { rig, vehicle: parked, body } = await onSlope(kind, slope)
+    const settle = writes(t, rig, parked, 300)
+    const at = rig.at(body)
     assert.equal(settle.at(-1), false, `${kind}: at rest, nothing written`)
     rig.run(600)
-    const crept = Math.hypot(...rig.at(parked.body).map((v, i) => v - at[i]))
+    const crept = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
     assert.ok(crept < 1e-3, `${kind}: held where it stopped, crept ${crept} m`)
   }
 })
@@ -81,15 +88,7 @@ test('a vehicle parked on a slope holds its brakes, stays where it stopped and g
 test('a vehicle parked on a slope drives off when the throttle is pressed', async (t) => {
   // The parked brake holds only while the pedals rest: the throttle releases it in the step it
   // reaches the vehicle, so a parked car drives off instead of standing in gear at 0 km/h.
-  const slope = 8 * DEG2RAD
-  const rig = await jointRig()
-  const ground = new Mesh(box(200, 1, 200), new Material('meshStandard', { physics: 'stone' }))
-  ground.position.set(0, -0.5, 0)
-  ground.rotation.x = slope
-  ground.physics = 'static'
-  rig.scene.add(ground)
-  const car = placeVehicle(rig, 'car', {}, [0, 0.3, 0])
-  car.body.rotation.x = slope
+  const { rig, ...car } = await onSlope('car', 8 * DEG2RAD)
   assert.equal(writes(t, rig, car.vehicle, 300).at(-1), false, 'parked, at rest')
   const at = rig.at(car.body)
   car.vehicle.drive({ ...RELEASED, throttle: 1 })
@@ -97,4 +96,35 @@ test('a vehicle parked on a slope drives off when the throttle is pressed', asyn
   const moved = Math.hypot(...rig.at(car.body).map((v, i) => v - at[i]))
   assert.ok(car.vehicle.speed > 1, `driving: ${car.vehicle.speed} m/s`)
   assert.ok(moved > 1, `it left its place: ${moved} m`)
+})
+
+test('a car stopped facing down a slope its reverse cannot climb holds there on the brake pedal', async () => {
+  // An automatic's brake pedal backs it up from a standstill. Held reversing whatever its way, a
+  // car whose tyres cannot back it up a slope (some 20° on stone) ran down it on its reverse, its
+  // brakes let go, the pedal held; braking and backing up again at each stop, it crept down it.
+  const { rig, vehicle: car, body } = await onSlope('car', -25 * DEG2RAD)
+  rig.run(300)
+  const at = rig.at(body)
+  car.drive({ ...RELEASED, brake: 1 })
+  rig.run(300)
+  const ran = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  assert.ok(ran < 0.1, `held on the pedal: moved ${ran} m`)
+  assert.ok(Math.abs(car.speed) < 0.05, `and still: ${car.speed} m/s`)
+  // Let go and pressed again, the pedal backs it up again, and holds it as its reverse gives way.
+  car.drive(RELEASED)
+  rig.run(30)
+  car.drive({ ...RELEASED, brake: 1 })
+  rig.run(300)
+  const again = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  assert.ok(again < 0.2, `held again: moved ${again} m`)
+})
+
+test('a car backs up a gentle slope it faces down on the brake pedal', async () => {
+  // Its reverse going in, the gear shifting and the clutch gripping, it rolls forward before the
+  // reverse pushes: braked to a stop then, it backs up again, and climbs once its reverse is in.
+  const { rig, vehicle: car } = await onSlope('car', -3 * DEG2RAD)
+  rig.run(300)
+  car.drive({ ...RELEASED, brake: 1 })
+  rig.run(240)
+  assert.ok(car.speed < -0.5, `backing up the slope: ${car.speed} m/s`)
 })
