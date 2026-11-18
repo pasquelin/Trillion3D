@@ -1,14 +1,17 @@
 // The kit's car braked flat out on the committed module (`vehicleSpec.ts` ANTI-LOCK,
-// `vehicleDrive.cpp` easeBrakes, unlockWheels): under its anti-lock no wheel locks down to a
+// `vehicleDrive.cpp` takeBrakes, antiLockWheels): under its anti-lock no wheel locks down to a
 // walking pace, from 90 km/h as from 8 m/s — below the 7 m/s where the module's brakes alone lock
 // a wheel braked at its tyre's grip within a step —, it steers as it stops, and in no more ground
-// than on locked tyres; without it brakes past its front tyres' grip lock them, and on locked
-// tyres it steers nothing, each sliding against its slide (`vehicles.cpp` slideGrip). Braked on a
-// slope it stays where it stopped; its handbrake still locks its rear wheels.
+// than on locked tyres; each tyre, the driven ones its automatic gearbox's clutch ties to the
+// engine too, is held near its peak's slip; without it brakes past its front tyres' grip lock
+// them, and on locked tyres it steers nothing, each sliding against its slide (`vehicles.cpp`
+// slideGrip). Braked to a stop on a slope it parks and stays where it stopped; its handbrake
+// still locks its rear wheels.
 // Needs the module built with the vehicle sources (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type {
   VehicleInput,
@@ -39,7 +42,8 @@ const LOCKING: Partial<VehicleOptions> = { antiLock: Infinity }
  * A car of `options` driven to `from` m/s, then braked flat out with `input` until it stands: the
  * ground it covered, the yaw it turned, and of its steps past `past` m/s, those where some wheel
  * and those where both front wheels turned their rims at less than a tenth of the car's speed —
- * locked.
+ * locked —, and from its fifth of a second on, the pedal pressed, the slips its front tyres and its
+ * rear ones met, and the gears it was in.
  */
 async function stop(
   options: Partial<VehicleOptions>,
@@ -54,6 +58,7 @@ async function stop(
   const radius = MACHINES.car.radius
   let [at, yaw] = [rig.at(rig.body), rig.yaw(rig.body)]
   let [covered, turned, some, front, fast] = [0, 0, 0, 0, 0]
+  const [ahead, behind, gears]: number[][] = [[], [], []]
   for (let s = 0; s < 15 * 60; s++) {
     rig.hold({ ...input, brake: 1 }, PHYSICS_STEP)
     const [now, nowYaw] = [rig.at(rig.body), rig.yaw(rig.body)]
@@ -71,8 +76,13 @@ async function stop(
     some += +locked.some(Boolean)
     // The kit's car faces −z, its front wheels placed first (`MACHINES`).
     front += +(locked[0] && locked[1])
+    if (s < 12) continue
+    const slips = rig.vehicle.wheelStates.map((wheel) => wheel.longitudinalSlip)
+    ahead.push(slips[0], slips[1])
+    behind.push(slips[2], slips[3])
+    gears.push(rig.vehicle.gear)
   }
-  return { covered, turned: Math.abs(turned), some, front, fast }
+  return { covered, turned: Math.abs(turned), some, front, fast, ahead, behind, gears }
 }
 
 // From each speed, steering held: the least yaw its stop turns, degrees, and the least steps it
@@ -117,6 +127,29 @@ test('without its anti-lock, brakes past its front tyres’ grip lock them; on l
   assert.ok(eased.turned > 15 * DEG2RAD, `and steers: ${eased.turned / DEG2RAD}°`)
 })
 
+test('braked flat out in gear, every tyre is held near its peak’s slip, the driven ones too', async () => {
+  // The default tyre grips its peak up to a slip of 0.06 and falls to 0.83 of it at 0.2: the
+  // anti-lock holds 0.10 (`antiLock` 0.04 past the peak's end), where it grips 95 % of its peak, and
+  // a tyre held short of its grip rolls with the ground, at no slip. Brakes three times the kit's,
+  // so that the pedal never falls short of the anti-lock's torque. Past 10 m/s its automatic
+  // gearbox is in gear, shifting down a gear at a time — it lets go in neutral only from first —,
+  // its clutch tying the driven rear wheels to the engine but while it shifts: the module turns
+  // them toward the engine's spin before any brake (`WheeledVehicleController::PostCollide`), and
+  // the anti-lock read before that braked them as if free.
+  const { ahead, behind, gears, some } = await stop({ brakeGrip: 3 }, {}, FROM, FAST)
+  assert.equal(some, 0, 'no wheel locked')
+  const geared = gears.filter((gear) => gear > 0).length
+  assert.ok(geared > 0.9 * gears.length, `in gear: ${geared} of ${gears.length} steps`)
+  // Short of 0.05, a tyre that grips short of what it takes; past 0.144, one under 90 % of its peak.
+  for (const [pair, slips] of [
+    ['front', ahead],
+    ['rear', behind],
+  ] as const) {
+    const slip = mean(slips)
+    assert.ok(slip > 0.05 && slip < 0.144, `its ${pair} tyres at a slip of ${slip} on average`)
+  }
+})
+
 for (const from of [FROM, SLOW])
   test(`braked flat out in a straight line from ${from} m/s, the anti-lock stops the car in no more ground than locked tyres`, async () => {
     // A tyre held near its peak grips more than one sliding past it, at its curve's least.
@@ -151,7 +184,7 @@ function drive(
   rig.run(Math.round(seconds * 60))
 }
 
-test('braked down a slope, the car stops and stays where it stopped', async () => {
+test('braked down a slope, the car stops, parks and stays where it stopped', async () => {
   // At a walking pace and below nothing is eased: the brakes hold it. A manual gearbox in
   // neutral, so that the brake pedal held at a standstill never backs it up.
   const { rig, ...car } = await slopeRig(15 * DEG2RAD, { gearbox: 'manual' })
@@ -162,11 +195,12 @@ test('braked down a slope, the car stops and stays where it stopped', async () =
   const at = rig.at(car.body)
   drive(rig, car, { brake: 1, gear: 0 }, 2)
   const crept = Math.hypot(...rig.at(car.body).map((v, i) => v - at[i]))
-  // Freed, it would roll 5 m in these 2 s (g sin 15°, 2.5 m/s²). Held, it creeps 1.2 cm: the
-  // module's brakes hold a wheel by a velocity constraint alone, which leaves the body some
-  // millimetres a second, and the pedal held keeps it awake (`vehicles.cpp` driveVehicles), where
-  // a vehicle parked and released goes to sleep and creeps none (`parkedVehicles.test.ts`).
-  assert.ok(crept < 0.05, `held where it stopped: crept ${crept} m`)
+  // Freed, it would roll 5 m in these 2 s (g sin 15°, 2.5 m/s²). The module's brakes hold a wheel
+  // by a velocity constraint alone, which leaves the body some millimetres a second: before the
+  // cure the pedal held kept it driven and awake, and it crept 1.2 cm. Stopped with the brake held
+  // and no throttle, it parks (`vehicles.cpp` applyInput) and sleeps, as one parked released
+  // does (`parkedVehicles.test.ts`).
+  assert.ok(crept < 1e-3, `held where it stopped: crept ${crept} m`)
 })
 
 test('the handbrake still locks the rear wheels, the front ones eased', async () => {
