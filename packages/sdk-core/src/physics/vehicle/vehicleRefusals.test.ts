@@ -151,6 +151,8 @@ test('a wheel with no geometry is a wheel once its own sizes are given, whatever
 })
 
 test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the traction limit above 0', () => {
+  // Written out, not read from the module under test: a field dropped from its list would lose
+  // its refusal and this test of it together.
   for (const name of [
     'rollingResistance',
     'airDrag',
