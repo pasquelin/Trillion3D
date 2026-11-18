@@ -4,9 +4,10 @@
 // none on a slope a spread hides, the slope of costs that rise, the slope of a rise that begins
 // after costs that held, read from where it began, no such slope at a step, and a fall where they
 // fall, a sway no step at all; the noise of costs that drift read about their line (`noiseOf`).
+// And the costs filed from a time on, counted back from the newest (`filedFrom`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, errorOf, push, slide } from './framePaceWindow.ts'
+import { createRing, errorOf, filedFrom, push, slide } from './framePaceWindow.ts'
 import { noiseOf, trendOf } from './framePaceTrend.ts'
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the rise
@@ -194,4 +195,12 @@ test('a sway reads no step, its crest a rise and its fall a fall, where a step j
     fall = read(7575)
   assert.ok(crest.slope > 0 && !crest.stepped, `crest ${crest.slope}, stepped ${crest.stepped}`)
   assert.ok(fall.falls && !fall.stepped, `fall ${fall.falls}, stepped ${fall.stepped}`)
+})
+
+test('the costs filed from a time on are counted back from the newest', () => {
+  const costs = createRing()
+  for (const at of [100, 200, 300]) push(costs, at, 10)
+  assert.equal(filedFrom(costs, 150), 2)
+  assert.equal(filedFrom(costs, 0), 3)
+  assert.equal(filedFrom(costs, 400), 0)
 })

@@ -17,7 +17,7 @@ import {
   wantsCosts,
 } from './framePace.ts'
 import { delayOf } from './framePaceLaw.ts'
-import { createRing, filedFrom, gpuOf, push } from './framePaceWindow.ts'
+import { gpuOf } from './framePaceWindow.ts'
 import { sampled } from './paceGridQueue.fixture.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 
@@ -295,12 +295,4 @@ test('a pace begun again awaits no proof of a slowing taken before', () => {
   assert.ok(pace.unproven < Infinity, 'a slowing unproven')
   resetPace(pace)
   assert.equal(pace.unproven, Infinity)
-})
-
-test('the costs filed from a time on are counted back from the newest', () => {
-  const costs = createRing()
-  for (const at of [100, 200, 300]) push(costs, at, 10)
-  assert.equal(filedFrom(costs, 150), 2)
-  assert.equal(filedFrom(costs, 0), 3)
-  assert.equal(filedFrom(costs, 400), 0)
 })
