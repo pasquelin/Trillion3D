@@ -8,11 +8,12 @@ import {
   VIEW_PROBE_LEVEL_KNOBS,
   type LevelKnobs,
 } from './viewProbeLevels.ts'
+import { resolveSettings } from '../contracts/settingRules.ts'
 import {
   DIFFUSE_INTEGRAL_METHOD,
   DOWNSAMPLE_RANGE,
-  MAX_GATHER_SIDE,
   TRACING_RANGE,
+  VIEW_PROBE_RULES,
   type DiffuseGridSettings,
   type ProbeCacheSettings,
   type TranslucentMarkSettings,
@@ -172,6 +173,10 @@ function namedKnobs(values: ViewProbeValues, row: LevelKnobs): LevelKnobs {
   }
 }
 
+/** The widest the gather is made, in texels a side: what the conversion's workgroup memory holds
+ *  (`MAX_GATHER_SCALE`, `./viewProbeOptions.ts`, says why). */
+const MAX_GATHER_SIDE = 16
+
 /** A scale from one up multiplies the tracing's resolution by the whole number nearest it (held to `MAX_GATHER_SIDE`), under one it divides it by the one nearest its inverse. */
 const gatherResolutionOf = (scale: number, tracingResolution: number) =>
   scale >= 1
@@ -255,6 +260,9 @@ function switchesOf(
  * resolution (the tracing one over the whole number nearest the inverse of the gather scale), and the individual
  * switches. A tile is never under four pixels nor over sixty-four.
  */
+/** The view probes' settings of nothing written: every default. */
+export const defaultViewProbes = () => resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {}))
+
 export function resolveViewProbes(
   asked: ViewProbeValues,
   light: LightDataPacking = 'r11g11b10',

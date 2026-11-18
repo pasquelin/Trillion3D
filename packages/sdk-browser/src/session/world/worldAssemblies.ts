@@ -11,30 +11,21 @@ type AssembliesCode = { createWorldAssemblies: typeof createWorldAssemblies }
 type Assemblies = ReturnType<typeof createWorldAssemblies>
 
 /** What a world's assemblies hold before their code arrives: what they are made of, the
- *  assemblies once made, whether their arrival is awaited, and whether the world is gone. */
+ *  assemblies once made, and whether the world is gone. */
 type Held = {
   parts: Parts
   made: Assemblies | undefined
-  waiting: boolean
   disposed: boolean
 }
 
 /** The code arrived: the assemblies are made, and every mesh the world seats by then joins its
  *  group as it stands now (`seated`), as each seat it took would have joined it — the batches'
- *  seats are the meshes seated, each in the batch it draws from. None for a world gone. */
+ *  seats are the meshes seated, each in the batch it draws from. None for a world gone. Told once,
+ *  by the one wait the world's assemblies set (`worldAssemblies`). */
 function arrive(held: Held, code: AssembliesCode) {
-  if (held.disposed || held.made) return
+  if (held.disposed) return
   const made = (held.made = code.createWorldAssemblies(held.parts))
   for (const [mesh, { batch }] of held.parts.batches.seats) made.seated(mesh, batch)
-}
-
-/** The family asked — again after a refused round —, its arrival awaited once (`arrive`). */
-function ask(held: Held) {
-  if (!held.waiting) {
-    held.waiting = true
-    families.assemblies.waitArrival(held, arrive)
-  }
-  families.assemblies.get()
 }
 
 /**
@@ -47,7 +38,9 @@ function ask(held: Held) {
  * joins its group, quiet from then (`arrive`). A family refused is asked again by the next seat.
  */
 export function worldAssemblies(parts: Parts) {
-  const held: Held = { parts, made: undefined, waiting: false, disposed: false }
+  const held: Held = { parts, made: undefined, disposed: false }
+  // Awaited from the start, fetching nothing (`waitArrival`): the first seat asks the family.
+  families.assemblies.waitArrival(held, arrive)
   return {
     /** Whether `mesh` is the mesh a live merged cell is drawn by (`Assemblies.owns`). */
     owns: (mesh: Mesh) => held.made?.owns(mesh) ?? false,
@@ -55,7 +48,7 @@ export function worldAssemblies(parts: Parts) {
      *  code arrived, the family is asked, and the mesh joins once it has (`arrive`). */
     seated(mesh: Mesh, batch: Batch) {
       if (held.made) held.made.seated(mesh, batch)
-      else if (!held.disposed) ask(held)
+      else if (!held.disposed) families.assemblies.get()
     },
     /** `mesh` no longer draws. */
     left: (mesh: Mesh) => held.made?.left(mesh),

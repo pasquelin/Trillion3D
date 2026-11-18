@@ -1,8 +1,8 @@
 import { clamp } from '../../../math/src/scalar/reals.ts'
 import { DEG2RAD } from '../../../math/src/constants.ts'
 import { CENTIMETRES_PER_METRE } from '../page/format.ts'
-import { VIEW_PROBE_RULES, type ViewProbeSettings } from '../bounce/viewProbeOptions.ts'
-import { resolveViewProbes } from '../bounce/viewProbeResolve.ts'
+import type { ViewProbeSettings } from '../bounce/viewProbeOptions.ts'
+import { defaultViewProbes } from '../bounce/viewProbeResolve.ts'
 import { resolveSettings } from './settingRules.ts'
 import { hitShadingOf } from './hitShadingOptions.ts'
 import {
@@ -271,7 +271,4 @@ function lobeOf(
 
 /** The settings of nothing written: every default, the view probes' too. */
 export const defaultReflections = () =>
-  resolveReflections(
-    resolveSettings(REFLECTION_RULES, {}),
-    resolveViewProbes(resolveSettings(VIEW_PROBE_RULES, {})),
-  )
+  resolveReflections(resolveSettings(REFLECTION_RULES, {}), defaultViewProbes())

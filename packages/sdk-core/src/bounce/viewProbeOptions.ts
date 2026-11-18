@@ -57,7 +57,6 @@ const PROBE_OFFSET_MODES = ['none', 'gbuffer', 'worldField'] as const
  *  `gather × gather` texels of a probe in the workgroup's memory (nine floats a texel, with the light and the occlusion), 16 × 16 texels in about 15.4 kilobytes (9216 bytes of basis, 4096 of light, 2048 of occlusion), within the 16
  *  kilobytes every device grants, so the conversion's sums by subgroups, which hold more, are for a gather no finer than the tracing. */
 const MAX_GATHER_SCALE = 4
-export const MAX_GATHER_SIDE = 16
 
 /** The values of `viewProbeIrradianceFormat`: the level's row, or the format asked. */
 const IRRADIANCE_FORMAT_CHOICES = ['level', 'sh3', 'octahedral'] as const

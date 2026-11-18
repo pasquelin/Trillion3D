@@ -216,6 +216,16 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // The settings resolved into the numbers an image draws with, which the renderer alone reads:
+    // the core holds their rules, every world validating them at `createWorld`.
+    name: 'the settings resolved',
+    under: [
+      'sdk-core/src/bounce/viewProbeResolve.js',
+      'sdk-core/src/contracts/reflectionResolve.js',
+    ],
+    held: [],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',
