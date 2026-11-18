@@ -333,7 +333,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   up to its capacity, 1.3 times the engine's peak torque, and slips handing that past it, and as
   it grips over `clutchReleaseTime` after a shift; `clutch` is its strength engaged, Jolt's
   viscous torque per rad/s of slip, 2,000 for the car and 500 for the motorcycle (a slip of some
-  2 rpm at the peak torque; Jolt's own 10 slipped 500 rpm). The car's default stays a sports
+  2 rpm at the peak torque; Jolt's own 10 slipped 500 rpm). An automatic launches as a torque
+  converter does (`vehicleSpec.ts` LAUNCH): while the driven wheels turn below the engine's
+  launch speed at the clutch — where its curve first reaches 90 % of its peak, within its idle and
+  `shiftDownRPM`: the car's 2,330 rpm, the motorcycle's 5,250 —, the clutch slips handing what the
+  tyres take and the engine is held at that speed, its torque never cut as Jolt cuts it through a
+  shift (`vehicleDrive.cpp` tractionThrottle). The car's default stays a sports
   car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
 'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
   to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
@@ -341,7 +346,9 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Handling** (`VehicleDrivingSpec`, `vehicleDrive.cpp`; `vehicleSpec.ts` DRIVING): what the
   module's controller lacks for a player. Let go, a vehicle slows: `rollingResistance` (0.015 of
   its weight), `airDrag` (½ ρ Cd A / m, per metre: car 2.4e-4), `engineBraking` (0.3 of the peak
-  torque at the redline, none at idle; the tank's 0.1) through an automatic gearbox that, both
+  torque at the redline, none at idle; the tank's 0.1 — a car's and a motorcycle's
+  `engineDamping` falling with the throttle as it does, their torque curves a dyno's, friction
+  in them) through an automatic gearbox that, both
   pedals released, shifts down only below twice its idle, then once in neutral `coastBrake`
   (1 m/s²) brings it to rest. Its pedals take `pedalTime` (0.2 s) to press and let go twice as
   fast, so a key tapped presses part way; its wheel goes back to centre in `centreTime` (0.15 s).
@@ -351,8 +358,8 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
   what the driven tyres grip, so they never spin — at a launch the clutch slips, handing the
   wheels what their tyres take at the step's end, where the module solves the engine's and the
-  wheels' spins together, and an engine ahead of its wheels is brought onto them over
-  `clutchReleaseTime` (`vehicleDrive.cpp` clutchStrengthOf) —: a tyre whose rim runs past the ground under it
+  wheels' spins together, and an engine off its wheels is brought onto them by the time its clutch
+  grips, over what is left of `clutchReleaseTime` (`vehicleDrive.cpp` clutchStrengthOf) —: a tyre whose rim runs past the ground under it
   by more than twice the slip its curve's peak ends at is handed less, by that slip over its own,
   until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `Infinity` none), a car's
   and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
