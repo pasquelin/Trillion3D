@@ -5,6 +5,7 @@ import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_NO_MARKS,
   PLACEMENT_OBJECT_BITS,
 } from '../../geometry/dag/info/placementInfoLayout.ts'
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../geometry/rows/page/offsetRow.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 const row = (bits: number, cache: 'auto' | 'always' = 'auto') => ({
   ...objectOffsetRow(undefined, [0, 0, 0]),
@@ -38,6 +40,21 @@ test('a row’s bits are the object’s switches in the placement’s own bits, 
   const both = objectBits(switchesOfObject(node))
   assert.equal(both & PLACEMENT_OBJECT_BITS, placement)
   assert.equal(both & OBJECT_VIEW_BITS, OBJECT_OWNER_NO_SEE | OBJECT_ONLY_OWNER_SEE)
+})
+
+test('a body set on a group or a mesh is heard by the readers of the rows: what a body that moves carries takes no tyre mark', () => {
+  const crate = object.group(),
+    plank = object.mesh(geometry.box(1, 1, 1))
+  crate.add(plank)
+  const noMarks = () => objectOffsetRow(plank, [0, 0, 0]).bits & PLACEMENT_NO_MARKS
+  assert.equal(noMarks(), 0, 'drawn while no body carries it')
+  const before = offsetSwitchEdits()
+  crate.physics = { type: 'dynamic', shape: { type: 'box', halfExtents: [1, 1, 1] } }
+  assert.ok(offsetSwitchEdits() > before, 'heard as a switch is: the rows read again')
+  assert.equal(noMarks(), PLACEMENT_NO_MARKS, 'its child takes no mark')
+  const held = offsetSwitchEdits()
+  plank.physics = 'static'
+  assert.ok(offsetSwitchEdits() > held, 'a mesh’s body heard too')
 })
 
 test('a held row says what changed: nothing, or any word of the row', () => {

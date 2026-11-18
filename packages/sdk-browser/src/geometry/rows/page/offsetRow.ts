@@ -121,12 +121,14 @@ export function carriedByMovingBody(node: Object3D | undefined) {
 
 /** The row of an object: `node`'s switches (the defaults for none; `s` when the caller has read them) and its order, the
  *  centre of its bounds and what its surfaces ask (`facts`: the greatest offset, whether one always evaluates; none, it wears
- *  none); its bits take no tyre mark where a body that moves carries it (`carriedByMovingBody`). */
+ *  none); its bits take no tyre mark where a body that moves carries it (`carried`, `carriedByMovingBody` when the
+ *  caller has not read it). */
 export function objectOffsetRow(
   node: Object3D | undefined,
   centre: readonly [number, number, number],
   facts?: { most: number; always: boolean },
   s: ReturnType<typeof switchesOfObject> = switchesOfObject(node),
+  carried = carriedByMovingBody(node),
 ): RootOffsetRow {
   return {
     evaluate: s.evaluate,
@@ -137,7 +139,7 @@ export function objectOffsetRow(
     worn: !!facts,
     always: facts?.always === true,
     cache: s.shadowCache,
-    bits: objectBits(s) | (carriedByMovingBody(node) ? PLACEMENT_NO_MARKS : 0),
+    bits: objectBits(s) | (carried ? PLACEMENT_NO_MARKS : 0),
     markedDepth: markedDepthWord(
       s.renderMarkedDepth,
       s.markedDepthStencilValue,
