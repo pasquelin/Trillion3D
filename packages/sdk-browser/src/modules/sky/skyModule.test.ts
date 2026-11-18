@@ -18,7 +18,7 @@ import { createSlotLife } from '../../session/world/slotLife.ts'
 import { releaseSlotViews } from '../../frame/slots/run.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { skyLightTracedViewOf } from './skyLightTraced/skyLightTracedState.ts'
-import { servedSky, skySession, start, traced, untilShown } from './skyLanding.fixture.ts'
+import { servedSky, skySession, start, traced, untilShown } from './session/kit.fixture.ts'
 
 /** The lighting's own stand-ins, which its lit programs bind whatever the sky says, sky or not: the
  *  sky light's empty occlusion and its read (`lighting/deferred/setup.ts`) and the clouds' shade of
