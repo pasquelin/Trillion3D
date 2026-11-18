@@ -62,7 +62,13 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
  *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
  *   and as it grips after a shift — the module's friction rising over `clutchReleaseTime`, a manual
- *   gearbox's as its pedal lets it —, it slips handing its capacity. The module's clutch is
+ *   gearbox's as its pedal lets it —, it slips handing its capacity. It holds the engine to its
+ *   wheels as the road turns them: a driven wheel whose tyre grips turns with the body, so the
+ *   clutch's torque follows the engine's at once (`vehicleDrive.cpp` ClutchStep). The module
+ *   reckons the ground's last impulse a torque outside a wheel free of the body, and its clutch
+ *   kept 0.91 of its last torque a step: the car let go at 10 m/s in first drew its engine 360 rpm
+ *   below its wheels, its spin pushing the car on, then pulled it back up at the car's cost, 0.075
+ *   m/s off it rolled free. The module's clutch is
  *   viscous, its torque its strength times its slip: `clutch` is that strength engaged, stiff
  *   enough that it slips some 2 rpm at the engine's peak torque — 2,000 N·m·s for the car's 475
  *   N·m (0.24 rad/s), 500 for the motorcycle's 84 (0.17 rad/s) — and no stiffer: the module solves
