@@ -23,8 +23,11 @@ import {
   hardwareTraceLayout,
 } from '../../lighting/reflections/trace/traceBindings.ts'
 import type { HitShadedMode } from '../../lighting/rays/hit/constants.ts'
-import type { LitListKernels } from '../../lighting/rays/hit/listPasses.ts'
-import { litCompactStages, litListStages } from '../../lighting/reflections/hitShading/kernels.ts'
+import {
+  litCompactStages,
+  litListStages,
+  litPipelinesOf,
+} from '../../lighting/reflections/hitShading/kernels.ts'
 
 /** The scene stage's program through the scene's triangles, compiled once a device, a set of mask programs, a format of the cache's light and a mode (`HitShadedMode`): the trace's own (`none`, no hit shading code in it), the one that also marks the hits to light again and holds the hit shading's first pass (`direct`), or the one whose imprints are read for their indirect light, for the second (`finish`). */
 const traceModulesOver = oncePerDeviceOverPrograms(
@@ -184,21 +187,15 @@ export function hitShadingStagesOf(
     [entries.finish],
     labels?.finish,
   )
-  const kernels: LitListKernels = {
-    get reset() {
-      return reset?.pipelineOf('litReset')
+  const kernels = litPipelinesOf(
+    { reset, compact, list, direct, finish },
+    {
+      reset: host.reset ? 'litReset' : undefined,
+      compact: 'litCompact',
+      direct: entries.direct,
+      finish: entries.finish,
     },
-    get compact() {
-      return compact.pipelineOf('litCompact')
-    },
-    list,
-    get direct() {
-      return direct.pipelineOf(entries.direct)
-    },
-    get finish() {
-      return finish.pipelineOf(entries.finish)
-    },
-  }
+  )
   return { stages: [...(reset ? [reset] : []), compact, ...list.all, direct, finish], kernels }
 }
 

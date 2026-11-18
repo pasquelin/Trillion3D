@@ -12,6 +12,7 @@ import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import {
   litHostLayoutOf,
   litListKernels,
+  litPipelinesOf,
 } from '../../../lighting/reflections/hitShading/kernels.ts'
 import { CACHE_TRACED_SCENE, cacheTracedLayouts } from './cacheBindings.ts'
 import {
@@ -75,8 +76,7 @@ const directStages = oncePerDeviceOverPrograms((device: GPUDevice, _: string, pr
 /**
  * THE KERNELS OF A PROBE HOST'S HIT SHADING as the list's passes read them (`LitListKernels`) — the probe cache's and the view
  * probes': the trace that marks the hits to light (`startedTracedKernel`) and the passes that light them (`litListKernels`),
- * ready, pending and swapped in together; each pass's pipeline read once `ready` by its entry in `entries`, the emptying of the
- * list (`reset`) only where the host's compaction runs one.
+ * ready, pending and swapped in together; the passes' pipelines read as every host's are (`litPipelinesOf`).
  */
 export function tracedLitKernels<C extends string, D extends string, F extends string>(
   traced: ReturnType<typeof startedTracedKernel>,
@@ -84,8 +84,7 @@ export function tracedLitKernels<C extends string, D extends string, F extends s
   entries: { readonly reset?: C; readonly compact: C; readonly direct: D; readonly finish: F },
 ) {
   const parts = [traced, passes]
-  const { reset } = entries
-  return {
+  return litPipelinesOf(passes, entries, {
     traced,
     get ready() {
       return traced.ready && passes.ready
@@ -95,21 +94,7 @@ export function tracedLitKernels<C extends string, D extends string, F extends s
     },
     /** Whether the trace and the passes are compiled, each swapped in while it is not (`allSwapped`): what the hold asks (`isSwapped`). */
     swapped: (gate: LandingGate) => allSwapped(parts, gate),
-    // Read once `ready`.
-    get reset() {
-      return reset === undefined ? undefined : passes.compact.pipelineOf(reset)
-    },
-    get compact() {
-      return passes.compact.pipelineOf(entries.compact)
-    },
-    list: passes.list,
-    get direct() {
-      return passes.direct.pipelineOf(entries.direct)
-    },
-    get finish() {
-      return passes.finish.pipelineOf(entries.finish)
-    },
-  }
+  })
 }
 
 /**
