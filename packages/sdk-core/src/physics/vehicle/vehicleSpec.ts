@@ -54,8 +54,9 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   (a game wanting five gives `gears`). The module has no final-drive ratio on its gearbox: it
  *   is the differentials' (`finalDrive`).
  * - REDLINE: at its redline an engine's limiter cuts its fuel, so that in a gear a vehicle tops
- *   out at the speed the gear turns its redline at: its torque is cut to what leaves it there at
- *   the step's end through its clutch (`vehicleDrive.cpp` redlineTorque). The physics module has
+ *   out at the speed the gear turns its redline at: its torque is cut to what brings it there, its
+ *   clutch engaged with the driven wheels it turns with, slipping with what the clutch hands
+ *   (`vehicleDrive.cpp` stepDrivetrain, slippingStep). The physics module has
  *   no limiter: it held an engine turned past its redline back at it, and the wheels kept the
  *   torque that spun it — at one gear's top the car's wheels ran 8.7 % past the speed half its
  *   redline turns them at.
@@ -63,23 +64,39 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
  *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
  *   and as it grips after a shift — its friction rising over `clutchReleaseTime`, a manual
- *   gearbox's as its pedal lets it —, it slips handing its capacity. The engine applies it, the
- *   physics module's own clutch left open, of strength 0. Read before the module's step
- *   (`readClutch`) — each wheel's spin as the module damps it, whether its tyre grips, its gearing
- *   and its share of the torque by the module's own split, each differential's and the centre
- *   limited slip's —, it hands the torque that brings the engine onto its wheels by the step's end
- *   (`clutchTorque`), within its capacity, and while it slips no more than the tyres take: a
- *   driven wheel whose tyre grips turns with the body, so that torque speeds up the body and the
- *   wheels with it. The engine is handed its spin at the step's end, which the module's gearbox
- *   reads (`settleEngine`), and each driven wheel its part within the module's step, before its
- *   brake (`driveWheels`). Engaged, `clutch` is its stiffness, the torque it hands per rad/s of
- *   slip, its friction by it: stiff enough that it slips some 2 rpm at the engine's peak torque —
- *   2,000 N·m·s for the car's 475 N·m (0.24 rad/s), 500 for the motorcycle's 84 (0.17 rad/s). The
- *   module's own clutch, viscous, reckoned the ground's last impulse a torque outside a wheel free
- *   of the body, and passed 0.082 of the engine's torque in first and 0.917 of its own last a
- *   step: floored, the car's engine ran some 250 rpm ahead of its wheels, and let go its clutch
- *   opened for a step. A tracked hull has none: the module's tracked controller turns its engine
- *   with its tracks (ENGINE BRAKING).
+ *   gearbox's as its pedal lets it —, it slips handing its capacity. It is solved with the tyres,
+ *   in the physics module's own step: the vehicle's controller is the module's, but for its engine,
+ *   clutch and brakes, applied once before the tyres meet the ground as the module orders them
+ *   (`vehicleDrive.cpp` stepDrivetrain), and its tyre solve (`solveTyres`). Engaged, the engine and
+ *   the driven wheels turn as one body, the engine at `Σ gᵢ·ωᵢ` — `gᵢ` each wheel's gearing, the
+ *   gear's ratio by its differential's and by its share of the torque, an ideal differential's —,
+ *   of inertia `M = diag(Iw) + Ie·g·gᵀ`: a driven wheel answers its tyre's push with `M`, the
+ *   engine's inertia and the other driven wheels' in it, inverted in closed form
+ *   (`diag(1/Iw) − κ·u·uᵀ`), within the module's velocity steps as every contact is, and the
+ *   engine's torque, the driven wheels' brakes and drag turn them all through it. It lets go once
+ *   what it carried over a step, read on the engine, passes its capacity, or the wheels fall below
+ *   the engine's idle. Slipping, the engine turns apart, the clutch handing it and the wheels, by
+ *   their gearing, `clutch` — its stiffness, the torque per rad/s of slip — by the slip, up to its
+ *   capacity and no more than the tyres take: 2,000 N·m·s for the car, at its capacity past some
+ *   3 rpm of slip, 500 for the motorcycle, past 2. It engages once its slip turned the other way
+ *   over
+ *   a step, or once what it hands would close it within one, the engine and the wheels meeting
+ *   with their angular momentum kept. Read before the module's step, the wheels' spin at its end
+ *   was predicted, each tyre holding or sliding as the clutch's torque asked: what the module's
+ *   coupled solve did to a sliding tyre was missed, and floored in first free of its tyres the
+ *   engine ran 18 to 34 rpm off its wheels. The module's own clutch, viscous, reckoned the ground's
+ *   last impulse a torque outside a wheel free of the body, and passed 0.082 of the engine's torque
+ *   in first and 0.917 of its own last a step: floored, the car's engine ran some 250 rpm ahead of
+ *   its wheels, and let go its clutch opened for a step. A tracked hull has none: the module's
+ *   tracked controller turns its engine with its tracks (ENGINE BRAKING).
+ * - LIMITED SLIP: a limited slip differential is an open one whose two outputs a friction holds
+ *   together (`vehicleDrive.cpp` readSplit): it holds them up to what the module's own law moves
+ *   from the faster to the slower — `α` of the faster's share of the torque the clutch carries,
+ *   `α` rising from 0 at one speed to 1 at `limitedSlip` times the slower's speed —, between an
+ *   axle's wheels and between each differential's input and the slowest's (`centreLimitedSlip`),
+ *   solved with the tyres. A friction opposes the outputs' slip whichever way the torque goes: the
+ *   module's own law, a split of the torque, handed an engine braking through the slower more of
+ *   it, driving the outputs further apart.
  * - LAUNCH: an automatic gearbox launches as a torque converter does, its engine near the bottom
  *   of its torque band — a V8's converter stalls at some 2,000 to 2,500 rpm, and a driver
  *   launching a manual holds 2,500 to 3,500 as his clutch slips —: the engine speed where its
@@ -88,7 +105,8 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   hard launch, 4,000 to 6,000). While the driven wheels turn below it at the clutch, the clutch
  *   slips handing what the tyres take (TRACTION LIMIT), no more than its capacity as it grips over
  *   `clutchReleaseTime`, and the engine, rising with what torque it has left, is held there
- *   (`clutchTorque`); past it the clutch grips and the engine turns with the wheels. Through a
+ *   (`vehicleDrive.cpp` clutchTorque); past it the clutch grips and the engine turns with the
+ *   wheels. Through a
  *   shift an automatic's engine torque is cut by its clutch's rising friction, as an engine
  *   control cuts its fuel (`vehicleDrive.cpp` passedShare); a launch is no shift and is never cut.
  *   Held at its idle and cut, the car's engine handed its wheels the friction's share of their take
@@ -180,9 +198,10 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *     gives, fall as the engine drives: its throttle open, and its torque not cut through an
  *     automatic's shift (LAUNCH), so that cut through a shift a car's or a motorcycle's engine
  *     slows by its friction onto its wheels' speed in the next gear: it ends the step where its
- *     torque, its losses and its clutch leave it (`vehicleDrive.cpp` tractionThrottle), handed the
- *     module's engine (`settleEngine`), whose gearbox shifts up only while the engine does not
- *     slow. Braked by the throttle alone, the engine cut through a shift ran on at its speed, and
+ *     torque, its losses and its clutch leave it (`vehicleDrive.cpp` stepDrivetrain), and the
+ *     module's gearbox, handed its speed as the last step left it, shifts up only while the
+ *     engine does not slow. Braked by the throttle alone, the engine cut through a shift ran on at
+ *     its speed, and
  *     through a second's shift the gearbox shifted on through its gears. The module's own damping,
  *     0.2 of the spin a second, took 44 N·m of the car's 475 at 4,400 rpm left on at full throttle,
  *     and braked nothing at idle. A tank's braking, in gear, is handed its tracks through the gear,
@@ -195,7 +214,7 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *     shifts down at under a pedal. Each shift onto a larger ratio blips the engine up to its wheels
  *     by its own torque by the time its clutch grips — what is left of the shift, then of
  *     `clutchReleaseTime` (`vehicleDrive.cpp` gripTime) —, as an automatic's engine control does
- *     (`tractionThrottle`), never pulled up by the clutch at the car's cost. Once in neutral,
+ *     (`stepDrivetrain`), never pulled up by the clutch at the car's cost. Once in neutral,
  *     released, it comes to rest at 1 m/s², a game's choice, declared: rolled free, the car would take some 25
  *     s to stop from 20 km/h, where a player lifting off expects it to come to rest. By these
  *     numbers, worked by hand, the car let go at 90 km/h in second, its clutch holding the engine
@@ -257,12 +276,13 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *     system holds a tyre at 10 to 20 % slip —: what its tyre grips at that slip, on its ground
  *     under the weight the last step left on it, at its radius, and the spin to take off past it;
  *     never more than the pedal's. A wheel left past that slip is braked less at the next step,
- *     one short of it more. The anti-lock brakes the wheel itself, the physics module handed none
- *     of its foot brake (`vehicleDrive.cpp` takeBrakes, driveWheels, antiLockTorque): within the
- *     step, once its wheels have turned — damped by the module, a driven one handed its clutch's
- *     torque, which ties it to its engine in gear, so that a brake read before it braked a driven
- *     wheel as if free —, and before its tyres meet the ground, read on the spin they turn at
- *     there. A brake past the
+ *     one short of it more. The anti-lock brakes the wheel itself, as the vehicle's controller
+ *     applies every brake (`vehicleDrive.cpp` stepDrivetrain, antiLockAim): within the step, once
+ *     its wheels have turned — damped by the module, a driven one handed the engine's torque —, and
+ *     before its tyres meet the ground, read on the spin they turn at there; a driven wheel its
+ *     clutch ties to its engine in gear braked through the drivetrain's inertia, the engine's in it
+ *     (CLUTCH), so that the brakes on its driven wheels bring each to its aim together
+ *     (`coupledStep`). A brake past the
  *     spin's worth the module stops a wheel with outright, whatever its tyre gives back in the same
  *     step: below some 7 m/s (where the tyre's peak grip by its radius over its inertia, times the
  *     step, passes its spin: the kit's car on stone, 1/60 s steps) a wheel braked at its tyre's grip
@@ -318,10 +338,10 @@ export interface VehicleSpec
   /** Seconds to wait after the clutch is released before another shift (the physics module's
    *  `mSwitchLatency`). @defaultValue 0.5 @unit seconds */
   switchLatency: number
-  /** Clutch torque per rad/s of slip once engaged, N·m·s: it slips by the torque it hands over
-   *  this, up to its capacity, 1.3 times the engine's peak torque, past which it slips handing
-   *  that (CLUTCH); cars and motorcycles only, refused on a tracked vehicle: its engine drives its
-   *  tracks without a clutch (the tracked controller). */
+  /** Clutch torque per rad/s of slip while it slips, N·m·s, up to its capacity, 1.3 times the
+   *  engine's peak torque: it engages once what it hands would close its slip within a step, and
+   *  lets go once it carries past its capacity (CLUTCH); cars and motorcycles only, refused on a
+   *  tracked vehicle: its engine drives its tracks without a clutch (the tracked controller). */
   clutch: number
   /** Each anti-roll bar's stiffness over its axle's spring stiffness; 0 is none. Cars only,
    *  refused on a motorcycle (its two wheels share no axle) and a tracked vehicle (its wheels
