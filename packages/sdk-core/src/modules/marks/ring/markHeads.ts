@@ -66,3 +66,37 @@ export function writeMarkHeads(store: MarkStore, into: Float32Array, most: numbe
   }
   return heads
 }
+/**
+ * Whether a node of `store` fades now on the world's clock: the oldest one still alive — younger
+ * than `lifetime` seconds — is past `lifetime − fadeTime`. The births grow with the sequence
+ * numbers, so that node is found by halving the held range (`laid − count` to `laid`): two bursts
+ * apart, a quiet view is drawn again while the older fades, not while the younger waits for its
+ * fade. None held or every one gone, none fades. Allocation-free.
+ */
+export function marksFadeNow(store: MarkStore, lifetime: number, fadeTime: number) {
+  const { nodes, capacity } = store
+  if (!nodes || !store.count) return false
+  const now = store.clock ? store.clock[0] : 0
+  let lo = store.laid - store.count,
+    hi = store.laid
+  // The first held sequence number whose node is younger than its lifetime.
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (now - nodes[(mid % capacity) * MARK_NODE_WORDS + MARK_NODE.birth] >= lifetime) lo = mid + 1
+    else hi = mid
+  }
+  if (lo === store.laid) return false
+  const age = now - nodes[(lo % capacity) * MARK_NODE_WORDS + MARK_NODE.birth]
+  return age > lifetime - fadeTime
+}
+
+/** Whether every node `store` holds is past `lifetime` seconds on the world's clock: the newest's
+ *  birth read in the ring (the births grow with the sequence numbers), as the program fades it.
+ *  None held, all gone. Allocation-free. */
+export function marksAllGone(store: MarkStore, lifetime: number) {
+  const { nodes } = store
+  if (!nodes || !store.count) return true
+  const now = store.clock ? store.clock[0] : 0
+  const newest = ((store.laid - 1) % store.capacity) * MARK_NODE_WORDS + MARK_NODE.birth
+  return now - nodes[newest] >= lifetime
+}

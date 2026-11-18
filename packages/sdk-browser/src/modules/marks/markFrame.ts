@@ -5,9 +5,8 @@ import { RING_FADE_SHARE } from '../../../../sdk-core/src/modules/marks/ring/mar
 import {
   marksAllGone,
   marksFadeNow,
-  markTime,
-  type MarkStore,
-} from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
+} from '../../../../sdk-core/src/modules/marks/ring/markHeads.ts'
+import { markTime, type MarkStore } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'

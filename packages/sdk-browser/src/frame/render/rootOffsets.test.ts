@@ -53,8 +53,12 @@ test('a body set on a group or a mesh is heard by the readers of the rows: what 
   assert.ok(offsetSwitchEdits() > before, 'heard as a switch is: the rows read again')
   assert.equal(noMarks(), PLACEMENT_NO_MARKS, 'its child takes no mark')
   const held = offsetSwitchEdits()
-  plank.physics = 'static'
+  plank.physics = 'kinematic'
   assert.ok(offsetSwitchEdits() > held, 'a mesh’s body heard too')
+  const still = offsetSwitchEdits()
+  plank.physics = 'dynamic'
+  crate.physics = { type: 'kinematic', shape: { type: 'box', halfExtents: [1, 1, 1] } }
+  assert.equal(offsetSwitchEdits(), still, 'a body that still moves: no row read again')
 })
 
 test('a held row says what changed: nothing, or any word of the row', () => {

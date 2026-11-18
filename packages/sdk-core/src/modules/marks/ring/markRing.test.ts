@@ -12,12 +12,10 @@ import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine
 import { MARKS_MODULE } from '../descriptor.ts'
 import { dropVehicleMarks, layVehicleMarks } from './layMarks.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
-import { writeMarkHeads } from './markHeads.ts'
+import { marksAllGone, marksFadeNow, writeMarkHeads } from './markHeads.ts'
 import {
   clearMarks,
   createMarkStore,
-  marksAllGone,
-  marksFadeNow,
   nodeHeld,
   TRACK,
   TRACK_WORDS,

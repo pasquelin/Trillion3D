@@ -1,3 +1,4 @@
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import { MARK_NODE_WORDS } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import type { MarkStore } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
 import { writeMarkHeads } from '../../../../sdk-core/src/modules/marks/ring/markHeads.ts'
@@ -116,13 +117,13 @@ function nodeCopy(device: GPUDevice) {
       copy.revision = -1
     },
     /** Room for `heads` heads, `FIRST_HEADS` at least: the heads' buffer grown where it holds
-     *  fewer (`sizedBuffer`, the device's largest at most), the CPU's words to its size. */
+     *  fewer (`sizedBuffer`, never under what it is asked), the CPU's words to its size by the
+     *  engine's rule (`resized`). */
     fitHeads(heads: number) {
       const bytes = Math.max(heads, FIRST_HEADS) * NODE_BYTES
       copy.heads = sizedBuffer(device, copy.heads, bytes, usage, `${LABEL} heads`)
       copy.room = Math.floor(copy.heads.size / NODE_BYTES)
-      if (copy.written.length < copy.room * MARK_NODE_WORDS)
-        copy.written = new Float32Array(copy.room * MARK_NODE_WORDS)
+      copy.written = resized(copy.written, copy.room * MARK_NODE_WORDS)
     },
     release() {
       if (copy.ring) retire(device, copy.ring)
@@ -227,8 +228,9 @@ function markGroup(
 /**
  * THE TYRE MARKS ON WEBGPU (`markWgsl.ts`): their one program, compiled off the frame — until it
  * lands no mark is drawn, its landing drawing the view again (`ready`) —, the view's uniform, the
- * nodes' and the heads' copies (`nodeCopy`) and their group (`markGroup`). `draw` lays every segment of the ring and
- * every head over the surfaces' base and normal targets in one instanced draw.
+ * nodes' and the heads' copies (`nodeCopy`) and their group (`markGroup`). `draw` lays every
+ * segment of the ring and every head over the surfaces' base and normal targets in one instanced
+ * draw.
  * `release` lets all of it go: the marks module stopped.
  */
 export function createMarkGpu(device: GPUDevice) {
@@ -249,11 +251,10 @@ export function createMarkGpu(device: GPUDevice) {
      *  them (`fitHeads`), the ring's made at its capacity (`fitRing`); how many it holds. */
     heads(store: MarkStore) {
       if (!copy.ring || copy.capacity !== store.capacity) copy.fitRing(store)
-      if (!copy.heads) copy.fitHeads(0)
       const heads = writeMarkHeads(store, copy.written, copy.room)
-      if (heads <= copy.room) return heads
+      if (copy.heads && heads <= copy.room) return heads
       copy.fitHeads(heads)
-      return Math.min(writeMarkHeads(store, copy.written, copy.room), copy.room)
+      return writeMarkHeads(store, copy.written, copy.room)
     },
     /** `store`'s nodes laid since the last image sent, then `heads` heads (`sendNodes`). */
     send: (store: MarkStore, heads: number) => sendNodes(device, copy, store, heads),
@@ -282,8 +283,8 @@ export function createMarkGpu(device: GPUDevice) {
       return 1
     },
     /** Lets go of all it holds — the program and its pipeline, the view's uniform, the nodes' and
-     *  the heads' copies and their group —, each buffer retired with the image that may still name it, and the targets
-     *  the pass's record last named. */
+     *  the heads' copies and their group —, each buffer retired with the image that may still name
+     *  it, and the targets the pass's record last named. */
     release() {
       releasePipelines(owner)
       retire(device, view.buffer)

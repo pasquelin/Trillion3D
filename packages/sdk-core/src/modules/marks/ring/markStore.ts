@@ -101,30 +101,32 @@ export interface MarkStore {
 
 /** A world's marks at the settings' defaults, empty, on. Its word (`drawn`) turned off lets every
  *  mark go at once (`releaseMarks`): the ring is the world's and outlives its sessions, so the
- *  module's stop alone empties it — never a session's close, nor a device's loss. */
-export function createMarkStore(): MarkStore {
-  let drawn = true
-  const store: MarkStore = {
-    get drawn() {
-      return drawn
-    },
-    set drawn(on: boolean) {
-      drawn = on
-      if (!on) releaseMarks(store)
-    },
-    clock: undefined,
-    capacity: MARKS_RULES.marksCapacity.default,
-    segmentLength: MARKS_RULES.marksSegmentLength.default,
-    turnCos: Math.cos(MARKS_RULES.marksTurnAngle.default),
-    nodes: undefined,
-    laid: 0,
-    count: 0,
-    revision: 0,
-    tracks: [],
-    byOwner: new WeakMap(),
+ *  module's stop alone empties it — never a session's close, nor a device's loss. A class, its
+ *  word a field behind an accessor on its prototype: no closure holds a scope for the world's
+ *  life, and every field is made at once, one shape. */
+class WorldMarks implements MarkStore {
+  private on = true
+  get drawn() {
+    return this.on
   }
-  return store
+  set drawn(on: boolean) {
+    this.on = on
+    if (!on) releaseMarks(this)
+  }
+  clock: Float64Array | undefined = undefined
+  capacity = MARKS_RULES.marksCapacity.default
+  segmentLength = MARKS_RULES.marksSegmentLength.default
+  turnCos = Math.cos(MARKS_RULES.marksTurnAngle.default)
+  nodes: Float32Array<ArrayBuffer> | undefined = undefined
+  laid = 0
+  count = 0
+  revision = 0
+  tracks: VehicleTracks[] = []
+  byOwner = new WeakMap<object, VehicleTracks>()
 }
+
+/** A world's marks at the settings' defaults, empty, on (`WorldMarks`). */
+export const createMarkStore = (): MarkStore => new WorldMarks()
 
 /** Each world's marks, by its scene: what a vehicle's step finds them by (`markStoreOf`). */
 const stores = new WeakMap<object, MarkStore>()
@@ -154,7 +156,7 @@ export function clearMarks(store: MarkStore) {
 
 /** All the marks hold given back: the ring, every vehicle's tracks — the module stopped, or the
  *  capacity changed. */
-export function releaseMarks(store: MarkStore) {
+function releaseMarks(store: MarkStore) {
   clearMarks(store)
   store.nodes = undefined
   store.tracks = []
@@ -183,41 +185,6 @@ export const marksHeldIn = (store: MarkStore | undefined) => (store?.drawn ? sto
 
 /** The world's time now, seconds; 0 where the marks read no clock. */
 export const markTime = (store: MarkStore) => store.clock?.[0] ?? 0
-
-/**
- * Whether a node of `store` fades now on the world's clock: the oldest one still alive — younger
- * than `lifetime` seconds — is past `lifetime − fadeTime`. The births grow with the sequence
- * numbers, so that node is found by halving the held range (`laid − count` to `laid`): two bursts
- * apart, a quiet view is drawn again while the older fades, not while the younger waits for its
- * fade. None held or every one gone, none fades. Allocation-free.
- */
-export function marksFadeNow(store: MarkStore, lifetime: number, fadeTime: number) {
-  const { nodes, capacity } = store
-  if (!nodes || !store.count) return false
-  const now = store.clock ? store.clock[0] : 0
-  let lo = store.laid - store.count,
-    hi = store.laid
-  // The first held sequence number whose node is younger than its lifetime.
-  while (lo < hi) {
-    const mid = Math.floor((lo + hi) / 2)
-    if (now - nodes[(mid % capacity) * MARK_NODE_WORDS + MARK_NODE.birth] >= lifetime) lo = mid + 1
-    else hi = mid
-  }
-  if (lo === store.laid) return false
-  const age = now - nodes[(lo % capacity) * MARK_NODE_WORDS + MARK_NODE.birth]
-  return age > lifetime - fadeTime
-}
-
-/** Whether every node `store` holds is past `lifetime` seconds on the world's clock: the newest's
- *  birth read in the ring (the births grow with the sequence numbers), as the program fades it.
- *  None held, all gone. Allocation-free. */
-export function marksAllGone(store: MarkStore, lifetime: number) {
-  const { nodes } = store
-  if (!nodes || !store.count) return true
-  const now = store.clock ? store.clock[0] : 0
-  const newest = ((store.laid - 1) % store.capacity) * MARK_NODE_WORDS + MARK_NODE.birth
-  return now - nodes[newest] >= lifetime
-}
 
 /** Whether the node of sequence number `seq` is still in the ring: none written over it. */
 export const nodeHeld = (store: MarkStore, seq: number) =>
