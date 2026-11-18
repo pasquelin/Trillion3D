@@ -23,6 +23,7 @@ import * as played from './playedDisplay.ts'
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import { VEHICLE_MASSES } from '../../../packages/sdk-core/src/physics/vehicle/vehicleSpec.ts'
 
 // Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
 const runtime = keepWorldRuntime()
@@ -107,7 +108,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       // The car: the body of `VEHICLE_SPECS`'s machine, four wheels at their rest, facing −z.
       const paint = sdk.material.meshStandard({ color: '#c03020', metalness: 0.6, roughness: 0.3 })
       const body = sdk.object.mesh(sdk.geometry.box(1.8, 0.5, 4.4), paint)
-      body.physics = { mass: 1470 }
+      body.physics = { mass: VEHICLE_MASSES.car }
       body.position.set(0, height(0, 0) + 0.33 + 0.3 + 0.05, 0)
       const rubber = sdk.material.meshStandard({ color: '#202020', roughness: 0.8 })
       const wheels = [-1, 1].flatMap((z) =>
