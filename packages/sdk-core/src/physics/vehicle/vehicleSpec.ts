@@ -199,10 +199,12 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *     automatic's shift (LAUNCH), so that cut through a shift a car's or a motorcycle's engine
  *     slows by its friction onto its wheels' speed in the next gear: it ends the step where its
  *     torque, its losses and its clutch leave it (`vehicleDrive.cpp` stepDrivetrain), and the
- *     module's gearbox, handed its speed as the last step left it, shifts up only while the
- *     engine does not slow. Braked by the throttle alone, the engine cut through a shift ran on at
- *     its speed, and
- *     through a second's shift the gearbox shifted on through its gears. The module's own damping,
+ *     module's gearbox, handed its speed at the step's end, shifts up only while the engine does
+ *     not slow over the step — its clutch engaged, the step's end the tyres' solve, read at the
+ *     next. Braked by the throttle alone, the engine cut through a shift ran on at its speed, and
+ *     through a second's shift the gearbox shifted on through its gears; read a step late, its
+ *     clutch slipping, the gearbox read the rise of the step before the shift and shifted on at its
+ *     first step. The module's own damping,
  *     0.2 of the spin a second, took 44 N·m of the car's 475 at 4,400 rpm left on at full throttle,
  *     and braked nothing at idle. A tank's braking, in gear, is handed its tracks through the gear,
  *     slowing each track turning the gear's way, never past rest (`vehicleDrive.cpp` holdEngine):

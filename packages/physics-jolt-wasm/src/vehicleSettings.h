@@ -134,8 +134,8 @@ struct Drivetrain {
   /** The way its clutch slips, the engine's spin over the wheels' at the clutch: 1 ahead, −1
    *  behind, 0 neither (saved). */
   int8_t way = 0;
-  /** The angular impulse the clutch carried over the last step, N·m·s, and the engine's speed
-   *  Jolt's gearbox read then, rpm (saved). */
+  /** The angular impulse the clutch carried over the last step, N·m·s, and the engine's speed as
+   *  that step started, rpm, which Jolt's gearbox reads it against (saved). */
   float held = 0, readRPM = 0;
 };
 
