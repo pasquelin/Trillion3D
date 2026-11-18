@@ -48,6 +48,22 @@ test('its marks alone are the page’s: set alone they tell the physics nothing,
   assert.deepEqual(told, [false], 'one tune, in place')
 })
 
+test('its marks are held as they were checked: the page changing its own object after changes nothing', () => {
+  // Held by reference, a page's object changed after `set` handed the marks a contact width of 0
+  // and a full slide at its start, never checked: the marks divide by both.
+  const { body, wheels } = rig(FOUR)
+  const given = { slideStart: 2, contactWidth: 0.9 }
+  const car = vehicle.car(body, { wheels, marks: given })
+  Object.assign(given, { contactWidth: 0 })
+  assert.deepEqual(car.spec.marks, { slideStart: 2, contactWidth: 0.9 }, 'as made')
+  const marks = { slideStart: 2, slideFull: 4 }
+  car.set({ marks })
+  Object.assign(marks, { slideFull: 2, contactWidth: 0 })
+  assert.deepEqual(car.spec.marks, { slideStart: 2, slideFull: 4 }, 'as set')
+  assert.ok(Object.isFrozen(car.spec.marks), 'and frozen')
+  assert.throws(() => car.set({ marks: 'none' as never }), /marks is an object/)
+})
+
 test("a wheel's size, travel or axis, or a track's sprocket, makes the vehicle again", () => {
   const { body, wheels } = rig(FOUR)
   const car = vehicle.car(body, { wheels })

@@ -6,6 +6,7 @@ import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
+import { isRecord } from '../../contracts/nameMatch.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
@@ -85,11 +86,6 @@ export interface VehicleWheelState {
 }
 /** A wheel's state as the simulation writes it. */
 type WheelState = { -readonly [K in keyof VehicleWheelState]: VehicleWheelState[K] }
-const restingWheel = (): WheelState => ({
-  ...{ onGround: false, compression: 0, longitudinalSlip: 0, lateralSlip: 0, angularVelocity: 0 },
-  ...{ contactPoint: new Vector3(), contactBody: null, contactNormal: new Vector3() },
-  ...{ load: 0, slideAlong: 0, slideAcross: 0, groundMaterial: -1 },
-})
 /** `tyre` at rest, off the ground: its points set in place. */
 function restTyre(tyre: WheelState) {
   tyre.onGround = false
@@ -99,6 +95,12 @@ function restTyre(tyre: WheelState) {
   tyre.contactPoint.set(0, 0, 0)
   tyre.contactNormal.set(0, 0, 0)
   tyre.contactBody = null
+}
+/** A tyre at rest, its points its own (`restTyre`, the one list of its rest values). */
+const restingWheel = (): WheelState => {
+  const tyre = { contactPoint: new Vector3(), contactNormal: new Vector3() } as WheelState
+  restTyre(tyre)
+  return tyre
 }
 
 /** Each of `tyres` read from its words of a step (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel;
@@ -134,6 +136,16 @@ function readTyres(
 /** The wheel fields whose change makes the vehicle again (`VehicleSpec`): its wheels' sizes, travel
  *  and axis of travel, which shape its body's running gear. */
 const REBUILT = ['suspensionTravel', 'suspensionDirection', 'wheelRadius', 'wheelWidth'] as const
+/** The spec's fields the page alone reads, which write no word to the physics (`VehicleSpec.marks`). */
+const PAGE_ONLY: ReadonlySet<string> = new Set(['marks'])
+/** `options` over `base`, frozen, its `marks` a frozen copy of the page's: a page changing its own
+ *  object after it was checked (`refuse`) changes nothing of the spec — a contact width of 0, or
+ *  a full slide at its start, which the marks divide by. One not an object is held to be refused. */
+function specOf(base: Readonly<VehicleSpec>, options: Partial<VehicleSpec>): Readonly<VehicleSpec> {
+  const spec: VehicleSpec = { ...base, ...options }
+  if (isRecord(options.marks)) spec.marks = Object.freeze({ ...options.marks })
+  return Object.freeze(spec)
+}
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether the vehicle of `count` wheels whose spec goes from `before` to `after` is made again:
  *  a wheel's `REBUILT` field, or a track's sprocket, changed. */
@@ -190,7 +202,7 @@ export class Vehicle implements VehicleDriver {
     this.kind = kind
     this.body = body
     this.wheels = [...wheels]
-    this._spec = Object.freeze({ ...VEHICLE_SPECS[kind], ...spec })
+    this._spec = specOf(VEHICLE_SPECS[kind], spec)
     refuse(this, spec)
     this._tyres = this.wheels.map(restingWheel)
     this._tyreWords = new Uint32Array(this.wheels.length * WHEEL_TYRE_WORDS)
@@ -210,13 +222,13 @@ export class Vehicle implements VehicleDriver {
    */
   set(options: Partial<VehicleSpec>) {
     const before = this._spec
-    const spec = Object.freeze({ ...before, ...options })
+    const spec = specOf(before, options)
     refuse({ kind: this.kind, body: this.body, wheels: this.wheels, spec }, options)
     this._spec = spec
-    // Its marks are the page's alone (`VehicleSpec.marks`): a set of them only writes no word to
-    // the physics. Any other set is sent, an empty one too (a tune that changes nothing).
+    // A set of `PAGE_ONLY` fields alone writes no word to the physics. Any other set is sent, an
+    // empty one too (a tune that changes nothing).
     const names = Object.keys(options)
-    if (names.length !== 1 || names[0] !== 'marks')
+    if (names.length === 0 || names.some((name) => !PAGE_ONLY.has(name)))
       this._host?.tune(this, rebuilds(before, spec, this.wheels.length))
   }
   /** A scale on every tyre's grip (`VehicleSpec.grip`), 0 and up: set while driving, the vehicle
