@@ -15,7 +15,7 @@ import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import { createWorldMembers } from './members.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
-import { createWorldAssemblies } from './assemblies/assemblies.ts'
+import { worldAssemblies } from './worldAssemblies.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { stepSpan } from './residentWait.ts'
 import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
@@ -104,7 +104,7 @@ function contentsTables(state: ContentsState) {
   const { batches, members, poses } = state
   return {
     cuts: state.cuts,
-    /** The static placements merged cell by cell (`assemblies/assemblies.ts`). */
+    /** The static placements merged cell by cell (`worldAssemblies.ts`). */
     assemblies: state.assemblies,
     /** The models it lists, watched for their destroy (`createModelWatch`). */
     watch: state.watch,
@@ -175,7 +175,7 @@ type ContentsState = {
   joins: ReturnType<typeof createModelJoins>
   /** What each placement of a model wears in its slots (`models/placedMaterials.ts`). */
   dressing: ReturnType<typeof createPlacedMaterials>
-  assemblies: ReturnType<typeof createWorldAssemblies>
+  assemblies: ReturnType<typeof worldAssemblies>
   resolved: Map<Mesh, Resolved>
   stale: Set<Mesh>
   unseated: Set<Mesh>
@@ -311,7 +311,7 @@ function newContentsState(
   const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
   const state: ContentsState = {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
-    assemblies: createWorldAssemblies({
+    assemblies: worldAssemblies({
       batches,
       shown: (mesh) => !hidden.has(mesh) && rootedUnder(mesh, scene, true),
       touch: poses.touch,

@@ -150,6 +150,13 @@ export const families = {
     'model arrival',
     () => import('../../session/world/models/modelArrivalCode.ts'),
   ),
+  /** The run-time assemblies (`../../session/world/assemblies/assemblies.ts`): the static
+   *  placements a page made, merged cell by cell once quiet, fetched by the first mesh a world seats
+   *  (`../world/worldAssemblies.ts`); until it lands, each placement draws itself. */
+  assemblies: family(
+    'run-time assemblies',
+    () => import('../../session/world/assemblies/assemblies.ts'),
+  ),
   /** A compiled model's collision surface on the page (`../../modules/foliage/surfaceCode.ts`): read and
    *  held by `model.surface()`, which fetches it, and queried at once by `world.raycastNow` and
    *  `world.overlapNow`, which read the surfaces held, none before it arrived. */
