@@ -1314,7 +1314,7 @@ export interface ProbeCacheSettings {
   /** Texels along a side of a probe's map. */
   resolution: number
   /** Probes traced an image, in the cost of a whole map each, the update speed taken in (`viewProbeUpdateSpeed`, held to
-   *  `BUDGET_SPEED_RANGE`). */
+   *  `BUDGET_SPEED_RANGE`, `./viewProbeResolve.ts`). */
   budget: number
   /** The factor the probes' atlas is divided by for the temporary atlas the probes one image updates are traced into: it names the probes
    *  an image may queue (`probeQueueFor`). */

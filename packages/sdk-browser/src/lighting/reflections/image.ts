@@ -6,17 +6,13 @@ import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectio
 import type { ScreenReflection } from './gpu.ts'
 import type { ReflectionFrame } from './viewWrite.ts'
 
-/** The settings a frame that names none reads, resolved once (`defaultReflections`). */
-let defaults: ReturnType<typeof defaultReflections> | undefined
-
 /**
  * Stages the reflection view of the image `frame` describes (`ScreenReflection.writeView`). Every
  * image takes the next turn of the view's sample sequence, still or moving: the image's index modulo
  * the sequence's length (`ReflectionSettings.rayDirections`), so a still view's history averages every direction of it.
  */
 export function stageReflectionImage(reflection: ScreenReflection, frame: ReflectionFrame) {
-  const { rayDirections, fixedStateFrameIndex } =
-    frame.settings ?? (defaults ??= defaultReflections())
+  const { rayDirections, fixedStateFrameIndex } = frame.settings ?? defaultReflections()
   // A fixed state frame index holds the view's noise, the turn of its sequence too, where it stands.
   if (fixedStateFrameIndex >= 0) frame.frameIndex = fixedStateFrameIndex
   reflection.turn =

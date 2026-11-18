@@ -269,6 +269,8 @@ function lobeOf(
   }
 }
 
-/** The settings of nothing written: every default, the view probes' too. */
+/** The settings of nothing written: every default, the view probes' too, resolved once and
+ *  shared — read only, as every resolved settings are; a caller that changes one copies it. */
+let defaults: ReflectionSettings | undefined
 export const defaultReflections = () =>
-  resolveReflections(resolveSettings(REFLECTION_RULES, {}), defaultViewProbes())
+  (defaults ??= resolveReflections(resolveSettings(REFLECTION_RULES, {}), defaultViewProbes()))
