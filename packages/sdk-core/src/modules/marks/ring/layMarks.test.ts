@@ -146,6 +146,15 @@ test('a wheel on a body that moves lays nothing: a mark would not follow it', ()
   for (let w = 0; w < 4; w++) assert.equal(state[w * TRACK_WORDS + TRACK.marking], 0)
 })
 
+test('a wheel on a cooked body that moves, which no mesh names, lays nothing either', () => {
+  const { store, step, made } = markRig()
+  for (let k = 0; k < 20; k++)
+    step((w) => ({ ...carAt(k * 0.2)(w), along: 6, body: GROUNDS.cooked }))
+  assert.equal(store.count, 0, 'no mark left behind as the body goes')
+  const { state } = store.byOwner.get(made)!
+  for (let w = 0; w < 4; w++) assert.equal(state[w * TRACK_WORDS + TRACK.moving], 1)
+})
+
 test('soft ground takes a print without a slide, its tread’s phase along the strip; a track’s links are its opposite', () => {
   const { store, step } = markRig()
   for (let k = 0; k < 10; k++) step((w) => ({ ...carAt(k * 0.3)(w), body: GROUNDS.sand }))

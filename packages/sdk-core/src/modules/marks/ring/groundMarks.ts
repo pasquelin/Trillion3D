@@ -4,8 +4,9 @@ import type { Object3D } from '../../../world/object/object3d.ts'
 import { bodyOfNode, DEFAULT_MATTER, physicsMatterOf } from '../../../physics/body/engine.ts'
 import { TRACK } from './markStore.ts'
 
-/** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`). */
-export type BodyNamer = { meshOf(id: number): Object3D | null } | null
+/** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`) and says
+ *  whether it moves (`Vehicle._host.moves`). */
+export type BodyNamer = { meshOf(id: number): Object3D | null; moves(id: number): boolean } | null
 
 /**
  * What the ground a wheel touches keeps of a tyre, written into its track at `at` (`TRACK`): the
@@ -13,8 +14,9 @@ export type BodyNamer = { meshOf(id: number): Object3D | null } | null
  * body that is no terrain's). The body is of its matter as the physics reads it — its material's
  * (`physicsMatterOf`), the default's — a hard ground — for one that wears none, a group's body —;
  * a height field's quad of its material at the rank (`PhysicsHeightField.materials`), each share it
- * leaves out the body's, as its friction and its restitution are. A body that is not static moves:
- * a strip laid on it would not follow it. Read once a body and rank, where they change: what it
+ * leaves out the body's, as its friction and its restitution are. A body that moves — dynamic or
+ * kinematic, as the physics made it, a cooked one no mesh names too (`host.moves`) — takes no
+ * strip: one laid on it would not follow it. Read once a body and rank, where they change: what it
  * allocates, it allocates then.
  */
 export function readGround(
@@ -39,5 +41,5 @@ export function readGround(
   }
   state[at + TRACK.groundRubber] = rubber
   state[at + TRACK.groundPrint] = print
-  state[at + TRACK.moving] = physics && physics.type !== 'static' ? 1 : 0
+  state[at + TRACK.moving] = body !== NO_INDEX && host?.moves(body) ? 1 : 0
 }

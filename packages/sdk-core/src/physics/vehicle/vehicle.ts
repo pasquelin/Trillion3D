@@ -173,11 +173,13 @@ export class Vehicle implements VehicleDriver {
   }
   /** The world simulating this vehicle, set while it does: told when the input changes, and when
    *  the spec does — `rebuild` when it makes the vehicle again (`vehicle.set`); `meshOf` names the
-   *  mesh of an engine id's body. */
+   *  mesh of an engine id's body, `moves` says whether that body moves — dynamic or kinematic —,
+   *  a cooked one too, which no mesh names. */
   _host: {
     drive(vehicle: Vehicle): void
     tune(vehicle: Vehicle, rebuild: boolean): void
     meshOf(id: number): Object3D | null
+    moves(id: number): boolean
   } | null = null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
   private _speed = 0

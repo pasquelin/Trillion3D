@@ -350,6 +350,8 @@ export function createPhysicsBodies(
     removeAt,
     /** The mesh an engine id names, or `null` once that body left its slot. */
     meshOf: slots.meshOf,
+    /** Whether the body an engine id names moves, as the physics made it (`createBodySlots`). */
+    moves: slots.moves,
     /** The pairs open, each body's queued to be left with it (`left`), and what names their sides
      *  (`bodyContacts`). */
     ...contacts,

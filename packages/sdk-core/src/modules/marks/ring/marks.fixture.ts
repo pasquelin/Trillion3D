@@ -1,13 +1,14 @@
 // A world's marks under a vehicle the tests drive by its tyre words alone, as the physics writes
 // them after a step (`WHEEL_TYRE_AT`): the grounds it may touch, by engine id — asphalt (0), sand
 // (1), a crate that moves (2), a kerb of its own (3), a sand height field that names no material
-// (4), a group's body (5) —, the world's clock, and a step that writes each wheel's words and lays
-// the marks (`layVehicleMarks`); more vehicles made in the same world (`another`).
+// (4), a group's body (5), a cooked body that moves, which no mesh names (6) —, the world's clock,
+// and a step that writes each wheel's words and lays the marks (`layVehicleMarks`); more vehicles
+// made in the same world (`another`).
 import { DEG2RAD, HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
 import { Mesh } from '../../../world/object/mesh.ts'
-import { Group, type Object3D } from '../../../world/object/object3d.ts'
+import { bodyMoves, Group, type Object3D } from '../../../world/object/object3d.ts'
 import { vehicle, type PhysicsMaterialPreset, type VehicleKind } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { layVehicleMarks, vehicleMarksMade } from './layMarks.ts'
@@ -83,7 +84,15 @@ function groupGround() {
 }
 
 /** The grounds' engine ids. */
-export const GROUNDS = { asphalt: 0, sand: 1, crate: 2, kerb: 3, sandField: 4, group: 5 } as const
+export const GROUNDS = {
+  asphalt: 0,
+  sand: 1,
+  crate: 2,
+  kerb: 3,
+  sandField: 4,
+  group: 5,
+  cooked: 6,
+} as const
 
 /** A `kind` of vehicle (four wheels, a tracked one six) in a world's marks of `capacity` nodes; its
  *  `step` writes each wheel's tyre (`null`: off the ground) and lays the marks, the clock `dt`
@@ -99,7 +108,13 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
     const { body, wheels } = chassis(kind === 'tracked' ? PAIRS.tracked : PAIRS.car)
     root.add(body)
     const car = vehicle[kind](body, { wheels })
-    car._host = { drive() {}, tune() {}, meshOf: (id) => grounds[id] ?? null }
+    car._host = {
+      drive() {},
+      tune() {},
+      meshOf: (id) => grounds[id] ?? null,
+      // As the physics made each body: the cooked one moves, which no mesh names.
+      moves: (id) => id === GROUNDS.cooked || bodyMoves(grounds[id]?.physics),
+    }
     vehicleMarksMade(car)
     return { car, wheels }
   }
