@@ -14,11 +14,11 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import { perspectiveProjection } from '../../../../../math/src/projection/camera.ts'
 import { pagedShadowSeenPlanes } from '../../../lighting/shadows/pagedShadow/seenLights.ts'
 
-export const WIDTH = 1000,
+const WIDTH = 1000,
   HEIGHT = 1000
 // The eye at the origin looking down −Z, 90° vertical field, square: the side planes are the
 // diagonals x = ±z, y = ±z.
-export const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+const view = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 export const projection = perspectiveProjection(new Float64Array(16), 90, 1, 0.1, 1)
 export const planes = pagedShadowSeenPlanes(new Float64Array(24), view, projection, WIDTH, HEIGHT)
 export const lamp = (position: [number, number, number], range: number): SceneLight => ({
