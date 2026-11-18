@@ -111,7 +111,12 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   control cuts its fuel (`vehicleDrive.cpp` passedShare); a launch is no shift and is never cut.
  *   Held at its idle and cut, the car's engine handed its wheels the friction's share of their take
  *   over the clutch's first 0.3 s, and its launch fell some 0.7 m/s short of its tyres' push in
- *   1.5 s. A manual gearbox's clutch is its driver's.
+ *   1.5 s. A manual gearbox's clutch is its driver's: pulling away, its driven wheels below the
+ *   engine's idle at the clutch, the module's idle holds the engine there and the clutch slips
+ *   handing what the engine drives, up to what its pedal lets it and the tyres take, until the
+ *   wheels reach the idle and it grips (`vehicleDrive.cpp` tractionTorque) — in second slower than
+ *   in first. Brought onto its wheels below its idle, its throttle was shut: from rest in gear the
+ *   car never moved.
  * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
  *   motorcycle's drive, bars and tracks; a car's lean and tracks.
