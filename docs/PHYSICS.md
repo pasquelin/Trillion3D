@@ -335,9 +335,15 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   the engine held to its wheels as the road turns them, a driven wheel whose tyre grips turning
   with the body, so its torque follows the engine's at once; one whose tyre the clutch's torque
   drives past its grip slides, pushing at that grip, its friction at the slip the module reads as
-  the step starts under the last step's weight, and turns with the engine as one body, the car's
-  mass left out (`vehicleDrive.cpp` readWheels: each tyre holds or slides as the torque asks, the
-  wheels' spin at the step's end straight by stretches of the clutch's torque). Read with the last
+  the step starts under the weight its spring presses it with over the step, and turns with the
+  engine as one body, the car's mass left out (`vehicleDrive.cpp` readWheels: each tyre holds or
+  slides as the torque asks, the wheels' spin at the step's end straight by stretches of the
+  clutch's torque). That weight is the module's implicit spring's, which only its solve settles:
+  the last step's, plus the spring's stretch since and its bars' turn, as the module casts them,
+  and the change of the body's pace at the wheel over the last step carried on (`readLoads`), so a
+  tyre's grip misses by the change of the body's speed-up there from one step to the next; under
+  the last step's weight, the car's driven tyres broken loose in first and squatting, the engine
+  ran 18 to 34 rpm off its wheels. Read with the last
   step's impulse for a sliding tyre's push, and a gripping tyre held to the ground however hard it
   was driven, the wheels missed their spin by up to what a sliding tyre takes off its wheel in a
   step, its grip's impulse by its radius over its inertia: floored in first free of its tyres, the
@@ -400,7 +406,8 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
   wheel is handed at each step the brake that brings its spin, within the step, to the ground's
   short by the slip its curve's peak ends at and `antiLock` (0.10 on the default curve): what its
-  tyre grips there, on its ground under the last step's weight, and the spin to take off, never
+  tyre grips there, on its ground under the weight its spring presses it with over the step
+  (`readLoads`), and the spin to take off, never
   more than the pedal's. One stage: the module is handed none of such a wheel's foot brake, the
   anti-lock applies it itself once the wheels have turned this step — damped by the module's
   controller, a driven one handed its clutch's torque, which in gear ties it to its engine — and
