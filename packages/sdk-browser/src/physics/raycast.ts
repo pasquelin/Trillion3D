@@ -66,6 +66,34 @@ export function ignoredWord(session: Pick<PhysicsSession, 'engineIdOf'>, ignore?
   return id < 0 ? NO_INDEX : id
 }
 
+/**
+ * A query's `collision` (`PhysicsRaycastOptions`, `OverlapOptions`) as a body's: an object is
+ * itself; a channel alone, by name or number — a body's `channel` written on a query, as the
+ * earlier `channel` field reads (`RENAMED.queryField`) —, the collision on that channel; none,
+ * none.
+ * Anything else is refused (`COLLISION_CHANNEL`): a text read as an object would hand its letters
+ * to `resolveCollision` as fields, and the query would go out on its fallback channel.
+ */
+export function queryCollision(
+  collision: unknown,
+): Pick<CollisionOptions, 'channel' | 'responses'> | undefined {
+  if (collision === undefined || collision === null) return undefined
+  if (typeof collision === 'string' || typeof collision === 'number')
+    return { channel: collision as CollisionChannel | number }
+  if (typeof collision === 'object' && !Array.isArray(collision))
+    return collision as Pick<CollisionOptions, 'channel' | 'responses'>
+  const given = Array.isArray(collision)
+    ? 'a list'
+    : typeof collision === 'function'
+      ? 'a function'
+      : String(collision)
+  throw new EngineError(
+    'COLLISION_CHANNEL',
+    `A query's collision is a channel, by name or by number, or a collision ({ channel, responses }), not ${given}.`,
+    { collision },
+  )
+}
+
 /** Writes into `floats`, from the word `at`, the sizes of `shape`: a sphere's radius, a box's half
  *  extents, a capsule's half height then radius (`CAST_AT.extents`, `OVERLAP_AT.extents`). */
 export function writeShapeExtents(floats: Float32Array, at: number, shape: OverlapShape) {
@@ -131,6 +159,7 @@ export async function physicsRaycast(
   if (!session)
     throw new EngineError('PHYSICS_OFF', 'An exact raycast asks the physics: turn it on first.')
   const options = currentKeys(given, 'queryField')
+  const collision = queryCollision(options.collision)
   const reach = options.maxDistance ?? far
   const words = new Uint32Array(CAST_WORDS)
   const ignored = ignoredWord(session, options.ignore)
@@ -141,7 +170,7 @@ export async function physicsRaycast(
   if (sought && sought[0] | sought[1]) {
     words.set(sought, CAST_AT.sought)
     words[CAST_AT.stop] = CAST_STOP.sought
-  } else writeCastChannel(words, options.collision)
+  } else writeCastChannel(words, collision)
   const hit = await session.cast(words)
   const body = hit[HIT_AT.body]
   const object: Object3D | null = body === NO_INDEX ? null : session.objectOf(body)
