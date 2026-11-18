@@ -33,14 +33,16 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  measured against its bytes, the rows' runs, the marks, a kernel's copies, the metrics by name.
  *  Kept at 346 500 (11 Nov. 2026) when issue 1286's core diet took the core from 344 467 bytes to
  *  326 837: the 19.7 kB of margin is the room of the lots then in review.
- *  Raised to 400 500 (18 Nov. 2026), the gate having gone unrun for a week of merges that took the
- *  core to 459 052: what left it then is out (the sky its world read through the read side's door,
- *  the frame pace a view's cap rule pulled, the shadow budget's derivation, 61.8 kB), and what stays at 397 237 is read synchronously — every
- *  engine setting a world validates at `createWorld` (about 20 kB more since the settings were all
- *  exposed), the earlier names a saved scene or an option is still read under (about 10 kB, the
- *  accessors set on the prototypes), the scene's contents the handles read. The lever left is the
- *  scene's contents behind the session's family (about 29 kB), a lot of its own. */
-const CORE_BUDGET_BYTES = 400_500
+ *  Raised to 424 000 (18 Nov. 2026), the gate having gone unrun for a week of merges that took the
+ *  core to 459 052: what had no business there is out (the sky its world read through the read
+ *  side's door, the frame pace a view's cap rule pulled, the shadow budget's derivation, 38.6 kB),
+ *  and what stays at 420 453 is read synchronously — the ragdoll catalogue's tables pages and
+ *  players' code read for their interface (about 23 kB), every engine setting a world validates at
+ *  `createWorld` (about 20 kB more since the settings were all exposed), the earlier names a saved
+ *  scene or an option is still read under (about 10 kB, the accessors set on the prototypes), the
+ *  scene's contents the handles read. The levers left, a lot of their own: the scene's contents
+ *  behind the session's family (about 29 kB), the catalogue's sentences apart from its rows. */
+const CORE_BUDGET_BYTES = 424_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g
