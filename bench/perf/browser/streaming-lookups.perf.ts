@@ -1,4 +1,5 @@
 // the linear search of the streaming path's queue.
+import { nothing } from '../../../packages/sdk-core/src/runtime/nothing.ts'
 import { createJobHeap } from '../../../packages/sdk-browser/src/geometry/streaming/queueOrder.ts'
 import type { Job } from '../../../packages/sdk-browser/src/geometry/streaming/types.ts'
 import { measure } from '../../core/measure.ts'
@@ -19,7 +20,6 @@ function rafale(total: number, annulations: number, depart: number) {
 /** Fields a queue's order and cancellation walk never read: shared across every fixture job. */
 const DUMMY_STOP = new AbortController()
 const DUMMY_PROMISE = Promise.resolve(new Uint8Array())
-const noop = () => {}
 const file = ({ urls }: { urls: string[] }): Job[] =>
   urls.map((url, order) => ({
     url,
@@ -31,8 +31,8 @@ const file = ({ urls }: { urls: string[] }): Job[] =>
     state: 'queued',
     askers: 0,
     promise: DUMMY_PROMISE,
-    resolve: noop,
-    reject: noop,
+    resolve: nothing,
+    reject: nothing,
   }))
 
 function passeReference({ urls, vises }: { urls: string[]; vises: number[] }) {

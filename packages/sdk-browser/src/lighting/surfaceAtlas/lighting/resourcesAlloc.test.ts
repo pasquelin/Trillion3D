@@ -1,4 +1,5 @@
 // The allocation measure first, alone in its process: it sets the optimiser's flags before any code here is compiled.
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import { grown, SAMPLES } from '../../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,12 +29,11 @@ import {
 
 installGpuGlobals()
 
-const destroy = () => {}
 const device = {
-  createBuffer: (descriptor: GPUBufferDescriptor) => ({ ...descriptor, destroy }),
+  createBuffer: (descriptor: GPUBufferDescriptor) => ({ ...descriptor, destroy: nothing }),
   createTexture: (descriptor: GPUTextureDescriptor) => ({
     ...descriptor,
-    destroy,
+    destroy: nothing,
     createView: () => ({}),
   }),
 } as unknown as GPUDevice

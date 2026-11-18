@@ -2,6 +2,7 @@
 // editor's thumbnails take them — a world whose scene holds nothing, one a box has just joined
 // before it opened, one opened on nothing that a box then joins, one a sphere joins beside its box
 // —, with no frame drawn and no wait of the page's own. Generated scenes: no file of the site.
+import { nothing } from '../../../packages/sdk-core/src/runtime/nothing.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -46,7 +47,6 @@ async function captured(...steps: ((world: World) => void)[]) {
   }
 }
 
-const nothing = () => {}
 const box = (world: World) => void world.scene.add(white(geometry.box(2, 2, 2), 0))
 const sphere = (world: World) => void world.scene.add(white(geometry.sphere(1, 24, 12), 2.5))
 

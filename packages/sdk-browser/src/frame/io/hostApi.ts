@@ -1,3 +1,4 @@
+import { nothing } from '../../../../sdk-core/src/runtime/nothing.ts'
 import { environmentExposure } from '../../../../sdk-core/src/scene/core/environment.ts'
 import type { VisPage } from '../../visibility/types.ts'
 import { renderWebgpuPages } from '../render/render.ts'
@@ -91,9 +92,6 @@ export function syncResident(rt: WebgpuPagesRuntime) {
   renderWebgpuPages(rt, run.lastCamera)
 }
 
-/** What a wait for a capture draws after it where the caller draws the frame itself. */
-const DRAWN_AFTER = () => {}
-
 /** Whether the pixels read back at the image in place are held (`readbackImage`). */
 const imageHeld = ({ capture, run }: WebgpuPagesRuntime) =>
   !!capture.capturedPixels && capture.capturedRevision === run.imageRevision
@@ -119,7 +117,8 @@ async function drawExactImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera)
   const { run, capture } = rt
   await deviceAnswer(rt)
   await asideTargets(rt)?.done
-  await waitOutCaptures(capture, DRAWN_AFTER)
+  // The caller draws the frame itself: the wait draws nothing after each capture.
+  await waitOutCaptures(capture, nothing)
   if (!imageOwed(rt)) return
   if (run.lastCamera && !capture.capturing) {
     restDisplay(rt)

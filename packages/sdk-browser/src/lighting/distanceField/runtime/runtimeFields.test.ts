@@ -1,3 +1,4 @@
+import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
@@ -6,7 +7,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { distanceFieldsSettled } from '../frame.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import type { RuntimeFieldTasks } from './fieldLine.ts'
-import { dropping, root, settle, tasksIn, treeOf, uncounted } from './runtimeFields.fixture.ts'
+import { dropping, root, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 import { createImagePace } from './voxelKernel.ts'
 
 // A field built is told (`built`), the resources revision's move in a session (`frame.ts`): a held view is drawn again to place it
@@ -38,7 +39,7 @@ test('a field is built once for a tree, a few turns after it is asked, and the v
 })
 
 test('two trees get two fields with two numbers', async () => {
-  const fields = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, nothing)
   const [a, b] = [1, 2].map((size) => root(treeOf(size)))
   fields.fieldOf(a)
   fields.fieldOf(b)
@@ -83,7 +84,7 @@ test('disposed, the fields queued are not built', async () => {
     built++
     return dropping(job, land)
   }
-  const fields = createRuntimeFields(() => counting, tasksIn(), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => counting, tasksIn(), assert.ifError, nothing)
   const [a, b] = [1, 2].map((size) => root(treeOf(size)))
   fields.fieldOf(a)
   fields.fieldOf(b)
@@ -110,7 +111,7 @@ test('a barrier waits for the step a build takes — its plan, its chunk, its as
     await pace.turn()
     return dropping(job, land)
   }
-  const runtime = createRuntimeFields(() => paced, late, assert.ifError, uncounted)
+  const runtime = createRuntimeFields(() => paced, late, assert.ifError, nothing)
   const rt = { runtimeFields: { fields: runtime, pace } } as unknown as WebgpuPagesRuntime
   assert.equal(distanceFieldsSettled(rt), undefined, 'none queued, none waited for')
   runtime.fieldOf(root(treeOf(1)))
@@ -161,7 +162,7 @@ test('the build behind plans while the one ahead measures, one plan ahead, and a
     await pace.turn()
     return dropping(job, land)
   }
-  const runtime = createRuntimeFields(() => paced, told, assert.ifError, uncounted)
+  const runtime = createRuntimeFields(() => paced, told, assert.ifError, nothing)
   const rt = { runtimeFields: { fields: runtime, pace } } as unknown as WebgpuPagesRuntime
   const placed = [0.5, 1, 2].map((edge) => root(treeOf(edge)))
   placed.forEach((one) => runtime.fieldOf(one))
@@ -209,7 +210,7 @@ test('the device takes the next build once the kernel says every voxel of the la
     return new Promise((done) => lands.push(() => done(dropping(job, land))))
   }
   const kernel = Object.assign(measure, { sent: () => Promise.resolve() })
-  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => kernel, tasksIn(), assert.ifError, nothing)
   const placed = [1, 2].map((edge) => root(treeOf(edge)))
   placed.forEach((one) => fields.fieldOf(one))
   await settle()
@@ -224,7 +225,7 @@ test('the device takes the next build once the kernel says every voxel of the la
 
 test("the material's two-sidedness reaches both CPU halves of the build", async () => {
   const sides: boolean[] = []
-  const fields = createRuntimeFields(() => dropping, tasksIn(sides), assert.ifError, uncounted)
+  const fields = createRuntimeFields(() => dropping, tasksIn(sides), assert.ifError, nothing)
   const tree = treeOf(1)
   fields.fieldOf({ ...root(tree), doubleSided: true })
   await settle()
