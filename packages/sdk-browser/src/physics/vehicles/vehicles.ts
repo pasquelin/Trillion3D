@@ -251,18 +251,22 @@ export function createPhysicsVehicles(
     dropVehicleMarks(vehicle)
   }
   const connect = (vehicle: Vehicle) => connectVehicle(live, writer, bodies, host, vehicle)
-  /** `vehicle` made again (a size of its wheels set): one that cannot be (a wheel destroyed) is out
-   *  for good, its tracks let go with it. */
+  /** `vehicle` made again (its body rebuilt, or a size of its wheels set): its tracks run on
+   *  through it; one that cannot be (a wheel destroyed, its body out) is out for good, its tracks
+   *  let go with it. */
   const remake = (vehicle: Vehicle) => {
     drop(vehicle)
     connect(vehicle)
     if (!made.has(vehicle)) dropVehicleMarks(vehicle)
   }
   return {
-    /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies. */
+    /** Brings the made vehicles in line with `vehicles` and with the bodies, after the bodies: one
+     *  gone removed, one whose body was rebuilt made again (`remake`), once — made again, it
+     *  comes back at the map's end on its new body. */
     reconcile(vehicles: ReadonlySet<Vehicle>) {
       for (const [vehicle, { body }] of made)
-        if (!vehicles.has(vehicle) || engineIdOf(bodies, vehicle.body) !== body) remove(vehicle)
+        if (!vehicles.has(vehicle)) remove(vehicle)
+        else if (engineIdOf(bodies, vehicle.body) !== body) remake(vehicle)
       for (const vehicle of vehicles) if (!made.has(vehicle)) connect(vehicle)
     },
     /** Sends each spec set since the last tick: in place, or by making the vehicle again. */

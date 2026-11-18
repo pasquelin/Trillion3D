@@ -76,7 +76,7 @@ function carRig() {
     const { steps: each } = records.take()!
     vehicles.lay(each!, new Float32Array(each!.buffer), each!.length)
   }
-  return { marks, record, tick, car, vehicles, wheels }
+  return { marks, record, tick, car, vehicles, wheels, body, bodies }
 }
 
 test('a drive laid two steps a tick lays the nodes it lays one step a tick, each step’s slide among them', () => {
@@ -108,4 +108,17 @@ test('a vehicle not made again at a set (a wheel destroyed since) lets its track
   rig.vehicles.flush()
   assert.equal(rig.car._host, null, 'not made again')
   assert.equal(rig.marks.tracks.length, 0, 'no track left to draw a head from, nor holding it')
+})
+
+test('a vehicle made again on its rebuilt body keeps its tracks running', () => {
+  const rig = carRig()
+  for (let k = 0; k < 4; k++) rig.tick([rig.record(k * 0.15, 8)])
+  const [tracks] = rig.marks.tracks
+  // Its body's shape changed while it drives: the body rebuilt, the vehicle made again on it.
+  rig.bodies.reconcile(new Set([rig.body]), (error) => {
+    throw error
+  })
+  rig.vehicles.reconcile(new Set([rig.car]))
+  assert.ok(rig.car._host, 'made again')
+  assert.deepEqual(rig.marks.tracks, [tracks], 'the same tracks, not let go')
 })
