@@ -1,10 +1,9 @@
-// The GPU shares the core declares (`shadowBudgetBytes.ts`) against what they stand for, summed
-// from the shadows' and the bounce's own size modules, which the core does not hold: a layout, a
-// record size, a cap or a setting that moves turns a share red here, never the budget silently.
+// The shadows' GPU share the core declares (`shadowBudgetBytes.ts`) against what it stands for,
+// summed from the shadows' own size modules, which the core does not hold: a layout, a record size,
+// a cap or a setting that moves turns the share red here, never the budget silently. The bounce
+// probes' share is held to their table by `session/world/budget.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOUNCE_SETTINGS } from '../../../../sdk-core/src/bounce/contracts.ts'
-import { tableBytes, tableExtent } from '../../lighting/bounce/atlas.ts'
 import {
   pagedShadowCoverModeOfSettings,
   pagedShadowLayout,
@@ -19,7 +18,7 @@ import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.t
 import { cutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import { MIB } from '../../../../math/src/constants.ts'
 import { alignUp } from '../../../../math/src/scalar/integers.ts'
-import { BOUNCE_PROBE_BYTES, SHADOW_POOL_BYTES } from './shadowBudgetBytes.ts'
+import { SHADOW_POOL_BYTES } from './shadowBudgetBytes.ts'
 
 /** The paged shadow maps of one sun at the default pool — one page-table row and 4096 pool pages
  *  in two slices —, its receiver cover the one the default settings make: every buffer of the
@@ -38,9 +37,4 @@ function oneSunShadowMapBytes() {
 
 test("the shadows' share is one sun's maps at the default pool, in whole MiB", () => {
   assert.equal(SHADOW_POOL_BYTES, alignUp(oneSunShadowMapBytes(), MIB))
-})
-
-test("the bounce probes' share is their table's size at the cascades' settings", () => {
-  const cells = BOUNCE_SETTINGS.cascadeLevels * BOUNCE_SETTINGS.cascadeSize ** 3
-  assert.equal(BOUNCE_PROBE_BYTES, tableBytes(tableExtent(cells)))
 })
