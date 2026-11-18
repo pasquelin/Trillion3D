@@ -53,9 +53,7 @@ export function appendWebgpuTexture(
  *  that slot answered, nothing taken, when the texture let go of it during the awaits — its link
  *  gone, or kept for a record that pins the slot (`MaterialTable.releaseDeferred`) —, or its picture
  *  no longer fills the entry drawn before them. A texture that holds a slot and is taken again is
- *  the session's again: a release a record deferred no longer stands (`MaterialTable.dropsRelease`),
- *  and a picture that changed size meanwhile, which took no other slot then
- *  (`reseatWebgpuTexture`), is followed now (`retaken`). */
+ *  the session's again, its picture followed (`retaken`). */
 async function appendNow(
   rt: WebgpuPagesRuntime,
   texture: Texture,
@@ -115,14 +113,12 @@ async function appendNow(
  *  size took no other slot (`reseatWebgpuTexture`), and the frame tells a size once for each
  *  version of the picture: where its slot no longer fits it, this session is told now as a frame
  *  tells it (`SeatHooks.onPictureSize`), its new slot taken in the growth queue, never awaited
- *  here. The deferral is read before it is dropped. */
+ *  here. */
 function retaken(rt: WebgpuPagesRuntime, texture: Texture, kind: 'color' | 'data', slot: number) {
-  const table = rt.vis.materialTable,
+  const letGo = rt.vis.materialTable.dropsRelease(kind, slot),
     streamer = rt.vis.textures
-  const letGo = table.releaseDeferred(kind, slot)
-  table.dropsRelease(kind, slot)
-  const entry = letGo ? streamer?.[kind].textures[slot] : undefined
-  if (entry && !pictureFits(entry)) streamer!.seat.hooks.onPictureSize(texture, kind)
+  if (letGo && streamer && !pictureFits(streamer[kind].textures[slot]))
+    streamer.seat.hooks.onPictureSize(texture, kind)
 }
 
 /** A texture taken by the session where its slot is already resident, appended where not
@@ -276,8 +272,8 @@ export function forgetDisposedTexture(
   const table = rt.vis.materialTable,
     slots = slotsOf(rt, kind),
     linked = slots.get(texture) === slot,
-    worn = linked && !table.releaseDeferred(kind, slot)
-  table.dropsRelease(kind, slot)
+    deferred = table.dropsRelease(kind, slot),
+    worn = linked && !deferred
   if (linked) slots.delete(texture)
   slotGone(rt, kind)
   if (!worn) return

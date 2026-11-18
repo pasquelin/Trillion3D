@@ -170,7 +170,8 @@ test('a slot the program a record keeps worn reads stays resident while it is ke
  */
 function sessionOver(table: ReturnType<typeof createMaterialTable>, l: Layers) {
   const released: string[] = [],
-    sized: Texture[] = []
+    sized: Texture[] = [],
+    colorEntries: object[] = []
   const rt = {
     vis: {
       materialTable: table,
@@ -178,17 +179,17 @@ function sessionOver(table: ReturnType<typeof createMaterialTable>, l: Layers) {
       dataLayer: l.dataLayer,
       textures: {
         release: (kind: string, slot: number) => void released.push(`${kind} ${slot}`),
-        color: { textures: [] },
+        color: { textures: colorEntries },
         data: { textures: [] },
         seat: { hooks: { onPictureSize: (texture: Texture) => void sized.push(texture) } },
       },
     },
     setup: { texturePools: { tails: {}, demand: {} } },
-    layout: { growing: undefined },
+    layout: {},
     run: { gate: { resourcesChanged() {} } },
   } as unknown as WebgpuPagesRuntime
   table.giveSlotsBackBy((kind, slot, texture) => releasePinned(rt, kind, slot, texture))
-  return { rt, released, sized }
+  return { rt, released, sized, colorEntries }
 }
 
 /** A record that keeps worn the program of a graph sampling `tex` in slot 3, its own graph
@@ -261,12 +262,11 @@ test('a texture let go of under a pin whose picture changed size is told its siz
     ['never let go of, resized', false, 4, false],
   ] as const) {
     const { table, l } = heldOver(mapped, cut)
-    const { rt, sized } = sessionOver(table, l)
+    const { rt, sized, colorEntries } = sessionOver(table, l)
     const [map] = l.mapLayer.keys()
     // Slot 3 laid out at 2 × 2, its picture now `side` × `side`.
     const picture = G.dataTexture(new Uint8Array(side * side * 4), side, side)
-    const entries = rt.vis.textures!.color.textures as unknown as object[]
-    entries[3] = { layout: { width: 2, height: 2 }, source: { kind: 'host', map: picture } }
+    colorEntries[3] = { layout: { width: 2, height: 2 }, source: { kind: 'host', map: picture } }
     if (letGo) {
       releaseWebgpuTexture(rt, map, 'color')
       await reseatWebgpuTexture(rt, map, 'color')
