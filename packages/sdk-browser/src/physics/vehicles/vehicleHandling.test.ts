@@ -18,7 +18,15 @@ import type {
   VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { MACHINES, turnOf, UNLIMITED, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import {
+  driveOn,
+  MACHINES,
+  slopeRig,
+  turnOf,
+  UNLIMITED,
+  vehicleRig,
+  type VehicleRig,
+} from './vehicles.fixture.ts'
 
 /** Kilometres an hour, in metres a second. */
 const kmh = (speed: number) => speed / 3.6
@@ -348,6 +356,49 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
     speed = rig.vehicle.speed
     // Past the pedal's ramp (0.2 s).
     if (s >= 15) shares.push(push / (peak * (rearLeft.load + rearRight.load)))
+  }
+  const share = mean(shares)
+  assert.ok(share < 0.82, `no harder than the limit: ${share} of their peak grip`)
+  assert.ok(share > 0.7, `but at it: ${share}`)
+})
+
+test('backing up a slope in a manual gearbox’s reverse, the driven tyres push at its traction limit and no harder', async () => {
+  // The traction limit reckons the car's speed-up with the slope's gravity along the way its gear
+  // drives it (`vehicleDrive.cpp` tractionTorque): a manual gearbox's reverse drives it back under
+  // the throttle, its pedal read forward. Read off the pedal, the 8° slope's gravity was reckoned
+  // speeding the car up it, 2.7 m/s² past what it does, and the engine was handed the spin-up of
+  // that with its clutch engaged, some 20 N·m at the clutch, worked by hand: its rear tyres pushed
+  // some 0.9 of their peak grip. Facing down the slope, its clutch engaged past its idle at the
+  // clutch (2.4 m/s backing), nothing slowing it but the slope.
+  const slope = 8 * DEG2RAD
+  const { rig, ...car } = await slopeRig(slope, {
+    gearbox: 'manual',
+    rollingResistance: 0,
+    airDrag: 0,
+    engineBraking: 0,
+  })
+  const reverse = { throttle: 1, gear: -1 }
+  driveOn(rig, car, reverse, 3)
+  assert.equal(car.vehicle.gear, -1)
+  assert.ok(car.vehicle.speed < -3, `backs up the slope: ${car.vehicle.speed} m/s`)
+  const atClutch = () => {
+    const [, , rearLeft, rearRight] = car.vehicle.wheelStates
+    const spin = (Math.abs(rearLeft.angularVelocity) + Math.abs(rearRight.angularVelocity)) / 2
+    return (spin * CAR.reverse * CAR.finalDrive * 60) / TAU
+  }
+  const slip = Math.abs(car.vehicle.rpm - atClutch())
+  assert.ok(slip < 10, `its clutch engaged: ${slip} rpm apart`)
+  // The default tyre's peak met on stone, as above.
+  const peak = Math.sqrt(1.2 * 0.7)
+  const climbing = 9.81 * Math.sin(slope)
+  const shares: number[] = []
+  let speed = car.vehicle.speed
+  for (let s = 0; s < 60; s++) {
+    driveOn(rig, car, reverse, PHYSICS_STEP)
+    const [, , rearLeft, rearRight] = car.vehicle.wheelStates
+    const push = MACHINES.car.mass * ((speed - car.vehicle.speed) / PHYSICS_STEP + climbing)
+    speed = car.vehicle.speed
+    shares.push(push / (peak * (rearLeft.load + rearRight.load)))
   }
   const share = mean(shares)
   assert.ok(share < 0.82, `no harder than the limit: ${share} of their peak grip`)
