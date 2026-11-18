@@ -175,13 +175,14 @@ function readRoots(rt: WebgpuPagesRuntime) {
     // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, takes no
     // tyre mark, what its views see of it), its marked depth — a node that holds no switch has none of them —, its
     // order (`ordered`), or that a body that moves carries it (`carriedByMovingBody`): it takes no tyre mark.
+    const carried = carriedByMovingBody(node)
     const row =
       facts ||
       switches?.shadowCache === 'always' ||
       (switches && (objectBits(switches) !== 0 || switches.renderMarkedDepth)) ||
       ordered(node) ||
-      carriedByMovingBody(node)
-        ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches)
+      carried
+        ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches, carried)
         : undefined
     // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
     // switch off, no surface always evaluating, they do not.

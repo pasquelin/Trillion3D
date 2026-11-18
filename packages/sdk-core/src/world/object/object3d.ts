@@ -511,7 +511,10 @@ export class Group extends Object3D {
   }
   set physics(option: PhysicsOption | ObjectPhysics | null) {
     this._physics = groupBodyOf(option, this)
-    // Nothing drawn changes: the physics reads it again at its next frame.
+    // Nothing drawn changes: the physics reads it again at its next frame. Its children's rows
+    // carry whether a body that moves carries them (no tyre mark): their readers hear it as they
+    // hear a switch's write.
     this._link?.collision?.(this)
+    noteRowField(this)
   }
 }
