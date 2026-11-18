@@ -11,8 +11,8 @@ namespace trillion {
 namespace {
 
 // Words of a FILTER command (layout.ts FILTER) and of a trace's channel and answers (layout.ts CAST).
-constexpr uint32_t FILTER_ID = 1, FILTER_CHANNEL = 2, FILTER_SWITCHES = 3, FILTER_BLOCK = 4, FILTER_OVERLAP = 6;
-constexpr uint32_t QUERY_CHANNEL = 0, QUERY_BLOCK = 1, QUERY_OVERLAP = 3;
+constexpr uint32_t FILTER_ID = 1, FILTER_CHANNEL = 2, FILTER_SWITCHES = 3, FILTER_STOP = 4, FILTER_SENSE = 6;
+constexpr uint32_t QUERY_CHANNEL = 0, QUERY_STOP = 1, QUERY_SENSE = 3;
 
 constexpr uint32_t NO_RANK = ~uint32_t(0);
 // The pair table covers this many filters; a page that defines more is answered filter by filter.
@@ -68,8 +68,8 @@ bool defineFilter(const uint32_t *w) {
   f.query = (w[FILTER_SWITCHES] & FILTER_QUERY) != 0;
   f.physics = (w[FILTER_SWITCHES] & FILTER_PHYSICS) != 0;
   f.still = (w[FILTER_SWITCHES] & FILTER_STILL) != 0;
-  f.block = u64(w + FILTER_BLOCK);
-  f.overlap = u64(w + FILTER_OVERLAP);
+  f.stop = u64(w + FILTER_STOP);
+  f.sense = u64(w + FILTER_SENSE);
   f.defined = true;
   if (id >= table.size()) table.resize(id + 1);
   // A filter never changes: the same one sent again is accepted, another under its id is not.
@@ -92,15 +92,15 @@ bool LayerMeets::ShouldCollide(JPH::ObjectLayer layer) const {
 Query traceQuery(const uint32_t *w) {
   Query query;
   query.filter.channel = uint8_t(w[QUERY_CHANNEL] & 63);
-  query.filter.block = u64(w + QUERY_BLOCK);
-  query.filter.overlap = u64(w + QUERY_OVERLAP);
+  query.filter.stop = u64(w + QUERY_STOP);
+  query.filter.sense = u64(w + QUERY_SENSE);
   return query;
 }
 
-Query objectQuery(const uint32_t *w) {
+Query soughtQuery(const uint32_t *w) {
   Query query;
-  query.byObject = true;
-  query.objects = u64(w);
+  query.bySought = true;
+  query.sought = u64(w);
   return query;
 }
 

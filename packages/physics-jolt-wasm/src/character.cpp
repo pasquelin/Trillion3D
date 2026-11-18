@@ -40,7 +40,7 @@ float state[CHARACTER_STATE_WORDS] = {};
 class Blocks final : public ObjectLayerFilter {
 public:
   bool ShouldCollide(ObjectLayer other) const override {
-    return taken(filterOf(layer), filterOf(other)) == Meeting::Block;
+    return taken(filterOf(layer), filterOf(other)) == Meeting::Stop;
   }
 };
 

@@ -71,7 +71,7 @@ export interface OverlapResult {
 
 const SHAPE = { sphere: CAST.sphere, box: CAST.box, capsule: CAST.capsule } as const
 /** The module's mode of each mode a query of its own channel names (`OverlapOptions.mode`). */
-const MODE = { multi: OVERLAP.multi, any: OVERLAP.any, stopping: OVERLAP.blocking } as const
+const MODE = { multi: OVERLAP.multi, any: OVERLAP.any, stopping: OVERLAP.stopping } as const
 
 /**
  * What `shape` meets at a place, asked of the running physics between two steps (`jolt_overlap`):
@@ -95,8 +95,8 @@ export async function physicsOverlap(
   const mode = renamed('overlapMode', options.mode ?? 'multi')
   words[OVERLAP_AT.mode] = bySought
     ? mode === 'multi'
-      ? OVERLAP.multiByObject
-      : OVERLAP.anyByObject
+      ? OVERLAP.multiSought
+      : OVERLAP.anySought
     : MODE[mode]
   words[OVERLAP_AT.shape] = SHAPE[shape.type]
   writeShapeExtents(floats, OVERLAP_AT.extents, shape)
@@ -109,7 +109,7 @@ export async function physicsOverlap(
       : DEFAULT_OVERLAP_CHANNEL,
     OVERLAP_AT.channel,
   )
-  words.set(channelMaskWords(options.channels), OVERLAP_AT.objectTypes)
+  words.set(channelMaskWords(options.channels), OVERLAP_AT.sought)
   words[OVERLAP_AT.ignored] = ignoredWord(session, options.ignore)
   const reply = await session.overlap(words)
   const hits: OverlapHit[] = []
@@ -119,7 +119,7 @@ export async function physicsOverlap(
     const part = session.partOf(reply[i])
     hits.push({
       object,
-      stops: (reply[i + 1] & OVERLAP_HIT.blocking) !== 0,
+      stops: (reply[i + 1] & OVERLAP_HIT.stops) !== 0,
       material: session.materialOf(reply[i]),
       ...(part && { part }),
     })

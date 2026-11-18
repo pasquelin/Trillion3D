@@ -90,20 +90,17 @@ export const MOTION = { static: 0, kinematic: 1, dynamic: 2 } as const
  * before any ADD that names it and never changes. Two bodies meet by the lesser of what each
  * answers to the other's channel: both stop and they collide, the lesser a sense and they pass
  * through each other and report it, either ignores and they do not meet; a body that takes no part
- * in the simulation is a sensor. The names of the words here and in the module (`FILTER_AT`,
- * `CAST_AT`, `CAST_STOP`, `OVERLAP_AT`, `OVERLAP`, `OVERLAP_HIT`) are those the committed module
- * was built with, hashed into its digest (`layoutDigest.ts`): they take the channels' words with
- * its next build.
+ * in the simulation is a sensor.
  */
 export const FILTER_WORDS = 8
 /** The word each field of a FILTER is at. */
 export const FILTER_AT = {
   op: 0,
   id: 1,
-  objectType: 2,
+  channel: 2,
   switches: 3,
-  block: 4,
-  overlap: 6,
+  stop: 4,
+  sense: 6,
 } as const
 /**
  * The four filters the module knows from its start, so a page needs no FILTER for them: still
@@ -150,15 +147,15 @@ export const PART_WORDS = 11
  * that ignore set (`jolt_ignore_set`: an avatar's bodies),
  * `ignored` then unread; a buffer of zeros is no set. What stops it is
  * `stop` (`CAST_STOP`): by `channel`, what stops its channel as it answers channels
- * (`FILTER_WORDS`); by the channels sought, the bodies whose channel is among them (a mask of
+ * (`FILTER_WORDS`); by `sought`, the bodies whose channel is among the channels sought (a mask of
  * channels, two words), whatever they answer (a query's `channels`). Its hit
  * (`HIT_AT`): `engine id, fraction, point x, y, z, normal x, y, z`; a miss names no body
  * (`0xFFFFFFFF`). A tile's glTF material is its collider's, read from `physics.json`.
  */
 export const CAST_WORDS = 20
 /** The word each field of a scene query is at: `origin`, `travel` and `extents` the first of their
- *  three words, `channel` of its five (the channel, the answers it stops and senses) and the
- *  channels sought of their two. */
+ *  three words, `channel` of its five (the channel, the answers it stops and senses) and `sought`
+ *  (the channels sought) of its two. */
 export const CAST_AT = {
   kind: 0,
   origin: 1,
@@ -166,12 +163,12 @@ export const CAST_AT = {
   extents: 7,
   ignored: 10,
   channel: 11,
-  objectTypes: 16,
+  sought: 16,
   stop: 18,
   ignoredSet: 19,
 } as const
 /** What stops a scene query (`CAST_AT.stop`): what stops its channel, or the bodies of the channels it seeks. */
-export const CAST_STOP = { channel: 0, objectTypes: 1 } as const
+export const CAST_STOP = { channel: 0, sought: 1 } as const
 export const HIT_WORDS = 8
 /** The word each field of a scene query's hit is at: `point` and `normal` the first of their three words. */
 export const HIT_AT = { body: 0, fraction: 1, point: 2, normal: 5 } as const
@@ -184,19 +181,18 @@ export const CAST = { ray: 0, sphere: 1, box: 2, capsule: 3 } as const
  * An overlap query (`jolt_overlap`): `mode, shape, a, b, c, position x, y, z, rotation x, y, z, w,
  * channel, answer stop low, high, answer sense low, high, channels sought low, high, ignored` — a
  * sphere (radius `a`), box (half extents `a, b, c`) or capsule (half height `a`, radius `b`) at a
- * place, asked with a channel and the answers it gives to channels (`mode` MULTI/ANY/BLOCKING by
- * channel, BLOCKING the first that stops it) or with the channels it seeks (`mode` MULTI/ANY by
- * channel sought), through the body whose engine id is `ignored` (`NO_INDEX`: none). A body is met
+ * place, asked with a channel and the answers it gives to channels (`mode` MULTI/ANY/STOPPING,
+ * STOPPING the first that stops it) or with the channels it seeks (`mode` MULTI_SOUGHT/ANY_SOUGHT),
+ * through the body whose engine id is `ignored` (`NO_INDEX`: none). A body is met
  * by the same rule two bodies are (`FILTER_WORDS`): the lesser of what each answers to the other's
  * channel, the query's channel and answers being the body's own here; by the channels sought it is
  * met when its channel is among them. The reply is `hit count`, then per hit `engine id, flags,
- * sub-shape`: flags `OVERLAP_HIT.blocking` when the meeting is a stop. ANY and BLOCKING stop at the
- * first body met and list none of them (the count is 1 or 0). The names of the words and the modes
- * are those the committed module was built with (`FILTER_WORDS`).
+ * sub-shape`: flags `OVERLAP_HIT.stops` when the meeting is a stop. ANY, STOPPING and ANY_SOUGHT
+ * stop at the first body met and list none of them (the count is 1 or 0).
  */
 export const OVERLAP_WORDS = 20
-/** The word each field of an overlap query is at: `block` (the stop mask), `overlap` (the sense
- *  mask) and the channels sought the first of their two words. */
+/** The word each field of an overlap query is at: `stop`, `sense` (the masks of what it stops
+ *  and senses) and `sought` (the channels sought) the first of their two words. */
 export const OVERLAP_AT = {
   mode: 0,
   shape: 1,
@@ -204,14 +200,14 @@ export const OVERLAP_AT = {
   position: 5,
   rotation: 8,
   channel: 12,
-  block: 13,
-  overlap: 15,
-  objectTypes: 17,
+  stop: 13,
+  sense: 15,
+  sought: 17,
   ignored: 19,
 } as const
 export const OVERLAP_HIT_WORDS = 3
-export const OVERLAP = { multi: 0, any: 1, blocking: 2, multiByObject: 3, anyByObject: 4 } as const
-export const OVERLAP_HIT = { blocking: 1 } as const
+export const OVERLAP = { multi: 0, any: 1, stopping: 2, multiSought: 3, anySought: 4 } as const
+export const OVERLAP_HIT = { stops: 1 } as const
 
 /** Joint kinds of the JOINT command, each one of the module's two-body constraints. */
 export const JOINT = {

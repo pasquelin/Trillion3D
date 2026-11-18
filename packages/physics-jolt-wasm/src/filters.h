@@ -17,26 +17,26 @@
 
 namespace trillion {
 
-/// One body kind: its channel (a bit of the masks), the channels it blocks and overlaps, and its
+/// One body kind: its channel (a bit of the masks), the channels it stops and senses, and its
 /// switches. `defined` is false for an id the page never defined.
 struct Filter {
-  uint64_t block = 0, overlap = 0;
+  uint64_t stop = 0, sense = 0;
   uint8_t channel = 0;
   bool query = true, physics = true, still = false, defined = false;
   uint64_t bit() const { return uint64_t(1) << channel; }
   /// The same filter, whether or not either was defined.
   bool operator==(const Filter &o) const {
-    return block == o.block && overlap == o.overlap && channel == o.channel && query == o.query &&
+    return stop == o.stop && sense == o.sense && channel == o.channel && query == o.query &&
            physics == o.physics && still == o.still;
   }
 };
 
 /// What two bodies are to each other.
-enum class Meeting : uint8_t { Ignore, Overlap, Block };
+enum class Meeting : uint8_t { Ignore, Sense, Stop };
 
-/// What a body (or a query) answers to channel `bit`: the least, `Ignore`, to the most, `Block`.
+/// What a body (or a query) answers to channel `bit`: the least, `Ignore`, to the most, `Stop`.
 inline Meeting answer(const Filter &f, uint64_t bit) {
-  return (f.block & bit) ? Meeting::Block : (f.overlap & bit) ? Meeting::Overlap : Meeting::Ignore;
+  return (f.stop & bit) ? Meeting::Stop : (f.sense & bit) ? Meeting::Sense : Meeting::Ignore;
 }
 
 /// The lesser of what each answers to the other's channel.
@@ -45,29 +45,29 @@ inline Meeting meet(const Filter &a, const Filter &b) {
   return x < y ? x : y;
 }
 
-/// How the simulation takes two bodies: a collision (`Block`) where both are simulated, an
-/// overlap where both are queried, nothing otherwise.
+/// How the simulation takes two bodies: a collision (`Stop`) where both are simulated, a sense
+/// (`Sense`: they pass through each other and report it) where both are queried, nothing otherwise.
 inline Meeting taken(const Filter &a, const Filter &b) {
   Meeting m = meet(a, b);
-  if (m == Meeting::Block) return a.physics && b.physics ? Meeting::Block : Meeting::Ignore;
-  if (m == Meeting::Overlap) return a.query && b.query ? Meeting::Overlap : Meeting::Ignore;
+  if (m == Meeting::Stop) return a.physics && b.physics ? Meeting::Stop : Meeting::Ignore;
+  if (m == Meeting::Sense) return a.query && b.query ? Meeting::Sense : Meeting::Ignore;
   return Meeting::Ignore;
 }
 
 /// A scene query's side of a meeting: a channel and the answers it gives to channels (`filter`), or
-/// the channels it seeks (`byObject`, `objects` their bits).
+/// the channels it seeks (`bySought`, `sought` their bits).
 struct Query {
   Filter filter;
-  uint64_t objects = 0;
-  bool byObject = false;
+  uint64_t sought = 0;
+  bool bySought = false;
 };
 
 /// What `query` meets in `body`: only a body that takes part in the queries is met; by channel,
 /// by what each answers to the other's channel; by the channels sought, a body on one of them,
-/// as a stop (`Block`).
+/// as a stop (`Stop`).
 inline Meeting queried(const Query &query, const Filter &body) {
   if (!body.query) return Meeting::Ignore;
-  if (query.byObject) return (body.bit() & query.objects) ? Meeting::Block : Meeting::Ignore;
+  if (query.bySought) return (body.bit() & query.sought) ? Meeting::Stop : Meeting::Ignore;
   return meet(query.filter, body);
 }
 
@@ -113,7 +113,7 @@ private:
 Query traceQuery(const uint32_t *w);
 /// The query that seeks the bodies whose channel is among the channels sought, a mask of two
 /// words `low, high` (layout.ts CAST, OVERLAP): each one it meets stops it, whatever it answers.
-Query objectQuery(const uint32_t *w);
+Query soughtQuery(const uint32_t *w);
 
 /// How the simulation takes the bodies of layers `a` and `b` (`taken`), from a table filled as the
 /// filters are defined.

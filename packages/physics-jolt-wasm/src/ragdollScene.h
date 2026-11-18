@@ -17,7 +17,7 @@ namespace trillion {
 class MetByParts final : public JPH::ObjectLayerFilter {
 public:
   explicit MetByParts(JPH::ObjectLayer layer) : layer(layer) {}
-  bool ShouldCollide(JPH::ObjectLayer other) const override { return takenLayers(layer, other) == Meeting::Block; }
+  bool ShouldCollide(JPH::ObjectLayer other) const override { return takenLayers(layer, other) == Meeting::Stop; }
 
 private:
   JPH::ObjectLayer layer;

@@ -36,15 +36,15 @@ uint32_t overlapQuery() {
   const uint32_t *q = queryWords;
   found.clear();
   const uint32_t mode = q[OVERLAP_AT_MODE];
-  if (mode > OVERLAP_ANY_BY_OBJECT) return 0;
+  if (mode > OVERLAP_ANY_SOUGHT) return 0;
   const uint32_t kind = q[OVERLAP_AT_SHAPE];
   if (kind < 1 || kind > 3) return 0;
   RefConst<Shape> shape = queryPrimitive(kind, q + OVERLAP_AT_EXTENTS);
   if (!shape) return 0;
-  const Query query = mode >= OVERLAP_MULTI_BY_OBJECT ? objectQuery(q + OVERLAP_AT_OBJECT_TYPES)
-                                                       : traceQuery(q + OVERLAP_AT_CHANNEL);
-  const bool any = mode == OVERLAP_ANY || mode == OVERLAP_BLOCKING || mode == OVERLAP_ANY_BY_OBJECT;
-  const LayerMeets layers(query, mode == OVERLAP_BLOCKING || query.byObject ? Meeting::Block : Meeting::Overlap);
+  const Query query = mode >= OVERLAP_MULTI_SOUGHT ? soughtQuery(q + OVERLAP_AT_SOUGHT)
+                                                   : traceQuery(q + OVERLAP_AT_CHANNEL);
+  const bool any = mode == OVERLAP_ANY || mode == OVERLAP_STOPPING || mode == OVERLAP_ANY_SOUGHT;
+  const LayerMeets layers(query, mode == OVERLAP_STOPPING || query.bySought ? Meeting::Stop : Meeting::Sense);
   const RVec3 at(vec3(q + OVERLAP_AT_POSITION));
   const RMat44 place = RMat44::sRotationTranslation(quat(q + OVERLAP_AT_ROTATION), at);
   CollideShapeSettings settings;
@@ -59,7 +59,7 @@ uint32_t overlapQuery() {
     if (!lock.Succeeded()) return;
     const Body &body = lock.GetBody();
     const Meeting meeting = queried(query, filterOf(body.GetObjectLayer()));
-    met.push_back({uint32_t(body.GetUserData()), meeting == Meeting::Block ? uint32_t(OVERLAP_HIT_BLOCKING) : 0u,
+    met.push_back({uint32_t(body.GetUserData()), meeting == Meeting::Stop ? uint32_t(OVERLAP_HIT_STOPS) : 0u,
                    hit.mSubShapeID2.GetValue()});
   };
   auto collide = [&](auto &collector) {
@@ -74,7 +74,7 @@ uint32_t overlapQuery() {
     collide(collector);
     for (const CollideShapeResult &hit : collector.mHits) note(hit);
   }
-  // One record a body, in one order whatever Jolt's: its first sub-shape, blocking if any blocks.
+  // One record a body, in one order whatever Jolt's: its first sub-shape, a stop if any stops.
   std::sort(met.begin(), met.end());
   for (size_t i = 0; i < met.size();) {
     Met body = met[i];
