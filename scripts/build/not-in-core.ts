@@ -221,4 +221,11 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: ['sdk-browser/src/session/world/dynamic/dynamicSettle.js'],
     held: [],
   },
+  {
+    // The frames' pace and the cadence it sets with the cap, which the session's scale reads
+    // (`frame/scale/`): the world's views read the cap's rule alone (`frame/capRule.ts`).
+    name: 'the frame pace',
+    under: ['sdk-browser/src/frame/cadence.js', 'sdk-browser/src/frame/framePace'],
+    held: [],
+  },
 ]

@@ -9,7 +9,7 @@ import {
   type TemporalAntialiasingOption,
 } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
-import { capSkips } from '../../frame/cadence.ts'
+import { capSkips } from '../../frame/capRule.ts'
 import { frameStart } from '../../frame/scheduling.ts'
 import { SECOND_MS } from '../../frame/scale/scaleTargets.ts'
 import type { MeasuredWorld } from '../explorer.ts'

@@ -21,7 +21,7 @@ import { imagesPlayed } from '../runs/shots.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
 
 /** The pace at its slowest on a 120 Hz display: 11 refreshes, a frame begun half a refresh
- *  sooner left out (`framePace.ts` `slowest`, `cadence.ts` `tooSoon`). */
+ *  sooner left out (`framePace.ts` `slowest`, `capRule.ts` `tooSoon`). */
 const PACE_MS = (11 - 0.5) * REFRESH_MS
 
 /** A world whose loop draws a display frame only `spacing` ms or more after the last it drew, the
