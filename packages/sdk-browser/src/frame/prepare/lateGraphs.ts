@@ -545,7 +545,6 @@ function readerCompiles(rt: WebgpuPagesRuntime, device: GPUDevice, next: GraphRa
     ? tessellationPrograms(device, !!rt.setup.clipping, next)
     : undefined
   if (kernels) appendAll(compiles, compilesOf(kernels) ?? [])
-  for (const compile of shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
-    compiles.push(compile)
+  appendAll(compiles, shadowsCode()?.rastersCompiles(rt, device, next) ?? [])
   return compiles
 }
