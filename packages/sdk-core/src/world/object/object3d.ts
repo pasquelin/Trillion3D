@@ -489,6 +489,11 @@ defineOffsetSwitches(Object3D.prototype)
 // its field under the new one, said once.
 defineRenamedFields(Object3D.prototype)
 
+/** Whether `body` moves — dynamic or kinematic —: all a node's rows and its children's read of the
+ *  body that carries them (no tyre mark, `PLACEMENT_NO_MARKS`). */
+export const bodyMoves = (body: ObjectPhysics | null | undefined) =>
+  body?.type === 'dynamic' || body?.type === 'kinematic'
+
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */
 export class Group extends Object3D {
@@ -510,11 +515,12 @@ export class Group extends Object3D {
     return this._physics ?? null
   }
   set physics(option: PhysicsOption | ObjectPhysics | null) {
+    const moved = bodyMoves(this._physics)
     this._physics = groupBodyOf(option, this)
     // Nothing drawn changes: the physics reads it again at its next frame. Its children's rows
-    // carry whether a body that moves carries them (no tyre mark): their readers hear it as they
-    // hear a switch's write.
+    // carry whether a body that moves carries them (no tyre mark): where that turns, their readers
+    // hear it as they hear a switch's write.
     this._link?.collision?.(this)
-    noteRowField(this)
+    if (bodyMoves(this._physics) !== moved) noteRowField(this)
   }
 }

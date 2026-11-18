@@ -27,11 +27,10 @@ export function readGround(
   state[at + TRACK.body] = body
   state[at + TRACK.rank] = rank
   const mesh = body === NO_INDEX ? null : (host?.meshOf(body) ?? null)
-  const physics = mesh && bodyOfNode(mesh)
   // Its material as the physics reads it (`physics/bodies/bodies.ts`): a group's body wears none.
   const worn = mesh && (mesh as { readonly material?: Material | Material[] }).material
   let { rubber, print } = worn ? physicsMatterOf(worn) : DEFAULT_MATTER
-  const shape = physics?.shape
+  const shape = mesh ? bodyOfNode(mesh)?.shape : undefined
   if (shape?.type === 'heightField' && rank >= 0) {
     const own = shape.materials?.[rank]
     rubber = own?.rubber ?? rubber

@@ -1,3 +1,4 @@
+import { isFiniteNumber, isShare } from '../../../../../math/src/scalar/reals.ts'
 import { isRecord, unknownFieldOf } from '../../../contracts/nameMatch.ts'
 
 /**
@@ -49,8 +50,7 @@ const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'treadPitch']
 const TREAD_PITCH = { tyre: 0.04, links: 0.15 } as const
 
 /** A positive finite number. */
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && value > 0 && value < Infinity
+const positive = (value: unknown): value is number => isFiniteNumber(value) && value > 0
 
 /** The first fault of `options` (`VehicleMarksOptions`), in words; none for options a vehicle
  *  takes. An unknown field is one. */
@@ -64,12 +64,11 @@ export function vehicleMarksFault(options: VehicleMarksOptions | undefined): str
   // Read as the page gave them: any value, a number checked as one.
   const start = slideStart ?? DEFAULTS.slideStart,
     full = slideFull ?? DEFAULTS.slideFull
-  if (!(typeof start === 'number' && start >= 0 && positive(full) && full > start))
+  if (!(isFiniteNumber(start) && start >= 0 && positive(full) && full > start))
     return 'marks.slideStart is at least 0 and below marks.slideFull, a finite number'
   if (loadRest != null && !positive(loadRest)) return 'marks.loadRest is above 0, or null'
   const width = contactWidth ?? DEFAULTS.contactWidth
-  if (!(typeof width === 'number' && width > 0 && width <= 1))
-    return 'marks.contactWidth lies in (0, 1]'
+  if (!(isShare(width) && width > 0)) return 'marks.contactWidth lies in (0, 1]'
   if (treadPitch != null && !positive(treadPitch)) return 'marks.treadPitch is above 0, or null'
   return undefined
 }
