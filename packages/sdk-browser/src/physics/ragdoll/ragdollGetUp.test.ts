@@ -8,7 +8,8 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { lyingActive } from './ragdollGetUp.fixture.ts'
 import { armAlone } from './ragdollHumanoid.fixture.ts'
 import { block, lowestOf, made } from './ragdollBehaviour.fixture.ts'
 import { reader, turnBetween } from './ragdollBehaviourBody.fixture.ts'
@@ -22,7 +23,7 @@ import {
   untilRested,
 } from './ragdollReflexes.fixture.ts'
 import type { RagdollGetUpClips } from './ragdollTypes.ts'
-import { madeIn, ofOp, taken } from './ragdollWords.fixture.ts'
+import { ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The humanoid in a world of its own, its writhe off and its get-up at 1 by the clips `setup`
@@ -102,25 +103,6 @@ test('fallen off a ledge, it gets up on the ground it landed on: its model set d
   const after = told.slice(told.indexOf('gotUp'))
   assert.ok(!after.includes('lostBalance'), `up, its feet stand on that ground (${after})`)
 })
-
-/** An active ragdoll made on the page, its get-up at 1 by clips of `seconds`, its bodies at rest 2 m
- *  along z from the animation: it rises at the next frame. `frame()` advances its clips first. */
-function lyingActive(seconds = 0.1) {
-  const page = ragdollPage()
-  const placed = page.place()
-  const { ragdoll } = placed
-  const told = heard(ragdoll)
-  ragdoll.reflexes = { getUp: 1 }
-  ragdoll.getUpClips = getUpClipsOf(seconds)
-  ragdoll.mode = 'active'
-  const { id } = madeIn(page)
-  page.tick(id, ragdoll, RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.rested, [0, 0, 2])
-  const frame = () => {
-    advanceMixers(page.scene, PHYSICS_STEP)
-    page.frame()
-  }
-  return { page, told, frame, ...placed }
-}
 
 test('rising, the targets it sends are where its model now stands, never where it stood before its fall (no module)', () => {
   const { page, ragdoll, model } = lyingActive()
