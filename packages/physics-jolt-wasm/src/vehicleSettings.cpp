@@ -21,12 +21,28 @@ namespace trillion {
 
 namespace {
 
+/// Jolt's car settings, whose controller is ours (`Car`), made for the vehicle at `index`.
+class CarSettings final : public WheeledVehicleControllerSettings {
+public:
+  explicit CarSettings(uint32_t index) : index(index) {}
+  VehicleController *ConstructController(VehicleConstraint &constraint) const override {
+    return new Car(*this, constraint, index);
+  }
+
+private:
+  uint32_t index;
+};
+
 /// Jolt's motorcycle settings, whose controller is ours (`Motorcycle`): its lean set live.
 class MotorcycleSettings final : public MotorcycleControllerSettings {
 public:
+  explicit MotorcycleSettings(uint32_t index) : index(index) {}
   VehicleController *ConstructController(VehicleConstraint &constraint) const override {
-    return new Motorcycle(*this, constraint);
+    return new Motorcycle(*this, constraint, index);
   }
+
+private:
+  uint32_t index;
 };
 
 /// A tyre's settings, its grip curves holding as many points as a tune may give them: set again
@@ -152,9 +168,10 @@ VehicleConstraintSettings settingsOf(const VehicleWords &v, Vehicle &vehicle) {
     settings.mWheels.push_back(wheel);
     vehicle.wheels.push_back(wheel);
   }
+  const uint32_t index = vehicle.id & INDEX_MASK;
   if (v.kind() == TRACKED) settings.mController = trackedOf(v);
-  else if (v.kind() == MOTORCYCLE) settings.mController = new MotorcycleSettings;
-  else settings.mController = new WheeledVehicleControllerSettings;
+  else if (v.kind() == MOTORCYCLE) settings.mController = new MotorcycleSettings(index);
+  else settings.mController = new CarSettings(index);
   return settings;
 }
 
