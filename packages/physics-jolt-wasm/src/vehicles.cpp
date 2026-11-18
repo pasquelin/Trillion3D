@@ -83,9 +83,13 @@ void remove(Vehicle &vehicle) {
     if (const uint32_t *moved = onBody.removeAt(vehicle.body, vehicle.onBodyAt)) vehicles[*moved].onBodyAt = vehicle.onBodyAt;
     world().system->RemoveStepListener(vehicle.constraint);
     world().system->RemoveConstraint(vehicle.constraint);
-    Body &body = *vehicle.constraint->GetVehicleBody();
-    reshape(body, vehicle.shape, vehicle.shape);
-    body.GetMotionProperties()->SetLinearDamping(vehicle.damping);
+    // The last vehicle on its body to leave gives the body its own shape and damping back: one
+    // leaving another behind gave it them while the other still drove on it.
+    if (onBody.at(vehicle.body).empty()) {
+      Body &body = *vehicle.constraint->GetVehicleBody();
+      reshape(body, vehicle.shape, vehicle.shape);
+      body.GetMotionProperties()->SetLinearDamping(vehicle.damping);
+    }
   }
   vehicle = Vehicle();
 }
@@ -101,8 +105,12 @@ void add(const VehicleWords &v) {
   BodyLockWrite lock(world().system->GetBodyLockInterfaceNoLock(), slots[slotIndex].id);
   if (!lock.Succeeded() || !lock.GetBody().IsDynamic() || !lock.GetBody().IsRigidBody()) return;
   Vehicle &vehicle = vehicles[index];
-  vehicle.shape = lock.GetBody().GetShape();
-  vehicle.damping = lock.GetBody().GetMotionProperties()->GetLinearDamping();
+  // The body's own shape and damping, which the first vehicle on it reads and every other takes
+  // from it: a second read the first's lowered shape and its damping of none.
+  const std::vector<uint32_t> &on = onBody.at(slotIndex);
+  const Vehicle *first = on.empty() ? nullptr : &vehicles[on[0]];
+  vehicle.shape = first ? first->shape.GetPtr() : lock.GetBody().GetShape();
+  vehicle.damping = first ? first->damping : lock.GetBody().GetMotionProperties()->GetLinearDamping();
   lower(lock.GetBody(), v);
   vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = v.kind();
   vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(v, vehicle));
