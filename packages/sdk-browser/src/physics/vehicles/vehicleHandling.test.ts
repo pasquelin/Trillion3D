@@ -137,6 +137,67 @@ test('in gear past a shift, the clutch holds the engine to its wheels; let go, t
   assert.equal(rising, 0, `no step speeds it up once the pedal is up: ${up.join(', ')}`)
 })
 
+test('let go a second into a launch, the car is never shoved on: its engine falls back by its own braking', async () => {
+  // An automatic launches as a torque converter does, its clutch slipping, the engine held at its
+  // launch speed above its wheels (`vehicleSpec.ts` LAUNCH): let go, a converter hands the wheels
+  // what the engine drives it with, and the engine falls back by its friction and pumping. Free to
+  // close the gap within the step, the clutch drew the engine from 2,330 rpm onto its wheels as the
+  // pedal lifted, at what the tyres took, and its spin shoved the car on by some 0.6 m/s, worked by
+  // hand: the step the pedal is up and the next few gained speed.
+  const rig = await vehicleRig('car')
+  rig.hold({ throttle: 1 }, 1)
+  assert.ok(clutchSlip(rig) > 500, `launching, its clutch slipping: ${clutchSlip(rig)} rpm`)
+  const speeds: number[] = []
+  for (let s = 0; s < 30; s++) {
+    rig.hold({}, PHYSICS_STEP)
+    speeds.push(rig.vehicle.speed)
+  }
+  // From the step before the pedal is up: the last the pedal still pressed.
+  const up = Math.round(CAR.pedalTime / 2 / PHYSICS_STEP) - 2
+  const gained = maxOf(speeds.slice(up + 1)) - speeds[up]
+  assert.ok(gained < 0.01, `no shove once the pedal is up: ${gained} m/s gained`)
+})
+
+test('coasting, an automatic shifting down blips its engine up to its wheels by itself', async () => {
+  // A road automatic's engine control blips the throttle through a shift down, so the engine meets
+  // its wheels at the clutch in the lower gear as the clutch grips (`vehicleSpec.ts` COASTING).
+  // Left to the clutch, the car's engine fell to its idle through the switch, its braking on,
+  // where its wheels asked 2,090 rpm in first, and the clutch pulled it up at the car's cost, some
+  // 0.65 m/s, worked by hand. Read as the switch ends, its clutch about to grip: the engine,
+  // closing on its wheels over the clutch's release time, has closed four fifths of its gap.
+  const rig = await vehicleRig('car')
+  reachInGear(rig, kmh(90), 20)
+  assert.equal(rig.vehicle.gear, 2)
+  for (let s = 0; s < 30 * 60 && rig.vehicle.gear === 2; s++) rig.hold({}, PHYSICS_STEP)
+  assert.equal(rig.vehicle.gear, 1, 'coasting, it shifts down into first')
+  rig.hold({}, CAR.switchTime)
+  const wheels = rig.vehicle.rpm - clutchSlip(rig)
+  const off = Math.abs(clutchSlip(rig)) / wheels
+  assert.ok(off < 0.1, `its engine at ${rig.vehicle.rpm} rpm, its wheels at ${wheels}`)
+})
+
+test('a car rolling free, nothing slowing it, keeps its speed: its body has no damping of its own', async () => {
+  // What slows a vehicle is its tyres' rolling, the air and its engine (`vehicleSpec.ts` DRIVING),
+  // each a real one's. A body's own linear damping, 0.01 of its speed a second, took 370 N off the
+  // car at 90 km/h, more than the air: 5 s from 10 m/s, some 0.5 m/s lost. In first gear, its
+  // engine unbraked, its wheels undamped, nothing rolling nor dragging.
+  const free = {
+    engineBraking: 0,
+    rollingResistance: 0,
+    airDrag: 0,
+    wheelDamping: 0,
+    coastBrake: 0,
+  }
+  const rig = await vehicleRig('car', free)
+  reach(rig, 10, 5)
+  rig.hold({}, CAR.pedalTime)
+  assert.equal(rig.vehicle.gear, 1)
+  const from = rig.vehicle.speed
+  rig.hold({}, 5)
+  const lost = from - rig.vehicle.speed
+  assert.ok(Math.abs(lost) < 0.05, `${lost} m/s lost in 5 s from ${from} m/s`)
+})
+
 test('full steering at 30 km/h turns a tight circle within the tyres’ grip, without a spin', async () => {
   // A road car at 30 km/h turns on a circle of 10 m or so at its tyres' grip, about 1 g: its full
   // lock, a 5.5 m circle, asks 1.3 g. Before the cure the front wheels went to that lock at any
@@ -207,8 +268,8 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
   // (`tractionLimit`), read where the module solves the step, at its end (`vehicleDrive.cpp`
   // clutchStrengthOf). Held to the engine's whole torque, its own spin-up in it, the clutch handed
   // them some 22 % past it. Free of rolling resistance, air drag and engine braking, the car speeds
-  // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and its body's own
-  // damping: their push over their peak grip under their load reads 0.8 and a little less; 0.82
+  // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and what their
+  // drag takes: their push over their peak grip under their load reads 0.8 and a little less; 0.82
   // leaves 2.5 % for the load the limit reads, the last step's, a step behind the load as the car
   // squats.
   const rig = await vehicleRig('car', { rollingResistance: 0, airDrag: 0, engineBraking: 0 })

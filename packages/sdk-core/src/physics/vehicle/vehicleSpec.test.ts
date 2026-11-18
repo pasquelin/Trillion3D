@@ -81,8 +81,7 @@ test("the rest is the physics module's own, the wheels cast as each kind's were"
         [20, 1],
       ],
     )
-    const own = [spec.wheelInertia, spec.wheelDamping, spec.engineDamping, spec.limitedSlip]
-    assert.deepEqual(own, [0.9, 0.2, 0.2, 1.4], kind)
+    assert.equal(spec.limitedSlip, 1.4, kind)
     assert.deepEqual([spec.trackDamping, spec.leanIntegralDecay, spec.leanSmoothing], [0.5, 4, 0.8])
     assert.deepEqual([spec.maxPitchRollAngle, spec.wheelTestInterval, spec.grip], [Math.PI, 1, 1])
     assert.deepEqual(
@@ -105,4 +104,43 @@ test("the rest is the physics module's own, the wheels cast as each kind's were"
   )
   // A track grips 1 along and 0.5 across (TRACKS), its tyre-less wheels' own.
   assert.deepEqual([tracked.trackGrip, tracked.trackSlide], [1, 0.5])
+})
+
+test('the wheels, the engine and what slows a vehicle are a real machine’s', () => {
+  const { car, motorcycle, tracked } = VEHICLE_SPECS
+  // A 17 to 18-inch car wheel and tyre turn with 0.8 to 1.2 kg·m², a motorcycle's 0.4 to 0.8; their
+  // bearings, seals and pads rub with a few N·m, a car tyre rolls at 0.008 to 0.012 of the weight
+  // (WHEELS, ROLLING RESISTANCE).
+  assert.deepEqual(
+    [car, motorcycle].map((s) => [s.wheelInertia, s.wheelDamping, s.rollingResistance]),
+    [
+      [0.9, 0.04, 0.01],
+      [0.6, 0.04, 0.015],
+    ],
+  )
+  // A car's or a motorcycle's engine friction is its closed-throttle braking alone (ENGINE
+  // BRAKING): 4 to 4.5 bar of mean effective pressure at the redline, `T = p V / 4π`, on the car's
+  // 5.7 litres and the motorcycle's 0.9; the tank's turbine keeps the module's damping.
+  assert.deepEqual(
+    [car.engineDamping, motorcycle.engineDamping, tracked.engineDamping],
+    [0, 0, 0.2],
+  )
+  const bar = (spec: typeof car, mass: number, litres: number) =>
+    (spec.engineBraking * spec.torquePerKg * mass * 4 * Math.PI) / (litres * 1e-3) / 1e5
+  for (const pressure of [bar(car, 1470, 5.7), bar(motorcycle, 319, 0.9)])
+    assert.ok(pressure > 4 && pressure < 4.5, `${pressure} bar at the redline`)
+  // A drag area of 0.5 to 0.65 m² for a sports car, 0.4 to 0.6 for a street motorcycle and its
+  // rider, ½ ρ Cd A / m at ρ 1.2 (AIR DRAG).
+  const area = (spec: typeof car, mass: number) => (spec.airDrag * mass) / 0.6
+  assert.ok(area(car, 1470) > 0.5 && area(car, 1470) < 0.65, `car ${area(car, 1470)} m²`)
+  assert.ok(
+    area(motorcycle, 319) > 0.4 && area(motorcycle, 319) < 0.6,
+    `${area(motorcycle, 319)} m²`,
+  )
+  // An automatic shifts up at full throttle at the engine's peak power, short of a redline past
+  // it (SHIFTS): the car's 5,600 rpm, the motorcycle's 9,000; the turbine's 90 % of its governor.
+  assert.deepEqual(
+    [car, motorcycle, tracked].map((s) => s.shiftUpRPM),
+    [5600, 9000, 3600],
+  )
 })

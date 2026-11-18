@@ -15,9 +15,10 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  * motorcycle, a battle tank —, every number read from a production machine of its class or
  * declared as a game's choice, never tuned on a scene. The engine's torque is given per kilogram
  * of the body and the brakes' from its weight, so a body of any mass drives as the machine does.
- * The tyre slip curves and the wheels' inertia are the physics module's defaults. A game that knows
- * its engine in N·m gives `maxTorque` instead, the same at any mass; the wheels' radius and width
- * are read from their bounds unless `wheelRadius` and `wheelWidth` give them.
+ * The tyre slip curves are the physics module's defaults, the wheels' inertia a road wheel's
+ * (WHEELS). A game that knows its engine in N·m gives `maxTorque` instead, the same at any mass;
+ * the wheels' radius and width are read from their bounds unless `wheelRadius` and `wheelWidth`
+ * give them.
  *
  * - CAR, a front-engined two-seat sports car, rear-wheel drive: a 5.7-litre V8 of 475 N·m peak
  *   at 4,400 rpm of a 6,000 rpm redline, peak power at 5,600 rpm, idling at 700 rpm; 1,470 kg at
@@ -32,15 +33,20 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   N·m per kilogram; a free turbine's torque is highest at stall and about halves by its rated
  *   speed. Four forward gears and the track's final drive of 6, estimated
  *   from that tank.
- * - ENGINE inertia: the physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's rotating mass, and
- *   the friction its damping stands for, grow with its size, so the inertia is scaled by the
- *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque. It is never
- *   below the least rev-up inertia, 0.01 kg·m²: the module
- *   divides each step by it, and an engine of no torque (`maxTorque: 0`) still turns, idling.
- * - SHIFTS: an automatic gearbox at full throttle shifts up at the engine's peak power, or at 90 %
- *   of the redline when the power peaks there (the turbine), since the governor stops the engine
- *   at it; and down below the speed the largest ratio step lands at, less a tenth, so a shift
- *   never hunts back. The module shifts up only while no driven wheel spins.
+ * - ENGINE inertia, 5e-4 kg·m² per N·m of peak torque (`vehicleTune.cpp`
+ *   ENGINE_INERTIA_PER_TORQUE): an engine's rotating mass grows with its size, as its torque does.
+ *   The car's 475 N·m turn with 0.24 kg·m², a V8's crank, rods, flywheel and clutch (0.2 to 0.3);
+ *   the motorcycle's 84 with 0.042, a four's crank, clutch and primary drive brought to the crank
+ *   (0.02 to 0.05); the turbine's 5,090 with 2.5. The physics module's own, 0.5 kg·m² for 500 N·m,
+ *   doubled them: in first gear the car's engine weighed 361 kg at the road, 181 now. It is never
+ *   below the least rev-up inertia, 0.01 kg·m²: the module divides each step by it, and an engine of
+ *   no torque (`maxTorque: 0`) still turns, idling.
+ * - SHIFTS: an automatic gearbox at full throttle shifts up at the engine's peak power — the car's
+ *   5,600 rpm, the motorcycle's 9,000 —, or at 90 % of the redline when the power peaks at it (the
+ *   turbine), since the governor stops the engine there; and down below the speed the largest ratio
+ *   step lands at, less a tenth, so a shift never hunts back. The module shifts up only while no
+ *   driven wheel spins. Shifting up short of its peak power, at 90 % of a redline past it, the car
+ *   left first gear at 5,400 rpm, where its engine still gained power.
  * - SHIFT TIMES, the physics module's own (its `VehicleTransmissionSettings`): a shift takes
  *   0.5 s, the clutch then takes 0.3 s to grip and 0.5 s pass before the next shift. The module's
  *   own default gearbox is five gears, 2.66 to 0.74; the car's sixth, 0.50, is kept on purpose
@@ -56,7 +62,7 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   N·m (0.24 rad/s), 500 for the motorcycle's 84 (0.17 rad/s) — and no stiffer: the module solves
  *   the engine and the driven wheels together in single precision, and the stiffness of that
  *   system, 1 + strength · Δt · (1 / Ie + R² F / Iw) — `R` a driven wheel's gearing, `F` its share
- *   of the clutch's torque —, some 1,600 in the car's first gear at 1/60 s, keeps a step's rounding
+ *   of the clutch's torque —, some 1,700 in the car's first gear at 1/60 s, keeps a step's rounding
  *   under a tenth of a rad/s. At the module's own 10 and 2, the car's clutch slipped some 500 rpm
  *   in gear at full throttle, its engine never turning with its wheels, and let go it pushed the
  *   car on for some 80 ms. A tracked hull has none: the tracked controller couples its engine to
@@ -78,10 +84,16 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
  *   motorcycle's drive, bars and tracks; a car's lean and tracks.
- * - THE REST is the physics module's own: its tyres' grip curves, its wheels' inertia and drag, its
- *   engine's drag, its differentials' limited slip, its track's drag, its wheels' axes, its lean
- *   controller's integral and smoothing; the cylinder cast a car's and a motorcycle's wheels find
- *   their ground with, a ray a tracked vehicle's (as before them).
+ * - WHEELS: a car's wheel and tyre turn with 0.9 kg·m², the physics module's own and a 17 to 18-inch
+ *   road wheel's (its tyre 0.7 to 0.9 at its tread, its rim 0.2 to 0.3); a motorcycle's with 0.6,
+ *   its front 17-inch wheel's some 0.5 and its wider rear one's 0.7. Their drag, 0.04 of their spin
+ *   a second, is their bearings', seals' and brake pads' rubbing, 1 to 3 N·m: 2.7 N·m on the car's
+ *   at 90 km/h. The module's own 0.2 took 165 N off the car at 90 km/h, beside its rolling
+ *   resistance, which already holds what its tyres lose.
+ * - THE REST is the physics module's own: its tyres' grip curves, its differentials' limited slip,
+ *   its track's drag, its wheels' axes, its lean controller's integral and smoothing, a tracked
+ *   vehicle's engine drag; the cylinder cast a car's and a motorcycle's wheels find their ground
+ *   with, a ray a tracked vehicle's (as before them).
  * - SUSPENSION: ride frequencies of 1.5 Hz for a sports car, 2 Hz for a motorcycle, 1 Hz for a
  *   heavy tracked hull; a damping ratio of 0.5, between ride comfort's 0.25 and the 0.7 of a race
  *   car. Wheel travel 0.2 m for a car
@@ -124,37 +136,51 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   at 44 km/h in first), and nothing else but the body's 0.01 a second of linear damping slowed
  *   it, and its wheels' own damping: let go below 44 km/h, the car lost some 1.5 % of its speed a
  *   second, and took near a minute to fall from 40 to 20 km/h.
- *   - ROLLING RESISTANCE 0.015 of the weight, a car tyre's on asphalt (0.010 to 0.015), every
- *     kind's: a track's own rollers are its `trackDamping`.
- *   - AIR DRAG, ½ ρ Cd A / m with ρ 1.225 kg/m³: the car's Cd 0.29 on 1.95 m², 0.57 m² over 1,470
- *     kg, 2.4e-4 per metre (a top speed past 300 km/h by the drag alone, its class's); the
- *     motorcycle and an upright rider, 0.45 m² over 319 kg, 8.6e-4; the tank's 8.5 m² over
- *     61.3 t, 8.5e-5.
- *   - ENGINE BRAKING 0.3 of the peak torque at the redline, none at idle, as the throttle closes: a
- *     petrol engine's friction and pumping with its throttle shut, the most at high revs. With the
- *     module's damping of the engine's spin (`engineDamping`), the car's engine resists with 100
- *     N·m at 3,200 rpm, 143 at 4,400 and 200 at the redline: a mean effective pressure of 2.2, 3.2
- *     and 4.4 bar on its 5.7 litres (`T = p V / 4π`; its 475 N·m peak is 10.5 bar), where a petrol
- *     engine's friction and closed-throttle pumping measure some 2 to 3 bar at 3,000 rpm, 3 to 3.5
- *     at 4,500 and 4 to 4.5 at 6,000. A car's or a motorcycle's engine damping falls with the
- *     throttle as its engine braking does, its torque cut through an automatic's shift aside (the
- *     module's, by its clutch's friction: the engine slows by its friction meanwhile): its torque
- *     curve is its engine's at the flywheel, a dyno's, its own friction already taken from it.
- *     Left on at full throttle, the damping took
- *     44 N·m of the car's 475 at 4,400 rpm and 15 of the motorcycle's 79 at its 8,550 rpm shift
- *     up, a fifth of it. The turbine's 0.1: a free power turbine brakes its tracks little.
+ *   - ROLLING RESISTANCE, a share of the weight: 0.010 a car's, a modern road tyre's on asphalt
+ *     (0.008 to 0.012 by its rolling resistance label); 0.015 a motorcycle's, its rounder carcass
+ *     flexing more (0.012 to 0.02); 0.015 a tracked vehicle's, its road wheels on its track and the
+ *     track's pins, beside its `trackDamping`, which grows with its speed: 0.04 at 36 km/h together,
+ *     a track's internal and road resistance on firm ground. The body keeps none of its own linear
+ *     damping while it is a vehicle (`vehicleTune.cpp` tuneConstraint): its 0.01 of the speed a
+ *     second took 370 N off the car at 90 km/h, more than the air.
+ *   - AIR DRAG, ½ ρ Cd A / m with ρ 1.2 kg/m³, air at sea level and 20 °C (`dragOf`): the car's Cd
+ *     0.29 on 1.95 m² over 1,470 kg, 2.3e-4 per metre (its 257 kW meet the drag past 300 km/h, its
+ *     class's, its driveline's losses aside); the motorcycle and its upright rider, a drag area of
+ *     0.5 m² (Cd 0.6 to 0.7 on 0.7 to 0.8 m²) over 319 kg, 9.4e-4, which its 73 kW at 9,000 rpm
+ *     hold at some 220 km/h, a street four's; the tank's 8.5 m² (Cd 0.9 on its 9.4 m² front) over
+ *     61.3 t, 8.3e-5.
+ *   - ENGINE BRAKING, its throttle closed: a petrol engine's friction and pumping, an affine law of
+ *     its speed (`vehicleDrive.cpp` closedBraking), `engineBraking` of its peak torque at its
+ *     redline and 0.22 of that at no speed. A mean effective pressure `p` brakes an engine of `V`
+ *     litres with `p V / 4π`; its friction and closed-throttle pumping measure some 1.5 to 2 bar at
+ *     1,500 rpm, 2 to 3 at 3,000, 3 to 3.5 at 4,500 and 4 to 4.5 at 6,000 (the motored engine's
+ *     friction, about 1 bar and 0.15 bar a thousand rpm and its square's 0.05, and 0.6 to 0.9 of
+ *     closed-throttle pumping): 0.92 bar at no speed and 4.2 at the redline, straight between. The
+ *     car's 0.4 of its 475 N·m (10.5 bar on its 5.7 litres) resists with 79 N·m at 1,500 rpm (1.7
+ *     bar), 116 at 3,000 (2.6), 151 at 4,400 (3.3) and 190 at 6,000 (4.2). The motorcycle's 0.36 of
+ *     its 84 N·m (11.7 bar on 0.9 litres), 4.2 bar at its redline too: a road engine's redline lies
+ *     near the same mean piston speed, some 18 to 20 m/s, which sets its friction. The turbine's
+ *     0.1: a free power turbine brakes its tracks little. At its idle, its governor holds the
+ *     engine there (the module's idle). A car's or a motorcycle's engine has no damping of its own
+ *     (`engineDamping` 0): the law is all its friction, and its torque curve its engine's at the
+ *     flywheel, a dyno's, its friction already taken from it. A damping a page gives falls with the
+ *     throttle as the braking does, its torque cut through an automatic's shift aside (the
+ *     module's, by its clutch's friction). The module's own damping, 0.2 of the spin a second, took
+ *     44 N·m of the car's 475 at 4,400 rpm left on at full throttle, and braked nothing at idle.
  *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
  *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
  *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
- *     shifts down at under a pedal. Once in neutral, released, it comes to rest at 1 m/s², a game's
- *     choice, declared: rolled free, the car would take some 25 s to stop from 20 km/h, where a
- *     player lifting off expects it to come to rest. By these numbers, worked by hand, the car let
- *     go at 90 km/h in second, its clutch holding the engine to the wheels at 4,400 rpm, slows at
- *     about 1.9 m/s² — its engine's 143 N·m through the gear, 2,650 N at the road, its wheels'
- *     damping 165 N, the tyres' rolling 216 N and the air 220 N, over its 1,470 kg and the 195 kg
- *     its engine's and its wheels' inertia weigh at the road —, 1.1 at 55 km/h, and stands within
- *     some 25 s (`vehicleHandling.test.ts`): a road car lifting off in a low gear slows at 1 to 2.5
- *     m/s².
+ *     shifts down at under a pedal. Each shift onto a larger ratio blips the engine up to its wheels
+ *     by its own torque, as an automatic's engine control does (`vehicleDrive.cpp`
+ *     tractionThrottle), never pulled up by the clutch at the car's cost. Once in neutral, released,
+ *     it comes to rest at 1 m/s², a game's choice, declared: rolled free, the car would take some 25
+ *     s to stop from 20 km/h, where a player lifting off expects it to come to rest. By these
+ *     numbers, worked by hand, the car let go at 90 km/h in second, its clutch holding the engine
+ *     to the wheels at 4,400 rpm, slows at about 2.0 m/s² — its engine's 151 N·m through the gear,
+ *     2,780 N at the road, its wheels' drag 33 N, the tyres' rolling 144 N and the air 212 N, over
+ *     its 1,470 kg and the 114 kg its engine's and its wheels' inertia weigh at the road —, 1.4 at
+ *     55 km/h, and stands within some 20 s (`vehicleHandling.test.ts`): a road car lifting off in a
+ *     low gear slows at 1 to 2.5 m/s².
  *   - PEDALS take 0.2 s from released to pressed and let go in 0.1 s, a foot's, so that a key, all
  *     or nothing, presses them as a foot would: a tap presses them part way, a held key never
  *     jolts the drive in one step. A gamepad's analog pedals pass through the same, a foot faster
@@ -304,10 +330,17 @@ export interface VehicleSpec
 
 /** The shift points of a gearbox (see SHIFTS). */
 function shifts(peakPowerRPM: number, maxRPM: number, gears: readonly number[]) {
-  const up = Math.min(peakPowerRPM, 0.9 * maxRPM)
+  const up = peakPowerRPM < maxRPM ? peakPowerRPM : 0.9 * maxRPM
   const step = minOf(gears.slice(1).map((ratio, i) => ratio / gears[i]))
   return { shiftUpRPM: up, shiftDownRPM: up * step * 0.9 }
 }
+
+/** The density of air at sea level and 20 °C, kg/m³: what a road vehicle's coast-down is read at. */
+const AIR = 1.2
+/** The air's drag over a body of `mass` kg whose drag area — its drag coefficient by its frontal
+ *  area — is `area` m², per metre (`airDrag`): half the air's density times that area over its
+ *  mass. */
+const dragOf = (area: number, mass: number) => (0.5 * AIR * area) / mass
 
 const COMMON = {
   ...VEHICLE_MODULE_OWN,
@@ -333,8 +366,10 @@ const COMMON = {
   maxTorque: null,
   wheelRadius: null,
   wheelWidth: null,
-  rollingResistance: 0.015,
-  engineBraking: 0.3,
+  engineDamping: 0,
+  wheelDamping: 0.04,
+  rollingResistance: 0.01,
+  engineBraking: 0.4,
   coastBrake: 1,
   pedalTime: 0.2,
   centreTime: 0.15,
@@ -379,7 +414,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     ...shifts(5600, 6000, CAR_GEARS),
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
-    airDrag: 2.4e-4,
+    airDrag: dragOf(0.29 * 1.95, 1470),
   }),
   motorcycle: Object.freeze<VehicleSpec>({
     ...COMMON,
@@ -400,9 +435,12 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     // (TRACTION LIMIT).
     tractionLimit: 0.9,
     wheelCastRounding: 1,
+    wheelInertia: 0.6,
+    rollingResistance: 0.015,
+    engineBraking: 0.36,
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
-    airDrag: 8.6e-4,
+    airDrag: dragOf(0.5, 239 + 80),
   }),
   tracked: Object.freeze<VehicleSpec>({
     ...COMMON,
@@ -420,7 +458,9 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     wheelCast: 'ray',
     suspensionFrequency: 1,
     suspensionTravel: 0.3,
-    airDrag: 8.5e-5,
+    airDrag: dragOf(8.5, 61300),
+    engineDamping: VEHICLE_MODULE_OWN.engineDamping,
+    rollingResistance: 0.015,
     engineBraking: 0.1,
   }),
 })

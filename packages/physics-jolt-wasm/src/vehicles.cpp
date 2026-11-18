@@ -83,7 +83,9 @@ void remove(Vehicle &vehicle) {
     if (const uint32_t *moved = onBody.removeAt(vehicle.body, vehicle.onBodyAt)) vehicles[*moved].onBodyAt = vehicle.onBodyAt;
     world().system->RemoveStepListener(vehicle.constraint);
     world().system->RemoveConstraint(vehicle.constraint);
-    reshape(*vehicle.constraint->GetVehicleBody(), vehicle.shape, vehicle.shape);
+    Body &body = *vehicle.constraint->GetVehicleBody();
+    reshape(body, vehicle.shape, vehicle.shape);
+    body.GetMotionProperties()->SetLinearDamping(vehicle.damping);
   }
   vehicle = Vehicle();
 }
@@ -100,6 +102,7 @@ void add(const VehicleWords &v) {
   if (!lock.Succeeded() || !lock.GetBody().IsDynamic() || !lock.GetBody().IsRigidBody()) return;
   Vehicle &vehicle = vehicles[index];
   vehicle.shape = lock.GetBody().GetShape();
+  vehicle.damping = lock.GetBody().GetMotionProperties()->GetLinearDamping();
   lower(lock.GetBody(), v);
   vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = v.kind();
   vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(v, vehicle));

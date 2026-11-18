@@ -23,6 +23,10 @@ namespace {
 /// A track's share of the vehicle's mass, turning at its sprocket's radius (vehicleSpec.ts TRACK
 /// MASS).
 constexpr float TRACK_MASS = 0.05f;
+/// An engine's rotating inertia per N·m of its peak torque, kg·m² (vehicleSpec.ts ENGINE): a 5.7-litre
+/// V8's crank, flywheel and clutch turn with some 0.2 to 0.3 kg·m² for its 475 N·m, a 900 cm³ four's
+/// crank, clutch and primary drive some 0.02 to 0.05 at its crank for its 84.
+constexpr float ENGINE_INERTIA_PER_TORQUE = 5e-4f;
 /// The least inertia an engine turns with, kg·m². Jolt's controller divides each step by its engine's inertia, so an engine of no
 /// torque — `maxTorque` 0, no drive — keeps this one rather than none (vehicleSpec.ts ENGINE).
 constexpr float MIN_ENGINE_INERTIA = 0.01f;
@@ -38,12 +42,12 @@ Load loadOf(const VehicleWords &v, const Body &body) {
 }
 
 /// The engine from the machine's words: its peak torque, the absolute one where given, else per
-/// kilogram of the body; its inertia where given, else the physics module's 0.5 kg·m² for 500 N·m
-/// scaled by its torque (vehicleSpec.ts ENGINE); its speeds, held to them at once.
+/// kilogram of the body; its inertia where given, else a real engine's for its torque
+/// (`ENGINE_INERTIA_PER_TORQUE`, vehicleSpec.ts ENGINE); its speeds, held to them at once.
 void tuneEngine(VehicleEngine &engine, const VehicleWords &v, float mass) {
   const float absolute = v.at(VEHICLE_AT_MAX_TORQUE), inertia = v.at(VEHICLE_AT_ENGINE_INERTIA);
   engine.mMaxTorque = absolute > 0 ? absolute : v.at(VEHICLE_AT_TORQUE_PER_KG) * mass;
-  engine.mInertia = inertia == NOT_GIVEN ? std::max(0.5f * engine.mMaxTorque / 500.0f, MIN_ENGINE_INERTIA) : inertia;
+  engine.mInertia = inertia == NOT_GIVEN ? std::max(ENGINE_INERTIA_PER_TORQUE * engine.mMaxTorque, MIN_ENGINE_INERTIA) : inertia;
   engine.mAngularDamping = v.at(VEHICLE_AT_ENGINE_DAMPING);
   engine.mMinRPM = v.at(VEHICLE_AT_IDLE_RPM);
   engine.mMaxRPM = v.at(VEHICLE_AT_MAX_RPM);
@@ -122,11 +126,16 @@ void tuneCast(Vehicle &vehicle, const VehicleWords &v) {
 }
 
 /// How the solver holds the vehicle, and the gravity it falls in: its own, else the world's and its
-/// body's own scale of it, which Jolt's override had set aside.
+/// body's own scale of it, which Jolt's override had set aside. Enabled, its body keeps none of its
+/// own linear damping: what slows a vehicle is its rolling, the air and its engine (vehicleSpec.ts
+/// DRIVING), each a real one's, where a body's 0.01 of its speed a second took 370 N off the car at
+/// 90 km/h, more than the air; disabled, a plain body, it has its own back.
 void tuneConstraint(Vehicle &vehicle, const VehicleWords &v) {
   VehicleConstraint &constraint = *vehicle.constraint;
+  const bool enabled = v.at(VEHICLE_AT_ENABLED) > 0;
   constraint.SetMaxPitchRollAngle(v.at(VEHICLE_AT_MAX_PITCH_ROLL_ANGLE));
-  constraint.SetEnabled(v.at(VEHICLE_AT_ENABLED) > 0);
+  constraint.SetEnabled(enabled);
+  constraint.GetVehicleBody()->GetMotionProperties()->SetLinearDamping(enabled ? 0.0f : vehicle.damping);
   constraint.SetConstraintPriority(uint32_t(v.at(VEHICLE_AT_SOLVER_PRIORITY)));
   constraint.SetNumVelocityStepsOverride(uint32_t(v.at(VEHICLE_AT_VELOCITY_STEPS)));
   constraint.SetNumPositionStepsOverride(uint32_t(v.at(VEHICLE_AT_POSITION_STEPS)));

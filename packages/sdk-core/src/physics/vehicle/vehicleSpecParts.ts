@@ -73,11 +73,12 @@ export interface VehicleChassisSpec {
 /** A vehicle's engine inertia, gearbox kind and reverse gears, its differentials and bars. */
 export interface VehicleDrivelineSpec {
   /** The engine's moment of inertia about its shaft, SI, above 0; `null` scales it by the
-   *  engine's peak torque (ENGINE). @defaultValue null */
+   *  engine's peak torque, 5e-4 kg·m² per N·m, a real engine's (ENGINE). @defaultValue null */
   engineInertia: number | null
-  /** The share of its spin the engine loses each second to its own friction, 0 and up, its
+  /** The share of its spin the engine loses each second to a drag of its own, 0 and up, its
    *  throttle shut: a car's or a motorcycle's loses less as its throttle opens, none at full, its
-   *  torque curve a dyno's, its friction in it (ENGINE BRAKING). @defaultValue 0.2 */
+   *  torque curve a dyno's, its friction in it. None on a car or a motorcycle, whose friction is
+   *  all `engineBraking`'s (ENGINE BRAKING); the physics module's own 0.2 on a tracked vehicle. */
   engineDamping: number
   /** An automatic gearbox shifts at `shiftUpRPM` and `shiftDownRPM`; a manual one stays in the
    *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue "automatic" */
@@ -150,14 +151,15 @@ export interface VehicleTrackSpec {
  *  far its steered wheels turn at speed. */
 export interface VehicleDrivingSpec {
   /** The share of the vehicle's weight its wheels resist rolling with, 0 and up, while they touch
-   *  ground: a road tyre's on asphalt by default. @defaultValue 0.015 */
+   *  ground: a road tyre's on asphalt by default, 0.010 a car's, 0.015 a motorcycle's; a tracked
+   *  vehicle's 0.015, its road wheels on its track. */
   rollingResistance: number
   /** The air's drag over the vehicle's mass, per metre, 0 and up: it loses this times its speed
    *  squared each second, half the air's density times its drag area over its mass. */
   airDrag: number
   /** What the engine resists with, its throttle closed, at its redline: a share of its peak
-   *  torque, 0 and up, falling to none at its idle, and as the throttle opens. It holds the
-   *  vehicle back through its gear. */
+   *  torque, 0 and up, its friction and pumping; 0.22 of it at no speed, rising straight with the
+   *  engine's speed, and less as the throttle opens. It holds the vehicle back through its gear. */
   engineBraking: number
   /** The deceleration, m/s², a vehicle with an automatic gearbox, both pedals released, comes to
    *  rest at once its gearbox has let go of its engine (in neutral), 0 and up: it slows to a stop

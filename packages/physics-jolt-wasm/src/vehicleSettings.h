@@ -75,8 +75,10 @@ struct Peak {
 /// A vehicle in the world: Jolt's constraint and what the page's commands keep beside it.
 struct Vehicle {
   JPH::Ref<JPH::VehicleConstraint> constraint;
-  /** The body's shape before its centre of mass was lowered, given back when the vehicle leaves. */
+  /** The body's shape before its centre of mass was lowered, and its own linear damping, which it
+   *  keeps none of while the vehicle acts (`tuneVehicle`): given back when the vehicle leaves. */
   JPH::RefConst<JPH::Shape> shape;
+  float damping = 0;
   /** The page's vehicle id, the body's slot, the kind, its position in `onBody`'s list there. */
   uint32_t id = 0, body = 0, kind = 0, onBodyAt = 0;
   /** The driver's input (DRIVE), the wheel as the hand has turned it so far, and a manual
@@ -92,8 +94,8 @@ struct Vehicle {
   float centreRate = 1 / 0.15f, pedalRate = 5;
   /** What slows it (vehicleSpec.ts DRIVING): its wheels' rolling resistance, a share of the
    *  gravity that presses it on them at each step (`slowVehicle`); its coasting brake, a
-   *  deceleration, m/s²; its air drag per metre; its engine's braking at the redline, a share of
-   *  its peak torque; and its gearbox's own shift down, rpm. */
+   *  deceleration, m/s²; its air drag per metre; its engine's braking at the redline, its throttle
+   *  closed, a share of its peak torque (`closedBraking`); and its gearbox's own shift down, rpm. */
   float rolling = 0, coastBrake = 0, airDrag = 0, engineBraking = 0, shiftDownRPM = 0;
   /** Its steered wheels (`vehicleDrive.cpp`): their lock, the most slip angle full steering asks of
    *  them at speed (radians; 0 steers them to their lock at any speed), and their attachments'
@@ -177,9 +179,10 @@ void pressPedals(Vehicle &vehicle, float dt);
 /// and past it the slip angle it asks of them from where their axle goes, held to their lock.
 float steerInput(const Vehicle &vehicle, const JPH::Body &body);
 /// What slows the driven `vehicle` on `body` over `dt` s, its controller handed `forward` (below 0
-/// in reverse) and `brake`: its engine's braking and a car's or a motorcycle's engine damping, both
-/// falling to none as the throttle opens — the damping as the engine drives, its torque not cut
-/// through an automatic gearbox's shift —, its automatic gearbox holding its gear while it coasts,
+/// in reverse) and `brake`: its engine's braking, its friction and pumping rising straight with its
+/// speed, and a car's or a motorcycle's engine damping, both falling to none as the throttle opens
+/// — the damping as the engine drives, its torque not cut through an automatic gearbox's shift —,
+/// its automatic gearbox holding its gear while it coasts,
 /// its wheels' rolling resistance — and once in neutral, coasting, its coasting brake — and the
 /// air's drag.
 void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, float dt);
@@ -189,11 +192,12 @@ void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, 
 /// wheels and its engine as it speeds up, less for a tyre that spun at the last step; free off the
 /// ground; the engine brought onto its wheels at the clutch by the time the clutch grips — at an
 /// automatic gearbox's launch, while the wheels turn below its launch speed, onto that speed, its
-/// torque never cut by the gearbox's shift. Its clutch a friction clutch at every step, the foot
-/// brake at `brake` (`takeBrakes` first): stuck, it holds the engine to the wheels up to its
-/// capacity; past it, or slipping, it hands that much — slipping, no more than the tyres take —,
-/// the engine kept at its idle; opened while the handbrake holds a driven wheel, the throttle let
-/// go.
+/// torque never cut by the gearbox's shift; behind them through an automatic's shift onto a larger
+/// ratio, blipped up to them by its own torque. Its clutch a friction clutch at every step, the
+/// foot brake at `brake` (`takeBrakes` first): stuck, it holds the engine to the wheels up to its
+/// capacity; past it, or slipping, it hands that much — slipping, no more than the tyres take, at a
+/// launch no more than the engine drives it with —, the engine kept at its idle; opened while the
+/// handbrake holds a driven wheel, the throttle let go.
 float tractionThrottle(Vehicle &vehicle, float forward, float brake, float dt);
 /// Hands Jolt the foot brake of each wheel of a car or a motorcycle the anti-lock leaves to it,
 /// at the pedal `brake` (vehicleSpec.ts ANTI-LOCK), set in the wheels' settings Jolt reads at the
