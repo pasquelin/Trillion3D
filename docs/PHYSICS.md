@@ -356,9 +356,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   (`CalculateTorqueRatio`, its centre's between differentials), `α` of the faster's share of what
   the clutch carries, between an axle's wheels and between each differential's input and the
   slowest's; a friction opposes the slip whichever way the torque goes, where Jolt's split handed an
-  engine braking through the slower more of it. Jolt's gearbox reads the engine as the last solve
-  left it, a step later than Jolt's clutch's estimate, and the one it read the step before
-  (`rpm ≥ old`). Read before Jolt's step, the wheels' spin at its end was predicted, each tyre
+  engine braking through the slower more of it. Jolt's gearbox reads the engine at the step's end
+  against its start (`rpm ≥ old`): slipping or open, as the clutch's step leaves it, the tyres
+  never turning it; engaged, as the tyres' solve left it, read at the next step, a step later
+  than Jolt's clutch's estimate. Read a step late slipping too, it read through a shift the rise
+  of the step before it, and with no latency between shifts shifted on at the shift's first step. Read before Jolt's step, the wheels' spin at its end was predicted, each tyre
   holding or sliding as the clutch's torque asked (its last mechanism): what the coupled solve did
   to a sliding tyre was missed, and floored in first free of its tyres the engine ran 18 to 34 rpm
   off its wheels. Jolt's viscous clutch reckons the

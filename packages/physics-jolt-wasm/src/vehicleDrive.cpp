@@ -739,9 +739,7 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   Wheels &wheels = constraint.GetWheels();
   const float forward = controller.GetForwardInput(), brake = controller.GetBrakeInput(), hand = controller.GetHandBrakeInput();
   const float rpm = VehicleEngine::cAngularVelocityToRPM;
-  // What Jolt's gearbox reads this step: the engine's speed as the last step's solve left it, and
-  // the one it read at the last step — so that it shifts up while the engine speeds up, as Jolt
-  // reads its own engine after its clutch's step and before it.
+  // The engine's speed as the step starts, as the last step's solve left it (`gearbox.Update`).
   const float read = engine.GetCurrentRPM();
   // The clutch opened while the handbrake holds a driven wheel of an automatic gearbox, the throttle
   // let go, as a driver's foot opens it for a handbrake turn (vehicleSpec.ts ANTI-LOCK): held, it
@@ -838,12 +836,19 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   if (!coupled) slippingStep(v, body, engine, c, torque, losses, brake, hand, dragged, dt);
   readyFrictions(v);
   // Jolt's gearbox (`VehicleTransmission::Update`), which shifts up only while no wheel it drives
-  // spins or is off the ground and the engine does not slow.
+  // spins or is off the ground and the engine does not slow over the step, read as the step ends
+  // against its start, as Jolt reads its own engine after its clutch's step and before it. The
+  // clutch slipping or open, the engine ends the step here, the tyres never turning it. Engaged, it
+  // ends the step with the tyres' solve (`solveTyres`): the gearbox reads it at the next step, the
+  // last step's end against its start. Read a step late slipping too, through a shift the gearbox
+  // read the rise of the step before it, not the engine cut and slowing by its braking, and with no
+  // latency between shifts it shifted on at the shift's first step.
   bool spinning = false;
   for (size_t at = 0; at < wheels.size(); ++at)
     if (d.shares[at] > 0)
       spinning |= !wheels[at]->HasContact() || static_cast<const WheelWV *>(wheels[at])->mLongitudinalSlip > SPINNING;
-  gearbox.Update(dt, read, forward, !spinning && read >= d.readRPM);
+  const float now = coupled ? read : engine.GetCurrentRPM(), before = coupled ? d.readRPM : read;
+  gearbox.Update(dt, now, forward, !spinning && now >= before);
   d.readRPM = read;
 }
 
