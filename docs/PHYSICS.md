@@ -373,7 +373,10 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `shiftDownRPM`: the car's 2,330 rpm, the motorcycle's 5,250 —, the clutch slips handing what the
   tyres take and the engine is held at that speed, its torque never cut as Jolt cuts it through a
   shift (`vehicleDrive.cpp` stepDrivetrain, clutchTorque); let go, it hands the wheels no more than the engine
-  drives it with, the engine falling back by its own braking. At its redline an engine's limiter
+  drives it with, the engine falling back by its own braking. A manual pulls away with its engine
+  held at its idle, the clutch slipping handing what the engine drives until the wheels reach the
+  idle at the clutch (`tractionTorque` lands the engine on its floor at least, where it asked it to
+  fall to the wheels' standstill and shut the throttle: in gear from rest the car never moved). At its redline an engine's limiter
   holds its torque to what brings it there, with the wheels it turns with or through what its
   slipping clutch hands, so a gear tops out at the speed it
   turns the redline at; Jolt, which has none, held the engine at its redline and left the wheels

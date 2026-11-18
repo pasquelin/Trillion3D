@@ -419,9 +419,13 @@ void turnBy(const Vehicle &v, const std::vector<float> &push, std::vector<float>
 /// its clutch slipping, less what brings it onto them by the time its clutch grips
 /// (`Clutch::within`) — ahead of them after a shift up, behind them after a shift down a manual
 /// one's, an automatic's brought up by its own blip (`stepDrivetrain`) —, onto the slip its
-/// stiffness leaves at `X`; at a launch, onto its launch speed at once, as a torque converter holds
-/// it. Brought down at a rate of its gap over the release time, the gap a shift left shrank by two
-/// thirds each 0.3 s and never closed: some 35 rpm at 90 km/h.
+/// stiffness leaves at `X`, its floor at least: a manual one's wheels below its idle at the clutch,
+/// the engine is held at its idle, the clutch slipping, as at a launch; at a launch, onto its launch
+/// speed at once, as a torque converter holds it. Brought down at a rate of its gap over the release
+/// time, the gap a shift left shrank by two thirds each 0.3 s and never closed: some 35 rpm at
+/// 90 km/h. Brought onto its wheels below its idle, where it never goes, a manual gearbox's engine
+/// was asked within a step to fall from its idle to a standstill, and its throttle shut: in gear
+/// from rest it never moved the car.
 float tractionTorque(Vehicle &v, const WheeledVehicleController &controller, Clutch &c, float forward, float losses, float dt) {
   Drivetrain &d = v.drive;
   const Wheels &wheels = v.constraint->GetWheels();
@@ -464,7 +468,8 @@ float tractionTorque(Vehicle &v, const WheeledVehicleController &controller, Clu
   if (taken == FLT_MAX) return FLT_MAX;
   const float handed = std::min(c.capacity, taken);
   if (d.kappa > 0) return handed + losses + c.inertia * rise / dt;
-  const float gap = c.launching ? c.engine - c.floor : c.engine - c.wheels - (c.stiffness > 0 ? handed / c.stiffness : 0.0f);
+  const float slipped = c.wheels + (c.stiffness > 0 ? handed / c.stiffness : 0.0f);
+  const float gap = c.engine - (c.launching ? c.floor : std::max(slipped, c.floor));
   const float landing = c.launching ? gap : (v.manual ? gap : std::max(gap, 0.0f)) * dt / c.within;
   return handed + losses + c.inertia * (rise - landing) / dt;
 }
