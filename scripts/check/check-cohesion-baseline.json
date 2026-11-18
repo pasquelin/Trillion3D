@@ -6,6 +6,12 @@
     "reason": "A shader assembled in one piece: the functions of the two kernels of the mirror rays through the scene's triangles (the trace that stores the hit, the answer that reads it back) in one program text, sharing the ray's setup and the hit's words; a piece apart would only cut one program's text in two."
   },
   {
+    "function": "packages/sdk-browser/src/lighting/reflections/weight.ts::reflectionResolveWgsl",
+    "lines": 161,
+    "complexity": 12,
+    "reason": "A shader assembled in one piece: the opaque resolve's reflection words in one program text (the rays' texel read back, the rest of each lobe left to the one rough light they share, the lobes given their look and weighed, then the occluded and the bounce program's variants), each block built on the one before and sharing its functions and the target's bindings; a piece apart would only cut one program's text in two."
+  },
+  {
     "function": "packages/sdk-browser/src/lighting/rays/hit/pathWgsl.ts::litPathWgsl",
     "lines": 186,
     "complexity": 1,
