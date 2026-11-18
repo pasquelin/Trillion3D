@@ -72,14 +72,20 @@ function cutDrawn({ gpu }: World, from: number) {
   return { top: words[viewWord('treeTop')], placements: words[viewWord('worldCount')] }
 }
 
-test('a world gaining meshes holds a placement tree from the join whose placements ask it, woken in the cut it draws', async (t) => {
-  // The merge's code there, its clock held all the same (`QUIET`).
+/** A world on the mock device, the merge's code there and its clock held all the same (`QUIET`),
+ *  its first image shown. */
+async function openedWorld(t: Parameters<typeof engineWorld>[0]) {
   await families.assemblies.load()
   const world = engineWorld(t, undefined, BACKEND, { clock: QUIET })
   assert.ok(await world.runtime.drawable(), 'a session runs')
   let shown = false
   for (let k = 0; k < 60 && !shown; k++) shown = await frame(world)
   assert.ok(shown, 'its first image is shown')
+  return world
+}
+
+test('a world gaining meshes holds a placement tree from the join whose placements ask it, woken in the cut it draws', async (t) => {
+  const world = await openedWorld(t)
   const opened = cutsMade(world),
     paint = material.meshStandard()
   let held = 0,
@@ -110,13 +116,7 @@ test('a world gaining meshes holds a placement tree from the join whose placemen
 })
 
 test("a world gaining meshes past its first cut's room holds each in the image of the next frame, one cut made over them as they land, which takes those after it in its room", async (t) => {
-  // The merge's code there, its clock held all the same (`QUIET`).
-  await families.assemblies.load()
-  const world = engineWorld(t, undefined, BACKEND, { clock: QUIET })
-  assert.ok(await world.runtime.drawable(), 'a session runs')
-  let shown = false
-  for (let k = 0; k < 60 && !shown; k++) shown = await frame(world)
-  assert.ok(shown, 'its first image is shown')
+  const world = await openedWorld(t)
   // Two display frames late: a cut's making outlasts the gap between two frames.
   answeringLate(world, 2 * FRAME_MS)
   const opened = cutsMade(world),
