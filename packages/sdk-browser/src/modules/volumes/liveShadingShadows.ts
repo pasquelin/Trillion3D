@@ -150,7 +150,7 @@ export function shadowSetup(
   setup.device = device
   setup.settings = settings
   setup.beerFormat = beerFormat
-  // No light has a map to make while the volumes cast no shadows (the grids of the voxel-grid pipeline are still built, `ShouldBuildVoxelGrids`).
+  // No light has a map to make while the volumes cast no shadows (the grids of the voxel-grid pipeline are still built).
   const { lights } = setup
   if (placed && settings('densityVolumesShadows'))
     shadowLightsOf(rt.lights.store, setup.kinds, lights)

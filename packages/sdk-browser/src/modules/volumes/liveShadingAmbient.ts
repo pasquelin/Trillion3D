@@ -13,7 +13,7 @@ const ambientOcclusionOn = (settings: Settings, indirectMode: number) =>
   !!settings('densityVolumesAmbientOcclusion') && indirectMode !== 0
 
 /** The voxels of the occlusion of a volume of `resolution` voxels: the resolution over the downsample factor (at least 1/8), held to
- * 1024 by 1024 by 512 (`GetAmbientOcclusionResolution`), the factor made coarser by
+ * 1024 by 1024 by 512, the factor made coarser by
  *  the level of detail's. */
 function ambientOcclusionResolution(
   resolution: readonly number[],

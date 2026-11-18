@@ -324,9 +324,9 @@ function encodeMarch(
 }
 
 /**
- * The volume's material baked into its extinction, albedo and emission textures (`BuildPreshadingGrid`),
- * which the passes after it read in place of the material: at the volume's resolution, over the level of detail's factor (`Preshading.CLOD` 1) or the
- * lighting cache's (2). The textures keep the red channel alone for the format 0.
+ * The volume's material baked into its extinction, albedo and emission textures,
+ * which the passes after it read in place of the material: at the volume's resolution, over the level of detail's factor (`densityVolumesPreshadingCLOD` 1) or the
+ * lighting cache's (`densityVolumesPreshadingCLOD` 2). The textures keep the red channel alone for the format 0.
  */
 function bakeVolume(
   c: FrameContext,

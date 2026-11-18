@@ -94,13 +94,13 @@ const meetsFrustum = (view: GridView, box: GridBounds) =>
     box.origin[2] + box.extent[2],
   )
 
-/** The world width of a pixel one metre from the camera, at the volumes' downsample (`PixelWidth`). */
+/** The world width of a pixel one metre from the camera, at the volumes' downsample. */
 const pixelWidth = (view: GridView, s: GridSettings) =>
   tanHalfFov(view.fovDegrees) / ((view.width * 0.5) / s.downsampleFactor)
 
 /**
  * The bounds the volumes in the view span and the smallest voxel they ask, bandlimited by the voxel the shading rate projects at
- * their distance (`CalcViewBoundsAndMinimumVoxelSize`, the frustum grid's). The bounds are none while no volume meets the frustum.
+ * their distance (the frustum grid's). The bounds are none while no volume meets the frustum.
  */
 export function viewBoundsAndMinimumVoxelSize(
   view: GridView,
@@ -122,7 +122,7 @@ export function viewBoundsAndMinimumVoxelSize(
 }
 
 /**
- * The bounds of every volume of every view and the smallest voxel any asks (`CalcGlobalBoundsAndMinimumVoxelSize`, the ortho grid's):
+ * The bounds of every volume of every view and the smallest voxel any asks (the ortho grid's):
  * a volume in a view's frustum asks the in-frustum shading rate, else the out-of-frustum one, times its distance from the
  * camera when the voxel is projected; a view whose volumes meet its frustum is held to the in-frustum smallest voxel then.
  */
@@ -157,7 +157,7 @@ export function globalBoundsAndMinimumVoxelSize(
 }
 
 /** The cells along a side of the ortho grid's top level: the bounds over the voxels one top-level cell holds at the smallest voxel,
- *  held to 128 a side, 256 deep (`CalculateTopLevelGridResolution`). */
+ *  held to 128 a side, 256 deep. */
 export function highGridResolution(
   bounds: GridBounds,
   globalMinimumVoxelSize: number,
@@ -172,7 +172,7 @@ export function highGridResolution(
 
 /**
  * The near and far distances of the frustum grid along the view direction: a negative one takes the distance at which the sphere of the
- * bounds begins or ends, the near held to 0.01 or more and the far to one past the sphere's near (`ClipNearFarDistances`).
+ * bounds begins or ends, the near held to 0.01 or more and the far to one past the sphere's near.
  */
 export function clipNearFarDistances(
   view: GridView,
@@ -199,8 +199,8 @@ export function clipNearFarDistances(
 
 /**
  * The cells of the frustum grid's top level, and the far plane it ends at: the view cut into voxels of the shading rate, the depth into
- * slices no thinner than the smallest voxel, each side over the bottom level's cells (`CalculateTopLevelGridResolutionForFrustumGrid`).
- * Where the ortho grid takes over the far field (`FarPlaneAutoTransition`), the far plane stops at the distance a pixel spans the
+ * slices no thinner than the smallest voxel, each side over the bottom level's cells.
+ * Where the ortho grid takes over the far field, the far plane stops at the distance a pixel spans the
  * smallest voxel.
  */
 export function frustumGridResolution(

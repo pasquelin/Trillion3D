@@ -31,7 +31,7 @@ export const volumesDrawn = (rt: WebgpuPagesRuntime) =>
 /** Whether the volumes are laid under the transparents. Composited with the translucency
  *  (`Translucency` on), the volumes go before the transparents, which are then drawn over them, and
  *  the march writes the camera's beer map they read; or after them as `Composition` says; else
- * after (`GetDensityVolumesComposition`). */
+ * after. */
 export const volumesUnderTransparents = (rt: WebgpuPagesRuntime) =>
   !!readDensityVolumeSetting(rt, 'densityVolumesTranslucency') &&
   readDensityVolumeSetting(rt, 'densityVolumesComposition') === 0

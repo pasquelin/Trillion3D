@@ -193,10 +193,10 @@ test('edge cases: one texel, a kernel-wide footprint, a buried box, a box in fro
   assert.equal(judge(wide, full, 2, 0.25), undefined)
 })
 
-test('the reference test (four texels of the lowest level) hides nothing the finer level shows', () => {
-  // The shipped reference walk (`hiddenByReferencePyramid`) over random depth images and boxes,
+test('the sixteen-texel test (four texels a side of the lowest level) hides nothing the finer level shows', () => {
+  // The shipped sixteen-texel test (`hiddenByReferencePyramid`) over random depth images and boxes,
   // against the finer walk's verdict (`judge`): each texel the finer walk reads lies under a texel
-  // of the reference's, so its minimum is no less and it hides at least what the reference hides.
+  // of the sixteen-texel test's, so its minimum is no less and it hides at least what that test hides.
   const rand = lcgRandom(31)
   let reference = 0,
     finer = 0

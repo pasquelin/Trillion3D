@@ -1,5 +1,5 @@
 // The programs of the screen-space traces assemble into one text each, with the entries the pipelines name, the group sizes the
-// reference's tiles need, and no character that breaks a template (a backtick) or a string (an apostrophe in a comment is fine, in code not).
+// tiles need, and no character that breaks a template (a backtick) or a string (an apostrophe in a comment is fine, in code not).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { screenReflectionsWgsl, screenReflectionTilesWgsl } from './reflectionsWgsl.ts'

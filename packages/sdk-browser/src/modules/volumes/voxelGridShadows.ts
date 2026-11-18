@@ -101,7 +101,7 @@ function lightOf(c: FrameContext, rank: number) {
   return { position: read(LIGHT_FIELD.position), direction: read(LIGHT_FIELD.direction) }
 }
 
-/** The debug strip the render of a map writes the transmittance of one face to (`ShadowDebugTweak`): a texture of the map's format, kept by size. */
+/** The debug strip the render of a map writes the transmittance of one face to: a texture of the map's format, kept by size. */
 function debugStripOf(c: FrameContext, resolution: number) {
   const key = `grid shadow debug ${c.beerFormat} ${resolution}`
   let texture = c.held.caches.get(key)
@@ -124,10 +124,10 @@ function debugStripOf(c: FrameContext, resolution: number) {
 }
 
 /**
- * The volumetric shadow map of a light rendered through the grids (`RenderVolumetricShadowMapForLightWithVoxelGrid`): a list of samples a texel of each
- * face, the face's rays those of the light's Beer map (`beerFaceBasis`: the same texels, the same distances), started `ShadowsNearClippingDistance`
+ * The volumetric shadow map of a light rendered through the grids: a list of samples a texel of each
+ * face, the face's rays those of the light's Beer map (`beerFaceBasis`: the same texels, the same distances), started `densityVolumesShadowsNearClippingDistance`
  * from a local light and marched through the grids. The lists are what the adaptive map is compressed from, or, for the beer map, what its first and
- * last sample make a texel of (`ConvertVolumetricShadowMapToBeerLawShadowMap`).
+ * last sample make a texel of.
  */
 function encodeLightMap(c: FrameContext, light: ShadowLight, grids: VoxelGrids, mostBytes: number) {
   const { device, held, settings, shadow, encoder } = c

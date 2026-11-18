@@ -27,7 +27,7 @@ const HANDLES = ['x', 'y', 'z', 'yz', 'xz', 'xy', 'xyz', 'screen'] as const
  *  axis, as Euler angles. */
 const ALONG = { x: [0, 0, -HALF_PI], y: [0, 0, 0], z: [HALF_PI, 0, 0] } as const
 const AROUND = { x: [0, HALF_PI, 0], y: [HALF_PI, 0, 0], z: [0, 0, 0] } as const
-/** The rings of the screen as three.js sizes them: the free turn's as large as an axis ring, the
+/** The rings of the screen: the free turn's as large as an axis ring, the
  *  outer one half as large again, in units of the gizmo's own size (`transformStyle.ts`). */
 const SCREEN = 1.5
 /** The octahedron's corners and faces, as `polyhedron` reads them. */
@@ -78,7 +78,7 @@ function opacitiesOf(look: TransformLook) {
  * The handles of a transform control (`helper`-like meshes no scene holds), unit size, one group
  * per mode: arrows and plane squares to move, rings to turn, shafts ending in cubes and a centre
  * cube to scale, as thick, with tips, cubes and squares as large and in the colours `style` asks
- * (its `look`, checked: `transformLook`) — and three.js's parts where asked, on `root`. Every
+ * (its `look`, checked: `transformLook`) — and the optional parts where asked, on `root`. Every
  * part is a mesh of the `geometry` family in an unlit material, which the control draws as guides
  * of the foreground (`Guides.add`), over the whole image, and picks as those guides
  * (`transformPick.ts`); a part that turns with the view hangs from the root apart from its mode's
@@ -170,7 +170,7 @@ function handleLook(checked: TransformLook) {
 }
 type Look = ReturnType<typeof handleLook>
 
-/** The centre's parts: the scale cube, and three.js's where asked — the octahedron that moves on
+/** The centre's parts: the scale cube, and the optional ones where asked — the octahedron that moves on
  *  the view's plane, the two rings of the screen. */
 function centreParts(part: PartMaker, look: Look) {
   const centre = look.cube * 1.5
@@ -190,7 +190,7 @@ function axisParts(part: PartMaker, axis: 'x' | 'y' | 'z', look: Look) {
   const [a, b, c] = ALONG[axis]
   const line = look.stemWidth !== undefined
   // An arrow and a scale arm, each a shaft from the centre to where its end begins; on the
-  // negative side the tip and the cube alone, as three.js draws them, the tip turned a half turn
+  // negative side the tip and the cube alone, the tip turned a half turn
   // about the part's own z first.
   const ends = (sign: 1 | -1, turn: readonly number[]) => {
     part(on('translate'), look.cone, along(sign * (1 - look.tip / 2)), turn)

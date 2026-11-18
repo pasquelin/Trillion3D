@@ -9,7 +9,7 @@ import { writeViewBuffer } from './liveShadingVolume.ts'
 import { DENSITY_VOLUME_VIEW_BYTES } from './liveShadingView.ts'
 
 /**
- * The image of the volumes replaced by the transmittance through the voxel grids (`RenderTransmittanceWithVoxelGrid`),
+ * The image of the volumes replaced by the transmittance through the voxel grids,
  * found the way `mode` (the debug mode, 1 to 9) names, over the grids the shadows phase built: the image is written in place of the volumes', and
  * composed over the lit image as theirs are.
  */

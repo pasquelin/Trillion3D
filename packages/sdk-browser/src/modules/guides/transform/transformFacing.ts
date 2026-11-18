@@ -45,8 +45,7 @@ function eyeOf(camera: Camera, parts: Parts) {
 }
 
 /**
- * Turns `part` toward the eye (`eye`, the handles' frame) and says whether it is drawn, as three.js
- * turns its rotate handles each frame: a ring of the screen faces the camera, always drawn; a half
+ * Turns `part` toward the eye (`eye`, the handles' frame) and says whether it is drawn: a ring of the screen faces the camera, always drawn; a half
  * ring turns about its axis until its middle faces the eye, drawn unless the view looks down that
  * axis — then the whole ring is drawn in its stead.
  */

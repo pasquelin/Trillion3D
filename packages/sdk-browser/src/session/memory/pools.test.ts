@@ -57,7 +57,7 @@ test('the pool shrinks to the scene or the page cap, the root cover always besid
 
 test('the pressure reads the slots the budget pays for, however few the scene takes', () => {
   // A scene of ten pages asking for all of them fills its own pool, never the budget: the
-  // reference reads its pressure against its pool's pages, whatever the scene.
+  // pressure is read against the pool's pages, whatever the scene.
   const at = (more: { uniquePages: number } & Partial<Parameters<typeof geometryPoolFor>[0]>) =>
     geometryPoolFor({ budgetBytes: 512 * MIB, pageBytes: 1500, rootPages: 2, ...more })
   const small = at({ uniquePages: 10 })

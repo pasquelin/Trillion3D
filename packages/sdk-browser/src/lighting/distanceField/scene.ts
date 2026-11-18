@@ -30,7 +30,7 @@ export type DistanceFieldFrame = MeshFieldFrame &
   Omit<GlobalFieldFrame, 'origin' | 'occlusionDistance'>
 
 /** The distance along an occlusion cone the global field answers for until a consumer sets it: the
- *  reference world's default for the farthest an occlusion reaches, in centimetres. */
+ *  default for the farthest an occlusion reaches, in centimetres. */
 export const DEFAULT_OCCLUSION_DISTANCE = 600
 
 /** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time; `gate`

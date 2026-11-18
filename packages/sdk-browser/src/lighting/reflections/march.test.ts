@@ -163,7 +163,7 @@ test('a ray meets a grazing plane in the half of its pixel past the centre, in w
 // the tile's depth flat (`screenMarchReference`).
 const reference = (depth: (x: number, y: number) => number) => marcher(W, H, depth, () => 0, false)
 
-test('the reference walk stops on the wall it falls onto, at the depth of its tile, flat', () => {
+test('the closest-depth walk stops on the wall it falls onto, at the depth of its tile, flat', () => {
   // A wall four pixels wide over a far floor; the ray crosses its depth in the second pixel.
   const wall = (x: number) => (x >= 80 && x < 84 ? 0.5 : 0.1)
   const { o, d } = falling(20, 120, 30, 81, 0.5, 0.01)
@@ -172,7 +172,7 @@ test('the reference walk stops on the wall it falls onto, at the depth of its ti
   assert.equal(depth, 0.5, 'the tile’s depth, no slope')
 })
 
-test('the reference walk passes above a wall and behind a floor', () => {
+test('the closest-depth walk passes above a wall and behind a floor', () => {
   const march = reference((x) => (x >= 80 && x < 84 ? 0.5 : 0.1))
   assert.equal(march.hit([20.5, 30.5, 0.6], [100, 0, 0]).at, undefined, 'above the wall')
   const floor = reference(() => 0.5)
@@ -184,7 +184,7 @@ test('the reference walk passes above a wall and behind a floor', () => {
   assert.equal(floor.hit([20.5, 30.5, 0.5 - 0.00005], [100, 0, 0]).at, undefined, 'past it')
 })
 
-test('the reference walk reads the full-resolution depth: a one-pixel wall is its own pixel', () => {
+test('the closest-depth walk reads the full-resolution depth: a one-pixel wall is its own pixel', () => {
   const wall = (x: number) => (x === 81 ? 0.5 : 0.1)
   const { o, d } = falling(20, 120, 30, 80.5, 0.5, 0.01)
   // It falls through the empty pixel 80 onto the wall's pixel.
@@ -192,7 +192,7 @@ test('the reference walk reads the full-resolution depth: a one-pixel wall is it
   assert.ok(at && at[0] >= 81 && at[0] < 82, `${at?.[0]}`)
 })
 
-test('the reference walk gives a ray up behind a thin surface at the surface, where the planes march passes behind it', () => {
+test('the closest-depth walk gives a ray up behind a thin surface at the surface, where the planes march passes behind it', () => {
   // The ray runs 0.3 behind a one-pixel pole (x = 50) over a far floor, and meets a wall at x = 100.
   const scene = (x: number) => (x === 50 ? 0.8 : x === 100 ? 0.5 + SLAB / 4 : 0.1)
   const march = marcher(W, H, scene)
@@ -218,7 +218,7 @@ test('the planes march that passes behind a thin surface proves the ray clear on
   assert.ok(above > 0.29 && above < 0.3055, `${above}`)
 })
 
-test('the reference walk that spends its iterations meets nothing, and says how far it proved the ray clear', () => {
+test('the closest-depth walk that spends its iterations meets nothing, and says how far it proved the ray clear', () => {
   const march = reference((x) => (x === 100 ? 0.5 : 0.1))
   const { o, d } = falling(20, 120, 30, 100, 0.5, 0.01)
   const whole = march.hit(o, d)
@@ -231,14 +231,14 @@ test('the reference walk that spends its iterations meets nothing, and says how 
   assert.ok(cut.above > 0 && cut.above < (100 - 20) / 100, `${cut.above}`)
 })
 
-test('the reference walk of a ray in front of everything proves it clear to the end of the screen', () => {
+test('the closest-depth walk of a ray in front of everything proves it clear to the end of the screen', () => {
   const march = reference((x) => (x < 64 ? 0.2 : 0.1))
   const { at, above, end } = march.hit([5.5, 5.5, 0.6], [200, 100, 0.2])
   assert.equal(at, undefined)
   assert.ok(Math.abs(above - end) < 1e-6, `${above} of ${end}`)
 })
 
-test('the reference walk of a ray the first step out of its texel carries to the end is rewound to its start: it proves nothing clear, where one that walks proves its way', () => {
+test('the closest-depth walk of a ray the first step out of its texel carries to the end is rewound to its start: it proves nothing clear, where one that walks proves its way', () => {
   const march = reference(() => 0.1)
   // A ray of a third of a pixel ends inside the texel it starts in: the step out of it passes the end.
   const short = march.hit([20.5, 30.5, 0.6], [0.3, 0, 0])

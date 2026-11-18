@@ -23,7 +23,7 @@ export const VG_RASTER_TILE_OF = wgslFn(
 )
 
 /**
- * THE BOTTOM LEVEL OF THE ORTHO GRID SIZED (`AllocateBottomLevelGrid`): each top-level cell that holds a voxel size (`highGridCellSize`)
+ * THE BOTTOM LEVEL OF THE ORTHO GRID SIZED: each top-level cell that holds a voxel size (`highGridCellSize`)
  * gets the cells along a side that voxel makes of its width, rounded up to a power of two. Without the indirection grid that is the
  * cell's bottom level, from one to `maxVoxelResolution` a side, the same on the three axes (the greatest), its place left empty
  * until a volume fills it. With it the cell gets an indirection grid, `resolution / maxVoxelResolution` cells a side (from one to four, the greatest of the
@@ -84,7 +84,7 @@ fn allocateLowGrid(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE RASTER TILES (`GenerateRasterTiles`): each non-empty top-level cell is cut into the tiles a volume is rasterized in, one group of
+ * THE RASTER TILES: each non-empty top-level cell is cut into the tiles a volume is rasterized in, one group of
  * 4 x 4 x 4 voxels each: a tile for the cell, or, with the indirection grid, a tile for each of its indirection cells. A tile is the cell's
  * index and its place in the cell. A pool of tiles that cannot hold the cell's is declared full and the cell has none.
  *
@@ -123,7 +123,7 @@ fn generateRasterTiles(@builtin(global_invocation_id) id:vec3u){
 )
 
 /**
- * THE INDIRECT ARGUMENTS OF THE RASTERIZATION (`SetRasterizeBottomLevelGridIndirectArgs`): one group of 4 x 4 x 4 voxels for each tile, the count
+ * THE INDIRECT ARGUMENTS OF THE RASTERIZATION: one group of 4 x 4 x 4 voxels for each tile, the count
  * wrapped onto the next dimension, 128 groups at a time, where it would pass the device's most groups in one. The count of tiles made is
  * held to the pool's size (the atomic adds of the cells can pass it) and written back.
  *

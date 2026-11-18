@@ -1,6 +1,7 @@
 // `pnpm run check:own-names`: the engine speaks its own words. A name another engine's maker
-// coined — its products, its console variables, the names of its systems — or "the reference"
-// written for that engine makes our code read as a copy of it; the universal words of 3D stay ours
+// coined — its products, its console variables, the names of its systems —, "the reference"
+// written for that engine, or another product named in comparison (an engine, a physics library, a
+// scene library) makes our code read as a copy of it; the universal words of 3D stay ours
 // (`own-names-terms.ts` lists both). The gate reads:
 // - every tracked or new file's and folder's path, a folder once, on line 0;
 // - the content of packages/, scripts/, tests/, bench/ and docs/ (TypeScript, WGSL, Rust, C++,
@@ -8,6 +9,7 @@
 //   kebab (`screenProbeView`, `VSM_PAGE`, `surface-cache`) —, or across a line's break in prose;
 // - the initials that engine gives two of its systems, opening a name of code (`hvView`,
 //   `TV_SH_WGSL`: `INITIALS`);
+// - the other products a word cannot spell (`PhysX`, `three.js`, `Babylon.js`: `OTHER_PRODUCTS`);
 // - the names its code gave its collision words, spelt as it spells them or as constants
 //   (`worldStatic`, `OBJECT_TYPES`: `FOREIGN_CODE_NAMES`);
 // - the world's setting families and keys (`settings:<family>`) and the module names (`modules`);
@@ -31,6 +33,7 @@ import {
   FOREIGN_CODE_NAMES,
   INITIALS,
   LIBRARY_NAMES,
+  OTHER_PRODUCTS,
   TERMS,
   type Allowed,
   type Term,
@@ -140,6 +143,9 @@ const CODE_NAME = new RegExp(
   'g',
 )
 
+/** The terms counted by their pattern, built once for every call of `ownNameHits`. */
+const PATTERN_TERMS = [...INITIALS, ...OTHER_PRODUCTS]
+
 /** Every forbidden term of `text`, the content of `file`, in order, each with its line. */
 export function ownNameHits(file: string, text: string): Hit[] {
   const found: Found[] = []
@@ -155,7 +161,7 @@ export function ownNameHits(file: string, text: string): Hit[] {
   }
   for (const match of text.matchAll(CONSOLE_VARIABLE))
     found.push({ index: match.index, term: CONSOLE_TERM })
-  for (const { name, pattern } of INITIALS)
+  for (const { name, pattern } of PATTERN_TERMS)
     for (const match of text.matchAll(pattern))
       if (!inBlob(text, match.index, match.index + match[0].length))
         found.push({ index: match.index, term: name })
@@ -204,7 +210,10 @@ export function allow(hits: readonly Hit[], allowed: readonly Allowed[] = ALLOWE
   const used = new Set<Allowed>()
   const kept = hits.filter((hit) => {
     const entry = allowed.find(
-      (place) => place.file === hit.file && (!place.line || place.line.test(hit.context)),
+      (place) =>
+        ('file' in place ? place.file === hit.file : hit.file.startsWith(place.under)) &&
+        (!place.line || place.line.test(hit.context)) &&
+        (!place.terms || place.terms.includes(hit.term)),
     )
     if (entry) used.add(entry)
     return !entry
@@ -273,8 +282,10 @@ async function main() {
     console.error(
       "Name it in the engine's own words; a place that must name a product goes in `ALLOWED` (scripts/check/own-names-terms.ts), with why.",
     )
-  for (const { file } of unused)
-    console.error(`${file}: in \`ALLOWED\`, it allows no name any more: take its entry out.`)
+  for (const entry of unused)
+    console.error(
+      `${'file' in entry ? entry.file : `${entry.under}…`}: in \`ALLOWED\`, it allows no name any more: take its entry out.`,
+    )
   if (risen.length || unused.length) process.exitCode = 1
   else if (fallen.length)
     console.log(

@@ -62,7 +62,7 @@ function coverageOf(g: CompiledGraph, k: number, blend?: string) {
 
 /**
  * What the vertical layerings that closure `k` is the base of let through of it, as a factor (none where it is the base of none): the
- * reference attenuates the base's luminance weight by what its top leaves uncovered plus what the top lets through,
+ * base's luminance weight is attenuated by what its top leaves uncovered plus what the top lets through,
  * and a slab carries no medium, so the throughput of a top is zero (an opaque slab) and the factor is one minus the
  * top's coverage, a product over the layerings (the outermost first). A top's coverage is the sum of its closures' coverages inside the layering
  * (their terms past the ones from the root to it, times a blended closure's own): exact for a top that is a slab, a mix or an add.

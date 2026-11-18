@@ -51,7 +51,7 @@ export function eyeToPixelSpread(m: ArrayLike<number>, height: number) {
 }
 
 /**
- * @internal The thickness the reference walk (`screenMarchReference`) gives a surface under the view-projection
+ * @internal The thickness the closest-depth walk (`screenMarchReference`) gives a surface under the view-projection
  * `m`: `relative` (`reflectionRelativeDepthThickness`, `viewProbeRelativeDepthThickness`) times the projection's depth scale. Under a
  * perspective the scale is 1. Under an orthographic projection depth does not shrink with distance,
  * so the scale falls with the depth range, a power of ten: ten to the minus whole digits of the

@@ -3,7 +3,7 @@ import { HIZ_CLIP_RECT_WGSL, HIZ_MIP_WGSL } from './rectWgsl.ts'
 import { HIZ_LEVELS_STRUCT_WGSL, HIZ_READ_WGSL } from './pyramidTexture.ts'
 
 /**
- * THE REFERENCE'S TEST OF A PIXEL RECTANGLE AGAINST THE CULLING LAYER: the rectangle halved to the
+ * THE SIXTEEN-TEXEL TEST OF A PIXEL RECTANGLE AGAINST THE CULLING LAYER: the rectangle halved to the
  * half-resolution texels (`pyramid level k + 1` is the half-resolution level `k`), the lowest level
  * where it spans at most four texels a side (`footprintLevel`), and the sixteen texels there — the
  * ones past a rectangle's edge clamped to it — whose minimum, the farthest depth of the footprint
@@ -48,7 +48,7 @@ fn pyramidShows(r:vec4i,nearest:f32)->bool{return nearest>=pyramidFarthest(r);}`
 )
 
 /**
- * Whether the pyramid hides a projected box by the reference's test: the unclipped rectangle clipped
+ * Whether the pyramid hides a projected box by the sixteen-texel test: the unclipped rectangle clipped
  * to the viewport (the host's uniform `uni`, `width` and `height`), then `pyramidShows` of the
  * box's nearest depth; a rectangle outside the viewport hides nothing. The transparent-cluster
  * test's other choice (`hiddenByPyramid`, `rectWgsl.ts`) reads the finer level.

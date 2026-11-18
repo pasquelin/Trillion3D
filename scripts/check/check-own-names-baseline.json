@@ -134,9 +134,6 @@
   "packages/asset-compiler-rust/src/hlod/flatten/uv/spectral/shape/plane.rs": {
     "the reference": 4
   },
-  "packages/asset-compiler-rust/src/hlod/grids/tests.rs": {
-    "the reference": 1
-  },
   "packages/asset-compiler-rust/src/hlod/options/parse.rs": {
     "the reference": 1
   },
@@ -224,13 +221,7 @@
   "packages/sdk-browser/src/diagnostic/time/telemetry.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/frame/loop/unsettled.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/frame/prepare/attachments.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/frame/prepare/lit.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/frame/prepare/prepare.test.ts": {
@@ -260,9 +251,6 @@
   "packages/sdk-browser/src/frame/reference/referenceStand.ts": {
     "the reference": 3
   },
-  "packages/sdk-browser/src/frame/render/encodeBlend.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/dag/cut/cutFloor.test.ts": {
     "the reference": 1
   },
@@ -272,34 +260,16 @@
   "packages/sdk-browser/src/geometry/dag/runtime/runtime.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/geometry/dag/shader/descentShape.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/dag/shader/drawDistance.test.ts": {
     "the reference": 2
   },
-  "packages/sdk-browser/src/geometry/dag/shader/primitiveWgsl.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/dag/uniforms.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/geometry/hlod/hlodCells.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/geometry/integration/arrivalQueue.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/geometry/integration/frameBudget.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/geometry/pages/pool/evictionRule.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/geometry/partition/cellCopies.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/geometry/partition/cellsStreamed.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/geometry/partition/followStale.test.ts": {
@@ -320,61 +290,13 @@
   "packages/sdk-browser/src/lighting/aces/acesDisplay.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/lighting/bakedLightVolume/sampleWgsl.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/debugViews.test.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/lighting/direct/clearCoat.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/direct/clearCoatWgsl.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/distanceField/globalUpdate.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/distanceField/scene.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/lighting/lightSampling/lightSampler.fixture.ts": {
     "the reference": 8
   },
-  "packages/sdk-browser/src/lighting/rays/view/viewLayout.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/reflections/march.test.ts": {
-    "the reference": 7
-  },
-  "packages/sdk-browser/src/lighting/reflections/viewWrite.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/reflections/weight.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/screenSpaceTracing/screenSpaceWgsl.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/shadows/casters/castDiff.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/shadows/pagedShadow/constants.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/lighting/shadows/pagedShadow/frame/pagedShadowStats.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/shadows/pagedShadow/occlusion/occlusionResources.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/shadows/pagedShadow/trace/traceWgsl.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/surfaceAtlas/placementsWritten.test.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/lighting/toneTable.test.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/materials/virtual/page/pageTable.ts": {
@@ -383,71 +305,11 @@
   "packages/sdk-browser/src/materials/virtual/slotCoverage.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/materials/virtual/stampWgsl.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/materials/virtual/streamer/residencyCoverage.test.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/modules/bounce/viewProbes/youngWgsl.ts": {
     "the reference": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/beerShadowMapGpu.ts": {
-    "foreign symbol": 2
-  },
-  "packages/sdk-browser/src/modules/volumes/liveShadingAmbient.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/liveShadingExistence.ts": {
-    "foreign symbol": 2
-  },
-  "packages/sdk-browser/src/modules/volumes/liveShadingGpu.ts": {
-    "foreign symbol": 3
-  },
-  "packages/sdk-browser/src/modules/volumes/liveShadingShadows.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/liveShadingVolume.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/preshadingBakeWgsl.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/volumeLod.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/frustumGridBuild.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/gridPlan.ts": {
-    "foreign symbol": 6
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/gridRasterize.ts": {
-    "foreign symbol": 4
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/orthoGridBuild.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/rasterTilesWgsl.ts": {
-    "foreign symbol": 3
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/renderTransmittancePass.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGrid/renderTransmittanceWgsl.ts": {
-    "foreign symbol": 2
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGridDebug.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGridFrame.ts": {
-    "foreign symbol": 1
-  },
-  "packages/sdk-browser/src/modules/volumes/voxelGridShadows.ts": {
-    "foreign symbol": 3
-  },
-  "packages/sdk-browser/src/modules/volumes/wanted.ts": {
-    "foreign symbol": 1
   },
   "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
     "the reference": 1
@@ -482,9 +344,6 @@
   "packages/sdk-browser/src/session/interactive.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/session/memory/pools.test.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/session/saved/write.ts": {
     "the reference": 1
   },
@@ -492,12 +351,6 @@
     "the reference": 1
   },
   "packages/sdk-browser/src/session/world/lights.fixture.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/session/world/models/copyDensity.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/session/world/models/modelCellRead.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/session/world/options.ts": {
@@ -516,49 +369,13 @@
     "the reference": 1
   },
   "packages/sdk-browser/src/visibility/hiz/gpu/coarsePretest.test.ts": {
-    "the reference": 4
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/footprintWgsl.ts": {
-    "the reference": 2
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/pyramidTexture.ts": {
-    "the reference": 2
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenMarch.ts": {
-    "the reference": 5
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenMarchBase.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenMarchLanes.ts": {
-    "the reference": 3
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenMarchPlanes.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenMarchReference.ts": {
-    "the reference": 2
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/screenSlab.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/shader.ts": {
-    "the reference": 1
-  },
-  "packages/sdk-browser/src/visibility/hiz/gpu/types.ts": {
     "the reference": 1
   },
   "packages/sdk-browser/src/visibility/math.test.ts": {
     "the reference": 2
   },
-  "packages/sdk-browser/src/visibility/shader/pageGeometryWgsl.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/visibility/shader/pageHeaderReference.test.ts": {
     "the reference": 4
-  },
-  "packages/sdk-browser/src/visibility/shader/shadeClosuresWgsl.ts": {
-    "the reference": 1
   },
   "packages/sdk-core/src/bounce/viewProbeIntegration.test.ts": {
     "the reference": 1
@@ -566,21 +383,11 @@
   "packages/sdk-core/src/lighting/ambientCubemapMips.fixture.ts": {
     "the reference": 1
   },
-  "packages/sdk-node/src/messages/messages.json": {
-    "Unreal": 1,
-    "volumetric lightmap": 1
-  },
   "scripts/build/shared-rules/layout.ts": {
     "the reference": 2
   },
   "scripts/check/import-facts.ts": {
     "the reference": 1
-  },
-  "scripts/release/asset-license-audit.test.ts": {
-    "Epic": 1
-  },
-  "scripts/release/asset-license-audit.ts": {
-    "Epic": 1
   },
   "tests/gpu/blend/sortedLayersPage.ts": {
     "the reference": 1

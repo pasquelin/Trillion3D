@@ -145,8 +145,7 @@ export const PAGED_SHADOW_RENDER_LIGHT_BYTES = 16
  *  (`traversal/traversalPass.ts`). */
 export const PAGED_SHADOW_LIGHT_WORDS = PAGED_SHADOW_RENDER_LIGHT_BYTES / 4
 /** The records one list of the raster holds: the cut's cap of visible clusters times the raster's
- *  indirection multiplier, never under 1 (`shadowRasterIndirectionMultiplier`, 1.5) - the
- *  reference's rule for its cluster indirections. */
+ *  indirection multiplier, never under 1 (`shadowRasterIndirectionMultiplier`, 1.5). */
 export const pagedShadowRecordCapacity = (visibleCap: number, indirectionMultiplier: number) =>
   Math.floor(visibleCap * Math.max(1, indirectionMultiplier))
 
