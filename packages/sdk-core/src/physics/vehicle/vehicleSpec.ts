@@ -56,10 +56,9 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  * - REDLINE: at its redline an engine's limiter cuts its fuel, so that in a gear a vehicle tops
  *   out at the speed the gear turns its redline at: its torque is cut to what brings it there, its
  *   clutch engaged with the driven wheels it turns with, slipping with what the clutch hands
- *   (`vehicleDrive.cpp` stepDrivetrain, slippingStep). The physics module has
- *   no limiter: it held an engine turned past its redline back at it, and the wheels kept the
- *   torque that spun it — at one gear's top the car's wheels ran 8.7 % past the speed half its
- *   redline turns them at.
+ *   (`vehicleDrive.cpp` stepDrivetrain, slippingStep). The physics module has no limiter: it held
+ *   an engine turned past its redline back at it, and the wheels kept the torque that spun it — at
+ *   one gear's top the car's wheels ran 8.7 % past the speed half its redline turns them at.
  * - CLUTCH: a road vehicle's clutch is a friction clutch: engaged, it holds the engine to the
  *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
  *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
@@ -79,8 +78,7 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   their gearing, `clutch` — its stiffness, the torque per rad/s of slip — by the slip, up to its
  *   capacity and no more than the tyres take: 2,000 N·m·s for the car, at its capacity past some
  *   3 rpm of slip, 500 for the motorcycle, past 2. It engages once its slip turned the other way
- *   over
- *   a step, or once what it hands would close it within one, the engine and the wheels meeting
+ *   over a step, or once what it hands would close it within one, the engine and the wheels meeting
  *   with their angular momentum kept. Read before the module's step, the wheels' spin at its end
  *   was predicted, each tyre holding or sliding as the clutch's torque asked: what the module's
  *   coupled solve did to a sliding tyre was missed, and floored in first free of its tyres the
@@ -213,12 +211,12 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *     next. Braked by the throttle alone, the engine cut through a shift ran on at its speed, and
  *     through a second's shift the gearbox shifted on through its gears; read a step late, its
  *     clutch slipping, the gearbox read the rise of the step before the shift and shifted on at its
- *     first step. The module's own damping,
- *     0.2 of the spin a second, took 44 N·m of the car's 475 at 4,400 rpm left on at full throttle,
- *     and braked nothing at idle. A tank's braking, in gear, is handed its tracks through the gear,
- *     slowing each track turning the gear's way, never past rest (`vehicleDrive.cpp` holdEngine):
- *     the module's tracked controller sets its engine's speed from its tracks in gear and damps it
- *     only out of gear, so damped alone its engine never braked in gear.
+ *     first step. The module's own damping, 0.2 of the spin a second, took 44 N·m of the car's 475
+ *     at 4,400 rpm left on at full throttle, and braked nothing at idle. A tank's braking, in gear,
+ *     is handed its tracks through the gear, slowing each track turning the gear's way, never past
+ *     rest (`vehicleDrive.cpp` holdEngine): the module's tracked controller sets its engine's speed
+ *     from its tracks in gear and damps it only out of gear, so damped alone its engine never
+ *     braked in gear.
  *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
  *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
  *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
