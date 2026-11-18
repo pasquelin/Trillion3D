@@ -106,11 +106,13 @@ for (const [from, yaw, steps] of [
 test('without its anti-lock, brakes past its front tyres’ grip lock them; on locked tyres it steers nothing', async () => {
   // The kit's brakes (`brakeGrip` 1, a friction of 1 under each wheel's share of the weight at
   // rest) lock no front wheel: braking moves weight onto them, and their tyres' peak, 0.92 met on
-  // stone, grips past them. Its driven rear wheels the clutch ties to the engine, which the module
-  // never lets fall below its idle: they lock only while the gearbox shifts, its clutch open, and
-  // sliding then against their slide they no longer hold the car steered from a spin — once its
-  // forward speed falls past zero, the brake pedal backs it up (`vehicles.cpp` applyInput): a
-  // wheel locked at 79 of 555 steps past 10 m/s. Three times as strong, they lock the front ones,
+  // stone, grips past them. Its driven rear wheels the clutch ties to the engine up to its
+  // capacity (`vehicleSpec.ts` CLUTCH), the module never letting the engine fall below its idle:
+  // they lock while the gearbox shifts, its clutch open, or under brakes past what the clutch
+  // hands them through the gear, and sliding then against their slide they no longer hold the car
+  // steered from a spin — once its forward speed falls past zero, the brake pedal backs it up
+  // (`vehicles.cpp` applyInput): with the module's own viscous clutch, a wheel locked at 79 of 555
+  // steps past 10 m/s. Three times as strong, they lock the front ones,
   // steered: each slides against its slide. Before the cure a locked tyre gripped across as one
   // rolling, and the car turned.
   const locked = await stop({ ...LOCKING, brakeGrip: 3 }, { steer: 1 }, FROM, FAST)

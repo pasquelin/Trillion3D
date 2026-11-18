@@ -107,7 +107,8 @@ struct Vehicle {
    *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
-  /** The clutch's own strength (`clutchStrength`), which `tractionThrottle` lowers at a launch. */
+  /** The clutch's own strength (`clutch`), engaged: `tractionThrottle` lowers it where the clutch
+   *  slips, at a launch, through a shift. */
   float clutchStrength = 0;
   /** How far past the slip its peak ends at (`Peak::ends`) the anti-lock holds a braked tyre's
    *  slip (`antiLockWheels`); infinite, none eased. */
@@ -178,9 +179,11 @@ void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, 
 /// tyres grip at their peak on their ground, its `traction` of it, under the weight the last step of
 /// `dt` s left on them, with what spins up their
 /// wheels and its engine as it speeds up, less for a tyre that spun at the last step; free off the
-/// ground. Its clutch held to hand the wheels what their tyres take at the step's end, the foot
-/// brake at `brake` (`takeBrakes` first); opened while the handbrake holds a driven wheel, the
-/// throttle let go.
+/// ground; the engine ahead of its wheels at the clutch brought down onto them over the clutch's
+/// release time. Its clutch a friction clutch at every step, the foot brake at `brake`
+/// (`takeBrakes` first): stuck, it holds the engine to the wheels up to its capacity; past it, or
+/// slipping, it hands that much — slipping, no more than the tyres take —, the engine kept at its
+/// idle; opened while the handbrake holds a driven wheel, the throttle let go.
 float tractionThrottle(Vehicle &vehicle, float forward, float brake, float dt);
 /// Hands Jolt the foot brake of each wheel of a car or a motorcycle the anti-lock leaves to it,
 /// at the pedal `brake` (vehicleSpec.ts ANTI-LOCK), set in the wheels' settings Jolt reads at the
