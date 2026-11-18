@@ -494,6 +494,17 @@ defineRenamedFields(Object3D.prototype)
 export const bodyMoves = (body: ObjectPhysics | null | undefined) =>
   body?.type === 'dynamic' || body?.type === 'kinematic'
 
+/** `node`'s body set, `before` the one it held: its rows and its children's carry whether a body
+ *  that moves carries them (no tyre mark), so where that turns (`bodyMoves`) their readers hear it
+ *  as they hear a switch's write. */
+export function noteBodySet(
+  node: Object3D,
+  before: ObjectPhysics | null | undefined,
+  after: ObjectPhysics | null | undefined,
+) {
+  if (bodyMoves(after) !== bodyMoves(before)) noteRowField(node)
+}
+
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */
 export class Group extends Object3D {
@@ -515,12 +526,11 @@ export class Group extends Object3D {
     return this._physics ?? null
   }
   set physics(option: PhysicsOption | ObjectPhysics | null) {
-    const moved = bodyMoves(this._physics)
+    const before = this._physics
     this._physics = groupBodyOf(option, this)
-    // Nothing drawn changes: the physics reads it again at its next frame. Its children's rows
-    // carry whether a body that moves carries them (no tyre mark): where that turns, their readers
-    // hear it as they hear a switch's write.
+    // Nothing drawn changes: the physics reads it again at its next frame; its children's rows
+    // hear whether a body that moves carries them (`noteBodySet`).
     this._link?.collision?.(this)
-    if (bodyMoves(this._physics) !== moved) noteRowField(this)
+    noteBodySet(this, before, this._physics)
   }
 }

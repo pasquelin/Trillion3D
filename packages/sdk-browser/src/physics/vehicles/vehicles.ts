@@ -101,14 +101,14 @@ function madeOf(vehicle: Vehicle, body: number): Made {
   return { vehicle, body, rest, from, to, arcs: new Float64Array(count * 3) }
 }
 
-/** What is done with one vehicle record of `words` (`floats` the same words): its vehicle, the
- *  record's first word, and its tyres' (`WHEEL_TYRE_AT`), after its wheels' poses. */
+/** What is done with one vehicle record of `words` (`floats` the same words): its vehicle, its
+ *  tyres' first word (`WHEEL_TYRE_AT`), after its wheels' poses, and the record's. */
 type RecordVisit = (
   vehicle: Vehicle,
   words: Uint32Array,
   floats: Float32Array,
-  at: number,
   tyres: number,
+  at: number,
 ) => void
 
 /** Hands `visit` each of the `length` words of vehicle records `words` whose vehicle is still the
@@ -124,21 +124,17 @@ function eachMadeRecord(
     const vehicle = live.ids.of(words[at]),
       items = at + VEHICLE_STATE_WORDS
     if (vehicle && live.made.has(vehicle))
-      visit(vehicle, words, floats, at, items + words[at + 1] * WHEEL_POSE_WORDS)
+      visit(vehicle, words, floats, items + words[at + 1] * WHEEL_POSE_WORDS, at)
     at = items + words[at + 1] * WHEEL_STATE_WORDS
   }
 }
 
 /** A record read into what the page reads of its vehicle (`speed`, `rpm`, `gear`, its tyres
  *  following its wheels' poses, read when the page reads them). */
-const noteState: RecordVisit = (vehicle, words, floats, at, tyres) => {
+const noteState: RecordVisit = (vehicle, words, floats, tyres, at) => {
   vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
   vehicle._noteTyres(words, tyres)
 }
-
-/** A record's tyres handed to its world's marks (`layVehicleMarks`). */
-const layMarks: RecordVisit = (vehicle, words, floats, _at, tyres) =>
-  layVehicleMarks(vehicle, words, floats, tyres)
 
 /** What a session's vehicles are read and drawn by (`createPhysicsVehicles`). */
 type VehicleLive = {
@@ -288,9 +284,9 @@ export function createPhysicsVehicles(
       eachMadeRecord(live, words, floats, length, noteState),
     /** The tyre marks the wheels leave, laid from the records each step of a tick wrote, in their
      *  order (`TickRecords.steps`), so a slide of one step marks whatever the steps a tick takes
-     *  (`layMarks`). Nothing is allocated but a vehicle's first marks. */
+     *  (`layVehicleMarks`). Nothing is allocated but a vehicle's first marks. */
     lay: (words: Uint32Array, floats: Float32Array, length: number) =>
-      eachMadeRecord(live, words, floats, length, layMarks),
+      eachMadeRecord(live, words, floats, length, layVehicleMarks),
     /** Draws every moving vehicle's wheels at `t` of their step (`along`), `waiting` while the
      *  page waits for the worker's next state; whether any is still on its way. */
     apply: (t: number, waiting: boolean) => steps2.apply(t, waiting, alive, drawAll),
