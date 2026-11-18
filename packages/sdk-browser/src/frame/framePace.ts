@@ -76,9 +76,8 @@ export function createFramePace() {
     /** `filed` as the pace slowed on what its late frames showed, Infinity where no such slowing
      *  awaits its proof (`framePaceJudge.ts` `slow`, `proved`): till two costs are filed after
      *  it, no tighter schedule is taken. `left`: the schedule the pace goes back to where the
-     *  window then holds it, the one taken itself where it is taken for good; `past`: whether
-     *  the slowing went past the next looser schedule — proven, the costs before the rise are
-     *  left out. */
+     *  window then holds it; `past`: whether the slowing went past the next looser schedule —
+     *  proven, the costs before the rise are left out. */
     unproven: Infinity,
     left: { spacing: 1, late: false } as Schedule,
     past: false,
