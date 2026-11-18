@@ -151,6 +151,12 @@ test('held at a standstill, the brake backs the car up', async () => {
   assert.ok(rig.vehicle.speed < -1, `backs up: ${rig.vehicle.speed} m/s`)
   assert.equal(rig.vehicle.gear, -1)
   rig.hold({}, 0.5)
+  // The throttle, the car backing, is its brake: as hard as a road car's at full pedal — 6 m/s²
+  // and more over its first second, the pedal's ramp in it —, and it stops the car within two.
+  const backing = rig.vehicle.speed
   rig.hold({ throttle: 1 }, 1)
-  assert.ok(rig.vehicle.speed > -1, `the throttle brakes the backing: ${rig.vehicle.speed} m/s`)
+  const braked = rig.vehicle.speed - backing
+  assert.ok(braked > 6, `the throttle brakes the backing: ${braked} m/s in 1 s from ${backing}`)
+  rig.hold({ throttle: 1 }, 1)
+  assert.ok(rig.vehicle.speed > -0.1, `and stops it: ${rig.vehicle.speed} m/s`)
 })
