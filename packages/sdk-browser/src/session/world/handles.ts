@@ -11,7 +11,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameInspection } from '../../diagnostic/inspection/types.ts'
 import { engineErrorOf } from '../../../../sdk-core/src/contracts/errorCodes.ts'
-import { families, familyRefusals } from '../host/families.ts'
+import { families, familyNotices, familyRefusals } from '../host/families.ts'
 import { debugMode, setDebugMode } from '../host/debugMode.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWhyRecord, type WhyRecord } from '../../diagnostic/why/record.ts'
@@ -51,6 +51,14 @@ export function worldDiagnostic(
     console.error('[trillion3d] An optional family did not load', cause)
   }
   familyRefusals.subscribe(refused)
+  // A family the image is right without that could not load (`aside`): a notice, not an error.
+  const noticed = (cause: EngineError) =>
+    notices.say('family-load-failed', cause.message, {
+      kind: 'warning',
+      code: cause.code,
+      family: cause.details.family,
+    })
+  familyNotices.subscribe(noticed)
   const unhearGraphs = sayGraphsOn(notices)
   return {
     /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
@@ -66,6 +74,7 @@ export function worldDiagnostic(
     /** The world stopped: its notices close, and it hears no family nor graph refusal more. */
     close() {
       familyRefusals.unsubscribe(refused)
+      familyNotices.unsubscribe(noticed)
       unhearGraphs()
       notices.close()
       for (const answer of state.awaiting ?? []) answer(null)

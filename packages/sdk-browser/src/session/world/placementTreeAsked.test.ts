@@ -22,6 +22,7 @@ import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
 import { answeringLate, engineWorld } from './engineWorld.fixture.ts'
+import { families } from '../host/families.ts'
 
 /** A display frame's span. */
 const FRAME_MS = 16
@@ -72,6 +73,8 @@ function cutDrawn({ gpu }: World, from: number) {
 }
 
 test('a world gaining meshes holds a placement tree from the join whose placements ask it, woken in the cut it draws', async (t) => {
+  // The merge's code there, its clock held all the same (`QUIET`).
+  await families.assemblies.load()
   const world = engineWorld(t, undefined, BACKEND, { clock: QUIET })
   assert.ok(await world.runtime.drawable(), 'a session runs')
   let shown = false
@@ -107,6 +110,8 @@ test('a world gaining meshes holds a placement tree from the join whose placemen
 })
 
 test("a world gaining meshes past its first cut's room holds each in the image of the next frame, one cut made over them as they land, which takes those after it in its room", async (t) => {
+  // The merge's code there, its clock held all the same (`QUIET`).
+  await families.assemblies.load()
   const world = engineWorld(t, undefined, BACKEND, { clock: QUIET })
   assert.ok(await world.runtime.drawable(), 'a session runs')
   let shown = false

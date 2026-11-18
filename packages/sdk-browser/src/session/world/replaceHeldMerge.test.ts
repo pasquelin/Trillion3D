@@ -12,8 +12,12 @@ import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import type { Batch } from './batches.ts'
 import { createWorldContents } from './contents.ts'
 import type { ModelSession } from './models/modelJoin.ts'
+import { families } from '../host/families.ts'
 
 test('a copy held hidden merges in no cell; let go, it merges once quiet', async (t) => {
+  // The merge's code there before the first seat, its family's (`worldAssemblies.ts`): else the
+  // copies held would merge in no cell for want of it, and the test prove nothing.
+  await families.assemblies.load()
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const now = new Float64Array(1)
   const scene = object.group(),

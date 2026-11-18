@@ -7,8 +7,10 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { worldPhysicsAlone } from '../../physics/kit.fixture.ts'
 import { worldDiagnostic } from '../world/handles.ts'
 import { frameWaits } from '../familyUse.ts'
-import { families, familyRefusals } from './families.ts'
+import { families, familyNotices, familyRefusals } from './families.ts'
 import { onDemand } from './onDemand.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 
 const turn = () => new Promise((wake) => setImmediate(wake))
 
@@ -74,4 +76,30 @@ test('physics arrives through the same loader as the other families', async (t) 
   assert.equal(physics.handle.error?.code, 'FAMILY_LOAD_FAILED')
   assert.equal(physics.handle.error?.details.family, 'physics')
   assert.equal(physics.handle.enabled, false, 'a simulation that could not start is off')
+})
+
+// A family nothing drawn depends on — the run-time assemblies, whose merges only draw faster —
+// refused: the image is right without it. Before, its refusal was the world's error
+// (`FAMILY_LOAD_FAILED` on `world.diagnostic.error`), though the world drew all it was asked.
+test('a family the image is right without, refused, is a warning notice of the world, never its error', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const heard: { phase: string; context: Record<string, unknown> }[] = []
+  const stop = worldNoticeListeners.subscribe((notice) => void heard.push(notice))
+  t.after(stop)
+  const hearing = familyNotices.size
+  const diagnostic = worldDiagnostic(() => null)
+  const refusal = new EngineError('FAMILY_LOAD_FAILED', 'the run-time assemblies did not load', {
+    family: 'run-time assemblies',
+  })
+  familyNotices.emit(refusal)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  diagnostic.close()
+  assert.equal(diagnostic.handle.error, null, 'no error')
+  const notice = heard.find(({ phase }) => phase === 'family-load-failed')
+  assert.deepEqual(notice?.context, {
+    kind: 'warning',
+    code: 'FAMILY_LOAD_FAILED',
+    family: 'run-time assemblies',
+  })
+  assert.equal(familyNotices.size, hearing, 'a closed world hears no more')
 })

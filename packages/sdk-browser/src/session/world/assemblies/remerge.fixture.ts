@@ -28,6 +28,7 @@ import {
 } from '../../../frame/backend/runtime.ts'
 import { pause } from '../../../geometry/cluster/checked.ts'
 import { answeringLate, engineWorld } from '../engineWorld.fixture.ts'
+import { families } from '../../host/families.ts'
 
 /** A display frame's span, and the milliseconds each frame moves the world's clock. */
 const FRAME_MS = 16
@@ -116,6 +117,8 @@ async function cellsWorld<M>(
     },
   })
   assert.ok(await world.runtime.drawable(), 'a session runs')
+  // The merge's code there before the first seat, its family's (`../worldAssemblies.ts`).
+  await families.assemblies.load()
   const rt = kept.rt!,
     seen = joinsOf(rt),
     placed = place(world)
