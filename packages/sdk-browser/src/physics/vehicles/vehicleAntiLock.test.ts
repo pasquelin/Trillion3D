@@ -43,13 +43,15 @@ const LOCKING: Partial<VehicleOptions> = { antiLock: Infinity }
  * ground it covered, the yaw it turned, and of its steps past `past` m/s, those where some wheel
  * and those where both front wheels turned their rims at less than a tenth of the car's speed —
  * locked —, and from its fifth of a second on, the pedal pressed, the slips its front tyres and its
- * rear ones met, and the gears it was in.
+ * rear ones met, and the gears it was in. `centred`: from the step both front wheels are first
+ * locked, the wheel let go back to the centre.
  */
 async function stop(
   options: Partial<VehicleOptions>,
   input: Partial<VehicleInput>,
   from = FROM,
   past = WALK,
+  centred = false,
 ) {
   const rig = await vehicleRig('car', options)
   for (let s = 0; s < 20 * 60 && rig.vehicle.speed < from; s++)
@@ -59,8 +61,9 @@ async function stop(
   let [at, yaw] = [rig.at(rig.body), rig.yaw(rig.body)]
   let [covered, turned, some, front, fast] = [0, 0, 0, 0, 0]
   const [ahead, behind, gears]: number[][] = [[], [], []]
+  let steering = input
   for (let s = 0; s < 15 * 60; s++) {
-    rig.hold({ ...input, brake: 1 }, PHYSICS_STEP)
+    rig.hold({ ...steering, brake: 1 }, PHYSICS_STEP)
     const [now, nowYaw] = [rig.at(rig.body), rig.yaw(rig.body)]
     const step = Math.hypot(now[0] - at[0], now[2] - at[2])
     covered += step
@@ -76,6 +79,7 @@ async function stop(
     some += +locked.some(Boolean)
     // The kit's car faces −z, its front wheels placed first (`MACHINES`).
     front += +(locked[0] && locked[1])
+    if (centred && locked[0] && locked[1]) steering = { ...input, steer: 0 }
     if (s < 12) continue
     const slips = rig.vehicle.wheelStates.map((wheel) => wheel.longitudinalSlip)
     ahead.push(slips[0], slips[1])
@@ -113,16 +117,25 @@ test('without its anti-lock, brakes past its front tyres’ grip lock them; on l
   // steered from a spin — once its forward speed falls past zero, the brake pedal backs it up
   // (`vehicles.cpp` applyInput): with the module's own viscous clutch, a wheel locked at 79 of 555
   // steps past 10 m/s. Three times as strong, they lock the front ones,
-  // steered: each slides against its slide. Before the cure a locked tyre gripped across as one
-  // rolling, and the car turned.
-  const locked = await stop({ ...LOCKING, brakeGrip: 3 }, { steer: 1 }, FROM, FAST)
+  // steered: each slides against its slide, whatever way its wheel points, so the wheel let go
+  // back to the centre as they lock turns the car no less. Before the cure a locked tyre gripped
+  // across as one rolling, and the car turned. The yaw the car turned on in its first eighth of a
+  // second, steered as its brakes came on, goes on: sliding against its slide on all four, its
+  // tyres at ±1.33 m along it and its yaw inertia that of its 1.8 × 4.4 m box, 1.88 m² by its mass,
+  // a slide's friction slows its yaw rate as its speed, to the power 1.33² / 1.88 = 0.94, and turns
+  // it on by that rate times its speed over 1.94 times its slowing — some 7 to 9° from the 5°/s and
+  // 24 m/s it locked at, slowing at 8.4 m/s². Its yaw is that of the car steered to the lock, not of
+  // its locked tyres steered.
+  const locking = { ...LOCKING, brakeGrip: 3 }
+  const locked = await stop(locking, { steer: 1 }, FROM, FAST)
   assert.ok(
     locked.front > 0.5 * locked.fast,
     `its front wheels locked: ${locked.front} of ${locked.fast} steps`,
   )
+  const centred = await stop(locking, { steer: 1 }, FROM, FAST, true)
   assert.ok(
-    locked.turned < 8 * DEG2RAD,
-    `it slides on, steering nothing: ${locked.turned / DEG2RAD}°`,
+    Math.abs(locked.turned - centred.turned) < 0.5 * DEG2RAD,
+    `it slides on, steering nothing: ${locked.turned / DEG2RAD}° steered, ${centred.turned / DEG2RAD}° let go`,
   )
   const eased = await stop({ brakeGrip: 3 }, { steer: 1 })
   assert.equal(eased.some, 0, `the anti-lock eases brakes of any strength, down to ${WALK} m/s`)
