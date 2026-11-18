@@ -473,7 +473,7 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   lateralGrip: listOf(numbers),
   differentials: listOf(record),
   antiRollBars: listOf(record),
-  wheelSpecs: listOf((own) => (isRecord(own) ? frozenCopy(own as WheelSpec) : own)),
+  wheelSpecs: listOf((own) => (isRecord(own) ? frozenSpec(own as WheelSpec) : own)),
   marks: record,
 }
 
@@ -483,7 +483,7 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
  *  are held as given: numbers and words, and anything the spec does not know, an object of the
  *  world a page passed along — never walked into, its parents and children a cycle. `base`, frozen
  *  already, is spread as it is. */
-export function frozenCopy<
+export function frozenSpec<
   T extends Partial<VehicleSpec>,
   B extends Partial<VehicleSpec> = Partial<VehicleSpec>,
 >(spec: T, base: B = {} as B): Readonly<B & T> {
@@ -515,7 +515,7 @@ export interface VehicleSpecs {
 
 /** The three machines a vehicle starts as, by kind, frozen whole. */
 export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
-  car: frozenCopy<VehicleSpec>({
+  car: frozenSpec<VehicleSpec>({
     ...COMMON,
     torquePerKg: 475 / VEHICLE_MASSES.car,
     idleRPM: 700,
@@ -534,7 +534,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     suspensionTravel: 0.2,
     airDrag: dragOf(0.29 * 1.95, VEHICLE_MASSES.car),
   }),
-  motorcycle: frozenCopy<VehicleSpec>({
+  motorcycle: frozenSpec<VehicleSpec>({
     ...COMMON,
     torquePerKg: 84 / VEHICLE_MASSES.motorcycle,
     idleRPM: 1100,
@@ -560,7 +560,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     suspensionTravel: 0.13,
     airDrag: dragOf(0.5, VEHICLE_MASSES.motorcycle),
   }),
-  tracked: frozenCopy<VehicleSpec>({
+  tracked: frozenSpec<VehicleSpec>({
     ...COMMON,
     torquePerKg: 5090 / VEHICLE_MASSES.tracked,
     idleRPM: 500,
