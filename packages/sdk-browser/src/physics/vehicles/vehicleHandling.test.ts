@@ -394,12 +394,12 @@ test('at full throttle from a standstill, the driven wheels grip: no spin', asyn
 test('at a full-throttle launch, the driven tyres push the car at its traction limit and no harder', async () => {
   // Over the car's first second the clutch slips, the engine turning faster than the wheels at the
   // clutch: held so that it hands them what their tyres take at 0.8 of their peak grip
-  // (`tractionLimit`), its friction clutch slipping at that (`vehicleDrive.cpp` clutchTorque). Held to the engine's whole torque, its own spin-up in it, the clutch handed
-  // them some 22 % past it. Free of rolling resistance, air drag and engine braking, the car speeds
-  // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and what their
-  // drag takes: their push over their peak grip under their load reads 0.8 and a little less; 0.82
-  // leaves 2.5 % for the load the limit reads, the last step's, a step behind the load as the car
-  // squats.
+  // (`tractionLimit`), its friction clutch slipping at that (`vehicleDrive.cpp` clutchTorque). Held
+  // to the engine's whole torque, its own spin-up in it, the clutch handed them some 22 % past it.
+  // Free of rolling resistance, air drag and engine braking, the car speeds up by its rear tyres'
+  // push alone, less what spins up its front wheels (1 %) and what their drag takes: their push
+  // over their peak grip under their load reads 0.8 and a little less; 0.82 leaves 2.5 % for the
+  // load the limit reads, the last step's, a step behind the load as the car squats.
   const rig = await vehicleRig('car', { rollingResistance: 0, airDrag: 0, engineBraking: 0 })
   const shares: number[] = []
   let speed = rig.vehicle.speed
