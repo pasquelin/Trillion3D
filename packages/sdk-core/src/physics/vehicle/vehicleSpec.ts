@@ -10,6 +10,7 @@ import {
 } from './vehicleSpecParts.ts'
 import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
+import { isRecord } from '../../contracts/nameMatch.ts'
 /*
  * THE VEHICLES A BODY STARTS AS: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
@@ -407,16 +408,50 @@ export const VEHICLE_MASSES: Readonly<Record<keyof VehicleSpecs, number>> = Obje
   tracked: 61300,
 })
 
-/** `value` copied whole and frozen, every list and object in it too — a typed array as a list —:
- *  a spec the page cannot change under the vehicle once it was checked (`vehicle.set`), nor a
- *  machine of `VEHICLE_SPECS` every vehicle starts from. */
-export function frozenCopy<T>(value: T): T {
-  if (!value || typeof value !== 'object') return value
-  if (ArrayBuffer.isView(value)) return Object.freeze(Array.from(value as never)) as T
-  if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy)) as T
-  const copy: Record<string, unknown> = {}
-  for (const [key, field] of Object.entries(value)) copy[key] = frozenCopy(field)
-  return Object.freeze(copy) as T
+/** The spec's fields that hold a list or an object, each a page may keep and change after a set. */
+type HeldField = {
+  [K in keyof VehicleSpec]-?: NonNullable<VehicleSpec[K]> extends object ? K : never
+}[keyof VehicleSpec]
+
+const isList = (value: unknown): value is ArrayLike<unknown> =>
+  Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView))
+/** A list of numbers copied and frozen, a typed array as a list; anything else as given, for
+ *  `vehicle.set` to refuse. */
+const numbers = (value: unknown) => (isList(value) ? Object.freeze(Array.from(value)) : value)
+const record = (value: unknown) => (isRecord(value) ? Object.freeze({ ...value }) : value)
+const listOf = (item: (value: unknown) => unknown) => (value: unknown) =>
+  isList(value) ? Object.freeze(Array.from(value, (each) => item(each))) : value
+
+/** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
+ *  its points, a differential or a bar as a record of numbers, a wheel's own spec as a spec, the
+ *  marks as a record. */
+const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
+  gears: numbers,
+  reverseGears: numbers,
+  sprockets: numbers,
+  gravity: numbers,
+  suspensionDirection: numbers,
+  suspensionForcePoint: numbers,
+  steeringAxis: numbers,
+  torqueCurve: listOf(numbers),
+  longitudinalGrip: listOf(numbers),
+  lateralGrip: listOf(numbers),
+  differentials: listOf(record),
+  antiRollBars: listOf(record),
+  wheelSpecs: listOf((own) => (isRecord(own) ? frozenCopy(own as WheelSpec) : own)),
+  marks: record,
+}
+
+/** `spec` copied by its known shape and frozen, each of its lists and objects too (`HELD`): a spec
+ *  the page cannot change under the vehicle once it was checked (`vehicle.set`), nor a machine of
+ *  `VEHICLE_SPECS` every vehicle starts from. Its other fields are held as given: numbers and
+ *  words, and anything the spec does not know, an object of the world a page passed along — never
+ *  walked into, its parents and children a cycle. */
+export function frozenCopy<T extends Partial<VehicleSpec>>(spec: T): Readonly<T> {
+  const held: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(spec))
+    held[name] = Object.hasOwn(HELD, name) ? HELD[name as HeldField](value) : value
+  return Object.freeze(held) as Readonly<T>
 }
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]
@@ -437,8 +472,8 @@ export interface VehicleSpecs {
 }
 
 /** The three machines a vehicle starts as, by kind, frozen whole. */
-export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
-  car: {
+export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
+  car: frozenCopy<VehicleSpec>({
     ...COMMON,
     torquePerKg: 475 / VEHICLE_MASSES.car,
     idleRPM: 700,
@@ -456,8 +491,8 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
     airDrag: dragOf(0.29 * 1.95, VEHICLE_MASSES.car),
-  },
-  motorcycle: {
+  }),
+  motorcycle: frozenCopy<VehicleSpec>({
     ...COMMON,
     torquePerKg: 84 / VEHICLE_MASSES.motorcycle,
     idleRPM: 1100,
@@ -482,8 +517,8 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     suspensionFrequency: 2,
     suspensionTravel: 0.13,
     airDrag: dragOf(0.5, VEHICLE_MASSES.motorcycle),
-  },
-  tracked: {
+  }),
+  tracked: frozenCopy<VehicleSpec>({
     ...COMMON,
     torquePerKg: 5090 / VEHICLE_MASSES.tracked,
     idleRPM: 500,
@@ -503,5 +538,5 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = frozenCopy<VehicleSpecs>({
     engineDamping: VEHICLE_MODULE_OWN.engineDamping,
     rollingResistance: 0.015,
     engineBraking: 0.1,
-  },
+  }),
 })
