@@ -117,6 +117,11 @@ struct Vehicle {
    *  N. */
   std::vector<Peak> peaks;
   std::vector<float> grips;
+  /** By wheel, read as each step of a car or a motorcycle starts (`vehicleDrive.cpp` readLoads): the
+   *  impulse its spring presses its tyre on the ground with over the step, N·s — what bounds its
+   *  tyre's grip within Jolt's step —, and the rate its spring is pressed in at, m/s, kept for the
+   *  next step's; NaN off the ground. */
+  std::vector<float> loads, rates;
   /** By wheel, read at each step of a car or a motorcycle before Jolt's (`vehicleDrive.cpp`
    *  readClutch): its spin once Jolt damps it within the step, whether its tyre grips the ground
    *  along itself, its gearing from the engine and its share of the clutch's torque (none on a
@@ -253,7 +258,7 @@ JPH::Vec3 patchVelocity(const JPH::Body &body, const JPH::Wheel &wheel);
 /// The body `wheel` touches, none off the ground or once that body is gone.
 const JPH::Body *groundOf(const JPH::Wheel &wheel);
 /// The impulse `wheel`'s spring pressed its tyre on the ground with at the last step, N·s, 0 and
-/// up: over that step's length, the weight on it (`vehicleDrive.cpp` gripOf, `vehicles.cpp` putGround).
+/// up: over that step's length, the weight on it (`vehicleDrive.cpp` readLoads, `vehicles.cpp` putGround).
 float liftOf(const JPH::Wheel &wheel);
 /// The friction a wheel meets on `ground` at its `part`, from its tyre's own (`vehicles.cpp`).
 void combineFriction(JPH::uint wheel, float &longitudinal, float &lateral, const JPH::Body &ground,
