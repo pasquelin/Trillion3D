@@ -263,17 +263,18 @@ interface ResponseMasks {
   sense: bigint
 }
 
-/** The response named `name`, refused when no response. A response named as it was before it was
- *  renamed is read under its new name. */
+/** The response named `name`, refused when it names none of the three — a word every object
+ *  inherits (`toString`) is none. A response named as it was before it was renamed is read under
+ *  its new name. */
 function responseOf(name: unknown, channel: unknown): number {
-  const response = RESPONSE[renamed('collisionResponse', name) as CollisionResponse]
-  if (response === undefined)
+  const response = renamed('collisionResponse', name)
+  if (!Object.hasOwn(RESPONSE, response as PropertyKey))
     throw new EngineError(
       'COLLISION_RESPONSE',
       `Collision response ${JSON.stringify(name)} for channel ${JSON.stringify(channel)} does not exist: ${RESPONSE_NAMES.join(', ')}.`,
       { channel, response: name },
     )
-  return response
+  return RESPONSE[response as CollisionResponse]
 }
 
 /** The masks `masks` become when the responses of `table`, a record by channel name or number, are
@@ -308,13 +309,14 @@ export function resolveCollision(
 ): ResolvedCollision {
   const given = options && currentKeys(options, 'collisionField')
   const name = renamed('collisionProfile', given?.profile ?? fallback)
-  const profile: ProfileSpec | undefined = COLLISION_PROFILES[name]
-  if (!profile)
+  // A word every object inherits (`toString`, `__proto__`) is no profile, nor a key of its masks.
+  if (!Object.hasOwn(COLLISION_PROFILES, name))
     throw new EngineError(
       'COLLISION_PROFILE',
       `Collision profile ${JSON.stringify(name)} does not exist: one of ${Object.keys(COLLISION_PROFILES).join(', ')}.`,
       { profile: name },
     )
+  const profile: ProfileSpec = COLLISION_PROFILES[name]
   let own = profileMasks.get(name)
   if (!own)
     profileMasks.set(
