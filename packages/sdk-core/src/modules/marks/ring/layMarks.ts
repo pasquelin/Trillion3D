@@ -110,15 +110,14 @@ function readTracks(store: MarkStore, vehicle: Vehicle, held: VehicleTracks | un
   const { spec } = vehicle
   const links = vehicle.kind === 'tracked'
   const marks = resolveVehicleMarks(spec.marks, links)
-  const widths = widthsOf(vehicle)
-  const halfWidths = widths.map((width) => (width * marks.contactWidth) / 2)
+  const halfWidths = widthsOf(vehicle).map((width) => (width * marks.contactWidth) / 2)
   if (held) {
     if (!marks.enabled) cutTracks(store, held)
-    return Object.assign(held, { spec, marks, links, widths, halfWidths })
+    return Object.assign(held, { spec, marks, links, halfWidths })
   }
   if (tracksIn.get(vehicle) !== store) dropVehicleMarks(vehicle)
   const state = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
-  const tracks = { owner: vehicle, spec, marks, links, widths, halfWidths, state }
+  const tracks = { owner: vehicle, spec, marks, links, halfWidths, state }
   for (let at = 0; at < state.length; at += TRACK_WORDS) resetTrack(state, at)
   store.tracks.push(tracks)
   store.byOwner.set(vehicle, tracks)

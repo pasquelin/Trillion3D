@@ -66,6 +66,7 @@ export function writeMarkHeads(store: MarkStore, into: Float32Array, most: numbe
   }
   return heads
 }
+
 /**
  * Whether a node of `store` fades now on the world's clock: the oldest one still alive — younger
  * than `lifetime` seconds — is past `lifetime − fadeTime`. The births grow with the sequence

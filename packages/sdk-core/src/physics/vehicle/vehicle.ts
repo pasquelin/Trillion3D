@@ -143,7 +143,7 @@ const PAGE_ONLY: ReadonlySet<string> = new Set(['marks'])
  *  a differential's wheel past the last, a marks' contact width of 0 the marks divide by. `base`,
  *  a machine of `VEHICLE_SPECS` or a spec made here, is frozen whole already. */
 function specOf(base: Readonly<VehicleSpec>, options: Partial<VehicleSpec>): Readonly<VehicleSpec> {
-  return Object.freeze({ ...base, ...frozenCopy(options) })
+  return frozenCopy(options, base)
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether the vehicle of `count` wheels whose spec goes from `before` to `after` is made again:
