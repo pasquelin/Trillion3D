@@ -46,8 +46,21 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *   own default gearbox is five gears, 2.66 to 0.74; the car's sixth, 0.50, is kept on purpose
  *   (a game wanting five gives `gears`). The module has no final-drive ratio on its gearbox: it
  *   is the differentials' (`finalDrive`).
- * - CLUTCH, the physics module's default values: 10 for the car, 2 for the motorcycle. A tracked hull has
- *   none: the tracked controller couples its engine to the tracks without reading one.
+ * - CLUTCH: a road vehicle's clutch, engaged, does not slip: its friction holds the engine to the
+ *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
+ *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
+ *   and as it grips after a shift — the module's friction rising over `clutchReleaseTime`, a manual
+ *   gearbox's as its pedal lets it —, it slips handing its capacity. The module's clutch is
+ *   viscous, its torque its strength times its slip: `clutch` is that strength engaged, stiff
+ *   enough that it slips some 2 rpm at the engine's peak torque — 2,000 N·m·s for the car's 475
+ *   N·m (0.24 rad/s), 500 for the motorcycle's 84 (0.17 rad/s) — and no stiffer: the module solves
+ *   the engine and the driven wheels together in single precision, and the stiffness of that
+ *   system, 1 + strength · Δt · (1 / Ie + R² F / Iw) — `R` a driven wheel's gearing, `F` its share
+ *   of the clutch's torque —, some 1,600 in the car's first gear at 1/60 s, keeps a step's rounding
+ *   under a tenth of a rad/s. At the module's own 10 and 2, the car's clutch slipped some 500 rpm
+ *   in gear at full throttle, its engine never turning with its wheels, and let go it pushed the
+ *   car on for some 80 ms. A tracked hull has none: the tracked controller couples its engine to
+ *   the tracks without reading one.
  * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
  *   motorcycle's drive, bars and tracks; a car's lean and tracks.
@@ -104,16 +117,25 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     motorcycle and an upright rider, 0.45 m² over 319 kg, 8.6e-4; the tank's 8.5 m² over
  *     61.3 t, 8.5e-5.
  *   - ENGINE BRAKING 0.3 of the peak torque at the redline, none at idle, as the throttle closes: a
- *     petrol engine's friction and pumping with its throttle shut, 1 to 3 bar of a 12 bar peak, the
- *     most at high revs. The turbine's 0.1: a free power turbine brakes its tracks little.
+ *     petrol engine's friction and pumping with its throttle shut, the most at high revs. With the
+ *     module's damping of the engine's spin (`engineDamping`), the car's engine resists with 100
+ *     N·m at 3,200 rpm, 143 at 4,400 and 200 at the redline: a mean effective pressure of 2.2, 3.2
+ *     and 4.4 bar on its 5.7 litres (`T = p V / 4π`; its 475 N·m peak is 10.5 bar), where a petrol
+ *     engine's friction and closed-throttle pumping measure some 2 to 3 bar at 3,000 rpm, 3 to 3.5
+ *     at 4,500 and 4 to 4.5 at 6,000. The turbine's 0.1: a free power turbine brakes its tracks
+ *     little.
  *   - COASTING: an automatic gearbox, both pedals released, shifts down only below twice its idle
  *     (an automatic's coasting shifts, 1,000 to 1,500 rpm on the car), so it holds its gear and the
  *     engine brakes, then lets go in neutral; the module's own `shiftDownRPM` stays the one it
  *     shifts down at under a pedal. Once in neutral, released, it comes to rest at 1 m/s², a game's
  *     choice, declared: rolled free, the car would take some 25 s to stop from 20 km/h, where a
- *     player lifting off expects it to come to rest. By these numbers the car let go at 90 km/h
- *     in second slows at about 2.4 m/s², 1.4 at 55 km/h, and stands within some 20 s
- *     (`vehicleHandling.test.ts`).
+ *     player lifting off expects it to come to rest. By these numbers, worked by hand, the car let
+ *     go at 90 km/h in second, its clutch holding the engine to the wheels at 4,400 rpm, slows at
+ *     about 1.9 m/s² — its engine's 143 N·m through the gear, 2,650 N at the road, its wheels'
+ *     damping 165 N, the tyres' rolling 216 N and the air 220 N, over its 1,470 kg and the 195 kg
+ *     its engine's and its wheels' inertia weigh at the road —, 1.1 at 55 km/h, and stands within
+ *     some 25 s (`vehicleHandling.test.ts`): a road car lifting off in a low gear slows at 1 to 2.5
+ *     m/s².
  *   - PEDALS take 0.2 s from released to pressed and let go in 0.1 s, a foot's, so that a key, all
  *     or nothing, presses them as a foot would: a tap presses them part way, a held key never
  *     jolts the drive in one step. A gamepad's analog pedals pass through the same, a foot faster
@@ -140,11 +162,14 @@ import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
  *     tyres with 11 kN where they grip some 9: they spun, and the module, which shifts up only
  *     while no driven wheel spins, held first gear to the redline. Held to the friction a tyre met
  *     at the last step instead of its peak, a launch found none and a spinning tyre more: the rear
- *     wheels spun one after the other. The clutch is held to the same torque, the wheels' part of
- *     it: at a launch the engine idles faster than the wheels turn at the clutch, and Jolt's clutch
- *     hands them its strength times that gap whatever the throttle, the gap as the module solves
- *     it at the step's end — held to hand them what their tyres take, it slips instead, as a
- *     driver's foot lets it (`vehicleDrive.cpp` clutchHolding).
+ *     wheels spun one after the other. Slipping, the clutch hands the wheels no more than the same
+ *     torque, their part of it (CLUTCH): at a launch the engine idles faster than the wheels turn at the
+ *     clutch, and it slips handing them what their tyres take, as a driver's foot lets it, the gap
+ *     as the module solves it at the step's end (`vehicleDrive.cpp` clutchStrengthOf). An engine
+ *     running ahead of its wheels at the clutch — past its idle at a launch, after a shift up — is
+ *     handed less, so that it lands on them, or on its idle, over `clutchReleaseTime`, as an
+ *     automatic gearbox's engine control cuts its torque through a shift: spun up at the wheels'
+ *     pace, the gap a shift left stayed open, the clutch slipping on through the gear.
  *     0.8 and not 0.9: the weight the last step left on each spring rocks at a launch, and at 0.9 a
  *     rear tyre still spun for a step at a time under 4 m/s (12 steps in the first 4 s of the car
  *     at full throttle, none at 0.8, 14.5 m/s reached against 16.1); the motorcycle's one driven
@@ -221,8 +246,10 @@ export interface VehicleSpec
   /** Seconds to wait after the clutch is released before another shift (the physics module's
    *  `mSwitchLatency`). @defaultValue 0.5 @unit seconds */
   switchLatency: number
-  /** Clutch torque per rad/s of slip, N·m·s; cars and motorcycles only, refused on a tracked
-   *  vehicle: its engine drives its tracks without a clutch (the tracked controller). */
+  /** Clutch torque per rad/s of slip once engaged, N·m·s: it slips by the torque it hands over
+   *  this, up to its capacity, 1.3 times the engine's peak torque, past which it slips handing
+   *  that (CLUTCH); cars and motorcycles only, refused on a tracked vehicle: its engine drives its
+   *  tracks without a clutch (the tracked controller). */
   clutch: number
   /** Each anti-roll bar's stiffness over its axle's spring stiffness; 0 is none. Cars only,
    *  refused on a motorcycle (its two wheels share no axle) and a tracked vehicle (its wheels
@@ -280,7 +307,7 @@ const COMMON = {
   leanDampingRate: null,
   trackGrip: 1,
   trackSlide: 0.5,
-  clutch: 10,
+  clutch: 2000,
   maxTorque: null,
   wheelRadius: null,
   wheelWidth: null,
@@ -346,7 +373,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     reverse: 4,
     finalDrive: (1.93 * 40) / 16,
     ...shifts(9000, 9500, BIKE_GEARS),
-    clutch: 2,
+    clutch: 500,
     // One driven tyre, no differential to hand its torque on: it never spun at 0.9
     // (TRACTION LIMIT).
     tractionLimit: 0.9,

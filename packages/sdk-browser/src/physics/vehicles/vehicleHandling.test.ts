@@ -9,11 +9,12 @@
 // Needs the module built with the vehicle sources (layout 35).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { MACHINES, turnOf, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
 
 /** Kilometres an hour, in metres a second. */
@@ -24,6 +25,34 @@ function reach(rig: VehicleRig, speed: number, seconds: number) {
   for (let s = 0; s < seconds * 60 && rig.vehicle.speed < speed; s++)
     rig.hold({ throttle: 1 }, PHYSICS_STEP)
   assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
+}
+
+const CAR = VEHICLE_SPECS.car
+/** The steps the car's gearbox takes through a shift and its clutch to grip after it
+ *  (`switchTime`, `clutchReleaseTime`). */
+const SHIFT = Math.ceil((CAR.switchTime + CAR.clutchReleaseTime) / PHYSICS_STEP)
+
+/** Full throttle until the car runs at `speed` m/s in a gear held a whole shift long, its clutch
+ *  gripping fully, within `seconds`: what follows reads it in gear whenever its shifts fall. */
+function reachInGear(rig: VehicleRig, speed: number, seconds: number) {
+  let gear = rig.vehicle.gear,
+    held = 0
+  for (let s = 0; s < seconds * 60 && (rig.vehicle.speed < speed || held < SHIFT); s++) {
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
+    held = rig.vehicle.gear === gear ? held + 1 : 0
+    gear = rig.vehicle.gear
+  }
+  assert.ok(gear >= 1 && held >= SHIFT, `in gear ${gear} for ${held} steps`)
+  assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
+}
+
+/** The car's engine against its driven rear wheels' mean spin at the clutch through its gear,
+ *  rpm: what the clutch slips. */
+function clutchSlip(rig: VehicleRig) {
+  const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
+  const spin = (Math.abs(rearLeft.angularVelocity) + Math.abs(rearRight.angularVelocity)) / 2
+  const geared = CAR.gears[rig.vehicle.gear - 1] * CAR.finalDrive
+  return rig.vehicle.rpm - (spin * geared * 60) / TAU
 }
 
 /** `seconds` of `input` given each step (`steer`'s throttle as `input(rig)` asks), read after the
@@ -61,9 +90,10 @@ test('let go at 90 km/h, the car slows at once, falls below 20 km/h within 20 s 
   // A road car lifting off in gear slows by its engine, its tyres and the air, 1 to 2.5 m/s² at
   // 90 km/h; a driving game's comes to rest, never rolling on free. Before the cure the module's
   // gearbox went to neutral below 44 km/h with no throttle and nothing but 1.5 % of the speed a
-  // second slowed it: still past 30 km/h 20 s after.
+  // second slowed it: still past 30 km/h 20 s after. Read in a gear its clutch grips fully, past a
+  // shift, so that the shift's phase never decides it.
   const rig = await vehicleRig('car')
-  reach(rig, kmh(90), 20)
+  reachInGear(rig, kmh(90), 20)
   const from = rig.vehicle.speed
   rig.hold({}, 1)
   const lost = from - rig.vehicle.speed
@@ -77,6 +107,34 @@ test('let go at 90 km/h, the car slows at once, falls below 20 km/h within 20 s 
   }
   assert.ok(slow >= 0 && slow < 20, `below 20 km/h ${slow} s after: ${rig.vehicle.speed} m/s`)
   assert.ok(stopped >= 0 && stopped < 30, `stops ${stopped} s after: ${rig.vehicle.speed} m/s`)
+})
+
+test('in gear past a shift, the clutch holds the engine to its wheels; let go, the car never speeds up once the pedal is up', async () => {
+  // A road car's clutch, engaged, does not slip: its friction holds the engine to the wheels up to
+  // its capacity (`vehicleSpec.ts` CLUTCH). Jolt's viscous clutch at its own strength, 10 N·m·s,
+  // slipped by the engine's torque over it, and the traction limit, spinning the engine up at its
+  // wheels' pace, kept open the gap each shift left: at 90 km/h in third at full throttle the
+  // engine ran some 540 rpm past the wheels at the clutch, and let go it pushed the car on, from
+  // 25.03 to 25.27 m/s in 83 ms. Engaged, it slips the torque over its strength, some 2 rpm. Let
+  // go, the car speeds up only while the pedal lifts, in half of `pedalTime`.
+  const rig = await vehicleRig('car')
+  reachInGear(rig, kmh(90), 20)
+  const slips: number[] = []
+  for (let s = 0; s < 15; s++) {
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
+    slips.push(Math.abs(clutchSlip(rig)))
+  }
+  const slip = maxOf(slips)
+  assert.ok(slip < 10, `the engine turns with its wheels at the clutch: ${slip} rpm apart at most`)
+  const speeds: number[] = []
+  for (let s = 0; s < 60; s++) {
+    rig.hold({}, PHYSICS_STEP)
+    speeds.push(rig.vehicle.speed)
+  }
+  // The step the pedal is up, and every one after it.
+  const up = speeds.slice(Math.round(CAR.pedalTime / 2 / PHYSICS_STEP) - 1)
+  const rising = up.filter((speed, k) => k > 0 && speed > up[k - 1]).length
+  assert.equal(rising, 0, `no step speeds it up once the pedal is up: ${up.join(', ')}`)
 })
 
 test('full steering at 30 km/h turns a tight circle within the tyres’ grip, without a spin', async () => {
@@ -147,7 +205,7 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
   // Over the car's first second the clutch slips, the engine turning faster than the wheels at the
   // clutch: held so that it hands them what their tyres take at 0.8 of their peak grip
   // (`tractionLimit`), read where the module solves the step, at its end (`vehicleDrive.cpp`
-  // clutchHolding). Held to the engine's whole torque, its own spin-up in it, the clutch handed
+  // clutchStrengthOf). Held to the engine's whole torque, its own spin-up in it, the clutch handed
   // them some 22 % past it. Free of rolling resistance, air drag and engine braking, the car speeds
   // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and its body's own
   // damping: their push over their peak grip under their load reads 0.8 and a little less; 0.82

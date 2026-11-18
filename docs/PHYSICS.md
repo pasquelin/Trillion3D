@@ -328,8 +328,13 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Gearbox.** Jolt's `VehicleTransmissionSettings`: `gears` (1 to 16 ratios), `reverse` (positive,
   the module negates it) or `reverseGears` (1 to 16), `finalDrive` (the differentials' ratio; Jolt's
   gearbox has none), `shiftUpRPM` / `shiftDownRPM`, `clutch`, and `switchTime` (0.5 s),
-  `clutchReleaseTime` (0.3 s), `switchLatency` (0.5 s), Jolt's own defaults. The car's default stays
-  the Corvette's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
+  `clutchReleaseTime` (0.3 s), `switchLatency` (0.5 s), Jolt's own defaults. The clutch is a
+  friction clutch (`vehicleDrive.cpp` clutchStrengthOf): engaged, it holds the engine to the wheels
+  up to its capacity, 1.3 times the engine's peak torque, and slips handing that past it, and as
+  it grips over `clutchReleaseTime` after a shift; `clutch` is its strength engaged, Jolt's
+  viscous torque per rad/s of slip, 2,000 for the car and 500 for the motorcycle (a slip of some
+  2 rpm at the peak torque; Jolt's own 10 slipped 500 rpm). The car's default stays a sports
+  car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:
 'automatic'` (default) or `'manual'`: a manual one stays in `drive({ gear, clutch })`'s gear (held
   to the gearbox's, kept when left out). A tracked vehicle takes the shift times too
   (`vehicle.test.ts`, `vehicleCommands.test.ts`; each time timed on the module, `vehicleShifts.test.ts`).
@@ -344,9 +349,10 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
   grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
   lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
-  what the driven tyres grip, so they never spin — at a launch the clutch slips, held to hand the
+  what the driven tyres grip, so they never spin — at a launch the clutch slips, handing the
   wheels what their tyres take at the step's end, where the module solves the engine's and the
-  wheels' spins together (`vehicleDrive.cpp` clutchHolding) —: a tyre whose rim runs past the ground under it
+  wheels' spins together, and an engine ahead of its wheels is brought onto them over
+  `clutchReleaseTime` (`vehicleDrive.cpp` clutchStrengthOf) —: a tyre whose rim runs past the ground under it
   by more than twice the slip its curve's peak ends at is handed less, by that slip over its own,
   until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `Infinity` none), a car's
   and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
