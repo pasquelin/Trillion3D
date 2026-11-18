@@ -75,8 +75,9 @@ export interface VehicleDrivelineSpec {
   /** The engine's moment of inertia about its shaft, SI, above 0; `null` scales it by the
    *  engine's peak torque (ENGINE). @defaultValue null */
   engineInertia: number | null
-  /** The share of its spin the engine loses each second to its own friction, 0 and up.
-   *  @defaultValue 0.2 */
+  /** The share of its spin the engine loses each second to its own friction, 0 and up, its
+   *  throttle shut: a car's or a motorcycle's loses less as its throttle opens, none at full, its
+   *  torque curve a dyno's, its friction in it (ENGINE BRAKING). @defaultValue 0.2 */
   engineDamping: number
   /** An automatic gearbox shifts at `shiftUpRPM` and `shiftDownRPM`; a manual one stays in the
    *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue "automatic" */
