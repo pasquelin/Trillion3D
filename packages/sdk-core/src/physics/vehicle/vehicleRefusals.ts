@@ -81,6 +81,23 @@ function refuseChassis(spec: VehicleSpec, need: Need) {
   need(spec.centreLimitedSlip > 1, 'a centreLimitedSlip above 1')
 }
 
+/** What slows the vehicle, its pedals' and its wheel's times and its steering's grip
+ *  (`VehicleDrivingSpec`). */
+const DRIVING = [
+  'rollingResistance',
+  'airDrag',
+  'engineBraking',
+  'coastBrake',
+  'pedalTime',
+  'centreTime',
+  'steerGrip',
+] as const
+/** Each of `DRIVING` 0 or above, and finite; the traction limit above 0. */
+function refuseDriving(spec: VehicleSpec, need: Need) {
+  for (const name of DRIVING) need(atLeast(spec[name], 0), `a ${name} of 0 or above`)
+  need(spec.tractionLimit > 0, 'a tractionLimit above 0, Infinity for none')
+}
+
 /** A motorcycle's lean controller, and a tracked vehicle's tracks. */
 function refuseLeanAndTracks({ wheels, spec }: Refused, need: Need) {
   need(spec.maxLean > 0 && spec.maxLean < HALF_PI, 'a maxLean in (0, π/2) radians')
@@ -194,6 +211,7 @@ export function refuse(made: Refused, options: Partial<VehicleSpec>) {
   )
   refuseGearbox(spec, need)
   refuseChassis(spec, need)
+  refuseDriving(spec, need)
   refuseLeanAndTracks(made, need)
   refuseLists(made, need)
   refuseWheels(made, need, fail)

@@ -149,3 +149,23 @@ test('a wheel with no geometry is a wheel once its own sizes are given, whatever
     /a wheel has no bounds/,
   )
 })
+
+test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the traction limit above 0', () => {
+  for (const name of [
+    'rollingResistance',
+    'airDrag',
+    'engineBraking',
+    'coastBrake',
+    'pedalTime',
+    'centreTime',
+    'steerGrip',
+  ] as const) {
+    refused('car', { [name]: -0.1 }, new RegExp(`a ${name} of 0 or above`))
+    refused('car', { [name]: Infinity }, new RegExp(`a ${name} of 0 or above`))
+    taken('car', { [name]: 0 })
+  }
+  refused('car', { tractionLimit: 0 }, /a tractionLimit above 0, Infinity for none/)
+  taken('car', { tractionLimit: Infinity })
+  taken('motorcycle', { tractionLimit: 0.5, pedalTime: 0, coastBrake: 0 })
+  taken('tracked', { engineBraking: 0, airDrag: 0, centreTime: 0 })
+})

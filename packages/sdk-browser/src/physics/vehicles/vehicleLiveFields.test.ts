@@ -5,8 +5,9 @@
 // or one pair given together, where the drive shows it: a ramp for the steepest ground a ray
 // stands on, a towed crate for the solver's order and position steps, early shifts for the
 // gearbox's timings, a reverse for the reverse gears, a hop for a lean's sum fading off the
-// ground. Every field of `VehicleSpec` but those that make the vehicle again has its row.
-// Needs the module built with the vehicle sources (layout 33).
+// ground, a release coasting for a coasting brake. Every field of `VehicleSpec` but those that
+// make the vehicle again has its row.
+// Needs the module built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -107,6 +108,15 @@ const ROWS: readonly Row[] = [
   car({ centreLimitedSlip: 1.01 }, { options: { drive: 'all' } }),
   car({ antiRoll: 2 }),
   car({ antiRollBars: [{ left: 0, right: 1, stiffness: 50000 }] }),
+  // What slows it, its pedals and its wheel, its steering's and its throttle's grip.
+  car({ rollingResistance: 0.1 }),
+  car({ airDrag: 0.01 }),
+  car({ engineBraking: 1 }),
+  car({ coastBrake: 4 }),
+  car({ pedalTime: 1 }),
+  car({ centreTime: 1 }),
+  car({ steerGrip: 0.2 }),
+  car({ tractionLimit: 0.3 }),
   // Each wheel.
   car({ suspensionFrequency: 2.5 }),
   car({ suspensionDamping: 0.2 }),
@@ -159,7 +169,7 @@ function addRamp(rig: VehicleRig) {
 }
 
 /** Drives forward, `tune` half a second in, then turns at full lock — past 7 m/s, faster than a
- *  motorcycle's lean lets it steer so far —, hops off the ground and brakes. */
+ *  motorcycle's lean lets it steer so far —, hops off the ground, brakes, and lets go, coasting. */
 function forward(rig: VehicleRig, kind: VehicleKind, tune: () => void) {
   rig.hold({ throttle: 1 }, 0.5)
   tune()
@@ -169,6 +179,8 @@ function forward(rig: VehicleRig, kind: VehicleKind, tune: () => void) {
   rig.writer.impulse(rig.body.physics!._index, [0, 3 * MACHINES[kind].mass, 0])
   rig.hold({ throttle: 0.5, steer: 1 }, 0.6)
   rig.hold({ brake: 1, handbrake: true, steer: 0.3 }, 0.6)
+  // Let go, out of gear once braked: a coasting brake shows here.
+  rig.hold({}, 1)
 }
 
 /**

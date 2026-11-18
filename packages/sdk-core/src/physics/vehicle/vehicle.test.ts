@@ -139,12 +139,14 @@ test('each kind refuses an option it would ignore, saying why, and takes it wher
   refused('tracked', { drive: 'rear' })
   refused('tracked', { turnRadius: 5 })
   refused('tracked', { maxSteerAngle: 0.5 })
+  refused('tracked', { steerGrip: 0.5 })
+  refused('motorcycle', { steerGrip: 0.5 })
   refused('tracked', { antiRoll: 1 })
   refused('tracked', { maxLean: 0.5 })
   // Each taken by the kind that reads it.
   assert.doesNotThrow(make('car', { clutch: 10, drive: 'all', turnRadius: 5, antiRoll: 1 }))
   assert.doesNotThrow(make('motorcycle', { clutch: 2, turnRadius: 5, maxLean: 0.5 }))
-  assert.doesNotThrow(make('car', { maxSteerAngle: 0.5 }))
+  assert.doesNotThrow(make('car', { maxSteerAngle: 0.5, steerGrip: 0.5 }))
   assert.doesNotThrow(make('tracked', { trackTurn: 0.5 }))
 })
 
@@ -153,7 +155,7 @@ test('the options each kind never reads are published, frozen, and each refused 
   // A value each option takes on a kind that reads it.
   const taken: Partial<VehicleSpec> = {
     ...{ trackTurn: 0.5, maxLean: 0.5, drive: 'all', antiRoll: 1 },
-    ...{ clutch: 10, turnRadius: 5, maxSteerAngle: 0.5 },
+    ...{ clutch: 10, turnRadius: 5, maxSteerAngle: 0.5, steerGrip: 0.6, tractionLimit: 0.8 },
     ...{ leanFrequency: 2, leanDamping: 1, leanStiffness: 4000, leanDampingRate: 900 },
     ...{ leanIntegral: 1, leanIntegralDecay: 2, leanSmoothing: 0.5 },
     ...{ leanControl: false, leanSteerLimit: false },

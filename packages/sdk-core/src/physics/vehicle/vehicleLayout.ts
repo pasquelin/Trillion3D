@@ -87,9 +87,17 @@ export const VEHICLE_AT = {
   leanSmoothing: 51,
   leanControl: 52,
   leanSteerLimit: 53,
+  rollingResistance: 54,
+  airDrag: 55,
+  engineBraking: 56,
+  coastBrake: 57,
+  pedalTime: 58,
+  centreTime: 59,
+  steerGrip: 60,
+  tractionLimit: 61,
 } as const
 /** Words of VEHICLE (and VEHICLE_TUNE) before its lists: the header and `VEHICLE_AT`. */
-export const VEHICLE_WORDS = 54
+export const VEHICLE_WORDS = 62
 /** Words of the header the module reads as whole words; the rest are floats. */
 export const VEHICLE_HEAD_WORDS = 6
 

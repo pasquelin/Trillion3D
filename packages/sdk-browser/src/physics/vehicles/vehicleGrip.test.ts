@@ -1,8 +1,9 @@
 // What a vehicle's grip does to how it drives, read through the page (`vehicle.grip`,
 // `vehicle.wheelStates`): a lower grip scale lowers the hardest turn a car takes in proportion, a
 // tyre that grips little along itself spins its driven wheel where the default one rolls at every
-// step, and a track's wheels tell no slip.
-// Needs the module built with the vehicle sources (layout 33).
+// step — its throttle held to no grip (`tractionLimit`), the engine spinning it —, and a track's
+// wheels tell no slip.
+// Needs the module built with the vehicle sources (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -39,7 +40,7 @@ function peakAcross(rig: VehicleRig, input: Partial<VehicleInput>, seconds: numb
   return peak
 }
 
-test('half the grip, about half the hardest turn: a car at full lock slides at its grip', async () => {
+test('half the grip, about half the hardest turn: a car at full steering turns at its grip', async () => {
   const peaks: number[] = []
   for (const grip of [1, 0.5]) {
     const rig = await vehicleRig('car')
@@ -49,14 +50,19 @@ test('half the grip, about half the hardest turn: a car at full lock slides at i
     peaks.push(peakAcross(rig, { steer: 1 }, 1.5))
   }
   const [dry, wet] = peaks
-  // Its tyres' lateral friction peaks at 1.2 (`lateralGrip`): far past it, the car slides at 1 g
-  // or so, where the friction met is the grip's scale times the tyre's (`vehicleWheelsTune.cpp`).
+  // Its tyres' lateral friction peaks at 1.2 (`lateralGrip`): full steering asks 0.8 of it of the
+  // front tyres (`steerGrip`), where the friction met is the grip's scale times the tyre's
+  // (`vehicleWheelsTune.cpp`).
   assert.ok(dry > 6, `the car turns hard on its full grip: ${dry} m/s²`)
   assert.ok(wet > 0.38 * dry && wet < 0.62 * dry, `${wet} m/s² on half its grip, ${dry} on all`)
 })
 
 test('a tyre that grips little along itself spins its driven wheel, where the default one rolls at every step', async () => {
+  // Its throttle free to ask more than its tyres grip: a traction limit would hold the icy one
+  // rolling.
+  const free: Partial<VehicleOptions> = { tractionLimit: Infinity }
   const ice: Partial<VehicleOptions> = {
+    ...free,
     longitudinalGrip: [
       [0, 0],
       [0.06, 0.15],
@@ -74,7 +80,7 @@ test('a tyre that grips little along itself spins its driven wheel, where the de
     }
     return { speed: rig.vehicle.speed, wheel: rig.vehicle.wheelStates[2], slips }
   }
-  const [rolling, spinning] = [await rearLeft({}), await rearLeft(ice)]
+  const [rolling, spinning] = [await rearLeft(free), await rearLeft(ice)]
   // Every step read: a wheel gripping at one and sliding at the next is no rolling tyre.
   const most = maxOf(rolling.slips),
     least = minOf(spinning.slips)

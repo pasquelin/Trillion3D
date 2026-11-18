@@ -207,6 +207,7 @@ export type {
   VehicleChassisSpec,
   VehicleDifferential,
   VehicleDrivelineSpec,
+  VehicleDrivingSpec,
   VehicleLeanSpec,
   VehicleTrackSpec,
 } from '../../sdk-core/src/physics/vehicle/vehicleSpecParts.ts'

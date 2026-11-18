@@ -39,6 +39,14 @@ const CAR = {
   positionSteps: 3,
   wheelTestInterval: 2,
   wheelCastRounding: 0.2,
+  rollingResistance: 0.016,
+  airDrag: 0.00025,
+  engineBraking: 0.31,
+  coastBrake: 1.1,
+  pedalTime: 0.21,
+  centreTime: 0.16,
+  steerGrip: 0.81,
+  tractionLimit: 0.91,
 } as const
 /** The engine's speeds, by word and by option. */
 const RPM = { idleRpm: 701, maxRpm: 6001, shiftUpRpm: 5001, shiftDownRpm: 2001 } as const

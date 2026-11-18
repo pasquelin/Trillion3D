@@ -149,6 +149,7 @@ void tuneVehicle(Vehicle &vehicle, const VehicleWords &v) {
   vehicle.trackTurn = Clamp(v.at(VEHICLE_AT_TRACK_TURN), 0.01f, 1.0f);
   vehicle.manual = uint32_t(v.at(VEHICLE_AT_GEARBOX)) == GEARBOX_MANUAL;
   tuneWheels(vehicle, v, load);
+  tuneDriving(vehicle, v, load.gravity);
   VehicleController *controller = vehicle.constraint->GetController();
   if (vehicle.kind == TRACKED) {
     auto &tracked = *static_cast<TrackedVehicleController *>(controller);

@@ -148,6 +148,7 @@ export type {
   VehicleChassisSpec,
   VehicleDifferential,
   VehicleDrivelineSpec,
+  VehicleDrivingSpec,
   VehicleLeanSpec,
   VehicleTrackSpec,
 } from './vehicle/vehicleSpecParts.ts'

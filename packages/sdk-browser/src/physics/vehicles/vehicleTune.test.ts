@@ -2,7 +2,7 @@
 // tell after each step (`WHEEL_TYRE_AT`), a manual gearbox and a sphere cast: the module driven by
 // the page's own words, a tune written by hand under the made vehicle's id; then the page's own
 // side, `vehicle.set` sent once a tick (`vehicles.ts`) and `vehicle.wheelStates` read.
-// Needs the module built with `vehicleTune.cpp` (layout 33).
+// Needs the module built with `vehicleTune.cpp` (layout 34).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
@@ -90,7 +90,8 @@ test('the handbrake locks the rear wheels: they slide unturned, the front ones r
 })
 
 test('a tune sets the grip in place: none left, the driven wheels spin, its engine and gear go on', async () => {
-  const rig = await vehicleRig('car')
+  // Its throttle free to ask more than its tyres grip: a traction limit would hold it shut on none.
+  const rig = await vehicleRig('car', { tractionLimit: Infinity })
   rig.hold({ throttle: 1 }, 1.5)
   const [speed, rpm, gear] = [rig.vehicle.speed, rig.vehicle.rpm, rig.vehicle.gear]
   assert.ok(speed > 5 && gear >= 1, `drives: ${speed} m/s in ${gear}`)

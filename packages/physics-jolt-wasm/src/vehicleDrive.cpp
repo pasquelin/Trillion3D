@@ -1,0 +1,163 @@
+// How a vehicle answers its driver beyond Jolt's own controllers (vehicleSpec.ts DRIVING): its
+// pedals and its wheel moved as a foot and a hand move them, a car's steered wheels held to their
+// grip at speed, and what slows it once the throttle lets go — its engine's braking through an
+// automatic gearbox that keeps its gear while it coasts, its wheels' rolling resistance, the air's
+// drag, and a coasting brake that brings it to rest once that gearbox has let go in neutral —, and
+// its throttle held to what its driven tyres grip. Jolt's
+// controllers have none of them: their engine has no friction but a damping of its spin, their
+// automatic gearbox drops to neutral with the throttle closed below its shift down
+// (`VehicleTransmission::Update`), and nothing but the body's own damping slows the body. Each
+// number from the machine the page wrote (`vehicleLayout.ts`), set by `tuneVehicle`.
+#include "binding.h"
+#include "vehicleSettings.h"
+
+#include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <initializer_list>
+
+using namespace JPH;
+
+namespace trillion {
+
+namespace {
+
+/// An automatic gearbox coasting shifts down only below this many times its engine's idle
+/// (vehicleSpec.ts COASTING).
+constexpr float COAST_SHIFT = 2.0f;
+/// Between these forward speeds of their axle, m/s, a car's steered wheels go from turned as the
+/// wheel turns them to turned into their grip from where their axle goes (vehicleSpec.ts STEER
+/// GRIP): below a walk, the way an axle goes is no tyre's.
+constexpr float GRIP_FROM = 2.0f, GRIP_FULL = 5.0f;
+
+/// The rate of a whole travel a second that takes `time` seconds; at once for none.
+float rateOf(float time) { return time > 0 ? 1.0f / time : FLT_MAX; }
+
+/// The slip of `curve`'s highest friction, the first of several as high.
+float peakOf(const LinearCurve &curve) {
+  float slip = 0, most = -FLT_MAX;
+  for (const LinearCurve::Point &point : curve.mPoints)
+    if (point.mY > most) slip = point.mX, most = point.mY;
+  return slip;
+}
+
+}  // namespace
+
+void tuneDriving(Vehicle &vehicle, const VehicleWords &v, float gravity) {
+  vehicle.pedalRate = rateOf(v.at(VEHICLE_AT_PEDAL_TIME));
+  vehicle.centreRate = rateOf(v.at(VEHICLE_AT_CENTRE_TIME));
+  vehicle.rolling = v.at(VEHICLE_AT_ROLLING_RESISTANCE) * gravity;
+  vehicle.coastBrake = v.at(VEHICLE_AT_COAST_BRAKE);
+  vehicle.airDrag = v.at(VEHICLE_AT_AIR_DRAG);
+  vehicle.engineBraking = v.at(VEHICLE_AT_ENGINE_BRAKING);
+  vehicle.shiftDownRPM = v.at(VEHICLE_AT_SHIFT_DOWN_RPM);
+  vehicle.traction = v.at(VEHICLE_AT_TRACTION_LIMIT);
+  // The steered wheels, a tracked vehicle having none: their lock, the middle of their
+  // attachments, and the least slip their lateral grip peaks at (Jolt reads it in degrees).
+  vehicle.lock = 0, vehicle.axle = Vec3::sZero();
+  float peak = FLT_MAX, steered = 0;
+  for (const Ref<WheelSettings> &wheel : vehicle.wheels) {
+    if (vehicle.kind == TRACKED) break;
+    const auto &tyre = static_cast<const WheelSettingsWV &>(*wheel);
+    const float lock = std::abs(tyre.mMaxSteerAngle);
+    if (lock <= 0) continue;
+    vehicle.lock = std::max(vehicle.lock, lock);
+    vehicle.axle += tyre.mPosition, ++steered;
+    peak = std::min(peak, DegreesToRadians(peakOf(tyre.mLateralFriction)));
+  }
+  if (steered > 0) vehicle.axle /= steered;
+  // The friction a tyre meets is the root of its own by the ground's (`vehicles.cpp`
+  // combineFriction): `steerGrip` of its grip on any ground is the square of it of its own, so
+  // much of the slip to its peak on a curve rising straight to it, as the default one does.
+  const float grip = v.at(VEHICLE_AT_STEER_GRIP);
+  vehicle.steerSlip = vehicle.kind == CAR && steered > 0 ? grip * grip * peak : 0;
+}
+
+void pressPedals(Vehicle &v, float dt) {
+  const float press = dt * v.pedalRate, lift = 2 * press;
+  v.pressed += Clamp(v.throttle - v.pressed, -lift, press);
+  v.braked += Clamp(v.brake - v.braked, -lift, press);
+  // Back toward the centre — let go, eased off, or turned the other way — the wheel goes at its
+  // centring rate, and stops at the centre the step it reaches it: past it, it turns in.
+  const float at = v.steered, to = v.steer;
+  const bool back = at * to < 0 || std::abs(to) < std::abs(at);
+  const float turn = dt * (back ? v.centreRate : v.steerRate);
+  const float next = at + Clamp(to - at, -turn, turn);
+  v.steered = at * to < 0 && next * at < 0 ? 0 : next;
+}
+
+float steerInput(const Vehicle &v, const Body &body) {
+  if (v.steerSlip <= 0 || v.lock <= 0) return v.steered;
+  // Where the steered axle goes, from the body's forward, positive to its right as the wheel is.
+  const Quat turn = body.GetRotation();
+  const Vec3 moving = body.GetPointVelocity(body.GetWorldTransform() * v.axle);
+  const float ahead = moving.Dot(turn * FORWARD), aside = moving.Dot(turn * RIGHT);
+  const float grip = Clamp((ahead - GRIP_FROM) / (GRIP_FULL - GRIP_FROM), 0.0f, 1.0f);
+  if (grip == 0) return v.steered;
+  const float pointed = v.steered * v.lock;
+  const float gripped = Clamp(std::atan2(aside, ahead) + v.steered * v.steerSlip, -v.lock, v.lock);
+  return (pointed + grip * (gripped - pointed)) / v.lock;
+}
+
+void slowVehicle(Vehicle &v, Body &body, float forward, float brake, float dt) {
+  // The engine brakes through the gear it is in: none at its idle, the most at its redline, less
+  // as the throttle opens; in neutral, it only falls back to its idle.
+  VehicleEngine &engine = engineOf(v);
+  const float span = std::max(engine.mMaxRPM - engine.mMinRPM, 1.0f);
+  const float revs = Clamp((engine.GetCurrentRPM() - engine.mMinRPM) / span, 0.0f, 1.0f);
+  const float held = v.engineBraking * engine.mMaxTorque * revs * (1 - std::min(std::abs(forward), 1.0f));
+  if (held > 0) engine.ApplyTorque(-held, dt);
+  // Both pedals released, an automatic gearbox holds its gear down to twice its idle, then lets go
+  // in neutral; under a pedal it shifts down at its own.
+  const bool coasting = !v.manual && forward == 0 && brake == 0;
+  VehicleTransmission &gearbox = gearboxOf(v);
+  if (!v.manual) gearbox.mShiftDownRPM = coasting ? std::min(v.shiftDownRPM, COAST_SHIFT * engine.mMinRPM) : v.shiftDownRPM;
+  if (!body.IsActive()) return;
+  // Its wheels on the ground resist its rolling, along its forward, never past a stop; the air
+  // drags it whichever way it goes.
+  const Wheels &wheels = v.constraint->GetWheels();
+  float touching = 0;
+  for (const Wheel *wheel : wheels) touching += wheel->HasContact() ? 1.0f : 0.0f;
+  const bool free = coasting && gearbox.GetCurrentGear() == 0;
+  const float resisted = touching / float(std::max<size_t>(wheels.size(), 1)) * (v.rolling + (free ? v.coastBrake : 0));
+  MotionProperties &motion = *body.GetMotionProperties();
+  Vec3 velocity = motion.GetLinearVelocity();
+  const Vec3 ahead = body.GetRotation() * FORWARD;
+  const float along = velocity.Dot(ahead);
+  velocity -= ahead * std::copysign(std::min(std::abs(along), resisted * dt), along);
+  velocity /= 1 + v.airDrag * velocity.Length() * dt;
+  motion.SetLinearVelocityClamped(velocity);
+}
+
+float tractionThrottle(const Vehicle &v, float forward, float dt) {
+  if (v.kind == TRACKED || forward == 0 || !(v.traction < FLT_MAX)) return forward;
+  const auto &controller = *static_cast<const WheeledVehicleController *>(v.constraint->GetController());
+  const float ratio = std::abs(controller.GetTransmission().GetCurrentRatio());
+  const float full = controller.GetEngine().GetTorque(1.0f);
+  if (ratio == 0 || full <= 0) return forward;
+  // The most engine torque each differential's tyres on the ground take, through its gearing and
+  // its share of the engine: their friction at the last step times the weight on them, at their
+  // radius. A differential none of whose wheels touches holds nothing back.
+  const Wheels &wheels = v.constraint->GetWheels();
+  float most = FLT_MAX;
+  for (const VehicleDifferentialSettings &d : controller.GetDifferentials()) {
+    if (d.mEngineTorqueRatio <= 0) continue;
+    float grip = 0;
+    bool touches = false;
+    for (int at : {d.mLeftWheel, d.mRightWheel}) {
+      if (at < 0) continue;
+      const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
+      if (!wheel.HasContact()) continue;
+      touches = true;
+      const float weight = std::max(wheel.GetSuspensionLambda(), 0.0f) / dt;
+      grip += wheel.mCombinedLongitudinalFriction * weight * wheel.GetSettings()->mRadius;
+    }
+    if (touches) most = std::min(most, grip / (ratio * d.mDifferentialRatio * d.mEngineTorqueRatio));
+  }
+  if (most == FLT_MAX) return forward;
+  return std::copysign(std::min(std::abs(forward), v.traction * most / full), forward);
+}
+
+}  // namespace trillion
