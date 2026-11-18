@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../math/src/constants.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { HIT_WORDS } from '../../../sdk-core/src/physics/layout.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
@@ -88,4 +89,51 @@ test('an overlap written as before the rename asks the words of its twin written
     await overlapWords({ mode: 'any' }),
     'stopping is a mode of its own',
   )
+})
+
+test('an overlap mode a page does not name is refused, never written as the word of another mode', async () => {
+  // The layout's table holds the module's own modes of channels sought, and every object's words:
+  // a typo was written 0, all bodies listed, and `multiSought` with no channels found none.
+  for (const mode of ['stoping', 'toString', 'multiSought', 'anySought', '__proto__', 2])
+    await assert.rejects(overlapWords({ mode }), (error: unknown) => {
+      assert.ok(error instanceof EngineError, String(mode))
+      assert.equal(error.code, 'OVERLAP_MODE')
+      assert.match(error.message, /does not exist: multi, any, stopping\./)
+      assert.deepEqual(error.details, { mode })
+      return true
+    })
+  assert.deepEqual(await overlapWords({}), await overlapWords({ mode: 'multi' }), 'multi for none')
+})
+
+test("a query's collision written as a channel alone is the collision on that channel, by name or number", async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const onCamera = await castWords({ collision: { channel: 'camera' } })
+  assert.notDeepEqual(onCamera, await castWords({}), 'the camera channel is not the fallback')
+  // A body's syntax written on a query: the earlier `channel` field read as `collision`.
+  assert.deepEqual(await castWords({ channel: 'camera' }), onCamera, 'the earlier channel field')
+  assert.deepEqual(await castWords({ collision: 'camera' }), onCamera, 'by name')
+  assert.deepEqual(await castWords({ collision: 4 }), onCamera, 'by number')
+  assert.deepEqual(
+    await castWords({ collision: 'pawn' }),
+    await castWords({ collision: { channel: 'avatar' } }),
+    'an earlier channel name',
+  )
+  const onAvatar = await overlapWords({ collision: { channel: 'avatar' } })
+  assert.notDeepEqual(onAvatar, await overlapWords({}))
+  assert.deepEqual(await overlapWords({ channel: 'avatar' }), onAvatar, "an overlap's too")
+  assert.deepEqual(await overlapWords({ collision: 'avatar' }), onAvatar)
+})
+
+test("a query's collision that is neither a channel nor an object is refused, never read as its fallback", async () => {
+  for (const collision of [true, ['camera'], () => 'camera'])
+    for (const words of [castWords, overlapWords])
+      await assert.rejects(words({ collision }), (error: unknown) => {
+        assert.ok(error instanceof EngineError)
+        assert.equal(error.code, 'COLLISION_CHANNEL')
+        assert.match(error.message, /is a channel, by name or by number, or a collision/)
+        assert.equal((error.details as { collision: unknown }).collision, collision)
+        return true
+      })
+  // A name of no channel is refused by the channel's own refusal.
+  await assert.rejects(castWords({ collision: 'nowhere' }), { code: 'COLLISION_CHANNEL' })
 })

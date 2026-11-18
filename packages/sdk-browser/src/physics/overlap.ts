@@ -17,7 +17,7 @@ import {
 } from '../../../sdk-core/src/physics/layout.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { RagdollPartControl } from './ragdoll/ragdollTypes.ts'
-import { ignoredWord, writeShapeExtents, type OverlapShape } from './raycast.ts'
+import { ignoredWord, queryCollision, writeShapeExtents, type OverlapShape } from './raycast.ts'
 import type { PhysicsSession } from './session/session.ts'
 
 /** The words of the channel an overlap tests on when it names none: the channel, then the masks of what it stops and senses (`OVERLAP_AT`). */
@@ -71,6 +71,30 @@ export interface OverlapResult {
 
 const SHAPE = { sphere: CAST.sphere, box: CAST.box, capsule: CAST.capsule } as const
 
+/** A mode a page names (`OverlapOptions.mode`). */
+type OverlapMode = NonNullable<OverlapOptions['mode']>
+
+/** The module's word of each mode a page names: the layout's table (`OVERLAP`) holds the module's
+ *  modes of channels sought too, which a page never names, and every object's inherited words. */
+const PAGE_MODES = {
+  multi: OVERLAP.multi,
+  any: OVERLAP.any,
+  stopping: OVERLAP.stopping,
+} as const satisfies Record<OverlapMode, number>
+
+/** The mode `given` names, `multi` for none, one named as before it was renamed read under its
+ *  new name (`RENAMED.overlapMode`); any other refused (`OVERLAP_MODE`), never written as a word
+ *  the module reads as another mode. */
+function pageMode(given: unknown): OverlapMode {
+  const mode = renamed('overlapMode', given ?? 'multi')
+  if (typeof mode === 'string' && Object.hasOwn(PAGE_MODES, mode)) return mode as OverlapMode
+  throw new EngineError(
+    'OVERLAP_MODE',
+    `Overlap mode ${JSON.stringify(given)} does not exist: ${Object.keys(PAGE_MODES).join(', ')}.`,
+    { mode: given },
+  )
+}
+
 /**
  * What `shape` meets at a place, asked of the running physics between two steps (`jolt_overlap`):
  * the bodies it overlaps or touches, by the rules two bodies meet by. Reads the last step's
@@ -87,24 +111,23 @@ export async function physicsOverlap(
   if (!session)
     throw new EngineError('PHYSICS_OFF', 'An overlap query asks the physics: turn it on first.')
   const options = currentKeys(given, 'queryField')
+  const collision = queryCollision(options.collision)
   const words = new Uint32Array(OVERLAP_WORDS)
   const floats = new Float32Array(words.buffer)
   const bySought = !!options.channels
-  const mode = renamed('overlapMode', options.mode ?? 'multi')
+  const mode = pageMode(options.mode)
   words[OVERLAP_AT.mode] = bySought
     ? mode === 'multi'
       ? OVERLAP.multiSought
       : OVERLAP.anySought
-    : OVERLAP[mode]
+    : PAGE_MODES[mode]
   words[OVERLAP_AT.shape] = SHAPE[shape.type]
   writeShapeExtents(floats, OVERLAP_AT.extents, shape)
   floats.set([options.at.x, options.at.y, options.at.z], OVERLAP_AT.position)
   floats.set(options.rotation ?? [0, 0, 0, 1], OVERLAP_AT.rotation)
   // The query answers like a body of its own: the channel and responses are a body's.
   words.set(
-    options.collision
-      ? channelWords(resolveCollision(options.collision, 'solid'))
-      : DEFAULT_OVERLAP_CHANNEL,
+    collision ? channelWords(resolveCollision(collision, 'solid')) : DEFAULT_OVERLAP_CHANNEL,
     OVERLAP_AT.channel,
   )
   words.set(channelMaskWords(options.channels), OVERLAP_AT.sought)
