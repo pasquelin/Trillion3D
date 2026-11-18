@@ -59,10 +59,6 @@ export {
   RAGDOLL_STIMULI,
   RAGDOLL_TRIGGERS,
   RAGDOLL_WAYS,
-  type RagdollCall,
-  type RagdollFamily,
-  type RagdollSetting,
-  type RagdollStart,
   type RagdollState,
   type RagdollWay,
 } from './ragdollNames.ts'
