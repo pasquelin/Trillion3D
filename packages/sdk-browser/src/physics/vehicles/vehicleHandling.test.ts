@@ -13,9 +13,12 @@ import { DEG2RAD, TAU } from '../../../../math/src/constants.ts'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import type { VehicleInput } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import type {
+  VehicleInput,
+  VehicleOptions,
+} from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-import { MACHINES, turnOf, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
+import { MACHINES, turnOf, UNLIMITED, vehicleRig, type VehicleRig } from './vehicles.fixture.ts'
 
 /** Kilometres an hour, in metres a second. */
 const kmh = (speed: number) => speed / 3.6
@@ -137,6 +140,55 @@ test('in gear past a shift, the clutch holds the engine to its wheels; let go, t
   assert.equal(rising, 0, `no step speeds it up once the pedal is up: ${up.join(', ')}`)
 })
 
+/** The car of `options` in first gear at 13 m/s (3,420 rpm, past its launch speed, below its shift
+ *  up), its clutch gripping, its pedal let go for `coast` seconds. */
+async function inFirst(options: Partial<VehicleOptions>, coast: number) {
+  const rig = await vehicleRig('car', options)
+  reach(rig, 13, 8)
+  rig.hold({}, coast)
+  assert.equal(rig.vehicle.gear, 1, `still in first at ${rig.vehicle.speed} m/s`)
+  return rig
+}
+
+for (const [limit, options] of [
+  ['held to its tyres', {}],
+  ['free of its tyres', UNLIMITED],
+] as const)
+  test(`floored in first, its throttle ${limit}, the clutch holds the engine to its wheels as the pedal goes down`, async () => {
+    // A friction clutch engaged hands the wheels the engine's torque at once: the engine speeds up
+    // with them (`vehicleSpec.ts` CLUTCH). Jolt's viscous clutch, reckoning the ground's last
+    // impulse a torque outside a wheel free of the body, passed 0.082 of the engine's torque in
+    // first and 0.917 of its own last a step: as the pedal went down in 0.2 s, the engine ran some
+    // 250 rpm ahead of its wheels and the traction limit cut its throttle, a jolt; free of the
+    // limit it ran away for some 12 steps. Engaged, it slips the torque over its stiffness, some
+    // 2 rpm, and a step's rolling and air the clutch reads at the next.
+    const rig = await inFirst(options, 0.3)
+    const slips: number[] = []
+    for (let s = 0; s < 30; s++) {
+      rig.hold({ throttle: 1 }, PHYSICS_STEP)
+      slips.push(Math.abs(clutchSlip(rig)))
+    }
+    assert.equal(rig.vehicle.gear, 1)
+    const slip = maxOf(slips)
+    assert.ok(slip < 10, `the engine turns with its wheels: ${slip} rpm apart at most (${slips})`)
+  })
+
+test('let go in first, the clutch holds the engine to its wheels as the pedal comes up', async () => {
+  // Let go in 0.1 s, the engine's torque falls to its braking and the clutch follows it at once.
+  // Jolt's clutch, its strength lowered to the torque meant, read the gap with the wrong sign and
+  // opened for a step: the engine fell some 100 rpm below its wheels, then was pulled back at the
+  // car's cost.
+  const rig = await inFirst({}, 0)
+  const slips: number[] = []
+  for (let s = 0; s < 20; s++) {
+    rig.hold({}, PHYSICS_STEP)
+    slips.push(Math.abs(clutchSlip(rig)))
+  }
+  assert.equal(rig.vehicle.gear, 1)
+  const slip = maxOf(slips)
+  assert.ok(slip < 10, `the engine turns with its wheels: ${slip} rpm apart at most (${slips})`)
+})
+
 test('let go a second into a launch, the car is never shoved on: its engine falls back by its own braking', async () => {
   // An automatic launches as a torque converter does, its clutch slipping, the engine held at its
   // launch speed above its wheels (`vehicleSpec.ts` LAUNCH): let go, a converter hands the wheels
@@ -158,22 +210,32 @@ test('let go a second into a launch, the car is never shoved on: its engine fall
   assert.ok(gained < 0.01, `no shove once the pedal is up: ${gained} m/s gained`)
 })
 
-test('coasting, an automatic shifting down blips its engine up to its wheels by itself', async () => {
+test('coasting, an automatic shifting down blips its engine up to its wheels by the time its clutch grips', async () => {
   // A road automatic's engine control blips the throttle through a shift down, so the engine meets
-  // its wheels at the clutch in the lower gear as the clutch grips (`vehicleSpec.ts` COASTING).
-  // Left to the clutch, the car's engine fell to its idle through the switch, its braking on,
-  // where its wheels asked 2,090 rpm in first, and the clutch pulled it up at the car's cost, some
-  // 0.65 m/s, worked by hand. Read as the switch ends, its clutch about to grip: the engine,
-  // closing on its wheels over the clutch's release time, has closed four fifths of its gap.
+  // its wheels at the clutch in the lower gear as the clutch grips (`vehicleSpec.ts` COASTING):
+  // after the switch's 0.5 s and the clutch's 0.3 s release. Left to the clutch, the car's engine
+  // fell to its idle through the switch, its braking on, where its wheels asked 2,090 rpm in first,
+  // and the clutch pulled it up at the car's cost, some 0.65 m/s, worked by hand. Landed over the
+  // clutch's release alone, the switch's time left unread, it met its wheels 0.2 s before the clutch
+  // could grip: a quarter second in, it had closed 0.83 of its gap, where landing as the clutch
+  // grips closes 0.31.
   const rig = await vehicleRig('car')
   reachInGear(rig, kmh(90), 20)
   assert.equal(rig.vehicle.gear, 2)
   for (let s = 0; s < 30 * 60 && rig.vehicle.gear === 2; s++) rig.hold({}, PHYSICS_STEP)
   assert.equal(rig.vehicle.gear, 1, 'coasting, it shifts down into first')
-  rig.hold({}, CAR.switchTime)
+  const from = -clutchSlip(rig)
+  assert.ok(from > 300, `its engine below its wheels in first: ${from} rpm`)
+  rig.hold({}, CAR.switchTime / 2)
+  const closed = 1 - -clutchSlip(rig) / from
+  assert.ok(closed > 0.15 && closed < 0.5, `a quarter second in, ${closed} of its gap closed`)
+  rig.hold({}, CAR.switchTime / 2 + CAR.clutchReleaseTime + 2 * PHYSICS_STEP)
   const wheels = rig.vehicle.rpm - clutchSlip(rig)
   const off = Math.abs(clutchSlip(rig)) / wheels
-  assert.ok(off < 0.1, `its engine at ${rig.vehicle.rpm} rpm, its wheels at ${wheels}`)
+  assert.ok(
+    off < 0.02,
+    `its clutch gripping, its engine at ${rig.vehicle.rpm} rpm, its wheels at ${wheels}`,
+  )
 })
 
 test('a car rolling free, nothing slowing it, keeps its speed: its body has no damping of its own', async () => {
@@ -265,8 +327,7 @@ test('at full throttle from a standstill, the driven wheels grip: no spin', asyn
 test('at a full-throttle launch, the driven tyres push the car at its traction limit and no harder', async () => {
   // Over the car's first second the clutch slips, the engine turning faster than the wheels at the
   // clutch: held so that it hands them what their tyres take at 0.8 of their peak grip
-  // (`tractionLimit`), read where the module solves the step, at its end (`vehicleDrive.cpp`
-  // clutchStrengthOf). Held to the engine's whole torque, its own spin-up in it, the clutch handed
+  // (`tractionLimit`), its friction clutch slipping at that (`vehicleDrive.cpp` clutchTorque). Held to the engine's whole torque, its own spin-up in it, the clutch handed
   // them some 22 % past it. Free of rolling resistance, air drag and engine braking, the car speeds
   // up by its rear tyres' push alone, less what spins up its front wheels (1 %) and what their
   // drag takes: their push over their peak grip under their load reads 0.8 and a little less; 0.82
