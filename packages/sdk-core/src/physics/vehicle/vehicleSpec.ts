@@ -451,12 +451,13 @@ type HeldField = {
 
 const isList = (value: unknown): value is ArrayLike<unknown> =>
   Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView))
-/** A list of numbers copied and frozen, a typed array as a list; anything else as given, for
- *  `vehicle.set` to refuse. */
-const numbers = (value: unknown) => (isList(value) ? Object.freeze(Array.from(value)) : value)
-const record = (value: unknown) => (isRecord(value) ? Object.freeze({ ...value }) : value)
+/** A list copied and frozen, a typed array as a list, each of its items by `item`; anything else
+ *  as given, for `vehicle.set` to refuse. */
 const listOf = (item: (value: unknown) => unknown) => (value: unknown) =>
   isList(value) ? Object.freeze(Array.from(value, (each) => item(each))) : value
+/** A list of numbers copied and frozen (`listOf`). */
+const numbers = listOf((each) => each)
+const record = (value: unknown) => (isRecord(value) ? Object.freeze({ ...value }) : value)
 
 /** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
  *  its points, a differential or a bar as a record of numbers, a wheel's own spec as a spec, the
@@ -478,16 +479,22 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   marks: record,
 }
 
-/** `spec` copied by its known shape and frozen, each of its lists and objects too (`HELD`): a spec
- *  the page cannot change under the vehicle once it was checked (`vehicle.set`), nor a machine of
- *  `VEHICLE_SPECS` every vehicle starts from. Its other fields are held as given: numbers and
- *  words, and anything the spec does not know, an object of the world a page passed along — never
- *  walked into, its parents and children a cycle. */
-export function frozenCopy<T extends Partial<VehicleSpec>>(spec: T): Readonly<T> {
-  const held: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(spec))
+/** `spec` copied by its known shape over `base`'s fields and frozen, one object, each of its lists
+ *  and objects too (`HELD`): a spec the page cannot change under the vehicle once it was checked
+ *  (`vehicle.set`), nor a machine of `VEHICLE_SPECS` every vehicle starts from. Its other fields
+ *  are held as given: numbers and words, and anything the spec does not know, an object of the
+ *  world a page passed along — never walked into, its parents and children a cycle. `base`, frozen
+ *  already, is spread as it is. */
+export function frozenCopy<T extends Partial<VehicleSpec>, B extends object = object>(
+  spec: T,
+  base: B = {} as B,
+): Readonly<B & T> {
+  const held: Record<string, unknown> = { ...base }
+  for (const name of Object.keys(spec)) {
+    const value = (spec as Record<string, unknown>)[name]
     held[name] = Object.hasOwn(HELD, name) ? HELD[name as HeldField](value) : value
-  return Object.freeze(held) as Readonly<T>
+  }
+  return Object.freeze(held) as Readonly<B & T>
 }
 
 const CAR_GEARS = [2.66, 1.78, 1.3, 1.0, 0.74, 0.5]

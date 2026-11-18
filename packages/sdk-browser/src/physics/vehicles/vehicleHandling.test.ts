@@ -14,6 +14,7 @@ import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type {
+  Vehicle,
   VehicleInput,
   VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
@@ -57,14 +58,18 @@ function reachInGear(rig: VehicleRig, speed: number, seconds: number) {
   assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
 }
 
-/** The car's engine against its driven rear wheels' mean spin at the clutch through its gear,
- *  rpm: what the clutch slips. */
-function clutchSlip(rig: VehicleRig) {
-  const [, , rearLeft, rearRight] = rig.vehicle.wheelStates
+/** The car's engine against its driven rear wheels' mean spin at the clutch through its gear —
+ *  its reverse below 0 —, rpm: what the clutch slips. */
+function clutchSlip({ vehicle }: { vehicle: Vehicle }) {
+  const [, , rearLeft, rearRight] = vehicle.wheelStates
   const spin = (Math.abs(rearLeft.angularVelocity) + Math.abs(rearRight.angularVelocity)) / 2
-  const geared = CAR.gears[rig.vehicle.gear - 1] * CAR.finalDrive
-  return rig.vehicle.rpm - (spin * geared * 60) / TAU
+  const ratio = vehicle.gear < 0 ? CAR.reverse : CAR.gears[vehicle.gear - 1]
+  return vehicle.rpm - (spin * ratio * CAR.finalDrive * 60) / TAU
 }
+
+/** The default tyre's peak, 1.2, met on stone, 0.7: the root of their product (`vehicles.cpp`
+ *  combineFriction). */
+const STONE_PEAK = Math.sqrt(1.2 * 0.7)
 
 /** `seconds` of `input` given each step (`steer`'s throttle as `input(rig)` asks), read after the
  *  first `settle` seconds: the most slip angle of the front tyres and of the rear ones, the yaw
@@ -396,9 +401,6 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
   // leaves 2.5 % for the load the limit reads, the last step's, a step behind the load as the car
   // squats.
   const rig = await vehicleRig('car', { rollingResistance: 0, airDrag: 0, engineBraking: 0 })
-  // The default tyre's peak, 1.2, met on stone, 0.7: the root of their product (`vehicles.cpp`
-  // combineFriction).
-  const peak = Math.sqrt(1.2 * 0.7)
   const shares: number[] = []
   let speed = rig.vehicle.speed
   for (let s = 0; s < 60; s++) {
@@ -407,7 +409,7 @@ test('at a full-throttle launch, the driven tyres push the car at its traction l
     const push = (MACHINES.car.mass * (rig.vehicle.speed - speed)) / PHYSICS_STEP
     speed = rig.vehicle.speed
     // Past the pedal's ramp (0.2 s).
-    if (s >= 15) shares.push(push / (peak * (rearLeft.load + rearRight.load)))
+    if (s >= 15) shares.push(push / (STONE_PEAK * (rearLeft.load + rearRight.load)))
   }
   const share = mean(shares)
   assert.ok(share < 0.82, `no harder than the limit: ${share} of their peak grip`)
@@ -433,15 +435,8 @@ test('backing up a slope in a manual gearbox’s reverse, the driven tyres push 
   driveOn(rig, car, reverse, 3)
   assert.equal(car.vehicle.gear, -1)
   assert.ok(car.vehicle.speed < -3, `backs up the slope: ${car.vehicle.speed} m/s`)
-  const atClutch = () => {
-    const [, , rearLeft, rearRight] = car.vehicle.wheelStates
-    const spin = (Math.abs(rearLeft.angularVelocity) + Math.abs(rearRight.angularVelocity)) / 2
-    return (spin * CAR.reverse * CAR.finalDrive * 60) / TAU
-  }
-  const slip = Math.abs(car.vehicle.rpm - atClutch())
+  const slip = Math.abs(clutchSlip(car))
   assert.ok(slip < 10, `its clutch engaged: ${slip} rpm apart`)
-  // The default tyre's peak met on stone, as above.
-  const peak = Math.sqrt(1.2 * 0.7)
   const climbing = 9.81 * Math.sin(slope)
   const shares: number[] = []
   let speed = car.vehicle.speed
@@ -450,7 +445,7 @@ test('backing up a slope in a manual gearbox’s reverse, the driven tyres push 
     const [, , rearLeft, rearRight] = car.vehicle.wheelStates
     const push = MACHINES.car.mass * ((speed - car.vehicle.speed) / PHYSICS_STEP + climbing)
     speed = car.vehicle.speed
-    shares.push(push / (peak * (rearLeft.load + rearRight.load)))
+    shares.push(push / (STONE_PEAK * (rearLeft.load + rearRight.load)))
   }
   const share = mean(shares)
   assert.ok(share < 0.82, `no harder than the limit: ${share} of their peak grip`)

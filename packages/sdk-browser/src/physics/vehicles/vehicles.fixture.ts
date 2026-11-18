@@ -115,19 +115,24 @@ export async function flatRig(step = PHYSICS_STEP) {
   return rig
 }
 
-/** A rig on stone sloping down toward −z by `slope` radians, a car of `options` resting on it at
- *  the middle, facing down it. */
-export async function slopeRig(slope: number, options: Partial<VehicleOptions>) {
+/** A rig on stone sloping down toward −z by `slope` radians (up it below 0), a `kind` of
+ *  `options` set on it at the middle, facing −z, left to settle `settle` steps. */
+export async function slopeRig(
+  slope: number,
+  options: Partial<VehicleOptions> = {},
+  kind: VehicleKind = 'car',
+  settle = 60,
+) {
   const rig = await jointRig()
   const ground = new Mesh(box(400, 1, 400), new Material('meshStandard', { physics: 'stone' }))
   ground.position.set(0, -0.5, 0)
   ground.rotation.x = -slope
   ground.physics = 'static'
   rig.scene.add(ground)
-  const car = placeVehicle(rig, 'car', options, [0, 0.3, 0])
-  car.body.rotation.x = -slope
-  rig.run(60)
-  return { rig, ...car }
+  const placed = placeVehicle(rig, kind, options, [0, 0.3, 0])
+  placed.body.rotation.x = -slope
+  if (settle) rig.run(settle)
+  return { rig, ...placed }
 }
 
 /** `rig`'s `car` driven with `input` for `seconds`. */

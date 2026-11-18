@@ -61,15 +61,14 @@ export interface TrackOwner {
 }
 
 /** A vehicle's tracks, one a wheel of its owner's: its options as last read (`spec`, the one they
- *  were read from), whether its prints are a track's links, each wheel's width as the physics was
- *  given it (`widths`, the vehicle's as it was made) and its strip's half width, and the wheels'
- *  tracks (`TRACK`). */
+ *  were read from), whether its prints are a track's links, each wheel's strip half width — of its
+ *  width as the physics was given it, the vehicle's as it was made —, and the wheels' tracks
+ *  (`TRACK`). */
 export interface VehicleTracks {
   readonly owner: TrackOwner
   spec: object | undefined
   marks: VehicleMarks
   links: boolean
-  widths: Float64Array
   halfWidths: Float64Array
   readonly state: Float64Array
 }

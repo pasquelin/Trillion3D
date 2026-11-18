@@ -1,12 +1,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Vehicle, VehicleKind } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { jointRig, type Rig } from '../joints/joints.fixture.ts'
-import { flatRig, placeVehicle, RELEASED } from './vehicles.fixture.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Rig } from '../joints/joints.fixture.ts'
+import { flatRig, placeVehicle, RELEASED, slopeRig } from './vehicles.fixture.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
 
 /** Steps `rig` one step at a time for `steps`: whether each step brought `vehicle` a state. */
 function writes(t: TestContext, rig: Rig, vehicle: Vehicle, steps: number) {
@@ -56,19 +55,12 @@ test('a parked vehicle something falls on wakes and writes again', async (t) => 
   assert.ok(Number.isFinite(after) && after < y + 0.5, 'still on its wheels')
 })
 
-/** A rig on stone tilted `slope` radians about x, and a vehicle of `kind` set down on it: facing
- *  up it (−z rising) at a slope above 0, down it below. */
-async function onSlope(kind: VehicleKind, slope: number) {
-  const rig = await jointRig()
-  const ground = new Mesh(box(200, 1, 200), new Material('meshStandard', { physics: 'stone' }))
-  ground.position.set(0, -0.5, 0)
-  ground.rotation.x = slope
-  ground.physics = 'static'
-  rig.scene.add(ground)
-  const parked = placeVehicle(rig, kind, {}, [0, 0.3, 0])
-  parked.body.rotation.x = slope
-  return { rig, ...parked }
-}
+/** A vehicle of `kind` set down on stone, not settled (`slopeRig`): facing up a `slope` above 0,
+ *  down one below. */
+const onSlope = (kind: VehicleKind, slope: number) => slopeRig(-slope, {}, kind, 0)
+
+/** How far `body` stands from `at`, m. */
+const awayFrom = (rig: Rig, body: Mesh, at: ArrayLike<number>) => distanceVector3(rig.at(body), at)
 
 test('a vehicle parked on a slope holds its brakes, stays where it stopped and goes quiet', async (t) => {
   // A valley's floor is never flat: released, a vehicle would creep down it for good, so its
@@ -80,7 +72,7 @@ test('a vehicle parked on a slope holds its brakes, stays where it stopped and g
     const at = rig.at(body)
     assert.equal(settle.at(-1), false, `${kind}: at rest, nothing written`)
     rig.run(600)
-    const crept = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+    const crept = awayFrom(rig, body, at)
     assert.ok(crept < 1e-3, `${kind}: held where it stopped, crept ${crept} m`)
   }
 })
@@ -93,7 +85,7 @@ test('a vehicle parked on a slope drives off when the throttle is pressed', asyn
   const at = rig.at(car.body)
   car.vehicle.drive({ ...RELEASED, throttle: 1 })
   rig.run(120)
-  const moved = Math.hypot(...rig.at(car.body).map((v, i) => v - at[i]))
+  const moved = awayFrom(rig, car.body, at)
   assert.ok(car.vehicle.speed > 1, `driving: ${car.vehicle.speed} m/s`)
   assert.ok(moved > 1, `it left its place: ${moved} m`)
 })
@@ -107,7 +99,7 @@ test('a car stopped facing down a slope its reverse cannot climb holds there on 
   const at = rig.at(body)
   car.drive({ ...RELEASED, brake: 1 })
   rig.run(300)
-  const ran = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  const ran = awayFrom(rig, body, at)
   assert.ok(ran < 0.1, `held on the pedal: moved ${ran} m`)
   assert.ok(Math.abs(car.speed) < 0.05, `and still: ${car.speed} m/s`)
   // Let go and pressed again, the pedal backs it up again, and holds it as its reverse gives way.
@@ -115,7 +107,7 @@ test('a car stopped facing down a slope its reverse cannot climb holds there on 
   rig.run(30)
   car.drive({ ...RELEASED, brake: 1 })
   rig.run(300)
-  const again = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  const again = awayFrom(rig, body, at)
   assert.ok(again < 0.2, `held again: moved ${again} m`)
 })
 
@@ -137,6 +129,6 @@ test('a parked vehicle asleep wakes to a tune in place', async (t) => {
   const at = rig.at(body)
   car.set({ grip: 0.05 })
   assert.ok(writes(t, rig, car, 120).some(Boolean), 'woken: its state is written again')
-  const slid = Math.hypot(...rig.at(body).map((v, i) => v - at[i]))
+  const slid = awayFrom(rig, body, at)
   assert.ok(slid > 0.1, `it slides down on its locked tyres: ${slid} m`)
 })

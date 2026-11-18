@@ -52,9 +52,10 @@ const emptyHeld = (): Held => ({
   steps: emptyKept(),
 })
 
-/** Copies `length` words of `from` (none when absent) into `kept`, grown to hold them. */
-function keep(kept: Kept, from: Uint32Array | null | undefined, length: number) {
-  kept.length = from ? length : 0
+/** Copies `length` words of `from` (all of them by default, none when absent) into `kept`, grown
+ *  to hold them. */
+function keep(kept: Kept, from: Uint32Array | null | undefined, length = from?.length ?? 0) {
+  kept.length = length
   if (!from) return
   if (kept.words.length < length) {
     kept.words = resized(kept.words, length)
@@ -120,8 +121,8 @@ export function createStepReads(readers: Readers) {
       const held = ring[(first + count++) % HELD]
       held.step = step
       keep(held.poses, words, poseCount * POSE_WORDS)
-      keep(held.vehicles, vehicles?.words, vehicles?.words.length ?? 0)
-      keep(held.steps, vehicles?.steps, vehicles?.steps?.length ?? 0)
+      keep(held.vehicles, vehicles?.words)
+      keep(held.steps, vehicles?.steps)
     },
   }
   return reads

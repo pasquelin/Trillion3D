@@ -12,6 +12,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
+import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type {
   VehicleInput,
@@ -179,7 +180,7 @@ test('braked down a slope, the car stops, parks and stays where it stopped', asy
   assert.ok(Math.abs(car.vehicle.speed) < 0.05, `stopped: ${car.vehicle.speed} m/s`)
   const at = rig.at(car.body)
   driveOn(rig, car, { brake: 1, gear: 0 }, 2)
-  const crept = Math.hypot(...rig.at(car.body).map((v, i) => v - at[i]))
+  const crept = distanceVector3(rig.at(car.body), at)
   // Freed, it would roll 5 m in these 2 s (g sin 15°, 2.5 m/s²). The module's brakes hold a wheel
   // by a velocity constraint alone, which leaves the body some millimetres a second: before the
   // cure the pedal held kept it driven and awake, and it crept 1.2 cm. Stopped with the brake held
