@@ -77,18 +77,12 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/modules/shadows/',
       'sdk-browser/src/lighting/denoise/',
     ],
-    // The constants and lean size modules, which import no pass, pipeline nor other shader text:
-    // the world's settings read the shadows' defaults from the constants, and the memory budget
-    // the core splits at a world's creation its shadow shares from the size modules
-    // (`session/memory/shadowBudgetBytes.ts`); and the shadows module's price, which the core
-    // reads through its light doors (`modules/shadows/world/engine.ts`,
-    // `sdk-core/src/modules/shadows/engine.ts`): the world's gate on their images and its one
-    // reading, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table lists.
+    // The shadows module's price, which the core reads through its light doors
+    // (`modules/shadows/world/engine.ts`, `sdk-core/src/modules/shadows/engine.ts`): the world's
+    // gate on their images and its one reading, which its life (`session/world/slotLife.ts`)
+    // turns, and the descriptor the table lists. The memory budget the core splits at a world's
+    // creation declares its shadow share (`session/memory/shadowBudgetBytes.ts`): no size module.
     held: [
-      'sdk-browser/src/lighting/shadows/pagedShadow/constants.js',
-      'sdk-browser/src/lighting/shadows/pagedShadow/layout.js',
-      'sdk-browser/src/lighting/shadows/pagedShadow/layoutBytes.js',
-      'sdk-browser/src/lighting/shadows/pagedShadow/prefilteredConstants.js',
       'sdk-browser/src/modules/shadows/world/gate.js',
       'sdk-core/src/modules/shadows/descriptor.js',
     ],

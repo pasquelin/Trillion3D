@@ -91,7 +91,7 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
           'sdk-browser/src/session/world/world.js': 900,
           'sdk-browser/src/diagnostic/time/gpu/cadence.js': 150,
           'sdk-browser/src/diagnostic/inspection/types.js': 50,
-          'sdk-browser/src/lighting/shadows/pagedShadow/layout.js': 100,
+          'sdk-browser/src/modules/shadows/world/gate.js': 100,
           ...sources,
         },
         'trillion3d-chunk-A.js': { 'sdk-core/src/math/vec.js': 400 },
@@ -106,12 +106,12 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
       '      0.9 kB  sdk-browser/src/session',
       '      0.4 kB  sdk-core/src/math',
       '      0.2 kB  sdk-browser/src/diagnostic',
-      '      0.1 kB  sdk-browser/src/lighting',
+      '      0.1 kB  sdk-browser/src/modules',
     ])
     assert.deepEqual(
       forbidden,
       [],
-      "the shadows' size modules, the readers' cadence, the inspection's types are held",
+      "the shadows' gate, the readers' cadence, the inspection's types are held",
     )
   } finally {
     rmSync(clean, { recursive: true, force: true })
@@ -123,6 +123,8 @@ test("the gate lists the core by source folder, and fails on measurement, a rend
     'sdk-browser/src/lighting/shadows/casters/pageRequests.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/allocWgsl.js',
     'sdk-browser/src/lighting/shadows/pagedShadow/render/renderPass.js',
+    // The shadows' size modules: the memory budget declares their share.
+    'sdk-browser/src/lighting/shadows/pagedShadow/layout.js',
     // The frames' pace: a view reads the cap's rule alone.
     'sdk-browser/src/frame/framePace.js',
     'sdk-browser/src/diagnostic/time/window.js',

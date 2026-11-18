@@ -17,7 +17,7 @@ import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from '../memory/shadowBudgetByt
 import { DEFAULT_GPU_BUDGET, EFFECT_TARGET_BYTES } from '../memory/budget.fixture.ts'
 
 /** The paged shadow maps of one sun at the default pool when this golden was taken, every part
- *  the shadow share sums (`shadowBudgetBytes.ts`): the set's buffers, the raster's two record lists
+ *  the shadow share sums (`shadowBudgetBytes.test.ts`): the set's buffers, the raster's two record lists
  *  at the records its rule gives them (`pagedShadowRecordCapacity`: 2²² · 1.5 records each, 134 217 728
  *  B more than 2²¹ records did). A change to any of them moves this number, and the share must be
  *  retaken with it. Retaken when the raster's chunks gave way to one cull and one raster a view pass:

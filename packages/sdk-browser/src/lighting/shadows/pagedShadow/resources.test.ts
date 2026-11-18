@@ -190,8 +190,8 @@ test("no pass binds a shared member as last frame's: such a spec is refused at i
 })
 
 test('the projection buffer is a 400-byte record a slot, and the shadows hold their MiB of the GPU', () => {
-  // `shadowBudgetBytes.ts` and `budget.fixture.ts` are both built from `pagedShadowResourceBytes`, so a
-  // record size that moved would move both and pass `world/budget.test.ts`: the numbers are here.
+  // `shadowBudgetBytes.test.ts` holds the declared share to `pagedShadowResourceBytes`, which a record
+  // size that moved would move with the sizes it counts: the numbers are here, off the buffers made.
   const fake = deviceFor()
   const res = createPagedShadowResources(fake.device, {
     coverMode: 'suns',
