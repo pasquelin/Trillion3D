@@ -464,14 +464,20 @@ bool make(const uint32_t *w) {
   return true;
 }
 
-/// Puts every part of `rig` on its target at once, still: the page carried its model — set on its
-/// ground, raised as one out of what its pose is put into, read where it is put (`groundNeed`) —,
-/// or the animation takes the ragdoll back, from the simulation or from its ground (`drive`).
-void placeAll(Rig &rig) {
+/// Puts each part's target of `rig` on the page's at once — where it stands at this step and stood
+/// at the step before —: carried there by no step, it moves at no speed.
+void putTargets(Rig &rig) {
   for (RagdollPartState &part : rig.parts) {
     part.at = part.before = part.to;
     part.atTurn = part.beforeTurn = part.toTurn;
   }
+}
+
+/// Puts every part of `rig` on its target at once, still: the page carried its model — set on its
+/// ground, raised as one out of what its pose is put into, read where it is put (`groundNeed`) —,
+/// or the animation takes the ragdoll back, from the simulation or from its ground (`drive`).
+void placeAll(Rig &rig) {
+  putTargets(rig);
   if (rig.grounded) rig.lift = groundNeed(rig, true), rig.sinking = 0;
   const Vec3 raised = upward() * rig.lift;
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
@@ -573,17 +579,21 @@ Vec3 rootNow(const Rig &rig) {
   return lock.Succeeded() ? Vec3(lock.GetBody().GetPosition()) : rig.parts[0].at;
 }
 
-/// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next; a root carried past
-/// its `body.teleport` — the page moved its model — puts every part on its target at once rather
-/// than its drive flinging it across. A model set down where its bodies lie carries none of them,
-/// however far it moved: a get-up sets its model on the body it rises from (`ragdollGetUp.ts`) —
-/// a metre or more from where it stood for a body felled forward —, whose bodies go on from where
-/// they lie, set on their ground from there (`groundPose`).
+/// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next. A root carried past its
+/// `body.teleport` — the page moved its model — puts every target there at once (`putTargets`):
+/// carried there over steps, the way from where the model stood would be a speed its holds follow.
+/// Its bodies far from there too, every part is put on its target at once rather than its drive
+/// flinging it across. A model set down where its bodies lie carries none of them, however far it
+/// moved: a get-up sets its model on the body it rises from (`ragdollGetUp.ts`) — a metre or more
+/// from where it stood for a body felled forward —, whose bodies go on from where they lie, set on
+/// their ground from there (`groundPose`); an active body a page sets its model on is held where
+/// it lies, its holds following no way from where the model stood.
 bool pose(Rig &rig, const uint32_t *w) {
   if (w[2] != rig.parts.size()) return false;
   const uint32_t *first = w + RAGDOLL_POSE_WORDS;
   const float teleport = rig.tuned[TUNE_BODY_TELEPORT];
-  bool carried = (vec3(first) - rig.parts[0].at).Length() > teleport && (vec3(first) - rootNow(rig)).Length() > teleport;
+  bool moved = (vec3(first) - rig.parts[0].at).Length() > teleport;
+  bool carried = moved && (vec3(first) - rootNow(rig)).Length() > teleport;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     const uint32_t *p = first + i * PART_POSE_WORDS;
     rig.parts[i].to = vec3(p);
@@ -603,7 +613,7 @@ bool pose(Rig &rig, const uint32_t *w) {
     if (rig.reflexes.targets.grabs) rig.reflexes.targets.settled = false;
     placeAll(rig);
     rig.fresh = true;
-  }
+  } else if (moved) putTargets(rig);
   return true;
 }
 
