@@ -136,15 +136,26 @@ function refuseLeanAndTracks({ wheels, spec }: Refused, need: Need) {
   )
 }
 
-/** The differentials, and the anti-roll bars, as the module asserts them. */
+/** The differentials, and the anti-roll bars, as the module asserts them. A differential drives a
+ *  wheel, or two others; a wheel is driven by one differential at most: the module reads each
+ *  wheel's gearing and split from the one differential it is in, the last read where two held it,
+ *  and a differential of one wheel on both its sides braked that wheel by its own limited slip. */
 function refuseLists({ wheels, spec }: Refused, need: Need) {
   const count = wheels.length,
     wheel = (at: number) => index(at, count)
   const differentials = spec.differentials ?? []
   need(differentials.length <= MAX_DIFFERENTIALS, `up to ${MAX_DIFFERENTIALS} differentials`)
+  const driven = new Set<number>()
   for (const { left, right, ratio, split, limitedSlip, torqueShare } of differentials) {
     const side = (at: number) => at === -1 || wheel(at)
-    need(side(left) && side(right) && left + right > -2, 'a differential on a wheel or two')
+    need(
+      side(left) && side(right) && left + right > -2 && left !== right,
+      'a differential on a wheel or two, not on one wheel twice',
+    )
+    for (const at of [left, right].filter((at) => at >= 0)) {
+      need(!driven.has(at), `wheel ${at} in one differential, not two`)
+      driven.add(at)
+    }
     need(
       above(ratio, 0) && split >= 0 && split <= 1,
       "a differential's ratio above 0, its split in [0, 1]",
