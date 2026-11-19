@@ -39,13 +39,21 @@ function forest(partition = true) {
     mesh: 0,
   }))
   const heard = { touched: [] as number[], groups: [] as number[] }
-  // The tree's seats: root 0 stands in group `root0` once set, and the seating counts the trades.
-  const seats = { seating: 0, root0: -1 }
+  // The tree's seats: root 0 stands in group `root0` once set, the seating counts the trades and
+  // `traded` lists the placements they moved; each group the slot names read counted.
+  const seats = { seating: 0, root0: -1, traded: [] as number[], read: 0 }
   const selection = {
     composedPlacement: (rank: number) => void heard.touched.push(rank),
-    groupOf: (rank: number) => (rank === 0 && seats.root0 >= 0 ? seats.root0 : rank >> 6),
+    groupOf: (rank: number) => (
+      seats.read++,
+      rank === 0 && seats.root0 >= 0 ? seats.root0 : rank >> 6
+    ),
     get treeSeating() {
       return seats.seating
+    },
+    takeTraded(visit: (w: number) => void) {
+      for (const w of seats.traded) visit(w)
+      seats.traded.length = 0
     },
     groupsMoved: (groups: ArrayLike<number>) => void appendAll(heard.groups, groups),
   }
@@ -117,8 +125,13 @@ test('a parent’s move names the groups its roots stand in now, the tree’s se
   // The tree traded root 0 into group 99 (`treeSeats.ts`).
   seats.root0 = 99
   seats.seating++
+  seats.traded.push(0)
+  seats.read = 0
   composeWebgpuPlacements(rt, parent, local(7, -3), [], false)
   assert.ok(heard.groups.includes(99), 'the group root 0 stands in now fits again')
+  assert.ok(heard.groups.includes(0), 'its old group, which holds others of the slot, too')
+  assert.equal(heard.groups.length, (HELD >> 6) + 1)
+  assert.equal(seats.read, 1, 'the traded root alone read again, not every root of the slot')
 })
 
 test('a parent of no partition’s row keeps its groups through the seats’ trades, which never move its roots', () => {
@@ -128,6 +141,7 @@ test('a parent of no partition’s row keeps its groups through the seats’ tra
   // The seats traded elsewhere: the list the slot named stands, not made again.
   seats.root0 = 99
   seats.seating++
+  seats.traded.push(0)
   composeWebgpuPlacements(rt, parent, local(7, -3), [], false)
   assert.ok(!heard.groups.includes(99), 'the list named before the trade')
   assert.equal(heard.groups.length, HELD >> 6)

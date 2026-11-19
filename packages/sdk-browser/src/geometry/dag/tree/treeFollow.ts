@@ -241,6 +241,8 @@ export function createTreeFollower(
     get seating() {
       return fitting.seats.seating
     },
+    /** The placements the seats traded since last taken, each once (`treeSeats.ts`). */
+    takeTraded: (visit: (w: number) => void) => fitting.seats.takeTraded(visit),
     /** The groups `named` fit again: those of the roots a parent composed, which moved with it. */
     groupsMoved(named: ArrayLike<number>) {
       for (let k = 0; k < named.length; k++) fitting.groups.add(named[k])
