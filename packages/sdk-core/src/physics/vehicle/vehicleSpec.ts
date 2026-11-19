@@ -392,7 +392,9 @@ export interface VehicleSpec
    *  is wheel `i`'s grip. As many as the vehicle's `wheels` at most, a bound of each vehicle and
    *  so in no table (`VEHICLE_LIST_LIMITS`). @defaultValue [] */
   wheelSpecs: readonly WheelSpec[]
-  /** What its tyres mark the ground with (the tyre marks), set live. */ marks?: VehicleMarksOptions
+  /** What its tyres mark the ground with (the tyre marks), set live over the ones it holds: a
+   *  field left out keeps the one set before. */
+  marks?: VehicleMarksOptions
   /** What it sounds like — its engine's cylinders, strokes and timbre, its level — (the vehicle
    *  sounds), set live over the one it holds: a field left out keeps the one set before. */
   sound?: VehicleSoundOptions
@@ -479,7 +481,8 @@ const over =
   (value: unknown) =>
     isRecord(value) ? frozenSpec(value as Partial<VehicleSpec>, own) : value
 /** A record set over the one the spec holds (`was`), copied and frozen as `over` copies: a field
- *  it is not given keeps the one held — a sound turned off then on keeps its engine. */
+ *  it is not given keeps the one held — a sound turned off then on keeps its engine, marks their
+ *  slide. */
 const overHeld = (value: unknown, was: unknown) => over(isRecord(was) ? was : {})(value)
 
 /** The car's final drive (CAR). */
@@ -497,8 +500,8 @@ const ANTI_ROLL_BAR_OWN = { stiffness: 32600 }
 
 /** How each `HeldField` is copied, by its known shape and the value it replaces (`was`): a vector or
  *  gears as numbers, a curve as its points, a differential or a bar as a record of numbers over its
- *  defaults, a wheel's own spec as a spec, the marks as a record, the sound as a record over the
- *  one held (`overHeld`). */
+ *  defaults, a wheel's own spec as a spec, the marks and the sound as a record over the one held
+ *  (`overHeld`). */
 const HELD: Readonly<Record<HeldField, (value: unknown, was: unknown) => unknown>> = {
   gears: numbers,
   reverseGears: numbers,
@@ -513,7 +516,7 @@ const HELD: Readonly<Record<HeldField, (value: unknown, was: unknown) => unknown
   differentials: listOf(over(DIFFERENTIAL_OWN)),
   antiRollBars: listOf(over(ANTI_ROLL_BAR_OWN)),
   wheelSpecs: listOf(over()),
-  marks: over(),
+  marks: overHeld,
   sound: overHeld,
 }
 

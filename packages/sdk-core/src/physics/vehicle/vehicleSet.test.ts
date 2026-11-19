@@ -53,7 +53,8 @@ test('its marks alone are the page’s: set alone they tell the physics nothing,
   assert.throws(() => car.set({ marks: { slideStart: -1 } }), RangeError)
   assert.deepEqual([car.spec.marks, told], [marks, []], 'a refused one changes nothing')
   car.set({ marks: { enabled: false }, tractionLimit: 0.6 })
-  assert.deepEqual([car.spec.marks, car.spec.tractionLimit], [{ enabled: false }, 0.6])
+  const off = { ...marks, enabled: false }
+  assert.deepEqual([car.spec.marks, car.spec.tractionLimit], [off, 0.6], 'set over the held ones')
   assert.deepEqual(told, [false], 'one tune, in place')
 })
 
@@ -78,7 +79,7 @@ test('its marks are held as they were checked: the page changing its own object 
   const marks = { slideStart: 2, slideFull: 4 }
   car.set({ marks })
   Object.assign(marks, { slideFull: 2, contactWidth: 0 })
-  assert.deepEqual(car.spec.marks, { slideStart: 2, slideFull: 4 }, 'as set')
+  assert.deepEqual(car.spec.marks, { slideStart: 2, contactWidth: 0.9, slideFull: 4 }, 'as set')
   assert.ok(Object.isFrozen(car.spec.marks), 'and frozen')
   assert.throws(() => car.set({ marks: 'none' as never }), /marks is an object/)
 })
