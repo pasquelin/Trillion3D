@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementField } from './placementTree.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
-import { createPlacementRows } from '../../../placement/rows/rows.ts'
+import { createPlacementRows, type PlacementRows } from '../../../placement/rows/rows.ts'
 import { setRowCell } from '../../partition/rowCells.ts'
 import type { DagRoot } from '../types.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
@@ -51,7 +51,7 @@ test('a parked placement leaves the tree’s groups side by side', () => {
 
 test('a partition’s rows lie by their cell', () => {
   const roots = shuffled(),
-    rows = { ...createPlacementRows(roots.length), cells: [] }
+    rows: PlacementRows = { ...createPlacementRows(roots.length), cells: [] }
   // Each placement a row of its cell: cells of 64 rows, ranks spread across the list.
   roots.forEach((root, w) => {
     const cell = Math.floor(((w * 37) % roots.length) / 64)
@@ -65,7 +65,7 @@ test('a partition’s rows lie by their cell', () => {
 
 test('the copies of a model’s one cell lie in no cell: side by side, as the other placements', () => {
   const roots = shuffled(),
-    rows = { ...createPlacementRows(roots.length), cells: [] }
+    rows: PlacementRows = { ...createPlacementRows(roots.length), cells: [] }
   const free = meanGroup(roots)
   // Each placement a copy's row: in no cell file nor HLOD cell (`cellCopies.ts`).
   roots.forEach((root, w) => {
@@ -77,7 +77,7 @@ test('the copies of a model’s one cell lie in no cell: side by side, as the ot
 
 test('each cell’s rows open a group of their own while a partition’s spare rows last, two placements of a model apart', () => {
   const roots = placementField(40, 6),
-    rows = { ...createPlacementRows(1000), cells: [] }
+    rows: PlacementRows = { ...createPlacementRows(1000), cells: [] }
   // Rows 0..199 placed by cells 0..4 of two placements of one model — the same cell numbers —, twenty rows each, strewn; rows
   // 200..999 spare; the rest a loaded model's.
   roots.forEach((root, w) => {
@@ -90,7 +90,7 @@ test('each cell’s rows open a group of their own while a partition’s spare r
   const tree = packDagSelection(roots).placementTree!
   const groups = new Map<string, Set<number>>()
   for (let k = 0; k < tree.count; k++) {
-    const at = rows.cells[tree.order[k]] as { cell: number; instance: number } | undefined
+    const at = rows.cells?.[tree.order[k]]
     if (!at) continue
     const key = `${at.instance}:${at.cell}`
     groups.set(key, (groups.get(key) ?? new Set()).add(Math.floor(k / 64)))
