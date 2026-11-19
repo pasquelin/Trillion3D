@@ -291,11 +291,6 @@ export class VehicleVoices implements HeldVoices {
     this.heardLeast = least
     this.unhear = physics?.on('contact', this.knocked, { leastImpulse: least })
   }
-  /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
-   *  once (or, `autoplay` false, once told), or the knock, played at each blow; heard through the
-   *  store's attenuation and Doppler.
-   *  Made by the vehicle for itself (`markInternal`): no save nor export writes it, no clone of its
-   *  body carries it — the vehicle voiced makes its own. */
   /** The engine's loops of a new drawing cross-faded in over `SWAP_FADE`: the playing ones faded
    *  out — named `-fading`, taken off the vehicle once faded (`dropFading`) —, new ones made in
    *  their slots, fading in from silence at the level the next tick writes. */
@@ -325,6 +320,11 @@ export class VehicleVoices implements HeldVoices {
     this.fading = null
     for (let k = 0; k < fading.length; k++) if (fading[k]._alive) fading[k].removeFromParent()
   }
+  /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
+   *  once (or, `autoplay` false, once told), or the knock, played at each blow; heard through the
+   *  store's attenuation and Doppler.
+   *  Made by the vehicle for itself (`markInternal`): no save nor export writes it, no clone of its
+   *  body carries it — the vehicle voiced makes its own. */
   private made(name: string, buffer: SoundBuffer, priority: number, loop = true, autoplay = loop) {
     const sound = new Sound(buffer, {
       loop,
