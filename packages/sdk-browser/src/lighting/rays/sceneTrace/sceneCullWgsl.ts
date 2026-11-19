@@ -81,7 +81,7 @@ export const sceneCullLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
 export const SCENE_CULL_ENTRY = 'cullPlacements'
 
 /** The culling's constants: the table's words it reads, the switches and modes of `stParams`, the words it writes. */
-const SC_CONSTS_WGSL = wgslConsts({
+const SC_CONSTS_TEXT = wgslConsts({
   SC_ROOT_WORD: ROOT_WORD,
   SC_MARK_WORD: MARK_WORD,
   SC_NEAR_WORD: DRAW_NEAR_WORD,
@@ -103,7 +103,7 @@ const SC_CONSTS_WGSL = wgslConsts({
 })
 
 /** The table the pass writes and the test of a primitive's bounds (`scCullBounds`). */
-const SC_BOUNDS_WGSL = `@group(${SCENE_CULL_GROUP}) @binding(${SCENE_CULL_BINDING.culled}) var<storage,read_write> stCulled:array<u32>;
+const SC_BOUNDS_TEXT = `@group(${SCENE_CULL_GROUP}) @binding(${SCENE_CULL_BINDING.culled}) var<storage,read_write> stCulled:array<u32>;
 /** The squared distance from the eye, the origin, to the box of centre \`centre\` and half extents \`extent\`. */
 fn scBoxDistanceSq(centre:vec3f,extent:vec3f)->f32{
  let gap=max(abs(centre)-extent,vec3f(0.0));
@@ -134,7 +134,7 @@ fn scCullBounds(centre:vec3f,extent:vec3f,radius:f32,minDrawDistance:f32)->bool{
 
 /** The test of an instance (`scCullInstance`): the point its draw distances are measured from, `drawn` where the session
  *  draws copies (`copies`). */
-const scCullInstanceWgsl = (
+const scCullInstanceText = (
   copies: boolean,
 ) => `/** Whether an instance of world \`world\`, its box of centre \`centre\` and half extents \`extent\` in the world, \`half\`
  *  in its own space, is culled: by the modes 2 (far and small) and 3 (far or small) alone, the sphere of the box's half
@@ -155,7 +155,7 @@ fn scCullInstance(world:mat4x4f,centre:vec3f,half:vec3f,extent:vec3f,drawDistanc
 }`
 
 /** The box a placement is kept by (`scWorldBox`) and whether it moved (`scMoved`). */
-const SC_PLACED_WGSL = `/** What the image keeps of a placement: its word and its world box's corners, both zero where its bounds are not known. */
+const SC_PLACED_TEXT = `/** What the image keeps of a placement: its word and its world box's corners, both zero where its bounds are not known. */
 struct ScPlaced{word:u32,low:vec3f,high:vec3f,}
 /** The placement kept of box of centre \`centre\` and half extents \`extent\`, both from the eye, as the placement tree holds a box: in the world in single precision, grown
  *  past its rounding by a margin of the farthest coordinate, the eye's among them. A ray's walk meets it from its origin rounded so. */
@@ -174,7 +174,7 @@ fn scMoved(w:u32,world:mat4x4f)->u32{
 }`
 
 /** What the image keeps of a placement (`scCulled`), the copy that fades measured where the session draws copies (`copies`). */
-const scCulledWgsl = (
+const scCulledText = (
   copies: boolean,
 ) => `/** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as an object
  *  no traced ray meets, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where no ray meets
@@ -215,7 +215,7 @@ ${copies ? COPY_DISTANCE : ''} if(!scCullBounds(centre,extent,drawSphereRadius(w
 }`
 
 /** The kernel: one thread a placement, its word and its box written. */
-const SC_KERNEL_WGSL = `@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
+const SC_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let w=flatIndex(g,n,WORKGROUP_THREADS);
  if(w>=stParams.placements){return;}
  let at=stParams.cullWord+w*SC_WORDS;
@@ -286,7 +286,7 @@ const sceneCullPieces = (copies: boolean) => [
  */
 export const sceneCullWgsl = (copies: boolean) =>
   wgslProgram(
-    `${SC_CONSTS_WGSL}\n${SC_BOUNDS_WGSL}\n${scCullInstanceWgsl(copies)}\n${SC_PLACED_WGSL}\n${scCulledWgsl(copies)}\n${SC_KERNEL_WGSL}`,
+    `${SC_CONSTS_TEXT}\n${SC_BOUNDS_TEXT}\n${scCullInstanceText(copies)}\n${SC_PLACED_TEXT}\n${scCulledText(copies)}\n${SC_KERNEL_TEXT}`,
     sceneCullPieces(copies),
   )
 
