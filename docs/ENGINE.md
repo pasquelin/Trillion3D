@@ -151,6 +151,10 @@ Public: `createGpuPageCache` (`pages/pool/pages.ts`), `createDiagnosticChannel`
 
 [engine/tyre-marks.md](engine/tyre-marks.md): From a step to the ring · The pass · Settings and API
 
+## Vehicle sounds
+
+[engine/vehicle-sounds.md](engine/vehicle-sounds.md): From a tick to the sounds · The loops · Cost · Settings and API
+
 ## Particles
 
 [engine/particles.md](engine/particles.md)
