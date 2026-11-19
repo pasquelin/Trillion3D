@@ -58,7 +58,7 @@ export const RELEASED: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbra
 /** The throttle free of the driven tyres' grip (`tractionLimit`, `vehicleSpec.ts` DRIVING): for
  *  a test of the engine, the gearbox or a tyre's own slip, which the limit would hold under the
  *  grip — the drive as fast as the engine turns the wheels, spinning them past it. */
-export const UNLIMITED: Partial<VehicleOptions> = { tractionLimit: Infinity }
+export const UNLIMITED: Partial<VehicleOptions> = { tractionLimit: null }
 
 /** Nothing of the drive's own beyond the module's controller slowing a vehicle or holding its
  *  throttle (`vehicleSpec.ts` DRIVING): no engine braking — which at a part throttle takes back

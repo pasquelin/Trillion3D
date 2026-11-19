@@ -115,7 +115,7 @@ test('four driven wheels, the front ones on ice: past the centre limited slip th
       [0.2, 0.04],
     ],
   } as const
-  const axles = async (centreLimitedSlip: number) => {
+  const axles = async (centreLimitedSlip: number | null) => {
     const rig = await vehicleRig('car', {
       ...UNAIDED,
       drive: 'all',
@@ -135,7 +135,7 @@ test('four driven wheels, the front ones on ice: past the centre limited slip th
     }
     return front / rear
   }
-  const [limited, open] = [await axles(1.4), await axles(Infinity)]
+  const [limited, open] = [await axles(1.4), await axles(null)]
   assert.ok(open > 2.5, `open, the icy axle spins on: ${open} times the rear's spin`)
   assert.ok(limited < 1.7, `limited, it turns at ${limited} times the rear's spin`)
 })

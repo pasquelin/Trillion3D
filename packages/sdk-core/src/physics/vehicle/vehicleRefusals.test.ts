@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { Group } from '../../world/object/object3d.ts'
 import { vehicle, type VehicleKind } from './vehicle.ts'
 import { VEHICLE_LIST_LIMITS, type VehicleSpec } from './vehicleSpec.ts'
+import type { VehicleDifferential } from './vehicleSpecParts.ts'
 import { BIKE, FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
@@ -44,7 +45,9 @@ test('two ways to give one value are refused together, each alone taken', () => 
 })
 
 test('differentials and bars on wheels that stand, their shares whole, the module’s bounds', () => {
-  const one = { left: 2, right: 3, ratio: 3, split: 0.5, limitedSlip: Infinity, torqueShare: 1 }
+  const one: VehicleDifferential = {
+    ...{ left: 2, right: 3, ratio: 3, split: 0.5, limitedSlip: null, torqueShare: 1 },
+  }
   const refusedDiff = (change: Partial<typeof one>, why: RegExp) =>
     refused('car', { differentials: [{ ...one, ...change }] }, why)
   refusedDiff({ left: -1, right: -1 }, /on a wheel or two/)
@@ -72,6 +75,7 @@ test('differentials and bars on wheels that stand, their shares whole, the modul
   refusedDiff({ ratio: 0 }, /ratio above 0/)
   refusedDiff({ split: 1.5 }, /split in \[0, 1\]/)
   refusedDiff({ limitedSlip: 1 }, /limitedSlip above 1/)
+  refusedDiff({ limitedSlip: Infinity }, /limitedSlip above 1 and finite, null for none/)
   refusedDiff({ torqueShare: 0.5 }, /torqueShare summing to 1/)
   refused('car', { differentials: new Array(9).fill(one) }, /up to 8 differentials/)
   taken('car', { differentials: [one] })
@@ -110,6 +114,8 @@ test('how the vehicle is held, solved and cast: within the module’s ranges', (
   refused('car', { wheelCast: 'sphere', wheelCastRounding: 0.5 }, /^A car: no wheelCastRounding/)
   refused('car', { gravity: [0, Number.NaN, 0] }, /finite gravity/)
   refused('car', { limitedSlip: 1 }, /limitedSlip above 1/)
+  refused('car', { centreLimitedSlip: Infinity }, /centreLimitedSlip above 1 and finite/)
+  taken('car', { limitedSlip: null, centreLimitedSlip: null })
   refused('car', { engineInertia: 0 }, /engineInertia above 0/)
   refused('car', { gears: new Array(17).fill(1) }, /1 to 16 gears/)
   refused('car', { reverseGears: [] }, /1 to 16 reverseGears/)
@@ -200,13 +206,16 @@ test('what slows a vehicle, its pedals, its wheel and its grips: 0 and up, the t
     refused('car', { [name]: Infinity }, new RegExp(`a ${name} of 0 or above`))
     taken('car', { [name]: 0 })
   }
-  refused('car', { tractionLimit: 0 }, /a tractionLimit above 0, Infinity for none/)
-  taken('car', { tractionLimit: Infinity })
+  // None is `null`, as a scene's or a tool's JSON writes it: `Infinity` it cannot write.
+  refused('car', { tractionLimit: 0 }, /a tractionLimit above 0 and finite, null for none/)
+  refused('car', { tractionLimit: Infinity }, /a tractionLimit above 0 and finite/)
+  taken('car', { tractionLimit: null })
   taken('motorcycle', { tractionLimit: 0.5, pedalTime: 0, coastBrake: 0 })
-  refused('car', { antiLock: -0.01 }, /an antiLock of 0 or above, Infinity for none/)
-  refused('car', { antiLock: NaN }, /an antiLock of 0 or above, Infinity for none/)
+  refused('car', { antiLock: -0.01 }, /an antiLock of 0 or above and finite, null for none/)
+  refused('car', { antiLock: NaN }, /an antiLock of 0 or above/)
+  refused('car', { antiLock: Infinity }, /an antiLock of 0 or above and finite/)
   taken('car', { antiLock: 0 })
-  taken('motorcycle', { antiLock: Infinity })
+  taken('motorcycle', { antiLock: null })
   taken('tracked', { engineBraking: 0, airDrag: 0, centreTime: 0 })
 })
 

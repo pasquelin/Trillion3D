@@ -26,9 +26,9 @@ export interface VehicleDifferential {
    *  differential's even split by default, the physics module's own. @defaultValue 0.5 */
   readonly split: number
   /** Past this ratio of its faster wheel's speed over the slower's, all its torque goes to the
-   *  slower; above 1, `Infinity` an open differential. The physics module's own by default, as
-   *  the vehicle's `limitedSlip` (THE REST). @defaultValue 1.4 */
-  readonly limitedSlip: number
+   *  slower: above 1 and finite, or `null` for none, an open differential. The physics module's
+   *  own by default, as the vehicle's `limitedSlip` (THE REST). @defaultValue 1.4 */
+  readonly limitedSlip: number | null
   /** Its share of the engine's torque, 0 and up, the shares of a vehicle's summing to 1: the
    *  whole engine's by default, the physics module's own — one differential alone. Each of two
    *  or more is given its own. @defaultValue 1 */
@@ -107,12 +107,13 @@ export interface VehicleDrivelineSpec {
    *  `finalDrive` make and so may not be given beside them; a car's or a motorcycle's.
    *  @defaultValue null */
   differentials: readonly VehicleDifferential[] | null
-  /** The limited slip of the differentials made from the driven wheels: above 1, `Infinity` an
-   *  open one. A car's or a motorcycle's. @defaultValue 1.4 */
-  limitedSlip: number
+  /** The limited slip of the differentials made from the driven wheels: above 1 and finite, or
+   *  `null` for none, open ones. A car's or a motorcycle's. @defaultValue 1.4 */
+  limitedSlip: number | null
   /** Between the differentials, past this ratio of their speeds the slower takes all the torque:
-   *  above 1, `Infinity` open. A car's or a motorcycle's. @defaultValue 1.4 */
-  centreLimitedSlip: number
+   *  above 1 and finite, or `null` for none, open. A car's or a motorcycle's.
+   *  @defaultValue 1.4 */
+  centreLimitedSlip: number | null
   /** Anti-roll bars, up to `VEHICLE_LIST_LIMITS.antiRollBars`, in place of those `antiRoll`
    *  makes, which may not be given beside them; a car's only. @defaultValue null */
   antiRollBars: readonly VehicleAntiRollBar[] | null
@@ -193,17 +194,17 @@ export interface VehicleDrivingSpec {
    *  axle goes, never past it into a slide, and follow it as the car slides; 0 turns them to their
    *  lock whatever the speed. A car's only. @defaultValue 0.8 */
   steerGrip: number
-  /** The share of its driven tyres' grip the throttle may ask of them, above 0: past it the
-   *  throttle is held back, so they never spin; `Infinity` holds none, the engine spinning them.
+  /** The share of its driven tyres' grip the throttle may ask of them, above 0 and finite: past it
+   *  the throttle is held back, so they never spin; `null` holds none, the engine spinning them.
    *  A car's or a motorcycle's. @defaultValue 0.8 */
-  tractionLimit: number
+  tractionLimit: number | null
   /** The slip a braked tyre is held at past the slip its curve's peak ends at, a slip ratio, 0 and
-   *  up (0.10 on the default curve, 0.95 of its peak): above a walking pace each braked wheel is
-   *  handed at each step the brake that brings it there, so the brakes never lock it and the
-   *  vehicle steers as it stops, down to a walk; at a walking pace and below the whole brake holds
-   *  it. `Infinity` eases none, the brakes locking the wheels. A wheel the handbrake holds is never
-   *  eased while it is pulled. A car's or a motorcycle's. @defaultValue 0.04 */
-  antiLock: number
+   *  up, finite (0.10 on the default curve, 0.95 of its peak): above a walking pace each braked
+   *  wheel is handed at each step the brake that brings it there, so the brakes never lock it and
+   *  the vehicle steers as it stops, down to a walk; at a walking pace and below the whole brake
+   *  holds it. `null` eases none, the brakes locking the wheels. A wheel the handbrake holds is
+   *  never eased while it is pulled. A car's or a motorcycle's. @defaultValue 0.04 */
+  antiLock: number | null
 }
 
 /** The physics module's own: what no machine of `VEHICLE_SPECS` sets otherwise (THE REST). */
