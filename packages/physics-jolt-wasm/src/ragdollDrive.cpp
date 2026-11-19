@@ -245,11 +245,18 @@ void applyDrive(Rig &rig, float dt) {
   // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one onto what is under
   // its parts at this step (`groundPose`) — read while its targets move, and while its ground may
   // have changed since it was read (`idle`, `groundHolds`): what bore it taken away, its targets
-  // still, it comes down —: its kinematic parts move there.
-  Vec3 raised = Vec3::sZero();
+  // still, it comes down —: its kinematic parts move there. What it is raised by over the step
+  // (`put`) is a change of place, not a motion: its parts are put up by it as they stand, and move
+  // over the step by the clip's own motion and their fall alone. Moved, a kerb's rise in one step
+  // would be a speed of metres a second, throwing what lies on them; put up into what lies on them,
+  // they leave it to the solver's position correction, which pushes it out of them the shortest way
+  // at no speed.
+  Vec3 raised = Vec3::sZero(), put = Vec3::sZero();
   if (rig.grounded) {
+    const float was = rig.lift;
     groundPose(rig, dt);
     raised = upward() * rig.lift;
+    put = upward() * std::max(rig.lift - was, 0.0f);
   }
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
@@ -262,9 +269,12 @@ void applyDrive(Rig &rig, float dt) {
     part.borne = part.bearing = 0;
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves — raised
-      // onto its ground, set on it.
+      // onto its ground, set on it: put up first by what it rose, awake to meet what it is put into.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
-      else if (rig.moving) bodies.MoveKinematic(id, RVec3(part.at + raised), part.atTurn, dt);
+      else if (rig.moving) {
+        if (put != Vec3::sZero()) bodies.SetPosition(id, bodies.GetPosition(id) + put, EActivation::Activate);
+        bodies.MoveKinematic(id, RVec3(part.at + raised), part.atTurn, dt);
+      }
       continue;
     }
     // A target on its way wakes a driven part; one standing still lets it sleep where it holds.

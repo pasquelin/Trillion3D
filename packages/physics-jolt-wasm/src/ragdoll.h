@@ -331,7 +331,7 @@ float groundNeed(Rig &rig, bool put);
 bool groundHolds(const Rig &rig);
 /// Sets `rig`'s lift (`Rig::lift`) for a step of `dt` seconds onto what its ground asks
 /// (`groundNeed`) — kept where that asks no more nor less than its sweep can tell: the ground it
-/// stands on —, its parts moving while the lift changes (`Rig::moving`).
+/// stands on —, its parts put up as it rises and moving as it falls, then stopped (`Rig::moving`).
 void groundPose(Rig &rig, float dt);
 
 // A part's pose asked by the page (`ragdollJointPose.cpp`); a rig with none runs none of it.
