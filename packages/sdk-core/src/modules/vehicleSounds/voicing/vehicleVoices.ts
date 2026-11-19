@@ -110,6 +110,13 @@ const PITCH_STEP = 0.002
 const LOOP = { engineOn: 0, engineOff: 1, squeal: 2, hard: 3, loose: 4 } as const
 const LOOPS = Object.keys(LOOP).length
 
+/** Each vehicle's voices, whatever world they stand in: what finds them once its body left its
+ *  world, which the physics' removal of it names none of (`dropVehicleVoices`). */
+const voicing = new WeakMap<Vehicle, VehicleVoices>()
+
+/** The voices `vehicle` has now, in whatever world: none before its first tick and once let go. */
+export const voicesOf = (vehicle: Vehicle) => voicing.get(vehicle)
+
 /**
  * ONE VEHICLE'S SOUNDS in its world (`VehicleSoundsStore`): its engine's two loops, on load and
  * off it, crossed by its load; its tyres' squeal and roll on hard and loose ground; its body's
@@ -168,16 +175,15 @@ export class VehicleVoices implements HeldVoices {
   /** The engine's loops a new drawing replaced, fading out, and the world's time they go at. */
   private fading: readonly Sound[] | null = null
   private fadedAt = 0
-  /** Told when the vehicle is let go, once. */
-  private readonly gone: (voices: VehicleVoices) => void
-
-  constructor(store: VehicleSoundsStore, vehicle: Vehicle, gone: (voices: VehicleVoices) => void) {
+  /** Its vehicle's voices from now, in `store`'s world: held by it (`VehicleSoundsStore.held`) and
+   *  found by its vehicle (`voicesOf`) until let go (`release`). */
+  constructor(store: VehicleSoundsStore, vehicle: Vehicle) {
     this.store = store
     this.vehicle = vehicle
-    this.gone = gone
     this.ground = new Float64Array(vehicle.wheels.length * GROUND_WORDS)
     this.time = store.clock ? store.clock[0] : 0
-    store.held.push(this)
+    store.held.add(this)
+    voicing.set(vehicle, this)
     this.readSpec()
   }
 
@@ -478,12 +484,7 @@ export class VehicleVoices implements HeldVoices {
     if (this.knock?._alive) this.knock.removeFromParent()
     this.dropFading()
     this.loops = this.knock = null
-    const held = this.store.held,
-      at = held.indexOf(this)
-    if (at >= 0) {
-      const last = held.pop()!
-      if (last !== this) held[at] = last
-    }
-    this.gone(this)
+    this.store.held.delete(this)
+    if (voicing.get(this.vehicle) === this) voicing.delete(this.vehicle)
   }
 }
