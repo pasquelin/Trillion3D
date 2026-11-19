@@ -43,8 +43,13 @@ const WANDER = 0.02
 const LEVEL = 0.1
 const ON_GROUND = 0.01
 
-test('on its feet, it stands 3 s still: no step, no fall, its pelvis within 2 cm of where it stands, both feet flat on the ground', async () => {
+/** The humanoid on its feet made at the origin of a world `scene` built first, active, stood
+ *  `STAND` s, asserted still there: no step, no fall, its pelvis within `READY` of its model's
+ *  place and `WANDER` of where it stands, its feet within `LEVEL` of level and `ON_GROUND` of the
+ *  ground, from `FLAT_FROM` on; `name` what is told of the case. */
+async function standsStill(name: string, scene?: (world: World) => void) {
   const world = await ragdollWorld()
+  scene?.(world)
   const { ragdoll, model, id } = made(world, [0, 0, 0], { asset: shod, measures: FOOTED })
   ragdoll.mode = 'active'
   const run = reader(world, id)
@@ -63,13 +68,33 @@ test('on its feet, it stands 3 s still: no step, no fall, its pelvis within 2 cm
   })
   const aside = flatGap(places[0], model.position)
   const wander = maxOf(places.map((place) => flatGap(place, places[0])))
-  const told = `its pelvis stood ${n(aside)} m from its model's place and wandered ${n(wander)} m from there; its feet ${n(tilt)} rad from level and ${n(off)} m from the ground at most; stumbled ${at(run.rose.get(S.stumbling))}, fell ${at(run.rose.get(S.fallen))}`
+  const told = `${name}: its pelvis stood ${n(aside)} m from its model's place and wandered ${n(wander)} m from there; its feet ${n(tilt)} rad from level and ${n(off)} m from the ground at most; stumbled ${at(run.rose.get(S.stumbling))}, fell ${at(run.rose.get(S.fallen))}`
   assert.ok(!run.rose.has(S.stumbling), `no step: ${told}`)
   assert.ok(!run.rose.has(S.fallen), `no fall: ${told}`)
   assert.ok(aside <= READY, `its pelvis within ${READY} m of its model's place: ${told}`)
   assert.ok(wander <= WANDER, `its pelvis within ${WANDER} m of where it stands: ${told}`)
   assert.ok(tilt <= LEVEL, `its feet within ${LEVEL} rad of level: ${told}`)
   assert.ok(off <= ON_GROUND, `its feet within ${ON_GROUND} m of the ground: ${told}`)
+}
+
+test('on its feet, it stands 3 s still: no step, no fall, its pelvis within 2 cm of where it stands, both feet flat on the ground', async () => {
+  await standsStill('bare ground')
+})
+
+/** A trigger zone about its feet and shins, m: a static sensor 1 m square and `ZONE` high, its
+ *  bottom on the ground, over the casts its soles look for their ground from (a sole's end and its
+ *  radius over it, 7 cm up), on a channel that stops a ragdoll's parts (`'solid'`). */
+const ZONE = 0.4
+
+// A sensor is no surface: nothing rests on it, nothing is stopped by it. Met by its soles' casts —
+// at their start, inside it —, a foot coming down would be planted two of its radii over where it
+// stands (`ragdollBalance.cpp` plantFeet) on a ground facing down, the sensor's nearest face, its
+// underside: standing in the air, holding no lean.
+test('on its feet inside a static sensor whose channel stops its parts, it stands 3 s still on the ground under it, as on bare ground', async () => {
+  await standsStill('inside a sensor', (world) => {
+    const volume = block(world, [1, ZONE, 1], [0, ZONE / 2, 0])
+    volume.physics = { type: 'static', sensor: true, collision: { profile: 'solid' } }
+  })
 })
 
 /** The shove the toes catch, in legs a second of the footless humanoid's leg and mass
@@ -179,10 +204,13 @@ test('shoved at a kerb, it steps down it and up one: the stepping foot ends on t
  *  given to fall, writhe and rest. */
 const OVER = 180
 const FALL_RUN = 6
-/** How near the ground its feet lie at rest, m; how deep under the ground any part may go, m:
- *  bodies rest up to 0.02 m into each other (Jolt's penetration slop, the engine's own), and a
- *  landing goes a little deeper before it is pushed back. */
+/** How far a foot's lowest point may lie from the ground at rest, either way, and still be on it,
+ *  m: past it, lifted onto something or sunk through. A part at rest sinks up to the penetration
+ *  slop (`DEFAULT_PENETRATION_SLOP`, 5 mm) in what bears it, well within. */
 const FEET_DOWN = 0.03
+/** How deep under the ground any part may go over the whole fall, m: the 5 mm a part rests sunk and
+ *  the give of its landing — which its contact then pushes back out — at the speed a body falls
+ *  from standing, a few centimetres at most; deeper, the part went through the ground. */
 const UNDER = 0.03
 
 test('pushed over forward, bracing, it falls and rests with its feet on the ground, no part ever 3 cm under it', async () => {
