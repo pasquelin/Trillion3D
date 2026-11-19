@@ -57,6 +57,24 @@ test('a pass that dispatches nothing begins none', () => {
   assert.deepEqual(log, [])
 })
 
+test('a split pass ending tells its first piece and its last, none where it dispatched nothing', () => {
+  const pieces: GPUComputePassEncoder[] = []
+  const told: GPUComputePassEncoder[][] = []
+  const begin = () => {
+    const piece = { setPipeline() {}, dispatchWorkgroups() {}, end() {} }
+    pieces.push(piece as unknown as GPUComputePassEncoder)
+    return pieces.at(-1)!
+  }
+  const pass = splitComputePass('reflection scene', begin, (first, last) =>
+    told.push([first, last]),
+  )
+  for (let k = 0; k < 3; k++) pass.dispatchWorkgroups(1)
+  pass.end()
+  assert.deepEqual(told, [[pieces[0], pieces[2]]])
+  splitComputePass('empty', begin, (first, last) => told.push([first, last])).end()
+  assert.equal(told.length, 1, 'no piece, nothing to tell')
+})
+
 test("a pipeline is named by its label, its module's and its entry point, the session's tags left out", () => {
   const of = (label: string | undefined, module: string, entryPoint?: string) =>
     pipelineName({
