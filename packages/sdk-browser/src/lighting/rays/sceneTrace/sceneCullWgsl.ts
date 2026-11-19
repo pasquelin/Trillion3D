@@ -99,8 +99,9 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
  * A mode 0 culls nothing, a mode 1 only what lies behind the camera by the first test, a mode 2 what is both far and small
  * and a mode 3 what is far or small (`SCENE_CULL_MODE`). An object is far when its distance to the eye (to its box, or to
  * its sphere, by `SCENE_CULL_FLAGS.distanceToBox`) exceeds `cullRadius`, and small when the square of its sphere's radius
- * over the square of the distance to its centre is under `culledTanAngleSq`. A placement of unbounded reach, parked
- * or without a record is culled by neither: its bounds are not known.
+ * over the square of the distance to its centre is under `culledTanAngleSq`. A placement of unbounded reach or without a
+ * record is culled by neither: its bounds are not known. A parked one (its root none), which no ray meets, is
+ * `SCENE_CULL_UNDRAWN`, its bounds not known either.
  *
  * The eye is the origin of the placements' worlds (`worldsWorldAtEye`); the view's direction is `stParams.viewDirection`.
  *
@@ -108,7 +109,8 @@ export const SCENE_CULL_ENTRY = 'cullPlacements'
  * (`SCENE_CULL_MOVED`): its world at the eye is not the one the previous image drew it at (`previousWorldAtEye`, the poses the last
  * drawn frame drew, `../../../geometry/dag/previousPoses.ts`) — the test the motion of a placement makes (`placementMotionAtEye`), at the
  * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words.
- * A ray that asks it passes the movers by (`ST_SKIP_MOVING`). An object no traced ray meets, or one parked, has no motion told.
+ * A ray that asks it passes the movers by (`ST_SKIP_MOVING`). An object no traced ray meets, or one parked, has no motion told:
+ * its word is `SCENE_CULL_UNDRAWN` alone.
  *
  * The text as a session that draws no copy of a model's instances runs it, or (`copies`) one that draws some, its table holding
  * the copies' words (`SCENE_COPY_WORDS`): there, a copy that fades is measured to its whole copy's centre for its draw distances
@@ -200,11 +202,14 @@ fn scMoved(w:u32,world:mat4x4f)->u32{
 }
 /** What the image keeps of placement \`w\`: its box, and its word: 0 kept; left out, as an object
  *  no traced ray meets, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where no ray meets
- *  it or it stands outside its draw distances, else 1; with \`SC_MOVED\` beside, where a ray may meet it, if it moved (\`scMoved\`). */
+ *  it or it stands outside its draw distances, else 1; with \`SC_MOVED\` beside, where a ray may meet it, if it moved (\`scMoved\`).
+ *  A parked placement (its root none) holds nothing a ray meets (\`placementEnter\`): \`SC_UNDRAWN_WORD\`, its box unknown, so that a
+ *  ray passes it by on its word alone. Read as a box not known, the zeros, it was met from every ray's start and entered — its
+ *  record and its root read — for nothing, a group of a partition's parked rows costing every ray that crossed it as much. */
 fn scCulled(w:u32)->ScPlaced{
  var placed=ScPlaced(0u,vec3f(0.0),vec3f(0.0));
  let root=framesWord(w,SC_ROOT_WORD);
- if(root==NO_INDEX){return placed;}
+ if(root==NO_INDEX){placed.word=SC_UNDRAWN_WORD;return placed;}
  let mark=framesWord(w,SC_MARK_WORD);
  if((mark&SC_NO_RAY_TRACING)!=0u){placed.word=SC_UNDRAWN_WORD;return placed;}
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());

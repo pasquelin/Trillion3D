@@ -165,8 +165,8 @@ export const SCENE_CULL_LOW = 1,
   SCENE_CULL_HIGH = 4,
   SCENE_CULL_WORDS = 7
 
-/** The word of the culling's table (`sceneCullWgsl.ts`) for a placement outside its draw distances, which no ray meets; any other word but zero
- *  under `SCENE_CULL_LEFT_OUT` is a placement culled by size or distance. */
+/** The word of the culling's table (`sceneCullWgsl.ts`) for a placement no ray meets — outside its draw distances, out of the rays, or
+ *  parked —; any other word but zero under `SCENE_CULL_LEFT_OUT` is a placement culled by size or distance. */
 export const SCENE_CULL_UNDRAWN = 2
 
 /** The bits of a culling's word that say whether the image left the placement out (0 kept, 1 culled, `SCENE_CULL_UNDRAWN`), and the bit beside

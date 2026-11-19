@@ -198,7 +198,7 @@ test('the shipped program culls as the twin does on placements drawn at random, 
   assert.ok(culled > 200 && kept > 200, `${culled} culled, ${kept} kept`)
 })
 
-test('a placement’s world box is kept beside its word, whatever the mode, grown just past the rounding; a parked one’s bounds are not known', () => {
+test('a placement’s world box is kept beside its word, whatever the mode, grown just past the rounding; a parked one, which no ray meets, is left out of every walk, its bounds not known', () => {
   const p = cube(100, 2)
   for (const mode of [0, 1, 2, 3]) {
     const { low, high } = kept(p, { ...DEFAULTS, mode })
@@ -210,7 +210,13 @@ test('a placement’s world box is kept beside its word, whatever the mode, grow
       )
     }
   }
-  assert.deepEqual(kept(p, DEFAULTS, true), { word: 0, low: [0, 0, 0], high: [0, 0, 0] })
+  // Its zeros read as a box not known would be met from every ray's start, its record and its root read for nothing.
+  for (const mode of [0, 1, 2, 3])
+    assert.deepEqual(kept(p, { ...DEFAULTS, mode }, true), {
+      word: SCENE_CULL_UNDRAWN,
+      low: [0, 0, 0],
+      high: [0, 0, 0],
+    })
 })
 
 test('an object no traced ray meets is left out of every ray’s walk, whatever the mode, by its mark alone', () => {
@@ -243,5 +249,5 @@ test('a placement the previous image drew elsewhere is told moved beside its wor
   const node = object.mesh(geometry.box(1, 1, 1))
   node.visibleInRayTracing = false
   assert.equal(kept({ ...moved, mark: nodeCasting(node) }, DEFAULTS).word, SCENE_CULL_UNDRAWN)
-  assert.equal(kept(moved, DEFAULTS, true).word, 0, 'parked')
+  assert.equal(kept(moved, DEFAULTS, true).word, SCENE_CULL_UNDRAWN, 'parked')
 })
