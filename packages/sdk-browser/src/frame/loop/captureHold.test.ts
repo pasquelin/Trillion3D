@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { holdsWebgpuFrame } from './interactiveFrame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { backendHostApi } from '../backend/backendApi.ts'
+import { createFlight } from '../framePaceFlight.ts'
 
 /** A runtime of the hook's reads: its capture, its views, the main view's measuring. */
 function runtime(capturing: boolean, measuring: boolean) {
-  const main = { scale: { measuring, tick() {}, hold() {} } }
+  const main = { scale: { measuring, tick() {}, hold() {}, flight: createFlight() } }
   return {
     capture: { capturing },
     views: { main, active: capturing ? {} : main },
