@@ -149,26 +149,8 @@ function holdStateRanks(layout: WebgpuPagesLayout, lights: WebgpuLightState, vis
   holdRanks(layout, 'rootOffsets', ({ roots }) => vis.rootOffsets.renumber(roots))
 }
 
-export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRuntime {
-  const traceEnabled = !!context.onDiagnostic && context.diagnosticDetail !== 'summary'
-  const closer = new AbortController()
-  const signal = signalWith(closer.signal, context.signal)
-  const diag = {
-    ...createWebgpuDiagnostics(context.onDiagnostic, traceEnabled, signal),
-    traceEnabled,
-  }
-  const setup = createWebgpuPagesSetup(context, diag)
-  const gpu = createWebgpuGpuState(setup.viewport)
-  // A page's slot is read on the cache, the truth, never mirrored (`../../geometry/clusters/pageState.ts`).
-  const layout = createWebgpuPagesLayout(setup, (address) => gpu.cache?.slotWords(address) ?? -1)
-  // The retained ranks' tables by page: the packed pages, then the root cover's records.
-  setup.hostRanks.place(layout.packedPages, layout.recordOf, setup.bootstrap)
-  const vis = createWebgpuVisState()
-  const run = createWebgpuRunState(context.clearColor, context.why)
-  const blendState = createWebgpuBlendState(context)
-  const lights = createWebgpuLightState(context.sceneLights)
-  holdStateRanks(layout, lights, vis)
-  const capabilities = initialCapabilities()
+/** The frame's time and the render scale of `context`'s session. */
+function frameTimingOf(context: EngineContext, layout: WebgpuPagesLayout, run: WebgpuRunState) {
   // The world's record of the frame's time, the session's own without a world: every CPU bound
   // window reads its rows.
   const timing = createWebgpuTimingState(
@@ -189,6 +171,30 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   timing.forced.follow(() => {
     if (!isAsked(timing.forced)) run.gate.hold.noise.final = false
   })
+  return { timing, scale }
+}
+
+export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRuntime {
+  const traceEnabled = !!context.onDiagnostic && context.diagnosticDetail !== 'summary'
+  const closer = new AbortController()
+  const signal = signalWith(closer.signal, context.signal)
+  const diag = {
+    ...createWebgpuDiagnostics(context.onDiagnostic, traceEnabled, signal),
+    traceEnabled,
+  }
+  const setup = createWebgpuPagesSetup(context, diag)
+  const gpu = createWebgpuGpuState(setup.viewport)
+  // A page's slot is read on the cache, the truth, never mirrored (`../../geometry/clusters/pageState.ts`).
+  const layout = createWebgpuPagesLayout(setup, (address) => gpu.cache?.slotWords(address) ?? -1)
+  // The retained ranks' tables by page: the packed pages, then the root cover's records.
+  setup.hostRanks.place(layout.packedPages, layout.recordOf, setup.bootstrap)
+  const vis = createWebgpuVisState()
+  const run = createWebgpuRunState(context.clearColor, context.why)
+  const blendState = createWebgpuBlendState(context)
+  const lights = createWebgpuLightState(context.sceneLights)
+  holdStateRanks(layout, lights, vis)
+  const capabilities = initialCapabilities()
+  const { timing, scale } = frameTimingOf(context, layout, run)
   const core: WebgpuPagesCore = {
     context,
     clock: context.frameBudget ?? createFrameBudget(Infinity),
