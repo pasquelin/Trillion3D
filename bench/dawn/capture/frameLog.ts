@@ -1,12 +1,15 @@
 // A play's frames written as they end, one JSON line each, beside the play's report: what each
 // image cost on the GPU (the bench's timer, its heaviest passes; the engine's own sample when one
 // lands), what it drew at, and what the engine moved that image (shadow pages granted and drawn,
-// geometry pages loaded, images cut into parts). The line is written with a synchronous write the
-// moment the frame's GPU work is read back, so a play the device dies in leaves every frame before
-// the loss on disk, and `lossLines` names the last of them and the image the device never answered.
+// geometry pages loaded, images cut into parts). The line is written with a synchronous write once
+// the frame's GPU work is read back, outside any frame's measured window, so a play the device dies
+// in leaves the frames before the loss on disk, and `lossLines` names the last of them and the image
+// the device never answered.
 import { closeSync, openSync, writeSync } from 'node:fs'
 import type { FrameRecord } from './frameRecord.ts'
+import type { EngineSample } from './imageNumbers.ts'
 import { countBy } from '../../../packages/math/src/sequence/counts.ts'
+import { passOwnMs } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
 import { passKey } from '../report/summary.ts'
 
 /** The passes a line names, the heaviest first; the others' time is added in `restMs`. */
@@ -17,7 +20,7 @@ export const LOSS_TAIL = 20
 /** The engine metrics a line carries as the image read them, by the line's key. The paged shadow
  *  counters are read back a few images late (`ShadowFrameMetrics`): a line holds the count of an
  *  image some frames before its own. */
-const READ: Record<string, string> = {
+const READ = Object.entries({
   shReq: 'shadowPagedMapPagesRequested',
   shGrant: 'shadowPagedMapPagesAllocated',
   shDrawn: 'shadowPagedMapPagesRendered',
@@ -27,14 +30,14 @@ const READ: Record<string, string> = {
   resident: 'residentPages',
   texBytes: 'textureBytesLastFrame',
   dynBytes: 'dynamicUploadBytes',
-}
+})
 /** The engine counts kept since the session opened, a line carrying their change since the image
  *  before: geometry pages loaded, images submitted in parts and the parts. */
-const CHANGED: Record<string, string> = {
+const CHANGED = Object.entries({
   loads: 'pageLoads',
   cuts: 'imagesCut',
   parts: 'imageCutParts',
-}
+})
 
 const ms = (value: number) => Math.round(value * 100) / 100
 
@@ -48,6 +51,9 @@ export type FrameEntry = {
   t: number
   /** What its image read of the engine (`image`), none while it drew none. */
   metrics: Record<string, unknown> | null
+  /** The GPU time of the image the engine last sampled (`FrameMetrics.gpuFrameMs`), as its image
+   *  read it. */
+  sampleGpuMs: number | null
 }
 
 /** Where the lines go: a file, or a test's list. */
@@ -59,21 +65,15 @@ export function fileSink(path: string): LineSink {
   return { write: (line) => void writeSync(fd, line), close: () => closeSync(fd) }
 }
 
-/** The engine's last GPU sample in `metrics` when it is new — its image, GPU time and heaviest
- *  passes —, none when it is the one an earlier line carried. */
-function engineSample(metrics: Record<string, unknown>, seen: { frame: number }) {
-  const sample = metrics.gpuPassMs as
-    | { frame: number; passes: { name: string; gpuMs: number | null; ownMs?: number }[] }
-    | null
-    | undefined
-  if (!sample || sample.frame === seen.frame) return undefined
-  seen.frame = sample.frame
-  const gpuMs = metrics.gpuFrameMs
-  return {
-    img: sample.frame,
-    gpuMs: typeof gpuMs === 'number' ? ms(gpuMs) : null,
-    ...heaviest(sample.passes.map((p): [string, number] => [p.name, p.ownMs ?? p.gpuMs ?? 0])),
+/** The engine's GPU sample as a line carries it: its image, GPU time `gpuMs` and heaviest passes
+ *  by their own share (`passOwnMs`), a pass whose pair could not be read left out. */
+function engineSample(sample: EngineSample, gpuMs: number | null) {
+  const timed: [string, number][] = []
+  for (const pass of sample.passes) {
+    const own = passOwnMs(pass)
+    if (own !== null) timed.push([pass.name, own])
   }
+  return { img: sample.frame, gpuMs: gpuMs === null ? null : ms(gpuMs), ...heaviest(timed) }
 }
 
 /** `passes` (label, ms) by `passKey`, the heaviest `LOG_PASSES` named and the rest added; a pass
@@ -97,22 +97,30 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
     segAt = 0,
     inSeg = 0,
     n = 0,
-    inFlight: FrameEntry | null = null
+    inFlight: FrameEntry | null = null,
+    /** The image of the engine's sample the last line carried. */
+    sampled = -1
   /** The counts at the last image read (`CHANGED`). */
   const before: Record<string, number> = {}
-  const sampled = { frame: -1 }
   const tail: string[] = []
   return {
     path,
-    /** The frames from now on belong to `name`, begun at the clock's `atMs`. */
-    segment(name: string, atMs: number) {
+    /** The frames from now on belong to `name`, begun at the next one's clock. */
+    segment(name: string) {
       seg = name
-      segAt = atMs
       inSeg = 0
     },
     /** A frame begins at the clock's `atMs`: its entry. */
     open(atMs: number): FrameEntry {
-      inFlight = { n: n++, seg, i: inSeg++, t: Math.round(atMs - segAt) / 1000, metrics: null }
+      if (inSeg === 0) segAt = atMs
+      inFlight = {
+        n: n++,
+        seg,
+        i: inSeg++,
+        t: Math.round(atMs - segAt) / 1000,
+        metrics: null,
+        sampleGpuMs: null,
+      }
       return inFlight
     },
     /** The world drew the image of `entry`: what the line keeps of `metrics`, the render scale its
@@ -124,21 +132,23 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
         kept.px = `${w}x${h}`
         if (canvasWidth) kept.scale = Math.round((w / canvasWidth) * 1000) / 1000
       }
-      for (const [key, name] of Object.entries(READ))
+      for (const [key, name] of READ)
         if (typeof metrics[name] === 'number') kept[key] = metrics[name]
-      for (const [key, name] of Object.entries(CHANGED)) {
+      for (const [key, name] of CHANGED) {
         const value = metrics[name]
         if (typeof value !== 'number') continue
         if (name in before) kept[key] = value - before[name]
         before[name] = value
       }
-      const engine = engineSample(metrics, sampled)
-      if (engine) kept.engine = engine
       entry.metrics = kept
+      entry.sampleGpuMs = typeof metrics.gpuFrameMs === 'number' ? metrics.gpuFrameMs : null
     },
-    /** `entry`'s frame is over, `record` its numbers: its line, written. */
+    /** `entry`'s frame is over, `record` its numbers: its line, written, the engine's sample
+     *  (`record.sample`) on it when no line before carried it. */
     close(entry: FrameEntry, record: FrameRecord) {
-      const { gpu } = record
+      const { gpu, sample } = record
+      const fresh = sample !== null && sample.frame !== sampled
+      if (fresh) sampled = sample.frame
       const line = JSON.stringify({
         n: entry.n,
         seg: entry.seg,
@@ -156,6 +166,7 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
         submits: record.counts.submits ?? null,
         ...(gpu && heaviest(gpu.passes.map((p): [string, number] => [p.label, p.ms]))),
         ...entry.metrics,
+        ...(fresh && { engine: engineSample(sample, entry.sampleGpuMs) }),
       })
       sink.write(`${line}\n`)
       tail.push(line)
