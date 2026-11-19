@@ -8,7 +8,7 @@ import { matrixWindingCw } from '../../../../math/src/matrix/orientation.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
-import { slotRanks, type ComposeState } from './gpuComposeState.ts'
+import { slotRanks, type ComposeState, type SlotGroups } from './gpuComposeState.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { noteMoved } from '../roots/rootMoves.ts'
 import { partitionRow } from '../../geometry/dag/placement/placementOrder.ts'
@@ -22,29 +22,66 @@ function remakeBins(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
   for (const rank of slotRanks(state, slot)) moveRootRows(rt, rt.layout.selectionRoots[rank], rank)
 }
 
+type Selection = NonNullable<WebgpuPagesRuntime['run']['gpuSelection']>
+
+/** One root more (`by` 1) or less (-1) in group `g` of a slot's list; none outside the tree. */
+function countIn(held: SlotGroups, g: number, by: number) {
+  if (g < 0) return
+  const now = (held.count.get(g) ?? 0) + by
+  if (now) held.count.set(g, now)
+  else held.count.delete(g)
+}
+
+/** The groups `slot`'s roots stand in now, each counted, its partition's rows' noted. */
+function slotGroups(
+  rt: WebgpuPagesRuntime,
+  state: ComposeState,
+  selection: Selection,
+  slot: number,
+) {
+  const held: SlotGroups = {
+    groups: undefined,
+    count: new Map(),
+    rows: new Map(),
+    treeless: selection.treeSeating < 0,
+  }
+  for (const rank of slotRanks(state, slot)) {
+    const g = selection.groupOf(rank)
+    countIn(held, g, 1)
+    if (partitionRow(rt.layout.selectionRoots, rank)) held.rows.set(rank, g)
+  }
+  return held
+}
+
 /** The groups of the placement tree `slot`'s roots stand in fit again before the next cut: their
  *  leaves moved with the parent. One name a group, never one a root; the list is made once, as the
- *  slot's roots change or a cut is made over the tree again, and again when the tree's seats
- *  traded (`treeSeating`) for a slot that holds a partition's row — the seats trade no other
- *  placement (`../../geometry/dag/tree/treeSeats.ts`) — or named while no tree was (-1). */
+ *  slot's roots change, a cut is made over the tree again or a tree wakes where none was, and kept
+ *  as the tree's seats trade: each placement they traded since (`takeTraded`) — a partition's row,
+ *  the only kind they trade (`../../geometry/dag/tree/treeSeats.ts`) — moves in the list of the
+ *  slot that composes it, which no other root is read again for. */
 function moveGroups(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
   const selection = rt.run.gpuSelection
   if (!selection) return
   if (state.groups?.cut.deref() !== selection)
     state.groups = { cut: new WeakRef(selection), bySlot: new Map() }
-  const seating = selection.treeSeating
-  let held = state.groups.bySlot.get(slot)
-  if (!held || (held.seating !== seating && (held.rows || held.seating < 0))) {
-    const named = new Set<number>()
-    let rows = false
-    for (const rank of slotRanks(state, slot)) {
-      named.add(selection.groupOf(rank))
-      rows ||= partitionRow(rt.layout.selectionRoots, rank)
-    }
-    named.delete(-1)
-    held = { groups: Int32Array.from(named), seating, rows }
-    state.groups.bySlot.set(slot, held)
+  const { bySlot } = state.groups
+  selection.takeTraded((w) => {
+    const traded = w < state.roots ? bySlot.get(state.parentOf[w]) : undefined,
+      was = traded?.rows.get(w)
+    if (!traded || was === undefined) return
+    const now = selection.groupOf(w)
+    if (now === was) return
+    countIn(traded, was, -1)
+    countIn(traded, now, 1)
+    traded.rows.set(w, now)
+    traded.groups = undefined
+  })
+  let held = bySlot.get(slot)
+  if (!held || (held.treeless && selection.treeSeating >= 0)) {
+    held = slotGroups(rt, state, selection, slot)
+    bySlot.set(slot, held)
   }
+  held.groups ??= Int32Array.from(held.count.keys())
   selection.groupsMoved(held.groups)
 }
 

@@ -41,20 +41,28 @@ function composeClock() {
      *  roots composed (`composeOnRead.ts`). */
     version: 1,
     slotVersions: [] as number[],
-    /** The tree groups each slot's roots stand in, for the selection that named them: each list
-     *  with the tree's seats as they stood (`GpuSelection.treeSeating`) and whether a partition's
-     *  row is among the roots, which the seats may trade (`gpuComposeSlot.ts`). */
-    groups: undefined as
-      | {
-          cut: WeakRef<object>
-          bySlot: Map<number, { groups: Int32Array; seating: number; rows: boolean }>
-        }
-      | undefined,
+    /** The tree groups each slot's roots stand in, for the selection that named them
+     *  (`gpuComposeSlot.ts`). */
+    groups: undefined as { cut: WeakRef<object>; bySlot: Map<number, SlotGroups> } | undefined,
     /** The rows no root reads that a parent composes for their readers (`composeReaders.ts`). */
     readers: new Map() as Readers,
     /** The roots a parent composes, each once: what a pass over every composed root lists. */
     rankList: createDenseKeySet(),
   }
+}
+
+/** The tree groups a slot's roots stand in (`gpuComposeSlot.ts`), kept as the tree's seats trade
+ *  its partition's rows — the only placements they trade (`../../geometry/dag/tree/treeSeats.ts`). */
+export type SlotGroups = {
+  /** The groups a move of the slot names, made again from `count` once a trade changed it. */
+  groups: Int32Array | undefined
+  /** How many of the slot's roots each group holds. */
+  count: Map<number, number>
+  /** The group each of its partition's rows stands in, -1 outside the tree. */
+  rows: Map<number, number>
+  /** Made while the selection followed no tree (`GpuSelection.treeSeating` -1): made again once
+   *  one woke. */
+  treeless: boolean
 }
 
 /** What the passes run over, and what each last ran at. */
