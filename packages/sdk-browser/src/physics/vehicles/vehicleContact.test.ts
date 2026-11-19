@@ -10,10 +10,12 @@ import { jointRig, type Rig } from '../joints/joints.fixture.ts'
 import { flatRig, placeVehicle } from './vehicles.fixture.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { DEFAULT_PENETRATION_SLOP } from '../../../../sdk-core/src/physics/options.ts'
 
-/** The module's penetration slop (`PhysicsSettings::mPenetrationSlop`, m): the overlap its contacts
- *  leave by design, and all two bodies at rest against each other may share. */
-const SLOP = 0.02
+/** The world's penetration slop (`PhysicsSettings::mPenetrationSlop`, m): the overlap its contacts
+ *  leave by design, and all two bodies at rest against each other may share. The world's own, read
+ *  where it is said: a number written here would stand for a slop the world no longer has. */
+const SLOP = DEFAULT_PENETRATION_SLOP
 const FULL = { throttle: 1, brake: 0, steer: 0, handbrake: false }
 type Box = [[number, number, number], [number, number, number]]
 

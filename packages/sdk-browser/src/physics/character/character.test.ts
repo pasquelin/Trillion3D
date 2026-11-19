@@ -26,15 +26,20 @@ const block = (
   quaternion = [0, 0, 0, 1],
 ) => ({ ...body(slot, motion, 0, 0), position: centre, size: half, quaternion })
 
-/** A module with a floor of `friction` under y = 0 and `blocks`, and the human character
- *  standing at `feet`. */
-async function world(blocks: ReturnType<typeof block>[], feet = [0, 0, 0], friction = 0.5) {
+/** A module with a floor of `friction` under y = 0 and `blocks`, and the character of `settings`,
+ *  the human one unless told otherwise, standing at `feet`. */
+async function world(
+  blocks: ReturnType<typeof block>[],
+  feet = [0, 0, 0],
+  friction = 0.5,
+  settings = HUMAN_BODY,
+) {
   const jolt = await startModule()
   const writer = new CommandWriter()
   writer.gravity([0, -9.81, 0])
   writer.add({ ...block(0, 0, [0, -0.5, 0], [50, 0.5, 50]), friction })
   for (const b of blocks) writer.add(b)
-  return { jolt, driver: standCharacter(jolt, writer.take(), feet) }
+  return { jolt, driver: standCharacter(jolt, writer.take(), feet, settings) }
 }
 
 /** Steps as the worker does for `seconds`, the character driven by `input`; returns its feet. */
@@ -131,6 +136,33 @@ test('the module character pushes a crate lighter than its strength', async () =
   const { xs } = live(await world([crate]), 2, EAST)
   const x = xs.get(1) ?? 1.5
   assert.ok(x > 2.5, `the crate was pushed to ${x}`)
+})
+
+/** The human character, its crouch allowed, crouched on the floor under a static slab whose
+ *  underside stands `room` metres over its standing height over the floor (`capsuleHeight`; under
+ *  it where negative), then let up: whether it is still crouched. */
+async function crouchedUnder(room: number) {
+  const underside = HUMAN_BODY.capsuleHeight + room
+  const slab = block(1, 0, [0, underside + 0.5, 0], [5, 0.5, 5])
+  const scene = await world([slab], [0, 0, 0], 0.5, { ...HUMAN_BODY, canCrouch: true })
+  const crouched = () => scene.driver.report()!.crouched
+  // The crouch keeps the centre: the feet rise, then fall back onto the floor.
+  live(scene, 1, { ...STILL, crouch: true })
+  assert.ok(crouched(), `crouched under the slab ${room} m over its standing height`)
+  live(scene, 0.5, { ...STILL, crouch: false })
+  return crouched()
+}
+
+test('a crouched character stands up where its standing shape would sink into the ceiling within one and a half slops, not past them', async () => {
+  // Its feet stand on the floor; Jolt holds its shape its padding (2 cm, `mCharacterPadding`) over
+  // that ground, so the standing shape's top stands 2 cm over its standing height and sinks into a
+  // slab `room` over that height by 2 cm − room. The swap is refused past 1.5 slops of it (7.5 mm,
+  // `character.cpp` reshape). 15 mm of room: it sinks 5 mm, within, and stands up. 9 mm: it sinks
+  // 11 mm, past — it stays crouched, where a rule that let a shape sink 11 mm would stand it up.
+  // 1 cm under that height: it sinks 30 mm.
+  assert.equal(await crouchedUnder(0.015), false, 'stands up, sinking 5 mm into the slab')
+  assert.equal(await crouchedUnder(0.009), true, 'stays crouched, its standing shape 11 mm into it')
+  assert.equal(await crouchedUnder(-0.01), true, 'stays crouched under a slab 1 cm lower')
 })
 
 test('a still character in a world at rest asks for no step: nothing is awake', async () => {

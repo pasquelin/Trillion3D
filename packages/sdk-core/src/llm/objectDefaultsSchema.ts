@@ -498,10 +498,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'simulationRange', default: null },
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
-    { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.02 },
+    { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.005 },
     { type: 'PhysicsFields', field: 'enabled', default: false },
     { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
-    { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.02 },
+    { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.005 },
     { type: 'PhysicsFields', field: 'timeScale', default: 1 },
     { type: 'PhysicsFields', field: 'simulationRange', default: null },
     { type: 'PhysicsFields', field: 'paused', default: false },
@@ -2767,7 +2767,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       penetrationSlop: {
         type: 'number',
         description:
-          "How far bodies sink into each other before their contacts push them apart, m: a body at rest pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Live as `world.physics.penetrationSlop`, read by the next step. 0.02 by default, the module's own (`DEFAULT_PENETRATION_SLOP`).",
+          "How far bodies sink into each other before their contacts push them apart, m: a ragdoll's part, a fast body moved by a cast and a body pressed on another rest this deep in what bears them; a body moved step by step stops at the surface. Live as `world.physics.penetrationSlop`, read by the next step. 0.005 by default, the module's own (`DEFAULT_PENETRATION_SLOP`).",
         minimum: 0,
         maximum: 0.1,
         unit: 'metres',
@@ -2790,7 +2790,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       penetrationSlop: {
         type: 'number',
         description:
-          'How far bodies sink into each other before their contacts push them apart, m (`WorldPhysicsOptions.penetrationSlop`): a body at rest pressed on the floor stands this deep in it. Written live, the next step reads it, no body made again.',
+          "How far bodies sink into each other before their contacts push them apart, m (`WorldPhysicsOptions.penetrationSlop`): a ragdoll's part, a fast body moved by a cast and a body pressed on another rest this deep in what bears them. Written live, the next step reads it, no body made again.",
         minimum: 0,
         maximum: 0.1,
         unit: 'metres',

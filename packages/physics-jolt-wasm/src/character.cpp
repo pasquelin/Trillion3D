@@ -74,10 +74,16 @@ bool reshape(bool crouch) {
   // Centre kept: a crouch lifts the base by `change`, a stand lowers it.
   const float shifts[2] = {keepsBase ? 0.0f : (crouch ? change : -change), 0.0f};
   const Shape *shape = crouch ? crouching.GetPtr() : standing.GetPtr();
+  // Jolt takes the character's padding, the skin it keeps off the world, off each contact's
+  // distance before comparing it with this depth: the padding added back, the swap is refused only
+  // where the new shape itself would sink into what it meets deeper than one and a half slops — the
+  // one slop bodies rest sunk into each other, and half a slop more of margin for the step the swap
+  // is tried in.
+  const float depth = character->GetCharacterPadding() + 1.5f * world.system->GetPhysicsSettings().mPenetrationSlop;
   for (int attempt = 0; attempt < (crouch || keepsBase ? 1 : 2); ++attempt) {
     character->SetPosition(feet + RVec3(0, shifts[attempt], 0));
-    if (character->SetShape(shape, 1.5f * world.system->GetPhysicsSettings().mPenetrationSlop,
-                            world.system->GetDefaultBroadPhaseLayerFilter(layer), Stops(), {}, {}, *world.temp)) {
+    if (character->SetShape(shape, depth, world.system->GetDefaultBroadPhaseLayerFilter(layer), Stops(), {}, {},
+                            *world.temp)) {
       character->SetInnerBodyShape(shape);
       return true;
     }

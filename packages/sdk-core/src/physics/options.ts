@@ -370,10 +370,20 @@ export const PHYSICS_STEP = 1 / 60
 /** The acceleration below which a contact does not bounce, m/s²: a landing slower than this times
  *  the step (`PHYSICS_STEP`) rebounds not at all, so a resting body is not set shivering. */
 export const DEFAULT_RESTITUTION_THRESHOLD = 10
-/** How far bodies sink into each other before their contacts push them apart, m: the physics
- *  module's own as made (`PhysicsSettings::mPenetrationSlop`). A body at rest pressed on the floor
- *  stands this deep in it. */
-export const DEFAULT_PENETRATION_SLOP = 0.02
+/** How far bodies sink into each other before their contacts push them apart, m
+ *  (`PhysicsSettings::mPenetrationSlop`): the page's, and the physics module's own as made — its
+ *  twin in `world.cpp`, which a test holds equal on a world that never writes its slop
+ *  (`sdk-browser/src/physics/contacts/restDepth.test.ts`). What stands this deep in what bears
+ *  it: a body pressed on another, pushed out down to it alone, and a body moved by a cast — every
+ *  ragdoll's part, a `ccd` body once a step carries it past three quarters of its inner radius —,
+ *  which lands `min(slop, ¼ inner radius)` deep. A body moved step by step stops at the surface,
+ *  its contacts found ahead of it. 5 mm, the least at which every body still comes to rest:
+ *  measured with this value alone changed, at 3 mm and at 1 mm a ragdoll lying in one staged case
+ *  did not lie at rest within 10 s (`ragdollStageAgain.test.ts`); at 2 cm its hand and its calf
+ *  rest 2 cm in the ground and its clip's get-up starts with a 2 cm jump out of it. A ragdoll's
+ *  step costs the same at 5 mm as at 2 cm, and so does a frame of 1000 crates collapsing, none
+ *  once asleep; that pile came to rest in 11.5 s against 9.5 s at 2 cm. */
+export const DEFAULT_PENETRATION_SLOP = 0.005
 /** The deepest a penetration slop is set, m: past it a body sinks visibly before anything bears it. */
 export const MAX_PENETRATION_SLOP = 0.1
 /** Steps one frame may owe; beyond, its time is dropped (slow motion, never a spiral). */
