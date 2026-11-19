@@ -33,15 +33,15 @@ const ANGLE = 'an angle in radians above 0 and below π/2'
  */
 export const MARKS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** Nodes the marks hold at most, every vehicle's together: past it the oldest are written
-     *  over, faded out over the last sixteenth of the ring first. A new value clears the marks.
-     *  Takes a whole number from 1 to 2 097 152. @defaultValue 20000 */
+    /** Nodes the tyre marks hold at most, every vehicle's together: past it the oldest are written
+     *  over, faded out over the last sixteenth of the ring first. Takes a whole number from 1 to
+     *  2097152. @defaultValue 20000 */
     marksCapacity: integerSetting('marksCapacity', 20000, [1, MAX_MARK_NODES]),
-    /** Seconds of the world's clock a node is drawn for: none past it. Takes a finite number
-     *  above 0. @defaultValue 300 @unit seconds */
+    /** Seconds of the world's clock a mark's node is drawn for: none past it. Takes a finite number
+     *  above 0. @defaultValue 300 */
     marksLifetime: positiveSetting('marksLifetime', 300),
     /** Seconds before the end of its lifetime over which a node fades out; 0 cuts it off at once.
-     *  Takes a finite number of at least 0. @defaultValue 60 @unit seconds */
+     *  Takes a finite number of at least 0. @defaultValue 60 */
     marksFadeTime: nonNegativeSetting('marksFadeTime', 60),
     /** Linear reflectance of the rubber a mark leaves, grey: what the ground's base colour is
      *  pulled toward. Takes a number from 0 to 1. @defaultValue 0.02 */
@@ -49,24 +49,23 @@ export const MARKS_RULES = /* @__PURE__ */ (() =>
     /** Roughness of the rubber a mark leaves: what the ground's roughness is pulled toward, its
      *  metalness toward 0. Takes a number from 0 to 1. @defaultValue 0.55 */
     marksRubberRoughness: numberSetting('marksRubberRoughness', 0.55, [0, 1]),
-    /** The most a mark covers the ground with: a tyre sliding at its fullest on its rest load, on
-     *  a ground that keeps all its rubber (`rubber` 1), lays this much. Takes a number from 0 to
-     *  1. @defaultValue 0.85 */
+    /** The most a mark covers the ground with: a tyre sliding at its fullest on its rest load, on a
+     *  ground that keeps all its rubber, lays this much. Takes a number from 0 to 1. @defaultValue
+     *  0.85 */
     marksMaxOpacity: numberSetting('marksMaxOpacity', 0.85, [0, 1]),
     /** Metres a surface may stand above or below a strip's plane and still take its mark: a kerb
-     *  or a bump within it is marked, a car's underbody above it is not. Takes a finite number
-     *  above 0. @defaultValue 0.15 @unit metres */
+     *  within it is marked, a car's underbody above it is not. Takes a finite number above 0.
+     *  @defaultValue 0.15 */
     marksThickness: positiveSetting('marksThickness', 0.15),
-    /** The most a surface's normal may turn from the ground's and still take a mark, radians: the
-     *  tyre's own tread and the sides of what stands on the road are left bare. 60° (π/3) by
-     *  default. @defaultValue 1.0471975511965976 @unit radians */
+    /** Radians a surface's normal may turn from the ground's and still take a mark: the tyre's
+     *  tread and the sides of what stands on the road are left bare. Takes an angle in radians
+     *  above 0 and below π/2. @defaultValue 1.0471975511965976 */
     marksMaxSurfaceAngle: belowSetting('marksMaxSurfaceAngle', 60 * DEG2RAD, HALF_PI, ANGLE, true),
     /** Metres a strip goes between two nodes, at most, on a straight line. Takes a finite number
-     *  above 0. @defaultValue 0.25 @unit metres */
+     *  above 0. @defaultValue 0.25 */
     marksSegmentLength: positiveSetting('marksSegmentLength', 0.25),
-    /** The turn of a strip past which it lays a node before `marksSegmentLength`, radians: a
-     *  drift's curve is drawn round. 8° by default. @defaultValue 0.13962634015954636
-     *  @unit radians */
+    /** Radians a strip may turn before it lays a node short of marksSegmentLength: a curve is drawn
+     *  round. Takes an angle in radians above 0 and below π/2. @defaultValue 0.13962634015954636 */
     marksTurnAngle: belowSetting('marksTurnAngle', 8 * DEG2RAD, HALF_PI, ANGLE, true),
   }))()
 
