@@ -131,8 +131,9 @@ export const LEFT_OUT_MOST = ceilDiv(PAUSE_MS, REFRESH_MS) + 1
  *  waits on move (`settleBefore`). A deterministic play's frame is one image, one step of its
  *  world: a display frame its loop leaves out — the engine's pace, its cap (`skipsWebgpuFrame`) —
  *  lives none, so the next is given, the clock on, until the image is drawn, `LEFT_OUT_MOST` at
- *  most, none at a standing clock (#1598). A timed play keeps what its loop leaves out. */
-async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolean }) {
+ *  most, none at a standing clock (#1598) nor in a fed run (`fed`). A timed play keeps what its
+ *  loop leaves out. */
+async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolean }, fed: boolean) {
   const { answers } = rig.gpu
   const moved = async () => {
     const before = answerActivity() + (answers.asked?.() ?? 0)
@@ -144,7 +145,7 @@ async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolea
     for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
     while (!image.drew && fixedStep() && (await moved()))
       for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
-    if (image.drew || !fixedStep() || FED || clock.frozen || given >= LEFT_OUT_MOST) return
+    if (image.drew || !fixedStep() || fed || clock.frozen || given >= LEFT_OUT_MOST) return
     tickClock(clock)
   }
 }
@@ -152,13 +153,16 @@ async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolea
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
  *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
  *  engine's frame time is read by the caller's reader `time` when given, kept open across its
- *  calls; else by one of the call's own, a segment's, read at its end once its samples landed. */
+ *  calls; else by one of the call's own, a segment's, read at its end once its samples landed.
+ *  `fed`: frames in flight together (`FED`). A call that throws still writes the line of every
+ *  frame whose GPU work was read back; the others stay unwritten, named by the log's `lossLines`. */
 export async function runFrames(
   rig: FrameRig,
   clock: BenchClock,
   count: number,
   before: (i: number) => void = () => {},
   time?: TimeHandle,
+  fed = FED,
 ) {
   const records = [] as unknown as FrameRun
   /** Whether the world drew in the frame under way, when, and the engine's timing sample of its
@@ -195,11 +199,19 @@ export async function runFrames(
   let open: { record: FrameRecord; start: number; elu: EventLoopUtilization } | null = null
   /** A frame whose GPU work was read back: its record and its line in the play's log. */
   type Landed = { record: FrameRecord; entry: FrameEntry | null }
-  /** The frames of a fed run encoded and submitted, their GPU work not yet read back. */
-  const flying: Promise<Landed>[] = []
+  /** The frames of a fed run encoded and submitted, their lines not yet written, the oldest first:
+   *  each its GPU work read back (`landed`), and `done` once it has been. */
+  const flying: { landed: Promise<Landed>; done?: Landed }[] = []
   /** Writes a landed frame's line in the play's log, outside every frame's window. */
   const write = ({ record, entry }: Landed) => {
     if (entry) log?.close(entry, record)
+  }
+  /** Waits for the oldest frame in flight to land, then writes its line: one that never lands
+   *  stays in flight. */
+  const landOldest = async () => {
+    const landed = await flying[0]!.landed
+    flying.shift()
+    write(landed)
   }
   /** Ends the open window: its GPU work done, its main thread's time read, its passes read back;
    *  its line written in the play's log (a fed run's where the loop takes it back). */
@@ -215,13 +227,18 @@ export async function runFrames(
       record.wallMs = performance.now() - start
       return { record, entry }
     }
-    if (FED) {
+    if (fed) {
       // The main thread's time is the frame's own, read now; the GPU's and the timer's come when its work is done, while the next frame encodes.
       record.cpuMs = loop.eventLoopUtilization(elu).active
       const handle = rig.gpu.timer.close()
-      flying.push(
-        Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(([, gpu]) => land(gpu)),
-      )
+      const fly: (typeof flying)[number] = {
+        landed: Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(
+          ([, gpu]) => (fly.done = land(gpu)),
+        ),
+      }
+      // A frame that never lands throws where it is waited for, never unhandled meanwhile.
+      fly.landed.catch(() => {})
+      flying.push(fly)
       return
     }
     // The timer's read back queues behind the frame's work: both done in one wait.
@@ -235,13 +252,13 @@ export async function runFrames(
     rig.gpu.takeAsked()
     for (let i = 0; i < count; i++) {
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
-      if (FED) while (flying.length >= IN_FLIGHT_FRAMES) write(await flying.shift()!)
+      if (fed) while (flying.length >= IN_FLIGHT_FRAMES) await landOldest()
       else await close()
       // The files the frames before asked and the workers' answers land before the next begins
       // (`settleAnswers`); on a deterministic play, the device's too — programs compiled aside,
       // maps —, in rounds until none asks more (`settleBefore`): the same frame, the same answers,
       // and their work counts in no frame's window. A fed run lets its frames in flight overlap.
-      await settleBefore(rig.gpu.answers, fixedStep() && !FED, PAGE, settleDevice)
+      await settleBefore(rig.gpu.answers, fixedStep() && !fed, PAGE, settleDevice)
       // A world on a fixed time step stands while the bench's clock does (`standWorld`).
       if (fixedStep()) standWorld(rig.world, clock.frozen)
       const record: FrameRecord = {
@@ -266,7 +283,7 @@ export async function runFrames(
       open = { record, start, elu: loop.eventLoopUtilization() }
       before(i)
       image.drew = false
-      await drawFrame(rig, clock, image)
+      await drawFrame(rig, clock, image, fed)
       record.drawn = image.drew
       record.frame = image.drew ? image.frame : null
       record.loopMs = (image.drew ? image.at : performance.now()) - start
@@ -280,16 +297,21 @@ export async function runFrames(
         await new Promise((done) => setTimeout(done, start + clock.step - performance.now()))
       tickClock(clock)
       await turn()
-      if (FED) await close()
+      if (fed) await close()
     }
     await close()
-    for (const landed of await Promise.all(flying)) write(landed)
+    while (flying.length) await landOldest()
     if (own) {
       // Every sample landed: the read holds every frame but the last, whose interval is to come.
       await own.flush()
       records.time = own.read()
     }
   } finally {
+    // A call that throws writes the frames already read back, whatever came before them, a turn of
+    // the event loop given to those whose answers came; one not read back is never waited for —
+    // its device may be gone — and stays unwritten (`lossLines`).
+    if (flying.length) await turn()
+    for (const { done } of flying.splice(0)) if (done) write(done)
     off()
     own?.close()
   }

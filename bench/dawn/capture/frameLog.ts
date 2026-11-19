@@ -3,8 +3,9 @@
 // lands), what it drew at, and what the engine moved that image (shadow pages granted and drawn,
 // geometry pages loaded, images cut into parts). The line is written with a synchronous write once
 // the frame's GPU work is read back, outside any frame's measured window, so a play the device dies
-// in leaves the frames before the loss on disk, and `lossLines` names the last of them and the image
-// the device never answered.
+// in leaves the frames before the loss on disk, and `lossLines` names the last of them and every
+// image whose line is not written — the device never answered it, or the play stopped first: two
+// where frames are in flight together (`BENCH_FED`).
 import { closeSync, openSync, writeSync } from 'node:fs'
 import type { FrameRecord } from './frameRecord.ts'
 import type { EngineSample } from './imageNumbers.ts'
@@ -97,12 +98,13 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
     segAt = 0,
     inSeg = 0,
     n = 0,
-    inFlight: FrameEntry | null = null,
     /** The image of the engine's sample the last line carried. */
     sampled = -1
   /** The counts at the last image read (`CHANGED`). */
   const before: Record<string, number> = {}
   const tail: string[] = []
+  /** The frames opened whose line is not written yet, in the order they opened. */
+  const unwritten = new Set<FrameEntry>()
   return {
     path,
     /** The frames from now on belong to `name`, begun at the next one's clock. */
@@ -113,7 +115,7 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
     /** A frame begins at the clock's `atMs`: its entry. */
     open(atMs: number): FrameEntry {
       if (inSeg === 0) segAt = atMs
-      inFlight = {
+      const entry: FrameEntry = {
         n: n++,
         seg,
         i: inSeg++,
@@ -121,7 +123,8 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
         metrics: null,
         sampleGpuMs: null,
       }
-      return inFlight
+      unwritten.add(entry)
+      return entry
     },
     /** The world drew the image of `entry`: what the line keeps of `metrics`, the render scale its
      *  width gives on a canvas `canvasWidth` wide. */
@@ -171,17 +174,20 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
       sink.write(`${line}\n`)
       tail.push(line)
       if (tail.length > LOSS_TAIL) tail.shift()
-      if (inFlight === entry) inFlight = null
+      unwritten.delete(entry)
     },
-    /** What a lost device prints: the log's path, its last lines, and the frame begun after them
-     *  whose GPU work never came back, with what its image read. */
+    /** What a lost device prints: the log's path, its last lines, and every frame begun whose GPU
+     *  work never came back, with what its image read. */
     lossLines() {
       return [
         `frame log: ${path} (one line per frame; the last ${tail.length}:)`,
         ...tail,
-        inFlight
-          ? `in flight when the device was lost, its GPU work never read back: ${JSON.stringify(inFlight)}`
-          : 'no frame was in flight',
+        ...(unwritten.size
+          ? [...unwritten].map(
+              (entry) =>
+                `in flight when the device was lost, its GPU work never read back: ${JSON.stringify(entry)}`,
+            )
+          : ['no frame was in flight']),
       ]
     },
     end: () => sink.close(),
