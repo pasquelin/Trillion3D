@@ -11,39 +11,47 @@
 // floor. Each step its targets move, its pose is raised as one onto the highest ground any of its
 // parts is asked under — a body set down on what it presses rises on it, the pose its clip holds kept
 // whole —, and let down again, the ground asking less, as a body let go falls: from rest, and at rest
-// again on what it comes down on. Its targets still, raised or not, its ground is read again only
-// once it may have changed (`groundHolds`): what bears it — the body under the part that asked
-// the most — moved, woke or went, what stands still changed, a body was added, or a kinematic body
-// not its own — a platform, a lift, a door, another ragdoll's part its animation moves — moves
-// within the reach its sweeps read: taken from under it, it comes down onto what is left; come
-// under it, it rises on it. Any other body moving gives way to a kinematic part or is kept out of
-// it by the solver; another ragdoll put there at once, or made there, standing still, it meets as
-// its targets next move. A part's ground is the first surface its capsule meets swept down from
-// just over where its body stood at the step before — clear of its ground: it stood over it —, or
-// what that capsule starts in: one whose face looks more up than across — a block set under it —
-// it rises out of; the side of one — a kerb's riser a hand is carried into from beside it —, it is
-// set on the top of, met within its own height over where it was swept from: taller, it is a
-// wall's, which rising does not take it out of. What lies over the part is none of its ground
-// (`Rising`) — a table's underside, a bed's rail, a bench's slat, a shelf, a car's floor, which the
-// sweep's start, raised over where the part stood, starts in or comes down on —: the part's
-// capsule, rising from where its pose stands against that body alone, meets it from outside before
-// it reaches where the sweep met it, or is pressed up into it from under it, each face or piece of
-// that body judged alone — the leg of a table it leans on hides none of the top over it —; a body
-// getting up under or against one is never set on its top. What the sweep comes down on no higher
-// than the slop over where the part's body stood its lowest — and no higher than its top there —
-// lay under it there: none of what lies over the part, however far its pose passed into it in a
-// step — a thin mat a hand comes down through —, read for none. Set on ground it is carried onto —
-// met higher than that —, a part stands in nothing that lies over it: a ground the sweep meets
-// under such a body, yet higher than where the part, rising, meets it — a kerb's rounded edge under
-// the edge of a mat laid on it, a riser's under its tread, a hand carried into the side under that
-// edge —, would set it in that body, which leaves it no room under it: that body bears it, set on
-// its top, and so on up (`FirstGround::settle`). Its ground is what does not give way
-// (`standsFirm`): static, kinematic, or heavier than the body; a lighter body — a ball, a bottle, a
-// small crate — its kinematic part pushes aside. One sweep of the scene a part a step — two for one
-// carried into a side —, for a part asked lower than the top of where it stood alone: one rising
-// is clear, cast for none; each body a sweep meets higher than what bore the part and as high as
-// where it is read from is read against that body alone, once — a height field never, whose faces
-// all look up, which a part rising meets none of.
+// again on what it comes down on. Read again from where the body stands, a ground that asks of the
+// lift it stands at no more nor less than its sweep can tell (`untold`) is the ground it stands on:
+// that lift is kept and no part moved — its targets still, the step after a rise or a landing is
+// the last that reads —; a ground that creeps is followed once it has gone farther than that from
+// the lift kept. Its targets still, raised or not, its ground is read again only once it may have
+// changed (`groundHolds`): what bears it — the body under the part that asked the most — moved,
+// woke or went, what stands still changed, or, of what its parts' sweeps read, a body was added
+// within the box its bodies fill — from `START_OVER` over them down to where the
+// animation holds them —, or a kinematic body not its own — a platform, a lift, a door, another
+// ragdoll's part its animation moves — moves there: taken from under it, it comes down onto what
+// is left; come under it, it rises on it. Its sweeps' capsules start up to a part's height or two
+// over that box; what comes into that band alone lies over every part where it stands, higher than
+// any ground under it sets it: none of its ground (below). Any other body moving gives way to a
+// kinematic part or is kept out of it by the solver; another ragdoll put there at once, or made
+// there, standing still, it meets as its targets next move. A part's ground is the first surface
+// its capsule meets swept down from just over where its body stood at the step before — clear of
+// its ground: it stood over it —, or what that capsule starts in: one whose face looks more up
+// than across — a block set under it — it rises out of; the side of one — a kerb's riser a hand is
+// carried into from beside it —, it is set on the top of, met within its own height over where it
+// was swept from — or on what lies on that top, a tread on the riser (no room, below) —: taller,
+// it is a wall's, which rising does not take it out of. What lies over the part is none of its
+// ground (`Rising`) — a table's underside, a bed's rail, a bench's slat, a shelf, a car's floor,
+// which the sweep's start, raised over where the part stood, starts in or comes down on —: the
+// part's capsule, rising from where its pose stands against that body alone, meets it from outside
+// before it reaches where the sweep met it, or is pressed up into it from under it, each face or
+// piece of that body judged alone — the leg of a table it leans on hides none of the top over
+// it —; a body getting up under or against one stays under it, set on its top only where it has
+// no room under it. What the sweep comes down on no higher than the slop over where the part's
+// body stood its lowest — and no higher than its top there — lay under it there: none of what lies
+// over the part, however far its pose passed into it in a step — a thin mat a hand comes down
+// through —, read for none. No room: set on ground it is carried onto — met higher than that —, a
+// part would stand in a body that lies over it — the ground met under that body, yet higher than
+// where the part, rising, meets it: a kerb's rounded edge under the edge of a mat laid on it, a
+// riser's under its tread, a hand carried into the side under that edge —; that body leaves it no
+// room under it and bears it, set on its top, and so on up (`FirstGround::settle`). Its ground is
+// what does not give way (`standsFirm`): static, kinematic, or heavier than the body; a lighter
+// body — a ball, a bottle, a small crate — its kinematic part pushes aside. One sweep of the scene
+// a part a step — two for one carried into a side —, for a part asked lower than the top of where
+// it stood alone: one rising is clear, cast for none; each body a sweep meets higher than what
+// bore the part and as high as where it is read from is read against that body alone, once — a
+// height field never, whose faces all look up, which a part rising meets none of.
 #include "ragdollScene.h"
 #include "ragdollStep.h"
 
@@ -74,6 +82,24 @@ constexpr float LOOKS_UP = 0.70710678f;
 
 /// How high over a part a body lies that lies over none of it (`Rising::over`): nowhere.
 constexpr float NOWHERE = std::numeric_limits<float>::infinity();
+
+/// What a part's sweep reads its ground with (`sunk`): its shape shrunk, its convex radius round it,
+/// and what it starts in read at its deepest — the way out of it, and how far.
+ShapeCastSettings groundCast() {
+  ShapeCastSettings settings;
+  settings.mUseShrunkenShapeAndConvexRadius = true;
+  settings.mReturnDeepestPoint = true;
+  return settings;
+}
+
+/// How far apart along up, metres, two readings of one ground may lie, made from two places a part
+/// stood at (`groundPose`): what its sweep cannot tell. The library's cast reports a touch anywhere
+/// within its collision tolerance short of it along the face it meets — its search stops once the
+/// two shapes are that close (`ShapeCastSettings::mCollisionTolerance`, 0.1 mm as made) —: along
+/// up, that over how much the face looks up, √2 times it on ground that looks up as much as across
+/// (`LOOKS_UP`). The cast's, not the floats': a height is held in floats 8 µm apart at most within
+/// 128 m of the world's origin, a rounding far finer.
+float untold() { return groundCast().mCollisionTolerance / LOOKS_UP; }
 
 /// What a part is set on (`sunk`): of what its parts collide with but the rig and what it holds
 /// (`NotTheRig`), what does not give way (`standsFirm`) and no sensor. A lighter one — a ball, a
@@ -286,7 +312,8 @@ public:
 
   float fraction = 1, out = 0;
   /// The share of the sweep at which it met what bears all it is set on (`settle`): the ground it
-  /// came down on or started in, else the first roof it stands in where the sweep ends; 1 for none.
+  /// came down on or started in, else the first roof it stands in where the sweep ends but a
+  /// side's; 1 for none.
   float base = 1;
   BodyID on;
   bool side = false;
@@ -329,8 +356,8 @@ struct Bearing {
 /// as high again as it is tall, onto that side's top and what lies on it. What lies over it is read
 /// from where its pose stands now (`Rising`): on its targets raised as the whole body is
 /// (`Rig::lift`), or, put, on them; what leaves it no room under it bears it
-/// (`FirstGround::settle`). Counted (`sceneCasts`): its sweeps of the scene, and its readings of one
-/// body they met (`Rising`).
+/// (`FirstGround::settle`). Counted (`sceneCasts`): its sweeps of the scene, and its readings of
+/// one body they met (`Rising`).
 Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   const RagdollPartState &part = rig.parts[i];
   BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), rig.ragdoll->GetBodyID(int(i)));
@@ -345,10 +372,7 @@ Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   if (low >= top) return {};
   // Its own height along up where the animation holds it.
   const float tall = -lowest(part, part.at, part.atTurn, -up) - low;
-  ShapeCastSettings settings;
-  settings.mUseShrunkenShapeAndConvexRadius = true;
-  // What it starts in is read at its deepest: the way out of it, and how far.
-  settings.mReturnDeepestPoint = true;
+  const ShapeCastSettings settings = groundCast();
   const MetByParts layers(rig.settings->mParts[i].mObjectLayer);
   const FirmGround firm(rig);
   const float lift = put ? 0.0f : rig.lift;
@@ -379,10 +403,28 @@ Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   return {ground.height(), ground.on};
 }
 
-/// Whether a kinematic body not of `rig` moves among the bodies its broad phase finds: one that does
-/// not give way and is no sensor (`FirmGround`) — a platform, a lift, a door, another ragdoll's part
-/// its animation moves —, what may come into a kinematic part, which meets none of it. A moving body
-/// that gives way is pushed aside; a heavier one is kept out of a kinematic part by the solver.
+/// The object layers a part of `rig` not torn off stops on (`MetByParts`): what the sweep of one of
+/// them reads — its parts may each be on a layer of its own.
+class MetByAnyPart final : public ObjectLayerFilter {
+public:
+  explicit MetByAnyPart(const Rig &rig) : rig(rig) {}
+  bool ShouldCollide(ObjectLayer layer) const override {
+    const RagdollSettings::PartVector &parts = rig.settings->mParts;
+    for (size_t i = 0; i < parts.size(); ++i)
+      if (!rig.parts[i].torn && MetByParts(parts[i].mObjectLayer).ShouldCollide(layer)) return true;
+    return false;
+  }
+
+private:
+  const Rig &rig;
+};
+
+/// Whether, among the bodies its broad phase finds of what the sweep of a part of `rig` reads
+/// (`MetByAnyPart`, `FirmGround`), one may have come since its ground was last read or found to
+/// hold: one added since the ragdolls were last driven (`Slot::added`), or a kinematic one not of
+/// `rig` that moves — a platform, a lift, a door, another ragdoll's part its animation moves —,
+/// which a kinematic part meets none of. A moving body that gives way is pushed aside; a heavier
+/// one is kept out of a kinematic part by the solver.
 class ComingIn final : public CollideShapeBodyCollector {
 public:
   explicit ComingIn(const Rig &rig) : firm(rig) {}
@@ -391,7 +433,9 @@ public:
     BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
     if (!lock.Succeeded()) return;
     const Body &body = lock.GetBody();
-    if (!body.IsKinematic() || !body.IsActive() || !firm.ShouldCollideLocked(body)) return;
+    const bool added = world().slots[slotIndexOf(id)].added == world().drives;
+    const bool moves = body.IsKinematic() && body.IsActive();
+    if (!(added || moves) || !firm.ShouldCollideLocked(body)) return;
     came = true;
     ForceEarlyOut();
   }
@@ -414,16 +458,14 @@ float groundNeed(Rig &rig, bool put) {
   }
   rig.bearer = most.on;
   rig.staticEpoch = world().staticEpoch;
-  rig.addedEpoch = world().addedEpoch;
   return most.need;
 }
 
 bool groundHolds(const Rig &rig) {
   if (!rig.grounded) return true;
   const World &w = world();
-  // Among what stands still (`World::staticEpoch`) or the bodies added (`World::addedEpoch`):
-  // changed since, what is under it may have too.
-  if (rig.staticEpoch != w.staticEpoch || rig.addedEpoch != w.addedEpoch) return false;
+  // What stands still changed since (`World::staticEpoch`): what is under it may have too.
+  if (rig.staticEpoch != w.staticEpoch) return false;
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
   // What bears it — none for a body its ground raises by none —: gone, its lock fails — an id names
   // another body only once its index has been given to 256 bodies since —; moving or woken, it is
@@ -432,8 +474,11 @@ bool groundHolds(const Rig &rig) {
     BodyLockRead lock(locks, rig.bearer);
     if (!lock.Succeeded() || lock.GetBody().IsActive()) return false;
   }
-  // What comes into the reach its sweeps read: from `START_OVER` over its bodies down to where the
-  // animation holds them, its lift under them.
+  // What comes into the box its bodies fill, from `START_OVER` over them down to where the
+  // animation holds them, its lift under them. Its sweeps' capsules start up to a part's own height
+  // over that box, twice for one carried into a side: what comes into that band alone lies over
+  // every part where it stands, higher than any ground under it sets it — none of its ground
+  // (`Rising`).
   const Vec3 up = upward();
   AABox reach;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
@@ -447,17 +492,26 @@ bool groundHolds(const Rig &rig) {
   swept.Translate(up * -(START_OVER + rig.lift));
   reach.Encapsulate(swept);
   ComingIn coming(rig);
-  w.system->GetBroadPhaseQuery().CollideAABox(reach, coming);
+  w.system->GetBroadPhaseQuery().CollideAABox(reach, coming, {}, MetByAnyPart(rig));
   return !coming.came;
 }
 
 void groundPose(Rig &rig, float dt) {
-  const float need = groundNeed(rig, false);
+  const float need = groundNeed(rig, false), was = rig.lift;
+  // Read from where it stands, the ground it stands on asks the lift it stands at, to what its sweep
+  // cannot tell (`untold`): no change — that lift kept, no part moved, at rest there. Told from the
+  // lift kept, never from the last reading, a ground that creeps is followed once it has gone
+  // farther than that.
+  if (std::abs(need - was) <= untold()) {
+    rig.sinking = 0;
+    return;
+  }
   // Let down as a body let go falls — from rest, gravity's speed gathered —, never under what the
-  // ground asks: raised at once onto it — no step shows a part under the ground —, or come down on
-  // it, it rests there, no speed kept from a fall the ground stopped.
-  const float was = rig.lift, speed = rig.sinking + world().system->GetGravity().Length() * dt;
-  const float falls = rig.lift - speed * dt;
+  // ground asks: raised at once onto it — no step shows a part under the ground by more than its
+  // sweep can tell —, or come down on it, it rests there, no speed kept from a fall the ground
+  // stopped.
+  const float speed = rig.sinking + world().system->GetGravity().Length() * dt;
+  const float falls = was - speed * dt;
   rig.lift = std::max(falls, need);
   rig.sinking = falls > need ? speed : 0.0f;
   // Its kinematic parts move as it does, then stop (`applyDrive`): what bore it gone from under a
