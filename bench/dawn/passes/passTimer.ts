@@ -90,29 +90,25 @@ function halfWritten(stamps: BigInt64Array, passes: Window['passes']) {
  *  close (`FrameGpu.notWhole`). */
 const ENGINE: NotWhole = { cause: 'engine' }
 
-/**
- * Submits on `device` the copy of each pass's timestamps the engine wrote in its own query sets
- * into `into`, the window's resolved buffer, at the pass's slots, after the window's own resolve
- * that wrote them first: each set's range resolved once into a scratch buffer (`scratchOf`, at the
- * bytes they take, each range at an offset a resolve takes), then each timestamp copied to its
- * slot. A submission of its own, under an error scope: a set the engine let go meanwhile refuses
- * it alone, the bench's own stamps read still. Resolves to the error it met, `null` with none.
- */
-function copyBorrowed(
-  device: GPUDevice,
-  borrowed: readonly Borrowed[],
+/** One timestamp to copy: slot `slot` of `set`, to byte `byte` of the destination. */
+type SlotCopy = { set: GPUQuerySet; slot: number; byte: number }
+
+/** Encodes on `encoder` the copy of each of `copies` into `into`: each set's range of slots
+ *  resolved once into a scratch buffer (`scratchOf`, at the bytes they take, each range at an
+ *  offset a resolve takes), then each timestamp copied to its byte. */
+function copySlots(
+  encoder: GPUCommandEncoder,
+  copies: readonly SlotCopy[],
   into: GPUBuffer,
   scratchOf: (bytes: number) => GPUBuffer,
 ) {
   const ranges = new Map<GPUQuerySet, { low: number; high: number; base: number }>()
-  for (const { set, begin, end } of borrowed) {
-    const low = Math.min(begin, end),
-      high = Math.max(begin, end) + 1
+  for (const { set, slot } of copies) {
     const range = ranges.get(set)
-    if (!range) ranges.set(set, { low, high, base: 0 })
+    if (!range) ranges.set(set, { low: slot, high: slot + 1, base: 0 })
     else {
-      range.low = Math.min(range.low, low)
-      range.high = Math.max(range.high, high)
+      range.low = Math.min(range.low, slot)
+      range.high = Math.max(range.high, slot + 1)
     }
   }
   let bytes = 0
@@ -121,15 +117,38 @@ function copyBorrowed(
     bytes += alignUp((range.high - range.low) * 8, RESOLVE_ALIGN)
   }
   const scratch = scratchOf(bytes)
-  device.pushErrorScope('validation')
-  const encoder = device.createCommandEncoder({ label: 'bench timestamps of the engine' })
   for (const [set, { low, high, base }] of ranges)
     encoder.resolveQuerySet(set, low, high - low, scratch, base)
-  for (const { set, begin, end, at } of borrowed) {
+  for (const { set, slot, byte } of copies) {
     const { low, base } = ranges.get(set)!
-    encoder.copyBufferToBuffer(scratch, base + (begin - low) * 8, into, at * 8, 8)
-    encoder.copyBufferToBuffer(scratch, base + (end - low) * 8, into, (at + 1) * 8, 8)
+    encoder.copyBufferToBuffer(scratch, base + (slot - low) * 8, into, byte, 8)
   }
+}
+
+/**
+ * Submits on `device` the copy of each pass's timestamps the engine wrote in its own query sets
+ * into `into`, the window's resolved buffer, at the pass's slots, after the window's own resolve
+ * that wrote them first (`copySlots`). A submission of its own, under an error scope: a set the
+ * engine let go meanwhile refuses it alone, the bench's own stamps read still. Resolves to the
+ * error it met, `null` with none.
+ */
+function copyBorrowed(
+  device: GPUDevice,
+  borrowed: readonly Borrowed[],
+  into: GPUBuffer,
+  scratchOf: (bytes: number) => GPUBuffer,
+) {
+  device.pushErrorScope('validation')
+  const encoder = device.createCommandEncoder({ label: 'bench timestamps of the engine' })
+  copySlots(
+    encoder,
+    borrowed.flatMap(({ set, begin, end, at }) => [
+      { set, slot: begin, byte: at * 8 },
+      { set, slot: end, byte: (at + 1) * 8 },
+    ]),
+    into,
+    scratchOf,
+  )
   device.queue.submit([encoder.finish()])
   return device.popErrorScope()
 }
@@ -189,8 +208,9 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
    *  the byte it landed at (`heardResolve`), till the engine copies it out (`heardCopy`). */
   const lent = new WeakMap<GPUQuerySet, Map<number, Stamp>>()
   const resolved = new WeakMap<GPUBuffer, Map<number, Stamp>>()
-  /** Where the bench's timestamps a split pass lends are resolved before their copy: one window's
-   *  worth, never destroyed while its device lives — an engine's encoder may hold it unsubmitted. */
+  /** Where the bench's timestamps a split pass lends are resolved before their copy: the ring's
+   *  worth, grown as they need, never destroyed while its device lives — an engine's encoder may
+   *  hold it unsubmitted. */
   let lending: GPUBuffer | null = null
   /** What each of the engine's query sets held when the bench last read it. */
   const engineSlots = new WeakMap<GPUQuerySet, ReturnType<typeof createSlotMemory>>()
@@ -342,28 +362,25 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       if (!taken.length) return
       const on = device
       quiet(() => {
-        const scratch = (lending ??= on.createBuffer({
-          label: 'bench timestamps lent to the engine',
-          size: CAPACITY * 8,
-          usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-        }))
-        for (const set of new Set(taken.map(([, stamp]) => stamp.set))) {
-          const mine = taken.filter(([, stamp]) => stamp.set === set)
-          const low = Math.min(...mine.map(([, { slot }]) => slot)),
-            high = Math.max(...mine.map(([, { slot }]) => slot)) + 1
-          encoder.resolveQuerySet(set, low, high - low, scratch, 0)
-          for (const [byte, { slot }] of mine) {
-            encoder.copyBufferToBuffer(
-              scratch,
-              (slot - low) * 8,
-              destination,
-              destinationOffset + byte - sourceOffset,
-              8,
-            )
-            at.delete(byte)
-          }
-        }
+        copySlots(
+          encoder,
+          taken.map(([byte, { set, slot }]) => ({
+            set,
+            slot,
+            byte: destinationOffset + byte - sourceOffset,
+          })),
+          destination,
+          (bytes) =>
+            lending && lending.size >= bytes
+              ? lending
+              : (lending = on.createBuffer({
+                  label: 'bench timestamps lent to the engine',
+                  size: Math.max(bytes, RING * CAPACITY * 8),
+                  usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+                })),
+        )
       })
+      for (const [byte] of taken) at.delete(byte)
     },
     /** The work record of a pass this timer follows. */
     recordOf: (pass: object) => records.get(pass),
@@ -415,10 +432,10 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
         const encoder = on.createCommandEncoder({ label: 'bench timestamps' })
         encoder.resolveQuerySet(s, 0, count, from, 0)
         on.queue.submit([encoder.finish()])
-        const lent = borrowed.length
+        const refusal = borrowed.length
           ? copyBorrowed(on, borrowed, from, (bytes) => scratchOf(on, bytes))
           : null
-        return Promise.all([read(on, from, count * 8), lent])
+        return Promise.all([read(on, from, count * 8), refusal])
       })
       const stamps = new BigInt64Array(words!.buffer)
       const engineTimed = handle.engineTimed || refused !== null
