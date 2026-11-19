@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
 import { childArgs } from '../runs/childArgs.ts'
 import type { DissectSpec } from './dissectHooks.ts'
-import { dissectText, stepsOf, type Variant } from './dissectReport.ts'
+import { dissectText, stepsOf, variantLine, type Variant } from './dissectReport.ts'
 import { stamp, type BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
 import type { Scenario } from '../runs/scenario.ts'
@@ -251,10 +251,15 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         cut === null ? VARIANT_TRIES : CUT_TRIES,
       )
     const variants: Variant[] = []
+    // Each play's numbers said as it ends: a run stopped before its report keeps what it measured.
+    const keep = (variant: Variant) => {
+      console.error(variantLine(variant))
+      variants.push(variant)
+    }
     // The cuts whose stopped shader never played: left out of the steps, named in the report.
     const failed: string[] = []
     // The shader whole between every two cuts: a machine that drifts mid-way shows in them.
-    variants.push(numbersOf(await run(null), pass, null))
+    keep(numbersOf(await run(null), pass, null))
     for (const cut of cuts) {
       console.error(`dissect: cut ${cut}`)
       let played: Variant
@@ -265,8 +270,8 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         failed.push(cut)
         continue
       }
-      variants.push(played)
-      variants.push(numbersOf(await run(null), pass, null))
+      keep(played)
+      keep(numbersOf(await run(null), pass, null))
     }
     const kept = cuts.filter((c) => !failed.includes(c))
     if (!kept.length)

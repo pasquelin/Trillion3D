@@ -41,6 +41,10 @@ export function stepsOf(cuts: readonly string[], variants: readonly Variant[]) {
   return { steps, driftMs: drift, noiseMs: noise, wholeMs: base, wholePassMs: wholePass }
 }
 
+/** One variant's numbers on a line, said as its play ends (`dissect.ts`). */
+export const variantLine = ({ cut, frameMs, passMs, iqrMs }: Variant) =>
+  `dissect: ${cut === null ? 'whole shader' : `cut ${cut}`} played: frame ${ms(frameMs, 3)} ms, pass ${ms(passMs, 3)} ms, frame middle half ${ms(iqrMs, 3)} ms`
+
 /** What a cut variant runs beyond its segment, said in every report: the cut is made in the shader
  *  as the engine creates it (`dissectHooks.ts`), once, most often while the page loads — a module
  *  made whole then is never made again —, so it cannot wait for the segment dissected. */
