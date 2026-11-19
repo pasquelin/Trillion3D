@@ -14,6 +14,8 @@ const MIN_FALLOFF = 0.01,
   MIN_ANGLE_FALLOFF = 1
 /** What keeps a distance off zero under a logarithm or a division. */
 const SMALL = 1e-6
+/** The share of its falloff a point source fades to silence over, at the falloff's end. */
+const POINT_FADE = 0.1
 
 const decibels = (db: number) => 10 ** (db / 20)
 
@@ -46,16 +48,17 @@ function naturalAt(settings: SoundAttenuation | null, share: number) {
  * `settings`, the distance scaled by `scale` first; from 0 to 1. A distance under the falloff's
  * start reads the curve there (a negative one gives an inverse curve its full level), past its end
  * the curve's end.
- * @param floor - The fewest units the falloff spans: a centimetre, or a degree for a cone's angle.
+ * @param angular - The falloff is a cone's, in degrees: it spans a degree at least, and the point
+ * source's law, which falls from a radius in metres, falls there in a straight line.
  */
 function curveGain(
   settings: SoundAttenuation | null,
   distance: number,
   falloff: number,
   scale = 1,
-  floor = MIN_FALLOFF,
+  angular = false,
 ) {
-  const span = Math.max(falloff, floor)
+  const span = Math.max(falloff, angular ? MIN_ANGLE_FALLOFF : MIN_FALLOFF)
   const d = distance * scale
   switch (read(settings, D, 'curve')) {
     case 'logarithmic':
@@ -67,9 +70,12 @@ function curveGain(
     case 'naturalSound':
       return saturate(naturalAt(settings, d / span))
     case 'pointSource': {
-      // The inverse distance law heard from the shape's edge, `radius` from its centre: 1 there.
+      if (angular) return saturate(1 - d / span)
+      // The inverse distance law heard from the shape's edge, `radius` from its centre: 1 there and
+      // inside, faded to silence over the falloff's last tenth.
       const reference = Math.max(read(settings, D, 'radius'), SMALL)
-      return d >= span ? 0 : reference / (reference + d)
+      const past = Math.max(d, 0)
+      return (reference / (reference + past)) * saturate((span - past) / (POINT_FADE * span))
     }
     case 'custom':
       return saturate(customAt(read(settings, D, 'customCurve'), d / span))
@@ -92,8 +98,8 @@ function boxDistance(settings: SoundAttenuation | null, m: ArrayLike<number>, d:
   return Math.sqrt(squared)
 }
 
-/** Metres from the listener to the capsule standing along the node's up, past its radius: a
- *  capsule no taller than its radius is a sphere. */
+/** Metres from the listener to the capsule standing along the node's up, past its radius, 0
+ *  inside it: a capsule no taller than its radius is a sphere. */
 function capsuleDistance(settings: SoundAttenuation | null, m: ArrayLike<number>, d: number[]) {
   const radius = read(settings, D, 'radius'),
     half = read(settings, D, 'halfHeight')
@@ -104,7 +110,7 @@ function capsuleDistance(settings: SoundAttenuation | null, m: ArrayLike<number>
     uz = m[6] / length
   const reach = half - radius
   const along = clamp(d[0] * ux + d[1] * uy + d[2] * uz, -reach, reach)
-  return length3(d[0] - ux * along, d[1] - uy * along, d[2] - uz * along) - radius
+  return Math.max(length3(d[0] - ux * along, d[1] - uy * along, d[2] - uz * along) - radius, 0)
 }
 
 /** The cone's level: its sphere of reach from the apex, `coneOffset` behind the node along its
@@ -146,7 +152,7 @@ function coneGain(
   if (gain > 0 && reach > SMALL) {
     const cosine = clamp((vx * fx + vy * fy + vz * fz) / reach, -1, 1)
     const angle = Math.acos(cosine) * RAD2DEG - read(settings, D, 'coneAngle')
-    gain *= curveGain(settings, angle, read(settings, D, 'coneFalloffAngle'), 1, MIN_ANGLE_FALLOFF)
+    gain *= curveGain(settings, angle, read(settings, D, 'coneFalloffAngle'), 1, true)
   }
   return Math.max(gain, sphere)
 }

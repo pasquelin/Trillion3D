@@ -4,7 +4,8 @@ export type SoundShape = 'sphere' | 'capsule' | 'box' | 'cone'
 /** How the level falls over the falloff distance; `custom` reads `customCurve`; `pointSource` is
  *  the inverse distance law of a source in the open air referenced at the shape's edge — the level
  *  `radius / (radius + d)` `d` metres past it, 6 dB each time the distance from its centre doubles —,
- *  silent at the falloff's end. */
+ *  faded to silence over the falloff's last tenth; along a cone's angle, which has no radius, it falls
+ *  in a straight line. */
 export type SoundCurve =
   'linear' | 'logarithmic' | 'inverse' | 'logReverse' | 'naturalSound' | 'pointSource' | 'custom'
 
