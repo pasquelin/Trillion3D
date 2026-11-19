@@ -14,9 +14,19 @@ export type DissectModules = Record<string, { hash: string; cuts: string[]; coun
 /** A module's text, its hash and its cut points, read once when it is made. */
 const infos = new WeakMap<object, { hash: string; cuts: string[] }>()
 const pipelines = new WeakMap<object, object[]>()
-/** By pass label, then module hash: its cut points and how many times a pass set a pipeline of it. */
+/** By pass label, then module hash: its cut points and how many times a pass set a pipeline of it,
+ *  in the measured segments alone (`countDissect`). */
 const seen = new Map<string, Map<string, { cuts: string[]; count: number }>>()
 let active: DissectSpec | null = null
+/** Whether a pass setting a pipeline is counted now: in a measured segment, never in the warm-up,
+ *  the loading or the way in a dissect plays before its segment — the module the pass sets most is
+ *  the one the segment runs (`dissect.ts`). */
+let counting = false
+
+/** Counts the pipelines the passes set from now (`on`), or no more: a play's measured segments. */
+export function countDissect(on: boolean) {
+  counting = on
+}
 
 /** Changes the cut the next modules are made with: a proof runs every variant in one process. */
 export function setDissect(spec: DissectSpec | null) {
@@ -66,7 +76,7 @@ export function installDissect(
     })
   for (const kind of ['GPUComputePassEncoder', 'GPURenderPassEncoder'])
     hookAfter(g[kind].prototype, 'setPipeline', (self, [pipeline]) => {
-      if (!active) return
+      if (!active || !counting) return
       const label = labelOf(self)
       if (!label || !label.includes(active.pass)) return
       for (const module of new Set(pipelines.get(pipeline as object))) {
@@ -81,7 +91,8 @@ export function installDissect(
     })
 }
 
-/** The modules each pass ran so far that holds a cut point or belongs to `pass`. */
+/** The modules each pass ran in the measured segments so far that holds a cut point or belongs to
+ *  `pass`. */
 export function dissectModules(pass: string): DissectModules {
   const out: DissectModules = {}
   for (const [label, modules] of seen)
