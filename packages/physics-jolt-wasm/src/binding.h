@@ -208,6 +208,12 @@ void removeBody(uint32_t index, bool wakes = false);
 void wakeAbout(JPH::AABox about);
 /// The shape an ADD command (`w`, from its opcode) describes, or null when refused.
 JPH::RefConst<JPH::Shape> shapeOf(const uint32_t *w);
+/// The capsule of `radius` whose cylinder reaches `half` each way of its centre along its y, about
+/// that centre (`shapes.cpp`): a body's, a query's and a ragdoll part's capsule, made the sphere of
+/// its radius where Jolt's contacts on its side would lie farther off it than that sphere falls
+/// short of it. The character keeps its capsule: its own sweep reads the other body's face, never
+/// its own.
+JPH::RefConst<JPH::Shape> capsuleShape(float half, float radius);
 /// An ADD command's mass frame — a primitive's 3 or 12 data words, a cooked shape's past its handle:
 /// its centre of mass, then the inertia about it (nine, column-major) — and its `words`; null, 0,
 /// for none.

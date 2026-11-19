@@ -136,7 +136,14 @@ sensor, ccd, decorative, friction, restitution, damping, collision, maxAngularVe
 centerOfMassOffset, inertiaScale, startAwake }`.
 
 - **Shape** from geometry: box, sphere, capsule, cylinder = primitive (scaled); other mesh =
-  triangles if static, convex hull if moving. Dynamic `{ type: 'triangles' }` refused. `{ type:
+  triangles if static, convex hull if moving. A capsule of radius `r` whose cylinder is `2h` long
+  is the sphere of its radius about its centre where Jolt's contacts on its side would lie farther
+  off it than the `h` that sphere lacks at its ends: `r·(1 − √(1 − (0.02 / 2h)²)) > h`
+  (`cCapsuleProjectionSlop`), the whole `r` for a cylinder 2 cm long or less — a body's, a
+  query's and a ragdoll part's alike; the character keeps its capsule. Made so, a body is that
+  sphere: given no mass, it weighs its matter's density times that sphere's volume, and it floats
+  as that sphere; a ragdoll part, as its flesh over its asset's capsule.
+  Dynamic `{ type: 'triangles' }` refused. `{ type:
 'compound', parts }`: primitives with `position`, `quaternion`, one positive scale on all axes.
   `{ type: 'cylinder', halfHeight, radius, radiusBottom }` tapers from `radius` to `radiusBottom`,
   as `geometry.cylinder(radiusTop, radiusBottom, height)`. `{ type: 'heightField', sampleCount,
