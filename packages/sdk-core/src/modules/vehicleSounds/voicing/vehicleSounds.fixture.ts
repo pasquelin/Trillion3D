@@ -59,9 +59,45 @@ export type TickState = {
   ground?: number
 }
 
+/** The words of a tick's state (`tickWords`), each figure said or its default. */
+const TICK = {
+  rpm: 0,
+  throttle: 1,
+  applied: 2,
+  mass: 3,
+  speed: 4,
+  along: 5,
+  across: 6,
+  load: 7,
+  ground: 8,
+} as const
+
+/**
+ * `given`'s figures as a tick reads them (`TICK`), each said or its default (`TickState`): what a
+ * proof of no allocation writes once and ticks by (`tickBy`). A state's own fields read at each tick
+ * are read by loads that met states of every shape the tests hand — a figure left out, another
+ * said —: V8 reads them generically there and boxes each fractional figure it loads, 16 bytes of the
+ * fixture's own a figure a tick, never the engine's.
+ */
+export function tickWords(given: TickState) {
+  const { rpm = 2000, throttle = 0, speed = 10, along = 0, across = 0, load = 3600 } = given
+  return Float64Array.of(
+    rpm,
+    throttle,
+    given.applied ?? throttle,
+    given.mass ?? 1470,
+    speed,
+    along,
+    across,
+    load,
+    given.ground ?? GROUND.asphalt,
+  )
+}
+
 /** A car of 1,470 kg on four wheels in a world's vehicle sounds, its drawings run by `schedule` (by
  *  default at once, `drawnNow`); `tick` writes its state and its tyres' words and voices it, the
- *  world's clock `dt` on; `sound` names one of its sounds. */
+ *  world's clock `dt` on, as `tickBy` does a state written once (`tickWords`); `sound` names one of
+ *  its sounds. */
 export function soundRig(schedule: SampleScheduler = drawnNow) {
   const root = new Group()
   const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
@@ -93,24 +129,26 @@ export function soundRig(schedule: SampleScheduler = drawnNow) {
   holdVehicleSounds(root, store)
   const words = new Uint32Array(wheels.length * WHEEL_TYRE_WORDS),
     floats = new Float32Array(words.buffer)
-  const tick = (given: TickState, dt = 1 / 60) => {
+  /** A tick of the state `state` holds (`tickWords`), allocating nothing of its own. */
+  const tickBy = (state: Float64Array, dt = 1 / 60) => {
     store.clock![0] += dt
-    const { rpm = 2000, throttle = 0, speed = 10, along = 0, across = 0, load = 3600 } = given
-    car._state(speed, rpm, 1, given.applied ?? throttle, given.mass ?? 1470)
+    const throttle = state[TICK.throttle]
+    car._state(state[TICK.speed], state[TICK.rpm], 1, state[TICK.applied], state[TICK.mass])
     if (car.input.throttle !== throttle)
       car.drive({ throttle, brake: 0, steer: 0, handbrake: false })
     for (let w = 0; w < wheels.length; w++) {
       const t = w * WHEEL_TYRE_WORDS
       floats[t + WHEEL_TYRE_AT.onGround] = 1
       floats[t + WHEEL_TYRE_AT.normalY] = 1
-      floats[t + WHEEL_TYRE_AT.load] = load
-      floats[t + WHEEL_TYRE_AT.slideAlong] = along
-      floats[t + WHEEL_TYRE_AT.slideAcross] = across
+      floats[t + WHEEL_TYRE_AT.load] = state[TICK.load]
+      floats[t + WHEEL_TYRE_AT.slideAlong] = state[TICK.along]
+      floats[t + WHEEL_TYRE_AT.slideAcross] = state[TICK.across]
       floats[t + WHEEL_TYRE_AT.groundMaterial] = -1
-      words[t + WHEEL_TYRE_AT.contactBody] = given.ground ?? GROUND.asphalt
+      words[t + WHEEL_TYRE_AT.contactBody] = state[TICK.ground]
     }
     voiceVehicle(car, words, floats, 0)
   }
+  const tick = (given: TickState, dt = 1 / 60) => tickBy(tickWords(given), dt)
   /** `n` ticks of `given`. */
   const ticks = (given: TickState, n = 60) => {
     for (let k = 0; k < n; k++) tick(given)
@@ -128,5 +166,5 @@ export function soundRig(schedule: SampleScheduler = drawnNow) {
         throw error
       },
     )
-  return { store, car, body, tick, ticks, sound, strike, words, floats }
+  return { store, car, body, tick, tickBy, ticks, sound, strike, words, floats }
 }
