@@ -77,3 +77,15 @@ test('a wheel’s ground is named once a body: no step hands its id to the host'
   rig.step((w) => ({ ...carAt(1.8)(w), body: GROUNDS.sand }))
   assert.equal(calls, 2 * rig.wheels.length, 'again where the body changes')
 })
+
+test('a wheel off the ground holds no ground: one the page takes out meanwhile is let go', () => {
+  const rig = markRig()
+  rig.step(carAt(0))
+  const { grounds } = rig.store.byOwner.get(rig.made)!
+  assert.ok(
+    grounds.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    'named on the road',
+  )
+  rig.step(() => null)
+  assert.deepEqual(grounds, [null, null, null, null], 'let go in the air')
+})

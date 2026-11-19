@@ -165,7 +165,7 @@ export class VehicleVoices implements HeldVoices {
   private cut = false
   /** Each wheel's ground (`GROUND`): its body and rank, written each tick, and the shares of rubber
    *  and print it keeps (`readGroundMatter`); and its mesh, named where its body changes
-   *  (`groundMesh`), `null` for none. */
+   *  (`groundMesh`), `null` for none and off the ground. */
   private readonly ground: Float64Array
   private readonly grounds: (Object3D | null)[]
   /** The physics its body's contacts are listened for on, its mass as a knock weighs it — the
@@ -500,7 +500,12 @@ export class VehicleVoices implements HeldVoices {
     for (let w = 0; w < count; w++) {
       const t = first + w * WHEEL_TYRE_WORDS,
         at = w * GROUND_WORDS
-      if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
+      if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) {
+        // Off the ground it holds no body: a ground the page takes out meanwhile is let go.
+        ground[at + GROUND.body] = -1
+        grounds[w] = null
+        continue
+      }
       on++
       const word = floats[t + WHEEL_TYRE_AT.groundMaterial],
         body = words[t + WHEEL_TYRE_AT.contactBody]
