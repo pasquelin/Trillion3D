@@ -4,6 +4,7 @@ export {
   ObjectPhysics,
   type ContactEvent,
   type ContactEventName,
+  type ContactListenOptions,
   type PhysicsHost,
 } from './objectPhysics.ts'
 export {
