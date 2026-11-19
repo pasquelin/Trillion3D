@@ -27,6 +27,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
+#include <utility>
 
 using namespace JPH;
 
@@ -740,44 +741,104 @@ float rowAlong(const Body &body, const WheelWV &wheel) {
   return relative.Dot(wheel.GetContactLongitudinal());
 }
 
+/// Solves the `m` equations `K·x = s` held in `system`, a row of `K | s` each, in place by Gauss's
+/// elimination with partial pivoting, `x` left in the last column: `K` is the drivetrain's
+/// `R·M⁻¹·R`, positive definite, and the body's response at the contacts (`solveDriven`).
+void solveSystem(double *system, size_t m) {
+  const size_t width = m + 1;
+  const auto at = [&](size_t row, size_t column) -> double & { return system[row * width + column]; };
+  for (size_t c = 0; c < m; ++c) {
+    size_t pivot = c;
+    for (size_t r = c + 1; r < m; ++r)
+      if (std::abs(at(r, c)) > std::abs(at(pivot, c))) pivot = r;
+    if (pivot != c)
+      for (size_t j = c; j < width; ++j) std::swap(at(c, j), at(pivot, j));
+    for (size_t r = c + 1; r < m; ++r) {
+      const double factor = at(r, c) / at(c, c);
+      for (size_t j = c; j < width; ++j) at(r, j) -= factor * at(c, j);
+    }
+  }
+  for (size_t c = m; c-- > 0;) {
+    double x = at(c, m);
+    for (size_t j = c + 1; j < m; ++j) x -= at(c, j) * at(j, m);
+    at(c, m) = x / at(c, c);
+  }
+}
+
 /// The rows along themselves of the driven tyres of `v` the solve marked (`Drivetrain::solving`),
-/// its clutch engaged, within a velocity step: solved together, each tyre's impulse the one that
-/// brings its rim to the ground's speed under it in one step as Jolt's does, through the
-/// drivetrain's inertia over those wheels, `(M⁻¹)ₐₐ⁻¹ = diag(Iw) + κ·g·gᵀ / (1 − κ·Σₐ gᵢ²/Iwᵢ)`
-/// (Sherman–Morrison, as `coupledStep` brakes them), within what each grips
-/// (`Drivetrain::along`). A tyre whose impulse passes its grip is held at it and leaves the set, its
-/// impulse handed on through the drivetrain (`turnWheel`), and the rest solved again: at most one
-/// pass a wheel. Solved one after the other, the engine and the driven wheels turning together
-/// came onto the ground by `(a/(1 + a))²` a step, `a = Ie·gᵢ²/Iwᵢ`, the rest of each step left on the
-/// first driven wheel in Jolt's order: after Jolt's 10 steps, 3.4 % of it on the kit's car in
-/// first, 84 % on a 4×2 truck's (`a` 112), whose one driven tyre spun at a slip of 0.5 and more, its
-/// gearbox never shifting up.
+/// its clutch engaged, within a velocity step: solved together, the impulses that bring each rim to
+/// the ground's speed under it at once, as Jolt's row brings one, `K·Δλ = ω·r − vₐ` over the set —
+/// `K` what each impulse moves each rim against its ground by: the wheels turned through the
+/// drivetrain's inverse inertia, `rₐ·(M⁻¹)ₐᵦ·rᵦ` (`Drivetrain`), and the body pushed, its inverse
+/// mass by the rows' directions and its inverse inertia from where Jolt applies each push
+/// (`SolveLongitudinalConstraintPart`, at its force point) to where each speed is read (`rowAlong`,
+/// at its contact) —, within what each grips (`Drivetrain::along`). A tyre whose impulse passes its
+/// grip is held at it and leaves the set, its impulse handed on through the drivetrain
+/// (`turnWheel`), and the rest solved again: at most one pass a wheel. Solved one after the other,
+/// the engine and the driven wheels turning together came onto the ground by `(a/(1 + a))²` a step,
+/// `a = Ie·gᵢ²/Iwᵢ`, the rest of each step left on the first driven wheel in Jolt's order: after
+/// Jolt's 10 steps, 3.4 % of it on the kit's car in first, 84 % on a 4×2 truck's (`a` 112), whose
+/// one driven tyre spun at a slip of 0.5 and more, its gearbox never shifting up. Solved together
+/// through the drivetrain alone, as Jolt's row reckons a wheel's own inertia and not the body's,
+/// each velocity step passed the ground by what the body moved: nothing beside a wheel's own
+/// inertia, but through first gear the engine's weighs the truck's driven wheels at 27 t at the
+/// road, more than the truck's 18 t, and each step passed the ground by 1.5 times what it closed,
+/// the rows swinging out to the tyres' grip, a slip of 0.24 read on them; on the kit's car in
+/// second, 7 % of the clutch's engagement left over the ground, the clutch letting go on it and its
+/// engine left behind its wheels.
 bool solveDriven(Vehicle &v, VehicleConstraint &constraint) {
   Drivetrain &d = v.drive;
   const Body &body = *constraint.GetVehicleBody();
   Wheels &wheels = constraint.GetWheels();
   const size_t n = wheels.size();
+  // Each row's direction along the ground, its lever where its speed is read, and the body's spin
+  // per N·s of it where Jolt applies it: the body stands still within a velocity step.
+  const float mass = body.GetMotionProperties()->GetInverseMass();
+  const Mat44 turning = body.GetInverseInertia();
+  const RVec3 centre = body.GetCenterOfMassPosition();
+  for (size_t at = 0; at < n; ++at) {
+    if (!d.solving[at]) continue;
+    const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
+    const WheelSettings &settings = *wheel.GetSettings();
+    const Vec3 along = wheel.GetContactLongitudinal();
+    const RVec3 contact = wheel.GetContactPosition();
+    const RVec3 pushed =
+        settings.mEnableSuspensionForcePoint ? body.GetWorldTransform() * settings.mSuspensionForcePoint : contact;
+    const Vec3 read = Vec3(contact - centre).Cross(along);
+    const Vec3 spun = turning.Multiply3x3(Vec3(pushed - centre).Cross(along));
+    float *row = d.rows.data() + 9 * at;
+    for (const Vec3 &part : {along, read, spun}) *row++ = part.GetX(), *row++ = part.GetY(), *row++ = part.GetZ();
+  }
+  const auto dot = [](const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
   bool impulse = false;
   for (size_t pass = 0; pass < n; ++pass) {
-    // Each one's spin to take, `e`, and `Σₐ gᵢ²/Iwᵢ`, `gᵀ·e`.
-    float spread = 0, along = 0;
-    for (size_t at = 0; at < n; ++at) {
-      if (!d.solving[at]) continue;
-      const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
+    size_t m = 0;
+    for (size_t at = 0; at < n; ++at)
+      if (d.solving[at]) d.set[m++] = uint32_t(at);
+    if (m == 0) break;
+    // `K | s`: each rim's speed past its ground, and what each impulse moves it by.
+    double *system = d.system.data();
+    for (size_t a = 0; a < m; ++a) {
+      const uint32_t i = d.set[a];
+      const auto &wheel = static_cast<const WheelWV &>(*wheels[i]);
       const WheelSettingsWV &tyre = *wheel.GetSettings();
-      d.pushes[at] = rowAlong(body, wheel) / tyre.mRadius - wheel.GetAngularVelocity();
-      spread += d.gearing[at] * d.gearing[at] / tyre.mInertia, along += d.gearing[at] * d.pushes[at];
+      const float *row = d.rows.data() + 9 * i, u = d.gearing[i] / tyre.mInertia;
+      double *line = system + a * (m + 1);
+      for (size_t b = 0; b < m; ++b) {
+        const uint32_t j = d.set[b];
+        const WheelSettingsWV &other = tyreOf(v, j);
+        const float *with = d.rows.data() + 9 * j;
+        const float turn = (a == b ? 1 / tyre.mInertia : 0.0f) - d.kappa * u * d.gearing[j] / other.mInertia;
+        line[b] = double(tyre.mRadius * other.mRadius * turn) + mass * dot(row, with) + dot(row + 3, with + 6);
+      }
+      line[m] = wheel.GetAngularVelocity() * tyre.mRadius - rowAlong(body, wheel);
     }
-    if (spread == 0) break;
+    solveSystem(system, m);
     // Each one's impulse in all, N·s, its wheel turned by `−λ·r`; capped where one passes its grip.
-    const float cross = d.kappa / (1 - d.kappa * spread);
     bool capped = false;
-    for (size_t at = 0; at < n; ++at) {
-      if (!d.solving[at]) continue;
-      const auto &wheel = static_cast<const WheelWV &>(*wheels[at]);
-      const WheelSettingsWV &tyre = *wheel.GetSettings();
-      const float turn = tyre.mInertia * d.pushes[at] + cross * d.gearing[at] * along;
-      d.pushes[at] = wheel.GetLongitudinalLambda() - turn / tyre.mRadius;
+    for (size_t a = 0; a < m; ++a) {
+      const uint32_t at = d.set[a];
+      d.pushes[at] = wheels[at]->GetLongitudinalLambda() + float(system[a * (m + 1) + m]);
       capped |= std::abs(d.pushes[at]) > d.along[at];
     }
     for (size_t at = 0; at < n; ++at) {
@@ -849,6 +910,7 @@ void tuneDriving(Vehicle &vehicle, const VehicleWords &v) {
       list->assign(count, 0.0f);
     d.eased.assign(count, 0), d.solving.assign(count, 0);
     d.aims.assign(count, BrakeAim{});
+    d.rows.assign(9 * count, 0.0f), d.set.assign(count, 0), d.system.assign(count * (count + 1), 0.0);
     // As many differentials as `tuneDifferentials` holds room for: an axle's friction each, and the
     // centre's between each the centre takes torque from and each it hands it to, a half of them by
     // the other half at most.

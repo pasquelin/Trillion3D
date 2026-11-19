@@ -72,9 +72,12 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   the driven wheels turn as one body, the engine at `Σ gᵢ·ωᵢ` — `gᵢ` each wheel's gearing, the
  *   gear's ratio by its differential's and by its share of the torque, an ideal differential's —,
  *   of inertia `M = diag(Iw) + Ie·g·gᵀ`: the driven tyres' pushes are solved together through `M`,
- *   the engine's inertia in it, inverted in closed form (`diag(1/Iw) − κ·u·uᵀ`), at each of the
- *   module's velocity steps — one after the other, as the module solves every contact, a 4×2
- *   truck's in first left 84 % of the engine's pull on one tyre, which spun —, and the engine's
+ *   the engine's inertia in it, inverted in closed form (`diag(1/Iw) − κ·u·uᵀ`), and through the
+ *   body each push moves under the others, at each of the module's velocity steps — one after the
+ *   other, as the module solves every contact, a 4×2 truck's in first left 84 % of the engine's
+ *   pull on one tyre, which spun; through `M` alone, the engine's inertia weighing the truck's
+ *   driven wheels at 27 t at the road, more than the truck, each step passed the ground by 1.5
+ *   times what it closed —, and the engine's
  *   torque, the driven wheels' brakes and drag turn them all through it. Within a step it carries
  *   its capacity at most, the tyres' pull on the engine through it among it: past it, it lets go
  *   for the rest of the step. It lets go once what it carried over a step, read on the engine,

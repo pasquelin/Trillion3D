@@ -143,6 +143,13 @@ struct Drivetrain {
   std::vector<float> axles, gearing, shares, grips, spins, pushes, along, across;
   std::vector<uint8_t> eased, solving;
   std::vector<BrakeAim> aims;
+  /** Within the solve, for the driven tyres solved together (`solveDriven`): by wheel, its row's
+   *  direction along the ground, its lever on the body where its speed is read, and the body's spin
+   *  per N·s of it where Jolt applies it, 9 floats; the wheels of the set; and their system, a row
+   *  of `K | s` each, doubles. */
+  std::vector<float> rows;
+  std::vector<uint32_t> set;
+  std::vector<double> system;
   /** The limited slips' frictions of the step, and by friction then wheel the impulse each wheel
    *  takes from it per N·m·s, `h`, and its spin per N·m·s of it, `M⁻¹·h`; and by differential, its
    *  share of the clutch's torque the centre limited slip moves away from it, below 0 to it
@@ -299,7 +306,8 @@ void stepDrivetrain(JPH::WheeledVehicleController &controller, Vehicle &vehicle,
 /// Jolt's tyre solve (`WheeledVehicleController::SolveLongitudinalAndLateralConstraints`) at each
 /// velocity step of `dt` s, the drivetrain of `vehicle` in it: the driven tyres, its clutch engaged,
 /// solved together through the drivetrain's inertia, which hands each one's impulse to every other
-/// driven wheel and the engine (`Drivetrain`), the clutch letting go once it carries its capacity
+/// driven wheel and the engine (`Drivetrain`), and the body's, which each one's push moves under
+/// every other (`solveDriven`), the clutch letting go once it carries its capacity
 /// over the step, and its limited slips' frictions hold their shafts together within what they
 /// may; the engine is handed its speed, `Σ gᵢ·ωᵢ`, as it stands.
 bool solveTyres(JPH::WheeledVehicleController &controller, Vehicle &vehicle, float dt);
