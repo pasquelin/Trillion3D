@@ -89,8 +89,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
       current = variant
       clock.step = REFRESH_MS
       player.begin(segment)
+      rig.log?.segment(`settle ${variant?.name ?? 'baseline'}`, clock.time)
       await runFrames(rig, clock, VARIANT_SETTLE, () => player.step(segment, 0))
       player.end(segment)
+      rig.log?.segment('warm-up', clock.time)
       await warmUp(rig, clock, options.timeoutS * 500, 8)
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
@@ -99,6 +101,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       stopProfile = await startCpuProfile()
     }
     player.begin(segment)
+    rig.log?.segment(label, clock.time)
     instrument?.segment(label, segment.name)
     census = null
     drawnSizes.clear()

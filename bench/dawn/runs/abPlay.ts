@@ -163,12 +163,14 @@ export async function abPlay(options: BenchOptions) {
   /** One lap of the moving segments on `side`, from the view settled at their start. */
   const lapOnce = async (side: AbSide, tries = 1): Promise<Lap> => {
     apply(side)
+    rig.log?.segment(`${side.name}:settle`, clock.time)
     await settleView(rig, clock, timeoutMs, posedAt(moving[0].camera), false)
     const start = loadavg()[0]
     const segments: LapSegment[] = []
     for (const segment of moving) {
       player.begin(segment)
       clock.step = REFRESH_MS
+      rig.log?.segment(`${side.name}:${segment.name}`, clock.time)
       const frames = await runFrames(rig, clock, segment.frames, (i) => player.step(segment, i))
       player.end(segment)
       segments.push(lapSegment(segment.name, frames))
