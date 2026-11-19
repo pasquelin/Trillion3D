@@ -5,25 +5,15 @@ temporal antialiasing rebuilds the image.
 
 - Absent: the display's default fraction (`displayResolutionFraction`: 1 on a 720-tall drawing
   buffer, about 0.73 on 1920×1080, 0.5 on 3840×2160 and past it): the image is the same whether the camera moves or
-  stands. It is held while the frames show 30 images a second. Below, a guard
-  (`scale/scaleGuard.ts`) lowers it by whole sixteenths of it — the fewest that bring the middle
-  of the newest GPU times under 30 a second's target (its interval less the work the device runs
-  beside the image, a tenth of headroom off), each brought to a rung by the power of the scale its
-  nine newest times go as —, as soon as that middle passes the target, before an image is lost,
-  and gives them back, in one step, four seconds after the cost left a tenth of it free; the floor
-  of `'auto'` is its least. A step begins its window again: the next judges the times since it
-  alone, five at least. 31.5 ms of image beside 6.9 ms of other work on a
-  120 Hz display took five refreshes, 24 a second: three sixteenths down draw it in four, 30 a
-  second, five images after the cost rose. While it holds the scale down, every image is timed and
-  the frames are begun 30 a second's interval apart at the least, as the aim begins them below —
-  never a faster fraction of it the pace's costs allow, which held the frames' submits and ran the
-  device back to back —; a step down begins the pace again at that interval, the costs of the
-  scale it left dropped. Each step restarts what is kept at the drawn size — the view probes'
-  history: the indirect light gathers again from its first image, a few images of grain —; the
-  temporal antialiasing's history, kept at the display's size, reprojects through it. The panel's
-  budget is 30 a second's interval while the guard holds the scale down. It never acts where the
-  world's clock is its own (a fixed time step, a reference: the bench's deterministic mode), nor on
-  a scale the page names.
+  stands. It is held while the frames show 30 images a second: below the display's own size the
+  controller guards it (`RenderScaleBounds.guarded`) — the dynamic resolution's budget is 30 a
+  second's interval (`scale/scaleAim.ts` `guardAim`), so the fraction is kept while its images fit
+  it and lowered toward the floor of `'auto'` only where they do not, given back as the cost falls;
+  the pace is held to that cadence while the scale can still go down, a costlier image lowering
+  the scale first. A 40 ms image at the fraction on a 120 Hz display, shown five refreshes apart
+  where it stayed fixed, is drawn at about 0.87 of it in four. Every image is timed, as under
+  `'auto'`. It never acts where the world's clock is its own (a fixed time step, a reference: the
+  bench's deterministic mode), nor on a scale the page names.
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
@@ -55,7 +45,7 @@ by name, and reads back what it wrote:
 
 | Resolution                                                                | Render scale                     | Drawn at                                                                 |
 | ------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, whole sixteenths under it below 30 images a second |
+| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, lowered under it only to hold 30 images a second   |
 | `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`)   | `'auto'`                         | the controller's floor to the default fraction                           |
 | `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo`                   | 1, 1/1.5, 1/1.7, 1/2, 1/3        | the mode's own share, fixed                                              |
 | `{ mode, dynamic: true }`                                                 | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1             |

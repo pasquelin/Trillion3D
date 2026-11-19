@@ -89,16 +89,24 @@ export const boundOf = (
 const leastRate = (period: number) =>
   Math.max(1, Math.floor(SECOND_MS / LEAST_RATE / period + GRID_TOLERANCE))
 
+/** The aim of a guarded scale (`RenderScaleBounds.guarded`, the engine's own fraction) on a
+ *  refresh of `period` ms: the slowest cadence, 30 images a second (`LEAST_RATE`) — its budget that
+ *  cadence's interval, so the fraction is held while its cost fits it, lowered only where it does
+ *  not, and the pace held to that cadence while the scale can still go down (`boundOf`). Never a
+ *  step toward a faster cadence: the pace itself shows the fraction as fast as its costs allow. */
+export const guardAim = (a: ScaleAim, period: number) => void (a.aim = leastRate(period))
+
 /**
  * The aim judged at `now`, an image of `gpuMs` ms drawn at scale `s` — within `bounds`, `top` the
  * most it may be under the targets' memory cap —, the pace `p`, a refresh of `period` ms, the cap's
  * `floor` refreshes (`createScaleAim`). The step's `floor` is the dynamic resolution's least
- * (`dynamicResolution.ts` `modelOf`).
+ * (`dynamicResolution.ts` `modelOf`). A guarded scale's aim is the slowest cadence alone
+ * (`guardAim`).
  */
 export function aimScale(
   a: ScaleAim,
   p: FramePace,
-  bounds: { min: number },
+  bounds: { min: number; guarded?: true },
   top: number,
   s: number,
   gpuMs: number,
@@ -106,6 +114,7 @@ export function aimScale(
   floor: number,
   now: number,
 ) {
+  if (bounds.guarded) return guardAim(a, period)
   a.aim = aimOf(a, floor)
   const held = p.spacing
   if (a.before) judged(a, gpuMs, period, now)

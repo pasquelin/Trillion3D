@@ -7,7 +7,7 @@ import { renderScaleBounds } from './renderScaleOption.ts'
 const HD = 1280 * 720,
   UHD = 3840 * 2160
 
-test('a page asks the controller, its bounds, or one fixed scale — absent, the display’s default fixed: what it asks within [⅓, 1]', () => {
+test('a page asks the controller, its bounds, or one fixed scale — absent, the display’s default, guarded below its own size: what it asks within [⅓, 1]', () => {
   assert.deepEqual(renderScaleBounds('auto', HD), { auto: true, min: 0.5, max: 1 })
   assert.deepEqual(renderScaleBounds({ min: 0.7 }, HD), { auto: true, min: 0.7, max: 1 })
   assert.deepEqual(renderScaleBounds({ min: 0.9, max: 0.6 }, HD), {
@@ -42,11 +42,14 @@ test('a page asks the controller, its bounds, or one fixed scale — absent, the
     'a fixed scale keeps a third, the coarsest mode’s',
   )
   assert.deepEqual(renderScaleBounds(1, UHD), { auto: false, min: 1, max: 1 }, 'native forced')
-  assert.deepEqual(renderScaleBounds(undefined, UHD), { auto: false, min: 0.5, max: 0.5 }, 'absent')
+  // Absent below the display's own size, the default guarded down to the controller's floor
+  // (`scaleGuarded.test.ts`).
+  const guarded = { auto: true, min: 0.5 * Math.SQRT1_2, max: 0.5, guarded: true }
+  assert.deepEqual(renderScaleBounds(undefined, UHD), guarded, 'absent')
   // The engine's own default never goes under half the display, where a page may ask a third.
   assert.deepEqual(
     renderScaleBounds(undefined, 7680 * 4320),
-    { auto: false, min: 0.5, max: 0.5 },
+    guarded,
     'absent on 7680×4320, whose fraction is a third',
   )
 })

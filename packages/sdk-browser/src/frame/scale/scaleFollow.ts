@@ -5,7 +5,8 @@ import type { createTargetCap } from './scaleTargets.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 
 /** What the controller's bounds and budget follow (`scaleControl.ts`): the scale the page asked
- *  (`set`), the drawing-buffer size of the view (`fit`) and the page's frame cap (`capFrames`).
+ *  (`set`), the drawing-buffer size of the view (`fit`) and the page's frame cap (`capFrames`);
+ *  `governs`, whether the controller may guard the engine's own fraction (`renderScaleBounds`).
  *  Each one that moves them puts the targets at their new maximum, uncapped, and the history
  *  forgotten. */
 export function createScaleFollow(
@@ -14,6 +15,7 @@ export function createScaleFollow(
   cap: ReturnType<typeof createFrameCap>,
   refresh: ReturnType<typeof createRefreshClock>,
   option: RenderScale | undefined,
+  governs: boolean,
 ) {
   let asked = option,
     pixels = 0
@@ -31,14 +33,14 @@ export function createScaleFollow(
     /** Another scale asked: the bounds it gives. */
     set(next: RenderScale | undefined) {
       asked = next
-      rebound(renderScaleBounds(asked, pixels))
+      rebound(renderScaleBounds(asked, pixels, governs))
     },
     /** The view is `width` × `height` drawing-buffer pixels: the default fraction of it bounds the
      *  scale (`displayResolutionFraction`), read before the frame's targets are sized. */
     fit(width: number, height: number) {
       if (width * height === pixels) return
       pixels = width * height
-      const next = renderScaleBounds(asked, pixels),
+      const next = renderScaleBounds(asked, pixels, governs),
         { bounds } = w
       if (next.auto !== bounds.auto || next.min !== bounds.min || next.max !== bounds.max)
         rebound(next)
