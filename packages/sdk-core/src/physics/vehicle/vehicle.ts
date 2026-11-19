@@ -99,8 +99,9 @@ const restingWheel = (): WheelState => {
   return tyre
 }
 
-/** The spec's fields the page alone reads, which write no word to the physics (`VehicleSpec.marks`). */
-const PAGE_ONLY: ReadonlySet<string> = new Set(['marks'])
+/** The spec's fields the page alone reads, which write no word to the physics (`VehicleSpec.marks`,
+ *  `VehicleSpec.sound`). */
+const PAGE_ONLY: ReadonlySet<string> = new Set(['marks', 'sound'])
 
 /** `value` held to `[min, max]`, a non-finite one read as 0. */
 const clampFinite = (value: number, min: number, max: number) =>
