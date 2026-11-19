@@ -121,7 +121,8 @@ One bench at a time on the machine: `~/.trillion3d/gpu-bench.lock` refuses a sec
 included. The report, Markdown and JSON, one file of each per run, lands in `.mesure/out/bench-gpu/`.
 Beside it, each play writes its frames as they end, one JSON line a frame, to
 `<report>-play<k>-frames.ndjson` (`bench/dawn/capture/frameLog.ts`, its path said on a
-`[bench] frame log:` line): the segment or opening phase (`seg`, `i`, `t` its seconds), the image,
+`[bench] frame log:` line, written from the engine's device found; a dissect's or an A/B's plays
+remove theirs once the play ended well, keep it where it failed): the segment or opening phase (`seg`, `i`, `t` its seconds), the image,
 the frame's GPU time on the bench's timer (`gpuMs`; `notWhole` where it is no more than a lower
 bound: `capacity`, passes past the window's 2048 run untimed; `engine`, a pass the engine timed whose
 pair the bench could not read; `half`, a pass that wrote one timestamp of its two), its
