@@ -242,6 +242,25 @@ test('a parked copy of a model’s one cell is never traded: drawn again with no
   permutation(s)
 })
 
+test('a row taken back in the same fit and not weighed yet is never traded as a parked one', () => {
+  const s = streamed()
+  // Group 0 holds spare rows alone: its last and first rows, and the first of group 1, taken back by cell 0.
+  const [last, first, other] = [TREE_SPAN - 1, 0, TREE_SPAN].map((k) => s.tree.order[k])
+  for (const w of [last, first, other]) {
+    s.free.splice(s.free.indexOf(w), 1)
+    setRowCell(s.rows, w, { cell: 0, node: w, instance: 0, hlod: 0, proxy: false })
+    s.packed.rootNodes[w] = s.packed.rootBases[w]
+  }
+  const before = s.seats.seating,
+    slot = s.tree.slot[first]
+  // The last claims group 0 where it stands; the other trades in before the first is weighed.
+  for (const w of [last, other, first]) s.seats.follow(w, outOf().out)
+  assert.equal(s.tree.slot[first], slot, 'the row already in its cell’s group keeps its slot')
+  assert.equal(s.seats.seating, before + 1, 'one trade: the row of another group')
+  assert.equal(mixed(s), 0)
+  permutation(s)
+})
+
 test('no group free: a row waits where it stands, the one case a group mixes cells, until a cell leaves', () => {
   // 1500 rows: 23 whole groups of spare rows, and 28 more beside the model's placements.
   const s = streamed()

@@ -91,11 +91,14 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   const tradable = (p: number) =>
     !placementCell(roots()[p]?.placement) || seatKey(roots(), p) !== undefined
 
-  /** The first slot of group `g` a tradable parked row of a partition holds, -1 for none. */
+  /** The first slot of group `g` a tradable parked row of a partition holds, -1 for none: parked
+   *  as last weighed and still, never one taken back since and not followed yet — traded now, it
+   *  would trade back once followed. */
   function spare(g: number) {
     for (let s = g * TREE_SPAN, last = Math.min(tree.count, s + TREE_SPAN); s < last; s++) {
       const p = tree.order[s]
-      if (p !== NO_INDEX && state[p] === PARKED && tradable(p)) return s
+      if (p !== NO_INDEX && state[p] === PARKED && packed.rootNodes[p] === NO_INDEX && tradable(p))
+        return s
     }
     return -1
   }
