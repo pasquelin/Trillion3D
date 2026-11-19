@@ -115,6 +115,7 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
       meshOf: (id) => grounds[id] ?? null,
       // As the physics made each body: the cooked one moves, which no mesh names.
       moves: (id) => id === GROUNDS.cooked || bodyMoves(grounds[id]?.physics),
+      readTyres() {},
     }
     vehicleMarksMade(car)
     return { car, wheels }
