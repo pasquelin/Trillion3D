@@ -129,13 +129,19 @@ private:
 };
 
 /// Jolt's wheel cylinder cast (a car's, a motorcycle's by default), of `convexFraction` of its half
-/// width as its rounding, its hits on a height field's holes passed (`terrainWheels.cpp`).
+/// width as its rounding, its hits on a height field's holes passed, its contact on its tread's
+/// flat taken under its centre, and its prediction between two casts of that same cylinder
+/// (`terrainWheels.cpp`).
 class WheelCylinder final : public JPH::VehicleCollisionTesterCastCylinder {
 public:
   WheelCylinder(JPH::ObjectLayer layer, float convexFraction);
   bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
                JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
                JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+  void PredictContactProperties(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
+                                JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self,
+                                JPH::Body *&body, JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal,
+                                float &length) const override;
   /// Its rounding set in place, between two steps (VEHICLE_TUNE).
   void SetRounding(float rounding) { convexFraction = rounding; }
 
