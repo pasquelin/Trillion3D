@@ -14,7 +14,7 @@ const MORTON_BITS = 10
  *  cell (`RowCell.actor`), nor does a copy of a model's one cell (`../../partition/cellCopies.ts`),
  *  on the curve with the others. */
 export type Ordered = Pick<DagRoot, 'world' | 'placement'>
-const cellOf = (roots: readonly Ordered[], w: number) => {
+export const cellOf = (roots: readonly Ordered[], w: number) => {
   const placement = roots[w].placement,
     at = filedCell(placementCell(placement))
   return at?.actor === undefined ? at?.cell : undefined
