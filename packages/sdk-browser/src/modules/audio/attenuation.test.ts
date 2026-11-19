@@ -41,6 +41,14 @@ test('each curve falls over the falloff', () => {
   close(curveGain(curve('linear'), 9, 36, 2), 0.5, 'a distance scaled by the focus')
 })
 
+test('a point source falls by the inverse distance law from its edge, silent at its falloff end', () => {
+  const source = { radius: 2, falloffDistance: 238, curve: 'pointSource' as const }
+  assert.equal(shapeGain(source, at(0, 0, 0), [2, 0, 0]), 1, 'full at its edge')
+  close(shapeGain(source, at(0, 0, 0), [8, 0, 0]), 2 / 8, 'its radius over the distance')
+  close(shapeGain(source, at(0, 0, 0), [16, 0, 0]), 2 / 16, '6 dB lower each doubling')
+  assert.equal(shapeGain(source, at(0, 0, 0), [240, 0, 0]), 0, 'silent at its end')
+})
+
 test('a sphere is full inside its radius and silent past its falloff', () => {
   const sphere = { radius: 2, falloffDistance: 10 }
   assert.equal(shapeGain(sphere, at(0, 0, 0), [1, 0, 0]), 1)

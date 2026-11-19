@@ -66,6 +66,11 @@ function curveGain(
       return d > span ? 0 : saturate(1 + 0.5 * Math.log(Math.max(1 - d / span, SMALL)))
     case 'naturalSound':
       return saturate(naturalAt(settings, d / span))
+    case 'pointSource': {
+      // The inverse distance law heard from the shape's edge, `radius` from its centre: 1 there.
+      const reference = Math.max(read(settings, D, 'radius'), SMALL)
+      return d >= span ? 0 : reference / (reference + d)
+    }
     case 'custom':
       return saturate(customAt(read(settings, D, 'customCurve'), d / span))
     default:
