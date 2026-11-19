@@ -640,7 +640,7 @@ mode made dynamic: half its share to its share, the native mode 50 % to 100 %); 
 lesser of 50 % and half the default's pixels (`autoFloor`: 39 % on 2880×1800, 35 % from 3840×2160
 on, whose default is 50 %); `dynamicResolutionThrottlingMaxPercent` lowers the upper bound. A page's
 bounds and fixed scales are kept within 33 % and 100 % (`MIN_RENDER_SCALE`, the coarsest resolution
-mode's, the upscalers' Ultra Performance): every mode draws at its own share. The jitter cycle
+mode's, `turbo`, a ninth of the display's pixels): every mode draws at its own share. The jitter cycle
 grows with the ratio (`upscalePhases`: 73 phases at a third), so the resolve rebuilds it.
 
 With no budget named (0, the default), the budget is the page's frame
