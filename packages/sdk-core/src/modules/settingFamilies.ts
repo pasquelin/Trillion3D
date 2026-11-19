@@ -85,6 +85,10 @@ import type { EngineModuleName } from './table.ts'
  * their records — the lighting reads only the records written —; while it is off no capture is made
  * and no row of the family changes an image; its field `cubeCaptures` stays the captures' own
  * switch beneath the module's word.
+ * The tyre marks' (`marks`, the family whole) are the marks module's: the ring's capacity and a
+ * strip's segment and turn shape the ring the vehicles lay their marks in, the lifetime, fade,
+ * rubber's look, opacity, thickness and surface angle are read by the marks' frame alone; while it
+ * is off no mark is laid nor drawn and no row of the family changes an image.
  * The instruments have no family of their own: the debug settings their views read
  * (`shadowShowStats`, `lightGridHeatmap`, `oitDebug`, `cloudShadowMapDebug`,
  * `translucentLightVolumeDebug`, `worldFieldDebugShowStats`, the atlases' and the surface
@@ -143,4 +147,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   bakedLightVolume: 'bakedLight',
   cubeCapture: 'cubeCaptures',
   translucentBounce: 'bounce',
+  marks: 'marks',
 }

@@ -53,6 +53,7 @@ test('a setting whose family acts through one module alone names it; every other
     [...families],
     [
       'deformation: animation',
+      'marks: marks',
       'lightProfiles: lightProfile',
       'bakedLight: bakedLightVolume',
       'pathTracing: pathTracing',
