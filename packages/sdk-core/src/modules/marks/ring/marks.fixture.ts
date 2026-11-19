@@ -96,7 +96,8 @@ export const GROUNDS = {
 
 /** A `kind` of vehicle (four wheels, a tracked one six) in a world's marks of `capacity` nodes; its
  *  `step` writes each wheel's tyre (`null`: off the ground) and lays the marks, the clock `dt`
- *  seconds on. */
+ *  seconds on; `grounds` the nodes its engine ids name (`GROUNDS`), a test's writes to them read by
+ *  the next step. */
 export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
   const root = new Group()
   const grounds: (Mesh | Group)[] = [
@@ -145,7 +146,7 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
     }
     layVehicleMarks(made, words, floats, 0)
   }
-  return { store, made, step, wheels, root, words, floats, another }
+  return { store, made, step, wheels, root, words, floats, another, grounds }
 }
 
 /** The nodes the ring holds, oldest first: each its ring index and words by name. */

@@ -237,6 +237,8 @@ export class Material {
   /** kg/m³, for a body's mass; unset, the preset's, else 1000. @defaultValue null @unit kilogramsPerCubicMetre */ declare density?: number
   /** Physics friction; unset, the preset's, else 0.7. @defaultValue null */ declare friction?: number
   /** Physics restitution; unset, the preset's, else 0.3. @defaultValue null */ declare restitution?: number
+  /** The share of a sliding tyre's rubber the bodies wearing it keep (the tyre marks, `world.marks`), 0 to 1; unset, the preset's, else 1. Read live, by the next step's marks. @defaultValue null */ declare rubber?: number
+  /** The share of print a loaded tyre or track presses into the bodies wearing it, 0 to 1; unset, the preset's, else 0. Read live, by the next step's marks. @defaultValue null */ declare print?: number
   /** The graph wired into this material's outputs (`material.graph(domain)`), or none: its
    *  outputs replace the parameters they stand for. A graph of another domain than the material's is
    *  refused. */

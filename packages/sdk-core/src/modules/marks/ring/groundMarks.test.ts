@@ -1,0 +1,63 @@
+// What the ground keeps of a tyre is read at every step, as it stands: a material's own rubber and
+// print over its preset, a body's over its material's, a height field's quad material over the
+// body's — a page's write marks from the next step —; a share past 0 to 1 is refused where it is
+// written, a material's as a write by name is, a body's as its other numbers are.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
+import { Material } from '../../../world/material/material.ts'
+import type { Mesh } from '../../../world/object/mesh.ts'
+import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
+
+/** The print of the last node `rig` lays rolling six steps from `from` along x on the body of engine
+ *  id `body`, at terrain rank `rank`, its full share's load: the ground's own print. */
+function lastPrint(rig: ReturnType<typeof markRig>, body: number, from: number, rank = -1) {
+  const laid = rig.store.laid
+  for (let k = 0; k < 6; k++) rig.step((w) => ({ ...carAt(from + k * 0.3)(w), body, rank }))
+  assert.ok(rig.store.laid > laid + 1, 'a strip laid')
+  return heldNodes(rig.store).at(-1)!.print
+}
+
+test('a material’s own print over its preset, then a body’s over it, each read by the next step', () => {
+  const rig = markRig()
+  const sand = rig.grounds[GROUNDS.sand] as Mesh
+  const worn = sand.material as Material
+  assert.equal(lastPrint(rig, GROUNDS.sand, 0), PHYSICS_MATERIALS.sand.print)
+  worn.print = 0.75
+  assert.equal(lastPrint(rig, GROUNDS.sand, 1.8), 0.75, 'the material’s, written live')
+  sand.physics!.print = 0.25
+  assert.equal(lastPrint(rig, GROUNDS.sand, 3.6), 0.25, 'the body’s over its material’s')
+  sand.physics!.print = undefined
+  worn.print = undefined
+  assert.equal(lastPrint(rig, GROUNDS.sand, 5.4), PHYSICS_MATERIALS.sand.print, 'both let go')
+})
+
+test('a height field’s quad material over its body’s share, a quad that names none the body’s', () => {
+  const rig = markRig()
+  const field = rig.grounds[GROUNDS.sandField]!
+  const heights = new Float32Array(9)
+  field.physics = {
+    type: 'static',
+    print: 0.25,
+    shape: {
+      type: 'heightField',
+      sampleCount: 3,
+      quad: 1,
+      heights,
+      materials: [{}, { print: 0.75 }],
+    },
+  }
+  assert.equal(lastPrint(rig, GROUNDS.sandField, 0, 0), 0.25, 'the body’s')
+  assert.equal(lastPrint(rig, GROUNDS.sandField, 1.8, 1), 0.75, 'the quad’s')
+})
+
+test('a rubber or a print past 0 to 1 is refused, on a material and on a body', () => {
+  const worn = new Material('meshStandard', { physics: 'sand', rubber: 0.5 })
+  assert.equal(worn.rubber, 0.5)
+  assert.throws(() => (worn.print = 1.5), TypeError)
+  assert.throws(() => new Material('meshStandard', { rubber: -0.1 }), TypeError)
+  const sand = markRig().grounds[GROUNDS.sand]!
+  assert.throws(() => (sand.physics!.rubber = 2), RangeError)
+  assert.throws(() => (sand.physics = { type: 'static', print: -1 }), RangeError)
+  assert.equal(sand.physics!.print, undefined, 'the body as it was')
+})
