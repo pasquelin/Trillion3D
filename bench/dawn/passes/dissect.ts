@@ -9,7 +9,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
-import { childArgs } from '../runs/childArgs.ts'
+import { childArgs, withoutOption } from '../runs/childArgs.ts'
 import type { DissectSpec } from './dissectHooks.ts'
 import { dissectText, stepsOf, variantLine, type Variant } from './dissectReport.ts'
 import { stamp, type BenchOptions } from '../runs/options.ts'
@@ -66,7 +66,7 @@ export function variantArgs(
   scale: string | null = null,
 ) {
   const own = childArgs(argv)
-  const kept = scale === null ? own : withoutScale(own)
+  const kept = scale === null ? own : withoutOption(own, 'scale')
   return [
     options.file,
     '--scenario',
@@ -77,15 +77,6 @@ export function variantArgs(
     ...(scale === null ? [] : ['--scale', scale]),
     ...(listing && options.recalibrate ? ['--recalibrate'] : []),
   ]
-}
-
-/** `args` less the run's `--scale`: `--scale` and its value, or `--scale=<s>` alone. */
-function withoutScale(args: readonly string[]) {
-  const kept: string[] = []
-  for (let i = 0; i < args.length; i++)
-    if (args[i] === '--scale') i++
-    else if (!args[i].startsWith('--scale=')) kept.push(args[i])
-  return kept
 }
 
 /** The segment a play measured: a dissect's plays measure one. */
