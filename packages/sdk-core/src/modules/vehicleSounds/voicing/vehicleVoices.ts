@@ -3,10 +3,9 @@ import {
   bodyOfNode,
   GROUND,
   GROUND_WORDS,
-  groundMesh,
-  readGroundMatter,
   type ObjectPhysics,
 } from '../../../physics/body/engine.ts'
+import { groundMesh, readGroundMatter } from '../../../physics/ground/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
 import type { Object3D } from '../../../world/object/object3d.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS, type Vehicle } from '../../../physics/vehicle/engine.ts'

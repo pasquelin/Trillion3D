@@ -2,11 +2,12 @@
 // preset, the body's own shares over it, nothing named a hard ground.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../math/src/constants.ts'
-import { box } from '../world/geometry/basic.ts'
-import { Material } from '../world/material/material.ts'
-import { Mesh } from '../world/object/mesh.ts'
-import { GROUND, GROUND_WORDS, groundMesh, readGroundMatter } from './groundMatter.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { box } from '../../world/geometry/basic.ts'
+import { Material } from '../../world/material/material.ts'
+import { Mesh } from '../../world/object/mesh.ts'
+import { GROUND, GROUND_WORDS } from '../groundWords.ts'
+import { groundMesh, readGroundMatter } from './groundMatter.ts'
 
 test("a wheel's ground keeps its material's shares, the body's own over them, none a hard ground's", () => {
   const sand = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: 'sand' }))

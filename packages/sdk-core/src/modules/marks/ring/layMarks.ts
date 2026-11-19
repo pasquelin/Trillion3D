@@ -5,7 +5,7 @@ import {
   wheelsOf,
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
-import { readGroundMatter } from '../../../physics/body/engine.ts'
+import { readGroundMatter } from '../../../physics/ground/engine.ts'
 import { readGround } from './groundMarks.ts'
 import { NO_PREVIOUS, TREAD_PERIOD } from './markLayout.ts'
 import {
