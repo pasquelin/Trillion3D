@@ -40,10 +40,13 @@ const LONGEST_TICK = 0.25
  *  a second, a few of its cycles at idle; the old loops taken off the vehicle once their fade ended
  *  on the audio's clock. */
 const SWAP_FADE = 0.1
-/** The most drawings whose old loops fade at once: past it, the oldest pair is taken off early — a
- *  burst of drawings within a fade, each drawn over several slices of a task, comes at most from a
- *  slider dragged. */
+/** The most drawings whose old loops fade at once: past it, the oldest pair is cut short — a burst
+ *  of drawings within a fade, each drawn over several slices of a task, comes at most from a slider
+ *  dragged. */
 const MOST_FADING = 4
+/** Seconds a pair of old loops cut short fades out over (`MOST_FADING`): 5 ms, a ramp no ear hears
+ *  click, taken off at the timer's next pass (`faded`). */
+const CUT_FADE = 0.005
 
 /** An engine's level off load, a share of its level on load at the same speed: some 12 dB under
  *  it, the exhaust of a closed throttle. */
@@ -100,6 +103,10 @@ const PITCH_STEP = 0.002
 /** The loops a vehicle plays, each its slot in the levels and pitches asked and written. */
 const LOOP = { engineOn: 0, engineOff: 1, squeal: 2, hard: 3, loose: 4 } as const
 const LOOPS = Object.keys(LOOP).length
+
+/** A pair of an engine's old loops fading out (`VehicleVoices.fading`): its sounds, the audio
+ *  clock's time its fade ends (`Sound.clock`), and whether it was cut short (`CUT_FADE`). */
+type FadingPair = { readonly sounds: readonly Sound[]; endsAt: number; cut: boolean }
 
 /** Each vehicle's voices, whatever world they stand in: what finds them once its body left its
  *  world, which the physics' removal of it names none of (`dropVehicleVoices`). */
@@ -162,10 +169,10 @@ export class VehicleVoices implements HeldVoices {
   private knockImpulse = 0
   private unhear: (() => void) | undefined
   private released = false
-  /** The engine's loops new drawings replaced, fading out: a pair a drawing, oldest first, each with
-   *  the audio clock's time its fade ends (`Sound.clock`), `MOST_FADING` pairs at most; a timer is
-   *  set to take them off (`faded`) while any is left. */
-  private readonly fading: { readonly sounds: readonly Sound[]; readonly endsAt: number }[] = []
+  /** The engine's loops new drawings replaced, fading out: a pair a drawing (`FadingPair`), oldest
+   *  first, `MOST_FADING` at most but those cut short; a timer is set to take them off (`faded`)
+   *  while any is left. */
+  private readonly fading: FadingPair[] = []
   /** The audio clock's time the timer last read (`faded`), or the first pair's fade began at. */
   private fadedClock = 0
   /** Its vehicle's voices from now, in `store`'s world: held by it (`VehicleSoundsStore.held`) and
@@ -289,7 +296,8 @@ export class VehicleVoices implements HeldVoices {
    *  car whose sound is set is heard on as it was, its next tick none needed. A timer is set where
    *  none fades yet (`faded`), which sets itself again while any does. */
   private swapEngine(loops: Sound[], engine: EngineBuffers) {
-    if (this.fading.length === MOST_FADING) this.dropFading(1)
+    // The oldest pairs past the most that fade at once cut short, the pairs before them so already.
+    for (let k = 0; this.fading.length - k >= MOST_FADING; k++) this.cutShort(this.fading[k])
     const fading = [loops[LOOP.engineOn], loops[LOOP.engineOff]]
     for (const sound of fading) {
       sound.name += '-fading'
@@ -299,7 +307,7 @@ export class VehicleVoices implements HeldVoices {
       this.fadedClock = fading[0].clock
       this.store.after(SWAP_FADE, this.faded)
     }
-    this.fading.push({ sounds: fading, endsAt: fading[0].clock + SWAP_FADE })
+    this.fading.push({ sounds: fading, endsAt: fading[0].clock + SWAP_FADE, cut: false })
     const wasRpm = this.engine!.rpm
     const on = this.made('engine', engine.on, PRIORITY.engine, true, false),
       off = this.made('engine-off-load', engine.off, PRIORITY.engine, true, false)
@@ -332,6 +340,14 @@ export class VehicleVoices implements HeldVoices {
     }
     this.dropFading(ended)
     if (fading.length) this.store.after(SWAP_FADE, this.faded)
+  }
+  /** `pair` of fading loops cut short, once: faded out over `CUT_FADE` from where its fade stands,
+   *  its fade's end brought to then. */
+  private cutShort(pair: FadingPair) {
+    if (pair.cut) return
+    pair.cut = true
+    for (const sound of pair.sounds) if (sound._alive) sound.fadeOut(CUT_FADE)
+    pair.endsAt = Math.min(pair.endsAt, pair.sounds[0].clock + CUT_FADE)
   }
   /** The `count` oldest pairs of fading loops taken off the vehicle, but those its body's destroy
    *  took. */
