@@ -530,15 +530,15 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   from where it stands up to where its sweep met it, meets from outside, or what the animation
   presses it up into from under it, its lowest point under it, each face of a body judged alone —
   is none of it, whether the sweep started in it or came down on it: a body getting up under or
-  against one stays under it — a hand leaning on a table's leg, a part carried under an edge —,
-  set on its top only where it has no room under it. No room: set on ground it is carried onto, a
-  part would stand in what lies over it — a mat on a kerb, a tread on its riser, over a hand
-  carried into the side under its edge, which set on the kerb's rounded edge would stand in it —;
-  what leaves it no room under it bears it, on its top — mats stacked there, the highest. Ground
-  seen from above alone — a mesh's or a height field's, crossed from below — and a block set around
-  a part stay its ground. On uneven ground the pose is raised whole: across a stair step its parts
-  over the lower tread float by about the step's height. Made again meanwhile (`setAsset`), it
-  blends on from where its new
+  against one stays under it — a hand leaning on a table's leg, a part carried under an edge or
+  into a wall under a shelf —, set on its top only where it has no room under it. No room: set on
+  ground it is carried onto, a part would stand in what lies over it — a mat on a kerb, a tread on
+  its riser, over a hand carried into the side under its edge, which set on the kerb's rounded edge
+  would stand in it —; what leaves it no room under it bears it, on its top — mats stacked there,
+  the highest. Ground seen from above alone — a mesh's or a height field's, crossed from below —
+  and a block set around a part stay its ground. On uneven ground the pose is raised whole: across
+  a stair step its parts over the lower tread float by about the step's height. Made again
+  meanwhile (`setAsset`), it blends on from where its new
   bodies stand, its ease going on from where it was, never begun again from rest — the clip's
   pose its blend had taken in by then held at that frame's, so the clip's own motion shows that
   much less until the blend ends —; given back to

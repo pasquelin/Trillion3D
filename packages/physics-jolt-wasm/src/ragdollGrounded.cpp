@@ -37,21 +37,22 @@
 // part's capsule, rising from where its pose stands against that body alone, meets it from outside
 // before it reaches where the sweep met it, or is pressed up into it from under it, each face or
 // piece of that body judged alone — the leg of a table it leans on hides none of the top over
-// it —; a body getting up under or against one stays under it, set on its top only where it has
-// no room under it. What the sweep comes down on no higher than the slop over where the part's
-// body stood its lowest — and no higher than its top there — lay under it there: none of what lies
-// over the part, however far its pose passed into it in a step — a thin mat a hand comes down
-// through —, read for none. No room: set on ground it is carried onto — met higher than that —, a
-// part would stand in a body that lies over it — the ground met under that body, yet higher than
-// where the part, rising, meets it: a kerb's rounded edge under the edge of a mat laid on it, a
-// riser's under its tread, a hand carried into the side under that edge —; that body leaves it no
-// room under it and bears it, set on its top, and so on up (`FirstGround::settle`). Its ground is
-// what does not give way (`standsFirm`): static, kinematic, or heavier than the body; a lighter
-// body — a ball, a bottle, a small crate — its kinematic part pushes aside. One sweep of the scene
-// a part a step — two for one carried into a side —, for a part asked lower than the top of where
-// it stood alone: one rising is clear, cast for none; each body a sweep meets higher than what
-// bore the part and as high as where it is read from is read against that body alone, once — a
-// height field never, whose faces all look up, which a part rising meets none of.
+// it —; a body getting up under or against one stays under it — a hand carried into a wall under
+// a shelf too —, set on its top only where it has no room under it. What the sweep comes down on
+// no higher than the slop over where the part's body stood its lowest — and no higher than its top
+// there — lay under it there: none of what lies over the part, however far its pose passed into it
+// in a step — a thin mat a hand comes down through —, read for none. No room: set on ground it is
+// carried onto — met higher than that —, a part would stand in a body that lies over it — the
+// ground met under that body, yet higher than where the part, rising, meets it: a kerb's rounded
+// edge under the edge of a mat laid on it, a riser's under its tread, a hand carried into the side
+// under that edge —; that body leaves it no room under it and bears it, set on its top, and so on
+// up (`FirstGround::settle`). Its ground is what does not give way (`standsFirm`): static,
+// kinematic, or heavier than the body; a lighter body — a ball, a bottle, a small crate — its
+// kinematic part pushes aside. One sweep of the scene a part a step — two for one carried into a
+// side —, for a part asked lower than the top of where it stood alone: one rising is clear, cast
+// for none; each body a sweep meets higher than what bore the part and as high as where it is
+// read from is read against that body alone, once — a height field never, whose faces all look
+// up, which a part rising meets none of.
 #include "ragdollScene.h"
 #include "ragdollStep.h"
 
@@ -237,11 +238,13 @@ struct Roof {
 /// it is in its penetration's own. `fraction`: the share of the sweep it met that ground at, 1 for
 /// none; `out`: how far, metres, along `up` the part rises out of one it starts in — its depth over
 /// how much the face looks up —, 0 for one it comes down on; `on`: that ground's body; `side`:
-/// whether it started in ground whose face looks across or down, a side's.
+/// whether it started in ground whose face looks across or down, a side's. Met none, the part
+/// stands at `rest` over there — where the sweep ends, or, swept onto a side's top, where the
+/// sweep before set it —, and what lies over it is judged from there (`settle`).
 class FirstGround final : public CastShapeCollector {
 public:
-  FirstGround(const Rising &rising, Vec3 up, float over, float by, float bore)
-      : rising(rising), up(up), over(over), by(by), bore(bore) {
+  FirstGround(const Rising &rising, Vec3 up, float over, float by, float bore, float rest)
+      : rising(rising), up(up), over(over), by(by), bore(bore), rest(rest) {
     roofs.clear();
   }
   /// Each body the sweep meets, before its hits: how high it lies over the part is not read yet — a
@@ -286,9 +289,9 @@ public:
     on = hit.mBodyID2;
   }
 
-  /// Once swept: set on ground it is carried onto — met higher than `bore` —, or, none met, where
-  /// the sweep ends, the part stands in nothing that lies over it; on what lay under it where its
-  /// body stood, it stands as it stood. Set where it would stand in what lies over it — higher than
+  /// Once swept: set on ground it is carried onto — met higher than `bore` —, or, none met, at
+  /// `rest`, the part stands in nothing that lies over it; on what lay under it where its body
+  /// stood, it stands as it stood. Set where it would stand in what lies over it — higher than
   /// where, rising, it meets that body, lower than where the sweep met it: a kerb's rounded edge
   /// under the edge of a mat laid on it —, that body leaves it no room under it and bears it, set on
   /// its top as on any ground — a side's swept again onto it (`sunk`) —, and so on up, all of it
@@ -307,13 +310,14 @@ public:
     }
   }
 
-  /// How high over where the animation holds the part it is set, metres.
-  float height() const { return over - by * fraction + out; }
+  /// How high over where the animation holds the part it is set, metres: on what bears it, or, with
+  /// none, at `rest`.
+  float height() const { return on.IsInvalid() ? rest : over - by * fraction + out; }
 
   float fraction = 1, out = 0;
   /// The share of the sweep at which it met what bears all it is set on (`settle`): the ground it
-  /// came down on or started in, else the first roof it stands in where the sweep ends but a
-  /// side's; 1 for none.
+  /// came down on or started in, else the first roof it stands in at `rest` but a side's; 1 for
+  /// none.
   float base = 1;
   BodyID on;
   bool side = false;
@@ -331,7 +335,7 @@ private:
 
   const Rising &rising;
   const Vec3 up;
-  const float over, by, bore;
+  const float over, by, bore, rest;
   const Body *met = nullptr;
   bool read = false;
   float lies = NOWHERE;
@@ -353,9 +357,10 @@ struct Bearing {
 /// where its body stood at the step before — or, `put` on its pose at once (`placeAll`), on its
 /// target. Its capsule is swept down from `START_OVER` over that top onto its ground; started in
 /// it, it rises by all it searched and out of it; started in a side alone, it is swept again from
-/// as high again as it is tall, onto that side's top and what lies on it. What lies over it is read
-/// from where its pose stands now (`Rising`): on its targets raised as the whole body is
-/// (`Rig::lift`), or, put, on them; what leaves it no room under it bears it
+/// as high again as it is tall, onto that side's top and what lies on it — meeting none, it stays
+/// where the first sweep set it, under what leaves it room there, set on what leaves it none. What
+/// lies over it is read from where its pose stands now (`Rising`): on its targets raised as the
+/// whole body is (`Rig::lift`), or, put, on them; what leaves it no room under it bears it
 /// (`FirstGround::settle`). Counted (`sceneCasts`): its sweeps of the scene, and its readings of
 /// one body they met (`Rising`).
 Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
@@ -381,23 +386,28 @@ Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   // What lay under it where it stood: what its capsule there sank into by no more than the world's
   // penetration slop, as a body at rest does, nor above its top.
   const float above = top - low + START_OVER, bore = bottom - low + std::min(slop, top - bottom);
-  // Its capsule swept down `by` from `over` over where the animation holds it: the ground it met,
-  // set on which it stands in nothing that lies over it.
-  auto sweep = [&](float over, float by) {
+  // Its capsule swept down `by` from `over` over where the animation holds it, standing at `rest`
+  // there should it meet nothing: the ground it met, set on which it stands in nothing that lies
+  // over it.
+  auto sweep = [&](float over, float by, float rest) {
     ++sceneCasts;
     const RVec3 start(part.at + up * over);
     const RShapeCast cast = castOf(body.GetShape(), part.atTurn, start, up * -by);
-    FirstGround ground(posed, up, over, by, bore);
+    FirstGround ground(posed, up, over, by, bore, rest);
     world().system->GetNarrowPhaseQueryNoLock().CastShape(cast, settings, start, ground, {}, layers, firm);
     ground.settle();
     return ground;
   };
-  const FirstGround ground = sweep(above, above);
+  const FirstGround ground = sweep(above, above, 0);
   if (ground.side && ground.fraction > 0) {
     // What it is carried into the side of rises over where it was swept from no higher than its
     // own height — what bears all it is set on there (`FirstGround::base`) met within it —, or it
     // is a wall. What lies on that top, it stands on, however high (`settle`): a tread on a riser.
-    const FirstGround onto = sweep(above + tall, tall);
+    // Met no top, it is judged where the first sweep set it, never where this sweep ends, a
+    // centimetre over the top of where it stood: under what leaves it room there — a shelf over a
+    // hand carried into a wall —, it stays; in what leaves it none — a mat on what it was set on,
+    // entered from beside —, it is set on that mat's top, met within its own height.
+    const FirstGround onto = sweep(above + tall, tall, ground.height());
     if (onto.base > 0 && onto.base < 1) return {onto.height(), onto.on};
   }
   return {ground.height(), ground.on};
