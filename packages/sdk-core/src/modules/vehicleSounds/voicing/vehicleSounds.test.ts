@@ -14,7 +14,14 @@ import { isInternal } from '../../../world/object/internalNode.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { voiceVehicle } from './voiceVehicle.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
-import { drawnNow, GROUND, soundRig, stepsOf, tickWords } from './vehicleSounds.fixture.ts'
+import {
+  audioClock,
+  drawnNow,
+  GROUND,
+  soundRig,
+  stepsOf,
+  tickWords,
+} from './vehicleSounds.fixture.ts'
 
 /** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
 const { idleRPM, maxRPM } = VEHICLE_SPECS.car
@@ -149,6 +156,21 @@ test('an engine drawn twice within a fade lets each old pair fade out whole, the
   assert.equal(second.parent, body, 'the second pair fading')
   wait(0.5)
   assert.deepEqual([first.parent, second.parent], [null, null], 'both taken off once faded')
+})
+
+test('old loops wait for their fade on a running audio clock; on one that stands still, they go at the next pass', () => {
+  const audio = audioClock()
+  const { car, body, ticks, wait, sound } = soundRig(drawnNow, audio)
+  ticks({})
+  const before = sound('engine')!
+  car.set({ sound: { timbre: 0.7 } })
+  ticks({}, 1)
+  audio.time = 0.05
+  wait(0.11)
+  assert.equal(before.parent, body, 'the clock runs, short of its fade’s end: still fading')
+  // The page's audio suspended from here: its clock stands where it was.
+  wait(0.11)
+  assert.equal(before.parent, null, 'a clock standing still renders nothing: taken off')
 })
 
 test('the limiter is heard while the physics says it cuts: the loaded loop cuts in and out', () => {
