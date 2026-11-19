@@ -150,9 +150,9 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     ],
   },
   {
-    // The vehicle sounds' voicing — a vehicle's voices, their loops' drawing, its sound resolved —
-    // fetched with the physics family, whose page side runs it after each tick; a world that
-    // simulates no vehicle fetches none of it.
+    // The vehicle sounds' voicing — a vehicle's voices, their loops' drawing, its sound
+    // resolved — fetched with the physics family, whose page side runs it after each tick; a world
+    // that simulates no vehicle fetches none of it.
     name: 'the vehicle sounds',
     under: ['sdk-browser/src/modules/vehicleSounds/', 'sdk-core/src/modules/vehicleSounds/'],
     // The module's price, which the core reads through its light doors

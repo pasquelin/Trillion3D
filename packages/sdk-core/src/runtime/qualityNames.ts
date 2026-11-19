@@ -36,9 +36,9 @@ export const RESOLUTION_MODE_NAMES = Object.keys(RESOLUTION_MODES) as readonly R
 export const MIN_RENDER_SCALE = minOf(Object.values(RESOLUTION_MODES))
 
 /** The engine's own resolution, the one a page that asks no render scale draws at: the display's
- *  default fraction (`displayResolutionFraction`), held while it shows 30 images a second — lowered
- *  toward the floor of `'auto'` only to hold them, given back as the cost falls. Read where the page asked none; written, it clears the page's
- *  scale. */
+ *  default fraction (`displayResolutionFraction`), held while it shows 30 images a second —
+ *  lowered toward the floor of `'auto'` only to hold them, given back as the cost falls. Read where
+ *  the page asked none; written, it clears the page's scale. */
 export const STANDARD_RESOLUTION = { mode: 'native', standard: true } as const
 
 /** The engine's own resolution made dynamic, the render scale `'auto'`: the frame budget picks the
