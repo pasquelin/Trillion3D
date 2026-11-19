@@ -87,6 +87,22 @@ test("the engine's firing note follows its revolutions, its level its load", () 
   assert.ok(on.volume > slower * 2, `louder as it turns faster: ${slower} then ${on.volume}`)
 })
 
+test('an engine drawn again cross-fades: its old loops fade out and go, new ones fade in', () => {
+  const { car, ticks, body, sound } = soundRig()
+  ticks({})
+  const before = sound('engine')!,
+    buffer = before.buffer
+  car.set({ sound: { cylinders: 6 } })
+  ticks({}, 1)
+  assert.equal(before.buffer, buffer, 'the old loop never restarted in place')
+  const after = sound('engine')!
+  assert.notEqual(after, before, 'a loop of its own for the new drawing')
+  assert.ok((after._start?.fade ?? 0) > 0, 'faded in')
+  ticks({}, 30)
+  assert.equal(before.parent, null, 'the old one taken off once faded')
+  assert.equal(body.children.filter((node) => node.name.startsWith('vehicle-')).length, 6)
+})
+
 test('the limiter is heard: on load at the redline, the loaded loop cuts in and out', () => {
   const { tick, ticks, sound } = soundRig()
   ticks({ rpm: maxRPM, throttle: 1 })
