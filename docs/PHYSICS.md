@@ -477,7 +477,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `wheelSpecs[i]` (`vehicleWheelSpec.ts`); the chassis (`maxPitchRollAngle`, `enabled`,
   `solverPriority`, `velocitySteps`, `positionSteps`, `wheelTestInterval`, `wheelCast` ray / sphere /
   cylinder with `wheelCastRounding` or `maxWheelSlope`, `gravity`), the driveline (`engineInertia`,
-  `engineDamping`, `differentials`, `limitedSlip`, `centreLimitedSlip`, `antiRollBars`), a
+  `engineDamping`, `differentials`, `limitedSlip`, `centreLimitedSlip`, `antiRollBars`; a
+  differential or a bar given its wheels alone, as a scene's or a tool's JSON may, takes the rest
+  from its declaration's defaults — a ratio of 3.42, the car's final drive, a split of 0.5, a
+  limited slip of 1.4 and the whole engine's share, 1; a bar's 32,600 N/m, as stiff as the car's
+  springs —, its wheels required, `vehicleSet.test.ts`), a
   motorcycle's lean controller (`leanFrequency` + `leanDamping` or `leanStiffness` +
   `leanDampingRate`, `leanIntegral`, `leanIntegralDecay`, `leanSmoothing`, `leanControl`,
   `leanSteerLimit`), a tracked vehicle's tracks (`sprockets`, `trackInertia`, `trackDamping`,

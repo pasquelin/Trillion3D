@@ -466,10 +466,27 @@ const listOf = (item: (value: unknown) => unknown) => (value: unknown) =>
 /** A list of numbers copied and frozen (`listOf`). */
 const numbers = listOf((each) => each)
 const record = (value: unknown) => (isRecord(value) ? Object.freeze({ ...value }) : value)
+/** A record over `own`, frozen: a field it is given without takes `own`'s; anything else as given,
+ *  for `vehicle.set` to refuse. */
+const over = (own: object) => (value: unknown) =>
+  isRecord(value) ? Object.freeze({ ...own, ...value }) : value
+
+/** The car's final drive (CAR). */
+const CAR_FINAL_DRIVE = 3.42
+/** What a differential is given without (`VehicleDifferential`'s `@defaultValue`s): the car's final
+ *  drive, the physics module's even split, limited slip and whole share of the engine. */
+const DIFFERENTIAL_OWN = Object.freeze({
+  ratio: CAR_FINAL_DRIVE,
+  split: 0.5,
+  limitedSlip: VEHICLE_MODULE_OWN.limitedSlip,
+  torqueShare: 1,
+})
+/** What an anti-roll bar is given without (`VehicleAntiRollBar`'s `@defaultValue`): the car's. */
+const ANTI_ROLL_BAR_OWN = Object.freeze({ stiffness: 32600 })
 
 /** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
- *  its points, a differential or a bar as a record of numbers, a wheel's own spec as a spec, the
- *  marks as a record. */
+ *  its points, a differential or a bar as a record of numbers over its defaults, a wheel's own
+ *  spec as a spec, the marks as a record. */
 const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   gears: numbers,
   reverseGears: numbers,
@@ -481,8 +498,8 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   torqueCurve: listOf(numbers),
   longitudinalGrip: listOf(numbers),
   lateralGrip: listOf(numbers),
-  differentials: listOf(record),
-  antiRollBars: listOf(record),
+  differentials: listOf(over(DIFFERENTIAL_OWN)),
+  antiRollBars: listOf(over(ANTI_ROLL_BAR_OWN)),
   wheelSpecs: listOf((own) => (isRecord(own) ? frozenSpec(own as WheelSpec) : own)),
   marks: record,
 }
@@ -538,7 +555,7 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     ],
     gears: CAR_GEARS,
     reverse: 2.9,
-    finalDrive: 3.42,
+    finalDrive: CAR_FINAL_DRIVE,
     ...shifts(5600, 6000, CAR_GEARS),
     suspensionFrequency: 1.5,
     suspensionTravel: 0.2,
