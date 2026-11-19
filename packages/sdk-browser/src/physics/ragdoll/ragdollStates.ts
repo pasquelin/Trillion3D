@@ -14,6 +14,7 @@ import { interpolateAll, landAll } from '../drawnPoses.ts'
 import { keptBefore, type TickRecords } from '../protocol.ts'
 import { createTwoSteps } from '../step/twoSteps.ts'
 import { keyOf, showsBodies, type Made } from './ragdollMade.ts'
+import { LASTING } from './ragdollParts.ts'
 
 /** `made`'s bodies drawn at `t` of their step: between its two states, past 1 their step
  *  continued (`interpolateAll`), at 1 on the newest. */
@@ -29,8 +30,8 @@ function placeBodies(made: Made, t: number) {
 const floatsOf = (words: Uint32Array | null) =>
   words && new Float32Array(words.buffer, words.byteOffset, words.length)
 
-/** The taker of the records of the ragdolls `ids` names into `steps2`, each kept under its key in
- *  `byKey`: made once, so a record taken builds nothing. */
+/** The taker of a tick's records of the ragdolls `ids` names: each record's states into `steps2`
+ *  under its ragdoll's key, the ragdoll under that key in `byKey`. */
 function recordTaker(
   steps2: ReturnType<typeof createTwoSteps>,
   byKey: (Made | undefined)[],
@@ -53,9 +54,13 @@ function recordTaker(
     if (!m || (!showsBodies(m.mode, m.grounded) && !words[at + 4])) return false
     // Given back to the animation on the page, a record its bodies wrote before the module took the
     // mode changes none of its states: a bit that rose meanwhile is told by the next record after
-    // a mode set back first, never once `'animated'` is sent.
-    if (m.mode === RAGDOLL_MODE.animated || m.ragdoll.mode !== 'animated')
-      m.ragdoll._reported(words[at + 2], words[at + 3], words[at + 4], heard)
+    // a mode set back first. Once `'animated'` is sent, it has neither fallen nor settled
+    // (`frameMade`): a record — one its bodies wrote before the module took the mode, one set on
+    // its ground, one with a part torn off — tells what lasts for its rig's life alone.
+    const animated = m.mode === RAGDOLL_MODE.animated,
+      status = words[at + 2]
+    if (animated || m.ragdoll.mode !== 'animated')
+      m.ragdoll._reported(animated ? status & LASTING : status, words[at + 3], words[at + 4], heard)
     const key = keyOf(m),
       kept = earlier && keptBefore(words[at], befores![at]) ? earlier : null
     if (!steps2.recordAt(key, m, floats, at + RAGDOLL_STATE_WORDS, kept, byKey[key] !== m))
