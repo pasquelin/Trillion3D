@@ -12,11 +12,12 @@ test('a segment says the quality, the scale and the internal sizes the page reso
   const sizes = new DrawnSizes()
   for (const width of [1136, 1420, null, 1420])
     sizes.add({ renderWidth: width, renderHeight: 1010 })
-  const world = { quality: { preset: 'auto', get: () => 'fine' }, renderScale: 'auto' }
+  const quality = { preset: 'auto', get: () => 'fine', levels: () => ({}) }
+  const world = { quality, renderScale: 'auto' }
   const run = resolvedRun(world, { width: 2840, height: 2020 }, sizes)
   assert.deepEqual(
-    [run.preset, run.renderScale, run.canvas, run.drawn],
-    ['auto', 'auto', '2840x2020', { '1420x1010': 2, '1136x1010': 1 }],
+    [run.preset, run.listsLevels, run.renderScale, run.canvas, run.drawn],
+    ['auto', true, 'auto', '2840x2020', { '1420x1010': 2, '1136x1010': 1 }],
   )
   assert.equal(Object.keys(run.drawn)[0], '1420x1010')
   assert.ok(Object.values(run.levels!).every((level) => level === 'fine'))
@@ -24,6 +25,7 @@ test('a segment says the quality, the scale and the internal sizes the page reso
   assert.deepEqual(resolvedRun({}, null, sizes), {
     preset: null,
     levels: null,
+    listsLevels: false,
     renderScale: null,
     canvas: null,
     drawn: {},

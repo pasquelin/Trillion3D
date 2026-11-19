@@ -6,7 +6,7 @@ import { QUALITY_GROUPS } from '../../../packages/sdk-core/src/runtime/renderSet
 import { qualityGroups } from '../page/pageQuality.ts'
 
 /** What a play reads of its world's quality (`world.quality`). */
-export type PlayQuality = { preset?: unknown; get?(group: string): string }
+export type PlayQuality = { preset?: unknown; get?(group: string): string; levels?(): unknown }
 
 /** Every group's level the world draws at, as the play says it. */
 export const qualityLevels = (quality: PlayQuality) =>
@@ -31,8 +31,10 @@ export class DrawnSizes {
 }
 
 /** What a segment ran at as the page resolved it (#1598): the quality's preset and every group's
- *  level, the render scale the world holds (a number, or the page's own rule, `auto` or a range),
- *  the canvas it drew to, and the internal sizes its images were drawn at. */
+ *  level, whether its quality lists each level's settings (`listsLevels`: only then are the page's
+ *  own kept over a group set over the preset, `../page/pageQuality.ts` `keepPageSettings`), the
+ *  render scale the world holds (a number, or the page's own rule, `auto` or a range), the canvas
+ *  it drew to, and the internal sizes its images were drawn at. */
 export function resolvedRun(
   world: unknown,
   canvas: { width: number; height: number } | null,
@@ -42,6 +44,7 @@ export function resolvedRun(
   return {
     preset: quality?.preset ?? null,
     levels: quality ? qualityLevels(quality) : null,
+    listsLevels: typeof quality?.levels === 'function',
     renderScale: renderScale ?? null,
     canvas: canvas ? `${canvas.width}x${canvas.height}` : null,
     drawn: sizes.counts(),
