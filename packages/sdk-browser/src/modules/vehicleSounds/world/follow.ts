@@ -3,7 +3,6 @@ import { ruleFields } from '../../../../../sdk-core/src/contracts/settingRules.t
 import type { FamilyValues } from '../../../../../sdk-core/src/runtime/settingFamilies.ts'
 import {
   holdVehicleSounds,
-  writeVehicleSoundsSettings,
   type VehicleSoundsStore,
 } from '../../../../../sdk-core/src/modules/vehicleSounds/store/engine.ts'
 import type { WorldSettings } from '../../../session/world/settings.ts'
@@ -14,8 +13,8 @@ const FIELDS = ruleFields(VEHICLE_SOUNDS_RULES)
 /**
  * A world's vehicle sounds (`store`) bound to it: found by its scene — a vehicle's tick finds them
  * from its body (`vehicleSoundsOf`) —, read on its clock (`clock`, the world's time in its slot)
- * and voiced by its settings, written again whenever one of them changes
- * (`writeVehicleSoundsSettings`).
+ * and voiced by its settings, read again at the next tick after a write of any of them
+ * (`VehicleSoundsStore.follow`, `owe`): a family written whole is read once.
  */
 export function followWorldVehicleSounds(
   store: VehicleSoundsStore,
@@ -25,11 +24,10 @@ export function followWorldVehicleSounds(
 ) {
   store.clock = clock
   holdVehicleSounds(scene, store)
-  const write = () => {
+  store.follow(() => {
     const values = {} as Record<string, number>
     for (const name of FIELDS) values[name] = settings.get(name)
-    writeVehicleSoundsSettings(store, values as FamilyValues<'vehicleSounds'>)
-  }
-  write()
-  for (const name of FIELDS) settings.watch(name, write)
+    return values as FamilyValues<'vehicleSounds'>
+  })
+  for (const name of FIELDS) settings.watch(name, store.owe)
 }

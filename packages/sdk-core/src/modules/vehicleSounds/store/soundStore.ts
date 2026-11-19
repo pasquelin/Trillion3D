@@ -27,8 +27,14 @@ export interface VehicleSoundsStore {
   on: boolean
   /** The world's time in its first word, seconds (`followWorldVehicleSounds`). */
   clock: Float64Array | undefined
-  /** The settings the vehicles are voiced by, read at each tick. */
+  /** The settings the vehicles are voiced by, read at each tick: read again from the world
+   *  (`follow`) at the first read after a write of any of them (`owe`), so a write of several reads
+   *  them once and counts the revision once; written (`writeVehicleSoundsSettings`). */
   settings: FamilyValues<'vehicleSounds'>
+  /** Reads the settings from `read` at the first read of them after each `owe`, and next. */
+  follow(read: () => FamilyValues<'vehicleSounds'>): void
+  /** One of the settings followed was written: they are read again at their next read. */
+  readonly owe: () => void
   /** How every vehicle sound fades round the listener: the inverse distance law out to
    *  `vehicleSoundsDistance` (`inverseDistance`), made again only when it changes. */
   attenuation: SoundAttenuation
@@ -88,8 +94,25 @@ class WorldVehicleSounds implements VehicleSoundsStore {
     if (!on) for (const voices of [...this.held]) voices.release()
   }
   clock: Float64Array | undefined = undefined
-  settings: FamilyValues<'vehicleSounds'> = resolveSettings(VEHICLE_SOUNDS_RULES, {})
-  attenuation = inverseDistance(this.settings.vehicleSoundsDistance)
+  private values: FamilyValues<'vehicleSounds'> = resolveSettings(VEHICLE_SOUNDS_RULES, {})
+  private read: (() => FamilyValues<'vehicleSounds'>) | undefined = undefined
+  private owed = false
+  get settings() {
+    if (this.owed) {
+      this.owed = false
+      writeVehicleSoundsSettings(this, this.read!())
+    }
+    return this.values
+  }
+  set settings(values: FamilyValues<'vehicleSounds'>) {
+    this.values = values
+  }
+  follow(read: () => FamilyValues<'vehicleSounds'>) {
+    this.read = read
+    this.owed = true
+  }
+  readonly owe = () => void (this.owed = this.read !== undefined)
+  attenuation = inverseDistance(this.values.vehicleSoundsDistance)
   revision = 0
   readonly held = new Set<HeldVoices>()
 }

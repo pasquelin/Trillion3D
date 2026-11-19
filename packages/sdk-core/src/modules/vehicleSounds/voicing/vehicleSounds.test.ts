@@ -12,6 +12,7 @@ import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
+import { writeVehicleSoundsSettings } from '../store/soundStore.ts'
 import { GROUND, soundRig } from './vehicleSounds.fixture.ts'
 
 /** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
@@ -191,7 +192,7 @@ test('a contact under the least knock is made into no event: the body listens fr
   ticks({})
   const physics = bodyOfNode(body)!
   assert.equal(physics._contactLeast, 1470 * 0.15, 'its mass times the least speed change heard')
-  store.settings = { ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 }
+  writeVehicleSoundsSettings(store, { ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 })
   ticks({}, 1)
   assert.equal(physics._contactLeast, 1470 * 0.3, 'followed from the next tick')
 })
@@ -232,6 +233,23 @@ test('the module off lets every sound go; on again, the vehicle is heard from it
   store.on = true
   ticks({}, 1)
   assert.ok(sound('engine'), 'made again')
+})
+
+test('settings written together are read once, at their next read', () => {
+  const { store } = soundRig()
+  const base = store.settings,
+    revision = store.revision
+  let reads = 0
+  store.follow(() => {
+    reads++
+    return { ...base, vehicleSoundsDistance: 300, vehicleSoundsDoppler: 0.5 }
+  })
+  store.owe()
+  store.owe()
+  assert.equal(reads, 0, 'none read as they are written')
+  assert.equal(store.settings.vehicleSoundsDistance, 300)
+  assert.equal(store.settings.vehicleSoundsDoppler, 0.5)
+  assert.deepEqual([reads, store.revision - revision], [1, 1], 'read once, counted once')
 })
 
 test('a body destroyed before its vehicle is let go: its sounds go with nothing thrown', () => {
