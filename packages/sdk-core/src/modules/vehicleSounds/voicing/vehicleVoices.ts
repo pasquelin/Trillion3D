@@ -1,21 +1,13 @@
 import { lerp } from '../../../../../math/src/scalar/reals.ts'
-import {
-  bodyOfNode,
-  GROUND,
-  GROUND_WORDS,
-  type ObjectPhysics,
-} from '../../../physics/body/engine.ts'
-import { groundMesh, readGroundMatter } from '../../../physics/ground/engine.ts'
+import { bodyOfNode, type ObjectPhysics } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
-import type { Object3D } from '../../../world/object/object3d.ts'
-import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS, type Vehicle } from '../../../physics/vehicle/engine.ts'
+import type { Vehicle } from '../../../physics/vehicle/engine.ts'
 import { Sound, type SoundBuffer } from '../../audio/engine.ts'
 import {
+  heardWheelGrounds,
   resolveVehicleMarks,
-  TYRE,
-  TYRE_AT,
-  writeRestLoad,
-  writeTyreShares,
+  WHEEL_GROUND,
+  WHEEL_GROUND_WORDS,
   type VehicleMarks,
 } from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
@@ -138,7 +130,7 @@ export class VehicleVoices implements HeldVoices {
   /** The spec its sound and marks were last read from. */
   private spec: Vehicle['spec'] | undefined
   private sound!: VehicleSound
-  /** Its marks, the slide and load its tyres squeal by, as they mark (`./tyreLaw.ts`). */
+  /** Its marks, the slide and load its tyres squeal by, as they mark (`heardWheelGrounds`). */
   private marks!: VehicleMarks
   /** The store's revision its Doppler and attenuation were last read at. */
   private revision = -1
@@ -163,11 +155,6 @@ export class VehicleVoices implements HeldVoices {
    *  cuts now — turned at most once a tick, so heard at any tick rate. */
   private limiter = 0
   private cut = false
-  /** Each wheel's ground (`GROUND`): its body and rank, written each tick, and the shares of rubber
-   *  and print it keeps (`readGroundMatter`); and its mesh, named where its body changes
-   *  (`groundMesh`), `null` for none and off the ground. */
-  private readonly ground: Float64Array
-  private readonly grounds: (Object3D | null)[]
   /** The physics its body's contacts are listened for on, its mass as a knock weighs it — the
    *  physics' (`Vehicle.mass`) —, the least impulse a knock is heard at (`leastImpulse`), and what
    *  stops listening. */
@@ -191,10 +178,6 @@ export class VehicleVoices implements HeldVoices {
   constructor(store: VehicleSoundsStore, vehicle: Vehicle) {
     this.store = store
     this.vehicle = vehicle
-    this.ground = new Float64Array(vehicle.wheels.length * GROUND_WORDS)
-    // No body touched yet: each wheel's named at its first tick on the ground.
-    for (let at = 0; at < this.ground.length; at += GROUND_WORDS) this.ground[at + GROUND.body] = -1
-    this.grounds = vehicle.wheels.map(() => null)
     this.time = store.clock ? store.clock[0] : 0
     store.held.add(this)
     voicing.set(vehicle, this)
@@ -477,52 +460,35 @@ export class VehicleVoices implements HeldVoices {
   }
 
   /**
-   * The tyres' loops' aims, read from their words: each wheel on the ground its ground's shares read
-   * as the tyre marks read them (`readGroundMatter`, each tick); its squeal the rubber it would lay,
-   * by the tyre's law the marks lay by (`writeRestLoad`, `writeTyreShares`: its slide's smooth step
-   * from the marks' `slideStart` to their `slideFull`, times its load's share and the share of rubber
-   * its ground keeps — a road squeals, sand and mud hardly —, at most 1); their energy's mean over
+   * The tyres' loops' aims, read from their wheels' grounds as the tyre marks read them, once a step
+   * for both (`heardWheelGrounds`): each wheel on the ground its ground's shares; its squeal the
+   * rubber it would lay, by the tyre's law the marks lay by (its slide's smooth step from the marks'
+   * `slideStart` to their `slideFull`, times its load's share and the share of rubber its ground
+   * keeps — a road squeals, sand and mud hardly —, at most 1); their energy's mean over
    * the wheels the squeal's level, every tyre
    * sliding fully at full level, its pitch rising with the loudest tyre's slide. The roll's level by
    * the vehicle's speed (`ROLL_EXPONENT`), none in the air, split between hard and loose ground by
    * the mean print of the grounds, its pitch rising with the speed (`ROLL_PITCH`).
    */
   private tyreAims(words: Uint32Array, floats: Float32Array, first: number) {
-    const { ground, grounds, marks, aimLevel, aimPitch } = this,
-      host = this.vehicle._host,
-      count = this.vehicle.wheels.length
-    writeRestLoad(marks, count, floats, first)
+    const { vehicle, aimLevel, aimPitch } = this,
+      count = vehicle.wheels.length,
+      ground = heardWheelGrounds(vehicle, this.marks, words, floats, first).state
     let energy = 0,
       loudest = 0,
       slide = 0,
       print = 0,
       on = 0
     for (let w = 0; w < count; w++) {
-      const t = first + w * WHEEL_TYRE_WORDS,
-        at = w * GROUND_WORDS
-      if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) {
-        // Off the ground it holds no body: a ground the page takes out meanwhile is let go.
-        ground[at + GROUND.body] = -1
-        grounds[w] = null
-        continue
-      }
+      const at = w * WHEEL_GROUND_WORDS
+      if (!ground[at + WHEEL_GROUND.on]) continue
       on++
-      const word = floats[t + WHEEL_TYRE_AT.groundMaterial],
-        body = words[t + WHEEL_TYRE_AT.contactBody]
-      // Its mesh named where its body changes: no tick hands the body's id into a call.
-      if (body !== ground[at + GROUND.body]) {
-        ground[at + GROUND.body] = body
-        grounds[w] = groundMesh(host, body)
-      }
-      ground[at + GROUND.rank] = word >= 0 ? Math.round(word) : -1
-      readGroundMatter(grounds[w], ground, at)
-      print += ground[at + GROUND.print]
-      writeTyreShares(marks, floats, t, ground, at)
-      const amp = TYRE[TYRE_AT.rubber]
+      print += ground[at + WHEEL_GROUND.print]
+      const amp = ground[at + WHEEL_GROUND.rubber]
       energy += amp * amp
       if (amp > loudest) {
         loudest = amp
-        slide = TYRE[TYRE_AT.slide]
+        slide = ground[at + WHEEL_GROUND.slide]
       }
     }
     const settings = this.store.settings,
