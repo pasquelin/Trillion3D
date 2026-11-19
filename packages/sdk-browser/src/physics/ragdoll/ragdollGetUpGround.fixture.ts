@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   PART_POSE_WORDS,
   RAGDOLL_STATE_WORDS,
@@ -20,17 +21,23 @@ export const mm = (metres: number) => (metres * 1000).toFixed(1)
 export const FIRST_FALL = G * STEP * STEP
 
 /** A static box as the module holds it (`shapes.cpp`): its name, centre and half extents, m, and
- *  the rounding of its edges — the physics' convex radius, 5 cm, no more than half its thinnest
- *  half extent: a centimetre on the mat. */
+ *  the rounding of its edges — `round` where given: none for a body of triangles, whose edges are
+ *  sharp —, else the physics' convex radius, 5 cm, no more than half its thinnest half extent: a
+ *  centimetre on the mat. */
 export interface Surface {
   readonly name: string
   readonly centre: readonly number[]
   readonly half: readonly number[]
   readonly round: number
 }
-export function surfaceOf(name: string, size: readonly number[], at: readonly number[]): Surface {
+export function surfaceOf(
+  name: string,
+  size: readonly number[],
+  at: readonly number[],
+  round?: number,
+): Surface {
   const half = size.map((side) => side / 2)
-  return { name, centre: at, half, round: Math.min(0.05, minOf(half) / 2) }
+  return { name, centre: at, half, round: round ?? Math.min(0.05, minOf(half) / 2) }
 }
 
 /** The signed distance from the point `x, y, z` to `surface`, m: under 0 inside it. */
@@ -72,7 +79,7 @@ export function capsuleIn(ragdoll: Ragdoll, bodies: Float32Array, k: number): Ca
 /** How deep `capsule` is in `surface`, m: its radius less the least distance of its line to it —
  *  over 0, it is in it. The distance to a box is convex along a line: its least is found by
  *  thirds. */
-export function depthOf({ centre, line, halfHeight, radius }: Capsule, surface: Surface) {
+function depthOf({ centre, line, halfHeight, radius }: Capsule, surface: Surface) {
   const at = (s: number) =>
     distanceTo(centre.x + line.x * s, centre.y + line.y * s, centre.z + line.z * s, surface)
   let [a, b] = [-halfHeight, halfHeight]
@@ -93,6 +100,30 @@ export function deepestIn(capsule: Capsule, surfaces: readonly Surface[]) {
     if (depth > most.depth) most = { depth, surface: surface.name }
   }
   return most
+}
+
+/** Each part's capsule of `ragdoll`: where its body stands in `bodies` when given (`capsuleIn`),
+ *  else as it stands now (`capsuleNow`). */
+export const capsulesOf = (ragdoll: Ragdoll, bodies?: Float32Array) =>
+  ragdoll.parts.map((_, k) => (bodies ? capsuleIn(ragdoll, bodies, k) : capsuleNow(ragdoll, k)))
+
+/** How deep the one of `capsules` deepest in any of `surfaces` stands in it, m: about none for a
+ *  body set on one of them — the part that bears it touches it, the others over it —, under 0 for
+ *  a body held over them all. */
+export function bearingDepth(capsules: readonly Capsule[], surfaces: readonly Surface[]) {
+  let most = -Infinity
+  for (const capsule of capsules) most = Math.max(most, deepestIn(capsule, surfaces).depth)
+  return most
+}
+
+/** Asserts that a body its ground raised onto `what` is set on it, the part that bears it `depth`
+ *  deep in it (`bearingDepth`): within `SINK` of its face, never held over it nor in it. */
+export function assertSetOn(depth: number, what: string) {
+  const where = depth < 0 ? `${mm(-depth)} mm over it` : `${mm(depth)} mm into it`
+  assert.ok(
+    depth > -SINK && depth < SINK,
+    `raised onto the ${what}, the part bearing it stood ${where}`,
+  )
 }
 
 /** A part as a failure tells it: its side, then its role. */

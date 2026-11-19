@@ -9,28 +9,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_PENETRATION_SLOP } from '../../../../sdk-core/src/physics/options.ts'
-import { GROUND } from './ragdoll.fixture.ts'
 import { once, STEP } from './ragdollBehaviour.fixture.ts'
-import {
-  capsuleNow,
-  castsOf,
-  deepestIn,
-  mm,
-  nameOf,
-  SINK,
-  surfaceOf,
-} from './ragdollGetUpGround.fixture.ts'
-import { felledOn, MAT } from './ragdollGetUpGroundRise.fixture.ts'
+import { capsuleNow, castsOf, deepestIn, mm, nameOf, SINK } from './ragdollGetUpGround.fixture.ts'
+import { felledOn, FLOOR, MAT_TOP } from './ragdollGetUpGroundRise.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** How many times its even share of the blend a step may carry a body: the eased blend's quickest
  *  step is one and a half (`smoothstep`'s), and the whole pose rises as fast again as a part the
  *  blend presses into the ground goes down. */
 const EASED = 3
-
-/** The world's floor, its top at 0, and the mat laid on it. */
-const FLOOR = surfaceOf('floor', GROUND, [0, -GROUND[1] / 2, 0])
-const MAT_TOP = surfaceOf("mat's raised top", MAT.size, MAT.at)
 
 /** The humanoid of `felledOn(onMat)`, from the frame it rises in to the last it plays animated.
  *  How deep each part lay in what it is over is the solver's rest, not the get-up's, and its parts
@@ -114,8 +101,11 @@ test('from the pose it lay in into its clip, no body leaps: no step carries one 
   }
 })
 
-test('set on its ground as it rises, it casts one capsule a part a step at most: its sweeps of the scene and its readings of what lies over a part, all counted', async () => {
+test('set on its ground as it rises on a mat’s raised top, its casts over its whole get-up — its sweeps of the scene and its readings of what lies over a part, all counted — come to no more than one a part a step', async () => {
   const { cast, steps, parts } = await gettingUp(true)
   assert.ok(cast > 0, 'it looked at the ground under it')
-  assert.ok(cast <= parts * steps, `${cast} casts over ${steps} steps of ${parts} parts`)
+  assert.ok(
+    cast <= parts * steps,
+    `${cast} casts over its ${steps} steps of ${parts} parts: more than one a part a step`,
+  )
 })
