@@ -8,7 +8,7 @@ import {
   startCpuProfile,
   type CpuProfile,
 } from '../machine/cpuProfile.ts'
-import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
+import { countDissect, dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
 import { FED, REFRESH_MS, runFrames } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
 import type { Capture, TruthRefusal } from '../truth/judge.ts'
@@ -103,6 +103,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.begin(segment)
     rig.log?.segment(label)
     instrument?.segment(label, segment.name)
+    countDissect(segment.measure !== false)
     census = null
     drawnSizes.clear()
     const { track } = segment
@@ -187,6 +188,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       ran?.frames ??
       (await runFrames(measured, clock, played, (i) => player.step(segment, i * stride)))
     if (stopProfile) profiledImages += played
+    countDissect(false)
     clock.frozen = false
     player.end(segment)
     instrument?.segment(null)
