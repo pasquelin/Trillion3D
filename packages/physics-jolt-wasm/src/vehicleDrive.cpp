@@ -673,9 +673,10 @@ bool coupledStep(Vehicle &v, const Clutch &c, float torque, float losses, float 
 /// clutch's, `gᵢ·C` — its drag first where its update left it out, `dragged` —, then every brake as
 /// Jolt applies it (`brakeWheel`). At its redline the engine's limiter cuts its torque to what holds
 /// it there through what the clutch hands, as a rev limiter cuts its fuel; its wheels may turn it
-/// past it through the clutch, and its idle governor holds it at its idle.
-void slippingStep(Vehicle &v, const Clutch &c, float torque, float losses, float brake, float hand, bool dragged,
-                  float dt) {
+/// past it through the clutch, and its idle governor holds it at its idle. Returns the torque the
+/// engine drove with, its limiter's cut taken, N·m.
+float slippingStep(Vehicle &v, const Clutch &c, float torque, float losses, float brake, float hand, bool dragged,
+                   float dt) {
   Drivetrain &d = v.drive;
   const float clutch = c.geared ? clutchTorque(c, torque, losses, dt) : 0.0f;
   if (c.engine + dt * (torque - losses - clutch) / c.inertia > c.top)
@@ -692,6 +693,7 @@ void slippingStep(Vehicle &v, const Clutch &c, float torque, float losses, float
   const int way = c.parting != 0 ? c.parting : wayOf(c.engine - c.wheels, c.engine, c.wheels);
   if (way != 0) d.way = int8_t(way);
   d.held = c.met + clutch * dt;
+  return torque;
 }
 
 /// A tyre's angular impulse `turn`, N·m·s, on wheel `at` of `v` within the solve: the wheel turns
@@ -1051,9 +1053,13 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   // Turned past it by its wheels, a manual one shifted down early, it is cut whole.
   const bool dragged = d.kappa > 0;
   bool coupled = false;
+  // The torque the engine drives with once its limiter cut it: the throttle it applied, read by
+  // its full-throttle torque at its speed (`Vehicle::applied`).
+  float made = torque;
   if (d.kappa > 0) {
     const float cut = losses + (c.top - c.wheels) * (1 + c.inertia * d.spread) / (d.spread * dt);
     const float driven = Clamp(cut, 0.0f, torque);
+    made = driven;
     float hold = 0, ends = 0;
     coupled = coupledStep(v, c, driven, losses, brake, hand, dt, hold, ends);
     if (coupled) {
@@ -1072,7 +1078,8 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
       c.engine = d.spin;
     }
   }
-  if (!coupled) slippingStep(v, c, torque, losses, brake, hand, dragged, dt);
+  if (!coupled) made = slippingStep(v, c, torque, losses, brake, hand, dragged, dt);
+  v.applied = full > 0 ? Clamp(made / full, 0.0f, 1.0f) : 0.0f;
   readyFrictions(v);
   // Jolt's gearbox (`VehicleTransmission::Update`), which shifts up only while no wheel it drives
   // spins or is off the ground and the engine does not slow over the step, read as the step ends
@@ -1243,10 +1250,13 @@ void holdEngine(Vehicle &v, float forward, float dt) {
   // track turning the gear's way, never past rest; out of gear, Jolt's damping, with the page's
   // own (`engineDamping`) whatever the throttle. Damped alone, a tank's engine never braked in gear,
   // its documented 0.1 of its peak torque lost: Jolt set its speed from its tracks at each step.
+  // Jolt's tracked controller drives its engine by the pedal it is handed, uncut: the throttle it
+  // applies (`Vehicle::applied`).
   auto &controller = *static_cast<TrackedVehicleController *>(v.constraint->GetController());
   VehicleEngine &engine = controller.GetEngine();
   const VehicleTransmission &gearbox = controller.GetTransmission();
-  const float braking = closedBraking(v, engine) * (1 - std::min(std::abs(forward), 1.0f));
+  v.applied = std::min(std::abs(forward), 1.0f);
+  const float braking = closedBraking(v, engine) * (1 - v.applied);
   const float spin = engine.GetAngularVelocity();
   engine.mAngularDamping = v.engineDamping + (spin > 0 ? braking / (engine.mInertia * spin) : 0.0f);
   const float friction = gearbox.GetClutchFriction();

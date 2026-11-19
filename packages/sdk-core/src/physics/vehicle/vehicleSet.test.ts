@@ -224,9 +224,9 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
   )
   assert.equal(first.groundMaterial, 1)
   assert.deepEqual([car.wheelStates[1].contactBody, named], [null, [7]], 'read once')
-  car._state(10, 3000, 2)
+  car._state(10, 3000, 2, 1, 1500)
   car._rest()
-  assert.deepEqual([car.speed, car.rpm, car.gear], [0, 0, 0])
+  assert.deepEqual([car.speed, car.rpm, car.gear, car.throttle, car.mass], [0, 0, 0, 0, 0])
   const { contactPoint, contactNormal, ...left } = car.wheelStates[0]
   assert.deepEqual(
     [left, contactPoint.toArray(), contactNormal.toArray()],
