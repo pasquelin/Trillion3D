@@ -384,12 +384,6 @@
     "reason": "A shader assembled in one piece: what each path's ray meets in one block text (the camera's ray, the trace through the scene and the air, the hit stored), its functions sharing the bindings it declares; the clouds and a copy's words are switches of a line each inside it, their texts blocks of their own, and a piece apart would only cut one program's text in two."
   },
   {
-    "function": "packages/sdk-browser/src/lighting/rays/sceneTrace/sceneCullWgsl.ts::sceneCullWgsl",
-    "lines": 138,
-    "complexity": 7,
-    "reason": "A shader assembled in one piece: the scene trace's culling of the placements in one program text (its constants, the tests of a primitive and of an instance, the box kept, the kernel), in the order a placement is judged; a session that draws copies changes a few words of two of its functions, the copy's own test a block of its own, and a piece apart would only cut one program's text in two."
-  },
-  {
     "function": "packages/sdk-browser/src/modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts::pagedShadowRenderCastersWgsl",
     "lines": 215,
     "complexity": 4,
