@@ -157,7 +157,7 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/vehicleSounds/', 'sdk-core/src/modules/vehicleSounds/'],
     // The module's price, which the core reads through its light doors
     // (`modules/vehicleSounds/world/engine.ts`, `sdk-core/src/modules/vehicleSounds/engine.ts`,
-    // `store/engine.ts`, `options/engine.ts`): the world's vehicle sounds its creation makes, their
+    // `options/engine.ts`): the world's vehicle sounds its creation makes, their
     // life the module switches and their binding to its clock and settings, the check of a
     // vehicle's own sound `vehicle.set` runs, and the descriptor the table lists.
     held: [
