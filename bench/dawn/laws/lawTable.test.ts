@@ -68,6 +68,9 @@ test("a table whose points read their passes on two timers marks the engine's an
   ;(engineOnly.segments[1] as unknown as { benchPasses: unknown[] }).benchPasses = []
   rows[2] = pointRow(1e5, engineOnly)
   assert.equal(rows[2]!.passSource, 'engine', 'no frame read whole on the bench’s timer')
+  // A pass of the bench's timer alone: a real zero at the second point, unnamed at the engine's.
+  rows[0]!.passes.HiZ = 1
+  rows[1]!.passes.HiZ = 0
   const text = lawTable(law, rows)
   assert.match(text, /The passes at objects N = 100000 are the engine's own timer's/)
   assert.match(
@@ -79,6 +82,11 @@ test("a table whose points read their passes on two timers marks the engine's an
     text,
     /\| GPU ms \| 5\.00 \| 5\.00 \| 5\.00 \| 0\.00 \| O\(1\) \|/,
     'the frame’s row fits',
+  )
+  assert.match(
+    text,
+    /\| HiZ \| 1\.00 \| 0\.00 \| — \(engine\) \| — \|/,
+    'a pass the engine’s timer did not name: none, not a zero; a real zero shown',
   )
   assert.doesNotMatch(lawTable(law, rows.slice(0, 2)), /engine's own timer/, 'one timer: no note')
 })

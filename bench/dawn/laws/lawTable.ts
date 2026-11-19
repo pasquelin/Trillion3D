@@ -55,7 +55,8 @@ const cell = (value: number | null | undefined) =>
   value === null || value === undefined ? '—' : value >= 100 ? value.toFixed(0) : value.toFixed(2)
 
 /** The columns worth a line: the frame's, every pass above `minMs` at any point (marked `pass`),
- *  the counters. */
+ *  the counters. A pass a point's timer did not name reads none there (`—`), never a zero: the
+ *  bench's and the engine's name passes apart. */
 function columns(rows: readonly PointRow[], minMs: number) {
   const passes = [...new Set(rows.flatMap((row) => Object.keys(row.passes)))].filter((name) =>
     rows.some((row) => (row.passes[name] ?? 0) >= minMs),
@@ -69,7 +70,7 @@ function columns(rows: readonly PointRow[], minMs: number) {
     ['engine CPU ms', (row: PointRow) => row.engineCpuMs],
     ['main thread ms', (row: PointRow) => row.mainThreadMs],
     ['ready s', (row: PointRow) => row.readySeconds],
-    ...passes.map((name) => [name, (row: PointRow) => row.passes[name] ?? 0, true]),
+    ...passes.map((name) => [name, (row: PointRow) => row.passes[name], true]),
     ...steps.map((name) => [`cpu ${name}`, (row: PointRow) => row.steps[name]]),
     ...COUNTERS.map((key) => [key, (row: PointRow) => row.counters[key]]),
   ] as [string, (row: PointRow) => number | null | undefined, pass?: boolean][]
