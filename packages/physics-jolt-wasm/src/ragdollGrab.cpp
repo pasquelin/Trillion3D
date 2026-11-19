@@ -29,12 +29,6 @@ constexpr uint32_t GRIPPED = 0xFFFFFFF0u;
 /// the contact's own margin.
 constexpr float TOUCH = 0.01f;
 
-/// What a hand reaching for a point of the world closes on: the static scenery, no sensor.
-class Scenery final : public BodyFilter {
-public:
-  bool ShouldCollideLocked(const Body &other) const override { return other.IsStatic() && !other.IsSensor(); }
-};
-
 /// Of a reaching hand's touches, the one nearest `point` within `nearest` of it: where it touches,
 /// on the end (`on`) and on the body (`at`), and that body.
 class NearestTouch final : public CollideShapeCollector {
@@ -191,9 +185,9 @@ void grip(Rig &rig, int s, int h, Vec3 on, Vec3 at, BodyID body) {
 
 /// Whether part `h`, the end of a hand's arm, touches what the hand grabs: the body `named`,
 /// wherever on it — while its bounds and the end's are apart, it is asked nothing —; else (none) the
-/// static scenery its parts meet within `within` of `point` — its capsule farther from the point
-/// than that asks the scene nothing. Where it touches nearest the point, on the end (`on`) and on
-/// that body (`at`), and the body.
+/// static scenery its parts meet (`StaticOfScene`), the one it is laid on (`laidAt`), within `within`
+/// of `point` — its capsule farther from the point than that asks the scene nothing. Where it
+/// touches nearest the point, on the end (`on`) and on that body (`at`), and the body.
 bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3 &on, Vec3 &at, BodyID &body) {
   const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
   BodyLockRead lock(locks, rig.ragdoll->GetBodyID(h));
@@ -210,7 +204,7 @@ bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3
     MetByParts meets(rig.settings->mParts[0].mObjectLayer);
     world().system->GetNarrowPhaseQueryNoLock().CollideShape(part.GetShape(), Vec3::sReplicate(1.0f),
                                                              part.GetCenterOfMassTransform(), settings, RVec3::sZero(),
-                                                             touch, {}, meets, Scenery());
+                                                             touch, {}, meets, StaticOfScene(rig));
   } else {
     // The page's body, whatever its layer.
     BodyLockRead other(locks, named);
@@ -230,10 +224,11 @@ bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3
 
 /// Where hand `s`, reaching from `shoulder` for `point`, lays its end, of radius `radius`: its cap's
 /// centre `radius` off the surface its way to the point first meets of what it grabs — the body
-/// named, whatever its layer; else the static scenery its parts meet —, the way going on `radius`
-/// past the point so a point on that surface meets it (true), and the way out of that surface there
-/// (`off`); else nowhere — nor from a shoulder inside what it grabs —: its tip goes to the point, in
-/// the open (false). Its hold, critically damped, rests the cap there, pressing nothing in.
+/// named, whatever its layer; else the static scenery its parts meet (`castStatic`), the one it
+/// closes on (`touched`) —, the way going on `radius` past the point so a point on that surface
+/// meets it (true), and the way out of that surface there (`off`); else nowhere — nor from a
+/// shoulder inside what it grabs —: its tip goes to the point, in the open (false). Its hold,
+/// critically damped, rests the cap there, pressing nothing in.
 bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3 &centre, Vec3 &off) {
   BodyID body = rig.reflexes.targets.grabBody[s];
   bool named = !body.IsInvalid();
@@ -291,13 +286,16 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose, Ve
 }
 
 /// Closes hand `s` on what it reaches for at `point`, moving at `moving`, its end laid toward `goal`
-/// (`laidAt`), once stopped there — its tip slower than would carry it `grab.near` in a reaction
-/// time —: where its end touches what it grabs (`touched`) — wherever on the body named; for a point
-/// of the world, the static scenery within its hand's length, its end's radius and `grab.near` of
-/// the point —; a point of the world in the open, on the point once its tip is `grab.near` of it.
-/// Touching nothing, it asks the scene nothing again till its end or its goal has moved half a
-/// `TOUCH`.
-void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal) {
+/// — on a surface its way there met, when `laid` (`laidAt`) —, once stopped there — its tip slower
+/// than would carry it `grab.near` in a reaction time —: where its end touches what it grabs
+/// (`touched`) — wherever on the body named; for a point of the world, the static scenery within its
+/// hand's length, its end's radius and `grab.near` of the point —; a point of the world in the open
+/// — its way there met nothing —, on the point once its tip is `grab.near` of it. Laid on a surface,
+/// it grips only where it touches it: closed on the point near it, the hand would hold the air in
+/// what lies there — a bar's middle, its tip drawn into the bar and pushed out by it at once, that
+/// push borne by its grip — and hold on to nothing once that body went. Touching nothing, it asks
+/// the scene nothing again till its end or its goal has moved half a `TOUCH`.
+void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal, bool laid) {
   Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
   int h = endOf(arm);
@@ -318,7 +316,7 @@ void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal) {
     t.missedEnd[s] = end.nowCentre;
     t.missedGoal[s] = goal;
   }
-  if (!touches && (named || (tip - point).Length() > near)) return;
+  if (!touches && (named || laid || (tip - point).Length() > near)) return;
   grip(rig, s, h, on, at, body);
 }
 
@@ -675,7 +673,7 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     reachTip(rig, arm, shoulder, shoulder + Quat::sFromTo(want, t.aimWay[s]) * held, pole, pose, laid ? radius : 0.0f);
     toneArm(rig, arm, shoulderTone, elbowTone);
     if (!within) continue;
-    closeOn(rig, s, point, moving, goal);
+    closeOn(rig, s, point, moving, goal, laid);
     // Closed, its arm is its grip's from this step: left as it reached, the stance would move it
     // whole with the body (`centreStance`) and jerk what it has just closed on by as far.
     if (t.grip[s]) holdGrip(rig, s, shoulder, pole, dt, pose, up);
