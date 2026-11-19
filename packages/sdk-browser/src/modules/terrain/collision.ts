@@ -3,7 +3,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 import { HEIGHT_FIELD_HOLE } from '../../../../sdk-core/src/physics/engine.ts'
 import type { PhysicsHeightField } from '../../../../sdk-core/src/physics/body/engine.ts'
 import { componentRank, spanWithin } from './grid.ts'
-import { markInternal } from '../../session/world/helperMark.ts'
+import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { dominantLayer } from './layers.ts'
 import type { TerrainSamples } from './samples.ts'
 
