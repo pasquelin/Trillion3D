@@ -21,7 +21,8 @@ vehicle's own sound off (`vehicle.set({ sound: { enabled: false } })`), its soun
 
 A vehicle's first tick makes its voices (`VehicleVoices`): its loops are drawn off the tick, in
 slices of a millisecond of a task (`VehicleSoundsStore.schedule`, the frame's `runInSlices`, which
-the reverb's tail is drawn by too), one world's drawings one after another, then six `Sound` nodes are hung under its
+the reverb's tail is drawn by too), one world's drawings one after another — one whose vehicle is
+let go stops at its next slice —, then six `Sound` nodes are hung under its
 body — `vehicle-engine` and `vehicle-engine-off-load`, `vehicle-tyre-squeal`, `vehicle-tyre-roll`
 and `vehicle-tyre-roll-loose`, five loops that start silent, and `vehicle-knock`, played at each
 blow —, and its body's contacts are listened for (`physics.on('contact', …, { leastImpulse })`,

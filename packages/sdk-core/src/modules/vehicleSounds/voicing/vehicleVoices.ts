@@ -28,6 +28,7 @@ import {
   type EngineBuffers,
   type SharedBuffers,
 } from './buffers.ts'
+import type { Drawing } from './synth.ts'
 
 /** The class every vehicle sound is mixed in (`world.listener.mixClass('vehicle', …)`): the overall
  *  level of the world's vehicles, which a game's menu quiets them by; the settings hold their
@@ -225,15 +226,18 @@ export class VehicleVoices implements HeldVoices {
   /** Draws the loops it lacks (`./buffers.ts`), step by step off the tick (`SampleScheduler`): its
    *  sounds made and hung under its body the first time (`hang`), its engine's loops cross-faded
    *  in after (`swapEngine`); drawn again at its end where its spec asked another drawing
-   *  meanwhile. Nothing once it was let go, nor where the page makes no buffer. */
+   *  meanwhile. Stopped at its first step after it was let go (`whileHeld`) — its vehicle taken
+   *  out, its world's module stopped —, nothing drawn past it; nothing either where the page makes
+   *  no buffer. */
   private *drawing(): Generator<void, void, void> {
     const make = this.store.makeBuffer,
       key = this.wanted(),
       { cylinders, strokes, timbre } = this.sound,
       rpm = this.loopRpm()
-    const shared = this.released ? null : yield* sharedBuffers(make)
-    const engine =
-      shared && !this.released ? yield* engineBuffers(make, cylinders, strokes, timbre, rpm) : null
+    const shared = yield* this.whileHeld(sharedBuffers(make))
+    const engine = shared
+      ? yield* this.whileHeld(engineBuffers(make, cylinders, strokes, timbre, rpm))
+      : null
     this.pending = false
     if (this.released || !shared || !engine) return
     this.engine = engine
@@ -241,6 +245,17 @@ export class VehicleVoices implements HeldVoices {
     if (this.loops) this.swapEngine(this.loops, engine)
     else this.hang(engine, shared)
     if (this.wanted() !== key) this.redraw()
+  }
+  /** The steps of `steps` while the voices are held, its end what they end with; `null` at the
+   *  first step after they were let go, the rest left undrawn — a shared loop left so is drawn
+   *  whole by the next vehicle that asks it (`sharedBuffers`). */
+  private *whileHeld<T>(steps: Drawing<T>): Generator<void, T | null, void> {
+    for (;;) {
+      if (this.released) return null
+      const step = steps.next()
+      if (step.done) return step.value
+      yield
+    }
   }
   /** Its sounds made, hung under its body and its contacts listened for: its loops starting
    *  silent, its knock. */
