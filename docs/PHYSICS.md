@@ -339,13 +339,20 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   the gear's ratio by the differential's and by the wheel's share of the torque open (an ideal
   differential's, its work in its work out), of inertia `M = diag(Iw) + Ie·g·gᵀ`, whose inverse
   is `diag(1/Iw) − κ·u·uᵀ`, `u = g/Iw`, `κ = Ie / (1 + Ie·Σ gᵢ²/Iwᵢ)`. The driven tyres' rows along
-  are solved together at each velocity step, Jolt's tyre code else unchanged: each impulse the one
-  that brings its rim to the ground's speed, through `M⁻¹` over them inverted in closed form
-  (Sherman–Morrison), a tyre past its grip held at it and the rest solved again (`solveDriven`,
-  `vehicleAxles.test.ts`). Solved one after the other, the engine and the driven wheels came onto
-  the ground by `(a/(1 + a))²` a step, `a = Ie·gᵢ²/Iwᵢ`, the rest left on the first driven wheel:
-  3.4 % after Jolt's 10 steps on the car in first, 84 % on a 4×2 truck's, one tyre spinning and its
-  gearbox never shifting up. The engine's net torque and the driven wheels' brakes and drag turn
+  are solved together at each velocity step, Jolt's tyre code else unchanged: the impulses that
+  bring their rims to the ground's speed at once, `K·Δλ = ω·r − v`, `K` what each moves each rim
+  against its ground by — the wheels turned through `M⁻¹`, and the body pushed, its mass and its
+  inertia, from where Jolt applies each push to where each speed is read —, a tyre past its grip
+  held at it and the rest solved again (`solveDriven`, `vehicleAxles.test.ts`). Solved one after
+  the other, the engine and the driven wheels came onto the ground by `(a/(1 + a))²` a step,
+  `a = Ie·gᵢ²/Iwᵢ`, the rest left on the first driven wheel: 3.4 % after Jolt's 10 steps on the car
+  in first, 84 % on a 4×2 truck's, one tyre spinning and its gearbox never shifting up. Solved
+  together through `M⁻¹` alone, as Jolt's row reckons a wheel's inertia and not the body's, each
+  step passed the ground by what the body moved: through first gear the engine's inertia weighs the
+  truck's driven wheels at 27 t at the road, more than its 18 t, and each step passed the ground by
+  1.5 times what it closed, the rows swinging out to the tyres' grip; on the car, a clutch engaged
+  in a step was left 7 % past its ground, let go on it, and its engine left behind its wheels. The
+  engine's net torque and the driven wheels' brakes and drag turn
   them through `M⁻¹` before the solve; a brake that would stop a driven wheel, wheels below the
   engine's idle, or a clutch carrying past its capacity let it slip for the step — at its capacity
   the way it carried past it, else by its slip, none as it parts. Within the solve it carries its
