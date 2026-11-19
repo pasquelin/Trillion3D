@@ -13,6 +13,7 @@ import { play } from './paceGrid.fixture.ts'
 import { createStage, type Load } from './paceGridStage.fixture.ts'
 import { display, inFlight, type Shot } from './paceGridQueue.fixture.ts'
 import { createScaleControl } from './scale/scaleControl.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 import { DAG_READBACK_SLOTS } from '../geometry/dag/layout.ts'
 
 /** The display, its refresh, ms; the run, s, and the window judged once the pace has opened, ms. */
@@ -78,7 +79,7 @@ test('a device the schedule cannot hold: each frame begun while the device runs 
       [],
       `${name}: frames begun on an idle device`,
     )
-    const held = Math.max(...pairs.map(({ shot }) => onDeviceAt(shots, shot)))
+    const held = maxOf(pairs.map(({ shot }) => onDeviceAt(shots, shot)))
     assert.ok(held <= DAG_READBACK_SLOTS, `${name}: ${held} images on the device`)
     assert.ok(
       pairs.every(({ shot }) => Number.isFinite(shot.shown)),
