@@ -29,13 +29,9 @@ export interface VehicleMarksOptions {
   treadPitch?: number | null
 }
 
-/** A vehicle's marks, resolved: every field its value, the pitch its kind's where none is given. */
-export type VehicleMarks = Readonly<Required<Omit<VehicleMarksOptions, 'treadPitch'>>> & {
-  readonly treadPitch: number
-}
-
-/** The marks' defaults but the pitch. */
-const DEFAULTS = {
+/** The marks' defaults but the pitch: what the laying resolves options over
+ *  (`./vehicleMarksRead.ts`). */
+export const MARKS_DEFAULTS = {
   enabled: true,
   slideStart: 1.5,
   slideFull: 6,
@@ -44,10 +40,7 @@ const DEFAULTS = {
 } as const
 
 /** The fields a vehicle's marks hold. */
-const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'treadPitch']
-
-/** A tyre's tread pitch and a track's link pitch, metres. */
-const TREAD_PITCH = { tyre: 0.04, links: 0.15 } as const
+const FIELDS: readonly string[] = [...Object.keys(MARKS_DEFAULTS), 'treadPitch']
 
 /** A positive finite number. */
 const positive = (value: unknown): value is number => isFiniteNumber(value) && value > 0
@@ -62,29 +55,13 @@ export function vehicleMarksFault(options: VehicleMarksOptions | undefined): str
   const { enabled, slideStart, slideFull, loadRest, contactWidth, treadPitch } = options
   if (enabled !== undefined && typeof enabled !== 'boolean') return 'marks.enabled is a boolean'
   // Read as the page gave them: any value, a number checked as one.
-  const start = slideStart ?? DEFAULTS.slideStart,
-    full = slideFull ?? DEFAULTS.slideFull
+  const start = slideStart ?? MARKS_DEFAULTS.slideStart,
+    full = slideFull ?? MARKS_DEFAULTS.slideFull
   if (!(isFiniteNumber(start) && start >= 0 && positive(full) && full > start))
     return 'marks.slideStart is at least 0 and below marks.slideFull, a finite number'
   if (loadRest != null && !positive(loadRest)) return 'marks.loadRest is above 0, or null'
-  const width = contactWidth ?? DEFAULTS.contactWidth
+  const width = contactWidth ?? MARKS_DEFAULTS.contactWidth
   if (!(isShare(width) && width > 0)) return 'marks.contactWidth lies in (0, 1]'
   if (treadPitch != null && !positive(treadPitch)) return 'marks.treadPitch is above 0, or null'
   return undefined
-}
-
-/** The marks of a vehicle whose options are `options` (none: every default), its prints a track's
- *  links where `links`. The options are held to be checked (`vehicleMarksFault`). */
-export function resolveVehicleMarks(
-  options: VehicleMarksOptions | undefined,
-  links: boolean,
-): VehicleMarks {
-  return {
-    enabled: options?.enabled ?? DEFAULTS.enabled,
-    slideStart: options?.slideStart ?? DEFAULTS.slideStart,
-    slideFull: options?.slideFull ?? DEFAULTS.slideFull,
-    loadRest: options?.loadRest ?? DEFAULTS.loadRest,
-    contactWidth: options?.contactWidth ?? DEFAULTS.contactWidth,
-    treadPitch: options?.treadPitch ?? (links ? TREAD_PITCH.links : TREAD_PITCH.tyre),
-  }
 }

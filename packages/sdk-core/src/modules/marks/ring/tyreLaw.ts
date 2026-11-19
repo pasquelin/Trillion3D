@@ -1,6 +1,6 @@
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { GROUND } from '../../../physics/body/engine.ts'
-import type { VehicleMarks } from './vehicleMarks.ts'
+import type { VehicleMarks } from './vehicleMarksRead.ts'
 
 /**
  * THE TYRE'S LAW, what a tyre's slide and load lay — the tyre marks' rubber and print, and the

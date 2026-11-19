@@ -21,7 +21,7 @@ import {
   type VehicleTracks,
 } from './markStore.ts'
 import { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
-import { resolveVehicleMarks } from './vehicleMarks.ts'
+import { resolveVehicleMarks } from './vehicleMarksRead.ts'
 
 /**
  * The tyre marks laid after a step: each wheel of a vehicle read from the words the physics wrote of
