@@ -9,4 +9,4 @@
 export { AUDIO_MODULE } from './descriptor.ts'
 export { AudioVolume } from './audioVolume.ts'
 export { playSoundsThrough, Sound, type SoundBuffer, type SoundOptions } from './sound.ts'
-export type { SoundAmbientZone, SoundReverb } from './soundSettings.ts'
+export type { SoundAmbientZone, SoundAttenuation, SoundReverb } from './soundSettings.ts'

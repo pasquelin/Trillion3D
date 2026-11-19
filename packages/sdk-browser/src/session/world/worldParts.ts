@@ -48,6 +48,11 @@ import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
+import {
+  createVehicleSoundsLife,
+  createWorldVehicleSounds,
+  followWorldVehicleSounds,
+} from '../../modules/vehicleSounds/world/engine.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
 const startingState = (): WorldState => ({
@@ -375,6 +380,8 @@ function modulesWithLives(
 ) {
   const particles = worldParticlesOf(parts, runtime)
   const listener = worldListenerOf(parts, runtime)
+  // What its vehicles are voiced in, found by its scene, which the vehicle sounds module turns.
+  const vehicleSounds = createWorldVehicleSounds()
   // What its sessions read of its streaming sources, filled by `world.partition()`, and of its
   // partition module's word on the HLOD actors, which its life writes.
   const partition: PartitionFeed = { revision: 0 }
@@ -388,6 +395,7 @@ function modulesWithLives(
     lives: {
       particles: particles.life,
       audio: listener._life,
+      vehicleSounds: createVehicleSoundsLife(vehicleSounds),
       effects: worldEffectsOf(parts, runtime),
       benchmark: parts.benchmark?.life,
       guides: worldGuidesOf(parts, runtime),
@@ -409,7 +417,7 @@ function modulesWithLives(
       ),
     },
   })
-  return { particles, listener, modules, partition }
+  return { particles, listener, modules, partition, vehicleSounds }
 }
 
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
@@ -467,7 +475,7 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark?.quality)
   taken.push(switches)
-  const { particles, listener, modules, partition } = modulesWithLives(
+  const { particles, listener, modules, partition, vehicleSounds } = modulesWithLives(
     { canvas, switches, frames, state, headless, scene, physics: () => physics, benchmark },
     () => runtime,
     invalidate,
@@ -487,6 +495,7 @@ function builtParts(
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
   followModuleSettings({ switches, modules })
   followWorldMarks(switches.held.marksGate, scene, switches.settings, frames.clock)
+  followWorldVehicleSounds(vehicleSounds, scene, switches.settings, frames.clock)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)

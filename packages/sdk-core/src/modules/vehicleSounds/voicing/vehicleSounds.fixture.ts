@@ -1,0 +1,108 @@
+// A world's vehicle sounds over a car the tests drive by its state and its tyre words alone, as the
+// physics writes them after a tick (`WHEEL_TYRE_AT`): its grounds by engine id — asphalt (0), sand
+// (1) —, its body a dynamic one whose contacts a test hands it, the world's clock, buffers that keep
+// their samples (no audio), and a drawing of them run at once.
+import { HALF_PI } from '../../../../../math/src/constants.ts'
+import { box, cylinder } from '../../../world/geometry/basic.ts'
+import { Material } from '../../../world/material/material.ts'
+import { Mesh } from '../../../world/object/mesh.ts'
+import { Group } from '../../../world/object/object3d.ts'
+import { vehicle, type PhysicsMaterialPreset } from '../../../physics/index.ts'
+import { bodyOfNode } from '../../../physics/body/engine.ts'
+import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
+import type { Sound } from '../../audio/engine.ts'
+import { createVehicleSoundsStore, holdVehicleSounds } from '../store/soundStore.ts'
+import { voiceVehicle } from './voiceVehicle.ts'
+
+/** A buffer of no audio: its samples kept, its length in seconds. */
+type KeptBuffer = { readonly duration: number; readonly samples: Float32Array }
+
+/** A static ground of `matter`. */
+function ground(matter: PhysicsMaterialPreset) {
+  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
+  mesh.physics = { type: 'static' }
+  return mesh
+}
+
+/** The grounds' engine ids. */
+export const GROUND = { asphalt: 0, sand: 1 } as const
+
+/** What a tick says: the engine's revolutions, the accelerator, the speed forward (m/s), and each
+ *  wheel's slide along and across its tyre (m/s), its load (N) and its ground, all four alike. */
+export type TickState = {
+  rpm?: number
+  throttle?: number
+  speed?: number
+  along?: number
+  across?: number
+  load?: number
+  ground?: number
+}
+
+/** A car of 1,470 kg on four wheels in a world's vehicle sounds; `tick` writes its state and its
+ *  tyres' words and voices it, the world's clock `dt` on; `sound` names one of its sounds. */
+export function soundRig() {
+  const root = new Group()
+  const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
+  body.physics = { type: 'dynamic', mass: 1470 }
+  const wheels = [-1.25, 1.25].flatMap((z) =>
+    [-0.8, 0.8].map((x) => {
+      const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), new Material('meshStandard'))
+      wheel.position.set(x, -0.3, z)
+      wheel.rotation.z = HALF_PI
+      body.add(wheel)
+      return wheel
+    }),
+  )
+  root.add(body)
+  const grounds = [ground('asphalt'), ground('sand')]
+  const car = vehicle.car(body, { wheels })
+  car._host = {
+    drive() {},
+    tune() {},
+    meshOf: (id) => grounds[id] ?? null,
+    moves: () => false,
+    readTyres() {},
+  }
+  const store = createVehicleSoundsStore()
+  store.clock = Float64Array.of(0)
+  store.makeBuffer = (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples })
+  store.schedule = (task) => task()
+  holdVehicleSounds(root, store)
+  const words = new Uint32Array(wheels.length * WHEEL_TYRE_WORDS),
+    floats = new Float32Array(words.buffer)
+  const tick = (given: TickState, dt = 1 / 60) => {
+    store.clock![0] += dt
+    const { rpm = 2000, throttle = 0, speed = 10, along = 0, across = 0, load = 3600 } = given
+    car._state(speed, rpm, 1)
+    if (car.input.throttle !== throttle)
+      car.drive({ throttle, brake: 0, steer: 0, handbrake: false })
+    for (let w = 0; w < wheels.length; w++) {
+      const t = w * WHEEL_TYRE_WORDS
+      floats[t + WHEEL_TYRE_AT.onGround] = 1
+      floats[t + WHEEL_TYRE_AT.normalY] = 1
+      floats[t + WHEEL_TYRE_AT.load] = load
+      floats[t + WHEEL_TYRE_AT.slideAlong] = along
+      floats[t + WHEEL_TYRE_AT.slideAcross] = across
+      floats[t + WHEEL_TYRE_AT.groundMaterial] = -1
+      words[t + WHEEL_TYRE_AT.contactBody] = given.ground ?? GROUND.asphalt
+    }
+    voiceVehicle(car, words, floats, 0)
+  }
+  /** `n` ticks of `given`: the load settled on the accelerator. */
+  const ticks = (given: TickState, n = 60) => {
+    for (let k = 0; k < n; k++) tick(given)
+  }
+  const sound = (name: string) =>
+    body.children.find((node) => node.name === `vehicle-${name}`) as Sound | undefined
+  /** The body struck: a contact of `impulse` N·s handed to its listeners. */
+  const strike = (impulse: number) =>
+    bodyOfNode(body)!._emit(
+      'contact',
+      { other: null, impulse, point: { x: 0, y: 0, z: 0 }, step: 0 },
+      (error) => {
+        throw error
+      },
+    )
+  return { store, car, body, tick, ticks, sound, strike, words, floats }
+}

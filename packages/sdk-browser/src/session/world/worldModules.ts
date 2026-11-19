@@ -90,6 +90,17 @@ export interface AudioLife extends ModuleLife {
   stop(): void
 }
 
+/** What the vehicle sounds module starts and stops: the world's vehicle sounds' life
+ *  (`createVehicleSoundsLife`), each call harmless where they already stand so. Declared here,
+ *  beside the hooks that call it, as the physics' is. */
+export interface VehicleSoundsLife extends ModuleLife {
+  /** The world's vehicles voiced again from their next tick. */
+  start(): void
+  /** Every vehicle's sounds let go at once: taken off the vehicles, their knocks no longer
+   *  listened for. */
+  stop(): void
+}
+
 /** What the effects module switches: the life of the world's effect chain (`createEffectsLife`),
  *  each kind of pass drawn as the module's parts leave it. Declared here, beside the hooks that call
  *  it, as the physics' is. */
@@ -241,6 +252,7 @@ type Run =
   | WorldTerrains
   | ParticlesLife
   | AudioLife
+  | VehicleSoundsLife
   | WorldAnimation
   | EffectsLife
   | BenchmarkLife
@@ -254,13 +266,15 @@ type Run =
 /** The lives a world gives its modules as they are made (`ModulesHost`), each under its module's
  *  name: given there, as the modules on by default start as they are made — its particles'
  *  (`createParticleSet`), its listener's (`WorldListener._life`), its effect chain's
- *  (`createEffectsLife`) and its guides' (`createGuidesLife`), switched by their parts, its hardware
+ *  (`createEffectsLife`) and its guides' (`createGuidesLife`), switched by their parts, its vehicle
+ *  sounds' (`createVehicleSoundsLife`), its hardware
  *  benchmark's (`benchmarkLife`, none for a world that runs none), its deformation's
  *  (`createDeformationLife`), its foliage's (`createFoliageLife`), its partition's
  *  (`createPartitionLife`) and each slot module's (`SlotModule`). */
 type GivenLives = {
   particles?: ParticlesLife
   audio?: AudioLife
+  vehicleSounds?: VehicleSoundsLife
   effects?: EffectsLife
   benchmark?: BenchmarkLife
   guides?: GuidesLife
@@ -550,6 +564,8 @@ const DRAWN: Readonly<Record<ModuleName, boolean>> = {
   gltfExport: false,
   // A turn of its part `hlod` asks the open session's image itself (`PartitionLife`).
   worldGrid: false,
+  // It plays sounds: nothing drawn.
+  vehicleSounds: false,
 }
 
 /** Every module of the table (`ENGINE_MODULES`), in its order, as `manager` says it stands now: a
@@ -697,6 +713,7 @@ const moduleHooks = (
   instruments: lifeHooks('instruments'),
   gltfExport: WORD_HOOKS,
   worldGrid: PARTITION_HOOKS,
+  vehicleSounds: lifeHooks('vehicleSounds'),
 })
 
 /**
@@ -704,7 +721,7 @@ const moduleHooks = (
  * layered options (the scene's, the page's, the editor's) and what runs. A module that is off holds nothing: the sky has
  * no lights and no parts, nothing of its code fetched nor held, the stats no collector, the physics no session, the terrain no component
  * built, the particles no pool attached nor anything on the GPU, the audio no voice nor audio
- * context, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
+ * context, the vehicle sounds no sound on any vehicle nor knock listened for, the animation nothing advanced nor waited for, the effects no pass drawn nor anything of
  * theirs on the GPU, the benchmark no run, no worker nor code fetched, the guides nothing drawn,
  * picked nor fetched, the path tracing no view traced, nothing of it held nor fetched, the compiler no fit under way, a world holding nothing else of it, the volumes nothing drawn, read nor fetched, the decals nothing laid, asked nor fetched, the subsurface scattering nothing drawn nor fetched, the sampled lighting nothing drawn, held nor fetched, its lights walked, the water nothing shaded, held nor fetched, the deformation no record, result nor pass, its models drawn at rest, the ambient occlusion nothing drawn, held nor fetched, the lighting applying none, the hair no strand drawn, read, held nor fetched, the fog no volume built and no fog sphere drawn, held nor fetched, the height fog's analytic law drawn all the same, the translucent light volume no volume made, held nor fetched, the surfaces lit from it reading black, the cube captures no capture made, held nor fetched, the lighting reading none, the scene's captures kept declared, the planar reflections no mirrored view drawn, laid, held nor fetched, the scene's planar reflections kept declared, the sorted translucency no layer sorted, held nor fetched, every layer blended in drawing order, the light that bounces no probe rigged, held nor fetched, the pixels reading the sky light's irradiance, the shadows no map planned, held nor fetched, no light taking a shadow, the light profiles no atlas made nor file asked, every lamp shining as one with none, the light patterns no atlas drawn nor function evaluated, every lamp shining as one that wears none, the automatic exposure nothing measured, held nor fetched, an automatic exposure held as the manual method holds it, the rect light pictures no atlas made nor drawn, every rectangle shining as one that names no picture, the displacement nothing tessellated, held nor fetched, the displaced surfaces drawn flat, the virtual textures nothing streamed, every texture drawn from what its pages hold, the baked light no lightmap read nor made, every reader of it answering black, the foliage no copy that scales with the density drawn, no surface held nor read and no query at once answered, the instruments no debug view drawn over the image, held nor fetched, the glTF export no export written nor fetched, the world grid none of the page's sources, ranges nor cell listeners held and no HLOD cell held nor drawn. A change is applied at once; one that starts, updates or stops a module the frame draws —
  * the sky's lights, the stats' panel — asks the lights to be written again (`changed`), and none

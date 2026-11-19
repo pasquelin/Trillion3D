@@ -89,6 +89,10 @@ import type { EngineModuleName } from './table.ts'
  * strip's segment and turn shape the ring the vehicles lay their marks in, the lifetime, fade,
  * rubber's look, opacity, thickness and surface angle are read by the marks' frame alone; while it
  * is off no mark is laid nor drawn and no row of the family changes an image.
+ * The vehicles' sounds' (`vehicleSounds`, the family whole) are the vehicle sounds module's: the
+ * levels, the knocks' speeds, the distance and the Doppler are read by the vehicles' voicing alone,
+ * after each physics tick; while it is off no vehicle is heard and no row of the family changes a
+ * sound.
  * The instruments have no family of their own: the debug settings their views read
  * (`shadowShowStats`, `lightGridHeatmap`, `oitDebug`, `cloudShadowMapDebug`,
  * `translucentLightVolumeDebug`, `worldFieldDebugShowStats`, the atlases' and the surface
@@ -148,4 +152,5 @@ export const MODULE_SETTING_FAMILIES: Readonly<Partial<Record<FamilyName, Engine
   cubeCapture: 'cubeCaptures',
   translucentBounce: 'bounce',
   marks: 'marks',
+  vehicleSounds: 'vehicleSounds',
 }
