@@ -1,6 +1,6 @@
 // What no vehicle of its kind can be made of, or an option it would ignore, refused by name before
 // a word reaches the module (`vehicle.ts`): the physics module's own bounds, which it only asserts.
-import { MAX_ANTI_ROLL_BARS, MAX_DIFFERENTIALS, MAX_GEARS, TORQUE_POINTS } from './vehicleLayout.ts'
+import { MAX_ANTI_ROLL_BARS, MAX_DIFFERENTIALS, MAX_GEARS, TORQUE_POINTS } from './vehicleBounds.ts'
 import type { VehicleSpec } from './vehicleSpec.ts'
 import { VEHICLE_UNREAD_OPTIONS } from './vehicleUnread.ts'
 import {

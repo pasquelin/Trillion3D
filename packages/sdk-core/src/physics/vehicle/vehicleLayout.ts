@@ -1,21 +1,25 @@
 /**
  * The vehicles' word layouts, shared with `packages/physics-jolt-wasm/src/vehicles.cpp`,
  * `vehicleSettings.cpp` and `vehicleTune.cpp`; part of `PHYSICS_LAYOUT_VERSION` (`../layout.ts`),
- * which a change here bumps.
+ * which a change here bumps. The bounds the core reads as it makes and checks a vehicle are
+ * declared apart (`./vehicleBounds.ts`) and re-exported here, so the core reaches none of these
+ * words; the digest and the module's header read them all here.
  */
+import { WHEEL_TYRE_WORDS } from './vehicleBounds.ts'
+
+export {
+  GRIP_POINTS,
+  MAX_ANTI_ROLL_BARS,
+  MAX_DIFFERENTIALS,
+  MAX_GEARS,
+  TORQUE_POINTS,
+  WHEEL_TYRE_WORDS,
+} from './vehicleBounds.ts'
 
 /** Vehicle kinds of the VEHICLE command, each on the module's `VehicleConstraint` and its
  *  controller. */
 export const VEHICLE = { car: 0, motorcycle: 1, tracked: 2 } as const
-/** The most points of an engine's torque curve, and of the gears forward or in reverse. */
-export const TORQUE_POINTS = 16
-export const MAX_GEARS = 16
-/** The most points of a tyre's grip curve, along it and across it. */
-export const GRIP_POINTS = 8
-/** The most differentials and anti-roll bars a vehicle is given (`differentials`,
- *  `antiRollBars`), and the words of each in the VEHICLE command. */
-export const MAX_DIFFERENTIALS = 8
-export const MAX_ANTI_ROLL_BARS = 8
+/** The words of each differential and anti-roll bar in the VEHICLE command. */
 export const DIFFERENTIAL_WORDS = 6
 export const ANTI_ROLL_BAR_WORDS = 3
 /** What casts a vehicle's wheels to their ground (`VehicleSpec.wheelCast`), and its gearbox. */
@@ -166,7 +170,6 @@ export const WHEEL_ROLE = { steers: 1, driven: 2, handbrake: 4, sprocket: 8 } as
  */
 export const VEHICLE_STATE_WORDS = 7
 export const WHEEL_POSE_WORDS = 7
-export const WHEEL_TYRE_WORDS = 16
 export const WHEEL_TYRE_AT = {
   onGround: 0,
   compression: 1,

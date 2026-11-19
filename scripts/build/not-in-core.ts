@@ -241,14 +241,16 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
-    // What the world simulating a vehicle reads of it — its commands, its tyres' words, whether a
-    // set makes it again, the ground its wheels touch (`physics/ground/`, which the tyre marks'
-    // laying and the vehicle sounds' voicing read after each step) — fetched with the physics
-    // family, and its lists' bounds, the LLM kit's (`trillion3d/llm`): the core makes and checks a
-    // vehicle alone (`physics/vehicle/vehicle.ts`), and reads the ground's words' layout alone
+    // What the world simulating a vehicle reads of it — its commands and their words, its tyres'
+    // words, whether a set makes it again, the ground its wheels touch (`physics/ground/`, which
+    // the tyre marks' laying and the vehicle sounds' voicing read after each step) — fetched with
+    // the physics family, and its lists' bounds, the LLM kit's (`trillion3d/llm`): the core makes
+    // and checks a vehicle alone (`physics/vehicle/vehicle.ts`), reading the layouts' bounds alone
+    // (`physics/vehicle/vehicleBounds.ts`) and the ground's words' layout
     // (`physics/groundWords.ts`).
     name: 'the simulated vehicle',
     under: [
+      'sdk-core/src/physics/vehicle/vehicleLayout.js',
       'sdk-core/src/physics/vehicle/vehicleCommands.js',
       'sdk-core/src/physics/vehicle/vehicleHosted.js',
       'sdk-core/src/physics/vehicle/vehicleListLimits.js',
