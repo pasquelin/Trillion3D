@@ -36,8 +36,8 @@ export interface VehicleSoundsStore {
   revision: number
   readonly makeBuffer: BufferMaker
   readonly schedule: SampleScheduler
-  /** The vehicles' sounds heard now. */
-  held: HeldVoices[]
+  /** The vehicles' sounds heard now in this world: what the module's stop lets go. */
+  readonly held: Set<HeldVoices>
 }
 
 /** Metres round a vehicle's body heard at full level: half a car's length, so its own driver hears
@@ -84,13 +84,14 @@ class WorldVehicleSounds implements VehicleSoundsStore {
   }
   set on(on: boolean) {
     this.running = on
+    // A copy walked: each lets itself go of the set.
     if (!on) for (const voices of [...this.held]) voices.release()
   }
   clock: Float64Array | undefined = undefined
   settings: FamilyValues<'vehicleSounds'> = resolveSettings(VEHICLE_SOUNDS_RULES, {})
   attenuation = inverseDistance(this.settings.vehicleSoundsDistance)
   revision = 0
-  held: HeldVoices[] = []
+  readonly held = new Set<HeldVoices>()
 }
 
 /** A world's vehicle sounds at the settings' defaults, on, none heard (`WorldVehicleSounds`), their

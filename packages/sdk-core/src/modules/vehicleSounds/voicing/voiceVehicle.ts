@@ -1,15 +1,6 @@
 import type { Vehicle } from '../../../physics/vehicle/engine.ts'
 import { vehicleSoundsOf } from '../store/soundStore.ts'
-import { VehicleVoices } from './vehicleVoices.ts'
-
-/** Each vehicle's sounds, whatever world they stand in, so its removal finds them once its body
- *  left its world (`dropVehicleVoices`). */
-const voicesOf = new WeakMap<Vehicle, VehicleVoices>()
-
-/** `voices` let go: the vehicle is heard no more. */
-const forget = (voices: VehicleVoices) => {
-  if (voicesOf.get(voices.vehicle) === voices) voicesOf.delete(voices.vehicle)
-}
+import { VehicleVoices, voicesOf } from './vehicleVoices.ts'
 
 /**
  * The sounds `vehicle` makes after a physics tick, read from its state and its tyres' words
@@ -29,18 +20,18 @@ export function voiceVehicle(
   first: number,
 ) {
   const store = vehicleSoundsOf(vehicle.body)
-  let voices = voicesOf.get(vehicle)
+  let voices = voicesOf(vehicle)
   if (voices && voices.store !== store) {
     voices.release()
     voices = undefined
   }
   if (!store?.on || vehicle.spec.sound?.enabled === false) return voices?.release()
-  if (!voices) voicesOf.set(vehicle, (voices = new VehicleVoices(store, vehicle, forget)))
+  voices ??= new VehicleVoices(store, vehicle)
   voices.tick(words, floats, first)
 }
 
 /** `vehicle` taken out of the simulation for good: its sounds taken off it at once, its knocks no
  *  longer listened for. */
 export function dropVehicleVoices(vehicle: Vehicle) {
-  voicesOf.get(vehicle)?.release()
+  voicesOf(vehicle)?.release()
 }
