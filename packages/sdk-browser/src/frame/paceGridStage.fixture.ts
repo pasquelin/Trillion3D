@@ -21,13 +21,16 @@ import {
 /** The side of the images the loop draws, texels. */
 export const SIDE = 4
 
-/** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms; and what the device
+/** What frame `i`, begun at `t` ms, costs: its GPU time and its CPU lead, ms; what the device
  *  runs each image past the GPU time its timer reads (`untimed`, ms, none by default): work no
- *  timestamp covers, which the pace reads nothing of. */
+ *  timestamp covers, which the pace reads nothing of; and how long after an image's work ends the
+ *  device's answer that it ran comes through the browser (`answer`, ms, at once by default), the
+ *  image on the device for the loop till then (`gpuFramesInFlight`). */
 export type Load = {
   gpu: (i: number, t: number) => number
   lead: (i: number, t: number) => number
   untimed?: number
+  answer?: number
 }
 
 /** The kit's device, its presenter and the display colour; the run the queue's submits and the
