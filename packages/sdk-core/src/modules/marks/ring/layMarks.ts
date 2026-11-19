@@ -19,7 +19,12 @@ import {
   type VehicleTracks,
 } from './markStore.ts'
 import { resolveVehicleMarks } from './vehicleMarksRead.ts'
-import { groundsOf, readWheelGrounds, WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
+import {
+  readWheelGrounds,
+  staleWheelGrounds,
+  WHEEL_GROUND,
+  WHEEL_GROUND_WORDS,
+} from './wheelGrounds.ts'
 
 /**
  * The tyre marks laid after a step: each wheel of a vehicle read from the words the physics wrote of
@@ -315,7 +320,7 @@ export function layVehicleMarks(
   const store = markStoreOf(vehicle.body)
   const tracks = store?.drawn ? tracksOf(store, vehicle) : undefined
   if (!store || !tracks) {
-    groundsOf(vehicle).fresh = false
+    staleWheelGrounds(vehicle)
     return
   }
   const grounds = readWheelGrounds(vehicle, tracks.marks, words, floats, first)

@@ -20,7 +20,7 @@ import type { VehicleMarks } from './vehicleMarksRead.ts'
 
 /** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`, `GroundNamer`)
  *  and says whether it moves (`Vehicle._host.moves`). */
-export type BodyNamer = (NonNullable<GroundNamer> & { moves(id: number): boolean }) | null
+type BodyNamer = (NonNullable<GroundNamer> & { moves(id: number): boolean }) | null
 
 /** What a vehicle's grounds are read for: its wheels and the host that names its bodies, none once
  *  the physics let it go. */
@@ -46,7 +46,7 @@ export const WHEEL_GROUND_WORDS = GROUND_WORDS + 5
 /** A vehicle's wheels' grounds: their words (`WHEEL_GROUND`), their meshes (`null` for none), and
  *  whether its tyre marks read them from its newest record, which its sounds have not heard yet
  *  (`heardWheelGrounds`). */
-export interface VehicleGrounds {
+interface VehicleGrounds {
   readonly state: Float64Array
   readonly meshes: (Object3D | null)[]
   fresh: boolean
@@ -67,20 +67,36 @@ export function groundsOf(owner: GroundOwner): VehicleGrounds {
   return grounds
 }
 
+/** `owner`'s grounds let be read anew by its sounds (`heardWheelGrounds`), where its marks read
+ *  none of its step: nothing made for a vehicle whose grounds were never read. */
+export function staleWheelGrounds(owner: GroundOwner) {
+  const grounds = byOwner.get(owner)
+  if (grounds) grounds.fresh = false
+}
+
 /**
  * `owner`'s grounds read from a step's words (`words`, `floats` the same words) whose tyres begin at
  * `first` (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel), by the tyre's law of its `marks`
  * (`writeRestLoad` once, then `writeTyreShares` a wheel on the ground).
  */
-export function readWheelGrounds(
+export const readWheelGrounds = (
+  owner: GroundOwner,
+  marks: VehicleMarks,
+  words: Uint32Array,
+  floats: Float32Array,
+  first: number,
+) => readInto(groundsOf(owner), owner, marks, words, floats, first)
+
+/** `readWheelGrounds` into `grounds`, `owner`'s already found. */
+function readInto(
+  grounds: VehicleGrounds,
   owner: GroundOwner,
   marks: VehicleMarks,
   words: Uint32Array,
   floats: Float32Array,
   first: number,
 ) {
-  const grounds = groundsOf(owner),
-    { state, meshes } = grounds,
+  const { state, meshes } = grounds,
     host = owner._host,
     count = owner.wheels.length
   writeRestLoad(marks, count, floats, first)
@@ -88,7 +104,7 @@ export function readWheelGrounds(
     const t = first + w * WHEEL_TYRE_WORDS,
       at = w * WHEEL_GROUND_WORDS
     if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) {
-      for (let k = 0; k < WHEEL_GROUND_WORDS; k++) state[at + k] = 0
+      state.fill(0, at, at + WHEEL_GROUND_WORDS)
       state[at + GROUND.body] = -1
       meshes[w] = null
       continue
@@ -125,8 +141,8 @@ export function heardWheelGrounds(
   floats: Float32Array,
   first: number,
 ) {
-  const held = groundsOf(owner)
-  const grounds = held.fresh ? held : readWheelGrounds(owner, marks, words, floats, first)
+  const grounds = groundsOf(owner)
+  if (!grounds.fresh) readInto(grounds, owner, marks, words, floats, first)
   grounds.fresh = false
   return grounds
 }
