@@ -80,7 +80,10 @@ const PROOF_COSTS = 2
 const LONGEST_WAIT = 16 * SAMPLE_MS
 /** The longest spacing the pace takes, refreshes of `period` ms: whole, every interval it spaces
  *  under a pause (`PAUSE_MS`), so that every frame it spaces is judged and the pace comes back. */
-export const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / period))
+const slowest = (period: number) => Math.max(1, Math.floor((PAUSE_MS - 1e-6) / period))
+/** The most refreshes of `period` ms the pace may space its frames: a pause apart at most
+ *  (`slowest`), and the cadence an automatic scale holds it to while it can go down (`bound`). */
+export const mostSpacing = (p: FramePace, period: number) => Math.min(slowest(period), p.bound)
 
 /** The pace judged on a window that spans the sample time and holds a cost (`createFramePace`), at a
  *  frame begun at `now`, `gap` ms after the last. */
@@ -223,7 +226,7 @@ function opening(p: FramePace, now: number, period: number) {
 export function takeHeld(p: FramePace, period: number, now: number) {
   measure(p.costs, 0, p.reading)
   if (p.reading.work <= period) return
-  const most = Math.min(slowest(period), p.bound)
+  const most = mostSpacing(p, period)
   choose(p.reading, period, FRAME_MARGIN_MS, p.slotted, most, p.fit, vsyncOf(p, period))
   take(p, p.fit, most, period, now)
 }

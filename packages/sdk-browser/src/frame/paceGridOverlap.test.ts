@@ -11,7 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from './paceGrid.fixture.ts'
 import { createStage, type Load } from './paceGridStage.fixture.ts'
-import { display, type Shot } from './paceGridQueue.fixture.ts'
+import { display, inFlight, type Shot } from './paceGridQueue.fixture.ts'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { DAG_READBACK_SLOTS } from '../geometry/dag/layout.ts'
 
@@ -48,8 +48,7 @@ function pairsIn(shots: readonly Shot[]) {
 
 /** The loop's images the device answers for as `shot`'s work is submitted, its own among them. */
 const onDeviceAt = (shots: readonly Shot[], shot: Shot) =>
-  shots.filter((other) => other.workAt <= shot.workAt && other.workEnd + ANSWER_MS > shot.workAt)
-    .length
+  inFlight(shots.slice(0, shots.indexOf(shot) + 1), shot.workAt, ANSWER_MS)
 
 /** `[name, gpu, cpu]`: the coastal city's driving load, and its menu's. */
 const LOADS = [
