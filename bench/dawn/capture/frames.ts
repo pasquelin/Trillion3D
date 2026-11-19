@@ -8,6 +8,7 @@ import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diag
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
 import type { CaptureGpu } from './captureGpu.ts'
 import type { BenchBrowser } from '../page/dom.ts'
+import type { FrameGpu } from './frameGpu.ts'
 import type { FrameRecord } from './frameRecord.ts'
 import { watchedOf } from '../page/watched.ts'
 import { answerActivity, settleAnswers } from '../../kit/answers.ts'
@@ -191,40 +192,42 @@ export async function runFrames(
       )
   })
   const device = rig.gpu.held.device!
-  let open: {
-    record: FrameRecord
-    start: number
-    elu: EventLoopUtilization
-    entry: FrameEntry | null
-  } | null = null
+  let open: { record: FrameRecord; start: number; elu: EventLoopUtilization } | null = null
+  /** A frame whose GPU work was read back: its record and its line in the play's log. */
+  type Landed = { record: FrameRecord; entry: FrameEntry | null }
   /** The frames of a fed run encoded and submitted, their GPU work not yet read back. */
-  const flying: Promise<void>[] = []
+  const flying: Promise<Landed>[] = []
+  /** Writes a landed frame's line in the play's log, outside every frame's window. */
+  const write = ({ record, entry }: Landed) => {
+    if (entry) log?.close(entry, record)
+  }
   /** Ends the open window: its GPU work done, its main thread's time read, its passes read back;
-   *  its line written in the play's log. */
+   *  its line written in the play's log (a fed run's where the loop takes it back). */
   const close = async () => {
     if (!open) return
-    const { record, start, elu, entry } = open
+    const { record, start, elu } = open
+    const { entry } = image
     open = null
     record.counts = rig.gpu.take()
     record.programs = rig.gpu.takeAsked()
+    const land = (gpu: FrameGpu | null): Landed => {
+      record.gpu = gpu
+      record.wallMs = performance.now() - start
+      return { record, entry }
+    }
     if (FED) {
       // The main thread's time is the frame's own, read now; the GPU's and the timer's come when its work is done, while the next frame encodes.
       record.cpuMs = loop.eventLoopUtilization(elu).active
       const handle = rig.gpu.timer.close()
       flying.push(
-        Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(([, gpu]) => {
-          record.gpu = gpu
-          record.wallMs = performance.now() - start
-          if (entry) log?.close(entry, record)
-        }),
+        Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(([, gpu]) => land(gpu)),
       )
       return
     }
     // The timer's read back queues behind the frame's work: both done in one wait.
-    ;[, record.gpu] = await Promise.all([device.queue.onSubmittedWorkDone(), rig.gpu.timer.close()])
+    const [, gpu] = await Promise.all([device.queue.onSubmittedWorkDone(), rig.gpu.timer.close()])
     record.cpuMs = loop.eventLoopUtilization(elu).active
-    record.wallMs = performance.now() - start
-    if (entry) log?.close(entry, record)
+    write(land(gpu))
   }
   try {
     await device.queue.onSubmittedWorkDone()
@@ -232,7 +235,7 @@ export async function runFrames(
     rig.gpu.takeAsked()
     for (let i = 0; i < count; i++) {
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
-      if (FED) while (flying.length >= IN_FLIGHT_FRAMES) await flying.shift()
+      if (FED) while (flying.length >= IN_FLIGHT_FRAMES) write(await flying.shift()!)
       else await close()
       // The files the frames before asked and the workers' answers land before the next begins
       // (`settleAnswers`); on a deterministic play, the device's too — programs compiled aside,
@@ -260,7 +263,7 @@ export async function runFrames(
       rig.gpu.timer.open(device)
       const start = performance.now()
       image.entry = log?.open(clock.time) ?? null
-      open = { record, start, elu: loop.eventLoopUtilization(), entry: image.entry }
+      open = { record, start, elu: loop.eventLoopUtilization() }
       before(i)
       image.drew = false
       await drawFrame(rig, clock, image)
@@ -280,7 +283,7 @@ export async function runFrames(
       if (FED) await close()
     }
     await close()
-    await Promise.all(flying)
+    for (const landed of await Promise.all(flying)) write(landed)
     if (own) {
       // Every sample landed: the read holds every frame but the last, whose interval is to come.
       await own.flush()
