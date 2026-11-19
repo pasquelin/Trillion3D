@@ -1080,6 +1080,8 @@ void stepDrivetrain(WheeledVehicleController &controller, Vehicle &v, float last
   }
   if (!coupled) made = slippingStep(v, c, torque, losses, brake, hand, dragged, dt);
   v.applied = full > 0 ? Clamp(made / full, 0.0f, 1.0f) : 0.0f;
+  // The limiter cut what the engine would have driven with: the one cut of `torque` past here.
+  v.limiting = made < torque;
   readyFrictions(v);
   // Jolt's gearbox (`VehicleTransmission::Update`), which shifts up only while no wheel it drives
   // spins or is off the ground and the engine does not slow over the step, read as the step ends
@@ -1251,11 +1253,12 @@ void holdEngine(Vehicle &v, float forward, float dt) {
   // own (`engineDamping`) whatever the throttle. Damped alone, a tank's engine never braked in gear,
   // its documented 0.1 of its peak torque lost: Jolt set its speed from its tracks at each step.
   // Jolt's tracked controller drives its engine by the pedal it is handed, uncut: the throttle it
-  // applies (`Vehicle::applied`).
+  // applies (`Vehicle::applied`); driven at the redline it clamps its engine to, it is limited.
   auto &controller = *static_cast<TrackedVehicleController *>(v.constraint->GetController());
   VehicleEngine &engine = controller.GetEngine();
   const VehicleTransmission &gearbox = controller.GetTransmission();
   v.applied = std::min(std::abs(forward), 1.0f);
+  v.limiting = v.applied > 0 && engine.GetCurrentRPM() >= engine.mMaxRPM;
   const float braking = closedBraking(v, engine) * (1 - v.applied);
   const float spin = engine.GetAngularVelocity();
   engine.mAngularDamping = v.engineDamping + (spin > 0 ? braking / (engine.mInertia * spin) : 0.0f);

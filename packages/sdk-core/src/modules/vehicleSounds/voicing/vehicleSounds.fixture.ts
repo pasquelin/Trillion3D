@@ -47,7 +47,8 @@ export const GROUND = { asphalt: 0, sand: 1 } as const
 /** What a tick says: the engine's revolutions, the accelerator the page asks and the throttle the
  *  physics applied (by default the one asked), the body's mass as the physics weighs it (kg, by
  *  default the 1,470 its body declares), the speed forward (m/s), and each wheel's slide along and
- *  across its tyre (m/s), its load (N) and its ground, all four alike. */
+ *  across its tyre (m/s), its load (N) and its ground, all four alike; whether the physics' limiter
+ *  cut the engine (1, by default 0). */
 export type TickState = {
   rpm?: number
   throttle?: number
@@ -58,6 +59,7 @@ export type TickState = {
   across?: number
   load?: number
   ground?: number
+  limiting?: number
 }
 
 /** The words of a tick's state (`tickWords`), each figure said or its default. */
@@ -71,6 +73,7 @@ const TICK = {
   across: 6,
   load: 7,
   ground: 8,
+  limiting: 9,
 } as const
 
 /**
@@ -92,6 +95,7 @@ export function tickWords(given: TickState) {
     across,
     load,
     given.ground ?? GROUND.asphalt,
+    given.limiting ?? 0,
   )
 }
 
@@ -148,7 +152,14 @@ export function soundRig(schedule: SampleScheduler = drawnNow) {
   const tickBy = (state: Float64Array, dt = 1 / 60) => {
     wait(dt)
     const throttle = state[TICK.throttle]
-    car._state(state[TICK.speed], state[TICK.rpm], 1, state[TICK.applied], state[TICK.mass])
+    car._state(
+      state[TICK.speed],
+      state[TICK.rpm],
+      1,
+      state[TICK.applied],
+      state[TICK.mass],
+      state[TICK.limiting],
+    )
     if (car.input.throttle !== throttle)
       car.drive({ throttle, brake: 0, steer: 0, handbrake: false })
     for (let w = 0; w < wheels.length; w++) {
