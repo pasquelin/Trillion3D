@@ -248,7 +248,7 @@ export class VehicleVoices implements HeldVoices {
     }
     if (this.released || !shared || !engine) return
     this.retried = false
-    if (this.loops) this.swapEngine(this.loops, engine)
+    if (this.loops) this.swapEngine(this.loops, engine, this.engine!.rpm)
     else this.hang(engine, shared)
     this.engine = engine
     this.drawn = key
@@ -312,11 +312,11 @@ export class VehicleVoices implements HeldVoices {
   /** The engine's loops of a new drawing cross-faded in over `SWAP_FADE`: the playing ones faded
    *  out — named `-fading`, taken off the vehicle once their fade ended on the audio's clock
    *  (`faded`), whether the vehicle ticks or not —, new ones made in their slots at the level the
-   *  old ones were written and their pitch, the revolutions over those the old loops held (the
-   *  drawing still held, `engine`) as over those the new ones hold, fading in from silence: a parked
+   *  old ones were written and their pitch, the revolutions over those the old loops were drawn at
+   *  (`wasRpm`) as over those the new ones hold (`engine`), fading in from silence: a parked
    *  car whose sound is set is heard on as it was, its next tick none needed. A timer is set where
    *  none fades yet (`faded`), which sets itself again while any does. */
-  private swapEngine(loops: Sound[], engine: EngineBuffers) {
+  private swapEngine(loops: Sound[], engine: EngineBuffers, wasRpm: number) {
     // The oldest pairs past the most that fade at once cut short, the pairs before them so already.
     for (let k = 0; this.fading.length - k >= MOST_FADING; k++) this.cutShort(this.fading[k])
     const fading = [loops[LOOP.engineOn], loops[LOOP.engineOff]]
@@ -329,7 +329,6 @@ export class VehicleVoices implements HeldVoices {
       this.store.after(SWAP_FADE, this.faded)
     }
     this.fading.push({ sounds: fading, endsAt: fading[0].clock + SWAP_FADE, cut: false })
-    const wasRpm = this.engine!.rpm
     const on = this.made('engine', engine.on, PRIORITY.engine, true, false),
       off = this.made('engine-off-load', engine.off, PRIORITY.engine, true, false)
     loops[LOOP.engineOn] = on
