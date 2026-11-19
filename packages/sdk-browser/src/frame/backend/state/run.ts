@@ -207,6 +207,10 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** Images submitted whose GPU work the device has not finished: the loop draws no further one
    *  past `DAG_READBACK_SLOTS` of them (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`). */
   gpuFramesInFlight: number
+  /** When the device's last answer for a main image came, ms on the CPU clock (`countInFlight`,
+   *  `../../render/encoder.ts`): it ended that image's work by then (`../../framePaceFlight.ts`
+   *  `heard`). */
+  answeredAt: number
   /** The device's answer for the main view's last submit, until the loop's feedback wait takes it. */
   submittedDone: Promise<void> | undefined
   /** The queue's submit count when `submittedDone` was asked: a later submit (a view drawn beside,

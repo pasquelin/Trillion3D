@@ -469,6 +469,7 @@ function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
   void run.submittedDone.finally(() => {
     imageRan(run.delay, run.gpuFramesInFlight)
     run.gpuFramesInFlight--
+    run.answeredAt = cpuNow()
   })
 }
 
