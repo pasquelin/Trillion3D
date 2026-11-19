@@ -7,7 +7,7 @@
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { EVENT_WORDS, FLAG, POSE_WORDS, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
-import { softBodyOf } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 import { writeSoft } from '../../../../sdk-core/src/physics/soft/softCommands.ts'
 import { softSettings } from '../../../../sdk-core/src/physics/soft/softSettings.ts'
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'

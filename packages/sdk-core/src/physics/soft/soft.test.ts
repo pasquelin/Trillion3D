@@ -14,9 +14,9 @@ import {
   SOFT_AREAL_DENSITY,
   SOFT_FOOTPRINT,
   SOFT_LINEAR_DENSITY,
-  softBodyOf,
   type SoftBodyOptions,
 } from './soft.ts'
+import { softBodyOf } from './softBody.ts'
 import { SOFT_VERTEX_WORDS } from './softLayout.ts'
 import { softSettings } from './softSettings.ts'
 import { heldOf } from './softHeld.fixture.ts'
