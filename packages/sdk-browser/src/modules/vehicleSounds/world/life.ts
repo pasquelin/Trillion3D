@@ -21,17 +21,22 @@ const pageBuffer: BufferMaker = (samples, rate) => {
  *  its life turns and its settings are followed into. Each drawing of its loops runs off the tick
  *  in slices of a task (`runInSlices`), one after another — a vehicle's first, its shared loops
  *  drawn once for those after —, from a timer that holds no Node process open (`later`); what one
- *  throws is reported (`reportUncaught`), the next drawings run all the same. */
+ *  throws is reported (`reportUncaught`), the next drawings run all the same. A sound's end waits on
+ *  the same timer. */
 export function createWorldVehicleSounds(): VehicleSoundsStore {
   let queue = Promise.resolve()
-  return createVehicleSoundsStore(pageBuffer, (steps) => {
-    queue = queue
-      .then(() => new Promise<void>((done) => void later(done, 0)))
-      .then(() => runInSlices(steps))
-      .catch((error: unknown) =>
-        reportUncaught("A vehicle's sound loops failed to draw; the others went on", error),
-      )
-  })
+  return createVehicleSoundsStore(
+    pageBuffer,
+    (steps) => {
+      queue = queue
+        .then(() => new Promise<void>((done) => void later(done, 0)))
+        .then(() => runInSlices(steps))
+        .catch((error: unknown) =>
+          reportUncaught("A vehicle's sound loops failed to draw; the others went on", error),
+        )
+    },
+    (seconds, run) => void later(run, seconds * 1000),
+  )
 }
 
 /**

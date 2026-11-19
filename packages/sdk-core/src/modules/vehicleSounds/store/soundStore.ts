@@ -19,11 +19,15 @@ export type BufferMaker = (samples: Float32Array<ArrayBuffer>, rate: number) => 
  *  another, so no frame waits on a whole loop. */
 export type SampleScheduler = (steps: Iterator<unknown>) => void
 
+/** Runs `run` `seconds` from now, whether the vehicle ticks or not (a parked one sleeps): on a page
+ *  a timer that holds no process open (`later`). */
+export type SoundTimer = (seconds: number, run: () => void) => void
+
 /**
  * A world's vehicle sounds: the module's word (`on`, which its life alone writes; off lets every
  * vehicle's sounds go), the world's clock, the settings the vehicles are voiced by and the
- * attenuation they are heard through, the buffer maker the page lends and the task the drawing of
- * samples runs in, and the vehicles heard. Found by the world's scene (`vehicleSoundsOf`).
+ * attenuation they are heard through, the buffer maker the page lends, the task the drawing of
+ * samples runs in and the timer a sound's end waits on, and the vehicles heard. Found by the world's scene (`vehicleSoundsOf`).
  */
 export interface VehicleSoundsStore {
   on: boolean
@@ -48,6 +52,7 @@ export interface VehicleSoundsStore {
   revision: number
   readonly makeBuffer: BufferMaker
   readonly schedule: SampleScheduler
+  readonly after: SoundTimer
   /** The vehicles' sounds heard now in this world: what the module's stop lets go. */
   readonly held: Set<HeldVoices>
 }
@@ -72,15 +77,17 @@ function inverseDistance(distance: number): SoundAttenuation {
 }
 
 /** A world's vehicle sounds at the settings' defaults, on, none heard, their buffers made by
- *  `makeBuffer` in the tasks `schedule` runs. Its word (`on`) turned off lets every vehicle's
+ *  `makeBuffer` in the tasks `schedule` runs, waiting on `after`. Its word (`on`) turned off lets every vehicle's
  *  sounds go at once. A class, its word behind an accessor on its prototype, every field made at
  *  once: one shape. */
 class WorldVehicleSounds implements VehicleSoundsStore {
   readonly makeBuffer: BufferMaker
   readonly schedule: SampleScheduler
-  constructor(makeBuffer: BufferMaker, schedule: SampleScheduler) {
+  readonly after: SoundTimer
+  constructor(makeBuffer: BufferMaker, schedule: SampleScheduler, after: SoundTimer) {
     this.makeBuffer = makeBuffer
     this.schedule = schedule
+    this.after = after
   }
   private running = true
   get on() {
@@ -121,11 +128,12 @@ class WorldVehicleSounds implements VehicleSoundsStore {
 }
 
 /** A world's vehicle sounds at the settings' defaults, on, none heard (`WorldVehicleSounds`), their
- *  buffers made by `makeBuffer` in the drawings `schedule` runs. */
+ *  buffers made by `makeBuffer` in the drawings `schedule` runs, waiting on `after`. */
 export const createVehicleSoundsStore = (
   makeBuffer: BufferMaker,
   schedule: SampleScheduler,
-): VehicleSoundsStore => new WorldVehicleSounds(makeBuffer, schedule)
+  after: SoundTimer,
+): VehicleSoundsStore => new WorldVehicleSounds(makeBuffer, schedule, after)
 
 /** Each world's vehicle sounds, by its scene: what a vehicle's tick finds them by. */
 const stores = heldByScene<VehicleSoundsStore>()

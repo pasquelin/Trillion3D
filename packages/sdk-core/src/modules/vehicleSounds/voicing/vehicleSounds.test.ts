@@ -113,6 +113,27 @@ test('an engine drawn again cross-fades: its old loops fade out and go, new ones
   assert.equal(body.children.filter((node) => node.name.startsWith('vehicle-')).length, 6)
 })
 
+test("a parked car whose sound is set is heard on at once: its new loops at the old ones' level and pitch, the old ones gone with no tick", () => {
+  const drawings: Iterator<unknown>[] = []
+  const { car, body, tick, wait, sound } = soundRig((steps) => void drawings.push(steps))
+  tick({ rpm: 3000, throttle: 1 })
+  drawnNow(drawings.shift()!)
+  tick({ rpm: 3000, throttle: 1 })
+  const before = sound('engine')!
+  assert.ok(before.volume > 0, 'heard')
+  car.set({ sound: { timbre: 0.7 } })
+  tick({ rpm: 3000, throttle: 1 })
+  // The car parked: its drawing ends with no tick after it.
+  drawnNow(drawings.shift()!)
+  const after = sound('engine')!
+  assert.notEqual(after, before)
+  assert.equal(after.volume, before.volume, 'at the level the old one was written')
+  assert.ok(Math.abs(after.pitch / before.pitch - 1) < 0.01, 'at its pitch')
+  wait(0.5)
+  assert.equal(before.parent, null, 'the old one taken off once faded, with no tick')
+  assert.equal(body.children.filter((node) => node.name.endsWith('-fading')).length, 0)
+})
+
 test('the limiter is heard: on load at the redline, the loaded loop cuts in and out', () => {
   const { tick, ticks, sound } = soundRig()
   ticks({ rpm: maxRPM, throttle: 1 })

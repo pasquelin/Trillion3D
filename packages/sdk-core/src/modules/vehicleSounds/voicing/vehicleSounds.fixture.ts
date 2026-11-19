@@ -1,7 +1,8 @@
 // A world's vehicle sounds over a car the tests drive by its state and its tyre words alone, as the
 // physics writes them after a tick (`WHEEL_TYRE_AT`): its grounds by engine id — asphalt (0), sand
-// (1) —, its body a dynamic one whose contacts a test hands it, the world's clock, buffers that keep
-// their samples (no audio), and a drawing of them run at once, step after step (`drawnNow`).
+// (1) —, its body a dynamic one whose contacts a test hands it, the world's clock and the timers
+// that run on it, buffers that keep their samples (no audio), and a drawing of them run at once,
+// step after step (`drawnNow`).
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
@@ -96,8 +97,9 @@ export function tickWords(given: TickState) {
 
 /** A car of 1,470 kg on four wheels in a world's vehicle sounds, its drawings run by `schedule` (by
  *  default at once, `drawnNow`); `tick` writes its state and its tyres' words and voices it, the
- *  world's clock `dt` on, as `tickBy` does a state written once (`tickWords`); `sound` names one of
- *  its sounds. */
+ *  world's clock `dt` on, as `tickBy` does a state written once (`tickWords`); `wait` moves the
+ *  clock on with no tick (a parked car); either runs the store's timers (`SoundTimer`) due by then;
+ *  `sound` names one of its sounds. */
 export function soundRig(schedule: SampleScheduler = drawnNow) {
   const root = new Group()
   const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
@@ -121,17 +123,30 @@ export function soundRig(schedule: SampleScheduler = drawnNow) {
     moves: () => false,
     readTyres() {},
   }
+  /** The store's timers, each run once the clock reaches its time. */
+  const timers: { at: number; run: () => void }[] = []
   const store = createVehicleSoundsStore(
     (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples }),
     schedule,
+    (seconds, run) => void timers.push({ at: store.clock![0] + seconds, run }),
   )
   store.clock = Float64Array.of(0)
+  const runTimers = () => {
+    for (let k = 0; k < timers.length;)
+      if (timers[k].at <= store.clock![0]) timers.splice(k, 1)[0].run()
+      else k++
+  }
+  /** The clock `seconds` on with no tick. */
+  const wait = (seconds: number) => {
+    store.clock![0] += seconds
+    runTimers()
+  }
   holdVehicleSounds(root, store)
   const words = new Uint32Array(wheels.length * WHEEL_TYRE_WORDS),
     floats = new Float32Array(words.buffer)
   /** A tick of the state `state` holds (`tickWords`), allocating nothing of its own. */
   const tickBy = (state: Float64Array, dt = 1 / 60) => {
-    store.clock![0] += dt
+    wait(dt)
     const throttle = state[TICK.throttle]
     car._state(state[TICK.speed], state[TICK.rpm], 1, state[TICK.applied], state[TICK.mass])
     if (car.input.throttle !== throttle)
@@ -166,5 +181,5 @@ export function soundRig(schedule: SampleScheduler = drawnNow) {
         throw error
       },
     )
-  return { store, car, body, tick, tickBy, ticks, sound, strike, words, floats }
+  return { store, car, body, tick, tickBy, ticks, wait, sound, strike, words, floats }
 }
