@@ -279,13 +279,16 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
      *  a group is free; else those of a key a row left a group of, and those standing in a group
      *  that lost its owner. */
     retry(out: SeatOut) {
-      const room = waiting.count > 0 && (free.length > 0 || left.size > 0 || ownerless.size > 0)
+      // A group free as the retry starts: every row weighed, those after the first that takes it
+      // included — its key's group then, it seats them.
+      const anyFree = free.length > 0
+      const room = waiting.count > 0 && (anyFree || left.size > 0 || ownerless.size > 0)
       // Listed anew by `seat` while they find no group free, or kept as they wait.
       const again = room ? waiting.list.slice(0, waiting.count) : []
       if (room) waiting.clear()
       for (const w of again) {
         const key = seatKey(roots(), w)
-        if (free.length || key === undefined || left.has(key) || ownerless.has(groupOf(w)))
+        if (anyFree || key === undefined || left.has(key) || ownerless.has(groupOf(w)))
           follow(w, out)
         else waiting.add(w)
       }
