@@ -354,14 +354,18 @@ test('a drawing stops at its first step after its vehicle is let go: nothing dra
   assert.equal(sound('engine'), undefined, 'no sound made')
 })
 
+/** Runs a drawing at once, as the page's task does: what it throws reported (`reportUncaught`),
+ *  the next drawings run. */
+const caught = (steps: Iterator<unknown>) => {
+  try {
+    drawnNow(steps)
+  } catch {
+    // Reported by the page's task.
+  }
+}
+
 test('a drawing that threw waits no more: the next sound set draws again', () => {
-  const { store, car, tick, sound } = soundRig((steps) => {
-    try {
-      drawnNow(steps)
-    } catch {
-      // The page's task reports it (`reportUncaught`) and runs the next drawings.
-    }
-  })
+  const { store, car, tick, sound } = soundRig(caught)
   const writable = store as { makeBuffer: typeof store.makeBuffer },
     make = store.makeBuffer
   writable.makeBuffer = () => {
@@ -372,6 +376,37 @@ test('a drawing that threw waits no more: the next sound set draws again', () =>
   writable.makeBuffer = make
   car.set({ sound: { cylinders: 6 } })
   tick({})
+  assert.ok(sound('engine'), 'drawn again')
+})
+
+test('a drawing that threw is drawn once again a second on, with no sound set; once, never in a loop', () => {
+  const { store, tick, wait, sound } = soundRig(caught)
+  const writable = store as { makeBuffer: typeof store.makeBuffer }
+  let asked = 0
+  writable.makeBuffer = () => {
+    asked++
+    throw new Error('no buffer')
+  }
+  tick({})
+  assert.equal(asked, 1, 'drawn, threw')
+  wait(1.1)
+  assert.equal(asked, 2, 'drawn once again')
+  wait(5)
+  assert.equal(asked, 2, 'then waits for the next sound set')
+  assert.equal(sound('engine'), undefined)
+})
+
+test('a buffer the page could not make for a moment: the car is heard a second on, with no sound set', () => {
+  const { store, tick, wait, sound } = soundRig(caught)
+  const writable = store as { makeBuffer: typeof store.makeBuffer },
+    make = store.makeBuffer
+  writable.makeBuffer = () => {
+    writable.makeBuffer = make
+    throw new Error('not yet')
+  }
+  tick({})
+  assert.equal(sound('engine'), undefined, 'none made by the drawing that threw')
+  wait(1.1)
   assert.ok(sound('engine'), 'drawn again')
 })
 
