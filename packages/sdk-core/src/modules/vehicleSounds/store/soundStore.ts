@@ -48,8 +48,9 @@ export interface VehicleSoundsStore {
   /** How every vehicle sound fades round the listener: the inverse distance law out to
    *  `vehicleSoundsDistance` (`inverseDistance`), made again only when it changes. */
   attenuation: SoundAttenuation
-  /** Counted up where the Doppler or the attenuation changed: a vehicle's sounds read them again. */
-  revision: number
+  /** Counted up where the Doppler or the attenuation changed: a vehicle's sounds read them again.
+   *  Read after the settings (`settings`), so a write of them not read yet is counted. */
+  readonly revision: number
   readonly makeBuffer: BufferMaker
   readonly schedule: SampleScheduler
   readonly after: SoundTimer
@@ -115,7 +116,7 @@ class WorldVehicleSounds implements VehicleSoundsStore {
     const distanced =
       this.attenuation.falloffDistance !== Math.max(values.vehicleSoundsDistance - NEAR, 0.01)
     if (distanced) this.attenuation = inverseDistance(values.vehicleSoundsDistance)
-    if (distanced || doppler !== values.vehicleSoundsDoppler) this.revision++
+    if (distanced || doppler !== values.vehicleSoundsDoppler) this.counted++
   }
   follow(read: () => FamilyValues<'vehicleSounds'>) {
     this.read = read
@@ -123,7 +124,11 @@ class WorldVehicleSounds implements VehicleSoundsStore {
   }
   readonly owe = () => void (this.owed = this.read !== undefined)
   attenuation = inverseDistance(this.values.vehicleSoundsDistance)
-  revision = 0
+  private counted = 0
+  get revision() {
+    void this.settings
+    return this.counted
+  }
   readonly held = new Set<HeldVoices>()
 }
 

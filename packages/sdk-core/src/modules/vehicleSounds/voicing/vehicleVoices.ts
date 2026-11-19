@@ -163,11 +163,9 @@ export class VehicleVoices implements HeldVoices {
   private unhear: (() => void) | undefined
   private released = false
   /** The engine's loops new drawings replaced, fading out: a pair a drawing, oldest first, each with
-   *  the audio clock's time its fade ends (`Sound.clock`), `MOST_FADING` pairs at most; and whether
-   *  a timer is set to take them off (`faded`). */
-  private readonly fading: (readonly Sound[])[] = []
-  private readonly fadedAt: number[] = []
-  private timed = false
+   *  the audio clock's time its fade ends (`Sound.clock`), `MOST_FADING` pairs at most; a timer is
+   *  set to take them off (`faded`) while any is left. */
+  private readonly fading: { readonly sounds: readonly Sound[]; readonly endsAt: number }[] = []
   /** Its vehicle's voices from now, in `store`'s world: held by it (`VehicleSoundsStore.held`) and
    *  found by its vehicle (`voicesOf`) until let go (`release`). */
   constructor(store: VehicleSoundsStore, vehicle: Vehicle) {
@@ -229,11 +227,10 @@ export class VehicleVoices implements HeldVoices {
       this.pending = false
     }
     if (this.released || !shared || !engine) return
-    const was = this.engine
+    if (this.loops) this.swapEngine(this.loops, engine)
+    else this.hang(engine, shared)
     this.engine = engine
     this.drawn = key
-    if (this.loops) this.swapEngine(this.loops, engine, was?.rpm ?? engine.rpm)
-    else this.hang(engine, shared)
     if (this.wanted() !== key) this.redraw()
   }
   /** The steps of `steps` while the voices are held, its end what they end with; `null` at the
@@ -285,19 +282,20 @@ export class VehicleVoices implements HeldVoices {
   /** The engine's loops of a new drawing cross-faded in over `SWAP_FADE`: the playing ones faded
    *  out — named `-fading`, taken off the vehicle once their fade ended on the audio's clock
    *  (`faded`), whether the vehicle ticks or not —, new ones made in their slots at the level the
-   *  old ones were written and their pitch, the revolutions over those `wasRpm` the old loops held
-   *  as over those the new ones hold, fading in from silence: a parked car whose sound is set is
-   *  heard on as it was, its next tick none needed. */
-  private swapEngine(loops: Sound[], engine: EngineBuffers, wasRpm: number) {
+   *  old ones were written and their pitch, the revolutions over those the old loops held (the
+   *  drawing still held, `engine`) as over those the new ones hold, fading in from silence: a parked
+   *  car whose sound is set is heard on as it was, its next tick none needed. A timer is set where
+   *  none fades yet (`faded`), which sets itself again while any does. */
+  private swapEngine(loops: Sound[], engine: EngineBuffers) {
     if (this.fading.length === MOST_FADING) this.dropFading(1)
     const fading = [loops[LOOP.engineOn], loops[LOOP.engineOff]]
     for (const sound of fading) {
       sound.name += '-fading'
       sound.fadeOut(SWAP_FADE)
     }
-    this.fading.push(fading)
-    this.fadedAt.push(fading[0].clock + SWAP_FADE)
-    this.timeFading()
+    if (!this.fading.length) this.store.after(SWAP_FADE, this.faded)
+    this.fading.push({ sounds: fading, endsAt: fading[0].clock + SWAP_FADE })
+    const wasRpm = this.engine!.rpm
     const on = this.made('engine', engine.on, PRIORITY.engine, true, false),
       off = this.made('engine-off-load', engine.off, PRIORITY.engine, true, false)
     loops[LOOP.engineOn] = on
@@ -311,35 +309,27 @@ export class VehicleVoices implements HeldVoices {
     on.fadeIn(SWAP_FADE)
     off.fadeIn(SWAP_FADE)
   }
-  /** A timer set a fade from now to take off the fading loops (`faded`), where none is set. */
-  private timeFading() {
-    if (this.timed) return
-    this.timed = true
-    this.store.after(SWAP_FADE, this.faded)
-  }
   /** Each pair of fading loops taken off the vehicle once the audio's clock passed its fade's end,
    *  oldest first; the timer set again while any is left — its world's clock short of its end (a
    *  page whose audio is suspended), or a later drawing's. */
   private readonly faded = () => {
-    this.timed = false
-    const { fading, fadedAt } = this
+    const { fading } = this
     let ended = 0
     while (ended < fading.length) {
-      const sound = fading[ended][0]
-      if (sound._player && sound.clock < fadedAt[ended]) break
+      const { sounds, endsAt } = fading[ended]
+      if (sounds[0]._player && sounds[0].clock < endsAt) break
       ended++
     }
     this.dropFading(ended)
-    if (fading.length) this.timeFading()
+    if (fading.length) this.store.after(SWAP_FADE, this.faded)
   }
   /** The `count` oldest pairs of fading loops taken off the vehicle, but those its body's destroy
    *  took. */
   private dropFading(count: number) {
-    const { fading, fadedAt } = this
+    const { fading } = this
     for (let k = 0; k < count; k++)
-      for (const sound of fading[k]) if (sound._alive) sound.removeFromParent()
+      for (const sound of fading[k].sounds) if (sound._alive) sound.removeFromParent()
     fading.splice(0, count)
-    fadedAt.splice(0, count)
   }
   /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
    *  once (or, `autoplay` false, once told), or the knock, played at each blow; heard through the
@@ -388,11 +378,10 @@ export class VehicleVoices implements HeldVoices {
    * engine applied, its mass, its speed, and its wheels' words from word `first` of `words`
    * (`floats` the same words, `WHEEL_TYRE_AT`) — into each loop's level and pitch, written where
    * they moved past what the ear tells apart. Nothing allocated: each figure is carried in the
-   * voices' own words. The settings are read first: a write of them since the last tick counts the
-   * store's revision there (`VehicleSoundsStore.settings`), heard at this tick.
+   * voices' own words. A write of the settings since the last tick is heard at this one: the
+   * store's revision reads them first (`VehicleSoundsStore.revision`).
    */
   tick(words: Uint32Array, floats: Float32Array, first: number) {
-    void this.store.settings
     if (this.vehicle.spec !== this.spec) this.readSpec()
     const loops = this.loops
     if (!loops) return
