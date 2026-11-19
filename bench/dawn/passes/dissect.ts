@@ -129,10 +129,14 @@ export function dissectScenario(scenario: Scenario, page: string, segmentName?: 
  * ran at its measured segment, as `BENCH_QUALITY_GROUPS` asks them over the page's
  * (`../page/pageQuality.ts`). Under `auto` each play of a fresh process runs the hardware benchmark
  * again, whose answer follows the machine's load: a variant at other levels times another frame.
- * None where the engine says no level.
+ * None where the engine says no level, nor where its quality lists no level's settings
+ * (`listsLevels`, an older engine): a play made at levels asked over the page's could not keep
+ * the page's own settings over them (`keepPageSettings`), and would refuse to start.
  */
 export function listedQuality(listing: Pick<BenchPlay, 'segments'>): Record<string, string> {
-  const levels = Object.entries(measuredOf(listing)?.resolved.levels ?? {})
+  const resolved = measuredOf(listing)?.resolved
+  if (!resolved?.listsLevels) return {}
+  const levels = Object.entries(resolved.levels ?? {})
   const said = levels.filter(([, level]) => typeof level === 'string')
   return said.length ? { BENCH_QUALITY_GROUPS: JSON.stringify(Object.fromEntries(said)) } : {}
 }
