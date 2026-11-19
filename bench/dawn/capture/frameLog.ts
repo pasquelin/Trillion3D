@@ -125,9 +125,10 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
       img: record.frame,
       drawn: record.drawn,
       ...(record.heldOn !== null && { heldOn: record.heldOn }),
-      // The bench's timer: the union of the frame's passes, whole or not (`notWhole`, why).
+      // The bench's timer: the union of the frame's passes, whole or not (`notWhole`, why and the
+      // pass that says it).
       gpuMs: gpu ? ms(gpu.unionMs) : null,
-      ...(gpu?.notWhole && { notWhole: gpu.notWhole.cause }),
+      ...(gpu?.notWhole && { notWhole: gpu.notWhole }),
       windowMs: gpu ? ms(gpu.windowMs) : null,
       wallMs: ms(record.wallMs),
       cpuMs: ms(record.cpuMs),
