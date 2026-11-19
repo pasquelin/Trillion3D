@@ -111,9 +111,10 @@ void mapLimbs(Rig &rig) {
   countLimbs(rig);
 }
 
-/// The body's front and right in its pelvis's frame, from the rest pose (`RagdollPartState::restAt`):
-/// up from the pelvis to the head, right from the left hip (or shoulder) to the right one, the front
-/// up across right.
+/// The body's front, right and up in its pelvis's frame, from the rest pose
+/// (`RagdollPartState::restAt`): up from the pelvis to the head, right from the left hip (or
+/// shoulder) to the right one, the front up across right, the right made square to both, and the
+/// up read back across them: the frame the reflexes turn with the pelvis.
 void mapFront(Rig &rig) {
   Reflexes &r = rig.reflexes;
   auto rest = [&](int i) { return rig.parts[size_t(i)].restAt; };
@@ -126,6 +127,7 @@ void mapFront(Rig &rig) {
   Quat inverse = rig.parts[size_t(r.pelvis)].restTurn.Conjugated();
   r.front = inverse * front;
   r.right = inverse * front.Cross(up).Normalized();
+  r.up = r.right.Cross(r.front);
   if (r.head >= 0) r.face = rig.parts[size_t(r.head)].restTurn.Conjugated() * front;
 }
 

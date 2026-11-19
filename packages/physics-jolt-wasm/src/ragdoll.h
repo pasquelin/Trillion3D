@@ -10,6 +10,8 @@
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <vector>
 
@@ -110,6 +112,25 @@ struct RagdollPartState {
 /// The angle below which Jolt holds a joint's cone or twist locked (its `cLockedAngle`): a locked
 /// axis has no range to be soft in.
 constexpr float LOCKED_ANGLE = JPH::DegreesToRadians(0.5f);
+
+/// The most `part`'s joint lets it swing about a way whose shares are `y` about the joint's normal
+/// axis and `z` about its plane axis (a unit way across its twist axis), radians, as Jolt holds its
+/// cone: within an ellipse whose axes are the sines of half its half cones (`sineNormal`,
+/// `sinePlane`); a hinge — one cone locked (`LOCKED_ANGLE`) — about its free axis alone, by the same
+/// law on that axis: the swing's half sine times the way's share of that axis within the free
+/// cone's half sine, a half turn at most — its half cone itself for a whole share —; none with both
+/// locked. The one reading of a cone: its soft limit (`ragdollPassive.cpp`), an elbow's fold
+/// (`ragdollArms.h` mapFold).
+inline float swingMost(const RagdollPartState &part, float y, float z) {
+  bool lockedY = part.aboutNormal < LOCKED_ANGLE, lockedZ = part.aboutPlane < LOCKED_ANGLE;
+  if (lockedY && lockedZ) return 0;
+  if (lockedY || lockedZ) {
+    float share = std::abs(lockedY ? z : y), sine = lockedY ? part.sinePlane : part.sineNormal;
+    return share > sine ? 2 * std::asin(sine / share) : JPH::JPH_PI;
+  }
+  y /= part.sineNormal, z /= part.sinePlane;
+  return 2 * std::asin(std::min(1.0f, 1 / std::sqrt(y * y + z * z)));
+}
 
 /// No ragdoll (`Carried::rig`, `Holder::rig`).
 constexpr uint32_t NO_RIG = ~0u;

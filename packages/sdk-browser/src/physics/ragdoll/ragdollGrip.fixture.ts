@@ -50,7 +50,7 @@ export const LANDS = 0.35
 
 /** Part `k`'s capsule's axis now: the centres of its caps, the one by its joint, then the one by
  *  its tip. */
-function axisOf(ragdoll: Ragdoll, k: number): [Vector3, Vector3] {
+export function axisOf(ragdoll: Ragdoll, k: number): [Vector3, Vector3] {
   const part = ragdoll.asset.parts[k]
   const centre = centreOf(ragdoll, k)
   const way = lineOf(ragdoll, k)

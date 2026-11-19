@@ -75,9 +75,10 @@ void armsDown(Rig &rig, float lift, float share, float press, float w, Vec3 up) 
     Vec3 over = flat(plant, up) + up * (ground + rig.parts[endOf(arm)].radius);
     Vec3 tip = handTip(rig, arm), goal = over + (plant - up * armReach(arm) - over) * press;
     // Its hand's tip brought there, the wrist short of it by the hand (`wristFor`): the wrist put
-    // on the hand's goal reached the hand its length past it, into the ground ahead.
+    // on the hand's goal reached the hand its length past it, into the ground ahead. Nearer its
+    // shoulder than its elbow folds, along the ground out to the fold, never pushed deeper.
     Vec3 shoulder = shoulderOf(rig, arm, Pose::Loose), pole = right * signOf(s) - ahead;
-    armTo(rig, arm, wristFor(arm, shoulder, tip + (goal - tip) * share, pole), pole, Pose::Loose, farthest);
+    armTo(rig, arm, wristFor(arm, shoulder, tip + (goal - tip) * share, pole, 0, up), pole, Pose::Loose, farthest);
     bearArm(rig, arm, lift, w);
   }
 }

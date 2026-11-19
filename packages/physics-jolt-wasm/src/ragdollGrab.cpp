@@ -198,9 +198,7 @@ bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3
   NearestTouch touch(point, within);
   if (named.IsInvalid()) {
     const RagdollPartState &end = rig.parts[h];
-    Vec3 from = nowAt(end, end.endA), way = nowAt(end, end.endB) - from;
-    float along = Clamp((point - from).Dot(way) / std::max(way.LengthSq(), 1e-9f), 0.0f, 1.0f);
-    if ((from + way * along - point).Length() - end.radius > within) return false;
+    if ((nearestOnAxis(end, point, Pose::Loose) - point).Length() - end.radius > within) return false;
     MetByParts meets(rig.settings->mParts[0].mObjectLayer);
     world().system->GetNarrowPhaseQueryNoLock().CollideShape(part.GetShape(), Vec3::sReplicate(1.0f),
                                                              part.GetCenterOfMassTransform(), settings, RVec3::sZero(),

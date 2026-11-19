@@ -32,11 +32,11 @@ namespace {
 /// held it let go of (`letGoTorn`) — an arm's grips, aims and weapon, a head's look, another's hand
 /// on the torn part —; an arm is none — no reach, no grip, no brace with it —; a leg is none, its
 /// parts left of no leg; its head lost, it looks at nothing and guards none; its chest lost, its
-/// trunk is what is left under it; a shot's wound on what it lost is on the stump (`woundOnStump`),
-/// a hand left clutching it there. What it stands on, its trunk's joints (`countLimbs`), its turning
-/// moments and its chest's height (`mapMoments`) and its fall's reflexes (`readFall`: no trained
-/// landing on one leg) read anew. With no leg on a side it has nothing to stand on
-/// (`RAGDOLL_STATUS_PASSIVE`, `twoLegs`): on its feet, it falls.
+/// trunk is what is left under it; a shot's wound on what it lost is on the stump, and one held by
+/// a hand it lost is held by a hand left (`woundOnStump`), a free one clutching it. What it stands
+/// on, its trunk's joints (`countLimbs`), its turning moments and its chest's height (`mapMoments`)
+/// and its fall's reflexes (`readFall`: no trained landing on one leg) read anew. With no leg on a
+/// side it has nothing to stand on (`RAGDOLL_STATUS_PASSIVE`, `twoLegs`): on its feet, it falls.
 void loseLimbs(Rig &rig) {
   Reflexes &r = rig.reflexes;
   letGoTorn(rig);

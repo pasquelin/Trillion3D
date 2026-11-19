@@ -1,5 +1,9 @@
 // The arms as the reflexes pose them (`ragdollReflexes.h`): a hand reaching a point by two-bone IK,
-// written as the aims a standing body's holds reach or as the motor targets of a falling one.
+// written as the aims a standing body's holds reach or as the motor targets of a falling one. No
+// pose asks an elbow to bend past what its joint lets it (`folded`) — a hand laid on a surface kept
+// on it —; a hand laid on its body lays its palm on the body's outer surface (`palmOn`), its forearm
+// and hand one link (`wristOnLink`), a second hand on that one's back (`ragdollShot.cpp`
+// reachWound).
 #pragma once
 
 #include "joints.h"
@@ -18,6 +22,17 @@ inline JPH::Vec3 posedAt(const RagdollPartState &part, JPH::Vec3 local, Pose pos
 /// `part`'s centre of mass as `pose` reads it: aimed, or where it stands (`nowCentre`).
 inline JPH::Vec3 centreAs(const RagdollPartState &part, Pose pose) {
   return pose == Pose::Aimed ? aimedAt(part, part.centre) : part.nowCentre;
+}
+/// The point of the segment from `a` along `line` nearest `point`.
+inline JPH::Vec3 nearestOnSegment(JPH::Vec3 a, JPH::Vec3 line, JPH::Vec3 point) {
+  float along = line.LengthSq() > 1e-10f ? std::clamp((point - a).Dot(line) / line.LengthSq(), 0.0f, 1.0f) : 0.0f;
+  return a + line * along;
+}
+/// The point of `part`'s capsule's axis — the segment between its two ends — nearest `point`, as
+/// `pose` reads the part: what the way out of its surface at a point is read from.
+inline JPH::Vec3 nearestOnAxis(const RagdollPartState &part, JPH::Vec3 point, Pose pose) {
+  JPH::Vec3 a = posedAt(part, part.endA, pose);
+  return nearestOnSegment(a, posedAt(part, part.endB, pose) - a, point);
 }
 /// The body's front and its right in the world, as `pose` reads its pelvis.
 inline JPH::Vec3 frontAs(const Rig &rig, Pose pose) { return pelvisTurn(rig, pose) * rig.reflexes.front; }
@@ -55,12 +70,146 @@ inline JPH::Vec3 handTip(const Rig &rig, const Arm &arm) {
   const RagdollPartState &end = rig.parts[endOf(arm)];
   return nowAt(end, end.tip);
 }
-/// Where `arm`'s wrist stands for its hand's tip to reach `point` from `shoulder` — `back` short of
-/// it along its end: the centre of its end's cap, for `back` its radius —, its elbow toward `pole`:
-/// the forearm and the hand reaching as one bone, the wrist on the way from the elbow to the point.
-inline JPH::Vec3 wristFor(const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 point, JPH::Vec3 pole, float back = 0) {
-  JPH::Vec3 elbow = middleJoint(shoulder, point, arm.upperLength, arm.lowerLength + arm.handLength - back, pole);
+/// The nearest `arm`'s shoulder comes to the end of a link `far` long hinged at its elbow — its
+/// forearm, or its forearm and its hand reaching as one —: the span its upper arm and that link make
+/// bent as far as its elbow's joint lets them (`Arm::fold`), by the law of cosines; folded flat
+/// back, their own `|a − b|`.
+inline float foldedSpan(const Arm &arm, float far) {
+  float a = arm.upperLength;
+  return std::sqrt(std::max(a * a + far * far + 2 * a * far * arm.fold, 0.0f));
+}
+
+/// How far apart two points a pose builds from one position may stand by rounding alone, in float
+/// epsilons of that position's distance from the world's origin: a goal set from a shoulder — made
+/// square to up, raised along it — and the goal less the shoulder each round to half an epsilon of
+/// that distance at most, some five such roundings across up under a tilted gravity (none under a
+/// gravity along a world axis), 4.3 epsilons along a vector at most; 16 holds them with room —
+/// 1.9e-6 of that distance: 0.19 mm for a body 100 m from the origin.
+constexpr float ROUNDING = 16 * std::numeric_limits<float>::epsilon();
+/// Whether `gap`, between two points a pose builds from positions within `far` of the world's
+/// origin, is their rounding alone (`ROUNDING`): too short to tell a way by — a goal at its
+/// shoulder's foot (`folded`), a wound on its part's axis (`ragdollShot.cpp` outwardOf).
+inline bool withinRounding(JPH::Vec3 gap, float far) {
+  float rounding = ROUNDING * far;
+  return gap.LengthSq() <= rounding * rounding;
+}
+
+/// `goal`, what the end of `arm`'s link `far` long from its elbow reaches for from `shoulder`, kept
+/// no nearer the shoulder than the arm folds (`foldedSpan`). A free goal nearer is reached for on
+/// its line from the shoulder, as near as the fold allows. A goal laid on a surface whose way out is
+/// `outward` (a unit vector) is moved along that surface instead — in its plane through the goal,
+/// away from the shoulder's foot on that plane, out to where the shoulder stands the fold's span
+/// from it —: a palm laid on the body, a hand pressed on the ground, stays on what it is laid on,
+/// never pushed into it nor lifted off it; a goal at that foot itself, which no way leads away from,
+/// goes the way its elbow points (`pole`) across the surface. No pose asks an elbow more than its
+/// joint allows, and what is asked moves on with the goal across that span, never leaping — but
+/// for a laid goal crossing its shoulder's foot.
+inline JPH::Vec3 folded(const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, float far, JPH::Vec3 outward,
+                        JPH::Vec3 pole) {
+  float span = foldedSpan(arm, far);
+  JPH::Vec3 out = goal - shoulder;
+  if (out.LengthSq() >= span * span) return goal;
+  if (outward.IsNearZero()) return shoulder + out.NormalizedOr(JPH::Vec3(0, -1, 0)) * span;
+  // The shoulder's height over the plane, nearer it than the span as the goal is; from its foot
+  // there to the goal — none within the rounding of the positions it is read from, the shoulder's
+  // and the goal's, within its span of it (`withinRounding`): a goal asked at that foot itself, as
+  // a crawl's pull asks it, is there under a tilted gravity and far from the origin alike, and goes
+  // the pole's way step after step, never a way its rounding draws.
+  float height = -out.Dot(outward);
+  JPH::Vec3 away = out + outward * height;
+  if (withinRounding(away, shoulder.Length() + span)) away = flat(pole, outward);
+  // Its pole along the way out too, any way across the surface: found only then.
+  away = away.NormalizedOr(JPH::Vec3::sZero());
+  if (away.IsNearZero()) away = outward.GetNormalizedPerpendicular();
+  JPH::Vec3 foot = shoulder - outward * height;
+  return foot + away * std::sqrt(span * span - height * height);
+}
+
+/// Where `arm`'s wrist stands for the end of its link `far` long from its elbow — its forearm and
+/// its hand reaching as one bone — to reach `point` from `shoulder`, a point no nearer than the arm
+/// folds (`folded`), its elbow toward `pole`: on the way from the elbow to the point.
+inline JPH::Vec3 wristOnLink(const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 point, JPH::Vec3 pole, float far) {
+  JPH::Vec3 elbow = middleJoint(shoulder, point, arm.upperLength, far, pole);
   return elbow + (point - elbow).NormalizedOr(JPH::Vec3::sAxisY()) * arm.lowerLength;
+}
+
+/// Where `arm`'s wrist stands for its hand's tip to reach `point` from `shoulder` — `back` short of
+/// it along its end: the centre of its end's cap, for `back` its radius —, its elbow toward `pole`
+/// (`wristOnLink`); a point nearer the shoulder than that link folds reached for as near as it folds
+/// (`folded`): along the surface whose way out is `outward` for a point laid on one — a hand pressed
+/// on the ground —, else (none) on its line from the shoulder.
+inline JPH::Vec3 wristFor(const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 point, JPH::Vec3 pole, float back = 0,
+                          JPH::Vec3 outward = JPH::Vec3::sZero()) {
+  float far = arm.lowerLength + arm.handLength - back;
+  return wristOnLink(arm, shoulder, folded(arm, shoulder, point, far, outward, pole), pole, far);
+}
+
+/// The radius of `arm`'s hand, metres: none for an arm with no hand, whose forearm's tip is what it
+/// lays on a point.
+inline float handRadius(const Rig &rig, const Arm &arm) { return arm.hand < 0 ? 0.0f : rig.parts[arm.hand].radius; }
+
+/// Hands `visit` each part of `rig`'s own body that `counts` (by its rank), in rank order: a part
+/// torn off is the body's no more, in no hand's way. The one walk of the body's capsules that keeps
+/// a point out of them (`clearOfBody`, `outOfBody`).
+template <class Counts, class Visit>
+inline void eachOfBody(const Rig &rig, Counts counts, Visit visit) {
+  for (size_t i = 0; i < rig.parts.size(); ++i)
+    if (!rig.parts[i].torn && counts(int(i))) visit(rig.parts[i]);
+}
+
+/// How far along `way` (a unit vector) from `point` the line leaves `part`'s capsule grown by
+/// `grown`, as `pose` reads it — none where that capsule does not hold `point`. A capsule is convex:
+/// the line leaves it once, past its side — where it leaves the cylinder about its axis between its
+/// ends, the larger root of |off + t·go| = r, each taken across the axis —, or else through the ball
+/// about the end it heads to.
+inline float exitAlong(const RagdollPartState &part, JPH::Vec3 point, JPH::Vec3 way, float grown, Pose pose) {
+  float r = part.radius + grown;
+  JPH::Vec3 a = posedAt(part, part.endA, pose), b = posedAt(part, part.endB, pose), axis = b - a;
+  if ((point - nearestOnSegment(a, axis, point)).LengthSq() >= r * r) return 0;
+  JPH::Vec3 end = way.Dot(axis) > 0 ? b : a;
+  if (float length = axis.Length(); length > 1e-5f) {
+    JPH::Vec3 u = axis / length, from = point - a, off = from - u * from.Dot(u), go = way - u * way.Dot(u);
+    float g = go.LengthSq(), h = off.Dot(go);
+    if (g > 1e-8f) {
+      float t = (std::sqrt(std::max(h * h - g * (off.LengthSq() - r * r), 0.0f)) - h) / g, at = (from + way * t).Dot(u);
+      if (at >= 0 && at <= length) return t;
+      end = at > length ? b : a;
+    }
+  }
+  JPH::Vec3 q = point - end;
+  float h = q.Dot(way);
+  return std::sqrt(std::max(h * h - q.LengthSq() + r * r, 0.0f)) - h;
+}
+
+/// `point` moved along `outward` (a unit vector) until a ball of `radius` there stands clear of
+/// `rig`'s body as `pose` reads it: past each capsule, grown by that radius, that holds it, to where
+/// the line leaves it (`exitAlong`) — the first point on its way clear of them all. Every part counts
+/// but an arm's and one torn off: the reaching arm's own is what reaches, and the other's would set
+/// a hand's place by where the other hand stands — two hands laid at once, each would push the
+/// other's out, step after step (two on one point lie as `reachWound` lays them). A pass that moves
+/// the point leaves one capsule at least for good — a line meets a convex one once —, so there are
+/// as many passes as parts at most; nothing is kept.
+inline JPH::Vec3 outOfBody(const Rig &rig, JPH::Vec3 point, JPH::Vec3 outward, float radius, Pose pose) {
+  const Reflexes &r = rig.reflexes;
+  auto counts = [&](int i) { return !ofArm(r.arms[0], i) && !ofArm(r.arms[1], i); };
+  float along = 0;
+  auto leave = [&](const RagdollPartState &part) { along += exitAlong(part, point + outward * along, outward, radius, pose); };
+  for (size_t pass = 0; pass < rig.parts.size(); ++pass) {
+    float was = along;
+    eachOfBody(rig, counts, leave);
+    if (along == was) break;
+  }
+  return point + outward * along;
+}
+
+/// Where `arm`'s palm's middle — its hand's capsule's centre — lies laid on `point`, a point of its
+/// body whose surface's way out is `outward` (a unit vector), as `pose` reads the body, before its
+/// arm's fold (`folded`): moved out from the point along that way by its hand's radius, and on until
+/// a ball of that radius there stands clear of the body (`outOfBody`), never asked into a part of
+/// its own that holds the point. With no hand, its forearm's tip, where the walk leaves the body.
+inline JPH::Vec3 palmOn(const Rig &rig, const Arm &arm, JPH::Vec3 point, JPH::Vec3 outward, Pose pose) {
+  float radius = handRadius(rig, arm);
+  return outOfBody(rig, point + outward * radius, outward, radius, pose);
 }
 /// The wrist of `arm` (its forearm found) where it stands now: its forearm's tip.
 inline JPH::Vec3 wristNow(const Rig &rig, const Arm &arm) {
@@ -96,18 +245,48 @@ inline bool ofGrippingArm(const Rig &rig, int i) {
 /// elbow bends is the cone's own, set where the asset is compiled (its joint ranges), not here.
 constexpr float HINGE_SET = 0.1f;
 
-/// Fixes at the make what the arm's poses read of `arm` (its forearm found): its hand's length, and
-/// its elbow's hinge in its upper arm's frame — from straight along the upper arm toward the middle
-/// of its joint's cone, the one way it bends (`Arm::oneWay`), or its joint's plane axis, either way,
-/// where that middle is straight.
+/// The joint of `arm`'s elbow (its forearm found) as `rig` was made with it: its frames, the one on
+/// the upper arm turned to its cone's middle — its limits as they now stand are its forearm's
+/// (`RagdollPartState::aboutPlane`, `aboutNormal`).
+inline const JPH::SwingTwistConstraintSettings &elbowOf(const Rig &rig, const Arm &arm) {
+  return static_cast<const JPH::SwingTwistConstraintSettings &>(*rig.settings->mParts[arm.lower].mToParent);
+}
+
+/// Fixes `arm`'s fold (`Arm::fold`, its forearm found) from its elbow's joint as built: the turn
+/// from straight along its upper arm to its cone's middle — its joint's twist axis on the upper arm
+/// —, then the most that cone lets it swing on about the same hinge (`swingMost`), a hinge's free
+/// cone or its ellipse. Its joint's hard limit, not where its soft limit's spring begins
+/// (`softMargin`): that spring only eases the elbow into its stop, and a part the animation moves
+/// is never held short of it. None past a half turn, nor for an elbow that bends both ways
+/// (`Arm::oneWay`): its links' own fold. Read at the make and as its elbow's limits are set anew
+/// (`RAGDOLL_LIMITS`).
+inline void mapFold(const Rig &rig, Arm &arm) {
+  arm.fold = -1;
+  if (!arm.oneWay) return;
+  const JPH::SwingTwistConstraintSettings &elbow = elbowOf(rig, arm);
+  const RagdollPartState &upper = rig.parts[arm.upper];
+  JPH::Vec3 straight = (upper.tip - upper.joint).NormalizedOr(JPH::Vec3::sAxisY()), middle = elbow.mTwistAxis1;
+  JPH::Vec3 way = arm.hinge.Normalized(), normal = elbow.mPlaneAxis1.Cross(middle);
+  float half = swingMost(rig.parts[arm.lower], way.Dot(normal), way.Dot(elbow.mPlaneAxis1));
+  float most = std::atan2(straight.Cross(middle).Length(), straight.Dot(middle)) + half;
+  if (most < JPH::JPH_PI) arm.fold = std::cos(most);
+}
+
+/// Fixes at the make what the arm's poses read of `arm` (its forearm found): its hand's length and
+/// its palm's link (`Arm::palmLink`), its elbow's hinge in its upper arm's frame — from straight
+/// along the upper arm toward the middle of its joint's cone, the one way it bends (`Arm::oneWay`),
+/// or its joint's plane axis, either way, where that middle is straight —, and the most it folds
+/// (`mapFold`). An arm lost is made anew, none of these (`ragdollTear.cpp` loseLimbs).
 inline void mapArm(const Rig &rig, Arm &arm) {
-  const JPH::TwoBodyConstraintSettings &joint = *rig.settings->mParts[arm.lower].mToParent;
-  const auto &elbow = static_cast<const JPH::SwingTwistConstraintSettings &>(joint);
+  const JPH::SwingTwistConstraintSettings &elbow = elbowOf(rig, arm);
   const RagdollPartState &upper = rig.parts[arm.upper];
   JPH::Vec3 bent = (upper.tip - upper.joint).NormalizedOr(JPH::Vec3::sAxisY()).Cross(elbow.mTwistAxis1);
   arm.oneWay = bent.Length() > HINGE_SET;
   arm.hinge = arm.oneWay ? bent : elbow.mPlaneAxis1;
-  arm.handLength = arm.hand < 0 ? 0.0f : (rig.parts[arm.hand].tip - rig.parts[arm.hand].joint).Length();
+  const RagdollPartState *hand = arm.hand < 0 ? nullptr : &rig.parts[arm.hand];
+  arm.handLength = hand ? (hand->tip - hand->joint).Length() : 0.0f;
+  arm.palmLink = arm.lowerLength + (hand ? (0.5f * (hand->endA + hand->endB) - hand->joint).Length() : 0.0f);
+  mapFold(rig, arm);
 }
 
 /// The roll about `along`, the way `arm`'s upper arm turned `upper` points, radians, that lays its
@@ -122,15 +301,17 @@ inline float hingeRoll(const Arm &arm, JPH::Quat upper, JPH::Vec3 along, JPH::Ve
 
 /// The world turns of `arm` reaching its forearm's tip for `goal` from `shoulder` — at most `most`
 /// of its length (an arm a reflex or an act poses `aim.farthest`, one reaching as far as it can
-/// `aim.straight`) —, its elbow toward `pole`, each turned the least from the turns given in `upper`
-/// and `lower`; bent past `aim.hingeFrom`, its upper arm rolled so its elbow bends about its hinge
-/// alone (`hingeRoll`) — wholly from `aim.hingeFull` —, its forearm carried along: an elbow is a
-/// hinge, and a bend across it its joint stops short. Returns the elbow.
+/// `aim.straight`), no nearer than it folds (`folded`) —, its elbow toward `pole`, each turned the
+/// least from the turns given in `upper` and `lower`; bent past `aim.hingeFrom`, its upper arm
+/// rolled so its elbow bends about its hinge alone (`hingeRoll`) — wholly from `aim.hingeFull` —,
+/// its forearm carried along: an elbow is a hinge, and a bend across it its joint stops short.
+/// Returns the elbow.
 inline JPH::Vec3 reach(const Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, JPH::Vec3 pole,
                        JPH::Quat &upper, JPH::Quat &lower, float most) {
   float length = most * armOf(arm);
   JPH::Vec3 out = goal - shoulder;
   if (out.Length() > length) goal = shoulder + out.Normalized() * length;
+  goal = folded(arm, shoulder, goal, arm.lowerLength, JPH::Vec3::sZero(), pole);
   JPH::Vec3 elbow = middleJoint(shoulder, goal, arm.upperLength, arm.lowerLength, pole);
   JPH::Quat from = upper;
   upper = pointed(rig.parts[arm.upper], upper, elbow - shoulder);
@@ -166,12 +347,12 @@ inline JPH::Vec3 shouldersOf(const Rig &rig, Pose pose) {
 /// Loose: from where its shoulder stands, its joints' motors toward the turns that reach from the
 /// animation's pose of the arm on its parent as that parent stands now — not from where its bones
 /// stand, whose twist a twitch or a tumble gave them and a pose built on it would keep, step after
-/// step. Returns the wrist: the forearm's tip once posed.
-inline JPH::Vec3 wristFrom(Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, JPH::Vec3 pole, Pose pose,
-                           float most) {
+/// step. Returns the wrist: the forearm's tip once posed. A goal is taken as given — `wristFrom`
+/// first moves it clear of the body when asked (`Acts::avoid`) —: a palm laid on its own body
+/// stands clear of it by its own law (`palmOn`), never moved off it again.
+inline JPH::Vec3 poseArm(Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, JPH::Vec3 pole, Pose pose,
+                         float most) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
-  // Asked to keep its hands out of its own body (`Acts::avoid`), the goal is moved clear of it.
-  if (rig.reflexes.acts.avoid > 0) goal = clearOfBody(rig, arm, goal, pose);
   if (pose == Pose::Loose) {
     const RagdollPartState &parent = rig.parts[upper.parent];
     JPH::Quat upperTurn = (parent.nowTurn * parent.atTurn.Conjugated() * upper.atTurn).Normalized();
@@ -191,6 +372,15 @@ inline JPH::Vec3 wristFrom(Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Ve
     aimAt(hand, aimedAt(lower, hand.onParent), (lowerTurn * lower.atTurn.Conjugated() * hand.atTurn).Normalized());
   }
   return aimedAt(lower, lower.tip);
+}
+
+/// Poses `arm` as `poseArm` does, its goal first moved clear of its body when it is asked to keep
+/// its hands out of it (`Acts::avoid`, `clearOfBody`); returns the wrist, which who poses an arm
+/// alone leaves unread.
+inline JPH::Vec3 wristFrom(Rig &rig, const Arm &arm, JPH::Vec3 shoulder, JPH::Vec3 goal, JPH::Vec3 pole, Pose pose,
+                           float most) {
+  if (rig.reflexes.acts.avoid > 0) goal = clearOfBody(rig, arm, goal, pose);
+  return poseArm(rig, arm, shoulder, goal, pole, pose, most);
 }
 
 /// Poses `arm` as `wristFrom` does, from its shoulder as `pose` reads it; returns the wrist.
