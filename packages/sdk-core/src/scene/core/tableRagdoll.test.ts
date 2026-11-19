@@ -3,6 +3,13 @@ import assert from 'node:assert/strict'
 import { assertSceneTables } from './tableContracts.ts'
 import { hasCode, tables } from './tableContracts.fixture.ts'
 
+/** A calf's joint as the compiler writes it, `change` on it. */
+const joint = (change: Record<string, unknown> = {}) => ({
+  ...{ position: [0, 0, 0], twistAxis: [1, 0, 0], planeAxis: [0, 0, 1] },
+  ...{ normalHalfCone: 0, planeHalfCone: 1.2217305, twistMin: -0.08726646, twistMax: 0.08726646 },
+  ...change,
+})
+
 /** A part as the compiler writes it: `bone` under part `parent`, a calf by default. */
 const part = (bone: number, parent: number, change: Record<string, unknown> = {}) => ({
   ...{
@@ -14,21 +21,57 @@ const part = (bone: number, parent: number, change: Record<string, unknown> = {}
     rotation: [0, 0, -0.7071068, 0.7071068],
   },
   ...{ radius: 0.055, halfHeight: 0.17, mass: 3.4 },
-  joint: {
-    ...{ position: [0, 0, 0], twistAxis: [1, 0, 0], planeAxis: [0, 0, 1] },
-    ...{ normalHalfCone: 0, planeHalfCone: 1.2217305, twistMin: -0.08726646, twistMax: 0.08726646 },
-  },
+  joint: joint(),
   ...change,
 })
 
-/** Two parts: a pelvis, a calf under it. */
-const ragdoll = () => ({ parts: [part(1, -1, { role: 'pelvis', side: 0 }), part(4, 0)] })
+/** Two parts: a pelvis, a calf under it whose joint is a calf's with `change` on it. */
+const ragdoll = (change: Record<string, unknown> = {}) => ({
+  parts: [part(1, -1, { role: 'pelvis', side: 0 }), part(4, 0, { joint: joint(change) })],
+})
 
 test('tables of this version carry the ragdoll fitted to the skin, read whole and frozen', () => {
   const read = assertSceneTables({ ...tables(), ragdoll: ragdoll() }).ragdoll
   assert.deepEqual(read, ragdoll())
   assert.ok(read && Object.isFrozen(read) && Object.isFrozen(read.parts[1].joint.twistAxis))
   assert.equal(assertSceneTables(tables()).ragdoll, null, 'a model with no skin')
+})
+
+test('every field the tables carry of a part and its joint is read, by its name and equal', () => {
+  // Those the compiler always writes, and a bone's name and a swing cone's middle, which it
+  // writes where they are.
+  const whole = {
+    parts: [
+      part(1, -1, {
+        ...{ role: 'pelvis', side: 0, boneName: 'pelvis' },
+        joint: joint({ planeCentre: 0.3, normalCentre: -0.1 }),
+      }),
+      part(4, 0, { boneName: 'calf', joint: joint({ planeCentre: 1.2, normalCentre: 0.2 }) }),
+    ],
+  }
+  assert.deepEqual(assertSceneTables({ ...tables(), ragdoll: whole }).ragdoll, whole)
+})
+
+test("a joint's swing cone's middle is read as the tables write it, none where they write none", () => {
+  // The compiler leaves out a middle of 0, each turn on its own: no key where none is written —
+  // the strict comparison refuses a key the written row lacks, even one read `undefined`.
+  const lone = ragdoll({ planeCentre: 1 })
+  assert.deepEqual(assertSceneTables({ ...tables(), ragdoll: lone }).ragdoll, lone)
+})
+
+test("a swing cone's middle that is not the contract's is refused, naming its part and turn", () => {
+  const refused = (key: string, change: Record<string, unknown>) =>
+    assert.throws(
+      () => assertSceneTables({ ...tables(), ragdoll: ragdoll(change) }),
+      hasCode('INVALID_SCENE_TABLES', `part 1: ${key}`),
+      JSON.stringify(change),
+    )
+  // Of no number's type, or past its bound of a half turn either way.
+  for (const centre of ['0.5', null, true, [0.5], 4, -4])
+    for (const key of ['planeCentre', 'normalCentre']) refused(key, { [key]: centre })
+  // Within its bound, a middle that turns its cone past a half turn of the rest pose.
+  refused('planeCentre', { planeCentre: 2 })
+  refused('normalCentre', { normalHalfCone: 1, normalCentre: -2.5 })
 })
 
 test('each part names its bone, as its source does: one it leaves unnamed is bound by its rank', () => {
@@ -75,8 +118,8 @@ test('a ragdoll that is not the contract is refused by what is wrong', () => {
     { parts: [part(1, -1, { mass: -1 })] },
     { parts: [part(1, -1, { center: [0, 0] })] },
     { parts: [part(1, -1, { rotation: [0, 0, 0, Number.NaN] })] },
-    { parts: [part(1, -1, { joint: { ...part(1, -1).joint, twistMin: 1, twistMax: 0 } })] },
-    { parts: [part(1, -1, { joint: { ...part(1, -1).joint, planeHalfCone: -1 } })] },
+    { parts: [part(1, -1, { joint: joint({ twistMin: 1, twistMax: 0 }) })] },
+    { parts: [part(1, -1, { joint: joint({ planeHalfCone: -1 }) })] },
   ]
   for (const ragdoll of broken)
     assert.throws(
