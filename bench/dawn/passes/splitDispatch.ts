@@ -39,12 +39,12 @@ export function installPipelineNames(g: Record<string, { prototype: object }>) {
 }
 
 /** The compute pass the engine dispatches into, each dispatch in a pass of its own that `begin` opens
- *  under the label it is given; `ended` is told its first piece and its last as it ends, where it
- *  opened any. */
+ *  under the label it is given; `ended` is told its first piece and its last as it ends, neither
+ *  where it opened none. */
 export function splitComputePass(
   label: string,
   begin: (label: string) => GPUComputePassEncoder,
-  ended?: (first: GPUComputePassEncoder, last: GPUComputePassEncoder) => void,
+  ended?: (first?: GPUComputePassEncoder, last?: GPUComputePassEncoder) => void,
 ): GPUComputePassEncoder {
   let pipeline: GPUComputePipeline | undefined
   const groups = new Map<number, [GPUBindGroup | null, Iterable<number> | undefined]>()
@@ -79,9 +79,8 @@ export function splitComputePass(
     popDebugGroup() {},
     insertDebugMarker() {},
     end() {
-      if (!open) return
-      open.end()
-      ended?.(first!, open)
+      open?.end()
+      ended?.(first, open)
       open = undefined
     },
   }
