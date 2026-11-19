@@ -372,9 +372,11 @@ export class VehicleVoices implements HeldVoices {
    * engine applied, its mass, its speed, and its wheels' words from word `first` of `words`
    * (`floats` the same words, `WHEEL_TYRE_AT`) — into each loop's level and pitch, written where
    * they moved past what the ear tells apart. Nothing allocated: each figure is carried in the
-   * voices' own words.
+   * voices' own words. The settings are read first: a write of them since the last tick counts the
+   * store's revision there (`VehicleSoundsStore.settings`), heard at this tick.
    */
   tick(words: Uint32Array, floats: Float32Array, first: number) {
+    void this.store.settings
     if (this.vehicle.spec !== this.spec) this.readSpec()
     const loops = this.loops
     if (!loops) return
