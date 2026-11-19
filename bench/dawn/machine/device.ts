@@ -21,6 +21,9 @@ import {
 
 const zero = () => Object.fromEntries(COUNTS.map((key) => [key, 0])) as Counts
 
+/** A frame timer that times nothing (`BENCH_PASS_TIMER=off`): no window opened, no frame read. */
+const closedTimer: CaptureGpu['timer'] = { open() {}, close: async () => null }
+
 /** Counts every call of `name` on `proto` into `counts`, through `count`. */
 function counted(proto: Proto, name: string, count: (args: unknown[], self: unknown) => void) {
   hookAfter(proto, name, (self, args) => count(args as unknown[], self))
@@ -85,6 +88,13 @@ export function installGpu(profile: {
     }
   }
   const timer = createPassTimer(quiet)
+  // BENCH_PASS_TIMER=off: the frames open no window of the bench's timer, so no pass carries its
+  // timestamps and every frame reads no GPU time of its own (`null`), the engine's sampled time
+  // alone. Its timestamps cut no command buffer — they ride on the passes the engine submits, and
+  // its resolve is a submit of its own queued after the frame's (`passTimer.ts`) —, but each one
+  // samples the GPU at a pass's bounds, which may order passes the device would overlap: the same
+  // play without them says whether they change what the device does.
+  const frameTimer = process.env.BENCH_PASS_TIMER === 'off' ? closedTimer : timer
   const g = globals as unknown as Record<string, { prototype: Proto }>
   // The answers the device owes, which a frame lets land before the next (`settleDevice`).
   const answers = countDeviceAnswers(g)
@@ -195,7 +205,7 @@ export function installGpu(profile: {
   return {
     counts,
     held,
-    timer,
+    timer: frameTimer,
     quiet,
     /** The answers the device owes now: programs compiled aside, maps, work done. */
     answers,
