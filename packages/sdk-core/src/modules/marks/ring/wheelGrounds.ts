@@ -14,9 +14,11 @@ import type { VehicleMarks } from './vehicleMarksRead.ts'
  * step, its load's share, the rubber it lays). The body is named where it changes (`groundMesh`,
  * `host.moves`) — an id handed into a call is boxed past the small integers —, the rank and the
  * matter read at each step, so a page's write of a share is read from the next. Off the ground a
- * wheel holds no body nor mesh — a ground the page takes out meanwhile is let go — and every share
- * is 0. Nothing allocated past a vehicle's first read. Its removal lets them go
- * (`dropWheelGrounds`).
+ * wheel holds no mesh — a ground the page takes out meanwhile is let go — and every share is 0, but
+ * it keeps its body's id and whether that body moves: landing on the body it left, it names its
+ * mesh again alone, the host asked nothing else. Nothing allocated past a vehicle's first read but
+ * that naming at a landing, which boxes an id past the small integers (a slot's generation past
+ * 63, `physics/layout.ts`). Its removal lets them go (`dropWheelGrounds`).
  */
 
 /** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`, `GroundNamer`)
@@ -112,8 +114,11 @@ function readInto(
     const t = first + w * WHEEL_TYRE_WORDS,
       at = w * WHEEL_GROUND_WORDS
     if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) {
+      const left = state[at + GROUND.body],
+        moving = state[at + WHEEL_GROUND.moving]
       state.fill(0, at, at + WHEEL_GROUND_WORDS)
-      state[at + GROUND.body] = -1
+      state[at + GROUND.body] = left
+      state[at + WHEEL_GROUND.moving] = moving
       meshes[w] = null
       continue
     }
@@ -121,6 +126,9 @@ function readInto(
     if (body !== state[at + GROUND.body]) {
       state[at + GROUND.body] = body
       state[at + WHEEL_GROUND.moving] = body !== NO_INDEX && host?.moves(body) ? 1 : 0
+      meshes[w] = groundMesh(host, body)
+    } else if (!state[at + WHEEL_GROUND.on] && meshes[w] === null) {
+      // Landed on the body it left: its mesh as the host names it now, none where it is gone.
       meshes[w] = groundMesh(host, body)
     }
     const rank = floats[t + WHEEL_TYRE_AT.groundMaterial]
