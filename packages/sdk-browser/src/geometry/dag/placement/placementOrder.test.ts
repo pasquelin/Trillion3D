@@ -74,3 +74,34 @@ test('the copies of a model’s one cell lie in no cell: side by side, as the ot
   })
   assert.equal(meanGroup(roots), free, 'the order of the placements no cell holds')
 })
+
+test('each cell’s rows open a group of their own while a partition’s spare rows last, two placements of a model apart', () => {
+  const roots = placementField(40, 6),
+    rows = { ...createPlacementRows(1000), cells: [] }
+  // Rows 0..199 placed by cells 0..4 of two placements of one model — the same cell numbers —, twenty rows each, strewn; rows
+  // 200..999 spare; the rest a loaded model's.
+  roots.forEach((root, w) => {
+    if (w >= 1000) return
+    roots[w] = { ...root, placement: { rows, index: w } }
+    if (w >= 200) return
+    const cell = w % 5
+    setRowCell(rows, w, { cell, node: w, instance: Math.floor(w / 100), hlod: cell, proxy: false })
+  })
+  const tree = packDagSelection(roots).placementTree!
+  const groups = new Map<string, Set<number>>()
+  for (let k = 0; k < tree.count; k++) {
+    const at = rows.cells[tree.order[k]] as { cell: number; instance: number } | undefined
+    if (!at) continue
+    const key = `${at.instance}:${at.cell}`
+    groups.set(key, (groups.get(key) ?? new Set()).add(Math.floor(k / 64)))
+  }
+  assert.equal(groups.size, 10, 'five cells of each placement')
+  const seen = new Set<number>()
+  for (const [key, held] of groups) {
+    assert.equal(held.size, 1, `${key} in one group`)
+    for (const g of held) {
+      assert.ok(!seen.has(g), `${key} alone in group ${g}`)
+      seen.add(g)
+    }
+  }
+})
