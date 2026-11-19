@@ -2,7 +2,7 @@ import {
   createVehicleSoundsStore,
   type BufferMaker,
   type VehicleSoundsStore,
-} from '../../../../../sdk-core/src/modules/vehicleSounds/store/engine.ts'
+} from '../../../../../sdk-core/src/modules/vehicleSounds/store/soundStore.ts'
 import type { VehicleSoundsLife } from '../../../session/world/worldModules.ts'
 import { later, runInSlices } from '../../../frame/scheduling.ts'
 
