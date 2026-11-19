@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { GROUND } from '../../../physics/body/engine.ts'
 import type { VehicleMarks } from './vehicleMarksRead.ts'
@@ -65,7 +66,7 @@ export function writeTyreShares(
     across = floats[t + WHEEL_TYRE_AT.slideAcross],
     slide = Math.sqrt(along * along + across * across),
     { slideStart, slideFull } = marks,
-    x = Math.min(1, Math.max(0, (slide - slideStart) / (slideFull - slideStart))),
+    x = clamp((slide - slideStart) / (slideFull - slideStart), 0, 1),
     u = x * x * (3 - 2 * x)
   ground[shares + TYRE_SHARE.slide] = u
   ground[shares + TYRE_SHARE.load] = share

@@ -38,6 +38,7 @@
  * (`../../../placement/compose/gpuComposeSlot.ts`).
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { appendTo } from '../../../../../math/src/sequence/counts.ts'
 import { createMarkedList } from '../../../../../math/src/sequence/markedList.ts'
 import { TREE_SPAN, type PlacementTree } from '../placement/placementTree.ts'
@@ -223,7 +224,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
    *  a loaded model's among them, pinned it unseen. */
   function adopt(from: number, to: number, left?: number[]) {
     const first = Math.floor(from / TREE_SPAN),
-      span = Math.ceil(to / TREE_SPAN) - first
+      span = ceilDiv(to, TREE_SPAN) - first
     const counted = new Float64Array(span).fill(NONE),
       rows = new Uint32Array(span)
     for (let k = from; k < to; k++) {
