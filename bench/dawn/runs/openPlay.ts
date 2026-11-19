@@ -153,7 +153,8 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     // A lost device draws nothing more: the run stops rather than measure an empty queue.
     console.error(`BENCH_DEVICE_LOST: ${lost.reason} ${lost.message.slice(0, 400)}`)
     if ((world as { error?: unknown }).error) console.error(worldFailure(world))
-    // What the frames cost up to the loss: the log's last lines and the frame in flight.
+    // What the frames cost up to the loss: those read back written first, the log's last lines and
+    // the frames in flight (`lossLines`).
     if (log) for (const line of log.lossLines()) console.error(`[bench] ${line}`)
     process.exit(4)
   })
