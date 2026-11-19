@@ -13,7 +13,6 @@ import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
-import { writeVehicleSoundsSettings } from '../store/soundStore.ts'
 import { drawnNow, GROUND, soundRig, stepsOf, tickWords } from './vehicleSounds.fixture.ts'
 
 /** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
@@ -226,7 +225,7 @@ test('a contact under the least knock is made into no event: the body listens fr
   ticks({})
   const physics = bodyOfNode(body)!
   assert.equal(physics._contactLeast, 1470 * 0.15, 'its mass times the least speed change heard')
-  writeVehicleSoundsSettings(store, { ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 })
+  store.write({ ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 })
   ticks({}, 1)
   assert.equal(physics._contactLeast, 1470 * 0.3, 'followed from the next tick')
 })
