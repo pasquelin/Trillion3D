@@ -7,6 +7,7 @@ import {
   PART_POSE_WORDS,
   RAGDOLL_GROUNDED,
   RAGDOLL_MODE,
+  RAGDOLL_NO_GROUND,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { block, centreOf, lowestOf, made, STEP, type World } from './ragdollBehaviour.fixture.ts'
@@ -53,7 +54,9 @@ export async function laidArm(before?: (ragdoll: Ragdoll) => void) {
 
 /** Sends `arm`'s drive set on its ground (`RAGDOLL_GROUNDED`), as a get-up sends it, two frames on
  *  — what was just laid by it made in the world —; its page holds it plain animated, sending
- *  nothing more while its model stands. */
+ *  nothing more while its model stands. Its page's poses, of a ragdoll rising by no get-up, carry
+ *  no ground of their own (`RAGDOLL_NO_GROUND`), nor do its tests' raw ones by default
+ *  (`sendPose`, `raisePose`, given none): every part is asked on the world's ground whole. */
 export function setOnGround(world: World, arm: Made) {
   world.run(2)
   writeRagdollDrive(world.writer, arm.id, RAGDOLL_MODE.animated | RAGDOLL_GROUNDED, arm.drive)
@@ -82,17 +85,29 @@ export function boxAt(
   return { mesh: block(world, size, at, mass), surface: surfaceOf(name, size, at) }
 }
 
-/** Sends `arm`'s pose `targets`, each part's height set `by`, m, over its height in `from` — let
- *  down, `by` under 0. */
+/** Sends `arm`'s pose `targets` raw: with no ground of their own (`RAGDOLL_NO_GROUND`), every part
+ *  asked on the world's ground whole, or on the floor of their own at the height `ground`, m. */
+export function sendPose(
+  world: World,
+  arm: Made,
+  targets: Float32Array,
+  ground = RAGDOLL_NO_GROUND,
+) {
+  writeRagdollPose(world.writer, arm.id, 1, targets, ground)
+}
+
+/** Sends `arm`'s pose `targets` raw on `ground` (`sendPose`), each part's height set `by`, m, over
+ *  its height in `from` — let down, `by` under 0. */
 export function raisePose(
   world: World,
   arm: Made,
   targets: Float32Array,
   from: Float32Array,
   by: number,
+  ground?: number,
 ) {
   for (let at = 1; at < targets.length; at += PART_POSE_WORDS) targets[at] = from[at] + by
-  writeRagdollPose(world.writer, arm.id, 1, targets)
+  sendPose(world, arm, targets, ground)
 }
 
 /** Runs `world` `frames` frames of one step each; its ragdoll's bodies as the last step that wrote
@@ -216,6 +231,6 @@ export async function carriedInto(
       targets[o] = pose[o] + way.x * along
       targets[o + 2] = pose[o + 2] + way.z * along
     }
-    writeRagdollPose(world.writer, arm.id, 1, targets)
+    sendPose(world, arm, targets)
   })
 }

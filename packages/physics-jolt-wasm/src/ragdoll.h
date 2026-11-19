@@ -10,6 +10,7 @@
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
+#include <limits>
 #include <vector>
 
 namespace trillion {
@@ -112,6 +113,9 @@ constexpr float LOCKED_ANGLE = JPH::DegreesToRadians(0.5f);
 
 /// No ragdoll (`Carried::rig`, `Holder::rig`).
 constexpr uint32_t NO_RIG = ~0u;
+
+/// No ground of its clip's own (`Rig::plane`): a plane under every part, which none is held under.
+constexpr float NO_PLANE = -std::numeric_limits<float>::infinity();
 
 /// A body jointed to a part by the page (`joints.cpp`), or held by a hand's grip (`ragdollGrab.cpp`)
 /// — fast, or by a point on another ragdoll's part —: what the body carries, its balance counts; the
@@ -232,9 +236,16 @@ struct Rig {
   /// Animated and set on its ground (RAGDOLL_DRIVE's `RAGDOLL_GROUNDED`, `groundPose`): how far,
   /// metres, its parts stand over the animation's pose along up, and how fast that comes down
   /// toward what the ground asks, m/s — as a body let down falls: from rest, none while the ground
-  /// holds it. Both none while it is not set on its ground (`drive`).
+  /// holds it. Both none while it is not set on its ground (`drive`); made again, those of the one
+  /// it goes on from (`goOn`).
   bool grounded = false;
   float lift = 0, sinking = 0;
+  /// The height along up of the ground its clip was made on (RAGDOLL_POSE's `ground`): the plane
+  /// through its model's origin, where the clip's author stood it. A part the animation holds under
+  /// it stands where that author put it: its ground is read from that plane (`groundNeed`). None
+  /// (`NO_PLANE`) as made and from a pose that sends none: every part asked on the world's ground
+  /// whole.
+  float plane = NO_PLANE;
   /// What bears that lift as its ground was last read (`groundNeed`) — the body under the part
   /// that asked the most, none while that asked none —, and the world's static epoch then
   /// (`World::staticEpoch`): its targets still, its ground is read again only once it may have
@@ -315,19 +326,25 @@ void tuneBreaks(Rig &rig);
 /// counted down.
 void stepTargets(Rig &rig);
 /// How far, metres, `rig`'s pose must rise as one along up to stand clear of the ground under each
-/// part where the animation holds it this step (`at`, `atTurn`): read from where its body stood at
-/// the step before or, `put` on its pose at once (`placeAll`), from its target; what bears it there
-/// kept (`Rig::bearer`), and the world's static epoch then (`groundHolds`) (`ragdollGrounded.cpp`).
+/// part where the animation holds it this step (`at`, `atTurn`), each read on its clip's own ground
+/// (`Rig::plane`) — its capsule raised by how deep the animation holds it under that ground, none
+/// over it —: the world's ground asks of a part only what lies over its clip's; but a part held
+/// under that ground is read whole as well against a moving body about it that does not give way —
+/// a car's bonnet, a heavy crate —, which its capsule must stand clear of. Read from where its
+/// body stood at the step before, raised as much, or, `put` on its pose at once (`placeAll`), from
+/// its target; what bears it there kept (`Rig::bearer`), and the world's static epoch then
+/// (`groundHolds`) (`ragdollGrounded.cpp`).
 float groundNeed(Rig &rig, bool put);
 /// Whether `rig`'s ground stands as it was last read: one not set on its ground has none to read;
 /// set on it, raised or not, what bears it (`Rig::bearer`) is there still and at rest — static, or
-/// asleep —, nothing that stands still changed since, and within the box its bodies fill — from a
-/// centimetre over them down to where the animation holds them —, of what a sweep of one of its
-/// parts reads, no body was added since the ragdolls were last driven and no kinematic one not its
-/// own moves (`ragdollGrounded.cpp`). Its sweeps start higher, but what comes into that band alone
-/// lies over every part, higher than any ground under it sets it: none of its ground. Asked at each
-/// step its targets stand still (`idle`) — at any other its ground is read —: a body added within
-/// its reach is read before the world next steps.
+/// asleep —, nothing that stands still changed since, and within the box its bodies fill — each
+/// also raised as its ground is read (`groundNeed`), from a centimetre over them down to where the
+/// animation holds them —, of what a sweep of one of its parts reads, no body was added since the
+/// ragdolls were last driven and no kinematic one not its own moves (`ragdollGrounded.cpp`). Its
+/// sweeps start higher, but what comes into that band alone lies over every part, higher than any
+/// ground under it sets it: none of its ground. Asked at each step its targets stand still (`idle`)
+/// — at any other its ground is read —: a body added within its reach is read before the world
+/// next steps.
 bool groundHolds(const Rig &rig);
 /// Sets `rig`'s lift (`Rig::lift`) for a step of `dt` seconds onto what its ground asks
 /// (`groundNeed`) — kept where that asks no more nor less than its sweep can tell: the ground it

@@ -242,15 +242,15 @@ void applyDrive(Rig &rig, float dt) {
   bool aloft = rig.aimed && rig.reflexes.aloft && std::none_of(rig.parts.begin(), rig.parts.end(), moved);
   std::optional<Given> given;
   if (aloft) given.emplace(Given{rig.reflexes.own});
-  // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one onto what is under
-  // its parts at this step (`groundPose`) — read while its targets move, and while its ground may
-  // have changed since it was read (`idle`, `groundHolds`): what bore it taken away, its targets
-  // still, it comes down —: its kinematic parts move there. What it is raised by over the step
-  // (`put`) is a change of place, not a motion: its parts are put up by it as they stand, and move
-  // over the step by the clip's own motion and their fall alone. Moved, a kerb's rise in one step
-  // would be a speed of metres a second, throwing what lies on them; put up into what lies on them,
-  // they leave it to the solver's position correction, which pushes it out of them the shortest way
-  // at no speed.
+  // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one by what the
+  // ground under its parts asks at this step over its clip's own (`groundPose`) — read while its
+  // targets move, and while its ground may have changed since it was read (`idle`, `groundHolds`):
+  // what bore it taken away, its targets still, it comes down —: its kinematic parts move there.
+  // What it is raised by over the step (`put`) is a change of place, not a motion: its parts are
+  // put up by it as they stand, and move over the step by the clip's own motion and their fall
+  // alone. Moved, a kerb's rise in one step would be a speed of metres a second, throwing what lies
+  // on them; put up into what lies on them, they leave it to the solver's position correction,
+  // which pushes it out of them the shortest way at no speed.
   Vec3 raised = Vec3::sZero(), put = Vec3::sZero();
   if (rig.grounded) {
     const float was = rig.lift;
