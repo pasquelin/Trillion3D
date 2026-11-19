@@ -39,6 +39,7 @@ import { createMarkedList } from '../../../../../math/src/sequence/markedList.ts
 import { TREE_SPAN, type PlacementTree } from '../placement/placementTree.ts'
 import { groupLevel } from '../placement/placementTreePack.ts'
 import { partitionRow, seatKey, type Ordered } from '../placement/placementOrder.ts'
+import { placementCell } from '../../partition/rowCells.ts'
 import type { PackedDag } from '../types.ts'
 
 /** What the seats read of the packing, live: its placements' rows and whether each root is parked. */
@@ -83,11 +84,18 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     free.push(g)
   }
 
-  /** The first slot of group `g` a parked row of a partition holds, -1 for none. */
+  /** Whether parked row `p` may be traded to another group: one no cell holds, or one whose key
+   *  seats it again once drawn. Never a copy of a model's one cell (`filedCell`): it keeps its
+   *  place parked and comes back drawn with no key, so it would stay where a trade sent it,
+   *  pinning that group and widening its box. */
+  const tradable = (p: number) =>
+    !placementCell(roots()[p]?.placement) || seatKey(roots(), p) !== undefined
+
+  /** The first slot of group `g` a tradable parked row of a partition holds, -1 for none. */
   function spare(g: number) {
     for (let s = g * TREE_SPAN, last = Math.min(tree.count, s + TREE_SPAN); s < last; s++) {
       const p = tree.order[s]
-      if (p !== NO_INDEX && state[p] === PARKED) return s
+      if (p !== NO_INDEX && state[p] === PARKED && tradable(p)) return s
     }
     return -1
   }
