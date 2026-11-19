@@ -528,14 +528,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'type', default: 'Sound' },
     { type: 'Sound', field: 'autoplay', default: true },
     { type: 'Sound', field: 'loop', default: false },
-    { type: 'Sound', field: 'volume', default: 1 },
-    { type: 'Sound', field: 'pitch', default: 1 },
     { type: 'Sound', field: 'paused', default: false },
     { type: 'Sound', field: 'ui', default: false },
     { type: 'Sound', field: 'priority', default: 1 },
     { type: 'Sound', field: 'doppler', default: 0 },
     { type: 'Sound', field: 'soundClass', default: '' },
     { type: 'Sound', field: 'occlusionInterval', default: 0.1 },
+    { type: 'Sound', field: 'volume', default: 1 },
+    { type: 'Sound', field: 'pitch', default: 1 },
     { type: 'Sound', field: 'playing', default: false },
     { type: 'Sound', field: 'time', default: 0 },
     { type: 'Sound', field: 'clock', default: 0 },
@@ -2921,15 +2921,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'boolean',
         description: 'Whether it plays again from its start once at its end.',
       },
-      volume: {
-        type: 'number',
-        description: "Its level's multiplier, a finite number of 0 or more.",
-      },
-      pitch: {
-        type: 'number',
-        description:
-          "Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.",
-      },
       paused: {
         type: 'boolean',
         description:
@@ -2960,6 +2951,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Seconds between two checks of what blocks its line to the listener, while its attenuation asks for occlusion, 0 or more.',
         unit: 'seconds',
+      },
+      volume: {
+        type: 'number',
+        description: "Its level's multiplier, a finite number of 0 or more.",
+      },
+      pitch: {
+        type: 'number',
+        description:
+          "Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.",
       },
       playing: {
         type: 'boolean',
@@ -3225,7 +3225,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       curve: {
         type: 'string',
-        enum: ['linear', 'logarithmic', 'inverse', 'logReverse', 'naturalSound', 'custom'],
+        enum: [
+          'linear',
+          'logarithmic',
+          'inverse',
+          'logReverse',
+          'naturalSound',
+          'pointSource',
+          'custom',
+        ],
         description: 'How the level falls over `falloffDistance`.',
         nullable: true,
       },
