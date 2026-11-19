@@ -10,4 +10,9 @@
  */
 export { dropVehicleMarks, layVehicleMarks, vehicleMarksMade } from '../ring/layMarks.ts'
 export { resolveVehicleMarks, type VehicleMarks } from '../ring/vehicleMarksRead.ts'
-export { heardWheelGrounds, WHEEL_GROUND, WHEEL_GROUND_WORDS } from '../ring/wheelGrounds.ts'
+export {
+  groundsOf,
+  heardWheelGrounds,
+  WHEEL_GROUND,
+  WHEEL_GROUND_WORDS,
+} from '../ring/wheelGrounds.ts'
