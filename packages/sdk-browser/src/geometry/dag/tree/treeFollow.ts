@@ -5,7 +5,9 @@
  * a call's or a host walk's alike), one a parent composes on the GPU
  * (`../../../placement/compose/gpuCompose.ts`) whose parent moved, or one appended. The refit is the GPU's, the
  * engine's one (`treeRefit.ts`), and so are the leaves it fits over (`TreeLeaves`): this module
- * names the placements whose leaves are written and the groups to fit, and holds no box.
+ * names the placements whose leaves are written and the groups to fit, and holds no box. A
+ * partition's row a cell placed joins a group of its cell first (`treeRegroup.ts`), the order words
+ * of the slots it traded sent before the refit: the groups keep to the cells streamed in.
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { drawnAlways, treeMarkMoved, TREE_SPAN } from '../placement/placementTree.ts'
@@ -15,6 +17,7 @@ import { createChangedRuns } from '../../residency/ranges.ts'
 import { createTreeRefit } from './treeRefit.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import type { TreeTable } from './treeTable.ts'
+import { createTreeRegroup, type TreeRegroup } from './treeRegroup.ts'
 
 /** The one writer of the tree's leaves (`../../../placement/tree/treeLeaves.ts`): each placement's root
  *  node box, grown by its reach, carried by the world the GPU holds of it. `encode` writes into
@@ -70,6 +73,11 @@ type Fit = {
   written: Int32Array<ArrayBuffer>
   whole: boolean
   copies: boolean
+  /** A partition's rows taken back joined to a group of their cell (`treeRegroup.ts`), the member slots they traded (`traded`) going up
+   *  to `table` before the refit. */
+  regroup: TreeRegroup
+  traded: ReturnType<typeof createChangedRuns>
+  table: Pick<TreeTable, 'writeMembers'>
 }
 
 /** Every group of `tree`, the level the refit fits first. */
@@ -87,11 +95,16 @@ function fitMoved(f: Fit) {
   f.spare = fit
   let count = 0
   if (placements) f.written = resized(f.written, placements.length)
+  // The rows a cell placed join a group of their cell before their groups are named: both groups a trade touched fit (`treeRegroup.ts`).
+  f.regroup.begin()
+  const traded = { slots: f.traded, groups: fit }
   for (const w of placements ?? []) {
     if (tree.slot[w] === NO_INDEX) continue
+    f.regroup.regroup(w, traded)
     fit.add(Math.floor(tree.slot[w] / TREE_SPAN))
     f.written[count++] = w
   }
+  writeTraded(f)
   const encoder = f.device.createCommandEncoder({ label: 'Trillion3D placement tree refit' })
   f.leaves!.encode(
     encoder,
@@ -107,6 +120,14 @@ function fitMoved(f: Fit) {
   f.whole = false
   f.refit.run(encoder, fit)
   f.device.queue.submit([encoder.finish()])
+}
+
+/** The order words of the member slots the regrouping traded since the last fit, one write a run of them, before the refit reads them. */
+function writeTraded(f: Fit) {
+  if (!f.traded.count) return
+  const { count, pairs } = f.traded.runs()
+  for (let r = 0; r < count; r++) f.table.writeMembers(pairs[r * 2], pairs[r * 2 + 1] + 1)
+  f.traded.clear()
 }
 
 /** What moved fitted again (`fitMoved`) once both kernels are compiled, with a writer of leaves:
@@ -151,7 +172,10 @@ function groupOfPlacement(tree: Tree, w: number) {
 /** What a follower fits before its first sync: nothing moved yet, every group of the tree named —
  *  the first cut fits every group —, every leaf written at the first fit, by the plain kernel. */
 const firstFit = (
-  given: Pick<Fit, 'device' | 'tree' | 'refit' | 'leaves' | 'nodes' | 'frames'>,
+  given: Pick<
+    Fit,
+    'device' | 'tree' | 'refit' | 'leaves' | 'nodes' | 'frames' | 'regroup' | 'table'
+  >,
 ): Fit => ({
   ...given,
   dirty: createChangedRuns(),
@@ -160,6 +184,7 @@ const firstFit = (
   written: new Int32Array(8),
   whole: true,
   copies: false,
+  traded: createChangedRuns(),
 })
 
 /** The follower of `packed`'s tree on `resources`; none without a tree. A member of the run
@@ -187,6 +212,8 @@ export function createTreeFollower(
     leaves,
     nodes: resources.cutTables.nodes.view,
     frames,
+    regroup: createTreeRegroup(packed, tree),
+    table: treeTable,
   })
   const touch = (w: number) => touchPlacement(fitting, w)
   return {

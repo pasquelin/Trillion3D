@@ -17,7 +17,8 @@
  * A group's members are consecutive in the tree's ORDER: the rows' own when a partition fills them
  * (a cell takes consecutive rows, `../../partition/rows.ts`, and gives them back together), else
  * the placements on a Morton curve of their positions, so a group is a patch of the world whatever
- * order the scene lists its nodes in (`order`).
+ * order the scene lists its nodes in (`order`). A partition's rows, seated parked before any cell
+ * places them, join a group of their cell as the cells stream in (`../tree/treeRegroup.ts`).
  *
  * A tree node's box is the WORLD box of its members — each root's box, grown in its own space by its
  * deformation's reach as its root test grows its planes (`primitiveWgsl.ts`), through its absolute
