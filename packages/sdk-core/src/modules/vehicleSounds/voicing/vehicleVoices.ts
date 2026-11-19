@@ -151,6 +151,10 @@ export class VehicleVoices implements HeldVoices {
   private heard: ObjectPhysics | null = null
   private heardMass = 1
   private heardLeast = 0
+  /** The step of the last knock played and the impulse it was played for: a step's contacts play
+   *  one knock, the hardest's. */
+  private knockStep = -1
+  private knockImpulse = 0
   private unhear: (() => void) | undefined
   private released = false
   /** Told when the vehicle is let go, once. */
@@ -265,8 +269,10 @@ export class VehicleVoices implements HeldVoices {
 
   /** A contact of the vehicle's body: its knock played as loud as the blow changed the body's
    *  speed (its impulse over its mass), none under `vehicleSoundsImpactMinSpeed`, full at
-   *  `vehicleSoundsImpactFullSpeed` — a knock's pressure grows with the speed of the blow. */
-  private readonly knocked = (event: { readonly impulse: number }) => {
+   *  `vehicleSoundsImpactFullSpeed` — a knock's pressure grows with the speed of the blow. Played
+   *  once a step (`ContactEvent.step`): a harder contact of the same step raises the knock played
+   *  to its level and pitch, a lighter one changes nothing. */
+  private readonly knocked = (event: { readonly impulse: number; readonly step: number }) => {
     const knock = this.knock,
       store = this.store
     if (!knock || !store.on || this.released) return
@@ -274,10 +280,14 @@ export class VehicleVoices implements HeldVoices {
       speed = event.impulse / this.heardMass,
       least = settings.vehicleSoundsImpactMinSpeed
     if (!(speed >= least)) return
+    const again = event.step === this.knockStep
+    if (again && !(event.impulse > this.knockImpulse)) return
+    this.knockStep = event.step
+    this.knockImpulse = event.impulse
     const share = Math.min(1, speed / Math.max(settings.vehicleSoundsImpactFullSpeed, least))
     knock.volume = share * settings.vehicleSoundsImpactVolume * this.sound.volume
     knock.pitch = lerp(KNOCK_PITCH.soft, KNOCK_PITCH.hard, share)
-    knock.play()
+    if (!again) knock.play()
   }
 
   /**
