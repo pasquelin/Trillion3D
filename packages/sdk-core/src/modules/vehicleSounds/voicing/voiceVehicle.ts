@@ -18,7 +18,8 @@ const forget = (voices: VehicleVoices) => {
  * own sound is on (`VehicleSoundOptions.enabled`), let go else — and where its body moved to
  * another world, made there again. Its sounds are made at its first tick, their loops drawn in a
  * task of their own (`VehicleVoices`); past that, nothing is allocated but at a `vehicle.set` of
- * its sound and a write of the world's settings. Its cost is bounded by its wheels: a few
+ * its sound, a write of the world's settings and a knock heard — a contact under the least knock is
+ * made into no event (`ObjectPhysics.on`'s `leastImpulse`). Its cost is bounded by its wheels: a few
  * operations a wheel and at most ten writes of a sound's level or pitch a tick.
  */
 export function voiceVehicle(

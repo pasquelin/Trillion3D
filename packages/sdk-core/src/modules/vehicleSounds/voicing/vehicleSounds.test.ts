@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
 import { VEHICLE_SPECS } from '../../../physics/index.ts'
+import { bodyOfNode } from '../../../physics/body/engine.ts'
 import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts'
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
@@ -153,6 +154,16 @@ test('a harder knock is louder; a nudge is not heard', () => {
     assert.ok(heard[k][0] > heard[k - 1][0], `louder: ${heard.join(' ')}`)
     assert.ok(heard[k][1] < heard[k - 1][1], 'and lower')
   }
+})
+
+test('a contact under the least knock is made into no event: the body listens from the knock heard', () => {
+  const { ticks, body, store } = soundRig()
+  ticks({})
+  const physics = bodyOfNode(body)!
+  assert.equal(physics._contactLeast, 1470 * 0.15, 'its mass times the least speed change heard')
+  store.settings = { ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 }
+  ticks({}, 1)
+  assert.equal(physics._contactLeast, 1470 * 0.3, 'followed from the next tick')
 })
 
 test("a body's physics written again: its knocks are heard on the new one from the next tick", () => {
