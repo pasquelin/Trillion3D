@@ -16,6 +16,7 @@ import { WORLD_FIELD_RULES } from '../contracts/worldFieldOptions.ts'
 import { HAIR_STRANDS_RULES } from '../contracts/hairStrandsOptions.ts'
 import { MARKED_DEPTH_RULES } from '../contracts/markedDepthOptions.ts'
 import { MARKS_RULES } from '../contracts/marksOptions.ts'
+import { VEHICLE_SOUNDS_RULES } from '../contracts/vehicleSoundsOptions.ts'
 import { POST_PROCESS_MATERIAL_RULES } from '../contracts/postProcessMaterialOptions.ts'
 import { DENSITY_VOLUME_RULES } from '../contracts/densityVolumeOptions.ts'
 import { HIZ_RULES } from '../contracts/hizOptions.ts'
@@ -103,6 +104,7 @@ export const SETTING_FAMILIES = {
   animation: { rules: ANIMATION_RULES, group: 'viewDistance', world: 'scene' },
   foliage: { rules: FOLIAGE_RULES, group: 'foliage', world: 'scene' },
   marks: { rules: MARKS_RULES, group: 'effects', world: 'scene' },
+  vehicleSounds: { rules: VEHICLE_SOUNDS_RULES, group: 'effects', world: 'scene' },
   shading: { rules: SHADING_RULES, group: 'viewDistance', world: 'image' },
   exposure: {
     rules: EXPOSURE_RULES,
