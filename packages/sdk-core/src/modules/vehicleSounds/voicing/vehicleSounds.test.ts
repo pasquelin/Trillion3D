@@ -1,0 +1,166 @@
+// What a vehicle is heard making, read without audio, by the levels and pitches its sounds are
+// written and the samples they play: its engine's firing note follows its revolutions, louder on
+// load; its tyres squeal from the marks' slideStart on, louder as they slide; a harder knock is
+// louder; a tick allocates nothing once its sounds are made; the module's stop lets them go.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
+import { VEHICLE_SPECS } from '../../../physics/index.ts'
+import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
+import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
+import { drawEngine, SAMPLE_RATE } from './synth.ts'
+import { GROUND, soundRig } from './vehicleSounds.fixture.ts'
+
+/** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
+const { idleRPM, maxRPM } = VEHICLE_SPECS.car
+const CYLINDERS = 8
+/** The firing note of an engine of `CYLINDERS` turning at `rpm`: `rpm / 60 × cylinders / 2`. */
+const firing = (rpm: number) => (rpm / 60) * (CYLINDERS / 2)
+
+/** The likeness of `samples` to themselves `lag` samples later, -1 to 1. */
+function likeness(samples: Float32Array, lag: number) {
+  let both = 0,
+    self = 0
+  for (let k = 0; k + lag < samples.length; k++) {
+    both += samples[k] * samples[k + lag]
+    self += samples[k] * samples[k]
+  }
+  return both / self
+}
+
+test('the vehicle sounds module is on by default, with no part nor requirement', () => {
+  const { name, enabledByDefault, requires, parts } = VEHICLE_SOUNDS_MODULE
+  assert.deepEqual([name, enabledByDefault, requires, parts], ['vehicleSounds', true, [], []])
+})
+
+test('an engine loop fires its cylinders at their note: the loop repeats at the firing period', () => {
+  const loop = drawEngine(CYLINDERS, 4, 0.5, Math.sqrt(idleRPM * maxRPM), true)
+  const period = SAMPLE_RATE / firing(loop.rpm)
+  assert.ok(Math.abs(loop.rpm / Math.sqrt(idleRPM * maxRPM) - 1) < 0.01, `${loop.rpm} rpm held`)
+  const at = likeness(loop.samples, Math.round(period)),
+    half = likeness(loop.samples, Math.round(period / 2))
+  assert.ok(at > 0.8 && at > half + 0.3, `like itself a firing later ${at}, half one ${half}`)
+})
+
+test("the engine's firing note follows its revolutions, its level its load", () => {
+  const { ticks, sound } = soundRig()
+  ticks({ rpm: 1000 })
+  const on = sound('engine')!,
+    off = sound('engine-off-load')!
+  assert.ok(on && off, 'its engine heard on load and off')
+  const loopRpm = drawEngine(CYLINDERS, 4, 0.5, Math.round(Math.sqrt(idleRPM * maxRPM)), true).rpm
+  for (const rpm of [idleRPM, 1500, 3000, 5500]) {
+    ticks({ rpm })
+    const heard = firing(loopRpm) * on.pitch
+    assert.ok(Math.abs(heard / firing(rpm) - 1) < 0.003, `${rpm} rpm: ${heard} Hz`)
+    assert.equal(off.pitch, on.pitch, 'both loops at one pitch')
+  }
+  ticks({ rpm: 3000, throttle: 0 })
+  const coasting = [on.volume, off.volume]
+  ticks({ rpm: 3000, throttle: 1 })
+  assert.ok(on.volume > 0 && off.volume < 0.01, 'on load, the loaded loop alone')
+  assert.ok(coasting[0] < 0.01 && coasting[1] > 0, 'off load, the unloaded loop alone')
+  assert.ok(on.volume > coasting[1] * 3, 'louder on load')
+  const slower = on.volume
+  ticks({ rpm: 5500, throttle: 1 })
+  assert.ok(on.volume > slower * 2, `louder as it turns faster: ${slower} then ${on.volume}`)
+})
+
+test('the limiter is heard: on load at the redline, the loaded loop cuts in and out', () => {
+  const { tick, ticks, sound } = soundRig()
+  ticks({ rpm: maxRPM, throttle: 1 })
+  const levels = new Set<number>()
+  for (let k = 0; k < 30; k++) {
+    tick({ rpm: maxRPM, throttle: 1 })
+    levels.add(sound('engine')!.volume > 0 ? 1 : 0)
+  }
+  assert.deepEqual([...levels].sort(), [0, 1])
+})
+
+test("the squeal is silent under the marks' slideStart and grows with the slide, on a road", () => {
+  const { ticks, sound } = soundRig()
+  const squeal = (across: number, ground: number = GROUND.asphalt) => {
+    ticks({ across, ground }, 2)
+    return sound('tyre-squeal')!.volume
+  }
+  assert.equal(squeal(0), 0, 'rolling')
+  assert.equal(squeal(1.4), 0, 'under the 1.5 m/s a mark is laid from')
+  const levels = [2, 3, 4.5, 6].map((across) => squeal(across))
+  for (let k = 1; k < levels.length; k++)
+    assert.ok(levels[k] > levels[k - 1], `louder as it slides: ${levels.join(', ')}`)
+  const pitchSliding = sound('tyre-squeal')!.pitch
+  squeal(2)
+  assert.ok(sound('tyre-squeal')!.pitch < pitchSliding, 'higher as it slides faster')
+  assert.ok(squeal(6, GROUND.sand) < levels[3] / 5, 'sand keeps no rubber: hardly a squeal')
+})
+
+test('the tyres roll louder as the car goes faster, and crunch on loose ground', () => {
+  const { ticks, sound } = soundRig()
+  ticks({ speed: 10 })
+  const slow = sound('tyre-roll')!.volume
+  ticks({ speed: 30 })
+  assert.ok(sound('tyre-roll')!.volume > slow * 3, 'louder past 30 dB a decade of speed')
+  assert.equal(sound('tyre-roll-loose')!.volume, 0, 'no crunch on a road')
+  ticks({ speed: 30, ground: GROUND.sand })
+  assert.ok(sound('tyre-roll-loose')!.volume > 0 && sound('tyre-roll')!.volume < 0.01, 'sand')
+})
+
+test('a harder knock is louder; a nudge is not heard', () => {
+  const { ticks, sound, strike } = soundRig()
+  ticks({})
+  const knock = sound('knock')!
+  strike(100)
+  assert.equal(knock.playing, false, '0.07 m/s on 1,470 kg: under 0.15 m/s')
+  const heard = [1000, 4000, 16000].map((impulse) => {
+    strike(impulse)
+    assert.equal(knock.playing, true, `${impulse} N·s played`)
+    knock.stop()
+    return [knock.volume, knock.pitch]
+  })
+  for (let k = 1; k < heard.length; k++) {
+    assert.ok(heard[k][0] > heard[k - 1][0], `louder: ${heard.join(' ')}`)
+    assert.ok(heard[k][1] < heard[k - 1][1], 'and lower')
+  }
+})
+
+test('a tick allocates nothing once the sounds are made', () => {
+  const { tick, sound } = soundRig()
+  // Two states a tick apart whose every level and pitch moves past what the ear tells apart: each
+  // written at every tick.
+  const states = [
+    { rpm: 2000, throttle: 1, across: 3, speed: 15 },
+    { rpm: 2600, throttle: 1, across: 5, speed: 25 },
+  ]
+  tick(states[0])
+  assert.ok(sound('engine'), 'made')
+  let turn = 0
+  const once = () => tick(states[turn++ & 1])
+  const grown = leastHeapGrowth(once)
+  assert.ok(grown < 50_000, `${grown} bytes over ten thousand ticks`)
+})
+
+test('the module off lets every sound go; on again, the vehicle is heard from its next tick', () => {
+  const { store, ticks, body, sound } = soundRig()
+  ticks({})
+  assert.equal(body.children.filter((node) => node.name.startsWith('vehicle-')).length, 6)
+  store.on = false
+  assert.equal(sound('engine'), undefined, 'taken off the vehicle')
+  ticks({}, 1)
+  assert.equal(sound('engine'), undefined, 'none made while off')
+  store.on = true
+  ticks({}, 1)
+  assert.ok(sound('engine'), 'made again')
+})
+
+test("a vehicle's sound refuses what it cannot take, by name", () => {
+  assert.equal(vehicleSoundFault({ cylinders: 6, strokes: 2, timbre: 1, volume: 2 }), undefined)
+  for (const [options, fault] of [
+    [{ cylinders: 3.5 }, /cylinders/],
+    [{ cylinders: 17 }, /cylinders/],
+    [{ strokes: 3 }, /strokes/],
+    [{ timbre: 1.5 }, /timbre/],
+    [{ volume: -1 }, /volume/],
+    [{ pitch: 1 }, /no field pitch/],
+  ] as const)
+    assert.match(vehicleSoundFault(options as never) ?? '', fault)
+})
