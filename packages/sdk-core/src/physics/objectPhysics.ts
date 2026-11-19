@@ -49,6 +49,15 @@ export interface ContactEvent {
  *  begun or ended (`enter`, `leave`). */
 export type ContactEventName = 'contact' | 'enter' | 'leave'
 
+/** How a handler listens (`ObjectPhysics.on`). */
+export interface ContactListenOptions {
+  /** N·s: the least impulse of a `contact` it is told, a lighter one made into no event for it —
+   *  none at all where every `contact` handler of the body asks more: a knock's sound heard only
+   *  past a blow costs nothing below it. A finite number of 0 or more; `enter` and `leave` ignore
+   *  it. @defaultValue 0 */
+  leastImpulse?: number
+}
+
 /** The world's side of a body: what a write on `obj.physics` asks of the simulation. */
 export interface PhysicsHost {
   /** A setting the body was created with changed: it is created again. */
@@ -114,6 +123,12 @@ export class ObjectPhysics {
   private _print: number | undefined
   private readonly handlers = new Map<ContactEventName, Listeners<[ContactEvent]>>()
   /** The handlers held, every event: what `listens` reads. */ private handled = 0
+  /** The least impulse of each `contact` handler that asked one (`ContactListenOptions`), by the
+   *  handler held for it. */
+  private readonly leasts = new Map<(event: ContactEvent) => void, number>()
+  /** N·s: the least impulse a `contact` is made into an event at — the least its handlers ask, 0
+   *  while one asks none (`leastImpulse`): what the world reads before it makes one. */
+  _contactLeast = 0
   /** The world simulating this body, set while it does. */ _host: PhysicsHost | null = null
   /** The body's slot in the simulation, -1 outside one. */ _index = -1
   /** Where its world keeps its bodies' last step, by slot (flat arrays written by the
@@ -308,27 +323,58 @@ export class ObjectPhysics {
   }
   /**
    * Calls `handler` on a contact event of this body; a throw is reported, the simulation goes on.
+   * A `contact` handler may ask a least impulse (`ContactListenOptions.leastImpulse`): it is told
+   * none lighter, and none is made where no handler takes it.
    * @returns A function that removes the handler.
-   * @example box.physics.on('contact', (e) => console.log(e.impulse));
+   * @throws RangeError naming `leastImpulse` when it is not a finite number of 0 or more.
+   * @example box.physics.on('contact', (e) => console.log(e.impulse), { leastImpulse: 50 });
    */
-  on(event: ContactEventName, handler: (event: ContactEvent) => void) {
+  on(
+    event: ContactEventName,
+    handler: (event: ContactEvent) => void,
+    options?: ContactListenOptions,
+  ) {
+    const least = event === 'contact' ? (options?.leastImpulse ?? 0) : 0
+    if (!(Number.isFinite(least) && least >= 0))
+      throw new RangeError(`leastImpulse is a finite number of 0 or more: ${String(least)}.`)
+    const held =
+      least > 0
+        ? (told: ContactEvent) => {
+            if (told.impulse >= least) handler(told)
+          }
+        : handler
     const wanted = this.listens
     let set = this.handlers.get(event)
     if (!set) this.handlers.set(event, (set = createListeners<[ContactEvent]>()))
     this.handled -= set.size
-    set.subscribe(handler)
+    set.subscribe(held)
     this.handled += set.size
+    if (least > 0) this.leasts.set(held, least)
+    this.contactLeastNow()
     if (!wanted) this._host?.flagged(this)
     return () => {
       this.handled -= set.size
-      set.unsubscribe(handler)
+      set.unsubscribe(held)
       this.handled += set.size
+      this.leasts.delete(held)
+      this.contactLeastNow()
       if (!this.listens) this._host?.flagged(this)
     }
+  }
+  /** `_contactLeast` read again from the `contact` handlers held. */
+  private contactLeastNow() {
+    const all = this.handlers.get('contact')?.size ?? 0
+    let least = Infinity
+    for (const each of this.leasts.values()) least = Math.min(least, each)
+    this._contactLeast = all > this.leasts.size || least === Infinity ? 0 : least
   }
   /** Whether any contact handler is set. */
   get listens() {
     return this.handled > 0
+  }
+  /** Whether a handler of `name` is set: a name none listens to is made into no event. */
+  _hears(name: ContactEventName) {
+    return (this.handlers.get(name)?.size ?? 0) > 0
   }
   /** Hands an event to each of this body's handlers, what one throws to `report` (`tell`). */
   _emit(name: ContactEventName, event: ContactEvent, report: (error: unknown) => void) {

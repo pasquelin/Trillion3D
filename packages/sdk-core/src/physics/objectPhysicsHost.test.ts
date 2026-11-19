@@ -260,3 +260,24 @@ test('a contact handler that lets itself go and sets itself again in its own cal
   assert.equal(heard, 2)
   assert.equal(body.listens, true, 'still listening')
 })
+
+test('a contact handler told from a least impulse hears none lighter; none is made that no handler takes', () => {
+  const body = new ObjectPhysics('dynamic')
+  const heard: number[] = []
+  const strike = (impulse: number) => body._emit('contact', { ...touch, impulse }, unheard)
+  const off = body.on('contact', (event) => heard.push(event.impulse), { leastImpulse: 100 })
+  assert.deepEqual(
+    [body._contactLeast, body._hears('contact'), body._hears('enter')],
+    [100, true, false],
+  )
+  strike(50)
+  strike(150)
+  assert.deepEqual(heard, [150], 'the lighter one unheard')
+  const offAll = body.on('contact', () => {})
+  assert.equal(body._contactLeast, 0, 'a handler asking none takes every contact')
+  offAll()
+  assert.equal(body._contactLeast, 100, 'and taken off, the least asked again')
+  off()
+  assert.deepEqual([body._contactLeast, body.listens], [0, false])
+  assert.throws(() => body.on('contact', () => {}, { leastImpulse: -1 }), /leastImpulse/)
+})

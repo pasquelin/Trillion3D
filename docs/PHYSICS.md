@@ -202,7 +202,10 @@ rubber?, print? }`, at most 254, a value left out the body's) by its rank in `qu
   sent to then (`tickResults.test.ts`, `touching.test.ts`);
   merged in body pair key order (`contactThreads.test.ts`). `contact` is a real touch: a pair that
   passes through each other — a sensor, or channels it `sense`s — tells `enter` and `leave`
-  alone, at no impulse (`touching.test.ts`, `ragdollCollision.test.ts`).
+  alone, at no impulse (`touching.test.ts`, `ragdollCollision.test.ts`). A `contact` handler may
+  ask `{ leastImpulse }`: it hears none lighter, and the page makes no event no handler takes — of
+  a name none listens to, or lighter than every `contact` handler asks (`_contactLeast`,
+  `objectPhysicsHost.test.ts`): a knock heard past a blow costs nothing below it.
 
 ## Collision channels and responses
 

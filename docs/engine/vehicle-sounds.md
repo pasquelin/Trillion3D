@@ -22,7 +22,9 @@ A vehicle's first tick makes its voices (`VehicleVoices`): its loops are drawn i
 own (`VehicleSoundsStore.schedule`, never in the tick), then six `Sound` nodes are hung under its
 body — `vehicle-engine` and `vehicle-engine-off-load`, `vehicle-tyre-squeal`, `vehicle-tyre-roll`
 and `vehicle-tyre-roll-loose`, five loops that start silent, and `vehicle-knock`, played at each
-blow —, and its body's contacts are listened for (`physics.on('contact')`). Each tick after writes
+blow —, and its body's contacts are listened for (`physics.on('contact', …, { leastImpulse })`,
+from the least impulse a knock is heard at, its mass times `vehicleSoundsImpactMinSpeed`: a lighter
+contact is made into no event; listened to again where its physics, mass or that speed changes). Each tick after writes
 the level and the pitch each loop asks, only where it moved past what the ear tells apart (2 % of a
 level, 0.2 % of a pitch). A vehicle taken out for good (`dropVehicleVoices`: removed, its body gone
 or made again and not made back) and the module's stop take its sounds off it at once.
@@ -78,7 +80,8 @@ and per wheel a dozen operations and the ground's shares (`readGroundShares`, a 
 reads); at most ten writes of a sound's level or pitch, into its number fields (`Sound._volume`,
 `_pitch`), each of the five loops moved heard again once by the audio module (`WorldAudio.changed`,
 under a microsecond a sound, `docs/sdk/sound.md`, "Costs"). Nothing allocated past its first tick
-but at a `vehicle.set` and a write of the settings: no fractional number goes into a call or out of
+but at a `vehicle.set`, a write of the settings and a knock heard — a contact under the least
+knock is made into no event —: no fractional number goes into a call or out of
 one, as a mixer's update (`world/animation/handOver.ts`). Six voices a
 vehicle, the engine's priority over its tyres' when the world's voices (`maxVoices`, 32) run
 short, a silent loop held virtual: an audio thread runs at most the voices the listener hears.
