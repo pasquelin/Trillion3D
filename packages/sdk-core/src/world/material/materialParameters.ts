@@ -209,8 +209,8 @@ export interface MaterialParameters {
   /** Whether the lights cast contact shadows on a see-through surface: from each of its pixels a short ray, 0.2 of the screen's half height at its depth, goes toward each light through the depth of the opaque scene, and the pixel is shadowed where it meets a surface; costs a ray a light in every pixel of the surface. An opaque surface is shadowed by the lights' own rays. @defaultValue false */ contactShadows?: boolean
   /** The matter of a body wearing it: density, friction, restitution. */ physics?: PhysicsMaterialPreset
   /** kg/m³, times the volume for the mass. @defaultValue 1000 */ density?: number
-  /** How much a body grips, 0 and up. @defaultValue 0.5 */ friction?: number
-  /** How much a body bounces, 0 to 1. @defaultValue 0 */ restitution?: number
+  /** How much a body grips, 0 and up; unset, the preset's, else 0.7 (`DEFAULT_MATTER`). @defaultValue null */ friction?: number
+  /** How much a body bounces, 0 to 1; unset, the preset's, else 0.3 (`DEFAULT_MATTER`). @defaultValue null */ restitution?: number
   /** The share of a sliding tyre's rubber a body keeps (the tyre marks), 0 to 1; unset, the preset's. @defaultValue null */ rubber?: number
   /** The share of print a loaded tyre or track presses into a body, 0 to 1; unset, the preset's. @defaultValue null */ print?: number
   [param: string]: unknown
