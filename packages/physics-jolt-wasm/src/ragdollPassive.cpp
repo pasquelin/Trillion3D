@@ -7,6 +7,7 @@
 #include "ragdollShared.h"
 #include "words.h"
 
+#include <Jolt/Geometry/Ellipse.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 
 #include <algorithm>
@@ -64,10 +65,10 @@ void softTwist(Body &parent, Body &child, const RagdollPartState &part, Quat twi
 }
 
 /// The soft limit of `part`'s swing over a step: within `softMargin` of its cone's edge, turned
-/// back across the edge there. The cone is Jolt's own: an ellipse of the swing's half sines, one
-/// half cone about the joint's normal axis (y), the other about its plane axis (z). A hinge — one
-/// cone locked — is soft about its free axis alone: what its locked one gives under load is the
-/// solver's to take back, no bend near a limit.
+/// back across the edge there. The cone is Jolt's own (`swingMost`): an ellipse of the swing's half
+/// sines, one half cone about the joint's normal axis (y), the other about its plane axis (z). A
+/// hinge — one cone locked — is soft about its free axis alone: what its locked one gives under
+/// load is the solver's to take back, no bend near a limit.
 void softSwing(Body &parent, Body &child, const RagdollPartState &part, Quat swing, float dt) {
   bool hingeZ = part.aboutNormal < LOCKED_ANGLE, hingeY = part.aboutPlane < LOCKED_ANGLE;
   if (hingeZ && hingeY) return;
@@ -78,18 +79,23 @@ void softSwing(Body &parent, Body &child, const RagdollPartState &part, Quat swi
   tilt /= sine;
   // The joint's frame in the world, read once it is within its margin.
   auto toWorld = [&](Vec3 axis) { return parent.GetRotation() * part.constraint->GetConstraintToBody1() * axis; };
+  float limit = swingMost(part, tilt.GetY(), tilt.GetZ());
   if (hingeZ || hingeY) {
-    float turned = angle * (hingeZ ? tilt.GetZ() : tilt.GetY()), most = hingeZ ? part.aboutPlane : part.aboutNormal;
-    Vec3 axis = (hingeZ ? Vec3::sAxisZ() : Vec3::sAxisY()) * (turned < 0 ? -1.0f : 1.0f);
-    if (float over = std::abs(turned) - (most - part.softMargin); over > 0) turnBack(parent, child, part, toWorld(axis), over, dt);
+    // A hinge's edge stands square to its free axis: the way out across it is that axis, the way
+    // the swing turns about it, and how near the edge stands is read that way, as an ellipse's
+    // along its normal. A swing whose share of that axis is within its free cone's half sine never
+    // meets the edge (`swingMost`'s half turn): nothing near it.
+    if (limit >= JPH_PI) return;
+    float share = hingeZ ? tilt.GetZ() : tilt.GetY();
+    Vec3 axis = (hingeZ ? Vec3::sAxisZ() : Vec3::sAxisY()) * (share < 0 ? -1.0f : 1.0f);
+    if (float over = part.softMargin - (limit - angle) * std::abs(share); over > 0) turnBack(parent, child, part, toWorld(axis), over, dt);
     return;
   }
-  float a = part.sineNormal, b = part.sinePlane;
-  float y = tilt.GetY() / a, z = tilt.GetZ() / b;
-  float limit = 2 * std::asin(std::min(1.0f, 1 / std::sqrt(y * y + z * z)));
-  // The way out across the edge where the swing's own way meets it, and how near the edge stands
-  // that way: a swing along a long cone's side is as near its edge as the short cone is narrow.
-  Vec3 out = Vec3(0, y / a, z / b).Normalized();
+  // The way out across the edge where the swing's own way meets it — the ellipse's normal there
+  // (`Ellipse::GetNormal`) —, and how near the edge stands that way: a swing along a long cone's
+  // side is as near its edge as the short cone is narrow.
+  Float2 normal = Ellipse(part.sineNormal, part.sinePlane).GetNormal(Float2(tilt.GetY(), tilt.GetZ()));
+  Vec3 out = Vec3(0, normal.x, normal.y).Normalized();
   if (float over = part.softMargin - (limit - angle) * out.Dot(tilt); over > 0) turnBack(parent, child, part, toWorld(out), over, dt);
 }
 

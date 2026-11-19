@@ -50,8 +50,9 @@ function turnedInertia(ragdoll: Ragdoll, ks: readonly number[], pivot: Vector3, 
 const ranks = (ragdoll: Ragdoll, keep: (role: string, side: number) => boolean) =>
   ragdoll.asset.parts.flatMap((part, k) => (keep(part.role, part.side) ? [k] : []))
 
-/** `way` with its part along the unit `line` taken off, a unit vector (none: zero). */
-const off = (way: Vector3, line: Vector3) => {
+/** `way` made square to the unit `line` — its part along it taken off —, a unit vector (none:
+ *  zero). */
+export const squareTo = (way: Vector3, line: Vector3) => {
   const across = way.clone().addScaledVector(line, -dot(way, line))
   return across.length() < 1e-6 ? across.set(0, 0, 0) : across.normalize()
 }
@@ -73,8 +74,9 @@ function inertiasOf(ragdoll: Ragdoll) {
     const upper = ragdoll.part('upperArm', side).index
     const shoulder = pointOf(ragdoll, upper, ragdoll.asset.parts[upper].joint.position)
     const line = lineOf(ragdoll, upper)
-    const axis = off(across, line)
-    arms += turnedInertia(ragdoll, limb, shoulder, axis.lengthSq() > 0 ? axis : off(front, line))
+    const axis = squareTo(across, line)
+    const about = axis.lengthSq() > 0 ? axis : squareTo(front, line)
+    arms += turnedInertia(ragdoll, limb, shoulder, about)
   }
   return { trunk: turnedInertia(ragdoll, trunk, pelvis, across), arms }
 }

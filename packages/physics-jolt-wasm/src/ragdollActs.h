@@ -85,14 +85,19 @@
 //     of its mass under, as the water's own pass tells each part's share (`noteRagdollWater`), it
 //     floats as the weightless does. GUARD: a flinch's guard held, no bend, no duck. CLUTCH: its
 //     free hands at the front of a part of its own — its chest with none —, as a hand goes to a
-//     wound (`ragdollShot.cpp` reachWound).
+//     wound (`ragdollShot.cpp` reachWound): each palm laid on the body's outer surface there — the
+//     part's own front, turned with it (`frontOfPart`) —, clear of any part of its own but its arms
+//     that holds that point — nearer its shoulder than its elbow folds, moved along that surface
+//     out to the fold, and clear of the body again where that leaves it —; both asked, the right
+//     on the back of the left.
 //  9. HEALTH (its value, 1 whole), FATIGUE (worn out over its value, seconds), INJURED ARM and LEG,
 //     GIVE WAY (every muscle gone over its value, seconds — past `giveWay.fall` of them its legs
 //     give; knocked out, it falls and neither braces nor writhes; let go of, it comes round from what
 //     had gone): shares of the muscles and holds, a slower reaction, a stance sagging. AVOID:
 //     a reaching wrist's goal kept `avoid.margin` and its hand's length out of the trunk's and
-//     the head's capsules (`ragdollArms.h` wristFrom). FRICTION: each part's friction scaled by
-//     its value.
+//     the head's capsules (`ragdollArms.h` wristFrom) — but a palm laid on the body (CLUTCH, a
+//     shot's wound), clear of it by its own law. FRICTION: each part's friction scaled by its
+//     value.
 // 10. ON ITS FEET (`ragdollActsStand.cpp`), through the balance's own stance and steps, by what
 //     the acts ask of its feet (`FeetAsk`) — none asked, it stands and steps as the balance does.
 //     They are asked anew each step after every other act, reading what those leave of its legs
@@ -1007,9 +1012,9 @@ void stayAwake(Rig &rig);
 /// past `injured.spared` of its strength lost (`Acts::arm`), no reflex nor act poses it: it drags.
 bool armFree(const Rig &rig, int s);
 /// Brings arm `s`'s hand to `goal`, its elbow toward `pole`, by `share` of the way from where the
-/// stance holds it — aimed; loose, wholly —, reaching at most `most` of its arm (`reach`: an act's
-/// hand `aim.farthest`, one reaching as far as it can `aim.straight`), its muscles raised to `arm`
-/// and `elbow`.
+/// stance holds it — aimed; loose, wholly — (`armToward`), reaching at most `most` of its arm
+/// (`reach`: an act's hand `aim.farthest`, one reaching as far as it can `aim.straight`), its
+/// muscles raised to `share` of `arm` and `elbow`.
 void handTo(Rig &rig, int s, JPH::Vec3 goal, JPH::Vec3 pole, float share, Pose pose, float arm, float elbow, float most);
 /// Puts `rig`'s guard up at `w` toward what comes from `from` (a way) — its forearms between its
 /// head and it (`Acts::guard`) —, as a blow to its head would, over `dt`.

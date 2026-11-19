@@ -658,13 +658,7 @@ bool armFree(const Rig &rig, int s) {
 
 void handTo(Rig &rig, int s, Vec3 goal, Vec3 pole, float share, Pose pose, float arm, float elbow, float most) {
   const Arm &limb = rig.reflexes.arms[s];
-  if (pose == Pose::Aimed) {
-    const RagdollPartState &upper = rig.parts[limb.upper], &lower = rig.parts[limb.lower];
-    Vec3 wrist = aimedAt(lower, lower.tip), bent = (aimedAt(upper, upper.tip) - shoulderOf(rig, limb, pose)).NormalizedOr(pole);
-    goal = wrist + (goal - wrist) * share;
-    pole = bent + (pole - bent) * share;
-  }
-  armTo(rig, limb, goal, pole, pose, most);
+  armToward(rig, limb, goal, pole, share, pose, most);
   toneArm(rig, limb, arm * share, elbow * share);
 }
 
@@ -729,16 +723,43 @@ void rockTrunk(Rig &rig, float time, float w) {
   bendTrunk(rig, along, rig.tuned[TUNE_FLAIL_ROLL] * w * std::sin(JPH_PI * beats), rig.tuned[TUNE_FLAIL_TONE] * w);
 }
 
+/// The way out of `part`'s front, as `pose` reads it: the body's front at rest made square to the
+/// part's axis — unless that axis runs along that front more than across it (the square of their
+/// cosine over one half: a foot), the body's up made square to it; a part with no axis (a ball),
+/// the body's front —, read in the part's own frame at rest and turned with it. The way kept, made
+/// square, keeps √½ of its length at least. A hand laid there keeps to the side of the part it lies
+/// on whatever its pose: the front of a thigh raised to the chest faces up; the body's front made
+/// square to that thigh's axis would turn under it as its knee passed its hip's height, and the
+/// body's front along a seated thigh would walk a palm out of it by its knee. The axis is weighed
+/// against the front alone: a part lying across the body — a chest, a pelvis, a head as a cooked
+/// body fits them — stands square to both its front and its up, and two cosines near none weighed
+/// against each other leave its side to rounding: its top, a palm laid there walked up out of its
+/// head.
+Vec3 frontOfPart(const Rig &rig, const RagdollPartState &part, Pose pose) {
+  const Reflexes &r = rig.reflexes;
+  Quat rest = part.restTurn.Conjugated() * rig.parts[r.pelvis].restTurn;
+  Vec3 front = rest * r.front, axis = (part.endB - part.endA).NormalizedOr(Vec3::sZero());
+  float along = axis.Dot(front);
+  Vec3 way = 2 * along * along > 1 ? rest * r.up : front;
+  return turnAs(part, pose) * flat(way, axis).Normalized();
+}
+
 /// Brings the free hands asked of `act` to the front of the part it is on — the chest with none
-/// —, each as a hand goes to a wound (`reachWound`); an arm holds no part of its own.
+/// —, each as a hand goes to a wound (`reachWound`), laid on it from before it (`frontOfPart`); an
+/// arm holds no part of its own. A side named, its hand alone; both laid there, the right on the
+/// back of the left — a rule of the body, never read from where the hands stand, which would swap
+/// them.
 void clutch(Rig &rig, const Act &act, float w, Pose pose, Vec3 up) {
   int on = partOf(rig, act);
   // A part torn off is the body's no more: nothing to clutch there.
   if (rig.parts[size_t(on)].torn) return;
+  const Reflexes &r = rig.reflexes;
+  auto lays = [&](int s) { return sided(act, s) && !ofArm(r.arms[s], on) && armFree(rig, s); };
+  bool left = lays(0), right = lays(1);
+  if (!left && !right) return;
   const RagdollPartState &part = rig.parts[on];
-  Vec3 at = posedAt(part, part.centre, pose) + frontAs(rig, pose) * part.radius;
-  for (int s = 0; s < 2; ++s)
-    if (sided(act, s) && !ofArm(rig.reflexes.arms[s], on) && armFree(rig, s)) reachWound(rig, s, at, w, up, pose);
+  Vec3 outward = frontOfPart(rig, part, pose), at = posedAt(part, part.centre, pose) + outward * part.radius;
+  reachWound(rig, left ? 0 : 1, left && right ? 1 : -1, at, outward, w, up, pose);
 }
 
 /// Throws the free hands asked of `act` at what it is about — its point; along a way, as far as
@@ -1194,19 +1215,19 @@ Vec3 clearOfBody(const Rig &rig, const Arm &arm, Vec3 goal, Pose pose) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &upper = rig.parts[arm.upper];
   // The goal is its wrist's: its hand reaches past it.
-  float margin = r.acts.avoid;
-  if (arm.hand >= 0) margin += (rig.parts[arm.hand].tip - rig.parts[arm.hand].joint).Length();
+  float margin = r.acts.avoid + arm.handLength;
   // Out of a capsule's axis itself, the hand goes to its own side.
   Vec3 aside = rightAs(rig, pose) * upper.side;
-  // Its trunk, neck and head — its own: a part torn off is in no hand's way.
-  for (const RagdollPartState &part : rig.parts) {
-    if ((!ofTrunk(part) && part.role != ROLE_NECK && part.role != ROLE_HEAD) || part.torn) continue;
-    Vec3 a = posedAt(part, part.endA, pose), line = posedAt(part, part.endB, pose) - a;
-    float along = line.LengthSq() > 1e-10f ? Clamp((goal - a).Dot(line) / line.LengthSq(), 0.0f, 1.0f) : 0.0f;
-    Vec3 nearest = a + line * along, out = goal - nearest;
+  // Its trunk, neck and head — its own: a part torn off is in no hand's way (`eachOfBody`).
+  auto inWay = [&](int i) {
+    const RagdollPartState &part = rig.parts[size_t(i)];
+    return ofTrunk(part) || part.role == ROLE_NECK || part.role == ROLE_HEAD;
+  };
+  eachOfBody(rig, inWay, [&](const RagdollPartState &part) {
+    Vec3 nearest = nearestOnAxis(part, goal, pose), out = goal - nearest;
     float keep = part.radius + margin, far = out.Length();
     if (far < keep) goal = nearest + (far > 1e-5f ? out / far : aside.NormalizedOr(Vec3::sAxisX())) * keep;
-  }
+  });
   return goal;
 }
 

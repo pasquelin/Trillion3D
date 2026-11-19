@@ -14,13 +14,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { finite } from './ragdoll.fixture.ts'
 import { centreOf, lowestOf, tipOf, until } from './ragdollBehaviour.fixture.ts'
 import { frames, n, rankOf, wayTo } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { MEDIA_TEAR_PROOFS } from './ragdollBehaviourProofsMediaTear.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll, RagdollPartControl } from './ragdollTypes.ts'
+import type { RagdollPartControl } from './ragdollTypes.ts'
 
 prove(MEDIA_TEAR_PROOFS)
 
@@ -29,12 +30,6 @@ const AFTER = 2
 /** How far from its wrist a hand torn off has gone, at least, and how near the ground it lies, m. */
 const GONE = 0.2
 const DOWN = 0.1
-
-/** Whether every part of `ragdoll` stands at finite numbers. */
-const finite = (ragdoll: Ragdoll) =>
-  ragdoll.parts.every(({ position: p, quaternion: q }) =>
-    [p.x, p.y, p.z, q.x, q.y, q.z, q.w].every(Number.isFinite),
-  )
 
 /** The humanoid staged as `breakable` shows it, shown, and run its time and `AFTER` more: the
  *  world, the ragdoll and the parts it told torn. */
