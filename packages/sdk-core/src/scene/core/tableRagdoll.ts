@@ -4,7 +4,11 @@
  * shaped into the contract (`RagdollAsset`), checked by the runtime's own rule
  * (`assertRagdollAsset`) and frozen — O(parts). Its bones are checked against the skeleton when a
  * ragdoll is made of it, by rank. Tables written before it (version 10 and older) carry none, and a
- * model with no skin `null`: both read `null`.
+ * model with no skin `null`: both read `null`. The tables carry what the compiler writes of the
+ * contract (`ragdoll/write.rs`), all of it read: every field of a part, its bone's name where it
+ * has one, its joint's swing cone's middle where it is not 0 — never a joint's soft limit
+ * (`RagdollJoint.soft`) nor a body's tuning (`RagdollAsset.tuning`), which a page or the editor
+ * gives.
  */
 import { EngineError } from '../../contracts/cache.ts'
 import {
@@ -40,6 +44,10 @@ function joint(value: unknown, what: string): RagdollJoint {
     planeHalfCone: j.planeHalfCone,
     twistMin: j.twistMin,
     twistMax: j.twistMax,
+    // A cone about the rest pose is written with no middle, which the contract reads as 0; the
+    // checker bounds a middle written.
+    ...(j.planeCentre !== undefined && { planeCentre: j.planeCentre }),
+    ...(j.normalCentre !== undefined && { normalCentre: j.normalCentre }),
   })
 }
 
