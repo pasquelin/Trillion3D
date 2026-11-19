@@ -105,6 +105,41 @@ export function placeVehicle(
   return { body, wheels, machine, vehicle: driven }
 }
 
+/** A machine none of `MACHINES` is: its body's size and mass, and its wheels
+ *  `[x, y, z, radius, width]` from its centre. */
+export interface Machine {
+  size: [number, number, number]
+  mass: number
+  wheels: readonly (readonly [number, number, number, number, number])[]
+}
+
+/**
+ * A car of `machine` on `rig`, facing −z, its body placed at `x, z` resting on its first wheel's
+ * radius on flat ground at `y`. `options` goes over its spec.
+ */
+export function placeMachine(
+  rig: Rig,
+  machine: Machine,
+  options: Partial<VehicleOptions> = {},
+  [x, y, z] = [0, 0, 0],
+) {
+  const body = new Mesh(box(...machine.size), new Material('meshStandard'))
+  const wheels = machine.wheels.map(([at, height, along, radius, width]) => {
+    const wheel = new Mesh(cylinder(radius, radius, width), new Material('meshStandard'))
+    wheel.position.set(at, height, along)
+    wheel.rotation.z = HALF_PI
+    body.add(wheel)
+    return wheel
+  })
+  const [, height, , radius] = machine.wheels[0]
+  body.physics = { mass: machine.mass }
+  body.position.set(x, y + radius - height, z)
+  rig.scene.add(body)
+  const driven = vehicle.car(body, { wheels, ...options })
+  rig.driven.add(driven)
+  return { body, wheels, vehicle: driven }
+}
+
 /** A rig on flat stone 2 km wide, its top at 0, stepped in fixed steps of `step` seconds. */
 export async function flatRig(step = PHYSICS_STEP) {
   const rig = await jointRig(undefined, step)

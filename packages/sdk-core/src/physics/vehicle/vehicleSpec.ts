@@ -59,6 +59,8 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   (`vehicleDrive.cpp` stepDrivetrain, slippingStep). The physics module has no limiter: it held
  *   an engine turned past its redline back at it, and the wheels kept the torque that spun it — at
  *   one gear's top the car's wheels ran 8.7 % past the speed half its redline turns them at.
+ *   Turned past its redline by its wheels, a manual gearbox shifted down early, an engine turns
+ *   there, its fuel cut: held at its redline, it lost the angular momentum the wheels handed it.
  * - CLUTCH: a road vehicle's clutch is a friction clutch: engaged, it holds the engine to the
  *   wheels up to its torque capacity, 1.2 to 1.5 times the engine's peak torque (its torque
  *   reserve, so a worn lining still holds), 1.3 here (`vehicleDrive.cpp` CLUTCH_RESERVE); past it,
@@ -69,12 +71,16 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   (`vehicleDrive.cpp` stepDrivetrain), and its tyre solve (`solveTyres`). Engaged, the engine and
  *   the driven wheels turn as one body, the engine at `Σ gᵢ·ωᵢ` — `gᵢ` each wheel's gearing, the
  *   gear's ratio by its differential's and by its share of the torque, an ideal differential's —,
- *   of inertia `M = diag(Iw) + Ie·g·gᵀ`: a driven wheel answers its tyre's push with `M`, the
- *   engine's inertia and the other driven wheels' in it, inverted in closed form
- *   (`diag(1/Iw) − κ·u·uᵀ`), within the module's velocity steps as every contact is, and the
- *   engine's torque, the driven wheels' brakes and drag turn them all through it. It lets go once
- *   what it carried over a step, read on the engine, passes its capacity, or the wheels fall below
- *   the engine's idle. Slipping, the engine turns apart, the clutch handing it and the wheels, by
+ *   of inertia `M = diag(Iw) + Ie·g·gᵀ`: the driven tyres' pushes are solved together through `M`,
+ *   the engine's inertia in it, inverted in closed form (`diag(1/Iw) − κ·u·uᵀ`), at each of the
+ *   module's velocity steps — one after the other, as the module solves every contact, a 4×2
+ *   truck's in first left 84 % of the engine's pull on one tyre, which spun —, and the engine's
+ *   torque, the driven wheels' brakes and drag turn them all through it. Within a step it carries
+ *   its capacity at most, the tyres' pull on the engine through it among it: past it, it lets go
+ *   for the rest of the step. It lets go once what it carried over a step, read on the engine,
+ *   passes its capacity, or the wheels fall below the engine's idle — at its capacity the way it
+ *   carried past it, else by its slip, none as it parts. Slipping, the engine turns apart, the
+ *   clutch handing it and the wheels, by
  *   their gearing, `clutch` — its stiffness, the torque per rad/s of slip — by the slip, up to its
  *   capacity and no more than the tyres take: 2,000 N·m·s for the car, at its capacity past some
  *   3 rpm of slip, 500 for the motorcycle, past 2. It engages once its slip turned the other way
@@ -91,10 +97,11 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   together (`vehicleDrive.cpp` readSplit): it holds them up to what the module's own law moves
  *   from the faster to the slower — `α` of the faster's share of the torque the clutch carries,
  *   `α` rising from 0 at one speed to 1 at `limitedSlip` times the slower's speed —, between an
- *   axle's wheels and between each differential's input and the slowest's (`centreLimitedSlip`),
- *   solved with the tyres. A friction opposes the outputs' slip whichever way the torque goes: the
- *   module's own law, a split of the torque, handed an engine braking through the slower more of
- *   it, driving the outputs further apart.
+ *   axle's wheels and between each differential's input the centre takes torque from and each
+ *   one's it hands it to, as the module's law shares it (`centreLimitedSlip`), solved with the
+ *   tyres. A friction opposes the outputs' slip whichever way the torque goes: the module's own
+ *   law, a split of the torque, handed an engine braking through the slower more of it, driving
+ *   the outputs further apart.
  * - LAUNCH: an automatic gearbox launches as a torque converter does, its engine near the bottom
  *   of its torque band — a V8's converter stalls at some 2,000 to 2,500 rpm, and a driver
  *   launching a manual holds 2,500 to 3,500 as his clutch slips —: the engine speed where its

@@ -38,14 +38,15 @@ struct BarSpring {
   float own = 0, felt = 0, stiffness = 0, damping = 0;
 };
 
-/// A car's controller: Jolt's wheeled one, but for its engine, clutch and brakes, this module's
+/// One of Jolt's wheeled controllers, `Base`, but for its engine, clutch and brakes, this module's
 /// (`stepDrivetrain`, in place of `WheeledVehicleController::PostCollide`), and its tyres, solved
-/// with the drivetrain they drive (`solveTyres`). `index` is its vehicle's in the module's list
-/// (`vehicleAt`).
-class Car final : public JPH::WheeledVehicleController {
+/// with the drivetrain they drive (`solveTyres`): a car's and a motorcycle's alike. `index` is its
+/// vehicle's in the module's list (`vehicleAt`).
+template <class Base> class Driven : public Base {
 public:
-  Car(const JPH::WheeledVehicleControllerSettings &settings, JPH::VehicleConstraint &constraint, uint32_t index)
-      : WheeledVehicleController(settings, constraint), index(index) {}
+  template <class Settings>
+  Driven(const Settings &settings, JPH::VehicleConstraint &constraint, uint32_t index)
+      : Base(settings, constraint), index(index) {}
 
 protected:
   void PostCollide(float dt, JPH::PhysicsSystem &system) override;
@@ -54,24 +55,32 @@ protected:
 private:
   uint32_t index;
 };
+extern template class Driven<JPH::WheeledVehicleController>;
+extern template class Driven<JPH::MotorcycleController>;
 
-/// Jolt's motorcycle controller, its engine, clutch, brakes and tyres as a car's (`Car`), its lean
-/// controller Jolt's own, its greatest lean set in place: Jolt's keeps it to itself.
-class Motorcycle final : public JPH::MotorcycleController {
+/// A car's controller: Jolt's wheeled one, driven (`Driven`).
+class Car final : public Driven<JPH::WheeledVehicleController> {
 public:
-  Motorcycle(const JPH::MotorcycleControllerSettings &settings, JPH::VehicleConstraint &constraint, uint32_t index)
-      : MotorcycleController(settings, constraint), index(index) {}
+  using Driven::Driven;
+};
+
+/// Jolt's motorcycle controller, driven as a car's (`Driven`), its lean controller Jolt's own after
+/// its tyres, its greatest lean set in place: Jolt's keeps it to itself. The sum of its lean's
+/// error over time, which Jolt's own state leaves out, is carried with the vehicle
+/// (`saveVehicle`).
+class Motorcycle final : public Driven<JPH::MotorcycleController> {
+public:
+  using Driven::Driven;
   void SetMaxLeanAngle(float angle) { mMaxLeanAngle = angle; }
+  float &leanIntegral() { return mLeanSpringIntegratedDeltaAngle; }
 
 protected:
-  void PostCollide(float dt, JPH::PhysicsSystem &system) override;
   bool SolveLongitudinalAndLateralConstraints(float dt) override;
 
 private:
   /// Jolt's lean controller's impulse within a velocity step
   /// (`MotorcycleController::SolveLongitudinalAndLateralConstraints`, after its tyres).
   bool lean(float dt);
-  uint32_t index;
 };
 
 /// The stiffness Jolt is handed for the bar `bar` at the fixed step `dt`, s: the bar's own N/m at
@@ -127,15 +136,19 @@ struct Drivetrain {
    *  by its share of the clutch's torque as the differentials split it open, none out of gear or on
    *  a wheel the engine does not drive; its share by Jolt's split, its limited slips' too
    *  (`readSplit`); the most its tyre grips along itself, N (`tractionTorque`); whether the
-   *  anti-lock brakes it, and where to (`BrakeAim`); and room for the spins and impulses the step's
-   *  torques leave (`coupledStep`) and for each tyre's grip across (`solveTyres`). */
-  std::vector<float> axles, gearing, shares, grips, spins, pushes, across;
-  std::vector<uint8_t> eased;
+   *  anti-lock brakes it, and where to (`BrakeAim`); room for the spins and impulses the step's
+   *  torques leave (`coupledStep`); and, within the solve, the most impulse its tyre grips with
+   *  along itself and across, N·s, and whether its row along is among the driven ones solved
+   *  together (`solveTyres`). */
+  std::vector<float> axles, gearing, shares, grips, spins, pushes, along, across;
+  std::vector<uint8_t> eased, solving;
   std::vector<BrakeAim> aims;
   /** The limited slips' frictions of the step, and by friction then wheel the impulse each wheel
-   *  takes from it per N·m·s, `h`, and its spin per N·m·s of it, `M⁻¹·h`. */
+   *  takes from it per N·m·s, `h`, and its spin per N·m·s of it, `M⁻¹·h`; and by differential, its
+   *  share of the clutch's torque the centre limited slip moves away from it, below 0 to it
+   *  (`readSplit`). */
   std::vector<SlipFriction> slips;
-  std::vector<float> axes, turns;
+  std::vector<float> axes, turns, centre;
   /** `Σ gᵢ²/Iwᵢ`, kg⁻¹·m⁻², and `κ`, kg·m², none while the clutch slips. */
   float spread = 0, kappa = 0;
   /** Its clutch engaged, the engine turning with the driven wheels (saved with the vehicle), and
@@ -148,6 +161,14 @@ struct Drivetrain {
   /** The angular impulse the clutch carried over the last step, N·m·s, and the engine's speed as
    *  that step started, rpm, which Jolt's gearbox reads it against (saved). */
   float held = 0, readRPM = 0;
+  /** The engine's own spin, rad/s (saved): Jolt's engine is handed it held within its idle and its
+   *  redline, for its torque curve and the page, but an engine its wheels turn past its redline, a
+   *  manual one shifted down early, turns there, its limiter cutting its fuel. */
+  float spin = 0;
+  /** Engaged over the step: the most angular impulse the clutch carries over it, N·m·s, its
+   *  capacity by the step, and the engine's spin at its end were the clutch to carry nothing more,
+   *  rad/s: what it carries, `held`, slows it by `held / Ie` (`partClutch`). */
+  float carries = 0, free = 0;
 };
 
 /// A vehicle in the world: Jolt's constraint and what the page's commands keep beside it.
@@ -236,6 +257,9 @@ void tuneVehicle(Vehicle &vehicle, const VehicleWords &words);
 /// The vehicle's engine and gearbox, whichever its controller.
 JPH::VehicleEngine &engineOf(Vehicle &vehicle);
 JPH::VehicleTransmission &gearboxOf(Vehicle &vehicle);
+/// The engine of `vehicle` at `spin`, rad/s: a car's or a motorcycle's own speed
+/// (`Drivetrain::spin`), Jolt's held within its idle and its redline.
+void setEngine(Vehicle &vehicle, float spin);
 /// Its gear held to its gearbox's ratios, so that no step reads a ratio past their end: a manual
 /// gearbox put in the driver's gear, at his clutch.
 void holdGear(Vehicle &vehicle);
@@ -273,10 +297,11 @@ void slowVehicle(Vehicle &vehicle, JPH::Body &body, float forward, float brake, 
 /// it.
 void stepDrivetrain(JPH::WheeledVehicleController &controller, Vehicle &vehicle, float last, float dt);
 /// Jolt's tyre solve (`WheeledVehicleController::SolveLongitudinalAndLateralConstraints`) at each
-/// velocity step of `dt` s, the drivetrain of `vehicle` in it: a driven wheel, its clutch engaged,
-/// answers its tyre's impulse with the drivetrain's inertia and hands the rest to every other
-/// driven wheel and the engine (`Drivetrain`), and its limited slips' frictions hold their shafts
-/// together within what they may; the engine is handed its speed, `Σ gᵢ·ωᵢ`, as it stands.
+/// velocity step of `dt` s, the drivetrain of `vehicle` in it: the driven tyres, its clutch engaged,
+/// solved together through the drivetrain's inertia, which hands each one's impulse to every other
+/// driven wheel and the engine (`Drivetrain`), the clutch letting go once it carries its capacity
+/// over the step, and its limited slips' frictions hold their shafts together within what they
+/// may; the engine is handed its speed, `Σ gᵢ·ωᵢ`, as it stands.
 bool solveTyres(JPH::WheeledVehicleController &controller, Vehicle &vehicle, float dt);
 /// The module's vehicle at `index` in its list (`vehicles.cpp`), as a controller reads its own.
 Vehicle &vehicleAt(uint32_t index);
