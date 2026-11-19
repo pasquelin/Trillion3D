@@ -31,8 +31,12 @@ export interface VehicleSoundsStore {
   clock: Float64Array | undefined
   /** The settings the vehicles are voiced by, read at each tick: read again from the world
    *  (`follow`) at the first read after a write of any of them (`owe`), so a write of several reads
-   *  them once and counts the revision once; written (`writeVehicleSoundsSettings`). */
-  settings: FamilyValues<'vehicleSounds'>
+   *  them once and counts the revision once; written (`write`). */
+  readonly settings: FamilyValues<'vehicleSounds'>
+  /** The settings `values` written: the attenuation made again where the distance changed; the
+   *  revision counted up where the Doppler or the attenuation changed, so each vehicle's sounds
+   *  read them again — the levels and the knocks' speeds are read at each tick and blow. */
+  write(values: FamilyValues<'vehicleSounds'>): void
   /** Reads the settings from `read` at the first read of them after each `owe`, and next. */
   follow(read: () => FamilyValues<'vehicleSounds'>): void
   /** One of the settings followed was written: they are read again at their next read. */
@@ -94,12 +98,17 @@ class WorldVehicleSounds implements VehicleSoundsStore {
   get settings() {
     if (this.owed) {
       this.owed = false
-      writeVehicleSoundsSettings(this, this.read!())
+      this.write(this.read!())
     }
     return this.values
   }
-  set settings(values: FamilyValues<'vehicleSounds'>) {
+  write(values: FamilyValues<'vehicleSounds'>) {
+    const doppler = this.values.vehicleSoundsDoppler
     this.values = values
+    const distanced =
+      this.attenuation.falloffDistance !== Math.max(values.vehicleSoundsDistance - NEAR, 0.01)
+    if (distanced) this.attenuation = inverseDistance(values.vehicleSoundsDistance)
+    if (distanced || doppler !== values.vehicleSoundsDoppler) this.revision++
   }
   follow(read: () => FamilyValues<'vehicleSounds'>) {
     this.read = read
@@ -126,18 +135,3 @@ export const holdVehicleSounds = stores.hold
 
 /** The vehicle sounds of the world whose scene is the top of `node`'s tree, none out of a world. */
 export const vehicleSoundsOf = stores.of
-
-/** The settings `values` written into `store`: its attenuation made again where the distance
- *  changed; its revision counted up where the Doppler or the attenuation changed, so each vehicle's
- *  sounds read them again — the levels and the knocks' speeds are read at each tick and blow. */
-export function writeVehicleSoundsSettings(
-  store: VehicleSoundsStore,
-  values: FamilyValues<'vehicleSounds'>,
-) {
-  const doppler = store.settings.vehicleSoundsDoppler
-  store.settings = values
-  const distanced =
-    store.attenuation.falloffDistance !== Math.max(values.vehicleSoundsDistance - NEAR, 0.01)
-  if (distanced) store.attenuation = inverseDistance(values.vehicleSoundsDistance)
-  if (distanced || doppler !== values.vehicleSoundsDoppler) store.revision++
-}
