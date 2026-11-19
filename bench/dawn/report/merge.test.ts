@@ -62,8 +62,8 @@ const movePlay = (gpuMs: number, bookedMs: number, left: string) =>
 
 test("the merged report keeps each play's frames not read whole, by why", () => {
   const counted: NotWholeFrames[] = [
-    { capacity: 0, engine: 1, half: {} },
-    { capacity: 0, engine: 0, half: { 'visibility secondary': 2 } },
+    { engine: 1, half: {} },
+    { engine: 0, half: { 'visibility secondary': 2 } },
   ]
   const [segment] = mergePlays(counted.map(stillPlay)).segments
   assert.deepEqual(segment.notWhole, counted, 'the engine-timed and the half-written, per play')

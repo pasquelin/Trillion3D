@@ -14,24 +14,18 @@ const UNION_LEEWAY_MS = 0.5
 /** The most the middle half of the frames may span, as a share of their median. */
 const DISPERSION_LIMIT = 0.25
 
-/** The doubts the frames left out of a segment's GPU time raise (`roundNumbers`' `notWhole`): the
- *  frames of more passes than the bench's timer has room for, each pass that wrote one timestamp of
- *  its two, in how many of the `drawn` frames; and no GPU time at all (`frame` none) though frames
- *  were drawn. */
+/** The doubts the frames left out of a segment's GPU time raise (`roundNumbers`' `notWhole`): each
+ *  pass that wrote one timestamp of its two, in how many of the `drawn` frames; and no GPU time at
+ *  all (`frame` none) though frames were drawn. */
 function leftOut(drawn: number, notWhole: NotWholeFrames, frame: Spread | null) {
-  const { capacity } = notWhole
-  const doubts = capacity
-    ? [
-        `not whole: ${capacity} of ${drawn} drawn frames held more passes than the bench's timer has timestamps for, those past it untimed: their GPU time left out`,
-      ]
-    : []
+  const doubts: string[] = []
   for (const [name, frames] of Object.entries(notWhole.half))
     doubts.push(
       `not whole: "${name}" encoded work and wrote one timestamp of its two in ${frames} of ${drawn} drawn frames: their GPU time left out`,
     )
   if (drawn && !frame)
     doubts.push(
-      `no GPU time: none of the ${drawn} drawn frames was read whole (${notWhole.engine} held a pass the engine timed whose timestamps the bench could not read${capacity ? `, ${capacity} more passes than the timer's room` : ''})`,
+      `no GPU time: none of the ${drawn} drawn frames was read whole (${notWhole.engine} held a pass the engine timed whose timestamps the bench could not read)`,
     )
   return doubts
 }

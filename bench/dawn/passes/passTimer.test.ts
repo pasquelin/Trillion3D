@@ -5,7 +5,7 @@
 // first frame reads every stamp. A frame where a pass that encoded direct work wrote one timestamp
 // of its two is not whole, named by that pass. A pass the engine timed is read from the engine's
 // own query set, by the same rules; a frame holding one whose pair the bench cannot read is not
-// whole, nor is one of more passes than its window has timestamps for.
+// whole. A frame of more passes than one query set holds is timed whole on more sets.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -17,13 +17,24 @@ import { createPassTimer } from './passTimer.ts'
 installGpuGlobals()
 const ns = (ms: number) => BigInt(Math.round(ms * 1e6))
 
+/** Timestamps of one query set (`passTimer.ts`). */
+const SET_SLOTS = 4096
+
+/** Lays `ns` in a window's slots from its first, each in its query set, the rest holding what they
+ *  held (`stamp`). */
+const lay = (window: { sets: GPUQuerySet[] }, ns: readonly bigint[]) => {
+  for (let first = 0; first < ns.length; first += SET_SLOTS)
+    stamp(window.sets[first / SET_SLOTS]!, 0, ns.slice(first, first + SET_SLOTS))
+}
+
 /** A timer on the kit's device with timestamp queries. `frame(work, ...ms)` opens the next window
  *  of the ring (two, taken in turn), wraps a compute pass for each of `work` — the direct
  *  dispatches encoded in it, or `'indirect'` one indirect dispatch alone —, lays `ms` (the device's
- *  clock) in the window's query set from its first slot, the rest holding what they held, and
- *  closes it: the timer's own resolve and copy carry them (`stamp`). */
+ *  clock) in the window's slots from its first, the rest holding what they held, and closes it: the
+ *  timer's own resolve and copy carry them (`lay`). */
 function timed() {
-  const { device } = fakeDevice({ features: ['timestamp-query'] })
+  const made = fakeDevice({ features: ['timestamp-query'] })
+  const { device } = made
   const timer = createPassTimer((work) => work())
   const frame = async (work: readonly (number | 'indirect')[], ...ms: number[]) => {
     const window = timer.open(device)
@@ -35,14 +46,13 @@ function timed() {
       if (encoded === 'indirect') record.indirect = 1
       else record.calls = encoded
     })
-    stamp(
-      window.set,
-      0,
+    lay(
+      window,
       ms.map((at) => BigInt(at) * 1_000_000n),
     )
     return (await timer.close())!
   }
-  return { device, timer, frame }
+  return { device, made, timer, frame }
 }
 
 /** A timer on a device whose GPU writes what each frame says: `frame` times passes, each with a
@@ -123,18 +133,24 @@ test('a pass that encoded work and wrote one timestamp of its two voids its fram
   )
 })
 
-test('a frame of more passes than its window has timestamps for is not whole, by the passes past it; the next is whole', async () => {
-  const { frame } = timed()
-  const room = 2048 // a query set's 4096 timestamps, two a pass
-  const stamps = Array.from({ length: 2 * room }, (_, k) => 100 + k)
-  const full = await frame(Array<number>(room + 1).fill(1), ...stamps)
+test('a frame of more passes than a query set has timestamps for is timed whole, on one more set its window keeps', async () => {
+  const { made, frame } = timed()
+  const passes = SET_SLOTS / 2 + 1 // one pass past a query set's 4096 timestamps, two a pass
+  const stamps = Array.from({ length: 2 * passes }, (_, k) => 100 + k)
+  const full = await frame(Array<number>(passes).fill(1), ...stamps)
   assert.deepEqual(
-    [full.passes.length, full.notWhole],
-    [room, { cause: 'capacity', untimed: 1 }],
-    'the pass past the room ran untimed: the union is no more than a lower bound',
+    [full.passes.length, full.passes.at(-1)!.state, full.unionMs, full.notWhole],
+    [passes, 'ok', passes, null],
+    'every pass timed, the last on its window’s second set: the union whole',
   )
-  const next = await frame([1], 10_000, 10_001)
-  assert.deepEqual([next.unionMs, next.notWhole], [1, null], 'the next frame read whole')
+  const sets = made.querySets.length
+  await frame([1], 10_000, 10_001)
+  const again = await frame(Array<number>(passes).fill(1), ...stamps.map((ms) => 20_000 + ms))
+  assert.deepEqual(
+    [again.passes.at(-1)!.state, again.unionMs, again.notWhole, made.querySets.length],
+    ['ok', passes, null, sets],
+    'the window’s second set taken again, none made',
+  )
 })
 
 test('a pass of indirect work alone that wrote one timestamp of its two reads unknown and leaves its frame whole', async () => {
@@ -167,7 +183,7 @@ test("a pass the engine timed is read from the engine's own timestamps: its fram
       timer.recordOf(pass)!.calls = 1
     }
     if (engineMs) stamp(engine, 34, engineMs.map(ns))
-    stamp(window.set, 2, benchMs.map(ns))
+    stamp(window.sets[0]!, 2, benchMs.map(ns))
     const read = (await timer.close())!
     return [read.notWhole, read.unionMs, read.passes.map(({ label, state }) => [label, state])]
   }
@@ -214,7 +230,7 @@ test("a split pass the engine timed has the engine read its pieces' span, from t
     pieces[0]!,
     pieces[1]!,
   )
-  stamp(window.set, 0, [10, 12, 12, 15].map(ns))
+  lay(window, [10, 12, 12, 15].map(ns))
   // The engine's read: its slots 3 to 5 resolved at 0, then the pair copied out at 64.
   const resolve = device.createBuffer({
     size: 256,
@@ -264,7 +280,7 @@ test('a split pass the bench timed no span of has the engine read its pair unwri
   }
   const writes = { querySet: engine, beginningOfPassWriteIndex: 4, endOfPassWriteIndex: 5 }
   timer.open(device)
-  // Its pieces begun past the window's room: neither carries the bench's timestamps.
+  // Its pieces begun with no window open: neither carries the bench's timestamps.
   timer.lend(writes, {}, {})
   assert.deepEqual(await engineRead(), [0n, 0n], 'pieces untimed: zero, not the stale 5 and 6')
   await timer.close()
@@ -275,7 +291,7 @@ test('a split pass the bench timed no span of has the engine read its pair unwri
   await timer.close()
 })
 
-test("a pass the engine timed past a full window still tells its set's memory: skipped the image after, it is a lost timer", async () => {
+test("a pass the engine timed past a query set's room is read whole; skipped the image after, it is a lost timer", async () => {
   const { device, timer } = timed()
   const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
   const own = {
@@ -293,16 +309,19 @@ test("a pass the engine timed past a full window still tells its set's memory: s
       timer.recordOf(pass)!.calls = 1
     }
     if (engineMs) stamp(engine, 0, engineMs.map(ns))
-    stamp(
-      window.set,
-      0,
-      Array.from({ length: 2 * Math.min(bench, 2048) }, (_, k) => ns(10 + k / 1000)),
+    lay(
+      window,
+      Array.from({ length: 2 * bench }, (_, k) => ns(10 + k / 1000)),
     )
     return (await timer.close())!
   }
   await frame(0, [100, 130]) // the first window: the engine's pass read
-  const full = await frame(2048, [200, 230]) // the second, full: the engine's pass past its room
-  assert.deepEqual(full.notWhole, { cause: 'capacity', untimed: 1 })
+  // The second: the engine's pass past its first set's room, on its second.
+  const full = await frame(SET_SLOTS / 2, [200, 230])
+  assert.deepEqual(
+    [full.notWhole, full.passes.at(-1)!.state, full.passes.at(-1)!.spanMs],
+    [null, 'ok', 30],
+  )
   // The first window again, its floor 130: the driver skipped the engine's pass, its slots still
   // hold the full frame's 200 and 230.
   const skipped = await frame(0, null)
