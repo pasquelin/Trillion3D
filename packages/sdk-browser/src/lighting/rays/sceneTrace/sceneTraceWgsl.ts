@@ -524,6 +524,7 @@ fn stPlacementEntry(w:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
 /** The nearer of best and what the ray meets of placement w, its box met (stPlacementEntry): entered and taken into its primitive's space. A placement of the world DAG is entered as the world's directory, which enters the actors the cut draws (stActor). */
 fn stEnter(w:u32,best:StHit)->StHit{
  if(stDone){return best;}
+ // @cut members -> best keep: if(bitcast<f32>(w)<-1e30){stDone=true;}
  let slot=stTable[stParams.placementWord+w];
  if(slot==NO_INDEX){return best;}
  let world=(slot&ST_WORLD_BIT)!=0u;
@@ -541,6 +542,7 @@ fn stEnter(w:u32,best:StHit)->StHit{
  if(rayBoxFrom(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX),entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
  let cells=select(NO_INDEX,stParams.cellsWord+(slot&~ST_WORLD_BIT)*stParams.cells,world);
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags));
+ // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}
  var hit:StHit;
  if(world){hit=stDirectory(entry.origin,entry.direction,best.distance,inst);}
  else{hit=stBlas(entry.origin,entry.direction,best.distance,inst);}
@@ -586,6 +588,7 @@ ${placementTreeCast({
   steps: `${TREE_STEPS}u`,
   cut: 'stComplete=false;',
 })}
+ // @cut directory -> best keep: if(best.distance<-1e30){stDone=true;}
  // The tree holds no placement of the world DAG: a ray tries them past it, what the tree met already bounding them.
  if(stParams.treeRoot!=NO_INDEX){
   for(var i=0u;i<stParams.worlds&&!stDone;i++){
