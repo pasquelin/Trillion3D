@@ -153,7 +153,18 @@ test('an engine drawn twice within a fade lets each old pair fade out whole, the
   assert.deepEqual([first.parent, second.parent], [null, null], 'both taken off once faded')
 })
 
-test('the limiter is heard: on load at the redline, the loaded loop cuts in and out', () => {
+test('the limiter is heard while the physics says it cuts: the loaded loop cuts in and out', () => {
+  const { tick, ticks, sound } = soundRig()
+  ticks({ rpm: maxRPM, throttle: 1, limiting: 1 })
+  const levels = new Set<number>()
+  for (let k = 0; k < 30; k++) {
+    tick({ rpm: maxRPM, throttle: 1, limiting: 1 })
+    levels.add(sound('engine')!.volume > 0 ? 1 : 0)
+  }
+  assert.deepEqual([...levels].sort(), [0, 1])
+})
+
+test('at the redline floored, no limiter is heard where the physics cuts none', () => {
   const { tick, ticks, sound } = soundRig()
   ticks({ rpm: maxRPM, throttle: 1 })
   const levels = new Set<number>()
@@ -161,7 +172,7 @@ test('the limiter is heard: on load at the redline, the loaded loop cuts in and 
     tick({ rpm: maxRPM, throttle: 1 })
     levels.add(sound('engine')!.volume > 0 ? 1 : 0)
   }
-  assert.deepEqual([...levels].sort(), [0, 1])
+  assert.deepEqual([...levels], [1], 'the loaded loop never cut')
 })
 
 test('the limiter is heard at any tick rate: at 15 ticks a second the loaded loop still cuts in and out', () => {
@@ -170,7 +181,7 @@ test('the limiter is heard at any tick rate: at 15 ticks a second the loaded loo
   store.clock![0] = 0.01
   const levels = new Set<number>()
   for (let k = 0; k < 30; k++) {
-    tick({ rpm: maxRPM, throttle: 1 }, 1 / 15)
+    tick({ rpm: maxRPM, throttle: 1, limiting: 1 }, 1 / 15)
     if (k >= 2) levels.add(sound('engine')!.volume > 0 ? 1 : 0)
   }
   assert.deepEqual([...levels].sort(), [0, 1])

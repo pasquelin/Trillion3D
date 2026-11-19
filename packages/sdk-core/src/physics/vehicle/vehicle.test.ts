@@ -221,12 +221,15 @@ test('a vehicle starts at rest, outside a simulation, and reads what the last st
   })
   assert.deepEqual([made.speed, made.rpm, made.gear, made.throttle, made.mass], [0, 0, 0, 0, 0])
   made.drive({ throttle: 1, brake: 0, steer: 0, handbrake: false })
-  made._state(-4, 2500, -1, 0.75, 240)
+  made._state(-4, 2500, -1, 0.75, 240, 1)
   assert.deepEqual(
     [made.speed, made.rpm, made.gear, made.throttle, made.mass],
     [-4, 2500, -1, 0.75, 240],
   )
   assert.equal(made.input.throttle, 1, 'the throttle applied is not the one asked')
+  assert.equal(made._limiting, true, "the limiter's word")
+  made._rest()
+  assert.equal(made._limiting, false, 'none at rest')
 })
 
 test('a manual gear is held to the gearbox, a whole one; the clutch to [0, 1]; left out, kept', () => {

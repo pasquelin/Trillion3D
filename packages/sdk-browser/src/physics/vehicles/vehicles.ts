@@ -77,9 +77,10 @@ function eachMadeRecord(
 
 /** A record read into what the page reads of its vehicle (`speed`, `rpm`, `gear`, `throttle`,
  *  `mass`, its tyres following its wheels' poses, read when the page reads them), and into the
- *  sounds it makes (`voiceVehicle`). */
+ *  sounds it makes (`voiceVehicle`, its limiter's word among them). */
 const noteState: RecordVisit = (vehicle, words, floats, tyres, at) => {
-  vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4], floats[at + 5], floats[at + 6])
+  const f = floats
+  vehicle._state(f[at + 2], f[at + 3], f[at + 4], f[at + 5], f[at + 6], f[at + 7])
   vehicle._noteTyres(words, tyres)
   voiceVehicle(vehicle, words, floats, tyres)
 }

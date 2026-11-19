@@ -199,6 +199,11 @@ struct Vehicle {
    *  a shift's blip (`stepDrivetrain`), a tracked vehicle's its pedal as handed its controller
    *  (`holdEngine`). Saved with the vehicle. */
   float applied = 0;
+  /** Whether its limiter cut the engine's torque over the last step, the state's limiter word
+   *  (`writeVehicles`): a car's or a motorcycle's torque cut to hold it at its redline
+   *  (`stepDrivetrain`), a tracked vehicle's engine driven at the redline its controller clamps it
+   *  to (`holdEngine`). What the vehicle sounds bounce the fuel cut by. Saved with the vehicle. */
+  bool limiting = false;
   /** Of full lock per second, and a tracked vehicle's inner track ratio (vehicleSpec.ts). */
   float steerRate = 4, trackTurn = 0.6f;
   /** Of full lock per second back to centre, and of a full pedal per second pressed (vehicleSpec.ts
