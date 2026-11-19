@@ -185,6 +185,11 @@ export function createRagdollRig(
   }
   return {
     asset,
+    /** Its root's world scale at the make: what its asset's metres are multiplied by. */
+    scale,
+    /** Each part's mass as the module runs it, kg (`partMasses`): what its bodies move by and its
+     *  centre of mass is weighed by. */
+    masses,
     /** The node the bones hang from: the frame of their rests, the world of their pose. */
     top,
     /** Each part's frame at rest, at `scale`, turned (`turn`): what its body is measured from

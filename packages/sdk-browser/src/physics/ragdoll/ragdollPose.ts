@@ -24,6 +24,7 @@ import {
   samePose,
   type Frame,
 } from './ragdollFrames.ts'
+import { layLimbs, limbsOf, limbsOver } from './ragdollLimbs.ts'
 import { bitAt } from './ragdollParts.ts'
 import type { RagdollRig } from './ragdollRig.ts'
 
@@ -41,14 +42,15 @@ function takeScale(frame: Frame, s: ArrayLike<number>) {
  *  each walk's own, those of the pose a recovery blends too (`blendTargets`) —, by bone of the rig;
  *  what each part's bone was last left holding and its recovery snapshot, by part; the world of the
  *  bones' top parent (the root, or a node under it) and a scratch frame; the parts' bodies at the
- *  frame's time (`sim`), their targets, and the bones a draw wrote, told to the world at its end. */
+ *  frame's time (`sim`), their targets, and the bones a draw wrote, told to the world at its end;
+ *  its limbs, as a get-up's blend carries them (`ragdollLimbs.ts`). */
 function createPoseState(rig: RagdollRig, root: Object3D) {
   const bones = rig.nodes.length,
     parts = rig.partAt.length
   const own = createFrames(2)
   const sim = { position: new Float64Array(parts * 3), quaternion: new Float64Array(parts * 4) }
   return {
-    ...{ rig, root, top: rig.top },
+    ...{ rig, root, top: rig.top, limbs: limbsOf(rig) },
     anim: createFrames(bones),
     animWorld: createFrames(bones),
     drawWorld: createFrames(bones),
@@ -142,10 +144,12 @@ function targetFrom({ rig, targets }: PoseState, frames: Frame[]) {
 
 /** Each part's frame in the world into `targets`, of the pose a recovery draws the fraction
  *  `weight` of the way from the animation to its snapshot — each part's bone blended in its
- *  parent's frame, its children following (`drawPose`) —; whether any changed. A get-up set on its
- *  ground sets its bodies on it (`RAGDOLL_GROUNDED`): from where they lay into its clip, never
- *  carried there at once. */
-function blendTargets(st: PoseState, weight: number) {
+ *  parent's frame, its children following (`drawPose`) —, each limb kept over its floors down to
+ *  its first part torn off (`torn`, a bit a part by its rank), the blend at `weight` of the
+ *  heights where it lay and where the animation holds it, no ground read (`limbsOver`); whether
+ *  any changed. A get-up set on its ground sets its bodies on it (`RAGDOLL_GROUNDED`): from where
+ *  they lay into its clip, never carried there at once. */
+function blendTargets(st: PoseState, weight: number, torn: number) {
   const { rig, anim, drawWorld, world } = st,
     { parentAt, partOf, nodes } = rig
   for (let c = 0; c < nodes.length; c++) {
@@ -154,6 +158,7 @@ function blendTargets(st: PoseState, weight: number) {
     const source = k >= 0 ? blendBone(st, c, k, parent, weight, true) : anim.at[c]
     compose(drawWorld.at[c], parent, source)
   }
+  limbsOver(st.limbs, rig, drawWorld.at, st.animWorld.at, world, weight, torn)
   return targetFrom(st, drawWorld.at)
 }
 
@@ -253,9 +258,9 @@ export function createRagdollPose(rig: RagdollRig, root: Object3D) {
     read: () => readPose(st),
     /** Its targets on the animation (`targetFrom`); whether any changed. */
     target: () => targetFrom(st, animWorld.at),
-    /** Its targets on the pose its recovery draws at `weight` of its snapshot (`blendTargets`);
-     *  whether any changed. */
-    blendTargets: (weight: number) => blendTargets(st, weight),
+    /** Its targets on the pose its recovery draws at `weight` of its snapshot, its parts `torn` off
+     *  as they lie (`blendTargets`); whether any changed. */
+    blendTargets: (weight: number, torn: number) => blendTargets(st, weight, torn),
     /** Draws its bones by `weights`, from the snapshot (`fromSnapshot`) but for the parts of
      *  `bodies`, drawn from their bodies (`drawPose`). */
     draw: (weights: Float32Array, fromSnapshot: boolean, bodies = 0) =>
@@ -268,10 +273,13 @@ export function createRagdollPose(rig: RagdollRig, root: Object3D) {
       for (let k = 0; k < partAt.length; k++) drawOver(rig.nodes[partAt[k]], on ? held[k] : null)
     },
     /** Keeps each part's bone as the ragdoll last drew it, whatever a clip wrote over it since:
-     *  what a recovery blends back from, the pose shown. */
-    snap() {
+     *  what a recovery blends back from, the pose shown; and its limbs where that draw left them, in
+     *  the frame it drew them under, its parts `torn` off where their bodies went (`layLimbs`), a
+     *  get-up's draw from its bodies just before. */
+    snap(torn: number) {
       for (let k = 0; k < partAt.length; k++)
         copyPose(snapshot.at[k], written.at[k].p, written.at[k].q)
+      layLimbs(st.limbs, st.drawWorld.at, animWorld.at, st.world, torn)
     },
     /** Part `k`'s frame in the world: its body's at the frame's time when `simulated`, else the
      *  animation's. */

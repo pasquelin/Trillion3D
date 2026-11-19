@@ -62,24 +62,28 @@ test('given back to the animation on its clip, its bodies are put on its pose at
   )
 })
 
-/** The frames of two steps its get-up's blend has gone on for when its ragdoll is made again:
- *  about a quarter of it, its bodies still far from the clip's pose its make is written at. */
-const REMADE_AT = 4
+/** The least lift a remake that drops it is told by, m: three times `SINK`, the floats its frames
+ *  come back in and a part's turn over a step. On flat ground its lift is only the slop its body
+ *  lay sunk in, a few millimetres: the mat's raised top gives it a height of its own. */
+const LIFT_TOLD = 3 * SINK
 
 /** The humanoid of `felledOn(true)` — felled across the mat's edge, its hands coming down over the
  *  mat's raised top as its blend goes on, which lifts its whole pose toward that top's height over
  *  its model's floor: a lift of the mat's, not of how deep its body lay sunk — risen by its clip,
  *  run on frames that owe two steps each (`frameOwing`) through its blend and two frames on, made
- *  again (`setAsset`) at `REMADE_AT`:
- *  whether it rose, its bodies were written and it was made again, its mode at the end, its parts'
- *  names; each frame's move of each part — from where its body stood as the frame began to where
- *  the frame's last step left it —; and at each frame, the step that went furthest past its even
- *  share of its frame's move — which part, by how much — and its whole pose's lift as the frame
- *  ends: its root's height over its target, which the module has reached. Made again, a frame
- *  begins where its new bodies are made (`Made.start`): its page reconciles before the frame's
- *  tick is drawn (`sessionFrame.ts`), so they are made where it drew the old ones — where they
- *  stood at the end of the frame before last, not of the last, a frame's move on —, and no step
- *  carries a body back from where the old ones went. */
+ *  again (`setAsset`) in its blend two frames after the first whose lift was told (`LIFT_TOLD`):
+ *  its hands, held over the blend of the heights they lay at and its clip holds them at
+ *  (`ragdollLimbs.ts`), come down onto its clip's floor over the mat part way through it, and the
+ *  frame before its remake is not the one that lift came in at. Whether it rose, its bodies were
+ *  written and it was made again — at which frame, its blend still going on —, its mode at the
+ *  end, its parts' names; each frame's move of each part — from where its body stood as the frame
+ *  began to where the frame's last step left it —; and at each frame, the step that went furthest
+ *  past its even share of its frame's move — which part, by how much — and its whole pose's lift as
+ *  the frame ends: its root's height over its target, which the module has reached. Made again, a
+ *  frame begins where its new bodies are made (`Made.start`): its page reconciles before the
+ *  frame's tick is drawn (`sessionFrame.ts`), so they are made where it drew the old ones — where
+ *  they stood at the end of the frame before last, not of the last, a frame's move on —, and no
+ *  step carries a body back from where the old ones went. */
 const remadeInBlend = once(async () => {
   const { world, ragdoll, asset } = await felledOn(true)
   const rose = ragdoll.mode === 'animated'
@@ -89,8 +93,13 @@ const remadeInBlend = once(async () => {
   const written = last !== null
   const moves: number[][] = []
   const ends: { over: number; part: string; lift: number }[] = []
+  let at = -1,
+    left = 0
   for (let f = 0; written && f < frames; f++) {
-    if (f === REMADE_AT) {
+    if (at < 0 && f >= 2 && ends[f - 2].lift > LIFT_TOLD) {
+      const { recovery } = madeOf(world)
+      at = f
+      left = recovery.left / recovery.total
       ragdoll.setAsset(asset)
       world.ragdolls.reconcile()
       last = madeOf(world).start
@@ -113,25 +122,35 @@ const remadeInBlend = once(async () => {
   }
   const names = ragdoll.parts.map(nameOf)
   const remade = madeOf(world) !== was
-  return { rose, written, remade, mode: ragdoll.mode, names, moves, ends }
+  return { rose, written, remade, at, left, mode: ragdoll.mode, names, moves, ends }
 })
+
+/** Asserts that `remadeInBlend` rose, its bodies written, and was made again in its blend — some
+ *  of its time left (`left`, a share of it) —, two frames after its hands' lift was told. */
+function assertRemade(got: Awaited<ReturnType<typeof remadeInBlend>>) {
+  assert.ok(got.rose, 'at rest after its fall, it rose by its clip')
+  assert.ok(got.written, 'its bodies are written, set on its ground')
+  assert.ok(
+    got.remade && got.left > 0,
+    `it was made again in its blend two frames after its hands' lift was told (at frame ${got.at}, ${(got.left * 100).toFixed(0)} % of its blend left; lifts ${got.ends.map(({ lift }) => mm(lift)).join(', ')} mm)`,
+  )
+}
 
 /** How far its whole pose's lift changes over frame `f` of `lifts` — each frame's as it ends —, m,
  *  from where it stood as the frame began: from none at its first frame, its targets taken where
- *  its bodies lay; at the frame it is made again in, from where its new bodies were made, the old
- *  ones' as its page drew them — the end of the frame before last, or of the last —, whichever
- *  differs the more. */
-function liftChange(lifts: readonly number[], f: number) {
+ *  its bodies lay; at the frame it is made again in (`at`), from where its new bodies were made,
+ *  the old ones' as its page drew them — the end of the frame before last, or of the last —,
+ *  whichever differs the more. */
+function liftChange(lifts: readonly number[], f: number, at: number) {
   if (f === 0) return Math.abs(lifts[0])
-  const from = f === REMADE_AT ? [lifts[f - 1], lifts[f - 2]] : [lifts[f - 1]]
+  const from = f === at ? [lifts[f - 1], lifts[f - 2]] : [lifts[f - 1]]
   return maxOf(from.map((lift) => Math.abs(lifts[f] - lift)))
 }
 
 test('made again in its blend (setAsset) on frames that owe two steps each, no step carries a body past its even share of its frame’s move but by what its ground raises its whole pose more in that step than in the other — the frame it is made again in as any other', async () => {
-  const { rose, written, remade, mode, ends } = await remadeInBlend()
-  assert.ok(rose, 'at rest after its fall, it rose by its clip')
-  assert.ok(written, 'its bodies are written, set on its ground')
-  assert.ok(remade, 'it was made again')
+  const got = await remadeInBlend()
+  assertRemade(got)
+  const { at, mode, ends } = got
   assert.equal(mode, 'animated', 'made again, it rose on')
   // Its targets reach the frame's pose at an even share a step; its ground raises the whole pose
   // at once, each step by what it asks then — at its first frame out of the slop it lay sunk in,
@@ -143,32 +162,37 @@ test('made again in its blend (setAsset) on frames that owe two steps each, no s
   // raised by it, the steps carry no body back down by it while that lift raises them.
   const lifts = ends.map(({ lift }) => lift)
   // That lift carried on is told by half of it against `SINK`: dropped, the steps would carry its
-  // new bodies back down by it. Its lift as the frame before its remake ends, too little, would
-  // tell nothing — on flat ground it was only the slop its body lay sunk in, a few millimetres:
-  // the mat's raised top gives it a height of its own.
-  const kept = lifts[REMADE_AT - 1]
+  // new bodies back down by it. Its lift as the frame before its remake ends must be told
+  // (`LIFT_TOLD`).
+  const kept = lifts[at - 1]
   assert.ok(
-    kept > 3 * SINK,
-    `its lift as the frame before its remake ended was ${mm(kept)} mm: no more than ${mm(3 * SINK)} mm, too little for a remake that drops it to be told`,
+    kept > LIFT_TOLD,
+    `its lift as the frame before its remake ended was ${mm(kept)} mm: no more than ${mm(LIFT_TOLD)} mm, too little for a remake that drops it to be told`,
   )
   ends.forEach(({ over, part }, f) => {
-    const most = liftChange(lifts, f) / 2 + SINK
+    const most = liftChange(lifts, f, at) / 2 + SINK
     assert.ok(
       over <= most,
-      `its ${part} moved ${mm(over)} mm past its even share of its frame's move in one step, at frame ${f} (made again at frame ${REMADE_AT}): more than ${mm(most)} mm, its lift ${mm(liftChange(lifts, f))} mm on over the frame`,
+      `its ${part} moved ${mm(over)} mm past its even share of its frame's move in one step, at frame ${f} (made again at frame ${at}): more than ${mm(most)} mm, its lift ${mm(liftChange(lifts, f, at))} mm on over the frame`,
     )
   })
 })
 
 /** The least share of its move over the frame before its remake a body keeps over the frame it is
- *  made again in: half. Its blend's eased pace changes by a fifth over a frame there; begun again
- *  from rest, the ease moves it a quarter as far. */
+ *  made again in: half. Its blend's eased pace changes by a fifth at most over a frame with a
+ *  quarter of its time left or more (`smoothstep`'s slope, 6x(1 − x)); begun again from rest, the
+ *  ease moves it a quarter as far. */
 const PACE_KEPT = 0.5
 
 test('made again in its blend, its bodies go on at its pace: over the frame it is made again in, the body that moved most the frame before keeps at least half its move', async () => {
-  const { rose, written, names, moves } = await remadeInBlend()
-  assert.ok(rose && written, 'it rose by its clip, its bodies written')
-  const [before, after] = [moves[REMADE_AT - 1], moves[REMADE_AT]]
+  const got = await remadeInBlend()
+  assertRemade(got)
+  const { at, names, moves, left } = got
+  assert.ok(
+    left >= 1 / 4,
+    `made again with ${(left * 100).toFixed(0)} % of its blend's time left: less than a quarter, where its ease slows by more than a fifth a frame`,
+  )
+  const [before, after] = [moves[at - 1], moves[at]]
   const k = before.indexOf(maxOf(before))
   assert.ok(
     after[k] >= PACE_KEPT * before[k],
