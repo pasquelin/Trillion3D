@@ -150,7 +150,7 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
     layVehicleMarks(made, words, floats, 0)
   }
   /** Its grounds as its sounds hear them from the last step's words (`heardWheelGrounds`). */
-  const heard = () =>
+  const heard = (): ReturnType<typeof heardWheelGrounds> =>
     heardWheelGrounds(
       made,
       resolveVehicleMarks(made.spec.marks, kind === 'tracked'),
