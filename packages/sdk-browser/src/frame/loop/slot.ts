@@ -235,8 +235,8 @@ function presentOwed(
 }
 
 /** The held image's `part` sent with the selection riding in it at the size it was drawn at, its
- *  image put on the canvas at its own slot (`presented`) and due when its frame's was (`held`),
- *  then what follows its submit. */
+ *  image put on the canvas at its own slot (`presented`), due when its frame's was and begun at its
+ *  frame's tick (`held`, `heldBegun`), then what follows its submit. */
 function sendPart(
   rt: WebgpuPagesRuntime,
   part: GPUCommandEncoder,
@@ -248,14 +248,16 @@ function sendPart(
     { flight } = rt.views.main.scale
   timing.frameEncoder = part
   timing.frameSelection = selection
-  submitMain(rt, gpu.device!, part, height, width, true, flight.held, rt.run.delay.held)
+  const { held, heldBegun } = flight
+  submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held)
   then?.(rt)
 }
 
 /** The image submitted (`submitColorCopy`), and where the device took it as a main image of the
- *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display (`flightSent`) and when its
- *  world was stepped (`step`, `imageSent`) — filed whatever the closing of the submit threw after
- *  the queue took it: each answer of the device reads the image it answers for. */
+ *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display and the tick its frame
+ *  `begun` at (`flightSent`), and when its world was stepped (`step`, `imageSent`) — filed whatever
+ *  the closing of the submit threw after the queue took it: each answer of the device reads the
+ *  image it answers for. */
 function submitMain(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -264,6 +266,7 @@ function submitMain(
   width: number,
   presented: boolean,
   due: number,
+  begun: number,
   step: number,
 ) {
   const { run } = rt,
@@ -272,7 +275,7 @@ function submitMain(
     submitColorCopy(rt, device, part, height, width, presented)
   } finally {
     const took = run.gpuFramesInFlight > before
-    if (took) flightSent(rt.views.main.scale.flight, due)
+    if (took) flightSent(rt.views.main.scale.flight, due, begun)
     imageSent(run.delay, step, took)
   }
 }
@@ -281,21 +284,26 @@ function submitMain(
 const stepOf = ({ views, run }: WebgpuPagesRuntime) =>
   views.active === views.main ? takeStep(run.delay) : NaN
 
-/** When the main image sent now is due on the display: the tick its frame began at and its delay,
- *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for another view's image, an
- *  image no tick began, a refresh not measured, or an image the pace does not space — shown as its
- *  work ends, the device's queue bounded by the admission alone (`interactiveFrame.ts`
- *  `deviceSaturated`), a loop with no GPU timer among them. The tick is read once, by its frame's
- *  image. */
-function dueOf(rt: WebgpuPagesRuntime) {
-  const { views } = rt
+/** The tick the main frame drawn now began at (`Flight.begun`), read once, by its frame's main
+ *  image; NaN for another view's image or an image no tick began (an explicit render). */
+function begunOf({ views }: WebgpuPagesRuntime) {
   if (views.active !== views.main) return NaN
+  const { flight } = views.main.scale,
+    { begun } = flight
+  flight.begun = NaN
+  return begun
+}
+
+/** When the main image of a frame `begun` at a tick is due on the display: that tick and its delay,
+ *  the pace's `presentsAfter` and a refresh (`createFlight`); NaN for an image no tick began, a
+ *  refresh not measured, or an image the pace does not space — shown as its work ends, the
+ *  device's queue bounded by the admission alone (`interactiveFrame.ts` `deviceSaturated`), a loop
+ *  with no GPU timer among them. */
+function dueOf({ views }: WebgpuPagesRuntime, begun: number) {
   const { scale } = views.main,
     period = scale.refreshMs,
-    after = scale.presentsAfter,
-    due = period === null || after === 0 ? NaN : scale.flight.begun + (after + 1) * period
-  scale.flight.begun = NaN
-  return due
+    after = scale.presentsAfter
+  return period === null || after === 0 ? NaN : begun + (after + 1) * period
 }
 
 /** The main image's submit (`submitColorCopy`): held where an image is owed at its slot, `part` is
@@ -313,7 +321,8 @@ export function sendImage(
 ) {
   const { timing, run } = rt,
     { owed } = run,
-    due = dueOf(rt),
+    begun = begunOf(rt),
+    due = dueOf(rt, begun),
     step = stepOf(rt)
   if (
     !owed ||
@@ -329,13 +338,14 @@ export function sendImage(
       if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) clearOwed(owed)
       else release(rt, owed)
     }
-    return submitMain(rt, device, part, height, width, presented, due, step)
+    return submitMain(rt, device, part, height, width, presented, due, begun, step)
   }
   owed.part = part
   owed.selection = timing.frameSelection
   owed.width = width
   owed.height = height
   rt.views.main.scale.flight.held = due
+  rt.views.main.scale.flight.heldBegun = begun
   run.delay.held = step
   timing.frameEncoder = timing.frameSelection = undefined
 }

@@ -160,11 +160,12 @@ const opens = (p: FramePace) => p.spacing === 1 && !p.late && !spansSample(p.fra
 export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 0 : 1)
 
 /** Whether the pace gives its images the most time it may (`framePaceFlight.ts` `behind`): its
- *  frames as many refreshes apart as it may space them (`framePaceJudge.ts` `mostSpacing`) and
- *  each image a refresh later. No slower schedule comes for images late at it, on a refresh of
- *  `period` ms. */
+ *  frames as many refreshes apart as it may space them (`framePaceJudge.ts` `mostSpacing`), each
+ *  image a refresh later — or, under a view placed over the canvas (not `slotted`), shown as its
+ *  work ends, which no later delay holds back. No slower schedule comes for images late at it, on a
+ *  refresh of `period` ms. */
 export const pinned = (p: FramePace, period: number) =>
-  p.late && p.spacing >= mostSpacing(p, period)
+  (p.late || !p.slotted) && p.spacing >= mostSpacing(p, period)
 
 /** The refreshes the next frame is begun after the last (`interval`). */
 const nextInterval = (p: FramePace) =>

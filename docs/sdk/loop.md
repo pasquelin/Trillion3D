@@ -61,11 +61,14 @@ images after it never caught up two a refresh apart; the frames that leave late 
 slows on, so a cost that steps up changes the delay once. Where the pace already gives its images
 the most time it may — the cadence the `'auto'` render scale holds it to while it lowers its cost,
 or a pause apart, each image a tick later — and the first frame begun on that phase is late too,
-the schedule holds none of the device's images: no miss moves the phase till one is on time again,
-the loop leaves no tick out for them, each frame begun as the device admits it and each image
-shown as its work ends. 63 ms of GPU behind 13 of CPU at 120 Hz, held to four ticks, shows an
-image every seven or eight ticks, the GPU's own time, where waiting for each late image showed one
-every ten; 30 behind 20 every four, where it showed six and four in turn. An `'auto'` render scale that can still lower its cost fits it to the tick first.
+the schedule holds none of the device's images: no miss of that run moves the phase, each image is
+shown as its work ends, and the frames are spaced by the device's own time instead — a frame begins
+at the tick nearest to the device ending what it runs, less the frame's CPU lead as read, so its
+CPU runs beside the GPU of the last and its work never waits behind another image. 63 ms of GPU
+behind 13 of CPU at 120 Hz, held to four ticks, shows an image every eight ticks, ten after its
+frame began, where waiting for each late image showed one every ten and the admission of two
+images alone queued each 43 ms behind the last; 30 behind 20 every four, where it showed six and
+four in turn. The images begun once the pace may slow again are judged on their own dues. An `'auto'` render scale that can still lower its cost fits it to the tick first.
 `onFrame` is the per-frame hook.
 
 ```js
