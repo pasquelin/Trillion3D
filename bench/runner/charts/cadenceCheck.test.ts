@@ -1,7 +1,8 @@
 // The cadence chart's checker (`cadenceCheck.ts`) on site play reports shaped as `report.ts` writes
 // them (schema 2): a steady beat bound by the GPU with no wait holds; a wavering beat, a GPU that
 // bounds the frame and waits, a rate under 30 with room to lower the resolution each fail by name;
-// a CPU that waits, a rate under 30 at the floor of the resolution the page asked hold. A report
+// a CPU that waits, a rate under 30 at the floor of the resolution the page asked — the engine's own
+// guarded alike — hold. A report
 // that proves nothing of the chart — another page's, a play that stopped, a path with no pass, a
 // pair of loads no path plays, a rate under 30 at a resolution the engine may not lower — is
 // refused by name. The loads it is played at are loads the chart's dials
@@ -32,12 +33,17 @@ const FLOOR = renderScaleBounds('auto', PIXELS).min
 /** A 120 Hz refresh, ms. */
 const REFRESH = 1000 / 120
 
-/** The resolutions a page asks, as the panel's report says them: the engine's own, fixed — what a
- *  page of the site asks, and the chart's page —; it made automatic, the render scale `'auto'`; the
- *  native mode made dynamic, from half the display to all of it. */
+/** The resolutions a page asks, as the panel's report says them: the engine's own, guarded down to
+ *  the floor of `'auto'` below the display's own size — what a page of the site asks, and the
+ *  chart's page —; it made automatic, the render scale `'auto'`; the native mode made dynamic, from
+ *  half the display to all of it; the fast mode, a fixed half of the display, which the engine may
+ *  never lower. */
 const OWN = { mode: 'native', scale: null, dynamic: false, standard: true } as const
 const AUTO = { mode: 'native', scale: null, dynamic: true, standard: true } as const
 const NATIVE = { mode: 'native', scale: null, dynamic: true, standard: false } as const
+const FAST = { mode: 'fast', scale: null, dynamic: false, standard: false } as const
+/** A display 720 tall, whose default fraction is its own size: the engine's own is fixed there. */
+const SMALL = { width: 1280, height: 720, dpr: 1 }
 
 /** A quality drawn at `scale`, the page having asked `resolution`. */
 const drawn = (scale: number, resolution: DrawnQuality['resolution'] = AUTO): DrawnQuality => ({
@@ -95,7 +101,8 @@ test('a GPU that bounds the frame waits a few milliseconds at most; a CPU that b
 })
 
 // Mutant: the floor of `'auto'` whatever the page asked, red on the native mode made dynamic.
-test('under 30 images a second, an automatic resolution must be at the floor of the one asked', () => {
+// Mutant: the engine's own read as fixed, red on its slow pass above the floor.
+test('under 30 images a second, a resolution the engine may lower — automatic, or its own guarded — must be at the floor of the one asked', () => {
   const slow = { rate: LEAST_RATE - 5, p50: 40, p95: 41 }
   const [failure] = passFailures(pass(slow, drawn(FLOOR + 0.1)), DISPLAY)
   assert.match(failure!, /above its floor/)
@@ -105,19 +112,36 @@ test('under 30 images a second, an automatic resolution must be at the floor of 
   assert.deepEqual(passFailures(pass(slow, drawn(0.5, NATIVE)), DISPLAY), [], 'at its own floor')
   const [native] = passFailures(pass(slow, drawn(0.6, NATIVE)), DISPLAY)
   assert.match(native!, /at a render scale of 0\.600, above its floor 0\.500/)
-  assert.deepEqual(scaleBounds(drawn(0.5, OWN), DISPLAY)?.auto, false, 'the engine’s own is fixed')
+  // The engine's own, what a page of the site asks, is guarded: lowered to the floor of `'auto'`.
+  assert.deepEqual(
+    scaleBounds(drawn(FLOOR, OWN), DISPLAY),
+    { ...renderScaleBounds('auto', PIXELS), guarded: true },
+    'the engine’s own is guarded',
+  )
+  const [own] = passFailures(pass(slow, drawn(FLOOR + 0.1, OWN)), DISPLAY)
+  assert.match(own!, /above its floor/)
+  assert.deepEqual(passFailures(pass(slow, drawn(FLOOR, OWN)), DISPLAY), [], 'own, at the floor')
 })
 
 // Mutant: a slow pass at a fixed resolution let hold, red on the refusal.
 test('under 30 images a second at a resolution the engine may not lower, the report is refused', () => {
-  const fixed = drawn(0.5, OWN)
+  const fixed = drawn(0.5, FAST)
+  assert.deepEqual(scaleBounds(fixed, DISPLAY), { auto: false, min: 0.5, max: 0.5 }, 'fast, fixed')
   const slow = pass({ rate: 10, p50: 100, p95: 101 }, fixed)
   const play = wholePlay((name) => [name === 'gpuLoad=256+cpuLoad=0' ? slow : pass({}, fixed)])
   assert.throws(
     () => checkCadence(play),
-    /CADENCE_CHECK_REFUSED: .*gpuLoad=256\+cpuLoad=0, pass 1: 10\.0 images a second at a fixed resolution \(the engine's own\)/,
+    /CADENCE_CHECK_REFUSED: .*gpuLoad=256\+cpuLoad=0, pass 1: 10\.0 images a second at a fixed resolution \(fast\)/,
   )
   assert.deepEqual(passFailures(slow, DISPLAY), [], 'no failure of its own: the rule reads nothing')
+  // The engine's own on a display it draws at its own size: fixed there, refused alike.
+  const native = drawn(1, OWN)
+  assert.deepEqual(scaleBounds(native, SMALL), { auto: false, min: 1, max: 1 }, 'own, 720 tall')
+  const small = wholePlay(() => [pass({ rate: 10, p50: 100, p95: 101 }, native)])
+  assert.throws(
+    () => checkCadence({ ...small, options: { ...small.options, display: SMALL } }),
+    /10\.0 images a second at a fixed resolution \(the engine's own\)/,
+  )
   const unsaid = wholePlay(() => [pass({ rate: 10, p50: 100, p95: 101 }, null)])
   assert.throws(() => checkCadence(unsaid), /10\.0 images a second at no resolution said/)
   // 30 images a second and more at a fixed resolution: the rule holds, nothing to lower.
