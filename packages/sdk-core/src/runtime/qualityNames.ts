@@ -30,7 +30,7 @@ export type ResolutionMode = keyof typeof RESOLUTION_MODES
 export const RESOLUTION_MODE_NAMES = Object.keys(RESOLUTION_MODES) as readonly ResolutionMode[]
 
 /** The least render scale a page asks, fixed or as a dynamic one's bounds: the coarsest resolution
- *  mode's, a third of the display per axis (the upscalers' Ultra Performance), so every mode is
+ *  mode's, `turbo`, a third of the display per axis — a ninth of its pixels —, so every mode is
  *  drawn at its own fraction. The temporal resolve rebuilds any ratio down to it, its jitter cycle
  *  lengthened with the ratio (`upscalePhases`). */
 export const MIN_RENDER_SCALE = minOf(Object.values(RESOLUTION_MODES))
