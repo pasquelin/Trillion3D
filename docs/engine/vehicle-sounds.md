@@ -24,9 +24,11 @@ body — `vehicle-engine` and `vehicle-engine-off-load`, `vehicle-tyre-squeal`, 
 and `vehicle-tyre-roll-loose`, five loops that start silent, and `vehicle-knock`, played at each
 blow —, and its body's contacts are listened for (`physics.on('contact', …, { leastImpulse })`,
 from the least impulse a knock is heard at, its mass times `vehicleSoundsImpactMinSpeed`: a lighter
-contact is made into no event; listened to again where its physics, mass or that speed changes). Each tick after writes
-the level and the pitch each loop asks, only where it moved past what the ear tells apart (2 % of a
-level, 0.2 % of a pitch). A vehicle taken out for good (`dropVehicleVoices`: removed, its body gone
+contact is made into no event; listened to again where its physics, mass or that speed changes).
+Each tick after writes the level and the pitch each loop asks, only where it moved past what the
+ear tells apart (2 % of a level, 0.2 % of a pitch). A new engine drawing — its `cylinders`,
+`strokes` or `timbre` set — cross-fades in over 0.1 s: the old loops faded out and taken off, new
+ones fading in, none restarted in place, a click. A vehicle taken out for good (`dropVehicleVoices`: removed, its body gone
 or made again and not made back) and the module's stop take its sounds off it at once.
 
 - **The engine.** Its pitch is its revolutions over those its loops were drawn at — the geometric
