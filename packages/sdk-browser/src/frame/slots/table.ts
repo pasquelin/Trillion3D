@@ -1,4 +1,4 @@
-// THE PASS SLOTS' ONE TABLE: every drawing module's row (`PassSlot`), in the order rows that share a
+// The pass slots' one table: every drawing module's row (`PassSlot`), in the order rows that share a
 // point are encoded in, fixed here whatever order their code arrives in. Each row comes from its
 // module's light door; `./run.ts` reads it.
 import { AMBIENT_OCCLUSION_SLOT } from '../../modules/ambientOcclusion/engine.ts'

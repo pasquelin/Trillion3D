@@ -20,7 +20,7 @@ import { MARK_VIEW } from './markWgsl.ts'
 import { drawnMarks } from './wanted.ts'
 
 /**
- * THE TYRE MARKS IN THE FRAME (`../../../../sdk-core/src/modules/marks/`): once the opaque resolve
+ * The tyre marks in the frame (`../../../../sdk-core/src/modules/marks/`): once the opaque resolve
  * has written the surfaces and the decals lie on them, before anything reads them (`encodeMarks`),
  * every segment of the world's ring and the head of every strip under way are laid over them in one
  * instanced draw — the nodes laid since the last image sent first, the heads written again under

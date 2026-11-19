@@ -22,7 +22,7 @@ import { markRootEntries } from './movedRoot.ts'
 import { noteDeformed } from './movedGeometry.ts'
 
 /**
- * WHAT A ROOT'S OFFSETS ASK OF THE CUTS AND THE SHADOWS: the vertices of a surface that wires a
+ * What a root's offsets ask of the cuts and the shadows: the vertices of a surface that wires a
  * `worldPositionOffset` lie where the offset puts them, not where the page bounds them. The most a
  * surface says its offset moves a vertex along an axis (`maxWorldPositionOffset`, in metres; 0 says
  * nothing and grows nothing), the greatest over the root's surfaces, is the root's reach, in its own

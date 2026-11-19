@@ -154,7 +154,7 @@ function encodeMarks(
 }
 
 /**
- * THE TYRE MARKS ON WEBGPU (`markWgsl.ts`): their one program, compiled off the frame — until it
+ * The tyre marks on WebGPU (`markWgsl.ts`): their one program, compiled off the frame — until it
  * lands no mark is drawn, its landing drawing the view again (`ready`) —, the view's uniform, the
  * nodes' and the heads' copies (`nodeCopy`) and their group (`markGroup`). `draw` lays every
  * segment of the ring and every head over the surfaces' base and normal targets in one instanced

@@ -5,7 +5,7 @@ import { NO_MARKS_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
 import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 
 /**
- * THE TYRE MARKS' PROGRAM (`../../../../sdk-core/src/modules/marks/`): one instance a segment of a
+ * The tyre marks' program (`../../../../sdk-core/src/modules/marks/`): one instance a segment of a
  * strip, from a node's previous one to it — the ring's nodes first, then the heads under way —, a
  * box along the segment, as wide as the strip and `marksThickness` above and below it, drawn by its
  * back faces alone, so a pixel it covers is drawn once whether the camera stands outside it or in

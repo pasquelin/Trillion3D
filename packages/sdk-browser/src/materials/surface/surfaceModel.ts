@@ -1,5 +1,5 @@
 /**
- * THE SURFACE MODELS BESIDE THE PHYSICAL ONE: HOW A NON-PBR MATERIAL READS IN THE ONE PIPELINE.
+ * The surface models beside the physical one: how a non-PBR material reads in the one pipeline.
  *
  * The engine lights every surface with one model (`../../lighting/standardLighting.ts`). A surface of
  * another family is mapped onto it, never given a pipeline of its own:

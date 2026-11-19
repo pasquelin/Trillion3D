@@ -8,7 +8,7 @@ import {
 import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
 
 /**
- * WHAT A PLACEMENT ADDS TO THE CLUSTERS IT DRAWS, one record a placement (`PackedDag` world, the
+ * What a placement adds to the clusters it draws, one record a placement (`PackedDag` world, the
  * `w` a visible cluster names): the words of a drawn cluster that no cluster decides
  * (`./clusterInfoLayout.ts` holds those). The host writes it when a placement is made, its
  * deformation's record moves, its object's offset switches change, the HLOD level it draws as
@@ -124,7 +124,7 @@ export const PLACEMENT_PAGE_MARKS =
   PLACEMENT_CAPSULE_INDIRECT_CASTER |
   PLACEMENT_NO_MARKS
 /**
- * THE BITS OF AN OBJECT, one word a root (`RootOffsetRow.bits`, `objectBits`): what its node says that a placement, a page, a
+ * The bits of an object, one word a root (`RootOffsetRow.bits`, `objectBits`): what its node says that a placement, a page, a
  * blend item reads, in the placement's own bits, under the HLOD index (first person, holdout, no contact shadow, the channels,
  * the capsule caster, no tyre mark).
  * What a view reads of an object (`Object3D.ownerNoSee`, `onlyOwnerSee`) sits above them in the same word (`OBJECT_VIEW_BITS`,

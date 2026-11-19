@@ -20,7 +20,7 @@ import {
 } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 
 /**
- * WHAT A ROW'S OBJECT SAYS OF THE OFFSET ITS SURFACE MOVES ITS VERTICES BY, as the row writer reads it
+ * What a row's object says of the offset its surface moves its vertices by, as the row writer reads it
  * (`writeOffsetWords`): the switches of the object — whether it evaluates the offset, whether the
  * offset is a motion for the temporal pass, the distance past which it stops (`Object3D.evaluateWorldPositionOffset`,
  * `worldPositionOffsetWritesVelocity`, `worldPositionOffsetDisableDistance`) —, the centre of its

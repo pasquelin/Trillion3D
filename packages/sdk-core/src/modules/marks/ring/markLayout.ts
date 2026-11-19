@@ -1,5 +1,5 @@
 /**
- * THE WORDS OF A TYRE MARK'S NODE, one point of a strip a tyre laid (`./layMarks.ts`), twelve floats
+ * The words of a tyre mark's node, one point of a strip a tyre laid (`./layMarks.ts`), twelve floats
  * in the ring (`MarkStore.nodes`) and in the GPU's copy of it, where the marks' program reads them
  * as three `vec4f` (`packages/sdk-browser/src/modules/marks/markWgsl.ts`): the contact point in the
  * world, the ground's normal there, the half width of the strip, the share of rubber and of print it

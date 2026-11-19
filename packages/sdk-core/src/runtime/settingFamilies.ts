@@ -88,7 +88,7 @@ interface SettingFamily {
 export type FamilyTable = Readonly<Record<string, SettingFamily>>
 
 /**
- * THE FAMILIES OF SETTINGS DECLARED BY RULE, one row each, in the order they are read and written.
+ * The families of settings declared by rule, one row each, in the order they are read and written.
  * The world's registry entries (`session/world/settings.ts`), its switches (`ruledSwitches.ts`)
  * and accessors (`worldFamilySettings.ts`), the session's writers (`api/ruleApi.ts`) and the
  * options the engine's context is resolved from (`session/engine.ts`) are all made from this
