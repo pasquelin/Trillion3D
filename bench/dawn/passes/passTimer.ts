@@ -1,9 +1,14 @@
 // Every pass of every frame timed by the bench itself, by its label: a pass the engine does not
 // time carries the bench's two timestamps, so the GPU time of the whole frame is read from the GPU
 // — the union of its passes' spans, passes the GPU overlaps counted once — and never from a host
-// clock a busy main thread would stretch. A pass the engine times keeps its own timestamps: a frame
-// that holds one is marked, its total left out. So is a frame where a pass that encoded direct work
-// wrote one of its two timestamps and not the other (`halfWritten`): that frame alone, named by it.
+// clock a busy main thread would stretch. A pass the engine times keeps its own timestamps, which
+// the bench reads from the engine's query set into its own slots (`readBorrowed`): a world whose
+// render scale is steered has every image timed by the engine (`controllerEvery`,
+// `packages/sdk-browser/src/frame/prepare/timing.ts`), and its frames are read whole as any other.
+// A frame is marked, its total left out, where a pass the engine timed could not be read
+// (`ENGINE`), or where a pass that encoded direct work wrote one of its two timestamps and not the
+// other (`halfWritten`): that frame alone, named by it.
+import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import {
   createSlotMemory,
@@ -27,6 +32,13 @@ function attachments(kind: TimedPass['kind'], descriptor: unknown) {
 /** The windows a timer keeps in turn: one, or two when frames are in flight together (`BENCH_FED`). */
 const RING = 2
 
+/** Bytes a resolve's destination offset is a multiple of. */
+const RESOLVE_ALIGN = 256
+
+/** A pass the engine timed itself: its two timestamps in the engine's query set `set`, at `begin`
+ *  and `end`, copied at the close into the window's slots `at` and `at + 1`. */
+type Borrowed = { set: GPUQuerySet; begin: number; end: number; at: number }
+
 /** One window's timestamps and the passes they time; what its slots held when it was last read,
  *  and the number of the frame it times now. `floor`: the greatest stamp the window has read back,
  *  ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
@@ -35,6 +47,7 @@ type Window = {
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
+  borrowed: Borrowed[]
   floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
   memory: ReturnType<typeof createSlotMemory>
@@ -65,8 +78,74 @@ function halfWritten(stamps: BigInt64Array, passes: Window['passes']) {
   return passes.find(half)?.label
 }
 
-/** A frame that holds a pass the engine timed (`FrameGpu.notWhole`). */
+/** A frame that holds a pass the engine timed whose timestamps the bench could not read: one it
+ *  gave fewer than two, one past the window's room, or a copy the device refused — a query set the
+ *  engine let go before the close (`FrameGpu.notWhole`). */
 const ENGINE: NotWhole = { cause: 'engine' }
+
+/**
+ * Submits on `device` the copy of each pass's timestamps the engine wrote in its own query sets
+ * into `into`, the window's resolved buffer, at the pass's slots, after the window's own resolve
+ * that wrote them first: each set's range resolved once into a scratch buffer (`scratchOf`, at the
+ * bytes they take, each range at an offset a resolve takes), then each timestamp copied to its
+ * slot. A submission of its own, under an error scope: a set the engine let go meanwhile refuses
+ * it alone, the bench's own stamps read still. Resolves to the error it met, `null` with none.
+ */
+function copyBorrowed(
+  device: GPUDevice,
+  borrowed: readonly Borrowed[],
+  into: GPUBuffer,
+  scratchOf: (bytes: number) => GPUBuffer,
+) {
+  const ranges = new Map<GPUQuerySet, { low: number; high: number; base: number }>()
+  for (const { set, begin, end } of borrowed) {
+    const low = Math.min(begin, end),
+      high = Math.max(begin, end) + 1
+    const range = ranges.get(set)
+    if (!range) ranges.set(set, { low, high, base: 0 })
+    else {
+      range.low = Math.min(range.low, low)
+      range.high = Math.max(range.high, high)
+    }
+  }
+  let bytes = 0
+  for (const range of ranges.values()) {
+    range.base = bytes
+    bytes += alignUp((range.high - range.low) * 8, RESOLVE_ALIGN)
+  }
+  const scratch = scratchOf(bytes)
+  device.pushErrorScope('validation')
+  const encoder = device.createCommandEncoder({ label: 'bench timestamps of the engine' })
+  for (const [set, { low, high, base }] of ranges)
+    encoder.resolveQuerySet(set, low, high - low, scratch, base)
+  for (const { set, begin, end, at } of borrowed) {
+    const { low, base } = ranges.get(set)!
+    encoder.copyBufferToBuffer(scratch, base + (begin - low) * 8, into, at * 8, 8)
+    encoder.copyBufferToBuffer(scratch, base + (end - low) * 8, into, (at + 1) * 8, 8)
+  }
+  device.queue.submit([encoder.finish()])
+  return device.popErrorScope()
+}
+
+/** The window's slots that hold a timestamp of the engine's own sets that set's slot already held
+ *  when the bench last read it (`slotMemory.ts`, the engine's rule): a pass the driver skipped. Read
+ *  on the stamps as they came back, each set's memory told this frame's values. */
+function borrowedStale(
+  stamps: BigInt64Array,
+  borrowed: readonly Borrowed[],
+  frame: number,
+  memoryOf: (set: GPUQuerySet) => ReturnType<typeof createSlotMemory>,
+) {
+  const stale: number[] = []
+  const readers = new Map<GPUQuerySet, Stale>()
+  for (const { set, begin, end, at } of borrowed) {
+    let reader = readers.get(set)
+    if (!reader) readers.set(set, (reader = memoryOf(set).read(frame)))
+    if (reader(begin, stamps[at]!)) stale.push(at)
+    if (reader(end, stamps[at + 1]!)) stale.push(at + 1)
+  }
+  return stale
+}
 
 /** Why the frame `stamps` time is not whole (`NotWhole`), `null` when it is. */
 function notWholeOf(
@@ -86,37 +165,77 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
     ring: Window[] = [],
     next = 0,
     opened = 0,
-    current: Window | null = null
+    current: Window | null = null,
+    /** Where the engine's timestamps are resolved before their copy (`copyBorrowed`), grown as
+     *  they need. */
+    scratch: GPUBuffer | null = null
   /** The pass encoders being tallied, by the record of the pass they run. */
   const records = new WeakMap<object, PassWork>()
   const labels = new WeakMap<object, string>()
+  /** What each of the engine's query sets held when the bench last read it. */
+  const engineSlots = new WeakMap<GPUQuerySet, ReturnType<typeof createSlotMemory>>()
+  const memoryOf = (set: GPUQuerySet) => {
+    let memory = engineSlots.get(set)
+    if (!memory) engineSlots.set(set, (memory = createSlotMemory(set.count)))
+    return memory
+  }
+  const scratchOf = (on: GPUDevice, bytes: number) => {
+    if (scratch && scratch.size >= bytes) return scratch
+    // The one it replaces was taken only by submissions already made: the device keeps it for them.
+    scratch?.destroy()
+    return (scratch = on.createBuffer({
+      label: 'bench timestamps of the engine',
+      size: bytes,
+      usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    }))
+  }
+  /** Takes the window's next two slots for a pass begun with `descriptor`: its record pushed. */
+  const take = (
+    window: Window,
+    kind: TimedPass['kind'],
+    descriptor: GPURenderPassDescriptor | GPUComputePassDescriptor | undefined,
+    encoderLabel: string,
+  ) => {
+    const at = window.slot
+    window.slot += 2
+    window.passes.push({
+      label: descriptor?.label || encoderLabel || `(${kind} pass)`,
+      kind,
+      at,
+      ...emptyWork(),
+      batches: 1,
+      ...attachments(kind, descriptor),
+    })
+    return at
+  }
   return {
     /** The descriptor a pass begins with: the engine's own, with the bench's timestamps added
-     *  when it carries none — a copy, so a descriptor the engine keeps is never changed. */
+     *  when it carries none — a copy, so a descriptor the engine keeps is never changed. One that
+     *  carries the engine's own pair is left as it is, the pass timed by that pair (`Borrowed`). */
     wrap<D extends GPURenderPassDescriptor | GPUComputePassDescriptor | undefined>(
       kind: TimedPass['kind'],
       descriptor: D,
       encoderLabel: string,
     ): D {
       if (!current) return descriptor
-      const { set, passes } = current
-      if (descriptor?.timestampWrites) {
-        current.engineTimed = true
+      const own = descriptor?.timestampWrites
+      if (own) {
+        const { querySet, beginningOfPassWriteIndex: begin, endOfPassWriteIndex: end } = own
+        if (begin === undefined || end === undefined || current.slot + 2 > CAPACITY)
+          current.engineTimed = true
+        else
+          current.borrowed.push({
+            set: querySet,
+            begin,
+            end,
+            at: take(current, kind, descriptor, encoderLabel),
+          })
         return descriptor
       }
       if (current.slot + 2 > CAPACITY) return descriptor
-      const at = current.slot
-      current.slot += 2
-      passes.push({
-        label: descriptor?.label || encoderLabel || `(${kind} pass)`,
-        kind,
-        at,
-        ...emptyWork(),
-        batches: 1,
-        ...attachments(kind, descriptor),
-      })
+      const at = take(current, kind, descriptor, encoderLabel)
       const timestampWrites = {
-        querySet: set,
+        querySet: current.set,
         beginningOfPassWriteIndex: at,
         endOfPassWriteIndex: at + 1,
       }
@@ -142,14 +261,17 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       if (device !== on)
         quiet(() => {
           device = on
+          scratch = null
           ring = Array.from({ length: RING }, () => ({
             set: on.createQuerySet({ type: 'timestamp', count: CAPACITY }),
             resolved: on.createBuffer({
               size: CAPACITY * 8,
-              usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+              usage:
+                GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
             }),
             slot: 0,
             engineTimed: false,
+            borrowed: [],
             floor: 0n,
             passes: [],
             memory: createSlotMemory(CAPACITY),
@@ -159,6 +281,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       current = ring[next++ % RING]
       current.slot = 0
       current.engineTimed = false
+      current.borrowed.length = 0
       current.passes.length = 0
       current.frame = ++opened
       return current
@@ -167,20 +290,25 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
     async close(handle: Window | null = current): Promise<FrameGpu | null> {
       if (handle === current) current = null
       if (!device || !handle) return null
-      const { set: s, resolved: from, slot: count, engineTimed, passes, memory, frame } = handle
-      if (!count) return readPasses([], [], engineTimed ? ENGINE : null)
+      const { set: s, resolved: from, slot: count, passes, memory, frame, borrowed } = handle
+      if (!count) return readPasses([], [], handle.engineTimed ? ENGINE : null)
       const on = device
-      const stamps = new BigInt64Array(
-        (await quiet(() => {
-          const encoder = on.createCommandEncoder({ label: 'bench timestamps' })
-          encoder.resolveQuerySet(s, 0, count, from, 0)
-          on.queue.submit([encoder.finish()])
-          return read(on, from, count * 8)
-        }))!.buffer,
-      )
+      const [words, refused] = await quiet(() => {
+        const encoder = on.createCommandEncoder({ label: 'bench timestamps' })
+        encoder.resolveQuerySet(s, 0, count, from, 0)
+        on.queue.submit([encoder.finish()])
+        const lent = borrowed.length
+          ? copyBorrowed(on, borrowed, from, (bytes) => scratchOf(on, bytes))
+          : null
+        return Promise.all([read(on, from, count * 8), lent])
+      })
+      const stamps = new BigInt64Array(words!.buffer)
+      const engineTimed = handle.engineTimed || refused !== null
       const floor = handle.floor
       for (const stamp of stamps) if (stamp > handle.floor) handle.floor = stamp
+      const stale = refused ? [] : borrowedStale(stamps, borrowed, frame, memoryOf)
       const written = unwrittenAsZero(stamps, memory.read(frame), floor)
+      for (const slot of stale) written[slot] = 0n
       return readPasses(written, passes, notWholeOf(engineTimed, written, passes), floor)
     },
   }

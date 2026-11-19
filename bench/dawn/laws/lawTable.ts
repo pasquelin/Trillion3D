@@ -19,8 +19,9 @@ const COUNTERS = [
 /** One point's numbers: the measured segment's medians, and the counters. */
 export function pointRow(x: number, report: BenchReport) {
   const segment = report.segments.find((s) => s.measured)!
-  // The bench's timer, or the engine's own where the engine timed every image (a world whose
-  // render scale is steered: `src/frame/prepare/timing.ts`), which leaves the bench's aside.
+  // The bench's timer — which reads the passes the engine times itself from the engine's own
+  // timestamps (`../passes/passTimer.ts`) —, or the engine's own where the bench's timed nothing
+  // (`BENCH_PASS_TIMER=off`).
   const timed = segment.benchPasses.length ? segment.benchPasses : segment.passes.passes
   const passes = Object.fromEntries(timed.map((pass) => [pass.name, pass.median]))
   const engine = report.engine as Record<string, number | null | undefined>

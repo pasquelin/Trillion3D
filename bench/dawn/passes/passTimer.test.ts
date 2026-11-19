@@ -3,8 +3,9 @@
 // one at or below what its window read back before — the ring hands a window out every other
 // frame, so a slot the frame did not write holds the stamps of the frame before last. Each window's
 // first frame reads every stamp. A frame where a pass that encoded direct work wrote one timestamp
-// of its two is not whole, named by that pass; one holding a pass the engine timed is not whole
-// either.
+// of its two is not whole, named by that pass. A pass the engine timed is read from the engine's
+// own query set, by the same rules; a frame holding one whose pair the bench cannot read is not
+// whole.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -135,9 +136,61 @@ test('a pass of indirect work alone that wrote one timestamp of its two reads un
   )
 })
 
-test('a frame holding a pass the engine timed is not whole, whatever the bench timed beside it', async () => {
+test("a pass the engine timed is read from the engine's own timestamps: its frame whole, beside the bench's passes", async () => {
   const { device, timer } = timed()
-  const own = { label: 'engine', timestampWrites: {} as GPUComputePassTimestampWrites }
+  const engine = device.createQuerySet({ type: 'timestamp', count: 64 })
+  const writes = { querySet: engine, beginningOfPassWriteIndex: 34, endOfPassWriteIndex: 35 }
+  /** A frame of the engine's pass then one of the bench's, each with a call: `engineMs` laid in
+   *  the engine's set at its pair (none: the GPU wrote nothing there), `benchMs` in the window's. */
+  const frame = async (engineMs: number[] | null, benchMs: number[]) => {
+    const window = timer.open(device)
+    const own = { label: 'reflection scene', timestampWrites: writes }
+    assert.equal(timer.wrap('compute', own, 'frame'), own, "the engine's descriptor as it gave it")
+    for (const label of ['reflection scene', 'bench']) {
+      if (label === 'bench') timer.wrap('compute', { label }, 'frame')
+      const pass = {}
+      timer.watch(pass, true)
+      timer.recordOf(pass)!.calls = 1
+    }
+    if (engineMs) stamp(engine, 34, engineMs.map(ns))
+    stamp(window.set, 2, benchMs.map(ns))
+    const read = (await timer.close())!
+    return [read.notWhole, read.unionMs, read.passes.map(({ label, state }) => [label, state])]
+  }
+  assert.deepEqual(
+    await frame([100, 130], [130, 132]),
+    [
+      null,
+      32,
+      [
+        ['reflection scene', 'ok'],
+        ['bench', 'ok'],
+      ],
+    ],
+    'the frame whole, the engine’s pass in its union',
+  )
+  assert.deepEqual(
+    await frame(null, [150, 152]),
+    [
+      null,
+      2,
+      [
+        ['reflection scene', 'lost'],
+        ['bench', 'ok'],
+      ],
+    ],
+    'a pair the engine’s set held at the last read is no time of this frame: a lost timer',
+  )
+  assert.deepEqual((await frame([200, 240], [240, 241]))[1], 41, 'written again, read again')
+})
+
+test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 4 })
+  const own = {
+    label: 'engine',
+    timestampWrites: { querySet: engine, beginningOfPassWriteIndex: 0 },
+  }
   for (const beside of [0, 1]) {
     timer.open(device)
     timer.wrap('compute', own, 'frame')

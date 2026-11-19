@@ -52,7 +52,7 @@ export type TimedPass = {
   work: PassWork
 }
 /** Why a frame's union is not its GPU time (`../passes/passTimer.ts`): the engine timed one of
- *  its passes with its own timestamps (`engine`), or a pass that encoded direct work wrote one
+ *  its passes with its own timestamps and the bench could not read them (`engine`), or a pass that encoded direct work wrote one
  *  timestamp of its two (`half`, its label): it ran, its time unknown, the union no more than a
  *  lower bound. */
 export type NotWhole = { cause: 'engine' } | { cause: 'half'; pass: string }

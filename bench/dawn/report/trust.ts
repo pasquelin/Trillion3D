@@ -24,7 +24,7 @@ function leftOut(drawn: number, notWhole: NotWholeFrames, frame: Spread | null) 
   )
   if (drawn && !frame)
     doubts.push(
-      `no GPU time: none of the ${drawn} drawn frames was read whole (${notWhole.engine} held a pass the engine timed)`,
+      `no GPU time: none of the ${drawn} drawn frames was read whole (${notWhole.engine} held a pass the engine timed whose timestamps the bench could not read)`,
     )
   return doubts
 }
