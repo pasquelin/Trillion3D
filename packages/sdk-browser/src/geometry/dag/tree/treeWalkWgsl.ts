@@ -62,16 +62,22 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
 )
 
 /** The entry `e` of the cell's child the walk's scan reads at `k`, by its box, grown where the walk
- *  grows its cells (`TreeWalk.grow`). */
+ *  grows its cells (`TreeWalk.grow`); a child that holds nothing is passed by, as one the ray misses.
+ *  Such a child's box is the refit's empty one, its bounds crossed (`../tree/treeRefitWgsl.ts`): the
+ *  slab test takes each axis's two planes in either order, so it would read the crossed box as the
+ *  whole world and meet it from the ray's start — an empty group or cell entered by every ray, and,
+ *  met at the least entry there is, kept before every child that holds something, each four of them a
+ *  scan of the node again. */
 const childEntry = (t: TreeWalk) => {
-  const low = `${t.table}Low(first+k)`,
-    high = `${t.table}High(first+k)`,
-    from = t.from ?? '0.0'
-  if (!t.grow) return `let e=rayBoxFrom(${low},${high},origin,inverse,${from},best.distance);`
-  return `let cellLow=${low};
-     let cellHigh=${high};
-     let grown=vec3f(${t.grow('cellLow', 'cellHigh')});
+  const from = t.from ?? '0.0'
+  const box = t.grow
+    ? `let grown=vec3f(${t.grow('cellLow', 'cellHigh')});
      let e=rayBoxFrom(cellLow-grown,cellHigh+grown,origin,inverse,${from},best.distance);`
+    : `let e=rayBoxFrom(cellLow,cellHigh,origin,inverse,${from},best.distance);`
+  return `let cellLow=${t.table}Low(first+k);
+     let cellHigh=${t.table}High(first+k);
+     if(any(cellLow>cellHigh)){continue;}
+     ${box}`
 }
 
 /** The walk's levels declared, its first level, and the head of each step. */
@@ -179,7 +185,7 @@ const walkEnterWgsl = (t: TreeWalk) => `   let slot=level*WALK_LIST+taken[level]
 /**
  * THE ONE WALK OF THE PLACEMENT TREE BY A RAY (`../placement/placementTree.ts`): FRONT TO BACK, from its top. One scan of a
  * cell reads its nodes' boxes and keeps the `WALK_LIST` nearest the ray meets before the best hit (`best`), by entry then
- * index; the walk enters them
+ * index — a child that holds nothing, its box crossed, never kept (`childEntry`) —; the walk enters them
  * in that order, and a kept child past the best hit ends the node: every later one is farther. A node with
  * more children met than its list holds is scanned again from after the last one kept. So a ray's budget
  * goes to the surfaces nearest it: in index order, a long ray across a dense field spent it on the far

@@ -1,12 +1,13 @@
 // The ray query's walk of the placement tree (`traceRays`, the shipped WGSL run in JavaScript): a pointer's ray carries the cone its
 // pixels open (`lineSlope`), and each cell of the tree is grown by that cone as wide as it is at the cell's farthest corner — as a
 // placement's own nodes are (`rqBox`) —, never by the ray's whole reach: a pick that meets nothing leaves the cells beside its way
-// unentered, where a growth by the reach (2²³ m) would enter every cell of the world. Of surfaces of one plane met in
+// unentered, where a growth by the reach (2²³ m) would enter every cell of the world; a cell that holds nothing, its box
+// crossed, it never enters. Of surfaces of one plane met in
 // any order, the walk passes by no cell nor node that holds the one the image draws over the others: it compares hits
 // and passes boxes by one measure (`rqLift`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { FINITE_SENTINEL, NO_INDEX } from '../../../../math/src/constants.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import {
   NODE_CHILD_COUNT,
@@ -79,6 +80,21 @@ test('a pick that meets nothing enters no cell beside its way: each is grown by 
   assert.ok(!read.has(1), 'the cell beside it is not')
   // A cone wide enough to reach it at its farthest corner enters it.
   assert.ok(walk(cells, 1.2).has(1))
+})
+
+test('a cell that holds nothing is never entered, whatever the cone: the refit’s empty box, its bounds crossed, is no box a ray meets', () => {
+  // The slab test takes each axis's two planes in either order: read as a box, the crossed one is the whole world.
+  const S = FINITE_SENTINEL
+  const cells = [
+    { low: [-200, -200, -200], high: [200, 200, 200], count: 2, first: 1 },
+    { low: [S, S, S], high: [-S, -S, -S] },
+    { low: [50, -1, -1], high: [51, 1, 1] },
+  ]
+  for (const slope of [0, 0.001, 1.2]) {
+    const read = walk(cells, slope)
+    assert.ok(read.has(2), `the cell on its way, cone ${slope}`)
+    assert.ok(!read.has(1), `the empty cell, cone ${slope}`)
+  }
 })
 
 /** A node of a hierarchy the walk reads: its box and its words. */
