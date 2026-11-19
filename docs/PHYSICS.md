@@ -328,6 +328,7 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
   number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). Each
   list's most items, the module's own, are published by the list's name as `VEHICLE_LIST_LIMITS`
+  (`trillion3d/llm`, for a tool writing a spec; the core never loads it)
   — the torque curve's and the gears' forward and reverse 16 (`TORQUE_POINTS`, `MAX_GEARS`), the
   differentials' and the bars' 8 (`MAX_DIFFERENTIALS`, `MAX_ANTI_ROLL_BARS`), each grip curve's 8
   (`GRIP_POINTS`), all of `vehicleLayout.ts` and `layout.h` —; `wheelSpecs` holds as many as the

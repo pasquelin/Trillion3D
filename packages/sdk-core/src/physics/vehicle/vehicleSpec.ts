@@ -11,13 +11,6 @@ import {
 import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
 import { isRecord } from '../../contracts/nameMatch.ts'
-import {
-  GRIP_POINTS,
-  MAX_ANTI_ROLL_BARS,
-  MAX_DIFFERENTIALS,
-  MAX_GEARS,
-  TORQUE_POINTS,
-} from './vehicleLayout.ts'
 /*
  * The vehicles a body starts as: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
@@ -451,20 +444,6 @@ const COMMON = {
   antiLock: 0.04,
 } as const
 
-/** The most items each list of a `VehicleSpec` holds, by its name: the physics module's own,
- *  past which `vehicle.*` and `vehicle.set` refuse (`vehicleRefusals.ts`), shared with its words
- *  (`vehicleLayout.ts`: `TORQUE_POINTS`, `MAX_GEARS`, `GRIP_POINTS`, `MAX_DIFFERENTIALS`,
- *  `MAX_ANTI_ROLL_BARS`). `wheelSpecs` holds as many as the vehicle's wheels, no table's. */
-export const VEHICLE_LIST_LIMITS = Object.freeze({
-  torqueCurve: TORQUE_POINTS,
-  gears: MAX_GEARS,
-  reverseGears: MAX_GEARS,
-  differentials: MAX_DIFFERENTIALS,
-  antiRollBars: MAX_ANTI_ROLL_BARS,
-  longitudinalGrip: GRIP_POINTS,
-  lateralGrip: GRIP_POINTS,
-} satisfies Partial<Record<keyof VehicleSpec, number>>)
-
 /** @internal The machines' masses, kg, the body each per-kilogram number of `VEHICLE_SPECS` is read for —
  *  its engine's torque, its air drag —, and the mass a test gives a body to drive as the machine
  *  does: the car's 1,470 kg at the kerb (CAR), the motorcycle's 239 kg dry and its rider's 80
@@ -489,24 +468,25 @@ const listOf = (item: (value: unknown) => unknown) => (value: unknown) =>
   isList(value) ? Object.freeze(Array.from(value, (each) => item(each))) : value
 /** A list of numbers copied and frozen (`listOf`). */
 const numbers = listOf((each) => each)
-const record = (value: unknown) => (isRecord(value) ? Object.freeze({ ...value }) : value)
-/** A record over `own`, frozen: a field it is given without takes `own`'s; anything else as given,
- *  for `vehicle.set` to refuse. */
-const over = (own: object) => (value: unknown) =>
-  isRecord(value) ? Object.freeze({ ...own, ...value }) : value
+/** A record copied over `own` and frozen as a spec is (`frozenSpec`): a field it is given without
+ *  takes `own`'s, none by default; anything else as given, for `vehicle.set` to refuse. */
+const over =
+  (own = {}) =>
+  (value: unknown) =>
+    isRecord(value) ? frozenSpec(value as Partial<VehicleSpec>, own) : value
 
 /** The car's final drive (CAR). */
 const CAR_FINAL_DRIVE = 3.42
 /** What a differential is given without (`VehicleDifferential`'s `@defaultValue`s): the car's final
  *  drive, the physics module's even split, limited slip and whole share of the engine. */
-const DIFFERENTIAL_OWN = Object.freeze({
+const DIFFERENTIAL_OWN = {
   ratio: CAR_FINAL_DRIVE,
   split: 0.5,
   limitedSlip: VEHICLE_MODULE_OWN.limitedSlip,
   torqueShare: 1,
-})
+}
 /** What an anti-roll bar is given without (`VehicleAntiRollBar`'s `@defaultValue`): the car's. */
-const ANTI_ROLL_BAR_OWN = Object.freeze({ stiffness: 32600 })
+const ANTI_ROLL_BAR_OWN = { stiffness: 32600 }
 
 /** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
  *  its points, a differential or a bar as a record of numbers over its defaults, a wheel's own
@@ -524,8 +504,8 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   lateralGrip: listOf(numbers),
   differentials: listOf(over(DIFFERENTIAL_OWN)),
   antiRollBars: listOf(over(ANTI_ROLL_BAR_OWN)),
-  wheelSpecs: listOf((own) => (isRecord(own) ? frozenSpec(own as WheelSpec) : own)),
-  marks: record,
+  wheelSpecs: listOf(over()),
+  marks: over(),
 }
 
 /** `spec` copied by its known shape over `base`'s fields and frozen, one object, each of its lists

@@ -198,10 +198,7 @@ export type {
   VehicleOptions,
   VehicleWheelState,
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
-export {
-  VEHICLE_LIST_LIMITS,
-  VEHICLE_SPECS,
-} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export { VEHICLE_UNREAD_OPTIONS } from '../../sdk-core/src/physics/vehicle/vehicleUnread.ts'
 export type { VehicleUnreadOptions } from '../../sdk-core/src/physics/vehicle/vehicleUnread.ts'
