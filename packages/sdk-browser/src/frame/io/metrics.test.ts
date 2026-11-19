@@ -35,6 +35,8 @@ function runtimeOver(
     lights: createWebgpuLightState(),
     bounce: createWebgpuBounceState(false, {}),
     views: { main: { scale: createScaleControl(undefined) } },
+    // A session no world opened: none of the modules' words (`moduleGatesOf`), no mark held.
+    context: {},
   } as unknown as WebgpuPagesRuntime
 }
 
