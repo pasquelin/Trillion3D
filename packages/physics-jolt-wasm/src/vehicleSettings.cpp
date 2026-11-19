@@ -45,6 +45,18 @@ private:
   uint32_t index;
 };
 
+/// Jolt's tracked settings, whose controller is ours (`Tracked`), made for the vehicle at `index`.
+class TrackedSettings final : public TrackedVehicleControllerSettings {
+public:
+  explicit TrackedSettings(uint32_t index) : index(index) {}
+  VehicleController *ConstructController(VehicleConstraint &constraint) const override {
+    return new Tracked(*this, constraint, index);
+  }
+
+private:
+  uint32_t index;
+};
+
 /// A tyre's settings, its grip curves holding as many points as a tune may give them: set again
 /// in place, they never grow.
 Ref<WheelSettings> tyre() {
@@ -54,10 +66,11 @@ Ref<WheelSettings> tyre() {
   return wheel;
 }
 
-/// A tracked vehicle's controller: each side's wheels one track, driven by its sprocket — the
-/// wheel `sprockets` names on its side, else the one whose role is a sprocket's.
-VehicleControllerSettings *trackedOf(const VehicleWords &v) {
-  auto *tracked = new TrackedVehicleControllerSettings;
+/// A tracked vehicle's controller (`Tracked`), for the vehicle at `index`: each side's wheels one
+/// track, driven by its sprocket — the wheel `sprockets` names on its side, else the one whose role
+/// is a sprocket's.
+VehicleControllerSettings *trackedOf(const VehicleWords &v, uint32_t index) {
+  auto *tracked = new TrackedSettings(index);
   for (uint32_t i = 0; i < v.count(); ++i) {
     const uint32_t side = f32(v.wheels[i] + WHEEL_AT_X) < 0 ? 0 : 1;
     VehicleTrackSettings &track = tracked->mTracks[side];
@@ -169,7 +182,7 @@ VehicleConstraintSettings settingsOf(const VehicleWords &v, Vehicle &vehicle) {
     vehicle.wheels.push_back(wheel);
   }
   const uint32_t index = vehicle.id & INDEX_MASK;
-  if (v.kind() == TRACKED) settings.mController = trackedOf(v);
+  if (v.kind() == TRACKED) settings.mController = trackedOf(v, index);
   else if (v.kind() == MOTORCYCLE) settings.mController = new MotorcycleSettings(index);
   else settings.mController = new CarSettings(index);
   return settings;

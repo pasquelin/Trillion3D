@@ -9,6 +9,7 @@
 
 #include <Jolt/Physics/Body/Body.h>
 #include <Jolt/Physics/Vehicle/MotorcycleController.h>
+#include <Jolt/Physics/Vehicle/TrackedVehicleController.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/VehicleEngine.h>
@@ -81,6 +82,23 @@ private:
   /// Jolt's lean controller's impulse within a velocity step
   /// (`MotorcycleController::SolveLongitudinalAndLateralConstraints`, after its tyres).
   bool lean(float dt);
+};
+
+/// Jolt's tracked controller, its engine, gearbox and tracks Jolt's own — their braking set before
+/// the step (`holdEngine`) —, which tells whether its limiter cut once its step turned the engine:
+/// driven at the redline Jolt clamps its engine to, it is limited (`Vehicle::limiting`), read at
+/// the revolutions the state writes for the step, not at the step's before. `index` is its
+/// vehicle's in the module's list (`vehicleAt`).
+class Tracked final : public JPH::TrackedVehicleController {
+public:
+  Tracked(const JPH::TrackedVehicleControllerSettings &settings, JPH::VehicleConstraint &constraint, uint32_t index)
+      : TrackedVehicleController(settings, constraint), index(index) {}
+
+protected:
+  void PostCollide(float dt, JPH::PhysicsSystem &system) override;
+
+private:
+  uint32_t index;
 };
 
 /// The stiffness Jolt is handed for the bar `bar` at the fixed step `dt`, s: the bar's own N/m at
@@ -202,7 +220,7 @@ struct Vehicle {
   /** Whether its limiter cut the engine's torque over the last step, the state's limiter word
    *  (`writeVehicles`): a car's or a motorcycle's torque cut to hold it at its redline
    *  (`stepDrivetrain`), a tracked vehicle's engine driven at the redline its controller clamps it
-   *  to (`holdEngine`). What the vehicle sounds bounce the fuel cut by. Saved with the vehicle. */
+   *  to (`Tracked::PostCollide`). What the vehicle sounds bounce the fuel cut by. Saved with the vehicle. */
   bool limiting = false;
   /** Of full lock per second, and a tracked vehicle's inner track ratio (vehicleSpec.ts). */
   float steerRate = 4, trackTurn = 0.6f;

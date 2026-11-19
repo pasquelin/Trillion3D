@@ -3,7 +3,8 @@
 // applied — the pedal as the foot pressed it, less what the traction limit cut —, and its body's
 // mass as the simulation weighs it, the page's or its shape's by its density, and whether its
 // limiter cut it. What the vehicle sounds hear an engine's load, weigh a knock and bounce the fuel
-// cut by. Needs the module built with layout 39.
+// cut by, a tracked vehicle's limiter read once its step turned the engine. Needs the module built
+// with layout 39.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -78,4 +79,19 @@ test('floored in first to its redline, the state tells the limiter cuts; let go,
   assert.ok(limiting.slice(-60).every(Boolean), 'held at its redline, cut')
   rig.hold({ gear: 1, clutch: 1 }, 0.5)
   assert.equal(rig.vehicle._limiting, false, 'let go')
+})
+
+test("a tracked vehicle's limiter is told at the revolutions its state tells, its step's own", async () => {
+  // Jolt turns a tracked vehicle's engine within its step: read before, the limiter answered for
+  // the step before, a step late reaching the redline and leaving it.
+  const rig = await vehicleRig('tracked', { gearbox: 'manual' })
+  const redline = Math.fround(rig.vehicle.spec.maxRPM)
+  let limited = 0
+  for (let s = 0; s < 8 * 60; s++) {
+    rig.hold({ throttle: 1, gear: 1 }, 1 / 60)
+    const atRedline = rig.vehicle.throttle > 0 && rig.vehicle.rpm >= redline
+    assert.equal(rig.vehicle._limiting, atRedline, `step ${s}, at ${rig.vehicle.rpm} rpm`)
+    if (atRedline) limited++
+  }
+  assert.ok(limited > 0, 'driven to its redline')
 })
