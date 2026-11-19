@@ -96,11 +96,13 @@ export function soundRig() {
   }
   const sound = (name: string) =>
     body.children.find((node) => node.name === `vehicle-${name}`) as Sound | undefined
-  /** The body struck: a contact of `impulse` N·s handed to its listeners. */
-  const strike = (impulse: number) =>
+  /** The body struck: a contact of `impulse` N·s handed to its listeners at `step`, by default a
+   *  step of its own. */
+  let steps = 0
+  const strike = (impulse: number, step = ++steps) =>
     bodyOfNode(body)!._emit(
       'contact',
-      { other: null, impulse, point: { x: 0, y: 0, z: 0 }, step: 0 },
+      { other: null, impulse, point: { x: 0, y: 0, z: 0 }, step },
       (error) => {
         throw error
       },
