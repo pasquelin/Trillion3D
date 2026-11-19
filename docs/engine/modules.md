@@ -1209,9 +1209,11 @@ run-time settings (`animation`: `animationMinScreenSize`, `animationBankInterpol
 `animationBankTimeScale`) are the deformation's, the family whole: the banks' tracks read the
 screen size as they choose a root's state, the bank pass the keys' blend, and the session's
 deformation alone writes the time scale into the banks' clocks; while it is off no track is played
-nor posed. The ambient occlusion's (`ambientOcclusion`, its ray-traced method's settings with it)
-are the ambient occlusion module's: only its passes read them, and the lighting's keep of the scene
-trace for its rays reads them through the module's word; while it is off the lighting applies none.
+nor posed. The tyre marks' (`marks`, the family whole) are the marks module's: the ring's
+capacity and a strip's segment and turn shape the ring the vehicles lay their marks in, the marks'
+frame alone reads the rest; while it is off no mark is laid nor drawn. The ambient occlusion's
+(`ambientOcclusion`, its ray-traced method's settings with it) are the ambient occlusion
+module's: only its passes read them, and the lighting's keep of the scene trace for its rays reads them through the module's word; while it is off the lighting applies none.
 The hair strands' (`hairStrands`, the family whole) are the hair module's: only the strands' passes
 read them, and the passes of other owners over the strands — the shadow maps', the bounce's, the sky
 light's trace, the sampled lighting's, the temporal pass's, the ambient occlusion's pass over them —
