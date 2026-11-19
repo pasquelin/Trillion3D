@@ -121,6 +121,20 @@ test('a car cast one step in four stands on its four tyres from its first step, 
   })
 })
 
+test('a car whose wheels are never cast finds no ground under them as it falls onto it', async () => {
+  // A `wheelTestInterval` of 0 never casts: dropped from a metre above its rest, its wheels on no
+  // ground were cast at each step all the same, and found the ground as it came near. 40 steps
+  // see it fall the metre, 27 of them, and land, short of its sleep.
+  const rig = await flatRig()
+  const { vehicle } = placeVehicle(rig, 'car', { wheelTestInterval: 0 }, [0, 1, 0])
+  for (let s = 0; s < 40; s++) {
+    rig.run(1)
+    vehicle.wheelStates.forEach((wheel, i) =>
+      assert.ok(!wheel.onGround, `wheel ${i} cast onto the ground at step ${s}`),
+    )
+  }
+})
+
 test('a wheel leant stands under its centre while its flat reaches there, then on the flat’s low edge, without a jump', async () => {
   // The car's front wheels leant out at the top by their camber, a hundredth of a radian at a
   // time to 0.6, the car held awake by its handbrake so that its wheels are cast at each step.
