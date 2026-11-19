@@ -189,6 +189,25 @@ test('each wheel carries its fields, the vehicle’s or its own, then its grip p
   near(last.slice(-10, -6), longitudinalGrip.flat(), 'its own longitudinal grip', 1e-6)
 })
 
+test('a limit of none, `null` as a JSON spec writes it, reaches the module as no bound', () => {
+  // No JSON writes `Infinity`: a scene's or a tool's spec says none by `null`, which was refused,
+  // and the anti-lock's taken and written as `NOT_GIVEN` (−1), a slip below every tyre's.
+  const { body, wheels } = rig(FOUR)
+  const none = JSON.parse(
+    '{"limitedSlip": null, "centreLimitedSlip": null, "tractionLimit": null, "antiLock": null}',
+  )
+  const { floats } = vehicleWords(vehicle.car(body, { wheels, ...none }))
+  const words = (['limitedSlip', 'centreLimitedSlip', 'tractionLimit', 'antiLock'] as const).map(
+    (name) => floats[VEHICLE_AT[name]],
+  )
+  assert.deepEqual(words, [Infinity, Infinity, Infinity, Infinity])
+  const open = JSON.parse(
+    '[{"left": 2, "right": 3, "ratio": 3, "split": 0.5, "limitedSlip": null, "torqueShare": 1}]',
+  )
+  const { lists } = vehicleWords(vehicle.car(body, { wheels, differentials: open }))
+  assert.deepEqual(lists.differentials, [[2, 3, 3, 0.5, Infinity, 1]])
+})
+
 test('VEHICLE_TUNE is the very VEHICLE of the vehicle as it stands, under its own op', () => {
   const { body, wheels } = rig(FOUR)
   const made = vehicle.car(body, { wheels, grip: 0.6 })

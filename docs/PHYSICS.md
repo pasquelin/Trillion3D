@@ -444,13 +444,13 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   A car's steered wheels, past a walk, point where their axle goes, turned into it by
   `steerGrip²` of their lateral grip's peak slip: full steering asks `steerGrip` (0.8) of their
   grip at any speed, never sliding them, and points them along a slide let go; 0 steers to the
-  lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `Infinity` none) holds the throttle to that share of
+  lock at any speed. `tractionLimit` (0.8, a motorcycle's 0.9; `null` none) holds the throttle to that share of
   what the driven tyres grip, so they never spin — at a launch the clutch slips, handing the
   wheels what their tyres take, and an engine off its wheels is brought onto them by the time its
   clutch grips, over what is left of the shift and of `clutchReleaseTime` (`vehicleDrive.cpp`
   tractionTorque) —: a tyre whose rim runs past the ground under it
   by more than twice the slip its curve's peak ends at is handed less, by that slip over its own,
-  until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `Infinity` none), a car's
+  until it grips again (`vehicleHandling.test.ts`). `antiLock` (0.04; `null` none), a car's
   and a motorcycle's anti-lock: past a walking pace (the ground's under each wheel) each braked
   wheel is handed at each step the brake that brings its spin, within the step, to the ground's
   short by the slip its curve's peak ends at and `antiLock` (0.10 on the default curve): what its
@@ -512,7 +512,7 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, a driving field (`rollingResistance`, `airDrag`,
   `engineBraking`, `coastBrake`, `pedalTime`, `centreTime`, `steerGrip`) below 0 or not finite,
-  `tractionLimit` not above 0, `antiLock` below 0 (each `Infinity` none), `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
+  `tractionLimit` not above 0, `antiLock` below 0, a limited slip (`limitedSlip`, `centreLimitedSlip`, a differential's) not above 1, any of them not finite — none is `null`, the one writing of it a scene's or a tool's JSON has, `Infinity` refused (`vehicleCommands.test.ts`) —, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind never reads, named with why, in the vehicle's options or a wheel's own (car: lean, tracks;
   motorcycle: `drive`, `steerGrip`, bars, tracks; tracked: `clutch`, `drive`, steering,
   `steerGrip`, `tractionLimit`, `antiLock`, bars, differentials, tyres, lean; published, frozen, as `VEHICLE_UNREAD_OPTIONS` (`vehicleUnread.ts`), what a form

@@ -84,7 +84,7 @@ const SIX: Machine = {
 /** Each axle's ratio: the front one's 1.2 times the others', so that it turns its input faster. */
 const AXLES = [4.8, 4, 4]
 /** Each axle's own differential, open, a third of the engine's torque each. */
-const OPEN = { split: 0.5, limitedSlip: Infinity, torqueShare: 1 / 3 }
+const OPEN = { split: 0.5, limitedSlip: null, torqueShare: 1 / 3 }
 
 test('a 6×6’s centre limited slip hands what it takes from its fastest axle to the two others alike', async () => {
   // Off the ground, its clutch slipping at 0.03 of its grip: each differential's input turns
