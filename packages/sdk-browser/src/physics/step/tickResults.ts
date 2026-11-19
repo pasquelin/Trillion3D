@@ -232,6 +232,9 @@ export function createTickResults(
     /** The steps the tick took. */ taken = 0,
     dropped = 0,
     overflow = ''
+  /** Whether the tick holds results not handed to the page yet: kept while it holds both
+   *  buffers. Its counts grow only once `gather` took its buffer (`resultTarget`). */
+  const held = () => poseCount > 0 || eventCount > 0 || taken > 0
   return {
     /** Keeps the last run's `count` poses and its events, `stepped` when it took a step, each
      *  event at the page's `step` it stands at after it. */
@@ -245,6 +248,7 @@ export function createTickResults(
       ticks.gatherAll(jolt, stepped)
       overflow = reportStep(jolt, send, overflow)
     },
+    held,
     /** Whether one more step's events surely fit in the tick's results; for a step `apart`, one
      *  that takes a tick of its own, whether the tick took none yet. */
     room: (apart = false) =>
@@ -259,7 +263,7 @@ export function createTickResults(
       character: () => CharacterReport | null,
       spent: ArrayBuffer[],
     ) {
-      if (!result.out || !(poseCount || eventCount || steps)) return false
+      if (!held()) return false
       const buffer = resultBuffer(result, buffers, { ...parts, poseCount, eventCount })
       if (!buffer) return false
       const counts = { poses: poseCount, events: eventCount, dropped, steps }

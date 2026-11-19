@@ -11,8 +11,9 @@
  * in a staging copy, and once one more step's events might not fit there, that step and every
  * message after it wait, in order, for the next buffer. With every body asleep, no command queued,
  * no leave owed and the character still, the world rests: an advance takes no step (the waves run
- * on by the page's step alone, `water/water.ts`), and the page, told so, sends no more until
- * something wakes it.
+ * on by the page's step alone, `water/water.ts`), and the page, told so — by the results of its
+ * last steps, at the step they stand at; an advance that found it at rest before they went waits
+ * behind them, then tells the step of its frame —, sends no more until something wakes it.
  */
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
@@ -62,6 +63,9 @@ let failed = false,
    *  was last told the world rests: told again only after another (`PhysicsResults.heard`). */
   heard = 0,
   told = 0,
+  /** An advance found the world at rest while the results of its last steps were not handed to the
+   *  page yet: once they have gone, it tells the page the step of its frame (`rest`). */
+  behind = false,
   active = 0,
   leaves = false
 
@@ -103,8 +107,9 @@ function run(dt: number) {
   leaves = jolt!.owedLeaves() > 0
 }
 
-/** Takes the steps a frame owes (`advance`); false while one more step's events might not fit, or
- *  while a step sent `apart` waits for the tick of the step before it to go. */
+/** Takes the steps a frame owes (`advance`); false while one more step's events might not fit,
+ *  while a step sent `apart` waits for the tick of the step before it to go, or, the world at
+ *  rest, while the results of its last steps wait for a buffer. */
 function advance({ to, steps: count, apart }: Extract<ToPhysics, { type: 'advance' }>) {
   if (owing === 0) {
     // The frames the page sent nothing for passed at rest: their time is the waves' alone.
@@ -116,9 +121,19 @@ function advance({ to, steps: count, apart }: Extract<ToPhysics, { type: 'advanc
       return true
     }
     if (!live()) {
+      // Its last steps' results go first, telling the page it rests after them (`post`), at the
+      // step they stand at, `count` behind this frame's: stamped at the frame's, a read delayed by
+      // steps (`step/stepReads.ts`) would take their state that many steps late. Held for a buffer,
+      // this advance waits behind them, in order — told ahead of them, the page would stand its
+      // bodies where the results it had read left them, mid-fall, and draw none of those steps —;
+      // once they have gone, it tells this frame's step (`behind`).
+      behind ||= results!.held()
+      post()
+      if (results!.held()) return false
       at = to
-      if (told !== heard) scope.postMessage({ type: 'rest', step: at, heard })
+      if (told !== heard || behind) scope.postMessage({ type: 'rest', step: at, heard })
       told = heard
+      behind = false
       return true
     }
     owing = count

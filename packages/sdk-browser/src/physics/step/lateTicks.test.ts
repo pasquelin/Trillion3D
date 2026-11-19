@@ -114,6 +114,12 @@ test('a tick of no step leaves a moving body between its two steps, unless it mo
   assert.equal(meshes[0].position.y, 7)
 })
 
+/** The steps each frame owes the worker held for room, once its first two frames of a step each. */
+const FRAME_STEPS = 4
+/** The last step the frames ask: long enough for the crates to rest and sleep before the last
+ * frame, whatever the slop they settle at. */
+const LAST_STEP = 150
+
 test('a worker held for room takes every step asked, in order, at its own pace', async () => {
   // The worker's clock: a step reads it before and after, and each step is 25 ms long.
   let now = 0,
@@ -134,24 +140,46 @@ test('a worker held for room takes every step asked, in order, at its own pace',
   writer.gravity([0, -3, 0])
   const lighter = writer.take()
   const results = () => sent.filter((m) => m.type === 'results')
-  // Two frames of a step each fill both buffers, which the page keeps; then frames of 4 steps.
+  // Two frames of a step each fill both buffers, which the page keeps; then frames of
+  // `FRAME_STEPS`.
   receive({ type: 'commands', words: scene.slice() })
   receive({ type: 'advance', to: 1, steps: 1 })
   receive({ type: 'advance', to: 2, steps: 1 })
-  for (let to = 6; to <= 90; to += 4) {
+  for (let to = 2 + FRAME_STEPS; to <= LAST_STEP; to += FRAME_STEPS) {
     if (to === 34) receive({ type: 'commands', words: lighter.slice() })
-    receive({ type: 'advance', to, steps: 4 })
+    receive({ type: 'advance', to, steps: FRAME_STEPS })
   }
   assert.equal(results().length, 2, 'the page holds both buffers: the rest waits')
   const bound = resultWords(budget) * 4
   receive({ type: 'buffer', buffer: new ArrayBuffer(bound) })
-  assert.ok(results()[2].steps < 88, `held for room: ${results()[2].steps} steps, not 88`)
-  // The crates come to rest before the last frame: from then on the worker steps no more.
+  const first = results()[2].steps
+  assert.ok(first < LAST_STEP - 2, `held for room: ${first} steps, not ${LAST_STEP - 2}`)
+  // The crates come to rest before the last frame: from then on the worker steps no more, and the
+  // frame that found them so is told once the results of its last steps, held for a buffer, went.
   const rest = () => sent.find((m) => m.type === 'rest')
   const taken = () => results().reduce((n, m) => n + m.steps, 0)
-  while (taken() < 90 && !rest()) receive({ type: 'buffer', buffer: new ArrayBuffer(bound) })
-  assert.equal(results().at(-1)!.step, taken(), 'every step taken, in order')
-  assert.ok(taken() === 90 || rest()!.step >= taken(), 'all 90, or at rest from the last one sent')
+  while (taken() < LAST_STEP && !rest()) receive({ type: 'buffer', buffer: new ArrayBuffer(bound) })
+  // One buffer more: nothing is left to come after a rest.
+  receive({ type: 'buffer', buffer: new ArrayBuffer(bound) })
+  // The last results stand at the last step taken, the state their poses hold: stamped at a later
+  // frame's step, a read delayed by steps (`stepReads.ts`) would take it that many steps late.
+  const ending = results().at(-1)!
+  const steps = taken()
+  assert.equal(ending.step, steps, `its last results at step ${steps}, the last it took`)
+  // The crates come to rest before the last frame. Its rest, at the step of the frame that found
+  // them so, follows the last results, and no results follow it: told ahead of steps held for
+  // room, the page stood its bodies where the last results it read left them, mid-fall, and drew
+  // none of those steps.
+  const told = sent.findIndex((m) => m.type === 'rest')
+  assert.ok(
+    told >= 0 && steps < LAST_STEP,
+    `the crates at rest before the last frame: a rest told after ${steps} steps of ${LAST_STEP}`,
+  )
+  assert.equal(rest()!.step, steps + FRAME_STEPS, `its rest at the frame after step ${steps}`)
+  assert.ok(
+    told > sent.lastIndexOf(ending),
+    'its rest behind its last results, and no results after it',
+  )
   // The same steps straight on the module, the lighter gravity at the first step of its frame.
   const jolt = await startModule({ bodies: 8, contactEvents: 1 })
   const last = new Map<number, string>(),
@@ -161,7 +189,7 @@ test('a worker held for room takes every step asked, in order, at its own pace',
       const record = new Uint32Array(m.buffer, r * POSE_WORDS * 4, POSE_WORDS)
       last.set(record[0] & BODY_INDEX, record.join())
     }
-  for (let step = 1; step <= 90; step++) {
+  for (let step = 1; step <= LAST_STEP; step++) {
     const count = jolt.step(step === 1 ? scene : step === 31 ? lighter : null, PHYSICS_STEP)
     const words = jolt.poses(count)
     for (let r = 0; r < count; r++) {
@@ -169,6 +197,6 @@ test('a worker held for room takes every step asked, in order, at its own pace',
       expected.set(record[0] & BODY_INDEX, record.join())
     }
   }
-  assert.ok(now > 90 * PHYSICS_STEP * 1000, 'the worker ran slower than the frames')
+  assert.ok(now > steps * PHYSICS_STEP * 1000, 'the worker ran slower than the frames')
   assert.deepEqual(last, expected, 'every body where the same steps leave it, to the bit')
 })
