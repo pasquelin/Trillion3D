@@ -5,7 +5,8 @@
 // the bench reads from the engine's query set into its own slots (`copyBorrowed`): a world whose
 // render scale is steered has every image timed by the engine (`controllerEvery`,
 // `packages/sdk-browser/src/frame/prepare/timing.ts`), and its frames are read whole as any other.
-// A frame is marked, its total left out, where a pass the engine timed could not be read
+// A frame is marked, its total left out, where it held more passes than a window has room for
+// (`CAPACITY`: those past it run untimed), where a pass the engine timed could not be read
 // (`ENGINE`), or where a pass that encoded direct work wrote one of its two timestamps and not the
 // other (`halfWritten`): that frame alone, named by it.
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
@@ -19,7 +20,8 @@ import { readPasses } from './passSpans.ts'
 import { attachmentBytes } from './passSizes.ts'
 import { emptyWork } from './passWorkHooks.ts'
 
-/** Timestamps of one frame: two per pass. */
+/** Timestamps of one frame: two per pass — the most a query set holds (WebGPU's 4096). A frame of
+ *  more passes is not whole (`untimed`). */
 const CAPACITY = 4096
 
 /** What a render pass stores in its attachments, and how many it cannot size (`attachmentBytes`). */
@@ -43,13 +45,15 @@ type Borrowed = { set: GPUQuerySet; begin: number; end: number; at: number }
 type Stamp = { set: GPUQuerySet; slot: number }
 
 /** One window's timestamps and the passes they time; what its slots held when it was last read,
- *  and the number of the frame it times now. `floor`: the greatest stamp the window has read back,
- *  ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
+ *  and the number of the frame it times now. `untimed`: the passes begun once its slots were all
+ *  taken, run with no timestamp the bench reads. `floor`: the greatest stamp the window has read
+ *  back, ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
 type Window = {
   set: GPUQuerySet
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
+  untimed: number
   borrowed: Borrowed[]
   floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
@@ -82,8 +86,8 @@ function halfWritten(stamps: BigInt64Array, passes: Window['passes']) {
 }
 
 /** A frame that holds a pass the engine timed whose timestamps the bench could not read: one it
- *  gave fewer than two, one past the window's room, or a copy the device refused — a query set the
- *  engine let go before the close (`FrameGpu.notWhole`). */
+ *  gave fewer than two, or a copy the device refused — a query set the engine let go before the
+ *  close (`FrameGpu.notWhole`). */
 const ENGINE: NotWhole = { cause: 'engine' }
 
 /**
@@ -150,12 +154,15 @@ function borrowedStale(
   return stale
 }
 
-/** Why the frame `stamps` time is not whole (`NotWhole`), `null` when it is. */
+/** Why the frame `stamps` time is not whole (`NotWhole`), `null` when it is: first its passes past
+ *  the window's room (`untimed`), whose time no stamp holds. */
 function notWholeOf(
+  untimed: number,
   engineTimed: boolean,
   stamps: BigInt64Array,
   passes: Window['passes'],
 ): NotWhole | null {
+  if (untimed) return { cause: 'capacity', untimed }
   if (engineTimed) return ENGINE
   const pass = halfWritten(stamps, passes)
   return pass === undefined ? null : { cause: 'half', pass }
@@ -240,8 +247,8 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       if (!current) return descriptor
       if (own) {
         const { querySet, beginningOfPassWriteIndex: begin, endOfPassWriteIndex: end } = own
-        if (begin === undefined || end === undefined || current.slot + 2 > CAPACITY)
-          current.engineTimed = true
+        if (begin === undefined || end === undefined) current.engineTimed = true
+        else if (current.slot + 2 > CAPACITY) current.untimed++
         else
           current.borrowed.push({
             set: querySet,
@@ -251,7 +258,10 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
           })
         return descriptor
       }
-      if (current.slot + 2 > CAPACITY) return descriptor
+      if (current.slot + 2 > CAPACITY) {
+        current.untimed++
+        return descriptor
+      }
       const at = take(current, kind, descriptor, encoderLabel)
       const timestampWrites = {
         querySet: current.set,
@@ -377,6 +387,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
             }),
             slot: 0,
             engineTimed: false,
+            untimed: 0,
             borrowed: [],
             floor: 0n,
             passes: [],
@@ -387,6 +398,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       current = ring[next++ % RING]
       current.slot = 0
       current.engineTimed = false
+      current.untimed = 0
       current.borrowed.length = 0
       current.passes.length = 0
       current.frame = ++opened
@@ -415,7 +427,12 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       const stale = refused ? [] : borrowedStale(stamps, borrowed, frame, memoryOf)
       const written = unwrittenAsZero(stamps, memory.read(frame), floor)
       for (const slot of stale) written[slot] = 0n
-      return readPasses(written, passes, notWholeOf(engineTimed, written, passes), floor)
+      return readPasses(
+        written,
+        passes,
+        notWholeOf(handle.untimed, engineTimed, written, passes),
+        floor,
+      )
     },
   }
 }

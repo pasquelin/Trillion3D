@@ -73,7 +73,7 @@ test('a pass that encoded work, its slot holding the frame before last’s stamp
       gpuMs: null,
       engineFrameGpuMs: null,
       drawn: 1,
-      notWhole: { engine: 0, half: {} },
+      notWhole: { capacity: 0, engine: 0, half: {} },
     },
   })
   assert.match(doubts.join('\n'), /timer lost: "late slot"/)
