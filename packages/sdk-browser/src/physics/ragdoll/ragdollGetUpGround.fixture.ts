@@ -7,7 +7,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { centreOf, G, lineOf, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import type { Made } from './ragdollMade.ts'
 import type { Ragdoll, RagdollPartControl } from './ragdollTypes.ts'
-import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** How deep a part may be in what it is over, m: two millimetres — the floats its bodies' frames
  *  come back in and the cast's tolerance; a part pressed on the ground stands on it. */
@@ -33,11 +33,13 @@ export function surfaceOf(name: string, size: readonly number[], at: readonly nu
   return { name, centre: at, half, round: Math.min(0.05, minOf(half) / 2) }
 }
 
-/** The signed distance from `p` to `surface`, m: under 0 inside it. */
-function distanceTo(p: readonly number[], { centre, half, round }: Surface) {
-  const q = [0, 1, 2].map((i) => Math.abs(p[i] - centre[i]) - (half[i] - round))
-  const outside = Math.hypot(...q.map((v) => Math.max(v, 0)))
-  return outside + Math.min(maxOf(q), 0) - round
+/** The signed distance from the point `x, y, z` to `surface`, m: under 0 inside it. */
+function distanceTo(x: number, y: number, z: number, { centre, half, round }: Surface) {
+  const qx = Math.abs(x - centre[0]) - (half[0] - round)
+  const qy = Math.abs(y - centre[1]) - (half[1] - round)
+  const qz = Math.abs(z - centre[2]) - (half[2] - round)
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0))
+  return outside + Math.min(Math.max(qx, qy, qz), 0) - round
 }
 
 /** A part's capsule where it stands: its centre, its line — a unit vector —, its half height and
@@ -72,7 +74,7 @@ export function capsuleIn(ragdoll: Ragdoll, bodies: Float32Array, k: number): Ca
  *  thirds. */
 export function depthOf({ centre, line, halfHeight, radius }: Capsule, surface: Surface) {
   const at = (s: number) =>
-    distanceTo([centre.x + line.x * s, centre.y + line.y * s, centre.z + line.z * s], surface)
+    distanceTo(centre.x + line.x * s, centre.y + line.y * s, centre.z + line.z * s, surface)
   let [a, b] = [-halfHeight, halfHeight]
   for (let i = 0; i < 60; i++) {
     const [p, q] = [a + (b - a) / 3, b - (b - a) / 3]
@@ -82,9 +84,25 @@ export function depthOf({ centre, line, halfHeight, radius }: Capsule, surface: 
   return radius - at((a + b) / 2)
 }
 
+/** How deep `capsule` is in the deepest of `surfaces` it is in, m, and which: the first of them so
+ *  deep. */
+export function deepestIn(capsule: Capsule, surfaces: readonly Surface[]) {
+  let most = { depth: -Infinity, surface: '' }
+  for (const surface of surfaces) {
+    const depth = depthOf(capsule, surface)
+    if (depth > most.depth) most = { depth, surface: surface.name }
+  }
+  return most
+}
+
 /** A part as a failure tells it: its side, then its role. */
 export const nameOf = ({ side, role }: RagdollPartControl) =>
   `${side < 0 ? 'left ' : side > 0 ? 'right ' : ''}${role}`
+
+/** The reader of how many casts `world`'s module has made (`jolt_scene_cast_visits`): its sweeps of
+ *  the scene and its readings of one body they met. */
+export const castsOf = (world: World) =>
+  world.jolt.raw.exports.jolt_scene_cast_visits as () => number
 
 /** The first ragdoll `world` made, as its session keeps it (`ragdollSession.ts`). */
 export const madeOf = (world: World) => (world.made() as readonly Made[])[0]

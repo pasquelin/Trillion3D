@@ -240,7 +240,7 @@ struct Rig {
   /// then (`World::staticEpoch`, `World::addedEpoch`): its targets still, its ground is read again
   /// only once it may have changed (`groundHolds`).
   JPH::BodyID bearer;
-  uint32_t bearerEpoch = 0, addedEpoch = 0;
+  uint32_t staticEpoch = 0, addedEpoch = 0;
 };
 
 /// The stiffest a spring of a ragdoll's is driven at over a step of `dt` seconds, Hz: a quarter of
@@ -317,7 +317,8 @@ void stepTargets(Rig &rig);
 /// How far, metres, `rig`'s pose must rise as one along up to stand clear of the ground under each
 /// part where the animation holds it this step (`at`, `atTurn`): read from where its body stood at
 /// the step before or, `put` on its pose at once (`placeAll`), from its target; what bears it there
-/// kept (`Rig::bearer`) (`ragdollGrounded.cpp`).
+/// kept (`Rig::bearer`), and the world's static and added epochs then (`groundHolds`)
+/// (`ragdollGrounded.cpp`).
 float groundNeed(Rig &rig, bool put);
 /// Whether `rig`'s ground stands as it was last read: one not set on its ground has none to read;
 /// set on it, raised or not, what bears it (`Rig::bearer`) is there still and at rest — static, or

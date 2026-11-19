@@ -7,11 +7,10 @@ import {
   RAGDOLL_STATUS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { lyingActive } from './ragdollGetUp.fixture.ts'
-import { armAlone } from './ragdollHumanoid.fixture.ts'
-import { block, lowestOf, made } from './ragdollBehaviour.fixture.ts'
+import { felled, lyingActive } from './ragdollGetUp.fixture.ts'
+import { laidArm } from './ragdollGetUpGroundArm.fixture.ts'
+import { block, made } from './ragdollBehaviour.fixture.ts'
 import { reader, turnBetween } from './ragdollBehaviourBody.fixture.ts'
 import {
   FACE_DOWN,
@@ -22,29 +21,11 @@ import {
   shove,
   untilRested,
 } from './ragdollReflexes.fixture.ts'
-import type { RagdollGetUpClips } from './ragdollTypes.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The humanoid in a world of its own, its writhe off and its get-up at 1 by the clips `setup`
- *  gives — which may set its model's own animation playing —, stood 20 frames active, then felled
- *  forward; `clips` advances its clips before a frame's physics, as a world's loop runs them. */
-async function felled(setup: (model: LoadedModel) => RagdollGetUpClips = () => getUpClipsOf(0.5)) {
-  const world = await ragdollWorld()
-  const { ragdoll, model } = world.place()
-  const told = heard(ragdoll)
-  ragdoll.reflexes = { writhe: 0, getUp: 1 }
-  ragdoll.getUpClips = setup(model)
-  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
-  world.run(2, clips)
-  ragdoll.mode = 'active'
-  world.run(20, clips)
-  shove(ragdoll, [0, 0, -1], FELLS)
-  return { world, ragdoll, model, told, clips }
-}
-
 test('settled face down, it gets up by the face-down clip where it lies, then stands active', async () => {
-  const { world, ragdoll, model, told, clips } = await felled()
+  const { world, ragdoll, model, told, clips } = felled(await ragdollWorld())
   const hand = model.bone('handL')!
   let rising = -1,
     rested = -1
@@ -158,7 +139,7 @@ test('its get-up waits and blends as its tuning says: getUp.wait by 1 - getUp, t
 test("its get-up plays over the model's own animation, and blends out into it at its end", async () => {
   // The page's animation: a clip holding the hand unturned, on the model's mixer.
   const STILL = [0, 0, 0, 1]
-  const { world, ragdoll, model, told, clips } = await felled((figure) => {
+  const { world, ragdoll, model, told, clips } = felled(await ragdollWorld(), (figure) => {
     new Mixer(figure).clipAction(holdClip('handL', STILL, 1)).play()
     return getUpClipsOf(0.5)
   })
@@ -183,7 +164,7 @@ test("up, a bone its get-up turns that the model's animation does not is the ani
   // The get-up turns the left upper arm down and back to its rest; the model's own animation holds
   // the head alone, never the arm.
   let rest: number[] = []
-  const { world, ragdoll, model, told, clips } = await felled((figure) => {
+  const { world, ragdoll, model, told, clips } = felled(await ragdollWorld(), (figure) => {
     rest = [...figure.bone('upperArmL')!.quaternion.elements]
     new Mixer(figure).clipAction(holdClip('head', [0, 0, 0, 1], 1)).play()
     const getUp = holdClip('upperArmL', [0, 0, Math.SQRT1_2, Math.SQRT1_2], 0.5, rest)
@@ -225,22 +206,15 @@ test('at rest after its fall, thrown up again, it rests no more until it stills,
   assert.equal(told.filter((e) => e === 'settled').length, 2, `settled told anew (${told})`)
 })
 
-/** How far over the ground an arm alone is laid, m: its upper arm drops this, its thinner forearm
- *  a centimetre more — faster than the module's rest speed (0.08 m/s), less than a body moves while
- *  Jolt still lets it sleep (0.03 m/s over its 0.5 s). */
-const LAID = 0.005
 /** How far its animation is raised once it lies, m: past half its standing height over its soles
  *  (an arm's radius) it has fallen; within a metre, it is not carried there. */
 const RAISED = 0.5
 
 test('lying still from its fall on, put to sleep before its own rest time is up: at rest in the very step it sleeps, as the page hears it settled', async () => {
-  const world = await ragdollWorld()
-  // An arm alone, its upper arm the root, laid along the ground.
-  const { ragdoll, model, id } = made(world, [0, 0, 0], { asset: (a) => armAlone(a, -1) })
-  ragdoll.reflexes = { writhe: 0, getUp: 0 }
-  world.run(2)
-  model.position.y += LAID - Math.min(lowestOf(ragdoll, 0), lowestOf(ragdoll, 1))
-  world.run(2)
+  // An arm alone, its upper arm the root, its reflexes off from its make, laid along the ground.
+  const { world, ragdoll, model, id } = await laidArm((body) => {
+    body.reflexes = { writhe: 0, getUp: 0 }
+  })
   // Neither held nor moved by its muscles, it drops onto the ground: Jolt's sleep clock runs from
   // this step, the module's rest clock from the step it lies, a quarter second after it lands.
   ragdoll.strength = 0

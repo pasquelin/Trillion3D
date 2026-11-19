@@ -202,8 +202,8 @@ const animates = (made: Made) => made.link?.animates() ?? true
 
 /** `made`'s ragdoll rises: with no clip for the side it lies on — or one its world does not play,
  *  its animation module off (`animates`) — and two arms, asked to by its own
- *  muscles (`act('rise')`); else its model placed onto its body, its targets and its pose taken
- *  there, the pose drawn from its bodies as they lie — what its blend and they start from —, then
+ *  muscles (`act('rise')`); else its model placed onto its body, its pose taken there, the pose
+ *  drawn from its bodies as they lie — what its blend and they start from —, then
  *  recovered (`recover`, begun by this frame) into the clip, or into its animation with none — the
  *  frame's own read then sees no move. */
 function rise(made: Made) {
@@ -228,7 +228,6 @@ function rise(made: Made) {
   pose.read()
   placeModel(made)
   pose.read()
-  pose.target()
   made.weights.fill(1)
   pose.draw(made.weights, false)
   ragdoll.recover(ragdoll.tuning.getUp.blend)
@@ -247,8 +246,9 @@ export const eased = (x: number) => x * x * (3 - 2 * x)
  *  again from rest (`recoveryShare`): its bodies keep the ease's pace on its way — the clip's own
  *  motion counting the less for the clip's pose its kept one holds —, the frame behind the old ones
  *  its page drew them at. */
-function blendOn(made: Made, { left, total }: { left: number; total: number }) {
-  const { pose } = made
+function blendOn(made: Made) {
+  const { pose } = made,
+    { left, total } = made.ragdoll._getUp.blend
   pose.read()
   made.weights.fill(1)
   pose.draw(made.weights, false)
@@ -301,7 +301,7 @@ function risen(made: Made, seconds: number) {
     getUp = ragdoll._getUp
   const asked = ragdoll._recover !== null
   if (getUp.unaided) return risenUnaided(made, asked, seconds)
-  if (!asked && made.recovery.total === 0 && getUp.blend.left > 0) blendOn(made, getUp.blend)
+  if (!asked && made.recovery.total === 0 && getUp.blend.left > 0) blendOn(made)
   getUp.blend.left = made.recovery.left
   const plays = getUp.action?.playingNow === true
   if (!asked && (made.recovery.left > 0 || (plays && animates(made)))) return
