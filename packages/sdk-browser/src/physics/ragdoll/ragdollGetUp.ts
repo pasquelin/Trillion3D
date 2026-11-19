@@ -37,6 +37,7 @@ import {
   multiplyQuaternion,
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
+import { smoothstep } from '../../../../math/src/scalar/reals.ts'
 import { length2 } from '../../../../math/src/vector/vector.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
@@ -85,11 +86,12 @@ export function pageRise(getUp: ReturnType<typeof createGetUp>, asked: boolean) 
 }
 
 /** Whether `made`'s ragdoll rises by a blend into its clip or its animation (`rise`), `'animated'`
- *  meanwhile: its bodies set on that blend (`blendTargets`). One rising by its own muscles is
- *  simulated: its contacts hold it. */
+ *  meanwhile: its bodies set on that blend (`blendTargets`) — from the moment its page asks a
+ *  recovery or sets a mode (`_recover`), which end it at its next frame (`risen`), no more. One
+ *  rising by its own muscles is simulated: its contacts hold it. */
 export function blendsUp(made: Made) {
-  const getUp = made.ragdoll._getUp
-  return getUp.rising && !getUp.unaided
+  const { _getUp: getUp, _recover: asked } = made.ragdoll
+  return getUp.rising && !getUp.unaided && asked === null
 }
 
 /** Scratch: the yaw, a turn, the parent's turn and its inverse, a vector. */
@@ -233,19 +235,14 @@ function rise(made: Made) {
   ragdoll.recover(ragdoll.tuning.getUp.blend)
 }
 
-/** The ease of a recovery, `x` of its time left: smoothstep, 1 to 0 with no speed at either end —
- *  the share of its snapshot its pose keeps (`recoveryShare`, `ragdollMade.ts`), and of a get-up's
- *  blend as its ragdoll is made again in it (`blendOn`). */
-export const eased = (x: number) => x * x * (3 - 2 * x)
-
 /** `made`, made again while its ragdoll's get-up blended (`setAsset`, or its module lost it), its
  *  new made holding no recovery: it blends on from where its new bodies stand — made where its last
  *  frame drew the ones they replace (`framesNow`), on the targets the frame before it set, `left`
  *  of the blend's `total` seconds from its end as that last frame kept them (`blend`) —, its pose
- *  drawn from them and kept, as `rise` starts it; and its ease goes on from there, never begun
- *  again from rest (`recoveryShare`): its bodies keep the ease's pace on its way — the clip's own
- *  motion counting the less for the clip's pose its kept one holds —, the frame behind the old ones
- *  its page drew them at. */
+ *  drawn from them and kept, as `rise` starts it; and its ease (`smoothstep` of its time left) goes
+ *  on from there, never begun again from rest (`recoveryShare`): its bodies keep the ease's pace on
+ *  its way — the clip's own motion counting the less for the clip's pose its kept one holds —, the
+ *  frame behind the old ones its page drew them at. */
 function blendOn(made: Made) {
   const { pose } = made,
     { left, total } = made.ragdoll._getUp.blend
@@ -256,7 +253,7 @@ function blendOn(made: Made) {
   made.drew = true
   made.recovery.left = left
   made.recovery.total = total
-  made.recovery.snapped = eased(left / total)
+  made.recovery.snapped = smoothstep(left / total)
 }
 
 /** `made`'s ragdoll rising by its own muscles: up once the module tells it on its feet after it has
