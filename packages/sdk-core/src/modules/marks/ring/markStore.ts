@@ -2,6 +2,7 @@ import type { Object3D } from '../../../world/object/object3d.ts'
 import { topOf } from '../../../world/object/hangsUnder.ts'
 import { MARKS_RULES } from '../../../contracts/marksOptions.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
+import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
 import type { BodyNamer } from './groundMarks.ts'
 import type { VehicleMarks } from './vehicleMarks.ts'
 
@@ -33,11 +34,12 @@ export const TRACK = {
   /** x, y, z, then the normal's, the half width, the rubber, the print and the tread's phase
    *  (`TRACK_SAMPLE`). */
   sample: 11,
-  body: 21,
-  rank: 22,
-  groundRubber: 23,
-  groundPrint: 24,
-  moving: 25,
+  /** Its ground's words (`GROUND`, `readGroundMatter`): body, rank, rubber, print. */
+  body: 21 + GROUND.body,
+  rank: 21 + GROUND.rank,
+  groundRubber: 21 + GROUND.rubber,
+  groundPrint: 21 + GROUND.print,
+  moving: 21 + GROUND_WORDS,
 } as const
 /** Words of a wheel's track. */
 export const TRACK_WORDS = 26

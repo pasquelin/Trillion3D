@@ -1,5 +1,11 @@
 import { lerp } from '../../../../../math/src/scalar/reals.ts'
-import { bodyOfNode, type ObjectPhysics } from '../../../physics/body/engine.ts'
+import {
+  bodyOfNode,
+  GROUND,
+  GROUND_WORDS,
+  readGroundMatter,
+  type ObjectPhysics,
+} from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
 import {
   VEHICLE_MASSES,
@@ -8,13 +14,7 @@ import {
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
 import { Sound, type SoundBuffer } from '../../audio/engine.ts'
-import {
-  readGround,
-  readGroundShares,
-  resolveVehicleMarks,
-  TRACK,
-  TRACK_WORDS,
-} from '../../marks/laying/engine.ts'
+import { resolveVehicleMarks } from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
 import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
 import { engineBuffers, engineKey, sharedBuffers, type EngineBuffers } from './buffers.ts'
@@ -103,9 +103,6 @@ const PITCH_STEP = 0.002
 const LOOP = { engineOn: 0, engineOff: 1, squeal: 2, hard: 3, loose: 4 } as const
 const LOOPS = Object.keys(LOOP).length
 
-/** A body that touches no ground and no body: what a wheel's ground holds before its first read. */
-const UNREAD = -1
-
 /**
  * ONE VEHICLE'S SOUNDS in its world (`VehicleSoundsStore`): its engine's two loops, on load and
  * off it, crossed by its load; its tyres' squeal and roll on hard and loose ground; its body's
@@ -150,7 +147,8 @@ export class VehicleVoices implements HeldVoices {
    *  cuts now — turned at most once a tick, so heard at any tick rate. */
   private limiter = 0
   private cut = false
-  /** Each wheel's ground, in a marks' track's words (`TRACK`): its body, rank and shares. */
+  /** Each wheel's ground (`GROUND`): its body and rank, written each tick, and the shares of rubber
+   *  and print it keeps (`readGroundMatter`). */
   private readonly ground: Float64Array
   /** The physics its body's contacts are listened for on, its mass as a knock weighs it, the least
    *  impulse a knock is heard at (`leastImpulse`), and what stops listening. */
@@ -173,9 +171,7 @@ export class VehicleVoices implements HeldVoices {
     this.store = store
     this.vehicle = vehicle
     this.gone = gone
-    this.ground = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
-    for (let at = 0; at < this.ground.length; at += TRACK_WORDS)
-      this.ground[at + TRACK.body] = this.ground[at + TRACK.rank] = UNREAD
+    this.ground = new Float64Array(vehicle.wheels.length * GROUND_WORDS)
     this.time = store.clock ? store.clock[0] : 0
     store.held.push(this)
     this.readSpec()
@@ -393,8 +389,8 @@ export class VehicleVoices implements HeldVoices {
   }
 
   /**
-   * The tyres' loops' aims, read from their words: each wheel on the ground its ground read as the
-   * tyre marks read it (`readGround` where its body or rank changed, `readGroundShares` each tick);
+   * The tyres' loops' aims, read from their words: each wheel on the ground its ground's shares read
+   * as the tyre marks read them (`readGroundMatter`, each tick);
    * its squeal the smooth step of its slide — the hypotenuse of `slideAlong` and `slideAcross` —
    * from the vehicle's marks' `slideStart` to their `slideFull`, times the share its load gives
    * (`2k / (1 + k)` of `k` its load over the marks' `loadRest`, else the mean of its wheels on the
@@ -423,15 +419,13 @@ export class VehicleVoices implements HeldVoices {
       print = 0
     for (let w = 0; w < count; w++) {
       const t = first + w * WHEEL_TYRE_WORDS,
-        at = w * TRACK_WORDS
+        at = w * GROUND_WORDS
       if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
-      const body = words[t + WHEEL_TYRE_AT.contactBody],
-        word = floats[t + WHEEL_TYRE_AT.groundMaterial],
-        rank = word >= 0 ? Math.round(word) : -1
-      if (body !== ground[at + TRACK.body] || rank !== ground[at + TRACK.rank])
-        readGround(host, body, rank, ground, at)
-      readGroundShares(host, ground, at)
-      print += ground[at + TRACK.groundPrint]
+      const word = floats[t + WHEEL_TYRE_AT.groundMaterial]
+      ground[at + GROUND.body] = words[t + WHEEL_TYRE_AT.contactBody]
+      ground[at + GROUND.rank] = word >= 0 ? Math.round(word) : -1
+      readGroundMatter(host, ground, at)
+      print += ground[at + GROUND.print]
       const along = floats[t + WHEEL_TYRE_AT.slideAlong],
         across = floats[t + WHEEL_TYRE_AT.slideAcross],
         sliding = Math.sqrt(along * along + across * across)
@@ -439,7 +433,7 @@ export class VehicleVoices implements HeldVoices {
         k = load > 0 && rest > 0 ? load / rest : 0
       const x = Math.min(1, Math.max(0, (sliding - slideStart) / (slideFull - slideStart))),
         u = x * x * (3 - 2 * x)
-      const amp = Math.min(1, u * ((2 * k) / (1 + k)) * ground[at + TRACK.groundRubber])
+      const amp = Math.min(1, u * ((2 * k) / (1 + k)) * ground[at + GROUND.rubber])
       energy += amp * amp
       if (amp > loudest) {
         loudest = amp
