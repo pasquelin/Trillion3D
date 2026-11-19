@@ -65,7 +65,7 @@ export const framesLogOf = (report: string) => report.replace(/\.json$/, '-frame
 export type LineSink = { write(line: string): void; close(): void }
 
 /** A file the lines are written to synchronously, each in the kernel's hands once written. */
-export function fileSink(path: string): LineSink {
+function fileSink(path: string): LineSink {
   const fd = openSync(path, 'w')
   return { write: (line) => void writeSync(fd, line), close: () => closeSync(fd) }
 }

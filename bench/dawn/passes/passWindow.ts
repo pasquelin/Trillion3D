@@ -10,7 +10,7 @@ export const SET_SLOTS = 4096
 export const RING = 2
 
 /** Bytes a resolve's destination offset is a multiple of. */
-export const RESOLVE_ALIGN = 256
+const RESOLVE_ALIGN = 256
 
 /** A pass the engine timed itself: its two timestamps in the engine's query set `set`, at `begin`
  *  and `end`, copied at the close into the window's slots `at` and `at + 1`. */
