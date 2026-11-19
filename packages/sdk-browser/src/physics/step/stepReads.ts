@@ -1,16 +1,7 @@
 import { POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
-import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import type { TickRecords } from '../protocol.ts'
-
-/**
- * Steps between the step a page's hook runs at (`world.physics.onStep`) and the state it reads:
- * the most a frame catches up, and one. The clock never owes a step past the newest state the page
- * holds by more (`../session/sessionFrame.ts`), nor a frame more than the catch-up, so the state
- * read is always one the simulation delivered — at rest, the state it rests in —, whatever the
- * display's rate or the worker's speed.
- */
-export const STEP_DELAY = MAX_CATCH_UP_STEPS + 1
+import { STEP_DELAY } from './stepHooks.ts'
 
 /** Ticks held at most: the steps a hook may still read, and as many again — ticks of no step, the
  *  page's writes run in place while the clock stands still. Past it, the oldest is read at once. */

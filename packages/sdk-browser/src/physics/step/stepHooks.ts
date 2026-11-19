@@ -1,5 +1,16 @@
 import { createListeners, type Listeners } from '../../../../sdk-core/src/runtime/listeners.ts'
-import { STEP_DELAY } from './stepReads.ts'
+import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
+
+/**
+ * Steps between the step a page's hook runs at (`world.physics.onStep`) and the state it reads:
+ * the most a frame catches up, and one. The clock never owes a step past the newest state the page
+ * holds by more (`../session/sessionFrame.ts`), nor a frame more than the catch-up, so the state
+ * read is always one the simulation delivered — at rest, the state it rests in —, whatever the
+ * display's rate or the worker's speed. Declared beside the hooks, which the core holds, apart
+ * from the reads that hold the states that long (`./stepReads.ts`), which the physics family
+ * alone runs.
+ */
+export const STEP_DELAY = MAX_CATCH_UP_STEPS + 1
 
 /** The page's hooks run at each fixed step (`world.physics.onStep`): told the step, counted from
  *  the simulation's start, and its seconds. */
