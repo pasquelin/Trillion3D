@@ -46,12 +46,14 @@ export const WHEEL_GROUND = {
 /** Words of a wheel's ground (`WHEEL_GROUND`). */
 export const WHEEL_GROUND_WORDS = GROUND_WORDS + 5
 
-/** A vehicle's wheels' grounds: their words (`WHEEL_GROUND`), their meshes (`null` for none), and
- *  whether its tyre marks read them from its newest record, which its sounds have not heard yet
+/** A vehicle's wheels' grounds: their words (`WHEEL_GROUND`), their meshes (`null` for none), the
+ *  tyre words they were last read from (`WHEEL_TYRE_WORDS` a wheel: all a read depends on but the
+ *  matter the page writes), and whether its tyre marks read them since its sounds last heard them
  *  (`heardWheelGrounds`). */
 interface VehicleGrounds {
   readonly state: Float64Array
   readonly meshes: (Object3D | null)[]
+  readonly read: Uint32Array
   fresh: boolean
 }
 
@@ -65,7 +67,8 @@ export function groundsOf(owner: GroundOwner): VehicleGrounds {
   if (grounds?.meshes.length === count) return grounds
   const state = new Float64Array(count * WHEEL_GROUND_WORDS)
   for (let at = 0; at < state.length; at += WHEEL_GROUND_WORDS) state[at + GROUND.body] = -1
-  grounds = { state, meshes: owner.wheels.map(() => null), fresh: false }
+  const read = new Uint32Array(count * WHEEL_TYRE_WORDS)
+  grounds = { state, meshes: owner.wheels.map(() => null), read, fresh: false }
   byOwner.set(owner, grounds)
   return grounds
 }
@@ -140,15 +143,26 @@ function readInto(
     state[at + WHEEL_GROUND.load] = TYRE[TYRE_AT.load]
     state[at + WHEEL_GROUND.rubber] = TYRE[TYRE_AT.rubber]
   }
+  const { read } = grounds
+  for (let k = 0; k < read.length; k++) read[k] = words[first + k]
   return grounds
+}
+
+/** Whether `grounds` were last read from the tyre words of `words` from `first`. */
+function readFrom(grounds: VehicleGrounds, words: Uint32Array, first: number) {
+  const { read } = grounds
+  for (let k = 0; k < read.length; k++) if (read[k] !== words[first + k]) return false
+  return true
 }
 
 /**
  * `owner`'s grounds for its sounds, from its newest record (`words`, `floats`, `first` as
- * `readWheelGrounds` reads them): those its tyre marks read from that record's step — the page lays
- * a tick's marks before it reads its newest records (`physics/step/stepReads.ts`), and a vehicle's
- * newest record is its last step's —, else read now. Either way heard: the next are read again
- * unless the marks read them first.
+ * `readWheelGrounds` reads them): those its tyre marks read since its sounds last heard them, where
+ * they read the same tyre words — the page lays a tick's marks before it reads its newest records
+ * (`physics/step/stepReads.ts`), and a vehicle's newest record is its last step's unless a run of
+ * no step rewrote it after (commands run while paused, or before a query: `rewriteRecord`), heard
+ * then as it stands —, else read now. Either way heard: the next are read again unless the marks
+ * read them first.
  */
 export function heardWheelGrounds(
   owner: GroundOwner,
@@ -158,7 +172,8 @@ export function heardWheelGrounds(
   first: number,
 ) {
   const grounds = groundsOf(owner)
-  if (!grounds.fresh) readInto(grounds, owner, marks, words, floats, first)
+  if (!grounds.fresh || !readFrom(grounds, words, first))
+    readInto(grounds, owner, marks, words, floats, first)
   grounds.fresh = false
   return grounds
 }

@@ -19,14 +19,27 @@ test('the sounds hear the step the marks read, unread again; then read their own
   const rig = markRig()
   const marks = resolveVehicleMarks(rig.made.spec.marks, false)
   rig.step((w) => ({ ...carAt(0)(w), along: 6, body: GROUNDS.asphalt }))
-  const laid = groundsOf(rig.made).state[WHEEL_GROUND.rubber]
+  const { state } = groundsOf(rig.made),
+    laid = state[WHEEL_GROUND.rubber]
   assert.ok(laid > 0, 'a slide lays rubber')
-  // Words of no wheel on the ground: a read of them would hear none.
+  // A mark of the marks' read: a read again would write the rubber the words lay.
+  state[WHEEL_GROUND.rubber] = 0.125
+  const heard = heardWheelGrounds(rig.made, marks, rig.words, rig.floats, 0)
+  assert.equal(heard.state[WHEEL_GROUND.rubber], 0.125, 'the marks’ read, heard as it stood')
+  const again = heardWheelGrounds(rig.made, marks, rig.words, rig.floats, 0)
+  assert.equal(again.state[WHEEL_GROUND.rubber], laid, 'heard once: the next read anew')
+})
+
+test('a record a run of no step rewrote after the step the marks read is heard as it stands', () => {
+  const rig = markRig()
+  const marks = resolveVehicleMarks(rig.made.spec.marks, false)
+  rig.step((w) => ({ ...carAt(0)(w), along: 6, body: GROUNDS.asphalt }))
+  assert.ok(groundsOf(rig.made).state[WHEEL_GROUND.rubber] > 0, 'the marks read a slide')
+  // The newest record rewritten in place, no step taken: every wheel off the ground.
   const none = new Float32Array(rig.floats.length)
-  const heard = heardWheelGrounds(rig.made, marks, rig.words, none, 0)
-  assert.equal(heard.state[WHEEL_GROUND.rubber], laid, 'the marks’ read, heard as it stood')
-  const again = heardWheelGrounds(rig.made, marks, rig.words, none, 0)
-  assert.equal(again.state[WHEEL_GROUND.on], 0, 'heard once: the next read anew, off the ground')
+  const heard = heardWheelGrounds(rig.made, marks, new Uint32Array(none.buffer), none, 0)
+  assert.equal(heard.state[WHEEL_GROUND.on], 0, 'off the ground, as the record stands')
+  assert.equal(heard.state[WHEEL_GROUND.rubber], 0, 'no squeal of the step before')
 })
 
 test('marks off, the sounds read the grounds themselves', () => {
