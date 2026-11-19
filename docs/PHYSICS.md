@@ -509,31 +509,35 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   ground any part is asked under and let down again as they would fall, from rest — what bore
   them taken away, they come down onto what is left, the clip held still or not; held still,
   raised or not, their ground is read again only once what bears them moves, wakes or goes, a
-  static body or height field changes, a body is added, or a kinematic body — a platform, a lift,
-  a door, another ragdoll its animation moves — moves within their reach, which they rise on as it
-  comes under them, so a clip paused in a get-up costs no cast while nothing about it moves;
-  another ragdoll put or made there at once, standing still, they meet as their targets next move
-  —, and it is drawn from them, blend and clip: what is drawn is what the physics holds, and a
-  clip made on a floor of its own never takes a part through the world's — a mat's raised top, a
-  slope, a kerb a hand is carried onto from beside it, the 2 cm a body at rest sinks into what it
-  lies on, which its first pose rises out of, a thin mat a part comes down through in a step,
-  which it is set on as on anything it stood over —. Its ground is what does not give way —
-  static, kinematic, or heavier than the body —: a ball or a light box under a hand is pushed
-  aside, never stood on; a side a part is carried into is stood on by its top, met within the
-  part's own height (taller, it is a wall's, which a part is carried into as any kinematic body);
-  what lies over a part — a table's underside, a bed's rail, a bench's slat, a shelf, a car's
-  floor: what the part, rising from where it stands up to where its sweep met it, meets from
-  outside, or what the animation presses it up into from under it, its lowest point under it, each
-  face of a body judged alone — is none of it, whether the sweep started in it or came down on it:
-  a body getting up under or against one is never set on its top, nor a hand leaning on a table's
-  leg on that table's top, and a part carried under its edge passes under it. Set on ground it is
-  carried onto, a part stands in nothing that lies over it: what leaves it no room under it —
-  a mat on a kerb, a tread on its riser, over a hand carried into the side under its edge, which
-  set on the kerb's rounded edge would stand in it; mats stacked there, the highest — bears it, on
-  its top. Ground seen from above alone — a mesh's or a height field's, crossed from below — and a
-  block set around a part stay its ground. On
-  uneven ground the pose is raised whole: across a stair step its parts over the lower tread float
-  by about the step's height. Made again meanwhile (`setAsset`), it blends on from where its new
+  static body or height field changes or up turns, or, of what their parts stop on and does not
+  give way (below), a body is added or a kinematic body — a platform, a lift, a door, another
+  ragdoll its animation moves — moves within their reach — the box their bodies fill, down to
+  where the clip holds them —, which they rise on as it comes under them, so a clip paused in a
+  get-up costs no cast while nothing that stands still changes and nothing they stop on comes about
+  it; another ragdoll put or made there at once, standing still,
+  they meet as their targets next move —, and it is drawn from them, blend and clip: what is drawn
+  is what the physics holds, and a clip made on a floor of its own never takes a part under the
+  ground it stands over — a mat's raised top, a slope, a kerb a hand is carried onto from beside
+  it, the 2 cm a body at rest sinks into what it lies on, which its first pose rises out of, a thin
+  mat a part comes down through in a step, which it is set on as on anything it stood over —; a
+  wall it is carried into, and what lies over it pressed up into from under it, it passes into as
+  any kinematic body does. Its ground is what does not give way — static, kinematic, or heavier
+  than the body —: a ball or a light box under a hand is pushed aside, never stood on; a side a
+  part is carried into is stood on by its top, met within the part's own height, or by what lies
+  on that top, however high (no room, below) — taller, it is a wall's —; what lies over a part — a
+  table's underside, a bed's rail, a bench's slat, a shelf, a car's floor: what the part, rising
+  from where it stands up to where its sweep met it, meets from outside, or what the animation
+  presses it up into from under it, its lowest point under it, each face of a body judged alone —
+  is none of it, whether the sweep started in it or came down on it: a body getting up under or
+  against one stays under it — a hand leaning on a table's leg, a part carried under an edge —,
+  set on its top only where it has no room under it. No room: set on ground it is carried onto, a
+  part would stand in what lies over it — a mat on a kerb, a tread on its riser, over a hand
+  carried into the side under its edge, which set on the kerb's rounded edge would stand in it —;
+  what leaves it no room under it bears it, on its top — mats stacked there, the highest. Ground
+  seen from above alone — a mesh's or a height field's, crossed from below — and a block set around
+  a part stay its ground. On uneven ground the pose is raised whole: across a stair step its parts
+  over the lower tread float by about the step's height. Made again meanwhile (`setAsset`), it
+  blends on from where its new
   bodies stand, its ease going on from where it was, never begun again from rest — the clip's
   pose its blend had taken in by then held at that frame's, so the clip's own motion shows that
   much less until the blend ends —; given back to

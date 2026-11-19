@@ -70,6 +70,9 @@ struct Slot {
   /** Its gravity scale, as ADD and GRAVITY_SCALE gave it: what a vehicle's own gravity, which
    *  Jolt applies in its place, gives back when it ends (`vehicleTune.cpp`). */
   float gravityScale = 1;
+  /** The ragdolls' drives counted when ADD made its body (`World::drives`): added since they were
+   *  last driven while it holds the count of now; 0 for a body no ADD made. */
+  uint32_t added = 0;
 };
 
 /** The page's view (VIEW command): what is simulated (range) and what is sent (the cone). */
@@ -135,10 +138,11 @@ struct World {
    *  written — and of up (gravity): the ground proved under the ragdolls' soles stands while it
    *  does not move on (`Leg::proved`). A body added only adds to what a cast meets. */
   uint32_t staticEpoch = 1;
-  /** Counts the bodies added (ADD): a ragdoll set on its ground, its targets still, reads its ground
-   *  again (`groundHolds`) — a body added may lie in its parts. Apart from `staticEpoch`: an add
-   *  takes away nothing a sole's ground was proved by. */
-  uint32_t addedEpoch = 1;
+  /** Counts the steps that drove the ragdolls (`driveRagdolls`), from 1: a body whose slot holds
+   *  the count of now (`Slot::added`) was added since. A ragdoll set on its ground, its targets
+   *  still, reads its ground again for one added within its reach, which may lie in its parts
+   *  (`groundHolds`), asked at each of those steps. */
+  uint32_t drives = 1;
   /** The bodies whose friction changed (MATERIAL) since the ragdolls last read their grips: what a
    *  planted sole on one of them grips by is read anew (`Leg::grip`), no ground looked for again —
    *  no other sole read. */

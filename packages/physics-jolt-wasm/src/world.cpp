@@ -246,6 +246,9 @@ uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
   trillion::driveVehicles(dt);
   trillion::driveRagdolls(dt);
   if (dt > 0) {
+    // Driven, each ragdoll set on its ground read its ground, or the bodies added within its reach
+    // (`groundHolds`): every body added so far is read (`World::drives`).
+    ++w.drives;
     w.updateError = uint32_t(w.system->Update(dt, 1, w.temp, w.jobs));
     trillion::replayContacts();
     trillion::leaveSoft();
