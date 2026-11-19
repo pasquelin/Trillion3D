@@ -162,7 +162,8 @@ export function queues(
   cpu: number,
 ) {
   const n = Math.min(inFlight, f.sent, FLIGHT)
+  if (!f.runs || n === 0) return false
   let end = f.freed
   for (let j = f.sent - n; j < f.sent; j++) end = Math.max(f.begins[j % FLIGHT] + cpu, end) + gpu
-  return f.runs && n > 0 && at + cpu < end - 0.5 * period
+  return at + cpu < end - 0.5 * period
 }
