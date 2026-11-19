@@ -156,6 +156,20 @@ test('a harder knock is louder; a nudge is not heard', () => {
   }
 })
 
+test("a step's contacts play one knock, the hardest's, whatever their order", () => {
+  const { ticks, sound, strike } = soundRig()
+  ticks({})
+  const knock = sound('knock')!
+  strike(16000)
+  const alone = [knock.volume, knock.pitch]
+  knock.stop()
+  for (const impulse of [4000, 16000, 1000]) strike(impulse, 100)
+  assert.deepEqual([knock.volume, knock.pitch], alone, 'the hardest heard')
+  knock.stop()
+  strike(16000, 100)
+  assert.equal(knock.playing, false, 'played once')
+})
+
 test('a contact under the least knock is made into no event: the body listens from the knock heard', () => {
   const { ticks, body, store } = soundRig()
   ticks({})
