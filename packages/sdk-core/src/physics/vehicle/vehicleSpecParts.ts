@@ -98,12 +98,14 @@ export interface VehicleDrivelineSpec {
   /** An automatic gearbox shifts at `shiftUpRPM` and `shiftDownRPM`; a manual one stays in the
    *  gear the driver puts it in (`drive({ gear, clutch })`). @defaultValue "automatic" */
   gearbox: 'automatic' | 'manual'
-  /** The reverse gears' ratios, positive, the first the driver's −1, in place of `reverse`, which
-   *  may not be given beside them; `null` is the one of `reverse`. @defaultValue null */
+  /** The reverse gears' ratios, positive, the first the driver's −1, 1 to
+   *  `VEHICLE_LIST_LIMITS.reverseGears`, in place of `reverse`, which may not be given beside
+   *  them; `null` is the one of `reverse`. @defaultValue null */
   reverseGears: readonly number[] | null
-  /** The differentials, up to 8, in place of the ones made from the driven wheels (one an axle,
-   *  each an even share), which `drive`, `limitedSlip` and `finalDrive` make and so may not be
-   *  given beside them; a car's or a motorcycle's. @defaultValue null */
+  /** The differentials, up to `VEHICLE_LIST_LIMITS.differentials`, in place of the ones made from
+   *  the driven wheels (one an axle, each an even share), which `drive`, `limitedSlip` and
+   *  `finalDrive` make and so may not be given beside them; a car's or a motorcycle's.
+   *  @defaultValue null */
   differentials: readonly VehicleDifferential[] | null
   /** The limited slip of the differentials made from the driven wheels: above 1, `Infinity` an
    *  open one. A car's or a motorcycle's. @defaultValue 1.4 */
@@ -111,8 +113,8 @@ export interface VehicleDrivelineSpec {
   /** Between the differentials, past this ratio of their speeds the slower takes all the torque:
    *  above 1, `Infinity` open. A car's or a motorcycle's. @defaultValue 1.4 */
   centreLimitedSlip: number
-  /** Anti-roll bars, up to 8, in place of those `antiRoll` makes, which may not be given beside
-   *  them; a car's only. @defaultValue null */
+  /** Anti-roll bars, up to `VEHICLE_LIST_LIMITS.antiRollBars`, in place of those `antiRoll`
+   *  makes, which may not be given beside them; a car's only. @defaultValue null */
   antiRollBars: readonly VehicleAntiRollBar[] | null
 }
 

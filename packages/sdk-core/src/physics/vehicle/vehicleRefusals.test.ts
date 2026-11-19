@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../world/object/object3d.ts'
 import { vehicle, type VehicleKind } from './vehicle.ts'
-import type { VehicleSpec } from './vehicleSpec.ts'
+import { VEHICLE_LIST_LIMITS, type VehicleSpec } from './vehicleSpec.ts'
 import { BIKE, FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
@@ -81,6 +81,20 @@ test('differentials and bars on wheels that stand, their shares whole, the modul
   refused('car', { antiRollBars: [{ ...bar, stiffness: -1 }] }, /a stiffness of 0 or above/)
   refused('car', { antiRollBars: new Array(9).fill(bar) }, /up to 8 antiRollBars/)
   taken('car', { antiRollBars: [bar, { left: 2, right: 3, stiffness: 0 }] })
+})
+
+test('each list is refused past the bound its table publishes (VEHICLE_LIST_LIMITS)', () => {
+  const limits = VEHICLE_LIST_LIMITS
+  const past = (name: keyof typeof limits, item: unknown) =>
+    ({ [name]: new Array(limits[name] + 1).fill(item) }) as Partial<VehicleSpec>
+  refused('car', past('torqueCurve', [0, 1]), new RegExp(`1 to ${limits.torqueCurve} torque`))
+  refused('car', past('gears', 1), new RegExp(`1 to ${limits.gears} gears`))
+  refused('car', past('reverseGears', 1), new RegExp(`1 to ${limits.reverseGears} reverseGears`))
+  const one = { left: 2, right: 3 }
+  refused('car', past('differentials', one), new RegExp(`up to ${limits.differentials} diff`))
+  refused('car', past('antiRollBars', one), new RegExp(`up to ${limits.antiRollBars} antiRoll`))
+  for (const name of ['longitudinalGrip', 'lateralGrip'] as const)
+    refused('car', past(name, [0, 1]), new RegExp(`${name} of 1 to ${limits[name]} points`))
 })
 
 test('how the vehicle is held, solved and cast: within the module’s ranges', () => {
