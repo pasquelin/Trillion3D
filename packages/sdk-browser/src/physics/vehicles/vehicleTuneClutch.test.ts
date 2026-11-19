@@ -4,6 +4,7 @@
 // Needs the module built with that `vehicleTune.cpp`.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { vehicleRig } from './vehicles.fixture.ts'
@@ -38,7 +39,7 @@ test('a final drive set while driving throws the engine to its new speed in no s
   // 679 rpm: short of the 697 a held clutch set it up by, its wheels' speed in the new gearing.
   const { torqueCurve, pedalTime } = VEHICLE_SPECS.car
   const pressed = 1 - (2 * PHYSICS_STEP) / pedalTime
-  const top = Math.max(...torqueCurve.map(([, torque]) => torque))
+  const top = maxOf(torqueCurve.map(([, torque]) => torque))
   const spin = ((CLUTCH_RESERVE + pressed * top) * PHYSICS_STEP) / INERTIA_PER_TORQUE
   const most = spin * (30 / Math.PI)
   assert.ok(most < jump, `a slipping clutch turns the engine up ${most} rpm, a held one ${jump}`)

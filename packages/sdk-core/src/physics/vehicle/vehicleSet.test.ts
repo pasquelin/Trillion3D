@@ -89,7 +89,7 @@ test('its lists and objects are held as they were checked: the page changing its
   ]
   const wheelSpecs = [{ grip: 0.9 }]
   car.set({ gears, differentials, wheelSpecs })
-  gears.push(...Array(20).fill(1))
+  for (let k = 0; k < 20; k++) gears.push(1)
   differentials[0].right = 9
   wheelSpecs[0].grip = -1
   assert.deepEqual(car.spec.gears, [3, 2, 1], 'as set')
