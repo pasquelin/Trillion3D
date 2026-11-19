@@ -142,11 +142,13 @@ export function sampled(clock: { sampled: number }, i: number, wanted: boolean, 
 /** The images whose work may still run on the device, scanned back from the last drawn. */
 export const RECENT = 16
 
-/** The loop's images whose work was submitted before `now` ms and still runs. */
-export function inFlight(shots: readonly Shot[], now: number) {
+/** The loop's images the device still answers for at `now` ms: submitted by then — a submit that
+ *  ended the main thread's task at the very time a tick then runs is on the device — and whose
+ *  answer, `answer` ms after their work ends, has not come. */
+export function inFlight(shots: readonly Shot[], now: number, answer = 0) {
   let n = 0
   for (let i = shots.length - 1; i >= 0 && i >= shots.length - RECENT; i--)
-    if (shots[i].workAt < now && shots[i].workEnd > now) n++
+    if (shots[i].workAt <= now && shots[i].workEnd + answer > now) n++
   return n
 }
 
