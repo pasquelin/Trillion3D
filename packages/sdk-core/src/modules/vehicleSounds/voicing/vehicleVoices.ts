@@ -166,6 +166,8 @@ export class VehicleVoices implements HeldVoices {
    *  the audio clock's time its fade ends (`Sound.clock`), `MOST_FADING` pairs at most; a timer is
    *  set to take them off (`faded`) while any is left. */
   private readonly fading: { readonly sounds: readonly Sound[]; readonly endsAt: number }[] = []
+  /** The audio clock's time the timer last read (`faded`), or the first pair's fade began at. */
+  private fadedClock = 0
   /** Its vehicle's voices from now, in `store`'s world: held by it (`VehicleSoundsStore.held`) and
    *  found by its vehicle (`voicesOf`) until let go (`release`). */
   constructor(store: VehicleSoundsStore, vehicle: Vehicle) {
@@ -293,7 +295,10 @@ export class VehicleVoices implements HeldVoices {
       sound.name += '-fading'
       sound.fadeOut(SWAP_FADE)
     }
-    if (!this.fading.length) this.store.after(SWAP_FADE, this.faded)
+    if (!this.fading.length) {
+      this.fadedClock = fading[0].clock
+      this.store.after(SWAP_FADE, this.faded)
+    }
     this.fading.push({ sounds: fading, endsAt: fading[0].clock + SWAP_FADE })
     const wasRpm = this.engine!.rpm
     const on = this.made('engine', engine.on, PRIORITY.engine, true, false),
@@ -310,14 +315,19 @@ export class VehicleVoices implements HeldVoices {
     off.fadeIn(SWAP_FADE)
   }
   /** Each pair of fading loops taken off the vehicle once the audio's clock passed its fade's end,
-   *  oldest first; the timer set again while any is left — its world's clock short of its end (a
-   *  page whose audio is suspended), or a later drawing's. */
+   *  oldest first — every pair where that clock stood still since the timer's last pass: a page
+   *  whose audio is suspended (no gesture yet) renders nothing, so a pair taken off then clicks
+   *  nothing, where waiting on its fade would wait for ever —; the timer set again while any is
+   *  left, a later drawing's. */
   private readonly faded = () => {
     const { fading } = this
+    const clock = fading.length ? fading[0].sounds[0].clock : 0,
+      still = clock === this.fadedClock
+    this.fadedClock = clock
     let ended = 0
     while (ended < fading.length) {
       const { sounds, endsAt } = fading[ended]
-      if (sounds[0]._player && sounds[0].clock < endsAt) break
+      if (!still && sounds[0]._player && sounds[0].clock < endsAt) break
       ended++
     }
     this.dropFading(ended)
