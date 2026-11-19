@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { stepsOf, type Variant } from './dissectReport.ts'
+import { CUT_FROM_THE_START, dissectText, stepsOf, type Variant } from './dissectReport.ts'
 
 const v = (cut: string | null, frameMs: number, passMs: number): Variant => ({
   cut,
@@ -50,4 +50,10 @@ test('a machine that drifts in the middle shows in the whole runs between the cu
   )
   assert.ok(Math.abs(driftMs - 0.6) < 1e-9, 'the ends agree, the middle does not')
   assert.equal(steps[1].noise, true, 'a 0.4 ms step under a 0.6 ms drift is noise')
+})
+
+test('the report says the cut shader ran from its making, the way in to the segment included', () => {
+  const variants = [v(null, 12, 2), v('a', 10, 0.1), v(null, 12, 2)]
+  const text = dissectText('probes', 'weave', stepsOf(['a'], variants), variants)
+  assert.ok(text.includes(CUT_FROM_THE_START), text)
 })
