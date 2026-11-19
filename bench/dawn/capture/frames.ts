@@ -2,7 +2,6 @@
 // sets (120 Hz, whatever the GPU takes), in a window of its own (its start to the next's, GPU idle
 // at both ends) counting all it set off: GPU-timed passes, late command buffers, main-thread time.
 import { performance as loop, type EventLoopUtilization } from 'node:perf_hooks'
-import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
@@ -11,16 +10,16 @@ import type { BenchBrowser } from '../page/dom.ts'
 import type { FrameGpu } from './frameGpu.ts'
 import type { FrameRecord } from './frameRecord.ts'
 import { watchedOf } from '../page/watched.ts'
-import { answerActivity, settleAnswers } from '../../kit/answers.ts'
 import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
 import type { FrameEntry, FrameLog } from './frameLog.ts'
-import { PAUSE_MS } from '../../../packages/sdk-browser/src/frame/refreshClock.ts'
+import { tickClock, type BenchClock } from './clock.ts'
+import { PAGE, drawFrame, turn } from './drawFrame.ts'
 
-/** The display interval the bench's clock advances by, ms: a 120 Hz display. */
-export const REFRESH_MS = 1000 / 120
+export { REFRESH_MS, createClock, tickClock, type BenchClock } from './clock.ts'
+export { LEFT_OUT_MOST } from './drawFrame.ts'
 
 /** One frame as the bench saw it (`frameRecord.ts`). */
 export type { FrameRecord }
@@ -40,18 +39,6 @@ export type FrameRig = {
   log?: FrameLog
 }
 
-/** The clock and frame number the frames run on, carried from one call to the next. A `frozen` clock gives the page the same
- *  timestamp at every frame: the world's time stands still while its pages load, so that a play starts the animations, the
- *  clip and the exposure from the same instant whatever the loading took. */
-export const createClock = () => ({ time: 1000, frame: 0, frozen: false, step: REFRESH_MS })
-export type BenchClock = ReturnType<typeof createClock>
-
-/** Moves the clock on by its step — a display interval unless a scenario sets another, ms —, unless it is frozen; the frame number counts either way. */
-export function tickClock(clock: BenchClock) {
-  if (!clock.frozen) clock.time += clock.step
-  clock.frame++
-}
-
 /** Every so many images of a loading, the bench prints its counters: a loading that never ends shows what still moves. */
 const LOADING_REPORT_IMAGES = 120
 /** The images in a row with nothing arriving that end the loading. */
@@ -62,12 +49,6 @@ const LOADING_QUIET_IMAGES = 60
  *  so its loading ends at the same image whatever the machine's speed (#1598). */
 const LOADING_TEXTURES_MS = 30_000
 const LOADING_TEXTURES_IMAGES = 720
-
-/** The page's answers as a frame waits for them (`settleBefore`). */
-const PAGE = {
-  settle: (whole: boolean) => settleAnswers(undefined, whole),
-  activity: answerActivity,
-}
 
 /**
  * Draws frames at a frozen clock until the loading is over (`createLoadingTracker`; past `LOADING_TEXTURES_MS` the texture tiles no longer count, said with their
@@ -121,34 +102,6 @@ export async function settleLoading(rig: FrameRig, clock: BenchClock, timeoutMs:
 export const FED = Boolean(process.env.BENCH_FED)
 /** The frames a fed run lets be outstanding at once. */
 const IN_FLIGHT_FRAMES = 2
-
-const turn = () => new Promise((done) => setImmediate(done))
-
-/** The display frames a deterministic play gives one image at most (`drawFrame`, `PAUSE_MS`). */
-export const LEFT_OUT_MOST = ceilDiv(PAUSE_MS, REFRESH_MS) + 1
-/** Gives the page the display frame at the clock's time and waits for its image — the loop may
- *  draw once a promise it waits on settles —, on a deterministic play while the answers its draw
- *  waits on move (`settleBefore`). A deterministic play's frame is one image, one step of its
- *  world: a display frame its loop leaves out — the engine's pace, its cap (`skipsWebgpuFrame`) —
- *  lives none, so the next is given, the clock on, until the image is drawn, `LEFT_OUT_MOST` at
- *  most, none at a standing clock (#1598) nor in a fed run (`fed`). A timed play keeps what its
- *  loop leaves out. */
-async function drawFrame(rig: FrameRig, clock: BenchClock, image: { drew: boolean }, fed: boolean) {
-  const { answers } = rig.gpu
-  const moved = async () => {
-    const before = answerActivity() + (answers.asked?.() ?? 0)
-    await settleBefore(answers, true, PAGE, settleDevice)
-    return answerActivity() + (answers.asked?.() ?? 0) !== before
-  }
-  for (let given = 1; ; given++) {
-    rig.browser.frame(clock.time)
-    for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
-    while (!image.drew && fixedStep() && (await moved()))
-      for (let wait = 0; !image.drew && wait < 64; wait++) await turn()
-    if (image.drew || !fixedStep() || fed || clock.frozen || given >= LEFT_OUT_MOST) return
-    tickClock(clock)
-  }
-}
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
  *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
