@@ -3,11 +3,11 @@ import { FLAG } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import {
-  softBodyOf,
   SOFT_AREAL_DENSITY,
   SOFT_FOOTPRINT,
   type SoftBodyOptions,
 } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 import {
   writeSoft,
   type SoftBodyRecord,
