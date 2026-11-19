@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   PHYSICS_STEP,
-  DEFAULT_MATTER,
   DEFAULT_PHYSICS_BUDGET,
+  presetMatterOf,
 } from '../../../../sdk-core/src/physics/options.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import { FLAG, OP } from '../../../../sdk-core/src/physics/layout.ts'
@@ -156,9 +156,10 @@ test('obj.physics gives a soft body its friction, restitution, pull and damping,
   // Scale, then friction, restitution, gravity scale, linear damping (softCommands.ts).
   assert.deepEqual([...softWords(own).subarray(9, 16)], [2, 3, 4, 0.25, 0.75, 0.5, 0.625])
   // Left out, any soft body loses a hundredth of its speed a step; declared, even none, its own.
+  const none = presetMatterOf(undefined)
   assert.deepEqual(
     [...softWords({}).subarray(12, 16)],
-    [DEFAULT_MATTER.friction, DEFAULT_MATTER.restitution, 1, SOFT_DAMPING].map(Math.fround),
+    [none.friction, none.restitution, 1, SOFT_DAMPING].map(Math.fround),
   )
   assert.equal(softWords({ damping: { linear: 0 } })[15], 0, 'none declared, none kept')
   assert.equal(softWords({ type: 'volume' })[15], Math.fround(SOFT_DAMPING), 'a volume alike')

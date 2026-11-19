@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
-  DEFAULT_MATTER,
   DEFAULT_PHYSICS_BUDGET,
   PHYSICS_MATERIALS,
+  presetMatterOf,
 } from '../../../../sdk-core/src/physics/options.ts'
 import { HIT_WORDS, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import type { BodyRecord } from '../../../../sdk-core/src/physics/bodyRecord.ts'
@@ -150,6 +150,7 @@ test('a tile body takes the matter its node declares, else the default matter', 
   const matter = added
     .sort((a, b) => a.position[0] - b.position[0])
     .map(({ friction, restitution }) => ({ friction, restitution }))
-  const fallback = { friction: DEFAULT_MATTER.friction, restitution: DEFAULT_MATTER.restitution }
+  const none = presetMatterOf(undefined)
+  const fallback = { friction: none.friction, restitution: none.restitution }
   assert.deepEqual(matter, [declared, fallback])
 })
