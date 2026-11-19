@@ -204,10 +204,11 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
   const labels = new WeakMap<object, string>()
   const sets = new WeakMap<object, GPUQuerySet>()
   /** Split passes the engine timed (`lend`): by the engine's query set and slot, the bench's
-   *  timestamp it is given; then, once the engine resolved it, by the buffer it resolved into and
-   *  the byte it landed at (`heardResolve`), till the engine copies it out (`heardCopy`). */
-  const lent = new WeakMap<GPUQuerySet, Map<number, Stamp>>()
-  const resolved = new WeakMap<GPUBuffer, Map<number, Stamp>>()
+   *  timestamp it is given, `null` for none — zero, which the engine reads unwritten; then, once
+   *  the engine resolved it, by the buffer it resolved into and the byte it landed at
+   *  (`heardResolve`), till the engine copies it out (`heardCopy`). */
+  const lent = new WeakMap<GPUQuerySet, Map<number, Stamp | null>>()
+  const resolved = new WeakMap<GPUBuffer, Map<number, Stamp | null>>()
   /** Where the bench's timestamps a split pass lends are resolved before their copy: the ring's
    *  worth, grown as they need, never destroyed while its device lives — an engine's encoder may
    *  hold it unsubmitted. */
@@ -307,19 +308,21 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
      * timed by the bench, `first` and `last` its first piece and its last: the engine reads back the
      * first's beginning and the last's end as its pass's, so its own time of the pass — what its
      * render scale is steered by — is the pieces' together. Its query set's slots stay unwritten;
-     * its read of them is given the bench's (`heardResolve`, `heardCopy`). Nothing where a piece
-     * was not timed.
+     * its read of them is given the bench's (`heardResolve`, `heardCopy`). Where the bench timed
+     * no span — a piece past the window's room, or no piece at all, the pass having dispatched
+     * nothing — its read is given zero, which it reads unwritten: never what its slots held from
+     * an earlier image, which its memory of them may not hold and would take for this image's.
      */
-    lend(writes: GPUComputePassTimestampWrites, first: object, last: object) {
+    lend(writes: GPUComputePassTimestampWrites, first?: object, last?: object) {
       const { querySet, beginningOfPassWriteIndex: begin, endOfPassWriteIndex: end } = writes
-      const from = records.get(first),
-        to = records.get(last),
-        set = sets.get(first)
-      if (!from || !to || !set) return
+      const from = first && records.get(first),
+        to = last && records.get(last),
+        set = first && sets.get(first)
+      const timed = from && to && set
       let slots = lent.get(querySet)
       if (!slots) lent.set(querySet, (slots = new Map()))
-      if (begin !== undefined) slots.set(begin, { set, slot: from.at })
-      if (end !== undefined) slots.set(end, { set, slot: to.at + 1 })
+      if (begin !== undefined) slots.set(begin, timed ? { set, slot: from.at } : null)
+      if (end !== undefined) slots.set(end, timed ? { set, slot: to.at + 1 } : null)
     },
     /** The engine resolved `count` slots of `querySet` from `first` into `destination` at byte
      *  `offset`: the slots lent among them (`lend`) are now at their bytes there, and what was
@@ -345,7 +348,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
     },
     /** The engine copied `size` bytes of `source` from `sourceOffset` into `destination` at
      *  `destinationOffset` on `encoder`: the bench's timestamps lent among them are copied there
-     *  after it, over the slots the engine left unwritten. */
+     *  after it, over the slots the engine left unwritten; zero where none was timed (`lend`). */
     heardCopy(
       encoder: GPUCommandEncoder,
       source: GPUBuffer,
@@ -356,31 +359,29 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
     ) {
       const at = resolved.get(source)
       if (!at?.size || !device) return
-      const taken: [byte: number, stamp: Stamp][] = []
-      for (const entry of at)
-        if (entry[0] >= sourceOffset && entry[0] < sourceOffset + size) taken.push(entry)
-      if (!taken.length) return
+      const taken: SlotCopy[] = [],
+        zeros: number[] = []
+      for (const [byte, stamp] of at) {
+        if (byte < sourceOffset || byte >= sourceOffset + size) continue
+        at.delete(byte)
+        const into = destinationOffset + byte - sourceOffset
+        if (stamp) taken.push({ ...stamp, byte: into })
+        else zeros.push(into)
+      }
       const on = device
       quiet(() => {
-        copySlots(
-          encoder,
-          taken.map(([byte, { set, slot }]) => ({
-            set,
-            slot,
-            byte: destinationOffset + byte - sourceOffset,
-          })),
-          destination,
-          (bytes) =>
-            lending && lending.size >= bytes
-              ? lending
-              : (lending = on.createBuffer({
-                  label: 'bench timestamps lent to the engine',
-                  size: Math.max(bytes, RING * CAPACITY * 8),
-                  usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-                })),
+        for (const byte of zeros) encoder.clearBuffer(destination, byte, 8)
+        if (!taken.length) return
+        copySlots(encoder, taken, destination, (bytes) =>
+          lending && lending.size >= bytes
+            ? lending
+            : (lending = on.createBuffer({
+                label: 'bench timestamps lent to the engine',
+                size: Math.max(bytes, RING * CAPACITY * 8),
+                usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+              })),
         )
       })
-      for (const [byte] of taken) at.delete(byte)
     },
     /** The work record of a pass this timer follows. */
     recordOf: (pass: object) => records.get(pass),
