@@ -20,7 +20,8 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
 
 ## The GPU bench on Dawn
 
-    node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
+    node bench/dawn/run.ts <page> [--scenario orbit|drive|chase|still|world|<file.json>] [--repeat 3]
+    TRILLION3D_SITE=<site> node bench/dawn/run.ts a-coastal-city --scenario chase --cpu-profile
     node bench/dawn/run.ts <page> --engine <commit> …     # a commit, exported for the run alone
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]
@@ -37,8 +38,13 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)
     pnpm run test:chrome               # the proofs Dawn cannot run, in Chrome
 
-`<page>` is a bench scene's name (`bench/kit/scenes/`), a path, or a held-out validation page's prefix
-(`v06`) with `TRILLION3D_VALIDATION_DIR` set. Each run plays `--repeat` fresh processes; `--engine
+`<page>` is a bench scene's name (`bench/kit/scenes/`), a path, a site's page's name with
+`TRILLION3D_SITE` set, or a held-out validation page's prefix (`v06`) with
+`TRILLION3D_VALIDATION_DIR` set. A page of a site's tree (`<site>/site/examples/`) reads the site's
+runtime modules — its engine module, its kit, its game — from the site's sources, as its own page
+tests do, the engine they import the measured one (`bench/dawn/page/sitePage.ts`). `--scenario
+chase` presses a game's Play, skips its film and drives its car twenty seconds; `--cpu-profile`
+adds each engine area's CPU per image. Each run plays `--repeat` fresh processes; `--engine
 <checkout>` measures another clean checkout, as it is on disk; `--engine <commit>` (any word that is
 no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
 in the checkout: its packages, the bench's kit and the scale laws' world are exported out of git

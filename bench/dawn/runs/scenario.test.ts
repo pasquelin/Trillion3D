@@ -1,9 +1,9 @@
 // What a scenario's segment does to the page, frame by frame: a control of the page's panel pressed
 // by its name ahead of its frame, a press replayed on the canvas read as a click by the page's own
-// kit, the camera turned about the eye.
+// kit, the camera turned about the eye; a game's car driven through its city (`chase`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { cameraAt, createPlayer, type Segment } from './scenario.ts'
+import { cameraAt, createPlayer, readScenario, type Segment } from './scenario.ts'
 import { controls } from '../../kit/controls.ts'
 import { onClick } from '../../kit/pointer.ts'
 
@@ -122,4 +122,46 @@ test('a whole turn over a segment of 121 frames is 3° a frame, from its first f
     assert.ok(Math.abs(step - Math.PI / 60) < 1e-9, `frame ${i}: ${step} rad`)
   }
   near(looked.at(-1)!, HOME.target)
+})
+
+/** The key a keyboard event names. */
+const codeOf = (event: Event) => (event as Event & { code: string }).code
+
+test('the chase presses Play, skips the film, then drives: W held, one steer at a time', () => {
+  const document = new EventTarget(),
+    locks: boolean[] = []
+  const held = new Set<string>(),
+    seen: string[] = []
+  document.addEventListener('keydown', (event) => {
+    held.add(codeOf(event))
+    seen.push(codeOf(event))
+  })
+  document.addEventListener('keyup', (event) => held.delete(codeOf(event)))
+  const browser = {
+    canvases: [Object.assign(new EventTarget(), { css: { width: 200, height: 100 } })],
+    InputEvent,
+    document,
+    window: new EventTarget(),
+    lockPointer: (on: boolean) => void locks.push(on),
+  }
+  const player = createPlayer(browser as never, {} as never)
+  const scenario = readScenario('chase')
+  const [lock, skip, ...driven] = scenario.segments
+  play(player, lock)
+  assert.deepEqual(locks, [true], 'the canvas takes the mouse, as on Play')
+  play(player, skip)
+  assert.deepEqual(seen, ['Enter'], 'one key skips the film')
+  assert.ok(lock.measure === false && skip.measure === false, 'the way in is not measured')
+  let steered = 0
+  for (const segment of driven)
+    play(player, segment, () => {
+      const steering = ['KeyA', 'KeyD'].filter((code) => held.has(code))
+      assert.ok(steering.length <= 1, 'never both ways at once')
+      steered += steering.length
+      if (segment.name !== 'brake') assert.ok(held.has('KeyW'), `${segment.name}: W held`)
+    })
+  assert.equal(held.size, 0, 'every key let go at the end')
+  assert.ok(steered > 0, 'the car is steered')
+  const seconds = driven.reduce((sum, { frames }) => sum + frames, 0) / 120
+  assert.equal(seconds, 20, 'twenty seconds measured')
 })
