@@ -213,7 +213,6 @@ function runFlight(): Pick<
     slotPut: false,
     delay: createImageDelay(),
     gpuFramesInFlight: 0,
-    answeredAt: Number.NaN,
     submittedDone: undefined,
     submittedAt: undefined,
     textureConverging: false,

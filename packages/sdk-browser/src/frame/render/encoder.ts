@@ -24,7 +24,7 @@ import { displaySubmitted, keepCanvasImage } from '../io/displayRead.ts'
 import { queueSubmits, rawEncoder } from '../../gpu/core/sessionHandle.ts'
 import { distanceFieldsSubmitted } from '../../lighting/distanceField/frame.ts'
 import { hzbOcclusionSubmitted } from '../../visibility/hzbOcclusion/hzbOcclusion.ts'
-import { imageRan, stepShown } from '../loop/imageDelay.ts'
+import { imageRan, imageTaken, stepShown } from '../loop/imageDelay.ts'
 import { texturesStream } from '../../modules/virtualTextures/session/engine.ts'
 
 /** A command buffer of the image, timed with its other parts when the image is sampled
@@ -463,13 +463,13 @@ function dropUnsent(
  *  time from the image's step (`../loop/imageDelay.ts` `imageRan`). */
 function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
   run.gpuFramesInFlight++
+  imageTaken(run.delay)
   // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
   run.submittedDone = device.queue.onSubmittedWorkDone()
   run.submittedAt = queueSubmits(device)
   void run.submittedDone.finally(() => {
     imageRan(run.delay, run.gpuFramesInFlight)
     run.gpuFramesInFlight--
-    run.answeredAt = cpuNow()
   })
 }
 

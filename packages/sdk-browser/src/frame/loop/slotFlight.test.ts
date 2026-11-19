@@ -134,3 +134,10 @@ test('a frame held to measure the display sends no image: the tick it began at i
   // Red where it stayed: a render after it dated as a loop image begun at that tick.
   assert.ok(Number.isNaN(scale.flight.begun))
 })
+
+test('a main image is dated as the queue took it, before what closes its submit: its flight reads the run’s date', async () => {
+  const { rt, flight } = await spiked()
+  // Red where the flight dated it after the submit closed: its lead long by that closing.
+  assert.equal(flight.sents[(flight.sent - 1) % flight.sents.length], rt.run.delay.sentAt)
+  assert.ok(Number.isFinite(rt.run.delay.sentAt))
+})
