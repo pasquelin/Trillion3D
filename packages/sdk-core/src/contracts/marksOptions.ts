@@ -57,15 +57,16 @@ export const MARKS_RULES = /* @__PURE__ */ (() =>
      *  or a bump within it is marked, a car's underbody above it is not. Takes a finite number
      *  above 0. @defaultValue 0.15 @unit metres */
     marksThickness: positiveSetting('marksThickness', 0.15),
-    /** The most a surface's normal may turn from the ground's and still take a mark: the tyre's
-     *  own tread and the sides of what stands on the road are left bare. @defaultValue 60° (π/3)
-     *  @unit radians */
+    /** The most a surface's normal may turn from the ground's and still take a mark, radians: the
+     *  tyre's own tread and the sides of what stands on the road are left bare. 60° (π/3) by
+     *  default. @defaultValue 1.0471975511965976 @unit radians */
     marksMaxSurfaceAngle: belowSetting('marksMaxSurfaceAngle', 60 * DEG2RAD, HALF_PI, ANGLE, true),
     /** Metres a strip goes between two nodes, at most, on a straight line. Takes a finite number
      *  above 0. @defaultValue 0.25 @unit metres */
     marksSegmentLength: positiveSetting('marksSegmentLength', 0.25),
-    /** The turn of a strip past which it lays a node before `marksSegmentLength`: a drift's curve
-     *  is drawn round. @defaultValue 8° (0.1396) @unit radians */
+    /** The turn of a strip past which it lays a node before `marksSegmentLength`, radians: a
+     *  drift's curve is drawn round. 8° by default. @defaultValue 0.13962634015954636
+     *  @unit radians */
     marksTurnAngle: belowSetting('marksTurnAngle', 8 * DEG2RAD, HALF_PI, ANGLE, true),
   }))()
 
