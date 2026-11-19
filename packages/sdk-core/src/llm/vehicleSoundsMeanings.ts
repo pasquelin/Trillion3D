@@ -3,8 +3,6 @@ import { ruleProperties } from './settingProperties.ts'
 
 /** What each setting of the vehicles' sounds means (`../contracts/vehicleSoundsOptions.ts`). */
 const VEHICLE_SOUNDS_MEANINGS: Readonly<Record<VehicleSoundsField, string>> = {
-  vehicleSoundsVolume:
-    "The level of every vehicle sound of the world, its engines', tyres' and knocks' together.",
   vehicleSoundsEngineVolume: "The level of the vehicles' engines.",
   vehicleSoundsTyreVolume:
     "The level of the vehicles' tyres: their squeal as they slide and their roll on the ground.",

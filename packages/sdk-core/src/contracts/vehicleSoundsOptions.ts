@@ -7,7 +7,8 @@ import {
 
 /**
  * The vehicles' sounds' settings (`../modules/vehicleSounds/`, `world.vehicleSounds`): the level of
- * every vehicle sound of the world, and of its engines, its tyres and its knocks apart; the speed
+ * the world's vehicles' engines, tyres and knocks apart — their overall level is their mix class's
+ * (`world.listener.mixClass('vehicle', …)`), the one the listener hears them by —; the speed
  * change a knock is heard from and the one it is heard at full from; the metres a vehicle is heard
  * over; how strongly the vehicles' pitch follows their speed along the line to the listener. Run-time
  * settings, as `./settingRules.ts` says, read live by the next physics tick; the quality levels
@@ -16,9 +17,6 @@ import {
  */
 export const VEHICLE_SOUNDS_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** The level of every vehicle sound of the world, its engines', tyres' and knocks' together.
-     *  Takes a finite number of at least 0. @defaultValue 1 */
-    vehicleSoundsVolume: nonNegativeSetting('vehicleSoundsVolume', 1),
     /** The level of the vehicles' engines. Takes a finite number of at least 0. @defaultValue 1 */
     vehicleSoundsEngineVolume: nonNegativeSetting('vehicleSoundsEngineVolume', 1),
     /** The level of the vehicles' tyres: their squeal as they slide and their roll on the ground.

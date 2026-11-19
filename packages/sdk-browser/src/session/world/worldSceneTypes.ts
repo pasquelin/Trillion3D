@@ -62,9 +62,10 @@ export interface WorldSceneSettings {
    *  not take is refused. `world.clearMarks()` lets every mark go. */
   get marks(): FamilyValues<'marks'>
   set marks(options: MarksOptions)
-  /** The sounds the world's vehicles make (the vehicle sounds module): the level of all of them
-   *  (`vehicleSoundsVolume`) and of their engines, tyres and knocks apart
-   *  (`vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`, `vehicleSoundsImpactVolume`), the
+  /** The sounds the world's vehicles make (the vehicle sounds module): the level of their engines,
+   *  tyres and knocks apart (`vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`,
+   *  `vehicleSoundsImpactVolume`) — the level of all of them is their mix class's,
+   *  `world.listener.mixClass('vehicle', …)` —, the
    *  speed changes a knock is heard from and at full (`vehicleSoundsImpactMinSpeed`,
    *  `vehicleSoundsImpactFullSpeed`), the metres a vehicle is heard over (`vehicleSoundsDistance`)
    *  and their Doppler effect (`vehicleSoundsDoppler`), each setting by its field
