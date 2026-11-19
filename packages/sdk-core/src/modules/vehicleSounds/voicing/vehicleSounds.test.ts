@@ -134,6 +134,22 @@ test("a parked car whose sound is set is heard on at once: its new loops at the 
   assert.equal(body.children.filter((node) => node.name.endsWith('-fading')).length, 0)
 })
 
+test('an engine drawn twice within a fade lets each old pair fade out whole, then takes both off', () => {
+  const { car, body, ticks, wait, sound } = soundRig()
+  ticks({})
+  const first = sound('engine')!
+  car.set({ sound: { timbre: 0.7 } })
+  ticks({}, 1)
+  const second = sound('engine')!
+  car.set({ sound: { timbre: 0.3 } })
+  ticks({}, 1)
+  assert.notEqual(sound('engine'), second, 'drawn twice')
+  assert.equal(first.parent, body, 'the first pair still fading, not cut')
+  assert.equal(second.parent, body, 'the second pair fading')
+  wait(0.5)
+  assert.deepEqual([first.parent, second.parent], [null, null], 'both taken off once faded')
+})
+
 test('the limiter is heard: on load at the redline, the loaded loop cuts in and out', () => {
   const { tick, ticks, sound } = soundRig()
   ticks({ rpm: maxRPM, throttle: 1 })
