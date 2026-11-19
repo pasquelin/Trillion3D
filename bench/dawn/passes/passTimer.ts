@@ -239,6 +239,15 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
     }))
   }
+  /** `lending` grown to `bytes`, the ring's worth at least; the one it replaces is never destroyed. */
+  const lendingOf = (on: GPUDevice, bytes: number) =>
+    lending && lending.size >= bytes
+      ? lending
+      : (lending = on.createBuffer({
+          label: 'bench timestamps lent to the engine',
+          size: Math.max(bytes, RING * CAPACITY * 8),
+          usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+        }))
   /** Takes the window's next two slots for a pass begun with `descriptor`: its record pushed. */
   const take = (
     window: Window,
@@ -275,10 +284,11 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
         slots?.delete(own.endOfPassWriteIndex!)
       }
       if (!current) return descriptor
+      const full = current.slot + 2 > CAPACITY
       if (own) {
         const { querySet, beginningOfPassWriteIndex: begin, endOfPassWriteIndex: end } = own
         if (begin === undefined || end === undefined) current.engineTimed = true
-        else if (current.slot + 2 > CAPACITY) {
+        else if (full) {
           current.untimed++
           if (current.aside + 2 <= ASIDE_END) {
             current.borrowed.push({ set: querySet, begin, end, at: current.aside })
@@ -293,7 +303,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
           })
         return descriptor
       }
-      if (current.slot + 2 > CAPACITY) {
+      if (full) {
         current.untimed++
         return descriptor
       }
@@ -388,19 +398,11 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
         if (stamp) taken.push({ ...stamp, byte: into })
         else zeros.push(into)
       }
+      if (!taken.length && !zeros.length) return
       const on = device
       quiet(() => {
         for (const byte of zeros) encoder.clearBuffer(destination, byte, 8)
-        if (!taken.length) return
-        copySlots(encoder, taken, destination, (bytes) =>
-          lending && lending.size >= bytes
-            ? lending
-            : (lending = on.createBuffer({
-                label: 'bench timestamps lent to the engine',
-                size: Math.max(bytes, RING * CAPACITY * 8),
-                usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-              })),
-        )
+        if (taken.length) copySlots(encoder, taken, destination, (bytes) => lendingOf(on, bytes))
       })
     },
     /** The work record of a pass this timer follows. */
