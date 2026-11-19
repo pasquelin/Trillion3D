@@ -271,14 +271,15 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   // The ground's normal, held upward whichever way the contact names it.
   const normal = Math.sqrt(nx * nx + ny * ny + nz * nz) * (ny < 0 ? -1 : 1)
   if (floats[t + WHEEL_TYRE_AT.onGround] !== 1 || !normal) return cutStrip(store, tracks, w)
-  const body = words[t + WHEEL_TYRE_AT.contactBody],
-    rank = rankOf(floats[t + WHEEL_TYRE_AT.groundMaterial])
-  const otherBody = body !== state[at + TRACK.body]
-  if (otherBody) cutStrip(store, tracks, w)
-  if (otherBody || rank !== state[at + TRACK.rank]) readGround(tracks, w, body, rank)
+  const body = words[t + WHEEL_TYRE_AT.contactBody]
+  if (body !== state[at + TRACK.body]) {
+    cutStrip(store, tracks, w)
+    readGround(tracks, w, body)
+  }
   if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
-  readGroundMatter(tracks.grounds[w], state, at + TRACK.body)
-  writeTyreShares(marks, floats, t, state, at + TRACK.body)
+  state[at + TRACK.rank] = rankOf(floats[t + WHEEL_TYRE_AT.groundMaterial])
+  readGroundMatter(tracks.grounds[w], state, at + TRACK.ground)
+  writeTyreShares(marks, floats, t, state, at + TRACK.ground)
   const rubber = TYRE[TYRE_AT.rubber],
     print = Math.min(1, state[at + TRACK.groundPrint] * TYRE[TYRE_AT.load])
   if (!(rubber > 0) && !(print > 0)) return cutStrip(store, tracks, w)

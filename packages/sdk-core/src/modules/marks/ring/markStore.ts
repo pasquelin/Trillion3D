@@ -17,8 +17,11 @@ import type { VehicleMarks } from './vehicleMarksRead.ts'
  * and print and the tread's phase there — in a row, as a node holds them (`writeNode`); and the
  * ground it touches: its body's engine id, its terrain
  * rank (−1 for none), the shares of rubber and print it keeps and whether it moves (a body not
- * static), read again only where the body or the rank changes.
+ * static): the body read again only where it changes, the rank written at each step.
  */
+/** Where a track's ground words begin (`TRACK.ground`). */
+const GROUND_AT = 21
+
 export const TRACK = {
   last: 0,
   lastSeq: 1,
@@ -35,14 +38,15 @@ export const TRACK = {
    *  (`TRACK_SAMPLE`). */
   sample: 11,
   /** Its ground's words (`GROUND`, `readGroundMatter`): body, rank, rubber, print. */
-  body: 21 + GROUND.body,
-  rank: 21 + GROUND.rank,
-  groundRubber: 21 + GROUND.rubber,
-  groundPrint: 21 + GROUND.print,
-  moving: 21 + GROUND_WORDS,
+  ground: GROUND_AT,
+  body: GROUND_AT + GROUND.body,
+  rank: GROUND_AT + GROUND.rank,
+  groundRubber: GROUND_AT + GROUND.rubber,
+  groundPrint: GROUND_AT + GROUND.print,
+  moving: GROUND_AT + GROUND_WORDS,
 } as const
 /** Words of a wheel's track. */
-export const TRACK_WORDS = 26
+export const TRACK_WORDS = TRACK.moving + 1
 /** The sample's words, after its point: the normal, the strip's half width, the rubber, the print —
  *  a node's order up to its birth (`MARK_NODE`) —, then the tread's phase. */
 export const TRACK_SAMPLE = {
@@ -146,7 +150,6 @@ export function resetTrack(state: Float64Array, at: number) {
   state.fill(0, at, at + TRACK_WORDS)
   state[at + TRACK.last] = NO_PREVIOUS
   state[at + TRACK.body] = -1
-  state[at + TRACK.rank] = Number.NaN
 }
 
 /** Every mark let go: the ring emptied in place, each wheel's strip cut. A new revision, which the
