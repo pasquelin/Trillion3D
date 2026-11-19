@@ -2,7 +2,7 @@
 // the ticks a frame begun would wait on the device (`queues`), and the pace that gives its images
 // the most time it may (`framePace.ts` `pinned`), on a refresh of 120 Hz: dues, begins, sends,
 // answers and ticks in refreshes, the device's answers as the count of images it still runs and the
-// time the last came (`heard`).
+// dates they came at (`heard`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { behind, createFlight, flightSent, heard, queues } from './framePaceFlight.ts'
@@ -22,6 +22,21 @@ const send = (f: ReturnType<typeof createFlight>, due: number, begun: number, se
 /** 13 ms of lead, in refreshes. */
 const LEAD = 13 / P
 
+type Flight = ReturnType<typeof createFlight>
+
+/** The device's answers each flight heard, the last four dated, as the run keeps them
+ *  (`loop/imageDelay.ts`). */
+const answersOf = new WeakMap<Flight, { answers: number; dates: Float64Array }>()
+
+/** The device's next answers come, at the refreshes `times`, `inFlight` main images left on it,
+ *  then read (`heard`). */
+function hear(f: Flight, inFlight: number, times: readonly number[]) {
+  const run = answersOf.get(f) ?? { answers: 0, dates: new Float64Array(4) }
+  answersOf.set(f, run)
+  for (const time of times) run.dates[run.answers++ % run.dates.length] = time * P
+  heard(f, inFlight, run.answers, run.dates)
+}
+
 /** A flight whose image begun at refresh 1, due at 5, missed by two refreshes under a pinned pace,
  *  and the frame begun after it on the phase it set — refresh 7, due at 11 — late there too. */
 function run(lead = 0) {
@@ -31,7 +46,7 @@ function run(lead = 0) {
   assert.equal(behind(f, 1, 6 * P, P, true), true, 'still on the device a refresh on')
   send(f, 11, 7, 7 + lead)
   // The first answered at 10, past its moved refresh.
-  heard(f, 1, 10 * P)
+  hear(f, 1, [10])
   assert.equal(behind(f, 1, 11 * P, P, true), false, 'the first image on that phase: none left out')
   return f
 }
@@ -49,7 +64,7 @@ test('a pinned pace: a miss moves the phase once; the first image begun on that 
   assert.ok(at(f.shift, 2), 'and asked no more wait')
   // One on time — answered before its refresh —, then a late one: a miss again.
   send(f, 19, 14)
-  heard(f, 0, 18 * P)
+  hear(f, 0, [13, 16, 18])
   assert.equal(behind(f, 0, 18 * P, P, true), false)
   send(f, 23, 18)
   assert.equal(behind(f, 1, 23 * P, P, true), true, 'a miss after an image on time moves the phase')
@@ -139,7 +154,7 @@ test('in a run, a frame waits where its work, sent the lead measured after its t
   assert.equal(queues(f, 2, 15 * P, P, 63), false)
   // An image answered before the tick of its refresh: on time, the run over.
   send(f, 23, 18, 18 + LEAD)
-  heard(f, 0, 22 * P)
+  hear(f, 0, [17, 17.5, 22])
   send(f, 27, 22, 22 + LEAD)
   // Red where the run outlived it: the answers, late and seen at ticks, held a schedule back.
   assert.equal(queues(f, 1, 23 * P, P, 63), false, 'out of a run: the schedule holds')
@@ -150,9 +165,40 @@ test('an image answered within the refresh before its due — after the tick a r
   send(f, 15, 10)
   // Red where it was judged at the tick its answer was read, half a refresh before its due or
   // later: neither late nor on time, the run never over.
-  heard(f, 0, 14.6 * P)
+  hear(f, 0, [12, 14.6])
   send(f, 19, 15, 15 + LEAD)
   assert.equal(queues(f, 1, 16 * P, P, 63), false)
+})
+
+test('an image answered at or after the tick of its refresh, before that tick’s callback read it on the device, was late: noted so, the run goes on', () => {
+  const f = run()
+  send(f, 15, 10)
+  send(f, 19, 14)
+  // The image of the run answered at 13; the next at 15.2, past its due at 15, gone by the tick.
+  hear(f, 1, [13, 15.2])
+  // Red where only a tick that saw it on the device noted it: the run broke, the phase moved.
+  assert.equal(behind(f, 1, 19 * P, P, true), false, 'the image after it, of the run')
+  assert.equal(f.missed, 2)
+})
+
+test('the images answered between two reads are each judged on their own answer, not on the last', () => {
+  const f = run()
+  send(f, 15, 10)
+  send(f, 19, 14)
+  send(f, 23, 18, 18 + LEAD)
+  // Read at one tick: the run's image at 12, the next at 14 — on time —, the one after at 19.5.
+  hear(f, 1, [12, 14, 19.5])
+  // Red where all were judged on the last answer: none on time, the run went on.
+  assert.equal(queues(f, 1, 20 * P, P, 63), false, 'the run over')
+})
+
+test('a loop frame’s lead is the median of the last eight: one long script moves it not', () => {
+  const f = createFlight()
+  for (let i = 0; i < 7; i++) send(f, 10 + i, i, i + LEAD)
+  // A collection holds the eighth frame's script 200 ms.
+  send(f, 20, 8, 8 + 200 / P)
+  // Red where it was a running mean: 36 ms, every frame of a run begun two refreshes early.
+  assert.ok(Math.abs(f.lead - 13) < 1e-9, `${f.lead} ms`)
 })
 
 test('the run is forgotten with the pace’s cadence: another refresh, frame cap or display, a pace that spaces nothing', () => {
@@ -168,6 +214,13 @@ test('the run is forgotten with the pace’s cadence: another refresh, frame cap
     assert.ok(Number.isNaN(c.flight.next) && Number.isNaN(c.flight.freed))
     assert.equal(c.flight.movedAt, Infinity)
   }
+  // A pace that spaced nothing, no run: reset at every frame, the flight keeps the first miss of a
+  // stuck device, whose pause ends the ticks it leaves out.
+  const c = createFrameCap()
+  c.flight.waits = 5 * P
+  resetCadence(c)
+  // Red where it forgot at every reset: the pause never ran out.
+  assert.ok(at(c.flight.waits, 5))
 })
 
 test('a pace gives its images the most time it may at the most refreshes it may space them, each image a refresh later — or shown as its work ends under a view placed over the canvas', () => {

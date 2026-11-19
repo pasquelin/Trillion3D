@@ -6,8 +6,9 @@ import { PAUSE_MS } from './refreshClock.ts'
 /** The main images the flight keeps the due of: past the two the loop admits, the held one and an
  *  explicit render. */
 const FLIGHT = 4
-/** The leads a loop frame's lead is averaged over (`Flight.lead`): a few, so that one frame's long
- *  script moves it little and a lasting change is followed within a second. */
+/** The leads a loop frame's lead is the median of (`Flight.lead`): a few, so that a frame's long
+ *  script — a collection, a page loading — moves it not at all and a lasting change is followed
+ *  within half of them. */
 const LEADS = 8
 
 /**
@@ -35,9 +36,13 @@ export function createFlight() {
     places: new Float64Array(FLIGHT),
     sent: 0,
     loops: 0,
-    /** The ms from a loop frame's tick to its image's send, its lead, averaged over the last
-     *  `LEADS` sent with their own frame (`flightSent`); NaN before one. */
+    /** The ms from a loop frame's tick to its image's send, its lead: the median of the last
+     *  `LEADS` sent with their own frame (`flightSent`), NaN before one; those leads, the `leadCount`
+     *  -th next, and their sort, in place. */
     lead: NaN,
+    leads: new Float64Array(LEADS),
+    leadCount: 0,
+    sorted: new Float64Array(LEADS),
     /** The images the device answered for, and when the last answer came (`heard`): the image
      *  before the oldest it still runs ended by then; one answered before its due ends a run. */
     answered: 0,
@@ -64,7 +69,7 @@ type Flight = ReturnType<typeof createFlight>
 /** A main image the device took at `sentAt` ms, due on the display at `due` ms, its frame `begun`
  *  at a tick (NaN: an explicit render, none of the loop's images). The first loop image begun at or
  *  after the tick the phase last moved at is the phase's `next`. Sent with its own frame — not held
- *  for a slot (`held`) —, its lead joins their mean (`lead`). */
+ *  for a slot (`held`) —, its lead joins the last ones (`lead`). */
 export function flightSent(f: Flight, due: number, begun: number, sentAt: number, held: boolean) {
   const k = f.sent % FLIGHT,
     place = Number.isFinite(begun) ? f.loops++ : NaN
@@ -73,24 +78,62 @@ export function flightSent(f: Flight, due: number, begun: number, sentAt: number
   f.places[k] = place
   if (Number.isNaN(f.next) && begun >= f.movedAt) f.next = place
   const lead = sentAt - begun
-  if (!held && Number.isFinite(lead))
-    f.lead = Number.isNaN(f.lead) ? lead : f.lead + (lead - f.lead) / LEADS
+  if (!held && Number.isFinite(lead)) leadSent(f, lead)
   f.sent++
 }
 
-/** The device's answers as the loop reads them, `inFlight` main images still on it, the last
- *  answer come at `answeredAt` ms (`WebgpuRunState.answeredAt`): the device ended the image before
- *  the oldest it runs by then (`freed`). An image answered before the tick of the refresh it was due
- *  at — the tick at which, still on the device, it is late (`behind`) — was on time, and the run of
- *  late images, if one ran, is over (`runs`): judged on when the answer came, never on the tick it
- *  is read at, a refresh later at most. */
-export function heard(f: Flight, inFlight: number, answeredAt: number) {
-  const answered = f.sent - Math.min(inFlight, f.sent)
-  if (answered <= f.answered) return
-  for (let j = Math.max(f.answered, f.sent - FLIGHT); j < answered; j++)
-    if (answeredAt < f.dues[j % FLIGHT]) f.runs = false
-  f.answered = answered
-  f.freed = answeredAt
+/** A loop frame's `lead` filed, and their median read again (`Flight.lead`): the last `LEADS`
+ *  sorted in place, the slots none filled yet last. */
+function leadSent(f: Flight, lead: number) {
+  f.leads[f.leadCount % LEADS] = lead
+  f.leadCount++
+  const n = Math.min(f.leadCount, LEADS),
+    { sorted } = f
+  for (let i = 0; i < LEADS; i++) sorted[i] = i < n ? f.leads[i] : Infinity
+  sorted.sort()
+  f.lead = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2
+}
+
+/**
+ * The device's answers as the loop reads them, `inFlight` main images still on it, the run's
+ * `answers` so far and the dates of its last ones (`loop/imageDelay.ts` `answeredAt`): each image the
+ * device answered since the last read judged on when its own answer came (`answered`) — one older
+ * than the dates kept on the oldest kept, which came after its own —, and the device's end of the
+ * image before the oldest it runs dated by the last (`freed`).
+ */
+export function heard(f: Flight, inFlight: number, answers: number, dates: Float64Array) {
+  const done = f.sent - Math.min(inFlight, f.sent)
+  if (done <= f.answered) return
+  const first = f.answered
+  f.answered = done
+  if (!(answers > 0)) return
+  const kept = dates.length
+  for (let j = Math.max(first, f.sent - FLIGHT); j < done; j++)
+    answered(f, j % FLIGHT, dates[Math.max(answers - done + j, answers - kept, 0) % kept])
+  f.freed = dates[(answers - 1) % kept]
+}
+
+/**
+ * The image of slot `k` answered at `at` ms. Before the tick of the refresh it was due at — the
+ * tick at which, still on the device, it is late (`behind`) — it was on time, and the run of late
+ * images, if one ran, is over (`runs`). At that tick or after, it was late as `behind` would have
+ * read it had the tick's callback run before the answer: noted so (`late`, `runs`), where else the
+ * run broke at it and the image after moved the phase again. Judged on when the answer came, never
+ * on the tick it is read at, a refresh later at most.
+ */
+function answered(f: Flight, k: number, at: number) {
+  const due = f.dues[k],
+    place = f.places[k]
+  if (at < due) f.runs = false
+  else if (at >= due) noteLate(f, place)
+}
+
+/** The loop image of `place` late, noted once (`late`): one of a run where it is the first begun on
+ *  the phase a miss set (`next`), or right behind a late image of a run. */
+function noteLate(f: Flight, place: number) {
+  if (place === f.late) return
+  f.runs = place === f.next || (f.late === place - 1 && f.runs)
+  f.late = place
 }
 
 /** The run of late images forgotten with the pace's cadence (`cadence.ts` `resetCadence`): another
@@ -136,11 +179,7 @@ export function behind(f: Flight, inFlight: number, at: number, period: number, 
     f.waits = NaN
     return false
   }
-  const place = f.places[k]
-  if (place !== f.late) {
-    f.runs = place === f.next || (f.late === place - 1 && f.runs)
-    f.late = place
-  }
+  noteLate(f, f.places[k])
   if (pinned && f.runs) {
     f.dues[k] = NaN
     f.waits = NaN

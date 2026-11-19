@@ -1,4 +1,4 @@
-import { createFramePace, refreshPace, resetPace } from './framePace.ts'
+import { createFramePace, presentsAfter, refreshPace, resetPace } from './framePace.ts'
 import { createFlight, forgetRun } from './framePaceFlight.ts'
 import { capFloor, tooSoon } from './capRule.ts'
 
@@ -44,10 +44,13 @@ export function resetFrameCap(c: FrameCap, period: number, followed = false) {
 }
 
 /** The pace back at every refresh, nothing measured (`resetPace`), and the run of late images it
- *  paced forgotten with it (`forgetRun`). */
+ *  paced forgotten with it (`forgetRun`) — once, as a pace that spaced its frames, or a run, goes:
+ *  reset at every frame while the pace spaces nothing (`scale/scaleTick.ts` `paceDrawn`), the
+ *  flight would forget the first miss of a stuck device each frame, and leave ticks out past a
+ *  pause (`behind`, `PAUSE_MS`). */
 export function resetCadence(c: FrameCap) {
+  if (presentsAfter(c.pace) > 0 || c.flight.runs) forgetRun(c.flight)
   resetPace(c.pace)
-  forgetRun(c.flight)
 }
 
 /** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */

@@ -34,14 +34,6 @@ const observerOf =
   ) =>
     observeFrame(parts, gpuMs, scale, steered, edgeMs, pagedShadowMs, drawnPaced)
 
-/** Whether the loop leaves out the display frame that began at `now` (`skipsDisplayFrame`), the
- *  pace told whether its images go on the canvas at their slot and whether the main view's image
- *  is the only one drawn (`slotPace`). */
-function skipsAt({ cap, refresh }: ScaleParts, now: number, slotted: boolean, alone: boolean) {
-  slotPace(cap.pace, slotted, alone)
-  return skipsDisplayFrame(cap, refresh, now)
-}
-
 /** The render targets' memory cap as the controller hands it (`scaleMemory.ts`). */
 const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
   allocated: memory.allocated,
@@ -132,9 +124,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  *   `display`): the interactive loop's first `PERIOD` display frames are held, drawing nothing,
  *   so a page heavy from its first frame is measured on intervals no work stretched
  *   (`measuring`, `hold`).
- * - The frame cap on vsync (`../cadence.ts`, `skips(now, slotted)`: whether the loop leaves out the
- *   display frame that began at `now` — it draws nothing and counts no frame —, its images put on
- *   the canvas at their slot where `slotted`), whose frame interval is the frame time budget, and
+ * - The frame cap on vsync (`../cadence.ts`, `skips(now)`: whether the loop leaves out the display
+ *   frame that began at `now` — it draws nothing and counts no frame —, its images put on the
+ *   canvas at their slot as told at the tick, `placed`), whose frame interval is the frame time
+ *   budget, and
  *   the frame pace by the frames' cost beside it (`../framePace.ts`).
  * - Each drawn image's GPU busy time, as the timer gives it, with the scale it was drawn at: one
  *   frame of the history, then the fraction refreshed (`observe`).
@@ -232,7 +225,7 @@ export function createScaleControl(
       w.images++
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
-    skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
+    skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
     flight: cap.flight,
     observe: observerOf(parts),
   })

@@ -34,6 +34,13 @@ export function createImageDelay() {
     /** The last main image the device answered for: ms from its step to the answer, which comes in
      *  a task of the page some time after the work ends — a bound above the device's own end. */
     toDone: Number.NaN,
+    /** When the queue last took a main image, ms on the CPU clock (`imageTaken`), read by its flight
+     *  (`slot.ts` `submitMain`); the main images the device answered for, and when the last `SENT`
+     *  answers came, the `a`-th at `a % SENT` (`imageRan`): it ended each image's work by then
+     *  (`../framePaceFlight.ts` `heard`). */
+    sentAt: Number.NaN,
+    answers: 0,
+    answeredAt: new Float64Array(SENT),
   }
 }
 
@@ -71,9 +78,18 @@ export function imageSent(d: ImageDelay, step: number, took: boolean) {
   d.withFrame = false
 }
 
+/** The queue took a main image now (`../render/encoder.ts` `countInFlight`): dated before what
+ *  closes its submit, which its lead to the device leaves out (`sentAt`). */
+export function imageTaken(d: ImageDelay) {
+  d.sentAt = cpuNow()
+}
+
 /** The device answered for the oldest of the `inFlight` main images it runs — it answers them in
- *  the order sent —: the delay from its step read (`toDone`). */
+ *  the order sent —: the delay from its step read (`toDone`), the answer dated (`answeredAt`). */
 export function imageRan(d: ImageDelay, inFlight: number) {
-  const oldest = d.sent - inFlight
-  if (inFlight > 0 && oldest >= 0) d.toDone = cpuNow() - d.steps[oldest % SENT]
+  const now = cpuNow(),
+    oldest = d.sent - inFlight
+  if (inFlight > 0 && oldest >= 0) d.toDone = now - d.steps[oldest % SENT]
+  d.answeredAt[d.answers % SENT] = now
+  d.answers++
 }

@@ -104,7 +104,8 @@ export function run(
     if (Number.isNaN(waits) && running.length && t >= running[0].late) waits = t
     if (running.length && t - waits < PAUSE_MS) continue
     waits = Number.NaN
-    if (control.skips(t, slotted, alone)) continue
+    control.placed(slotted, alone)
+    if (control.skips(t)) continue
     if (running.length >= QUEUED) {
       saturated++
       continue
