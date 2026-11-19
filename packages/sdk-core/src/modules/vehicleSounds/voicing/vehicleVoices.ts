@@ -1,10 +1,4 @@
-import {
-  clamp,
-  decayFactor,
-  lerp,
-  saturate,
-  smoothstep,
-} from '../../../../../math/src/scalar/reals.ts'
+import { lerp } from '../../../../../math/src/scalar/reals.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
 import {
@@ -106,7 +100,10 @@ const UNREAD = -1
  * knock — each a `Sound` hung under its body, made once their loops are drawn
  * (`./buffers.ts`, in the task the store schedules), so the audio module places it, fades it with
  * the distance and shifts it by the Doppler effect. Each tick (`tick`) writes the levels and pitches
- * its state asks — only those moved past what the ear tells apart —, allocating nothing.
+ * its state asks — only those moved past what the ear tells apart —, allocating nothing: as a
+ * mixer's update (`world/animation/handOver.ts`), no fractional number goes into a call or out of
+ * one — each carried in the voices' own words, a sound's level and pitch written into its number
+ * fields (`Sound._volume`, `_pitch`) —, and the scalar helpers are written as their expressions.
  */
 export class VehicleVoices implements HeldVoices {
   readonly store: VehicleSoundsStore
@@ -266,9 +263,9 @@ export class VehicleVoices implements HeldVoices {
     if (!loops) return
     if (this.revision !== this.store.revision) this.reread(loops)
     const now = this.store.clock ? this.store.clock[0] : 0
-    const dt = clamp(now - this.time, 0, LONGEST_TICK)
+    const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
     this.time = now
-    this.load += (this.vehicle.input.throttle - this.load) * (1 - decayFactor(1 / LOAD_TIME, dt))
+    this.load += (this.vehicle.input.throttle - this.load) * (1 - Math.exp(-dt / LOAD_TIME))
     this.engineAims()
     this.tyreAims(words, floats, first)
     this.write(loops)
@@ -307,7 +304,7 @@ export class VehicleVoices implements HeldVoices {
         : 0
     const limited = throttle > 0.5 && rpm >= LIMITER_AT * maxRPM
     const cut = limited && Math.floor(this.time * LIMITER_HZ * 2) % 2 === 1
-    const load = cut ? 0 : saturate(this.load)
+    const load = cut ? 0 : Math.min(1, Math.max(0, this.load))
     aimLevel[LOOP.engineOn] = level * Math.sqrt(load)
     aimLevel[LOOP.engineOff] = level * OFF_LOAD * Math.sqrt(1 - load)
     aimPitch[LOOP.engineOn] = aimPitch[LOOP.engineOff] = this.engine ? rpm / this.engine.rpm : 1
@@ -358,7 +355,8 @@ export class VehicleVoices implements HeldVoices {
         sliding = Math.sqrt(along * along + across * across)
       const load = floats[t + WHEEL_TYRE_AT.load],
         k = load > 0 && rest > 0 ? load / rest : 0
-      const u = smoothstep(saturate((sliding - slideStart) / (slideFull - slideStart)))
+      const x = Math.min(1, Math.max(0, (sliding - slideStart) / (slideFull - slideStart))),
+        u = x * x * (3 - 2 * x)
       const amp = Math.min(1, u * ((2 * k) / (1 + k)) * ground[at + TRACK.groundRubber])
       energy += amp * amp
       if (amp > loudest) {
@@ -369,30 +367,35 @@ export class VehicleVoices implements HeldVoices {
     const settings = this.store.settings,
       level = settings.vehicleSoundsVolume * this.sound.volume * settings.vehicleSoundsTyreVolume
     aimLevel[LOOP.squeal] = count ? level * SQUEAL_LEVEL * Math.sqrt(energy / count) : 0
-    aimPitch[LOOP.squeal] = lerp(SQUEAL_PITCH.start, SQUEAL_PITCH.full, slide)
+    aimPitch[LOOP.squeal] = SQUEAL_PITCH.start + (SQUEAL_PITCH.full - SQUEAL_PITCH.start) * slide
     const speed = Math.abs(this.vehicle.speed) / ROLL_SPEED
     const roll = on > 0 ? level * ROLL_LEVEL * Math.pow(speed, ROLL_EXPONENT) : 0
-    const loose = on > 0 ? saturate(print / on / LOOSE_PRINT) : 0
+    const loose = on > 0 ? Math.min(1, print / on / LOOSE_PRINT) : 0
     aimLevel[LOOP.hard] = roll * (1 - loose)
     aimLevel[LOOP.loose] = roll * LOOSE_LEVEL * loose
-    aimPitch[LOOP.hard] = aimPitch[LOOP.loose] = clamp(Math.pow(speed, ROLL_PITCH), 0.5, 2)
+    aimPitch[LOOP.hard] = aimPitch[LOOP.loose] = Math.min(
+      2,
+      Math.max(0.5, Math.pow(speed, ROLL_PITCH)),
+    )
   }
 
   /** Each loop's level and pitch written where it moved past what the ear tells apart
-   *  (`LEVEL_STEP`, `PITCH_STEP`). */
+   *  (`LEVEL_STEP`, `PITCH_STEP`), into its number fields, the sound told once (`Sound._written`):
+   *  each a finite number of 0 or more. */
   private write(loops: Sound[]) {
     const { aimLevel, aimPitch, saidLevel, saidPitch } = this
     for (let k = 0; k < LOOPS; k++) {
-      const level = aimLevel[k],
-        was = saidLevel[k]
-      if (
+      const sound = loops[k],
+        level = aimLevel[k],
+        was = saidLevel[k],
+        pitch = aimPitch[k]
+      const levelMoved =
         Math.abs(level - was) > LEVEL_STEP.least + LEVEL_STEP.share * was ||
         (level === 0 && was > 0)
-      )
-        loops[k].volume = saidLevel[k] = level
-      const pitch = aimPitch[k]
-      if (Math.abs(pitch - saidPitch[k]) > PITCH_STEP * saidPitch[k])
-        loops[k].pitch = saidPitch[k] = pitch
+      const pitchMoved = Math.abs(pitch - saidPitch[k]) > PITCH_STEP * saidPitch[k]
+      if (levelMoved) sound._volume = saidLevel[k] = level
+      if (pitchMoved) sound._pitch = saidPitch[k] = pitch
+      if (levelMoved || pitchMoved) sound._written()
     }
   }
 

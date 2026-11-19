@@ -30,7 +30,7 @@ or made again and not made back) and the module's stop take its sounds off it at
 - **The engine.** Its pitch is its revolutions over those its loops were drawn at — the geometric
   mean of its idle and its redline, so a playback rate within a factor of four of 1 covers any
   engine whose redline is under sixteen times its idle —: its firing note is `rpm / 60 ×
-  cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (30 dB a decade of
+cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (30 dB a decade of
   revolutions, the lower end of the 30 to 50 measured on engines), full at the redline. Its load
   follows the accelerator over 0.1 s, the intake filling, and crosses the two loops at equal power:
   on load the loaded loop, sharper, brighter and noisier; off it the unloaded one, 12 dB under.
@@ -73,9 +73,11 @@ needs no audio context.
 
 Per vehicle and tick: a read of its spec and settings' revision, two exponentials and three powers,
 and per wheel a dozen operations and the ground's shares (`readGroundShares`, a few property
-reads); at most ten writes of a sound's level or pitch, each heard again by the audio module
-(`WorldAudio.changed`, under a microsecond a sound, `docs/sdk/sound.md`, "Costs"). Nothing
-allocated past its first tick but at a `vehicle.set` and a write of the settings. Six voices a
+reads); at most ten writes of a sound's level or pitch, into its number fields (`Sound._volume`,
+`_pitch`), each of the five loops moved heard again once by the audio module (`WorldAudio.changed`,
+under a microsecond a sound, `docs/sdk/sound.md`, "Costs"). Nothing allocated past its first tick
+but at a `vehicle.set` and a write of the settings: no fractional number goes into a call or out of
+one, as a mixer's update (`world/animation/handOver.ts`). Six voices a
 vehicle, the engine's priority over its tyres' when the world's voices (`maxVoices`, 32) run
 short, a silent loop held virtual: an audio thread runs at most the voices the listener hears.
 
