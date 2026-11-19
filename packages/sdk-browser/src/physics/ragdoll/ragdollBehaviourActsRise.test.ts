@@ -45,7 +45,11 @@ test('knocked down onto its face, it comes up on its knees, its trunk upright, b
   for (let f = 0; f < frames(row.within) && foot < 0; f++) {
     world.run(1)
     if (fell < 0 && ragdoll.is('fallen')) fell = f
-    if (fell < 0) continue
+    // A second after it fell it lies, as the test above reads it: what comes up from then on is its
+    // rise's. Read from its fall on, its trunk was "up" at the very frame it was told fallen — still
+    // the standing body's, 0.97 upright —, and a tumble that set its foot ahead of its hip, its
+    // trunk level, its hips high, read as the rise's order: so it passed at a 2 cm slop.
+    if (fell < 0 || f < fell + frames(1)) continue
     // Its trunk's line, its pelvis's centre to its chest's, within `rise.upright` of up.
     const trunk = centreOf(ragdoll, chest).sub(centreOf(ragdoll, 0)).normalize()
     if (up < 0 && trunk.y >= upright) up = f

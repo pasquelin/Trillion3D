@@ -68,8 +68,12 @@ export const ACT_PROOFS: Proofs = {
   zeroG: proof(folds('lowerArm'), 0.4),
   // The world's water bears both up off their feet; afloat, it floats as one nothing weighs on, its
   // hands held out from it (`weightless.reach`), where the same body left alone in it loses its
-  // balance and its fall's reflexes take it, its hands to its head.
-  buoyancy: proof(closes('hand', 'head', -1), 0.2),
+  // balance and its fall's reflexes take it, its hands to its head. Read at their nearest over the
+  // showing, not where they end: borne up by nothing, the body left alone never comes to rest in
+  // its 3 s — its hand swings back off its head, 0.29 m from it at 2.5 s, 0.51 m half a second on
+  // —, and that last frame of a swing moved 47 mm with the penetration slop alone, where up to
+  // 2.5 s, its hand at its head, both slops read the same to 0.1 mm.
+  buoyancy: proof(less(nearest('hand', 'head')), 0.2),
   // Sinking afloat, its elbows folded so; the same body left alone falls through the water with
   // its fall's reflexes, its arms near straight (`fall.elbowSoft`).
   underwater: proof(folds('lowerArm'), 0.4),
