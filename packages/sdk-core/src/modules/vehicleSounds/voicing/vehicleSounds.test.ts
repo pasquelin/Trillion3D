@@ -14,7 +14,7 @@ import { isInternal } from '../../../world/object/internalNode.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
 import { writeVehicleSoundsSettings } from '../store/soundStore.ts'
-import { drawnNow, GROUND, soundRig, stepsOf } from './vehicleSounds.fixture.ts'
+import { drawnNow, GROUND, soundRig, stepsOf, tickWords } from './vehicleSounds.fixture.ts'
 
 /** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
 const { idleRPM, maxRPM } = VEHICLE_SPECS.car
@@ -279,18 +279,19 @@ test("a wheel's ground is named once a body: no tick hands its id to the host", 
 })
 
 test('a tick allocates nothing once the sounds are made', () => {
-  const { tick, sound } = soundRig()
+  const { tickBy, sound } = soundRig()
   // Two states a tick apart whose every level and pitch moves past what the ear tells apart: each
   // written at every tick. Their figures fractional, as a drive's are: a whole one is no proof, V8
-  // handing it on as a small integer where it would box a fractional one.
+  // handing it on as a small integer where it would box a fractional one. Each written once
+  // (`tickWords`): the fixture's reading of a state's fields would box them itself.
   const states = [
-    { rpm: 2000.5, throttle: 1, applied: 0.75, across: 3.5, speed: 15.5 },
-    { rpm: 2600.5, throttle: 1, applied: 0.85, across: 5.5, speed: 25.5 },
+    tickWords({ rpm: 2000.5, throttle: 1, applied: 0.75, across: 3.5, speed: 15.5 }),
+    tickWords({ rpm: 2600.5, throttle: 1, applied: 0.85, across: 5.5, speed: 25.5 }),
   ]
-  tick(states[0])
+  tickBy(states[0])
   assert.ok(sound('engine'), 'made')
   let turn = 0
-  const once = () => tick(states[turn++ & 1])
+  const once = () => tickBy(states[turn++ & 1])
   const grown = leastHeapGrowth(once)
   assert.ok(grown < 50_000, `${grown} bytes over ten thousand ticks`)
 })
