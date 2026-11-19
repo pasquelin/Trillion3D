@@ -8,6 +8,7 @@ import { createFrameLog } from './frameLog.ts'
 import { createClock, runFrames, type FrameRig } from './frames.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
 import { listSink, frameGpu, record } from './frameLog.fixture.ts'
+import type { FrameGpu } from './frameGpu.ts'
 
 test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'frame-log-'))
