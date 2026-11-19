@@ -151,8 +151,10 @@ export class VehicleVoices implements HeldVoices {
   private readonly aimPitch = new Float64Array(LOOPS)
   private readonly saidLevel = new Float64Array(LOOPS)
   private readonly saidPitch = new Float64Array(LOOPS)
-  /** The world's time last read. */
-  private time: number
+  /** The world's time last read. Made a number where it is declared: a field declared bare is made
+   *  `undefined` first (a class field), and one that held another kind than a number keeps every
+   *  number written to it boxed, a new number object at each tick. */
+  private time = 0
   /** The limiter's bounce: half periods (`LIMITER_HZ`) gone by since its last turn, and whether it
    *  cuts now — turned at most once a tick, so heard at any tick rate. */
   private limiter = 0
