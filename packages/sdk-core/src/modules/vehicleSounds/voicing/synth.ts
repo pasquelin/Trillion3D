@@ -121,11 +121,12 @@ export function drawEngine(
   rpm: number,
   loaded: boolean,
 ): EngineLoop {
-  const cycle = (60 / rpm) * (cylinders > 0 ? strokes / 2 : 1)
+  const turns = cylinders > 0 ? strokes / 2 : 1
+  const cycle = (60 / rpm) * turns
   const cycles = Math.max(1, Math.round(ENGINE_LOOP / cycle))
   const length = Math.max(1, Math.round(cycles * cycle * SAMPLE_RATE))
-  // The speed the loop holds exactly: whole cycles in its length.
-  const held = (cycles * SAMPLE_RATE * 60) / length / (cylinders > 0 ? strokes / 2 : 1)
+  // The speed the loop holds exactly: its cycles' turns of the crank over its length's minutes.
+  const held = (cycles * turns * SAMPLE_RATE * 60) / length
   const data = new Float32Array(length)
   if (cylinders > 0) firings(data, cycles * cylinders, timbre, loaded)
   else turbine(data, cycles, loaded)
