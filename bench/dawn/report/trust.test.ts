@@ -62,7 +62,7 @@ test('frames left out of the GPU time are doubted: by the pass that wrote half i
   })
   assert.deepEqual(doubts, [
     'not whole: "pagedShadow.raster *" encoded work and wrote one timestamp of its two in 2 of 3 drawn frames: their GPU time left out',
-    'no GPU time: none of the 3 drawn frames was read whole (1 held a pass the engine timed)',
+    'no GPU time: none of the 3 drawn frames was read whole (1 held a pass the engine timed whose timestamps the bench could not read)',
   ])
   const still = numbers(null, null, undefined, 0)
   assert.deepEqual(timerDoubts({ passes: [], timers: NO_TIMERS, numbers: still }), [], 'none drawn')
