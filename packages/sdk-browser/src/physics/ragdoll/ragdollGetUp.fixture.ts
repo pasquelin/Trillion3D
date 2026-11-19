@@ -1,6 +1,7 @@
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers } from '../../../../sdk-core/src/world/animation/index.ts'
+import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
 import type { World } from './ragdollBehaviour.fixture.ts'
@@ -27,6 +28,21 @@ export function lyingActive(seconds = 0.1, lying?: (ragdoll: Ragdoll) => void) {
     page.frame()
   }
   return { page, told, frame, ...placed }
+}
+
+/** A quarter turn about the humanoid's right (`+x`; it faces `-z`): its head, over its pelvis as it
+ *  stands, behind it. */
+const ON_ITS_BACK = new Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2)
+
+/** `ragdoll`'s parts laid flat on its back, turned by a quarter turn about its right about its
+ *  pelvis (`lyingActive`'s `lying`): a pose far from its clip's first frame, `getUpClipsOf`'s,
+ *  which stands. */
+export function onItsBack(ragdoll: Ragdoll) {
+  const pelvis = ragdoll.parts[0].position.clone()
+  for (const { position, quaternion } of ragdoll.parts) {
+    position.sub(pelvis).applyQuaternion(ON_ITS_BACK).add(pelvis)
+    quaternion.premultiply(ON_ITS_BACK)
+  }
 }
 
 /** The humanoid placed in `world`, its writhe off and its get-up at 1 by the clips `setup` gives

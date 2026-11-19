@@ -89,7 +89,7 @@ const LEANS = 0.01
 /** A low table of one body over `ragdoll`'s hand — a bench, a pallet, a bed's frame —, of
  *  triangles: its top the slat over the hand (`slatOver`), and under that top's near end a leg a
  *  slat's thickness square, from the ground up to it, beside the hand, the hand leaning into it by
- *  `LEANS`: its top's surface. */
+ *  `LEANS`: its top's surface, its edges sharp, as triangles are. */
 function tableOverHand(world: World, ragdoll: Ragdoll) {
   const top = slatOver(ragdoll)
   const { hand, way } = alongArm(ragdoll)
@@ -97,7 +97,7 @@ function tableOverHand(world: World, ragdoll: Ragdoll) {
   const near = hand.centre.clone().addScaledVector(way, SLAT / 2)
   const beside = hand.centre.z + hand.radius - LEANS + SLAT / 2
   oneBody(world, [top, { size: [SLAT, tall, SLAT], at: [near.x, tall / 2, beside] }])
-  return surfaceOf("table's top", top.size, top.at)
+  return surfaceOf("table's top", top.size, top.at, 0)
 }
 
 test('leaning on the leg of a low table of one body, its top a slat over its hand a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the top, no part of it in it', async () => {

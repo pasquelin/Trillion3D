@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   writeRagdollDrive,
   writeRagdollPose,
@@ -58,6 +59,17 @@ export function setOnGround(world: World, arm: Made) {
   writeRagdollDrive(world.writer, arm.id, RAGDOLL_MODE.animated | RAGDOLL_GROUNDED, arm.drive)
 }
 
+/** The arm of `laidArm` (`before` given to it) set on its ground (`setOnGround`), five frames
+ *  since: on its targets, raised by none and still, its bodies as the last of them wrote them
+ *  (`runOn`). */
+export async function groundedArm(before?: (ragdoll: Ragdoll) => void) {
+  const laid = await laidArm(before)
+  setOnGround(laid.world, laid.arm)
+  const bodies = runOn(laid.world, 5)
+  assert.ok(bodies, 'its bodies are written, set on its ground')
+  return { ...laid, bodies }
+}
+
 /** A box of `size` centred at `at`, told as `name` — static, or of `mass` kg —: its mesh and its
  *  surface. */
 export function boxAt(
@@ -109,8 +121,10 @@ export function alongArm(ragdoll: Ragdoll) {
 
 /** Runs `world` `frames` frames of one step each, `move(f)` setting the arm's targets of frame `f`
  *  (from 1) first, `targets` where they hold its root: whether its bodies were written, how far, m,
- *  its root stood at most over where its targets held it, and how deep, at most, any part of
- *  `ragdoll` went into any of `surfaces`: into which, which part, at which frame (from 1). */
+ *  its root stood at most over where its targets held it, how deep, at most, any part of
+ *  `ragdoll` went into any of `surfaces` — into which, which part, at which frame (from 1) —, and
+ *  how deep in them the part deepest in them stood at the last frame written (`bearingDepth`):
+ *  about none, set on one of them. */
 export function watchArm(
   world: World,
   ragdoll: Ragdoll,
@@ -120,20 +134,30 @@ export function watchArm(
   move?: (frame: number) => void,
 ) {
   let bodies: Float32Array | null = null
-  let [most, deepest, into, part, frame] = [0, -Infinity, '', '', 0]
+  let [most, deepest, into, part, frame, bears] = [0, -Infinity, '', '', 0, -Infinity]
   for (let f = 1; f <= frames; f++) {
     move?.(f)
     bodies = runOn(world, 1, bodies)
     if (!bodies) continue
     most = Math.max(most, bodies[1] - targets[1])
+    bears = -Infinity
     for (let k = 0; k < ragdoll.parts.length; k++) {
       const { depth, surface } = deepestIn(capsuleIn(ragdoll, bodies, k), surfaces)
+      bears = Math.max(bears, depth)
       if (depth > deepest) {
         ;[deepest, into, part, frame] = [depth, surface, nameOf(ragdoll.parts[k]), f]
       }
     }
   }
-  return { written: bodies !== null, most, deepest, into, part, frame }
+  return { written: bodies !== null, most, deepest, into, part, frame, bears }
+}
+
+/** A box on the ground under the middle of part `k` of `ragdoll` where its body stands in `bodies`,
+ *  `height` tall: along it half its capsule's core, across it twice its width — under that part
+ *  more than beside it, under none of the arm's other part —: its size and centre. */
+export function underMiddle(ragdoll: Ragdoll, bodies: Float32Array, k: number, height: number) {
+  const { centre, halfHeight, radius } = capsuleIn(ragdoll, bodies, k)
+  return { size: [halfHeight, height, 4 * radius], at: [centre.x, height / 2, centre.z] }
 }
 
 /** A kerb's or a stair's step, m: taller than a hand lying on the ground — the forearm's top some
