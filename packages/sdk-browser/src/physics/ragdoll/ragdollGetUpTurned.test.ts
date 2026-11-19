@@ -25,7 +25,7 @@ test('lying a level half turn from its clip’s first frame, it rises turned by 
   page.frame()
   assert.equal(ragdoll.mode, 'animated', 'it rose')
   const turn = [...model.quaternion.elements]
-  const whole = Math.hypot(...turn)
+  const whole = Math.hypot(turn[0], turn[1], turn[2], turn[3])
   assert.ok(
     Math.abs(whole - 1) < 1e-6,
     `its model's turn is a whole one: [${turn}], of length ${whole}`,

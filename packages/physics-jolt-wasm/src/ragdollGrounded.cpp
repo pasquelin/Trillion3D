@@ -48,7 +48,6 @@
 #include "ragdollStep.h"
 
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
-#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 
 #include <algorithm>
@@ -134,9 +133,10 @@ private:
 class Rising {
 public:
   /// The part of `shape`, turned by `turn`, at `at` — `lift` along `up` over where the animation
-  /// holds it —, `tall` along up there and read as the sweep down reads it (`down`).
-  Rising(const Shape *shape, Vec3 at, Quat turn, Vec3 up, float lift, float tall, const ShapeCastSettings &down)
-      : lift(lift), shape(shape), at(at), turn(turn), up(up), tall(tall), settings(down) {
+  /// holds it —, `tall` along up there and read as the sweep down reads it (`down`), in a world
+  /// whose penetration slop is `slop`.
+  Rising(const Shape *shape, Vec3 at, Quat turn, Vec3 up, float lift, float tall, float slop, const ShapeCastSettings &down)
+      : lift(lift), shape(shape), at(at), turn(turn), up(up), tall(tall), slop(slop), settings(down) {
     settings.mExtraConvexRadius = down.mCollisionTolerance;
   }
 
@@ -169,7 +169,7 @@ private:
   /// it lies on and sinks into by that slop, as a body at rest does.
   bool under(const TransformedShape &body) const {
     const Upward rise = meets(body, tall, tall);
-    return rise.met && rise.first.mFraction * tall > world().system->GetPhysicsSettings().mPenetrationSlop;
+    return rise.met && rise.first.mFraction * tall > slop;
   }
 
   /// The part's capsule, set `below` under where it stands and swept up by `by`, against `body`: the
@@ -186,7 +186,7 @@ private:
   const Vec3 at;
   const Quat turn;
   const Vec3 up;
-  const float tall;
+  const float tall, slop;
   ShapeCastSettings settings;
 };
 
@@ -215,7 +215,9 @@ struct Roof {
 class FirstGround final : public CastShapeCollector {
 public:
   FirstGround(const Rising &rising, Vec3 up, float over, float by, float bore)
-      : rising(rising), up(up), over(over), by(by), bore(bore) {}
+      : rising(rising), up(up), over(over), by(by), bore(bore) {
+    roofs.clear();
+  }
   /// Each body the sweep meets, before its hits: how high it lies over the part is not read yet — a
   /// height field's never is, lying over no part (`Rising`).
   void OnBody(const Body &body) override {
@@ -228,8 +230,8 @@ public:
     if (early >= GetEarlyOutFraction() || isHole(*met, hit.mSubShapeID2)) return;
     const bool in = hit.mFraction <= 0;
     // Started in a face that looks across or down, a side's; else how far the part rises out of
-    // what it starts in, 0 for what it comes down on.
-    const float facing = facingUp(hit, up);
+    // what it starts in, 0 for what it comes down on, whose face is not read.
+    const float facing = in ? facingUp(hit, up) : 0.0f;
     const bool across = in && facing < LOOKS_UP;
     const float rises = in && !across ? std::max(hit.mPenetrationDepth, 0.0f) / facing : 0.0f;
     // Where the sweep met the body, over where the animation holds the part. Come down on no higher
@@ -297,8 +299,9 @@ private:
   const Body *met = nullptr;
   bool read = false;
   float lies = NOWHERE;
-  /// What lies over the part, one roof a body.
-  std::vector<Roof> roofs;
+  /// What lies over the part, one roof a body: one list for every sweep, emptied as each begins — it
+  /// allocates only to hold more roofs than any sweep met before.
+  inline static std::vector<Roof> roofs;
 };
 
 /// How far a part must rise to stand clear of its ground, metres, and that ground's body: none for
@@ -339,10 +342,10 @@ Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   const MetByParts layers(rig.settings->mParts[i].mObjectLayer);
   const FirmGround firm(rig);
   const float lift = put ? 0.0f : rig.lift;
-  const Rising posed(body.GetShape(), part.at + up * lift, part.atTurn, up, lift, tall, settings);
+  const float slop = world().system->GetPhysicsSettings().mPenetrationSlop;
+  const Rising posed(body.GetShape(), part.at + up * lift, part.atTurn, up, lift, tall, slop, settings);
   // What lay under it where it stood: what its capsule there sank into by no more than the world's
   // penetration slop, as a body at rest does, nor above its top.
-  const float slop = world().system->GetPhysicsSettings().mPenetrationSlop;
   const float above = top - low + START_OVER, bore = bottom - low + std::min(slop, top - bottom);
   // Its capsule swept down `by` from `over` over where the animation holds it: the ground it met,
   // set on which it stands in nothing that lies over it.
@@ -399,7 +402,7 @@ float groundNeed(Rig &rig, bool put) {
     if (const Bearing bearing = sunk(rig, i, up, put); bearing.need > most.need) most = bearing;
   }
   rig.bearer = most.on;
-  rig.bearerEpoch = world().staticEpoch;
+  rig.staticEpoch = world().staticEpoch;
   rig.addedEpoch = world().addedEpoch;
   return most.need;
 }
@@ -409,7 +412,7 @@ bool groundHolds(const Rig &rig) {
   const World &w = world();
   // Among what stands still (`World::staticEpoch`) or the bodies added (`World::addedEpoch`):
   // changed since, what is under it may have too.
-  if (rig.bearerEpoch != w.staticEpoch || rig.addedEpoch != w.addedEpoch) return false;
+  if (rig.staticEpoch != w.staticEpoch || rig.addedEpoch != w.addedEpoch) return false;
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
   // What bears it — none for a body its ground raises by none —: gone, its lock fails — an id names
   // another body only once its index has been given to 256 bodies since —; moving or woken, it is

@@ -67,10 +67,11 @@ const remadeInBlend = once(async () => {
     moves.push(
       ragdoll.parts.map((part, k) => {
         const [a, b, c] = stepped.map((bodies) => capsuleIn(ragdoll, bodies, k).centre)
+        const move = c.distanceTo(a)
         // Its frame's move, shared evenly between its two steps.
-        const over = Math.max(b.distanceTo(a), c.distanceTo(b)) - c.distanceTo(a) / 2
+        const over = Math.max(b.distanceTo(a), c.distanceTo(b)) - move / 2
         if (over > worst.over) Object.assign(worst, { over, part: nameOf(part), frame: f })
-        return c.distanceTo(a)
+        return move
       }),
     )
   }

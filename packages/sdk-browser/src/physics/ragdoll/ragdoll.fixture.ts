@@ -163,7 +163,7 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
   scene.add(ground)
   writer.gravity([0, -GRAVITY_PRESETS.earth, 0])
   const water = createWaterStep()
-  let steps = 0
+  let stepped = 0
   return {
     ...page,
     jolt,
@@ -173,7 +173,7 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     water,
     /** One fixed step of the module, the frame's commands first — its water's buoyancy before
      *  them, as the worker runs it. */
-    step: () => water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, steps++),
+    step: () => water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, stepped++),
     /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
      *  one by default —: its ragdolls', and its vehicles' while one is held (their speed, engine and
      *  gear). */

@@ -1,11 +1,10 @@
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { axisAngleQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
-import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import type { Clip } from '../../../../sdk-core/src/world/animation/engine.ts'
-import { advanceMixers } from '../../../../sdk-core/src/world/animation/index.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { block } from './ragdollBehaviour.fixture.ts'
-import { FELLS, heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
+import { felled } from './ragdollGetUp.fixture.ts'
+import { holdClip } from './ragdollReflexes.fixture.ts'
 
 /** A training mat's raised top, m: 4 cm thick, 3 m wide, its near edge 0.4 m before the soles of
  *  the body standing at the origin — under its shins once it lies felled forward —, the floor
@@ -53,24 +52,18 @@ function onAllFours(): Clip {
   }
 }
 
-/** The humanoid felled forward — onto the mat (`onMat`), or on plain flat ground —, its writhe off
- *  and its get-up at 1 by `onAllFours`, run a frame at a time until it rises: its world, its
- *  ragdoll and asset, what it told and its clips' advance. Risen, it is `'animated'`, at the frame
- *  it rises in — which draws it as it lay, its rise written there, its first pose set by the step
- *  after. */
+/** The humanoid felled forward (`felled`) — onto the mat (`onMat`), or on plain flat ground —, its
+ *  writhe off and its get-up at 1 by `onAllFours`, run a frame at a time until it rises: its world,
+ *  its ragdoll, model and asset, what it told and its clips' advance. Risen, it is `'animated'`, at
+ *  the frame it rises in — which draws it as it lay, its rise written there, its first pose set by
+ *  the step after. */
 export async function felledOn(onMat: boolean) {
   const world = await ragdollWorld()
   if (onMat) block(world, MAT.size, MAT.at)
-  const { ragdoll, asset } = world.place()
-  const told = heard(ragdoll)
-  ragdoll.reflexes = { writhe: 0, getUp: 1 }
-  const clip = onAllFours()
-  ragdoll.getUpClips = { faceUp: clip, faceDown: clip }
-  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
-  world.run(2, clips)
-  ragdoll.mode = 'active'
-  world.run(20, clips)
-  shove(ragdoll, [0, 0, -1], FELLS)
-  for (let f = 0; f < 900 && ragdoll.mode === 'active'; f++) world.run(1, clips)
-  return { world, ragdoll, asset, told, clips }
+  const fell = felled(world, () => {
+    const clip = onAllFours()
+    return { faceUp: clip, faceDown: clip }
+  })
+  for (let f = 0; f < 900 && fell.ragdoll.mode === 'active'; f++) world.run(1, fell.clips)
+  return fell
 }

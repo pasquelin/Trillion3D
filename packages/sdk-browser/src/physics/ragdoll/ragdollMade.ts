@@ -310,16 +310,16 @@ function writeTargets(
     writeRagdollPose(writer, made.id, steps, made.pose.targets)
 }
 
-/** Each part's drawn weight, in `simulated`: its blend, else none — but a part torn off's, whole
- *  whatever its blend: it lies where its body went in every mode —, and every part's set on its
- *  ground (`Made.grounded`): its body is the pose its get-up sets, raised onto it; whether one
- *  changed. */
-function weigh(made: Made, simulated: boolean) {
+/** Each part's drawn weight, its bodies shown (`shown`, `showsBodies`): its blend, else none — but
+ *  a part torn off's, whole whatever its blend: it lies where its body went in every mode —, and
+ *  every part's set on its ground (`Made.grounded`): its body is the pose its get-up sets, raised
+ *  onto it; whether one changed. */
+function weigh(made: Made, shown: boolean) {
   const { _blends: blends, _torn: torn } = made.ragdoll
   let changed = false
   for (let k = 0; k < made.weights.length; k++) {
     const whole = made.grounded || (torn && bitAt(torn, k))
-    const weight = whole ? 1 : simulated ? blends[k] : 0
+    const weight = whole ? 1 : shown ? blends[k] : 0
     changed ||= made.weights[k] !== weight
     made.weights[k] = weight
   }
@@ -347,7 +347,7 @@ function recoveryShare(made: Made, seconds: number) {
  *  (`moved`) or a weight changed, from its snapshot while it recovers (`share` of it left) — a
  *  part torn off from its body still —, given back to the animation once neither. Set on its
  *  ground (`Made.grounded`), its bodies are the pose its recovery blends raised onto it
- *  (`writeTargets`): drawn from them, blend and all. Returns whether a recovery goes on. */
+ *  (`writeTargets`): drawn from them, blend and all. */
 function drawMade(made: Made, moved: boolean, share: number) {
   const { pose } = made
   if (share > 0 && !made.grounded) {
@@ -356,13 +356,13 @@ function drawMade(made: Made, moved: boolean, share: number) {
     for (let k = 0; torn && k < made.weights.length; k++) if (bitAt(torn, k)) made.weights[k] = 1
     pose.draw(made.weights, true, torn)
     made.drew = true
-    return true
+    return
   }
-  const simulated = made.mode !== RAGDOLL_MODE.animated
+  const shown = showsBodies(made.mode, made.grounded)
   // Drawn from its bodies while they are what it shows (`showsBodies`), or while a part torn off
   // lies where it went; an animated one weighs nothing, its weights left as they are.
-  if (showsBodies(made.mode, made.grounded) || made.ragdoll._torn) {
-    const weighed = weigh(made, simulated)
+  if (shown || made.ragdoll._torn) {
+    const weighed = weigh(made, shown)
     if (weighed || made.moved || moved || !made.drew) pose.draw(made.weights, false)
     made.drew = true
   } else if (made.drew) {
@@ -370,7 +370,6 @@ function drawMade(made: Made, moved: boolean, share: number) {
     made.drew = false
   }
   made.moved = false
-  return share > 0
 }
 
 /** Starts the recovery `made`'s ragdoll asked for, in place of one going on: the pose drawn now is
@@ -390,12 +389,12 @@ function beginRecovery(made: Made) {
 /** `made`'s parts' frames into its ragdoll's: where its bodies stand while simulated or set on
  *  their ground (`showsBodies`), else where the animation holds them. */
 export function showParts(made: Made) {
-  const simulated = showsBodies(made.mode, made.grounded),
+  const shown = showsBodies(made.mode, made.grounded),
     { parts, _torn: torn } = made.ragdoll
-  made.ragdoll._shown = simulated
+  made.ragdoll._shown = shown
   for (let k = 0; k < parts.length; k++) {
     // A part torn off is where its body went, in every mode.
-    const { p, q } = made.pose.part(k, simulated || bitAt(torn, k))
+    const { p, q } = made.pose.part(k, shown || bitAt(torn, k))
     parts[k].position.set(p[0], p[1], p[2])
     parts[k].quaternion.set(q[0], q[1], q[2], q[3])
     parts[k]._framed = true
@@ -444,7 +443,8 @@ export function frameMade(
     ragdoll._wokenAt = flush
   }
   const shown = moved || made.moved || mode !== was || made.grounded !== wasGrounded
-  const recovering = drawMade(made, moved, share)
+  const recovering = share > 0
+  drawMade(made, moved, share)
   made.ragdoll._recovering = recovering
   if (shown) showParts(made)
   return recovering || gettingUp

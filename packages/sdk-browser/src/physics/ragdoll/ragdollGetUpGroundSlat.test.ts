@@ -5,8 +5,6 @@
 // into. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { writeRagdollPose } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { fromArrays } from '../../../../sdk-core/src/world/geometry/builder.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -20,6 +18,7 @@ import {
   GAP,
   HAND,
   laidArm,
+  raisePose,
   setOnGround,
   topOf,
   watchArm,
@@ -49,7 +48,7 @@ function slatOver(ragdoll: Ragdoll) {
 /** A static slat over `ragdoll`'s hand alone (`slatOver`): its mesh and its surface. */
 function slatOverHand(world: World, ragdoll: Ragdoll) {
   const { size, at } = slatOver(ragdoll)
-  return boxAt(world, size, at, 0, 'slat')
+  return boxAt(world, size, at, 'slat')
 }
 
 test('a slat over its hand, its underside a centimetre over the arm’s top: set on its ground, its targets still, the arm stays down — never raised onto the slat, no part of it in it', async () => {
@@ -62,8 +61,8 @@ test('a slat over its hand, its underside a centimetre over the arm’s top: set
   assert.ok(deepest < SINK, `a part of it went ${mm(deepest)} mm into the slat`)
 })
 
-/** A static body of triangles made of the boxes `parts`, each its size and centre, m: one body, as
- *  a mesh's furniture is — a bench, a low table, a pallet, a bed's frame —; its mesh. */
+/** Lays a static body of triangles made of the boxes `parts`, each its size and centre, m: one
+ *  body, as a mesh's furniture is — a bench, a low table, a pallet, a bed's frame. */
 function oneBody(
   world: World,
   parts: readonly { size: readonly number[]; at: readonly number[] }[],
@@ -81,7 +80,6 @@ function oneBody(
   const mesh = new Mesh(fromArrays(positions, normals, uvs, indices), new Material('meshStandard'))
   mesh.physics = { type: 'static', shape: { type: 'triangles' } }
   world.scene.add(mesh)
-  return mesh
 }
 
 /** How far its hand leans into the leg of what it lies against, m: a centimetre — as a body at rest
@@ -119,7 +117,7 @@ test('leaning on the leg of a low table of one body, its top a slat over its han
  *  underside `CLEAR` over the arm's top (`carriedInto`): it passes under it, never raised onto it,
  *  no part of it in it. */
 async function passesUnderSlat(gap: number) {
-  const { written, most, deepest } = await carriedInto([0.4, SLAT, 0.4], 0, CLEAR, gap)
+  const { written, most, deepest } = await carriedInto([0.4, SLAT, 0.4], { clear: CLEAR, gap })
   assert.ok(written, 'its bodies are written, set on its ground')
   assert.ok(
     most < SINK,
@@ -155,10 +153,7 @@ test('its hand pressed up into the underside of a slat over it — its targets r
   const targets = pose.slice()
   const frames = Math.round(0.5 / STEP)
   const { written, most } = watchArm(world, ragdoll, targets, [slat.surface], frames + 10, (f) => {
-    if (f > frames) return
-    const up = (rise * f) / frames
-    for (let at = 1; at < targets.length; at += PART_POSE_WORDS) targets[at] = pose[at] + up
-    writeRagdollPose(world.writer, arm.id, 1, targets)
+    if (f <= frames) raisePose(world, arm, targets, pose, (rise * f) / frames)
   })
   assert.ok(written, 'its bodies are written, set on its ground')
   assert.ok(

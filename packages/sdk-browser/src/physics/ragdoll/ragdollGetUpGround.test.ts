@@ -10,18 +10,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_PENETRATION_SLOP } from '../../../../sdk-core/src/physics/options.ts'
 import { GROUND } from './ragdoll.fixture.ts'
-import { centreOf, once, STEP } from './ragdollBehaviour.fixture.ts'
+import { once, STEP } from './ragdollBehaviour.fixture.ts'
 import {
   capsuleNow,
-  depthOf,
+  castsOf,
+  deepestIn,
   mm,
   nameOf,
   SINK,
-  type Surface,
   surfaceOf,
 } from './ragdollGetUpGround.fixture.ts'
 import { felledOn, MAT } from './ragdollGetUpGroundRise.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** How many times its even share of the blend a step may carry a body: the eased blend's quickest
@@ -32,16 +31,6 @@ const EASED = 3
 /** The world's floor, its top at 0, and the mat laid on it. */
 const FLOOR = surfaceOf('floor', GROUND, [0, -GROUND[1] / 2, 0])
 const MAT_TOP = surfaceOf("mat's raised top", MAT.size, MAT.at)
-
-/** How deep part `k` of `ragdoll` is in the deepest of `surfaces` it is in, m, and which. */
-function deepest(ragdoll: Ragdoll, k: number, surfaces: readonly Surface[]) {
-  let most = { depth: -Infinity, surface: '' }
-  for (const surface of surfaces) {
-    const depth = depthOf(capsuleNow(ragdoll, k), surface)
-    if (depth > most.depth) most = { depth, surface: surface.name }
-  }
-  return most
-}
 
 /** The humanoid of `felledOn(onMat)`, from the frame it rises in to the last it plays animated.
  *  How deep each part lay in what it is over is the solver's rest, not the get-up's, and its parts
@@ -56,28 +45,29 @@ const gettingUp = once(async (onMat: boolean) => {
   const { world, ragdoll, told, clips } = await felledOn(onMat)
   const surfaces = onMat ? [FLOOR, MAT_TOP] : [FLOOR]
   const rose = ragdoll.mode === 'animated'
-  const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
+  const casts = castsOf(world)
   const before = casts()
-  const lay = ragdoll.parts.map((_, k) => deepest(ragdoll, k, surfaces).depth)
-  const centres = () => ragdoll.parts.map((_, k) => centreOf(ragdoll, k))
+  // Its parts' capsules as they stand now, each built once a frame.
+  const capsules = () => ragdoll.parts.map((_, k) => capsuleNow(ragdoll, k))
+  let last = capsules()
+  const lay = last.map((capsule) => deepestIn(capsule, surfaces).depth)
   const blendSteps = Math.round(ragdoll.tuning.getUp.blend / STEP)
   const paths = ragdoll.parts.map(() => 0)
   const worst = { depth: -Infinity, part: '', surface: '', at: 0, lay: 0 }
   const longest = { step: 0, part: '', at: 0 }
-  let last = centres()
-  let [frame, cast, steps] = [0, 0, 0]
-  for (; ragdoll.mode === 'animated' && frame < 300; frame++) {
+  let [cast, steps] = [0, 0]
+  for (let frame = 0; ragdoll.mode === 'animated' && frame < 300; frame++) {
     // The casts of the steps run since its rise, each one grounded.
     ;[cast, steps] = [casts() - before, frame]
-    const now = centres()
+    const now = capsules()
     ragdoll.parts.forEach((part, k) => {
       if (frame === 0) return
-      const { depth, surface } = deepest(ragdoll, k, surfaces)
+      const { depth, surface } = deepestIn(now[k], surfaces)
       if (depth > worst.depth)
         Object.assign(worst, { depth, part: nameOf(part), surface, at: frame * STEP, lay: lay[k] })
       // Its blend, and the step its bodies reach its last pose in.
       if (frame > blendSteps + 1) return
-      const step = now[k].distanceTo(last[k])
+      const step = now[k].centre.distanceTo(last[k].centre)
       paths[k] += step
       if (step <= longest.step) return
       Object.assign(longest, { step, part: nameOf(part), at: frame * STEP })

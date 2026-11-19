@@ -1,9 +1,11 @@
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers } from '../../../../sdk-core/src/world/animation/index.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
-import { getUpClipsOf, heard } from './ragdollReflexes.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
+import type { World } from './ragdollBehaviour.fixture.ts'
+import { FELLS, getUpClipsOf, heard, shove } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll, RagdollGetUpClips } from './ragdollTypes.ts'
 import { madeIn } from './ragdollWords.fixture.ts'
 
 /** An active ragdoll made on the page, its get-up at 1 by clips of `seconds`, its bodies at rest 2 m
@@ -25,4 +27,25 @@ export function lyingActive(seconds = 0.1, lying?: (ragdoll: Ragdoll) => void) {
     page.frame()
   }
   return { page, told, frame, ...placed }
+}
+
+/** The humanoid placed in `world`, its writhe off and its get-up at 1 by the clips `setup` gives
+ *  — which may set its model's own animation playing —, stood 20 frames active, then felled
+ *  forward: its world, model, asset and ragdoll, what it told, and `clips`, which advances its
+ *  clips before a frame's physics, as a world's loop runs them. */
+export function felled(
+  world: World,
+  setup: (model: LoadedModel) => RagdollGetUpClips = () => getUpClipsOf(0.5),
+) {
+  const placed = world.place()
+  const { ragdoll, model } = placed
+  const told = heard(ragdoll)
+  ragdoll.reflexes = { writhe: 0, getUp: 1 }
+  ragdoll.getUpClips = setup(model)
+  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
+  world.run(2, clips)
+  ragdoll.mode = 'active'
+  world.run(20, clips)
+  shove(ragdoll, [0, 0, -1], FELLS)
+  return { world, told, clips, ...placed }
 }
