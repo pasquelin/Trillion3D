@@ -2,7 +2,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { SOFT_VERTEX_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
-import { softBodyOf } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 import {
   writeSoft,
   type SoftBodyRecord,
