@@ -28,6 +28,10 @@ import {
   layVehicleMarks,
   vehicleMarksMade,
 } from '../../../../sdk-core/src/modules/marks/laying/engine.ts'
+import {
+  dropVehicleVoices,
+  voiceVehicle,
+} from '../../../../sdk-core/src/modules/vehicleSounds/voicing/engine.ts'
 
 /** What is done with one vehicle record of `words` (`floats` the same words): its vehicle, its
  *  tyres' first word (`WHEEL_TYRE_AT`), after its wheels' poses, and the record's. */
@@ -72,10 +76,12 @@ function eachMadeRecord(
 }
 
 /** A record read into what the page reads of its vehicle (`speed`, `rpm`, `gear`, its tyres
- *  following its wheels' poses, read when the page reads them). */
+ *  following its wheels' poses, read when the page reads them), and into the sounds it makes
+ *  (`voiceVehicle`). */
 const noteState: RecordVisit = (vehicle, words, floats, tyres, at) => {
   vehicle._state(floats[at + 2], floats[at + 3], floats[at + 4])
   vehicle._noteTyres(words, tyres)
+  voiceVehicle(vehicle, words, floats, tyres)
 }
 
 /** What a session's vehicles are read and drawn by (`createPhysicsVehicles`). */
@@ -199,11 +205,12 @@ function createVehicleMaking(
   return {
     connect,
     /** `vehicle` taken out for good, not made again: its slot's tenure ended, so its records still
-     *  on their way are read no more, and its tyre marks' tracks let go with it. */
+     *  on their way are read no more, and its tyre marks' tracks and its sounds let go with it. */
     remove(vehicle: Vehicle) {
       live.tenants[vehicle._id & BODY_INDEX] = null
       drop(vehicle)
       dropVehicleMarks(vehicle)
+      dropVehicleVoices(vehicle)
     },
     /** `vehicle` made again (its body rebuilt, or a size of its wheels set): its tracks run on
      *  through it, laid from the records of the steps it took before as they come (`vehicleUnder`),
@@ -216,6 +223,7 @@ function createVehicleMaking(
       if (live.made.has(vehicle)) return
       live.tenants[slot] = null
       dropVehicleMarks(vehicle)
+      dropVehicleVoices(vehicle)
     },
   }
 }
@@ -225,7 +233,8 @@ function createVehicleMaking(
  * generation). A vehicle is made once its body is simulated, and taken out when the body leaves
  * or is rebuilt, or the vehicle is removed; a spec set (`vehicle.set`) is sent once a tick, in
  * place (VEHICLE_TUNE), or by making the vehicle again where it asks. Its speed, engine, gear and
- * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state, and its tyre marks laid
+ * wheels' tyres (`vehicle.wheelStates`) are read from each tick's state, its sounds voiced from
+ * it (`voiceVehicle`), and its tyre marks laid
  * from each step's, as it comes or held for the per-step hooks' delay (`note`, `lay`,
  * `../step/stepReads.ts`); its wheels are drawn at
  * the bodies' time between their two states (`../step/twoSteps.ts`), a wheel's place on their
@@ -268,8 +277,9 @@ export function createPhysicsVehicles(
     },
     receive: (records: TickRecords | null, steps: number) => receiveStates(live, records, steps),
     /** The `length` words of vehicle records `words` (`floats` the same words) read into what the
-     *  page reads of each (`noteState`): as a tick comes, or held for the per-step hooks' delay
-     *  (`../step/stepReads.ts`). Nothing is allocated. */
+     *  page reads of each and the sounds it makes (`noteState`): as a tick comes, or held for the
+     *  per-step hooks' delay (`../step/stepReads.ts`). Nothing is allocated but a vehicle's first
+     *  sounds. */
     note: (words: Uint32Array, floats: Float32Array, length: number) =>
       eachMadeRecord(live, words, floats, length, noteState),
     /** The tyre marks the wheels leave, laid from the records each step of a tick wrote, in their

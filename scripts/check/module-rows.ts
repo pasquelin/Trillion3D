@@ -127,6 +127,18 @@ export const MODULES = [
     ],
     held: true,
   },
+  // The vehicle sounds, a module of no image and no family: their voicing rides with the physics,
+  // which runs it through its door (`voicing/engine.ts`); their doors the core's (`engine.ts`: the
+  // descriptor), a vehicle's own options (`options/`), the store the world turns and follows (`store/`), and
+  // the world's binding to it (`world/`); tests read the rest through the kit.
+  {
+    name: 'vehicleSounds',
+    folders: [
+      'packages/sdk-browser/src/modules/vehicleSounds/',
+      'packages/sdk-core/src/modules/vehicleSounds/',
+    ],
+    held: true,
+  },
   // The glTF export, a module of no image: its code the `gltfExport` family. Its doors the core's
   // (`engine.ts`: the export's types) and the world's word an export reads (`world/`); tests read
   // the rest through the kit.
