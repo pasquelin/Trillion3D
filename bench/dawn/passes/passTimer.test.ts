@@ -12,6 +12,7 @@ import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stamp } from '../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { installGpuGlobals } from '../../../tests/kit/fakeDevice/globals.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { createSlotMemory } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/slotMemory.ts'
 import { createPassTimer } from './passTimer.ts'
 
 installGpuGlobals()
@@ -256,7 +257,7 @@ test("a split pass the engine timed has the engine read its pieces' span, from t
   )
 })
 
-test('a split pass the bench timed no span of has the engine read its pair unwritten, zero, never what its slots held', async () => {
+test('a split pass that dispatched nothing has the engine read its pair unwritten; one whose pieces ran untimed, invalid; never what its slots held', async () => {
   const { device, timer } = timed()
   const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
   stamp(engine, 0, [1n, 2n, 3n, 4n, 5n, 6n]) // what an earlier image left in the engine's slots
@@ -278,12 +279,26 @@ test('a split pass the bench timed no span of has the engine read its pair unwri
     device.queue.submit([encoder.finish()])
     return [...new BigInt64Array((await readGpuBuffer(device, readback, 16))!.buffer)]
   }
+  /** Which of its pair the engine reads as this image's, by its own rule (`sample.ts`): new to
+   *  its slot (`slotMemory.ts`), and never zero. One alone is an invalid pair, neither a skip. */
+  const memory = createSlotMemory(8)
+  let image = 0
+  const wrote = ([begin, end]: bigint[]) => {
+    const stale = memory.read(++image)
+    return [!stale(4, begin!) && begin !== 0n, !stale(5, end!) && end !== 0n]
+  }
   const writes = { querySet: engine, beginningOfPassWriteIndex: 4, endOfPassWriteIndex: 5 }
-  timer.open(device)
-  // Its pieces begun with no window open: neither carries the bench's timestamps.
-  timer.lend(writes, {}, {})
-  assert.deepEqual(await engineRead(), [0n, 0n], 'pieces untimed: zero, not the stale 5 and 6')
-  await timer.close()
+  for (const time of ['once', 'again']) {
+    timer.open(device)
+    // Its pieces begun with no window open: neither carries the bench's timestamps.
+    timer.lend(writes, {}, {})
+    assert.deepEqual(
+      wrote(await engineRead()),
+      [true, false],
+      `pieces untimed, ${time}: invalid, never a skipped pass's pair`,
+    )
+    await timer.close()
+  }
   timer.open(device)
   // A pass that dispatched nothing: no piece at all.
   timer.lend(writes)
