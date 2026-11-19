@@ -1,8 +1,9 @@
 // A world's vehicle sounds over a car the tests drive by its state and its tyre words alone, as the
 // physics writes them after a tick (`WHEEL_TYRE_AT`): its grounds by engine id — asphalt (0), sand
 // (1) —, its body a dynamic one whose contacts a test hands it, the world's clock and the timers
-// that run on it, buffers that keep their samples (no audio), and a drawing of them run at once,
-// step after step (`drawnNow`).
+// that run on it, buffers that keep their samples (no audio), a drawing of them run at once, step
+// after step (`drawnNow`), and, where a test asks, a world that plays its sounds on a clock the test
+// moves (`audioClock`).
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
@@ -11,7 +12,8 @@ import { Group } from '../../../world/object/object3d.ts'
 import { vehicle, type PhysicsMaterialPreset } from '../../../physics/index.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
-import type { Sound } from '../../audio/engine.ts'
+import { playSoundsThrough, type Sound } from '../../audio/engine.ts'
+import type { SceneLink } from '../../../world/object/sceneLink.ts'
 import {
   createVehicleSoundsStore,
   holdVehicleSounds,
@@ -27,6 +29,32 @@ function ground(matter: PhysicsMaterialPreset) {
   const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
   mesh.physics = { type: 'static' }
   return mesh
+}
+
+/** A world's sound clock a test moves by hand (`time`, seconds, standing still till it does), and
+ *  the last fade each sound was asked, seconds (`fades`): every voice plays. */
+export type AudioClock = { time: number; readonly fades: Map<Sound, number> }
+
+/** A world's sound clock at 0, no fade asked (`AudioClock`). */
+export const audioClock = (): AudioClock => ({ time: 0, fades: new Map() })
+
+/** `root` a world's scene whose sounds play on `audio`'s clock, each fade asked written down. */
+function playOn(root: Group, audio: AudioClock) {
+  const link = { pose() {}, posed() {}, structure() {}, content() {} } as SceneLink
+  root._link = link
+  playSoundsThrough(link, {
+    entered() {},
+    left() {},
+    asked() {},
+    stop() {},
+    seek: () => true,
+    fade: (sound, seconds) => {
+      audio.fades.set(sound, seconds)
+      return true
+    },
+    changed() {},
+    clock: () => audio.time,
+  })
 }
 
 /** What a drawing in slices (`Drawing`) ends with, its steps run at once. */
@@ -100,12 +128,14 @@ export function tickWords(given: TickState) {
 }
 
 /** A car of 1,470 kg on four wheels in a world's vehicle sounds, its drawings run by `schedule` (by
- *  default at once, `drawnNow`); `tick` writes its state and its tyres' words and voices it, the
+ *  default at once, `drawnNow`), its sounds played on `audio`'s clock where given, in no world's
+ *  sound else; `tick` writes its state and its tyres' words and voices it, the
  *  world's clock `dt` on, as `tickBy` does a state written once (`tickWords`); `wait` moves the
  *  clock on with no tick (a parked car); either runs the store's timers (`SoundTimer`) due by then;
  *  `sound` names one of its sounds. */
-export function soundRig(schedule: SampleScheduler = drawnNow) {
+export function soundRig(schedule: SampleScheduler = drawnNow, audio?: AudioClock) {
   const root = new Group()
+  if (audio) playOn(root, audio)
   const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
   body.physics = { type: 'dynamic', mass: 1470 }
   const wheels = [-1.25, 1.25].flatMap((z) =>
