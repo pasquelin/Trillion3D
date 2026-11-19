@@ -4,7 +4,7 @@ import { refuse } from './vehicleRefusals.ts'
 import { frozenSpec, VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
 import type { WheelState } from './vehicleHosted.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
+import { WHEEL_TYRE_WORDS } from './vehicleBounds.ts'
 
 /**
  * What a driver asks of a vehicle: the pedals and the wheel, as the keys of `world.controls`
