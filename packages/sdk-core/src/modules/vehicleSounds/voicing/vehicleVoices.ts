@@ -1,5 +1,5 @@
 import { lerp } from '../../../../../math/src/scalar/reals.ts'
-import { bodyOfNode } from '../../../physics/body/engine.ts'
+import { bodyOfNode, type ObjectPhysics } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
 import {
   VEHICLE_MASSES,
@@ -146,6 +146,8 @@ export class VehicleVoices implements HeldVoices {
   private cut = false
   /** Each wheel's ground, in a marks' track's words (`TRACK`): its body, rank and shares. */
   private readonly ground: Float64Array
+  /** The physics its body's contacts are listened for on, and what stops listening. */
+  private heard: ObjectPhysics | null = null
   private unhear: (() => void) | undefined
   private released = false
   /** Told when the vehicle is let go, once. */
@@ -221,7 +223,16 @@ export class VehicleVoices implements HeldVoices {
     this.saidPitch.fill(1)
     this.revision = this.store.revision
     this.vehicle.body.add(...loops, this.knock)
-    this.unhear = bodyOfNode(this.vehicle.body)?.on('contact', this.knocked)
+    this.listen()
+  }
+  /** Its body's contacts listened for on the physics the body holds now: a page's write of
+   *  `body.physics` makes another (a kit's park), which the knocks follow from the next tick. */
+  private listen() {
+    const physics = bodyOfNode(this.vehicle.body)
+    if (physics === this.heard) return
+    this.unhear?.()
+    this.heard = physics
+    this.unhear = physics?.on('contact', this.knocked)
   }
   /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
    *  once, or the knock, played at each blow; heard through the store's attenuation and Doppler.
@@ -248,7 +259,7 @@ export class VehicleVoices implements HeldVoices {
     const knock = this.knock,
       store = this.store
     if (!knock || !store.on || this.released) return
-    const given = bodyOfNode(this.vehicle.body)?.mass
+    const given = this.heard?.mass
     const mass = given !== undefined && given > 0 ? given : VEHICLE_MASSES[this.vehicle.kind]
     const settings = store.settings,
       speed = event.impulse / mass,
@@ -271,6 +282,7 @@ export class VehicleVoices implements HeldVoices {
     const loops = this.loops
     if (!loops) return
     if (this.revision !== this.store.revision) this.reread(loops)
+    this.listen()
     const now = this.store.clock ? this.store.clock[0] : 0
     const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
     this.time = now
@@ -422,6 +434,7 @@ export class VehicleVoices implements HeldVoices {
     this.released = true
     this.unhear?.()
     this.unhear = undefined
+    this.heard = null
     // A sound destroyed with its body (`destroy` before the physics let the vehicle go) is off it.
     for (const sound of this.loops ?? []) if (sound._alive) sound.removeFromParent()
     if (this.knock?._alive) this.knock.removeFromParent()
