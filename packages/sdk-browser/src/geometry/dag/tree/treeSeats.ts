@@ -22,9 +22,11 @@
  *   its key's from then on; else — no group free — stays where it is, among other rows, and waits:
  *   the one case a group mixes cells, while the parked rows left do not fill one group.
  * A row parked leaves its key's count; the group whose last row of its key parks is no one's and is
- * free again, whole, and the rows waiting are seated again (`retry`). What is held is bounded by the
- * groups and the placements — words and flags a group, a state and two flags a placement, the rows
- * waiting each once, a list of the groups each key owns, gone with its last —, never by the cells a
+ * free again, whole. The rows waiting are seated again (`retry`) once a group is free, once a row of
+ * their key left a group of it — a slot there may be parked —, or once the group they stand in lost
+ * its owner. What is held is bounded by the groups and the placements — words and flags a group, a
+ * state and two flags a placement, the rows waiting each once, a list of the groups each key owns,
+ * gone with its last, the keys and groups a row left since the last retry —, never by the cells a
  * drive visits.
  *
  * Followed where the tree fits again (`treeFollow.ts`): each placement parked, taken back or moved
@@ -74,6 +76,9 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   const owns = new Map<number, number[]>(),
     free: number[] = [],
     waiting = createMarkedList()
+  // Since the last retry: the keys a row left a group of, the groups that lost their owner.
+  const left = new Set<number>(),
+    ownerless = new Set<number>()
   let seating = 0
   const roots = () => packed.worldSources as readonly Ordered[]
   const groupOf = (w: number) => Math.floor(tree.slot[w] / TREE_SPAN)
@@ -131,11 +136,13 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   function disown(w: number) {
     const g = groupOf(w)
     owned[w] = 0
+    left.add(owner[g])
     if (--mine[g]) return
     const held = owns.get(owner[g])!
     held.splice(held.indexOf(g), 1)
     if (!held.length) owns.delete(owner[g])
     owner[g] = NONE
+    ownerless.add(g)
   }
 
   /** Placement `w` takes slot `to`, the parked row there takes `w`'s. */
@@ -264,13 +271,22 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   return {
     /** Placement `w`, parked, taken back or moved, weighed as it is now; a trade written to `out`. */
     follow,
-    /** The rows that found no group free weighed again, once one is: a group freed since seats them. */
+    /** The rows that found no group free weighed again where one may seat them now: every one once
+     *  a group is free; else those of a key a row left a group of, and those standing in a group
+     *  that lost its owner. */
     retry(out: SeatOut) {
-      if (!waiting.count || !free.length) return
-      // Listed anew by `seat` while they find no group free.
-      const again = waiting.list.slice(0, waiting.count)
-      waiting.clear()
-      for (const w of again) follow(w, out)
+      const room = waiting.count > 0 && (free.length > 0 || left.size > 0 || ownerless.size > 0)
+      // Listed anew by `seat` while they find no group free, or kept as they wait.
+      const again = room ? waiting.list.slice(0, waiting.count) : []
+      if (room) waiting.clear()
+      for (const w of again) {
+        const key = seatKey(roots(), w)
+        if (free.length || key === undefined || left.has(key) || ownerless.has(groupOf(w)))
+          follow(w, out)
+        else waiting.add(w)
+      }
+      left.clear()
+      ownerless.clear()
     },
     /** The drawn rows of a key the build left among other rows, handed once: the follower weighs
      *  them at its first fit, which seats them. */
