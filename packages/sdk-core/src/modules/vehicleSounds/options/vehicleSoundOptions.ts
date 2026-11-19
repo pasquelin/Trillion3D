@@ -56,7 +56,12 @@ export function vehicleSoundFault(options: VehicleSoundOptions | undefined): str
   if (enabled !== undefined && typeof enabled !== 'boolean') return 'sound.enabled is a boolean'
   if (
     cylinders != null &&
-    !(Number.isInteger(cylinders) && cylinders >= 0 && cylinders <= MOST_CYLINDERS)
+    !(
+      isFiniteNumber(cylinders) &&
+      Number.isInteger(cylinders) &&
+      cylinders >= 0 &&
+      cylinders <= MOST_CYLINDERS
+    )
   )
     return `sound.cylinders is a whole number from 0 to ${MOST_CYLINDERS}, or null`
   if (strokes !== undefined && strokes !== 2 && strokes !== 4) return 'sound.strokes is 2 or 4'
