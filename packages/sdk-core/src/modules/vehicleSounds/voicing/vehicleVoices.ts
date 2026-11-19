@@ -48,6 +48,10 @@ const MOST_FADING = 4
  *  click, taken off at the timer's next pass (`faded`). */
 const CUT_FADE = 0.005
 
+/** Seconds after a drawing that threw its loops are drawn once again: a buffer the page could not
+ *  make for a moment is heard a second later, never asked in a loop. */
+const RETRY_AFTER = 1
+
 /** An engine's level off load, a share of its level on load at the same speed: some 12 dB under
  *  it, the exhaust of a closed throttle. */
 const OFF_LOAD = 0.25
@@ -136,10 +140,12 @@ export class VehicleVoices implements HeldVoices {
   private marks!: VehicleMarks
   /** The store's revision its Doppler and attenuation were last read at. */
   private revision = -1
-  /** The engine's loops it plays, the drawing they were drawn for, and whether a drawing waits. */
+  /** The engine's loops it plays, the drawing they were drawn for, whether a drawing waits, and
+   *  whether one that threw was asked again since the last spec read or drawing done (`retry`). */
   private engine: EngineBuffers | null = null
   private drawn = ''
   private pending = false
+  private retried = false
   /** Its loops (`LOOP`) and its knock, once drawn. */
   private loops: Sound[] | null = null
   private knock: Sound | null = null
@@ -193,6 +199,7 @@ export class VehicleVoices implements HeldVoices {
     this.spec = spec
     this.sound = resolveVehicleSound(spec.sound, kind)
     this.marks = resolveVehicleMarks(spec.marks, kind === 'tracked')
+    this.retried = false
     if (!this.pending && this.wanted() !== this.drawn) this.redraw()
   }
   /** Its loops drawn again, off the tick (`drawing`). */
@@ -219,7 +226,8 @@ export class VehicleVoices implements HeldVoices {
    *  in after (`swapEngine`); drawn again at its end where its spec asked another drawing
    *  meanwhile. Stopped at its first step after it was let go (`whileHeld`) — its vehicle taken
    *  out, its world's module stopped —, nothing drawn past it; nothing either where the page makes
-   *  no buffer. One that throws waits no more: the next spec read draws again. */
+   *  no buffer. One that throws waits no more: drawn once again `RETRY_AFTER` on (`retry`), then
+   *  at the next spec read. */
   private *drawing(): Generator<void, void, void> {
     const make = this.store.makeBuffer,
       key = this.wanted(),
@@ -232,15 +240,28 @@ export class VehicleVoices implements HeldVoices {
       engine = shared
         ? yield* this.whileHeld(engineBuffers(make, cylinders, strokes, timbre, rpm))
         : null
+    } catch (error) {
+      this.retry()
+      throw error
     } finally {
       this.pending = false
     }
     if (this.released || !shared || !engine) return
+    this.retried = false
     if (this.loops) this.swapEngine(this.loops, engine)
     else this.hang(engine, shared)
     this.engine = engine
     this.drawn = key
     if (this.wanted() !== key) this.redraw()
+  }
+  /** A drawing that threw asked once again `RETRY_AFTER` on, where none was since the last spec
+   *  read or drawing done: drawn then if still wanted, held and not drawn meanwhile. */
+  private retry() {
+    if (this.retried) return
+    this.retried = true
+    this.store.after(RETRY_AFTER, () => {
+      if (!this.released && !this.pending && this.wanted() !== this.drawn) this.redraw()
+    })
   }
   /** The steps of `steps` while the voices are held, its end what they end with; `null` at the
    *  first step after they were let go, the rest left undrawn — a shared loop left so is drawn
