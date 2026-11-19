@@ -47,6 +47,41 @@ test('a point source falls by the inverse distance law from its edge, silent at 
   close(shapeGain(source, at(0, 0, 0), [8, 0, 0]), 2 / 8, 'its radius over the distance')
   close(shapeGain(source, at(0, 0, 0), [16, 0, 0]), 2 / 16, '6 dB lower each doubling')
   assert.equal(shapeGain(source, at(0, 0, 0), [240, 0, 0]), 0, 'silent at its end')
+  // Faded over the falloff's last tenth: half its law's level half way through that tenth.
+  close(
+    shapeGain(source, at(0, 0, 0), [2 + 0.95 * 238, 0, 0]),
+    (2 / (2 + 0.95 * 238)) * 0.5,
+    'fading',
+  )
+})
+
+test('a point source is full, never louder, with the listener inside a capsule', () => {
+  const capsule = {
+    shape: 'capsule' as const,
+    radius: 1,
+    halfHeight: 5,
+    falloffDistance: 100,
+    curve: 'pointSource' as const,
+  }
+  assert.equal(shapeGain(capsule, at(0, 0, 0), [0, 0, 0]), 1, 'on its axis')
+  assert.equal(shapeGain(capsule, at(0, 0, 0), [0.5, 2, 0]), 1, 'between its axis and its skin')
+  close(shapeGain(capsule, at(0, 0, 0), [3, 0, 0]), 1 / 3, 'past its skin, the law')
+})
+
+test("a point source cone is loudest inside its angle, its angle's falloff a straight line", () => {
+  const cone = {
+    shape: 'cone' as const,
+    radius: 10,
+    coneAngle: 30,
+    coneFalloffAngle: 30,
+    falloffDistance: 10,
+    curve: 'pointSource' as const,
+  }
+  assert.equal(shapeGain(cone, at(0, 0, 0), [0, 0, -5]), 1, 'ahead, inside its angle')
+  const degrees = (45 * Math.PI) / 180
+  const sideways = [Math.sin(degrees) * 5, 0, -Math.cos(degrees) * 5]
+  close(shapeGain(cone, at(0, 0, 0), sideways), 0.5, 'half way through its angle')
+  assert.equal(shapeGain(cone, at(0, 0, 0), [0, 0, 5]), 0, 'behind it')
 })
 
 test('a sphere is full inside its radius and silent past its falloff', () => {
