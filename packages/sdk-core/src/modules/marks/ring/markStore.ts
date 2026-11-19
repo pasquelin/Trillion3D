@@ -1,5 +1,5 @@
 import type { Object3D } from '../../../world/object/object3d.ts'
-import { topOf } from '../../../world/object/hangsUnder.ts'
+import { heldByScene } from '../../../world/object/hangsUnder.ts'
 import { MARKS_RULES } from '../../../contracts/marksOptions.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
 import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
@@ -130,13 +130,13 @@ class WorldMarks implements MarkStore {
 export const createMarkStore = (): MarkStore => new WorldMarks()
 
 /** Each world's marks, by its scene: what a vehicle's step finds them by (`markStoreOf`). */
-const stores = new WeakMap<object, MarkStore>()
+const stores = heldByScene<MarkStore>()
 
 /** `store` is the marks of the world whose scene is `scene`. */
-export const holdMarkStore = (scene: object, store: MarkStore) => void stores.set(scene, store)
+export const holdMarkStore = stores.hold
 
 /** The marks of the world whose scene is the top of `node`'s tree, none out of a world. */
-export const markStoreOf = (node: Object3D) => stores.get(topOf(node))
+export const markStoreOf = stores.of
 
 /** A wheel's track reset: no strip, not marking, nothing owed, its ground read again. */
 export function resetTrack(state: Float64Array, at: number) {
