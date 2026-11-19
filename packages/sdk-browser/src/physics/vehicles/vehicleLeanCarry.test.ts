@@ -24,8 +24,13 @@ function roll({ rig, body }: Awaited<ReturnType<typeof scene>>) {
 }
 
 test('a motorcycle carried into a fresh module as it leans into a turn leans on as in the module never replaced', async () => {
-  const straight = { ...RELEASED, throttle: 0.4 },
-    turning = { ...straight, steer: 0.4 }
+  // From rest at full throttle for two seconds, as the motorcycle's own turns are set
+  // (`vehicles.test.ts`), then into the turn at 0.4 of it. Launched at 0.4, its 84 N·m by 0.4
+  // less 0.6 of its engine's braking at its launch speed, some 18 N·m through its first gear's 11
+  // at its 0.31 m wheel over its 319 kg and its drivetrain's inertia, it gathered some 1.6 m/s²:
+  // 3.7 m/s as it turned, where the turn asks a lean of `atan(v² / (r g))`, some 0.04 rad.
+  const straight = { ...RELEASED, throttle: 1 },
+    turning = { ...RELEASED, throttle: 0.4, steer: 0.4 }
   const a = await scene()
   a.rig.jolt.step(a.rig.writer.take(), 0)
   a.vehicle.drive(straight)
