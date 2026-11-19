@@ -49,6 +49,26 @@ test('differentials and bars on wheels that stand, their shares whole, the modul
     refused('car', { differentials: [{ ...one, ...change }] }, why)
   refusedDiff({ left: -1, right: -1 }, /on a wheel or two/)
   refusedDiff({ right: 4 }, /on a wheel or two/)
+  // One wheel on both sides, or a wheel in two differentials: the module braked it by its own
+  // limited slip, or kept the last differential that held it.
+  refusedDiff({ left: 2, right: 2 }, /not on one wheel twice/)
+  const front = { ...one, left: 0, right: 1, torqueShare: 0.5 }
+  refused(
+    'car',
+    { differentials: [front, { ...one, left: 1, torqueShare: 0.5 }] },
+    /wheel 1 in one differential, not two/,
+  )
+  refused(
+    'car',
+    {
+      differentials: [
+        { ...one, torqueShare: 0.5 },
+        { ...front, right: 3 },
+      ],
+    },
+    /wheel 3 in one differential, not two/,
+  )
+  taken('car', { differentials: [front, { ...one, torqueShare: 0.5 }] })
   refusedDiff({ ratio: 0 }, /ratio above 0/)
   refusedDiff({ split: 1.5 }, /split in \[0, 1\]/)
   refusedDiff({ limitedSlip: 1 }, /limitedSlip above 1/)
