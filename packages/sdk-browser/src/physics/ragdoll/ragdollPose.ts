@@ -151,7 +151,7 @@ function blendTargets(st: PoseState, weight: number) {
   for (let c = 0; c < nodes.length; c++) {
     const parent = parentAt[c] < 0 ? world : drawWorld.at[parentAt[c]],
       k = partOf[c]
-    const source = k >= 0 && weight > 0 ? blendBone(st, c, k, parent, weight, true) : anim.at[c]
+    const source = k >= 0 ? blendBone(st, c, k, parent, weight, true) : anim.at[c]
     compose(drawWorld.at[c], parent, source)
   }
   return targetFrom(st, drawWorld.at)
