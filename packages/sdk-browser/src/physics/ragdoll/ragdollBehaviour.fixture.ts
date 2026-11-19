@@ -71,14 +71,14 @@ export const G = GRAVITY_PRESETS.earth
 export { personJoints }
 
 /** `asset` with a hand on each forearm, on the humanoid's `handL` and `handR` bones (ranks 6 and
- *  9): 0.18 m long, 0.4 kg, its wrist a person's (±0.8 rad cones). */
-export function withHands(asset: RagdollAsset): RagdollAsset {
+ *  9): `length` long (0.18 m by default), 0.4 kg, its wrist a person's (±0.8 rad cones). */
+export function withHands(asset: RagdollAsset, length = 0.18): RagdollAsset {
   const hands = ([-1, 1] as const).map((side) => {
     const parent = asset.parts.findIndex((p) => p.role === 'lowerArm' && p.side === side)
     return capsulePart(
       [side < 0 ? 6 : 9, parent],
       ['hand', side],
-      [side < 0 ? 'left' : 'right', 0.18, 0.035, 0.4],
+      [side < 0 ? 'left' : 'right', length, 0.035, 0.4],
       { normalHalfCone: 0.8, planeHalfCone: 0.8, twistMin: -0.4, twistMax: 0.4 },
     )
   })

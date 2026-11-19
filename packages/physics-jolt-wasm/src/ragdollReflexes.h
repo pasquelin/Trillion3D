@@ -502,11 +502,18 @@ struct Leg {
 struct Arm {
   int upper = -1, lower = -1, hand = -1;
   float upperLength = 0, lowerLength = 0;
-  /// From the wrist to the hand's tip (0: no hand); the elbow's hinge in the upper arm's frame, and
-  /// whether the elbow bends one way alone about it (`mapArm`).
-  float handLength = 0;
+  /// From the wrist to the hand's tip (0: no hand), and from the elbow to its palm's middle — its
+  /// hand's capsule's centre, its forearm and its hand reaching as one; its forearm alone with no
+  /// hand —, what a hand laid on its body lays (`ragdollShot.cpp` layPalm); the elbow's hinge in the
+  /// upper arm's frame, and whether the elbow bends one way alone about it (`mapArm`).
+  float handLength = 0, palmLink = 0;
   JPH::Vec3 hinge = JPH::Vec3::sAxisX();
   bool oneWay = false;
+  /// The cosine of the most its elbow's joint lets it bend from straight about its hinge — its
+  /// cone's middle, then that cone's half angle the same way (`mapFold`) —: what the nearest its
+  /// hand comes to its shoulder is read from (`foldedSpan`). -1, folded flat back, for an elbow
+  /// that bends both ways or past a half turn: its two links' own nearest.
+  float fold = -1;
 };
 
 /// What a hand aims with (RAGDOLL_WEAPON): the body it holds (invalid: its bare arm), and in that
@@ -613,8 +620,18 @@ struct Shot {
   JPH::Vec3 kneelFront = JPH::Vec3::sAxisZ();
   float ground = 0;
   Met under;
-  /// The arm whose hand goes to the wound (-1: none).
+  /// The arm whose hand goes to the wound (-1: none), and when that hand was given it, seconds past
+  /// the body's reaction — from then it comes to it over `shot.armsIn` (`armsWeight`): 0 for the
+  /// hand the shot gives it; for one that takes it over later, not on it till then — its arm the one
+  /// left as the arm that held it is lost, another than before on the stump the wound moved to
+  /// (`woundOnStump`) —, that moment.
   int hand = -1;
+  float handFrom = 0;
+  /// Where a stump's wound faces on the stump's own axis, in the stump's frame (`woundOnStump`):
+  /// its torn limb's bone at its joint as the body is built — never the stump's own bone, which a
+  /// pelvis's or a chest's is not: a hand would go aside or up from a hip —; none for a bullet's
+  /// wound (`takeShot`).
+  JPH::Vec3 tornWay = JPH::Vec3::sZero();
   /// Whether it wounds (`bullet.give`, `bullet.wear`: `RagdollPartState::wound`), the share of the
   /// whole body's muscle and hold its hits took, both at their whole — gathered as `woundLeft` —,
   /// and the seconds since the last bullet that wounded it (-1: none): its wounds' own clock, which
@@ -630,7 +647,8 @@ struct Reflexes {
   float balance = 0, brace = 0, protectHead = 0, writhe = 0, stagger = 0;
   float teeter = 0, overWall = 0, windmill = 0;
   /// The body: its pelvis, chest and head parts (the nearest role when one lacks), its legs and
-  /// arms, left then right; its total mass; its front and right in the pelvis's own frame.
+  /// arms, left then right; its total mass; its front, right and up in the pelvis's own frame
+  /// (`mapFront`).
   int pelvis = 0, chest = 0, head = -1;
   /// How many joints its trunk's bend is shared among (`trunkJoint`), counted at the make.
   int trunkJoints = 0;
@@ -642,7 +660,7 @@ struct Reflexes {
   /// The fall's, as strongly as it reacts (law 15).
   FallReflexes inFall;
   float mass = 0;
-  JPH::Vec3 front = JPH::Vec3::sAxisZ(), right = JPH::Vec3::sAxisX();
+  JPH::Vec3 front = JPH::Vec3::sAxisZ(), right = JPH::Vec3::sAxisX(), up = JPH::Vec3::sAxisY();
   /// The head's front in its own frame; the chest's centre's height above the lowest part at rest.
   JPH::Vec3 face = JPH::Vec3::sAxisZ();
   float chestHeight = 0;
@@ -1111,17 +1129,27 @@ void takeShot(Rig &rig, const uint32_t *w);
 void shotStep(Rig &rig, float dt);
 /// Poses the shot body's trunk, head and arms, as `pose`.
 void poseShot(Rig &rig, float dt, Pose pose);
-/// Reaches arm `s`'s hand for `wound`, a point of its own body, by `weight`: its elbow down, out
-/// and ahead of the trunk, as a hand comes to the body's front from below — to its other side as
-/// well, the trunk not in the way. `up` is the world's (`upward`). A shot's hand on its wound; a
+/// Lays arm `s`'s hand on `wound`, a point of its own body whose surface's way out is `outward`, by
+/// `weight` — and arm `over`'s (-1: none) on its back —, each hand free (`handFree`: its forearm
+/// found): its palm on the body's outer surface there (`palmOn`), along it out to where its arm
+/// folds when nearer its shoulder (`folded`), and out of the body again where that leaves it
+/// (`outOfBody`); the hand over laid by the same law (`palmOn`) on the back of the one under, where
+/// that one finally lies — the two hands' radii out from the palm under —, walked on out of a part
+/// of the body standing there (a trunk bowed over a belly's wound, a head hanging before a chest),
+/// then folded and cleared in its turn: every palm clear of the body where it is first asked and
+/// where its fold leaves it. The forearm and the hand one link (`wristOnLink`), its elbow down,
+/// out and ahead of the trunk, as a hand comes to the body's front from below — to its other side
+/// as well, the trunk not in the way. `up` is the world's (`upward`). A shot's hand on its wound; a
 /// hand asked to a part (`act('clutch')`).
-void reachWound(Rig &rig, int s, JPH::Vec3 wound, float weight, JPH::Vec3 up, Pose pose);
+void reachWound(Rig &rig, int s, int over, JPH::Vec3 wound, JPH::Vec3 outward, float weight, JPH::Vec3 up, Pose pose);
 /// What is left of the wounds of `shot`, one of `rig`'s, from 1 to 0 (`bullet.weak`, then over
 /// `bullet.recover`); none for no shot that wounds.
 float woundLeft(const Rig &rig, const Shot &shot);
 /// The shot's wound on a part torn off since (`ragdollTear.cpp`) moved to the stump it left: the
-/// joint it was torn at, on the part it hung from — what a hand clutches and the head looks at, the
-/// snap twitching from there —, its hand chosen anew of the arms left (`loseLimbs`, after them).
+/// joint it was torn at, where the part it hung from holds it — what a hand clutches and the head
+/// looks at, the snap twitching from there —, facing where its torn limb went on (`Shot::tornWay`).
+/// Moved there, or held by the hand of an arm lost, its hand is chosen anew of the arms left
+/// (`loseLimbs`, after them): a wound is held by a hand the body still has.
 void woundOnStump(Rig &rig);
 /// Whether the balance just lost drops the shot body to its knees; then it kneels.
 bool beginKneel(Rig &rig);

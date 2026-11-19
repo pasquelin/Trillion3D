@@ -142,13 +142,14 @@ int woundHand(const Rig &rig, int struck, Vec3 wound) {
 }
 
 /// The share of their reaction the shot's arms take `since` seconds past the body's reaction:
-/// coming in over `shot.armsIn`, going over the last `shot.armsOut` of `shot.holdWound`. Falling,
-/// they yield to the brace over the last `shot.armsYield` before the impact, gone once a hand is
-/// down; on its knees there is none.
+/// coming in over `shot.armsIn` — from that reaction, a hand that takes the wound over later from
+/// when it was given it (`Shot::handFrom`) —, going over the last `shot.armsOut` of
+/// `shot.holdWound`. Falling, they yield to the brace over the last `shot.armsYield` before the
+/// impact, gone once a hand is down; on its knees there is none.
 float armsWeight(const Rig &rig, float since, Pose pose) {
   const Reflexes &r = rig.reflexes;
   float hold = rig.tuned[TUNE_SHOT_HOLD_WOUND], in = rig.tuned[TUNE_SHOT_ARMS_IN], out = rig.tuned[TUNE_SHOT_ARMS_OUT];
-  float weight = smooth(since / in) * (1 - smooth((since - (hold - out)) / out));
+  float weight = smooth((since - r.shot.handFrom) / in) * (1 - smooth((since - (hold - out)) / out));
   if (pose == Pose::Aimed || r.inFall.brace <= 0 || r.shot.kneel >= 0) return weight;
   if (r.bits & RAGDOLL_STATUS_BRACED) return 0;
   return r.impactTime >= 0 ? weight * smooth(r.impactTime / rig.tuned[TUNE_SHOT_ARMS_YIELD]) : weight;
@@ -181,22 +182,43 @@ void blendArm(Rig &rig, const Arm &arm, float weight, Posing posing) {
   }
 }
 
-}  // namespace
-
-void reachWound(Rig &rig, int s, Vec3 wound, float weight, Vec3 up, Pose pose) {
-  const Reflexes &r = rig.reflexes;
-  const Arm &arm = r.arms[s];
-  if (arm.lower < 0) return;
-  Vec3 pole = rightAs(rig, pose) * signOf(s) + frontAs(rig, pose) - up;
+/// Lays arm `s`'s palm's middle at `palm`, a point clear of the body (`palmOn`), by `weight`, on a
+/// surface whose way out is `outward`: moved along that surface out to where its arm folds, nearer
+/// its shoulder than that (`folded`), then, where that moved it, out of the body again along that
+/// way where the move leaves it in a part of its own (`outOfBody`); a palm the fold leaves where it
+/// was is clear already. That walk takes it farther from a shoulder standing behind the surface;
+/// from one standing before it, `h` from its plane, it may bring it nearer, by span − √(span² − h²)
+/// at most — the fold's span (`foldedSpan`) down to how near the walk passes the shoulder —, and
+/// `reach`'s own fold (`folded`) still holds the elbow within its joint. Its arm is posed to the
+/// palm where it lies — its forearm and hand one link (`wristOnLink`), its elbow where `reachWound`
+/// says —, never cleared of the body again (`poseArm`). Returns where the palm lies.
+Vec3 layPalm(Rig &rig, int s, Vec3 palm, Vec3 outward, float weight, Vec3 up, Pose pose) {
+  const Arm &arm = rig.reflexes.arms[s];
+  Vec3 shoulder = shoulderOf(rig, arm, pose), pole = rightAs(rig, pose) * signOf(s) + frontAs(rig, pose) - up;
+  float link = arm.palmLink;
+  Vec3 laid = folded(arm, shoulder, palm, link, outward, pole);
+  if (laid != palm) palm = outOfBody(rig, laid, outward, handRadius(rig, arm), pose);
   // As stiff as the world's step resolves a joint's spring (`shot.woundTone`): what holds the arm
   // there by itself where no hold carries its weight — falling, on its knees.
   float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep, farthest = rig.tuned[TUNE_AIM_FARTHEST];
   blendArm(rig, arm, weight, [&] {
-    Vec3 shoulder = shoulderOf(rig, arm, pose);
-    Vec3 goal = wound - (wound - shoulder).NormalizedOr(Vec3::sAxisY()) * arm.handLength;
-    armFrom(rig, arm, shoulder, goal, pole, pose, farthest);
+    (void)poseArm(rig, arm, shoulder, wristOnLink(arm, shoulder, palm, pole, link), pole, pose, farthest);
     toneArm(rig, arm, muscle, muscle);
   });
+  return palm;
+}
+
+}  // namespace
+
+void reachWound(Rig &rig, int s, int over, Vec3 wound, Vec3 outward, float weight, Vec3 up, Pose pose) {
+  const Reflexes &r = rig.reflexes;
+  const Arm &arm = r.arms[s];
+  // The hand under laid on the wound, found once where its arm lays it; the hand over laid in its
+  // turn on the back of it: the palm under, the hand under's radius further out.
+  Vec3 palm = layPalm(rig, s, palmOn(rig, arm, wound, outward, pose), outward, weight, up, pose);
+  if (over < 0) return;
+  Vec3 back = palm + outward * handRadius(rig, arm);
+  (void)layPalm(rig, over, palmOn(rig, r.arms[over], back, outward, pose), outward, weight, up, pose);
 }
 
 namespace {
@@ -309,7 +331,7 @@ void endKneel(Reflexes &r) {
 Vec3 trunkWay(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &pelvis = rig.parts[r.pelvis];
-  Vec3 own = pelvis.nowTurn * r.right.Cross(r.front);
+  Vec3 own = pelvis.nowTurn * r.up;
   return r.chest == r.pelvis ? own : (rig.parts[r.chest].nowCentre - pelvis.nowCentre).NormalizedOr(own);
 }
 
@@ -411,6 +433,21 @@ void lookShot(Rig &rig, Vec3 wound, float since, float dt, Pose pose) {
   lookAt(rig, eye + (page + (own - page) * shot.look).NormalizedOr(own), 1.0f, dt, pose);
 }
 
+/// The way out of `part`'s surface at `wound`, as `pose` reads the part: from the nearest point of
+/// its capsule's axis (`nearestOnAxis`) — a bullet's point on its front, its side, a stump's end
+/// past its axis —. A wound on that axis itself — within the rounding of the two points, built from
+/// the part's frame within the wound's distance from the world's origin and the part's own reach:
+/// its length and radius, which hold its axis's ends from any point of its capsule, and the farther
+/// of those ends from the part's own origin, which holds that origin from them — a capsule may
+/// stand off its frame's origin (`withinRounding`): a bullet's at a part's centre, a stump's at the
+/// joint it was torn at inside a capsule that reaches past that joint —, faces `onAxis` (a unit
+/// vector), as its caller reads it (`poseShot`).
+Vec3 outwardOf(const RagdollPartState &part, Vec3 wound, Pose pose, Vec3 onAxis) {
+  Vec3 out = wound - nearestOnAxis(part, wound, pose);
+  float reach = (part.endB - part.endA).Length() + part.radius + std::max(part.endA.Length(), part.endB.Length());
+  return withinRounding(out, wound.Length() + reach) ? onAxis : out.Normalized();
+}
+
 }  // namespace
 
 void takeShot(Rig &rig, const uint32_t *w) {
@@ -452,6 +489,7 @@ void takeShot(Rig &rig, const uint32_t *w) {
   shot.twitchFrom = rig.parts[struck].parent < 0 ? spineFrom(rig, struck) : struck;
   const RagdollPartState &part = rig.parts[struck];
   shot.wound = part.nowTurn.Conjugated() * (point - part.now);
+  shot.tornWay = Vec3::sZero();
   shot.from = -impulse.Normalized();
   float *strengths[] = {&shot.snap, &shot.spin, &shot.guts, &shot.knees, &shot.look};
   for (uint32_t k = 0; k < 5; ++k) *strengths[k] = Clamp(f32(w + 9 + k), 0.0f, 1.0f);
@@ -460,6 +498,7 @@ void takeShot(Rig &rig, const uint32_t *w) {
   float ahead = shot.from.Dot(frontAs(rig, Pose::Loose));
   shot.gut = (part.role == ROLE_PELVIS || part.role == ROLE_SPINE) && ahead > rig.tuned[TUNE_SHOT_FRONT_SHOT];
   shot.hand = woundHand(rig, struck, point);
+  shot.handFrom = 0;
   // A bone stops it harder than flesh (`bullet.bone`): its muscles' jerk the more, its wound the
   // less — its push and the turn it gives are the bullet's own, whatever stops it.
   float bone = bony(part.role) ? rig.tuned[TUNE_BULLET_BONE] : 1.0f;
@@ -491,17 +530,35 @@ float woundLeft(const Rig &rig, const Shot &shot) {
 
 void woundOnStump(Rig &rig) {
   Shot &shot = rig.reflexes.shot;
-  if (shot.time < 0 || !rig.parts[size_t(shot.part)].torn) return;
-  // The first part torn off on the way up from the wound — the root is never torn —, and the one it
-  // hung from: the joint between them, where both stood at the tear, is the stump's wound.
-  int cut = shot.part;
-  while (rig.parts[size_t(rig.parts[size_t(cut)].parent)].torn) cut = rig.parts[size_t(cut)].parent;
-  const RagdollPartState &off = rig.parts[size_t(cut)], &stump = rig.parts[size_t(off.parent)];
-  Vec3 at = nowAt(off, off.joint);
-  shot.part = off.parent;
-  shot.twitchFrom = stump.parent < 0 ? spineFrom(rig, shot.part) : shot.part;
-  shot.wound = stump.nowTurn.Conjugated() * (at - stump.now);
-  shot.hand = woundHand(rig, shot.part, at);
+  if (shot.time < 0) return;
+  if (rig.parts[size_t(shot.part)].torn) {
+    // The first part torn off on the way up from the wound — the root is never torn —, and the one
+    // it hung from: the joint between them, where the stump holds it — not where the torn part's
+    // end stood, which the pull that tore it drew off it —, is the stump's wound; it faces where
+    // the torn part's bone went on from that joint as the body is built, in the stump's frame —
+    // not as the blow that tore it swung it, which no flesh left on the stump keeps (`outwardOf`).
+    int cut = shot.part;
+    while (rig.parts[size_t(rig.parts[size_t(cut)].parent)].torn) cut = rig.parts[size_t(cut)].parent;
+    const RagdollPartState &off = rig.parts[size_t(cut)], &stump = rig.parts[size_t(off.parent)];
+    shot.part = off.parent;
+    shot.twitchFrom = stump.parent < 0 ? spineFrom(rig, shot.part) : shot.part;
+    shot.wound = off.onParent;
+    shot.tornWay = (stump.restTurn.Conjugated() * off.restTurn * (off.tip - off.joint)).NormalizedOr(Vec3::sZero());
+  } else if (shot.hand < 0 || rig.reflexes.arms[shot.hand].lower >= 0) return;
+  // A wound is held by a hand the body still has: moved to a stump, or its hand's arm the one lost
+  // — torn off as it held it —, its hand is chosen anew of the hands left (`woundHand`: a free one,
+  // else none), never a lost arm's.
+  int was = shot.hand;
+  shot.hand = woundHand(rig, shot.part, nowAt(rig.parts[size_t(shot.part)], shot.wound));
+  // One not on it till now — another than the hand it had, nor, on a belly's, the one on the back
+  // of that hand (`poseShot`) — comes to it from now, from the body's reaction if that is still to
+  // come, as the first came (`armsWeight`): thrown onto it at once, at the stiffest its joints
+  // resolve (`shot.woundTone`), its arm's pull tears weak flesh. Given it late, it comes in part of
+  // the way and goes out with the hold, by that weight's own coming in and going out. One on it
+  // already keeps its hold.
+  bool on = shot.hand == was || (shot.gut && was >= 0);
+  if (shot.arms != SHOT_ARMS_WOUND || on) return;
+  shot.handFrom = std::max(0.0f, shot.time - reactionOf(rig));
 }
 
 void shotStep(Rig &rig, float dt) {
@@ -567,10 +624,13 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (shot.arms == SHOT_ARMS_WINDMILL) return windmillArms(rig, weight, dt, pose, up);
   if (shot.arms == SHOT_ARMS_BRACE) return armsOut(rig, weight, up, pose);
   if (shot.arms != SHOT_ARMS_WOUND || shot.hand < 0) return;
-  // A hand on the wound; both on a belly's.
-  reachWound(rig, shot.hand, wound, weight, up, pose);
+  // A hand on the wound, laid on it from out of the part struck — on its axis, a stump's toward
+  // where its torn limb went on, turned with the stump, a bullet's toward where it came from —;
+  // both on a belly's, the other on the back of the wound's hand (`reachWound`).
   int other = 1 - shot.hand;
-  if (shot.gut && handFree(rig, other)) reachWound(rig, other, wound, weight, up, pose);
+  int over = shot.gut && handFree(rig, other) ? other : -1;
+  Vec3 onAxis = shot.tornWay.IsNearZero() ? shot.from : turnAs(struck, pose) * shot.tornWay;
+  reachWound(rig, shot.hand, over, wound, outwardOf(struck, wound, pose, onAxis), weight, up, pose);
 }
 
 bool beginKneel(Rig &rig) {

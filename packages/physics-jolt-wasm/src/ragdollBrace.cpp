@@ -331,8 +331,8 @@ void guardStanding(Rig &rig, float dt) {
   r.guard = wanted ? std::min(1.0f, r.guard + dt / rise) : std::max(0.0f, r.guard - dt / rise);
   if (r.guard <= 0 || r.head < 0) return;
   // Each hand goes from where the stance holds it to beside the head, its elbow out and away from
-  // the hit, by the guard's weight: a hand's own speed, no jump of its aim; its shoulder toward a
-  // brace's muscle (`fall.braceArm`).
+  // the hit, by the guard's weight (`armToward`): a hand's own speed, no jump of its aim; its
+  // shoulder toward a brace's muscle (`fall.braceArm`).
   float weight = smooth(r.guard) * strength, shoulder = 1 + (rig.tuned[TUNE_FALL_BRACE_ARM] - 1) * weight;
   Vec3 right = rightAs(rig, Pose::Aimed);
   const RagdollPartState &head = rig.parts[r.head];
@@ -340,12 +340,10 @@ void guardStanding(Rig &rig, float dt) {
     const Arm &arm = r.arms[s];
     // A hand that aims, or is not free (`handFree`) — cuffed, welded to what it carries —, keeps to it.
     if ((r.targets.aims & handBit(s)) || !handFree(rig, s)) continue;
-    RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
     float side = signOf(s);
-    Vec3 wrist = aimedAt(lower, lower.tip), bent = (aimedAt(upper, upper.tip) - shoulderOf(rig, arm, Pose::Aimed)).NormalizedOr(right * side);
-    Vec3 goal = wrist + (guardOf(rig, head, aimedAt(head, head.centre), r.hitFrom, right, side) - wrist) * weight;
-    armTo(rig, arm, goal, bent + (right * side - r.hitFrom - bent) * weight, Pose::Aimed, 1.0f);
-    tone(upper, shoulder);
+    Vec3 beside = guardOf(rig, head, aimedAt(head, head.centre), r.hitFrom, right, side);
+    armToward(rig, arm, beside, right * side - r.hitFrom, weight, Pose::Aimed, 1.0f);
+    tone(rig.parts[arm.upper], shoulder);
   }
   dropChin(rig, weight);
 }

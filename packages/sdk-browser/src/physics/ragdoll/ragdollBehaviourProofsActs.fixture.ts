@@ -78,6 +78,8 @@ export const ACT_PROOFS: Proofs = {
   // its fall's reflexes, its arms near straight (`fall.elbowSoft`).
   underwater: proof(folds('lowerArm'), 0.4),
   parry: proof(ends('hand', 'up'), 0.15),
+  // Beside the body left alone; where each palm lies on the chest, and its elbow's bend, are proven
+  // whole by `ragdollBehaviourActsClutch.test.ts`.
   clutch: proof(closes('hand', 'chest'), 0.3),
   braceForImpact: proof(ends('hand', 'right', -1), 0.1),
   injuredOnGround: proof(closes('hand', 'chest'), 0.2),

@@ -212,3 +212,9 @@ export const localOf = (node: Object3D) => [...node.position.elements, ...node.q
 /** The distance between two points. */
 export const gap = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+/** Whether every part of `ragdoll` stands at finite numbers. */
+export const finite = (ragdoll: Ragdoll) =>
+  ragdoll.parts.every(({ position: p, quaternion: q }) =>
+    [p.x, p.y, p.z, q.x, q.y, q.z, q.w].every(Number.isFinite),
+  )

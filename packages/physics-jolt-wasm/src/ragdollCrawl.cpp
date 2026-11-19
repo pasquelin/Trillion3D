@@ -33,8 +33,9 @@ void strokeArm(Rig &rig, int s, float u, Vec3 way, float ground, float w, Vec3 u
   Vec3 shoulder = shoulderOf(rig, arm, Pose::Loose), ahead = reaching ? way * (rig.tuned[TUNE_CRAWL_REACH] * armReach(arm)) : Vec3::sZero();
   // Reaching, its hand just over the ground; pulling, pressed into it by its radius.
   Vec3 goal = flat(shoulder + ahead, up) + up * (ground + (reaching ? end.radius : -end.radius)), pole = rightNow(rig) * signOf(s) + up;
-  // Its hand's tip there, the wrist short of it by the hand (`wristFor`), not the wrist itself.
-  armTo(rig, arm, wristFor(arm, shoulder, goal, pole), pole, Pose::Loose, rig.tuned[TUNE_AIM_FARTHEST]);
+  // Its hand's tip there, the wrist short of it by the hand (`wristFor`), not the wrist itself; pulled
+  // back nearer its shoulder than its elbow folds, along the ground out to the fold, never deeper.
+  armTo(rig, arm, wristFor(arm, shoulder, goal, pole, 0, up), pole, Pose::Loose, rig.tuned[TUNE_AIM_FARTHEST]);
   bearArm(rig, arm, rig.tuned[TUNE_CRAWL_STRENGTH], w);
 }
 
