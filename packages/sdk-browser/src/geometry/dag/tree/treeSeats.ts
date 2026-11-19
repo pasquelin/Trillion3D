@@ -34,7 +34,10 @@
  * placements makes them again by (`../../../placement/compose/gpuComposeSlot.ts`).
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { appendTo } from '../../../../../math/src/sequence/counts.ts'
+import { createMarkedList } from '../../../../../math/src/sequence/markedList.ts'
 import { TREE_SPAN, type PlacementTree } from '../placement/placementTree.ts'
+import { groupLevel } from '../placement/placementTreePack.ts'
 import { partitionRow, seatKey, type Ordered } from '../placement/placementOrder.ts'
 import type { PackedDag } from '../types.ts'
 
@@ -54,9 +57,12 @@ const UNSEEN = 0,
   PARKED = 2,
   DRAWN = 3
 
+/** The groups of a key that owns none. */
+const NO_GROUPS: readonly number[] = []
+
 /** The seats of `packed`'s partition rows in `tree`, every member weighed once now. */
 export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
-  const groups = tree.levels[tree.levels.length - 1].count
+  const groups = groupLevel(tree).count
   const owner = new Float64Array(groups).fill(NONE),
     mine = new Uint32Array(groups),
     pinned = new Uint32Array(groups),
@@ -65,8 +71,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     owned = new Uint8Array(tree.slot.length)
   const owns = new Map<number, number[]>(),
     free: number[] = [],
-    waiting: number[] = [],
-    waits = new Uint8Array(tree.slot.length)
+    waiting = createMarkedList()
   let seating = 0
   const roots = () => packed.worldSources as readonly Ordered[]
   const groupOf = (w: number) => Math.floor(tree.slot[w] / TREE_SPAN)
@@ -100,9 +105,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   /** Group `g` is `key`'s. */
   function claim(key: number, g: number) {
     owner[g] = key
-    const held = owns.get(key)
-    if (held) held.push(g)
-    else owns.set(key, [g])
+    appendTo(owns, key, g)
   }
 
   /** Placement `w` counts in its group's rows of the owner. */
@@ -144,7 +147,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     if (owner[g] === key) return own(w, g)
     // The group its key claimed last first: the one it fills, so a key's groups are read once a
     // group they fill, not once a row.
-    const held = owns.get(key) ?? []
+    const held = owns.get(key) ?? NO_GROUPS
     let to = -1,
       h = -1
     for (let at = held.length - 1; at >= 0 && to < 0; at--) {
@@ -159,8 +162,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     if (to < 0) {
       h = takeFree()
       if (h < 0) {
-        if (!waits[w]) waiting.push(w)
-        waits[w] = 1
+        waiting.add(w)
         return
       }
       claim(key, h)
@@ -173,22 +175,31 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     release(g)
   }
 
-  /** Placement `w` weighed as it is now: its group's pins follow whether it is drawn, and a drawn
-   *  row of a key sits in a group of that key (`seat`). Constant time while that holds. */
-  function follow(w: number, out: SeatOut) {
-    if (w >= tree.slot.length || tree.slot[w] === NO_INDEX) return
+  /** Placement `w`'s state and its group's pins as it is now: whether it is a partition's row
+   *  drawn. */
+  function weigh(w: number) {
+    const g = groupOf(w)
     if (state[w] === UNSEEN) {
       state[w] = partitionRow(roots(), w) ? PARKED : FIXED
-      if (state[w] === FIXED) pinned[groupOf(w)]++
+      if (state[w] === FIXED) pinned[g]++
     }
-    if (state[w] === FIXED) return
-    const g = groupOf(w),
-      drawn = packed.rootNodes[w] !== NO_INDEX
+    if (state[w] === FIXED) return false
+    const drawn = packed.rootNodes[w] !== NO_INDEX
     if (drawn !== (state[w] === DRAWN)) {
       pinned[g] += drawn ? 1 : -1
       state[w] = drawn ? DRAWN : PARKED
     }
-    const key = drawn ? seatKey(roots(), w) : undefined
+    return drawn
+  }
+
+  /** Placement `w` weighed as it is now (`weigh`), and a drawn row of a key seated in a group of
+   *  that key (`seat`). Constant time while that holds. */
+  function follow(w: number, out: SeatOut) {
+    if (w >= tree.slot.length || tree.slot[w] === NO_INDEX) return
+    const drawn = weigh(w)
+    if (state[w] === FIXED) return
+    const g = groupOf(w),
+      key = drawn ? seatKey(roots(), w) : undefined
     if (owned[w] && owner[g] !== key) disown(w)
     if (key !== undefined && !owned[w]) seat(w, key, out)
     release(groupOf(w))
@@ -201,11 +212,7 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     const w = tree.order[k]
     if (w === NO_INDEX) continue
     const g = Math.floor(k / TREE_SPAN),
-      fixed = !partitionRow(roots(), w)
-    const drawn = packed.rootNodes[w] !== NO_INDEX
-    state[w] = fixed ? FIXED : drawn ? DRAWN : PARKED
-    if (fixed || drawn) pinned[g]++
-    const key = drawn && !fixed ? seatKey(roots(), w) : undefined
+      key = weigh(w) ? seatKey(roots(), w) : undefined
     if (key === undefined) continue
     if (rows[g] && counted[g] !== key) counted[g] = Number.NaN
     else counted[g] = key
@@ -213,9 +220,13 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
   }
   for (let g = 0; g < groups; g++)
     if (rows[g] && rows[g] === pinned[g] && !Number.isNaN(counted[g])) claim(counted[g], g)
+  // The drawn rows of a key left among other rows, handed to the follower once (`unseated`).
+  let unseated: number[] = []
   for (let k = 0; k < tree.count; k++) {
     const w = tree.order[k]
-    if (w !== NO_INDEX && state[w] === DRAWN && owner[groupOf(w)] !== NONE) own(w, groupOf(w))
+    if (w === NO_INDEX || state[w] !== DRAWN) continue
+    if (owner[groupOf(w)] !== NONE) own(w, groupOf(w))
+    else if (seatKey(roots(), w) !== undefined) unseated.push(w)
   }
   for (let g = 0; g < groups; g++) release(g)
 
@@ -224,21 +235,17 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     follow,
     /** The rows that found no group free weighed again, once one is: a group freed since seats them. */
     retry(out: SeatOut) {
-      if (!waiting.length || !free.length) return
-      for (const w of waiting.splice(0)) {
-        waits[w] = 0
-        follow(w, out)
-      }
+      if (!waiting.count || !free.length) return
+      // Listed anew by `seat` while they find no group free.
+      const again = waiting.list.slice(0, waiting.count)
+      waiting.clear()
+      for (const w of again) follow(w, out)
     },
-    /** The drawn rows of a key the build left among other rows: the follower weighs them at its
-     *  first fit, which seats them. */
+    /** The drawn rows of a key the build left among other rows, handed once: the follower weighs
+     *  them at its first fit, which seats them. */
     unseated() {
-      const left: number[] = []
-      for (let k = 0; k < tree.count; k++) {
-        const w = tree.order[k]
-        if (w !== NO_INDEX && state[w] === DRAWN && !owned[w] && seatKey(roots(), w) !== undefined)
-          left.push(w)
-      }
+      const left = unseated
+      unseated = []
       return left
     },
     /** How many trades the seats made: a reader of the placements' groups reads them again when it
