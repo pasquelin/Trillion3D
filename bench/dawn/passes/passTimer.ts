@@ -332,11 +332,17 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       const from = first && records.get(first),
         to = last && records.get(last),
         set = first && sets.get(first)
-      const timed = from && to && set
+      const [opened, closed]: [Stamp | null, Stamp | null] =
+        from && to && set
+          ? [
+              { set, slot: from.at },
+              { set, slot: to.at + 1 },
+            ]
+          : [null, null]
       let slots = lent.get(querySet)
       if (!slots) lent.set(querySet, (slots = new Map()))
-      if (begin !== undefined) slots.set(begin, timed ? { set, slot: from.at } : null)
-      if (end !== undefined) slots.set(end, timed ? { set, slot: to.at + 1 } : null)
+      if (begin !== undefined) slots.set(begin, opened)
+      if (end !== undefined) slots.set(end, closed)
     },
     /** The engine resolved `count` slots of `querySet` from `first` into `destination` at byte
      *  `offset`: the slots lent among them (`lend`) are now at their bytes there, and what was
