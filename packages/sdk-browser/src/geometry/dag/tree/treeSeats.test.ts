@@ -316,6 +316,25 @@ test('a growth’s members are weighed together before any is seated: the last g
   permutation(s)
 })
 
+test('a row waiting for a group takes the slot a row of its own cell leaves, though no group is free', () => {
+  const s = streamed()
+  // The model's placements drawn, then 23 cells of a group each: no group is free.
+  for (let w = 1500; w < 1600; w++) s.packed.rootNodes[w] = s.packed.rootBases[w]
+  const first = place(s, 0, 64).taken
+  for (let cell = 1; cell < 23; cell++) place(s, cell, 64)
+  // One row more of cell 0, its group full: it waits among the model's placements.
+  place(s, 0, 1)
+  assert.equal(mixed(s), 1)
+  // A row of cell 0 leaves: its group keeps its owner, a slot of it parked.
+  leave(s, [first[0]])
+  const { slots, out } = outOf()
+  s.seats.retry(out)
+  assert.ok(slots.length > 0, 'the waiting row traded into the slot left')
+  assert.equal(mixed(s), 0)
+  assert.equal(groupsOf(s, keyOf(0)), 1)
+  permutation(s)
+})
+
 test('the build seats each cell placed before it in groups of its own, which the seats hold as they find them', () => {
   const field = placementField(40, 6),
     rows = { ...createPlacementRows(1500), cells: [] }
