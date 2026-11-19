@@ -21,16 +21,20 @@
  * ones none. Where no group is left the row stays where it is: a group is never other than one of
  * the tree's own, and only the slots of two members trade. The order words of the slots traded go
  * up and both groups are fitted again (`../tree/treeFollow.ts`), before the next cut and the next
- * ray read the tree: a group's box then holds the cell its members lie in.
+ * ray read the tree: a group's box then holds the cell its members lie in. The rows of an HLOD
+ * cell's actor (`RowCell.actor`) come from the same free lists: they lie in no cell, and gather as
+ * the rows of one, their HLOD cell's (`keyOf`), never in a cell's group.
  *
- * Only parked rows of a partition are traded away — a row no cell holds now, or one of a cell: never
- * a placement of a loaded model, whose seat is its own on the Morton curve. Cost, for a row taken
+ * Only parked rows of a partition are traded away — a row no cell holds now, one of a cell or of an
+ * HLOD cell's actor: never a placement of a loaded model, whose seat is its own on the Morton curve,
+ * nor a copy of a model's one cell. Cost, for a row taken
  * back: a scan of its group, and of the groups its cell claimed; for a group claimed, the groups
  * read from a cursor, the whole tree once a fit at most.
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { TREE_SPAN, type PlacementTree } from '../placement/placementTree.ts'
-import { cellOf, type Ordered } from '../placement/placementOrder.ts'
+import type { Ordered } from '../placement/placementOrder.ts'
+import { filedCell, placementCell } from '../../partition/rowCells.ts'
 import type { PackedDag } from '../types.ts'
 
 /** What the regrouping reads of the packing, live: its placements' sources and whether each root is parked. */
@@ -38,6 +42,13 @@ type RegroupSource = Pick<PackedDag, 'worldSources' | 'rootNodes'>
 
 /** Where a regrouping writes what it traded: the member slots whose order word changed, and the groups to fit again. */
 type RegroupOut = { slots: { mark(slot: number): void }; groups: Set<number> }
+
+/** What placement `w` gathers with: the cell its row lies in (`cellOf`, `../placement/placementOrder.ts`), or for a row of an HLOD
+ *  cell's actor (`RowCell.actor`) that HLOD cell's key, below every cell's; none for another placement. */
+function keyOf(roots: readonly Ordered[], w: number) {
+  const at = filedCell(placementCell(roots[w]?.placement))
+  return at && (at.actor === undefined ? at.cell : -2 - at.hlod)
+}
 
 /** The group a cell fills: the groups it claimed, and the one it fills now. */
 type Home = { groups: number[]; open: number }
@@ -58,18 +69,18 @@ export function createTreeRegroup(packed: RegroupSource, tree: PlacementTree) {
     const sources = roots()
     for (let s = g * TREE_SPAN, last = end(g); s < last; s++) {
       const m = tree.order[s]
-      if (m !== NO_INDEX && m !== w && drawn(m) && cellOf(sources, m) !== cell) return true
+      if (m !== NO_INDEX && m !== w && drawn(m) && keyOf(sources, m) !== cell) return true
     }
     return false
   }
 
-  /** Whether placement `p` may trade its slot away: parked, and a row of a partition (`PlacementRows.cells`) that lies in no cell now or in one
-   *  of its cells, not a loaded model's row nor the copy of a model's one cell. */
+  /** Whether placement `p` may trade its slot away: parked, and a row of a partition (`PlacementRows.cells`) that lies in no cell now, in
+   *  one of its cells or in an HLOD cell's actor (`keyOf`), not a loaded model's row nor the copy of a model's one cell. */
   function tradable(p: number) {
     if (drawn(p)) return false
     const placement = roots()[p]?.placement
     if (!placement?.rows.cells) return false
-    return !placement.rows.cells[placement.index] || cellOf(roots(), p) !== undefined
+    return !placement.rows.cells[placement.index] || keyOf(roots(), p) !== undefined
   }
 
   /** The first slot of group `g` whose member may trade it away, -1 for none. */
@@ -147,11 +158,12 @@ export function createTreeRegroup(packed: RegroupSource, tree: PlacementTree) {
     begin() {
       exhausted = false
     },
-    /** Placement `w`, whose group fits again, joins a group of its cell where it is drawn and lies in one (see the module). */
+    /** Placement `w`, whose group fits again, joins a group of its cell where it is drawn and lies in one, or in an HLOD cell's actor
+     *  (see the module). */
     regroup(w: number, out: RegroupOut) {
       const from = w < tree.slot.length ? tree.slot[w] : NO_INDEX
       if (from === NO_INDEX || from >= tree.count || !drawn(w)) return
-      const cell = cellOf(roots(), w)
+      const cell = keyOf(roots(), w)
       if (cell === undefined) return
       const g = Math.floor(from / TREE_SPAN),
         foreign = foreignIn(g, cell, w)
