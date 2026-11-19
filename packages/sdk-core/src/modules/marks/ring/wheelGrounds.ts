@@ -64,7 +64,7 @@ const byOwner = new WeakMap<GroundOwner, VehicleGrounds>()
 
 /** `owner`'s grounds, made at its first read and again where its wheels' count changed: no body
  *  touched yet, each wheel's named at its first step on the ground. */
-export function groundsOf(owner: GroundOwner): VehicleGrounds {
+function groundsOf(owner: GroundOwner): VehicleGrounds {
   const count = owner.wheels.length
   let grounds = byOwner.get(owner)
   if (grounds?.meshes.length === count) return grounds

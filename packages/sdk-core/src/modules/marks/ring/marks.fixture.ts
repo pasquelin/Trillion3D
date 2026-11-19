@@ -2,8 +2,8 @@
 // them after a step (`WHEEL_TYRE_AT`): the grounds it may touch, by engine id — asphalt (0), sand
 // (1), a crate that moves (2), a kerb of its own (3), a sand height field that names no material
 // (4), a group's body (5), a cooked body that moves, which no mesh names (6) —, the world's clock,
-// and a step that writes each wheel's words and lays the marks (`layVehicleMarks`); more vehicles
-// made in the same world (`another`).
+// and a step that writes each wheel's words and lays the marks (`layVehicleMarks`); the grounds its
+// sounds hear of that step (`heard`); more vehicles made in the same world (`another`).
 import { DEG2RAD, HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
@@ -14,6 +14,8 @@ import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine
 import { layVehicleMarks, vehicleMarksMade } from './layMarks.ts'
 import { MARK_NODE, MARK_NODE_WORDS } from './markLayout.ts'
 import { createMarkStore, holdMarkStore, writeMarkSettings } from './markStore.ts'
+import { resolveVehicleMarks } from './vehicleMarksRead.ts'
+import { heardWheelGrounds } from './wheelGrounds.ts'
 
 /** A body 4 m long, its wheels of radius 0.3 and width 0.2, 0.3 below its centre, at each `[x, z]`
  *  of `pairs` mirrored across x: a car's four, a tracked vehicle's six. */
@@ -147,7 +149,16 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
     }
     layVehicleMarks(made, words, floats, 0)
   }
-  return { store, made, step, wheels, root, words, floats, another, grounds }
+  /** Its grounds as its sounds hear them from the last step's words (`heardWheelGrounds`). */
+  const heard = () =>
+    heardWheelGrounds(
+      made,
+      resolveVehicleMarks(made.spec.marks, kind === 'tracked'),
+      words,
+      floats,
+      0,
+    )
+  return { store, made, step, heard, wheels, root, words, floats, another, grounds }
 }
 
 /** The nodes the ring holds, oldest first: each its ring index and words by name. */
