@@ -1,4 +1,4 @@
-// THE TYRE MARKS' CODE, the `marks` family (`session/host/families.ts`): the world's marks laid over
+// The tyre marks' code, the `marks` family (`session/host/families.ts`): the world's marks laid over
 // the surfaces the opaque resolve wrote, after the decals, at the `writtenSurfaces` point; their
 // program asked at each frame's entry; whether a quiet view is drawn again while one fades; and all
 // a session holds of them given back at the module's stop or the session's close — the world's ring

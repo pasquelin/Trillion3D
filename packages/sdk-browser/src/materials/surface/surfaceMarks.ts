@@ -14,7 +14,7 @@ import {
 } from './surfaceModel.ts'
 
 /**
- * THE SURFACE FLAGS OF A PAGE'S MARKS (`PageInfo.marks`, `PLACEMENT_PAGE_MARKS`): the opaque resolve ORs them into the
+ * The surface flags of a page's marks (`PageInfo.marks`, `PLACEMENT_PAGE_MARKS`): the opaque resolve ORs them into the
  * flags of every surface it writes (`withPageMarks`) — the first-person flag, the contact shadow's bit, the light
  * groups, the capsule caster's bit and the no-tyre-mark bit —, the one place a mark becomes a flag.
  */

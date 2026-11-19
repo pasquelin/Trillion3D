@@ -2,7 +2,7 @@ import { isFiniteNumber, isShare } from '../../../../../math/src/scalar/reals.ts
 import { isRecord, unknownFieldOf } from '../../../contracts/nameMatch.ts'
 
 /**
- * WHAT A VEHICLE'S TYRES MARK THE GROUND WITH (`vehicle.set({ marks })`, `VehicleSpec.marks`), each
+ * What a vehicle's tyres mark the ground with (`vehicle.set({ marks })`, `VehicleSpec.marks`), each
  * field live: read at the vehicle's next step, the vehicle never made again.
  */
 export interface VehicleMarksOptions {

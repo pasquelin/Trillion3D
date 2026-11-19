@@ -6,7 +6,7 @@ import type { BodyNamer } from './groundMarks.ts'
 import type { VehicleMarks } from './vehicleMarks.ts'
 
 /**
- * THE WORDS OF A WHEEL'S TRACK, what a world's marks keep of each wheel between two steps
+ * The words of a wheel's track, what a world's marks keep of each wheel between two steps
  * (`VehicleTracks.state`, `TRACK_WORDS` a wheel): the ring index of the last node its strip laid
  * (−1 for no strip) and its sequence number (`MarkStore.laid` as it was laid), that node's point and
  * the direction of the segment that reached it (0 for a strip's first), its tread's phase there;

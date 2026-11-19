@@ -19,7 +19,7 @@ export interface ModuleFiles {
 }
 
 /**
- * THE FILES OF EACH MODULE (`ENGINE_MODULES`): the families, workers and resources a world asks
+ * The files of each module (`ENGINE_MODULES`): the families, workers and resources a world asks
  * only while that module runs, and that no other module asks — a module that is off never asks
  * them (`docs/engine/modules.md`, "Files"), so a host may leave them out. A module of the table
  * without a row, or a family absent from `FAMILY_MODULES`, fails the type check; a worker or a

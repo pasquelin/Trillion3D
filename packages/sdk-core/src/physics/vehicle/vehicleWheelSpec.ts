@@ -1,5 +1,5 @@
 /*
- * WHAT EACH WHEEL OF A VEHICLE IS MADE OF: its spring and damper, its travel and its axes, its
+ * What each wheel of a vehicle is made of: its spring and damper, its travel and its axes, its
  * size, its lock, its brakes, its spin and its tyre. The vehicle gives every wheel the same
  * (`VehicleSpec`); `wheelSpecs[i]` overrides any of them for its wheel `i`, in the order of
  * `wheels`. The defaults are the physics module's own, but

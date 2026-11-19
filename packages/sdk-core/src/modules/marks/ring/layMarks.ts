@@ -23,7 +23,7 @@ import {
 import { resolveVehicleMarks } from './vehicleMarks.ts'
 
 /**
- * THE TYRE MARKS LAID AFTER A STEP: each wheel of a vehicle read from the words the physics wrote of
+ * The tyre marks laid after a step: each wheel of a vehicle read from the words the physics wrote of
  * it (`WHEEL_TYRE_AT`) — on the ground or not, the contact point and normal, the load, the sliding
  * speed along and across the tyre, the body and the terrain rank it touches — and its strip carried
  * on in its world's ring (`MarkStore`). A tyre lays rubber as it slides (a smooth step from

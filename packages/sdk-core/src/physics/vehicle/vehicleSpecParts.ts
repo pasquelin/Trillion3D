@@ -1,5 +1,5 @@
 /*
- * THE PARTS OF A VEHICLE BEYOND ITS WHEELS (`VehicleSpec`): how the module holds and solves it,
+ * The parts of a vehicle beyond its wheels (`VehicleSpec`): how the module holds and solves it,
  * how its wheels find their ground, its engine's inertia and its gearbox's kind, its
  * differentials and anti-roll bars as a game gives them, a motorcycle's lean controller and a
  * tracked vehicle's tracks, and how it answers its driver. Every default is the physics module's
