@@ -227,17 +227,22 @@ export class VehicleVoices implements HeldVoices {
    *  in after (`swapEngine`); drawn again at its end where its spec asked another drawing
    *  meanwhile. Stopped at its first step after it was let go (`whileHeld`) — its vehicle taken
    *  out, its world's module stopped —, nothing drawn past it; nothing either where the page makes
-   *  no buffer. */
+   *  no buffer. One that throws waits no more: the next spec read draws again. */
   private *drawing(): Generator<void, void, void> {
     const make = this.store.makeBuffer,
       key = this.wanted(),
       { cylinders, strokes, timbre } = this.sound,
       rpm = this.loopRpm()
-    const shared = yield* this.whileHeld(sharedBuffers(make))
-    const engine = shared
-      ? yield* this.whileHeld(engineBuffers(make, cylinders, strokes, timbre, rpm))
-      : null
-    this.pending = false
+    let shared: SharedBuffers | null = null,
+      engine: EngineBuffers | null = null
+    try {
+      shared = yield* this.whileHeld(sharedBuffers(make))
+      engine = shared
+        ? yield* this.whileHeld(engineBuffers(make, cylinders, strokes, timbre, rpm))
+        : null
+    } finally {
+      this.pending = false
+    }
     if (this.released || !shared || !engine) return
     this.engine = engine
     this.drawn = key
