@@ -214,7 +214,7 @@ test('the bench timer reads every pass of each frame by label, its batches as on
         notWhole: null,
       },
     },
-    // A frame the engine timed itself is left out: its passes carry the engine's timestamps.
+    // A frame holding a pass the engine timed whose timestamps the bench could not read is left out.
     { ...frame(9), gpu: { ...frame(9).gpu!, notWhole: { cause: 'engine' } } },
   ])
   const rasters = passes.filter((pass) => pass.name === 'pagedShadow.render.raster *')

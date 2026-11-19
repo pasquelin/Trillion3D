@@ -71,7 +71,7 @@ function numbersOf(play: BenchPlay, pass: string, cut: string | null): Variant {
   const mine = exact.length ? exact : segment.benchPasses.filter((p) => p.label.includes(pass))
   if (!mine.length)
     throw new Error(
-      `BENCH_DISSECT: no timed pass of the segment is "${pass}" (its frames may be timed by the engine itself)`,
+      `BENCH_DISSECT: no timed pass of the segment is "${pass}" (none of its frames read whole)`,
     )
   if (new Set(mine.map((p) => p.name)).size > 1)
     throw new Error(
