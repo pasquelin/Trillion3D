@@ -154,6 +154,7 @@ export type {
 } from '../../sdk-browser/src/modules/guides/transform/transformMath.ts'
 export type { TransparentOcclusionAudit } from '../../sdk-browser/src/blend/transparent/occlusionAudit.ts'
 export type { VehicleMarksOptions } from '../../sdk-core/src/modules/marks/ring/vehicleMarks.ts'
+export type { VehicleSoundOptions } from '../../sdk-core/src/modules/vehicleSounds/options/vehicleSoundOptions.ts'
 export type { WorldListener } from '../../sdk-browser/src/modules/audio/listener.ts'
 export {
   createEngineCamera,

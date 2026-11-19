@@ -10,6 +10,7 @@ import {
 } from './vehicleSpecParts.ts'
 import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
+import type { VehicleSoundOptions } from '../../modules/vehicleSounds/options/engine.ts'
 import { isRecord } from '../../contracts/nameMatch.ts'
 /*
  * The vehicles a body starts as: three machines of real classes — a sports car, a street
@@ -392,6 +393,9 @@ export interface VehicleSpec
    *  so in no table (`VEHICLE_LIST_LIMITS`). @defaultValue [] */
   wheelSpecs: readonly WheelSpec[]
   /** What its tyres mark the ground with (the tyre marks), set live. */ marks?: VehicleMarksOptions
+  /** What it sounds like — its engine's cylinders, strokes and timbre, its level — (the vehicle
+   *  sounds), set live. */
+  sound?: VehicleSoundOptions
 }
 
 /** The shift points of a gearbox (see SHIFTS). */
@@ -490,7 +494,7 @@ const ANTI_ROLL_BAR_OWN = { stiffness: 32600 }
 
 /** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
  *  its points, a differential or a bar as a record of numbers over its defaults, a wheel's own
- *  spec as a spec, the marks as a record. */
+ *  spec as a spec, the marks and the sound as a record. */
 const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   gears: numbers,
   reverseGears: numbers,
@@ -506,6 +510,7 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   antiRollBars: listOf(over(ANTI_ROLL_BAR_OWN)),
   wheelSpecs: listOf(over()),
   marks: over(),
+  sound: over(),
 }
 
 /** `spec` copied by its known shape over `base`'s fields and frozen, one object, each of its lists
