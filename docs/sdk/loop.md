@@ -57,9 +57,11 @@ frame runs while the GPU runs the one before, and a frame costs the longer of th
 sum. A paced image still on the device at the tick of the refresh it was due at moves the phase:
 it and the images behind it are due as many refreshes later as it is late, and the frame begun
 next waits as long — one heavy image costs one longer interval, then the schedule again, the
-images after it never caught up two a refresh apart. Where the first frame begun on that phase is
-late too, the schedule holds none of the device's images — one the `'auto'` render scale holds
-the pace to while it lowers its cost —: no miss moves the phase till an image is on time again,
+images after it never caught up two a refresh apart; the frames that leave late are what the pace
+slows on, so a cost that steps up changes the delay once. Where the pace already gives its images
+the most time it may — the cadence the `'auto'` render scale holds it to while it lowers its cost,
+or a pause apart, each image a tick later — and the first frame begun on that phase is late too,
+the schedule holds none of the device's images: no miss moves the phase till one is on time again,
 the loop leaves no tick out for them, each frame begun as the device admits it and each image
 shown as its work ends. 63 ms of GPU behind 13 of CPU at 120 Hz, held to four ticks, shows an
 image every seven or eight ticks, the GPU's own time, where waiting for each late image showed one

@@ -11,7 +11,7 @@ import {
 import { type Trend } from './framePaceTrend.ts'
 import { straddles } from './framePaceStraddle.ts'
 import { type Schedule } from './framePaceLaw.ts'
-import { forgetRefusal, repace, takeHeld } from './framePaceJudge.ts'
+import { forgetRefusal, repace, slowest, takeHeld } from './framePaceJudge.ts'
 import { vsyncOf } from './framePaceTurn.ts'
 
 /**
@@ -26,10 +26,10 @@ import { vsyncOf } from './framePaceTurn.ts'
  * the one before — the time the world stepped (`frameGrid.ts`): every image shows the world at the
  * time it is displayed. An image that misses its refresh moves the phase of those after it by the
  * refreshes it is late (`framePaceFlight.ts` `behind`): one miss, one longer interval, then the
- * cadence again. Where the first image begun on that phase misses too, the schedule holds none of
- * the device's images — one held under their costs (`bound`) —: no miss moves the phase till one
- * is on time, and the frames go on as the device admits them, each encoded while it runs the one
- * before, never waiting for it to run out.
+ * cadence again. Where the pace gives its images the most time it may (`pinned`, held under their
+ * costs by `bound`) and the first image begun on that phase misses too, the schedule holds none of
+ * the device's images: no miss moves the phase till one is on time, and the frames go on as the
+ * device admits them, each encoded while it runs the one before, never waiting for it to run out.
  *
  * WebGPU runs a device's work in the order it is submitted: an image put on the canvas after the
  * next frame's work is shown once that work ends. Every image's device time fits the cadence, so
@@ -161,6 +161,13 @@ const opens = (p: FramePace) => p.spacing === 1 && !p.late && !spansSample(p.fra
  *  before or within that refresh; `ceil(spacing)` where the images go a refresh later (`late`).
  *  The page's cap alone holds no image back. */
 export const presentsAfter = (p: FramePace) => Math.ceil(p.spacing) - (p.late ? 0 : 1)
+
+/** Whether the pace gives its images the most time it may (`framePaceFlight.ts` `behind`): its
+ *  frames as many refreshes apart as it may space them — a pause apart at most, and the cadence an
+ *  automatic scale holds it to while it can go down (`bound`) — and each image a refresh later. No
+ *  slower schedule comes for images late at it, on a refresh of `period` ms. */
+export const pinned = (p: FramePace, period: number) =>
+  p.late && p.spacing >= Math.min(slowest(period), p.bound)
 
 /** The refreshes the next frame is begun after the last (`interval`). */
 const nextInterval = (p: FramePace) =>

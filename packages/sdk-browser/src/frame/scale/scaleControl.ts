@@ -1,6 +1,14 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
-import { paceTick, paced, presentsAfter, slotPace, timesEvery, wantsCosts } from '../framePace.ts'
+import {
+  paceTick,
+  paced,
+  pinned,
+  presentsAfter,
+  slotPace,
+  timesEvery,
+  wantsCosts,
+} from '../framePace.ts'
 import { createFlight } from '../framePaceFlight.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
@@ -90,6 +98,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   },
   get holdsSubmits() {
     return cap.pace.late
+  },
+  /** Whether the pace gives its images the most time it may (`../framePace.ts` `pinned`). */
+  get pinned() {
+    return pinned(cap.pace, refresh.display)
   },
   get rising() {
     return cap.pace.trend.slope > 0
