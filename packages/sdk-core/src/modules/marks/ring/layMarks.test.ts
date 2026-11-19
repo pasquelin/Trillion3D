@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
-import { DEFAULT_MATTER } from '../../../physics/body/engine.ts'
+import { presetMatterOf } from '../../../physics/body/engine.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { TRACK, TRACK_SAMPLE, TRACK_WORDS } from './markStore.ts'
 
@@ -209,6 +209,7 @@ test('the ground’s matter is the body’s as the physics reads it: a sand heig
   for (let k = 0; k < 6; k++)
     group.step((w) => ({ ...carAt(k * 0.3)(w), along: 8, body: GROUNDS.group }))
   const { state } = group.store.byOwner.get(group.made)!
-  assert.equal(state[TRACK.groundRubber], DEFAULT_MATTER.rubber, 'a group wears no material')
-  assert.equal(state[TRACK.groundPrint], DEFAULT_MATTER.print)
+  const none = presetMatterOf(undefined)
+  assert.equal(state[TRACK.groundRubber], none.rubber, 'a group wears no material')
+  assert.equal(state[TRACK.groundPrint], none.print)
 })

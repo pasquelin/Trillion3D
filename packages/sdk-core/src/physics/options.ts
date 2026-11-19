@@ -199,14 +199,22 @@ export const WATER_DENSITY = 1000
  *  `physics_cook/rules.rs`, which no TypeScript code reads. */
 export const SHAPE_DENSITY = 1000
 /** A shape's density, and a surface's friction and restitution: what a material that says nothing is made of, a hard
- *  ground that keeps a sliding tyre's rubber and takes no print. */
-export const DEFAULT_MATTER: PhysicsMatter = {
+ *  ground that keeps a sliding tyre's rubber and takes no print; read as the preset of none
+ *  (`presetMatterOf(undefined)`). */
+const DEFAULT_MATTER: PhysicsMatter = {
   density: SHAPE_DENSITY,
   friction: 0.7,
   restitution: 0.3,
   rubber: MATTER_SHARE_RULES.rubber.default,
   print: MATTER_SHARE_RULES.print.default,
 }
+
+/** The matter of `material`'s preset (`material.physics`), the default's where it names none or
+ *  there is none: what its own fields stand over, for the physics (`physicsMatterOf`) and the tyre
+ *  marks alike. */
+export const presetMatterOf = (
+  material: { readonly physics?: PhysicsMaterialPreset } | undefined,
+): PhysicsMatter => (material?.physics && PHYSICS_MATERIALS[material.physics]) || DEFAULT_MATTER
 
 /** The fixed envelopes of a world's physics; never read from the machine. */
 export interface PhysicsBudget {

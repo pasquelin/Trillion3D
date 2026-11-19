@@ -2,24 +2,23 @@
  * The body part's light door to the rest of the engine: the body a node declares — its option
  * (`PhysicsOption`, a body's or a soft body's), its physics (`ObjectPhysics`, `bodyOfNode` the
  * one a node holds, which the tyre marks read of a ground and the offset rows of a body that
- * moves), a group's body read off its option (`groupBodyOf`), a material's preset of its matter
- * and the matter it gives (`physicsMatterOf`, the default's; `matterShareOf` its shares of what a
- * tyre leaves, which the tyre marks read of a ground each step), a height field's shape — and a
- * body's collision: its channels and options, which the scene's objects, the arm camera and the
- * queries read, and a channel's bit, which the controls' arm reads. The body part's files stand
- * at the module's root (`../options.ts`, `../objectPhysics.ts`, `../groupBody.ts`,
- * `../collisionChannels.ts`) until the tree move joins them to this folder; its door is here
- * already, so the objects reach neither the worker's words nor another part
- * (`check:module-borders`).
+ * moves), a group's body read off its option (`groupBodyOf`), a material's preset and the matter
+ * of it (`presetMatterOf`, the default's for none, which the tyre marks read of a ground each
+ * step), a height field's shape — and a body's collision: its channels and options, which the
+ * scene's objects, the arm camera and the queries read, and a channel's bit, which the controls'
+ * arm reads. The matter a body is made of (`../matter.ts`) is the physics' own, read by its family
+ * alone: no door of the core reaches it. The body part's files stand at the module's root
+ * (`../options.ts`, `../objectPhysics.ts`, `../groupBody.ts`, `../collisionChannels.ts`) until the
+ * tree move joins them to this folder; its door is here already, so the objects reach neither the
+ * worker's words nor another part (`check:module-borders`).
  */
 export {
-  DEFAULT_MATTER,
+  presetMatterOf,
   type PhysicsBodyOptions,
   type PhysicsHeightField,
   type PhysicsMaterialPreset,
   type PhysicsOption,
 } from '../options.ts'
 export { groupBodyOf } from '../groupBody.ts'
-export { matterShareOf, physicsMatterOf } from '../matter.ts'
 export { bodyOfNode, ObjectPhysics } from '../objectPhysics.ts'
 export { channelIndex, type CollisionChannel, type CollisionOptions } from '../collisionChannels.ts'
