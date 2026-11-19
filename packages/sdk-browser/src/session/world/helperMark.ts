@@ -49,10 +49,6 @@ export const heldHelpers = () => held.size
 /** True when `node` is the root of a helper. */
 export const isHelper = (node: Object3D) => marks.has(node)
 
-/** The nodes a node made for itself (`markInternal`, `isInternal`): the core's mark, which a
- *  clone reads too. */
-export { isInternal, markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
-
 /** Names `target` as the node whose world pose the helper `node` shows. */
 export function markFollowing(node: Object3D, target: Object3D) {
   targets.set(node, target)

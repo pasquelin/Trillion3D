@@ -9,7 +9,7 @@ import { samplePosition, type TerrainSamples } from './samples.ts'
 import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { markInternal } from '../../session/world/helperMark.ts'
+import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { spanWithin } from './grid.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */

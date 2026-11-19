@@ -1,7 +1,7 @@
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { FrameBudget } from '../../geometry/integration/frameBudget.ts'
-import { markInternal } from '../../session/world/helperMark.ts'
+import { markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 import { componentRank } from './grid.ts'
 import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
 import { holdsAt } from './streaming.ts'
