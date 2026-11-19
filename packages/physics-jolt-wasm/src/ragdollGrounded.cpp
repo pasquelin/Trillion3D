@@ -265,20 +265,29 @@ public:
   /// body stood, it stands as it stood. Set where it would stand in what lies over it — higher than
   /// where, rising, it meets that body, lower than where the sweep met it: a kerb's rounded edge
   /// under the edge of a mat laid on it —, that body leaves it no room under it and bears it, set on
-  /// its top as on any ground — a side's swept again onto it (`sunk`) —, and so on up.
+  /// its top as on any ground — a side's swept again onto it (`sunk`) —, and so on up, all of it
+  /// standing on its `base`.
   void settle() {
+    base = fraction;
     for (const Roof *roof = standsIn(); roof; roof = standsIn()) {
       if (roof->side) {
         side = true;
         return;
       }
+      if (base == 1) base = roof->fraction;
       fraction = roof->fraction;
       out = roof->out;
       on = roof->on;
     }
   }
 
+  /// How high over where the animation holds the part it is set, metres.
+  float height() const { return over - by * fraction + out; }
+
   float fraction = 1, out = 0;
+  /// The share of the sweep at which it met what bears all it is set on (`settle`): the ground it
+  /// came down on or started in, else the first roof it stands in where the sweep ends; 1 for none.
+  float base = 1;
   BodyID on;
   bool side = false;
 
@@ -286,7 +295,7 @@ private:
   /// The roof the part stands in where it is now set (`settle`), on ground it is carried onto:
   /// nullptr for none.
   const Roof *standsIn() const {
-    const float at = over - by * fraction + out;
+    const float at = height();
     if (at <= bore) return nullptr;
     for (const Roof &roof : roofs)
       if (roof.under < at && at < roof.at) return &roof;
@@ -317,10 +326,11 @@ struct Bearing {
 /// where its body stood at the step before — or, `put` on its pose at once (`placeAll`), on its
 /// target. Its capsule is swept down from `START_OVER` over that top onto its ground; started in
 /// it, it rises by all it searched and out of it; started in a side alone, it is swept again from
-/// as high again as it is tall, onto that side's top. What lies over it is read from where its pose
-/// stands now (`Rising`): on its targets raised as the whole body is (`Rig::lift`), or, put, on
-/// them; what leaves it no room under it bears it (`FirstGround::settle`). Counted (`sceneCasts`):
-/// its sweeps of the scene, and its readings of one body they met (`Rising`).
+/// as high again as it is tall, onto that side's top and what lies on it. What lies over it is read
+/// from where its pose stands now (`Rising`): on its targets raised as the whole body is
+/// (`Rig::lift`), or, put, on them; what leaves it no room under it bears it
+/// (`FirstGround::settle`). Counted (`sceneCasts`): its sweeps of the scene, and its readings of one
+/// body they met (`Rising`).
 Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   const RagdollPartState &part = rig.parts[i];
   BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), rig.ragdoll->GetBodyID(int(i)));
@@ -361,11 +371,12 @@ Bearing sunk(const Rig &rig, size_t i, Vec3 up, bool put) {
   const FirstGround ground = sweep(above, above);
   if (ground.side && ground.fraction > 0) {
     // What it is carried into the side of rises over where it was swept from no higher than its
-    // own height, or it is a wall.
+    // own height — what bears all it is set on there (`FirstGround::base`) met within it —, or it
+    // is a wall. What lies on that top, it stands on, however high (`settle`): a tread on a riser.
     const FirstGround onto = sweep(above + tall, tall);
-    if (onto.fraction > 0 && onto.fraction < 1) return {above + tall * (1 - onto.fraction), onto.on};
+    if (onto.base > 0 && onto.base < 1) return {onto.height(), onto.on};
   }
-  return {above * (1 - ground.fraction) + ground.out, ground.on};
+  return {ground.height(), ground.on};
 }
 
 /// Whether a kinematic body not of `rig` moves among the bodies its broad phase finds: one that does
