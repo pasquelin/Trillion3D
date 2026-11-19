@@ -5,7 +5,7 @@
 // first frame reads every stamp. A frame where a pass that encoded direct work wrote one timestamp
 // of its two is not whole, named by that pass. A pass the engine timed is read from the engine's
 // own query set, by the same rules; a frame holding one whose pair the bench cannot read is not
-// whole.
+// whole, nor is one of more passes than its window has timestamps for.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -121,6 +121,20 @@ test('a pass that encoded work and wrote one timestamp of its two voids its fram
     [['ok', 'empty'], 3, null],
     'a pass that encoded nothing reads zero and leaves its frame whole',
   )
+})
+
+test('a frame of more passes than its window has timestamps for is not whole, by the passes past it; the next is whole', async () => {
+  const { frame } = timed()
+  const room = 2048 // a query set's 4096 timestamps, two a pass
+  const stamps = Array.from({ length: 2 * room }, (_, k) => 100 + k)
+  const full = await frame(Array<number>(room + 1).fill(1), ...stamps)
+  assert.deepEqual(
+    [full.passes.length, full.notWhole],
+    [room, { cause: 'capacity', untimed: 1 }],
+    'the pass past the room ran untimed: the union is no more than a lower bound',
+  )
+  const next = await frame([1], 10_000, 10_001)
+  assert.deepEqual([next.unionMs, next.notWhole], [1, null], 'the next frame read whole')
 })
 
 test('a pass of indirect work alone that wrote one timestamp of its two reads unknown and leaves its frame whole', async () => {
