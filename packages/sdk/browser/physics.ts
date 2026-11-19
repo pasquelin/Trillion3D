@@ -13,6 +13,7 @@ export { ObjectPhysics } from '../../sdk-core/src/physics/objectPhysics.ts'
 export type {
   ContactEvent,
   ContactEventName,
+  ContactListenOptions,
   PhysicsHost,
 } from '../../sdk-core/src/physics/objectPhysics.ts'
 export {
