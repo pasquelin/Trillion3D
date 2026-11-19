@@ -5,6 +5,7 @@ import {
 } from '../../../../../sdk-core/src/modules/vehicleSounds/store/soundStore.ts'
 import type { VehicleSoundsLife } from '../../../session/world/worldModules.ts'
 import { later, runInSlices } from '../../../frame/scheduling.ts'
+import { reportUncaught } from '../../../session/thrown.ts'
 
 /** The page's buffers: samples made into an `AudioBuffer` of one channel, which needs no audio
  *  context — the page's one plays it, resampled where its rate differs —; none where the platform
@@ -20,18 +21,15 @@ const pageBuffer: BufferMaker = (samples, rate) => {
  *  its life turns and its settings are followed into. Each drawing of its loops runs off the tick
  *  in slices of a task (`runInSlices`), one after another — a vehicle's first, its shared loops
  *  drawn once for those after —, from a timer that holds no Node process open (`later`); what one
- *  throws is thrown from its own task, the next drawings run all the same. */
+ *  throws is reported (`reportUncaught`), the next drawings run all the same. */
 export function createWorldVehicleSounds(): VehicleSoundsStore {
   let queue = Promise.resolve()
   return createVehicleSoundsStore(pageBuffer, (steps) => {
     queue = queue
       .then(() => new Promise<void>((done) => void later(done, 0)))
       .then(() => runInSlices(steps))
-      .catch(
-        (error: unknown) =>
-          void later(() => {
-            throw error
-          }, 0),
+      .catch((error: unknown) =>
+        reportUncaught("A vehicle's sound loops failed to draw; the others went on", error),
       )
   })
 }
