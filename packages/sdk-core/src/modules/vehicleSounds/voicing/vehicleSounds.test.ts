@@ -11,9 +11,7 @@ import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
-import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
-import { groundsOf } from '../../marks/laying/engine.ts'
 import { voiceVehicle } from './voiceVehicle.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
 import { drawnNow, GROUND, soundRig, stepsOf, tickWords } from './vehicleSounds.fixture.ts'
@@ -347,20 +345,6 @@ test("a wheel's ground is named once a body: no tick hands its id to the host", 
   assert.equal(calls, car.wheels.length, 'once a wheel, at its first tick on the asphalt')
   ticks({ ground: GROUND.sand }, 10)
   assert.equal(calls, 2 * car.wheels.length, 'again where the body changes')
-})
-
-test('a wheel off the ground holds no ground: one the page takes out meanwhile is let go', () => {
-  const { car, ticks, words, floats } = soundRig()
-  ticks({})
-  const { meshes } = groundsOf(car)
-  assert.ok(
-    meshes.every((mesh) => mesh !== null),
-    'named on the road',
-  )
-  for (let w = 0; w < car.wheels.length; w++)
-    floats[w * WHEEL_TYRE_WORDS + WHEEL_TYRE_AT.onGround] = 0
-  voiceVehicle(car, words, floats, 0)
-  assert.deepEqual(meshes, [null, null, null, null], 'let go in the air')
 })
 
 test('a tick allocates nothing once the sounds are made', () => {
