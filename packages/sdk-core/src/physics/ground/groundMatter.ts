@@ -1,17 +1,10 @@
-import { NO_INDEX } from '../../../math/src/constants.ts'
-import { firstMaterial } from '../contracts/material.ts'
-import type { Material } from '../world/material/material.ts'
-import type { Object3D } from '../world/object/object3d.ts'
-import { bodyOfNode } from './objectPhysics.ts'
-import { presetMatterOf } from './options.ts'
-
-/** The words of a wheel's ground, as `readGroundMatter` reads them: the engine id of the body it
- *  touches (`NO_INDEX`: none) and the rank of the terrain material under it (−1 for none, a body
- *  that is no height field's), which its reader writes from the step's tyre words; then the shares
- *  of a tyre's rubber and print the ground keeps, which `readGroundMatter` writes. */
-export const GROUND = { body: 0, rank: 1, rubber: 2, print: 3 } as const
-/** Words of a wheel's ground (`GROUND`). */
-export const GROUND_WORDS = 4
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { firstMaterial } from '../../contracts/material.ts'
+import type { Material } from '../../world/material/material.ts'
+import type { Object3D } from '../../world/object/object3d.ts'
+import { GROUND } from '../groundWords.ts'
+import { bodyOfNode } from '../objectPhysics.ts'
+import { presetMatterOf } from '../options.ts'
 
 /** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`). */
 export type GroundNamer = { meshOf(id: number): Object3D | null } | null
