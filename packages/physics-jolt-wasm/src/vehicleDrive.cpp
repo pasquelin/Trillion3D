@@ -772,9 +772,15 @@ void solveSystem(double *system, size_t m) {
 /// drivetrain's inverse inertia, `rₐ·(M⁻¹)ₐᵦ·rᵦ` (`Drivetrain`), and the body pushed, its inverse
 /// mass by the rows' directions and its inverse inertia from where Jolt applies each push
 /// (`SolveLongitudinalConstraintPart`, at its force point) to where each speed is read (`rowAlong`,
-/// at its contact) —, within what each grips (`Drivetrain::along`). A tyre whose impulse passes its
-/// grip is held at it and leaves the set, its impulse handed on through the drivetrain
-/// (`turnWheel`), and the rest solved again: at most one pass a wheel. Solved one after the other,
+/// at its contact) —, within what each grips (`Drivetrain::along`). The tyre whose impulse passes
+/// its grip furthest, by its grip, is held at it and leaves the set, its impulse handed on through
+/// the drivetrain (`turnWheel`), and the rest solved again: at most one pass a wheel. Held at their
+/// grip all at once, a tyre past it only by what the others asked of the engine was held at it
+/// too: a spinning tyre brought to its ground with the others drags the engine down, and through
+/// the engine the others with it, so that the four-wheel-drive car's rear tyres, its front ones
+/// spinning on ice, were held at their grip at each velocity step, its centre open, and its icy
+/// axle spun at 1.58 times the rear's, where an open centre hands each axle the same torque, the
+/// icy one's grip. Solved one after the other,
 /// the engine and the driven wheels turning together came onto the ground by `(a/(1 + a))²` a step,
 /// `a = Ie·gᵢ²/Iwᵢ`, the rest of each step left on the first driven wheel in Jolt's order: after
 /// Jolt's 10 steps, 3.4 % of it on the kit's car in first, 84 % on a 4×2 truck's (`a` 112), whose
@@ -834,22 +840,27 @@ bool solveDriven(Vehicle &v, VehicleConstraint &constraint) {
       line[m] = wheel.GetAngularVelocity() * tyre.mRadius - rowAlong(body, wheel);
     }
     solveSystem(system, m);
-    // Each one's impulse in all, N·s, its wheel turned by `−λ·r`; capped where one passes its grip.
-    bool capped = false;
+    // Each one's impulse in all, N·s, its wheel turned by `−λ·r`, and the one furthest past its grip,
+    // by its grip, if one passes it: a tyre of no grip past any impulse.
+    size_t capped = m;
+    float furthest = 1;
     for (size_t a = 0; a < m; ++a) {
       const uint32_t at = d.set[a];
-      d.pushes[at] = wheels[at]->GetLongitudinalLambda() + float(system[a * (m + 1) + m]);
-      capped |= std::abs(d.pushes[at]) > d.along[at];
+      const float lambda = wheels[at]->GetLongitudinalLambda() + float(system[a * (m + 1) + m]);
+      const float past = std::abs(lambda) <= d.along[at] ? 0.0f : d.along[at] > 0 ? std::abs(lambda) / d.along[at] : FLT_MAX;
+      if (past > furthest) capped = a, furthest = past;
+      d.pushes[at] = lambda;
     }
-    for (size_t at = 0; at < n; ++at) {
-      if (!d.solving[at] || (capped && std::abs(d.pushes[at]) <= d.along[at])) continue;
+    for (size_t a = 0; a < m; ++a) {
+      if (capped < m && a != capped) continue;
+      const uint32_t at = d.set[a];
       auto &wheel = static_cast<WheelWV &>(*wheels[at]);
       const float before = wheel.GetLongitudinalLambda(), lambda = Clamp(d.pushes[at], -d.along[at], d.along[at]);
       impulse |= wheel.SolveLongitudinalConstraintPart(constraint, lambda, lambda);
       turnWheel(v, at, -(wheel.GetLongitudinalLambda() - before) * wheel.GetSettings()->mRadius);
       d.solving[at] = 0;
     }
-    if (!capped) break;
+    if (capped == m) break;
   }
   return impulse;
 }
