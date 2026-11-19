@@ -207,7 +207,9 @@ test('at rest after its fall, thrown up again, it rests no more until it stills,
 })
 
 /** How far its animation is raised once it lies, m: past half its standing height over its soles
- *  (an arm's radius) it has fallen; within a metre, it is not carried there. */
+ *  (an arm's radius) it has fallen. An arm alone has no leg: its leg is measured as a share of its
+ *  few centimetres' height, its teleport reach (`tuning.body.teleport`) some 6 cm: raised so far
+ *  past it, its bodies are put there at once. */
 const RAISED = 0.5
 
 test('lying still from its fall on, put to sleep before its own rest time is up: at rest in the very step it sleeps, as the page hears it settled', async () => {

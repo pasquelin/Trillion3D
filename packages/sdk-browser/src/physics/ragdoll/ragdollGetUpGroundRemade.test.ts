@@ -14,6 +14,7 @@ import {
   madeOf,
   mm,
   nameOf,
+  SINK,
 } from './ragdollGetUpGround.fixture.ts'
 import { felledOn } from './ragdollGetUpGroundRise.fixture.ts'
 import { massCentre, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
@@ -40,13 +41,14 @@ const REMADE_AT = 4
 /** The humanoid of `felledOn(false)` risen by its clip, run on frames that owe two steps each
  *  (`frameOwing`) through its blend and two frames on, made again (`setAsset`) at `REMADE_AT`:
  *  whether it rose, its bodies were written and it was made again, its mode at the end, its parts'
- *  names; each frame's move of each part — from where its body stood as the frame
- *  began to where the frame's last step left it —, and the step that went furthest past its even
- *  share of its frame's move: which part, at which frame, by how much. Made again, a frame begins
- *  where its new bodies are made (`Made.start`): its page reconciles before the frame's tick is
- *  drawn (`sessionFrame.ts`), so they are made where it drew the old ones — where they stood at the
- *  end of the frame before last, not of the last, a frame's move on —, and no step carries a body
- *  back from where the old ones went. */
+ *  names; each frame's move of each part — from where its body stood as the frame began to where
+ *  the frame's last step left it —; and at each frame, the step that went furthest past its even
+ *  share of its frame's move — which part, by how much — and its whole pose's lift as the frame
+ *  ends: its root's height over its target, which the module has reached. Made again, a frame
+ *  begins where its new bodies are made (`Made.start`): its page reconciles before the frame's
+ *  tick is drawn (`sessionFrame.ts`), so they are made where it drew the old ones — where they
+ *  stood at the end of the frame before last, not of the last, a frame's move on —, and no step
+ *  carries a body back from where the old ones went. */
 const remadeInBlend = once(async () => {
   const { world, ragdoll, asset } = await felledOn(false)
   const rose = ragdoll.mode === 'animated'
@@ -54,8 +56,8 @@ const remadeInBlend = once(async () => {
   const frames = Math.ceil(ragdoll.tuning.getUp.blend / (2 * STEP)) + 2
   let last: Float32Array | null = bodiesOf(world)
   const written = last !== null
-  const worst = { over: -Infinity, part: '', frame: 0 }
   const moves: number[][] = []
+  const ends: { over: number; part: string; lift: number }[] = []
   for (let f = 0; written && f < frames; f++) {
     if (f === REMADE_AT) {
       ragdoll.setAsset(asset)
@@ -64,35 +66,55 @@ const remadeInBlend = once(async () => {
     }
     const stepped = [last!]
     frameOwing(world, 2, () => stepped.push((last = bodiesOf(world) ?? last)!))
+    const worst = { over: -Infinity, part: '' }
     moves.push(
       ragdoll.parts.map((part, k) => {
         const [a, b, c] = stepped.map((bodies) => capsuleIn(ragdoll, bodies, k).centre)
         const move = c.distanceTo(a)
         // Its frame's move, shared evenly between its two steps.
         const over = Math.max(b.distanceTo(a), c.distanceTo(b)) - move / 2
-        if (over > worst.over) Object.assign(worst, { over, part: nameOf(part), frame: f })
+        if (over > worst.over) Object.assign(worst, { over, part: nameOf(part) })
         return move
       }),
     )
+    const lift = stepped[2][1] - madeOf(world).pose.targets[1]
+    ends.push({ over: worst.over, part: worst.part, lift })
   }
   const names = ragdoll.parts.map(nameOf)
   const remade = madeOf(world) !== was
-  return { rose, written, remade, mode: ragdoll.mode, names, moves, worst }
+  return { rose, written, remade, mode: ragdoll.mode, names, moves, ends }
 })
 
-test('made again in its blend (setAsset) on frames that owe two steps each, no step carries a body past its even share of its frame’s move', async () => {
-  const { rose, written, remade, mode, worst } = await remadeInBlend()
+/** How far its whole pose's lift changes over frame `f` of `lifts` — each frame's as it ends —, m,
+ *  from where it stood as the frame began: from none at its first frame, its targets taken where
+ *  its bodies lay; at the frame it is made again in, from where its new bodies were made, the old
+ *  ones' as its page drew them — the end of the frame before last, or of the last —, whichever
+ *  differs the more. */
+function liftChange(lifts: readonly number[], f: number) {
+  if (f === 0) return Math.abs(lifts[0])
+  const from = f === REMADE_AT ? [lifts[f - 1], lifts[f - 2]] : [lifts[f - 1]]
+  return maxOf(from.map((lift) => Math.abs(lifts[f] - lift)))
+}
+
+test('made again in its blend (setAsset) on frames that owe two steps each, no step carries a body past its even share of its frame’s move but by what its ground raises its whole pose more in that step than in the other — the frame it is made again in as any other', async () => {
+  const { rose, written, remade, mode, ends } = await remadeInBlend()
   assert.ok(rose, 'at rest after its fall, it rose by its clip')
   assert.ok(written, 'its bodies are written, set on its ground')
   assert.ok(remade, 'it was made again')
   assert.equal(mode, 'animated', 'made again, it rose on')
-  // Past its even share, a step may carry it by what its whole pose rises at once out of the
-  // ground it is set on: the slop a body at rest lies sunk in.
-  const { over, part, frame } = worst
-  assert.ok(
-    over <= DEFAULT_PENETRATION_SLOP,
-    `its ${part} moved ${mm(over)} mm past its even share of its frame's move in one step, at frame ${frame} (made again at frame ${REMADE_AT})`,
-  )
+  // Its targets reach the frame's pose at an even share a step; its ground raises the whole pose
+  // at once, each step by what it asks then, its lift rising over its blend: past that share, a
+  // step carries a body by half the lift's rise over the frame at most — out of the slop it lay
+  // sunk in at its first frame, as its hands are pressed down after —, and the floats its frames
+  // come back in and a part's turn over a step (`SINK`); never by more than that slop.
+  const lifts = ends.map(({ lift }) => lift)
+  ends.forEach(({ over, part }, f) => {
+    const most = Math.min(liftChange(lifts, f) / 2 + SINK, DEFAULT_PENETRATION_SLOP)
+    assert.ok(
+      over <= most,
+      `its ${part} moved ${mm(over)} mm past its even share of its frame's move in one step, at frame ${f} (made again at frame ${REMADE_AT}): more than ${mm(most)} mm, its lift ${mm(liftChange(lifts, f))} mm on over the frame`,
+    )
+  })
 })
 
 /** The least share of its move over the frame before its remake a body keeps over the frame it is
@@ -111,7 +133,7 @@ test('made again in its blend, its bodies go on at its pace: over the frame it i
   )
 })
 
-test('given back to the animation on its clip, its bodies are put on its pose at once and still: let go limp at the next frame, its centre of mass comes down no faster than a body falls from rest', async () => {
+test('given back to the animation on its clip, its bodies are put on its pose at once and still: let go limp at the next frame, its centre of mass comes down no faster than a body falls from rest, nor comes up by the slop a body at rest lies sunk in', async () => {
   const { world, ragdoll, clips } = await felledOn(false)
   assert.equal(ragdoll.mode, 'animated', 'at rest after its fall, it rose by its clip')
   // Its blend done, on its clip, its hands pressed under its own floor: its pose stands raised on
@@ -122,7 +144,10 @@ test('given back to the animation on its clip, its bodies are put on its pose at
   world.run(1, clips)
   // Where the animation holds it: where its bodies were put. Let go of every reflex, nothing but
   // gravity, the ground and its own joints moves it: the joints, which bring a clip's pose back
-  // within their limits, move none of its centre of mass.
+  // within their limits, move none of its centre of mass; the solver lifts out of the ground what
+  // the clip pressed into it — its hands, its shins — a share at a step, and they weigh little of
+  // it. Its bodies left raised on its ground, its centre would come up from where it was held by
+  // their lift, its hands' press, some 9 cm.
   const held = massCentre(ragdoll).y
   ragdoll.reflexes = NO_REFLEXES
   ragdoll.mode = 'limp'
@@ -131,5 +156,9 @@ test('given back to the animation on its clip, its bodies are put on its pose at
   assert.ok(
     drop <= FIRST_FALL,
     `its centre of mass came down ${mm(drop)} mm in its first step let go: more than the ${mm(FIRST_FALL)} mm a body let go falls from rest in one`,
+  )
+  assert.ok(
+    drop >= -DEFAULT_PENETRATION_SLOP,
+    `its centre of mass came up ${mm(-drop)} mm in its first step let go, from where the animation held it: its bodies were left over its pose`,
   )
 })
