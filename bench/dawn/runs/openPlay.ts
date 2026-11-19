@@ -26,6 +26,7 @@ import { drawView, fixedStepAsked } from '../capture/views.ts'
 import { openViewLog } from '../capture/viewLog.ts'
 import { armInstrument } from '../capture/vanPose.ts'
 import { armTaaPixel } from '../capture/taaPixelCapture.ts'
+import { createFrameLog } from '../capture/frameLog.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. `stem` names the
@@ -110,7 +111,13 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     for (const variant of variants) applyVariant(world, baseline, previous, (previous = variant))
     applyVariant(world, baseline, previous, null)
   }
-  const rig = { browser, gpu, world }
+  // A child play writes its frames as they end beside its report (`frameLog.ts`): a play the device
+  // dies in leaves them, and its loss prints the last.
+  const log = options.childReport
+    ? createFrameLog(options.childReport.replace(/\.json$/, '-frames.ndjson'))
+    : undefined
+  if (log) console.error(`[bench] frame log: ${log.path}`)
+  const rig = { browser, gpu, world, log }
   // The device is the engine's own, asked when its session opens: frames run until it submits.
   const deadline = performance.now() + options.timeoutS * 500
   const held = {}
@@ -147,22 +154,28 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     // A lost device draws nothing more: the run stops rather than measure an empty queue.
     console.error(`BENCH_DEVICE_LOST: ${lost.reason} ${lost.message.slice(0, 400)}`)
     if ((world as { error?: unknown }).error) console.error(worldFailure(world))
+    // What the frames cost up to the loss: the log's last lines and the frame in flight.
+    if (log) for (const line of log.lossLines()) console.error(`[bench] ${line}`)
     process.exit(4)
   })
   const calibration = await createCalibration(gpu, device)
   // The world's time stands still until its pages have arrived: every play starts its clip, its vehicles, its sun and its exposure from the same instant.
   // On the page's clock it runs from the first image, as a browser's frames run it while loading.
   clock.frozen = !pageClock
+  log?.segment('warm-up', clock.time)
   await warmUp(rig, clock, options.timeoutS * 500, 8)
+  log?.segment('loading', clock.time)
   await settleLoading(rig, clock, options.timeoutS * 500)
   // A script that waits on its world's own time ends as the clock runs, a number of frames the same
   // at every play (`finishScript`): the instant every play starts from is that many frames on.
+  log?.segment('script', clock.time)
   await finishScript(rig, clock, ran.script, options.name)
   // The settings a run writes over the page's own, its script over (`--world`), said first; what
   // they open anew lands at a standing clock, as the page's own loads did.
   if (options.world) {
     console.error(`[bench] ${applyOverride(world, options.world)}`)
     clock.frozen = !pageClock
+    log?.segment('loading', clock.time)
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
@@ -171,6 +184,7 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // The warm frames are the display's, as a segment's are: a play at several intervals a frame
   // lives them in fewer images, at its step, and starts the scenario at the display's instant.
   clock.step = REFRESH_MS * options.stride
+  log?.segment('warm', clock.time)
   await runFrames(rig, clock, imagesPlayed(options.warm, options.stride))
   clock.step = REFRESH_MS
   if (fixedStep()) console.error(`[bench] phase at the scenario's start: ${phaseOf(world)}`)
@@ -198,10 +212,12 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     calibration,
     machine,
     readySeconds,
-    /** Disposes of the world: the device it loses then is the bench's own doing. */
+    /** Disposes of the world: the device it loses then is the bench's own doing. The frame log
+     *  is closed. */
     dispose() {
       closing = true
       world.dispose()
+      log?.end()
     },
   }
 }

@@ -6,60 +6,37 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { TimeHandle, TimeWindow } from '../../../packages/sdk-core/src/diagnostic/frameTime.ts'
 import { READER_EVERY } from '../../../packages/sdk-browser/src/diagnostic/time/gpu/cadence.ts'
-import type { CaptureGpu, Counts } from './captureGpu.ts'
+import type { CaptureGpu } from './captureGpu.ts'
 import type { BenchBrowser } from '../page/dom.ts'
-import type { FrameGpu } from './frameGpu.ts'
+import type { FrameRecord } from './frameRecord.ts'
 import { watchedOf } from '../page/watched.ts'
 import { answerActivity, settleAnswers } from '../../kit/answers.ts'
 import { settleDevice } from './settleDevice.ts'
 import { fixedStep, settleBefore, standWorld } from './stand.ts'
 import { engineNumbers, imageNumber, sampleOf, type EngineSample } from './imageNumbers.ts'
 import { createLoadingTracker } from './loadingTracker.ts'
+import type { FrameEntry, FrameLog } from './frameLog.ts'
 import { PAUSE_MS } from '../../../packages/sdk-browser/src/frame/refreshClock.ts'
 
 /** The display interval the bench's clock advances by, ms: a 120 Hz display. */
 export const REFRESH_MS = 1000 / 120
 
-/**
- * One frame as the bench saw it. `drawn`: the world drew an image in it. `gpu`: its passes timed on
- * the GPU and their union (`../passes/passTimer.ts`). `cpuMs`: the main thread's busy time over the window —
- * the image, and any long task after it. `wallMs`: the window's length. `loopMs`: from the frame's
- * start to its image. `frame`: the engine's number of the image it drew (`FrameMetrics.frame`),
- * `null` for a frame held or with none. `engine…`: the engine's own numbers of that image, read from
- * its frame time instrument (`world.diagnostic.time`) by its number: its GPU time `null` where its
- * sample had not landed by the read. `sample`: the last image the engine's timer sampled, its
- * passes and the device's idle before it (`EngineSample`).
- */
-export type FrameRecord = {
-  drawn: boolean
-  frame: number | null
-  gpu: FrameGpu | null
-  cpuMs: number
-  wallMs: number
-  loopMs: number
-  counts: Counts
-  engineCpuMs: number | null
-  engineGpuMs: number | null
-  sample: EngineSample | null
-  /** The watched engine counters at the frame's image (`../page/watched.ts`). */
-  counters: Record<string, number>
-  /** The answer the frame was held empty on (`FrameMetrics.heldOn`), `null` drawn or held still. */
-  heldOn: string | null
-  /** The labels of the programs (pipelines) the engine asked the device in the frame's window. */
-  programs: string[]
-}
+/** One frame as the bench saw it (`frameRecord.ts`). */
+export type { FrameRecord }
 
 /** The frames of a `runFrames` call, and the engine's frame time window over them: `null` when
  *  the caller read its own reader. */
 type FrameRun = FrameRecord[] & { time: TimeWindow | null }
 
 /** The parts of a bench run the frames use. `between`: what a measured segment does between two
- *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). */
+ *  frames, before the next one's window opens, where no frame counts its cost (`watchGpu`). `log`:
+ *  the play's frame log, a line written as each frame ends (`frameLog.ts`). */
 export type FrameRig = {
   browser: BenchBrowser
   gpu: CaptureGpu
   world: World
   between?: () => void
+  log?: FrameLog
 }
 
 /** The clock and frame number the frames run on, carried from one call to the next. A `frozen` clock gives the page the same
@@ -192,10 +169,13 @@ export async function runFrames(
     sample: null as EngineSample | null,
     counters: {} as Record<string, number>,
     heldOn: null as string | null,
+    /** The frame under way's line in the play's log (`FrameRig.log`), none without one. */
+    entry: null as FrameEntry | null,
   }
   // The engine's frame time, read at the end: the GPU is timed for a reader alone.
   const own = time ? null : await rig.world.diagnostic.time.open({ every: READER_EVERY })
   records.time = null
+  const { log } = rig
   const off = rig.world.onFrame(({ metrics }) => {
     image.drew = true
     image.at = performance.now()
@@ -203,15 +183,27 @@ export async function runFrames(
     image.sample = sampleOf(metrics)
     image.counters = watchedOf(metrics as unknown as Record<string, unknown>)
     image.heldOn = metrics.heldOn ?? null
+    if (log && image.entry)
+      log.image(
+        image.entry,
+        metrics as unknown as Record<string, unknown>,
+        rig.browser.canvases[0]?.width,
+      )
   })
   const device = rig.gpu.held.device!
-  let open: { record: FrameRecord; start: number; elu: EventLoopUtilization } | null = null
+  let open: {
+    record: FrameRecord
+    start: number
+    elu: EventLoopUtilization
+    entry: FrameEntry | null
+  } | null = null
   /** The frames of a fed run encoded and submitted, their GPU work not yet read back. */
   const flying: Promise<void>[] = []
-  /** Ends the open window: its GPU work done, its main thread's time read, its passes read back. */
+  /** Ends the open window: its GPU work done, its main thread's time read, its passes read back;
+   *  its line written in the play's log. */
   const close = async () => {
     if (!open) return
-    const { record, start, elu } = open
+    const { record, start, elu, entry } = open
     open = null
     record.counts = rig.gpu.take()
     record.programs = rig.gpu.takeAsked()
@@ -223,6 +215,7 @@ export async function runFrames(
         Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(([, gpu]) => {
           record.gpu = gpu
           record.wallMs = performance.now() - start
+          if (entry) log?.close(entry, record)
         }),
       )
       return
@@ -231,6 +224,7 @@ export async function runFrames(
     ;[, record.gpu] = await Promise.all([device.queue.onSubmittedWorkDone(), rig.gpu.timer.close()])
     record.cpuMs = loop.eventLoopUtilization(elu).active
     record.wallMs = performance.now() - start
+    if (entry) log?.close(entry, record)
   }
   try {
     await device.queue.onSubmittedWorkDone()
@@ -265,7 +259,8 @@ export async function runFrames(
       rig.between?.()
       rig.gpu.timer.open(device)
       const start = performance.now()
-      open = { record, start, elu: loop.eventLoopUtilization() }
+      image.entry = log?.open(clock.time) ?? null
+      open = { record, start, elu: loop.eventLoopUtilization(), entry: image.entry }
       before(i)
       image.drew = false
       await drawFrame(rig, clock, image)
