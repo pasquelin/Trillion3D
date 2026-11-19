@@ -351,6 +351,15 @@ test('settings written together are read once, at their next read', () => {
   assert.deepEqual([reads, store.revision - revision], [1, 1], 'read once, counted once')
 })
 
+test('a distance written is heard at the next tick', () => {
+  const { store, ticks, tick, sound } = soundRig()
+  ticks({})
+  const base = store.settings
+  store.follow(() => ({ ...base, vehicleSoundsDistance: 100 }))
+  tick({})
+  assert.equal(sound('engine')!.attenuation?.falloffDistance, 98)
+})
+
 test('a body destroyed before its vehicle is let go: its sounds go with nothing thrown', () => {
   const { store, ticks, body } = soundRig()
   ticks({})
