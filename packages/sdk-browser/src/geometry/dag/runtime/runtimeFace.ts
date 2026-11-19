@@ -107,6 +107,7 @@ type PosesFace = JoinedObject &
     | 'treeFollowed'
     | 'treeParented'
     | 'groupOf'
+    | 'treeSeating'
     | 'groupsMoved'
   >
 
@@ -141,6 +142,10 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
       return run.tree?.parented ?? !!packed.parentNode
     },
     groupOf: (w) => run.tree?.groupOf(w) ?? -1,
+    // -1 without a tree: a tree woken counts from 0, so groups named before it are named again.
+    get treeSeating() {
+      return run.tree?.seating ?? -1
+    },
     groupsMoved: (groups) => run.tree?.groupsMoved(groups),
   })
 }

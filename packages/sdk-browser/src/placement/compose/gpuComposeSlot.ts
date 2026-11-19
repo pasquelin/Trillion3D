@@ -23,12 +23,13 @@ function remakeBins(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
 
 /** The groups of the placement tree `slot`'s roots stand in fit again before the next cut: their
  *  leaves moved with the parent. One name a group, never one a root; the list is made once, as the
- *  slot's roots change or a cut is made over the tree again. */
+ *  slot's roots change, a cut is made over the tree again or its seats trade (`treeSeating`). */
 function moveGroups(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
   const selection = rt.run.gpuSelection
   if (!selection) return
-  if (state.groups?.cut.deref() !== selection)
-    state.groups = { cut: new WeakRef(selection), bySlot: new Map() }
+  const seating = selection.treeSeating
+  if (state.groups?.cut.deref() !== selection || state.groups.seating !== seating)
+    state.groups = { cut: new WeakRef(selection), seating, bySlot: new Map() }
   let groups = state.groups.bySlot.get(slot)
   if (!groups) {
     const named = new Set<number>()

@@ -206,6 +206,9 @@ export type GpuSelection = JoinedObject & {
   /** The member group of placement `world` in the placement tree, -1 outside it: what a
    *  composition names the groups of the roots a parent moves by. */
   groupOf(world: number): number
+  /** Moves whenever a placement may stand in another group than `groupOf` named before: the tree's
+   *  seats traded (`../../geometry/dag/tree/treeSeats.ts`), or a tree woke. */
+  readonly treeSeating: number
   /** The groups `groups` name are fitted again before the next cut: the roots a parent
    *  composes moved with it (`../../geometry/dag/tree/treeFollow.ts`). */
   groupsMoved(groups: ArrayLike<number>): void
