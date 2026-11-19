@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import {
   WHEEL_AT,
   WHEEL_TYRE_AT,
@@ -285,7 +286,7 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
     across = floats[t + WHEEL_TYRE_AT.slideAcross],
     slide = Math.sqrt(along * along + across * across),
     { slideStart, slideFull } = marks,
-    u = Math.min(1, Math.max(0, (slide - slideStart) / (slideFull - slideStart)))
+    u = clamp((slide - slideStart) / (slideFull - slideStart), 0, 1)
   const rubber = Math.min(1, state[at + TRACK.groundRubber] * u * u * (3 - 2 * u) * share)
   const print = Math.min(1, state[at + TRACK.groundPrint] * share)
   if (!(rubber > 0) && !(print > 0)) return cutStrip(store, tracks, w)
