@@ -4,7 +4,7 @@ import { MARKS_RULES } from '../../../contracts/marksOptions.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
 import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
 import type { BodyNamer } from './groundMarks.ts'
-import type { VehicleMarks } from './vehicleMarks.ts'
+import type { VehicleMarks } from './vehicleMarksRead.ts'
 
 /**
  * The words of a wheel's track, what a world's marks keep of each wheel between two steps
