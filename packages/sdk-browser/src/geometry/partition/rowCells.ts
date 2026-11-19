@@ -14,9 +14,11 @@ export type RowCell = NonNullable<NonNullable<PlacementRows['cells']>[number]>
 
 /** Row `index` of `rows` places `at` now, or nothing: marked in the rows' one changed list
  *  (`PlacementRows.cellsMoved`) for the backend that links rows to the HLOD 0 cells they lie in
- *  (`takeCellsMoved`). */
+ *  (`takeCellsMoved`). The rows are a partition's, made with their cells column (`placedMesh`):
+ *  rows without one are refused, never given one here — the placement tree weighed them as no
+ *  partition's (`partitionRow`) and would hold them so whatever cell placed them. */
 export function setRowCell(rows: PlacementRows, index: number, at: RowCell | undefined) {
-  rows.cells ??= []
+  if (!rows.cells) throw new Error('PLACEMENT_ROWS_WITHOUT_CELLS')
   rows.cells[index] = at
   rows.cellsMoved ??= createChangedRuns()
   rows.cellsMoved.mark(index)

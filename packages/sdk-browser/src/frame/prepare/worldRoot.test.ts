@@ -38,7 +38,7 @@ test("a world page is a slice of its bundle, read by the session's one reader", 
 
 test('a placed row is linked to the HLOD 0 cell it lies in, a parked one to none', async (t) => {
   const { context, opaque } = await scene(t)
-  const rows = createPlacementRows(2),
+  const rows = { ...createPlacementRows(2), cells: [] },
     root = placed(opaque, rows) as unknown as ClusterRoot<PageRec>
   // The cut hears each link as `placeInCell(rank, cell, instance)`.
   const links: [number, number, number][] = []
