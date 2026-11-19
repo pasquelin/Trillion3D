@@ -26,7 +26,7 @@ import { drawView, fixedStepAsked } from '../capture/views.ts'
 import { openViewLog } from '../capture/viewLog.ts'
 import { armInstrument } from '../capture/vanPose.ts'
 import { armTaaPixel } from '../capture/taaPixelCapture.ts'
-import { createFrameLog } from '../capture/frameLog.ts'
+import { createFrameLog, framesLogOf } from '../capture/frameLog.ts'
 
 /** The page opened as a browser opens it, its device found and its calibration made, warmed until
  *  its images are timed and its pages have landed: what a play measures on. `stem` names the
@@ -111,13 +111,6 @@ export async function openPlay(options: BenchOptions, stem?: string) {
     for (const variant of variants) applyVariant(world, baseline, previous, (previous = variant))
     applyVariant(world, baseline, previous, null)
   }
-  // A child play writes its frames as they end beside its report (`frameLog.ts`): a play the device
-  // dies in leaves them, and its loss prints the last.
-  const log = options.childReport
-    ? createFrameLog(options.childReport.replace(/\.json$/, '-frames.ndjson'))
-    : undefined
-  if (log) console.error(`[bench] frame log: ${log.path}`)
-  const rig = { browser, gpu, world, log }
   // The device is the engine's own, asked when its session opens: frames run until it submits.
   const deadline = performance.now() + options.timeoutS * 500
   const held = {}
@@ -136,6 +129,12 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   }
   console.error(`[bench] ${opening} frames before the engine's first submit`)
   const device = gpu.held.device
+  // A child play writes its frames as they end beside its report (`frameLog.ts`), from its device
+  // found — a play that found none drew no frame to log: a play the device dies in leaves them,
+  // and its loss prints the last.
+  const log = options.childReport ? createFrameLog(framesLogOf(options.childReport)) : undefined
+  if (log) console.error(`[bench] frame log: ${log.path}`)
+  const rig = { browser, gpu, world, log }
   device.addEventListener('uncapturederror', (event) => {
     errors.push(String((event as GPUUncapturedErrorEvent).error.message).slice(0, 400))
     // A shader that does not compile never will: the play ends at the first such error.

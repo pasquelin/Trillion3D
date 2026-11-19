@@ -57,6 +57,9 @@ export type FrameEntry = {
   sampleGpuMs: number | null
 }
 
+/** The frame log of the child play whose report is `report` (`--child-report`), beside it. */
+export const framesLogOf = (report: string) => report.replace(/\.json$/, '-frames.ndjson')
+
 /** Where the lines go: a file, or a test's list. */
 export type LineSink = { write(line: string): void; close(): void }
 
