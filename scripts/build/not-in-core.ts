@@ -258,4 +258,13 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     ],
     held: [],
   },
+  {
+    // A soft body made from its geometry for the SOFT command — its vertices welded, its masses
+    // spread, its gas held under what its skin holds —, which the physics family alone makes
+    // (`sdk-browser/src/physics/soft/softBodies.ts`): the core reads a soft body's options alone
+    // (`physics/soft/soft.ts`), as a node declares its body.
+    name: 'the simulated soft body',
+    under: ['sdk-core/src/physics/soft/softBody.js'],
+    held: [],
+  },
 ]

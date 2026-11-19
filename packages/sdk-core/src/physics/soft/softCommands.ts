@@ -1,7 +1,8 @@
 import type { CommandWriter } from '../commands.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { BUILT_IN_FILTER, OP } from '../layout.ts'
-import type { SoftRecord, SoftSettings } from './soft.ts'
+import type { SoftSettings } from './soft.ts'
+import type { SoftRecord } from './softBody.ts'
 import { SOFT_VERTEX_WORDS } from './softLayout.ts'
 
 /** A soft body the compiler cooked (`physics.json`): its `SoftBodySharedSettings` in the module's binary

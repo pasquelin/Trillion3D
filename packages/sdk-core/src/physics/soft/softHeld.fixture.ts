@@ -1,7 +1,8 @@
 // What a volume's skin holds, as the page tells it: the most pressure `softBodyOf` takes for it
 // before it refuses one past (`heldPressure`, kept within the module that reckons it).
 import type { Geometry } from '../../world/geometry/geometry.ts'
-import { softBodyOf, type SoftBodyOptions } from './soft.ts'
+import type { SoftBodyOptions } from './soft.ts'
+import { softBodyOf } from './softBody.ts'
 import { softSettings } from './softSettings.ts'
 
 type Volume = Omit<Extract<SoftBodyOptions, { type: 'volume' }>, 'type'>

@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { plane } from '../../world/geometry/basic.ts'
 import { fromArrays } from '../../world/geometry/builder.ts'
 import { PHYSICS_STEP } from '../options.ts'
-import { softBodyOf, type SoftBodyOptions } from './soft.ts'
+import type { SoftBodyOptions } from './soft.ts'
+import { softBodyOf } from './softBody.ts'
 import { softSettings } from './softSettings.ts'
 
 /**
