@@ -8,6 +8,7 @@ import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
 import { VEHICLE_SPECS } from '../../../physics/index.ts'
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
+import { isInternal } from '../../../world/object/internalNode.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
 import { GROUND, soundRig } from './vehicleSounds.fixture.ts'
 
@@ -150,6 +151,15 @@ test('the module off lets every sound go; on again, the vehicle is heard from it
   store.on = true
   ticks({}, 1)
   assert.ok(sound('engine'), 'made again')
+})
+
+test("a vehicle's sounds are its own: no save writes them, no clone of its body carries them", () => {
+  const { ticks, body } = soundRig()
+  ticks({})
+  const voiced = (node: typeof body) => node.children.filter((c) => c.name.startsWith('vehicle-'))
+  assert.equal(voiced(body).length, 6)
+  assert.ok(voiced(body).every(isInternal), 'made by the vehicle for itself')
+  assert.equal(voiced(body.clone()).length, 0, 'a clone of its body carries none')
 })
 
 test("a vehicle's sound refuses what it cannot take, by name", () => {

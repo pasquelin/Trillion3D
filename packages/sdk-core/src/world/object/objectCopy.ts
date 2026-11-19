@@ -2,6 +2,7 @@ import type { Object3D } from './object3d.ts'
 import { jsonCopy } from '../../runtime/jsonCopy.ts'
 import { copyOffsetSwitches } from './offsetSwitches.ts'
 import { storeOf } from '../fields/fieldCheck.ts'
+import { isInternal } from './internalNode.ts'
 
 /** The checked fields a copy takes, in the order it takes them: its name first, its flags after its
  *  pose, its render order after its switches. */
@@ -17,7 +18,9 @@ function hold(into: Object3D, source: Object3D, fields: readonly string[]) {
 }
 
 /** `Object3D.copy`: writes `source`'s name, pose, matrices and flags into `into`, and a `clone` of
- *  each of its children unless told not to — each child keeps its own class. `userData` is copied as JSON, as a saved scene keeps it. */
+ *  each of its children unless told not to — each child keeps its own class, none a node made for
+ *  itself (`markInternal`: its maker makes its own again). `userData` is copied as JSON, as a saved
+ *  scene keeps it. */
 export function copyObject<T extends Object3D>(into: T, source: Object3D, recursive: boolean): T {
   if (source === into) return into
   hold(into, source, NAME)
@@ -34,7 +37,8 @@ export function copyObject<T extends Object3D>(into: T, source: Object3D, recurs
   copyOffsetSwitches(into, source)
   hold(into, source, ORDER)
   into.userData = jsonCopy(source.userData)
-  if (recursive) for (const child of source.children) into.add(child.clone())
+  if (recursive)
+    for (const child of source.children) if (!isInternal(child)) into.add(child.clone())
   return into
 }
 

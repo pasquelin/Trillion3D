@@ -6,6 +6,7 @@ import { TransformNode } from './transformNode.ts'
 import { geometry } from '../geometry/index.ts'
 import { material } from '../material/index.ts'
 import { light } from '../light/light.ts'
+import { markInternal } from './internalNode.ts'
 
 test('a clone keeps every field a saved scene keeps, and shares nothing', () => {
   const group = object.group()
@@ -91,4 +92,17 @@ test('a clone writes the checked fields through their stores, entering none of t
     ['box', false, true, 3],
   )
   assert.equal(entered, 0, 'every value written as it was checked, never checked again')
+})
+
+test('a clone carries no node its source made for itself', () => {
+  const group = object.group()
+  const own = object.group(),
+    placed = object.group()
+  own.name = 'made for itself'
+  placed.name = 'placed'
+  group.add(markInternal(own), placed)
+  assert.deepEqual(
+    group.clone().children.map((child) => child.name),
+    ['placed'],
+  )
 })

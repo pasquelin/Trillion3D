@@ -49,19 +49,9 @@ export const heldHelpers = () => held.size
 /** True when `node` is the root of a helper. */
 export const isHelper = (node: Object3D) => marks.has(node)
 
-/** The nodes a node made for itself — a terrain's drawn meshes, keepers and collision: drawn,
- *  solid and picked as any, never written by a save or an export, which write the node that made
- *  them instead (`../saved/write.ts`, `writtenChildren`). */
-const internals = new WeakSet<Object3D>()
-
-/** Marks `node` as made by its parent for itself (`internals`). */
-export function markInternal<T extends Object3D>(node: T) {
-  internals.add(node)
-  return node
-}
-
-/** True when `node` was made by its parent for itself (`markInternal`). */
-export const isInternal = (node: Object3D) => internals.has(node)
+/** The nodes a node made for itself (`markInternal`, `isInternal`): the core's mark, which a
+ *  clone reads too. */
+export { isInternal, markInternal } from '../../../../sdk-core/src/world/object/internalNode.ts'
 
 /** Names `target` as the node whose world pose the helper `node` shows. */
 export function markFollowing(node: Object3D, target: Object3D) {
