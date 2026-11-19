@@ -180,7 +180,8 @@ const args = withScenario(
   scenario.file,
 )
 /** Plays play `k` with `argv` in a process of its own (`runs/playChild.ts`, its file removed once
- *  read: a play that failed leaves no half run behind); its numbers. */
+ *  read: a play that failed leaves no half run behind; its frame log kept beside the report); its
+ *  numbers. */
 const playOne = async (k: number, argv: string[]) => {
   page.check()
   const played = await playChild(
@@ -189,6 +190,7 @@ const playOne = async (k: number, argv: string[]) => {
     `${stem}-play${k + 1}.json`,
     `BENCH_PLAY: play ${k + 1} of ${label}`,
     options.timeoutS,
+    true,
   )
   page.check()
   return played
