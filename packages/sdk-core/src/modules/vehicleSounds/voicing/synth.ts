@@ -11,6 +11,7 @@
  * waits on a whole loop. Peaks at `PEAK`, the levels set by the voicing alone.
  */
 
+import { TAU } from '../../../../../math/src/constants.ts'
 import { lerp } from '../../../../../math/src/scalar/reals.ts'
 import { xorshiftRandom } from '../../../../../math/src/sequence/random.ts'
 
@@ -86,7 +87,7 @@ function* normalise(data: Float32Array<ArrayBuffer>): Drawing<Float32Array<Array
 /** `data` through a band-pass of `hz` and quality `q` (the audio cookbook's biquad, its gain 1 at
  *  the centre), in place. */
 function* bandPass(data: Float32Array, hz: number, q: number): Drawing<void> {
-  const w = (2 * Math.PI * hz) / SAMPLE_RATE,
+  const w = (TAU * hz) / SAMPLE_RATE,
     alpha = Math.sin(w) / (2 * q),
     a0 = 1 + alpha
   const b0 = alpha / a0,
@@ -125,7 +126,7 @@ function* noiseBand(
 }
 
 /** The one-pole low-pass's share a sample of a cutoff at `hz`. */
-const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / SAMPLE_RATE)
+const pole = (hz: number) => 1 - Math.exp((-TAU * hz) / SAMPLE_RATE)
 
 /** An engine's loop: its samples, and the revolutions a minute it holds them at — the speed a
  *  playback rate of 1 sounds, close to the one asked, the loop holding whole cycles. */
@@ -174,10 +175,10 @@ function* firings(
   const gap = data.length / count,
     duty = gap * (loaded ? 0.5 : 0.8)
   const resonance = lerp(RESONANCE.low, RESONANCE.high, timbre)
-  const ring = (2 * Math.PI * resonance) / SAMPLE_RATE
+  const ring = (TAU * resonance) / SAMPLE_RATE
   const ringCos = Math.cos(ring),
     ringSin = Math.sin(ring)
-  const swell = (2 * Math.PI) / duty,
+  const swell = TAU / duty,
     swellCos = Math.cos(swell),
     swellSin = Math.sin(swell)
   // The ring decays over a share of the gap: shorter, brighter, on load and with a bright timbre.
@@ -227,7 +228,7 @@ function* firings(
  *  `WHINE_ORDER` and its second harmonic, over the roar of its flow, a low-passed noise. */
 function* turbine(data: Float32Array, turns: number, loaded: boolean): Drawing<void> {
   const next = noise(loaded ? 0x7a5b1e01 : 0x7a5b1e02)
-  const w = (2 * Math.PI * WHINE_ORDER * turns) / data.length,
+  const w = (TAU * WHINE_ORDER * turns) / data.length,
     wc = Math.cos(w),
     ws = Math.sin(w)
   const roar = pole(600)
@@ -255,12 +256,11 @@ export function* drawSqueal(): Drawing<Float32Array<ArrayBuffer>> {
   let phase = 0
   for (let k = 0; k < data.length; k++) {
     const t = k / SAMPLE_RATE
-    const hz =
-      SQUEAL_HZ * (1 + 0.02 * Math.sin(2 * Math.PI * 3 * t) + 0.01 * Math.sin(2 * Math.PI * 7 * t))
+    const hz = SQUEAL_HZ * (1 + 0.02 * Math.sin(TAU * 3 * t) + 0.01 * Math.sin(TAU * 7 * t))
     const s = Math.sin(phase),
       c = Math.cos(phase)
     data[k] = s + 0.35 * 2 * s * c + 0.15 * s * (3 - 4 * s * s) + 0.3 * band[k]
-    phase += (2 * Math.PI * hz) / SAMPLE_RATE
+    phase += (TAU * hz) / SAMPLE_RATE
     if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   return yield* normalise(data)
@@ -303,7 +303,7 @@ export function* drawKnock(): Drawing<Float32Array<ArrayBuffer>> {
   const data = new Float32Array(length),
     next = noise(0x6b0c)
   const panel = yield* noiseBand(length, next, 500, 4)
-  const w = (2 * Math.PI * 60) / SAMPLE_RATE,
+  const w = (TAU * 60) / SAMPLE_RATE,
     wc = Math.cos(w),
     ws = Math.sin(w)
   const thumpFall = Math.exp(-1 / (0.12 * SAMPLE_RATE)),

@@ -1,4 +1,4 @@
-import { lerp } from '../../../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../../../math/src/scalar/reals.ts'
 import { bodyOfNode, type ObjectPhysics } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
 import type { Vehicle } from '../../../physics/vehicle/engine.ts'
@@ -233,8 +233,7 @@ export class VehicleVoices implements HeldVoices {
       key = this.wanted(),
       { cylinders, strokes, timbre } = this.sound,
       rpm = this.loopRpm()
-    let shared: SharedBuffers | null = null,
-      engine: EngineBuffers | null = null
+    let shared: SharedBuffers | null, engine: EngineBuffers | null
     try {
       shared = yield* this.whileHeld(sharedBuffers(make))
       engine = shared
@@ -289,7 +288,8 @@ export class VehicleVoices implements HeldVoices {
     this.saidLevel.fill(0)
     this.saidPitch.fill(1)
     this.revision = this.store.revision
-    this.vehicle.body.add(...loops, this.knock)
+    for (const sound of loops) this.vehicle.body.add(sound)
+    this.vehicle.body.add(this.knock)
     this.listen()
   }
   /** Its body's contacts listened for on the physics the body holds now — a page's write of
@@ -434,7 +434,7 @@ export class VehicleVoices implements HeldVoices {
     if (this.revision !== this.store.revision) this.reread(loops)
     this.listen()
     const now = this.store.clock ? this.store.clock[0] : 0
-    const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
+    const dt = clamp(now - this.time, 0, LONGEST_TICK)
     this.time = now
     this.limiter += dt * 2 * LIMITER_HZ
     this.engineAims()
@@ -485,7 +485,7 @@ export class VehicleVoices implements HeldVoices {
       this.cut = !this.cut
       this.limiter -= Math.floor(this.limiter)
     }
-    const load = this.cut ? 0 : Math.min(1, Math.max(0, limited ? throttle : vehicle._throttle))
+    const load = this.cut ? 0 : clamp(limited ? throttle : vehicle._throttle, 0, 1)
     aimLevel[LOOP.engineOn] = level * Math.sqrt(load)
     aimLevel[LOOP.engineOff] = level * OFF_LOAD * Math.sqrt(1 - load)
     aimPitch[LOOP.engineOn] = aimPitch[LOOP.engineOff] = this.engine ? rpm / this.engine.rpm : 1
@@ -532,10 +532,7 @@ export class VehicleVoices implements HeldVoices {
     const loose = on > 0 ? Math.min(1, print / on / LOOSE_PRINT) : 0
     aimLevel[LOOP.hard] = roll * (1 - loose)
     aimLevel[LOOP.loose] = roll * LOOSE_LEVEL * loose
-    aimPitch[LOOP.hard] = aimPitch[LOOP.loose] = Math.min(
-      2,
-      Math.max(0.5, Math.pow(speed, ROLL_PITCH)),
-    )
+    aimPitch[LOOP.hard] = aimPitch[LOOP.loose] = clamp(Math.pow(speed, ROLL_PITCH), 0.5, 2)
   }
 
   /** Each loop's level and pitch written where it moved past what the ear tells apart
