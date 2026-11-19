@@ -33,7 +33,7 @@ const FAST = 10
  *  than the body in a turn. */
 const WALK = 1.5
 /** The anti-lock off. */
-const LOCKING: Partial<VehicleOptions> = { antiLock: Infinity }
+const LOCKING: Partial<VehicleOptions> = { antiLock: null }
 
 /**
  * A car of `options` driven to `from` m/s, then braked flat out with `input` until it stands: the

@@ -33,6 +33,8 @@ const VEHICLE_PAIRS = [
   ['leanStiffness', 'leanFrequency'],
   ['leanStiffness', 'leanDamping'],
 ] as const
+/** A limited slip the module holds: a ratio of speeds above 1, finite (`null` is none, open). */
+const slips = (ratio: number) => above(ratio, 1)
 /** The engine and gearbox the module cannot run, past its own bounds (as its wheeled controller is
  *  made): a ratio not above 0 (a reverse's is given positive, the module negates it), a
  *  redline not above 0, an idle below 0 or past the redline, a shift down not above 0 nor below
@@ -78,8 +80,8 @@ function refuseChassis(spec: VehicleSpec, need: Need) {
     'a maxWheelSlope in (0, π/2] radians',
   )
   need(spec.gravity?.every(finite) ?? true, 'a finite gravity, or null')
-  need(spec.limitedSlip > 1, 'a limitedSlip above 1')
-  need(spec.centreLimitedSlip > 1, 'a centreLimitedSlip above 1')
+  for (const name of ['limitedSlip', 'centreLimitedSlip'] as const)
+    need(orNull(spec[name], slips), `a ${name} above 1 and finite, null for none`)
 }
 
 /** What slows the vehicle, its pedals' and its wheel's times and its steering's grip
@@ -94,11 +96,17 @@ const DRIVING = [
   'steerGrip',
 ] as const
 /** Each of `DRIVING` 0 or above, and finite; the traction limit above 0, the anti-lock 0 or
- *  above, either `Infinity` for none. */
+ *  above, each finite, or `null` for none. */
 function refuseDriving(spec: VehicleSpec, need: Need) {
   for (const name of DRIVING) need(atLeast(spec[name], 0), `a ${name} of 0 or above`)
-  need(spec.tractionLimit > 0, 'a tractionLimit above 0, Infinity for none')
-  need(spec.antiLock >= 0, 'an antiLock of 0 or above, Infinity for none')
+  need(
+    orNull(spec.tractionLimit, (share) => above(share, 0)),
+    'a tractionLimit above 0 and finite, null for none',
+  )
+  need(
+    orNull(spec.antiLock, (slip) => atLeast(slip, 0)),
+    'an antiLock of 0 or above and finite, null for none',
+  )
 }
 
 /** A motorcycle's lean controller, and a tracked vehicle's tracks. */
@@ -161,8 +169,8 @@ function refuseLists({ wheels, spec }: Refused, need: Need) {
       "a differential's ratio above 0, its split in [0, 1]",
     )
     need(
-      limitedSlip > 1 && atLeast(torqueShare, 0),
-      "a differential's limitedSlip above 1, its torqueShare of 0 or above",
+      orNull(limitedSlip, slips) && atLeast(torqueShare, 0),
+      "a differential's limitedSlip above 1 and finite, null for none, its torqueShare of 0 or above",
     )
   }
   const shares = differentials.reduce((sum, { torqueShare }) => sum + torqueShare, 0)

@@ -13,7 +13,12 @@ import {
 } from './vehicleLayout.ts'
 import { wheelsOf } from './vehicleWheels.ts'
 
-/** The floats of VEHICLE at `VEHICLE_AT`, past its header, `null` written as `NOT_GIVEN`. */
+/** A limit of none (`null`: a limited slip, the traction limit, the anti-lock) as the module reads
+ *  it: no bound, `Infinity` (an open differential, a throttle or brakes left whole). */
+const unbounded = (limit: number | null) => limit ?? Infinity
+
+/** The floats of VEHICLE at `VEHICLE_AT`, past its header, `null` written as `NOT_GIVEN`, a limit
+ *  of none as `Infinity` (`unbounded`). */
 function machineWords(s: VehicleSpec) {
   const words = new Array<number>(VEHICLE_WORDS - VEHICLE_HEAD_WORDS).fill(0)
   const put = (name: keyof typeof VEHICLE_AT, ...values: (number | boolean | null)[]) => {
@@ -25,7 +30,11 @@ function machineWords(s: VehicleSpec) {
   put('idleRpm', s.idleRPM, s.maxRPM, s.engineInertia, s.engineDamping, GEARBOX[s.gearbox])
   put('shiftUpRpm', s.shiftUpRPM, s.shiftDownRPM, s.clutch)
   put('switchTime', s.switchTime, s.clutchReleaseTime, s.switchLatency, s.finalDrive)
-  put('steerTime', s.steerTime, s.brakeGrip, s.antiRoll, s.limitedSlip, s.centreLimitedSlip)
+  const [limitedSlip, centreLimitedSlip] = [
+    unbounded(s.limitedSlip),
+    unbounded(s.centreLimitedSlip),
+  ]
+  put('steerTime', s.steerTime, s.brakeGrip, s.antiRoll, limitedSlip, centreLimitedSlip)
   put('maxPitchRollAngle', s.maxPitchRollAngle, s.enabled, s.solverPriority)
   put('velocitySteps', s.velocitySteps, s.positionSteps, s.wheelTestInterval)
   put('wheelCast', WHEEL_CAST[s.wheelCast], s.wheelCastRounding, s.maxWheelSlope)
@@ -36,7 +45,8 @@ function machineWords(s: VehicleSpec) {
   put('leanIntegral', s.leanIntegral, s.leanIntegralDecay, s.leanSmoothing)
   put('leanControl', s.leanControl, s.leanSteerLimit)
   put('rollingResistance', s.rollingResistance, s.airDrag, s.engineBraking, s.coastBrake)
-  put('pedalTime', s.pedalTime, s.centreTime, s.steerGrip, s.tractionLimit, s.antiLock)
+  const [tractionLimit, antiLock] = [unbounded(s.tractionLimit), unbounded(s.antiLock)]
+  put('pedalTime', s.pedalTime, s.centreTime, s.steerGrip, tractionLimit, antiLock)
   return words
 }
 
@@ -50,7 +60,7 @@ function listWords(s: VehicleSpec) {
     d.right,
     d.ratio,
     d.split,
-    d.limitedSlip,
+    unbounded(d.limitedSlip),
     d.torqueShare,
   ])
   const bars = s.antiRollBars?.map(({ left, right, stiffness }) => [left, right, stiffness])
