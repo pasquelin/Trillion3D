@@ -6,6 +6,7 @@ import {
   smoothstep,
 } from '../../../../../math/src/scalar/reals.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
+import { markInternal } from '../../../world/object/internalNode.ts'
 import {
   VEHICLE_MASSES,
   WHEEL_TYRE_AT,
@@ -216,7 +217,9 @@ export class VehicleVoices implements HeldVoices {
     this.unhear = bodyOfNode(this.vehicle.body)?.on('contact', this.knocked)
   }
   /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
-   *  once, or the knock, played at each blow; heard through the store's attenuation and Doppler. */
+   *  once, or the knock, played at each blow; heard through the store's attenuation and Doppler.
+   *  Made by the vehicle for itself (`markInternal`): no save nor export writes it, no clone of its
+   *  body carries it — the vehicle voiced makes its own. */
   private made(name: string, buffer: SoundBuffer, priority: number, loop = true) {
     const sound = new Sound(buffer, {
       loop,
@@ -228,7 +231,7 @@ export class VehicleVoices implements HeldVoices {
       attenuation: this.store.attenuation,
     })
     sound.name = `vehicle-${name}`
-    return sound
+    return markInternal(sound)
   }
 
   /** A contact of the vehicle's body: its knock played as loud as the blow changed the body's
