@@ -140,7 +140,8 @@ void tuneConstraint(Vehicle &vehicle, const VehicleWords &v) {
   constraint.SetConstraintPriority(uint32_t(v.at(VEHICLE_AT_SOLVER_PRIORITY)));
   constraint.SetNumVelocityStepsOverride(uint32_t(v.at(VEHICLE_AT_VELOCITY_STEPS)));
   constraint.SetNumPositionStepsOverride(uint32_t(v.at(VEHICLE_AT_POSITION_STEPS)));
-  constraint.SetNumStepsBetweenCollisionTestActive(uint32_t(v.at(VEHICLE_AT_WHEEL_TEST_INTERVAL)));
+  vehicle.castEvery = uint32_t(v.at(VEHICLE_AT_WHEEL_TEST_INTERVAL));
+  constraint.SetNumStepsBetweenCollisionTestActive(vehicle.castEvery);
   if (v.at(VEHICLE_AT_GRAVITY) > 0) constraint.OverrideGravity(vec3(v.w + VEHICLE_AT_GRAVITY + 1));
   else if (constraint.IsGravityOverridden()) {
     constraint.ResetGravityOverride();

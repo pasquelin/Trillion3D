@@ -240,6 +240,9 @@ struct Vehicle {
   /** What casts its wheels, and its kind (`WheelCast`): made anew only when the kind changes. */
   JPH::Ref<JPH::VehicleCollisionTester> tester;
   uint32_t cast = ~0u;
+  /** Steps between two casts of its wheels while all of them stand on ground and it moves
+   *  (`wheelTestInterval`); while one stands on none, every step (`driveVehicles`). */
+  uint32_t castEvery = 1;
 };
 
 /// Gives `body` the shape `shape` and the mass properties the body was made with for `mass` (its
