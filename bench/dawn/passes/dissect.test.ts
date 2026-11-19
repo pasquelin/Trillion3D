@@ -5,7 +5,7 @@
 // ran at, and the listing play alone measures the machine again where the run asks (#1527).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cutModule, dissectScenario, listedQuality, variantArgs } from './dissect.ts'
+import { cutModule, dissectScenario, listedQuality, listedScale, variantArgs } from './dissect.ts'
 import { benchOptions } from '../runs/options.ts'
 import { CHASE_SCENARIO } from '../runs/chaseScenario.ts'
 import type { BenchPlay } from '../runs/play.ts'
@@ -117,4 +117,30 @@ test("a dissect's plays read its scenario file, the run's options carried on; th
     '--recalibrate',
   ])
   assert.deepEqual(args(false), [...played, '--engine', '/export', '--scale', 'page'])
+})
+
+test("under the page's own render scale, the plays after the listing play are held at the scale it drew at most", () => {
+  const listing = {
+    segments: [
+      { measured: false, resolved: { canvas: '1920x1080', drawn: { '1920x1080': 40 } } },
+      {
+        measured: true,
+        resolved: { canvas: '1920x1080', drawn: { '1280x720': 90, '960x540': 30 } },
+      },
+    ],
+  } as unknown as BenchPlay
+  assert.equal(listedScale(listing, 'page'), '0.6667', 'its measured segment, the size drawn most')
+  assert.equal(listedScale(listing, '0.5'), null, 'a scale the run fixed: its own')
+  const silent = { segments: [{ measured: true, resolved: { canvas: null, drawn: {} } }] }
+  assert.equal(listedScale(silent as unknown as BenchPlay, 'page'), null, 'no size said: none')
+  const options = { file: '/site/a.html', engine: { root: '/export' }, recalibrate: false }
+  for (const argv of [
+    ['a', '--scale', 'page', '--repeat', '1'],
+    ['a', '--scale=page', '--repeat', '1'],
+  ])
+    assert.deepEqual(
+      variantArgs(options as never, '/out/s.json', argv, false, '0.6667'),
+      ['/site/a.html', '--scenario', '/out/s.json', '--engine', '/export', '--scale', '0.6667'],
+      `${argv.join(' ')}: the listed scale in place of the run's`,
+    )
 })
