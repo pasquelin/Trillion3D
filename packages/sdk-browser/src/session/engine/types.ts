@@ -426,7 +426,7 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** Temporal antialiasing's level (`TEMPORAL_AA_LEVELS`), the default one by default, `true` the
    *  same: `false` or `'off'` renders the image sampled at the pixel centre, no jitter, no
    *  history. `renderScale`: the display resolution's default fraction when absent, held while it
-   *  shows 30 images a second (`scaleGuard.ts`); `'auto'` from the controller's floor to that
+   *  shows 30 images a second, lowered only to hold them (`RenderScaleBounds.guarded`); `'auto'` from the controller's floor to that
    *  default; 1 draws at the display's own size (`renderScaleOption.ts`). */
   temporalAntialiasing?: boolean | TemporalAntialiasingLevel
   renderScale?: import('../../frame/scale/renderScaleOption.ts').RenderScale
