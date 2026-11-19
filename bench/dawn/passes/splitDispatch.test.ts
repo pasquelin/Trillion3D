@@ -70,7 +70,7 @@ test('a split pass ending tells its first piece and its last, neither where it d
   )
   for (let k = 0; k < 3; k++) pass.dispatchWorkgroups(1)
   pass.end()
-  assert.deepEqual(told, [[pieces[0], pieces[2]]])
+  assert.deepEqual([...told], [[pieces[0], pieces[2]]])
   splitComputePass('empty', begin, (first, last) => told.push([first, last])).end()
   assert.deepEqual(
     told.at(-1),
