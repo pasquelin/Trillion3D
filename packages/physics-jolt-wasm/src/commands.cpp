@@ -98,8 +98,6 @@ bool add(const uint32_t *w) {
   if (!body) return (world.error = BODY_LIMIT, false);
   bool asleep = type == EMotionType::Static || (flags & ASLEEP);
   world.system->GetBodyInterfaceNoLock().AddBody(body->GetID(), asleep ? EActivation::DontActivate : EActivation::Activate);
-  // It may lie in a ragdoll set on its ground (`World::addedEpoch`).
-  ++world.addedEpoch;
   Slot &slot = world.slots[index];
   slot = {};
   slot.id = body->GetID();
@@ -107,6 +105,9 @@ bool add(const uint32_t *w) {
   slot.flags = flags;
   slot.used = true;
   slot.gravityScale = settings.mGravityFactor;
+  // It may lie in a ragdoll set on its ground: added within its reach, it is read at that ragdoll's
+  // next drive (`Slot::added`).
+  slot.added = world.drives;
   // A height field keeps its samples a side and its scale: its writes are read in them.
   if (w[4] == HEIGHT_FIELD) slot.fieldSamples = w[ADD_WORDS], slot.fieldScale = Float3(f32(w + 13), f32(w + 14), f32(w + 15));
   world.engineOf[body->GetID().GetIndex()] = engine;
