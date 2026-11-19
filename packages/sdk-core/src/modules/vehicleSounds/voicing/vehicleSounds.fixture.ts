@@ -11,7 +11,11 @@ import { vehicle, type PhysicsMaterialPreset } from '../../../physics/index.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import type { Sound } from '../../audio/engine.ts'
-import { createVehicleSoundsStore, holdVehicleSounds } from '../store/soundStore.ts'
+import {
+  createVehicleSoundsStore,
+  holdVehicleSounds,
+  type SampleScheduler,
+} from '../store/soundStore.ts'
 import { voiceVehicle } from './voiceVehicle.ts'
 
 /** A buffer of no audio: its samples kept, its length in seconds. */
@@ -55,9 +59,10 @@ export type TickState = {
   ground?: number
 }
 
-/** A car of 1,470 kg on four wheels in a world's vehicle sounds; `tick` writes its state and its
- *  tyres' words and voices it, the world's clock `dt` on; `sound` names one of its sounds. */
-export function soundRig() {
+/** A car of 1,470 kg on four wheels in a world's vehicle sounds, its drawings run by `schedule` (by
+ *  default at once, `drawnNow`); `tick` writes its state and its tyres' words and voices it, the
+ *  world's clock `dt` on; `sound` names one of its sounds. */
+export function soundRig(schedule: SampleScheduler = drawnNow) {
   const root = new Group()
   const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
   body.physics = { type: 'dynamic', mass: 1470 }
@@ -82,7 +87,7 @@ export function soundRig() {
   }
   const store = createVehicleSoundsStore(
     (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples }),
-    drawnNow,
+    schedule,
   )
   store.clock = Float64Array.of(0)
   holdVehicleSounds(root, store)

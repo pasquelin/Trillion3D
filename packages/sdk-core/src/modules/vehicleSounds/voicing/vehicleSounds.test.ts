@@ -252,6 +252,17 @@ test("a body's physics written again: its knocks are heard on the new one from t
   assert.equal(sound('knock')!.playing, true)
 })
 
+test('a drawing stops at its first step after its vehicle is let go: nothing drawn past it', () => {
+  const drawings: Iterator<unknown>[] = []
+  const { store, tick, sound } = soundRig((steps) => void drawings.push(steps))
+  tick({})
+  assert.equal(drawings.length, 1, 'its loops asked')
+  drawings[0].next()
+  store.on = false
+  assert.equal(stepsOf(drawings[0]), 0, 'no step drawn once let go')
+  assert.equal(sound('engine'), undefined, 'no sound made')
+})
+
 test("a wheel's ground is named once a body: no tick hands its id to the host", () => {
   const { car, ticks } = soundRig()
   const host = car._host!,
