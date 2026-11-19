@@ -41,8 +41,10 @@ function composeClock() {
      *  roots composed (`composeOnRead.ts`). */
     version: 1,
     slotVersions: [] as number[],
-    /** The tree groups each slot's roots stand in, for the selection that named them. */
-    groups: undefined as { cut: WeakRef<object>; bySlot: Map<number, Int32Array> } | undefined,
+    /** The tree groups each slot's roots stand in, for the selection that named them and its
+     *  seats as they stood (`GpuSelection.treeSeating`). */
+    groups: undefined as
+      { cut: WeakRef<object>; seating: number; bySlot: Map<number, Int32Array> } | undefined,
     /** The rows no root reads that a parent composes for their readers (`composeReaders.ts`). */
     readers: new Map() as Readers,
     /** The roots a parent composes, each once: what a pass over every composed root lists. */

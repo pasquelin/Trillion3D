@@ -38,9 +38,14 @@ function forest() {
     mesh: 0,
   }))
   const heard = { touched: [] as number[], groups: [] as number[] }
+  // The tree's seats: root 0 stands in group `root0` once set, and the seating counts the trades.
+  const seats = { seating: 0, root0: -1 }
   const selection = {
     composedPlacement: (rank: number) => void heard.touched.push(rank),
-    groupOf: (rank: number) => rank >> 6,
+    groupOf: (rank: number) => (rank === 0 && seats.root0 >= 0 ? seats.root0 : rank >> 6),
+    get treeSeating() {
+      return seats.seating
+    },
     groupsMoved: (groups: ArrayLike<number>) => void appendAll(heard.groups, groups),
   }
   const rt = composeRuntime(roots, { gpuSelection: selection })
@@ -55,7 +60,7 @@ function forest() {
   composeWebgpuPlacements(rt, parent, world, links, true)
   posed.clear()
   heard.touched.length = heard.groups.length = 0
-  return { rt, rows, roots, posed, heard, parent, world }
+  return { rt, rows, roots, posed, heard, parent, world, seats }
 }
 
 /** The ranks the roots' readers were told of between two revisions, each once. */
@@ -102,6 +107,17 @@ test('the same locals written again move nothing; a parent’s move moves every 
   )
   assert.equal(posed.take().length, HELD, 'every entry posed again')
   assert.equal(heard.groups.length, HELD >> 6, 'every group of the slot fits again')
+})
+
+test('a parent’s move names the groups its roots stand in now, the tree’s seats traded since the last', () => {
+  const { rt, heard, parent, seats } = forest()
+  composeWebgpuPlacements(rt, parent, local(6, -3), [], false)
+  heard.groups.length = 0
+  // The tree traded root 0 into group 99 (`treeSeats.ts`).
+  seats.root0 = 99
+  seats.seating++
+  composeWebgpuPlacements(rt, parent, local(7, -3), [], false)
+  assert.ok(heard.groups.includes(99), 'the group root 0 stands in now fits again')
 })
 
 test('the distance fields poll the roots written alone, not the thousands composed beside them', () => {
