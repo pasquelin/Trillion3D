@@ -19,10 +19,8 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
  *  declared, no geometry (`resolveShape`), no material (its matter the default, `physicsMatterOf`). */
 export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
 
-/** Whether `node` holds a body: its `physics` an `ObjectPhysics`, which a mesh's or a group's
- *  accessor makes of what is set. A page's own data under that name on a node of none — a light,
- *  a bare node, a model — is no body. A world may hold objects of any kind, and only the ones the
- *  simulation was given a body for are stepped, posed, read back and saved. */
+/** Whether `node` holds a body (`bodyOfNode`). A world may hold objects of any kind, and only the
+ *  ones the simulation was given a body for are stepped, posed, read back and saved. */
 export const hasBody = (node: Object3D): node is Bodied => bodyOfNode(node) !== null
 
 /** Refused: a dynamic or soft body is not a direct child of the scene `root`. */
