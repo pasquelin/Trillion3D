@@ -23,6 +23,8 @@ const PEAK = 0.9
 
 /** The samples a drawing goes between two yields: a power of two, some tens of microseconds. */
 const STRIDE = 2048
+/** A sample's index masked by it is `SLICE_MASK` at each stride's last sample. */
+const SLICE_MASK = STRIDE - 1
 /** A drawing's steps: each a slice of it, its loop at the end. */
 export type Drawing<T> = Generator<void, T, void>
 
@@ -65,18 +67,18 @@ function* normalise(data: Float32Array<ArrayBuffer>): Drawing<Float32Array<Array
   let mean = 0
   for (let k = 0; k < data.length; k++) {
     mean += data[k]
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   mean /= data.length || 1
   let most = 0
   for (let k = 0; k < data.length; k++) {
     most = Math.max(most, Math.abs((data[k] -= mean)))
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   const scale = most > 0 ? PEAK / most : 0
   for (let k = 0; k < data.length; k++) {
     data[k] *= scale
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   return data
 }
@@ -102,7 +104,7 @@ function* bandPass(data: Float32Array, hz: number, q: number): Drawing<void> {
     y2 = y1
     y1 = y
     data[k] = y
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
 }
 
@@ -116,7 +118,7 @@ function* noiseBand(
   const data = new Float32Array(length)
   for (let k = 0; k < length; k++) {
     data[k] = next()
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   yield* bandPass(data, hz, q)
   return data
@@ -217,7 +219,7 @@ function* firings(
     sc = s
     ringAmp *= ringFall
     rushAmp *= rushFall
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
 }
 
@@ -240,7 +242,7 @@ function* turbine(data: Float32Array, turns: number, loaded: boolean): Drawing<v
     const r = c * wc - s * ws
     s = s * wc + c * ws
     c = r
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
 }
 
@@ -259,7 +261,7 @@ export function* drawSqueal(): Drawing<Float32Array<ArrayBuffer>> {
       c = Math.cos(phase)
     data[k] = s + 0.35 * 2 * s * c + 0.15 * s * (3 - 4 * s * s) + 0.3 * band[k]
     phase += (2 * Math.PI * hz) / SAMPLE_RATE
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   return yield* normalise(data)
 }
@@ -280,7 +282,7 @@ export function* drawRoll(loose: boolean): Drawing<Float32Array<ArrayBuffer>> {
       if ((next() + 1) / 2 < chance) grain = 0.5 + 0.5 * Math.abs(next())
       data[k] = grain * next()
       grain *= fall
-      if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+      if ((k & SLICE_MASK) === SLICE_MASK) yield
     }
     yield* bandPass(data, 2500, 0.9)
   }
@@ -289,7 +291,7 @@ export function* drawRoll(loose: boolean): Drawing<Float32Array<ArrayBuffer>> {
   for (let k = 0; k < data.length; k++) {
     low += rumble * (next() - low)
     data[k] += (loose ? 3 : 2) * low
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   return yield* normalise(data)
 }
@@ -320,7 +322,7 @@ export function* drawKnock(): Drawing<Float32Array<ArrayBuffer>> {
     thump *= thumpFall
     ring *= ringFall
     crack *= crackFall
-    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+    if ((k & SLICE_MASK) === SLICE_MASK) yield
   }
   return yield* normalise(data)
 }
