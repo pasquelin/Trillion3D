@@ -84,15 +84,16 @@ export function lawTable(law: Law, rows: readonly PointRow[], minMs = 0.05) {
   const mixed = engineAt.length > 0 && engineAt.length < rows.length
   const body = columns(rows, minMs).map(([name, read, pass]) => {
     const ys = rows.map(read)
-    const exponent =
-      pass && mixed
-        ? null
-        : exponentOf(
-            xs,
-            ys.map((y) => y ?? Number.NaN),
-          )
+    // A pass row across two timers: no law fitted, the engine's cells marked.
+    const split = pass && mixed
+    const exponent = split
+      ? null
+      : exponentOf(
+          xs,
+          ys.map((y) => y ?? Number.NaN),
+        )
     const cells = ys.map((y, k) =>
-      pass && mixed && rows[k]!.passSource === 'engine' ? `${cell(y)} (engine)` : cell(y),
+      split && rows[k]!.passSource === 'engine' ? `${cell(y)} (engine)` : cell(y),
     )
     return [name, ...cells, exponent === null ? '—' : exponent.toFixed(2), lawName(exponent)]
   })
