@@ -209,8 +209,12 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 `--dissect <pass>` takes a pass's shader apart by itself: a shader holds `// @cut <name> keep:
 <statement>` lines (`bench/dawn/passes/shaderCuts.ts`); the bench makes one variant per cut, in
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
-the shader whole (their drift is the noise floor). It cuts the module the pass sets most; where the
-pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
+the shader whole (their drift is the noise floor). Each play plays the run's scenario up to the
+segment dissected (`--dissect-segment`, else its first measured one), the segments before it
+unmeasured — a game's Play pressed and its film skipped, as the run plays them —; the first, which
+lists the pass's shaders, alone takes `--recalibrate`, and every play after it draws at the quality
+levels it ran at (`BENCH_QUALITY_GROUPS`), never at a hardware benchmark of its own. It cuts the
+module the pass sets most; where the pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
 hold that name (the one set most of those), refused by name where none does (`BENCH_DISSECT_CUT`,
 the modules' cuts said). `--ab` plays two engines — checkouts or commits —
 on the bench's own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
