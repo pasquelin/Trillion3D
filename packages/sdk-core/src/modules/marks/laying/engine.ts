@@ -10,5 +10,5 @@
  * touches both read from the physics (`readGroundMatter`).
  */
 export { dropVehicleMarks, layVehicleMarks, vehicleMarksMade } from '../ring/layMarks.ts'
-export { resolveVehicleMarks, type VehicleMarks } from '../ring/vehicleMarks.ts'
+export { resolveVehicleMarks, type VehicleMarks } from '../ring/vehicleMarksRead.ts'
 export { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from '../ring/tyreLaw.ts'
