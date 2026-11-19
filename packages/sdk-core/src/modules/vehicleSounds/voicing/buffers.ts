@@ -33,13 +33,13 @@ function keptBy(make: BufferMaker) {
 }
 
 /** The drawing of an engine's loops, the key they are kept by: its cylinders, strokes and timbre,
- *  and the revolutions they are drawn at, rounded. */
+ *  and the whole revolutions a minute they are drawn at. */
 export const engineKey = (cylinders: number, strokes: number, timbre: number, rpm: number) =>
-  `${cylinders} ${strokes} ${timbre} ${Math.round(rpm)}`
+  `${cylinders} ${strokes} ${timbre} ${rpm}`
 
 /**
  * The loops of an engine of `cylinders` cylinders and `strokes` strokes as bright as `timbre`,
- * drawn at `rpm` (rounded) and made by `make`: the ones kept for the same drawing (`engineKey`),
+ * drawn at `rpm`, whole revolutions a minute, and made by `make`: the ones kept for the same drawing (`engineKey`),
  * else drawn now — a few milliseconds, in the task the store schedules, never in a tick. `null`
  * where `make` makes none.
  */
@@ -50,14 +50,13 @@ export function engineBuffers(
   timbre: number,
   rpm: number,
 ): EngineBuffers | null {
-  const { engines } = keptBy(make),
-    turns = Math.round(rpm)
-  const key = engineKey(cylinders, strokes, timbre, turns)
+  const { engines } = keptBy(make)
+  const key = engineKey(cylinders, strokes, timbre, rpm)
   let held = engines.get(key)
   if (held) engines.delete(key)
   else {
-    const on = drawEngine(cylinders, strokes, timbre, turns, true)
-    const off = drawEngine(cylinders, strokes, timbre, turns, false)
+    const on = drawEngine(cylinders, strokes, timbre, rpm, true)
+    const off = drawEngine(cylinders, strokes, timbre, rpm, false)
     const loaded = make(on.samples, SAMPLE_RATE),
       unloaded = make(off.samples, SAMPLE_RATE)
     if (!loaded || !unloaded) return null
