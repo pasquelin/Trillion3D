@@ -20,9 +20,11 @@ const COUNTERS = [
 export function pointRow(x: number, report: BenchReport) {
   const segment = report.segments.find((s) => s.measured)!
   // The bench's timer — which reads the passes the engine times itself from the engine's own
-  // timestamps (`../passes/passTimer.ts`) —, or the engine's own where the bench's timed nothing
-  // (`BENCH_PASS_TIMER=off`).
-  const timed = segment.benchPasses.length ? segment.benchPasses : segment.passes.passes
+  // timestamps (`../passes/passTimer.ts`) —, or the engine's own where the bench's read no frame of
+  // the segment whole (`BENCH_PASS_TIMER=off`, or every frame `capacity`, `engine` or `half`):
+  // the point says which (`passSource`), and a table of points read on both says so (`lawTable`).
+  const bench = segment.benchPasses.length > 0
+  const timed = bench ? segment.benchPasses : segment.passes.passes
   const passes = Object.fromEntries(timed.map((pass) => [pass.name, pass.median]))
   const engine = report.engine as Record<string, number | null | undefined>
   const counters = Object.fromEntries(COUNTERS.map((key) => [key, engine[key] ?? null]))
@@ -41,6 +43,7 @@ export function pointRow(x: number, report: BenchReport) {
     engineCpuMs: segment.engineCpuMs?.median ?? null,
     mainThreadMs: segment.cpuMs?.median ?? null,
     readySeconds: report.readySeconds?.median ?? null,
+    passSource: bench ? ('bench' as const) : ('engine' as const),
     passes,
     counters,
     steps,
@@ -51,7 +54,8 @@ export type PointRow = ReturnType<typeof pointRow>
 const cell = (value: number | null | undefined) =>
   value === null || value === undefined ? '—' : value >= 100 ? value.toFixed(0) : value.toFixed(2)
 
-/** The columns worth a line: the frame's, every pass above `minMs` at any point, the counters. */
+/** The columns worth a line: the frame's, every pass above `minMs` at any point (marked `pass`),
+ *  the counters. */
 function columns(rows: readonly PointRow[], minMs: number) {
   const passes = [...new Set(rows.flatMap((row) => Object.keys(row.passes)))].filter((name) =>
     rows.some((row) => (row.passes[name] ?? 0) >= minMs),
@@ -65,23 +69,41 @@ function columns(rows: readonly PointRow[], minMs: number) {
     ['engine CPU ms', (row: PointRow) => row.engineCpuMs],
     ['main thread ms', (row: PointRow) => row.mainThreadMs],
     ['ready s', (row: PointRow) => row.readySeconds],
-    ...passes.map((name) => [name, (row: PointRow) => row.passes[name] ?? 0]),
+    ...passes.map((name) => [name, (row: PointRow) => row.passes[name] ?? 0, true]),
     ...steps.map((name) => [`cpu ${name}`, (row: PointRow) => row.steps[name]]),
     ...COUNTERS.map((key) => [key, (row: PointRow) => row.counters[key]]),
-  ] as [string, (row: PointRow) => number | null | undefined][]
+  ] as [string, (row: PointRow) => number | null | undefined, pass?: boolean][]
 }
 
-/** The law's table, one row a column (the points across), each with its exponent and law. */
+/** The law's table, one row a column (the points across), each with its exponent and law. Where
+ *  some points' passes are the engine's own timer's and others the bench's (`passSource`), a pass
+ *  row marks the engine's cells and fits no law — two timers are no curve —, and a line says it. */
 export function lawTable(law: Law, rows: readonly PointRow[], minMs = 0.05) {
   const xs = rows.map((row) => row.x)
-  const body = columns(rows, minMs).map(([name, read]) => {
+  const engineAt = rows.filter((row) => row.passSource === 'engine').map((row) => row.x)
+  const mixed = engineAt.length > 0 && engineAt.length < rows.length
+  const body = columns(rows, minMs).map(([name, read, pass]) => {
     const ys = rows.map(read)
-    const exponent = exponentOf(
-      xs,
-      ys.map((y) => y ?? Number.NaN),
+    const exponent =
+      pass && mixed
+        ? null
+        : exponentOf(
+            xs,
+            ys.map((y) => y ?? Number.NaN),
+          )
+    const cells = ys.map((y, k) =>
+      pass && mixed && rows[k]!.passSource === 'engine' ? `${cell(y)} (engine)` : cell(y),
     )
-    return [name, ...ys.map(cell), exponent === null ? '—' : exponent.toFixed(2), lawName(exponent)]
+    return [name, ...cells, exponent === null ? '—' : exponent.toFixed(2), lawName(exponent)]
   })
   const head = [law.x, ...xs.map((x) => String(x)), 'exponent', 'law']
-  return [`## Law: ${law.name} — should be ${law.should}`, '', table(head, body), ''].join('\n')
+  const note = mixed
+    ? [
+        `The passes at ${law.x} = ${engineAt.join(', ')} are the engine's own timer's: no frame of those points read whole on the bench's. A pass row mixes two timers and fits no law.`,
+        '',
+      ]
+    : []
+  return [`## Law: ${law.name} — should be ${law.should}`, '', ...note, table(head, body), ''].join(
+    '\n',
+  )
 }

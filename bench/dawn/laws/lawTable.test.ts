@@ -56,3 +56,29 @@ test('the table puts the points across, a column per row, with its exponent and 
   assert.match(text, /temporal antialiasing/)
   assert.doesNotMatch(text, /\| HiZ \|/, 'a pass under the floor of every point is left out')
 })
+
+test("a table whose points read their passes on two timers marks the engine's and fits no pass law", () => {
+  const law = lawOf('world')
+  const rows = [1e3, 1e4, 1e5].map((n) => pointRow(n, report(5, n / 1e3, n * 10)))
+  assert.deepEqual(
+    rows.map((row) => row.passSource),
+    ['bench', 'bench', 'bench'],
+  )
+  const engineOnly = report(5, 100, 1e6)
+  ;(engineOnly.segments[1] as unknown as { benchPasses: unknown[] }).benchPasses = []
+  rows[2] = pointRow(1e5, engineOnly)
+  assert.equal(rows[2]!.passSource, 'engine', 'no frame read whole on the bench’s timer')
+  const text = lawTable(law, rows)
+  assert.match(text, /The passes at objects N = 100000 are the engine's own timer's/)
+  assert.match(
+    text,
+    /\| temporal antialiasing \| 1\.00 \| 10\.00 \| 101 \(engine\) \| — \|/,
+    'the engine’s cell marked, no exponent fitted across two timers',
+  )
+  assert.match(
+    text,
+    /\| GPU ms \| 5\.00 \| 5\.00 \| 5\.00 \| 0\.00 \| O\(1\) \|/,
+    'the frame’s row fits',
+  )
+  assert.doesNotMatch(lawTable(law, rows.slice(0, 2)), /engine's own timer/, 'one timer: no note')
+})
