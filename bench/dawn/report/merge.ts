@@ -142,6 +142,7 @@ export function mergePlays(
     machine: first.machine,
     segments: first.segments.map((segment) => mergeSegment(plays, segment.name)),
     cpu: profiled?.cpu ?? null,
+    cpuAreas: profiled?.cpuAreas ?? null,
     cpuSteps: profiled?.cpuSteps ?? null,
     engine: first.engine,
     errors: plays.flatMap((play) => play.errors),

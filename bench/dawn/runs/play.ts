@@ -2,7 +2,12 @@
 // warmed until its images are timed (`openPlay.ts`), then each segment played and measured alone.
 import { CALIBRATION_BYTES } from '../machine/calibration.ts'
 import { captureCanvas } from '../capture/capture.ts'
-import { functionTimes, startCpuProfile } from '../machine/cpuProfile.ts'
+import {
+  areaTimes,
+  functionTimes,
+  startCpuProfile,
+  type CpuProfile,
+} from '../machine/cpuProfile.ts'
 import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
 import { FED, REFRESH_MS, runFrames } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
@@ -49,11 +54,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
   })
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
-  if (options.cpuProfile) {
-    world.diagnostic.debug = true
-    world.resetCpuSteps()
-  }
-  const stopProfile = options.cpuProfile ? await startCpuProfile() : null
+  if (options.cpuProfile) world.diagnostic.debug = true
+  // The profile and the engine's CPU steps begin with the first measured segment: a scenario's way
+  // in (a game's Play, its film skipped) is not the play's CPU. A segment unmeasured after it is
+  // counted, its images too (`profiledImages`).
+  let stopProfile: (() => Promise<CpuProfile>) | null = null
+  let profiledImages = 0
   const player = createPlayer(browser, world)
   /** The canvas's image now: the frame last drawn's. */
   const canvasNow = () =>
@@ -88,6 +94,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
       await warmUp(rig, clock, options.timeoutS * 500, 8)
     }
     const label = variant ? `${variant.name}:${segment.name}` : segment.name
+    if (options.cpuProfile && !stopProfile && segment.measure !== false) {
+      world.resetCpuSteps()
+      stopProfile = await startCpuProfile()
+    }
     player.begin(segment)
     instrument?.segment(label, segment.name)
     census = null
@@ -173,6 +183,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const frames =
       ran?.frames ??
       (await runFrames(measured, clock, played, (i) => player.step(segment, i * stride)))
+    if (stopProfile) profiledImages += played
     clock.frozen = false
     player.end(segment)
     instrument?.segment(null)
@@ -214,8 +225,12 @@ export async function playScenario(options: BenchOptions, stem: string) {
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())
   }
-  const cpu = stopProfile ? functionTimes(await stopProfile()).slice(0, 60) : null
-  const cpuSteps = options.cpuProfile ? world.cpuSteps() : null
+  const functions = stopProfile ? functionTimes(await stopProfile()) : null
+  const cpu = functions?.slice(0, 60) ?? null
+  // Every function's own time by the engine's area, per image profiled: physics, vehicles, marks,
+  // audio, the frame's steps.
+  const cpuAreas = functions ? areaTimes(functions, profiledImages) : null
+  const cpuSteps = stopProfile ? world.cpuSteps() : null
   await instrument?.done()
   const busyAfter = await gpuBusy()
   calibration.destroy()
@@ -259,6 +274,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     dissect: dissectModules(dissectSpec()?.pass ?? '\0'),
     segments,
     cpu,
+    cpuAreas,
     cpuSteps,
     engine,
     errors,
