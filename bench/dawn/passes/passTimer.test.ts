@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import { fakeDevice } from '../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stamp } from '../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { installGpuGlobals } from '../../../tests/kit/fakeDevice/globals.ts'
-import type { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
+import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { createPassTimer } from './passTimer.ts'
 
 installGpuGlobals()
@@ -182,6 +182,48 @@ test("a pass the engine timed is read from the engine's own timestamps: its fram
     'a pair the engine’s set held at the last read is no time of this frame: a lost timer',
   )
   assert.deepEqual((await frame([200, 240], [240, 241]))[1], 41, 'written again, read again')
+})
+
+test("a split pass the engine timed has the engine read its pieces' span, from the first's beginning to the last's end", async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
+  stamp(engine, 0, [1n, 2n, 3n, 4n, 5n, 6n]) // what an earlier image left in the engine's slots
+  const window = timer.open(device)
+  // The engine's pair at 4 and 5, its pass split into two pieces the bench times at 0–1 and 2–3.
+  const pieces = [{}, {}]
+  for (const [k, piece] of pieces.entries()) {
+    timer.wrap('compute', { label: `reflection scene · kernel ${k}` }, 'frame')
+    timer.watch(piece, true)
+  }
+  timer.lend(
+    { querySet: engine, beginningOfPassWriteIndex: 4, endOfPassWriteIndex: 5 },
+    pieces[0]!,
+    pieces[1]!,
+  )
+  stamp(window.set, 0, [10, 12, 12, 15].map(ns))
+  // The engine's read: its slots 3 to 5 resolved at 0, then the pair copied out at 64.
+  const resolve = device.createBuffer({
+    size: 256,
+    usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+  })
+  const readback = device.createBuffer({
+    size: 128,
+    usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+  })
+  const encoder = device.createCommandEncoder()
+  encoder.resolveQuerySet(engine, 3, 3, resolve, 0)
+  timer.heardResolve(engine, 3, 3, resolve, 0)
+  encoder.copyBufferToBuffer(resolve, 8, readback, 64, 16)
+  timer.heardCopy(encoder, resolve, 8, readback, 64, 16)
+  device.queue.submit([encoder.finish()])
+  const read = new BigInt64Array((await readGpuBuffer(device, readback, 128))!.buffer)
+  assert.deepEqual([read[8], read[9]], [ns(10), ns(15)], 'the pieces’ span, over the stale pair')
+  const gpu = (await timer.close())!
+  assert.deepEqual(
+    [gpu.notWhole, gpu.unionMs, gpu.passes.length],
+    [null, 5, 2],
+    'the pieces the bench’s own',
+  )
 })
 
 test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {

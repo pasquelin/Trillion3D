@@ -142,13 +142,50 @@ export function installGpu(profile: {
         timer.watch(pass, timer.size() > before)
         return pass
       }
-      if (kind === 'compute' && splitDispatches && !descriptor?.timestampWrites)
+      const own = descriptor?.timestampWrites
+      if (kind === 'compute' && splitDispatches && (!own || timer.isOpen())) {
+        const label = descriptor?.label || this.label || '(compute pass)'
+        if (!own)
+          return splitComputePass(
+            label,
+            (piece) => timed({ ...descriptor, label: piece }) as GPUComputePassEncoder,
+          )
+        // A pass the engine times (every image of a steered render scale) is split as well, its
+        // pieces the bench's, the engine's pair given their span where it reads it (`lend`).
+        const { timestampWrites: _, ...untimed } = descriptor!
         return splitComputePass(
-          descriptor?.label || this.label || '(compute pass)',
-          (label) => timed({ ...descriptor, label }) as GPUComputePassEncoder,
+          label,
+          (piece) => timed({ ...untimed, label: piece }) as GPUComputePassEncoder,
+          (first, last) => timer.lend(own, first, last),
         )
+      }
       return timed(descriptor)
     }
+  }
+  // The engine's read of the pairs a split lent (`lend`): where it resolves them, then copies them out.
+  if (splitDispatches) {
+    hookAfter(encoder, 'resolveQuerySet', (_self, a) => {
+      const [set, first, count, into, offset] = a as unknown as [
+        GPUQuerySet,
+        number,
+        number,
+        GPUBuffer,
+        number,
+      ]
+      if (!quietNow) timer.heardResolve(set, first, count, into, offset)
+    })
+    hookAfter(encoder, 'copyBufferToBuffer', (self, a) => {
+      const [source, from, into, to, size] = a as unknown as [
+        GPUBuffer,
+        unknown,
+        GPUBuffer,
+        number,
+        number,
+      ]
+      // The engine's form names both offsets; the short one (`source, destination, size`) none.
+      if (!quietNow && typeof from === 'number')
+        timer.heardCopy(self as GPUCommandEncoder, source, from, into, to, size)
+    })
   }
   installWorkHooks(g, timer.recordOf)
   installDissect(g, readSpec(process.env.TRILLION3D_DISSECT), timer.labelOf)

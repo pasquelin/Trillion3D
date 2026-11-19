@@ -3,7 +3,9 @@
 // edges, so the bench ends the engine's pass before each dispatch and begins another, the pipeline
 // and every bind group set again: what a step of a pass costs, for any pass, without the engine
 // naming its steps. The barriers between dispatches are the passes' then, as they were the
-// device's inside one pass; each pass adds its launch, which the steps' sum counts.
+// device's inside one pass; each pass adds its launch, which the steps' sum counts. A pass the
+// engine times itself is split too: its pair stands for the pieces together, from the first's
+// beginning to the last's end (`passTimer.ts`, `lend`).
 
 /** The name of a compute pipeline: its label, else its module's label and its entry point. */
 const names = new WeakMap<object, string>()
@@ -37,17 +39,20 @@ export function installPipelineNames(g: Record<string, { prototype: object }>) {
 }
 
 /** The compute pass the engine dispatches into, each dispatch in a pass of its own that `begin` opens
- *  under the label it is given. */
+ *  under the label it is given; `ended` is told its first piece and its last as it ends, where it
+ *  opened any. */
 export function splitComputePass(
   label: string,
   begin: (label: string) => GPUComputePassEncoder,
+  ended?: (first: GPUComputePassEncoder, last: GPUComputePassEncoder) => void,
 ): GPUComputePassEncoder {
   let pipeline: GPUComputePipeline | undefined
   const groups = new Map<number, [GPUBindGroup | null, Iterable<number> | undefined]>()
-  let open: GPUComputePassEncoder | undefined
+  let open: GPUComputePassEncoder | undefined, first: GPUComputePassEncoder | undefined
   const fresh = () => {
     open?.end()
     open = begin(`${label} · ${(pipeline && names.get(pipeline)) || 'kernel'}`)
+    first ??= open
     if (pipeline) open.setPipeline(pipeline)
     for (const [index, [group, offsets]] of groups) open.setBindGroup(index, group, offsets)
     return open
@@ -74,7 +79,9 @@ export function splitComputePass(
     popDebugGroup() {},
     insertDebugMarker() {},
     end() {
-      open?.end()
+      if (!open) return
+      open.end()
+      ended?.(first!, open)
       open = undefined
     },
   }
