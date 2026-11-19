@@ -140,6 +140,9 @@ export class Vehicle implements VehicleDriver {
   _rpm = 0
   _throttle = 0
   _mass = 0
+  /** Whether the engine's limiter cut its torque over the last step: what the vehicle sounds bounce
+   *  its fuel cut by, the physics' word, never guessed from its revolutions. */
+  _limiting = false
   private _gear = 0
 
   /** What the vehicle is. */ readonly kind: VehicleKind
@@ -248,10 +251,18 @@ export class Vehicle implements VehicleDriver {
     this._host?.drive(this)
   }
   /** The simulation's state after a step. */
-  _state(speed: number, rpm: number, gear: number, throttle: number, mass: number) {
+  _state(
+    speed: number,
+    rpm: number,
+    gear: number,
+    throttle: number,
+    mass: number,
+    limiting: number,
+  ) {
     this._speed = speed
     this._rpm = rpm
     this._gear = gear
+    this._limiting = limiting === 1
     this._throttle = throttle
     this._mass = mass
   }
@@ -263,7 +274,7 @@ export class Vehicle implements VehicleDriver {
   }
   /** Out of the simulation: still, every wheel off the ground. */
   _rest() {
-    this._state(0, 0, 0, 0, 0)
+    this._state(0, 0, 0, 0, 0, 0)
     this._tyresOwed = false
     for (const tyre of this._tyres) restTyre(tyre)
   }

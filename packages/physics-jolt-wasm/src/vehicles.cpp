@@ -379,6 +379,8 @@ void writeVehicles() {
     put(vehicle.applied);
     const float inverse = body.GetMotionProperties()->GetInverseMass();
     put(inverse > 0 ? 1 / inverse : 0.0f);
+    // Whether its limiter cut its engine over the step, 1 or 0.
+    put(vehicle.limiting ? 1.0f : 0.0f);
     for (uint32_t i = 0; i < count; ++i) {
       Mat44 pose = vehicle.constraint->GetWheelLocalTransform(i, RIGHT, UP);
       Vec3 at = pose.GetTranslation();
@@ -398,6 +400,7 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
   out.Write(vehicle->applied);
+  out.Write(vehicle->limiting);
   out.Write(vehicle->reversing);
   out.Write(vehicle->reverseGaveWay);
   // Its drivetrain's clutch as the last step left it (`Drivetrain`): engaged or not and in which
@@ -442,6 +445,7 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
   in.Read(vehicle->applied);
+  in.Read(vehicle->limiting);
   in.Read(vehicle->reversing);
   in.Read(vehicle->reverseGaveWay);
   in.Read(vehicle->drive.locked);

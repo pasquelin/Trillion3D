@@ -1,8 +1,9 @@
 // What a vehicle's state tells of its engine and its body after a step, on the committed module
 // (`vehicleLayout.ts` VEHICLE_STATE_WORDS, `vehicles.cpp` writeVehicles): the throttle its engine
 // applied — the pedal as the foot pressed it, less what the traction limit cut —, and its body's
-// mass as the simulation weighs it, the page's or its shape's by its density. What the vehicle
-// sounds hear an engine's load and weigh a knock by. Needs the module built with layout 38.
+// mass as the simulation weighs it, the page's or its shape's by its density, and whether its
+// limiter cut it. What the vehicle sounds hear an engine's load, weigh a knock and bounce the fuel
+// cut by. Needs the module built with layout 39.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -64,4 +65,17 @@ test("the state weighs the body at the page's mass, or at its shape's by its den
   flat.run(30)
   const boxMass = 1.8 * 0.5 * 4.4 * SHAPE_DENSITY
   assert.ok(car.mass > 0.99 * boxMass, `weighed by its density: ${car.mass} kg`)
+})
+
+test('floored in first to its redline, the state tells the limiter cuts; let go, it cuts none', async () => {
+  const rig = await vehicleRig('car', { ...UNLIMITED, gearbox: 'manual' })
+  const limiting: boolean[] = []
+  for (let s = 0; s < 8 * 60; s++) {
+    rig.hold({ throttle: 1, gear: 1, clutch: 1 }, 1 / 60)
+    limiting.push(rig.vehicle._limiting)
+  }
+  assert.equal(limiting[0], false, 'below its redline, uncut')
+  assert.ok(limiting.slice(-60).every(Boolean), 'held at its redline, cut')
+  rig.hold({ gear: 1, clutch: 1 }, 0.5)
+  assert.equal(rig.vehicle._limiting, false, 'let go')
 })

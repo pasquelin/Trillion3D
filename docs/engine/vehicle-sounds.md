@@ -47,9 +47,10 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
   pressed it, less what a shift, the traction limit and the limiter cut, a shift's blip added),
   heard at the next tick through no filter of the sound's own, and crosses the two loops at equal
   power: on load the loaded loop, sharper, brighter and noisier; off it the unloaded one, 12 dB
-  under. Within 2 % of the redline with the accelerator past half, the fuel the accelerator asks is
-  restored and cut whole 15 times a second: the limiter's bounce, which the physics, holding the
-  engine at its redline by a steady cut, does not make.
+  under. While the physics' limiter cuts the engine (the state's limiter word, `Vehicle._limiting`,
+  written by the module's drivetrain), the fuel the accelerator asks is restored and cut whole 15
+  times a second: the limiter's bounce, which the physics, holding the engine at its redline by a
+  steady cut, does not make.
 - **The squeal.** Each wheel on the ground: the smooth step of its slide — the hypotenuse of
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its

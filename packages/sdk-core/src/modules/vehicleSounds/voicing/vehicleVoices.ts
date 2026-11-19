@@ -54,11 +54,6 @@ const OFF_LOAD = 0.25
  *  pressure as the speed to the power 1.5, full at the redline. */
 const ENGINE_EXPONENT = 1.5
 
-/** The limiter heard: within this share of the redline, the accelerator pressed past half, the
- *  fuel is cut and restored `LIMITER_HZ` times a second — the physics holds the engine at its
- *  redline (REDLINE, `vehicleSpec.ts`) by a steady cut of its throttle, the limiter's bounce is
- *  the sound's. */
-const LIMITER_AT = 0.98
 /** The bounce of a fuel-cut limiter, cuts a second: the 10 to 20 Hz stutter heard from a
  *  production engine held on its limiter; the middle taken. */
 const LIMITER_HZ = 15
@@ -429,10 +424,12 @@ export class VehicleVoices implements HeldVoices {
    *  clamped by the audio module); their level the engine's speed's (`ENGINE_EXPONENT`), crossed by
    *  its load at equal power from off load (`OFF_LOAD`) to on — the throttle the physics applied
    *  over the last step (`Vehicle.throttle`: the pedal as the foot pressed it, less what a shift,
-   *  the traction limit and the limiter cut, a shift's blip added) —; while the limiter bounces
-   *  (`LIMITER_HZ`), the fuel the accelerator asks restored and cut whole in turn, its cut turned
-   *  each half period gone by, at most once a tick — at 15 ticks a second and fewer, every tick;
-   *  silent while the engine stands. */
+   *  the traction limit and the limiter cut, a shift's blip added) —; while the physics' limiter
+   *  cuts it (`Vehicle._limiting`: it holds the engine at its redline, REDLINE `vehicleSpec.ts`,
+   *  by a steady cut of its torque, the bounce is the sound's), the fuel the accelerator asks
+   *  restored and cut whole in turn (`LIMITER_HZ`), its cut turned each half period gone by, at
+   *  most once a tick — at 15 ticks a second and fewer, every tick; silent while the engine
+   *  stands. */
   private engineAims() {
     const { vehicle, aimLevel, aimPitch } = this,
       settings = this.store.settings
@@ -445,7 +442,7 @@ export class VehicleVoices implements HeldVoices {
           settings.vehicleSoundsEngineVolume *
           Math.pow(Math.min(rpm / maxRPM, 1.2), ENGINE_EXPONENT)
         : 0
-    const limited = throttle > 0.5 && rpm >= LIMITER_AT * maxRPM
+    const limited = vehicle._limiting
     if (!limited) {
       this.limiter = 0
       this.cut = false

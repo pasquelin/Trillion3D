@@ -152,11 +152,13 @@ export const DRIVE_WORDS = 8
 export const WHEEL_ROLE = { steers: 1, driven: 2, handbrake: 4, sprocket: 8 } as const
 /**
  * The vehicles' state after a step (the module's `vehicles()`): per vehicle `id, wheel count,
- * speed (m/s forward), rpm, gear, throttle, mass` — the throttle its engine applied over the step,
- * the share of its full-throttle torque at its speed it drove with (0 to 1: a car's or a
+ * speed (m/s forward), rpm, gear, throttle, mass, limiting` — the throttle its engine applied over
+ * the step, the share of its full-throttle torque at its speed it drove with (0 to 1: a car's or a
  * motorcycle's after an automatic's shift cut, the traction limit, the limiter and a shift's blip,
  * a tracked vehicle's its pedal), its body's mass as the simulation weighs it (kg, from its density
- * where the page gave none) —, then each wheel's pose in the body's frame (`WHEEL_POSE_WORDS`: `x, y, z,
+ * where the page gave none), whether its limiter cut its engine over the step (1 or 0: a car's or a
+ * motorcycle's torque cut to hold its redline, a tracked vehicle's engine driven at the redline its
+ * controller clamps it to) —, then each wheel's pose in the body's frame (`WHEEL_POSE_WORDS`: `x, y, z,
  * qx, qy, qz, qw`), then each wheel's tyre (`WHEEL_TYRE_WORDS`, at `WHEEL_TYRE_AT`): whether it
  * touches ground (1 or 0), its compression (0 at full droop, 1 at full bump), its longitudinal slip
  * ratio and its lateral slip angle (radians; 0 on a tracked vehicle), its spin (rad/s), the contact
@@ -168,7 +170,7 @@ export const WHEEL_ROLE = { steers: 1, driven: 2, handbrake: 4, sprocket: 8 } as
  * slides are 0. The poses lead, one after another, so that a drawer copies them whole. A vehicle
  * at rest is written only as it comes to rest (`vehicles.cpp`), asleep, its tyres sliding nowhere.
  */
-export const VEHICLE_STATE_WORDS = 7
+export const VEHICLE_STATE_WORDS = 8
 export const WHEEL_POSE_WORDS = 7
 export const WHEEL_TYRE_AT = {
   onGround: 0,
