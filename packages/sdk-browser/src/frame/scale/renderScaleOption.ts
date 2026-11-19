@@ -64,7 +64,7 @@ export function renderScaleBounds(
   const asked = typeof option === 'number' && !Number.isNaN(option)
   if (!asked && governs && fallback < 1)
     return { auto: true, min: floor, max: fallback, guarded: true }
-  const fixed = clampScale(typeof option === 'number' ? option : undefined, fallback)
+  const fixed = clampScale(asked ? option : undefined, fallback)
   return { auto: false, min: fixed, max: fixed }
 }
 
