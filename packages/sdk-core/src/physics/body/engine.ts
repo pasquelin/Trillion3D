@@ -2,8 +2,8 @@
  * The body part's light door to the rest of the engine: the body a node declares — its option
  * (`PhysicsOption`, a body's or a soft body's), its physics (`ObjectPhysics`, `bodyOfNode` the
  * one a node holds, which the tyre marks read of a ground and the offset rows of a body that
- * moves), a group's body read off its option (`groupBodyOf`), a material's preset and the matter
- * of it (`presetMatterOf`, the default's for none), the words of a wheel's ground (`GROUND`,
+ * moves), a group's body read off its option (`groupBodyOf`), a material's preset,
+ * the words of a wheel's ground (`GROUND`,
  * `GROUND_WORDS`: their reader, which the core never holds, is behind `../ground/engine.ts`), a
  * height field's shape — and a body's collision: its channels and options, which the scene's
  * objects, the arm camera and the queries read, and a channel's bit, which the controls' arm reads.
@@ -14,7 +14,6 @@
  * worker's words nor another part (`check:module-borders`).
  */
 export {
-  presetMatterOf,
   type PhysicsBodyOptions,
   type PhysicsHeightField,
   type PhysicsMaterialPreset,
