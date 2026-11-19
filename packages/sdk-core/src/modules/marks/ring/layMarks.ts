@@ -1,4 +1,3 @@
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import {
   WHEEL_AT,
   WHEEL_TYRE_AT,
@@ -21,6 +20,7 @@ import {
   type MarkStore,
   type VehicleTracks,
 } from './markStore.ts'
+import { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
 import { resolveVehicleMarks } from './vehicleMarks.ts'
 
 /**
@@ -30,8 +30,9 @@ import { resolveVehicleMarks } from './vehicleMarks.ts'
  * on in its world's ring (`MarkStore`). A tyre lays rubber as it slides (a smooth step from
  * `slideStart` to `slideFull` m/s), times the share its load gives (`2k / (1 + k)` of `k` its load
  * over the rest load: 1 on it, rising slower past it, none without load) and the share the ground
- * keeps (`PhysicsMatter.rubber`, read each step: `readGroundMatter`); on soft ground it presses a
- * print by its load alone (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
+ * keeps (`PhysicsMatter.rubber`, read each step: `readGroundMatter`) — the tyre's law, which the
+ * vehicle sounds' squeal reads too (`./tyreLaw.ts`); on soft ground it presses a print by its load
+ * alone (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
  * leaves the ground, lays nothing, touches another body, touches a body that moves, or jumps
  * farther than a step can go. Each sample is owed to the ring until the next one shows how far it
  * went: laid where it stands `marksSegmentLength` from the last node or, past the strip's half
@@ -41,7 +42,7 @@ import { resolveVehicleMarks } from './vehicleMarks.ts'
  * its removal lets its tracks go (`dropVehicleMarks`). Nothing is allocated past a vehicle's first
  * marks, each `vehicle.set` and each making: a step's functions hand each other no fractional
  * number, which V8 boxes where it does not inline the call (`../../../world/animation/handOver.ts`)
- * — the sample in `fresh`, the reach in `reached`, the rest load in `restLoad` —, and compute their
+ * — the sample in `fresh`, the reach in `reached`, the tyre's law's figures in `TYRE` —, and compute their
  * lengths, shares and steps as expressions.
  */
 
@@ -54,8 +55,6 @@ const MOST_SEGMENTS = 64
 const fresh = new Float64Array(TRACK_SAMPLE_WORDS)
 /** The distance from a wheel's last node to its held sample, as `owedReach` wrote it. */
 const reached = new Float64Array(1)
-/** The load a wheel lays its full share on, as `writeRest` wrote it for the vehicle's step. */
-const restLoad = new Float64Array(1)
 
 /** Each vehicle's wheels' widths, m, as the physics was given them when it was made
  *  (`vehicleMarksMade`). */
@@ -257,12 +256,12 @@ const rankOf = (word: number) => (word >= 0 ? Math.round(word) : -1)
  *  a shared one included), its tyre's at `t`. */
 type TyreRead = { words: Uint32Array; floats: Float32Array; t: number }
 
-/** Wheel `w` of `tracks` after a step, its tyre words at `t`, its full share's load in `restLoad`:
+/** Wheel `w` of `tracks` after a step, its tyre words at `t`, its full share's load written
+ *  (`writeRestLoad`):
  *  the sample it marks with made (`fresh`) and its strip carried on (`carryStrip`), or its strip
  *  cut where it marks nothing. */
 function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: TyreRead) {
   const { words, floats, t } = tyre,
-    rest = restLoad[0],
     { state, marks } = tracks,
     at = w * TRACK_WORDS
   const nx = floats[t + WHEEL_TYRE_AT.normalX],
@@ -279,18 +278,9 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
     readGround(tracks.owner._host, body, rank, state, at)
   if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
   readGroundMatter(tracks.owner._host, state, at + TRACK.body)
-  // The load's share, `2k / (1 + k)` of `k = load / rest`; none without load or rest.
-  const load = floats[t + WHEEL_TYRE_AT.load],
-    k = load > 0 && rest > 0 ? load / rest : 0,
-    share = (2 * k) / (1 + k)
-  // The slide's smooth step from `slideStart` to `slideFull`.
-  const along = floats[t + WHEEL_TYRE_AT.slideAlong],
-    across = floats[t + WHEEL_TYRE_AT.slideAcross],
-    slide = Math.sqrt(along * along + across * across),
-    { slideStart, slideFull } = marks,
-    u = clamp((slide - slideStart) / (slideFull - slideStart), 0, 1)
-  const rubber = Math.min(1, state[at + TRACK.groundRubber] * u * u * (3 - 2 * u) * share)
-  const print = Math.min(1, state[at + TRACK.groundPrint] * share)
+  writeTyreShares(marks, floats, t, state, at + TRACK.body)
+  const rubber = TYRE[TYRE_AT.rubber],
+    print = Math.min(1, state[at + TRACK.groundPrint] * TYRE[TYRE_AT.load])
   if (!(rubber > 0) && !(print > 0)) return cutStrip(store, tracks, w)
   for (let k = 0; k < 3; k++) fresh[k] = floats[t + WHEEL_TYRE_AT.contactPoint + k]
   fresh[TRACK_SAMPLE.normal] = nx / normal
@@ -299,26 +289,6 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   fresh[TRACK_SAMPLE.rubber] = rubber
   fresh[TRACK_SAMPLE.print] = tracks.links ? -print : print
   carryStrip(store, tracks, w)
-}
-
-/** Writes into `restLoad` the load a wheel of `tracks` lays its full share on: its marks' `loadRest`,
- *  else the mean load of its wheels on the ground, their tyre words from `first`; 0 where none
- *  touches it. */
-function writeRest(tracks: VehicleTracks, floats: Float32Array, first: number) {
-  const given = tracks.marks.loadRest
-  if (given !== null) {
-    restLoad[0] = given
-    return
-  }
-  let sum = 0,
-    on = 0
-  for (let w = 0; w < tracks.owner.wheels.length; w++) {
-    const t = first + w * WHEEL_TYRE_WORDS
-    if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
-    sum += floats[t + WHEEL_TYRE_AT.load]
-    on++
-  }
-  restLoad[0] = on ? sum / on : 0
 }
 
 /** No words: what `tyre` holds between two steps, so it keeps no step's buffer. */
@@ -348,7 +318,7 @@ export function layVehicleMarks(
   const count = tracks.owner.wheels.length
   tyre.words = words
   tyre.floats = floats
-  writeRest(tracks, floats, first)
+  writeRestLoad(tracks.marks, count, floats, first)
   for (let w = 0; w < count; w++) {
     tyre.t = first + w * WHEEL_TYRE_WORDS
     noteWheel(store, tracks, w, tyre)

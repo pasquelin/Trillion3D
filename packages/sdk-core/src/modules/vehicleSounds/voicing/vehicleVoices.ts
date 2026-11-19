@@ -14,7 +14,14 @@ import {
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
 import { Sound, type SoundBuffer } from '../../audio/engine.ts'
-import { resolveVehicleMarks } from '../../marks/laying/engine.ts'
+import {
+  resolveVehicleMarks,
+  TYRE,
+  TYRE_AT,
+  writeRestLoad,
+  writeTyreShares,
+  type VehicleMarks,
+} from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
 import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
 import { engineBuffers, engineKey, sharedBuffers, type EngineBuffers } from './buffers.ts'
@@ -120,11 +127,8 @@ export class VehicleVoices implements HeldVoices {
   /** The spec its sound and marks were last read from. */
   private spec: Vehicle['spec'] | undefined
   private sound!: VehicleSound
-  private slideStart = 0
-  private slideFull = 1
-  /** The load a tyre squeals its full share on, its marks' (`loadRest`); `null`, the mean of its
-   *  wheels on the ground. */
-  private loadRest: number | null = null
+  /** Its marks, the slide and load its tyres squeal by, as they mark (`./tyreLaw.ts`). */
+  private marks!: VehicleMarks
   /** The store's revision its Doppler and attenuation were last read at. */
   private revision = -1
   /** The engine's loops it plays, the drawing they were drawn for, and whether a drawing waits. */
@@ -183,10 +187,7 @@ export class VehicleVoices implements HeldVoices {
     const { spec, kind } = this.vehicle
     this.spec = spec
     this.sound = resolveVehicleSound(spec.sound, kind)
-    const marks = resolveVehicleMarks(spec.marks, kind === 'tracked')
-    this.slideStart = marks.slideStart
-    this.slideFull = marks.slideFull
-    this.loadRest = marks.loadRest
+    this.marks = resolveVehicleMarks(spec.marks, kind === 'tracked')
     if (this.pending || this.wanted() === this.drawn) return
     this.pending = true
     this.store.schedule(this.draw)
@@ -390,54 +391,41 @@ export class VehicleVoices implements HeldVoices {
 
   /**
    * The tyres' loops' aims, read from their words: each wheel on the ground its ground's shares read
-   * as the tyre marks read them (`readGroundMatter`, each tick);
-   * its squeal the smooth step of its slide — the hypotenuse of `slideAlong` and `slideAcross` —
-   * from the vehicle's marks' `slideStart` to their `slideFull`, times the share its load gives
-   * (`2k / (1 + k)` of `k` its load over the marks' `loadRest`, else the mean of its wheels on the
-   * ground) and the share of rubber its ground keeps — a road squeals, sand and mud hardly —, at
-   * most 1, as a mark's rubber; their energy's mean over the wheels the squeal's level, every tyre
+   * as the tyre marks read them (`readGroundMatter`, each tick); its squeal the rubber it would lay,
+   * by the tyre's law the marks lay by (`writeRestLoad`, `writeTyreShares`: its slide's smooth step
+   * from the marks' `slideStart` to their `slideFull`, times its load's share and the share of rubber
+   * its ground keeps — a road squeals, sand and mud hardly —, at most 1); their energy's mean over
+   * the wheels the squeal's level, every tyre
    * sliding fully at full level, its pitch rising with the loudest tyre's slide. The roll's level by
    * the vehicle's speed (`ROLL_EXPONENT`), none in the air, split between hard and loose ground by
    * the mean print of the grounds, its pitch rising with the speed (`ROLL_PITCH`).
    */
   private tyreAims(words: Uint32Array, floats: Float32Array, first: number) {
-    const { ground, slideStart, slideFull, aimLevel, aimPitch } = this,
+    const { ground, marks, aimLevel, aimPitch } = this,
       host = this.vehicle._host,
       count = this.vehicle.wheels.length
-    let mean = 0,
-      on = 0
-    for (let w = 0; w < count; w++) {
-      const t = first + w * WHEEL_TYRE_WORDS
-      if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
-      mean += floats[t + WHEEL_TYRE_AT.load]
-      on++
-    }
-    const rest = this.loadRest ?? (on ? mean / on : 0)
+    writeRestLoad(marks, count, floats, first)
     let energy = 0,
       loudest = 0,
       slide = 0,
-      print = 0
+      print = 0,
+      on = 0
     for (let w = 0; w < count; w++) {
       const t = first + w * WHEEL_TYRE_WORDS,
         at = w * GROUND_WORDS
       if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
+      on++
       const word = floats[t + WHEEL_TYRE_AT.groundMaterial]
       ground[at + GROUND.body] = words[t + WHEEL_TYRE_AT.contactBody]
       ground[at + GROUND.rank] = word >= 0 ? Math.round(word) : -1
       readGroundMatter(host, ground, at)
       print += ground[at + GROUND.print]
-      const along = floats[t + WHEEL_TYRE_AT.slideAlong],
-        across = floats[t + WHEEL_TYRE_AT.slideAcross],
-        sliding = Math.sqrt(along * along + across * across)
-      const load = floats[t + WHEEL_TYRE_AT.load],
-        k = load > 0 && rest > 0 ? load / rest : 0
-      const x = Math.min(1, Math.max(0, (sliding - slideStart) / (slideFull - slideStart))),
-        u = x * x * (3 - 2 * x)
-      const amp = Math.min(1, u * ((2 * k) / (1 + k)) * ground[at + GROUND.rubber])
+      writeTyreShares(marks, floats, t, ground, at)
+      const amp = TYRE[TYRE_AT.rubber]
       energy += amp * amp
       if (amp > loudest) {
         loudest = amp
-        slide = u
+        slide = TYRE[TYRE_AT.slide]
       }
     }
     const settings = this.store.settings,

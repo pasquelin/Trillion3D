@@ -45,10 +45,10 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its
   load over the marks' `loadRest`, else the mean of its wheels on the ground) and the share of
-  rubber its ground keeps (`readGroundMatter`, the physics' read the marks make too: a road squeals, ice little,
-  sand and mud hardly), at most 1, as a mark's rubber. The
-  wheels' energy's mean is the level, every tyre sliding fully the loudest; the pitch rises with
-  the loudest tyre's slide.
+  rubber its ground keeps (`readGroundMatter`, the physics' read the marks make too: a road
+  squeals, ice little, sand and mud hardly), at most 1: the rubber a mark would lay, by the law the
+  marks lay by (`writeTyreShares`, `marks/ring/tyreLaw.ts`). The wheels' energy's mean is the
+  level, every tyre sliding fully the loudest; the pitch rises with the loudest tyre's slide.
 - **The roll.** The vehicle's speed to the power 1.75 (tyre/road noise rises 30 to 40 dB a decade of
   speed), none in the air, its pitch as the speed to the power 1/3 (its band a third of an octave up
   each time the speed doubles); split between the road's roll and the loose ground's crunch by the
