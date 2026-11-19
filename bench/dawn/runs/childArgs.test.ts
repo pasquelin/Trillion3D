@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { childArgs, withEngine } from './childArgs.ts'
+import { childArgs, withEngine, withoutOption } from './childArgs.ts'
 
 test('a child keeps the run’s own options and drops what the parent decides', () => {
   assert.deepEqual(
@@ -66,6 +66,13 @@ test('a run’s plays read the engine it resolved, in place of what --engine nam
     '/x',
   ])
   assert.deepEqual(withEngine(['page'], '/repo'), ['page', '--engine', '/repo'])
+})
+
+test('an option taken out goes with its value, or alone in its = form; one that only begins alike stays', () => {
+  assert.deepEqual(
+    withoutOption(['page', '--scale', '0.5', '--warm', '40', '--scale=page', '--scaled'], 'scale'),
+    ['page', '--warm', '40', '--scaled'],
+  )
 })
 
 test('the A/B images flag is the parent’s: no child takes it', () => {
