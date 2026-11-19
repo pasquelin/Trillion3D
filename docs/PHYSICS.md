@@ -27,22 +27,22 @@ off. Off, nothing runs; what was declared stays declared and is simulated again 
 `createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold, penetrationSlop } })`;
 each is also a live `world.physics` property, `step` as `fixedStep`.
 
-| `world.physics.`       | Type                                                                                                                                                                                   | Default                      | Refusal                                             |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------- |
-| `enabled`              | boolean: the page's word on the `physics` module; reads false after a fatal `error` (the module still on), and written `true` starts it again                                          | `createWorld`'s `physics`    | —                                                   |
-| `gravity`              | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'`                                                                                                                                | `'earth'`                    | —                                                   |
-| `paused`               | boolean                                                                                                                                                                                | `false`                      | —                                                   |
-| `step(steps)`          | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each; a world at rest takes none                                             | —                            | not a whole number from 1: `RangeError`             |
-| `timeScale`            | number: 0.25 slow motion, 0 still                                                                                                                                                      | 1                            | negative/infinite: `RangeError`                     |
-| `simulationRange`      | metres around camera where bodies simulate                                                                                                                                             | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError`              |
-| `fixedStep`            | seconds of one fixed step (the option `step`); the next step takes it, in place (below)                                                                                                | 1/60                         | not finite > 0: `RangeError`                        |
-| `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again                        | 10                           | negative/infinite: `RangeError`                     |
-| `penetrationSlop`      | metres bodies sink into each other before their contacts push them apart: a body at rest pressed on the floor stands this deep in it; the next step reads it (`jolt_penetration_slop`) | 0.02, the module's own       | not 0 to 0.1: `RangeError`                          |
-| `budget`               | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the current ones, one session opened                                             | `DEFAULT_PHYSICS_BUDGET`     | not an object: `TypeError`; key, value: see Budgets |
-| `water`                | `{ level, waves, density, linearDrag, angularDrag, current }` or `null`                                                                                                                | `null`                       | wave out of range: `RangeError`                     |
-| `stats`, `error`       | read only                                                                                                                                                                              | —                            | —                                                   |
-| `onStep(hook)`         | `hook(step, dt)` on the page at each fixed step, in order; returns what removes it (below)                                                                                             | —                            | not a function: `TypeError`                         |
-| `stepDelay`            | read only: steps between the step a hook runs at and the state it reads                                                                                                                | 5                            | —                                                   |
+| `world.physics.`       | Type                                                                                                                                                                           | Default                      | Refusal                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `enabled`              | boolean: the page's word on the `physics` module; reads false after a fatal `error` (the module still on), and written `true` starts it again                                  | `createWorld`'s `physics`    | —                                                   |
+| `gravity`              | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'`                                                                                                                        | `'earth'`                    | —                                                   |
+| `paused`               | boolean                                                                                                                                                                        | `false`                      | —                                                   |
+| `step(steps)`          | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each; a world at rest takes none                                     | —                            | not a whole number from 1: `RangeError`             |
+| `timeScale`            | number: 0.25 slow motion, 0 still                                                                                                                                              | 1                            | negative/infinite: `RangeError`                     |
+| `simulationRange`      | metres around camera where bodies simulate                                                                                                                                     | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError`              |
+| `fixedStep`            | seconds of one fixed step (the option `step`); the next step takes it, in place (below)                                                                                        | 1/60                         | not finite > 0: `RangeError`                        |
+| `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again                | 10                           | negative/infinite: `RangeError`                     |
+| `penetrationSlop`      | metres bodies sink into each other before contacts push them apart: a ragdoll's part, a cast or pressed body rests this deep; the next step reads it (`jolt_penetration_slop`) | 0.005, the module's own      | not 0 to 0.1: `RangeError`                          |
+| `budget`               | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the current ones, one session opened                                     | `DEFAULT_PHYSICS_BUDGET`     | not an object: `TypeError`; key, value: see Budgets |
+| `water`                | `{ level, waves, density, linearDrag, angularDrag, current }` or `null`                                                                                                        | `null`                       | wave out of range: `RangeError`                     |
+| `stats`, `error`       | read only                                                                                                                                                                      | —                            | —                                                   |
+| `onStep(hook)`         | `hook(step, dt)` on the page at each fixed step, in order; returns what removes it (below)                                                                                     | —                            | not a function: `TypeError`                         |
+| `stepDelay`            | read only: steps between the step a hook runs at and the state it reads                                                                                                        | 5                            | —                                                   |
 
 **Options a session starts with, live.** A running world takes `fixedStep`, `restitutionThreshold` and `penetrationSlop` at
 the next step, in order, the session kept (`jolt_fixed_step`, `jolt_restitution`,
@@ -150,7 +150,7 @@ maxAngularVelocity, centerOfMassOffset, inertiaScale, startAwake }`.
 quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static alone): `sampleCount²`
   heights (3 a side at least, finite, `FLOAT32_MAX` no ground) `quad` metres apart from the
   object's origin, row by row along x; each quad of one of `materials` (`{ friction?, restitution?,
-  rubber?, print? }`, at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
+rubber?, print? }`, at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
   (`HEIGHT_FIELD_HOLE`) a hole that no contact, ray, wheel nor the character meets (shape casts and
   overlaps still do). The page writes the arrays, then
   `mesh.physics.writeHeightField('heights' | 'materials', { x, z, width, depth })` sends that
@@ -692,9 +692,10 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   raised clear of it by its capsules, as it cannot push it. A part over that floor asks what lies
   under it. On flat ground with its model on it the pose is
   raised by none — the clip plays where its author put it —; over a mat's raised top, by its height
-  over the model's floor; its model set low — the 2 cm a body at rest sinks into what it lies on,
-  which its first pose rises out of —, by that depth. Put up so — a change of place, never a speed:
-  what lies on them is pushed out of them, never thrown —, they are let down again as they would
+  over the model's floor; its model set low — the slop a body at rest sinks into what it lies on
+  (`penetrationSlop`, 5 mm by default), which its first pose rises out of —, by that depth. Put
+  up so — a change of place, never a speed: what lies on them is pushed out of them, never
+  thrown —, they are let down again as they would
   fall, from rest — what bore them taken away, they come down onto what is left, the clip held
   still or not; held still, raised or not, their ground is read again only once what bears them
   moves, wakes or goes, a static body or height field changes or up turns, or, of what their parts

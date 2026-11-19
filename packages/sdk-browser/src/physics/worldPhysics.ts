@@ -119,9 +119,9 @@ const sessionOptions = (s: PhysicsState) => ({
     setRestitutionThreshold(s, acceleration)
   },
   /** How far bodies sink into each other before their contacts push them apart, m
-   *  (`WorldPhysicsOptions.penetrationSlop`): a body at rest pressed on the floor stands this deep
-   *  in it. Written live, the next step reads it, no body made again. @defaultValue 0.02
-   *  @unit metres */
+   *  (`WorldPhysicsOptions.penetrationSlop`): a ragdoll's part, a fast body moved by a cast and a
+   *  body pressed on another rest this deep in what bears them. Written live, the next step reads
+   *  it, no body made again. @defaultValue 0.005 @unit metres */
   get penetrationSlop() {
     return s.timing.penetrationSlop
   },

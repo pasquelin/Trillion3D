@@ -13,11 +13,11 @@
  * Its bodies are set on that blend (`blendTargets`): from where they lay into the clip at the
  * blend's eased pace, never carried there in one step — a body thrown half a metre in a step throws
  * what lies on it or against it. Its model's height is one height, the ground it lay on — its
- * body's lowest point, sunk into it by up to 2 cm as a body at rest is —; the clip was made on a
- * floor of its own, the plane through its model's origin, which each pose it sends carries
- * (RAGDOLL_POSE's `ground`, `ragdollMade.ts` clipGround). A fitted capsule is fatter than the
- * body the clip was made for: where the clip plants a hand or kneels, it reaches under that floor,
- * where the clip's author put it. A mat's raised top beside the floor, and the depth its model was
+ * body's lowest point, sunk into it by up to the world's penetration slop as a body at rest is —;
+ * the clip was made on a floor of its own, the plane through its model's origin, which each pose it
+ * sends carries (RAGDOLL_POSE's `ground`, `ragdollMade.ts` clipGround). A fitted capsule is fatter
+ * than the body the clip was made for: where the clip plants a hand or kneels, it reaches under
+ * that floor, where the clip's author put it. A mat's raised top beside the floor, and the depth its model was
  * set under the ground, the world's ground asks over that floor. So each step its bodies are that
  * pose raised as one by the module by what the world's ground asks over its clip's floor — a part
  * held on or under it, the world's ground's height over it; a part over it, what lies under it —,

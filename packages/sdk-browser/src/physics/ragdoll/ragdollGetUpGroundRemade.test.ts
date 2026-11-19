@@ -4,7 +4,6 @@
 // stop. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_PENETRATION_SLOP } from '../../../../sdk-core/src/physics/options.ts'
 import { advanceMixers } from '../../../../sdk-core/src/world/animation/index.ts'
 import { once, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import {
@@ -34,12 +33,44 @@ function frameOwing(world: World, steps: number, each: () => void) {
   world.receive(steps)
 }
 
+// First of the file: its fall on flat ground is the one the mat's edge is placed by
+// (`felledOn`, `hipsOnFloor`); run after `remadeInBlend`, that fall would be run once more for it.
+test('given back to the animation on its clip, its bodies are put on its pose at once and still: let go limp at the next frame, its centre of mass comes down no faster than a body falls from rest', async () => {
+  const { world, ragdoll, clips } = await felledOn(false)
+  assert.equal(ragdoll.mode, 'animated', 'at rest after its fall, it rose by its clip')
+  // Its blend done, on its clip, its hands pressed under its own floor where its author put them:
+  // its pose stands raised by what the floor asks over that floor, its targets the clip's, which
+  // the animation holds on.
+  world.run(Math.round(ragdoll.tuning.getUp.blend / STEP) + 2, clips)
+  assert.equal(ragdoll.mode, 'animated', 'it rises still')
+  ragdoll.mode = 'animated'
+  world.run(1, clips)
+  // Where the animation holds it: where its bodies were put. Let go of every reflex, nothing but
+  // gravity, the ground and its own joints moves it: the joints, which bring a clip's pose back
+  // within their limits, move none of its centre of mass; the solver lifts out of the ground what
+  // the clip pressed into it — its hands, its shins — a share at a step, and they weigh little of
+  // it. Its bodies put on its pose at once, raised by none, is read where no step follows the put —
+  // a paused frame — in `ragdollGetUpGroundGivenBack.test.ts`.
+  const held = massCentre(ragdoll).y
+  ragdoll.reflexes = NO_REFLEXES
+  ragdoll.mode = 'limp'
+  world.run(1, clips)
+  const drop = held - massCentre(ragdoll).y
+  assert.ok(
+    drop <= FIRST_FALL,
+    `its centre of mass came down ${mm(drop)} mm in its first step let go: more than the ${mm(FIRST_FALL)} mm a body let go falls from rest in one`,
+  )
+})
+
 /** The frames of two steps its get-up's blend has gone on for when its ragdoll is made again:
  *  about a quarter of it, its bodies still far from the clip's pose its make is written at. */
 const REMADE_AT = 4
 
-/** The humanoid of `felledOn(false)` risen by its clip, run on frames that owe two steps each
- *  (`frameOwing`) through its blend and two frames on, made again (`setAsset`) at `REMADE_AT`:
+/** The humanoid of `felledOn(true)` — felled across the mat's edge, its hands coming down over the
+ *  mat's raised top as its blend goes on, which lifts its whole pose toward that top's height over
+ *  its model's floor: a lift of the mat's, not of how deep its body lay sunk — risen by its clip,
+ *  run on frames that owe two steps each (`frameOwing`) through its blend and two frames on, made
+ *  again (`setAsset`) at `REMADE_AT`:
  *  whether it rose, its bodies were written and it was made again, its mode at the end, its parts'
  *  names; each frame's move of each part — from where its body stood as the frame began to where
  *  the frame's last step left it —; and at each frame, the step that went furthest past its even
@@ -50,7 +81,7 @@ const REMADE_AT = 4
  *  stood at the end of the frame before last, not of the last, a frame's move on —, and no step
  *  carries a body back from where the old ones went. */
 const remadeInBlend = once(async () => {
-  const { world, ragdoll, asset } = await felledOn(false)
+  const { world, ragdoll, asset } = await felledOn(true)
   const rose = ragdoll.mode === 'animated'
   const was = madeOf(world)
   const frames = Math.ceil(ragdoll.tuning.getUp.blend / (2 * STEP)) + 2
@@ -103,23 +134,25 @@ test('made again in its blend (setAsset) on frames that owe two steps each, no s
   assert.ok(remade, 'it was made again')
   assert.equal(mode, 'animated', 'made again, it rose on')
   // Its targets reach the frame's pose at an even share a step; its ground raises the whole pose
-  // at once, each step by what it asks then — out of the slop it lay sunk in, which its model was
-  // set as deep under the floor by, at its first frame —: past that share, a step carries a body
-  // by half the lift's rise over the frame at most, and the floats its frames come back in and a
-  // part's turn over a step (`SINK`); never by more than that slop. Made again, it goes on at the
-  // lift the old one stood at (`goOn`, `takeFromBodies`): its new bodies, made where the old ones
-  // were drawn, raised by it, the steps carry no body back down by it while that lift raises them.
+  // at once, each step by what it asks then — at its first frame out of the slop it lay sunk in,
+  // which its model was set as deep under the floor by, then, as its hands come down over the
+  // mat's raised top, toward that top's height over its model's floor —: past that share, a step
+  // carries a body by half the lift's rise over the frame at most, and the floats its frames come
+  // back in and a part's turn over a step (`SINK`). Made again, it goes on at the lift the old one
+  // stood at (`goOn`, `takeFromBodies`): its new bodies, made where the old ones were drawn,
+  // raised by it, the steps carry no body back down by it while that lift raises them.
   const lifts = ends.map(({ lift }) => lift)
   // That lift carried on is told by half of it against `SINK`: dropped, the steps would carry its
   // new bodies back down by it. Its lift as the frame before its remake ends, too little, would
-  // tell nothing.
+  // tell nothing — on flat ground it was only the slop its body lay sunk in, a few millimetres:
+  // the mat's raised top gives it a height of its own.
   const kept = lifts[REMADE_AT - 1]
   assert.ok(
     kept > 3 * SINK,
     `its lift as the frame before its remake ended was ${mm(kept)} mm: no more than ${mm(3 * SINK)} mm, too little for a remake that drops it to be told`,
   )
   ends.forEach(({ over, part }, f) => {
-    const most = Math.min(liftChange(lifts, f) / 2 + SINK, DEFAULT_PENETRATION_SLOP)
+    const most = liftChange(lifts, f) / 2 + SINK
     assert.ok(
       over <= most,
       `its ${part} moved ${mm(over)} mm past its even share of its frame's move in one step, at frame ${f} (made again at frame ${REMADE_AT}): more than ${mm(most)} mm, its lift ${mm(liftChange(lifts, f))} mm on over the frame`,
@@ -140,32 +173,5 @@ test('made again in its blend, its bodies go on at its pace: over the frame it i
   assert.ok(
     after[k] >= PACE_KEPT * before[k],
     `its ${names[k]} moved ${mm(before[k])} mm over the frame before it was made again, ${mm(after[k])} mm over the frame it was: its pace fell to ${(after[k] / before[k]).toFixed(2)} of it`,
-  )
-})
-
-test('given back to the animation on its clip, its bodies are put on its pose at once and still: let go limp at the next frame, its centre of mass comes down no faster than a body falls from rest', async () => {
-  const { world, ragdoll, clips } = await felledOn(false)
-  assert.equal(ragdoll.mode, 'animated', 'at rest after its fall, it rose by its clip')
-  // Its blend done, on its clip, its hands pressed under its own floor where its author put them:
-  // its pose stands raised by what the floor asks over that floor, its targets the clip's, which
-  // the animation holds on.
-  world.run(Math.round(ragdoll.tuning.getUp.blend / STEP) + 2, clips)
-  assert.equal(ragdoll.mode, 'animated', 'it rises still')
-  ragdoll.mode = 'animated'
-  world.run(1, clips)
-  // Where the animation holds it: where its bodies were put. Let go of every reflex, nothing but
-  // gravity, the ground and its own joints moves it: the joints, which bring a clip's pose back
-  // within their limits, move none of its centre of mass; the solver lifts out of the ground what
-  // the clip pressed into it — its hands, its shins — a share at a step, and they weigh little of
-  // it. Its bodies put on its pose at once, raised by none, is read where no step follows the put —
-  // a paused frame — in `ragdollGetUpGroundGivenBack.test.ts`.
-  const held = massCentre(ragdoll).y
-  ragdoll.reflexes = NO_REFLEXES
-  ragdoll.mode = 'limp'
-  world.run(1, clips)
-  const drop = held - massCentre(ragdoll).y
-  assert.ok(
-    drop <= FIRST_FALL,
-    `its centre of mass came down ${mm(drop)} mm in its first step let go: more than the ${mm(FIRST_FALL)} mm a body let go falls from rest in one`,
   )
 })

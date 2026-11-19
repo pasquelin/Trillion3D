@@ -12,14 +12,18 @@ import { ragdollWorld } from './ragdoll.fixture.ts'
 import { landingSink, lowestOf, made, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
 import { bird, limitsReach, quadruped } from './ragdollCreature.fixture.ts'
+import { mm } from './ragdollGetUpGround.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How far past its limits a joint may stand as Jolt holds them under a body's weight: a tenth of
  *  its cone's reach, a twentieth of a radian of its twist. */
 const SLACK = { swing: 1.1, twist: 0.05 }
 /** How far a part may sink into the floor at rest, metres: the world's penetration slop, where its
- *  contacts begin to push it out. */
-const SINK = DEFAULT_PENETRATION_SLOP
+ *  contacts begin to push it out, and the 0.1 mm collision tolerance its contacts and its casts
+ *  read a touch within past it (Jolt's `cDefaultCollisionTolerance`, as `restDepth.test.ts` reads
+ *  a body at rest): a part pushed out of a deeper landing comes to rest at the slop itself, where
+ *  a bound at the slop alone fails on a tie. */
+const SINK = DEFAULT_PENETRATION_SLOP + 1e-4
 /** How high its paws are let go of over the floor, metres. */
 const DROP = 0.4
 
@@ -76,8 +80,9 @@ for (const [kind, build] of [
     assert.ok(finite, 'a part went non-finite')
     assert.ok(rested, 'it came to rest')
     // Each told with the other: which of the two a red is.
-    const depths = `landing, part ${worst} ${n(past)} m past its bound; at rest, part ${lowest} lowest at ${n(rest)} m`
-    assert.ok(rest > -SINK, `at rest, no part sunk past the slop: ${depths}`)
+    // In millimetres: a part at the slop and one a tolerance past it read alike in metres.
+    const depths = `landing, part ${worst} ${mm(past)} mm past its bound; at rest, part ${lowest} lowest at ${mm(rest)} mm`
+    assert.ok(rest >= -SINK, `at rest, no part sunk past the slop: ${depths}`)
     assert.ok(past <= 0, `no part through the floor as it landed: ${depths}`)
     const [inside, told] = within(worstJoint(ragdoll))
     assert.ok(inside, `its joints within their limits: ${told}`)

@@ -262,12 +262,17 @@ test('its model let down 5 cm under where its get-up set it — a model read low
   assertOnIt(seen.clip.far, 'its model let down, over its clip')
 })
 
-test('set on its ground as it rises with a mat’s raised top under its hands, its casts over its whole get-up — its sweeps of the scene and its readings of what lies over a part, all counted — come to no more than one a part a step', async () => {
+test('set on its ground as it rises with a mat’s raised top under its hands, its casts over its whole get-up come to no more than a sweep a part a step, and as many readings more in all as it has parts — one each, should every part be carried onto the mat’s raised top', async () => {
   const { cast, steps, parts } = await risenUp(true)
+  const sweeps = steps * parts
+  const readings = parts
   assert.ok(cast > 0, 'it looked at the ground under it')
+  // A reading is how high a body lying over a part is, cast to tell something overhead from a top
+  // to stand on: the mat's edge lies over a thigh carried across it. A part swept twice a step
+  // still fails, at about twice `sweeps`.
   assert.ok(
-    cast <= parts * steps,
-    `${cast} casts over its ${steps} steps set on its ground of ${parts} parts: more than one a part a step`,
+    cast <= sweeps + readings,
+    `${cast} casts over its ${steps} steps set on its ground of ${parts} parts: more than a sweep a part a step (${sweeps}) and a reading for each of its parts in all (${readings})`,
   )
 })
 

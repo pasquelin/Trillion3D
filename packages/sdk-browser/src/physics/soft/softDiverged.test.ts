@@ -25,11 +25,12 @@ import { stateDump } from '../stateDump.fixture.ts'
  *  (`a271ae3d…` and `1909ce77…` before). Jolt past v5.6.0 (6a985659) moved them again (`5de94946…`
  *  and `5cd6e9c5…` before): its cloth's attachments and bends take an approximate reciprocal square
  *  root, its contacts their cached tangents and a friction clamp by it (#2141); two runs give the
- *  same two hashes. */
-const DEVELOP_MOTION = '0db52bf1eafa4a376cbde957a769602958c5a353feb7f33c43b1365f536e114f'
+ *  same two hashes. The world's penetration slop of 5 mm, the bodies pressed out of each other
+ *  past it, moved them again (`0db52bf1…` and `eff8f3eb…` at 2 cm before). */
+const DEVELOP_MOTION = '565cb9582fe8a74abbd3650dfc89078a0932caaae7ca45d982f7b281a0519929'
 /** `stateDump` whole, vertices bit for bit, as the write-back of one matrix per body gives it, the
  *  events in the order the engine sent them (see `stateDump`), not the module's callback order. */
-const FULL_DUMP = 'eff8f3eb0e5b320b1c903fbd525d525c8384bd80003a66ad957fa800279d248d'
+const FULL_DUMP = '70ea680040b18695d6579690ec9f79bfc488731d8b2c2d706a3a462a605ccb37'
 
 test('a finite scene steps exactly as before, but for pinned cloths that never stretch and the thickness of soft bodies', async () => {
   assert.deepEqual(stateDump(await startModule()), { motion: DEVELOP_MOTION, full: FULL_DUMP })

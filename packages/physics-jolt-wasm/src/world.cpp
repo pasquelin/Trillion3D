@@ -152,6 +152,20 @@ static void setRestitution(float threshold) {
   instance.system->SetPhysicsSettings(settings);
 }
 
+/// How far bodies sink into each other before their contacts push them apart as the module is made,
+/// m, where Jolt's own is 2 cm: the twin of the page's `DEFAULT_PENETRATION_SLOP`
+/// (`packages/sdk-core/src/physics/options.ts`, which says why 5 mm), held equal by a test of a world
+/// that never writes its slop (`packages/sdk-browser/src/physics/contacts/restDepth.test.ts`).
+constexpr float DEFAULT_PENETRATION_SLOP = 0.005f;
+
+/// Bodies sink `slop` m into each other before their contacts push them apart, from the next step
+/// on: Jolt reads `mPenetrationSlop` at each step's contacts and casts.
+static void setSlop(float slop) {
+  PhysicsSettings settings = instance.system->GetPhysicsSettings();
+  settings.mPenetrationSlop = slop;
+  instance.system->SetPhysicsSettings(settings);
+}
+
 }  // namespace trillion
 
 using trillion::world;
@@ -197,6 +211,9 @@ uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConst
     return 0.5f * (trillion::restitutionAt(a, sa) + trillion::restitutionAt(b, sb));
   });
   trillion::setRestitution(restitutionThreshold);
+  // The page's default slop, not Jolt's: a world that never writes its `penetrationSlop`
+  // (`jolt_penetration_slop`) steps as one that writes the default does.
+  trillion::setSlop(trillion::DEFAULT_PENETRATION_SLOP);
   w.system->SetContactListener(&w.listener);
   w.system->SetBodyActivationListener(&w.listener);
   w.system->SetSoftBodyContactListener(&w.listener);
@@ -274,14 +291,12 @@ uint32_t jolt_restitution(float restitutionThreshold) {
 }
 
 /// Sets how far bodies sink into each other before their contacts push them apart, m
-/// (`PhysicsSettings::mPenetrationSlop`, 0.02 as the module is made), from the next step on (the
-/// world's `penetrationSlop` written live): no body is made again. Returns 0, or 1 before `jolt_init` or for a slop that is not
-/// a number from 0 to 0.1, nothing changed.
+/// (`PhysicsSettings::mPenetrationSlop`, `DEFAULT_PENETRATION_SLOP` as the module is made), from
+/// the next step on (the world's `penetrationSlop` written live): no body is made again. Returns 0,
+/// or 1 before `jolt_init` or for a slop that is not a number from 0 to 0.1, nothing changed.
 uint32_t jolt_penetration_slop(float slop) {
   if (!world().system || !(slop >= 0 && slop <= 0.1f)) return 1;
-  PhysicsSettings settings = world().system->GetPhysicsSettings();
-  settings.mPenetrationSlop = slop;
-  world().system->SetPhysicsSettings(settings);
+  trillion::setSlop(slop);
   return 0;
 }
 
