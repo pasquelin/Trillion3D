@@ -56,40 +56,46 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
  * (`ScaleControl.pinned`): past it, a run of late images is shown as the device ends them, and the
  * loop leaves out each tick at which a frame begun would wait on the device (`queues`) — the frames
  * spaced by the device's own time, the CPU of the next beside the GPU of the last, no image queued
- * behind another. The device's answers read first, each judged on when it came (`heard`). Never on
- * a lost device, whose loop its loss stops.
+ * behind another. Never on a lost device, whose loop its loss stops.
  */
 function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
-  const { run } = rt,
-    { scale } = rt.views.main,
-    { flight } = scale,
-    period = scale.refreshMs,
-    shift = flight.shift,
-    inFlight = run.gpuFramesInFlight
-  if (period === null || run.lost) return false
-  heard(flight, inFlight, run.answeredAt)
+  const { scale } = rt.views.main,
+    period = scale.refreshMs
+  if (period === null || rt.run.lost) return false
   const pinned = scale.pinned
-  if (behind(flight, inFlight, at, period, pinned)) {
-    run.presentDue += flight.shift - shift
-    return true
-  }
-  return pinned && queues(flight, inFlight, at, period, scale.reading.gpuMean)
+  if (readsLate(rt, at, period, pinned)) return true
+  return pinned && queues(scale.flight, rt.run.gpuFramesInFlight, at, period, scale.reading.gpuMean)
 }
 
-/** A tick a capture holds at `at`: the main images late at it read as at any tick
- *  (`waitsForDevice`, whose state no view trades) — else the image after one whose refresh fell in
- *  the capture moved the phase a second time —, then the image due at its slot put on the canvas
- *  (`presentWhileHeld`). Whether it put one. */
+/** The device's answers read, each judged on when it came (`heard`), then the main images late at
+ *  the tick `at` on a refresh of `period` ms (`behind`, the pace `pinned` or not): whether the loop
+ *  leaves the tick out behind one, the image waiting for its slot moved with the phase
+ *  (`presentDue`). State no view trades. */
+function readsLate(rt: WebgpuPagesRuntime, at: number, period: number, pinned: boolean) {
+  const { run } = rt,
+    { flight } = rt.views.main.scale,
+    shift = flight.shift
+  heard(flight, run.gpuFramesInFlight, run.delay.answers, run.delay.answeredAt)
+  if (!behind(flight, run.gpuFramesInFlight, at, period, pinned)) return false
+  run.presentDue += flight.shift - shift
+  return true
+}
+
+/** A tick a capture holds at `at`: the main images late at it read as at any tick (`readsLate`) —
+ *  else the image after one whose refresh fell in the capture moved the phase a second time —,
+ *  then the image due at its slot put on the canvas (`presentWhileHeld`). Whether it put one. */
 function heldTick(rt: WebgpuPagesRuntime, at: number) {
-  waitsForDevice(rt, at)
+  const { scale } = rt.views.main,
+    period = scale.refreshMs
+  if (period !== null && !rt.run.lost) readsLate(rt, at, period, scale.pinned)
   return presentWhileHeld(rt, at)
 }
 
 /** Whether the pace leaves out the tick `at` (`ScaleControl.skips`), judged as far back as the frame
  *  begun next waits past its cadence behind a missed refresh (`Flight.shift`). */
-const paceSkips = (rt: WebgpuPagesRuntime, at: number, slotted: boolean, alone: boolean) => {
+const paceSkips = (rt: WebgpuPagesRuntime, at: number) => {
   const { scale } = rt.views.main
-  return scale.skips(at - scale.flight.shift, slotted, alone)
+  return scale.skips(at - scale.flight.shift)
 }
 
 /**
@@ -119,7 +125,7 @@ export function skipsWebgpuFrame(rt: WebgpuPagesRuntime) {
   const slotted = !placedOver(rt.views),
     alone = rt.views.persistent.length === 0
   scale.placed(slotted, alone)
-  const skips = waitsForDevice(rt, at) || deviceSaturated(rt) || paceSkips(rt, at, slotted, alone)
+  const skips = waitsForDevice(rt, at) || deviceSaturated(rt) || paceSkips(rt, at)
   rt.run.slotPut = presentAtSlot(rt, at, skips, slotted, alone)
   return skips
 }

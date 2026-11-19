@@ -152,15 +152,23 @@ export function inFlight(shots: readonly Shot[], now: number, answer = 0) {
   return n
 }
 
-/** When the device's last answer for the loop's images came by `now` ms, each `answer` ms after
- *  its work ended (`WebgpuRunState.answeredAt`); NaN before any. */
-export function answeredBy(shots: readonly Shot[], now: number, answer = 0) {
-  let last = NaN
-  for (let i = Math.max(0, shots.length - RECENT); i < shots.length; i++) {
-    const at = shots[i].workEnd + answer
-    if (at <= now && !(at <= last)) last = at
+/** The device's answers for the loop's images by `now` ms, each `answer` ms after its work ended
+ *  — in the order the queue ran them —, written into the run as the engine's own count and dates
+ *  them (`ImageDelay.answers`, `answeredAt`). */
+export function answeredBy(
+  shots: readonly Shot[],
+  now: number,
+  answer: number,
+  run: { answers: number; answeredAt: Float64Array },
+) {
+  let n = 0
+  for (const shot of shots) {
+    const at = shot.workEnd + answer
+    if (!(at <= now)) continue
+    run.answeredAt[n % run.answeredAt.length] = at
+    n++
   }
-  return last
+  run.answers = n
 }
 
 /** The device's one queue: when its work ends, ms, and the puts on the canvas so far. */

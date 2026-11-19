@@ -115,7 +115,7 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   clock.at = clock.busy = now
   clock.task = k
   rt.run.gpuFramesInFlight = inFlight(s.shots, now, s.load.answer)
-  rt.run.answeredAt = answeredBy(s.shots, now, s.load.answer)
+  answeredBy(s.shots, now, s.load.answer ?? 0, rt.run.delay)
   s.owed = owedDue(rt)
   s.inFrame = false
   const waiting = rt.run.presentDue,

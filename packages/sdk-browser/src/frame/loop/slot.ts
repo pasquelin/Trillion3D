@@ -10,7 +10,6 @@ import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePaceFlight.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 import { imageSent, stepPut, takeStep } from './imageDelay.ts'
@@ -278,7 +277,7 @@ function submitMain(
     submitColorCopy(rt, device, part, height, width, presented)
   } finally {
     const took = run.gpuFramesInFlight > before
-    if (took) flightSent(rt.views.main.scale.flight, due, begun, cpuNow(), held)
+    if (took) flightSent(rt.views.main.scale.flight, due, begun, run.delay.sentAt, held)
     imageSent(run.delay, step, took)
   }
 }
