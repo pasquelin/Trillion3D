@@ -8,7 +8,6 @@
 export {
   createVehicleSoundsStore,
   holdVehicleSounds,
-  writeVehicleSoundsSettings,
   type BufferMaker,
   type VehicleSoundsStore,
 } from './soundStore.ts'
