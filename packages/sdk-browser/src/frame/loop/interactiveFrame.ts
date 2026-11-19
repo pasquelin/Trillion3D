@@ -49,7 +49,10 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
  * (`presentDue`), and the frame begun next waits as long past its cadence: one miss costs the
  * refreshes it is late, once, every image after it shown on the phase it set — where the loop
  * waited for the device to run every image it held, the frame begun behind the late one queued
- * too, and began a refresh or two past the phase. Never on a lost device, whose loop its loss stops.
+ * too, and began a refresh or two past the phase. Only where the phase can hold: the first image
+ * begun on the phase a miss set late too, the schedule holds none of the device's images, and the
+ * loop goes on beside them, the CPU of a frame while the GPU runs the one before, admitted alone
+ * (`deviceSaturated`). Never on a lost device, whose loop its loss stops.
  */
 function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
   const { run } = rt,

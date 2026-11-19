@@ -26,7 +26,10 @@ import { vsyncOf } from './framePaceTurn.ts'
  * the one before — the time the world stepped (`frameGrid.ts`): every image shows the world at the
  * time it is displayed. An image that misses its refresh moves the phase of those after it by the
  * refreshes it is late (`framePaceFlight.ts` `behind`): one miss, one longer interval, then the
- * cadence again.
+ * cadence again. Where the first image begun on that phase misses too, the schedule holds none of
+ * the device's images — one held under their costs (`bound`) —: no miss moves the phase till one
+ * is on time, and the frames go on as the device admits them, each encoded while it runs the one
+ * before, never waiting for it to run out.
  *
  * WebGPU runs a device's work in the order it is submitted: an image put on the canvas after the
  * next frame's work is shown once that work ends. Every image's device time fits the cadence, so

@@ -164,7 +164,8 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
 
 /** The display's cadence from the clock the render-scale budget reads, and the frame pace's: the
  *  whole refreshes it begins the frames apart (`ScaleControl.cadence`, null till the refresh is
- *  measured) and the refreshes the main images missed (`../framePaceFlight.ts` `behind`). */
+ *  measured) and the refreshes the main images' misses moved the phase by (`../framePaceFlight.ts`
+ *  `behind`). */
 function writeCadenceMetrics(scale: ScaleControl, out: PublishedMetrics) {
   out.rafIntervalMs = scale.frameIntervalMs
   out.displayRefreshMs = scale.refreshMs
