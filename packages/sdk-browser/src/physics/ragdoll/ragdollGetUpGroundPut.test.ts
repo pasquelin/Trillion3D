@@ -7,11 +7,10 @@
 // held, its ground read no more: no cast. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeRagdollPose } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { block, lowestOf } from './ragdollBehaviour.fixture.ts'
 import { massOf } from './ragdollBehaviourObjects.fixture.ts'
-import { groundedArm, HAND, runOn, underMiddle } from './ragdollGetUpGroundArm.fixture.ts'
+import { groundedArm, HAND, runOn, sendPose, underMiddle } from './ragdollGetUpGroundArm.fixture.ts'
 import {
   assertSetOn,
   bearingDepth,
@@ -47,7 +46,7 @@ async function carriedOver(there: There) {
   runOn(world, 2, bodies)
   const targets = pose.slice()
   for (let o = 2; o < targets.length; o += PART_POSE_WORDS) targets[o] += CARRIED
-  writeRagdollPose(world.writer, arm.id, 1, targets)
+  sendPose(world, arm, targets)
   const put = runOn(world, 1)
   assert.ok(put, `${there} there: its bodies are written, put where its targets were carried`)
   const bears = bearingDepth(capsulesOf(ragdoll, put), [surfaceOf('block', size, centre)])
