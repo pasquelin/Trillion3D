@@ -1,5 +1,5 @@
-import { resetFrameCap, spans, type FrameCap } from '../cadence.ts'
-import { paceCost, paceFrame, resetPace } from '../framePace.ts'
+import { resetCadence, resetFrameCap, spans, type FrameCap } from '../cadence.ts'
+import { paceCost, paceFrame } from '../framePace.ts'
 import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
@@ -48,7 +48,7 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   const gpu = timed && w.images - w.timedAt < HISTORY
   if (w.timed && !gpu) {
     forgetHistory(w)
-    resetPace(cap.pace)
+    resetCadence(cap)
   }
   w.timed = gpu
   // A guarded scale aims at the slowest cadence from its first frame, before any time is read: its
@@ -75,7 +75,7 @@ function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean
   const { w, cap, refresh } = p,
     s = Math.min(w.s, w.max)
   cap.pace.bound = boundOf(w.aim, w.bounds, s, cap.floor)
-  if (withheld || unpaced(w.aim, w.bounds, s, cap.floor)) resetPace(cap.pace)
+  if (withheld || unpaced(w.aim, w.bounds, s, cap.floor)) resetCadence(cap)
   else paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
 }
 

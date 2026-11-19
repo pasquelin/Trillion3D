@@ -8,6 +8,7 @@ import { awayCamera } from '../backend/drawnQuad.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 import { HZ120 } from '../scale/scaleFit.fixture.ts'
 import { slottedQuad } from './slot.fixture.ts'
+import { holdsWebgpuFrame } from './interactiveFrame.ts'
 
 /** Whether `ms` is `refreshes` of 120 Hz, to the rounding of their sums. */
 const at120 = (ms: number, refreshes: number) => Math.abs(ms - refreshes * HZ120) < 1e-9
@@ -94,4 +95,42 @@ test('the loop leaves ticks out behind a miss a pause at most, and never on a lo
   lost.tick(5, false, true)
   lost.rt.run.lost = true
   lost.tick(6, false)
+})
+
+test('a tick a capture holds still judges the image late at it: the phase moves as at any tick, never a second time after the capture', async () => {
+  const { rt, tick, flight } = await spiked()
+  rt.capture.capturing = true
+  try {
+    // Red where a held tick judged nothing: the image after it moved the phase once more.
+    tick(5, false, false)
+  } finally {
+    rt.capture.capturing = false
+  }
+  assert.equal(flight.missed, 1)
+})
+
+test('the pace is told where its images go before the device’s admission reads it: a tick left out for a saturated device under a view placed over the canvas', async () => {
+  const { rt, tick } = await slottedQuad(2),
+    { scale } = rt.views.main,
+    told: boolean[] = [],
+    placed = scale.placed
+  scale.placed = (slotted: boolean, alone: boolean) => {
+    told.push(slotted)
+    placed(slotted, alone)
+  }
+  rt.views.persistent.push({ ownsCanvas: false } as (typeof rt.views.persistent)[number])
+  rt.run.gpuFramesInFlight = 2
+  // Red where only the pace's own skip told it, which a saturated device's tick never reaches.
+  tick(0, false, true)
+  assert.deepEqual(told, [false])
+})
+
+test('a frame held to measure the display sends no image: the tick it began at is no explicit render’s', async () => {
+  const { rt } = await slottedQuad(2),
+    { scale } = rt.views.main
+  Object.defineProperty(scale, 'measuring', { configurable: true, value: true })
+  scale.flight.begun = 100
+  assert.equal(holdsWebgpuFrame(rt), true)
+  // Red where it stayed: a render after it dated as a loop image begun at that tick.
+  assert.ok(Number.isNaN(scale.flight.begun))
 })

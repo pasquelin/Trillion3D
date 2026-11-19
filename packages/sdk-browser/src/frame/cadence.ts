@@ -1,4 +1,5 @@
 import { createFramePace, refreshPace, resetPace } from './framePace.ts'
+import { createFlight, forgetRun } from './framePaceFlight.ts'
 import { capFloor, tooSoon } from './capRule.ts'
 
 /**
@@ -22,8 +23,10 @@ export function createFrameCap(maxFrameRate = Infinity) {
     maxFrameRate,
     /** The fewest display frames a drawn frame spans under the cap (`capFloor`). */
     floor: 1,
-    /** The fewest display frames a drawn frame spans by the frames' cost (`framePace.ts`). */
+    /** The fewest display frames a drawn frame spans by the frames' cost (`framePace.ts`), and the
+     *  main images on the device it paces (`framePaceFlight.ts`). */
     pace: createFramePace(),
+    flight: createFlight(),
     /** When the last display frame the loop drew began, ms (its rAF timestamp). */
     drawnAt: Number.NaN,
   }
@@ -35,8 +38,16 @@ export type FrameCap = ReturnType<typeof createFrameCap>
  *  another measured refresh, judged anew on it from the costs it kept (`refreshPace`). */
 export function resetFrameCap(c: FrameCap, period: number, followed = false) {
   c.floor = capFloor(c.maxFrameRate, period)
+  forgetRun(c.flight)
   if (followed) refreshPace(c.pace, period)
   else resetPace(c.pace)
+}
+
+/** The pace back at every refresh, nothing measured (`resetPace`), and the run of late images it
+ *  paced forgotten with it (`forgetRun`). */
+export function resetCadence(c: FrameCap) {
+  resetPace(c.pace)
+  forgetRun(c.flight)
 }
 
 /** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */

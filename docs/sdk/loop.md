@@ -63,8 +63,11 @@ the most time it may — the cadence the `'auto'` render scale holds it to while
 or a pause apart, each image a tick later — and the first frame begun on that phase is late too,
 the schedule holds none of the device's images: no miss of that run moves the phase, each image is
 shown as its work ends, and the frames are spaced by the device's own time instead — a frame begins
-at the tick nearest to the device ending what it runs, less the frame's CPU lead as read, so its
-CPU runs beside the GPU of the last and its work never waits behind another image. 63 ms of GPU
+at the tick nearest to the device ending what it runs, less the loop's lead — the time from a tick
+to its image's send, measured, the page's own script before the frame in it —, so its CPU runs
+beside the GPU of the last and its work never waits behind another image. The device's end is
+read from when it took each image and when its last answer came, both on the CPU clock; an image
+answered before the tick of its refresh was on time and ends the run. 63 ms of GPU
 behind 13 of CPU at 120 Hz, held to four ticks, shows an image every eight ticks, ten after its
 frame began, where waiting for each late image showed one every ten and the admission of two
 images alone queued each 43 ms behind the last; 30 behind 20 every four, where it showed six and

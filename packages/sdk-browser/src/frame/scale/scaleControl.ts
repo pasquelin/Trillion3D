@@ -9,7 +9,6 @@ import {
   timesEvery,
   wantsCosts,
 } from '../framePace.ts'
-import { createFlight } from '../framePaceFlight.ts'
 import type { Reading } from '../framePaceWindow.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
@@ -99,6 +98,12 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   },
   get holdsSubmits() {
     return cap.pace.late
+  },
+  /** Whether the loop's images go on the canvas at their slot and whether the main view's is the
+   *  only image it draws, told at each tick before anything reads the pace (`../framePace.ts`
+   *  `slotPace`). */
+  placed(slotted: boolean, alone: boolean) {
+    slotPace(cap.pace, slotted, alone)
   },
   /** Whether the pace gives its images the most time it may (`../framePace.ts` `pinned`). */
   get pinned() {
@@ -228,7 +233,7 @@ export function createScaleControl(
     },
     tick: (now: number, timed = false, withheld = false) => tickScale(parts, now, timed, withheld),
     skips: (now: number, slotted = true, alone = true) => skipsAt(parts, now, slotted, alone),
-    flight: createFlight(),
+    flight: cap.flight,
     observe: observerOf(parts),
   })
   return control

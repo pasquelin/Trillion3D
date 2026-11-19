@@ -36,11 +36,13 @@ function guarded() {
   return control
 }
 
-/** `gpu` ms of GPU behind a CPU lead of `cpu` ms at every image, its answer `ANSWER_MS` late. */
-const sustained = (gpu: number, cpu: number): Load => ({
+/** `gpu` ms of GPU behind a lead of `cpu` ms at every image — `prologue` of them the page's own
+ *  script before the engine's frame —, its answer `ANSWER_MS` late. */
+const sustained = (gpu: number, cpu: number, prologue: number): Load => ({
   gpu: () => gpu,
   lead: () => cpu,
   answer: ANSWER_MS,
+  prologue,
 })
 
 /** The frames begun in the window, each with the one before it. */
@@ -53,11 +55,14 @@ function pairsIn(shots: readonly Shot[]) {
 const onDeviceAt = (shots: readonly Shot[], shot: Shot) =>
   inFlight(shots.slice(0, shots.indexOf(shot) + 1), shot.workAt, ANSWER_MS)
 
-/** `[name, gpu, cpu, refreshes]`: the coastal city's driving load and its menu's, and the
- *  refreshes between their frames — the GPU's own time rounded up to whole refreshes. */
+/** `[name, gpu, cpu, prologue, refreshes]`: the coastal city's driving load and its menu's, the
+ *  driving load with its world's step before the engine's frame, and the refreshes between their
+ *  frames — the GPU's own time rounded up to whole refreshes. */
 const LOADS = [
-  ['63 ms of GPU behind 13 of CPU', 63, 13, 8],
-  ['30 ms of GPU behind 20 of CPU', 30, 20, 4],
+  ['63 ms of GPU behind 13 of CPU', 63, 13, 0, 8],
+  ['30 ms of GPU behind 20 of CPU', 30, 20, 0, 4],
+  // Red where the lead was the engine's CPU time, 4 ms: frames begun a refresh late, nine apart.
+  ['63 ms of GPU behind 13 of CPU, 9 of them the page’s', 63, 13, 9, 8],
 ] as const
 
 /** How long `shot`'s work waited on the device behind the work before it, ms. */
@@ -65,8 +70,9 @@ const queued = (shot: Shot) => shot.workEnd - shot.gpu - shot.workAt
 
 test('a device the schedule cannot hold: the frames begun at the GPU’s own time rounded up to whole refreshes, each while the device runs the one before, its work never waiting behind another, shown its CPU and GPU after it began', async () => {
   const stage = await createStage()
-  for (const [name, gpu, cpu, refreshes] of LOADS) {
-    const { shots } = await play(stage, display(HZ, END_S), sustained(gpu, cpu), guarded()),
+  for (const [name, gpu, cpu, prologue, refreshes] of LOADS) {
+    const load = sustained(gpu, cpu, prologue),
+      { shots } = await play(stage, display(HZ, END_S), load, guarded()),
       pairs = pairsIn(shots),
       steps = pairs.map(({ shot, before }) => shot.k - before.k)
     assert.ok(pairs.length > 10, `${name}: ${pairs.length + 1} frames begun in the window`)
