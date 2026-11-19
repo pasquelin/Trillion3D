@@ -28,8 +28,9 @@ level, 0.2 % of a pitch). A vehicle taken out for good (`dropVehicleVoices`: rem
 or made again and not made back) and the module's stop take its sounds off it at once.
 
 - **The engine.** Its pitch is its revolutions over those its loops were drawn at — the geometric
-  mean of its idle and its redline, so a playback rate within a factor of four of 1 covers any
-  engine whose redline is under sixteen times its idle —: its firing note is `rpm / 60 ×
+  mean of its idle and its redline, its idle read at a sixteenth of its redline at least, so a
+  playback rate within a factor of four of 1, the audio's range, covers it from idle to redline,
+  an engine idling at 0 too —: its firing note is `rpm / 60 ×
 cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (30 dB a decade of
   revolutions, the lower end of the 30 to 50 measured on engines), full at the redline. Its load
   follows the accelerator over 0.1 s, the intake filling, and crosses the two loops at equal power:
@@ -56,7 +57,8 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
 ## The loops
 
 Drawn by `voicing/synth.ts` at 48 kHz, each holding a whole number of its periods, so it loops
-without a seam: an engine's 1.5 s of whole cycles at its loops' speed — each cylinder's firing a
+without a seam: an engine's 1.5 s of whole cycles at its loops' speed (a cycle never longer: an
+engine turning a few revolutions a minute is drawn at the speed one cycle fills it) — each cylinder's firing a
 pressure pulse, a raised cosine over half the gap to the next on load, four fifths of it off load,
 ringing the exhaust at 100 to 400 Hz (`timbre`) and decaying, the rush of the gas a burst of noise,
 each firing's strength varying by 4 % on load and 10 % off it (the cycle-to-cycle variation of a
