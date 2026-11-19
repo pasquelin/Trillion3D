@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameStart } from '../scheduling.ts'
 import { queueSubmits } from '../../gpu/core/sessionHandle.ts'
 import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
-import { behind } from '../framePaceFlight.ts'
+import { behind, queues } from '../framePaceFlight.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { letWaitingGo, presentAtSlot, presentWhileHeld } from './slot.ts'
 import { askFramePipelines } from './framePipelines.ts'
@@ -50,23 +50,27 @@ const deviceSaturated = (rt: WebgpuPagesRuntime) => rt.run.gpuFramesInFlight >= 
  * refreshes it is late, once, every image after it shown on the phase it set — where the loop
  * waited for the device to run every image it held, the frame begun behind the late one queued
  * too, and began a refresh or two past the phase. Only where the phase can hold
- * (`ScaleControl.pinned`): past it, the device's admission alone (`deviceSaturated`). Never on a
- * lost device, whose loop its loss stops.
+ * (`ScaleControl.pinned`): past it, a run of late images is shown as the device ends them, and the
+ * loop leaves out each tick at which a frame begun would wait on the device (`queues`) — the frames
+ * spaced by the device's own time, the CPU of the next beside the GPU of the last, no image queued
+ * behind another. Never on a lost device, whose loop its loss stops.
  */
 function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
   const { run } = rt,
     { scale } = rt.views.main,
     { flight } = scale,
     period = scale.refreshMs,
-    shift = flight.shift
-  if (
-    period === null ||
-    run.lost ||
-    !behind(flight, run.gpuFramesInFlight, at, period, scale.pinned)
+    shift = flight.shift,
+    inFlight = run.gpuFramesInFlight
+  if (period === null || run.lost) return false
+  const pinned = scale.pinned
+  if (behind(flight, inFlight, at, period, pinned)) {
+    run.presentDue += flight.shift - shift
+    return true
+  }
+  return (
+    pinned && queues(flight, inFlight, at, period, scale.reading.gpuMean, scale.reading.cpuMean)
   )
-    return false
-  run.presentDue += flight.shift - shift
-  return true
 }
 
 /** Whether the pace leaves out the tick `at` (`ScaleControl.skips`), judged as far back as the frame
