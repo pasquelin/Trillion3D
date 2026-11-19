@@ -3,7 +3,8 @@
 // (`shaderCuts.ts`); then one play per cut, each with its shader made stopped at that point in
 // memory, between two plays of the shader whole. The pass's time and the frame's, each cut against
 // the one before, are the steps. Every play plays the run's scenario up to the segment dissected
-// (`dissectScenario`), and those after the first at the quality levels it ran at (`listedQuality`).
+// (`dissectScenario`), and those after the first at the quality levels it ran at (`listedQuality`)
+// and, where the page steers its own render scale, at the scale it drew at (`listedScale`).
 // The repository is not touched.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,8 +29,9 @@ const CUT_TRIES = 3
 /** How a dissect's play is played beside its scenario file: the listing play (`listing`), the
  *  first, alone measures the machine again where the run asks (`--recalibrate`), as a repeated
  *  run's first play alone does (`repeatPlays`); `quality` the environment the later plays draw at
- *  the listing's levels by (`listedQuality`). */
-type Played = { listing: boolean; quality: Record<string, string> }
+ *  the listing's levels by (`listedQuality`); `scale` the render scale they are held at, `null`
+ *  for the run's own (`listedScale`). */
+type Played = { listing: boolean; quality: Record<string, string>; scale: string | null }
 
 /** One play of the dissect scenario, with the shader as `spec` says: its numbers, played again
  *  while a try fails. */
@@ -54,33 +56,43 @@ async function playVariant(
   }
 }
 
-/** The command line of a dissect's play of the scenario file `scenario`, `argv` the run's own. */
+/** The command line of a dissect's play of the scenario file `scenario`, `argv` the run's own;
+ *  `scale`, where given, the render scale it is held at in place of the run's `--scale`. */
 export function variantArgs(
   options: Pick<BenchOptions, 'file' | 'engine' | 'recalibrate'>,
   scenario: string,
   argv: readonly string[],
   listing: boolean,
+  scale: string | null = null,
 ) {
+  const own = childArgs(argv)
+  const kept =
+    scale === null ? own : own.filter((token, k) => !isScale(token) && !isScale(own[k - 1]))
   return [
     options.file,
     '--scenario',
     scenario,
     '--engine',
     options.engine.root,
-    ...childArgs(argv),
+    ...kept,
+    ...(scale === null ? [] : ['--scale', scale]),
     ...(listing && options.recalibrate ? ['--recalibrate'] : []),
   ]
 }
+
+/** Whether `token` is the run's `--scale` option: `--scale` before its value, or `--scale=<s>`. */
+const isScale = (token: string | undefined) =>
+  token === '--scale' || !!token?.startsWith('--scale=')
 
 function playVariantOnce(
   options: BenchOptions,
   scenario: string,
   spec: DissectSpec,
   out: string,
-  { listing, quality }: Played,
+  { listing, quality, scale }: Played,
 ) {
   return playChild(
-    variantArgs(options, scenario, process.argv.slice(2), listing),
+    variantArgs(options, scenario, process.argv.slice(2), listing, scale),
     { ...quality, TRILLION3D_DISSECT: JSON.stringify(spec) },
     join(out, `${stamp()}-dissect-variant.json`),
     `BENCH_DISSECT: a play of ${spec.cut ?? 'the whole shader'}`,
@@ -116,6 +128,26 @@ export function listedQuality(listing: Pick<BenchPlay, 'segments'>): Record<stri
   const levels = Object.entries(listing.segments.find((s) => s.measured)?.resolved.levels ?? {})
   const said = levels.filter(([, level]) => typeof level === 'string')
   return said.length ? { BENCH_QUALITY_GROUPS: JSON.stringify(Object.fromEntries(said)) } : {}
+}
+
+/**
+ * The render scale the plays after the listing play are held at, where the run lets the page steer
+ * its own (`--scale page`): the one the listing's measured segment drew at most, its internal width
+ * over its canvas's (`resolvedRun`). Each variant steering its own would answer a cut by drawing
+ * more pixels, hiding part of what it saved. `null` where the run fixed a scale, or the segment
+ * said no size.
+ */
+export function listedScale(
+  listing: Pick<BenchPlay, 'segments'>,
+  asked: BenchOptions['scale'],
+): string | null {
+  if (asked !== 'page') return null
+  const resolved = listing.segments.find((s) => s.measured)?.resolved
+  const width = (size: string | null | undefined) => Number(size?.split('x')[0])
+  const canvas = width(resolved?.canvas),
+    drawn = width(Object.keys(resolved?.drawn ?? {})[0])
+  if (!(canvas > 0) || !(drawn > 0)) return null
+  return String(Math.round((drawn / canvas) * 1e4) / 1e4)
 }
 
 /** The variant numbers of a play: the dissect segment's frame and the pass's own medians. */
@@ -183,10 +215,13 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
     const listing = await playVariant(options, scenario, { pass, hash: '', cut: null }, out, {
       listing: true,
       quality: {},
+      scale: null,
     })
     const quality = listedQuality(listing)
     if (quality.BENCH_QUALITY_GROUPS)
       console.error(`dissect: the plays after it at its levels, ${quality.BENCH_QUALITY_GROUPS}`)
+    const scale = listedScale(listing, options.scale)
+    if (scale !== null) console.error(`dissect: the plays after it at its render scale, ${scale}`)
     // The module the pass sets most is the one the segment runs; the others are variants it met less.
     const byHash = new Map<string, { hash: string; cuts: string[]; count: number }>()
     for (const m of Object.values(listing.dissect).flat()) {
@@ -212,7 +247,7 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         scenario,
         { pass, hash, cut },
         out,
-        { listing: false, quality },
+        { listing: false, quality, scale },
         cut === null ? VARIANT_TRIES : CUT_TRIES,
       )
     const variants: Variant[] = []
