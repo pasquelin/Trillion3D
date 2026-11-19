@@ -58,6 +58,7 @@ import { CUBE_CAPTURE_RULES } from '../../../../sdk-core/src/contracts/cubeCaptu
 import { LIGHT_PATTERN_RULES } from '../../../../sdk-core/src/contracts/lightPatternOptions.ts'
 import { FOLIAGE_RULES } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
 import { MARKS_RULES } from '../../../../sdk-core/src/contracts/marksOptions.ts'
+import { VEHICLE_SOUNDS_RULES } from '../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
 import { SAMPLED_LIGHTS_RULES } from '../../../../sdk-core/src/contracts/sampledLightsOptions.ts'
 import { PATH_TRACING_RULES } from '../../../../sdk-core/src/contracts/pathTracingOptions.ts'
 import { LIGHT_PROFILE_RULES } from '../../../../sdk-core/src/contracts/lightProfileOptions.ts'
@@ -170,6 +171,8 @@ const TODAY: Record<keyof typeof WORLD_SETTINGS, boolean | number | string> = {
   ...resolveSettings(FOLIAGE_RULES, {}),
   // The tyre marks: a ring of 20 000 nodes, each drawn five minutes, the last one fading out.
   ...resolveSettings(MARKS_RULES, {}),
+  // The vehicles' sounds: every level at 1, heard over 240 m, a knock from 0.15 m/s.
+  ...resolveSettings(VEHICLE_SOUNDS_RULES, {}),
   // The light patterns: their atlas defaults, the translucent layers off.
   ...resolveSettings(LIGHT_PATTERN_RULES, {}),
   // The light profiles' atlas.

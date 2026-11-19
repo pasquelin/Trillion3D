@@ -64,6 +64,10 @@ export interface ExplorerRuleApi {
    *  that take a mark and how a strip is cut into nodes; read live, a new capacity clearing the
    *  marks. */
   setMarks: FamilyWriter<'marks'>
+  /** Writes the vehicles' sounds' setting `field` (`vehicleSoundsOptions.ts`): the levels of the
+   *  vehicles' sounds, the speed changes a knock is heard from and at full, the metres a vehicle is
+   *  heard over and its Doppler effect; read by the next physics tick. */
+  setVehicleSounds: FamilyWriter<'vehicleSounds'>
   /** Writes the shading's setting `field` (`shadingOptions.ts`): how the shading bins hold each
    *  material class's pixels. */
   setShading: FamilyWriter<'shading'>
