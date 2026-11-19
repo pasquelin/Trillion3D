@@ -11,7 +11,7 @@ import { storedChannelsOf } from '../../../../../sdk-core/src/contracts/lightGro
 import { markedDepthWord } from '../../../../../sdk-core/src/contracts/markedDepthAbi.ts'
 import type { SurfaceRow } from '../surfaceRow.ts'
 import { bodyMoves, type Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { bodyOfNode } from '../../../../../sdk-core/src/physics/objectPhysics.ts'
+import { bodyOfNode } from '../../../../../sdk-core/src/physics/body/engine.ts'
 import {
   holdsOffsetSwitches,
   offsetSwitchesOf,
