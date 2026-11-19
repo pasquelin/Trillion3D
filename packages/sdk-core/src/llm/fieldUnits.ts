@@ -8,9 +8,10 @@
  */
 
 /** The units a number — or each number of a list — is counted in, in's order: distances,
- *  angles, speeds, temperature, mass, density, force, torque, loudness, frequencies, data sizes,
- *  light, times and the percentage. A number that counts none of them — a count, a factor, a ratio,
- * a rate per second or per metre, which has no unit for — carries none (`Unspecified`). */
+ *  angles, speeds, temperature, mass, density, moment of inertia, force, torque, loudness,
+ *  frequencies, data sizes, light, times and the percentage. A number that counts none of them —
+ *  a count, a factor, a ratio, a rate per second or per metre, which has no unit for — carries
+ *  none (`Unspecified`). */
 export const SETTING_UNITS = [
   'millimetres',
   'centimetres',
@@ -24,6 +25,7 @@ export const SETTING_UNITS = [
   'kelvin',
   'kilograms',
   'kilogramsPerCubicMetre',
+  'kilogramSquareMetres',
   'newtons',
   'newtonMetres',
   'decibels',
