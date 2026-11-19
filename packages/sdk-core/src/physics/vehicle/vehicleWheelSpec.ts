@@ -66,9 +66,9 @@ export interface VehicleWheelsSpec {
    *  `null` holds the rear wheels with twice their brake's locking torque. Refused on a tracked
    *  vehicle. @defaultValue null @unit newtonMetres */
   handbrakeTorque: number | null
-  /** Each wheel's moment of inertia about its axle, above 0, SI: what its engine and its brakes
-   *  spin up and slow; a road wheel and its tyre's, 0.9 a car's, 0.6 a motorcycle's. Refused on a
-   *  tracked vehicle. */
+  /** Each wheel's moment of inertia about its axle, kg·m², above 0: what its engine and its
+   *  brakes spin up and slow; a road wheel and its tyre's, 0.9 a car's, 0.6 a motorcycle's.
+   *  Refused on a tracked vehicle. @unit kilogramSquareMetres */
   wheelInertia: number
   /** The share of its spin each wheel loses each second to its own drag, 0 and up: its bearings',
    *  seals' and brake pads' rubbing, its tyre's rolling being `rollingResistance`'s. Refused on a

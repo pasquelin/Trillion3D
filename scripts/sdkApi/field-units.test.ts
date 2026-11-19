@@ -78,6 +78,7 @@ test('a compound unit never counts as its part', () => {
     ['Radians a second it turns by.', ['radiansPerSecond']],
     ['Fastest the body spins, rad/s.', ['radiansPerSecond']],
     ['kg/m³, for a body’s mass.', ['kilogramsPerCubicMetre']],
+    ['Its inertia, kg·m²; 5e-4 kg·m² per N·m of its peak.', ['kilogramSquareMetres']],
     ['Density of the fog, per metre.', []],
     ['The share of its velocity lost a second.', []],
     ['The scale of the second gradient.', []],

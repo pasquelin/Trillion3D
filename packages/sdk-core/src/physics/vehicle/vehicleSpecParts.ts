@@ -73,8 +73,9 @@ export interface VehicleChassisSpec {
 
 /** A vehicle's engine inertia, gearbox kind and reverse gears, its differentials and bars. */
 export interface VehicleDrivelineSpec {
-  /** The engine's moment of inertia about its shaft, SI, above 0; `null` scales it by the
-   *  engine's peak torque, 5e-4 kg·m² per N·m, a real engine's (ENGINE). @defaultValue null */
+  /** The engine's moment of inertia about its shaft, kg·m², above 0; `null` scales it by the
+   *  engine's peak torque, 5e-4 kg·m² per N·m, a real engine's (ENGINE).
+   *  @defaultValue null @unit kilogramSquareMetres */
   engineInertia: number | null
   /** The share of its spin the engine loses each second to a drag of its own, 0 and up, its
    *  throttle shut: a car's or a motorcycle's loses less as its throttle opens, none at full, its
@@ -182,7 +183,7 @@ export interface VehicleDrivingSpec {
    *  A car's or a motorcycle's. @defaultValue 0.8 */
   tractionLimit: number
   /** The slip a braked tyre is held at past the slip its curve's peak ends at, a slip ratio, 0 and
-   *  up (0.10 on the default curve, 95 % of its peak): above a walking pace each braked wheel is
+   *  up (0.10 on the default curve, 0.95 of its peak): above a walking pace each braked wheel is
    *  handed at each step the brake that brings it there, so the brakes never lock it and the
    *  vehicle steers as it stops, down to a walk; at a walking pace and below the whole brake holds
    *  it. `Infinity` eases none, the brakes locking the wheels. A wheel the handbrake holds is never
