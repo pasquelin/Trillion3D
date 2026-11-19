@@ -83,9 +83,10 @@ test('a device the schedule cannot hold: the frames begun at the GPU’s own tim
     )
     // Each shown at the first refresh after its CPU and its GPU: one delay, no more.
     const delays = new Set(pairs.map(({ shot }) => shot.shown - shot.k)),
+      [delay] = delays,
       least = Math.ceil((cpu + gpu) / PERIOD - 1e-9)
     assert.ok(
-      [...delays].every((d) => d >= least && d <= least + 1) && delays.size === 1,
+      delays.size === 1 && delay >= least && delay <= least + 1,
       `${name}: shown ${[...delays].join(' ')} refreshes after their frames, ${least} the least`,
     )
     // The CPU of each frame while the GPU runs the image before: begun before that image's work
