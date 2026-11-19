@@ -5,7 +5,7 @@ import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
 import { forgetHistory, type ScaleWindow } from './scaleWindow.ts'
 import { recordFrame, refreshFraction } from './dynamicResolution.ts'
-import { aimOf, aimScale, boundOf, unpaced } from './scaleAim.ts'
+import { aimOf, aimScale, boundOf, guardAim, unpaced } from './scaleAim.ts'
 
 /** What a tick reads and moves: the controller's state, the display's clock and size, the
  *  render targets' memory cap and the frame cap (`../cadence.ts`). */
@@ -51,6 +51,10 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
     resetPace(cap.pace)
   }
   w.timed = gpu
+  // A guarded scale aims at the slowest cadence from its first frame, before any time is read: its
+  // pace is bound to that cadence from the start, never to a single refresh (`scaleAim.ts`
+  // `guardAim`, `boundOf`).
+  if (w.bounds.guarded) guardAim(w.aim, period)
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false

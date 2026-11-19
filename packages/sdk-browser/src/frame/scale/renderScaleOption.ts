@@ -5,8 +5,10 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
 /**
  * The render scale a page asks: the fraction of the display, per axis, the image is drawn at before
  * temporal antialiasing rebuilds it to the display. Absent, the default for the display's
- * resolution (`displayResolutionFraction`), fixed, whose
- * dynamic resolution is off unless a page turns it on: the image is the same moving or still.
+ * resolution (`displayResolutionFraction`), held while the frames show 30 images a second: the
+ * image is the same moving or still; below, the controller lowers it to hold them, toward its floor
+ * (`autoFloor`), and gives it back as the cost falls (`RenderScaleBounds.guarded`) — never where
+ * the world's clock is its own (a fixed time step, a reference: `governs`), where it is fixed.
  * `'auto'` lets the frame budget choose it between the controller's floor (`autoFloor`) and that
  * default; `{ min, max }` bounds that choice (`max` that default, `min` that floor when absent), a
  * number fixes it — 1, the display's own size. A fixed scale, `max` and `min` are kept within
@@ -15,11 +17,14 @@ import { displayResolutionFraction } from './displayResolutionFraction.ts'
 export type RenderScale = number | 'auto' | { min?: number; max?: number }
 
 /** What a page's `RenderScale` asks, in `[MIN_RENDER_SCALE, 1]`: the controller's bounds, or one
- *  scale (`min` = `max`) when it is fixed. */
+ *  scale (`min` = `max`) when it is fixed. `guarded`: the engine's own fraction, the page asking
+ *  none — drawn at `max` while the frames show 30 images a second, lowered toward `min` only to
+ *  hold them (`scaleAim.ts` `aimScale`). */
 export interface RenderScaleBounds {
   auto: boolean
   min: number
   max: number
+  guarded?: true
 }
 
 /** A fraction in `[least, 1]`; `fallback` when absent or not a number. What a page asks is kept at
@@ -37,14 +42,17 @@ const ENGINE_LEAST = 0.5
  *  0.35 from 3840×2160 on, whose default is already 0.5. */
 const autoFloor = (fallback: number) => Math.min(ENGINE_LEAST, fallback * Math.SQRT1_2)
 
-/** The bounds of `option` on a display of `displayPixels`: fixed at the default fraction of the
- *  display when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —; the
- *  controller's between its floor (`autoFloor`) and that default for `'auto'`, that default also
- *  capping its choice when the page names no maximum, the floor its least when the page names no
- *  minimum, never above the maximum; one fixed scale for a number. */
+/** The bounds of `option` on a display of `displayPixels`: the default fraction of the display
+ *  when absent (`displayResolutionFraction`) — a number that is none, NaN, alike —, guarded from
+ *  that fraction down to the controller's floor where the controller `governs` and the fraction is
+ *  below the display's own size, fixed at it else; the controller's between its floor
+ *  (`autoFloor`) and that default for `'auto'`, that default also capping its choice when the page
+ *  names no maximum, the floor its least when the page names no minimum, never above the maximum;
+ *  one fixed scale for a number. */
 export function renderScaleBounds(
   option: RenderScale | undefined,
   displayPixels: number,
+  governs = true,
 ): RenderScaleBounds {
   const fallback = clampScale(displayResolutionFraction(displayPixels), 1, ENGINE_LEAST)
   const floor = autoFloor(fallback)
@@ -53,7 +61,10 @@ export function renderScaleBounds(
     return { auto: true, min: Math.min(max, clampScale(option.min, floor)), max }
   }
   if (option === 'auto') return { auto: true, min: floor, max: fallback }
-  const fixed = clampScale(typeof option === 'number' ? option : undefined, fallback)
+  const asked = typeof option === 'number' && !Number.isNaN(option)
+  if (!asked && governs && fallback < 1)
+    return { auto: true, min: floor, max: fallback, guarded: true }
+  const fixed = clampScale(asked ? option : undefined, fallback)
   return { auto: false, min: fixed, max: fixed }
 }
 

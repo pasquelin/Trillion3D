@@ -14,8 +14,9 @@ import {
  * beside it, the cut's edge scale (`cutEdgeScaleBudgetMs`, `./cutOptions.ts`) — to a GPU time
  * budget (`packages/sdk-browser/src/frame/scale/dynamicResolution.ts`). The render scale's own
  * bounds are the page's `renderScale` (`'auto'`: from the controller's floor, `autoFloor`, to the
- * display's default fraction; absent, that default, which no budget moves: only its guard steps it
- * down below 30 images a second, `packages/sdk-browser/src/frame/scale/scaleGuard.ts`). Run-time
+ * display's default fraction; absent, that default, held while it shows 30 images a second and
+ * fitted to that cadence's interval under it, `packages/sdk-browser/src/frame/scale/scaleAim.ts`
+ * `guardAim`). Run-time
  * settings, as `./settingRules.ts` says, read again at each GPU time the frame hands the heuristic.
  */
 

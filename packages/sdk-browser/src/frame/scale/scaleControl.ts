@@ -117,6 +117,10 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  *   frame of the history, then the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
  *   maximum (`scaleTick.ts`).
+ * - The engine's own fraction, where the page asks no scale and the controller `governs` (not where
+ *   the world's clock is its own: a fixed time step, a reference): held while its images fit 30 a
+ *   second's interval, lowered toward the floor of `'auto'` only to hold them, given back as the
+ *   cost falls (`RenderScaleBounds.guarded`, `scaleAim.ts` `guardAim`).
  * - The cut's edge scale, one more budget of the same heuristic: a fraction of its screen error
  *   (`edge`), fitted to the GPU time of the passes that build the visibility buffer
  *   (`observe`) while the host gives it a budget. It is forgotten, and back at 1, where the render
@@ -162,14 +166,18 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePaceFlight.ts` `createFlight`).
  */
-export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
+export function createScaleControl(
+  option: RenderScale | undefined,
+  maxFrameRate?: number,
+  governs = true,
+) {
   const display = currentDisplay(),
     refresh = createRefreshClock(FALLBACK_REFRESH_MS),
-    w = createScaleWindow(renderScaleBounds(option, 0)),
+    w = createScaleWindow(renderScaleBounds(option, 0, governs)),
     targets = createTargetCap(w.bounds.max),
     memory = createScaleMemory(w, targets),
     cap = createFrameCap(maxFrameRate),
-    follow = createScaleFollow(w, targets, cap, refresh, option),
+    follow = createScaleFollow(w, targets, cap, refresh, option, governs),
     parts = { w, refresh, display, memory, cap }
   const control = joined(askedOf(follow), refreshOf(parts), paceOf(parts), {
     get bounds() {
