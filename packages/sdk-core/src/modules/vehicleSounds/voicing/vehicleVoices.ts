@@ -28,6 +28,11 @@ const VEHICLE_CLASS = 'vehicle'
  *  manifold in about a tenth of a second, and its sound swells with it. */
 const LOAD_TIME = 0.1
 
+/** The most an engine's redline is read over its idle (`idleRPM`, 0 accepted): sixteen, the square
+ *  of the factor of four the audio's pitch spans either side of 1 (0.125 to 4) — its loops drawn at
+ *  the geometric mean, a quarter of its redline at the least. */
+const IDLE_SPAN = 16
+
 /** The longest tick read, seconds: a world clock that jumped (a page hidden) eases nothing past
  *  it. */
 const LONGEST_TICK = 0.25
@@ -169,16 +174,16 @@ export class VehicleVoices implements HeldVoices {
     this.store.schedule(this.draw)
   }
   /** The drawing its engine's loops are asked for (`engineKey`): its cylinders, strokes and
-   *  timbre, at the geometric mean of its idle and its redline, so the pitch stays within a factor
-   *  of four of 1 from one to the other for any engine whose redline is under sixteen times its
-   *  idle. */
+   *  timbre, at the geometric mean of its idle and its redline, its idle read at a sixteenth of its
+   *  redline at least (`IDLE_SPAN`), so the pitch stays within a factor of four of 1 from one to
+   *  the other — the audio's range, 0.125 to 4 —, an engine idling at 0 too. */
   private wanted() {
     const { cylinders, strokes, timbre } = this.sound
     return engineKey(cylinders, strokes, timbre, this.loopRpm())
   }
   private loopRpm() {
     const { idleRPM, maxRPM } = this.vehicle.spec
-    return Math.sqrt(Math.max(idleRPM, 1) * Math.max(maxRPM, idleRPM, 1))
+    return Math.sqrt(Math.max(idleRPM, maxRPM / IDLE_SPAN) * maxRPM)
   }
 
   /** Draws the loops it lacks (`./buffers.ts`), off the tick: its sounds made and hung under its

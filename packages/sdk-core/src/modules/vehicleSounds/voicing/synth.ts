@@ -105,7 +105,8 @@ const pole = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / SAMPLE_RATE)
 type EngineLoop = { samples: Float32Array<ArrayBuffer>; rpm: number }
 
 /**
- * An engine of `cylinders` cylinders (0, a gas turbine) and `strokes` strokes turning at `rpm`, its
+ * An engine of `cylinders` cylinders (0, a gas turbine) and `strokes` strokes turning at `rpm` —
+ * or, where a cycle at `rpm` outlasts `ENGINE_LOOP`, at the speed one cycle fills it —, its
  * exhaust as bright as `timbre` (0 to 1), on load or off it. A piston engine fires `cylinders`
  * times a cycle of `strokes / 2` turns, evenly: each firing a pressure pulse — a raised cosine over
  * half the gap between two firings on load, four fifths of it off load, the rounder — ringing the
@@ -122,7 +123,9 @@ export function drawEngine(
   loaded: boolean,
 ): EngineLoop {
   const turns = cylinders > 0 ? strokes / 2 : 1
-  const cycle = (60 / rpm) * turns
+  // A cycle never longer than the loop: an engine turning a few revolutions a minute is drawn
+  // faster, the loop saying the speed it holds.
+  const cycle = Math.min(ENGINE_LOOP, (60 / rpm) * turns)
   const cycles = Math.max(1, Math.round(ENGINE_LOOP / cycle))
   const length = Math.max(1, Math.round(cycles * cycle * SAMPLE_RATE))
   // The speed the loop holds exactly: its cycles' turns of the crank over its length's minutes.

@@ -48,6 +48,20 @@ test('an engine loop fires its cylinders at their note: the loop repeats at the 
   assert.ok(at > 0.8 && at > half + 0.3, `like itself a firing later ${at}, half one ${half}`)
 })
 
+test('an engine turning a few revolutions a minute draws one loop of its length at most', () => {
+  const loop = drawEngine(CYLINDERS, 4, 0.5, 1, true)
+  assert.ok(loop.samples.length <= 2.25 * SAMPLE_RATE, `${loop.samples.length} samples`)
+  assert.ok(Math.abs(loop.rpm / 80 - 1) < 0.01, `a cycle filling 1.5 s: ${loop.rpm} rpm held`)
+})
+
+test("an engine idling at 0 is pitched within the audio's range: its loops drawn at a quarter of its redline", () => {
+  const { car, ticks, sound } = soundRig()
+  car.set({ idleRPM: 0 })
+  ticks({ rpm: maxRPM, throttle: 0.4 })
+  const pitch = sound('engine')!.pitch
+  assert.ok(pitch > 3.9 && pitch < 4.1, `at its redline ${pitch}`)
+})
+
 test("the engine's firing note follows its revolutions, its level its load", () => {
   const { ticks, sound } = soundRig()
   ticks({ rpm: 1000 })
