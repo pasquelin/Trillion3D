@@ -2,8 +2,9 @@
 // (`VehicleCollisionTester.cpp`), and a sphere cast of each wheel's own radius, their hits on a
 // height field's holes passed as every ray's are (`castRayPastHoles`): a wheel's trace passes them as any scene query does. Jolt's testers take no shape
 // filter and keep their collectors to themselves: their query alone is made here again, as theirs
-// but for the holes; the prediction between two collisions is theirs, the sphere's of the wheel's
-// radius.
+// but for the holes; the prediction between two collisions is Jolt's for the ray, the sphere's of
+// the wheel's radius, and the cylinder's of its own rounded cylinder, its contact where its tread
+// stands (`standing`).
 #include "terrain.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
@@ -56,6 +57,43 @@ const Body *standable(const PhysicsSystem &system, const BodyID &id, const SubSh
   if (!lock.Succeeded()) return nullptr;
   const Body &body = lock.GetBody();
   return body.IsSensor() || isHole(body, part) ? nullptr : &body;
+}
+
+/// A cylinder wheel's tread as its cast holds it: Jolt's `CylinderShape` of its half width and
+/// radius, rounded by `convexFraction` of the smaller, its flat the half width inside the rounding
+/// and its inner radius the radius inside it, the cylinder its rounding sweeps.
+struct Tread {
+  Tread(const WheelSettings &settings, float convexFraction)
+      : halfWidth(0.5f * settings.mWidth), radius(settings.mRadius),
+        rounding(std::min(halfWidth, radius) * convexFraction), flat(halfWidth - rounding),
+        inner(radius - rounding) {}
+  /// How far its lowest point lies under its centre, square to a ground whose normal meets its
+  /// axle at `tilt` (their dot product): its inner cylinder's lowest point, as the cast finds it
+  /// (`CylinderShape::Cylinder::GetSupport`), and its rounding under that.
+  float lowest(float tilt) const {
+    return inner * Sqrt(std::max(0.0f, 1.0f - tilt * tilt)) + flat * std::abs(tilt) + rounding;
+  }
+  const float halfWidth, radius, rounding, flat, inner;
+};
+
+/// Where `tread`, centred at `centre` on the axle `axis`, stands on the ground of `normal` through
+/// `contact`, set in `contact`: whether it stands on its flat. A tyre's tread on the ground bears
+/// across its whole flat, its load where its centre stands over it: the foot of its centre, wherever
+/// that falls under the flat. Leant past it, the tread stands on the rounding of its shoulder, at
+/// the flat's edge nearest the foot, the edge the cylinder's lowest point is on — the foot reaches
+/// that edge as the lean does, so the point goes from the one to the other without a jump. Its
+/// axle square to the ground, it stands on its side: the foot, its face's middle.
+bool standing(const Tread &tread, RVec3Arg centre, Vec3Arg axis, Vec3Arg normal, RVec3 &contact) {
+  const float tilt = axis.Dot(normal);
+  const Vec3 across = axis - tilt * normal;  // the axle laid on the ground, of length cos tilt
+  const float level = across.LengthSq();
+  contact = centre - Vec3(centre - contact).Dot(normal) * normal;
+  if (level <= 1.0e-12f) return false;
+  // Along `across`, in its own length, the bottom of the wheel's mid-plane lies `inner tan tilt`
+  // from the foot, and the flat spans `flat` on each side of it.
+  const float bottom = tread.inner * tilt / Sqrt(level);
+  contact += (bottom - Clamp(bottom, -tread.flat, tread.flat)) * across;
+  return std::abs(bottom) < tread.flat;
 }
 
 /// The closest ground of a wheel's ray, no wall steeper than its slope (Jolt's ray tester's).
@@ -179,11 +217,12 @@ bool WheelCylinder::Collide(PhysicsSystem &system, const VehicleConstraint &vehi
                             Vec3 &normal, float &length) const {
   const WheelFilters filters(system, mObjectLayer, self, mBroadPhaseLayerFilter, mObjectLayerFilter, mBodyFilter);
   const WheelSettings *settings = vehicle.GetWheel(wheel)->GetSettings();
-  const float travel = settings->mSuspensionMaxLength, halfWidth = 0.5f * settings->mWidth;
+  const float travel = settings->mSuspensionMaxLength;
   // The wheel's frame at the suspension's top, the cylinder about its y axis.
   RMat44 start = vehicle.GetWheelWorldTransform(wheel, Vec3::sAxisY(), Vec3::sAxisX());
   start.SetTranslation(origin);
-  CylinderShape cylinder(halfWidth, settings->mRadius, std::min(halfWidth, settings->mRadius) * convexFraction);
+  const Tread tread(*settings, convexFraction);
+  CylinderShape cylinder(tread.halfWidth, tread.radius, tread.rounding);
   cylinder.SetEmbedded();
   const RShapeCast cast(&cylinder, Vec3::sOne(), start, direction * travel);
   ShapeCastSettings how;
@@ -195,7 +234,33 @@ bool WheelCylinder::Collide(PhysicsSystem &system, const VehicleConstraint &vehi
   if (ground.found.body == nullptr) return false;
   ground.found.give(body, part, contact, normal);
   length = travel * ground.fraction;
+  // The cast meets the flat along a line across it and hands one point of it, an end Jolt's
+  // support ties to its axle (`Sign(0)`, `CylinderShape.cpp`): the same side of the world for a
+  // left wheel as for a right one, swapped by a breath of roll. On its flat the tread stands under
+  // its centre (`standing`); on its shoulder the cast's point is that edge already, and is kept.
+  RVec3 under = contact;
+  if (standing(tread, origin + length * direction, start.GetAxisY(), normal, under)) contact = under;
   return true;
+}
+
+void WheelCylinder::PredictContactProperties(PhysicsSystem &, const VehicleConstraint &vehicle, uint wheel,
+                                             RVec3Arg origin, Vec3Arg direction, const BodyID &, Body *&,
+                                             SubShapeID &, RVec3 &contact, Vec3 &normal, float &length) const {
+  // The contact taken on the plane of the last one, as Jolt's cylinder tester does, but of the
+  // cylinder the cast is of, rounded: the wheel's centre where its lowest point meets the plane,
+  // and its tread standing there. Jolt's is of a sharp cylinder, whose support ties to one end on
+  // the flat as its cast's does, and reads the length off the last contact, not the new one.
+  const WheelSettings *settings = vehicle.GetWheel(wheel)->GetSettings();
+  const float along = direction.Dot(normal);
+  if (along >= -1.0e-6f) {
+    length = settings->mSuspensionMaxLength;  // a ground facing away is left
+    return;
+  }
+  const Tread tread(*settings, convexFraction);
+  const Vec3 axis = vehicle.GetWheelWorldTransform(wheel, Vec3::sAxisY(), Vec3::sAxisX()).GetAxisY();
+  const float fraction = (tread.lowest(axis.Dot(normal)) + Vec3(contact - origin).Dot(normal)) / along;
+  standing(tread, origin + fraction * direction, axis, normal, contact);
+  length = Clamp(fraction, 0.0f, settings->mSuspensionMaxLength);
 }
 
 }  // namespace trillion

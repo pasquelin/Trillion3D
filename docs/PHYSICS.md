@@ -477,6 +477,18 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `VEHICLE_SPECS` says (`vehicleSpec.test.ts`). Words: `vehicleLayout.ts` (`VEHICLE_AT`, `WHEEL_AT`,
   counted lists; VEHICLE_TUNE carries the same words). `marks` (`VehicleMarksOptions`), live, is
   the page's alone: it writes no word, a `set` of it alone sends no VEHICLE_TUNE ([engine/tyre-marks.md](engine/tyre-marks.md)).
+- **Where a tyre stands.** A cylinder wheel is cast as Jolt's cylinder rounded by
+  `wheelCastRounding` (`terrainWheels.cpp`), whose tread is flat across its width inside the
+  rounding. On flat ground the cast meets that flat along a line and hands one end of it, the end
+  the cylinder's support ties to its axle — the same side of the world for a left wheel as for a
+  right one, swapped by a breath of roll —; Jolt's prediction between two casts ties the same way.
+  The contact is taken where the tread bears its load: the foot of the wheel's centre on the
+  ground, wherever that falls under the flat — a wheel square to the ground on its mid-plane,
+  `contactPoint` there and the tyre marks with it —, and leant past it, the flat's low edge, where
+  the rounded shoulder begins and the cast's point already is, reached as the lean grows, without
+  a jump. Between two casts the wheel is told where it stands on the last contact's plane, of the
+  same rounded cylinder. A motorcycle's tyre, rounded whole (1), has no flat: its point is the
+  cast's (`vehicleTread.test.ts`).
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, a driving field (`rollingResistance`, `airDrag`,
   `engineBraking`, `coastBrake`, `pedalTime`, `centreTime`, `steerGrip`) below 0 or not finite,
