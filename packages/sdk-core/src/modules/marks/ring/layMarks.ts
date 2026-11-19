@@ -118,7 +118,8 @@ function readTracks(store: MarkStore, vehicle: Vehicle, held: VehicleTracks | un
   }
   if (tracksIn.get(vehicle) !== store) dropVehicleMarks(vehicle)
   const state = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
-  const tracks = { owner: vehicle, spec, marks, links, halfWidths, state }
+  const grounds: VehicleTracks['grounds'] = vehicle.wheels.map(() => null)
+  const tracks = { owner: vehicle, spec, marks, links, halfWidths, state, grounds }
   for (let at = 0; at < state.length; at += TRACK_WORDS) resetTrack(state, at)
   store.tracks.push(tracks)
   store.byOwner.set(vehicle, tracks)
@@ -274,10 +275,9 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
     rank = rankOf(floats[t + WHEEL_TYRE_AT.groundMaterial])
   const otherBody = body !== state[at + TRACK.body]
   if (otherBody) cutStrip(store, tracks, w)
-  if (otherBody || rank !== state[at + TRACK.rank])
-    readGround(tracks.owner._host, body, rank, state, at)
+  if (otherBody || rank !== state[at + TRACK.rank]) readGround(tracks, w, body, rank)
   if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
-  readGroundMatter(tracks.owner._host, state, at + TRACK.body)
+  readGroundMatter(tracks.grounds[w], state, at + TRACK.body)
   writeTyreShares(marks, floats, t, state, at + TRACK.body)
   const rubber = TYRE[TYRE_AT.rubber],
     print = Math.min(1, state[at + TRACK.groundPrint] * TYRE[TYRE_AT.load])

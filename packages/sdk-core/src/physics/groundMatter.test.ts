@@ -6,7 +6,7 @@ import { NO_INDEX } from '../../../math/src/constants.ts'
 import { box } from '../world/geometry/basic.ts'
 import { Material } from '../world/material/material.ts'
 import { Mesh } from '../world/object/mesh.ts'
-import { GROUND, GROUND_WORDS, readGroundMatter } from './groundMatter.ts'
+import { GROUND, GROUND_WORDS, groundMesh, readGroundMatter } from './groundMatter.ts'
 
 test("a wheel's ground keeps its material's shares, the body's own over them, none a hard ground's", () => {
   const sand = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: 'sand' }))
@@ -16,7 +16,7 @@ test("a wheel's ground keeps its material's shares, the body's own over them, no
   const read = (body: number) => {
     words[GROUND_WORDS + GROUND.body] = body
     words[GROUND_WORDS + GROUND.rank] = -1
-    readGroundMatter(host, words, GROUND_WORDS)
+    readGroundMatter(groundMesh(host, body), words, GROUND_WORDS)
     return [words[GROUND_WORDS + GROUND.rubber], words[GROUND_WORDS + GROUND.print]]
   }
   assert.deepEqual(read(0), [0.05, 0.5], "sand's preset")
