@@ -126,11 +126,16 @@ export function moduleRaycast(jolt: Module, bodies: ReturnType<typeof createPhys
     physicsRaycast(session as unknown as PhysicsSession, ray, options, 1000)
 }
 
-/** The human character made standing at `feet` in `jolt`, in the one step that adds the bodies
- *  `words` writes: its driver, read once. */
-export function standCharacter(jolt: Module, words: Uint32Array, feet: number[]) {
+/** The character of `settings`, the human one unless told otherwise, made standing at `feet` in
+ *  `jolt`, in the one step that adds the bodies `words` writes: its driver, read once. */
+export function standCharacter(
+  jolt: Module,
+  words: Uint32Array,
+  feet: number[],
+  settings = HUMAN_BODY,
+) {
   const driver = createCharacterDriver()
-  const made = driver.configure({ ...HUMAN_BODY }, GRAVITY_PRESETS.earth, feet)!
+  const made = driver.configure({ ...settings }, GRAVITY_PRESETS.earth, feet)!
   const all = new Uint32Array(words.length + made.length)
   all.set(words)
   all.set(made, words.length)

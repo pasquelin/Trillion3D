@@ -5,9 +5,10 @@
 // and raised as one by what the world's ground asks over its clip's own. A get-up clip is made on a
 // floor of its own, the plane through its model's origin where its author stood it (RAGDOLL_POSE's
 // `ground`, `Rig::plane`), and its model is set down on the ground its body lay on — its lowest
-// point, sunk into what it lies on by up to the world's penetration slop (2 cm as made), as a body
-// at rest is —; the world's ground is not that floor: a mat's raised top, a slope or a step lies
-// under part of the body, and the model stands as deep under the ground as its body sank. A fitted
+// point, sunk into what it lies on by up to the world's penetration slop (`DEFAULT_PENETRATION_SLOP`
+// as made), as a body at rest is —; the world's ground is not that floor: a mat's raised top, a
+// slope or a step lies under part of the body, and the model stands as deep under the ground as its
+// body sank. A fitted
 // ragdoll's capsules are fatter and longer than the body its clip's author saw: where the clip
 // plants a hand, kneels or lies, a capsule reaches under its floor — a hand's 25 cm under its
 // wrist —, where that author put it; a kinematic capsule in what stands still — static or
@@ -120,16 +121,16 @@ ShapeCastSettings groundCast() {
 /// 128 m of the world's origin, a rounding far finer.
 float untold() { return groundCast().mCollisionTolerance / LOOKS_UP; }
 
-/// What a part is set on (`sunk`): of what its parts collide with but the rig and what it holds
-/// (`NotTheRig`), what does not give way (`standsFirm`) and no sensor. A lighter one — a ball, a
-/// bottle, a small crate — its kinematic part moves aside: set on it, the whole body would be raised
-/// onto what it pushes away.
+/// What a part is set on (`sunk`): of what its parts collide with but the rig, what it holds and the
+/// sensors (`NotTheRig`), what does not give way (`standsFirm`). A lighter one — a ball, a bottle, a
+/// small crate — its kinematic part moves aside: set on it, the whole body would be raised onto what
+/// it pushes away.
 class FirmGround final : public BodyFilter {
 public:
   explicit FirmGround(const Rig &rig) : rig(rig), others(rig) {}
   bool ShouldCollide(const BodyID &id) const override { return others.ShouldCollide(id); }
   bool ShouldCollideLocked(const Body &body) const override {
-    return !body.IsSensor() && others.ShouldCollideLocked(body) && standsFirm(rig, body);
+    return others.ShouldCollideLocked(body) && standsFirm(rig, body);
   }
 
 private:

@@ -42,8 +42,9 @@ const HEAD_CENTRE = 0.227
  *  axis leaning to its front: the body laid on its back holds that axis 15° off level. Its side's
  *  line then lies within the distance a contact is found at (about 1 cm over its lowest point), so
  *  the library takes that line for its contact and the ball rests deep under it. What the test
- *  tells apart, the head's lowest point and its centre at rest: without the rule 58 mm in the
- *  ground, its centre 224 mm up; with it 20 mm in the ground, its centre 262 mm up. */
+ *  tells apart, the head's lowest point and its centre at rest, read at a 2 cm slop: without the
+ *  rule 58 mm in the ground, its centre 224 mm up; with it the slop in the ground, its centre a
+ *  radius up less that slop (262 mm then). */
 const LEANING = [-Math.sin(Math.PI / 24), 0, 0, Math.cos(Math.PI / 24)] as const
 /** A quarter turn about the humanoid's right (`+x`; it faces `-z`): it lies on its back, its head
  *  along `+z`. */

@@ -40,10 +40,11 @@ export interface WorldPhysicsOptions {
    *  step. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`). @defaultValue 10
    *  @unit metresPerSecondSquared */
   restitutionThreshold?: number
-  /** How far bodies sink into each other before their contacts push them apart, m: a body at rest
-   *  pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Live as
-   *  `world.physics.penetrationSlop`, read by the next step. 0.02 by default, the module's own
-   *  (`DEFAULT_PENETRATION_SLOP`). @defaultValue 0.02 @unit metres */
+  /** How far bodies sink into each other before their contacts push them apart, m: a ragdoll's
+   *  part, a fast body moved by a cast and a body pressed on another rest this deep in what bears
+   *  them; a body moved step by step stops at the surface. Live as `world.physics.penetrationSlop`,
+   *  read by the next step. 0.005 by default, the module's own (`DEFAULT_PENETRATION_SLOP`).
+   *  @defaultValue 0.005 @unit metres */
   penetrationSlop?: number
 }
 
@@ -60,9 +61,9 @@ export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
     /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
      *  the step rebounds not at all. Takes a finite number of at least 0. @defaultValue 10 */
     restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
-    /** How far bodies sink into each other before their contacts push them apart, m: a body at rest
-     *  pressed on the floor — a ragdoll's foot, a crate — stands this deep in it. Takes a number
-     *  from 0 to 0.1. @defaultValue 0.02 */
+    /** How far bodies sink into each other before their contacts push them apart, m: a ragdoll's
+     *  part, a fast body moved by a cast and a body pressed on another rest this deep in what bears
+     *  them. Takes a number from 0 to 0.1. @defaultValue 0.005 */
     penetrationSlop: numberSetting('penetrationSlop', DEFAULT_PENETRATION_SLOP, [
       0,
       MAX_PENETRATION_SLOP,
