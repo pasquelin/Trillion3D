@@ -63,7 +63,8 @@ export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
     restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
     /** How far bodies sink into each other before their contacts push them apart, m: a ragdoll's
      *  part, a fast body moved by a cast and a body pressed on another rest this deep in what bears
-     *  them. Takes a number from 0 to 0.1. @defaultValue 0.005 */
+     *  them; a body moved step by step stops at the surface. Takes a number from 0 to 0.1.
+     *  @defaultValue 0.005 */
     penetrationSlop: numberSetting('penetrationSlop', DEFAULT_PENETRATION_SLOP, [
       0,
       MAX_PENETRATION_SLOP,
