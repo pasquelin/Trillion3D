@@ -2,7 +2,7 @@
 // name (`vehicleRefusals.ts`), and the checks the refusals share.
 import type { Object3D } from '../../world/object/object3d.ts'
 import { GRAVITY_PRESETS } from '../options.ts'
-import { GRIP_POINTS } from './vehicleLayout.ts'
+import { GRIP_POINTS } from './vehicleBounds.ts'
 import type { VehicleSpec } from './vehicleSpec.ts'
 import { VEHICLE_UNREAD_OPTIONS } from './vehicleUnread.ts'
 import {
