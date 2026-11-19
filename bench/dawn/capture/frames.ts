@@ -232,9 +232,12 @@ export async function runFrames(
       record.cpuMs = loop.eventLoopUtilization(elu).active
       const handle = rig.gpu.timer.close()
       const fly: (typeof flying)[number] = {
-        landed: Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(
-          ([, gpu]) => (fly.done = land(gpu)),
-        ),
+        landed: Promise.all([device.queue.onSubmittedWorkDone(), handle]).then(([, gpu]) => {
+          fly.done = land(gpu)
+          // Its line waits for the older frames' in the log: a loss meanwhile writes it (`lossLines`).
+          if (entry) log?.landed(entry, record)
+          return fly.done
+        }),
       }
       // A frame that never lands throws where it is waited for, never unhandled meanwhile.
       fly.landed.catch(() => {})

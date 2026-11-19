@@ -130,8 +130,8 @@ twelve heaviest passes (`passes`, `restMs` the others), its submits, its render 
 shadow pages asked, granted and drawn (`shReq`, `shGrant`, `shDrawn`: read back a few images late),
 the geometry pages loaded and the images cut into parts that image (`loads`, `cuts`, `parts`), and
 the engine's own GPU sample on the image it lands on (`engine`). A play whose device is lost
-(`BENCH_DEVICE_LOST`) prints the log's path, its last 20 lines and the frame in flight whose GPU
-work never came back: what the frames cost up to the loss. `BENCH_PASS_TIMER=off` plays without the
+(`BENCH_DEVICE_LOST`) first writes the frames read back that waited behind an older one, then
+prints the log's path, its last 20 lines and each frame in flight whose GPU work never came back: what the frames cost up to the loss. `BENCH_PASS_TIMER=off` plays without the
 bench's per-pass timestamps (they split no command buffer, but sample the GPU at every pass's
 bounds): `gpuMs` and the report's GPU times then read nothing, the engine's sampled time alone.
 The report opens on **the five biggest gains**: the ms, the pass, its `file:line` and function, the cause the

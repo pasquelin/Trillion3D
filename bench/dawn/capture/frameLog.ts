@@ -3,9 +3,10 @@
 // lands), what it drew at, and what the engine moved that image (shadow pages granted and drawn,
 // geometry pages loaded, images cut into parts). The line is written with a synchronous write once
 // the frame's GPU work is read back, outside any frame's measured window, so a play the device dies
-// in leaves the frames before the loss on disk, and `lossLines` names the last of them and every
-// image whose line is not written — the device never answered it, or the play stopped first: two
-// where frames are in flight together (`BENCH_FED`).
+// in leaves the frames before the loss on disk. Frames in flight together (`BENCH_FED`) are written
+// in order: one read back behind an older one still out is handed over (`landed`) and waits, and a
+// loss writes it first (`lossLines`), then names the last lines and every image whose GPU work
+// never came back.
 import { closeSync, openSync, writeSync } from 'node:fs'
 import type { FrameRecord } from './frameRecord.ts'
 import type { EngineSample } from './imageNumbers.ts'
@@ -108,6 +109,39 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
   const tail: string[] = []
   /** The frames opened whose line is not written yet, in the order they opened. */
   const unwritten = new Set<FrameEntry>()
+  /** Those of them whose GPU work was read back, their numbers (`landed`). */
+  const landed = new Map<FrameEntry, FrameRecord>()
+  /** `entry`'s frame is over, `record` its numbers: its line, written, the engine's sample
+   *  (`record.sample`) on it when no line before carried it. */
+  const close = (entry: FrameEntry, record: FrameRecord) => {
+    const { gpu, sample } = record
+    const fresh = sample !== null && sample.frame !== sampled
+    if (fresh) sampled = sample.frame
+    const line = JSON.stringify({
+      n: entry.n,
+      seg: entry.seg,
+      i: entry.i,
+      t: entry.t,
+      img: record.frame,
+      drawn: record.drawn,
+      ...(record.heldOn !== null && { heldOn: record.heldOn }),
+      // The bench's timer: the union of the frame's passes, whole or not (`notWhole`, why).
+      gpuMs: gpu ? ms(gpu.unionMs) : null,
+      ...(gpu?.notWhole && { notWhole: gpu.notWhole.cause }),
+      windowMs: gpu ? ms(gpu.windowMs) : null,
+      wallMs: ms(record.wallMs),
+      cpuMs: ms(record.cpuMs),
+      submits: record.counts.submits ?? null,
+      ...(gpu && heaviest(gpu.passes.map((p): [string, number] => [p.label, p.ms]))),
+      ...entry.metrics,
+      ...(fresh && { engine: engineSample(sample, entry.sampleGpuMs) }),
+    })
+    sink.write(`${line}\n`)
+    tail.push(line)
+    if (tail.length > LOSS_TAIL) tail.shift()
+    unwritten.delete(entry)
+    landed.delete(entry)
+  }
   return {
     path,
     /** The frames from now on belong to `name`, begun at the next one's clock. */
@@ -149,39 +183,15 @@ export function createFrameLog(path: string, sink: LineSink = fileSink(path)) {
       entry.metrics = kept
       entry.sampleGpuMs = typeof metrics.gpuFrameMs === 'number' ? metrics.gpuFrameMs : null
     },
-    /** `entry`'s frame is over, `record` its numbers: its line, written, the engine's sample
-     *  (`record.sample`) on it when no line before carried it. */
-    close(entry: FrameEntry, record: FrameRecord) {
-      const { gpu, sample } = record
-      const fresh = sample !== null && sample.frame !== sampled
-      if (fresh) sampled = sample.frame
-      const line = JSON.stringify({
-        n: entry.n,
-        seg: entry.seg,
-        i: entry.i,
-        t: entry.t,
-        img: record.frame,
-        drawn: record.drawn,
-        ...(record.heldOn !== null && { heldOn: record.heldOn }),
-        // The bench's timer: the union of the frame's passes, whole or not (`notWhole`, why).
-        gpuMs: gpu ? ms(gpu.unionMs) : null,
-        ...(gpu?.notWhole && { notWhole: gpu.notWhole.cause }),
-        windowMs: gpu ? ms(gpu.windowMs) : null,
-        wallMs: ms(record.wallMs),
-        cpuMs: ms(record.cpuMs),
-        submits: record.counts.submits ?? null,
-        ...(gpu && heaviest(gpu.passes.map((p): [string, number] => [p.label, p.ms]))),
-        ...entry.metrics,
-        ...(fresh && { engine: engineSample(sample, entry.sampleGpuMs) }),
-      })
-      sink.write(`${line}\n`)
-      tail.push(line)
-      if (tail.length > LOSS_TAIL) tail.shift()
-      unwritten.delete(entry)
-    },
-    /** What a lost device prints: the log's path, its last lines, and every frame begun whose GPU
-     *  work never came back, with what its image read. */
+    close,
+    /** `entry`'s GPU work was read back, `record` its numbers, its line to be written in its turn
+     *  (`close`): a loss before then writes it (`lossLines`). */
+    landed: (entry: FrameEntry, record: FrameRecord) => void landed.set(entry, record),
+    /** What a lost device prints, once the frames read back and not yet written are, in the order
+     *  they opened: the log's path, its last lines, and every frame begun whose GPU work never came
+     *  back, with what its image read. */
     lossLines() {
+      for (const [entry, record] of [...landed].sort(([a], [b]) => a.n - b.n)) close(entry, record)
       return [
         `frame log: ${path} (one line per frame; the last ${tail.length}:)`,
         ...tail,
