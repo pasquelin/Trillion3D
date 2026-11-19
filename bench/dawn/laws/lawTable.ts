@@ -21,7 +21,7 @@ export function pointRow(x: number, report: BenchReport) {
   const segment = report.segments.find((s) => s.measured)!
   // The bench's timer — which reads the passes the engine times itself from the engine's own
   // timestamps (`../passes/passTimer.ts`) —, or the engine's own where the bench's read no frame of
-  // the segment whole (`BENCH_PASS_TIMER=off`, or every frame `capacity`, `engine` or `half`):
+  // the segment whole (`BENCH_PASS_TIMER=off`, or every frame `engine` or `half`):
   // the point says which (`passSource`), and a table of points read on both says so (`lawTable`).
   const bench = segment.benchPasses.length > 0
   const timed = bench ? segment.benchPasses : segment.passes.passes

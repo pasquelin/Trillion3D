@@ -120,21 +120,18 @@ const kindMs = (frame: FrameRecord, kind: 'compute' | 'render') =>
   frame.gpu!.passes.reduce((sum, pass) => sum + (pass.kind === kind ? pass.ms : 0), 0)
 
 /** The drawn frames of `drawn` whose union is not their GPU time (`FrameGpu.notWhole`), by why:
- *  `capacity` those of more passes than the bench's timer has room for, `engine` those holding a
- *  pass the engine timed whose timestamps the bench could not read, `half` by pass (`passKey`)
- *  those where it wrote one timestamp of its two. */
+ *  `engine` those holding a pass the engine timed whose timestamps the bench could not read, `half`
+ *  by pass (`passKey`) those where it wrote one timestamp of its two. */
 function notWholeCounts(drawn: readonly FrameRecord[]) {
   const half = new Map<string, number>()
-  let capacity = 0,
-    engine = 0
+  let engine = 0
   for (const { gpu } of drawn) {
     const why = gpu?.notWhole
     if (!why) continue
-    if (why.cause === 'capacity') capacity++
-    else if (why.cause === 'engine') engine++
+    if (why.cause === 'engine') engine++
     else countBy(half, passKey(why.pass), 1)
   }
-  return { capacity, engine, half: Object.fromEntries(half) }
+  return { engine, half: Object.fromEntries(half) }
 }
 export type NotWholeFrames = ReturnType<typeof notWholeCounts>
 

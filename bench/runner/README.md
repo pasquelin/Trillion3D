@@ -123,9 +123,9 @@ Beside it, each play writes its frames as they end, one JSON line a frame, to
 `<report>-play<k>-frames.ndjson` (`bench/dawn/capture/frameLog.ts`, its path said on a
 `[bench] frame log:` line, written from the engine's device found; a dissect's or an A/B's plays
 remove theirs once the play ended well, keep it where it failed): the segment or opening phase (`seg`, `i`, `t` its seconds), the image,
-the frame's GPU time on the bench's timer (`gpuMs`; `notWhole` where it is no more than a lower
-bound: `capacity`, passes past the window's 2048 run untimed; `engine`, a pass the engine timed whose
-pair the bench could not read; `half`, a pass that wrote one timestamp of its two), its
+the frame's GPU time on the bench's timer, every pass timed whatever their number (`gpuMs`;
+`notWhole` where it is no more than a lower bound: `engine`, a pass the engine timed whose pair the
+bench could not read; `half`, a pass that wrote one timestamp of its two), its
 twelve heaviest passes (`passes`, `restMs` the others), its submits, its render size and scale, the
 shadow pages asked, granted and drawn (`shReq`, `shGrant`, `shDrawn`: read back a few images late),
 the geometry pages loaded and the images cut into parts that image (`loads`, `cuts`, `parts`), and
