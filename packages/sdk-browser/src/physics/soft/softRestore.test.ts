@@ -7,11 +7,8 @@ import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { BODY_INDEX, EVENT, FLAG } from '../../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import {
-  softBodyOf,
-  type SoftBodyOptions,
-  SOFT_DAMPING,
-} from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { type SoftBodyOptions, SOFT_DAMPING } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { softBodyOf } from '../../../../sdk-core/src/physics/soft/softBody.ts'
 
 import { softSettings } from '../../../../sdk-core/src/physics/soft/softSettings.ts'
 import { events } from '../module.fixture.ts'

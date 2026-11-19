@@ -4,7 +4,7 @@ import type { FamilyValues } from '../../../../../sdk-core/src/runtime/settingFa
 import {
   holdVehicleSounds,
   type VehicleSoundsStore,
-} from '../../../../../sdk-core/src/modules/vehicleSounds/store/engine.ts'
+} from '../../../../../sdk-core/src/modules/vehicleSounds/store/soundStore.ts'
 import type { WorldSettings } from '../../../session/world/settings.ts'
 
 /** The settings the vehicles are voiced by: the family whole. */
