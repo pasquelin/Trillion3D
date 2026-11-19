@@ -13,9 +13,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  DEFAULT_MATTER,
   DEFAULT_PENETRATION_SLOP,
   PHYSICS_STEP,
+  presetMatterOf,
 } from '../../../../sdk-core/src/physics/options.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
@@ -224,7 +224,7 @@ test('a capsule body given no mass weighs its matter’s density times the volum
   rounds.forEach((round, i) => {
     const { radius, halfHeight } = round,
       sphere = round === LINE_SPHERE
-    const mass = DEFAULT_MATTER.density * volumeOf(round, sphere)
+    const mass = presetMatterOf(undefined).density * volumeOf(round, sphere)
     const speed = bodies[i].physics!.velocity.x
     assert.ok(
       Math.abs(speed * mass - PUSH * PHYSICS_STEP) <= ROUNDING * PUSH * PHYSICS_STEP,
