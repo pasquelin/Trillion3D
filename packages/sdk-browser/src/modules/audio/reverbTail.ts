@@ -1,7 +1,6 @@
 import type { SoundReverb } from '../../../../sdk-core/src/modules/audio/soundSettings.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
-import { yieldToEventLoop } from '../../frame/scheduling.ts'
+import { runInSlices } from '../../frame/scheduling.ts'
 import { SPEED_OF_SOUND } from './attenuation.ts'
 import { REVERB as R, read } from './defaults.ts'
 
@@ -15,8 +14,6 @@ import { REVERB as R, read } from './defaults.ts'
 const MAX_TAIL = 8
 /** The cutoff in hertz splitting the tail's bass from its trebles, each decaying at its own rate. */
 const SPLIT = 2000
-/** The milliseconds of a task one slice of drawing takes at most: the frame's work goes on. */
-const SLICE_MS = 1
 /** The samples drawn between two looks at the clock: a power of two. */
 const STRIDE = 2048
 /** The tails kept for the next asking, the one asked longest ago let go first: a reverb playing
@@ -82,17 +79,10 @@ function* channel(data: Float32Array, shape: Shape, rate: number, seed: number) 
   }
 }
 
-/** `buffer`'s two channels drawn for `shape`, a task given back each millisecond. */
+/** `buffer`'s two channels drawn for `shape`, a task given back each millisecond (`runInSlices`). */
 async function draw(buffer: AudioBuffer, shape: Shape) {
-  for (let k = 0; k < 2; k++) {
-    const steps = channel(buffer.getChannelData(k), shape, buffer.sampleRate, 0x9e3779b9 + k)
-    let start = cpuNow()
-    while (!steps.next().done)
-      if (cpuNow() - start >= SLICE_MS) {
-        await yieldToEventLoop()
-        start = cpuNow()
-      }
-  }
+  for (let k = 0; k < 2; k++)
+    await runInSlices(channel(buffer.getChannelData(k), shape, buffer.sampleRate, 0x9e3779b9 + k))
   return buffer
 }
 

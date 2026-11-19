@@ -1,6 +1,6 @@
 import type { SoundBuffer } from '../../audio/engine.ts'
 import type { BufferMaker } from '../store/soundStore.ts'
-import { drawEngine, drawKnock, drawRoll, drawSqueal, SAMPLE_RATE } from './synth.ts'
+import { drawEngine, drawKnock, drawRoll, drawSqueal, SAMPLE_RATE, type Drawing } from './synth.ts'
 
 /** An engine's two loops, on load and off it, and the revolutions a minute they sound at a
  *  playback rate of 1. */
@@ -8,7 +8,7 @@ export type EngineBuffers = { readonly on: SoundBuffer; readonly off: SoundBuffe
 
 /** The loops every vehicle shares: a tyre's squeal, its roll on hard and on loose ground, and a
  *  body's knock. */
-type SharedBuffers = {
+export type SharedBuffers = {
   readonly squeal: SoundBuffer
   readonly hard: SoundBuffer
   readonly loose: SoundBuffer
@@ -37,28 +37,35 @@ function keptBy(make: BufferMaker) {
 export const engineKey = (cylinders: number, strokes: number, timbre: number, rpm: number) =>
   `${cylinders} ${strokes} ${timbre} ${rpm}`
 
+/** The samples `samples` made into a buffer by `make`, a step of their own: a page copies them into
+ *  an `AudioBuffer`. */
+function* made(make: BufferMaker, samples: Float32Array<ArrayBuffer>) {
+  yield
+  return make(samples, SAMPLE_RATE)
+}
+
 /**
  * The loops of an engine of `cylinders` cylinders and `strokes` strokes as bright as `timbre`,
- * drawn at `rpm`, whole revolutions a minute, and made by `make`: the ones kept for the same drawing (`engineKey`),
- * else drawn now — a few milliseconds, in the task the store schedules, never in a tick. `null`
- * where `make` makes none.
+ * drawn at `rpm`, whole revolutions a minute, and made by `make`: the ones kept for the same
+ * drawing (`engineKey`), else drawn — in slices, in the task the store schedules, never in a tick.
+ * `null` where `make` makes none.
  */
-export function engineBuffers(
+export function* engineBuffers(
   make: BufferMaker,
   cylinders: number,
   strokes: number,
   timbre: number,
   rpm: number,
-): EngineBuffers | null {
+): Drawing<EngineBuffers | null> {
   const { engines } = keptBy(make)
   const key = engineKey(cylinders, strokes, timbre, rpm)
   let held = engines.get(key)
   if (held) engines.delete(key)
   else {
-    const on = drawEngine(cylinders, strokes, timbre, rpm, true)
-    const off = drawEngine(cylinders, strokes, timbre, rpm, false)
-    const loaded = make(on.samples, SAMPLE_RATE),
-      unloaded = make(off.samples, SAMPLE_RATE)
+    const on = yield* drawEngine(cylinders, strokes, timbre, rpm, true)
+    const off = yield* drawEngine(cylinders, strokes, timbre, rpm, false)
+    const loaded = yield* made(make, on.samples),
+      unloaded = yield* made(make, off.samples)
     if (!loaded || !unloaded) return null
     held = { on: loaded, off: unloaded, rpm: on.rpm }
   }
@@ -67,15 +74,15 @@ export function engineBuffers(
   return held
 }
 
-/** The loops every vehicle shares, made by `make`: drawn at the first asking, then kept; `null`
- *  where `make` makes none. */
-export function sharedBuffers(make: BufferMaker): SharedBuffers | null {
+/** The loops every vehicle shares, made by `make`: drawn in slices at the first asking, then kept;
+ *  `null` where `make` makes none. */
+export function* sharedBuffers(make: BufferMaker): Drawing<SharedBuffers | null> {
   const held = keptBy(make)
   if (held.shared !== undefined) return held.shared
-  const squeal = make(drawSqueal(), SAMPLE_RATE),
-    hard = make(drawRoll(false), SAMPLE_RATE),
-    loose = make(drawRoll(true), SAMPLE_RATE),
-    knock = make(drawKnock(), SAMPLE_RATE)
+  const squeal = yield* made(make, yield* drawSqueal()),
+    hard = yield* made(make, yield* drawRoll(false)),
+    loose = yield* made(make, yield* drawRoll(true)),
+    knock = yield* made(make, yield* drawKnock())
   held.shared = squeal && hard && loose && knock ? { squeal, hard, loose, knock } : null
   return held.shared
 }

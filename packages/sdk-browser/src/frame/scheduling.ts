@@ -107,3 +107,19 @@ export const yieldToEventLoop = () =>
     })
     poster.post()
   })
+
+/** The milliseconds of a task one slice of work drawn off the frame takes at most
+ *  (`runInSlices`): the frame's work goes on. */
+const SLICE_MS = 1
+
+/** Runs `steps` to their end across tasks, a task given back each `SLICE_MS`
+ *  (`yieldToEventLoop`): work drawn off the frame — a reverb's tail, a vehicle's loops —, each
+ *  step a small bounded piece of it, so no frame waits on the whole. */
+export async function runInSlices(steps: Iterator<unknown>) {
+  let start = cpuNow()
+  while (!steps.next().done)
+    if (cpuNow() - start >= SLICE_MS) {
+      await yieldToEventLoop()
+      start = cpuNow()
+    }
+}
