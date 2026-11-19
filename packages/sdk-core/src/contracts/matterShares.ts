@@ -8,10 +8,11 @@ import { numberSetting, rulesOf } from './settingRules.ts'
  */
 export const MATTER_SHARE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
-    /** The share of a sliding tyre's rubber a ground keeps: 1 a road, near 0 a loose or soft
-     *  ground. Takes a number from 0 to 1. @defaultValue 1 */
+    /** The share of a sliding tyre's rubber the bodies wearing it keep (the tyre marks,
+     *  `world.marks`), 0 to 1; unset, the preset's, else 1. Takes a number from 0 to 1.
+     *  @defaultValue 1 */
     rubber: numberSetting('rubber', 1, [0, 1]),
-    /** The share of print a loaded tyre or track presses into a ground: 0 a hard one, 0.8 mud.
-     *  Takes a number from 0 to 1. @defaultValue 0 */
+    /** The share of print a loaded tyre or track presses into the bodies wearing it, 0 to 1; unset,
+     *  the preset's, else 0. Takes a number from 0 to 1. @defaultValue 0 */
     print: numberSetting('print', 0, [0, 1]),
   }))()
