@@ -8,7 +8,8 @@ import { NOT_IN_CORE_DRAWING } from './not-in-core-drawing.ts'
 import { NOT_IN_CORE_LIGHTING } from './not-in-core-lighting.ts'
 
 /** The groups of the modules — the sky, the guides, the animation's cinematics and graph, the
- *  hardware benchmark, the terrain, the audio, the effects, the browser compiler, the deformation,
+ *  hardware benchmark, the terrain, the audio, the vehicle sounds, the effects, the browser
+ *  compiler, the deformation,
  *  the foliage, the glTF export, the avatar, the world grid's page control —, each with its folders
  *  and the files of it the core holds all the same (`NotInCore`), then those of the modules that
  *  light the image and of those that draw in it. */
@@ -146,6 +147,25 @@ export const NOT_IN_CORE_MODULES: readonly NotInCore[] = [
       'sdk-core/src/modules/audio/sound.js',
       'sdk-core/src/modules/audio/audioVolume.js',
       'sdk-core/src/modules/audio/descriptor.js',
+    ],
+  },
+  {
+    // The vehicle sounds' voicing — a vehicle's voices, their loops' drawing, its sound resolved —
+    // fetched with the physics family, whose page side runs it after each tick; a world that
+    // simulates no vehicle fetches none of it.
+    name: 'the vehicle sounds',
+    under: ['sdk-browser/src/modules/vehicleSounds/', 'sdk-core/src/modules/vehicleSounds/'],
+    // The module's price, which the core reads through its light doors
+    // (`modules/vehicleSounds/world/engine.ts`, `sdk-core/src/modules/vehicleSounds/engine.ts`,
+    // `store/engine.ts`, `options/engine.ts`): the world's vehicle sounds its creation makes, their
+    // life the module switches and their binding to its clock and settings, the check of a
+    // vehicle's own sound `vehicle.set` runs, and the descriptor the table lists.
+    held: [
+      'sdk-browser/src/modules/vehicleSounds/world/life.js',
+      'sdk-browser/src/modules/vehicleSounds/world/follow.js',
+      'sdk-core/src/modules/vehicleSounds/store/soundStore.js',
+      'sdk-core/src/modules/vehicleSounds/options/vehicleSoundOptions.js',
+      'sdk-core/src/modules/vehicleSounds/descriptor.js',
     ],
   },
   {

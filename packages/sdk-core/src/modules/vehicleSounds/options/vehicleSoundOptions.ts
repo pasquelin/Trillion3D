@@ -24,26 +24,15 @@ export interface VehicleSoundOptions {
   volume?: number
 }
 
-/** A vehicle's sound, resolved: every field its value, its cylinders its kind's where none is
- *  given; whether it is heard, read from its options alone (`voiceVehicle`). */
-export type VehicleSound = Readonly<
-  Required<Omit<VehicleSoundOptions, 'cylinders' | 'enabled'>>
-> & {
-  readonly cylinders: number
-}
-
-/** The sound's defaults but the cylinders and its word. */
-const DEFAULTS = { strokes: 4, timbre: 0.5, volume: 1 } as const
+/** The sound's defaults but the cylinders and its word: what the voicing resolves options over
+ *  (`../voicing/vehicleSound.ts`). */
+export const SOUND_DEFAULTS = { strokes: 4, timbre: 0.5, volume: 1 } as const
 
 /** The fields a vehicle's sound holds. */
-const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'cylinders', 'enabled']
+const FIELDS: readonly string[] = [...Object.keys(SOUND_DEFAULTS), 'cylinders', 'enabled']
 
 /** The most cylinders an engine is given: the sixteen of the largest production car engines. */
 const MOST_CYLINDERS = 16
-
-/** Each kind's cylinders, read from its machine (`VEHICLE_SPECS`): the sports car's 5.7-litre V8,
- *  the street motorcycle's 900 cm³ four, the tank's gas turbine, which has none. */
-const CYLINDERS = { car: 8, motorcycle: 4, tracked: 0 } as const
 
 /** The first fault of `options` (`VehicleSoundOptions`), in words; none for options a vehicle
  *  takes. An unknown field is one. */
@@ -69,18 +58,4 @@ export function vehicleSoundFault(options: VehicleSoundOptions | undefined): str
   if (volume !== undefined && !(isFiniteNumber(volume) && volume >= 0))
     return 'sound.volume is a finite number of at least 0'
   return undefined
-}
-
-/** The sound of a vehicle of `kind` whose options are `options` (none: every default). The options
- *  are held to be checked (`vehicleSoundFault`). */
-export function resolveVehicleSound(
-  options: VehicleSoundOptions | undefined,
-  kind: keyof typeof CYLINDERS,
-): VehicleSound {
-  return {
-    cylinders: options?.cylinders ?? CYLINDERS[kind],
-    strokes: options?.strokes ?? DEFAULTS.strokes,
-    timbre: options?.timbre ?? DEFAULTS.timbre,
-    volume: options?.volume ?? DEFAULTS.volume,
-  }
 }

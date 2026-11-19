@@ -19,7 +19,7 @@ import {
   type VehicleMarks,
 } from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
-import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
+import { resolveVehicleSound, type VehicleSound } from './vehicleSound.ts'
 import {
   engineBuffers,
   engineKey,
