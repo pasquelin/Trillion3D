@@ -374,6 +374,11 @@ void writeVehicles() {
     put(forwardSpeed(body));
     put(engineOf(vehicle).GetCurrentRPM());
     put(float(gearboxOf(vehicle).GetCurrentGear()));
+    // The throttle its engine applied over the step, and its body's mass as the simulation weighs
+    // it, kg — from its density where the page gave none —, which the page's knocks are weighed by.
+    put(vehicle.applied);
+    const float inverse = body.GetMotionProperties()->GetInverseMass();
+    put(inverse > 0 ? 1 / inverse : 0.0f);
     for (uint32_t i = 0; i < count; ++i) {
       Mat44 pose = vehicle.constraint->GetWheelLocalTransform(i, RIGHT, UP);
       Vec3 at = pose.GetTranslation();
@@ -392,6 +397,7 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   out.Write(vehicle->parked);
   out.Write(vehicle->pressed);
   out.Write(vehicle->braked);
+  out.Write(vehicle->applied);
   out.Write(vehicle->reversing);
   out.Write(vehicle->reverseGaveWay);
   // Its drivetrain's clutch as the last step left it (`Drivetrain`): engaged or not and in which
@@ -435,6 +441,7 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->parked);
   in.Read(vehicle->pressed);
   in.Read(vehicle->braked);
+  in.Read(vehicle->applied);
   in.Read(vehicle->reversing);
   in.Read(vehicle->reverseGaveWay);
   in.Read(vehicle->drive.locked);

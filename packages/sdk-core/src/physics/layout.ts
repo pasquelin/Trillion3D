@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 37
+export const PHYSICS_LAYOUT_VERSION = 38
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
