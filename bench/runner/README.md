@@ -211,7 +211,9 @@ adds a pass's launch: they give the shares of the steps inside a pass, never its
 memory, stopped there, plays each on the frame, and tells the cost of each step between two plays of
 the shader whole (their drift is the noise floor). Each play plays the run's scenario up to the
 segment dissected (`--dissect-segment`, else its first measured one), the segments before it
-unmeasured — a game's Play pressed and its film skipped, as the run plays them —; the first, which
+unmeasured — a game's Play pressed and its film skipped, as the run plays them —, a cut shader
+running from the moment the engine makes it, that way in included (the report says what a step may
+then count beside the code); the first, which
 lists the pass's shaders, alone takes `--recalibrate`, and every play after it draws at the quality
 levels it ran at (`BENCH_QUALITY_GROUPS`), never at a hardware benchmark of its own. It cuts the
 module the pass sets most; where the pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
