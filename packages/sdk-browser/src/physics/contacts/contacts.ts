@@ -49,10 +49,11 @@ const toldOf = (
   return into
 }
 
-/** Hands the event to `self`'s handlers, built only when it has one (`told`): the other side, of
- *  engine id `other`, as `told` names it, at the page's `step`; its pair listed open or closed
- *  (`touching`). What a handler throws is reported (`reportThrown`): the tick's other handlers and
- *  records, its rest and its results are read all the same. */
+/** Hands the event to `self`'s handlers, built only when one of `name` takes it (`told`, `_hears`;
+ *  a `contact` as heavy as `_contactLeast` at least: `ObjectPhysics.on`'s `leastImpulse`): the
+ *  other side, of engine id `other`, as `told` names it, at the page's `step`; its pair listed
+ *  open or closed (`touching`) all the same. What a handler throws is reported (`reportThrown`):
+ *  the tick's other handlers and records, its rest and its results are read all the same. */
 const emit = (
   self: ObjectPhysics | null,
   other: number,
@@ -65,6 +66,7 @@ const emit = (
 ) => {
   if (!self || !told) return
   if (name !== 'contact') track(touching, self, other, name)
+  if (!self._hears(name) || (name === 'contact' && floats[at + 3] < self._contactLeast)) return
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
   const event: ContactEvent = { other: told.object, impulse: floats[at + 3], point, step }
   if (told.part) event.part = told.part
@@ -140,6 +142,7 @@ export function emitContacts(
   // The leaves queued since — a body let go of by this tick's poses, a rescale — first: put back
   // and met again, a body hears its `leave` before its `enter`.
   tellLeft(c.left, step)
+  if (count === 0) return
   const { physicsOf } = c
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {

@@ -146,8 +146,11 @@ export class VehicleVoices implements HeldVoices {
   private cut = false
   /** Each wheel's ground, in a marks' track's words (`TRACK`): its body, rank and shares. */
   private readonly ground: Float64Array
-  /** The physics its body's contacts are listened for on, and what stops listening. */
+  /** The physics its body's contacts are listened for on, its mass as a knock weighs it, the least
+   *  impulse a knock is heard at (`leastImpulse`), and what stops listening. */
   private heard: ObjectPhysics | null = null
+  private heardMass = 1
+  private heardLeast = 0
   private unhear: (() => void) | undefined
   private released = false
   /** Told when the vehicle is let go, once. */
@@ -225,14 +228,22 @@ export class VehicleVoices implements HeldVoices {
     this.vehicle.body.add(...loops, this.knock)
     this.listen()
   }
-  /** Its body's contacts listened for on the physics the body holds now: a page's write of
-   *  `body.physics` makes another (a kit's park), which the knocks follow from the next tick. */
+  /** Its body's contacts listened for on the physics the body holds now — a page's write of
+   *  `body.physics` makes another (a kit's park) —, from the least impulse a knock is heard at, its
+   *  mass (`mass`, else its kind's machine's, `VEHICLE_MASSES`) times `vehicleSoundsImpactMinSpeed`:
+   *  a lighter contact is made into no event (`ObjectPhysics.on`'s `leastImpulse`). Listened to
+   *  again from the next tick where the physics, its mass or that speed changed. */
   private listen() {
-    const physics = bodyOfNode(this.vehicle.body)
-    if (physics === this.heard) return
+    const physics = bodyOfNode(this.vehicle.body),
+      given = physics?.mass
+    const mass = given !== undefined && given > 0 ? given : VEHICLE_MASSES[this.vehicle.kind]
+    const least = mass * this.store.settings.vehicleSoundsImpactMinSpeed
+    if (physics === this.heard && least === this.heardLeast) return
     this.unhear?.()
     this.heard = physics
-    this.unhear = physics?.on('contact', this.knocked)
+    this.heardMass = mass
+    this.heardLeast = least
+    this.unhear = physics?.on('contact', this.knocked, { leastImpulse: least })
   }
   /** A sound of the vehicle named `vehicle-<name>` playing `buffer`: a loop that starts silent at
    *  once, or the knock, played at each blow; heard through the store's attenuation and Doppler.
@@ -259,10 +270,8 @@ export class VehicleVoices implements HeldVoices {
     const knock = this.knock,
       store = this.store
     if (!knock || !store.on || this.released) return
-    const given = this.heard?.mass
-    const mass = given !== undefined && given > 0 ? given : VEHICLE_MASSES[this.vehicle.kind]
     const settings = store.settings,
-      speed = event.impulse / mass,
+      speed = event.impulse / this.heardMass,
       least = settings.vehicleSoundsImpactMinSpeed
     if (!(speed >= least)) return
     const share = Math.min(1, speed / Math.max(settings.vehicleSoundsImpactFullSpeed, least))
