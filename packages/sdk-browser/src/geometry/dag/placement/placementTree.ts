@@ -14,11 +14,12 @@
  * its list of members drawn whatever the view live in one record table of their own
  * (`../tree/treeTable.ts`), which every reader reads in place; a queue entry names a node of it past the
  * placements' own nodes (`cellBase` on).
- * A group's members are consecutive in the tree's ORDER: the rows' own when a partition fills them
- * (a cell takes consecutive rows, `../../partition/rows.ts`, and gives them back together), else
- * the placements on a Morton curve of their positions, so a group is a patch of the world whatever
- * order the scene lists its nodes in (`order`). A partition's rows, seated parked before any cell
- * places them, join a group of their cell as the cells stream in (`../tree/treeRegroup.ts`).
+ * A group's members are consecutive in the tree's ORDER (`placementOrder.ts`): a partition's rows
+ * by the cell they lie in, each cell's in groups of its own, else the placements on a Morton curve
+ * of their positions, so a group is a patch of the world whatever order the scene lists its nodes
+ * in (`order`). A partition's rows are seated parked, before any cell places them, and the cells
+ * take them from each mesh's free list in any order (`../../partition/rows.ts`): a row a cell
+ * places takes a seat in a group its cell holds, whatever mesh it is of (`../tree/treeSeats.ts`).
  *
  * A tree node's box is the WORLD box of its members — each root's box, grown in its own space by its
  * deformation's reach as its root test grows its planes (`primitiveWgsl.ts`), through its absolute
@@ -149,7 +150,7 @@ export function seatMembers(
   world: ReadonlySet<number>,
 ) {
   const members = membersOf(roots, world)
-  tree.order.set(placementOrder(roots, members))
+  tree.order.set(placementOrder(roots, members, TREE_SPAN))
   for (let k = 0; k < members.length; k++) tree.slot[tree.order[k]] = k
   tree.count = members.length
 }

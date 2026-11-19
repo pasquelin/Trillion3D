@@ -62,7 +62,9 @@ export function placedMesh(
   nodes: readonly Object3D[] = [],
   sources?: readonly (Mesh<object> | null)[][],
 ): PlacedMesh {
-  for (const link of links) link.placements = createPlacementRows(1)
+  // The cells column made with them: the tree knows a partition's rows by it, parked or not
+  // (`../dag/placement/placementOrder.ts`, `partitionRow`).
+  for (const link of links) link.placements = { ...createPlacementRows(1), cells: [] }
   const casting = nodes.map((node) => nodeCasting(node))
   return { links, nodes, free: [0], casting, ...(sources && { sources }) }
 }

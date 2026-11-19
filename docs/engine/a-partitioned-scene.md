@@ -9,6 +9,15 @@ job `partitionGrids` entry) and each HLOD level's. A cell places objects on rows
   ([Animation banks](animation-banks.md#animation-banks));
 - animated core object at its node, host mesh = row's animation source.
 
+The rows are sized when the session opens and seated, parked, in the placement tree, a member per
+row of each primitive; cells take them from each mesh's free list in any order
+(`geometry/partition/rows.ts`). The tree seats each row a cell places in a group of 64 member slots
+its cell holds, whatever mesh it is of, by trading slots with a parked row
+(`geometry/dag/tree/treeSeats.ts`): a group's box is one cell's, which a frustum or a ray passing
+elsewhere rejects whole. Key: the model's placement with the cell; an HLOD actor's rows, the
+placement with its HLOD cell. A group whose last row of its cell parks is free again, whole. A row
+stays among another cell's rows only when no group is free: too few parked rows left to fill one.
+
 The camera is the scene's default streaming source (`geometry/partition/source.ts`): at its eye,
 seen from above, a circle of each grid's loading range (scaled, or one radius for all grids), or a
 sector of it around the view axis; a page adds its own and may turn the camera off
