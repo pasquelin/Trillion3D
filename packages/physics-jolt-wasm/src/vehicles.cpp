@@ -270,12 +270,14 @@ void driveVehicles(float dt) {
     vehicle.constraint->SetNumStepsBetweenCollisionTestInactive(slot.restWrites >= REST_WRITES ? 0 : 1);
     // Between two casts Jolt foresees a wheel's contact from its last one; a wheel on no ground has
     // none to foresee and waits for its own turn among the wheels (`VehicleConstraint::OnStep`), its
-    // spring free meanwhile: so every wheel is cast at each step while one of them stands on none.
-    // Cast one step in four, the car of `vehicleTread.test.ts` made stood on one tyre at its first
-    // step and on its four only at its fourth, sank 15 mm, rolled 5.7 mrad, fell asleep 1.5 mm above
-    // its rest still rolled, and woken bore 1 % more on one tyre of an axle than on the other.
+    // spring free meanwhile: so a vehicle cast less often than each step casts every wheel at each
+    // step while one of them stands on none. Cast one step in four, the car of `vehicleTread.test.ts`
+    // made stood on one tyre at its first step and on its four only at its fourth, sank 15 mm,
+    // rolled 5.7 mrad, fell asleep 1.5 mm above its rest still rolled, and woken bore 1 % more on
+    // one tyre of an axle than on the other. An interval of 0 never casts, a wheel aloft or not.
     bool aloft = false;
-    for (const Wheel *wheel : vehicle.constraint->GetWheels()) aloft |= !wheel->HasContact();
+    if (vehicle.castEvery > 1)
+      for (const Wheel *wheel : vehicle.constraint->GetWheels()) aloft |= !wheel->HasContact();
     vehicle.constraint->SetNumStepsBetweenCollisionTestActive(aloft ? 1 : vehicle.castEvery);
     // A vehicle driven, or whose wheel still turns back or pedal still lets go, stays awake, its
     // handbrake pulled too; one its foot brake holds parked sleeps (`applyInput`).
