@@ -1,4 +1,10 @@
-import { clamp, smoothstep } from '../../../../../math/src/scalar/reals.ts'
+import {
+  clamp,
+  decayFactor,
+  lerp,
+  saturate,
+  smoothstep,
+} from '../../../../../math/src/scalar/reals.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
 import {
   VEHICLE_MASSES,
@@ -16,14 +22,11 @@ import {
 } from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
 import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
-import { engineBuffers, sharedBuffers, type EngineBuffers } from './buffers.ts'
+import { engineBuffers, engineKey, sharedBuffers, type EngineBuffers } from './buffers.ts'
 
 /** The class every vehicle sound is mixed in (`world.listener.mixClass('vehicle', …)`): a game's
  *  menu quiets its vehicles by it. */
 const VEHICLE_CLASS = 'vehicle'
-
-/** The pitch a sound is heard at, at most and at least (`Sound.pitch`, heard clamped there). */
-const PITCH = { least: 0.125, most: 4 } as const
 
 /** Seconds the engine's load follows the accelerator over: a throttle opened fills the intake
  *  manifold in about a tenth of a second, and its sound swells with it. */
@@ -89,15 +92,9 @@ const LEVEL_STEP = { least: 0.002, share: 0.02 } as const
  *  the 5 cents the ear tells apart. */
 const PITCH_STEP = 0.002
 
-/** The loops a vehicle plays, each its slot in `aim` and `said` (a level, then a pitch). */
+/** The loops a vehicle plays, each its slot in the levels and pitches asked and written. */
 const LOOP = { engineOn: 0, engineOff: 1, squeal: 2, hard: 3, loose: 4 } as const
-const LOOPS = 5
-
-/** What a vehicle's voices keep from one tick to the next, by word (`VehicleVoices.state`): the
- *  engine's load as it follows the accelerator, the world's time last read, and the squeal's and
- *  the roll's figures as the tyres' read writes them. */
-const STATE = { load: 0, time: 1, squeal: 2, slide: 3, onGround: 4, print: 5 } as const
-const STATE_WORDS = 6
+const LOOPS = Object.keys(LOOP).length
 
 /** A body that touches no ground and no body: what a wheel's ground holds before its first read. */
 const UNREAD = -1
@@ -118,18 +115,27 @@ export class VehicleVoices implements HeldVoices {
   private sound!: VehicleSound
   private slideStart = 0
   private slideFull = 1
-  /** The store's revision its settings were last read at. */
+  /** The load a tyre squeals its full share on, its marks' (`loadRest`); `null`, the mean of its
+   *  wheels on the ground. */
+  private loadRest: number | null = null
+  /** The store's revision its Doppler and attenuation were last read at. */
   private revision = -1
-  /** The engine's loops it plays, and the drawing they were drawn for. */
+  /** The engine's loops it plays, the drawing they were drawn for, and whether a drawing waits. */
   private engine: EngineBuffers | null = null
   private drawn = ''
+  private pending = false
   /** Its loops (`LOOP`) and its knock, once drawn. */
   private loops: Sound[] | null = null
   private knock: Sound | null = null
-  /** What each loop is asked (`aim`) and was last written (`said`): a level, then a pitch. */
-  private readonly aim = new Float64Array(LOOPS * 2)
-  private readonly said = new Float64Array(LOOPS * 2)
-  private readonly state = new Float64Array(STATE_WORDS)
+  /** What each loop is asked (`aimLevel`, `aimPitch`) and was last written (`saidLevel`,
+   *  `saidPitch`). */
+  private readonly aimLevel = new Float64Array(LOOPS)
+  private readonly aimPitch = new Float64Array(LOOPS)
+  private readonly saidLevel = new Float64Array(LOOPS)
+  private readonly saidPitch = new Float64Array(LOOPS)
+  /** The engine's load as it follows the accelerator, and the world's time last read. */
+  private load = 0
+  private time: number
   /** Each wheel's ground, in a marks' track's words (`TRACK`): its body, rank and shares. */
   private readonly ground: Float64Array
   private unhear: (() => void) | undefined
@@ -144,9 +150,8 @@ export class VehicleVoices implements HeldVoices {
     this.ground = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
     for (let at = 0; at < this.ground.length; at += TRACK_WORDS)
       this.ground[at + TRACK.body] = this.ground[at + TRACK.rank] = UNREAD
-    this.state[STATE.time] = store.clock ? store.clock[0] : 0
+    this.time = store.clock ? store.clock[0] : 0
     store.held.push(this)
-    store.byOwner.set(vehicle, this)
     this.readSpec()
   }
 
@@ -159,14 +164,18 @@ export class VehicleVoices implements HeldVoices {
     const marks = resolveVehicleMarks(spec.marks, kind === 'tracked')
     this.slideStart = marks.slideStart
     this.slideFull = marks.slideFull
-    if (this.wanted() !== this.drawn) this.store.schedule(this.draw)
+    this.loadRest = marks.loadRest
+    if (this.pending || this.wanted() === this.drawn) return
+    this.pending = true
+    this.store.schedule(this.draw)
   }
-  /** The drawing its engine's loops are asked for: its cylinders, strokes and timbre, at the
-   *  geometric mean of its idle and its redline, so the pitch stays within a factor of four of 1
-   *  from one to the other for any engine whose redline is under sixteen times its idle. */
+  /** The drawing its engine's loops are asked for (`engineKey`): its cylinders, strokes and
+   *  timbre, at the geometric mean of its idle and its redline, so the pitch stays within a factor
+   *  of four of 1 from one to the other for any engine whose redline is under sixteen times its
+   *  idle. */
   private wanted() {
     const { cylinders, strokes, timbre } = this.sound
-    return `${cylinders} ${strokes} ${timbre} ${Math.round(this.loopRpm())}`
+    return engineKey(cylinders, strokes, timbre, this.loopRpm())
   }
   private loopRpm() {
     const { idleRPM, maxRPM } = this.vehicle.spec
@@ -177,8 +186,9 @@ export class VehicleVoices implements HeldVoices {
    *  body the first time, its engine's loops swapped in after. Nothing once it was let go, nor
    *  where the page makes no buffer. */
   private readonly draw = () => {
+    this.pending = false
     const make = this.store.makeBuffer
-    if (this.released || !make) return
+    if (this.released) return
     const { cylinders, strokes, timbre } = this.sound
     const shared = sharedBuffers(make),
       engine = engineBuffers(make, cylinders, strokes, timbre, this.loopRpm())
@@ -199,10 +209,9 @@ export class VehicleVoices implements HeldVoices {
     ]
     this.loops = loops
     this.knock = this.made('knock', shared.knock, PRIORITY.knock, false)
-    for (let k = 0; k < LOOPS; k++) {
-      this.said[k * 2] = 0
-      this.said[k * 2 + 1] = 1
-    }
+    this.saidLevel.fill(0)
+    this.saidPitch.fill(1)
+    this.revision = this.store.revision
     this.vehicle.body.add(...loops, this.knock)
     this.unhear = bodyOfNode(this.vehicle.body)?.on('contact', this.knocked)
   }
@@ -214,7 +223,7 @@ export class VehicleVoices implements HeldVoices {
       autoplay: loop,
       volume: 0,
       priority,
-      doppler: this.store.doppler,
+      doppler: this.store.settings.vehicleSoundsDoppler,
       soundClass: VEHICLE_CLASS,
       attenuation: this.store.attenuation,
     })
@@ -231,12 +240,14 @@ export class VehicleVoices implements HeldVoices {
     if (!knock || !store.on || this.released) return
     const given = bodyOfNode(this.vehicle.body)?.mass
     const mass = given !== undefined && given > 0 ? given : VEHICLE_MASSES[this.vehicle.kind]
-    const speed = event.impulse / mass,
-      least = store.impactMinSpeed
+    const settings = store.settings,
+      speed = event.impulse / mass,
+      least = settings.vehicleSoundsImpactMinSpeed
     if (!(speed >= least)) return
-    const share = Math.min(1, speed / Math.max(store.impactFullSpeed, least))
-    knock.volume = share * store.impactVolume * store.volume * this.sound.volume
-    knock.pitch = KNOCK_PITCH.soft + (KNOCK_PITCH.hard - KNOCK_PITCH.soft) * share
+    const share = Math.min(1, speed / Math.max(settings.vehicleSoundsImpactFullSpeed, least))
+    knock.volume =
+      share * settings.vehicleSoundsImpactVolume * settings.vehicleSoundsVolume * this.sound.volume
+    knock.pitch = lerp(KNOCK_PITCH.soft, KNOCK_PITCH.hard, share)
     knock.play()
   }
 
@@ -251,76 +262,79 @@ export class VehicleVoices implements HeldVoices {
     const loops = this.loops
     if (!loops) return
     if (this.revision !== this.store.revision) this.reread(loops)
-    const state = this.state,
-      now = this.store.clock ? this.store.clock[0] : 0
-    const dt = clamp(now - state[STATE.time], 0, LONGEST_TICK)
-    state[STATE.time] = now
-    state[STATE.load] +=
-      (this.vehicle.input.throttle - state[STATE.load]) * (1 - Math.exp(-dt / LOAD_TIME))
+    const now = this.store.clock ? this.store.clock[0] : 0
+    const dt = clamp(now - this.time, 0, LONGEST_TICK)
+    this.time = now
+    this.load += (this.vehicle.input.throttle - this.load) * (1 - decayFactor(1 / LOAD_TIME, dt))
     this.engineAims()
-    this.readTyres(words, floats, first)
-    this.tyreAims()
+    this.tyreAims(words, floats, first)
     this.write(loops)
   }
 
-  /** The store's settings read again: each sound's Doppler and attenuation. */
+  /** The store's Doppler and attenuation read again into each sound. */
   private reread(loops: Sound[]) {
+    const doppler = this.store.settings.vehicleSoundsDoppler,
+      attenuation = this.store.attenuation
     this.revision = this.store.revision
-    for (const sound of [...loops, this.knock!]) {
-      sound.doppler = this.store.doppler
-      sound.attenuation = this.store.attenuation
+    for (const sound of loops) {
+      sound.doppler = doppler
+      sound.attenuation = attenuation
     }
+    this.knock!.doppler = doppler
+    this.knock!.attenuation = attenuation
   }
 
-  /** The engine's two loops' aims: their pitch the revolutions over those the loops hold; their
-   *  level the engine's speed's (`ENGINE_EXPONENT`), crossed by the load at equal power from off
-   *  load (`OFF_LOAD`) to on; the load cut while the limiter bounces (`LIMITER_HZ`); silent while
-   *  the engine stands. Read at the world's time the tick wrote. */
+  /** The engine's two loops' aims: their pitch the revolutions over those the loops hold (heard
+   *  clamped by the audio module); their level the engine's speed's (`ENGINE_EXPONENT`), crossed by
+   *  the load at equal power from off load (`OFF_LOAD`) to on; the load cut while the limiter
+   *  bounces (`LIMITER_HZ`); silent while the engine stands. Read at the world's time the tick
+   *  wrote. */
   private engineAims() {
-    const { vehicle, store, aim, state } = this
-    const now = state[STATE.time]
+    const { vehicle, aimLevel, aimPitch } = this,
+      settings = this.store.settings
     const rpm = vehicle.rpm,
       { maxRPM } = vehicle.spec,
       throttle = vehicle.input.throttle
     const level =
       rpm > 0 && this.engine
-        ? store.volume *
+        ? settings.vehicleSoundsVolume *
           this.sound.volume *
-          store.engineVolume *
+          settings.vehicleSoundsEngineVolume *
           Math.pow(Math.min(rpm / maxRPM, 1.2), ENGINE_EXPONENT)
         : 0
     const limited = throttle > 0.5 && rpm >= LIMITER_AT * maxRPM
-    const cut = limited && Math.floor(now * LIMITER_HZ * 2) % 2 === 1
-    const load = cut ? 0 : clamp(state[STATE.load], 0, 1)
-    const pitch = this.engine ? clamp(rpm / this.engine.rpm, PITCH.least, PITCH.most) : 1
-    aim[LOOP.engineOn * 2] = level * Math.sqrt(load)
-    aim[LOOP.engineOff * 2] = level * OFF_LOAD * Math.sqrt(1 - load)
-    aim[LOOP.engineOn * 2 + 1] = aim[LOOP.engineOff * 2 + 1] = pitch
+    const cut = limited && Math.floor(this.time * LIMITER_HZ * 2) % 2 === 1
+    const load = cut ? 0 : saturate(this.load)
+    aimLevel[LOOP.engineOn] = level * Math.sqrt(load)
+    aimLevel[LOOP.engineOff] = level * OFF_LOAD * Math.sqrt(1 - load)
+    aimPitch[LOOP.engineOn] = aimPitch[LOOP.engineOff] = this.engine ? rpm / this.engine.rpm : 1
   }
 
   /**
-   * The tyres read from their words: each wheel on the ground its ground read as the tyre marks
-   * read it (`readGround` where its body or rank changed, `readGroundShares` each tick); its squeal
-   * the smooth step of its slide — the hypotenuse of `slideAlong` and `slideAcross` — from the
-   * vehicle's marks' `slideStart` to their `slideFull`, as a mark's rubber, times the share its load
-   * gives (`2k / (1 + k)` of `k` its load over the mean of its wheels on the ground) and the share
-   * of rubber its ground keeps — a road squeals, sand and mud hardly —; their energy's mean over
-   * the wheels written into the state, every tyre sliding fully at full level, with the slide of
-   * the loudest, the wheels on the ground and the mean print of their grounds.
+   * The tyres' loops' aims, read from their words: each wheel on the ground its ground read as the
+   * tyre marks read it (`readGround` where its body or rank changed, `readGroundShares` each tick);
+   * its squeal the smooth step of its slide — the hypotenuse of `slideAlong` and `slideAcross` —
+   * from the vehicle's marks' `slideStart` to their `slideFull`, times the share its load gives
+   * (`2k / (1 + k)` of `k` its load over the marks' `loadRest`, else the mean of its wheels on the
+   * ground) and the share of rubber its ground keeps — a road squeals, sand and mud hardly —, at
+   * most 1, as a mark's rubber; their energy's mean over the wheels the squeal's level, every tyre
+   * sliding fully at full level, its pitch rising with the loudest tyre's slide. The roll's level by
+   * the vehicle's speed (`ROLL_EXPONENT`), none in the air, split between hard and loose ground by
+   * the mean print of the grounds, its pitch rising with the speed (`ROLL_PITCH`).
    */
-  private readTyres(words: Uint32Array, floats: Float32Array, first: number) {
-    const { state, ground, slideStart, slideFull } = this,
+  private tyreAims(words: Uint32Array, floats: Float32Array, first: number) {
+    const { ground, slideStart, slideFull, aimLevel, aimPitch } = this,
       host = this.vehicle._host,
       count = this.vehicle.wheels.length
-    let rest = 0,
+    let mean = 0,
       on = 0
     for (let w = 0; w < count; w++) {
       const t = first + w * WHEEL_TYRE_WORDS
       if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
-      rest += floats[t + WHEEL_TYRE_AT.load]
+      mean += floats[t + WHEEL_TYRE_AT.load]
       on++
     }
-    rest = on ? rest / on : 0
+    const rest = this.loadRest ?? (on ? mean / on : 0)
     let energy = 0,
       loudest = 0,
       slide = 0,
@@ -341,51 +355,41 @@ export class VehicleVoices implements HeldVoices {
         sliding = Math.sqrt(along * along + across * across)
       const load = floats[t + WHEEL_TYRE_AT.load],
         k = load > 0 && rest > 0 ? load / rest : 0
-      const u = smoothstep(clamp((sliding - slideStart) / (slideFull - slideStart), 0, 1))
-      const amp = u * ((2 * k) / (1 + k)) * ground[at + TRACK.groundRubber]
+      const u = smoothstep(saturate((sliding - slideStart) / (slideFull - slideStart)))
+      const amp = Math.min(1, u * ((2 * k) / (1 + k)) * ground[at + TRACK.groundRubber])
       energy += amp * amp
       if (amp > loudest) {
         loudest = amp
         slide = u
       }
     }
-    state[STATE.squeal] = count ? Math.sqrt(energy / count) : 0
-    state[STATE.slide] = slide
-    state[STATE.onGround] = on
-    state[STATE.print] = on ? print / on : 0
-  }
-
-  /** The tyres' loops' aims from the state `readTyres` wrote: the squeal's level and its pitch,
-   *  rising with the loudest tyre's slide; the roll's level by the vehicle's speed
-   *  (`ROLL_EXPONENT`), none in the air, split between hard and loose ground by the grounds' print,
-   *  its pitch rising with the speed (`ROLL_PITCH`). */
-  private tyreAims() {
-    const { store, aim, state } = this
-    const level = store.volume * this.sound.volume * store.tyreVolume
-    aim[LOOP.squeal * 2] = level * SQUEAL_LEVEL * state[STATE.squeal]
-    aim[LOOP.squeal * 2 + 1] =
-      SQUEAL_PITCH.start + (SQUEAL_PITCH.full - SQUEAL_PITCH.start) * state[STATE.slide]
+    const settings = this.store.settings,
+      level = settings.vehicleSoundsVolume * this.sound.volume * settings.vehicleSoundsTyreVolume
+    aimLevel[LOOP.squeal] = count ? level * SQUEAL_LEVEL * Math.sqrt(energy / count) : 0
+    aimPitch[LOOP.squeal] = lerp(SQUEAL_PITCH.start, SQUEAL_PITCH.full, slide)
     const speed = Math.abs(this.vehicle.speed) / ROLL_SPEED
-    const roll = state[STATE.onGround] > 0 ? level * ROLL_LEVEL * Math.pow(speed, ROLL_EXPONENT) : 0
-    const loose = clamp(state[STATE.print] / LOOSE_PRINT, 0, 1)
-    aim[LOOP.hard * 2] = roll * (1 - loose)
-    aim[LOOP.loose * 2] = roll * LOOSE_LEVEL * loose
-    aim[LOOP.hard * 2 + 1] = aim[LOOP.loose * 2 + 1] = clamp(Math.pow(speed, ROLL_PITCH), 0.5, 2)
+    const roll = on > 0 ? level * ROLL_LEVEL * Math.pow(speed, ROLL_EXPONENT) : 0
+    const loose = on > 0 ? saturate(print / on / LOOSE_PRINT) : 0
+    aimLevel[LOOP.hard] = roll * (1 - loose)
+    aimLevel[LOOP.loose] = roll * LOOSE_LEVEL * loose
+    aimPitch[LOOP.hard] = aimPitch[LOOP.loose] = clamp(Math.pow(speed, ROLL_PITCH), 0.5, 2)
   }
 
   /** Each loop's level and pitch written where it moved past what the ear tells apart
    *  (`LEVEL_STEP`, `PITCH_STEP`). */
   private write(loops: Sound[]) {
-    const { aim, said } = this
+    const { aimLevel, aimPitch, saidLevel, saidPitch } = this
     for (let k = 0; k < LOOPS; k++) {
-      const level = aim[k * 2],
-        was = said[k * 2]
-      const step = LEVEL_STEP.least + LEVEL_STEP.share * was
-      if (Math.abs(level - was) > step || (level === 0 && was > 0))
-        loops[k].volume = said[k * 2] = level
-      const pitch = aim[k * 2 + 1]
-      if (Math.abs(pitch - said[k * 2 + 1]) > PITCH_STEP * said[k * 2 + 1])
-        loops[k].pitch = said[k * 2 + 1] = pitch
+      const level = aimLevel[k],
+        was = saidLevel[k]
+      if (
+        Math.abs(level - was) > LEVEL_STEP.least + LEVEL_STEP.share * was ||
+        (level === 0 && was > 0)
+      )
+        loops[k].volume = saidLevel[k] = level
+      const pitch = aimPitch[k]
+      if (Math.abs(pitch - saidPitch[k]) > PITCH_STEP * saidPitch[k])
+        loops[k].pitch = saidPitch[k] = pitch
     }
   }
 
@@ -405,7 +409,6 @@ export class VehicleVoices implements HeldVoices {
       const last = held.pop()!
       if (last !== this) held[at] = last
     }
-    this.store.byOwner.delete(this.vehicle)
     this.gone(this)
   }
 }

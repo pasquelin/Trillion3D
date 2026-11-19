@@ -39,8 +39,9 @@ or made again and not made back) and the module's stop take its sounds off it at
 - **The squeal.** Each wheel on the ground: the smooth step of its slide — the hypotenuse of
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its
-  load over the mean of its wheels on the ground) and the share of rubber its ground keeps
-  (`readGroundShares`, as the marks read it: a road squeals, ice little, sand and mud hardly). The
+  load over the marks' `loadRest`, else the mean of its wheels on the ground) and the share of
+  rubber its ground keeps (`readGroundShares`, as the marks read it: a road squeals, ice little,
+  sand and mud hardly), at most 1, as a mark's rubber. The
   wheels' energy's mean is the level, every tyre sliding fully the loudest; the pitch rises with
   the loudest tyre's slide.
 - **The roll.** The vehicle's speed to the power 1.75 (tyre/road noise rises 30 to 40 dB a decade of

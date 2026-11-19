@@ -1,4 +1,5 @@
 import { VEHICLE_SOUNDS_RULES } from '../../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
+import { ruleFields } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import type { FamilyValues } from '../../../../../sdk-core/src/runtime/settingFamilies.ts'
 import {
   holdVehicleSounds,
@@ -8,7 +9,7 @@ import {
 import type { WorldSettings } from '../../../session/world/settings.ts'
 
 /** The settings the vehicles are voiced by: the family whole. */
-const FIELDS = Object.keys(VEHICLE_SOUNDS_RULES) as (keyof FamilyValues<'vehicleSounds'>)[]
+const FIELDS = ruleFields(VEHICLE_SOUNDS_RULES)
 
 /**
  * A world's vehicle sounds (`store`) bound to it: found by its scene — a vehicle's tick finds them
