@@ -112,24 +112,17 @@ export const yieldToEventLoop = () =>
  *  (`runInSlices`): the frame's work goes on. */
 const SLICE_MS = 1
 
-/** Runs `steps` to their end across tasks, a task given back each `SLICE_MS` through one poster
- *  for the whole run (`taskPoster`), not a channel made and closed at each slice: work drawn off
- *  the frame — a reverb's tail, a vehicle's loops —, each step a small bounded piece of it, so no
- *  frame waits on the whole. */
+/** Runs `steps` to their end across tasks, a task given back each `SLICE_MS`
+ *  (`yieldToEventLoop`): work drawn off the frame — a reverb's tail, a vehicle's loops —, each
+ *  step a small bounded piece of it, so no frame waits on the whole. A port of its own each slice,
+ *  never one port for the whole run: a port whose listener posts to itself is drained in the one
+ *  task by a host that empties a port's queue before any other (Node hands up to 1,000 of its
+ *  messages in a row), so the run would give nothing back. */
 export async function runInSlices(steps: Iterator<unknown>) {
-  let resume = () => {}
-  const poster = taskPoster(() => resume())
-  try {
-    let start = cpuNow()
-    while (!steps.next().done)
-      if (cpuNow() - start >= SLICE_MS) {
-        await new Promise<void>((done) => {
-          resume = done
-          poster.post()
-        })
-        start = cpuNow()
-      }
-  } finally {
-    poster.close()
-  }
+  let start = cpuNow()
+  while (!steps.next().done)
+    if (cpuNow() - start >= SLICE_MS) {
+      await yieldToEventLoop()
+      start = cpuNow()
+    }
 }
