@@ -220,6 +220,35 @@ by its scale. Where volumes overlap, the enabled one of highest `priority` holds
   tail is drawn off the frame, a millisecond of a task at a time — the early reflections play
   meanwhile —, and shared by every volume of equal settings; a field edited in place draws another.
 
+## Vehicle sounds
+
+A vehicle of the physics (`vehicle.car`, `vehicle.motorcycle`, `vehicle.tracked`) is heard without a
+file or a line of the page: the vehicle sounds module (`vehicleSounds`, on by default) hangs its
+sounds under its body at its first tick and writes them after each — its engine by its
+revolutions and its load (its firing note `rpm / 60 × cylinders × 2 / strokes`), its limiter's cut,
+its tyres' squeal from the slide its marks are laid from, their roll by its speed and its ground,
+its body's knocks by how much a blow changed its speed. They play as any sound: placed on the
+vehicle, faded by the inverse distance law, shifted by the Doppler effect, held while the audio
+module is off ([engine/vehicle-sounds.md](../engine/vehicle-sounds.md)).
+
+```js
+const car = vehicle.car(body, { wheels, sound: { cylinders: 6, timbre: 0.7 } })
+world.vehicleSounds = { vehicleSoundsEngineVolume: 0.8, vehicleSoundsDistance: 300 }
+world.listener.mixClass('vehicle', { volume: 0.2, fadeTime: 0.5 }) // a menu over the race
+car.set({ sound: { enabled: false } }) // this one silent
+world.modules.set('vehicleSounds', false) // every vehicle silent
+```
+
+- `VehicleSoundOptions` (`vehicle.set({ sound })`, live): `enabled` (true), `cylinders` (`null`:
+  the car's V8, 8; the motorcycle's four, 4; the tank's gas turbine, 0), `strokes` (4), `timbre`
+  (0.5, a muffled exhaust at 0, an open one at 1), `volume` (1).
+- `world.vehicleSounds`: `vehicleSoundsVolume`, `vehicleSoundsEngineVolume`,
+  `vehicleSoundsTyreVolume`, `vehicleSoundsImpactVolume` (1 each), `vehicleSoundsImpactMinSpeed`
+  (0.15 m/s), `vehicleSoundsImpactFullSpeed` (15.6 m/s), `vehicleSoundsDistance` (240 m),
+  `vehicleSoundsDoppler` (1).
+- Its sounds are nodes named `vehicle-engine`, `vehicle-engine-off-load`, `vehicle-tyre-squeal`,
+  `vehicle-tyre-roll`, `vehicle-tyre-roll-loose` and `vehicle-knock`, of the class `vehicle`.
+
 ## Costs
 
 The audio pass runs after each drawn frame and allocates nothing but its occlusion traces: one world
@@ -241,6 +270,7 @@ the audio thread runs the reverb of the volume the listener stands in, and the o
 Sound cues and procedural sound graphs, submixes and effect chains, sound mixes beyond a
 class's level and pitch, the non-spatialized radius and stereo spread, the high-pass of the air
 absorption and its custom curves, the priority attenuation, the concurrency's volume scaling, a
-listener attenuation override, an occlusion amount from several hits, and sources other than decoded
-buffers (an oscillator, a media element) are not built. A buffer is decoded whole: a long music file
+listener attenuation override, an occlusion amount from several hits, an ambience of its own (a
+bed drawn or zoned, one-shots scattered about the listener), and sources other than buffers —
+decoded, or drawn by the engine for the vehicles — (an oscillator, a media element) are not built. A buffer is decoded whole: a long music file
 takes its full size in memory.

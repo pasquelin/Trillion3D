@@ -7,7 +7,7 @@ density volumes, the decals, the subsurface scattering, the sampled lighting, th
 thin water, the GPU deformation, the ambient occlusion, the hair strands, the fog, the
 translucent light volume, the cube captures, the planar reflections, the light profiles, the light patterns, the automatic exposure, the rect light pictures, the
 displaced relief, the virtual textures' streaming, the baked light, the foliage, the instruments, the glTF export, the avatar, the world
-grid's page control, the sorted translucency, the traced reflections, the light that bounces, the shadows. Each
+grid's page control, the sorted translucency, the traced reflections, the light that bounces, the shadows, the vehicles' sounds. Each
 engine feature becomes one, the physics first. The page's side is [sdk/modules.md](../sdk/modules.md).
 
 **A descriptor, declared once.** A module is its descriptor (`sdk-core/modules/descriptor.ts`,
@@ -28,7 +28,7 @@ values, nothing while it is off; `modules/instruments/debugViewsWanted.test.ts` 
 instruments' views are exactly the modes their row wants.
 
 **The table.** `sdk-core/modules/table.ts` holds `ENGINE_MODULES`, every descriptor in order (sky,
-stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, marks, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucentLightVolume, cubeCaptures, planarReflections, lightProfiles, lightPatterns, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, avatar, worldGrid, sortedTranslucency, reflections, bounce, shadows), and `EngineModuleName`. It is the one list: a world's
+stats, physics, terrain, particles, audio, animation, effects, benchmark, guides, pathTracing, compiler, volumes, decals, marks, subsurface, sampledLights, deformation, water, ambientOcclusion, hair, fog, translucentLightVolume, cubeCaptures, planarReflections, lightProfiles, lightPatterns, autoExposure, rectLightPictures, displacement, virtualTextures, bakedLight, foliage, instruments, gltfExport, avatar, worldGrid, sortedTranslucency, reflections, bounce, shadows, vehicleSounds), and `EngineModuleName`. It is the one list: a world's
 manager is built from it, `world.modules.list()` reads it, and so do this page and an editor's
 module manager. It imports descriptors only, each held module's through its `engine.ts` door: a
 descriptor draws in nothing past the core.
@@ -68,7 +68,7 @@ its modules and bound to its controls once they are made, `bindAvatar`).
 The manager applies once as it is made, before any word: a module on by default (the terrain, the
 particles, the audio, the animation, the effects, the benchmark, the guides, the compiler, the
 volumes, the decals, the subsurface scattering, the water, the deformation, the ambient occlusion,
-the hair, the fog, the translucent light volume, the cube captures, the planar reflections, the light profiles, the light patterns, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the avatar, the world grid, the sorted translucency, the traced reflections, the light that bounces, the shadows) runs from the world's creation, its start building and fetching nothing then, so a word
+the hair, the fog, the translucent light volume, the cube captures, the planar reflections, the light profiles, the light patterns, the automatic exposure, the rect light pictures, the displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the avatar, the world grid, the sorted translucency, the traced reflections, the light that bounces, the shadows, the vehicles' sounds) runs from the world's creation, its start building and fetching nothing then, so a word
 that switches it off stops it. A stop written while a session opens is honoured as it opens: no
 session was open to give back through, and the session's preparation made what the module held
 then. The
@@ -95,7 +95,8 @@ The restart after a fatal failure is the page's word alone.
 **A module that is off holds nothing.** Its start is the only place its resources are made: the sky
 has no lights and no parts off, the stats no collector, the physics no session, no worker, no
 WebAssembly and no code fetched, the terrain no component built, the audio no voice, no audio
-context and no code fetched, the animation nothing advanced and nothing waited for, the effects no
+context and no code fetched, the vehicles' sounds no sound on any vehicle and no knock listened
+for, the animation nothing advanced and nothing waited for, the effects no
 pass drawn, nothing of theirs on the GPU and no code fetched, the benchmark no run, no worker and
 no code fetched, the guides nothing drawn nor picked, no guide pass and no code fetched, the path
 tracing no view traced, no accumulation, target, table or pipeline of it and no code fetched, the compiler no fit under way — the page keeps the compiler's module once compiled —, the volumes no pass, program
@@ -241,6 +242,13 @@ what had ended stays ended. One rule for every sound, as the animation's clips h
 sequence's audio track drives a sound while off as a page does — its plays and seeks held —,
 never an error, and a section playing across the stop is heard again where its head stands. A saved scene writes a sound as a plain node, none
 of its samples or fields, so it holds no audio data to keep.
+
+The vehicles' sounds keep it so (`modules/vehicleSounds/world/life.ts`, `createVehicleSoundsLife`):
+the stop turns the world's vehicle sounds off (`VehicleSoundsStore.on`), which takes every
+vehicle's sounds off it at once — their voices stopped by the audio module as any sound taken out
+of the scene — and stops listening for its knocks; the loops drawn are kept by the page
+(`voicing/buffers.ts`). The start makes nothing: each vehicle is voiced again from its next tick,
+its sounds made anew. No call is refused ([engine/vehicle-sounds.md](vehicle-sounds.md)).
 
 The animation keeps it so (`modules/animation/worldAnimation.ts`, `createWorldAnimation`): what it
 governs is what a world does — its step and what its frames wait for —, as the clips, mixers,
@@ -1033,7 +1041,7 @@ editor's export of a project that switched it off, a site whose every world leav
 module on by default, the terrain, the particles, the audio, the animation, the effects, the
 benchmark, the guides, the compiler, the volumes, the decals, the subsurface scattering, the
 water, the deformation, the ambient occlusion, the hair, the fog, the translucent light volume, the cube captures, the planar reflections, the light profiles, the light patterns, the automatic exposure, the rect light pictures, the
-displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the avatar, the world grid, the sorted translucency, the traced reflections, the light that bounces or the shadows, is off only where a word switches it off: a site that says nothing of it keeps its files).
+displacement, the virtual textures, the baked light, the foliage, the instruments, the glTF export, the avatar, the world grid, the sorted translucency, the traced reflections, the light that bounces, the shadows or the vehicles' sounds, is off only where a word switches it off: a site that says nothing of it keeps its files).
 `scripts/build/module-files.ts` says which, once, build-side (no bundle holds a byte of it):
 `MODULE_FILES` gives each module of `ENGINE_MODULES` the families (`FAMILY_MODULES`), workers
 (`WORKERS`) and resources (`RESOURCES`, `build-bundle.ts`) it alone asks, named as those lists
@@ -1041,7 +1049,8 @@ name them. The physics: the `physics` family, `physicsWorker.js`, `joltPhysics.w
 `joltPhysicsThreads.wasm`; the stats: the `statsPanel` family; the sky: the `sky` family, `cloudPattern.bin` and
 `cloudNoise.bin`, which only its code reads; the terrain: the `terrain` and `terrainGrass` families; the particles: the
 `particles` family; the audio: the `audio` family, its alone — `loader.sound` decodes through
-the page's audio, a family no module declares; the animation: none, as the graph's and the
+the page's audio, a family no module declares; the vehicles' sounds: none, their voicing riding
+with the physics and their loops drawn from no file; the animation: none, as the graph's and the
 cinematics' families are fetched by the page's own `animation.graph`, `animation.sequence`,
 `animation.curve` and `camera.cine`, which name no world, whatever the module says, and the mixers'
 rich update by a mixer no world holds or by the ragdolls' family; the effects: the `effects` family, which a frame asks only when its chain holds
@@ -1211,7 +1220,9 @@ screen size as they choose a root's state, the bank pass the keys' blend, and th
 deformation alone writes the time scale into the banks' clocks; while it is off no track is played
 nor posed. The tyre marks' (`marks`, the family whole) are the marks module's: the ring's
 capacity and a strip's segment and turn shape the ring the vehicles lay their marks in, the marks'
-frame alone reads the rest; while it is off no mark is laid nor drawn. The ambient occlusion's
+frame alone reads the rest; while it is off no mark is laid nor drawn. The vehicles' sounds'
+(`vehicleSounds`, the family whole) are the vehicle sounds module's: only the vehicles' voicing
+reads them, after each tick; while it is off no vehicle is heard. The ambient occlusion's
 (`ambientOcclusion`, its ray-traced method's settings with it) are the ambient occlusion
 module's: only its passes read them, and the lighting's keep of the scene trace for its rays reads them through the module's word; while it is off the lighting applies none.
 The hair strands' (`hairStrands`, the family whole) are the hair module's: only the strands' passes
