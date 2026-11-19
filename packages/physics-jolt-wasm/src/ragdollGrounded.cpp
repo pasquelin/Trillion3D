@@ -514,8 +514,9 @@ void groundPose(Rig &rig, float dt) {
   const float falls = was - speed * dt;
   rig.lift = std::max(falls, need);
   rig.sinking = falls > need ? speed : 0.0f;
-  // Its kinematic parts move as it does, then stop (`applyDrive`): what bore it gone from under a
-  // part, it drops onto what is left; what came under one, it rises on.
+  // Its kinematic parts follow it, then stop (`applyDrive`): put up by its rise, moved by its
+  // fall — what bore it gone from under a part, it drops onto what is left; what came under one,
+  // it rises on.
   if (rig.lift != was) rig.moving = std::max(rig.moving, 2u);
 }
 

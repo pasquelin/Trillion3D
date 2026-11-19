@@ -505,8 +505,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   as `recover` does — a bone the clip turns and the model's animation does not blends back to the
   animation's value, never to the pose the ragdoll drew it lying in —; its bodies are set on that
   blend, from where they lay into the clip at its eased pace — never carried there in a step, which
-  would throw what lies on them —, then on the clip, each step raised as one onto the highest
-  ground any part is asked under and let down again as they would fall, from rest — what bore
+  would throw what lies on them —, then on the clip, each step put up as one onto the highest
+  ground any part is asked under — a change of place, never a speed: what lies on them is pushed
+  out of them, never thrown — and let down again as they would fall, from rest — what bore
   them taken away, they come down onto what is left, the clip held still or not; held still,
   raised or not, their ground is read again only once what bears them moves, wakes or goes, a
   static body or height field changes or up turns, or, of what their parts stop on and does not
