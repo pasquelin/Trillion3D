@@ -7,15 +7,18 @@ import { VEHICLE_SPECS } from './vehicleSpec.ts'
 import type { VehicleAntiRollBar, VehicleDifferential } from './vehicleSpecParts.ts'
 import { FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
+import { readTyres, rebuilds } from './vehicleHosted.ts'
 
-/** The tunes `made` tells its world, each whether it makes the vehicle again. */
+/** The tunes `made` tells its world, each whether it makes the vehicle again, as the physics
+ *  family reads it (`rebuilds`). */
 function heard(made: Vehicle) {
   const told: boolean[] = []
   made._host = {
     drive: () => {},
-    tune: (_, rebuild) => told.push(rebuild),
+    tune: (tuned, before) => told.push(rebuilds(before, tuned.spec, tuned.wheels.length)),
     meshOf: () => null,
     moves: () => false,
+    readTyres: () => {},
   }
   return told
 }
@@ -177,7 +180,15 @@ test("each wheel's state is at rest outside a simulation, read from a step's wor
   }
   // A step's tyres, its first wheel on the ground at (1, 2, 3), on the body of engine id 7.
   const named: number[] = []
-  car._host = { drive() {}, tune() {}, meshOf: (id) => (named.push(id), body), moves: () => false }
+  const meshOf = (id: number) => (named.push(id), body)
+  car._host = {
+    drive() {},
+    tune() {},
+    meshOf,
+    moves: () => false,
+    // As the physics family reads them (`vehicleHosted.ts`).
+    readTyres: (tyres, words, floats) => readTyres(tyres, words, floats, meshOf),
+  }
   const words = new Uint32Array(2 + 4 * WHEEL_TYRE_WORDS),
     floats = new Float32Array(words.buffer)
   floats.set([1, 0.5], 2 + WHEEL_TYRE_AT.onGround)
