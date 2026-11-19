@@ -15,7 +15,8 @@ import type { VehicleMarks } from './vehicleMarksRead.ts'
  * `host.moves`) — an id handed into a call is boxed past the small integers —, the rank and the
  * matter read at each step, so a page's write of a share is read from the next. Off the ground a
  * wheel holds no body nor mesh — a ground the page takes out meanwhile is let go — and every share
- * is 0. Nothing allocated past a vehicle's first read.
+ * is 0. Nothing allocated past a vehicle's first read. Its removal lets them go
+ * (`dropWheelGrounds`).
  */
 
 /** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`, `GroundNamer`)
@@ -65,6 +66,13 @@ export function groundsOf(owner: GroundOwner): VehicleGrounds {
   grounds = { state, meshes: owner.wheels.map(() => null), fresh: false }
   byOwner.set(owner, grounds)
   return grounds
+}
+
+/** `owner` taken out of the simulation for good (`dropVehicleMarks`): its grounds let go, the
+ *  meshes its wheels last touched with them, so made again — in another world, or a physics opened
+ *  again, where the same engine id names another body — a wheel reads its ground anew. */
+export function dropWheelGrounds(owner: GroundOwner) {
+  byOwner.delete(owner)
 }
 
 /** `owner`'s grounds let be read anew by its sounds (`heardWheelGrounds`), where its marks read
