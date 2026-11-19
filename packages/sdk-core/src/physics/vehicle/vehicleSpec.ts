@@ -441,7 +441,7 @@ const COMMON = {
   antiLock: 0.04,
 } as const
 
-/** The machines' masses, kg, the body each per-kilogram number of `VEHICLE_SPECS` is read for —
+/** @internal The machines' masses, kg, the body each per-kilogram number of `VEHICLE_SPECS` is read for —
  *  its engine's torque, its air drag —, and the mass a test gives a body to drive as the machine
  *  does: the car's 1,470 kg at the kerb (CAR), the motorcycle's 239 kg dry and its rider's 80
  *  (MOTORCYCLE), the tank's 61.3 t in combat order (TRACKED), each read from the production
