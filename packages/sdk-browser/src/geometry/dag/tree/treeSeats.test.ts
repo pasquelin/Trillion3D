@@ -218,6 +218,30 @@ test('a row a cell takes over as another cell left it, unparked all along, moves
   assert.equal(groupsOf(s, keyOf(1)), 1)
 })
 
+test('a parked copy of a model’s one cell is never traded: drawn again with no key, it would stay in the group it was sent to', () => {
+  const s = streamed()
+  const zero = place(s, 0, 40).taken,
+    one = place(s, 1, 40).taken
+  // The first parked row of cell 1's group becomes a copy's, parked: it keeps its cell (`cellCopies.ts`).
+  const g1 = Math.floor(s.tree.slot[one[0]] / TREE_SPAN)
+  let copy = -1
+  for (let k = g1 * TREE_SPAN; copy < 0; k++)
+    if (s.packed.rootNodes[s.tree.order[k]] === NO_INDEX) copy = s.tree.order[k]
+  s.free.splice(s.free.indexOf(copy), 1)
+  setRowCell(s.rows, copy, { cell: -1, node: 0, instance: 0, hlod: -1, proxy: false })
+  s.seats.follow(copy, outOf().out)
+  // Cell 0's first row handed to cell 1 trades into cell 1's group, then cell 1 leaves.
+  setRowCell(s.rows, zero[0], { cell: 1, node: 40, instance: 0, hlod: 1, proxy: false })
+  s.seats.follow(zero[0], outOf().out)
+  leave(s, [...one, zero[0]])
+  // The copy drawn again: it stands where it was, not among cell 0's rows.
+  s.packed.rootNodes[copy] = s.packed.rootBases[copy]
+  s.seats.follow(copy, outOf().out)
+  assert.equal(Math.floor(s.tree.slot[copy] / TREE_SPAN), g1, 'the copy kept its group')
+  assert.equal(mixed(s), 0)
+  permutation(s)
+})
+
 test('no group free: a row waits where it stands, the one case a group mixes cells, until a cell leaves', () => {
   // 1500 rows: 23 whole groups of spare rows, and 28 more beside the model's placements.
   const s = streamed()
