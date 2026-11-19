@@ -52,7 +52,8 @@ export interface VehicleChassisSpec {
   positionSteps: number
   /** Steps between two casts of a wheel to its ground while the vehicle moves, 0 to 255: 1 casts
    *  every step, more foresees the contact from the last cast between them (cheaper, coarser), 0
-   *  never casts again. @defaultValue 1 */
+   *  never casts again; while a wheel stands on no ground, every wheel is cast at each step, a
+   *  contact it has none of to foresee. @defaultValue 1 */
   wheelTestInterval: number
   /** What finds each wheel's ground: a ray down its spring (the cheapest; it drops into a gap a
    *  tyre spans), a sphere of the wheel's radius, or a cylinder of its radius and width; a

@@ -488,7 +488,10 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   the rounded shoulder begins and the cast's point already is, reached as the lean grows, without
   a jump. Between two casts the wheel is told where it stands on the last contact's plane, of the
   same rounded cylinder. A motorcycle's tyre, rounded whole (1), has no flat: its point is the
-  cast's (`vehicleTread.test.ts`).
+  cast's (`vehicleTread.test.ts`). A wheel on no ground has no contact to foresee, and Jolt casts
+  it only at its own turn among the wheels: while one stands on none, every wheel is cast at each
+  step (`vehicles.cpp` driveVehicles) — cast one step in four, a car made stood on one tyre, then
+  two, sank, rolled and slept rolled, its axle's tyres bearing 1 % apart once woken.
 - **Refusals** (`RangeError`, `vehicleRefusals.ts`): wheel not a body child, wrong wheel count, >16 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, a driving field (`rollingResistance`, `airDrag`,
   `engineBraking`, `coastBrake`, `pedalTime`, `centreTime`, `steerGrip`) below 0 or not finite,
