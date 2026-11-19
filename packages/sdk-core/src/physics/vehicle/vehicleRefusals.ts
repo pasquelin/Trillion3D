@@ -20,6 +20,7 @@ import {
 import { wheelSpecOf } from './vehicleWheelSpec.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { vehicleMarksFault } from '../../modules/marks/ring/engine.ts'
+import { vehicleSoundFault } from '../../modules/vehicleSounds/options/engine.ts'
 
 /** The pairs of which a spec holds one: the first set (not `null`), the second given beside it. */
 const VEHICLE_PAIRS = [
@@ -237,6 +238,6 @@ export function refuse(made: Refused, options: Partial<VehicleSpec>) {
   refuseLeanAndTracks(made, need)
   refuseLists(made, need)
   refuseWheels(made, need, fail)
-  const fault = vehicleMarksFault(spec.marks)
+  const fault = vehicleMarksFault(spec.marks) ?? vehicleSoundFault(spec.sound)
   if (fault) fail(fault)
 }
