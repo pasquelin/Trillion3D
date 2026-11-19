@@ -64,9 +64,13 @@ test("a dissect plays the run's scenario up to its segment: the way in unmeasure
 })
 
 test('the plays after the listing play draw at the levels its measured segment ran at', () => {
-  const segment = (measured: boolean, levels: Record<string, string | null> | null) => ({
+  const segment = (
+    measured: boolean,
+    levels: Record<string, string | null> | null,
+    listsLevels = true,
+  ) => ({
     measured,
-    resolved: { levels },
+    resolved: { levels, listsLevels },
   })
   const listing = {
     segments: [
@@ -81,6 +85,12 @@ test('the plays after the listing play draw at the levels its measured segment r
   )
   const silent = { segments: [segment(true, null)] } as unknown as BenchPlay
   assert.deepEqual(listedQuality(silent), {}, 'an engine that says no level: nothing pinned')
+  const older = { segments: [segment(true, { shadows: 'max' }, false)] } as unknown as BenchPlay
+  assert.deepEqual(
+    listedQuality(older),
+    {},
+    "an engine whose quality lists no level's settings: nothing pinned, its plays made",
+  )
 })
 
 test("a dissect's plays read its scenario file, the run's options carried on; the listing alone measures the machine again", () => {
