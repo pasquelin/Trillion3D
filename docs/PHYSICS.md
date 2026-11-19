@@ -326,8 +326,12 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   or axis of travel, or a sprocket, makes the vehicle again (new id, engine at idle). `v.grip = 0.7`
   is `v.set({ grip: 0.7 })` (`vehicleSet.test.ts`).
 - **Specs.** Defaults `VEHICLE_SPECS` (`packages/sdk-core/src/physics/vehicle/vehicleSpec.ts`); every
-  number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). The
-  engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (not both; `maxTorque: 0` is no drive, the very command of `torquePerKg: 0`: the
+  number an option (`torquePerKg`, torque curve, gears, suspension, turning radius, ...). Each
+  list's most items, the module's own, are published by the list's name as `VEHICLE_LIST_LIMITS`
+  — the torque curve's and the gears' forward and reverse 16 (`TORQUE_POINTS`, `MAX_GEARS`), the
+  differentials' and the bars' 8 (`MAX_DIFFERENTIALS`, `MAX_ANTI_ROLL_BARS`), each grip curve's 8
+  (`GRIP_POINTS`), all of `vehicleLayout.ts` and `layout.h` —; `wheelSpecs` holds as many as the
+  vehicle's wheels (`vehicleRefusals.test.ts`). The engine's peak is `torquePerKg` × body mass, or `maxTorque` in N·m whatever the mass (not both; `maxTorque: 0` is no drive, the very command of `torquePerKg: 0`: the
   car rests on its wheels, its engine idling, its inertia never below 0.01 kg·m²,
   and stays in neutral: Jolt holds an engine at its idle, which in gear would creep it)
   (`vehicleSizes.test.ts`). The steered wheels' lock is read from `turnRadius` and the wheelbase,
