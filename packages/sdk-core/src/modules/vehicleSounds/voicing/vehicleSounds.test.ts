@@ -252,6 +252,21 @@ test("a body's physics written again: its knocks are heard on the new one from t
   assert.equal(sound('knock')!.playing, true)
 })
 
+test("a wheel's ground is named once a body: no tick hands its id to the host", () => {
+  const { car, ticks } = soundRig()
+  const host = car._host!,
+    named = host.meshOf.bind(host)
+  let calls = 0
+  host.meshOf = (id) => {
+    calls++
+    return named(id)
+  }
+  ticks({}, 10)
+  assert.equal(calls, car.wheels.length, 'once a wheel, at its first tick on the asphalt')
+  ticks({ ground: GROUND.sand }, 10)
+  assert.equal(calls, 2 * car.wheels.length, 'again where the body changes')
+})
+
 test('a tick allocates nothing once the sounds are made', () => {
   const { tick, sound } = soundRig()
   // Two states a tick apart whose every level and pitch moves past what the ear tells apart: each

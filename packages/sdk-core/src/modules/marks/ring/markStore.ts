@@ -64,8 +64,8 @@ interface TrackOwner {
 
 /** A vehicle's tracks, one a wheel of its owner's: its options as last read (`spec`, the one they
  *  were read from), whether its prints are a track's links, each wheel's strip half width — of its
- *  width as the physics was given it, the vehicle's as it was made —, and the wheels' tracks
- *  (`TRACK`). */
+ *  width as the physics was given it, the vehicle's as it was made —, the wheels' tracks
+ *  (`TRACK`) and the ground meshes they touch. */
 export interface VehicleTracks {
   readonly owner: TrackOwner
   spec: object | undefined
@@ -73,6 +73,9 @@ export interface VehicleTracks {
   links: boolean
   halfWidths: Float64Array
   readonly state: Float64Array
+  /** Each wheel's ground mesh, named where its body changes (`readGround`), `null` for none: what
+   *  each step reads the ground's matter of (`readGroundMatter`). */
+  readonly grounds: (Object3D | null)[]
 }
 
 /**

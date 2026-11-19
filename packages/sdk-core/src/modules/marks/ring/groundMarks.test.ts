@@ -1,7 +1,8 @@
 // What the ground keeps of a tyre is read at every step, as it stands: a material's own rubber and
 // print over its preset, a body's over its material's, a height field's quad material over the
 // body's — a page's write marks from the next step —; a share past 0 to 1 is refused where it is
-// written, a material's as a write by name is, a body's as its other numbers are.
+// written, a material's as a write by name is, a body's as its other numbers are. The body itself is
+// named once, where it changes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
@@ -60,4 +61,19 @@ test('a rubber or a print past 0 to 1 is refused, on a material and on a body', 
   assert.throws(() => (sand.physics!.rubber = 2), RangeError)
   assert.throws(() => (sand.physics = { type: 'static', print: -1 }), RangeError)
   assert.equal(sand.physics!.print, undefined, 'the body as it was')
+})
+
+test('a wheel’s ground is named once a body: no step hands its id to the host', () => {
+  const rig = markRig()
+  const host = rig.made._host!,
+    named = host.meshOf.bind(host)
+  let calls = 0
+  host.meshOf = (id) => {
+    calls++
+    return named(id)
+  }
+  for (let k = 0; k < 6; k++) rig.step(carAt(k * 0.3))
+  assert.equal(calls, rig.wheels.length, 'once a wheel, at its first step on the asphalt')
+  rig.step((w) => ({ ...carAt(1.8)(w), body: GROUNDS.sand }))
+  assert.equal(calls, 2 * rig.wheels.length, 'again where the body changes')
 })

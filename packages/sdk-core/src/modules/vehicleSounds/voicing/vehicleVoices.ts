@@ -3,10 +3,12 @@ import {
   bodyOfNode,
   GROUND,
   GROUND_WORDS,
+  groundMesh,
   readGroundMatter,
   type ObjectPhysics,
 } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
+import type { Object3D } from '../../../world/object/object3d.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS, type Vehicle } from '../../../physics/vehicle/engine.ts'
 import { Sound, type SoundBuffer } from '../../audio/engine.ts'
 import {
@@ -156,8 +158,10 @@ export class VehicleVoices implements HeldVoices {
   private limiter = 0
   private cut = false
   /** Each wheel's ground (`GROUND`): its body and rank, written each tick, and the shares of rubber
-   *  and print it keeps (`readGroundMatter`). */
+   *  and print it keeps (`readGroundMatter`); and its mesh, named where its body changes
+   *  (`groundMesh`), `null` for none. */
   private readonly ground: Float64Array
+  private readonly grounds: (Object3D | null)[]
   /** The physics its body's contacts are listened for on, its mass as a knock weighs it — the
    *  physics' (`Vehicle.mass`) —, the least impulse a knock is heard at (`leastImpulse`), and what
    *  stops listening. */
@@ -179,6 +183,9 @@ export class VehicleVoices implements HeldVoices {
     this.store = store
     this.vehicle = vehicle
     this.ground = new Float64Array(vehicle.wheels.length * GROUND_WORDS)
+    // No body touched yet: each wheel's named at its first tick on the ground.
+    for (let at = 0; at < this.ground.length; at += GROUND_WORDS) this.ground[at + GROUND.body] = -1
+    this.grounds = vehicle.wheels.map(() => null)
     this.time = store.clock ? store.clock[0] : 0
     store.held.add(this)
     voicing.set(vehicle, this)
@@ -421,7 +428,7 @@ export class VehicleVoices implements HeldVoices {
    * the mean print of the grounds, its pitch rising with the speed (`ROLL_PITCH`).
    */
   private tyreAims(words: Uint32Array, floats: Float32Array, first: number) {
-    const { ground, marks, aimLevel, aimPitch } = this,
+    const { ground, grounds, marks, aimLevel, aimPitch } = this,
       host = this.vehicle._host,
       count = this.vehicle.wheels.length
     writeRestLoad(marks, count, floats, first)
@@ -435,10 +442,15 @@ export class VehicleVoices implements HeldVoices {
         at = w * GROUND_WORDS
       if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) continue
       on++
-      const word = floats[t + WHEEL_TYRE_AT.groundMaterial]
-      ground[at + GROUND.body] = words[t + WHEEL_TYRE_AT.contactBody]
+      const word = floats[t + WHEEL_TYRE_AT.groundMaterial],
+        body = words[t + WHEEL_TYRE_AT.contactBody]
+      // Its mesh named where its body changes: no tick hands the body's id into a call.
+      if (body !== ground[at + GROUND.body]) {
+        ground[at + GROUND.body] = body
+        grounds[w] = groundMesh(host, body)
+      }
       ground[at + GROUND.rank] = word >= 0 ? Math.round(word) : -1
-      readGroundMatter(host, ground, at)
+      readGroundMatter(grounds[w], ground, at)
       print += ground[at + GROUND.print]
       writeTyreShares(marks, floats, t, ground, at)
       const amp = TYRE[TYRE_AT.rubber]
