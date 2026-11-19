@@ -395,7 +395,7 @@ export class VehicleVoices implements HeldVoices {
   private engineAims() {
     const { vehicle, aimLevel, aimPitch } = this,
       settings = this.store.settings
-    const rpm = vehicle.rpm,
+    const rpm = vehicle._rpm,
       { maxRPM } = vehicle.spec,
       throttle = vehicle.input.throttle
     const level =
@@ -466,7 +466,7 @@ export class VehicleVoices implements HeldVoices {
       level = this.sound.volume * settings.vehicleSoundsTyreVolume
     aimLevel[LOOP.squeal] = count ? level * SQUEAL_LEVEL * Math.sqrt(energy / count) : 0
     aimPitch[LOOP.squeal] = SQUEAL_PITCH.start + (SQUEAL_PITCH.full - SQUEAL_PITCH.start) * slide
-    const speed = Math.abs(this.vehicle.speed) / ROLL_SPEED
+    const speed = Math.abs(this.vehicle._speed) / ROLL_SPEED
     const roll = on > 0 ? level * ROLL_LEVEL * Math.pow(speed, ROLL_EXPONENT) : 0
     const loose = on > 0 ? Math.min(1, print / on / LOOSE_PRINT) : 0
     aimLevel[LOOP.hard] = roll * (1 - loose)
