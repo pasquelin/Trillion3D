@@ -51,7 +51,7 @@ test('a parked placement leaves the tree’s groups side by side', () => {
 
 test('a partition’s rows lie by their cell', () => {
   const roots = shuffled(),
-    rows = createPlacementRows(roots.length)
+    rows = { ...createPlacementRows(roots.length), cells: [] }
   // Each placement a row of its cell: cells of 64 rows, ranks spread across the list.
   roots.forEach((root, w) => {
     const cell = Math.floor(((w * 37) % roots.length) / 64)
@@ -65,7 +65,7 @@ test('a partition’s rows lie by their cell', () => {
 
 test('the copies of a model’s one cell lie in no cell: side by side, as the other placements', () => {
   const roots = shuffled(),
-    rows = createPlacementRows(roots.length)
+    rows = { ...createPlacementRows(roots.length), cells: [] }
   const free = meanGroup(roots)
   // Each placement a copy's row: in no cell file nor HLOD cell (`cellCopies.ts`).
   roots.forEach((root, w) => {

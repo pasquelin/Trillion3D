@@ -11,7 +11,7 @@ import { runtime, selectionRoot } from '../../gpu/core/transformShear.fixture.ts
 import { updateWebgpuPlacements } from '../webgpuPlacements.ts'
 
 test('the rows whose cell moved are taken once; a row no root reads stays noted', () => {
-  const rows = createPlacementRows(300),
+  const rows = { ...createPlacementRows(300), cells: [] },
     placed = Array.from({ length: 100 }, (_, k) => 3 * k)
   for (const index of placed)
     setRowCell(rows, index, { cell: index % 7, node: index, instance: 0, hlod: 0, proxy: false })
@@ -32,7 +32,7 @@ test('the rows whose cell moved are taken once; a row no root reads stays noted'
 })
 
 test('a buffer the blend pass draws keeps no note: no root ever reads its rows', () => {
-  const rows = createPlacementRows(300)
+  const rows = { ...createPlacementRows(300), cells: [] }
   const { rt } = runtime(new Object3D(), [])
   Object.assign(rt.blendState, { blendGpu: [{ placement: { rows, index: 0 } }] })
   rows.blended = true
@@ -43,7 +43,7 @@ test('a buffer the blend pass draws keeps no note: no root ever reads its rows',
 })
 
 test('a row both a root and the blend pass read is linked: a mesh opaque and transparent at once', () => {
-  const rows = createPlacementRows(4)
+  const rows = { ...createPlacementRows(4), cells: [] }
   const roots = [0, 1].map((index) => {
     rows.live[index] = 1
     const root = selectionRoot(new Object3D(), [-1, -1, -1, 1, 1, 1], {
