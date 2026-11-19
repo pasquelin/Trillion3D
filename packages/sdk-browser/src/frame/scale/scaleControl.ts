@@ -10,6 +10,7 @@ import {
   wantsCosts,
 } from '../framePace.ts'
 import { createFlight } from '../framePaceFlight.ts'
+import type { Reading } from '../framePaceWindow.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -103,6 +104,11 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
   get pinned() {
     return pinned(cap.pace, refresh.display)
   },
+  /** The costs the pace last read, ms (`../framePaceWindow.ts` `Reading`): its fields read in
+   *  place. */
+  get reading(): Readonly<Reading> {
+    return cap.pace.reading
+  },
   get rising() {
     return cap.pace.trend.slope > 0
   },
@@ -173,8 +179,8 @@ const paceOf = ({ w, refresh, cap }: ScaleParts) => ({
  * its submit (`../framePace.ts`, `../loop/slot.ts` `presentAtSlot`); `holdsSubmits`, whether its
  * images go a refresh later (`late`), each frame drawn before the last image's slot holding its
  * submit till it (`../loop/slot.ts` `sendImage`); `pinned`, whether it gives them the most time it
- * may, no slower schedule to come (`../framePace.ts` `pinned`); `rising`, whether the pace reads its frames'
- * costs rising (`../framePace.ts` `Trend.slope`), the frames begun before it first does shown as
+ * may, no slower schedule to come (`../framePace.ts` `pinned`), and the costs it read
+ * (`reading`); `rising`, whether the pace reads its frames' costs rising (`../framePace.ts` `Trend.slope`), the frames begun before it first does shown as
  * the costs before the rise read; `flight`, when each main image
  * the device still runs is due on the display, which the loop's admission reads
  * (`../framePaceFlight.ts` `createFlight`).
