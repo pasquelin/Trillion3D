@@ -11,9 +11,10 @@ import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
+import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
 import { writeVehicleSoundsSettings } from '../store/soundStore.ts'
-import { GROUND, soundRig } from './vehicleSounds.fixture.ts'
+import { drawnNow, GROUND, soundRig, stepsOf } from './vehicleSounds.fixture.ts'
 
 /** The car's engine: its V8's cylinders, four strokes, its idle and redline. */
 const { idleRPM, maxRPM } = VEHICLE_SPECS.car
@@ -42,7 +43,7 @@ test("the vehicles' overall level is their mix class's alone: no setting of the 
 })
 
 test('an engine loop fires its cylinders at their note: the loop repeats at the firing period', () => {
-  const loop = drawEngine(CYLINDERS, 4, 0.5, Math.sqrt(idleRPM * maxRPM), true)
+  const loop = drawnNow(drawEngine(CYLINDERS, 4, 0.5, Math.sqrt(idleRPM * maxRPM), true))
   const period = SAMPLE_RATE / firing(loop.rpm)
   assert.ok(Math.abs(loop.rpm / Math.sqrt(idleRPM * maxRPM) - 1) < 0.01, `${loop.rpm} rpm held`)
   const at = likeness(loop.samples, Math.round(period)),
@@ -50,8 +51,15 @@ test('an engine loop fires its cylinders at their note: the loop repeats at the 
   assert.ok(at > 0.8 && at > half + 0.3, `like itself a firing later ${at}, half one ${half}`)
 })
 
+test("a vehicle's loops are drawn in slices: no step draws a whole loop", () => {
+  const samples = drawnNow(drawEngine(CYLINDERS, 4, 0.5, 2049, true)).samples.length
+  const steps = stepsOf(engineBuffers(soundRig().store.makeBuffer, CYLINDERS, 4, 0.5, 2049))
+  assert.ok(steps >= (2 * samples) / 4096, `${steps} steps for two loops of ${samples} samples`)
+  assert.ok(stepsOf(sharedBuffers(() => ({ duration: 1 }))) > 40, 'the shared loops too')
+})
+
 test('an engine turning a few revolutions a minute draws one loop of its length at most', () => {
-  const loop = drawEngine(CYLINDERS, 4, 0.5, 1, true)
+  const loop = drawnNow(drawEngine(CYLINDERS, 4, 0.5, 1, true))
   assert.ok(loop.samples.length <= 2.25 * SAMPLE_RATE, `${loop.samples.length} samples`)
   assert.ok(Math.abs(loop.rpm / 80 - 1) < 0.01, `a cycle filling 1.5 s: ${loop.rpm} rpm held`)
 })
@@ -70,7 +78,9 @@ test("the engine's firing note follows its revolutions, its level its load", () 
   const on = sound('engine')!,
     off = sound('engine-off-load')!
   assert.ok(on && off, 'its engine heard on load and off')
-  const loopRpm = drawEngine(CYLINDERS, 4, 0.5, Math.round(Math.sqrt(idleRPM * maxRPM)), true).rpm
+  const loopRpm = drawnNow(
+    drawEngine(CYLINDERS, 4, 0.5, Math.round(Math.sqrt(idleRPM * maxRPM)), true),
+  ).rpm
   for (const rpm of [idleRPM, 1500, 3000, 5500]) {
     ticks({ rpm })
     const heard = firing(loopRpm) * on.pitch

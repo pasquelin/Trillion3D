@@ -24,7 +24,13 @@ import {
 } from '../../marks/laying/engine.ts'
 import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
 import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
-import { engineBuffers, engineKey, sharedBuffers, type EngineBuffers } from './buffers.ts'
+import {
+  engineBuffers,
+  engineKey,
+  sharedBuffers,
+  type EngineBuffers,
+  type SharedBuffers,
+} from './buffers.ts'
 
 /** The class every vehicle sound is mixed in (`world.listener.mixClass('vehicle', …)`): the overall
  *  level of the world's vehicles, which a game's menu quiets them by; the settings hold their
@@ -121,7 +127,7 @@ export const voicesOf = (vehicle: Vehicle) => voicing.get(vehicle)
  * ONE VEHICLE'S SOUNDS in its world (`VehicleSoundsStore`): its engine's two loops, on load and
  * off it, crossed by its load; its tyres' squeal and roll on hard and loose ground; its body's
  * knock — each a `Sound` hung under its body, made once their loops are drawn
- * (`./buffers.ts`, in the task the store schedules), so the audio module places it, fades it with
+ * (`./buffers.ts`, in the slices the store schedules), so the audio module places it, fades it with
  * the distance and shifts it by the Doppler effect. Each tick (`tick`) writes the levels and pitches
  * its state asks — only those moved past what the ear tells apart —, allocating nothing: as a
  * mixer's update (`world/animation/handOver.ts`), no fractional number goes into a call or out of
@@ -194,9 +200,12 @@ export class VehicleVoices implements HeldVoices {
     this.spec = spec
     this.sound = resolveVehicleSound(spec.sound, kind)
     this.marks = resolveVehicleMarks(spec.marks, kind === 'tracked')
-    if (this.pending || this.wanted() === this.drawn) return
+    if (!this.pending && this.wanted() !== this.drawn) this.redraw()
+  }
+  /** Its loops drawn again, off the tick (`drawing`). */
+  private redraw() {
     this.pending = true
-    this.store.schedule(this.draw)
+    this.store.schedule(this.drawing())
   }
   /** The drawing its engine's loops are asked for (`engineKey`): its cylinders, strokes and
    *  timbre, at the geometric mean of its idle and its redline, its idle read at a sixteenth of its
@@ -212,20 +221,29 @@ export class VehicleVoices implements HeldVoices {
     return Math.round(Math.sqrt(Math.max(idleRPM, maxRPM / IDLE_SPAN) * maxRPM))
   }
 
-  /** Draws the loops it lacks (`./buffers.ts`), off the tick: its sounds made and hung under its
-   *  body the first time, its engine's loops cross-faded in after (`swapEngine`). Nothing once it
-   *  was let go, nor where the page makes no buffer. */
-  private readonly draw = () => {
+  /** Draws the loops it lacks (`./buffers.ts`), step by step off the tick (`SampleScheduler`): its
+   *  sounds made and hung under its body the first time (`hang`), its engine's loops cross-faded
+   *  in after (`swapEngine`); drawn again at its end where its spec asked another drawing
+   *  meanwhile. Nothing once it was let go, nor where the page makes no buffer. */
+  private *drawing(): Generator<void, void, void> {
+    const make = this.store.makeBuffer,
+      key = this.wanted(),
+      { cylinders, strokes, timbre } = this.sound,
+      rpm = this.loopRpm()
+    const shared = this.released ? null : yield* sharedBuffers(make)
+    const engine =
+      shared && !this.released ? yield* engineBuffers(make, cylinders, strokes, timbre, rpm) : null
     this.pending = false
-    const make = this.store.makeBuffer
-    if (this.released) return
-    const { cylinders, strokes, timbre } = this.sound
-    const shared = sharedBuffers(make),
-      engine = engineBuffers(make, cylinders, strokes, timbre, this.loopRpm())
-    if (!shared || !engine) return
+    if (this.released || !shared || !engine) return
     this.engine = engine
-    this.drawn = this.wanted()
-    if (this.loops) return this.swapEngine(this.loops, engine)
+    this.drawn = key
+    if (this.loops) this.swapEngine(this.loops, engine)
+    else this.hang(engine, shared)
+    if (this.wanted() !== key) this.redraw()
+  }
+  /** Its sounds made, hung under its body and its contacts listened for: its loops starting
+   *  silent, its knock. */
+  private hang(engine: EngineBuffers, shared: SharedBuffers) {
     const loops = [
       this.made('engine', engine.on, PRIORITY.engine),
       this.made('engine-off-load', engine.off, PRIORITY.engine),
