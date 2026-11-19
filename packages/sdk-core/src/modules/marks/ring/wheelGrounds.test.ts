@@ -13,28 +13,32 @@ import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { dropVehicleMarks } from './layMarks.ts'
 import { resolveVehicleMarks } from './vehicleMarksRead.ts'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
-import { groundsOf, heardWheelGrounds, WHEEL_GROUND } from './wheelGrounds.ts'
+import { heardWheelGrounds, WHEEL_GROUND } from './wheelGrounds.ts'
+
+/** A slide of 6 m/s along every tyre on the asphalt, the car at rest. */
+const slide = (w: number) => ({ ...carAt(0)(w), along: 6, body: GROUNDS.asphalt })
 
 test('the sounds hear the step the marks read, unread again; then read their own', () => {
   const rig = markRig()
-  const marks = resolveVehicleMarks(rig.made.spec.marks, false)
-  rig.step((w) => ({ ...carAt(0)(w), along: 6, body: GROUNDS.asphalt }))
-  const { state } = groundsOf(rig.made),
+  rig.step(slide)
+  const { state } = rig.heard(),
     laid = state[WHEEL_GROUND.rubber]
   assert.ok(laid > 0, 'a slide lays rubber')
-  // A mark of the marks' read: a read again would write the rubber the words lay.
+  rig.step(slide)
+  // A mark on the marks' read: a read again would write the rubber the words lay.
   state[WHEEL_GROUND.rubber] = 0.125
-  const heard = heardWheelGrounds(rig.made, marks, rig.words, rig.floats, 0)
-  assert.equal(heard.state[WHEEL_GROUND.rubber], 0.125, 'the marks’ read, heard as it stood')
-  const again = heardWheelGrounds(rig.made, marks, rig.words, rig.floats, 0)
-  assert.equal(again.state[WHEEL_GROUND.rubber], laid, 'heard once: the next read anew')
+  assert.equal(rig.heard().state[WHEEL_GROUND.rubber], 0.125, 'the marks’ read, heard as it stood')
+  assert.equal(rig.heard().state[WHEEL_GROUND.rubber], laid, 'heard once: the next read anew')
 })
 
 test('a record a run of no step rewrote after the step the marks read is heard as it stands', () => {
   const rig = markRig()
   const marks = resolveVehicleMarks(rig.made.spec.marks, false)
-  rig.step((w) => ({ ...carAt(0)(w), along: 6, body: GROUNDS.asphalt }))
-  assert.ok(groundsOf(rig.made).state[WHEEL_GROUND.rubber] > 0, 'the marks read a slide')
+  rig.step(slide)
+  assert.ok(
+    heldNodes(rig.store).some((node) => node.rubber > 0),
+    'the marks read a slide',
+  )
   // The newest record rewritten in place, no step taken: every wheel off the ground.
   const none = new Float32Array(rig.floats.length)
   const heard = heardWheelGrounds(rig.made, marks, new Uint32Array(none.buffer), none, 0)
@@ -44,12 +48,17 @@ test('a record a run of no step rewrote after the step the marks read is heard a
 
 test('marks off, the sounds read the grounds themselves', () => {
   const rig = markRig()
+  rig.step(slide)
+  const { state } = rig.heard(),
+    laid = state[WHEEL_GROUND.rubber]
+  rig.step(slide)
+  // A mark on the marks' read: the sounds would hear it again were their step's grounds the marks'.
+  state[WHEEL_GROUND.rubber] = 0.125
   rig.made.set({ marks: { enabled: false } })
-  rig.step((w) => ({ ...carAt(0)(w), along: 6 }))
-  assert.equal(groundsOf(rig.made).fresh, false, 'no marks read')
-  const marks = resolveVehicleMarks(rig.made.spec.marks, false)
-  const heard = heardWheelGrounds(rig.made, marks, rig.words, rig.floats, 0)
-  assert.ok(heard.state[WHEEL_GROUND.rubber] > 0, 'read from the words')
+  const laidBefore = rig.store.laid
+  rig.step(slide)
+  assert.equal(rig.store.laid, laidBefore, 'no marks read')
+  assert.equal(rig.heard().state[WHEEL_GROUND.rubber], laid, 'read from the words')
 })
 
 /** The print of the last node `rig` lays rolling six steps from `from` along x on the body of engine
@@ -123,21 +132,19 @@ test('a wheel’s ground is named once a body: no step hands its id to the host'
 test('a wheel off the ground holds no ground: one the page takes out meanwhile is let go', () => {
   const rig = markRig()
   rig.step(carAt(0))
-  const { meshes } = groundsOf(rig.made)
   assert.ok(
-    meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    rig.heard().meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
     'named on the road',
   )
   rig.step(() => null)
-  assert.deepEqual(meshes, [null, null, null, null], 'let go in the air')
+  assert.deepEqual(rig.heard().meshes, [null, null, null, null], 'let go in the air')
 })
 
 test('a vehicle taken out lets its grounds go: made again elsewhere, its wheels read the body the same id names there', () => {
   const rig = markRig()
   rig.step(carAt(0))
-  const { meshes } = groundsOf(rig.made)
   assert.ok(
-    meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    rig.heard().meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
     'named on the road',
   )
   dropVehicleMarks(rig.made)
@@ -147,7 +154,7 @@ test('a vehicle taken out lets its grounds go: made again elsewhere, its wheels 
   rig.made._host!.meshOf = () => elsewhere
   rig.step(carAt(0.3))
   assert.ok(
-    groundsOf(rig.made).meshes.every((mesh) => mesh === elsewhere),
+    rig.heard().meshes.every((mesh) => mesh === elsewhere),
     'the body there, not the mesh of the world it left',
   )
 })
@@ -174,7 +181,7 @@ test('a wheel landing on the body it left names its mesh again alone: the host i
   assert.equal(asked, length, 'asked once a wheel, at its first step on the asphalt')
   assert.equal(meshes, 2 * length, 'its mesh named again at the landing')
   assert.ok(
-    groundsOf(rig.made).meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    rig.heard().meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
     'on the road again',
   )
   rig.step(() => null)

@@ -12,7 +12,7 @@ import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
 import { GROUND, presetMatterOf } from '../../../physics/body/engine.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { TRACK, TRACK_SAMPLE, TRACK_WORDS } from './markStore.ts'
-import { groundsOf, WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
+import { WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
 
 /** The distance between two points. */
 const distance = (a: readonly number[], b: readonly number[]) =>
@@ -148,11 +148,11 @@ test('a wheel on a body that moves lays nothing: a mark would not follow it', ()
 })
 
 test('a wheel on a cooked body that moves, which no mesh names, lays nothing either', () => {
-  const { store, step, made } = markRig()
+  const { store, step, heard } = markRig()
   for (let k = 0; k < 20; k++)
     step((w) => ({ ...carAt(k * 0.2)(w), along: 6, body: GROUNDS.cooked }))
   assert.equal(store.count, 0, 'no mark left behind as the body goes')
-  const { state } = groundsOf(made)
+  const { state } = heard()
   for (let w = 0; w < 4; w++) assert.equal(state[w * WHEEL_GROUND_WORDS + WHEEL_GROUND.moving], 1)
 })
 
@@ -209,7 +209,7 @@ test('the ground’s matter is the body’s as the physics reads it: a sand heig
   const group = markRig()
   for (let k = 0; k < 6; k++)
     group.step((w) => ({ ...carAt(k * 0.3)(w), along: 8, body: GROUNDS.group }))
-  const { state } = groundsOf(group.made)
+  const { state } = group.heard()
   const none = presetMatterOf(undefined)
   assert.equal(state[GROUND.rubber], none.rubber, 'a group wears no material')
   assert.equal(state[GROUND.print], none.print)
