@@ -6,6 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementField } from '../placement/placementTree.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
+import { dagRootCounts } from '../pack/packCapacity.ts'
+import { appendDagRoots } from '../pack/packAppend.ts'
 import { createPlacementRows } from '../../../placement/rows/rows.ts'
 import { setRowCell } from '../../partition/rowCells.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
@@ -279,6 +281,38 @@ test('no group free: a row waits where it stands, the one case a group mixes cel
   assert.ok(retried.length > 0)
   assert.equal(mixed(s), 0)
   assert.equal(groupsOf(s, keyOf(23)), 1)
+  permutation(s)
+})
+
+test('a growth’s members are weighed together before any is seated: the last group of its cell, shared with a model’s placements, is not the cell’s', () => {
+  // 1500 parked rows and 100 placements of a loaded model, packed with room; then grown by 70 rows
+  // cell 0 placed and 30 more of the model's placements, all drawn: the cell's run fills a group
+  // and 6 rows beside the model's 30 in the next.
+  const field = placementField(42, 6),
+    rows = { ...createPlacementRows(1570), cells: [] }
+  const roots: DagRoot[] = field.slice(0, 1700).map((root, w) => ({
+    ...root,
+    parked: w < 1600,
+    ...(w < 1500 && { placement: { rows, index: w } }),
+    ...(w >= 1600 && w < 1670 && { placement: { rows, index: w - 100 } }),
+  }))
+  const counts = dagRootCounts(roots)
+  const packed = packDagSelection(roots.slice(0, 1600), {
+      pages: 2 * counts.pages,
+      nodes: 2 * counts.nodes,
+      worlds: 2048,
+    }),
+    tree = packed.placementTree!
+  const seats = createTreeSeats(packed, tree)
+  for (let index = 1500; index < 1570; index++)
+    setRowCell(rows, index, { cell: 0, node: index, instance: 0, hlod: 0, proxy: false })
+  assert.ok(appendDagRoots(packed, roots.slice(1600)), 'grown in place')
+  // Followed as a fit takes them: increasing.
+  const { out } = outOf()
+  for (let w = 1600; w < 1700; w++) seats.follow(w, out)
+  const s = { roots, rows, packed, tree, seats, free: [] }
+  assert.equal(mixed(s), 0, 'no group holds the cell’s rows and the model’s placements')
+  assert.equal(groupsOf(s, keyOf(0)), 2)
   permutation(s)
 })
 
