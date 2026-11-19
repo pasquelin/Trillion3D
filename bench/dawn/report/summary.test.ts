@@ -245,14 +245,9 @@ test('a frame not read whole is left out of the GPU time and counted by why; its
     ...frame(9),
     gpu: { ...frame(9).gpu!, notWhole: { cause: 'engine' } },
   }
-  const full: FrameRecord = {
-    ...frame(8),
-    gpu: { ...frame(8).gpu!, notWhole: { cause: 'capacity', untimed: 1 } },
-  }
-  const round = roundNumbers([frame(10), half, half, engine, full])
+  const round = roundNumbers([frame(10), half, half, engine])
   assert.equal(round.gpuMs?.median, 10, 'the frame read whole alone')
   assert.deepEqual(round.notWhole, {
-    capacity: 1,
     engine: 1,
     half: { 'temporal antialiasing': 2 },
   })

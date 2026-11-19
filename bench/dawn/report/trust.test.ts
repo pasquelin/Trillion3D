@@ -23,7 +23,7 @@ const frame = (...values: number[]) => spread(values)
 const numbers = (
   gpuMs: Spread | null,
   engineFrameGpuMs: Spread | null = null,
-  notWhole: NotWholeFrames = { capacity: 0, engine: 0, half: {} },
+  notWhole: NotWholeFrames = { engine: 0, half: {} },
   drawn = 3,
 ) => ({ gpuMs, engineFrameGpuMs, drawn, notWhole })
 /** How a pass's timer read: `some` counts, the others none. */
@@ -58,7 +58,7 @@ test('frames left out of the GPU time are doubted: by the pass that wrote half i
   const doubts = timerDoubts({
     passes: [],
     timers: NO_TIMERS,
-    numbers: numbers(null, null, { capacity: 0, engine: 1, half: { 'pagedShadow.raster *': 2 } }),
+    numbers: numbers(null, null, { engine: 1, half: { 'pagedShadow.raster *': 2 } }),
   })
   assert.deepEqual(doubts, [
     'not whole: "pagedShadow.raster *" encoded work and wrote one timestamp of its two in 2 of 3 drawn frames: their GPU time left out',
@@ -66,18 +66,6 @@ test('frames left out of the GPU time are doubted: by the pass that wrote half i
   ])
   const still = numbers(null, null, undefined, 0)
   assert.deepEqual(timerDoubts({ passes: [], timers: NO_TIMERS, numbers: still }), [], 'none drawn')
-})
-
-test('frames of more passes than the timer has room for are doubted by their count', () => {
-  const doubts = timerDoubts({
-    passes: [],
-    timers: NO_TIMERS,
-    numbers: numbers(null, null, { capacity: 3, engine: 0, half: {} }),
-  })
-  assert.deepEqual(doubts, [
-    "not whole: 3 of 3 drawn frames held more passes than the bench's timer has timestamps for, those past it untimed: their GPU time left out",
-    "no GPU time: none of the 3 drawn frames was read whole (0 held a pass the engine timed whose timestamps the bench could not read, 3 more passes than the timer's room)",
-  ])
 })
 
 test('passes whose sum is not the frame, or an engine timer that disagrees, are doubted', () => {
