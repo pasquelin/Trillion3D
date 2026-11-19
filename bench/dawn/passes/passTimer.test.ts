@@ -240,6 +240,41 @@ test("a split pass the engine timed has the engine read its pieces' span, from t
   )
 })
 
+test('a split pass the bench timed no span of has the engine read its pair unwritten, zero, never what its slots held', async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
+  stamp(engine, 0, [1n, 2n, 3n, 4n, 5n, 6n]) // what an earlier image left in the engine's slots
+  /** The engine's read of its pair at 4 and 5: resolved, copied out, read back. */
+  const engineRead = async () => {
+    const resolve = device.createBuffer({
+      size: 256,
+      usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    })
+    const readback = device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    })
+    const encoder = device.createCommandEncoder()
+    encoder.resolveQuerySet(engine, 4, 2, resolve, 0)
+    timer.heardResolve(engine, 4, 2, resolve, 0)
+    encoder.copyBufferToBuffer(resolve, 0, readback, 0, 16)
+    timer.heardCopy(encoder, resolve, 0, readback, 0, 16)
+    device.queue.submit([encoder.finish()])
+    return [...new BigInt64Array((await readGpuBuffer(device, readback, 16))!.buffer)]
+  }
+  const writes = { querySet: engine, beginningOfPassWriteIndex: 4, endOfPassWriteIndex: 5 }
+  timer.open(device)
+  // Its pieces begun past the window's room: neither carries the bench's timestamps.
+  timer.lend(writes, {}, {})
+  assert.deepEqual(await engineRead(), [0n, 0n], 'pieces untimed: zero, not the stale 5 and 6')
+  await timer.close()
+  timer.open(device)
+  // A pass that dispatched nothing: no piece at all.
+  timer.lend(writes)
+  assert.deepEqual(await engineRead(), [0n, 0n], 'no piece: zero, not the stale 5 and 6')
+  await timer.close()
+})
+
 test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {
   const { device, timer } = timed()
   const engine = device.createQuerySet({ type: 'timestamp', count: 4 })
