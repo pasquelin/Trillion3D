@@ -8,8 +8,9 @@
 // kept since the session written as read (`loads` 12 not 2); the passes not grouped by `passKey`
 // (`shadow *` split in two); the engine's sample on every line, or a pass of its whose pair could
 // not be read named at 0; `lossLines` keeping every line or forgetting a frame in flight. Frames in
-// flight together (`BENCH_FED`): a loss names every one unwritten, and a play that throws still
-// writes those whose GPU work came back, whatever came before them.
+// flight together (`BENCH_FED`): a loss names every one unwritten, a play that throws still writes
+// those whose GPU work came back, whatever came before them, and a loss writes those read back
+// behind one still out before naming that one alone in flight.
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -197,12 +198,34 @@ test('a loss names every frame opened whose line is not written, two in flight t
   assert.match(flying[1]!, /"n":2/)
 })
 
-test('a fed play that throws writes the frames read back after the one that never came back', async (t) => {
-  const kept = process.env.BENCH_FIXED_STEP_MS
-  delete process.env.BENCH_FIXED_STEP_MS
-  t.after(() => {
-    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
-  })
+test('a loss writes the frames read back behind one still out, in order, and names that one alone in flight', () => {
+  const { lines, sink } = listSink()
+  const log = createFrameLog('out/frames.ndjson', sink)
+  const out = log.open(0)
+  const second = log.open(10)
+  const third = log.open(20)
+  log.landed(third, record(3, null))
+  log.landed(second, record(2, null))
+  assert.deepEqual(lines, [], 'read back behind an older frame: not written yet')
+  const flying = log.lossLines().filter((line) => line.includes('in flight'))
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).n),
+    [1, 2],
+    'written by the loss, in order',
+  )
+  assert.equal(flying.length, 1, flying.join('\n'))
+  assert.match(flying[0]!, /"n":0/, 'the frame whose work never came back')
+  log.close(out, record(1, null))
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).n),
+    [1, 2, 0],
+    'none written twice',
+  )
+})
+
+/** A fed play of three frames on a world that draws each, its timer's reads `close` (the call's
+ *  rank, from 1), its lines kept: `run` plays it. */
+function fedPlay(close: (rank: number) => Promise<FrameGpu>) {
   const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
   const reader = { read: () => null, flush: async () => {}, close: () => {} }
   let drawn = 0,
@@ -223,16 +246,31 @@ test('a fed play that throws writes the frames read back after the one that neve
       listeners.forEach((listener) => listener({ metrics }))
     },
   }
-  // The second frame's GPU work never comes back: its read fails.
-  const close = async () => {
-    if (++closed === 2) throw new Error('device lost')
-    return frameGpu(['sky', 1])
-  }
-  const gpu = { ...idleGpu(), timer: { open() {}, close } }
+  const gpu = { ...idleGpu(), timer: { open() {}, close: () => close(++closed) } }
   const { lines, sink } = listSink()
   const log = createFrameLog('out/frames.ndjson', sink)
   const rig = { browser, gpu, world, log } as unknown as FrameRig
-  await assert.rejects(runFrames(rig, createClock(), 3, undefined, undefined, true), /device lost/)
+  const run = () => runFrames(rig, createClock(), 3, undefined, undefined, true)
+  return { lines, log, run }
+}
+
+/** Plays with no fixed time step, the setting given back after `t`. */
+function freeStep(t: { after(done: () => void): void }) {
+  const kept = process.env.BENCH_FIXED_STEP_MS
+  delete process.env.BENCH_FIXED_STEP_MS
+  t.after(() => {
+    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
+  })
+}
+
+test('a fed play that throws writes the frames read back after the one that never came back', async (t) => {
+  freeStep(t)
+  // The second frame's GPU work never comes back: its read fails.
+  const { lines, log, run } = fedPlay(async (rank) => {
+    if (rank === 2) throw new Error('device lost')
+    return frameGpu(['sky', 1])
+  })
+  await assert.rejects(run(), /device lost/)
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).n),
     [0, 2],
@@ -241,4 +279,34 @@ test('a fed play that throws writes the frames read back after the one that neve
   const flying = log.lossLines().filter((line) => line.includes('in flight'))
   assert.equal(flying.length, 1)
   assert.match(flying[0]!, /"n":1/, 'the frame that never came back, named')
+})
+
+test('a device lost while a fed frame is out writes the frames read back behind it', async (t) => {
+  freeStep(t)
+  /** The third frame's read, landed. */
+  let third: () => void = () => {}
+  const landed = new Promise<void>((done) => (third = done))
+  // The second frame's GPU work never comes back; the third's does, behind it.
+  const { lines, log, run } = fedPlay((rank) => {
+    if (rank === 2) return new Promise<FrameGpu>(() => {})
+    if (rank === 3) setImmediate(third)
+    return Promise.resolve(frameGpu(['sky', 1]))
+  })
+  void run()
+  await landed
+  await new Promise((done) => setImmediate(done))
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).n),
+    [0],
+    'the third waits behind the second',
+  )
+  // What the device's loss prints (`openPlay.ts`) before the play exits.
+  const flying = log.lossLines().filter((line) => line.includes('in flight'))
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).n),
+    [0, 2],
+    'the third, read back, written by the loss',
+  )
+  assert.equal(flying.length, 1, flying.join('\n'))
+  assert.match(flying[0]!, /"n":1/, 'the second alone in flight')
 })
