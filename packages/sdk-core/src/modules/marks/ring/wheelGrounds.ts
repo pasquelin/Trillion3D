@@ -3,7 +3,7 @@ import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
 import { groundMesh, readGroundMatter, type GroundNamer } from '../../../physics/ground/engine.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
 import type { Object3D } from '../../../world/object/object3d.ts'
-import { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
+import { TYRE_SHARE, TYRE_SHARE_WORDS, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
 import type { VehicleMarks } from './vehicleMarksRead.ts'
 
 /**
@@ -32,19 +32,22 @@ export interface GroundOwner {
   readonly _host: BodyNamer
 }
 
+/** Where a wheel's tyre's shares begin in its words (`TYRE_SHARE`). */
+const SHARES = GROUND_WORDS + 2
+
 /** A wheel's words in its vehicle's grounds (`VehicleGrounds.state`): its ground's (`GROUND`), then
  *  whether its body moves, whether it stands on the ground, and the tyre's law's slide step, load
- *  share and rubber (`TYRE_AT`). */
+ *  share and rubber, as the law writes them (`TYRE_SHARE`). */
 export const WHEEL_GROUND = {
   ...GROUND,
   moving: GROUND_WORDS,
   on: GROUND_WORDS + 1,
-  slide: GROUND_WORDS + 2,
-  load: GROUND_WORDS + 3,
-  rubber: GROUND_WORDS + 4,
+  slide: SHARES + TYRE_SHARE.slide,
+  load: SHARES + TYRE_SHARE.load,
+  rubber: SHARES + TYRE_SHARE.rubber,
 } as const
 /** Words of a wheel's ground (`WHEEL_GROUND`). */
-export const WHEEL_GROUND_WORDS = GROUND_WORDS + 5
+export const WHEEL_GROUND_WORDS = SHARES + TYRE_SHARE_WORDS
 
 /** A vehicle's wheels' grounds: their words (`WHEEL_GROUND`), their meshes (`null` for none), the
  *  tyre words they were last read from (`WHEEL_TYRE_WORDS` a wheel: all a read depends on but the
@@ -138,10 +141,7 @@ function readInto(
     state[at + GROUND.rank] = rank >= 0 ? Math.round(rank) : -1
     state[at + WHEEL_GROUND.on] = 1
     readGroundMatter(meshes[w], state, at)
-    writeTyreShares(marks, floats, t, state, at)
-    state[at + WHEEL_GROUND.slide] = TYRE[TYRE_AT.slide]
-    state[at + WHEEL_GROUND.load] = TYRE[TYRE_AT.load]
-    state[at + WHEEL_GROUND.rubber] = TYRE[TYRE_AT.rubber]
+    writeTyreShares(marks, floats, t, state, at, at + SHARES)
   }
   const { read } = grounds
   for (let k = 0; k < read.length; k++) read[k] = words[first + k]
