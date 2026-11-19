@@ -195,14 +195,15 @@ export class VehicleVoices implements HeldVoices {
   /** The drawing its engine's loops are asked for (`engineKey`): its cylinders, strokes and
    *  timbre, at the geometric mean of its idle and its redline, its idle read at a sixteenth of its
    *  redline at least (`IDLE_SPAN`), so the pitch stays within a factor of four of 1 from one to
-   *  the other — the audio's range, 0.125 to 4 —, an engine idling at 0 too. */
+   *  the other — the audio's range, 0.125 to 4 —, an engine idling at 0 too; in whole revolutions a
+   *  minute (`loopRpm`), the key's and the drawing's. */
   private wanted() {
     const { cylinders, strokes, timbre } = this.sound
     return engineKey(cylinders, strokes, timbre, this.loopRpm())
   }
   private loopRpm() {
     const { idleRPM, maxRPM } = this.vehicle.spec
-    return Math.sqrt(Math.max(idleRPM, maxRPM / IDLE_SPAN) * maxRPM)
+    return Math.round(Math.sqrt(Math.max(idleRPM, maxRPM / IDLE_SPAN) * maxRPM))
   }
 
   /** Draws the loops it lacks (`./buffers.ts`), off the tick: its sounds made and hung under its
