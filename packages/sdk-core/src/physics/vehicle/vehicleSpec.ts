@@ -11,6 +11,13 @@ import {
 import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
 import { isRecord } from '../../contracts/nameMatch.ts'
+import {
+  GRIP_POINTS,
+  MAX_ANTI_ROLL_BARS,
+  MAX_DIFFERENTIALS,
+  MAX_GEARS,
+  TORQUE_POINTS,
+} from './vehicleLayout.ts'
 /*
  * The vehicles a body starts as: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
@@ -340,9 +347,11 @@ export interface VehicleSpec
   /** Engine peak torque per kilogram of the body, N·m/kg. */ torquePerKg: number
   /** The engine's idle, rpm. @unit revolutionsPerMinute */ idleRPM: number
   /** The engine's redline, rpm. @unit revolutionsPerMinute */ maxRPM: number
-  /** Up to 16 points `[rpm / maxRPM, torque / peak]`, rpm fractions rising. */
+  /** Points `[rpm / maxRPM, torque / peak]`, rpm fractions rising: 1 to
+   *  `VEHICLE_LIST_LIMITS.torqueCurve`. */
   torqueCurve: readonly (readonly [number, number])[]
-  /** Up to 16 forward gear ratios, first gear first. */ gears: readonly number[]
+  /** Forward gear ratios, first gear first: 1 to `VEHICLE_LIST_LIMITS.gears`. */
+  gears: readonly number[]
   /** The reverse gear's ratio; refused beside `reverseGears`. */ reverse: number
   /** The final drive's ratio (a tracked vehicle's sprocket reduction). */ finalDrive: number
   /** The gearbox shifts up past this, rpm. @unit revolutionsPerMinute */ shiftUpRPM: number
@@ -386,7 +395,8 @@ export interface VehicleSpec
    *  takes `torquePerKg` times the body's mass. @defaultValue null @unit newtonMetres */
   maxTorque: number | null
   /** What each wheel overrides of the vehicle's, in the order of `wheels`: `wheelSpecs[i].grip`
-   *  is wheel `i`'s grip. As many as the wheels at most. @defaultValue [] */
+   *  is wheel `i`'s grip. As many as the vehicle's `wheels` at most, a bound of each vehicle and
+   *  so in no table (`VEHICLE_LIST_LIMITS`). @defaultValue [] */
   wheelSpecs: readonly WheelSpec[]
   /** What its tyres mark the ground with (the tyre marks), set live. */ marks?: VehicleMarksOptions
 }
@@ -440,6 +450,20 @@ const COMMON = {
   tractionLimit: 0.8,
   antiLock: 0.04,
 } as const
+
+/** The most items each list of a `VehicleSpec` holds, by its name: the physics module's own,
+ *  past which `vehicle.*` and `vehicle.set` refuse (`vehicleRefusals.ts`), shared with its words
+ *  (`vehicleLayout.ts`: `TORQUE_POINTS`, `MAX_GEARS`, `GRIP_POINTS`, `MAX_DIFFERENTIALS`,
+ *  `MAX_ANTI_ROLL_BARS`). `wheelSpecs` holds as many as the vehicle's wheels, no table's. */
+export const VEHICLE_LIST_LIMITS = Object.freeze({
+  torqueCurve: TORQUE_POINTS,
+  gears: MAX_GEARS,
+  reverseGears: MAX_GEARS,
+  differentials: MAX_DIFFERENTIALS,
+  antiRollBars: MAX_ANTI_ROLL_BARS,
+  longitudinalGrip: GRIP_POINTS,
+  lateralGrip: GRIP_POINTS,
+} satisfies Partial<Record<keyof VehicleSpec, number>>)
 
 /** @internal The machines' masses, kg, the body each per-kilogram number of `VEHICLE_SPECS` is read for —
  *  its engine's torque, its air drag —, and the mass a test gives a body to drive as the machine
