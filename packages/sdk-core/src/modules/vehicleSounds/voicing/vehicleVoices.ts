@@ -19,8 +19,9 @@ import type { HeldVoices, VehicleSoundsStore } from '../store/soundStore.ts'
 import { resolveVehicleSound, type VehicleSound } from '../options/vehicleSoundOptions.ts'
 import { engineBuffers, engineKey, sharedBuffers, type EngineBuffers } from './buffers.ts'
 
-/** The class every vehicle sound is mixed in (`world.listener.mixClass('vehicle', …)`): a game's
- *  menu quiets its vehicles by it. */
+/** The class every vehicle sound is mixed in (`world.listener.mixClass('vehicle', …)`): the overall
+ *  level of the world's vehicles, which a game's menu quiets them by; the settings hold their
+ *  engines', tyres' and knocks' apart. */
 const VEHICLE_CLASS = 'vehicle'
 
 /** Seconds the engine's load follows the accelerator over: a throttle opened fills the intake
@@ -245,8 +246,7 @@ export class VehicleVoices implements HeldVoices {
       least = settings.vehicleSoundsImpactMinSpeed
     if (!(speed >= least)) return
     const share = Math.min(1, speed / Math.max(settings.vehicleSoundsImpactFullSpeed, least))
-    knock.volume =
-      share * settings.vehicleSoundsImpactVolume * settings.vehicleSoundsVolume * this.sound.volume
+    knock.volume = share * settings.vehicleSoundsImpactVolume * this.sound.volume
     knock.pitch = lerp(KNOCK_PITCH.soft, KNOCK_PITCH.hard, share)
     knock.play()
   }
@@ -297,8 +297,7 @@ export class VehicleVoices implements HeldVoices {
       throttle = vehicle.input.throttle
     const level =
       rpm > 0 && this.engine
-        ? settings.vehicleSoundsVolume *
-          this.sound.volume *
+        ? this.sound.volume *
           settings.vehicleSoundsEngineVolume *
           Math.pow(Math.min(rpm / maxRPM, 1.2), ENGINE_EXPONENT)
         : 0
@@ -365,7 +364,7 @@ export class VehicleVoices implements HeldVoices {
       }
     }
     const settings = this.store.settings,
-      level = settings.vehicleSoundsVolume * this.sound.volume * settings.vehicleSoundsTyreVolume
+      level = this.sound.volume * settings.vehicleSoundsTyreVolume
     aimLevel[LOOP.squeal] = count ? level * SQUEAL_LEVEL * Math.sqrt(energy / count) : 0
     aimPitch[LOOP.squeal] = SQUEAL_PITCH.start + (SQUEAL_PITCH.full - SQUEAL_PITCH.start) * slide
     const speed = Math.abs(this.vehicle.speed) / ROLL_SPEED

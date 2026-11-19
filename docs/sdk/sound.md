@@ -242,8 +242,9 @@ world.modules.set('vehicleSounds', false) // every vehicle silent
 - `VehicleSoundOptions` (`vehicle.set({ sound })`, live): `enabled` (true), `cylinders` (`null`:
   the car's V8, 8; the motorcycle's four, 4; the tank's gas turbine, 0), `strokes` (4), `timbre`
   (0.5, a muffled exhaust at 0, an open one at 1), `volume` (1).
-- `world.vehicleSounds`: `vehicleSoundsVolume`, `vehicleSoundsEngineVolume`,
-  `vehicleSoundsTyreVolume`, `vehicleSoundsImpactVolume` (1 each), `vehicleSoundsImpactMinSpeed`
+- `world.vehicleSounds`: `vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`,
+  `vehicleSoundsImpactVolume` (1 each; their overall level is the class `vehicle`'s,
+  `world.listener.mixClass`), `vehicleSoundsImpactMinSpeed`
   (0.15 m/s), `vehicleSoundsImpactFullSpeed` (15.6 m/s), `vehicleSoundsDistance` (240 m),
   `vehicleSoundsDoppler` (1).
 - Its sounds are nodes named `vehicle-engine`, `vehicle-engine-off-load`, `vehicle-tyre-squeal`,
