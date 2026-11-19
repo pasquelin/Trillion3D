@@ -52,26 +52,18 @@ export interface VehicleSoundsStore {
  *  it whole. */
 const NEAR = 2
 
-/** The shares of the falloff the inverse distance law is sampled at: doubling steps, the curve's
- *  bend at the near end drawn finely. */
-const SHARES = [0, 0.002, 0.005, 0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1] as const
-
 /**
  * The attenuation a vehicle is heard through out to `distance` metres: full level within `NEAR` of
  * its body, then the inverse distance law of a source in the open air — the level `NEAR / (NEAR +
- * d)` `d` metres past it, 6 dB each time the distance doubles —, sampled along the falloff and
- * silent at its end (`custom` curve); placed round the listener, through the reverb of the room
- * the listener stands in.
+ * d)` `d` metres past it, 6 dB each time the distance doubles —, silent at its end: the audio's
+ * `pointSource` curve; placed round the listener, through the reverb of the room the listener
+ * stands in.
  */
 function inverseDistance(distance: number): SoundAttenuation {
-  const falloff = Math.max(distance - NEAR, 0.01)
-  const curve: number[] = []
-  for (const share of SHARES) curve.push(share, share < 1 ? NEAR / (NEAR + share * falloff) : 0)
   return Object.freeze({
     radius: NEAR,
-    falloffDistance: falloff,
-    curve: 'custom',
-    customCurve: Object.freeze(curve),
+    falloffDistance: Math.max(distance - NEAR, 0.01),
+    curve: 'pointSource',
   })
 }
 

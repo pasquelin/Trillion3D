@@ -1,9 +1,12 @@
 /** The volume a sound is heard in at full level, its falloff measured from its edge. */
 export type SoundShape = 'sphere' | 'capsule' | 'box' | 'cone'
 
-/** How the level falls over the falloff distance; `custom` reads `customCurve`. */
+/** How the level falls over the falloff distance; `custom` reads `customCurve`; `pointSource` is
+ *  the inverse distance law of a source in the open air referenced at the shape's edge — the level
+ *  `radius / (radius + d)` `d` metres past it, 6 dB each time the distance from its centre doubles —,
+ *  silent at the falloff's end. */
 export type SoundCurve =
-  'linear' | 'logarithmic' | 'inverse' | 'logReverse' | 'naturalSound' | 'custom'
+  'linear' | 'logarithmic' | 'inverse' | 'logReverse' | 'naturalSound' | 'pointSource' | 'custom'
 
 /** What the natural falloff does past its distance: carry on falling, fall silent, or hold its level. */
 export type NaturalFalloff = 'continues' | 'silent' | 'hold'

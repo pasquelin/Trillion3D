@@ -232,6 +232,11 @@ test('a tick allocates nothing once the sounds are made', () => {
   assert.ok(grown < 50_000, `${grown} bytes over ten thousand ticks`)
 })
 
+test("a vehicle is heard by the audio's inverse distance law, from 2 m round its body to the distance set", () => {
+  const { store } = soundRig()
+  assert.deepEqual(store.attenuation, { radius: 2, falloffDistance: 238, curve: 'pointSource' })
+})
+
 test('the module off lets every sound go; on again, the vehicle is heard from its next tick', () => {
   const { store, ticks, body, sound } = soundRig()
   ticks({})

@@ -114,8 +114,9 @@ hertz, every field optional:
 - **Volume**: `attenuate`, `shape` (`sphere`, `capsule` along the node's `+y`, `box` along its axes,
   `cone` toward its `-z`, with `coneAngle`, `coneFalloffAngle`, `coneOffset`, `coneSphereRadius`,
   `coneSphereFalloff`), `radius`, `halfHeight`, `extent`, `falloffDistance` and `curve` (`linear`,
-  `logarithmic`, `inverse`, `logReverse`, `naturalSound` with `dbAtMax` and `falloffMode`, `custom`
-  with `customCurve`); a box is silent past its falloff
+  `logarithmic`, `inverse`, `logReverse`, `naturalSound` with `dbAtMax` and `falloffMode`,
+  `pointSource` — the inverse distance law from the edge, `radius / (radius + d)`, silent at the
+  falloff's end —, `custom` with `customCurve`); a box is silent past its falloff
   whatever its curve.
 - **Spatialization**: `spatialize`; a Web Audio panner places the sound in the listener's frame, its
   own distance model off (the level is worked out above). A sound not spatialized stands in the
