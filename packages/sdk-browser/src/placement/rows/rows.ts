@@ -55,7 +55,9 @@ export type PlacementRows = {
    *  among the cell's nodes, the placement of its model whose cells placed it (`instance`, 0 the
    *  first), its cell's HLOD 0 cell, and whether it draws as that cell's HLOD 0 actor — its cell
    *  past the main grid's loading range — rather than as the source mesh; a column of its own,
-   *  absent until a cell places one. A row of an HLOD cell's instanced actor
+   *  made with a partition's rows (`placedMesh`), each unset while no cell holds it — what the
+   *  placement tree knows a partition's row by (`../../geometry/dag/placement/placementOrder.ts`,
+   *  `partitionRow`) —, absent for any other rows. A row of an HLOD cell's instanced actor
    *  (`../../geometry/hlod/hlodRows.ts`) lies in no cell (-1), its rank among the actor's rows,
    *  that HLOD cell as `hlod`, and its actor's HLOD level (`actor`). A cell's row knows the rank
    *  of its node in the model's source too (`source`): the node a hit on it names

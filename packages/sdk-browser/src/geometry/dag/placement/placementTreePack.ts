@@ -102,7 +102,7 @@ export const joinStart = (tree: PlacementTree) => ceilDiv(tree.count, TREE_SPAN)
 export function joinPlacementTree(packed: TreeSource, tree: PlacementTree, batch: number[]) {
   const from = joinStart(tree)
   if (from + batch.length > tree.capacity) throw new Error('GPU_PLACEMENT_TREE_FULL')
-  const order = placementOrder(packed.worldSources, batch),
+  const order = placementOrder(packed.worldSources, batch, TREE_SPAN),
     nodeInts = new Uint32Array(tree.nodes.buffer, tree.nodes.byteOffset)
   order.forEach((w, i) => {
     tree.order[from + i] = w
