@@ -140,6 +140,10 @@ export class VehicleVoices implements HeldVoices {
   /** The engine's load as it follows the accelerator, and the world's time last read. */
   private load = 0
   private time: number
+  /** The limiter's bounce: half periods (`LIMITER_HZ`) gone by since its last turn, and whether it
+   *  cuts now — turned at most once a tick, so heard at any tick rate. */
+  private limiter = 0
+  private cut = false
   /** Each wheel's ground, in a marks' track's words (`TRACK`): its body, rank and shares. */
   private readonly ground: Float64Array
   private unhear: (() => void) | undefined
@@ -271,6 +275,7 @@ export class VehicleVoices implements HeldVoices {
     const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
     this.time = now
     this.load += (this.vehicle.input.throttle - this.load) * (1 - Math.exp(-dt / LOAD_TIME))
+    this.limiter += dt * 2 * LIMITER_HZ
     this.engineAims()
     this.tyreAims(words, floats, first)
     this.write(loops)
@@ -292,8 +297,8 @@ export class VehicleVoices implements HeldVoices {
   /** The engine's two loops' aims: their pitch the revolutions over those the loops hold (heard
    *  clamped by the audio module); their level the engine's speed's (`ENGINE_EXPONENT`), crossed by
    *  the load at equal power from off load (`OFF_LOAD`) to on; the load cut while the limiter
-   *  bounces (`LIMITER_HZ`); silent while the engine stands. Read at the world's time the tick
-   *  wrote. */
+   *  bounces (`LIMITER_HZ`), its cut turned each half period gone by, at most once a tick — at 15
+   *  ticks a second and fewer, every tick; silent while the engine stands. */
   private engineAims() {
     const { vehicle, aimLevel, aimPitch } = this,
       settings = this.store.settings
@@ -307,8 +312,14 @@ export class VehicleVoices implements HeldVoices {
           Math.pow(Math.min(rpm / maxRPM, 1.2), ENGINE_EXPONENT)
         : 0
     const limited = throttle > 0.5 && rpm >= LIMITER_AT * maxRPM
-    const cut = limited && Math.floor(this.time * LIMITER_HZ * 2) % 2 === 1
-    const load = cut ? 0 : Math.min(1, Math.max(0, this.load))
+    if (!limited) {
+      this.limiter = 0
+      this.cut = false
+    } else if (this.limiter >= 1) {
+      this.cut = !this.cut
+      this.limiter -= Math.floor(this.limiter)
+    }
+    const load = this.cut ? 0 : Math.min(1, Math.max(0, this.load))
     aimLevel[LOOP.engineOn] = level * Math.sqrt(load)
     aimLevel[LOOP.engineOff] = level * OFF_LOAD * Math.sqrt(1 - load)
     aimPitch[LOOP.engineOn] = aimPitch[LOOP.engineOff] = this.engine ? rpm / this.engine.rpm : 1

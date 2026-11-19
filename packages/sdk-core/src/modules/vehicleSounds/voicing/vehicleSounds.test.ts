@@ -97,6 +97,18 @@ test('the limiter is heard: on load at the redline, the loaded loop cuts in and 
   assert.deepEqual([...levels].sort(), [0, 1])
 })
 
+test('the limiter is heard at any tick rate: at 15 ticks a second the loaded loop still cuts in and out', () => {
+  const { store, tick, sound } = soundRig()
+  // Off the half periods' edges: a tick lands within one, never on its boundary.
+  store.clock![0] = 0.01
+  const levels = new Set<number>()
+  for (let k = 0; k < 30; k++) {
+    tick({ rpm: maxRPM, throttle: 1 }, 1 / 15)
+    if (k >= 2) levels.add(sound('engine')!.volume > 0 ? 1 : 0)
+  }
+  assert.deepEqual([...levels].sort(), [0, 1])
+})
+
 test("the squeal is silent under the marks' slideStart and grows with the slide, on a road", () => {
   const { ticks, sound } = soundRig()
   const squeal = (across: number, ground: number = GROUND.asphalt) => {
