@@ -55,7 +55,7 @@ export const TRACK_SAMPLE_WORDS = 10
 
 /** What owns a vehicle's tracks: the vehicle, its wheels, and its host while the physics holds it
  *  (`Vehicle._host`), which names its bodies, none once it is taken out. */
-export interface TrackOwner {
+interface TrackOwner {
   readonly wheels: readonly Object3D[]
   readonly _host: BodyNamer
 }
