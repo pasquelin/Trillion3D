@@ -270,7 +270,12 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
     nz = floats[t + WHEEL_TYRE_AT.normalZ]
   // The ground's normal, held upward whichever way the contact names it.
   const normal = Math.sqrt(nx * nx + ny * ny + nz * nz) * (ny < 0 ? -1 : 1)
-  if (floats[t + WHEEL_TYRE_AT.onGround] !== 1 || !normal) return cutStrip(store, tracks, w)
+  if (floats[t + WHEEL_TYRE_AT.onGround] !== 1 || !normal) {
+    // Off the ground it holds no body: a ground the page takes out meanwhile is let go.
+    state[at + TRACK.body] = -1
+    tracks.grounds[w] = null
+    return cutStrip(store, tracks, w)
+  }
   const body = words[t + WHEEL_TYRE_AT.contactBody]
   if (body !== state[at + TRACK.body]) {
     cutStrip(store, tracks, w)

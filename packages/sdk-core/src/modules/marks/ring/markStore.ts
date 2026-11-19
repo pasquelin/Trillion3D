@@ -77,7 +77,8 @@ export interface VehicleTracks {
   links: boolean
   halfWidths: Float64Array
   readonly state: Float64Array
-  /** Each wheel's ground mesh, named where its body changes (`readGround`), `null` for none: what
+  /** Each wheel's ground mesh, named where its body changes (`readGround`), `null` for none and off
+   *  the ground: what
    *  each step reads the ground's matter of (`readGroundMatter`). */
   readonly grounds: (Object3D | null)[]
 }
