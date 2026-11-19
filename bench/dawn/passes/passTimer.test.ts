@@ -275,6 +275,44 @@ test('a split pass the bench timed no span of has the engine read its pair unwri
   await timer.close()
 })
 
+test("a pass the engine timed past a full window still tells its set's memory: skipped the image after, it is a lost timer", async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
+  const own = {
+    label: 'engine',
+    timestampWrites: { querySet: engine, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
+  }
+  /** A frame of `bench` passes of the bench's then the engine's, each with a call; `engineMs`
+   *  laid in the engine's set at its pair (none: the GPU skipped the pass). */
+  const frame = async (bench: number, engineMs: number[] | null) => {
+    const window = timer.open(device)
+    for (let k = 0; k <= bench; k++) {
+      timer.wrap('compute', k < bench ? { label: `p${k}` } : own, 'frame')
+      const pass = {}
+      timer.watch(pass, true)
+      timer.recordOf(pass)!.calls = 1
+    }
+    if (engineMs) stamp(engine, 0, engineMs.map(ns))
+    stamp(
+      window.set,
+      0,
+      Array.from({ length: 2 * Math.min(bench, 2048) }, (_, k) => ns(10 + k / 1000)),
+    )
+    return (await timer.close())!
+  }
+  await frame(0, [100, 130]) // the first window: the engine's pass read
+  const full = await frame(2048, [200, 230]) // the second, full: the engine's pass past its room
+  assert.deepEqual(full.notWhole, { cause: 'capacity', untimed: 1 })
+  // The first window again, its floor 130: the driver skipped the engine's pass, its slots still
+  // hold the full frame's 200 and 230.
+  const skipped = await frame(0, null)
+  assert.deepEqual(
+    [skipped.passes.map(({ state }) => state), skipped.unionMs],
+    [['lost'], 0],
+    "the full frame's pair, never this image's 30 ms",
+  )
+})
+
 test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {
   const { device, timer } = timed()
   const engine = device.createQuerySet({ type: 'timestamp', count: 4 })
