@@ -394,7 +394,7 @@ export interface VehicleSpec
   wheelSpecs: readonly WheelSpec[]
   /** What its tyres mark the ground with (the tyre marks), set live. */ marks?: VehicleMarksOptions
   /** What it sounds like — its engine's cylinders, strokes and timbre, its level — (the vehicle
-   *  sounds), set live. */
+   *  sounds), set live over the one it holds: a field left out keeps the one set before. */
   sound?: VehicleSoundOptions
 }
 
@@ -478,6 +478,9 @@ const over =
   (own = {}) =>
   (value: unknown) =>
     isRecord(value) ? frozenSpec(value as Partial<VehicleSpec>, own) : value
+/** A record set over the one the spec holds (`was`), copied and frozen as `over` copies: a field
+ *  it is not given keeps the one held — a sound turned off then on keeps its engine. */
+const overHeld = (value: unknown, was: unknown) => over(isRecord(was) ? was : {})(value)
 
 /** The car's final drive (CAR). */
 const CAR_FINAL_DRIVE = 3.42
@@ -492,10 +495,11 @@ const DIFFERENTIAL_OWN = {
 /** What an anti-roll bar is given without (`VehicleAntiRollBar`'s `@defaultValue`): the car's. */
 const ANTI_ROLL_BAR_OWN = { stiffness: 32600 }
 
-/** How each `HeldField` is copied, by its known shape: a vector or gears as numbers, a curve as
- *  its points, a differential or a bar as a record of numbers over its defaults, a wheel's own
- *  spec as a spec, the marks and the sound as a record. */
-const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
+/** How each `HeldField` is copied, by its known shape and the value it replaces (`was`): a vector or
+ *  gears as numbers, a curve as its points, a differential or a bar as a record of numbers over its
+ *  defaults, a wheel's own spec as a spec, the marks as a record, the sound as a record over the
+ *  one held (`overHeld`). */
+const HELD: Readonly<Record<HeldField, (value: unknown, was: unknown) => unknown>> = {
   gears: numbers,
   reverseGears: numbers,
   sprockets: numbers,
@@ -510,7 +514,7 @@ const HELD: Readonly<Record<HeldField, (value: unknown) => unknown>> = {
   antiRollBars: listOf(over(ANTI_ROLL_BAR_OWN)),
   wheelSpecs: listOf(over()),
   marks: over(),
-  sound: over(),
+  sound: overHeld,
 }
 
 /** `spec` copied by its known shape over `base`'s fields and frozen, one object, each of its lists
@@ -527,7 +531,7 @@ export function frozenSpec<
   const held: Record<string, unknown> = { ...given }
   for (const name of Object.keys(spec)) {
     const value = (spec as Record<string, unknown>)[name]
-    held[name] = Object.hasOwn(HELD, name) ? HELD[name as HeldField](value) : value
+    held[name] = Object.hasOwn(HELD, name) ? HELD[name as HeldField](value, held[name]) : value
   }
   return Object.freeze(held) as Readonly<B & T>
 }
