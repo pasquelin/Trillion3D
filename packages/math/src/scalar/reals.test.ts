@@ -1,8 +1,8 @@
-// reals.ts fract, floorMod, lerpArray and snap, quantile.ts median, mean and summary: exact values, NaN and negatives, and
-// the expressions they replace bit for bit.
+// reals.ts fract, floorMod, lerpArray, snap and smoothstep, quantile.ts median, mean and summary:
+// exact values, NaN and negatives, and the expressions they replace bit for bit.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decayFactor, decayRate, fract, lerp, lerpArray, snap, wrap } from './reals.ts'
+import { decayFactor, decayRate, fract, lerp, lerpArray, smoothstep, snap, wrap } from './reals.ts'
 import { floorMod } from './reals.fixture.ts'
 import { mean, quantileOf, summaryOf } from './quantile.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
@@ -53,6 +53,24 @@ test('snap: the nearest multiple of the step', () => {
   assert.equal(snap(-12, 8), -8)
   assert.ok(Object.is(snap(-1, 8), -0))
   assert.ok(Number.isNaN(snap(NaN, 8)) && Number.isNaN(snap(1, 0)))
+})
+
+test('smoothstep: 0 at 0 and 1 at 1, half at half, exact on quarters, no slope at either end, unclamped past them', () => {
+  assert.ok(Object.is(smoothstep(0), 0))
+  assert.equal(smoothstep(1), 1)
+  assert.equal(smoothstep(0.5), 0.5)
+  assert.equal(smoothstep(0.25), 0.15625)
+  assert.equal(smoothstep(0.75), 0.84375)
+  // Its turn about the middle: s(1 − x) = 1 − s(x), exact on dyadic inputs.
+  for (let k = 0; k <= 64; k++) assert.equal(smoothstep(1 - k / 64), 1 - smoothstep(k / 64), `${k}`)
+  // Flat at its ends: a step h from either moves it by 3h² less 2h³, exact on this h.
+  const h = 2 ** -16
+  assert.equal(smoothstep(h), 3 * h * h - 2 * h * h * h)
+  assert.equal(1 - smoothstep(1 - h), 3 * h * h - 2 * h * h * h)
+  // Unclamped: past its ends it turns back, as its cubic does.
+  assert.equal(smoothstep(2), -4)
+  assert.equal(smoothstep(-1), 5)
+  assert.ok(Number.isNaN(smoothstep(NaN)))
 })
 
 test('mean: the left-to-right sum over the length, NaN for an empty list', () => {
