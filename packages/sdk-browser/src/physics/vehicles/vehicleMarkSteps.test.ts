@@ -18,12 +18,8 @@ import {
   WHEEL_TYRE_WORDS,
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import {
-  MARK_NODE,
-  MARK_NODE_WORDS,
-} from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import { createMarksGate } from '../../modules/marks/world/engine.ts'
-import { holdMarkStore } from '../../modules/marks/kit.fixture.ts'
+import { holdMarkStore, MARK_NODE, MARK_NODE_WORDS } from '../../modules/marks/kit.fixture.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { physicsLink } from '../physicsLink.ts'
 import { createPhysicsPoses } from '../poses.ts'

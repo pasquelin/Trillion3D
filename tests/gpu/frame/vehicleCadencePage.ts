@@ -23,7 +23,7 @@ import * as played from './playedDisplay.ts'
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
-import { VEHICLE_MASSES } from '../../../packages/sdk-core/src/physics/vehicle/vehicleSpec.ts'
+import { VEHICLE_MASSES } from '../../../packages/sdk-core/src/physics/vehicle/kit.fixture.ts'
 
 // Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
 const runtime = keepWorldRuntime()
