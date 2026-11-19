@@ -51,11 +51,13 @@ export type TimedPass = {
   /** What the pass encoded (`../passes/passWorkHooks.ts`). */
   work: PassWork
 }
-/** Why a frame's union is not its GPU time (`../passes/passTimer.ts`): the engine timed one of
- *  its passes with its own timestamps and the bench could not read them (`engine`), or a pass that encoded direct work wrote one
- *  timestamp of its two (`half`, its label): it ran, its time unknown, the union no more than a
- *  lower bound. */
-export type NotWhole = { cause: 'engine' } | { cause: 'half'; pass: string }
+/** Why a frame's union is not its GPU time (`../passes/passTimer.ts`): it held more passes than the
+ *  bench's window has timestamps for (`capacity`, `untimed` those past it, run untimed), the engine
+ *  timed one of its passes with its own timestamps and the bench could not read them (`engine`), or
+ *  a pass that encoded direct work wrote one timestamp of its two (`half`, its label): it ran, its
+ *  time unknown, the union no more than a lower bound. */
+export type NotWhole =
+  { cause: 'capacity'; untimed: number } | { cause: 'engine' } | { cause: 'half'; pass: string }
 
 /** A frame's passes, the union of their spans, the idle between them, and the window they lie in;
  *  `notWhole` why its union is not the frame's GPU time, `null` when it is: such a frame is left
