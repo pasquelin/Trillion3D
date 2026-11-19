@@ -14,11 +14,11 @@ const LEADS = 8
  * THE MAIN IMAGES ON THE DEVICE (`loop/slot.ts` `sendImage`, `loop/interactiveFrame.ts`): of each
  * main image the device took, the last `FLIGHT` in the order sent, when it is due on the display —
  * its frame's tick and its delay (`presentsAfter` + 1 refreshes), NaN for one no tick began (an
- * explicit render) or the pace does not space —, the tick its frame began at, when the device took
- * it, ms on the CPU clock — the frames' clock, a tick's timestamp —, and its place among the
- * loop's own images (NaN for an explicit render). The device answers them in that order, so the
- * `n` it still runs (`gpuFramesInFlight`) are the newest `n`. State in fields and typed arrays: a
- * frame makes no object.
+ * explicit render) or the pace does not space —, when the device took it, ms on the CPU clock —
+ * the frames' clock, a tick's timestamp —, and its place among the loop's own images (NaN for an
+ * explicit render). The device answers them in that order, so the `n` it still runs
+ * (`gpuFramesInFlight`) are the newest `n`. State in fields and typed arrays: a frame makes no
+ * object.
  */
 export function createFlight() {
   return {
@@ -28,10 +28,9 @@ export function createFlight() {
      *  (`loop/slot.ts` `sendImage`). */
     held: NaN,
     heldBegun: NaN,
-    /** The dues, begins, sends and places of the last `FLIGHT` images sent, the `sent`-th next; the
-     *  loop's own images sent (`places`). */
+    /** The dues, sends and places of the last `FLIGHT` images sent, the `sent`-th next; the loop's
+     *  own images sent (`places`). */
     dues: new Float64Array(FLIGHT),
-    begins: new Float64Array(FLIGHT),
     sents: new Float64Array(FLIGHT),
     places: new Float64Array(FLIGHT),
     sent: 0,
@@ -70,7 +69,6 @@ export function flightSent(f: Flight, due: number, begun: number, sentAt: number
   const k = f.sent % FLIGHT,
     place = Number.isFinite(begun) ? f.loops++ : NaN
   f.dues[k] = due
-  f.begins[k] = begun
   f.sents[k] = sentAt
   f.places[k] = place
   if (Number.isNaN(f.next) && begun >= f.movedAt) f.next = place

@@ -7,7 +7,6 @@ import { DAG_READBACK_SLOTS } from '../../geometry/dag/layout.ts'
 import { behind, heard, queues } from '../framePaceFlight.ts'
 import { placedOver } from '../io/displayRead.ts'
 import { letWaitingGo, presentAtSlot, presentWhileHeld } from './slot.ts'
-import { onView } from '../backend/state/viewSwitch.ts'
 import { askFramePipelines } from './framePipelines.ts'
 
 /**
@@ -77,13 +76,12 @@ function waitsForDevice(rt: WebgpuPagesRuntime, at: number) {
   return pinned && queues(flight, inFlight, at, period, scale.reading.gpuMean)
 }
 
-/** A tick a capture holds at `at`, judged in the main view's state: the main images late at it
- *  read as at any tick (`waitsForDevice`) — else the image after one whose refresh fell in the
- *  capture moved the phase a second time —, then the image due at its slot put on the canvas
+/** A tick a capture holds at `at`: the main images late at it read as at any tick
+ *  (`waitsForDevice`, whose state no view trades) — else the image after one whose refresh fell in
+ *  the capture moved the phase a second time —, then the image due at its slot put on the canvas
  *  (`presentWhileHeld`). Whether it put one. */
 function heldTick(rt: WebgpuPagesRuntime, at: number) {
-  if (rt.views.active === rt.views.main) waitsForDevice(rt, at)
-  else onView(rt, rt.views.main, waitsForDevice, at)
+  waitsForDevice(rt, at)
   return presentWhileHeld(rt, at)
 }
 
