@@ -66,8 +66,7 @@ export function variantArgs(
   scale: string | null = null,
 ) {
   const own = childArgs(argv)
-  const kept =
-    scale === null ? own : own.filter((token, k) => !isScale(token) && !isScale(own[k - 1]))
+  const kept = scale === null ? own : withoutScale(own)
   return [
     options.file,
     '--scenario',
@@ -80,9 +79,17 @@ export function variantArgs(
   ]
 }
 
-/** Whether `token` is the run's `--scale` option: `--scale` before its value, or `--scale=<s>`. */
-const isScale = (token: string | undefined) =>
-  token === '--scale' || !!token?.startsWith('--scale=')
+/** `args` less the run's `--scale`: `--scale` and its value, or `--scale=<s>` alone. */
+function withoutScale(args: readonly string[]) {
+  const kept: string[] = []
+  for (let i = 0; i < args.length; i++)
+    if (args[i] === '--scale') i++
+    else if (!args[i].startsWith('--scale=')) kept.push(args[i])
+  return kept
+}
+
+/** The segment a play measured: a dissect's plays measure one. */
+const measuredOf = (play: Pick<BenchPlay, 'segments'>) => play.segments.find((s) => s.measured)
 
 function playVariantOnce(
   options: BenchOptions,
@@ -125,7 +132,7 @@ export function dissectScenario(scenario: Scenario, page: string, segmentName?: 
  * None where the engine says no level.
  */
 export function listedQuality(listing: Pick<BenchPlay, 'segments'>): Record<string, string> {
-  const levels = Object.entries(listing.segments.find((s) => s.measured)?.resolved.levels ?? {})
+  const levels = Object.entries(measuredOf(listing)?.resolved.levels ?? {})
   const said = levels.filter(([, level]) => typeof level === 'string')
   return said.length ? { BENCH_QUALITY_GROUPS: JSON.stringify(Object.fromEntries(said)) } : {}
 }
@@ -142,7 +149,7 @@ export function listedScale(
   asked: BenchOptions['scale'],
 ): string | null {
   if (asked !== 'page') return null
-  const resolved = listing.segments.find((s) => s.measured)?.resolved
+  const resolved = measuredOf(listing)?.resolved
   const width = (size: string | null | undefined) => Number(size?.split('x')[0])
   const canvas = width(resolved?.canvas),
     drawn = width(Object.keys(resolved?.drawn ?? {})[0])
@@ -152,7 +159,7 @@ export function listedScale(
 
 /** The variant numbers of a play: the dissect segment's frame and the pass's own medians. */
 function numbersOf(play: BenchPlay, pass: string, cut: string | null): Variant {
-  const segment = play.segments.find((s) => s.measured)
+  const segment = measuredOf(play)
   if (!segment || !Number.isFinite(segment.numbers.gpuMs?.median))
     throw new Error(`BENCH_DISSECT: the play of ${cut ?? 'the whole shader'} timed no frame`)
   // The pass named, whole: its exact name, else the one pass whose label holds it — never several.
