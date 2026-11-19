@@ -86,7 +86,9 @@ test("a frame's line: its segment, GPU time, heaviest passes, render scale, the 
   )
   const second = log.open(1000 + 1000 / 120)
   log.image(second, metrics(12), 2560)
-  log.close(second, record(8, frameGpu(['lighting', 2]), sample))
+  const half = frameGpu(['lighting', 2])
+  half.notWhole = { cause: 'half', pass: 'Trillion3D lighting 1' }
+  log.close(second, record(8, half, sample))
   const [a, b] = lines.map((line) => JSON.parse(line))
   assert.ok(lines.every((line) => line.endsWith('\n')))
   assert.deepEqual(
@@ -99,6 +101,12 @@ test("a frame's line: its segment, GPU time, heaviest passes, render scale, the 
   assert.deepEqual(a.engine, { img: 5, gpuMs: 30, passes: { 'shadow *': 8 }, restMs: 0 })
   assert.deepEqual([b.i, b.t, b.loads, b.cuts], [1, 0.008, 2, 0])
   assert.equal(b.engine, undefined, 'the same sample is carried once')
+  assert.equal(a.notWhole, undefined, 'a frame read whole says nothing')
+  assert.deepEqual(
+    b.notWhole,
+    { cause: 'half', pass: 'Trillion3D lighting 1' },
+    'why, and the pass that says it',
+  )
 })
 
 test('a line names the heaviest passes and adds the others', () => {
