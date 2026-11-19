@@ -1253,12 +1253,12 @@ void holdEngine(Vehicle &v, float forward, float dt) {
   // own (`engineDamping`) whatever the throttle. Damped alone, a tank's engine never braked in gear,
   // its documented 0.1 of its peak torque lost: Jolt set its speed from its tracks at each step.
   // Jolt's tracked controller drives its engine by the pedal it is handed, uncut: the throttle it
-  // applies (`Vehicle::applied`); driven at the redline it clamps its engine to, it is limited.
+  // applies (`Vehicle::applied`); whether it is limited is read once the step turned the engine
+  // (`Tracked::PostCollide`).
   auto &controller = *static_cast<TrackedVehicleController *>(v.constraint->GetController());
   VehicleEngine &engine = controller.GetEngine();
   const VehicleTransmission &gearbox = controller.GetTransmission();
   v.applied = std::min(std::abs(forward), 1.0f);
-  v.limiting = v.applied > 0 && engine.GetCurrentRPM() >= engine.mMaxRPM;
   const float braking = closedBraking(v, engine) * (1 - v.applied);
   const float spin = engine.GetAngularVelocity();
   engine.mAngularDamping = v.engineDamping + (spin > 0 ? braking / (engine.mInertia * spin) : 0.0f);
@@ -1274,6 +1274,13 @@ void holdEngine(Vehicle &v, float forward, float dt) {
     const float slows = std::abs(geared) * friction * braking * dt / track.mInertia;
     track.mAngularVelocity -= std::copysign(std::min(slows, std::abs(track.mAngularVelocity)), track.mAngularVelocity);
   }
+}
+
+void Tracked::PostCollide(float dt, PhysicsSystem &system) {
+  TrackedVehicleController::PostCollide(dt, system);
+  // Driven at the redline Jolt clamps its engine to, as the step turned it: limited over the step.
+  Vehicle &v = vehicleAt(index);
+  v.limiting = v.applied > 0 && mEngine.GetCurrentRPM() >= mEngine.mMaxRPM;
 }
 
 void slowVehicle(Vehicle &v, Body &body, float forward, float brake, float dt) {
