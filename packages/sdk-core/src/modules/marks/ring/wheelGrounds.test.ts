@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { Material } from '../../../world/material/material.ts'
 import type { Mesh } from '../../../world/object/mesh.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
+import { dropVehicleMarks } from './layMarks.ts'
 import { resolveVehicleMarks } from './vehicleMarksRead.ts'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
 import { groundsOf, heardWheelGrounds, WHEEL_GROUND } from './wheelGrounds.ts'
@@ -116,4 +117,24 @@ test('a wheel off the ground holds no ground: one the page takes out meanwhile i
   )
   rig.step(() => null)
   assert.deepEqual(meshes, [null, null, null, null], 'let go in the air')
+})
+
+test('a vehicle taken out lets its grounds go: made again elsewhere, its wheels read the body the same id names there', () => {
+  const rig = markRig()
+  rig.step(carAt(0))
+  const { meshes } = groundsOf(rig.made)
+  assert.ok(
+    meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    'named on the road',
+  )
+  dropVehicleMarks(rig.made)
+  // Made again in another world, its wheels never off the ground: the same engine id names another
+  // body there.
+  const elsewhere = rig.grounds[GROUNDS.sand]
+  rig.made._host!.meshOf = () => elsewhere
+  rig.step(carAt(0.3))
+  assert.ok(
+    groundsOf(rig.made).meshes.every((mesh) => mesh === elsewhere),
+    'the body there, not the mesh of the world it left',
+  )
 })
