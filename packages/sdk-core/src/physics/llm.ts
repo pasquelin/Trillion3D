@@ -1,7 +1,8 @@
 /**
  * The physics' face to the LLM kit (`../llm/`), its only reader: the collision channels and
  * profiles, the body options' words and defaults and the ragdoll catalogue its schemas are written
- * from, and a ragdoll asset's check it publishes (`check:module-borders`).
+ * from, and a ragdoll asset's check and a vehicle's lists' bounds it publishes
+ * (`check:module-borders`).
  */
 export {
   COLLISION_CHANNELS,
@@ -15,6 +16,7 @@ export { DEFAULT_PHYSICS_BUDGET, type PhysicsShape } from './options.ts'
 export { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 export { BODY_INSTANCE_DEFAULTS } from './bodyInstance.ts'
 export { checkRagdollAsset, type RagdollProblem } from './ragdoll/ragdollCheck.ts'
+export { VEHICLE_LIST_LIMITS } from './vehicle/vehicleListLimits.ts'
 export {
   RAGDOLL_ACT_NAMES,
   RAGDOLL_ACT_OPTIONS,
