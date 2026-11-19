@@ -142,6 +142,8 @@ export {
   type RagdollTuningValues,
 } from './ragdoll/ragdollTuning.ts'
 export { VEHICLE_SPECS, type VehicleSpec, type VehicleSpecs } from './vehicle/vehicleSpec.ts'
+// What a vehicle's tyres mark the ground with (`VehicleSpec.marks`), the tyre marks module's own.
+export type { VehicleMarksOptions } from '../modules/marks/ring/engine.ts'
 export { VEHICLE_UNREAD_OPTIONS, type VehicleUnreadOptions } from './vehicle/vehicleUnread.ts'
 export type {
   VehicleAntiRollBar,
