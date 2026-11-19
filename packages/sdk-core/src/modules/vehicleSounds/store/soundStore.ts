@@ -1,5 +1,4 @@
-import type { Object3D } from '../../../world/object/object3d.ts'
-import { topOf } from '../../../world/object/hangsUnder.ts'
+import { heldByScene } from '../../../world/object/hangsUnder.ts'
 import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts'
 import { resolveSettings } from '../../../contracts/settingRules.ts'
 import type { FamilyValues } from '../../../runtime/settingFamilies.ts'
@@ -102,14 +101,13 @@ export const createVehicleSoundsStore = (
 ): VehicleSoundsStore => new WorldVehicleSounds(makeBuffer, schedule)
 
 /** Each world's vehicle sounds, by its scene: what a vehicle's tick finds them by. */
-const stores = new WeakMap<object, VehicleSoundsStore>()
+const stores = heldByScene<VehicleSoundsStore>()
 
 /** `store` is the vehicle sounds of the world whose scene is `scene`. */
-export const holdVehicleSounds = (scene: object, store: VehicleSoundsStore) =>
-  void stores.set(scene, store)
+export const holdVehicleSounds = stores.hold
 
 /** The vehicle sounds of the world whose scene is the top of `node`'s tree, none out of a world. */
-export const vehicleSoundsOf = (node: Object3D) => stores.get(topOf(node))
+export const vehicleSoundsOf = stores.of
 
 /** The settings `values` written into `store`: its attenuation made again where the distance
  *  changed; its revision counted up where the Doppler or the attenuation changed, so each vehicle's
