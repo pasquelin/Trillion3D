@@ -45,8 +45,8 @@ const LONGEST_TICK = 0.25
 
 /** Seconds an engine's loops cross-fade over where its drawing changed (its cylinders, strokes or
  *  timbre set): a loop swapped in place would start again at its first sample, a click. A tenth of
- *  a second, a few of its cycles at idle; the old loops taken off the vehicle twice that after, the
- *  world's clock and the audio's apart by a frame or two. */
+ *  a second, a few of its cycles at idle; the old loops taken off the vehicle once their fade ended
+ *  on the audio's clock. */
 const SWAP_FADE = 0.1
 
 /** An engine's level off load, a share of its level on load at the same speed: some 12 dB under
@@ -176,7 +176,8 @@ export class VehicleVoices implements HeldVoices {
   private knockImpulse = 0
   private unhear: (() => void) | undefined
   private released = false
-  /** The engine's loops a new drawing replaced, fading out, and the world's time they go at. */
+  /** The engine's loops a new drawing replaced, fading out, and the audio clock's time their fade
+   *  ends (`Sound.clock`). */
   private fading: readonly Sound[] | null = null
   private fadedAt = 0
   /** Its vehicle's voices from now, in `store`'s world: held by it (`VehicleSoundsStore.held`) and
@@ -244,9 +245,10 @@ export class VehicleVoices implements HeldVoices {
       this.pending = false
     }
     if (this.released || !shared || !engine) return
+    const was = this.engine
     this.engine = engine
     this.drawn = key
-    if (this.loops) this.swapEngine(this.loops, engine)
+    if (this.loops) this.swapEngine(this.loops, engine, was?.rpm ?? engine.rpm)
     else this.hang(engine, shared)
     if (this.wanted() !== key) this.redraw()
   }
@@ -297,9 +299,12 @@ export class VehicleVoices implements HeldVoices {
     this.unhear = physics?.on('contact', this.knocked, { leastImpulse: least })
   }
   /** The engine's loops of a new drawing cross-faded in over `SWAP_FADE`: the playing ones faded
-   *  out — named `-fading`, taken off the vehicle once faded (`dropFading`) —, new ones made in
-   *  their slots, fading in from silence at the level the next tick writes. */
-  private swapEngine(loops: Sound[], engine: EngineBuffers) {
+   *  out — named `-fading`, taken off the vehicle once their fade ended on the audio's clock
+   *  (`faded`), whether the vehicle ticks or not —, new ones made in their slots at the level the
+   *  old ones were written and their pitch, the revolutions over those `wasRpm` the old loops held
+   *  as over those the new ones hold, fading in from silence: a parked car whose sound is set is
+   *  heard on as it was, its next tick none needed. */
+  private swapEngine(loops: Sound[], engine: EngineBuffers, wasRpm: number) {
     this.dropFading()
     const fading = [loops[LOOP.engineOn], loops[LOOP.engineOff]]
     for (const sound of fading) {
@@ -307,16 +312,30 @@ export class VehicleVoices implements HeldVoices {
       sound.fadeOut(SWAP_FADE)
     }
     this.fading = fading
-    this.fadedAt = this.time + 2 * SWAP_FADE
+    this.fadedAt = fading[0].clock + SWAP_FADE
+    this.store.after(SWAP_FADE, this.faded)
     const on = this.made('engine', engine.on, PRIORITY.engine, true, false),
       off = this.made('engine-off-load', engine.off, PRIORITY.engine, true, false)
     loops[LOOP.engineOn] = on
     loops[LOOP.engineOff] = off
-    this.saidLevel[LOOP.engineOn] = this.saidLevel[LOOP.engineOff] = 0
-    this.saidPitch[LOOP.engineOn] = this.saidPitch[LOOP.engineOff] = 1
+    on._volume = fading[0]._volume
+    off._volume = fading[1]._volume
+    const pitch = engine.rpm > 0 ? (fading[0]._pitch * wasRpm) / engine.rpm : 1
+    on._pitch = off._pitch = pitch
+    this.saidPitch[LOOP.engineOn] = this.saidPitch[LOOP.engineOff] = pitch
     this.vehicle.body.add(on, off)
     on.fadeIn(SWAP_FADE)
     off.fadeIn(SWAP_FADE)
+  }
+  /** The loops a drawing replaced taken off the vehicle once the audio's clock passed their fade's
+   *  end; looked at again a fade later while their world's clock has not reached it (a page whose
+   *  audio is suspended). */
+  private readonly faded = () => {
+    const fading = this.fading
+    if (!fading) return
+    const sound = fading[0]
+    if (sound._player && sound.clock < this.fadedAt) this.store.after(SWAP_FADE, this.faded)
+    else this.dropFading()
   }
   /** The loops a drawing replaced taken off the vehicle, but those its body's destroy took. */
   private dropFading() {
@@ -386,7 +405,6 @@ export class VehicleVoices implements HeldVoices {
     const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
     this.time = now
     this.limiter += dt * 2 * LIMITER_HZ
-    if (this.fading && now >= this.fadedAt) this.dropFading()
     this.engineAims()
     this.tyreAims(words, floats, first)
     this.write(loops)

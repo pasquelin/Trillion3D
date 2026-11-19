@@ -31,8 +31,10 @@ from the least impulse a knock is heard at, its mass as the physics weighs it ti
 physics, mass or that speed changes).
 Each tick after writes the level and the pitch each loop asks, only where it moved past what the
 ear tells apart (2 % of a level, 0.2 % of a pitch). A new engine drawing — its `cylinders`,
-`strokes` or `timbre` set — cross-fades in over 0.1 s: the old loops faded out and taken off, new
-ones fading in, none restarted in place, a click. A vehicle taken out for good (`dropVehicleVoices`: removed, its body gone
+`strokes` or `timbre` set — cross-fades in over 0.1 s: the old loops faded out and taken off once
+their fade ended on the audio's clock (the store's timer, `SoundTimer`), new ones fading in at the
+level and pitch the old ones were written, so a parked car that ticks no more is heard on; none
+restarted in place, a click. A vehicle taken out for good (`dropVehicleVoices`: removed, its body gone
 or made again and not made back) and the module's stop take its sounds off it at once.
 
 - **The engine.** Its pitch is its revolutions over those its loops were drawn at — the geometric
