@@ -6,7 +6,8 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { createCellPlacements } from './placements.ts'
 import { rowDrawDistance } from '../../placement/rows/rows.ts'
 import { placedMesh, sizeRows, type RowLink } from './rows.ts'
-import { rowCell } from './rowCells.ts'
+import { rowCell, setRowCell } from './rowCells.ts'
+import { createPlacementRows } from '../../placement/rows/rows.ts'
 
 /** One mesh of two primitives, each its own rows, grown to `capacity` instances. */
 function twoPrimitiveMesh(capacity: number) {
@@ -126,4 +127,15 @@ test('the source nodes the placed cells draw follow the cells placed and left, a
   assert.deepEqual(drawn(), [false, true, true])
   placements.leave(9)
   assert.deepEqual(drawn(), [false, false, false], 'every cell left')
+})
+
+test('rows made without a cells column are refused a cell, never given a column late', () => {
+  // A partition's rows carry the column from the start (`placedMesh`): the placement tree weighs
+  // rows without one as no partition's, and would keep them so after a cell placed them.
+  const rows = createPlacementRows(2)
+  assert.throws(
+    () => setRowCell(rows, 0, { cell: 1, node: 0, instance: 0, hlod: 1, proxy: false }),
+    /PLACEMENT_ROWS_WITHOUT_CELLS/,
+  )
+  assert.equal(rows.cells, undefined, 'no column made')
 })
