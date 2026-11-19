@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CUT_FROM_THE_START, dissectText, stepsOf, type Variant } from './dissectReport.ts'
+import {
+  CUT_FROM_THE_START,
+  dissectText,
+  stepsOf,
+  variantLine,
+  type Variant,
+} from './dissectReport.ts'
 
 const v = (cut: string | null, frameMs: number, passMs: number): Variant => ({
   cut,
@@ -56,4 +62,12 @@ test('the report says the cut shader ran from its making, the way in to the segm
   const variants = [v(null, 12, 2), v('a', 10, 0.1), v(null, 12, 2)]
   const text = dissectText('probes', 'weave', stepsOf(['a'], variants), variants)
   assert.ok(text.includes(CUT_FROM_THE_START), text)
+})
+
+test("each play's numbers are said on a line of their own, the cut named", () => {
+  assert.equal(
+    variantLine(v('decode', 11.1, 1.1)),
+    'dissect: cut decode played: frame 11.100 ms, pass 1.100 ms, frame middle half 0.020 ms',
+  )
+  assert.match(variantLine(v(null, 14.3, 4.3)), /^dissect: whole shader played: frame 14\.300 ms/)
 })

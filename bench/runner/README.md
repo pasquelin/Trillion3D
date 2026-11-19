@@ -220,7 +220,11 @@ levels it ran at (`BENCH_QUALITY_GROUPS`), never at a hardware benchmark of its 
 more pixels where a cut saves time, and hide part of the saving. It cuts the
 module the pass sets most; where the pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
 hold that name (the one set most of those), refused by name where none does (`BENCH_DISSECT_CUT`,
-the modules' cuts said). `--ab` plays two engines — checkouts or commits —
+the modules' cuts said). Each play is a fresh process that opens the page and plays the way in: on a
+site page some ten minutes, and a dissect of `n` cuts plays `2n + 2` of them (the listing, the
+shader whole, then each cut and the whole after it) — over an hour and a half for four cuts. Each
+play's numbers are printed as it ends (`dissect: cut <name> played: …`), so a run stopped early
+keeps what it measured. `--ab` plays two engines — checkouts or commits —
 on the bench's own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
 and a verdict: gain, loss, or noise. A round where either side held a frame of a segment empty (its
 report's `HELD EMPTY`) gives that segment no time: the round is left out of its verdict, and its
