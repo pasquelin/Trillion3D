@@ -29,7 +29,7 @@ longer. What its strips laid stays in the ring.
 
 Each wheel reads `WHEEL_TYRE_AT`: on the ground, the contact point and normal (held upward), the
 load (N), `slideAlong` and `slideAcross` (m/s), the body and the terrain rank it touches. The ground
-says what it keeps (`readGroundShares`, read at every step, so a page's write marks from the next;
+says what it keeps (`readGroundMatter`, read at every step, so a page's write marks from the next;
 the body, its rank and whether it moves, `readGround`, read again only where they change): a body
 its matter as the physics reads it — its material's preset (`material.physics`, `PHYSICS_MATERIALS`:
 `asphalt` keeps all the rubber, `sand` 0.5 print, `snow` 0.6, `grass` 0.3, `mud` 0.8), the
