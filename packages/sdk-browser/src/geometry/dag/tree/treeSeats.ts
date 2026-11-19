@@ -28,7 +28,8 @@
  * drive visits.
  *
  * Followed where the tree fits again (`treeFollow.ts`): each placement parked, taken back or moved
- * is weighed once, in constant time while its seat stands — no group scanned, no trade —, and the
+ * is weighed once, in constant time while its seat stands — no group scanned, no trade —, a
+ * growth's members first weighed together as the build's are (`adopt`), and the
  * slots a trade swapped have their order words sent and both groups fitted before the next cut and
  * the next ray read the tree. `seating` counts the trades: what a reader caching the groups of
  * placements makes them again by (`../../../placement/compose/gpuComposeSlot.ts`).
@@ -203,9 +204,47 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     return drawn
   }
 
+  /** The members of slots `from` to `to` weighed together, before any is seated: a group they
+   *  give one key wholly is that key's, its drawn rows counted in it; the drawn rows of a key left
+   *  among other rows listed in `left`. The build's members (`placementOrder`) and a growth's,
+   *  appended in new groups of their own (`joinPlacementTree`): weighed one by one as followed, a
+   *  growth's first row would make its group its key's where it stands while the members after it,
+   *  a loaded model's among them, pinned it unseen. */
+  function adopt(from: number, to: number, left?: number[]) {
+    const first = Math.floor(from / TREE_SPAN),
+      span = Math.ceil(to / TREE_SPAN) - first
+    const counted = new Float64Array(span).fill(NONE),
+      rows = new Uint32Array(span)
+    for (let k = from; k < to; k++) {
+      const w = tree.order[k]
+      if (w === NO_INDEX) continue
+      const at = Math.floor(k / TREE_SPAN) - first,
+        key = weigh(w) ? seatKey(roots(), w) : undefined
+      if (key === undefined) continue
+      if (rows[at] && counted[at] !== key) counted[at] = Number.NaN
+      else counted[at] = key
+      rows[at]++
+    }
+    for (let at = 0; at < span; at++) {
+      const g = first + at
+      if (rows[at] && rows[at] === pinned[g] && owner[g] === NONE && !Number.isNaN(counted[at]))
+        claim(counted[at], g)
+    }
+    for (let k = from; k < to; k++) {
+      const w = tree.order[k]
+      if (w === NO_INDEX || state[w] !== DRAWN || owned[w]) continue
+      if (owner[groupOf(w)] !== NONE) own(w, groupOf(w))
+      else if (left && seatKey(roots(), w) !== undefined) left.push(w)
+    }
+    for (let at = 0; at < span; at++) release(first + at)
+    adopted = to
+  }
+
   /** Placement `w` weighed as it is now (`weigh`), and a drawn row of a key seated in a group of
-   *  that key (`seat`). Constant time while that holds. */
+   *  that key (`seat`). Constant time while that holds; a growth's members appended since the last
+   *  are adopted first, together (`adopt`). */
   function follow(w: number, out: SeatOut) {
+    if (tree.count !== adopted) adopt(adopted, tree.count)
     if (w >= tree.slot.length || tree.slot[w] === NO_INDEX) return
     const drawn = weigh(w)
     if (state[w] === FIXED) return
@@ -216,30 +255,11 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     release(groupOf(w))
   }
 
-  // Every member weighed: the groups the build gave one key wholly are that key's (`placementOrder`).
-  const counted = new Float64Array(groups).fill(NONE),
-    rows = new Uint32Array(groups)
-  for (let k = 0; k < tree.count; k++) {
-    const w = tree.order[k]
-    if (w === NO_INDEX) continue
-    const g = Math.floor(k / TREE_SPAN),
-      key = weigh(w) ? seatKey(roots(), w) : undefined
-    if (key === undefined) continue
-    if (rows[g] && counted[g] !== key) counted[g] = Number.NaN
-    else counted[g] = key
-    rows[g]++
-  }
-  for (let g = 0; g < groups; g++)
-    if (rows[g] && rows[g] === pinned[g] && !Number.isNaN(counted[g])) claim(counted[g], g)
-  // The drawn rows of a key left among other rows, handed to the follower once (`unseated`).
-  let unseated: number[] = []
-  for (let k = 0; k < tree.count; k++) {
-    const w = tree.order[k]
-    if (w === NO_INDEX || state[w] !== DRAWN) continue
-    if (owner[groupOf(w)] !== NONE) own(w, groupOf(w))
-    else if (seatKey(roots(), w) !== undefined) unseated.push(w)
-  }
-  for (let g = 0; g < groups; g++) release(g)
+  // Every member weighed: the groups the build gave one key wholly are that key's; the drawn rows
+  // of a key it left among other rows handed to the follower once (`unseated`).
+  let adopted = 0,
+    unseated: number[] = []
+  adopt(0, tree.count, unseated)
 
   return {
     /** Placement `w`, parked, taken back or moved, weighed as it is now; a trade written to `out`. */
