@@ -15,10 +15,31 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
+#include <Jolt/Physics/PhysicsSettings.h>
+
+#include <cmath>
 
 using namespace JPH;
 
 namespace trillion {
+
+RefConst<Shape> capsuleShape(float half, float radius) {
+  // Jolt takes a capsule's side for its contact face (`CapsuleShape::GetSupportingFace`) wherever
+  // its two ends lie within `cCapsuleProjectionSlop` of each other along the contact normal: at an
+  // angle θ off its axis, where 2·half·|cos θ| < slop. That face is its cylinder's line on the side
+  // the contact comes from, which stands short of the capsule's true contact by radius·(1 − sin θ)
+  // along the normal; once it touches, the contact is put there alone, and the capsule sinks as
+  // deep, toppling over it towards its axis. Over the angles the face is taken, that error reaches
+  // radius·(1 − √(1 − (slop / (2·half))²)) — the whole radius once 2·half ≤ slop. The sphere of its
+  // radius about its centre, which Jolt meets at its true point, falls short of the capsule by
+  // `half` at its ends alone: where the face errs by more, the capsule is that sphere — in every
+  // respect: a body of it weighs its matter's density times that sphere's volume and displaces that
+  // sphere's water (`roundVolume.cpp`), so it floats as it.
+  half = std::max(half, 0.0f);
+  const float share = half > 0 ? cCapsuleProjectionSlop / (2 * half) : 1.0f;
+  if (radius * (1 - std::sqrt(std::max(0.0f, 1 - share * share))) <= half) return new CapsuleShape(half, radius);
+  return new SphereShape(radius);
+}
 
 RefConst<Shape> primitiveOfKind(uint32_t kind, const uint32_t *extents) {
   // The shape is shared by its dimensions' bits.
@@ -32,7 +53,7 @@ RefConst<Shape> primitiveOfKind(uint32_t kind, const uint32_t *extents) {
     float smallest = std::min(a, std::min(b, c));
     shape = new BoxShape(Vec3(a, b, c), std::min(cDefaultConvexRadius, smallest * 0.5f));
   } else if (kind == SPHERE) shape = new SphereShape(a);
-  else if (kind == CAPSULE) shape = new CapsuleShape(a, b);
+  else if (kind == CAPSULE) shape = capsuleShape(a, b);
   // A cylinder whose bottom radius `c` is given and differs from its top's `b` tapers.
   else if (c > 0 && c != b) {
     float convex = std::min(cDefaultConvexRadius, std::min(a, std::min(b, c)) * 0.5f);
