@@ -113,7 +113,8 @@ const RANGES: { readonly [K in keyof SoundFields | 'level']?: readonly [number, 
 function checked(name: keyof SoundFields | 'level', value: unknown) {
   const range = RANGES[name]
   if (!range) return value
-  const [least, most] = range
+  const least = range[0],
+    most = range[1]
   if (typeof value === 'number' && Number.isFinite(value) && value >= least && value <= most)
     return value
   const bound = most === Infinity ? `≥ ${least}` : `from ${least} to ${most}`
@@ -149,10 +150,6 @@ export class Sound extends Object3D {
   declare autoplay: boolean
   /** Whether it plays again from its start once at its end. @defaultValue false */
   declare loop: boolean
-  /** Its level's multiplier, a finite number of 0 or more. @defaultValue 1 */ declare volume: number
-  /** Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.
-   *  @defaultValue 1 */
-  declare pitch: number
   /** Whether it is held where it stands in its buffer, to go on from there once set back.
    *  @defaultValue false */
   declare paused: boolean
@@ -171,8 +168,14 @@ export class Sound extends Object3D {
   /** Seconds between two checks of what blocks its line to the listener, while its attenuation asks
    *  for occlusion, 0 or more. @defaultValue 0.1 @unit seconds */
   declare occlusionInterval: number
-  /** The heard fields written so far; the others read their defaults. */ _values: Partial<SoundFields> =
-    {}
+  /** The heard fields written so far but its level and pitch; the others read their defaults. */
+  _values: Partial<SoundFields> = {}
+  /** Its level and pitch, each a field that only ever holds a number: a path run each frame (a
+   *  vehicle's voices) writes them there and tells the sound (`_written`), no fractional number
+   *  handed through an accessor, which V8 boxes where it does not inline the call
+   *  (`world/animation/handOver.ts`). */
+  _volume: number = HEARD.volume
+  _pitch: number = HEARD.pitch
   private _attenuation: SoundAttenuation | null = {}
   private _buffer: SoundBuffer | null
   /** The concurrency group it plays in (`SoundConcurrency`), none for no limit but the world's. */
@@ -184,11 +187,36 @@ export class Sound extends Object3D {
   constructor(buffer: SoundBuffer | null = null, options: SoundOptions = {}) {
     super()
     this._buffer = buffer
-    const { attenuation, concurrency, ...heard } = options
+    const { attenuation, concurrency, volume, pitch, ...heard } = options
     for (const name of Object.keys(heard) as (keyof SoundFields)[]) checked(name, heard[name])
+    if (volume !== undefined) this._volume = checked('volume', volume) as number
+    if (pitch !== undefined) this._pitch = checked('pitch', pitch) as number
     Object.assign(this._values, heard)
     if (attenuation !== undefined) this._attenuation = attenuation
     if (concurrency !== undefined) this.concurrency = concurrency
+  }
+  /** Its level's multiplier, a finite number of 0 or more. @defaultValue 1 */
+  get volume() {
+    return this._volume
+  }
+  set volume(value: number) {
+    if (value === this._volume) return
+    this._volume = checked('volume', value) as number
+    this._player?.changed(this)
+  }
+  /** Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.
+   *  @defaultValue 1 */
+  get pitch() {
+    return this._pitch
+  }
+  set pitch(value: number) {
+    if (value === this._pitch) return
+    this._pitch = checked('pitch', value) as number
+    this._player?.changed(this)
+  }
+  /** Its `_volume` or `_pitch` written straight, a finite number of 0 or more: heard now. */
+  _written() {
+    this._player?.changed(this)
   }
   /** The samples it plays; set while it plays, it starts again from the beginning of the new ones. */
   get buffer() {
@@ -299,6 +327,8 @@ export class Sound extends Object3D {
     if (!(source instanceof Sound)) return this
     this._buffer = source._buffer
     this._values = { ...source._values }
+    this._volume = source._volume
+    this._pitch = source._pitch
     this._attenuation = source._attenuation
     this.concurrency = source.concurrency
     return this
@@ -306,13 +336,14 @@ export class Sound extends Object3D {
 }
 
 for (const name of Object.keys(HEARD) as (keyof SoundFields)[])
-  Object.defineProperty(Sound.prototype, name, {
-    get(this: Sound) {
-      return this._values[name] ?? HEARD[name]
-    },
-    set(this: Sound, value: never) {
-      if (this._values[name] === value) return
-      this._values[name] = checked(name, value) as never
-      this._player?.changed(this)
-    },
-  })
+  if (name !== 'volume' && name !== 'pitch')
+    Object.defineProperty(Sound.prototype, name, {
+      get(this: Sound) {
+        return this._values[name] ?? HEARD[name]
+      },
+      set(this: Sound, value: never) {
+        if (this._values[name] === value) return
+        this._values[name] = checked(name, value) as never
+        this._player?.changed(this)
+      },
+    })
