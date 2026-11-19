@@ -186,6 +186,15 @@ function resultBuffer(r: ResultOut, buffers: ArrayBuffer[], layout: ResultLayout
   return r.buffer
 }
 
+/** What the tick holds: its poses, its events, the steps it `taken`, the contacts `dropped`. */
+type Tally = { poses: number; events: number; taken: number; dropped: number }
+
+/** Whether the tick holds results not handed to the page yet: kept while it holds both
+ *  buffers. Its counts grow only once `gather` took its buffer (`resultTarget`). */
+function holdsResults(t: Tally) {
+  return t.poses > 0 || t.events > 0 || t.taken > 0
+}
+
 /** The tick's records of each kind but the poses (`../recordTick.ts`), and their gathering. */
 function createRecordTicks() {
   const ticks = {
@@ -226,34 +235,28 @@ export function createTickResults(
   const parts = { befores: slots.befores, events: eventsAt(budget), stepsAt: eventStepsAt(budget) }
   const ticks = createRecordTicks()
   const result: ResultOut = { out: null, buffer: null, staging: null }
+  const tally: Tally = { poses: 0, events: 0, taken: 0, dropped: 0 }
   let tick = 0,
-    poseCount = 0,
-    eventCount = 0,
-    /** The steps the tick took. */ taken = 0,
-    dropped = 0,
     overflow = ''
-  /** Whether the tick holds results not handed to the page yet: kept while it holds both
-   *  buffers. Its counts grow only once `gather` took its buffer (`resultTarget`). */
-  const held = () => poseCount > 0 || eventCount > 0 || taken > 0
   return {
     /** Keeps the last run's `count` poses and its events, `stepped` when it took a step, each
      *  event at the page's `step` it stands at after it. */
     gather(count: number, stepped: boolean, step: number) {
       const words = jolt.poses(count),
         to = resultTarget(result, buffers, budget)
-      poseCount = gatherPoses(slots, tick, poseCount, to, words, count, stepped)
-      eventCount += gatherEvents(jolt, to, parts, eventCount, step)
-      if (stepped) taken++
-      dropped += jolt.dropped()
+      tally.poses = gatherPoses(slots, tick, tally.poses, to, words, count, stepped)
+      tally.events += gatherEvents(jolt, to, parts, tally.events, step)
+      if (stepped) tally.taken++
+      tally.dropped += jolt.dropped()
       ticks.gatherAll(jolt, stepped)
       overflow = reportStep(jolt, send, overflow)
     },
-    held,
+    held: () => holdsResults(tally),
     /** Whether one more step's events surely fit in the tick's results; for a step `apart`, one
      *  that takes a tick of its own, whether the tick took none yet. */
     room: (apart = false) =>
-      !(apart && taken > 0) &&
-      eventCount + budget.contactEvents <= budget.contactEvents * MAX_CATCH_UP_STEPS,
+      !(apart && tally.taken > 0) &&
+      tally.events + budget.contactEvents <= budget.contactEvents * MAX_CATCH_UP_STEPS,
     /** Hands the tick's results to the page, `after` the state the steps left (the bodies
      *  awake, the page's step it stands at, whether it rests), and the command buffers `spent`
      *  since the last results; false while it holds both buffers. */
@@ -263,16 +266,18 @@ export function createTickResults(
       character: () => CharacterReport | null,
       spent: ArrayBuffer[],
     ) {
-      if (!held()) return false
-      const buffer = resultBuffer(result, buffers, { ...parts, poseCount, eventCount })
+      if (!holdsResults(tally)) return false
+      const { poses, events, dropped } = tally
+      const layout = { ...parts, poseCount: poses, eventCount: events }
+      const buffer = resultBuffer(result, buffers, layout)
       if (!buffer) return false
-      const counts = { poses: poseCount, events: eventCount, dropped, steps }
+      const counts = { poses, events, dropped, steps }
       sendResults(send, buffer, counts, {
         ...{ after, timing: { stepMs, stepMaxMs }, ticks, character, spent },
       })
       result.out = result.buffer = null
       tick++
-      poseCount = eventCount = taken = dropped = 0
+      tally.poses = tally.events = tally.taken = tally.dropped = 0
       return true
     },
   }
