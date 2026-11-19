@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { placementField } from '../placement/placementTree.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
 import { createPlacementRows } from '../../../placement/rows/rows.ts'
-import { setRowCell } from '../../partition/rowCells.ts'
+import { placementCell, setRowCell } from '../../partition/rowCells.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { TREE_SPAN } from '../placement/placementTree.ts'
@@ -42,26 +42,34 @@ function shuffledRows(count: number, seed: number) {
   return list
 }
 
-/** The groups whose drawn members lie in more than one cell, or in a cell and outside one. */
+/** What placement `w` lies in: its cell, or the HLOD cell whose actor it is a row of. */
+function liesIn(s: ReturnType<typeof streamed>, w: number) {
+  const at = placementCell(s.roots[w].placement)
+  return at && at.actor !== undefined ? `actor of ${at.hlod}` : cellOf(s.roots, w)
+}
+
+/** The groups whose drawn members lie in more than one cell or HLOD actor, or in one and outside any. */
 function mixedGroups(s: ReturnType<typeof streamed>) {
   let mixed = 0
   for (let g = 0; g * TREE_SPAN < s.tree.count; g++) {
-    const cells = new Set<number | undefined>()
+    const cells = new Set<number | string | undefined>()
     for (let k = g * TREE_SPAN; k < Math.min(s.tree.count, (g + 1) * TREE_SPAN); k++) {
       const w = s.tree.order[k]
-      if (w !== NO_INDEX && s.packed.rootNodes[w] !== NO_INDEX) cells.add(cellOf(s.roots, w))
+      if (w !== NO_INDEX && s.packed.rootNodes[w] !== NO_INDEX) cells.add(liesIn(s, w))
     }
     if (cells.size > 1) mixed++
   }
   return mixed
 }
 
-/** Cell `cell` placed on rows `taken`: each row lies in it and its root is taken back, then `regroup` hears of each. */
+/** Cell `cell` placed on rows `taken` — or, of HLOD level `actor`, HLOD cell `cell`'s actor —: each row lies in it and its root is taken
+ *  back, then `regroup` hears of each. */
 function place(
   s: ReturnType<typeof streamed>,
   cell: number,
   taken: readonly number[],
   regroup?: ReturnType<typeof createTreeRegroup>,
+  actor?: number,
 ) {
   const marked: number[] = []
   const out = {
@@ -70,7 +78,13 @@ function place(
   }
   regroup?.begin()
   taken.forEach((w, node) => {
-    setRowCell(s.rows, w, { cell, node, instance: 0, hlod: cell, proxy: false })
+    setRowCell(
+      s.rows,
+      w,
+      actor === undefined
+        ? { cell, node, instance: 0, hlod: cell, proxy: false }
+        : { cell: -1, node, instance: 0, hlod: cell, proxy: true, actor },
+    )
     s.packed.rootNodes[w] = s.packed.rootBases[w]
   })
   for (const w of taken) regroup?.regroup(w, out)
@@ -133,4 +147,17 @@ test('a cell that left gives its groups to the cells that come after it', () => 
   const next = [...freed, ...fresh]
   for (let c = 0; c < 12; c++) place(s, 100 + c, next.slice(c * 50, (c + 1) * 50), regroup)
   assert.equal(mixedGroups(s), 0)
+})
+
+test('the rows of an HLOD cell’s actor gather apart, in no cell’s group and in none of another actor’s', () => {
+  const s = streamed(),
+    regroup = createTreeRegroup(s.packed, s.tree)
+  const order = shuffledRows(1500, 13)
+  // Six cells come, then the actors of HLOD cells 3 and 4 — the ids of two cells — on rows strewn as the cells’, then six more cells.
+  for (let c = 0; c < 6; c++) place(s, c, order.slice(c * 50, c * 50 + 50), regroup)
+  place(s, 3, order.slice(300, 340), regroup, 1)
+  place(s, 4, order.slice(340, 380), regroup, 2)
+  for (let c = 0; c < 6; c++) place(s, 6 + c, order.slice(380 + c * 50, 380 + c * 50 + 50), regroup)
+  assert.equal(mixedGroups(s), 0)
+  for (let k = 0; k < s.tree.count; k++) assert.equal(s.tree.slot[s.tree.order[k]], k, `slot ${k}`)
 })
