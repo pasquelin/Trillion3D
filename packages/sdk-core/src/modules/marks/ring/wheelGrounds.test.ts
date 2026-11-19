@@ -138,3 +138,33 @@ test('a vehicle taken out lets its grounds go: made again elsewhere, its wheels 
     'the body there, not the mesh of the world it left',
   )
 })
+
+test('a wheel landing on the body it left names its mesh again alone: the host is not asked whether it moves', () => {
+  const rig = markRig()
+  const host = rig.made._host!,
+    named = host.meshOf.bind(host),
+    moves = host.moves.bind(host)
+  let meshes = 0,
+    asked = 0
+  host.meshOf = (id) => {
+    meshes++
+    return named(id)
+  }
+  host.moves = (id) => {
+    asked++
+    return moves(id)
+  }
+  rig.step(carAt(0))
+  rig.step(() => null)
+  rig.step(carAt(0.3))
+  const { length } = rig.wheels
+  assert.equal(asked, length, 'asked once a wheel, at its first step on the asphalt')
+  assert.equal(meshes, 2 * length, 'its mesh named again at the landing')
+  assert.ok(
+    groundsOf(rig.made).meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    'on the road again',
+  )
+  rig.step(() => null)
+  rig.step((w) => ({ ...carAt(0.6)(w), body: GROUNDS.sand }))
+  assert.equal(asked, 2 * length, 'landing on another body, asked again')
+})
