@@ -57,6 +57,16 @@ test('its marks alone are the page’s: set alone they tell the physics nothing,
   assert.deepEqual(told, [false], 'one tune, in place')
 })
 
+test('its sound is set over the one it holds: turned off then on, it keeps its engine', () => {
+  const { body, wheels } = rig(FOUR)
+  const car = vehicle.car(body, { wheels, sound: { cylinders: 6, timbre: 0.8 } })
+  car.set({ sound: { enabled: false } })
+  assert.deepEqual(car.spec.sound, { cylinders: 6, timbre: 0.8, enabled: false }, 'off')
+  car.set({ sound: { enabled: true } })
+  assert.deepEqual(car.spec.sound, { cylinders: 6, timbre: 0.8, enabled: true }, 'on again')
+  assert.ok(Object.isFrozen(car.spec.sound), 'and frozen')
+})
+
 test('its marks are held as they were checked: the page changing its own object after changes nothing', () => {
   // Held by reference, a page's object changed after `set` handed the marks a contact width of 0
   // and a full slide at its start, never checked: the marks divide by both.
