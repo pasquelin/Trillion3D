@@ -64,10 +64,11 @@ export function soundRig() {
     moves: () => false,
     readTyres() {},
   }
-  const store = createVehicleSoundsStore()
+  const store = createVehicleSoundsStore(
+    (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples }),
+    (task) => task(),
+  )
   store.clock = Float64Array.of(0)
-  store.makeBuffer = (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples })
-  store.schedule = (task) => task()
   holdVehicleSounds(root, store)
   const words = new Uint32Array(wheels.length * WHEEL_TYRE_WORDS),
     floats = new Float32Array(words.buffer)
