@@ -1,6 +1,6 @@
 // The GPU bench: a scene page drawn by the engine in Node on this machine's GPU (Dawn), no browser,
 // through a scenario played the same on every run, `--repeat` times in fresh processes.
-//   node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|<file.json>] [--repeat 3]
+//   node bench/dawn/run.ts <page> [--scenario orbit|drive|chase|still|world|<file.json>] [--repeat 3]
 //     [--switch trillion3dXOld=1]… [--scale 0.5|page] [--profile desktop|mobile]
 //     [--display 4112x2294@2] [--features-off subgroups,shader-f16] [--cpu-profile] [--warm 120]
 //     [--engine <checkout | commit>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>] [--dissect-cut <cut>]]
@@ -21,8 +21,12 @@
 // `.mesure/ghost/<page>-<scenario>/<display>/<commit>`; `--ghost-from` holds the live plays to them
 // (`report/ghostRun.ts`): per frame, per window, per still view, against the path's thresholds;
 // `--ghost-aa` holds two live plays to each other.
-// <page>: a bench scene's name (`an-open-world-of-every-cost`), a path, or a validation page's prefix (`v06`) with
-// TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. One bench at a time on the
+// <page>: a bench scene's name (`an-open-world-of-every-cost`), a path, a site's page's name
+// (`a-coastal-city`) with TRILLION3D_SITE=<site's tree> set, or a validation page's prefix (`v06`)
+// with TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. A page of a site's tree
+// (`<site>/site/examples/`) reads the site's runtime modules — its kit, its game — on the measured
+// engine (`page/sitePage.ts`). `--scenario chase` plays a game's Play, skips its film and drives its
+// car (`runs/chaseScenario.ts`); `--cpu-profile` adds each engine area's CPU per image. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
 // `--ab <setting>` flips one setting of the world inside one play, A B B A (`runs/abPlay.ts`).
 // `--engine` (and each side of `--ab`): an existing directory is a checkout, read as it is on disk;

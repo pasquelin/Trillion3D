@@ -80,6 +80,10 @@ export function installBrowser(
     fonts: { ready: Promise.resolve() },
     timeline: { currentTime: 0 },
     hasFocus: () => true,
+    // The canvas holds the mouse only when the bench grants it (`lockPointer`), as a browser grants
+    // it on a press; a page lets go of it as in a browser.
+    pointerLockElement: null,
+    exitPointerLock: () => lockPointer(false),
     createElement: element,
     createElementNS: (_ns: string, tag: string) => element(tag),
     createTextNode: (text: string) => Object.assign(element('#text'), { textContent: text }),
@@ -140,11 +144,21 @@ export function installBrowser(
   const canvases = [...byId.values()].filter(
     (node): node is FakeCanvas => node instanceof FakeCanvas,
   )
+  /** The page's first canvas given the mouse, or the mouse let go, told as a browser tells it. */
+  function lockPointer(on: boolean) {
+    const held = on ? (canvases[0] ?? null) : null
+    if (document.pointerLockElement === held) return
+    document.pointerLockElement = held
+    documentEvents.dispatchEvent(new Event('pointerlockchange'))
+  }
   return {
     canvases,
     window: windowEvents,
     document: documentEvents,
     InputEvent,
+    /** The mouse held by the page's canvas, as a browser grants it when a press asks it — a game's
+     *  Play —, or let go. */
+    lockPointer,
     /** Runs the callbacks asked before this frame, at `time` ms; those they ask wait for the next.
      *  The frame begins first: a canvas texture taken from now is this frame's (`canvas.ts`). */
     frame(time: number) {

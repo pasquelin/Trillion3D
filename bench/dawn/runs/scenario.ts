@@ -5,6 +5,7 @@ import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { WORLD_SCENARIO } from './worldScenario.ts'
 import { CUTS_SCENARIO } from './cutsScenario.ts'
+import { CHASE_SCENARIO } from './chaseScenario.ts'
 import {
   pageClipAction,
   parityScenario,
@@ -65,6 +66,9 @@ export type Segment = {
   world?: Record<string, unknown>
   /** A path of the parity file: the camera and the clip's time of each image, posed from its rows (`parityScenario.ts`). */
   track?: ParityTrack
+  /** As the segment begins, the page's canvas takes the mouse (`true`), as a browser grants it
+   *  when a game's Play asks it, or lets it go (`false`) (`BenchBrowser.lockPointer`). */
+  lock?: boolean
 }
 export type Scenario = {
   name: string
@@ -78,7 +82,8 @@ export type Scenario = {
 /** The measurer's gesture of Chrome (`__m`): a drag swinging ±150 px, two swings per 8 s. */
 const ORBIT = { swing: 150, cycle: 960 }
 
-/** Scenarios any page plays: the orbit, a still image, the car driven by keys. */
+/** Scenarios any page plays: the orbit, a still image, the car driven by keys; and a game's: its
+ *  Play, its film skipped, its car driven through its city (`chase`). */
 const SCENARIOS: Record<string, Scenario> = {
   orbit: {
     name: 'orbit',
@@ -89,6 +94,7 @@ const SCENARIOS: Record<string, Scenario> = {
   },
   world: WORLD_SCENARIO,
   cuts: CUTS_SCENARIO,
+  chase: CHASE_SCENARIO,
   still: { name: 'still', segments: [{ name: 'still', frames: 360, capture: true }] },
   drive: {
     name: 'drive',
@@ -204,6 +210,7 @@ export function createPlayer(browser: BenchBrowser, world: World) {
   const clipAction = () => (clip ??= pageClipAction())
   return {
     begin(segment: Segment) {
+      if (segment.lock !== undefined) browser.lockPointer(segment.lock)
       applyWorldSettings(world, segment)
       if (segment.track) {
         world.camera.near = segment.track.near

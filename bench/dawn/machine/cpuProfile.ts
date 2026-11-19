@@ -1,5 +1,6 @@
 // Which functions the main thread spends its time in: V8's sampling profiler over the measured
-// frames (`node:inspector`), summed by function — its own time, and the time under it.
+// frames (`node:inspector`), summed by function — its own time, and the time under it — and by the
+// engine's area each lies in (`areaTimes`: physics, vehicles, marks, audio, the frame's steps…).
 import { Session } from 'node:inspector/promises'
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,4 +75,45 @@ export async function startCpuProfile(intervalUs = 200) {
     session.disconnect()
     return profile
   }
+}
+
+/** One area's own time over the profile, ms, and per image profiled. */
+type AreaTime = { area: string; selfMs: number; perImageMs: number }
+
+/**
+ * The area a function's place (`where`, `functionTimes`) lies in: in an engine package, its first
+ * two folders under `src/` — `modules/audio`, `modules/marks`, `physics/vehicles`, `frame/render` —,
+ * the same area whichever package (`sdk-core`, `sdk-browser`) holds it, or the file's name for one
+ * at `src/` itself; in a site's pages, `site/<folder>` (`site/chase`, `site/kit`); the bench's own
+ * code, `bench`; Node's, `(node)`; WebAssembly, `(wasm)`; a place-less frame by its name — the
+ * garbage collector, the idle time, the program. Anything else, `other`.
+ */
+export function areaOf(name: string, where: string) {
+  const path = where.replace(/:\d+$/, '')
+  if (!path) return name
+  if (path.startsWith('node:')) return '(node)'
+  if (path.startsWith('wasm:')) return '(wasm)'
+  const inPackage = /(?:^|\/)packages\/[^/]+\/src\/(.+)$/.exec(path)?.[1]
+  if (inPackage) {
+    const folders = inPackage.split('/')
+    const file = folders.pop()!
+    return folders.slice(0, 2).join('/') || file.replace(/\.[^.]+$/, '')
+  }
+  const inSite = /(?:^|\/)site\/examples\/(.+)$/.exec(path)?.[1]
+  if (inSite) return inSite.includes('/') ? `site/${inSite.split('/')[0]}` : 'site/page'
+  if (/(?:^|\/)bench\//.test(path)) return 'bench'
+  return 'other'
+}
+
+/** The functions' own times (`functionTimes`, all of them) summed by area (`areaOf`), each also
+ *  per image over the `images` profiled; sorted by own time. */
+export function areaTimes(functions: readonly FunctionTime[], images: number): AreaTime[] {
+  const sums = new Map<string, number>()
+  for (const { name, where, selfMs } of functions) {
+    const area = areaOf(name, where)
+    sums.set(area, (sums.get(area) ?? 0) + selfMs)
+  }
+  return [...sums]
+    .map(([area, selfMs]) => ({ area, selfMs, perImageMs: images > 0 ? selfMs / images : 0 }))
+    .sort((a, b) => b.selfMs - a.selfMs)
 }

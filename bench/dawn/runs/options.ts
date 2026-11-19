@@ -137,7 +137,7 @@ export function benchOptions(args = process.argv.slice(2)) {
   const page = positionals[0] ?? scenario.page
   if (!page || positionals.length > 1)
     throw new Error(
-      'usage: node bench/dawn/run.ts <page> [--scenario orbit|drive|still|world|parity:<path>|parity:all|<file>] …',
+      'usage: node bench/dawn/run.ts <page> [--scenario orbit|drive|chase|still|world|parity:<path>|parity:all|<file>] …',
     )
   // An A/B of two checkouts or a dissect measures through its children, which refuse a dirty
   // checkout themselves; an A/B in one play measures the --engine checkout, as a run does. A

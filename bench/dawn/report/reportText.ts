@@ -187,6 +187,15 @@ export function reportText(
       ? '```\n' + JSON.stringify(report.cpuSteps, null, 1).slice(0, 4000) + '\n```'
       : 'Not profiled (`--cpu-profile`).',
     '',
+    '## CPU by area (V8 samples, own time, profiled play)',
+    '',
+    report.cpuAreas
+      ? table(
+          ['area', 'ms per image', 'total ms'],
+          report.cpuAreas.map((a) => [a.area, ms(a.perImageMs, 2), ms(a.selfMs, 0)]),
+        )
+      : 'Not profiled (`--cpu-profile`).',
+    '',
     '## CPU by function (V8 samples, profiled play)',
     '',
     report.cpu

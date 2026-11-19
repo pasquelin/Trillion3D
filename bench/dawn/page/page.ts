@@ -1,13 +1,15 @@
 // A scene page run by the GPU bench as the browser runs it: its module scripts, its two runtime
 // modules (`../runtime/engine.js`, `../runtime/kit.js`) read from the measured checkout's sources,
 // its elements made by the bench's document. The bench's own scenes (`bench/kit/scenes/`) and the
-// held-out validation pages alike.
+// held-out validation pages alike; a site's page reads its site's runtime modules on the measured
+// engine (`sitePage.ts`).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measureOutput } from '../../core/paths.ts'
 import { startScript, untilStands } from './pageScript.ts'
+import { readSiteOnEngine, siteOf, sitePageFile, siteRuntime } from './sitePage.ts'
 
 /** Where a held-out validation page lies: outside the repository, never tuned against. */
 const VALIDATION_DIR = process.env.TRILLION3D_VALIDATION_DIR ?? ''
@@ -15,11 +17,14 @@ const VALIDATION_DIR = process.env.TRILLION3D_VALIDATION_DIR ?? ''
 /** The bench's own scenes in a checkout. */
 const SCENES = join('bench', 'kit', 'scenes')
 
-/** The page file a name means: a path, a bench scene's name in `root`, or a validation page's prefix (`v06`). */
+/** The page file a name means: a path, a bench scene's name in `root`, a page's name of the site
+ *  `TRILLION3D_SITE` names (`sitePageFile`), or a validation page's prefix (`v06`). */
 export function pageFile(name: string, root: string) {
   if (existsSync(name)) return resolve(name)
   const scene = join(root, SCENES, `${name.replace(/\.html$/, '')}.html`)
   if (existsSync(scene)) return scene
+  const sitePage = sitePageFile(name)
+  if (sitePage) return sitePage
   if (VALIDATION_DIR && existsSync(VALIDATION_DIR)) {
     const held = readdirSync(VALIDATION_DIR).find(
       (file) => file.startsWith(name) && file.endsWith('.html'),
@@ -27,7 +32,7 @@ export function pageFile(name: string, root: string) {
     if (held) return join(VALIDATION_DIR, held)
   }
   throw new Error(
-    `BENCH_PAGE: no page ${name} (a bench scene's name, a path, or TRILLION3D_VALIDATION_DIR)`,
+    `BENCH_PAGE: no page ${name} (a bench scene's name, a path, TRILLION3D_SITE or TRILLION3D_VALIDATION_DIR)`,
   )
 }
 
@@ -102,10 +107,18 @@ export const benchCapture = () => (globalThis as { benchCapture?: BenchCapture }
 /** The scale laws' page, the one that builds their world at run time. */
 const LAWS_PAGE = join('bench', 'dawn', 'laws', 'world.html')
 
-/** The modules page `file` imports by a relative path, each the checkout's source the bench reads
- *  it as: the engine (`engine`, its module written beside the page's), the bench's kit, and —
- *  for the scale laws' page alone — their world (`../laws/world.ts`). */
+/** The modules page `file` imports by a relative path, each the source the bench reads it as: the
+ *  engine (`engine`, its module written beside the page's), and the bench's kit and — for the
+ *  scale laws' page alone — their world (`../laws/world.ts`), the checkout's; a site's page, every
+ *  other runtime module its site builds (`siteRuntime`: its kit, the chase's game…), the site's. */
 export function pageModules(root: string, engine: string, file: string): Record<string, string> {
+  const site = siteOf(file)
+  if (site) {
+    const modules: Record<string, string> = { '../runtime/engine.js': engine }
+    for (const [name, source] of Object.entries(siteRuntime(site, root)))
+      if (name !== 'engine') modules[`../runtime/${name}.js`] = pathToFileURL(source).href
+    return modules
+  }
   const modules: Record<string, string> = {
     '../runtime/engine.js': engine,
     '../runtime/kit.js': pathToFileURL(join(root, 'bench', 'kit', 'index.ts')).href,
@@ -123,10 +136,14 @@ export async function runPage(file: string, root: string, scripts: readonly stri
   const out = measureOutput('bench-gpu', 'pages')
   mkdirSync(out, { recursive: true })
   const engine = join(out, `engine-${process.pid}.mjs`)
-  writeFileSync(
-    engine,
-    engineModule(pathToFileURL(join(root, 'packages', 'sdk-browser', 'src', 'index.ts')).href),
-  )
+  // A site's page makes its worlds by its site's engine module (`site/examples/engine.ts`, which
+  // tells its kit of each), itself reading the measured engine.
+  const site = siteOf(file)
+  if (site) readSiteOnEngine(site, root)
+  const source = site
+    ? siteRuntime(site, root).engine
+    : join(root, 'packages', 'sdk-browser', 'src', 'index.ts')
+  writeFileSync(engine, engineModule(pathToFileURL(source).href))
   const runtime = pageModules(root, pathToFileURL(engine).href, file)
   let code = scripts.join('\n;\n')
   for (const [from, to] of Object.entries(runtime))
