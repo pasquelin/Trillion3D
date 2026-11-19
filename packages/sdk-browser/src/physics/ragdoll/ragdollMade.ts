@@ -4,6 +4,7 @@
  * work for it: the targets, the drive, the drawn bones, the recovery.
  */
 import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
+import { smoothstep } from '../../../../math/src/scalar/reals.ts'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import {
@@ -28,7 +29,7 @@ import {
   type RagdollMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { blendsUp, eased, getUpFrame } from './ragdollGetUp.ts'
+import { blendsUp, getUpFrame } from './ragdollGetUp.ts'
 import { bitAt, LASTING, POSE_TURNS } from './ragdollParts.ts'
 import { createReachSent, type ReachSent } from './ragdollReach.ts'
 import { writeStrikes } from './ragdollStrikes.ts'
@@ -235,16 +236,16 @@ export const showsBodies = (mode: number, grounded: boolean) =>
  *  set on that blend (`writeTargets`). */
 const blendsIn = (made: Made, mode: number) => mode === RAGDOLL_MODE.animated && blendsUp(made)
 
-/** Writes `made`'s drive in `mode` (`sentMode`) — animated, set on its ground while it rises by its
- *  get-up's blend (`blendsIn`) — when what it asks, its mode or that changed: its reflexes and
- *  damping, then per part its muscle, hold and whether the animation moves it. */
+/** Writes `made`'s drive in `mode` (`sentMode`) — animated, set on its ground (`grounded`) while it
+ *  rises by its get-up's blend (`blendsIn`) — when what it asks, its mode or that changed: its
+ *  reflexes and damping, then per part its muscle, hold and whether the animation moves it. */
 export function writeDrive(
   made: Made,
   writer: CommandWriter,
   mode = sentMode(made.ragdoll, made.demoted),
+  grounded = blendsIn(made, mode),
 ) {
   const { ragdoll, drive } = made
-  const grounded = blendsIn(made, mode)
   if (made.asked === ragdoll._asks && made.mode === mode && made.grounded === grounded) return
   const { strength, hold } = ragdoll
   ragdoll.reflexes.writeInto(drive)
@@ -286,12 +287,16 @@ function copyStates(made: Made) {
 
 /** The frame's targets, in `mode`: sent while the module follows the animation (an animated or
  *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`.
- *  Rising by its get-up's blend (`blendsIn`), they are the pose its recovery blends, `blending` of
- *  its snapshot left (`blendTargets`) — its bodies go from where they lay into the clip at the
- *  blend's eased pace: what a body carries takes its speed —, and once its blend is done, the
- *  animation's at each frame, moved or not. A limp one keeps the last: where the animation would
- *  hold it, what its fall is measured against. Before the drive: a ragdoll the animation takes
- *  back is put on these — set on its ground, it goes on toward them from where its bodies stand. */
+ *  Rising by its get-up's blend (`rising`, `blendsIn`), they are the pose its recovery blends,
+ *  `blending` of its snapshot left (`blendTargets`) — its bodies go from where they lay into the
+ *  clip at the blend's eased pace: what a body carries takes its speed —, and once its blend is
+ *  done, the animation's at each frame, moved or not. Its get-up let go of in its blend — a mode
+ *  set, a recovery asked: set on its ground till now (`Made.grounded`, as its last drive left it)
+ *  and rising no more —, they are the animation's at once, moved or not: no pose of its blend is
+ *  left for the module to put its bodies on, nor for its muscles to reach for. A limp one keeps
+ *  the last: where the animation would hold it, what its fall is measured against. Before the
+ *  drive: a ragdoll the animation takes back is put on these — set on its ground, it goes on toward
+ *  them from where its bodies stand. */
 function writeTargets(
   made: Made,
   writer: CommandWriter,
@@ -299,12 +304,12 @@ function writeTargets(
   mode: number,
   steps: number,
   blending: number,
+  rising: boolean,
 ) {
-  const rising = blendsIn(made, mode)
   const changed =
     rising && blending > 0
       ? made.pose.blendTargets(blending)
-      : (moved || rising) && made.pose.target()
+      : (moved || rising || made.grounded) && made.pose.target()
   const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
   if (following && (changed || mode !== made.mode))
     writeRagdollPose(writer, made.id, steps, made.pose.targets)
@@ -327,20 +332,20 @@ function weigh(made: Made, shown: boolean) {
 }
 
 /** `made`'s recovery moved on by `seconds` of the simulation: the share of its snapshot its pose
- *  keeps, eased (`eased`) — the blend leaves the pose drawn and lands on the animation without a
- *  jump in speed —; none once it is done, or with none going on. One whose snapshot was taken part
- *  way through that ease, x₀ of its time left (made again in a get-up's blend, `blendOn`), holds
- *  the pose the ease had brought it to, s(x₀) of the first snapshot left in it (`snapped`): what is
- *  left of it is the ease's share over that, s(x) / s(x₀). Its pose goes on from the one drawn at
- *  the ease's pace; but that pose holds the animation's of the frame it was taken at, by
- *  1 − s(x₀): the animation's own motion since is left out by (1 − s(x₀)) s(x) / s(x₀) of it —
- *  that whole share at once as it is made again, 16 % of the clip's speed three quarters of the
- *  blend's time from its end —, none by its end. */
+ *  keeps, eased by its time left (`smoothstep`: 1 to 0, no speed at either end) — the blend leaves
+ *  the pose drawn and lands on the animation without a jump in speed —; none once it is done, or
+ *  with none going on. One whose snapshot was taken part way through that ease, x₀ of its time
+ *  left (made again in a get-up's blend, `blendOn`), holds the pose the ease had brought it to,
+ *  s(x₀) of the first snapshot left in it (`snapped`): what is left of it is the ease's share over
+ *  that, s(x) / s(x₀). Its pose goes on from the one drawn at the ease's pace; but that pose holds
+ *  the animation's of the frame it was taken at, by 1 − s(x₀): the animation's own motion since is
+ *  left out by (1 − s(x₀)) s(x) / s(x₀) of it — that whole share at once as it is made again, 16 %
+ *  of the clip's speed three quarters of the blend's time from its end —, none by its end. */
 function recoveryShare(made: Made, seconds: number) {
   const { recovery } = made
   if (recovery.left <= 0) return 0
   recovery.left = Math.max(0, recovery.left - seconds)
-  return eased(recovery.left / recovery.total) / recovery.snapped
+  return smoothstep(recovery.left / recovery.total) / recovery.snapped
 }
 
 /** Draws `made`'s bones: blended with its bodies while simulated and they, the animation
@@ -420,12 +425,13 @@ export function frameMade(
     was = made.mode,
     wasGrounded = made.grounded,
     mode = sentMode(made.ragdoll, made.demoted),
+    rising = blendsIn(made, mode),
     share = recoveryShare(made, seconds)
-  writeTargets(made, writer, moved, mode, steps, share)
+  writeTargets(made, writer, moved, mode, steps, share, rising)
   writeTune(made, writer)
   writeLimits(made, writer)
   writeCollision(made, writer)
-  writeDrive(made, writer, mode)
+  writeDrive(made, writer, mode, rising)
   made.ragdoll._reach.write(writer, made.id, made.reachSent, made.idOf)
   made.ragdoll._acts.write(writer, made.id, made.measures, made.idOf)
   writePoses(made, writer)

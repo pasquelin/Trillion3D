@@ -40,6 +40,11 @@ export function bezier(p0: number, p1: number, p2: number, p3: number, t: number
  *  `scalar.rs`). */
 export const mix = (a: number, b: number, t: number) => a * (1 - t) + b * t
 
+/** The smooth step of `x`, `x * x * (3 - 2 * x)`: 0 at 0 and 1 at 1 with no slope at either end —
+ *  the cubic Hermite between them of flat tangents —, unclamped; another rounding than the end
+ *  value's weight of `hermiteBasis`, `−2x³ + 3x²`, so the two keep apart. */
+export const smoothstep = (x: number) => x * x * (3 - 2 * x)
+
 /** `value` at the nearest multiple of `step`, a half step rounding up: `Math.round(value / step) * step`. */
 export const snap = (value: number, step: number) => Math.round(value / step) * step
 

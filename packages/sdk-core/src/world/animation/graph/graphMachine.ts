@@ -4,6 +4,7 @@
 // stack, and a state's weight is read off the stack: an interrupted fade keeps
 // blending under the new one. A fade into a state that already counts is shortened by the part it
 // already holds. The stack's entries are kept and reused.
+import { smoothstep } from '../../../../../math/src/scalar/reals.ts'
 import type { GraphParameters } from './graphParameters.ts'
 import type { GraphCondition, GraphTransition } from './graphTypes.ts'
 import type { StateRun } from './graphStates.ts'
@@ -223,7 +224,7 @@ export class Machine {
       fade.elapsed += seconds
       const t = fade.duration > 0 ? Math.min(1, fade.elapsed / fade.duration) : 1
       // Eased by a Hermite cubic, or as it is.
-      fade.alpha = fade.smooth ? t * t * (3 - 2 * t) : t
+      fade.alpha = fade.smooth ? smoothstep(t) : t
       if (t >= 1) done = i
     }
     if (done < 0) return
