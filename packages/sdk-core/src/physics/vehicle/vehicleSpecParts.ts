@@ -10,27 +10,40 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { VehicleVector } from './vehicleWheelSpec.ts'
 
-/** A differential: the wheels it drives, its ratio, its split and its share of the engine. */
+/** A differential: the wheels it drives, its ratio, its split and its share of the engine. Its
+ *  wheels are required; a field it is given without — a scene's or a tool's JSON — takes its
+ *  default (`frozenSpec`). */
 export interface VehicleDifferential {
-  /** Its left wheel, an index of `wheels`; −1 for none (a motorcycle's rear wheel alone). */
+  /** Its left wheel, an index of `wheels`; −1 for none (a motorcycle's rear wheel alone).
+   *  Required: no default, the wheels being the vehicle's own. */
   readonly left: number
-  /** Its right wheel, an index of `wheels`; −1 for none, not both. */
+  /** Its right wheel, an index of `wheels`; −1 for none, not both. Required: no default. */
   readonly right: number
-  /** The ratio of its wheels' turns to the gearbox's, above 0. */ readonly ratio: number
-  /** Its torque's share to the right wheel: 0 all left, 0.5 even, 1 all right. */
+  /** The ratio of its wheels' turns to the gearbox's, above 0: by default the car's final drive
+   *  (`VEHICLE_SPECS.car.finalDrive`, CAR), the physics module's own too. @defaultValue 3.42 */
+  readonly ratio: number
+  /** Its torque's share to the right wheel: 0 all left, 0.5 even, 1 all right; an open
+   *  differential's even split by default, the physics module's own. @defaultValue 0.5 */
   readonly split: number
   /** Past this ratio of its faster wheel's speed over the slower's, all its torque goes to the
-   *  slower; above 1, `Infinity` an open differential. */
+   *  slower; above 1, `Infinity` an open differential. The physics module's own by default, as
+   *  the vehicle's `limitedSlip` (THE REST). @defaultValue 1.4 */
   readonly limitedSlip: number
-  /** Its share of the engine's torque, 0 and up, the shares of a vehicle's summing to 1. */
+  /** Its share of the engine's torque, 0 and up, the shares of a vehicle's summing to 1: the
+   *  whole engine's by default, the physics module's own — one differential alone. Each of two
+   *  or more is given its own. @defaultValue 1 */
   readonly torqueShare: number
 }
 
-/** An anti-roll bar between two wheels of an axle. */
+/** An anti-roll bar between two wheels of an axle. Its wheels are required; given without its
+ *  stiffness, it takes its default (`frozenSpec`). */
 export interface VehicleAntiRollBar {
-  /** Its left wheel, an index of `wheels`. */ readonly left: number
-  /** Its right wheel, another index of `wheels`. */ readonly right: number
-  /** What it pushes per metre of their springs' difference, N/m, 0 and up. */
+  /** Its left wheel, an index of `wheels`. Required: no default. */ readonly left: number
+  /** Its right wheel, another index of `wheels`. Required: no default. */ readonly right: number
+  /** What it pushes per metre of their springs' difference, N/m, 0 and up: by default the car's
+   *  (CAR, ANTI-ROLL 1), a bar as stiff as its springs — 1,470 kg on four wheels at 1.5 Hz,
+   *  `367.5 kg × (2π × 1.5 Hz)²`, 32.6 kN/m —, within a road car's third to twice of them.
+   *  @defaultValue 32600 */
   readonly stiffness: number
 }
 

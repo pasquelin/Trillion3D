@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { vehicle, type Vehicle } from './vehicle.ts'
 import { VEHICLE_SPECS } from './vehicleSpec.ts'
+import type { VehicleAntiRollBar, VehicleDifferential } from './vehicleSpecParts.ts'
 import { FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
 
@@ -103,6 +104,25 @@ test('its lists and objects are held as they were checked: the page changing its
     Object.isFrozen(VEHICLE_SPECS.car.gears) && Object.isFrozen(VEHICLE_SPECS.car.torqueCurve[0]),
   )
   assert.ok(Object.isFrozen(vehicle.car(body, { wheels }).spec.gears))
+})
+
+test('a differential or a bar given only its wheels takes its declared defaults; without its wheels it is refused', () => {
+  // A scene's or a tool's JSON gives an item by its wheels alone: refused field by field, it was
+  // never made, every default its declaration names (`VehicleDifferential`, `VehicleAntiRollBar`).
+  const { body, wheels } = rig(FOUR)
+  const differentials = [{ left: 2, right: 3 } as VehicleDifferential]
+  const antiRollBars = [{ left: 0, right: 1 } as VehicleAntiRollBar]
+  const car = vehicle.car(body, { wheels, differentials, antiRollBars })
+  const ratio = VEHICLE_SPECS.car.finalDrive
+  const own = { left: 2, right: 3, ratio, split: 0.5, limitedSlip: 1.4, torqueShare: 1 }
+  assert.deepEqual(car.spec.differentials, [own])
+  assert.deepEqual(car.spec.antiRollBars, [{ left: 0, right: 1, stiffness: 32600 }])
+  car.set({ differentials: [{ left: 2, right: 3, split: 0.3 } as VehicleDifferential] })
+  assert.deepEqual(car.spec.differentials, [{ ...own, split: 0.3 }], 'set, its own over them')
+  const wheelless = [{ ratio: 3 } as VehicleDifferential]
+  assert.throws(() => car.set({ differentials: wheelless }), /a differential on a wheel or two/)
+  const barless = [{ stiffness: 1e4 } as VehicleAntiRollBar]
+  assert.throws(() => car.set({ antiRollBars: barless }), /antiRollBars on two wheels/)
 })
 
 test("a wheel's size, travel or axis, or a track's sprocket, makes the vehicle again", () => {
