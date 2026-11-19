@@ -1,7 +1,7 @@
 // A world's vehicle sounds over a car the tests drive by its state and its tyre words alone, as the
 // physics writes them after a tick (`WHEEL_TYRE_AT`): its grounds by engine id — asphalt (0), sand
 // (1) —, its body a dynamic one whose contacts a test hands it, the world's clock, buffers that keep
-// their samples (no audio), and a drawing of them run at once.
+// their samples (no audio), and a drawing of them run at once, step after step (`drawnNow`).
 import { HALF_PI } from '../../../../../math/src/constants.ts'
 import { box, cylinder } from '../../../world/geometry/basic.ts'
 import { Material } from '../../../world/material/material.ts'
@@ -22,6 +22,18 @@ function ground(matter: PhysicsMaterialPreset) {
   const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
   mesh.physics = { type: 'static' }
   return mesh
+}
+
+/** What a drawing in slices (`Drawing`) ends with, its steps run at once. */
+export function drawnNow<T>(steps: Iterator<unknown, T>) {
+  for (let step = steps.next(); ; step = steps.next()) if (step.done) return step.value
+}
+
+/** The steps `steps` takes to its end. */
+export function stepsOf(steps: Iterator<unknown>) {
+  let count = 0
+  while (!steps.next().done) count++
+  return count
 }
 
 /** The grounds' engine ids. */
@@ -66,7 +78,7 @@ export function soundRig() {
   }
   const store = createVehicleSoundsStore(
     (samples, rate): KeptBuffer => ({ duration: samples.length / rate, samples }),
-    (task) => task(),
+    drawnNow,
   )
   store.clock = Float64Array.of(0)
   holdVehicleSounds(root, store)

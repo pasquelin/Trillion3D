@@ -14,8 +14,10 @@ export interface HeldVoices {
  *  (`AudioBuffer`, the module's life gives it), `null` where none can be made. */
 export type BufferMaker = (samples: Float32Array<ArrayBuffer>, rate: number) => SoundBuffer | null
 
-/** Runs a drawing of samples off the physics' tick: a task of its own on a page. */
-export type SampleScheduler = (task: () => void) => void
+/** Runs a drawing of samples off the physics' tick, step by step to its end (`Drawing`, each step a
+ *  few thousand samples): on a page in slices of a task (`runInSlices`), one drawing after
+ *  another, so no frame waits on a whole loop. */
+export type SampleScheduler = (steps: Iterator<unknown>) => void
 
 /**
  * A world's vehicle sounds: the module's word (`on`, which its life alone writes; off lets every
@@ -118,10 +120,10 @@ class WorldVehicleSounds implements VehicleSoundsStore {
 }
 
 /** A world's vehicle sounds at the settings' defaults, on, none heard (`WorldVehicleSounds`), their
- *  buffers made by `makeBuffer` in the tasks `schedule` runs — by default a timer's. */
+ *  buffers made by `makeBuffer` in the drawings `schedule` runs. */
 export const createVehicleSoundsStore = (
   makeBuffer: BufferMaker,
-  schedule: SampleScheduler = (task) => void setTimeout(task, 0),
+  schedule: SampleScheduler,
 ): VehicleSoundsStore => new WorldVehicleSounds(makeBuffer, schedule)
 
 /** Each world's vehicle sounds, by its scene: what a vehicle's tick finds them by. */

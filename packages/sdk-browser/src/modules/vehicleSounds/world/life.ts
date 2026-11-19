@@ -4,7 +4,7 @@ import {
   type VehicleSoundsStore,
 } from '../../../../../sdk-core/src/modules/vehicleSounds/store/engine.ts'
 import type { VehicleSoundsLife } from '../../../session/world/worldModules.ts'
-import { later } from '../../../frame/scheduling.ts'
+import { later, runInSlices } from '../../../frame/scheduling.ts'
 
 /** The page's buffers: samples made into an `AudioBuffer` of one channel, which needs no audio
  *  context — the page's one plays it, resampled where its rate differs —; none where the platform
@@ -16,11 +16,25 @@ const pageBuffer: BufferMaker = (samples, rate) => {
   return buffer
 }
 
-/** A world's vehicle sounds at the settings' defaults, their buffers the page's (`pageBuffer`),
- *  drawn on a timer that holds no Node process open (`later`): what its life turns and its
- *  settings are followed into. */
-export const createWorldVehicleSounds = (): VehicleSoundsStore =>
-  createVehicleSoundsStore(pageBuffer, (task) => void later(task, 0))
+/** A world's vehicle sounds at the settings' defaults, their buffers the page's (`pageBuffer`): what
+ *  its life turns and its settings are followed into. Each drawing of its loops runs off the tick
+ *  in slices of a task (`runInSlices`), one after another — a vehicle's first, its shared loops
+ *  drawn once for those after —, from a timer that holds no Node process open (`later`); what one
+ *  throws is thrown from its own task, the next drawings run all the same. */
+export function createWorldVehicleSounds(): VehicleSoundsStore {
+  let queue = Promise.resolve()
+  return createVehicleSoundsStore(pageBuffer, (steps) => {
+    queue = queue
+      .then(() => new Promise<void>((done) => void later(done, 0)))
+      .then(() => runInSlices(steps))
+      .catch(
+        (error: unknown) =>
+          void later(() => {
+            throw error
+          }, 0),
+      )
+  })
+}
 
 /**
  * The vehicle sounds module's start and stop on a world's vehicle sounds (`store`): the start lets

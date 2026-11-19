@@ -6,7 +6,9 @@
  * sample is a few multiplications: its decays and oscillations are carried from one sample to the
  * next, no exponential nor sine computed per sample; the squeal alone, a second drawn once a page,
  * computes its wavering note's. Drawn once a page for each engine and kept (`./buffers.ts`), off
- * the physics' tick. Peaks at `PEAK`, the levels set by the voicing alone.
+ * the physics' tick and in slices: each drawing is a generator that yields every `STRIDE` samples,
+ * which the store's scheduler runs a slice of a task at a time (`SampleScheduler`), so no frame
+ * waits on a whole loop. Peaks at `PEAK`, the levels set by the voicing alone.
  */
 
 import { lerp } from '../../../../../math/src/scalar/reals.ts'
@@ -18,6 +20,11 @@ export const SAMPLE_RATE = 48000
 
 /** The level of a loop's loudest sample: room left under full scale. */
 const PEAK = 0.9
+
+/** The samples a drawing goes between two yields: a power of two, some tens of microseconds. */
+const STRIDE = 2048
+/** A drawing's steps: each a slice of it, its loop at the end. */
+export type Drawing<T> = Generator<void, T, void>
 
 /** Seconds an engine's loop lasts, about: long enough that the cycle-to-cycle variation of its
  *  firings is heard as an engine's, not as a loop's beat. */
@@ -54,20 +61,29 @@ function noise(seed: number) {
 }
 
 /** `data` brought to `PEAK` at its loudest, its mean taken out first: a loop holds no offset. */
-function normalise(data: Float32Array<ArrayBuffer>) {
+function* normalise(data: Float32Array<ArrayBuffer>): Drawing<Float32Array<ArrayBuffer>> {
   let mean = 0
-  for (let k = 0; k < data.length; k++) mean += data[k]
+  for (let k = 0; k < data.length; k++) {
+    mean += data[k]
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+  }
   mean /= data.length || 1
   let most = 0
-  for (let k = 0; k < data.length; k++) most = Math.max(most, Math.abs((data[k] -= mean)))
+  for (let k = 0; k < data.length; k++) {
+    most = Math.max(most, Math.abs((data[k] -= mean)))
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+  }
   const scale = most > 0 ? PEAK / most : 0
-  for (let k = 0; k < data.length; k++) data[k] *= scale
+  for (let k = 0; k < data.length; k++) {
+    data[k] *= scale
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+  }
   return data
 }
 
 /** `data` through a band-pass of `hz` and quality `q` (the audio cookbook's biquad, its gain 1 at
  *  the centre), in place. */
-function bandPass(data: Float32Array, hz: number, q: number) {
+function* bandPass(data: Float32Array, hz: number, q: number): Drawing<void> {
   const w = (2 * Math.PI * hz) / SAMPLE_RATE,
     alpha = Math.sin(w) / (2 * q),
     a0 = 1 + alpha
@@ -86,14 +102,23 @@ function bandPass(data: Float32Array, hz: number, q: number) {
     y2 = y1
     y1 = y
     data[k] = y
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
 }
 
 /** `length` samples of `next`'s noise through a band-pass of `hz` and quality `q` (`bandPass`). */
-function noiseBand(length: number, next: () => number, hz: number, q: number) {
+function* noiseBand(
+  length: number,
+  next: () => number,
+  hz: number,
+  q: number,
+): Drawing<Float32Array<ArrayBuffer>> {
   const data = new Float32Array(length)
-  for (let k = 0; k < length; k++) data[k] = next()
-  bandPass(data, hz, q)
+  for (let k = 0; k < length; k++) {
+    data[k] = next()
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
+  }
+  yield* bandPass(data, hz, q)
   return data
 }
 
@@ -115,13 +140,13 @@ type EngineLoop = { samples: Float32Array<ArrayBuffer>; rpm: number }
  * (`VARIATION`). A turbine fires none: its whine (`WHINE_ORDER`) and the roar of its flow, both
  * stronger on load.
  */
-export function drawEngine(
+export function* drawEngine(
   cylinders: number,
   strokes: number,
   timbre: number,
   rpm: number,
   loaded: boolean,
-): EngineLoop {
+): Drawing<EngineLoop> {
   const turns = cylinders > 0 ? strokes / 2 : 1
   // A cycle never longer than the loop: an engine turning a few revolutions a minute is drawn
   // faster, the loop saying the speed it holds.
@@ -131,13 +156,18 @@ export function drawEngine(
   // The speed the loop holds exactly: its cycles' turns of the crank over its length's minutes.
   const held = (cycles * turns * SAMPLE_RATE * 60) / length
   const data = new Float32Array(length)
-  if (cylinders > 0) firings(data, cycles * cylinders, timbre, loaded)
-  else turbine(data, cycles, loaded)
-  return { samples: normalise(data), rpm: held }
+  if (cylinders > 0) yield* firings(data, cycles * cylinders, timbre, loaded)
+  else yield* turbine(data, cycles, loaded)
+  return { samples: yield* normalise(data), rpm: held }
 }
 
 /** `count` evenly spaced firings drawn over `data` (`drawEngine`). */
-function firings(data: Float32Array, count: number, timbre: number, loaded: boolean) {
+function* firings(
+  data: Float32Array,
+  count: number,
+  timbre: number,
+  loaded: boolean,
+): Drawing<void> {
   const next = noise(loaded ? 0x51ed2701 : 0x0ff10ad5)
   const gap = data.length / count,
     duty = gap * (loaded ? 0.5 : 0.8)
@@ -187,12 +217,13 @@ function firings(data: Float32Array, count: number, timbre: number, loaded: bool
     sc = s
     ringAmp *= ringFall
     rushAmp *= rushFall
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
 }
 
 /** A gas turbine's `turns` turns of its shaft drawn over `data` (`drawEngine`): its whine at
  *  `WHINE_ORDER` and its second harmonic, over the roar of its flow, a low-passed noise. */
-function turbine(data: Float32Array, turns: number, loaded: boolean) {
+function* turbine(data: Float32Array, turns: number, loaded: boolean): Drawing<void> {
   const next = noise(loaded ? 0x7a5b1e01 : 0x7a5b1e02)
   const w = (2 * Math.PI * WHINE_ORDER * turns) / data.length,
     wc = Math.cos(w),
@@ -209,15 +240,16 @@ function turbine(data: Float32Array, turns: number, loaded: boolean) {
     const r = c * wc - s * ws
     s = s * wc + c * ws
     c = r
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
 }
 
 /** A second of a sliding tyre's squeal: a note at `SQUEAL_HZ` and its second and third harmonics,
  *  its pitch wavering by 2 % and 1 % at 3 and 7 Hz as the tread grips and lets go, over a band of
  *  noise about it. Every waver a whole number of periods in the second: it loops without a seam. */
-export function drawSqueal() {
+export function* drawSqueal(): Drawing<Float32Array<ArrayBuffer>> {
   const data = new Float32Array(SAMPLE_RATE),
-    band = noiseBand(SAMPLE_RATE, noise(0x5a9ea1), 2000, 0.7)
+    band = yield* noiseBand(SAMPLE_RATE, noise(0x5a9ea1), 2000, 0.7)
   let phase = 0
   for (let k = 0; k < data.length; k++) {
     const t = k / SAMPLE_RATE
@@ -227,17 +259,18 @@ export function drawSqueal() {
       c = Math.cos(phase)
     data[k] = s + 0.35 * 2 * s * c + 0.15 * s * (3 - 4 * s * s) + 0.3 * band[k]
     phase += (2 * Math.PI * hz) / SAMPLE_RATE
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
-  return normalise(data)
+  return yield* normalise(data)
 }
 
 /** A second of a tyre rolling: on hard ground its noise in the tyre/road band (`ROLL_HZ`) over a
  *  low rumble; on loose ground (`loose`) the crunch of grains under the tread — short bursts some
  *  six hundred a second, bright — over a deeper rumble. */
-export function drawRoll(loose: boolean) {
+export function* drawRoll(loose: boolean): Drawing<Float32Array<ArrayBuffer>> {
   const next = noise(loose ? 0x6a7e1 : 0x40ad)
   let data: Float32Array<ArrayBuffer>
-  if (!loose) data = noiseBand(SAMPLE_RATE, next, ROLL_HZ, 0.7)
+  if (!loose) data = yield* noiseBand(SAMPLE_RATE, next, ROLL_HZ, 0.7)
   else {
     data = new Float32Array(SAMPLE_RATE)
     const fall = Math.exp(-1 / (0.0015 * SAMPLE_RATE)),
@@ -247,25 +280,27 @@ export function drawRoll(loose: boolean) {
       if ((next() + 1) / 2 < chance) grain = 0.5 + 0.5 * Math.abs(next())
       data[k] = grain * next()
       grain *= fall
+      if ((k & (STRIDE - 1)) === STRIDE - 1) yield
     }
-    bandPass(data, 2500, 0.9)
+    yield* bandPass(data, 2500, 0.9)
   }
   const rumble = pole(loose ? 200 : 150)
   let low = 0
   for (let k = 0; k < data.length; k++) {
     low += rumble * (next() - low)
     data[k] += (loose ? 3 : 2) * low
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
-  return normalise(data)
+  return yield* normalise(data)
 }
 
 /** A body's knock, 0.8 s, played once: the thump of its mass at 60 Hz, the ring of its panels — a
  *  narrow band of noise at 500 Hz — and the crack of the blow, each decaying at its own rate. */
-export function drawKnock() {
+export function* drawKnock(): Drawing<Float32Array<ArrayBuffer>> {
   const length = Math.round(0.8 * SAMPLE_RATE)
   const data = new Float32Array(length),
     next = noise(0x6b0c)
-  const panel = noiseBand(length, next, 500, 4)
+  const panel = yield* noiseBand(length, next, 500, 4)
   const w = (2 * Math.PI * 60) / SAMPLE_RATE,
     wc = Math.cos(w),
     ws = Math.sin(w)
@@ -285,6 +320,7 @@ export function drawKnock() {
     thump *= thumpFall
     ring *= ringFall
     crack *= crackFall
+    if ((k & (STRIDE - 1)) === STRIDE - 1) yield
   }
-  return normalise(data)
+  return yield* normalise(data)
 }
