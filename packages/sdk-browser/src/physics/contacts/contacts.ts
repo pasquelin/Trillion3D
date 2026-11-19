@@ -66,7 +66,7 @@ const emit = (
 ) => {
   if (!self || !told) return
   if (name !== 'contact') track(touching, self, other, name)
-  if (!self._hears(name) || (name === 'contact' && floats[at + 3] < self._contactLeast)) return
+  if ((name === 'contact' && floats[at + 3] < self._contactLeast) || !self._hears(name)) return
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
   const event: ContactEvent = { other: told.object, impulse: floats[at + 3], point, step }
   if (told.part) event.part = told.part
