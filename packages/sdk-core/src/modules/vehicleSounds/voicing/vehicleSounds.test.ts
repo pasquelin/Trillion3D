@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { leastHeapGrowth } from '../../../runtime/collect.fixture.ts'
 import { VEHICLE_SPECS } from '../../../physics/index.ts'
+import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts'
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
@@ -32,6 +33,10 @@ function likeness(samples: Float32Array, lag: number) {
 test('the vehicle sounds module is on by default, with no part nor requirement', () => {
   const { name, enabledByDefault, requires, parts } = VEHICLE_SOUNDS_MODULE
   assert.deepEqual([name, enabledByDefault, requires, parts], ['vehicleSounds', true, [], []])
+})
+
+test("the vehicles' overall level is their mix class's alone: no setting of the family doubles it", () => {
+  assert.equal(Object.hasOwn(VEHICLE_SOUNDS_RULES, 'vehicleSoundsVolume'), false)
 })
 
 test('an engine loop fires its cylinders at their note: the loop repeats at the firing period', () => {

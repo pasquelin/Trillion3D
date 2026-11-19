@@ -84,14 +84,15 @@ short, a silent loop held virtual: an audio thread runs at most the voices the l
 ## Settings and API
 
 - `world.vehicleSounds` (`vehicleSoundsOptions.ts`, the `vehicleSounds` family, the module's
-  whole): `vehicleSoundsVolume`, `vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`,
-  `vehicleSoundsImpactVolume` (1 each), `vehicleSoundsImpactMinSpeed` (0.15 m/s),
+  whole): `vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`, `vehicleSoundsImpactVolume` (1
+  each), `vehicleSoundsImpactMinSpeed` (0.15 m/s),
   `vehicleSoundsImpactFullSpeed` (15.6 m/s), `vehicleSoundsDistance` (240 m: the inverse distance
   law from 2 m round the body, silent there), `vehicleSoundsDoppler` (1). Read by the next tick.
 - A vehicle's own, `vehicle.set({ sound })` (`VehicleSoundOptions`, the page's alone, no word to the
   physics): `enabled`, `cylinders` (`null`: its kind's — the car's V8, the motorcycle's four, the
   tank's turbine, 0), `strokes` (4), `timbre` (0.5), `volume` (1).
-- Every vehicle sound is of the class `vehicle` (`world.listener.mixClass('vehicle', …)`).
+- Every vehicle sound is of the class `vehicle` (`world.listener.mixClass('vehicle', …)`), which
+  carries their overall level: no setting of the family doubles it.
 - `world.modules.set('vehicleSounds', false)` lets every vehicle's sounds go.
 
 The world's ambience — a city's bed of traffic and voices — is no part of it: the audio module
