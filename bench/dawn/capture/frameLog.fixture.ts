@@ -11,7 +11,7 @@ export function listSink() {
   return { lines, sink }
 }
 
-export const pass = (label: string, ms: number) => ({ label, ms }) as TimedPass
+const pass = (label: string, ms: number) => ({ label, ms }) as TimedPass
 
 /** A frame's GPU read back: `passes` (label, ms), their union the sum. */
 export const frameGpu = (...passes: [string, number][]): FrameGpu => ({

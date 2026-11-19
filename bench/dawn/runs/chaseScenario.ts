@@ -21,7 +21,7 @@ const tap = (code: string, key: string, frame: number, held: number): RecordedEv
 ]
 
 /** The lane changes over `frames` frames: left then right, then right then left, by turns. */
-export function weave(frames: number): RecordedEvent[] {
+function weave(frames: number): RecordedEvent[] {
   const events: RecordedEvent[] = []
   for (let k = 0, at = EVERY / 2; at + 2 * STEER < frames; k++, at += EVERY) {
     const [first, second] = k % 2 ? ['KeyD', 'KeyA'] : ['KeyA', 'KeyD']
