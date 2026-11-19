@@ -45,7 +45,7 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its
   load over the marks' `loadRest`, else the mean of its wheels on the ground) and the share of
-  rubber its ground keeps (`readGroundShares`, as the marks read it: a road squeals, ice little,
+  rubber its ground keeps (`readGroundMatter`, the physics' read the marks make too: a road squeals, ice little,
   sand and mud hardly), at most 1, as a mark's rubber. The
   wheels' energy's mean is the level, every tyre sliding fully the loudest; the pitch rises with
   the loudest tyre's slide.
@@ -78,7 +78,7 @@ needs no audio context.
 ## Cost
 
 Per vehicle and tick: a read of its spec and settings' revision, two exponentials and three powers,
-and per wheel a dozen operations and the ground's shares (`readGroundShares`, a few property
+and per wheel a dozen operations and the ground's shares (`readGroundMatter`, a few property
 reads); at most ten writes of a sound's level or pitch, into its number fields (`Sound._volume`,
 `_pitch`), each of the five loops moved heard again once by the audio module (`WorldAudio.changed`,
 under a microsecond a sound, `docs/sdk/sound.md`, "Costs"). Nothing allocated past its first tick
