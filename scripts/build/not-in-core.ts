@@ -240,4 +240,16 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: ['sdk-browser/src/frame/cadence.js', 'sdk-browser/src/frame/framePace'],
     held: [],
   },
+  {
+    // What the world simulating a vehicle reads of it — its commands, its tyres' words, whether a
+    // set makes it again — fetched with the physics family, and its lists' bounds, the LLM kit's
+    // (`trillion3d/llm`): the core makes and checks a vehicle alone (`physics/vehicle/vehicle.ts`).
+    name: 'the simulated vehicle',
+    under: [
+      'sdk-core/src/physics/vehicle/vehicleCommands.js',
+      'sdk-core/src/physics/vehicle/vehicleHosted.js',
+      'sdk-core/src/physics/vehicle/vehicleListLimits.js',
+    ],
+    held: [],
+  },
 ]

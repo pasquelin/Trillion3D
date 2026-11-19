@@ -16,6 +16,7 @@ import {
 } from '../../../../sdk-core/src/physics/vehicle/vehicleCommands.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
+import { readTyres, rebuilds } from '../../../../sdk-core/src/physics/vehicle/vehicleHosted.ts'
 import { slerpArc } from '../../../../math/src/quaternion/quaternion.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createSimulatedIds, engineIdOf } from '../simulatedIds.ts'
@@ -160,8 +161,9 @@ function connectVehicle(
 }
 
 /** The host a made vehicle is heard by (`Vehicle._host`): its drive sent at once, a spec set kept
- *  in `tuned` for the next tick (`flush`), made again if one set asks — each asking for a frame
- *  (`invalidate`) —, and the bodies' meshes and motion, by engine id, its tyre marks read. */
+ *  in `tuned` for the next tick (`flush`), made again if one set asks (`rebuilds`) — each asking
+ *  for a frame (`invalidate`) —, the bodies' meshes and motion, by engine id, its tyre marks
+ *  read, and its tyres' words read into its wheels' states (`readTyres`). */
 function vehicleHost(
   writer: CommandWriter,
   bodies: ReturnType<typeof createPhysicsBodies>,
@@ -173,12 +175,14 @@ function vehicleHost(
       writeDrive(writer, vehicle._id, vehicle)
       invalidate()
     },
-    tune(vehicle, rebuild) {
+    tune(vehicle, before) {
+      const rebuild = rebuilds(before, vehicle.spec, vehicle.wheels.length)
       tuned.set(vehicle, rebuild || (tuned.get(vehicle) ?? false))
       invalidate()
     },
     meshOf: bodies.meshOf,
     moves: bodies.moves,
+    readTyres: (tyres, words, floats) => readTyres(tyres, words, floats, bodies.meshOf),
   }
 }
 
