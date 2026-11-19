@@ -4,6 +4,7 @@ import {
   type VehicleSoundsStore,
 } from '../../../../../sdk-core/src/modules/vehicleSounds/store/engine.ts'
 import type { VehicleSoundsLife } from '../../../session/world/worldModules.ts'
+import { later } from '../../../frame/scheduling.ts'
 
 /** The page's buffers: samples made into an `AudioBuffer` of one channel, which needs no audio
  *  context — the page's one plays it, resampled where its rate differs —; none where the platform
@@ -15,13 +16,11 @@ const pageBuffer: BufferMaker = (samples, rate) => {
   return buffer
 }
 
-/** A world's vehicle sounds at the settings' defaults, their buffers the page's
- *  (`pageBuffer`): what its life turns and its settings are followed into. */
-export function createWorldVehicleSounds(): VehicleSoundsStore {
-  const store = createVehicleSoundsStore()
-  store.makeBuffer = pageBuffer
-  return store
-}
+/** A world's vehicle sounds at the settings' defaults, their buffers the page's (`pageBuffer`),
+ *  drawn on a timer that holds no Node process open (`later`): what its life turns and its
+ *  settings are followed into. */
+export const createWorldVehicleSounds = (): VehicleSoundsStore =>
+  createVehicleSoundsStore(pageBuffer, (task) => void later(task, 0))
 
 /**
  * The vehicle sounds module's start and stop on a world's vehicle sounds (`store`): the start lets

@@ -25,16 +25,18 @@ export interface VehicleSoundOptions {
 }
 
 /** A vehicle's sound, resolved: every field its value, its cylinders its kind's where none is
- *  given. */
-export type VehicleSound = Readonly<Required<Omit<VehicleSoundOptions, 'cylinders'>>> & {
+ *  given; whether it is heard, read from its options alone (`voiceVehicle`). */
+export type VehicleSound = Readonly<
+  Required<Omit<VehicleSoundOptions, 'cylinders' | 'enabled'>>
+> & {
   readonly cylinders: number
 }
 
-/** The sound's defaults but the cylinders. */
-const DEFAULTS = { enabled: true, strokes: 4, timbre: 0.5, volume: 1 } as const
+/** The sound's defaults but the cylinders and its word. */
+const DEFAULTS = { strokes: 4, timbre: 0.5, volume: 1 } as const
 
 /** The fields a vehicle's sound holds. */
-const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'cylinders']
+const FIELDS: readonly string[] = [...Object.keys(DEFAULTS), 'cylinders', 'enabled']
 
 /** The most cylinders an engine is given: the sixteen of the largest production car engines. */
 const MOST_CYLINDERS = 16
@@ -71,7 +73,6 @@ export function resolveVehicleSound(
   kind: keyof typeof CYLINDERS,
 ): VehicleSound {
   return {
-    enabled: options?.enabled ?? DEFAULTS.enabled,
     cylinders: options?.cylinders ?? CYLINDERS[kind],
     strokes: options?.strokes ?? DEFAULTS.strokes,
     timbre: options?.timbre ?? DEFAULTS.timbre,

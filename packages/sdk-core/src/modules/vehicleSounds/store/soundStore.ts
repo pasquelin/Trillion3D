@@ -1,6 +1,7 @@
 import type { Object3D } from '../../../world/object/object3d.ts'
 import { topOf } from '../../../world/object/hangsUnder.ts'
 import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts'
+import { resolveSettings } from '../../../contracts/settingRules.ts'
 import type { FamilyValues } from '../../../runtime/settingFamilies.ts'
 import type { SoundAttenuation, SoundBuffer } from '../../audio/engine.ts'
 
@@ -14,6 +15,9 @@ export interface HeldVoices {
  *  (`AudioBuffer`, the module's life gives it), `null` where none can be made. */
 export type BufferMaker = (samples: Float32Array<ArrayBuffer>, rate: number) => SoundBuffer | null
 
+/** Runs a drawing of samples off the physics' tick: a task of its own on a page. */
+export type SampleScheduler = (task: () => void) => void
+
 /**
  * A world's vehicle sounds: the module's word (`on`, which its life alone writes; off lets every
  * vehicle's sounds go), the world's clock, the settings the vehicles are voiced by and the
@@ -24,24 +28,17 @@ export interface VehicleSoundsStore {
   on: boolean
   /** The world's time in its first word, seconds (`followWorldVehicleSounds`). */
   clock: Float64Array | undefined
-  volume: number
-  engineVolume: number
-  tyreVolume: number
-  impactVolume: number
-  impactMinSpeed: number
-  impactFullSpeed: number
-  doppler: number
+  /** The settings the vehicles are voiced by, read at each tick. */
+  settings: FamilyValues<'vehicleSounds'>
   /** How every vehicle sound fades round the listener: the inverse distance law out to
    *  `vehicleSoundsDistance` (`inverseDistance`), made again only when it changes. */
   attenuation: SoundAttenuation
-  /** Counted up at each write of the settings: a vehicle's sounds read them again. */
+  /** Counted up where the Doppler or the attenuation changed: a vehicle's sounds read them again. */
   revision: number
-  makeBuffer: BufferMaker | undefined
-  /** Runs a drawing of samples off the physics' tick: a task of its own on a page. */
-  schedule: (task: () => void) => void
-  /** The vehicles' sounds heard now, and each by its vehicle. */
+  readonly makeBuffer: BufferMaker
+  readonly schedule: SampleScheduler
+  /** The vehicles' sounds heard now. */
   held: HeldVoices[]
-  byOwner: WeakMap<object, HeldVoices>
 }
 
 /** Metres round a vehicle's body heard at full level: half a car's length, so its own driver hears
@@ -71,13 +68,17 @@ function inverseDistance(distance: number): SoundAttenuation {
   })
 }
 
-/** The settings' defaults, as a store starts. */
-const R = VEHICLE_SOUNDS_RULES
-
-/** A world's vehicle sounds at the settings' defaults, on, none heard. Its word (`on`) turned off
- *  lets every vehicle's sounds go at once. A class, its word behind an accessor on its prototype,
- *  every field made at once: one shape. */
+/** A world's vehicle sounds at the settings' defaults, on, none heard, their buffers made by
+ *  `makeBuffer` in the tasks `schedule` runs. Its word (`on`) turned off lets every vehicle's
+ *  sounds go at once. A class, its word behind an accessor on its prototype, every field made at
+ *  once: one shape. */
 class WorldVehicleSounds implements VehicleSoundsStore {
+  readonly makeBuffer: BufferMaker
+  readonly schedule: SampleScheduler
+  constructor(makeBuffer: BufferMaker, schedule: SampleScheduler) {
+    this.makeBuffer = makeBuffer
+    this.schedule = schedule
+  }
   private running = true
   get on() {
     return this.running
@@ -87,23 +88,18 @@ class WorldVehicleSounds implements VehicleSoundsStore {
     if (!on) for (const voices of [...this.held]) voices.release()
   }
   clock: Float64Array | undefined = undefined
-  volume = R.vehicleSoundsVolume.default
-  engineVolume = R.vehicleSoundsEngineVolume.default
-  tyreVolume = R.vehicleSoundsTyreVolume.default
-  impactVolume = R.vehicleSoundsImpactVolume.default
-  impactMinSpeed = R.vehicleSoundsImpactMinSpeed.default
-  impactFullSpeed = R.vehicleSoundsImpactFullSpeed.default
-  doppler = R.vehicleSoundsDoppler.default
-  attenuation = inverseDistance(R.vehicleSoundsDistance.default)
+  settings: FamilyValues<'vehicleSounds'> = resolveSettings(VEHICLE_SOUNDS_RULES, {})
+  attenuation = inverseDistance(this.settings.vehicleSoundsDistance)
   revision = 0
-  makeBuffer: BufferMaker | undefined = undefined
-  schedule = (task: () => void) => void setTimeout(task, 0)
   held: HeldVoices[] = []
-  byOwner = new WeakMap<object, HeldVoices>()
 }
 
-/** A world's vehicle sounds at the settings' defaults, on, none heard (`WorldVehicleSounds`). */
-export const createVehicleSoundsStore = (): VehicleSoundsStore => new WorldVehicleSounds()
+/** A world's vehicle sounds at the settings' defaults, on, none heard (`WorldVehicleSounds`), their
+ *  buffers made by `makeBuffer` in the tasks `schedule` runs — by default a timer's. */
+export const createVehicleSoundsStore = (
+  makeBuffer: BufferMaker,
+  schedule: SampleScheduler = (task) => void setTimeout(task, 0),
+): VehicleSoundsStore => new WorldVehicleSounds(makeBuffer, schedule)
 
 /** Each world's vehicle sounds, by its scene: what a vehicle's tick finds them by. */
 const stores = new WeakMap<object, VehicleSoundsStore>()
@@ -116,19 +112,16 @@ export const holdVehicleSounds = (scene: object, store: VehicleSoundsStore) =>
 export const vehicleSoundsOf = (node: Object3D) => stores.get(topOf(node))
 
 /** The settings `values` written into `store`: its attenuation made again where the distance
- *  changed, its revision counted up so each vehicle's sounds read them again. */
+ *  changed; its revision counted up where the Doppler or the attenuation changed, so each vehicle's
+ *  sounds read them again — the levels and the knocks' speeds are read at each tick and blow. */
 export function writeVehicleSoundsSettings(
   store: VehicleSoundsStore,
   values: FamilyValues<'vehicleSounds'>,
 ) {
-  store.volume = values.vehicleSoundsVolume
-  store.engineVolume = values.vehicleSoundsEngineVolume
-  store.tyreVolume = values.vehicleSoundsTyreVolume
-  store.impactVolume = values.vehicleSoundsImpactVolume
-  store.impactMinSpeed = values.vehicleSoundsImpactMinSpeed
-  store.impactFullSpeed = values.vehicleSoundsImpactFullSpeed
-  store.doppler = values.vehicleSoundsDoppler
-  if (store.attenuation.falloffDistance !== Math.max(values.vehicleSoundsDistance - NEAR, 0.01))
-    store.attenuation = inverseDistance(values.vehicleSoundsDistance)
-  store.revision++
+  const doppler = store.settings.vehicleSoundsDoppler
+  store.settings = values
+  const distanced =
+    store.attenuation.falloffDistance !== Math.max(values.vehicleSoundsDistance - NEAR, 0.01)
+  if (distanced) store.attenuation = inverseDistance(values.vehicleSoundsDistance)
+  if (distanced || doppler !== values.vehicleSoundsDoppler) store.revision++
 }

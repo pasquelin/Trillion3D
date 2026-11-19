@@ -9,6 +9,9 @@
  * the physics' tick. Peaks at `PEAK`, the levels set by the voicing alone.
  */
 
+import { lerp } from '../../../../../math/src/scalar/reals.ts'
+import { xorshiftRandom } from '../../../../../math/src/sequence/random.ts'
+
 /** Samples a second the loops are drawn at: the rate most audio hardware runs at, the page's
  *  context resampling them where its own differs. */
 export const SAMPLE_RATE = 48000
@@ -44,15 +47,10 @@ const SQUEAL_HZ = 1000
  *  (close-proximity measurements). */
 const ROLL_HZ = 900
 
-/** A seeded noise in [-1, 1): one seed draws one loop. */
+/** A seeded noise in [-1, 1) (`xorshiftRandom`): one seed draws one loop. */
 function noise(seed: number) {
-  let state = seed >>> 0 || 1
-  return () => {
-    state ^= state << 13
-    state ^= state >>> 17
-    state ^= state << 5
-    return (state >>> 0) / 2147483648 - 1
-  }
+  const next = xorshiftRandom(seed)
+  return () => 2 * next() - 1
 }
 
 /** `data` brought to `PEAK` at its loudest, its mean taken out first: a loop holds no offset. */
@@ -89,6 +87,14 @@ function bandPass(data: Float32Array, hz: number, q: number) {
     y1 = y
     data[k] = y
   }
+}
+
+/** `length` samples of `next`'s noise through a band-pass of `hz` and quality `q` (`bandPass`). */
+function noiseBand(length: number, next: () => number, hz: number, q: number) {
+  const data = new Float32Array(length)
+  for (let k = 0; k < length; k++) data[k] = next()
+  bandPass(data, hz, q)
+  return data
 }
 
 /** The one-pole low-pass's share a sample of a cutoff at `hz`. */
@@ -131,7 +137,7 @@ function firings(data: Float32Array, count: number, timbre: number, loaded: bool
   const next = noise(loaded ? 0x51ed2701 : 0x0ff10ad5)
   const gap = data.length / count,
     duty = gap * (loaded ? 0.5 : 0.8)
-  const resonance = RESONANCE.low + (RESONANCE.high - RESONANCE.low) * timbre
+  const resonance = lerp(RESONANCE.low, RESONANCE.high, timbre)
   const ring = (2 * Math.PI * resonance) / SAMPLE_RATE
   const ringCos = Math.cos(ring),
     ringSin = Math.sin(ring)
@@ -207,10 +213,7 @@ function turbine(data: Float32Array, turns: number, loaded: boolean) {
  *  noise about it. Every waver a whole number of periods in the second: it loops without a seam. */
 export function drawSqueal() {
   const data = new Float32Array(SAMPLE_RATE),
-    next = noise(0x5a9ea1)
-  const band = new Float32Array(SAMPLE_RATE)
-  for (let k = 0; k < band.length; k++) band[k] = next()
-  bandPass(band, 2000, 0.7)
+    band = noiseBand(SAMPLE_RATE, noise(0x5a9ea1), 2000, 0.7)
   let phase = 0
   for (let k = 0; k < data.length; k++) {
     const t = k / SAMPLE_RATE
@@ -228,12 +231,11 @@ export function drawSqueal() {
  *  low rumble; on loose ground (`loose`) the crunch of grains under the tread — short bursts some
  *  six hundred a second, bright — over a deeper rumble. */
 export function drawRoll(loose: boolean) {
-  const data = new Float32Array(SAMPLE_RATE),
-    next = noise(loose ? 0x6a7e1 : 0x40ad)
-  if (!loose) {
-    for (let k = 0; k < data.length; k++) data[k] = next()
-    bandPass(data, ROLL_HZ, 0.7)
-  } else {
+  const next = noise(loose ? 0x6a7e1 : 0x40ad)
+  let data: Float32Array<ArrayBuffer>
+  if (!loose) data = noiseBand(SAMPLE_RATE, next, ROLL_HZ, 0.7)
+  else {
+    data = new Float32Array(SAMPLE_RATE)
     const fall = Math.exp(-1 / (0.0015 * SAMPLE_RATE)),
       chance = 600 / SAMPLE_RATE
     let grain = 0
@@ -259,9 +261,7 @@ export function drawKnock() {
   const length = Math.round(0.8 * SAMPLE_RATE)
   const data = new Float32Array(length),
     next = noise(0x6b0c)
-  const panel = new Float32Array(length)
-  for (let k = 0; k < length; k++) panel[k] = next()
-  bandPass(panel, 500, 4)
+  const panel = noiseBand(length, next, 500, 4)
   const w = (2 * Math.PI * 60) / SAMPLE_RATE,
     wc = Math.cos(w),
     ws = Math.sin(w)
