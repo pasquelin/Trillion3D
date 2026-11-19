@@ -104,6 +104,23 @@ test('a car and a truck stand on their tyres’ mid-planes, stopped and rolling 
   }
 })
 
+test('a car cast one step in four stands on its four tyres from its first step, at its rest', async () => {
+  // A wheel on no ground has no contact to foresee: each was cast only at its own turn among the
+  // four, the car stood on one tyre at its first step and on four at its fourth, sank 15 mm and
+  // rolled 5.7 mrad. Its rest: its weight shared alike, the car's 1,470 kg on four springs.
+  const rig = await flatRig()
+  const { vehicle } = placeVehicle(rig, 'car', { wheelTestInterval: 4 })
+  rig.run(1)
+  const share = (MACHINES.car.mass * 9.81) / 4
+  vehicle.wheelStates.forEach((wheel, i) => {
+    assert.ok(wheel.onGround, `wheel ${i} off the ground at the first step`)
+    assert.ok(
+      Math.abs(wheel.load / share - 1) < 0.01,
+      `wheel ${i} bears ${wheel.load} N of ${share}`,
+    )
+  })
+})
+
 test('a wheel leant stands under its centre while its flat reaches there, then on the flat’s low edge, without a jump', async () => {
   // The car's front wheels leant out at the top by their camber, a hundredth of a radian at a
   // time to 0.6, the car held awake by its handbrake so that its wheels are cast at each step.
