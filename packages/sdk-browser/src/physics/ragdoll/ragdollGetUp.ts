@@ -12,14 +12,18 @@
  * plays as a get-up montage, over the model's own animation, and blends out into it at its end.
  * Its bodies are set on that blend (`blendTargets`): from where they lay into the clip at the
  * blend's eased pace, never carried there in one step — a body thrown half a metre in a step throws
- * what lies on it or against it. Its model's height is one height, the ground it lay on; the clip
- * was made on a floor of its own: a pose it presses a hand or lays a shin under that floor in, the
- * 2 cm a body at rest sinks into what it lies on, a mat's raised top beside the floor, would each
- * take a part through the world's ground. So each step its bodies are that pose raised as one by
- * the module onto the highest ground any part is asked under, let down again no faster than they
- * would fall (`RAGDOLL_GROUNDED`, `ragdollGrounded.cpp`), and it is drawn from them through its
- * blend and its clip (`Made.grounded`): what is drawn is what the physics holds, and no part goes
- * under the ground it is over.
+ * what lies on it or against it. Its model's height is one height, the ground it lay on — its
+ * body's lowest point, sunk into it by up to 2 cm as a body at rest is —; the clip was made on a
+ * floor of its own, the plane through its model's origin, which each pose it sends carries
+ * (RAGDOLL_POSE's `ground`, `ragdollMade.ts` clipGround). A fitted capsule is fatter than the
+ * body the clip was made for: where the clip plants a hand or kneels, it reaches under that floor,
+ * where the clip's author put it. A mat's raised top beside the floor, and the depth its model was
+ * set under the ground, the world's ground asks over that floor. So each step its bodies are that
+ * pose raised as one by the module by what the world's ground asks over its clip's floor — a part
+ * held on or under it, the world's ground's height over it; a part over it, what lies under it —,
+ * let down again no faster than they would fall (`RAGDOLL_GROUNDED`, `ragdollGrounded.cpp`), and
+ * it is drawn from them through its blend and its clip (`Made.grounded`): what is drawn is what the
+ * physics holds — on flat ground with its model on it, the clip as its author made it.
  * Once the blend is done and the clip has played, it is `'active'` again and tells `'gotUp'`.
  * With none, a body with two arms is asked `act('rise')` — up by its own muscles against the ground,
  * where it lies (`ragdollActs.h` law 14), no blend —; once the module tells it on its feet it is let

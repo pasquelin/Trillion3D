@@ -10,8 +10,9 @@ import type { Made } from './ragdollMade.ts'
 import type { Ragdoll, RagdollPartControl } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** How deep a part may be in what it is over, m: two millimetres — the floats its bodies' frames
- *  come back in and the cast's tolerance; a part pressed on the ground stands on it. */
+/** How deep a part may be in what it is over, and how far it may stand off where its ground sets
+ *  it, m: two millimetres — the floats its bodies' frames come back in and the cast's tolerance; a
+ *  part pressed on the ground stands on it. */
 export const SINK = 0.002
 
 /** Millimetres of `metres`, as a failure tells them. */
@@ -75,6 +76,10 @@ export function capsuleIn(ragdoll: Ragdoll, bodies: Float32Array, k: number): Ca
   const line = new Vector3(0, 1, 0).applyQuaternion(own).applyQuaternion(turn)
   return { centre, line, halfHeight, radius }
 }
+
+/** The height of `capsule`'s lowest point, m. */
+export const lowOf = ({ centre, line, halfHeight, radius }: Capsule) =>
+  centre.y - Math.abs(line.y) * halfHeight - radius
 
 /** How deep `capsule` is in `surface`, m: its radius less the least distance of its line to it —
  *  over 0, it is in it. The distance to a box is convex along a line: its least is found by

@@ -23,12 +23,14 @@ import {
   RAGDOLL_GROUNDED,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_MODE,
+  RAGDOLL_NO_GROUND,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import {
   RAGDOLL_TUNING_COUNT,
   type RagdollMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { resolveCameraWorld } from '../../camera/world.ts'
 import { blendsUp, getUpFrame } from './ragdollGetUp.ts'
 import { bitAt, LASTING, POSE_TURNS } from './ragdollParts.ts'
 import { createReachSent, type ReachSent } from './ragdollReach.ts'
@@ -285,8 +287,18 @@ function copyStates(made: Made) {
   made.arcs.fill(0)
 }
 
+/** The height along up of the ground the clip of `made`'s ragdoll was made on, m, while it rises by
+ *  its get-up's blend set on its ground (`rising`): the plane through its model's origin, where the
+ *  clip's author stood it, up the world's +y as its get-up reads it (`ragdollGetUp.ts` groundOf):
+ *  its world matrix's y translation, made current as `worldPoseOf` makes it, the very number that
+ *  pose reads off it — its turn and scale left undecomposed, each frame of a get-up.
+ *  Else none (`RAGDOLL_NO_GROUND`): the module reads it of a ragdoll set on its ground alone. */
+const clipGround = (made: Made, rising: boolean) =>
+  rising ? resolveCameraWorld(made.ragdoll.model).matrixWorld.elements[13] : RAGDOLL_NO_GROUND
+
 /** The frame's targets, in `mode`: sent while the module follows the animation (an animated or
- *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`.
+ *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`,
+ *  with the ground their clip was made on (`clipGround`).
  *  Rising by its get-up's blend (`rising`, `blendsIn`), they are the pose its recovery blends,
  *  `blending` of its snapshot left (`blendTargets`) — its bodies go from where they lay into the
  *  clip at the blend's eased pace: what a body carries takes its speed —, and once its blend is
@@ -312,7 +324,7 @@ function writeTargets(
       : (moved || rising || made.grounded) && made.pose.target()
   const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
   if (following && (changed || mode !== made.mode))
-    writeRagdollPose(writer, made.id, steps, made.pose.targets)
+    writeRagdollPose(writer, made.id, steps, made.pose.targets, clipGround(made, rising))
 }
 
 /** Each part's drawn weight, its bodies shown (`shown`, `showsBodies`): its blend, else none — but

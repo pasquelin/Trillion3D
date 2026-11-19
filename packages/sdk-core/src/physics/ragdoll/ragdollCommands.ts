@@ -10,6 +10,7 @@ import {
   RAGDOLL_JOINT_POSE_WORDS,
   RAGDOLL_LIMITS_PART_WORDS,
   RAGDOLL_PART_WORDS,
+  RAGDOLL_POSE_WORDS,
   RAGDOLL_SHOT_WORDS,
   RAGDOLL_TARGET_WORDS,
   RAGDOLL_WEAPON_WORDS,
@@ -17,11 +18,14 @@ import {
 } from './ragdollLayout.ts'
 
 /** The head words RAGDOLL is written with, and the four — `op, id` and two words — that head
- *  RAGDOLL_DRIVE, RAGDOLL_POSE, RAGDOLL_TUNE and RAGDOLL_LIMITS, filled in place: a frame's
- *  commands allocate nothing. */
+ *  RAGDOLL_DRIVE, RAGDOLL_TUNE and RAGDOLL_LIMITS, filled in place: a frame's commands allocate
+ *  nothing. */
 const HEAD_WORDS = 4
 const made = new Uint32Array(RAGDOLL_WORDS)
 const head = new Uint32Array(HEAD_WORDS)
+/** RAGDOLL_POSE's head words, its `ground` a float, filled in place through their float view. */
+const poseHead = new Uint32Array(RAGDOLL_POSE_WORDS),
+  poseHeadFloats = new Float32Array(poseHead.buffer)
 /** A target's, a weapon's, a shot's, an act's and a joint pose's whole words, filled in place
  *  through their float views. */
 const target = new Uint32Array(RAGDOLL_TARGET_WORDS),
@@ -90,14 +94,22 @@ export function writeRagdollDrive(
 }
 
 /** The animated frame of each part of ragdoll `id` in the world (`poses`, `PART_POSE_WORDS` a
- *  part), reached over the next `steps` fixed steps. */
+ *  part), reached over the next `steps` fixed steps, and the height along up of the ground their
+ *  clip was made on, m (`ground`: its model's origin's; `RAGDOLL_NO_GROUND` for none, every part
+ *  asked on the world's ground whole — `ragdollLayout.ts` RAGDOLL_POSE). */
 export function writeRagdollPose(
   writer: CommandWriter,
   id: number,
   steps: number,
   poses: Float32Array,
+  ground: number,
 ) {
-  writer.put(headOf(OP.ragdollPose, id, poses.length / PART_POSE_WORDS, Math.max(1, steps)), poses)
+  poseHead[0] = OP.ragdollPose
+  poseHead[1] = id
+  poseHead[2] = poses.length / PART_POSE_WORDS
+  poseHead[3] = Math.max(1, steps)
+  poseHeadFloats[4] = ground
+  writer.put(poseHead, poses)
 }
 
 /** What ragdoll `id`'s head or hands are asked to reach (`ragdollLayout.ts` RAGDOLL_TARGET):

@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import {
+  RAGDOLL_NO_GROUND,
   RAGDOLL_POSE_WORDS,
   RAGDOLL_STATUS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/index.ts'
+import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { felled, lyingActive } from './ragdollGetUp.fixture.ts'
+import { felled, lyingActive, onItsBack } from './ragdollGetUp.fixture.ts'
 import { laidArm } from './ragdollGetUpGroundArm.fixture.ts'
 import { block, made } from './ragdollBehaviour.fixture.ts'
 import { reader, turnBetween } from './ragdollBehaviourBody.fixture.ts'
@@ -93,6 +96,55 @@ test('rising, the targets it sends are where its model now stands, never where i
   const [pose] = ofOp(taken(page.writer), OP.ragdollPose)
   const pelvis = pose.floats[RAGDOLL_POSE_WORDS + 2]
   assert.ok(Math.abs(pelvis - 2) < 1e-6, `its pelvis is aimed where it lies (z ${pelvis})`)
+})
+
+/** How high the node its model hangs under is raised, m: its model's height in that node's frame is
+ *  a metre under its height in the world. */
+const PARENT_RAISED = 1
+
+test('rising, every pose it sends carries the ground its clip was made on — its model’s height in the world, where its get-up set it, its model hung under a node raised a metre —; up and active, none (no module)', () => {
+  // Laid on its back, far from its clip's pose (`onItsBack`), its blend moves its targets at each
+  // frame: its page sends a pose at each, not at its first alone. Its model hung under a node
+  // raised a metre before it lies there: its own height is not its height in the world.
+  const { page, ragdoll, model, frame } = lyingActive(undefined, (body) => {
+    const raised = new Group()
+    raised.position.y = PARENT_RAISED
+    body.model.parent!.add(raised)
+    raised.add(body.model)
+    onItsBack(body)
+  })
+  page.frame()
+  assert.equal(ragdoll.mode, 'animated', 'it rose')
+  const height = () => Math.fround(worldPoseOf(model).position[1])
+  const over = height() - model.position.y
+  assert.ok(
+    Math.abs(over - PARENT_RAISED) < 1e-6,
+    `its model's height in the world ${height()} stands ${over} m over its own: not a metre`,
+  )
+  // Its pose's last head word: the height of the ground its clip was made on.
+  const ground = (sent: { floats: Float32Array }) => sent.floats[RAGDOLL_POSE_WORDS - 1]
+  let sent = ofOp(taken(page.writer), OP.ragdollPose),
+    rising = 0
+  for (let f = 0; f < 60 && ragdoll.mode === 'animated'; f++) {
+    // The poses of the frame just run, still rising: on its model's height in the world as it now
+    // is.
+    const at = height()
+    for (const pose of sent) {
+      rising++
+      assert.equal(
+        ground(pose),
+        at,
+        `rising, its pose ${rising}'s ground at its model's height in the world ${at}`,
+      )
+    }
+    frame()
+    sent = ofOp(taken(page.writer), OP.ragdollPose)
+  }
+  assert.equal(ragdoll.mode, 'active', 'it got up')
+  assert.ok(rising > 1, `rising, its page sent ${rising} poses: none after its first to read`)
+  const up = sent.at(-1)
+  assert.ok(up, 'up and active, it sent its pose')
+  assert.equal(ground(up), RAGDOLL_NO_GROUND, 'up and active, its pose has no ground of its own')
 })
 
 test("set 'animated' while it rises, its get-up stops there: it never turns 'active' by itself (no module)", () => {

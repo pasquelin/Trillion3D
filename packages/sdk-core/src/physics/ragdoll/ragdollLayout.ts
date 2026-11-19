@@ -15,10 +15,12 @@
 export const RAGDOLL_MODE = { animated: 0, active: 1, limp: 2, asleep: 3 } as const
 /**
  * A bit over RAGDOLL_DRIVE's mode: an animated ragdoll set on its ground — its kinematic parts on
- * the animation's pose raised as one onto the highest ground any of them is asked under, and
+ * the animation's pose raised as one by what the world's ground asks over the ground its clip was
+ * made on (RAGDOLL_POSE's `ground`): a part the clip holds on or under that ground asks the world's
+ * ground's height over it, whatever its capsule's depth; one over it, what lies under it —, and
  * written back, the page drawing its bodies (`packages/physics-jolt-wasm/src/ragdollGrounded.cpp`).
- * A get-up's (`ragdollGetUp.ts`): its clip, made on a floor of its own, never takes its body through
- * the world's.
+ * A get-up's (`ragdollGetUp.ts`): on flat ground with its model on it, its clip plays where its
+ * author put it.
  */
 export const RAGDOLL_GROUNDED = 256
 
@@ -125,11 +127,17 @@ export const RAGDOLL_DRIVE_FLOATS = RAGDOLL_DRIVE_WORDS - RAGDOLL_REFLEX.balance
 export const RAGDOLL_DRIVE_PART_WORDS = 3
 
 /**
- * Words of RAGDOLL_POSE before its parts: `op, id, part count, steps`; then per part its target,
- * the animated frame in the world (`PART_POSE_WORDS`), reached evenly over the next `steps` fixed
- * steps (the frame's own, at least 1).
+ * Words of RAGDOLL_POSE before its parts: `op, id, part count, steps, ground`; then per part its
+ * target, the animated frame in the world (`PART_POSE_WORDS`), reached evenly over the next `steps`
+ * fixed steps (the frame's own, at least 1). `ground`, a float: the height along up of the ground
+ * the pose's clip was made on, metres — the plane through its model's origin, where its author
+ * stood it —, which a ragdoll set on its ground reads from that pose on (`RAGDOLL_GROUNDED`):
+ * `RAGDOLL_NO_GROUND`, or any value that is no number of metres, for none.
  */
-export const RAGDOLL_POSE_WORDS = 4
+export const RAGDOLL_POSE_WORDS = 5
+/** RAGDOLL_POSE's `ground` for a pose with no ground of its own: a plane under every part, which
+ *  none is held under — set on its ground, each part is asked on the world's ground whole. */
+export const RAGDOLL_NO_GROUND = -Infinity
 /** Words of a part's frame in a pose or a state: `x, y, z, qx, qy, qz, qw`. */
 export const PART_POSE_WORDS = 7
 

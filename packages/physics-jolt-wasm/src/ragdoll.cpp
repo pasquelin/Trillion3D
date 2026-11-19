@@ -50,11 +50,14 @@ struct LeftBody {
 };
 
 /// What a ragdoll let go of leaves for one the same commands make again from it (`moveOn`,
-/// `goOn`): its mode, its status and its reflexes at its last step, and its parts' bodies.
+/// `goOn`): its mode, its status and its reflexes at its last step, its parts' bodies, and the lift
+/// its ground set its pose at and how fast that came down (`Rig::lift`, `Rig::sinking`): none but
+/// for a body set on its ground.
 struct Left {
   uint32_t mode = RAGDOLL_ANIMATED, status = 0;
   Reflexes reflexes;
   std::vector<LeftBody> bodies;
+  float lift = 0, sinking = 0;
 };
 
 /// The ragdolls let go of by the commands of the run `leftAt` (`World::step`): what a RAGDOLL of
@@ -312,7 +315,7 @@ void leave(const Rig &rig) {
   World &w = world();
   if (leftAt != w.step) left.clear();
   leftAt = w.step;
-  Left kept{rig.mode, rig.status, rig.reflexes, {}};
+  Left kept{rig.mode, rig.status, rig.reflexes, {}, rig.lift, rig.sinking};
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
   auto finite = [](Vec3 v) { return std::isfinite(v.GetX()) && std::isfinite(v.GetY()) && std::isfinite(v.GetZ()); };
   for (size_t i = 0; i < rig.parts.size(); ++i) {
@@ -383,12 +386,18 @@ const Left *moveOn(Rig &rig, const uint32_t *w) {
 /// on over its steps — the fall's landing, the head's guard, a wall gone over, an edge held back
 /// at, the windmill, the twist —, every bit they tell kept: nothing told is told again. What stands
 /// on its old parts by rank — its stance and step, a shot and its kneel — starts anew on its new
-/// ones: a kneel's bit dropped, it falls on.
+/// ones: a kneel's bit dropped, it falls on. Set on its ground (`RAGDOLL_GROUNDED`, a get-up's), it
+/// goes on at the lift its ground set the old one's pose at, coming down as fast: its new bodies,
+/// made where its page drew the old ones, stand raised by it, and its first drive takes the
+/// animation's pose under them by it (`takeFromBodies`) — taken at their height, that lift would
+/// be counted twice while its targets reach the page's. Its first drive not set on its ground, it
+/// lets both go (`drive`).
 void goOn(Rig &rig, const Left &was) {
   Reflexes &r = rig.reflexes;
   const Reflexes &o = was.reflexes;
   rig.mode = was.mode;
   rig.status = was.status & RAGDOLL_STATUS_FALLEN;
+  rig.lift = was.lift, rig.sinking = was.sinking;
   // Lying, it writhes about the pose its new bodies are made in.
   if (o.phase == Phase::Lying) {
     measureParts(rig);
@@ -497,22 +506,27 @@ void placeAll(Rig &rig) {
 
 /// Takes `rig` into its animation set on its ground (`RAGDOLL_GROUNDED`, a get-up's) — from the
 /// simulation, from the plain animation, or made again where its bodies stood (`goOn` keeps its
-/// mode) —: its parts' targets of this step stand where its bodies do, and the steps carry them
-/// from there onto the page's (`stepTargets`), each step set on its ground (`groundPose`) from the
-/// animation's own height — no lift nor fall of an earlier grounding kept (`drive`). Kinematic, a
-/// body moves what it touches at its own speed: put on a target half a metre off in a step, it would
+/// mode) —: its parts' targets of this step stand where its bodies do, under the lift they stand
+/// raised by, and the steps carry them from there onto the page's (`stepTargets`), each step set
+/// on its ground (`groundPose`). Taken from the simulation or the plain animation, that lift is
+/// none — no lift nor fall of an earlier grounding kept (`drive`) —: the pose starts at the
+/// animation's own height, its first step put up by what its ground asks; made again, it is the
+/// one the old body stood raised by (`goOn`): its targets taken at its bodies' height, the steps
+/// would carry them down onto the page's while the lift kept raised them still. Kinematic, a body
+/// moves what it touches at its own speed: put on a target half a metre off in a step, it would
 /// throw what lies on it or against it; stepped from a target it does not stand on, a frame of two
 /// steps would carry it half way there and back. The page sets those targets on the pose its get-up
 /// blends, from where the body lay into its clip (`ragdollGetUp.ts`). A part torn off is a body of
 /// its own.
 void takeFromBodies(Rig &rig) {
   const BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  const Vec3 raised = upward() * rig.lift;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     if (part.torn) continue;
     RVec3 at;
     bodies.GetPositionAndRotation(rig.ragdoll->GetBodyID(int(i)), at, part.atTurn);
-    part.at = part.before = Vec3(at);
+    part.at = part.before = Vec3(at) - raised;
     part.beforeTurn = part.atTurn;
   }
 }
@@ -579,15 +593,16 @@ Vec3 rootNow(const Rig &rig) {
   return lock.Succeeded() ? Vec3(lock.GetBody().GetPosition()) : rig.parts[0].at;
 }
 
-/// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next. A root carried past its
-/// `body.teleport` — the page moved its model — puts every target there at once (`putTargets`):
-/// carried there over steps, the way from where the model stood would be a speed its holds follow.
-/// Its bodies far from there too, every part is put on its target at once rather than its drive
-/// flinging it across. A model set down where its bodies lie carries none of them, however far it
-/// moved: a get-up sets its model on the body it rises from (`ragdollGetUp.ts`) — a metre or more
-/// from where it stood for a body felled forward —, whose bodies go on from where they lie, set on
-/// their ground from there (`groundPose`); an active body a page sets its model on is held where
-/// it lies, its holds following no way from where the model stood.
+/// Takes the RAGDOLL_POSE at `w`: the targets the steps reach next, and the ground their clip was
+/// made on (`Rig::plane`), read from now on — one that is no number of metres, none. A root
+/// carried past its `body.teleport` — the page moved its model — puts every target there at once
+/// (`putTargets`): carried there over steps, the way from where the model stood would be a speed
+/// its holds follow. Its bodies far from there too, every part is put on its target at once rather
+/// than its drive flinging it across. A model set down where its bodies lie carries none of them,
+/// however far it moved: a get-up sets its model on the body it rises from (`ragdollGetUp.ts`) — a
+/// metre or more from where it stood for a body felled forward —, whose bodies go on from where
+/// they lie, set on their ground from there (`groundPose`); an active body a page sets its model on
+/// is held where it lies, its holds following no way from where the model stood.
 bool pose(Rig &rig, const uint32_t *w) {
   if (w[2] != rig.parts.size()) return false;
   const uint32_t *first = w + RAGDOLL_POSE_WORDS;
@@ -602,6 +617,8 @@ bool pose(Rig &rig, const uint32_t *w) {
   // Its parts posed (`ragdollJointPose.cpp`): their targets turned on the page's.
   if (!rig.poses.empty()) takeJointPoseTargets(rig);
   rig.left = std::max(w[3], 1u);
+  const float plane = f32(w + 4);
+  rig.plane = std::isfinite(plane) ? plane : NO_PLANE;
   // A limp ragdoll keeps where it lies: its targets only say where the animation would hold it.
   if (carried && rig.mode != RAGDOLL_LIMP && rig.mode != RAGDOLL_ASLEEP) {
     // Its hands let go of what they gripped, and its acts of what they tie it by — a belt's straps, a

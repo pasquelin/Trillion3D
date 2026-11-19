@@ -6,7 +6,6 @@
 // room: it stays where it stands. On the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeRagdollPose } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { STEP } from './ragdollBehaviour.fixture.ts'
 import {
@@ -15,6 +14,7 @@ import {
   boxAt,
   GAP,
   laidArm,
+  sendPose,
   setOnGround,
   watchArm,
 } from './ragdollGetUpGroundArm.fixture.ts'
@@ -60,7 +60,7 @@ async function intoWallUnderShelf() {
       targets[o] = pose[o] + by.x
       targets[o + 2] = pose[o + 2] + by.z
     }
-    writeRagdollPose(world.writer, arm.id, 1, targets)
+    sendPose(world, arm, targets)
   })
 }
 
