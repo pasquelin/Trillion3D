@@ -214,9 +214,15 @@ export function createTreeFollower(
     seats: createTreeSeats(packed, tree),
     table: treeTable,
   })
-  const touch = (w: number) => touchPlacement(fitting, w)
   // The drawn rows the build left among another cell's are seated at the first fit.
-  for (const w of fitting.seats.unseated()) touch(w)
+  for (const w of fitting.seats.unseated()) touchPlacement(fitting, w)
+  return followerOf(fitting, packed, treeTable, leaves)
+}
+
+/** The follower's operations on `fitting`, the fit of `packed`'s tree written to `treeTable`. */
+function followerOf(fitting: Fit, packed: PackedDag, treeTable: TreeTable, leaves?: TreeLeaves) {
+  const { tree, refit } = fitting
+  const touch = (w: number) => touchPlacement(fitting, w)
   return {
     /** Whether the leaves hold the balls of the groups above instances' roots (`leafStride`). */
     parented: refit.parented,
