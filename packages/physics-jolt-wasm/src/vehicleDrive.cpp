@@ -799,7 +799,7 @@ bool solveDriven(Vehicle &v, VehicleConstraint &constraint) {
   const size_t n = wheels.size();
   // Each row's direction along the ground, its lever where its speed is read, and the body's spin
   // per N·s of it where Jolt applies it: the body stands still within a velocity step.
-  const float mass = body.GetMotionProperties()->GetInverseMass();
+  const float inverseMass = body.GetMotionProperties()->GetInverseMass();
   const Mat44 turning = body.GetInverseInertia();
   const RVec3 centre = body.GetCenterOfMassPosition();
   for (size_t at = 0; at < n; ++at) {
@@ -828,14 +828,15 @@ bool solveDriven(Vehicle &v, VehicleConstraint &constraint) {
       const uint32_t i = d.set[a];
       const auto &wheel = static_cast<const WheelWV &>(*wheels[i]);
       const WheelSettingsWV &tyre = *wheel.GetSettings();
-      const float *row = d.rows.data() + 9 * i, u = d.gearing[i] / tyre.mInertia;
+      const float *row = d.rows.data() + 9 * i;
+      const float u = d.gearing[i] / tyre.mInertia;
       double *line = system + a * (m + 1);
       for (size_t b = 0; b < m; ++b) {
         const uint32_t j = d.set[b];
         const WheelSettingsWV &other = tyreOf(v, j);
         const float *with = d.rows.data() + 9 * j;
         const float turn = (a == b ? 1 / tyre.mInertia : 0.0f) - d.kappa * u * d.gearing[j] / other.mInertia;
-        line[b] = double(tyre.mRadius * other.mRadius * turn) + mass * dot(row, with) + dot(row + 3, with + 6);
+        line[b] = double(tyre.mRadius * other.mRadius * turn) + inverseMass * dot(row, with) + dot(row + 3, with + 6);
       }
       line[m] = wheel.GetAngularVelocity() * tyre.mRadius - rowAlong(body, wheel);
     }
