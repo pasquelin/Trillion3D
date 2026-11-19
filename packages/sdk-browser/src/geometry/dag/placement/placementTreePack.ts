@@ -26,7 +26,7 @@ import { placementOrder } from './placementOrder.ts'
  *  batches a growth appends in place. */
 
 /** The tree's groups: its last level. */
-const groupLevel = (tree: PlacementTree) => tree.levels[tree.levels.length - 1]
+export const groupLevel = (tree: PlacementTree) => tree.levels[tree.levels.length - 1]
 
 /** What the tree reads of the packing: each placement's mark and source. */
 type TreeSource = Pick<PackedDag, 'mark' | 'worldSources'>

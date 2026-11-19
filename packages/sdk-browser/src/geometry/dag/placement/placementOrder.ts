@@ -34,12 +34,6 @@ export function seatKey(roots: readonly Ordered[], w: number) {
 export const partitionRow = (roots: readonly Ordered[], w: number) =>
   !!roots[w]?.placement?.rows.cells
 
-/** Whether placement `w` is a partition's row that no cell, actor or copy holds now. */
-const spareRow = (roots: readonly Ordered[], w: number) => {
-  const placement = roots[w].placement
-  return !!placement?.rows.cells && !placement.rows.cells[placement.index]
-}
-
 /**
  * The tree's order of `members`, laid from a slot that starts a group of `span`: a partition's rows
  * by their key (`seatKey`), each key's run closed by spare rows — a partition's rows no one holds —
@@ -51,20 +45,28 @@ export function placementOrder(roots: readonly Ordered[], members: number[], spa
   const rankBits = 53 - 3 * MORTON_BITS
   if (roots.length > 2 ** rankBits) return Uint32Array.from(members)
   const keyed: number[] = [],
+    keys: number[] = [],
     spare: number[] = [],
     free: number[] = []
-  for (const w of members)
-    if (seatKey(roots, w) !== undefined) keyed.push(w)
-    else (spareRow(roots, w) ? spare : free).push(w)
-  const keys = new Map(keyed.map((w) => [w, seatKey(roots, w)!]))
-  keyed.sort((a, b) => keys.get(a)! - keys.get(b)! || a - b)
+  for (const w of members) {
+    const key = seatKey(roots, w)
+    if (key !== undefined) {
+      keyed.push(w)
+      keys.push(key)
+    }
+    // A partition's row no cell, actor or copy holds now is spare.
+    else (partitionRow(roots, w) && !placementCell(roots[w].placement) ? spare : free).push(w)
+  }
+  // Positions in `keyed` by key, then placement.
+  const ranked = Uint32Array.from(keyed.keys()).sort(
+    (a, b) => keys[a] - keys[b] || keyed[a] - keyed[b],
+  )
   const order = new Uint32Array(members.length)
   let at = 0,
     s = 0
-  keyed.forEach((w, k) => {
-    order[at++] = w
-    const next = keyed[k + 1]
-    if (next !== undefined && keys.get(next) === keys.get(w)) return
+  ranked.forEach((i, k) => {
+    order[at++] = keyed[i]
+    if (k + 1 < ranked.length && keys[ranked[k + 1]] === keys[i]) return
     while (at % span && s < spare.length) order[at++] = spare[s++]
   })
   while (s < spare.length) order[at++] = spare[s++]

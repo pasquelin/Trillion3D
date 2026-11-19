@@ -62,22 +62,18 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
 )
 
 /** The entry `e` of the cell's child the walk's scan reads at `k`, by its box, grown where the walk
- *  grows its cells (`TreeWalk.grow`); a child that holds nothing is passed by, as one the ray misses.
- *  Such a child's box is the refit's empty one, its bounds crossed (`../tree/treeRefitWgsl.ts`): the
- *  slab test takes each axis's two planes in either order, so it would read the crossed box as the
- *  whole world and meet it from the ray's start — an empty group or cell entered by every ray, and,
- *  met at the least entry there is, kept before every child that holds something, each four of them a
- *  scan of the node again. */
+ *  grows its cells (`TreeWalk.grow`). A child that holds nothing — the refit's empty box, its bounds
+ *  crossed (`../tree/treeRefitWgsl.ts`) — is passed by, as one the ray misses: the slab test takes
+ *  each axis's two planes in either order and would read it as the whole world, met from the ray's
+ *  start. */
 const childEntry = (t: TreeWalk) => {
-  const from = t.from ?? '0.0'
-  const box = t.grow
-    ? `let grown=vec3f(${t.grow('cellLow', 'cellHigh')});
-     let e=rayBoxFrom(cellLow-grown,cellHigh+grown,origin,inverse,${from},best.distance);`
-    : `let e=rayBoxFrom(cellLow,cellHigh,origin,inverse,${from},best.distance);`
+  const from = t.from ?? '0.0',
+    [low, high] = t.grow ? ['cellLow-grown', 'cellHigh+grown'] : ['cellLow', 'cellHigh'],
+    grown = t.grow ? `let grown=vec3f(${t.grow('cellLow', 'cellHigh')});\n     ` : ''
   return `let cellLow=${t.table}Low(first+k);
      let cellHigh=${t.table}High(first+k);
      if(any(cellLow>cellHigh)){continue;}
-     ${box}`
+     ${grown}let e=rayBoxFrom(${low},${high},origin,inverse,${from},best.distance);`
 }
 
 /** The walk's levels declared, its first level, and the head of each step. */

@@ -204,8 +204,7 @@ fn scMoved(w:u32,world:mat4x4f)->u32{
  *  no traced ray meets, as a primitive then as an instance, \`SC_UNDRAWN_WORD\` where no ray meets
  *  it or it stands outside its draw distances, else 1; with \`SC_MOVED\` beside, where a ray may meet it, if it moved (\`scMoved\`).
  *  A parked placement (its root none) holds nothing a ray meets (\`placementEnter\`): \`SC_UNDRAWN_WORD\`, its box unknown, so that a
- *  ray passes it by on its word alone. Read as a box not known, the zeros, it was met from every ray's start and entered — its
- *  record and its root read — for nothing, a group of a partition's parked rows costing every ray that crossed it as much. */
+ *  ray passes it by on its word alone, never meeting its zeros as a box not known from its start. */
 fn scCulled(w:u32)->ScPlaced{
  var placed=ScPlaced(0u,vec3f(0.0),vec3f(0.0));
  let root=framesWord(w,SC_ROOT_WORD);
