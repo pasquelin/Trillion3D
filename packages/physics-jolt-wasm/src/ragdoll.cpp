@@ -18,9 +18,7 @@
 
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/GroupFilterTable.h>
-#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
-#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Skeleton/Skeleton.h>
 
@@ -65,13 +63,21 @@ struct Left {
 std::vector<Left> left;
 uint32_t leftAt = 0;
 
-/// The capsule of the part at `p` (`RAGDOLL_PART_WORDS`) placed in its bone's frame; a sphere for a
-/// half height of 0.
+/// The capsule of the part at `p` (`RAGDOLL_PART_WORDS`) placed in its bone's frame: a sphere for a
+/// half height of 0, or for a cylinder too short for Jolt's contacts on its side (`capsuleShape`).
 RefConst<Shape> capsuleOf(const uint32_t *p) {
   const uint32_t *c = p + RAGDOLL_AT_CAPSULE;
-  float radius = capsuleRadius(c), half = f32(c + 1);
-  RefConst<Shape> round = half > 0 ? RefConst<Shape>(new CapsuleShape(half, radius)) : RefConst<Shape>(new SphereShape(radius));
-  return new RotatedTranslatedShape(vec3(c + 2), quat(c + 5), round);
+  return new RotatedTranslatedShape(vec3(c + 2), quat(c + 5), capsuleShape(f32(c + 1), capsuleRadius(c)));
+}
+
+/// The volume, m³, of the capsule the part at `p` is given (`RAGDOLL_PART_WORDS`) — its asset's, its
+/// radius and half height read as `capsuleOf` reads them —, by Jolt's own sums for a capsule and a
+/// sphere (`CapsuleShape::GetVolume`, `SphereShape`'s for a half height of 0): never that of the
+/// sphere a short one is made (`capsuleShape`), which lacks its cylinder.
+float capsuleVolume(const uint32_t *p) {
+  const uint32_t *c = p + RAGDOLL_AT_CAPSULE;
+  const float radius = capsuleRadius(c), half = std::max(f32(c + 1), 0.0f);
+  return 4.0f / 3.0f * JPH_PI * Cubed(radius) + 2.0f * JPH_PI * half * Square(radius);
 }
 
 /// The joint of the part at `p` to its parent, each frame given in its body's frame and set about
@@ -250,10 +256,11 @@ bool settle(Rig &rig, const uint32_t *w) {
     rest[i] = frameAt(p + RAGDOLL_AT_REST);
     RagdollPartState &state = rig.parts[i];
     state.parent = parent;
-    // Its flesh's own mass over its capsule's volume — the asset's, never the one it is simulated
-    // at, held near its parent's along its chain —: what its bone's thickness is read by
-    // (`ragdollFracture.cpp`).
-    state.density = std::max(f32(p + RAGDOLL_AT_FLESH), 1e-3f) / part.GetShape()->GetVolume();
+    // Its flesh's own mass — the asset's, never the one it is simulated at, held near its parent's
+    // along its chain — over its asset's capsule's volume, never the sphere a short one is made
+    // (`capsuleVolume`): what its bone's thickness is read by (`ragdollFracture.cpp`) and the
+    // water bears it as (`buoyancy.cpp`).
+    state.density = std::max(f32(p + RAGDOLL_AT_FLESH), 1e-3f) / capsuleVolume(p);
     // Its targets where the animation holds it, its body where it stands: apart for a ragdoll made
     // again where its bodies stood, whose fall is measured from them all the same.
     state.to = state.at = state.before = vec3(p + RAGDOLL_AT_TARGET);
