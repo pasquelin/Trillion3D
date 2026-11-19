@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 using namespace JPH;
 
@@ -148,6 +149,18 @@ void tuneConstraint(Vehicle &vehicle, const VehicleWords &v) {
   tuneCast(vehicle, v);
 }
 
+/// The differentials as the tune found them, kept to tell whether it gears the engine to its wheels
+/// anew (`tuneVehicle`): room grown once, as for the most a page sends.
+std::vector<VehicleDifferentialSettings> found;
+
+/// Whether differentials `a` and `b` gear the engine to their wheels alike (`readGearing`): the same
+/// wheels, ratio, split and share of its torque. Their limited slips are no gearing.
+bool gearsAlike(const VehicleDifferentialSettings &a, const VehicleDifferentialSettings &b) {
+  return a.mLeftWheel == b.mLeftWheel && a.mRightWheel == b.mRightWheel &&
+         a.mDifferentialRatio == b.mDifferentialRatio && a.mLeftRightSplit == b.mLeftRightSplit &&
+         a.mEngineTorqueRatio == b.mEngineTorqueRatio;
+}
+
 }  // namespace
 
 void tuneVehicle(Vehicle &vehicle, const VehicleWords &v) {
@@ -167,7 +180,15 @@ void tuneVehicle(Vehicle &vehicle, const VehicleWords &v) {
     auto &wheeled = *static_cast<WheeledVehicleController *>(controller);
     tuneEngine(wheeled.GetEngine(), v, load.mass);
     tuneGearbox(wheeled.GetTransmission(), v, vehicle);
+    found.assign(wheeled.GetDifferentials().begin(), wheeled.GetDifferentials().end());
     tuneDifferentials(wheeled, v);
+    // A tune that gears the engine to its wheels anew — a final drive, a split or a share of its
+    // torque — lets its clutch go, the engine at its speed, and the clutch slips it onto the wheels
+    // as through a shift (`settleClutch`). Held, the engine was set to the new gearing's speed at the
+    // clutch, its angular momentum made from nothing: the car's final drive from 3.42 to 4.1 at
+    // 5,000 rpm threw it to 5,994 rpm in a step. A gear's own ratio is the clutch's to compare.
+    const WheeledVehicleController::Differentials &made = wheeled.GetDifferentials();
+    if (!std::equal(found.begin(), found.end(), made.begin(), made.end(), gearsAlike)) vehicle.drive.locked = false;
     tuneBars(vehicle, v);
     if (vehicle.kind == MOTORCYCLE) tuneLean(*static_cast<Motorcycle *>(controller), v, body);
   }
