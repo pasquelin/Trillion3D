@@ -193,6 +193,12 @@ struct Vehicle {
   int gear = 1;
   /** The accelerator and the brake pedal as the foot has pressed them so far (`pedalTime`). */
   float pressed = 0, braked = 0;
+  /** The accelerator as its engine applied it over the last step, the state's throttle word
+   *  (`writeVehicles`): the share of its full-throttle torque at its speed it drove with, 0 to 1 —
+   *  a car's or a motorcycle's after an automatic's shift cut, the traction limit, the limiter and
+   *  a shift's blip (`stepDrivetrain`), a tracked vehicle's its pedal as handed its controller
+   *  (`holdEngine`). Saved with the vehicle. */
+  float applied = 0;
   /** Of full lock per second, and a tracked vehicle's inner track ratio (vehicleSpec.ts). */
   float steerRate = 4, trackTurn = 0.6f;
   /** Of full lock per second back to centre, and of a full pedal per second pressed (vehicleSpec.ts

@@ -137,6 +137,30 @@ test('the limiter is heard at any tick rate: at 15 ticks a second the loaded loo
   assert.deepEqual([...levels].sort(), [0, 1])
 })
 
+test('the engine is heard at the throttle the physics applied, not at the pedal', () => {
+  const { ticks, sound } = soundRig()
+  ticks({ rpm: 3000, throttle: 1 })
+  const on = sound('engine')!,
+    off = sound('engine-off-load')!,
+    full = on.volume
+  // The pedal floored, the traction limit cutting the engine to a quarter of its torque.
+  ticks({ rpm: 3000, throttle: 1, applied: 0.25 })
+  assert.ok(on.volume > 0 && on.volume < 0.6 * full, `cut: ${on.volume} of ${full}`)
+  assert.ok(off.volume > 0, 'its unloaded loop heard beside it')
+  // The pedal let go, a shift's blip driving the engine whole.
+  ticks({ rpm: 3000, throttle: 0, applied: 1 })
+  assert.ok(Math.abs(on.volume - full) < 0.03 * full, `blipped, on load: ${on.volume}`)
+})
+
+test("the engine's load follows the physics at its next tick, through no filter of its own", () => {
+  const { tick, ticks, sound } = soundRig()
+  ticks({ rpm: 3000, throttle: 0 })
+  tick({ rpm: 3000, throttle: 1 })
+  const first = sound('engine')!.volume
+  ticks({ rpm: 3000, throttle: 1 })
+  assert.equal(sound('engine')!.volume, first, 'loaded whole at the first tick')
+})
+
 test("the squeal is silent under the marks' slideStart and grows with the slide, on a road", () => {
   const { ticks, sound } = soundRig()
   const squeal = (across: number, ground: number = GROUND.asphalt) => {
@@ -205,6 +229,18 @@ test('a contact under the least knock is made into no event: the body listens fr
   writeVehicleSoundsSettings(store, { ...store.settings, vehicleSoundsImpactMinSpeed: 0.3 })
   ticks({}, 1)
   assert.equal(physics._contactLeast, 1470 * 0.3, 'followed from the next tick')
+})
+
+test('a knock is weighed by the mass the physics weighs the body at, not the one the page declared', () => {
+  const { ticks, body, sound, strike } = soundRig()
+  // Its body declares 1,470 kg; the physics weighs it at 3,000.
+  ticks({ mass: 3000 })
+  const physics = bodyOfNode(body)!
+  assert.equal(physics._contactLeast, 3000 * 0.15, "the physics' mass times the least heard")
+  strike(400)
+  assert.equal(sound('knock')!.playing, false, '0.13 m/s on 3,000 kg: under 0.15 m/s')
+  ticks({ mass: 0 }, 1)
+  assert.equal(physics.listens, false, 'none weighed: no contact listened for')
 })
 
 test("a body's physics written again: its knocks are heard on the new one from the next tick", () => {

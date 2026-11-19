@@ -39,11 +39,15 @@ export function stepsOf(steps: Iterator<unknown>) {
 /** The grounds' engine ids. */
 export const GROUND = { asphalt: 0, sand: 1 } as const
 
-/** What a tick says: the engine's revolutions, the accelerator, the speed forward (m/s), and each
- *  wheel's slide along and across its tyre (m/s), its load (N) and its ground, all four alike. */
+/** What a tick says: the engine's revolutions, the accelerator the page asks and the throttle the
+ *  physics applied (by default the one asked), the body's mass as the physics weighs it (kg, by
+ *  default the 1,470 its body declares), the speed forward (m/s), and each wheel's slide along and
+ *  across its tyre (m/s), its load (N) and its ground, all four alike. */
 export type TickState = {
   rpm?: number
   throttle?: number
+  applied?: number
+  mass?: number
   speed?: number
   along?: number
   across?: number
@@ -87,7 +91,7 @@ export function soundRig() {
   const tick = (given: TickState, dt = 1 / 60) => {
     store.clock![0] += dt
     const { rpm = 2000, throttle = 0, speed = 10, along = 0, across = 0, load = 3600 } = given
-    car._state(speed, rpm, 1)
+    car._state(speed, rpm, 1, given.applied ?? throttle, given.mass ?? 1470)
     if (car.input.throttle !== throttle)
       car.drive({ throttle, brake: 0, steer: 0, handbrake: false })
     for (let w = 0; w < wheels.length; w++) {
@@ -102,7 +106,7 @@ export function soundRig() {
     }
     voiceVehicle(car, words, floats, 0)
   }
-  /** `n` ticks of `given`: the load settled on the accelerator. */
+  /** `n` ticks of `given`. */
   const ticks = (given: TickState, n = 60) => {
     for (let k = 0; k < n; k++) tick(given)
   }

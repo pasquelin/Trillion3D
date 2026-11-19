@@ -7,12 +7,7 @@ import {
   type ObjectPhysics,
 } from '../../../physics/body/engine.ts'
 import { markInternal } from '../../../world/object/internalNode.ts'
-import {
-  VEHICLE_MASSES,
-  WHEEL_TYRE_AT,
-  WHEEL_TYRE_WORDS,
-  type Vehicle,
-} from '../../../physics/vehicle/engine.ts'
+import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS, type Vehicle } from '../../../physics/vehicle/engine.ts'
 import { Sound, type SoundBuffer } from '../../audio/engine.ts'
 import {
   resolveVehicleMarks,
@@ -36,10 +31,6 @@ import {
  *  level of the world's vehicles, which a game's menu quiets them by; the settings hold their
  *  engines', tyres' and knocks' apart. */
 const VEHICLE_CLASS = 'vehicle'
-
-/** Seconds the engine's load follows the accelerator over: a throttle opened fills the intake
- *  manifold in about a tenth of a second, and its sound swells with it. */
-const LOAD_TIME = 0.1
 
 /** The most an engine's redline is read over its idle (`idleRPM`, 0 accepted): sixteen, the square
  *  of the factor of four the audio's pitch spans either side of 1 (0.125 to 4) — its loops drawn at
@@ -67,7 +58,8 @@ const ENGINE_EXPONENT = 1.5
 
 /** The limiter heard: within this share of the redline, the accelerator pressed past half, the
  *  fuel is cut and restored `LIMITER_HZ` times a second — the physics holds the engine at its
- *  redline (REDLINE, `vehicleSpec.ts`), the limiter's bounce is the sound's. */
+ *  redline (REDLINE, `vehicleSpec.ts`) by a steady cut of its throttle, the limiter's bounce is
+ *  the sound's. */
 const LIMITER_AT = 0.98
 /** The bounce of a fuel-cut limiter, cuts a second: the 10 to 20 Hz stutter heard from a
  *  production engine held on its limiter; the middle taken. */
@@ -157,8 +149,7 @@ export class VehicleVoices implements HeldVoices {
   private readonly aimPitch = new Float64Array(LOOPS)
   private readonly saidLevel = new Float64Array(LOOPS)
   private readonly saidPitch = new Float64Array(LOOPS)
-  /** The engine's load as it follows the accelerator, and the world's time last read. */
-  private load = 0
+  /** The world's time last read. */
   private time: number
   /** The limiter's bounce: half periods (`LIMITER_HZ`) gone by since its last turn, and whether it
    *  cuts now — turned at most once a tick, so heard at any tick rate. */
@@ -167,8 +158,9 @@ export class VehicleVoices implements HeldVoices {
   /** Each wheel's ground (`GROUND`): its body and rank, written each tick, and the shares of rubber
    *  and print it keeps (`readGroundMatter`). */
   private readonly ground: Float64Array
-  /** The physics its body's contacts are listened for on, its mass as a knock weighs it, the least
-   *  impulse a knock is heard at (`leastImpulse`), and what stops listening. */
+  /** The physics its body's contacts are listened for on, its mass as a knock weighs it — the
+   *  physics' (`Vehicle.mass`) —, the least impulse a knock is heard at (`leastImpulse`), and what
+   *  stops listening. */
   private heard: ObjectPhysics | null = null
   private heardMass = 1
   private heardLeast = 0
@@ -261,13 +253,13 @@ export class VehicleVoices implements HeldVoices {
   }
   /** Its body's contacts listened for on the physics the body holds now — a page's write of
    *  `body.physics` makes another (a kit's park) —, from the least impulse a knock is heard at, its
-   *  mass (`mass`, else its kind's machine's, `VEHICLE_MASSES`) times `vehicleSoundsImpactMinSpeed`:
-   *  a lighter contact is made into no event (`ObjectPhysics.on`'s `leastImpulse`). Listened to
-   *  again from the next tick where the physics, its mass or that speed changed. */
+   *  mass as the physics weighs it after the last step (`Vehicle.mass`: the page's, or its shape's
+   *  by its density) times `vehicleSoundsImpactMinSpeed`: a lighter contact is made into no event
+   *  (`ObjectPhysics.on`'s `leastImpulse`); none listened for while the physics has weighed none.
+   *  Listened to again from the next tick where the physics, its mass or that speed changed. */
   private listen() {
-    const physics = bodyOfNode(this.vehicle.body),
-      given = physics?.mass
-    const mass = given !== undefined && given > 0 ? given : VEHICLE_MASSES[this.vehicle.kind]
+    const mass = this.vehicle._mass,
+      physics = mass > 0 ? bodyOfNode(this.vehicle.body) : null
     const least = mass * this.store.settings.vehicleSoundsImpactMinSpeed
     if (physics === this.heard && least === this.heardLeast) return
     this.unhear?.()
@@ -348,10 +340,11 @@ export class VehicleVoices implements HeldVoices {
   }
 
   /**
-   * The tick after a physics step: the vehicle's state read — its revolutions, its accelerator,
-   * its speed, and its wheels' words from word `first` of `words` (`floats` the same words,
-   * `WHEEL_TYRE_AT`) — into each loop's level and pitch, written where they moved past what the ear
-   * tells apart. Nothing allocated: each figure is carried in the voices' own words.
+   * The tick after a physics step: the vehicle's state read — its revolutions, the throttle its
+   * engine applied, its mass, its speed, and its wheels' words from word `first` of `words`
+   * (`floats` the same words, `WHEEL_TYRE_AT`) — into each loop's level and pitch, written where
+   * they moved past what the ear tells apart. Nothing allocated: each figure is carried in the
+   * voices' own words.
    */
   tick(words: Uint32Array, floats: Float32Array, first: number) {
     if (this.vehicle.spec !== this.spec) this.readSpec()
@@ -362,7 +355,6 @@ export class VehicleVoices implements HeldVoices {
     const now = this.store.clock ? this.store.clock[0] : 0
     const dt = Math.min(LONGEST_TICK, Math.max(0, now - this.time))
     this.time = now
-    this.load += (this.vehicle.input.throttle - this.load) * (1 - Math.exp(-dt / LOAD_TIME))
     this.limiter += dt * 2 * LIMITER_HZ
     if (this.fading && now >= this.fadedAt) this.dropFading()
     this.engineAims()
@@ -385,9 +377,12 @@ export class VehicleVoices implements HeldVoices {
 
   /** The engine's two loops' aims: their pitch the revolutions over those the loops hold (heard
    *  clamped by the audio module); their level the engine's speed's (`ENGINE_EXPONENT`), crossed by
-   *  the load at equal power from off load (`OFF_LOAD`) to on; the load cut while the limiter
-   *  bounces (`LIMITER_HZ`), its cut turned each half period gone by, at most once a tick — at 15
-   *  ticks a second and fewer, every tick; silent while the engine stands. */
+   *  its load at equal power from off load (`OFF_LOAD`) to on — the throttle the physics applied
+   *  over the last step (`Vehicle.throttle`: the pedal as the foot pressed it, less what a shift,
+   *  the traction limit and the limiter cut, a shift's blip added) —; while the limiter bounces
+   *  (`LIMITER_HZ`), the fuel the accelerator asks restored and cut whole in turn, its cut turned
+   *  each half period gone by, at most once a tick — at 15 ticks a second and fewer, every tick;
+   *  silent while the engine stands. */
   private engineAims() {
     const { vehicle, aimLevel, aimPitch } = this,
       settings = this.store.settings
@@ -408,7 +403,7 @@ export class VehicleVoices implements HeldVoices {
       this.cut = !this.cut
       this.limiter -= Math.floor(this.limiter)
     }
-    const load = this.cut ? 0 : Math.min(1, Math.max(0, this.load))
+    const load = this.cut ? 0 : Math.min(1, Math.max(0, limited ? throttle : vehicle._throttle))
     aimLevel[LOOP.engineOn] = level * Math.sqrt(load)
     aimLevel[LOOP.engineOff] = level * OFF_LOAD * Math.sqrt(1 - load)
     aimPitch[LOOP.engineOn] = aimPitch[LOOP.engineOff] = this.engine ? rpm / this.engine.rpm : 1

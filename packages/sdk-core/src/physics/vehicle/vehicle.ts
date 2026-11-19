@@ -134,6 +134,12 @@ export class Vehicle implements VehicleDriver {
   private _speed = 0
   private _rpm = 0
   private _gear = 0
+  /** The throttle the engine applied over the last step and the body's mass as the simulation
+   *  weighs it, kg (`throttle`, `mass`): plain number fields the state reader writes, which the
+   *  vehicle sounds read at each tick through no getter, as a mixer's update reads its numbers
+   *  (`world/animation/handOver.ts`). */
+  _throttle = 0
+  _mass = 0
 
   /** What the vehicle is. */ readonly kind: VehicleKind
   /** The body the wheels carry. */ readonly body: Object3D
@@ -216,6 +222,18 @@ export class Vehicle implements VehicleDriver {
   get gear() {
     return this._gear
   }
+  /** The accelerator as the engine applied it over the last step, 0 to 1: the share of its
+   *  full-throttle torque at its speed it drove with — `input.throttle` as the foot pressed it
+   *  (`pedalTime`), less what a shift, the traction limit and the limiter cut, a shift's blip
+   *  added; 0 outside a simulation. */
+  get throttle() {
+    return this._throttle
+  }
+  /** Kilograms the simulation weighs the body at after the last step — `body.physics.mass`, or its
+   *  shape's volume by its density where the page gave none —; 0 outside a simulation. */
+  get mass() {
+    return this._mass
+  }
   drive(input: Readonly<VehicleInput>) {
     const next = this._input
     next.throttle = clampFinite(input.throttle, 0, 1)
@@ -229,10 +247,12 @@ export class Vehicle implements VehicleDriver {
     this._host?.drive(this)
   }
   /** The simulation's state after a step. */
-  _state(speed: number, rpm: number, gear: number) {
+  _state(speed: number, rpm: number, gear: number, throttle: number, mass: number) {
     this._speed = speed
     this._rpm = rpm
     this._gear = gear
+    this._throttle = throttle
+    this._mass = mass
   }
   /** The simulation's tyres after a step: each wheel's words from word `first` of `words`
    *  (`WHEEL_TYRE_AT`), read when `wheelStates` is. */
@@ -242,7 +262,7 @@ export class Vehicle implements VehicleDriver {
   }
   /** Out of the simulation: still, every wheel off the ground. */
   _rest() {
-    this._state(0, 0, 0)
+    this._state(0, 0, 0, 0, 0)
     this._tyresOwed = false
     for (const tyre of this._tyres) restTyre(tyre)
   }
