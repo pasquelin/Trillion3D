@@ -10,6 +10,7 @@ import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePaceFlight.ts'
+import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { presentHeld, presentTexture } from './present.ts'
 import { followAside, keepAside, letAsideGo } from './owedAside.ts'
 import { imageSent, stepPut, takeStep } from './imageDelay.ts'
@@ -249,13 +250,14 @@ function sendPart(
   timing.frameEncoder = part
   timing.frameSelection = selection
   const { held, heldBegun } = flight
-  submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held)
+  submitMain(rt, gpu.device!, part, height, width, true, held, heldBegun, rt.run.delay.held, true)
   then?.(rt)
 }
 
 /** The image submitted (`submitColorCopy`), and where the device took it as a main image of the
  *  ones it runs (`gpuFramesInFlight`), when it is `due` on the display and the tick its frame
- *  `begun` at (`flightSent`), and when its world was stepped (`step`, `imageSent`) — filed whatever
+ *  `begun` at, when it was sent and whether its frame `held` it for a slot (`flightSent`), and when
+ *  its world was stepped (`step`, `imageSent`) — filed whatever
  *  the closing of the submit threw after the queue took it: each answer of the device reads the
  *  image it answers for. */
 function submitMain(
@@ -268,6 +270,7 @@ function submitMain(
   due: number,
   begun: number,
   step: number,
+  held = false,
 ) {
   const { run } = rt,
     before = run.gpuFramesInFlight
@@ -275,7 +278,7 @@ function submitMain(
     submitColorCopy(rt, device, part, height, width, presented)
   } finally {
     const took = run.gpuFramesInFlight > before
-    if (took) flightSent(rt.views.main.scale.flight, due, begun)
+    if (took) flightSent(rt.views.main.scale.flight, due, begun, cpuNow(), held)
     imageSent(run.delay, step, took)
   }
 }

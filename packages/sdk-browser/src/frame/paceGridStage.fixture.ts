@@ -25,12 +25,15 @@ export const SIDE = 4
  *  runs each image past the GPU time its timer reads (`untimed`, ms, none by default): work no
  *  timestamp covers, which the pace reads nothing of; and how long after an image's work ends the
  *  device's answer that it ran comes through the browser (`answer`, ms, at once by default), the
- *  image on the device for the loop till then (`gpuFramesInFlight`). */
+ *  image on the device for the loop till then (`gpuFramesInFlight`); and how much of each lead is
+ *  the page's own script before the engine's frame (`prologue`, ms, none by default: its world's
+ *  step, `beforeFrame`), which the engine's CPU time leaves out. */
 export type Load = {
   gpu: (i: number, t: number) => number
   lead: (i: number, t: number) => number
   untimed?: number
   answer?: number
+  prologue?: number
 }
 
 /** The kit's device, its presenter and the display colour; the run the queue's submits and the

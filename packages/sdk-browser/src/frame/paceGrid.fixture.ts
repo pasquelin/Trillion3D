@@ -19,6 +19,7 @@ import { waitsForSlot } from './render/encoder.ts'
 import type { ScaleControl } from './scale/scaleControl.ts'
 import { NO_TIMING } from './scale/dynamicResolution.ts'
 import {
+  answeredBy,
   createQueue,
   inFlight,
   RECENT,
@@ -36,6 +37,8 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Sca
     timeline = { currentTime: 0 },
     previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
+  // The CPU clock is the model's: a send and an answer are dated where the queue places them.
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => s.clock.at })
   stage.heard.sim = s
   try {
     for (let k = 0; k < shown.vsyncs.length; k++) {
@@ -52,6 +55,7 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Sca
     }
   } finally {
     stage.heard.sim = undefined
+    Reflect.deleteProperty(performance, 'now')
     if (previous) Object.defineProperty(globalThis, 'document', previous)
     else Reflect.deleteProperty(globalThis, 'document')
   }
@@ -109,6 +113,7 @@ function tick(s: Sim, k: number, ts: number, now: number) {
   clock.at = clock.busy = now
   clock.task = k
   rt.run.gpuFramesInFlight = inFlight(s.shots, now, s.load.answer)
+  rt.run.answeredAt = answeredBy(s.shots, now, s.load.answer)
   s.owed = owedDue(rt)
   s.inFrame = false
   const waiting = rt.run.presentDue,
@@ -178,5 +183,5 @@ function frame(s: Sim, k: number, ts: number, now: number) {
   sendImage(rt, device, encoder, SIDE, SIDE, slot)
   shot.held = holdsImage(rt)
   pacer.drew(1, false)
-  pacer.noteCpu(shot.lead)
+  pacer.noteCpu(shot.lead - (s.load.prologue ?? 0))
 }
