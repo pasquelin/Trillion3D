@@ -14,7 +14,8 @@ while the audio module is off they are held silent, as every sound.
 After each physics tick the page reads each vehicle's record into what it says (`noteState`,
 `physics/vehicles/vehicles.ts`) and hands it, raw, to `voiceVehicle`
 (`sdk-core/modules/vehicleSounds/voicing/voiceVehicle.ts`, through `voicing/engine.ts`): its
-revolutions, its accelerator, its speed, and each wheel's tyre words (`WHEEL_TYRE_AT`). The world's
+revolutions, the throttle its engine applied and its body's mass (`Vehicle._throttle`, `_mass`,
+plain fields the record is read into), its speed, and each wheel's tyre words (`WHEEL_TYRE_AT`). The world's
 vehicle sounds are found by the vehicle's scene (`vehicleSoundsOf`); the module off, or the
 vehicle's own sound off (`vehicle.set({ sound: { enabled: false } })`), its sounds are let go.
 
@@ -24,8 +25,9 @@ the reverb's tail is drawn by too), one world's drawings one after another, then
 body — `vehicle-engine` and `vehicle-engine-off-load`, `vehicle-tyre-squeal`, `vehicle-tyre-roll`
 and `vehicle-tyre-roll-loose`, five loops that start silent, and `vehicle-knock`, played at each
 blow —, and its body's contacts are listened for (`physics.on('contact', …, { leastImpulse })`,
-from the least impulse a knock is heard at, its mass times `vehicleSoundsImpactMinSpeed`: a lighter
-contact is made into no event; listened to again where its physics, mass or that speed changes).
+from the least impulse a knock is heard at, its mass as the physics weighs it times
+`vehicleSoundsImpactMinSpeed`: a lighter contact is made into no event; listened to again where its
+physics, mass or that speed changes).
 Each tick after writes the level and the pitch each loop asks, only where it moved past what the
 ear tells apart (2 % of a level, 0.2 % of a pitch). A new engine drawing — its `cylinders`,
 `strokes` or `timbre` set — cross-fades in over 0.1 s: the old loops faded out and taken off, new
@@ -37,11 +39,14 @@ or made again and not made back) and the module's stop take its sounds off it at
   playback rate within a factor of four of 1, the audio's range, covers it from idle to redline,
   an engine idling at 0 too —: its firing note is `rpm / 60 ×
 cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (30 dB a decade of
-  revolutions, the lower end of the 30 to 50 measured on engines), full at the redline. Its load
-  follows the accelerator over 0.1 s, the intake filling, and crosses the two loops at equal power:
-  on load the loaded loop, sharper, brighter and noisier; off it the unloaded one, 12 dB under.
-  Within 2 % of the redline with the accelerator past half, the load is cut and restored 15 times a
-  second: the limiter's bounce, which the physics, holding the engine at its redline, does not make.
+  revolutions, the lower end of the 30 to 50 measured on engines), full at the redline. Its load is
+  the throttle the physics applied over the last step (`vehicle.throttle`: the pedal as the foot
+  pressed it, less what a shift, the traction limit and the limiter cut, a shift's blip added),
+  heard at the next tick through no filter of the sound's own, and crosses the two loops at equal
+  power: on load the loaded loop, sharper, brighter and noisier; off it the unloaded one, 12 dB
+  under. Within 2 % of the redline with the accelerator past half, the fuel the accelerator asks is
+  restored and cut whole 15 times a second: the limiter's bounce, which the physics, holding the
+  engine at its redline by a steady cut, does not make.
 - **The squeal.** Each wheel on the ground: the smooth step of its slide — the hypotenuse of
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its
@@ -54,8 +59,9 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
   speed), none in the air, its pitch as the speed to the power 1/3 (its band a third of an octave up
   each time the speed doubles); split between the road's roll and the loose ground's crunch by the
   mean print of the grounds (sand and past wholly loose), the crunch some 3.5 dB louder.
-- **The knock.** A contact of the body changes its speed by its impulse over its mass (`mass`, or
-  its kind's machine's, `VEHICLE_MASSES`): none heard under `vehicleSoundsImpactMinSpeed`, its
+- **The knock.** A contact of the body changes its speed by its impulse over its mass as the
+  physics weighs it (`vehicle.mass`: its `mass`, or its shape's by its density; none listened for
+  before the physics weighed it): none heard under `vehicleSoundsImpactMinSpeed`, its
   level as that speed over `vehicleSoundsImpactFullSpeed` (the 56 km/h of a frontal crash test),
   a knock's pressure growing with the blow's speed; a harder one rings lower.
 
@@ -78,7 +84,7 @@ needs no audio context.
 
 ## Cost
 
-Per vehicle and tick: a read of its spec and settings' revision, two exponentials and three powers,
+Per vehicle and tick: a read of its spec and settings' revision, three powers,
 and per wheel a dozen operations and the ground's shares (`readGroundMatter`, a few property
 reads); at most ten writes of a sound's level or pitch, into its number fields (`Sound._volume`,
 `_pitch`), each of the five loops moved heard again once by the audio module (`WorldAudio.changed`,

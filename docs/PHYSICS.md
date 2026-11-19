@@ -315,7 +315,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   back fast after a spin, the brake brakes it. Standing still with no throttle, its pedals let go
   — or its brake held, but by an automatic backing up on it —, a vehicle parks: its whole brakes
   hold it, its engine idles and it sleeps, on a slope too (`parkedVehicles.test.ts`, `vehicleAntiLock.test.ts`, `vehicleHandling.test.ts`).
-  `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, and
+  `v.speed` (m/s forward), `v.gear` (−1 reverse, 0 neutral), `v.rpm`, `v.throttle` (0–1, the
+  share of its full-throttle torque the engine drove with over the step: the pedal as pressed, less
+  an automatic's shift cut, the traction limit and the limiter, a shift's blip added; a tracked
+  vehicle's its pedal), `v.mass` (kg, the body as the simulation weighs it: its `mass`, or its
+  shape's by its density) (`vehicleStateWords.test.ts`), and
   `v.wheelStates[i]` of the last tick: `onGround`, `compression` (0 droop to 1 bump),
   `longitudinalSlip`, `lateralSlip` (rad; 0 on tracks), `angularVelocity` (rad/s), `contactPoint`,
   `contactBody` (the mesh, or `null`) (`vehicleTune.test.ts`), `contactNormal` (world; 0 off the
