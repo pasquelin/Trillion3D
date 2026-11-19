@@ -31,14 +31,10 @@ function firstFailing(values: ArrayLike<number>, fails: (value: number) => boole
   return -1
 }
 
-/** `field` checked: static, a whole sample count of 3 and up (Jolt's two blocks of 2 at least),
- *  arrays of its sizes, finite heights, at most 254 materials, each one's rubber and print given
- *  within 0 to 1, each quad's rank one of them or the hole, a positive scale (`s`) and quad. */
-function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: string) {
-  const count = field.sampleCount,
-    materials = quadMaterialCount(field),
-    ranks = field.quadMaterials
-  if (type !== 'static') throw refusal(name, 'is static: it never moves', { type })
+/** `field`'s samples checked: a whole count of 3 and up a side (Jolt's two blocks of 2 at least),
+ *  sampleCount² heights, each finite. */
+function checkSamples(field: PhysicsHeightField, name: string) {
+  const count = field.sampleCount
   if (!(Number.isInteger(count) && count >= 3))
     throw refusal(name, 'has a whole sample count of 3 and up', { sampleCount: count })
   if (field.heights.length !== count * count)
@@ -46,7 +42,14 @@ function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: s
   const height = firstFailing(field.heights, (h) => !isFieldHeight(h))
   if (height >= 0)
     throw refusal(name, 'has finite heights', { at: height, height: field.heights[height] })
-  if (ranks && ranks.length !== (count - 1) ** 2)
+}
+
+/** `field`'s materials checked: (sampleCount − 1)² quad ranks when given, at most 254 materials,
+ *  each one's rubber and print given within 0 to 1, each quad's rank one of them or the hole. */
+function checkMaterials(field: PhysicsHeightField, name: string) {
+  const materials = quadMaterialCount(field),
+    ranks = field.quadMaterials
+  if (ranks && ranks.length !== (field.sampleCount - 1) ** 2)
     throw refusal(name, 'has (sampleCount − 1)² quad materials', { quadMaterials: ranks.length })
   if (!(materials >= 1 && materials < HEIGHT_FIELD_HOLE))
     throw refusal(name, `has 1 to ${HEIGHT_FIELD_HOLE - 1} materials`, { materials })
@@ -66,6 +69,14 @@ function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: s
       at: rank,
       rank: ranks?.[rank],
     })
+}
+
+/** `field` checked: static, its samples (`checkSamples`) and materials (`checkMaterials`), a
+ *  positive scale (`s`) and quad. */
+function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: string) {
+  if (type !== 'static') throw refusal(name, 'is static: it never moves', { type })
+  checkSamples(field, name)
+  checkMaterials(field, name)
   if (!(field.quad > 0 && s.x > 0 && s.y > 0 && s.z > 0))
     throw refusal(name, 'has a positive quad and scale', { quad: field.quad, scale: s })
 }
