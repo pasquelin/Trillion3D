@@ -270,7 +270,7 @@ function submitMain(
   due: number,
   begun: number,
   step: number,
-  held = false,
+  held: boolean,
 ) {
   const { run } = rt,
     before = run.gpuFramesInFlight
@@ -341,7 +341,7 @@ export function sendImage(
       if (presented && owed.drawnAside && !Number.isFinite(run.presentDue)) clearOwed(owed)
       else release(rt, owed)
     }
-    return submitMain(rt, device, part, height, width, presented, due, begun, step)
+    return submitMain(rt, device, part, height, width, presented, due, begun, step, false)
   }
   owed.part = part
   owed.selection = timing.frameSelection

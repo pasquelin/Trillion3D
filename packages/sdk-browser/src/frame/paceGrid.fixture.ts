@@ -35,7 +35,8 @@ import { owedDue, SIDE, type Load, type Sim, type Stage } from './paceGridStage.
 export async function play(stage: Stage, shown: Display, load: Load, pacer?: ScaleControl) {
   const s = simOn(stage, shown, load, pacer),
     timeline = { currentTime: 0 },
-    previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
+    now = Object.getOwnPropertyDescriptor(performance, 'now')
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
   // The CPU clock is the model's: a send and an answer are dated where the queue places them.
   Object.defineProperty(performance, 'now', { configurable: true, value: () => s.clock.at })
@@ -55,7 +56,8 @@ export async function play(stage: Stage, shown: Display, load: Load, pacer?: Sca
     }
   } finally {
     stage.heard.sim = undefined
-    Reflect.deleteProperty(performance, 'now')
+    if (now) Object.defineProperty(performance, 'now', now)
+    else Reflect.deleteProperty(performance, 'now')
     if (previous) Object.defineProperty(globalThis, 'document', previous)
     else Reflect.deleteProperty(globalThis, 'document')
   }
