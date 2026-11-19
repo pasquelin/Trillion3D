@@ -142,7 +142,9 @@ export interface FrameMetrics
   cadenceTicks?: number | null
   /** The display refreshes the main images missed since the session began: an image still on the
    *  device at the refresh it was due at is shown a refresh later, and the images after it with it
-   *  — one longer interval the eye sees. Its rate is the stutter a page shows. */
+   *  — one longer interval the eye sees. Its rate is the stutter a page shows. Where the image
+   *  after such a miss misses too, the schedule holds none of the device's images: they count
+   *  nothing till one is on time, each shown as its work ends, at the device's own rate. */
   missedRefreshes?: number | null
   /** Width in pixels the image was drawn at, before temporal antialiasing or the resample rebuilt
    *  it to the display: the display's own at a render scale of 1. Null before an image. */
