@@ -1,5 +1,5 @@
 /**
- * WHAT COUNTS AS A BODY: a mesh the simulation holds one for.
+ * What counts as a body: a mesh the simulation holds one for.
  *
  * `hasBody` and `Bodied` read a node's physics and nothing else — they create, place and step
  * nothing. Held in `bodies.ts`, beside `createPhysicsBodies`, they made the modules that only ask

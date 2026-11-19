@@ -46,7 +46,7 @@ function writeHead(
 }
 
 /**
- * THE HEADS OF THE STRIPS UNDER WAY, one a wheel that marks now: the segment from its strip's last
+ * The heads of the strips under way, one a wheel that marks now: the segment from its strip's last
  * node to the tyre as the frame draws it (`writeHead`), written each frame into `into` from its
  * start, `most` of them at most; a vehicle the physics took out holds none, its tracks let go as it
  * left (`dropVehicleMarks`). How many there are, written or not: the copy that holds fewer grows to

@@ -19,7 +19,7 @@ const MAX_MARK_NODES = 1 << 21
 const ANGLE = 'an angle in radians above 0 and below π/2'
 
 /**
- * THE TYRE MARKS' SETTINGS (`../modules/marks/`, `world.marks`): the rubber a sliding tyre leaves
+ * The tyre marks' settings (`../modules/marks/`, `world.marks`): the rubber a sliding tyre leaves
  * and the print a loaded one presses into soft ground, laid as strips of nodes in one ring
  * (`marksCapacity` nodes, the oldest written over and faded out before), each node faded by its age
  * (full for `marksLifetime − marksFadeTime` seconds of the world's clock, gone at `marksLifetime`).

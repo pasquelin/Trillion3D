@@ -12,7 +12,7 @@ import type { VehicleWheelsSpec, WheelSpec } from './vehicleWheelSpec.ts'
 import type { VehicleMarksOptions } from '../../modules/marks/ring/engine.ts'
 import { isRecord } from '../../contracts/nameMatch.ts'
 /*
- * THE VEHICLES A BODY STARTS AS: three machines of real classes — a sports car, a street
+ * The vehicles a body starts as: three machines of real classes — a sports car, a street
  * motorcycle, a battle tank —, every number read from a production machine of its class or
  * declared as a game's choice, never tuned on a scene. The engine's torque is given per kilogram
  * of the body and the brakes' from its weight, so a body of any mass drives as the machine does.
@@ -129,7 +129,7 @@ import { isRecord } from '../../contracts/nameMatch.ts'
  *   wheels reach the idle and it grips (`vehicleDrive.cpp` tractionTorque) — in second slower than
  *   in first. Brought onto its wheels below its idle, its throttle was shut: from rest in gear the
  *   car never moved.
- * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
+ * - An option a kind never reads is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, steering, bars, lean, differentials and tyres; a
  *   motorcycle's drive, bars and tracks; a car's lean and tracks.
  * - WHEELS: a car's wheel and tyre turn with 0.9 kg·m², the physics module's own and a 17 to 18-inch
