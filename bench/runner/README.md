@@ -215,7 +215,9 @@ unmeasured — a game's Play pressed and its film skipped, as the run plays them
 running from the moment the engine makes it, that way in included (the report says what a step may
 then count beside the code); the first, which
 lists the pass's shaders, alone takes `--recalibrate`, and every play after it draws at the quality
-levels it ran at (`BENCH_QUALITY_GROUPS`), never at a hardware benchmark of its own. It cuts the
+levels it ran at (`BENCH_QUALITY_GROUPS`), never at a hardware benchmark of its own, and, under
+`--scale page`, at the render scale it drew at most, fixed — a variant steering its own would draw
+more pixels where a cut saves time, and hide part of the saving. It cuts the
 module the pass sets most; where the pass runs several kernels, each with its own cuts, `--dissect-cut <cut>` cuts the one whose cuts
 hold that name (the one set most of those), refused by name where none does (`BENCH_DISSECT_CUT`,
 the modules' cuts said). `--ab` plays two engines — checkouts or commits —
