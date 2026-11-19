@@ -10,14 +10,8 @@ import { idleGpu } from './idleGpu.fixture.ts'
 import { listSink, frameGpu, record } from './frameLog.fixture.ts'
 import type { FrameGpu } from './frameGpu.ts'
 
-test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'frame-log-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const kept = process.env.BENCH_FIXED_STEP_MS
-  delete process.env.BENCH_FIXED_STEP_MS
-  t.after(() => {
-    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
-  })
+/** A world and a browser whose every `frame()` draws one frame, its metrics holding `extra`. */
+function drawingWorld(extra: Record<string, unknown>) {
   const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
   const reader = { read: () => null, flush: async () => {}, close: () => {} }
   let drawn = 0
@@ -33,10 +27,22 @@ test('runFrames writes each frame to the file as it ends, the play still under w
     canvases: [{ width: 1000 }],
     frame() {
       drawn++
-      const metrics = { frame: drawn, heldOn: null, renderWidth: 750, renderHeight: 400 }
+      const metrics = { frame: drawn, heldOn: null, ...extra }
       listeners.forEach((listener) => listener({ metrics }))
     },
   }
+  return { world, browser }
+}
+
+test('runFrames writes each frame to the file as it ends, the play still under way', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'frame-log-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const kept = process.env.BENCH_FIXED_STEP_MS
+  delete process.env.BENCH_FIXED_STEP_MS
+  t.after(() => {
+    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
+  })
+  const { world, browser } = drawingWorld({ renderWidth: 750, renderHeight: 400 })
   const gpu = { ...idleGpu(), timer: { open() {}, close: async () => frameGpu(['sky', 1.5]) } }
   const path = join(dir, 'play1-frames.ndjson')
   const log = createFrameLog(path)
@@ -95,26 +101,8 @@ test('a loss writes the frames read back behind one still out, in order, and nam
 /** A fed play of three frames on a world that draws each, its timer's reads `close` (the call's
  *  rank, from 1), its lines kept: `run` plays it. */
 function fedPlay(close: (rank: number) => Promise<FrameGpu>) {
-  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
-  const reader = { read: () => null, flush: async () => {}, close: () => {} }
-  let drawn = 0,
-    closed = 0
-  const world = {
-    clock: { paused: false },
-    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
-      listeners.add(listener),
-      () => listeners.delete(listener)
-    ),
-    diagnostic: { time: { open: async () => reader } },
-  }
-  const browser = {
-    canvases: [{ width: 1000 }],
-    frame() {
-      drawn++
-      const metrics = { frame: drawn, heldOn: null }
-      listeners.forEach((listener) => listener({ metrics }))
-    },
-  }
+  const { world, browser } = drawingWorld({})
+  let closed = 0
   const gpu = { ...idleGpu(), timer: { open() {}, close: () => close(++closed) } }
   const { lines, sink } = listSink()
   const log = createFrameLog('out/frames.ndjson', sink)
