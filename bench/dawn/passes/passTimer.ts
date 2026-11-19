@@ -31,6 +31,10 @@ function attachments(kind: TimedPass['kind'], descriptor: unknown) {
   return { attachBytes, unsized }
 }
 
+/** The end of a window's slots for the engine's pairs past its room (`Window.aside`): as many as
+ *  its own. Past it too a pair goes unread, its set's memory left as it was. */
+const ASIDE_END = 2 * CAPACITY
+
 /** The windows a timer keeps in turn: one, or two when frames are in flight together (`BENCH_FED`). */
 const RING = 2
 
@@ -38,7 +42,8 @@ const RING = 2
 const RESOLVE_ALIGN = 256
 
 /** A pass the engine timed itself: its two timestamps in the engine's query set `set`, at `begin`
- *  and `end`, copied at the close into the window's slots `at` and `at + 1`. */
+ *  and `end`, copied at the close into the window's slots `at` and `at + 1` — past `CAPACITY` for
+ *  one begun once the window was full (`Window.aside`). */
 type Borrowed = { set: GPUQuerySet; begin: number; end: number; at: number }
 
 /** A timestamp of the bench's: its window's query set and slot. */
@@ -46,14 +51,18 @@ type Stamp = { set: GPUQuerySet; slot: number }
 
 /** One window's timestamps and the passes they time; what its slots held when it was last read,
  *  and the number of the frame it times now. `untimed`: the passes begun once its slots were all
- *  taken, run with no timestamp the bench reads. `floor`: the greatest stamp the window has read
- *  back, ns — a slot at or below it holds no stamp of the frame now open (`readPasses`). */
+ *  taken, run with no timestamp the bench reads. `aside`: where the next pair the engine timed past
+ *  that room is copied, from `CAPACITY` on — read only to tell its set's memory what its slots now
+ *  hold, so a later frame's read of them knows a pass the driver skipped (`borrowedStale`).
+ *  `floor`: the greatest stamp the window has read back, ns — a slot at or below it holds no stamp
+ *  of the frame now open (`readPasses`). */
 type Window = {
   set: GPUQuerySet
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
   untimed: number
+  aside: number
   borrowed: Borrowed[]
   floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
@@ -269,8 +278,13 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       if (own) {
         const { querySet, beginningOfPassWriteIndex: begin, endOfPassWriteIndex: end } = own
         if (begin === undefined || end === undefined) current.engineTimed = true
-        else if (current.slot + 2 > CAPACITY) current.untimed++
-        else
+        else if (current.slot + 2 > CAPACITY) {
+          current.untimed++
+          if (current.aside + 2 <= ASIDE_END) {
+            current.borrowed.push({ set: querySet, begin, end, at: current.aside })
+            current.aside += 2
+          }
+        } else
           current.borrowed.push({
             set: querySet,
             begin,
@@ -399,13 +413,14 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
           ring = Array.from({ length: RING }, () => ({
             set: on.createQuerySet({ type: 'timestamp', count: CAPACITY }),
             resolved: on.createBuffer({
-              size: CAPACITY * 8,
+              size: ASIDE_END * 8,
               usage:
                 GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
             }),
             slot: 0,
             engineTimed: false,
             untimed: 0,
+            aside: CAPACITY,
             borrowed: [],
             floor: 0n,
             passes: [],
@@ -417,6 +432,7 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
       current.slot = 0
       current.engineTimed = false
       current.untimed = 0
+      current.aside = CAPACITY
       current.borrowed.length = 0
       current.passes.length = 0
       current.frame = ++opened
@@ -436,15 +452,18 @@ export function createPassTimer(quiet: <T>(work: () => T) => T, read = readGpuBu
         const refusal = borrowed.length
           ? copyBorrowed(on, borrowed, from, (bytes) => scratchOf(on, bytes))
           : null
-        return Promise.all([read(on, from, count * 8), refusal])
+        const bytes = (handle.aside > CAPACITY ? handle.aside : count) * 8
+        return Promise.all([read(on, from, bytes), refusal])
       })
-      const stamps = new BigInt64Array(words!.buffer)
+      // The engine's pairs past the room (`aside`) told to its sets' memory alone.
+      const all = new BigInt64Array(words!.buffer)
+      const stamps = all.subarray(0, count)
       const engineTimed = handle.engineTimed || refused !== null
       const floor = handle.floor
       for (const stamp of stamps) if (stamp > handle.floor) handle.floor = stamp
-      const stale = refused ? [] : borrowedStale(stamps, borrowed, frame, memoryOf)
+      const stale = refused ? [] : borrowedStale(all, borrowed, frame, memoryOf)
       const written = unwrittenAsZero(stamps, memory.read(frame), floor)
-      for (const slot of stale) written[slot] = 0n
+      for (const slot of stale) if (slot < count) written[slot] = 0n
       return readPasses(
         written,
         passes,
