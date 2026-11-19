@@ -11,6 +11,7 @@ import { VEHICLE_SOUNDS_RULES } from '../../../contracts/vehicleSoundsOptions.ts
 import { VEHICLE_SOUNDS_MODULE } from '../descriptor.ts'
 import { vehicleSoundFault } from '../options/vehicleSoundOptions.ts'
 import { isInternal } from '../../../world/object/internalNode.ts'
+import type { Sound } from '../../audio/engine.ts'
 import { engineBuffers, sharedBuffers } from './buffers.ts'
 import { voiceVehicle } from './voiceVehicle.ts'
 import { drawEngine, SAMPLE_RATE } from './synth.ts'
@@ -171,6 +172,26 @@ test('old loops wait for their fade on a running audio clock; on one that stands
   // The page's audio suspended from here: its clock stands where it was.
   wait(0.11)
   assert.equal(before.parent, null, 'a clock standing still renders nothing: taken off')
+})
+
+test('past the most old pairs fading at once, the oldest is cut short by a fade of its own, never cut off', () => {
+  const audio = audioClock()
+  const { car, body, ticks, wait, sound } = soundRig(drawnNow, audio)
+  ticks({})
+  const replaced: Sound[] = []
+  for (const timbre of [0.1, 0.2, 0.3, 0.4, 0.5]) {
+    replaced.push(sound('engine')!)
+    car.set({ sound: { timbre } })
+    ticks({}, 1)
+  }
+  const [oldest, next] = replaced
+  assert.equal(oldest.parent, body, 'still on the vehicle: no click')
+  assert.equal(audio.fades.get(oldest), 0.005, 'faded out short')
+  assert.equal(audio.fades.get(next), 0.1, 'the others fade whole')
+  audio.time = 0.01
+  wait(0.11)
+  assert.equal(oldest.parent, null, 'taken off once its short fade ended')
+  assert.equal(next.parent, body, 'the others still fading')
 })
 
 test('the limiter is heard while the physics says it cuts: the loaded loop cuts in and out', () => {
