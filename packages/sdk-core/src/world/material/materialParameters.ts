@@ -211,5 +211,7 @@ export interface MaterialParameters {
   /** kg/m³, times the volume for the mass. @defaultValue 1000 */ density?: number
   /** How much a body grips, 0 and up. @defaultValue 0.5 */ friction?: number
   /** How much a body bounces, 0 to 1. @defaultValue 0 */ restitution?: number
+  /** The share of a sliding tyre's rubber a body keeps (the tyre marks), 0 to 1; unset, the preset's. @defaultValue null */ rubber?: number
+  /** The share of print a loaded tyre or track presses into a body, 0 to 1; unset, the preset's. @defaultValue null */ print?: number
   [param: string]: unknown
 }

@@ -36,7 +36,9 @@ test('a kind reads what its surface model reads, and no more', () => {
   ])
   for (const kind of Object.keys(kinds))
     assert.ok(
-      ['physics', 'density', 'friction', 'restitution'].every((name) => reads(kind, name)),
+      ['physics', 'density', 'friction', 'restitution', 'rubber', 'print'].every((name) =>
+        reads(kind, name),
+      ),
       `${kind}'s body reads its matter`,
     )
 })

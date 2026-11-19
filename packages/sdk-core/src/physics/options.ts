@@ -9,6 +9,7 @@ import {
   settingFits,
   settingTakes,
 } from '../contracts/settingRules.ts'
+import { MATTER_SHARE_RULES } from '../contracts/matterShares.ts'
 import { BODY_INDEX } from './layout.ts'
 
 /** How a body moves: never, by the page (`kinematic`, pushing what it meets), or by the simulation. */
@@ -108,6 +109,13 @@ export interface PhysicsBodyOptions {
   /** Overrides the material's restitution (bounciness), 0 to 1; unset, the material's, else 0.3.
    *  @defaultValue null */
   restitution?: number
+  /** Overrides the material's share of a sliding tyre's rubber the body keeps (the tyre marks,
+   *  `world.marks`), 0 to 1; unset, the material's, else 1. Read live, by the next step's marks.
+   *  @defaultValue null */
+  rubber?: number
+  /** Overrides the material's share of print a loaded tyre or track presses into the body, 0 to 1;
+   *  unset, the material's, else 0. Read live, by the next step's marks. @defaultValue null */
+  print?: number
   /** How much of its speed the body loses by itself, per second, as air and rolling do:
    *  `dv/dt = −c·v`, 0 and up, linear and angular apart; 0 keeps every bit. Set when the body is
    *  made: set `obj.physics` again to change it. @defaultValue {"linear": 0.01, "angular": 0} */
@@ -196,8 +204,8 @@ export const DEFAULT_MATTER: PhysicsMatter = {
   density: SHAPE_DENSITY,
   friction: 0.7,
   restitution: 0.3,
-  rubber: 1,
-  print: 0,
+  rubber: MATTER_SHARE_RULES.rubber.default,
+  print: MATTER_SHARE_RULES.print.default,
 }
 
 /** The fixed envelopes of a world's physics; never read from the machine. */

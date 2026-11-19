@@ -29,13 +29,16 @@ longer. What its strips laid stays in the ring.
 
 Each wheel reads `WHEEL_TYRE_AT`: on the ground, the contact point and normal (held upward), the
 load (N), `slideAlong` and `slideAcross` (m/s), the body and the terrain rank it touches. The ground
-says what it keeps (`readGround`, read again only where the body or the rank changes): a body its
-matter as the physics reads it — its material's (`material.physics`, `PHYSICS_MATERIALS`: `asphalt`
-keeps all the rubber, `sand` 0.5 print, `snow` 0.6, `grass` 0.3, `mud` 0.8), the default's (a hard
-ground) for a group's body, which wears none —; a height field's quad its material at the rank
-(`TerrainPhysicalMaterial.rubber`, `.print`), a share it leaves out the body's, as its friction and
-restitution are. A height field refuses a rubber or a print that is not a number from 0 to 1, as a
-terrain's physical material does. Then:
+says what it keeps (`readGroundShares`, read at every step, so a page's write marks from the next;
+the body, its rank and whether it moves, `readGround`, read again only where they change): a body
+its matter as the physics reads it — its material's preset (`material.physics`, `PHYSICS_MATERIALS`:
+`asphalt` keeps all the rubber, `sand` 0.5 print, `snow` 0.6, `grass` 0.3, `mud` 0.8), the
+material's own `rubber` and `print` over it, the default's (a hard ground) for a group's body,
+which wears none —, the body's own (`physics.rubber`, `.print`) over that; a height field's quad
+its material at the rank (`TerrainPhysicalMaterial.rubber`, `.print`), a share it leaves out the
+body's, as its friction and restitution are. A height field, a material and a body refuse a rubber
+or a print that is not a number from 0 to 1 (`MATTER_SHARE_RULES`), as a terrain's physical
+material does. Then:
 
 - **rubber** = the ground's rubber × a smooth step of the slide from `slideStart` (1.5 m/s) to
   `slideFull` (6 m/s) × the load's share, at most 1;

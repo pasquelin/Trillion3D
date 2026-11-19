@@ -6,6 +6,8 @@ import type { XYZLike } from '../world/math/likes.ts'
 import type { CollisionOptions } from './collisionChannels.ts'
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
+import { MATTER_SHARE_RULES } from '../contracts/matterShares.ts'
+import { settingFits } from '../contracts/settingRules.ts'
 import { SOFT_DAMPING, softOf, type SoftBodyType, type SoftSettings } from './soft/soft.ts'
 import { bodyInstanceOf } from './bodyInstance.ts'
 import { checkedShape } from './shapeTypes.ts'
@@ -15,6 +17,14 @@ import {
   type HeightFieldRegion,
   type HeightFieldWritten,
 } from './heightFieldRegion.ts'
+
+/** `value` as a body's share `name` of what a tyre leaves (`PhysicsBodyOptions.rubber`, `print`):
+ *  unset, or a number from 0 to 1 (`MATTER_SHARE_RULES`), else refused with a `RangeError`. */
+function checkedShare(name: keyof typeof MATTER_SHARE_RULES, value: number | undefined) {
+  if (value !== undefined && !settingFits(MATTER_SHARE_RULES[name], value))
+    throw new RangeError(`A body's ${name} is a number from 0 to 1: ${String(value)}.`)
+  return value
+}
 
 /** What a contact hands its listeners: the other object, the impulse and where it touched. */
 export interface ContactEvent {
@@ -100,6 +110,8 @@ export class ObjectPhysics {
   private _gravityScale: number
   private _friction: number | undefined
   private _restitution: number | undefined
+  private _rubber: number | undefined
+  private _print: number | undefined
   private readonly handlers = new Map<ContactEventName, Listeners<[ContactEvent]>>()
   /** The handlers held, every event: what `listens` reads. */ private handled = 0
   /** The world simulating this body, set while it does. */ _host: PhysicsHost | null = null
@@ -138,6 +150,8 @@ export class ObjectPhysics {
     this._gravityScale = o.gravityScale ?? 1
     this._friction = o.friction
     this._restitution = o.restitution
+    this._rubber = checkedShare('rubber', o.rubber)
+    this._print = checkedShare('print', o.print)
     listen(this._velocity, () => {
       assertFiniteXyz('velocity', this._velocity)
       this._host?.velocity(this)
@@ -232,6 +246,22 @@ export class ObjectPhysics {
   set restitution(value: number | undefined) {
     this._restitution = value
     this._host?.tune(this)
+  }
+  /** Rubber override, the share of a sliding tyre's rubber the body keeps (the tyre marks), 0 to
+   *  1; `undefined` takes the material's. The next step's marks read it: no command is sent. */
+  get rubber() {
+    return this._rubber
+  }
+  set rubber(value: number | undefined) {
+    this._rubber = checkedShare('rubber', value)
+  }
+  /** Print override, the share of print a loaded tyre or track presses into the body, 0 to 1;
+   *  `undefined` takes the material's. The next step's marks read it: no command is sent. */
+  get print() {
+    return this._print
+  }
+  set print(value: number | undefined) {
+    this._print = checkedShare('print', value)
   }
   /** Pushes the body at once, an impulse in N·s through its centre of mass; wakes it. One pushed
    *  before its world makes the body is given to it as it does (`holdPush`). */

@@ -132,8 +132,8 @@ sea.waves = world.physics.waterSurface
 ## Bodies
 
 `mesh.physics = 'static' | 'dynamic' | 'kinematic'` or options `{ type, mass, shape, gravityScale,
-sensor, ccd, decorative, friction, restitution, damping, collision, maxAngularVelocity,
-centerOfMassOffset, inertiaScale, startAwake }`.
+sensor, ccd, decorative, friction, restitution, rubber, print, damping, collision,
+maxAngularVelocity, centerOfMassOffset, inertiaScale, startAwake }`.
 
 - **Shape** from geometry: box, sphere, capsule, cylinder = primitive (scaled); other mesh =
   triangles if static, convex hull if moving. A capsule of radius `r` whose cylinder is `2h` long
@@ -149,8 +149,8 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   as `geometry.cylinder(radiusTop, radiusBottom, height)`. `{ type: 'heightField', sampleCount,
 quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static alone): `sampleCount²`
   heights (3 a side at least, finite, `FLOAT32_MAX` no ground) `quad` metres apart from the
-  object's origin, row by row along x; each quad of one of `materials` (`{ friction?, restitution? }`,
-  at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
+  object's origin, row by row along x; each quad of one of `materials` (`{ friction?, restitution?,
+  rubber?, print? }`, at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
   (`HEIGHT_FIELD_HOLE`) a hole that no contact, ray, wheel nor the character meets (shape casts and
   overlaps still do). The page writes the arrays, then
   `mesh.physics.writeHeightField('heights' | 'materials', { x, z, width, depth })` sends that
@@ -165,9 +165,10 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
 'metal' | 'rubber' | 'ice' | 'stone' | 'glass' | 'asphalt' | 'sand' | 'snow' | 'grass' | 'mud'`
   (each preset also the `rubber` a tyre leaves and the `print` it presses, the tyre marks'), own
-  `density`, `friction`, `restitution`; body
-  `friction`, `restitution` override. `damping: { linear, angular }` = share
-  of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
+  `density`, `friction`, `restitution`, `rubber`, `print` over the preset; body `friction`,
+  `restitution`, `rubber`, `print` override. `rubber` and `print` are 0 to 1 (else `TypeError` on
+  a material, `RangeError` on a body) and read live by the next step's marks.
+  `damping: { linear, angular }` = share of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
   set at creation. `mesh.physics.ccd = true` set later: motion quality changes at the next step.
 - **Instance**, set at creation: `maxAngularVelocity` (rad/s, 20π: a
   faster spin is cut each step); `centerOfMassOffset` (`[x, y, z]` m, object's frame before scale:
@@ -520,9 +521,11 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   vehicle's own, live: `true`, 1.5 m/s, 6 m/s, `null` (its wheels' mean load), 0.85 of
   `wheelWidth`, `null` (0.04 m, a track's 0.15 m). The ground keeps `rubber` and takes `print`
   (0 to 1): a material's `PHYSICS_MATERIALS` preset — `asphalt` (1, 0), `sand` (0.05, 0.5), `snow`
-  (0.05, 0.6), `grass` (0.1, 0.3), `mud` (0, 0.8), the others hard — or a terrain's
-  `TerrainPhysicalMaterial.rubber`, `.print` at the wheel's `groundMaterial`. A body that is not
-  static takes none.
+  (0.05, 0.6), `grass` (0.1, 0.3), `mud` (0, 0.8), the others hard —, the material's own
+  `rubber`, `print` over it, the body's (`physics.rubber`, `.print`) over that, or a height field's
+  quad material (a terrain's `TerrainPhysicalMaterial.rubber`, `.print`) at the wheel's
+  `groundMaterial` over all; each read at every step, a write marking from the next. A body that is
+  not static takes none.
 
 ## Ragdolls
 

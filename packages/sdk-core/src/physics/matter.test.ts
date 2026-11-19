@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Material } from '../world/material/material.ts'
-import { physicsMatterOf } from './matter.ts'
+import { matterShareOf, physicsMatterOf } from './matter.ts'
 import { DEFAULT_MATTER, PHYSICS_MATERIALS } from './options.ts'
 
 test('a material that says nothing is the default matter', () => {
@@ -27,4 +27,14 @@ test('a material preset gives the matter, and the material’s own fields win ov
     physicsMatterOf([first, new Material('meshStandard', { physics: 'rubber' })]),
     metal,
   )
+})
+
+test('a material’s own rubber and print win over its preset’s, as its share reader reads them', () => {
+  const { sand } = PHYSICS_MATERIALS
+  const m = new Material('meshStandard', { physics: 'sand', rubber: 0.25, print: 0 })
+  assert.deepEqual(physicsMatterOf(m), { ...sand, rubber: 0.25, print: 0 }, 'a 0 kept')
+  assert.deepEqual([matterShareOf(m, 'rubber'), matterShareOf([m], 'print')], [0.25, 0])
+  const preset = new Material('meshStandard', { physics: 'sand' })
+  assert.equal(matterShareOf(preset, 'print'), sand.print)
+  assert.equal(matterShareOf(null, 'rubber'), DEFAULT_MATTER.rubber, 'none worn, the default’s')
 })

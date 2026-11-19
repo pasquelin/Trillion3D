@@ -32,6 +32,7 @@ import {
 } from '../../contracts/depthOfFieldOptions.ts'
 import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
 import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
+import { MATTER_SHARE_RULES } from '../../contracts/matterShares.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
 /** A node's own: its switches' (`OBJECT_SWITCH_RULES`), its body shadow's
@@ -48,12 +49,13 @@ const LIGHT_OWN = /* @__PURE__ */ (() => {
   return { ...rest, outerConeAngle: positiveSetting('outerConeAngle', outerConeAngle.default) }
 })()
 
-/** Each type's rules, by field: a material's its translucent shadow's and a volume's extinction; a
+/** Each type's rules, by field: a material's its translucent shadow's, a volume's extinction and
+ *  its matter's shares of what a tyre leaves (`MATTER_SHARE_RULES`); a
  *  light's own first (`LIGHT_OWN`, and its groups'), then a node's; an effect pass's, the ones its
  *  members resolve each write by — a depth of field's swirl box its pair's
  *  (`PETZVAL_EXCLUSION_BOX_RULE`). */
 export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>> = {
-  Material: [MATERIAL_TRANSLUCENT_SHADOW_RULES, VOLUME_MATERIAL_RULES],
+  Material: [MATERIAL_TRANSLUCENT_SHADOW_RULES, VOLUME_MATERIAL_RULES, MATTER_SHARE_RULES],
   Light: [
     LIGHT_OWN,
     LIGHT_PATTERN_RULES,
