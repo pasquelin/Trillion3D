@@ -320,7 +320,7 @@ function writeTargets(
 ) {
   const changed =
     rising && blending > 0
-      ? made.pose.blendTargets(blending)
+      ? made.pose.blendTargets(blending, made.ragdoll._torn)
       : (moved || rising || made.grounded) && made.pose.target()
   const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
   if (following && (changed || mode !== made.mode))
@@ -398,7 +398,7 @@ function beginRecovery(made: Made) {
   made.ragdoll._recover = null
   if (!made.drew) return
   // None — a mode set —: the recovery going on ends, nothing kept to blend from.
-  if (seconds > 0) made.pose.snap()
+  if (seconds > 0) made.pose.snap(made.ragdoll._torn)
   made.recovery.left = made.recovery.total = seconds
   made.recovery.snapped = 1
 }

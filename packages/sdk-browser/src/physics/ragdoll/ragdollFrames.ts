@@ -1,8 +1,8 @@
 /**
  * Frames of a ragdoll's bones, in flat arrays read through views made once: a position, a
  * quaternion and a scale each, composed down a chain — the
- * parent's scale on the child's position and scale, no shear —, and taken back into a parent's
- * frame. No call allocates.
+ * parent's scale on the child's position and scale, no shear —, taken back into a parent's
+ * frame, a point carried into and out of one, and turned as one about a point. No call allocates.
  */
 import {
   conjugateQuaternion,
@@ -12,6 +12,13 @@ import {
   slerpQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
+import { frameAcross } from '../../../../math/src/vector/frame.ts'
+import {
+  crossVector3,
+  isZeroVector3,
+  lengthVector3,
+  subVector3,
+} from '../../../../math/src/vector/vector.ts'
 
 /** One frame: views of its position, quaternion and scale. */
 export type Frame = { p: Float64Array; q: Float64Array; s: Float64Array }
@@ -34,19 +41,34 @@ export function createFrames(count: number) {
   return { data, at }
 }
 
-/** Scratch of the operations below: a vector and a quaternion. */
+/** Scratch of the operations below: a vector and a quaternion; a line before and after a turn. */
 const along = new Float64Array(3),
-  turn = new Float64Array(4)
+  turn = new Float64Array(4),
+  lineFrom = new Float64Array(3),
+  lineTo = new Float64Array(3)
+
+/** Into `out`, the point `local` of `frame` in the world: turned, scaled and placed as a child's
+ *  position is (`compose`). `out` may be `local`. */
+export function pointOutOf(out: Float64Array, frame: Frame, local: ArrayLike<number>) {
+  const { p, q, s } = frame
+  rotateByQuaternion(along, q, s[0] * local[0], s[1] * local[1], s[2] * local[2])
+  for (let k = 0; k < 3; k++) out[k] = p[k] + along[k]
+}
+
+/** Into `out`, the point `at` (in the world) seen from `frame`: what a child placed there holds as
+ *  its position (`localOf`). `out` may be `at`. */
+export function pointInto(out: Float64Array, frame: Frame, at: ArrayLike<number>) {
+  const { p, q, s } = frame
+  conjugateQuaternion(turn, q)
+  rotateByQuaternion(along, turn, at[0] - p[0], at[1] - p[1], at[2] - p[2])
+  for (let k = 0; k < 3; k++) out[k] = along[k] / s[k]
+}
 
 /** `out` = `parent` ∘ `local` (`out` may be neither). */
 export function compose(out: Frame, parent: Frame, local: Frame) {
-  const { p, q, s } = parent
-  rotateByQuaternion(along, q, s[0] * local.p[0], s[1] * local.p[1], s[2] * local.p[2])
-  for (let k = 0; k < 3; k++) {
-    out.p[k] = p[k] + along[k]
-    out.s[k] = s[k] * local.s[k]
-  }
-  multiplyQuaternion(out.q, q, local.q)
+  pointOutOf(out.p, parent, local.p)
+  for (let k = 0; k < 3; k++) out.s[k] = parent.s[k] * local.s[k]
+  multiplyQuaternion(out.q, parent.q, local.q)
 }
 
 /** `out`'s position and quaternion = the frame at `position`, `quaternion` (unscaled, in the world)
@@ -57,11 +79,8 @@ export function localOf(
   position: ArrayLike<number>,
   quaternion: ArrayLike<number>,
 ) {
-  const { p, q, s } = parent
-  conjugateQuaternion(turn, q)
-  rotateByQuaternion(along, turn, position[0] - p[0], position[1] - p[1], position[2] - p[2])
-  for (let k = 0; k < 3; k++) out.p[k] = along[k] / s[k]
-  multiplyQuaternion(out.q, turn, quaternion)
+  pointInto(out.p, parent, position)
+  multiplyQuaternion(out.q, conjugateQuaternion(turn, parent.q), quaternion)
   normalizeQuaternion(out.q)
 }
 
@@ -87,4 +106,42 @@ export const samePose = (a: Frame, p: ArrayLike<number>, q: ArrayLike<number>) =
 export function copyPose(to: Frame, p: ArrayLike<number>, q: ArrayLike<number>) {
   for (let k = 0; k < 3; k++) to.p[k] = p[k]
   for (let k = 0; k < 4; k++) to.q[k] = q[k]
+}
+
+/** Into `out`, the least turn from `u` to `v`: about their cross, however small — near opposite it
+ *  still names the plane they turn in, a limb swung over its root turning in the plane it swings
+ *  in, frame after frame —; opposite to the last bit, half a turn about a line across `u`. Whether
+ *  there is one: neither none. */
+function arcBetween(out: Float64Array, u: Float64Array, v: Float64Array) {
+  const lu = lengthVector3(u),
+    lv = lengthVector3(v)
+  if (!(lu > 0 && lv > 0)) return false
+  crossVector3(out, u, v)
+  out[3] = lu * lv + u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+  if (isZeroVector3(out) && !(out[3] > 0)) {
+    frameAcross(out, u[0] / lu, u[1] / lu, u[2] / lu)
+    out[3] = 0
+  }
+  normalizeQuaternion(out)
+  return true
+}
+
+/** The frames of `bones` in `frames` turned as one about `pivot` by the least turn that takes the
+ *  point `before` onto the line to the point `after` (`arcBetween`): none, either on `pivot`. */
+export function turnAbout(
+  frames: readonly Frame[],
+  bones: Int32Array,
+  pivot: Float64Array,
+  before: Float64Array,
+  after: Float64Array,
+) {
+  subVector3(lineFrom, before, pivot)
+  subVector3(lineTo, after, pivot)
+  if (!arcBetween(turn, lineFrom, lineTo)) return
+  for (let j = 0; j < bones.length; j++) {
+    const { p, q } = frames[bones[j]]
+    rotateByQuaternion(along, turn, p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2])
+    for (let k = 0; k < 3; k++) p[k] = pivot[k] + along[k]
+    multiplyQuaternion(q, turn, q)
+  }
 }

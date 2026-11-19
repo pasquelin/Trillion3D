@@ -253,7 +253,7 @@ function blendOn(made: Made) {
   pose.read()
   made.weights.fill(1)
   pose.draw(made.weights, false)
-  pose.snap()
+  pose.snap(made.ragdoll._torn)
   made.drew = true
   made.recovery.left = left
   made.recovery.total = total

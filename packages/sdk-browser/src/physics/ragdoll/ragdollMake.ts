@@ -49,37 +49,36 @@ function scaleOf(root: RagdollHandle['model']) {
   return (Math.abs(x) + Math.abs(y) + Math.abs(z)) / 3
 }
 
-/** The rig of `r` on its root's skeleton, at its scale now, its rest turned as its bones' top
- *  parent stands (`RagdollRig.top`): what its body is measured and its guides drawn from. */
+/** The rig of `r` on its root's skeleton, at its scale now (`RagdollRig.scale`), its rest turned
+ *  as its bones' top parent stands (`RagdollRig.top`): what its body is measured and its guides
+ *  drawn from. */
 export function scaledRigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const scale = scaleOf(r.model)
-  return { scale, rig: createRagdollRig(skeletonOf(r.model), r.asset, scale, r.model) }
+  return createRagdollRig(skeletonOf(r.model), r.asset, scaleOf(r.model), r.model)
 }
 
 /** `r`'s rig (`scaledRigOf`) and the pose it is read, targeted and drawn by. */
 function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const { scale, rig } = scaledRigOf(r)
-  return { scale, rig, pose: createRagdollPose(rig, r.model) }
+  const rig = scaledRigOf(r)
+  return { rig, pose: createRagdollPose(rig, r.model) }
 }
 
-/** The measures of `r`'s body (`ragdollMeasures.ts`) from its `rig` at `scale`, along its model's
- *  up. */
-function measured(r: Pick<RagdollHandle, 'model' | 'asset'>, rig: RagdollRig, scale: number) {
+/** The measures of `r`'s body (`ragdollMeasures.ts`) from its `rig`, at its scale, along its
+ *  model's up. */
+function measured(r: Pick<RagdollHandle, 'model' | 'asset'>, { rest, scale }: RagdollRig) {
   const up = rotateByQuaternion(new Float64Array(3), worldPoseOf(r.model).quaternion, 0, 1, 0)
-  return measureBody({ parts: r.asset.parts, rest: rig.rest, scale, up })
+  return measureBody({ parts: r.asset.parts, rest, scale, up })
 }
 
 /** The measures of `r`'s body as it stands now, made or not (`Ragdoll.measures`). */
 export function measuresOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const { scale, rig } = scaledRigOf(r)
-  return measured(r, rig, scale)
+  return measured(r, scaledRigOf(r))
 }
 
 /** The pairs of `r`'s parts its make keeps apart, by rank (`pairsApart`, `Ragdoll.partsApart`):
  *  read at rest on its skeleton, the same at any scale. */
 export function apartOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const { scale, rig } = scaledRigOf(r)
-  return pairsApart({ parts: r.asset.parts, rest: rig.rest, scale })
+  const { rest, scale } = scaledRigOf(r)
+  return pairsApart({ parts: r.asset.parts, rest, scale })
 }
 
 /** `r`'s parts framed where its animation holds them, at its root's scale: a ragdoll none of whose
@@ -210,12 +209,12 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   const { writer } = c
   const read = readMade(c, r)
   if (!read) return null
-  const { scale, rig, pose, filter } = read
+  const { rig, pose, filter } = read
   const engines = claimParts(c, r)
   if (!engines) return null
   pose.drawsOver(true)
   // Measured first: how far its model may be carried is counted in its legs (`carriedAway`).
-  r._measures = measured(r, rig, scale)
+  r._measures = measured(r, rig)
   const start = framesNow(r, pose.targets)
   const idOf = (node: Object3D) => engineIdOf(c.bodies, node)
   const made = createMade(r, -1, { engines, idOf }, rig, pose, start)
@@ -230,7 +229,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   writeDrive(made, writer)
   r._reach.remade()
   r._acts.remade()
-  r._scale = scale
+  r._scale = rig.scale
   r._session = made.link = { invalidate: c.invalidate, animates: () => animatesIn(c.root) }
   r._engines = engines
   // Its bodies stand: its parts are framed by them from now on.

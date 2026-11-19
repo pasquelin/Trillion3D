@@ -8,7 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { block, centreOf, lowestOf, type World } from './ragdollBehaviour.fixture.ts'
 import { HAND, laidArm, runOn, setOnGround } from './ragdollGetUpGroundArm.fixture.ts'
-import { capsuleNow, castsOf, mm } from './ragdollGetUpGround.fixture.ts'
+import { capsuleNow, castsOf, microns, mm } from './ragdollGetUpGround.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -32,9 +32,6 @@ const WATCHED = 30
  *  tolerance a cast meets a surface within, 0.1 mm, over how much ground looks up at the least,
  *  √½. Its lift kept, its root moves by none of it. */
 const UNTOLD = 1e-4 / Math.SQRT1_2
-
-/** Micrometres of `metres`, as a failure tells them. */
-const microns = (metres: number) => (metres * 1e6).toFixed(1)
 
 /** Lays a static ground under the arm of `ragdoll` as it lies, in `world`: its top's height, m. */
 type Lay = (world: World, ragdoll: Ragdoll) => number

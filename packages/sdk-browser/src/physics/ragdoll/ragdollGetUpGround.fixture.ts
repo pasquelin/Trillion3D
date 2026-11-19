@@ -17,6 +17,8 @@ export const SINK = 0.002
 
 /** Millimetres of `metres`, as a failure tells them. */
 export const mm = (metres: number) => (metres * 1000).toFixed(1)
+/** Micrometres of `metres`, as a failure tells them. */
+export const microns = (metres: number) => (metres * 1e6).toFixed(1)
 
 /** How far a body let go falls from rest in its first step, m. */
 export const FIRST_FALL = G * STEP * STEP

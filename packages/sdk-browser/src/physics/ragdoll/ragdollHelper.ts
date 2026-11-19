@@ -50,7 +50,8 @@ type Built = { marks: Group[]; parts: PickedPart[] }
 /** The guides of `asset` on `model` (its root) into `group`: a mark a part holding its capsule,
  *  each joint's cone on its parent's mark, in `colours`. */
 function build(group: Group, model: Object3D, asset: RagdollAsset, colours: typeof COLOURS) {
-  const { scale, rig } = scaledRigOf({ model, asset })
+  const rig = scaledRigOf({ model, asset }),
+    { scale } = rig
   const count = asset.parts.length
   const words = rig.words(
     new Array<number>(count).fill(0),
