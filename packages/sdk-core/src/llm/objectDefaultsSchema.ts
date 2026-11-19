@@ -162,6 +162,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', field: 'density', default: null },
     { type: 'Material', field: 'friction', default: null },
     { type: 'Material', field: 'restitution', default: null },
+    { type: 'Material', field: 'rubber', default: null },
+    { type: 'Material', field: 'print', default: null },
     { type: 'Material', field: 'domain', default: 'surface' },
     { type: 'Material', kind: 'meshPhysical', field: 'transmission', default: 0 },
     { type: 'Material', kind: 'meshPhysical', field: 'ior', default: 1.5 },
@@ -472,6 +474,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsBodyOptions', field: 'decorative', default: false },
     { type: 'PhysicsBodyOptions', field: 'friction', default: null },
     { type: 'PhysicsBodyOptions', field: 'restitution', default: null },
+    { type: 'PhysicsBodyOptions', field: 'rubber', default: null },
+    { type: 'PhysicsBodyOptions', field: 'print', default: null },
     { type: 'PhysicsBodyOptions', field: 'maxAngularVelocity', default: 62.83185307179586 },
     { type: 'PhysicsBodyOptions', field: 'centerOfMassOffset', default: [0, 0, 0] },
     { type: 'PhysicsBodyOptions', field: 'inertiaScale', default: [1, 1, 1] },
@@ -1058,6 +1062,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       restitution: {
         type: 'number',
         description: "Physics restitution; unset, the preset's, else 0.3.",
+        nullable: true,
+      },
+      rubber: {
+        type: 'number',
+        description:
+          "The share of a sliding tyre's rubber the bodies wearing it keep (the tyre marks, `world.marks`), 0 to 1; unset, the preset's, else 1. Read live, by the next step's marks.",
+        minimum: 0,
+        maximum: 1,
+        nullable: true,
+      },
+      print: {
+        type: 'number',
+        description:
+          "The share of print a loaded tyre or track presses into the bodies wearing it, 0 to 1; unset, the preset's, else 0. Read live, by the next step's marks.",
+        minimum: 0,
+        maximum: 1,
         nullable: true,
       },
       domain: {
@@ -2599,6 +2619,18 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Overrides the material's restitution (bounciness), 0 to 1; unset, the material's, else 0.3.",
+        nullable: true,
+      },
+      rubber: {
+        type: 'number',
+        description:
+          "Overrides the material's share of a sliding tyre's rubber the body keeps (the tyre marks, `world.marks`), 0 to 1; unset, the material's, else 1. Read live, by the next step's marks.",
+        nullable: true,
+      },
+      print: {
+        type: 'number',
+        description:
+          "Overrides the material's share of print a loaded tyre or track presses into the body, 0 to 1; unset, the material's, else 0. Read live, by the next step's marks.",
         nullable: true,
       },
       maxAngularVelocity: {
