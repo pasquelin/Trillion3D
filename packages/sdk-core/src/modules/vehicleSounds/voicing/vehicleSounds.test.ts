@@ -155,6 +155,15 @@ test('a harder knock is louder; a nudge is not heard', () => {
   }
 })
 
+test("a body's physics written again: its knocks are heard on the new one from the next tick", () => {
+  const { ticks, sound, strike, body } = soundRig()
+  ticks({})
+  body.physics = { type: 'dynamic', mass: 1470 }
+  ticks({}, 1)
+  strike(4000)
+  assert.equal(sound('knock')!.playing, true)
+})
+
 test('a tick allocates nothing once the sounds are made', () => {
   const { tick, sound } = soundRig()
   // Two states a tick apart whose every level and pitch moves past what the ear tells apart: each
