@@ -6,16 +6,18 @@
 // loss prints the log's path, its last `LOSS_TAIL` lines and the frame whose GPU work never came back.
 // Mutants, each red here: `close` writing no line until `end` (the file empty mid-play); a count
 // kept since the session written as read (`loads` 12 not 2); the passes not grouped by `passKey`
-// (`shadow *` split in two); the engine's sample on every line; `lossLines` keeping every line or
-// forgetting the frame in flight.
+// (`shadow *` split in two); the engine's sample on every line, or a pass of its whose pair could
+// not be read named at 0; `lossLines` keeping every line or forgetting the frame in flight.
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { LOG_PASSES, LOSS_TAIL, createFrameLog, type LineSink } from './frameLog.ts'
-import { createClock, runFrames, type FrameRecord, type FrameRig } from './frames.ts'
+import { createClock, runFrames, type FrameRig } from './frames.ts'
 import type { FrameGpu, TimedPass } from './frameGpu.ts'
+import type { FrameRecord } from './frameRecord.ts'
+import type { EngineSample } from './imageNumbers.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
 
 /** A sink that keeps the lines. */
@@ -36,12 +38,13 @@ const frameGpu = (...passes: [string, number][]): FrameGpu => ({
   notWhole: null,
 })
 
-/** A drawn frame's record, its image `frame`, its GPU `gpu`. */
-const record = (frame: number, gpu: FrameGpu | null) =>
+/** A drawn frame's record, its image `frame`, its GPU `gpu`, the engine's last sample `sample`. */
+const record = (frame: number, gpu: FrameGpu | null, sample: EngineSample | null = null) =>
   ({
     drawn: true,
     frame,
     gpu,
+    sample,
     cpuMs: 3,
     wallMs: 41,
     loopMs: 2,
@@ -52,23 +55,35 @@ const record = (frame: number, gpu: FrameGpu | null) =>
 test("a frame's line: its segment, GPU time, heaviest passes, render scale, the engine's counts and their change", () => {
   const { lines, sink } = listSink()
   const log = createFrameLog('frames.ndjson', sink)
-  log.segment('drive', 1000)
-  const metrics = (loads: number, sampled: number) => ({
+  log.segment('drive')
+  /** The engine's sample of image 5: a pass timed, one whose pair could not be read. */
+  const sample: EngineSample = {
+    frame: 5,
+    totalMs: 9,
+    passes: [
+      { name: 'Trillion3D shadow 0', gpuMs: 9, ownMs: 8 },
+      { name: 'sky', gpuMs: null, reason: 'invalid-timestamps' },
+    ],
+    idleMs: null,
+  }
+  const metrics = (loads: number) => ({
     renderWidth: 1280,
     renderHeight: 720,
     shadowPagedMapPagesAllocated: 900,
     shadowPagedMapPagesRendered: 950,
     pageLoads: loads,
     imagesCut: 1,
-    gpuPassMs: { frame: sampled, passes: [{ name: 'Trillion3D shadow 0', gpuMs: 9, ownMs: 8 }] },
     gpuFrameMs: 30,
   })
   const first = log.open(1000)
-  log.image(first, metrics(10, 5), 2560)
-  log.close(first, record(7, frameGpu(['Trillion3D shadow 0', 9], ['Trillion3D shadow 1', 6])))
+  log.image(first, metrics(10), 2560)
+  log.close(
+    first,
+    record(7, frameGpu(['Trillion3D shadow 0', 9], ['Trillion3D shadow 1', 6]), sample),
+  )
   const second = log.open(1000 + 1000 / 120)
-  log.image(second, metrics(12, 5), 2560)
-  log.close(second, record(8, frameGpu(['lighting', 2])))
+  log.image(second, metrics(12), 2560)
+  log.close(second, record(8, frameGpu(['lighting', 2]), sample))
   const [a, b] = lines.map((line) => JSON.parse(line))
   assert.ok(lines.every((line) => line.endsWith('\n')))
   assert.deepEqual(
@@ -101,7 +116,7 @@ test('a line names the heaviest passes and adds the others', () => {
 test('a loss prints the path, the last lines and the frame in flight', () => {
   const { sink } = listSink()
   const log = createFrameLog('out/frames.ndjson', sink)
-  log.segment('drive', 0)
+  log.segment('drive')
   for (let k = 0; k < LOSS_TAIL + 5; k++) log.close(log.open(k * 10), record(k, null))
   const lost = log.open(999)
   log.image(lost, { renderWidth: 640, renderHeight: 360, shadowPagedMapPagesAllocated: 4000 })
@@ -153,7 +168,7 @@ test('runFrames writes each frame to the file as it ends, the play still under w
   const gpu = { ...idleGpu(), timer: { open() {}, close: async () => frameGpu(['sky', 1.5]) } }
   const path = join(dir, 'play1-frames.ndjson')
   const log = createFrameLog(path)
-  log.segment('drive', 1000)
+  log.segment('drive')
   const rig = { browser, gpu, world, log } as unknown as FrameRig
   await runFrames(rig, createClock(), 3)
   // Not ended: the lines are on disk already.

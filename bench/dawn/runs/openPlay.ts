@@ -162,20 +162,20 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // The world's time stands still until its pages have arrived: every play starts its clip, its vehicles, its sun and its exposure from the same instant.
   // On the page's clock it runs from the first image, as a browser's frames run it while loading.
   clock.frozen = !pageClock
-  log?.segment('warm-up', clock.time)
+  log?.segment('warm-up')
   await warmUp(rig, clock, options.timeoutS * 500, 8)
-  log?.segment('loading', clock.time)
+  log?.segment('loading')
   await settleLoading(rig, clock, options.timeoutS * 500)
   // A script that waits on its world's own time ends as the clock runs, a number of frames the same
   // at every play (`finishScript`): the instant every play starts from is that many frames on.
-  log?.segment('script', clock.time)
+  log?.segment('script')
   await finishScript(rig, clock, ran.script, options.name)
   // The settings a run writes over the page's own, its script over (`--world`), said first; what
   // they open anew lands at a standing clock, as the page's own loads did.
   if (options.world) {
     console.error(`[bench] ${applyOverride(world, options.world)}`)
     clock.frozen = !pageClock
-    log?.segment('loading', clock.time)
+    log?.segment('loading')
     await settleLoading(rig, clock, options.timeoutS * 500)
   }
   // A deterministic play's sequences restart here, as its view's first image finds them, and every
@@ -184,7 +184,7 @@ export async function openPlay(options: BenchOptions, stem?: string) {
   // The warm frames are the display's, as a segment's are: a play at several intervals a frame
   // lives them in fewer images, at its step, and starts the scenario at the display's instant.
   clock.step = REFRESH_MS * options.stride
-  log?.segment('warm', clock.time)
+  log?.segment('warm')
   await runFrames(rig, clock, imagesPlayed(options.warm, options.stride))
   clock.step = REFRESH_MS
   if (fixedStep()) console.error(`[bench] phase at the scenario's start: ${phaseOf(world)}`)
