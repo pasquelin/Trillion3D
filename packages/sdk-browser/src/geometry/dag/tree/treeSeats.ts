@@ -33,8 +33,9 @@
  * is weighed once, in constant time while its seat stands — no group scanned, no trade —, a
  * growth's members first weighed together as the build's are (`adopt`), and the
  * slots a trade swapped have their order words sent and both groups fitted before the next cut and
- * the next ray read the tree. `seating` counts the trades: what a reader caching the groups of
- * placements makes them again by (`../../../placement/compose/gpuComposeSlot.ts`).
+ * the next ray read the tree. `seating` counts the trades, and `takeTraded` names the placements
+ * they moved: what a reader keeping the groups of placements moves them by
+ * (`../../../placement/compose/gpuComposeSlot.ts`).
  */
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { appendTo } from '../../../../../math/src/sequence/counts.ts'
@@ -75,7 +76,8 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     owned = new Uint8Array(tree.slot.length)
   const owns = new Map<number, number[]>(),
     free: number[] = [],
-    waiting = createMarkedList()
+    waiting = createMarkedList(),
+    traded = createMarkedList()
   // Since the last retry: the keys a row left a group of, the groups that lost their owner.
   const left = new Set<number>(),
     ownerless = new Set<number>()
@@ -157,6 +159,8 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
     out.slots.mark(to)
     out.groups.add(Math.floor(from / TREE_SPAN))
     out.groups.add(Math.floor(to / TREE_SPAN))
+    traded.add(w)
+    traded.add(p)
     seating++
   }
 
@@ -295,10 +299,15 @@ export function createTreeSeats(packed: SeatSource, tree: PlacementTree) {
       unseated = []
       return left
     },
-    /** How many trades the seats made: a reader of the placements' groups reads them again when it
-     *  moved. */
+    /** How many trades the seats made. */
     get seating() {
       return seating
+    },
+    /** The placements a trade moved since last taken, each once, handed to `visit`: what a reader
+     *  keeping the groups of placements moves, and no other. */
+    takeTraded(visit: (w: number) => void) {
+      for (let i = 0; i < traded.count; i++) visit(traded.list[i])
+      traded.clear()
     },
   }
 }

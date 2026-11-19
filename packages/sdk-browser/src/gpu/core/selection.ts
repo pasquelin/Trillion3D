@@ -207,8 +207,12 @@ export type GpuSelection = JoinedObject & {
    *  composition names the groups of the roots a parent moves by. */
   groupOf(world: number): number
   /** Moves whenever a placement may stand in another group than `groupOf` named before: the tree's
-   *  seats traded (`../../geometry/dag/tree/treeSeats.ts`), or a tree woke. */
+   *  seats traded (`../../geometry/dag/tree/treeSeats.ts`), or a tree woke; -1 while no tree is
+   *  followed. */
   readonly treeSeating: number
+  /** The placements the tree's seats traded to another group since last taken, each once, handed
+   *  to `visit`: what a reader keeping the groups of placements moves (`../../placement/compose/gpuComposeSlot.ts`). */
+  takeTraded(visit: (world: number) => void): void
   /** The groups `groups` name are fitted again before the next cut: the roots a parent
    *  composes moved with it (`../../geometry/dag/tree/treeFollow.ts`). */
   groupsMoved(groups: ArrayLike<number>): void

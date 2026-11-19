@@ -47,6 +47,7 @@ export function session() {
     worldsMovedOnGpu: () => void revision++,
     composedPlacement() {},
     groupOf: () => -1,
+    takeTraded() {},
     groupsMoved() {},
   }
   const rt = composeRuntime(roots, {
