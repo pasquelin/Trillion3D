@@ -59,6 +59,11 @@ export interface ExplorerRuleApi {
   /** Writes the foliage's setting `field` (`foliageOptions.ts`): the share of the copies that
    *  scale with the density drawn, and the scale of a terrain's grass's density. */
   setFoliage: FamilyWriter<'foliage'>
+  /** Writes the tyre marks' setting `field` (`marksOptions.ts`): how many nodes the marks hold,
+   *  how long a node is drawn and fades, the rubber's colour, roughness and cover, the surfaces
+   *  that take a mark and how a strip is cut into nodes; read live, a new capacity clearing the
+   *  marks. */
+  setMarks: FamilyWriter<'marks'>
   /** Writes the shading's setting `field` (`shadingOptions.ts`): how the shading bins hold each
    *  material class's pixels. */
   setShading: FamilyWriter<'shading'>
