@@ -34,6 +34,7 @@ test("a saved scene keeps each mesh's body as it was declared, and a mesh withou
     { type: 'static', sensor: true },
     { type: 'dynamic', decorative: true, restitution: 0.5 },
     { type: 'volume', pressure: 40, bend: 0.1 },
+    { type: 'static', rubber: 0.3, print: 0.6 },
   ])
   assert.equal(after.length, before.length)
   const read = [
@@ -42,6 +43,8 @@ test("a saved scene keeps each mesh's body as it was declared, and a mesh withou
     'shape',
     'friction',
     'restitution',
+    'rubber',
+    'print',
     'gravityScale',
     'ccd',
     'sensor',

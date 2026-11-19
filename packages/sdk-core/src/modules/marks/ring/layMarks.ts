@@ -6,7 +6,7 @@ import {
   wheelsOf,
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
-import { readGround } from './groundMarks.ts'
+import { readGround, readGroundShares } from './groundMarks.ts'
 import { NO_PREVIOUS, TREAD_PERIOD } from './markLayout.ts'
 import {
   markStoreOf,
@@ -29,8 +29,8 @@ import { resolveVehicleMarks } from './vehicleMarks.ts'
  * on in its world's ring (`MarkStore`). A tyre lays rubber as it slides (a smooth step from
  * `slideStart` to `slideFull` m/s), times the share its load gives (`2k / (1 + k)` of `k` its load
  * over the rest load: 1 on it, rising slower past it, none without load) and the share the ground
- * keeps (`PhysicsMatter.rubber`); on soft ground it presses a print by its load alone
- * (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
+ * keeps (`PhysicsMatter.rubber`, read each step: `readGroundShares`); on soft ground it presses a
+ * print by its load alone (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
  * leaves the ground, lays nothing, touches another body, touches a body that moves, or jumps
  * farther than a step can go. Each sample is owed to the ring until the next one shows how far it
  * went: laid where it stands `marksSegmentLength` from the last node or, past the strip's half
@@ -277,6 +277,7 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   if (otherBody || rank !== state[at + TRACK.rank])
     readGround(tracks.owner._host, body, rank, state, at)
   if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
+  readGroundShares(tracks.owner._host, state, at)
   // The load's share, `2k / (1 + k)` of `k = load / rest`; none without load or rest.
   const load = floats[t + WHEEL_TYRE_AT.load],
     k = load > 0 && rest > 0 ? load / rest : 0,

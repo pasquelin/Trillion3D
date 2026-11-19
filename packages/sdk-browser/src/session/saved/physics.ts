@@ -27,7 +27,8 @@ function refuseInfinite(value: unknown, name: string) {
 
 /**
  * The declaration that makes `body` again, as its node's `physics` takes it — a mesh's, a
- * group's —: its type, its mass, shape and matter overrides as they stand now, its damping; a soft
+ * group's —: its type, its mass, shape and matter overrides as they stand now (a rigid body's
+ * shares of what a tyre leaves among them), its damping; a soft
  * body's pins, stretch, bend and pressure. Each is left out where it is what a body declaring only
  * its type gets — the defaults are the engine's own, read from such a body, never written here
  * again —, a free bend's `Infinity` among them. Any other number JSON cannot hold is refused
@@ -62,6 +63,8 @@ export function savedPhysics(body: ObjectPhysics): PhysicsOption {
       sensor: kept(body.sensor, unset.sensor),
       ccd: kept(body.ccd, unset.ccd),
       decorative: kept(body.decorative, unset.decorative),
+      rubber: kept(body.rubber, unset.rubber),
+      print: kept(body.print, unset.print),
       damping:
         damping.linear === still.linear && damping.angular === still.angular ? undefined : damping,
       ...common,
