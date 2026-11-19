@@ -1,6 +1,7 @@
 import type { AnimationOptions } from '../../../../sdk-core/src/contracts/animationOptions.ts'
 import type { FoliageOptions } from '../../../../sdk-core/src/contracts/foliageOptions.ts'
 import type { MarksOptions } from '../../../../sdk-core/src/contracts/marksOptions.ts'
+import type { VehicleSoundsOptions } from '../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
 import type { CutOptions } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { DynamicResolutionOptions } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type {
@@ -61,4 +62,15 @@ export interface WorldSceneSettings {
    *  not take is refused. `world.clearMarks()` lets every mark go. */
   get marks(): FamilyValues<'marks'>
   set marks(options: MarksOptions)
+  /** The sounds the world's vehicles make (the vehicle sounds module): the level of all of them
+   *  (`vehicleSoundsVolume`) and of their engines, tyres and knocks apart
+   *  (`vehicleSoundsEngineVolume`, `vehicleSoundsTyreVolume`, `vehicleSoundsImpactVolume`), the
+   *  speed changes a knock is heard from and at full (`vehicleSoundsImpactMinSpeed`,
+   *  `vehicleSoundsImpactFullSpeed`), the metres a vehicle is heard over (`vehicleSoundsDistance`)
+   *  and their Doppler effect (`vehicleSoundsDoppler`), each setting by its field
+   *  (`WorldOptions`), resolved over the page. Written, the settings named apply from the next
+   *  physics tick — one `null` gives it back to its default, one left out stays —; one a setting
+   *  does not take is refused. A vehicle's own are `vehicle.set({ sound })`. */
+  get vehicleSounds(): FamilyValues<'vehicleSounds'>
+  set vehicleSounds(options: VehicleSoundsOptions)
 }
