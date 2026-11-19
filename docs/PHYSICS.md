@@ -338,29 +338,39 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   peak torque, the engine and the driven wheels turn as one body: the engine at `Σ gᵢ·ωᵢ`, `gᵢ`
   the gear's ratio by the differential's and by the wheel's share of the torque open (an ideal
   differential's, its work in its work out), of inertia `M = diag(Iw) + Ie·g·gᵀ`, whose inverse
-  is `diag(1/Iw) − κ·u·uᵀ`, `u = g/Iw`, `κ = Ie / (1 + Ie·Σ gᵢ²/Iwᵢ)`. A driven wheel answers its
-  tyre's impulse with `1/(M⁻¹)ᵢᵢ`, Jolt's tyre code else unchanged, and hands `(M⁻¹)ⱼᵢ` of it to
-  each other driven wheel and the engine; Jolt's velocity steps converge it as they do every
-  contact, the open differential's mode by `(a/(1 + a))²` a step, `a = Ie·gᵢ²/Iwᵢ` (the car's first
-  gear 5.5: 0.72, 4 % left after Jolt's 10 steps; fourth 0.8: 0.2). The engine's net torque and
-  the driven wheels' brakes and drag turn them through `M⁻¹` before the solve; a brake that would
-  stop a driven wheel, wheels below the engine's idle, or a clutch carrying past its capacity let
-  it slip for the step. It lets go once what it carried over a step, read on the engine — its
-  torque less its losses and what spun it —, passes its capacity. Slipping, the engine turns
-  apart, and the clutch hands it and each driven wheel, by `gᵢ`, `clutch` — its stiffness, the
-  torque per rad/s of slip, 2,000 for the car and 500 for the motorcycle — by the slip, up to its
-  capacity, and no more than the tyres take; it engages once its slip turned the other way over a
-  step, or once what it hands would close it within one, angular momentum kept. A limited slip
-  differential is an open one whose outputs a friction holds together, solved with the tyres
-  (`readSplit`, `solveSlips`): up to what Jolt's law moves from the faster to the slower
+  is `diag(1/Iw) − κ·u·uᵀ`, `u = g/Iw`, `κ = Ie / (1 + Ie·Σ gᵢ²/Iwᵢ)`. The driven tyres' rows along
+  are solved together at each velocity step, Jolt's tyre code else unchanged: each impulse the one
+  that brings its rim to the ground's speed, through `M⁻¹` over them inverted in closed form
+  (Sherman–Morrison), a tyre past its grip held at it and the rest solved again (`solveDriven`,
+  `vehicleAxles.test.ts`). Solved one after the other, the engine and the driven wheels came onto
+  the ground by `(a/(1 + a))²` a step, `a = Ie·gᵢ²/Iwᵢ`, the rest left on the first driven wheel:
+  3.4 % after Jolt's 10 steps on the car in first, 84 % on a 4×2 truck's, one tyre spinning and its
+  gearbox never shifting up. The engine's net torque and the driven wheels' brakes and drag turn
+  them through `M⁻¹` before the solve; a brake that would stop a driven wheel, wheels below the
+  engine's idle, or a clutch carrying past its capacity let it slip for the step — at its capacity
+  the way it carried past it, else by its slip, none as it parts. Within the solve it carries its
+  capacity over the step at most, what it carried as it engaged in it: past it, it lets go for the
+  rest of the step, the tyres then turning the wheels alone (`partClutch`, `vehicleClutch.test.ts`).
+  It lets go once what it carried over a step, read on the engine — its torque less its losses and
+  what spun it —, passes its capacity. Slipping, the engine turns apart, and the clutch hands it and
+  each driven wheel, by `gᵢ`, `clutch` — its stiffness, the torque per rad/s of slip, 2,000 for the
+  car and 500 for the motorcycle — by the slip, up to its capacity, and no more than the tyres take;
+  it engages once its slip turned the other way over a step, or once what it hands would close it
+  within one, angular momentum kept. The engine's own speed is the module's, carried with the
+  vehicle: Jolt's engine is handed it within its idle and its redline, for its curve and `v.rpm`,
+  but a manual one shifted down early turns past its redline, its limiter cutting its fuel. A
+  limited slip differential is an open one whose outputs a friction holds together, solved with the
+  tyres (`readSplit`, `solveSlips`): up to what Jolt's law moves from the faster to the slower
   (`CalculateTorqueRatio`, its centre's between differentials), `α` of the faster's share of what
-  the clutch carries, between an axle's wheels and between each differential's input and the
-  slowest's; a friction opposes the slip whichever way the torque goes, where Jolt's split handed an
-  engine braking through the slower more of it. Jolt's gearbox reads the engine at the step's end
-  against its start (`rpm ≥ old`): slipping or open, as the clutch's step leaves it, the tyres
-  never turning it; engaged, as the tyres' solve left it, read at the next step, a step later
-  than Jolt's clutch's estimate. Read a step late slipping too, it read through a shift the rise
-  of the step before it, and with no latency between shifts shifted on at the shift's first step. Read before Jolt's step, the wheels' spin at its end was predicted, each tyre
+  the clutch carries, between an axle's wheels and between each differential's input the centre
+  moves torque from and each one's it moves it to, by the share Jolt's law hands each; a friction
+  opposes the slip whichever way the torque goes, where Jolt's split handed an engine braking
+  through the slower more of it. Jolt's gearbox reads the engine at the step's end against its start
+  (`rpm ≥ old`): slipping or open, as the clutch's step leaves it, the tyres never turning it;
+  engaged, as the tyres' solve left it, read at the next step, a step later than Jolt's clutch's
+  estimate. Read a step late slipping too, it read through a shift the rise of the step before it,
+  and with no latency between shifts shifted on at the shift's first step. Read before Jolt's step,
+  the wheels' spin at its end was predicted, each tyre
   holding or sliding as the clutch's torque asked (its last mechanism): what the coupled solve did
   to a sliding tyre was missed, and floored in first free of its tyres the engine ran 18 to 34 rpm
   off its wheels. Jolt's viscous clutch reckons the
@@ -380,9 +390,9 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   57 rpm off its wheels. A manual pulls away with its engine
   held at its idle, the clutch slipping handing what the engine drives until the wheels reach the
   idle at the clutch (`tractionTorque` lands the engine on its floor at least, where it asked it to
-  fall to the wheels' standstill and shut the throttle: in gear from rest the car never moved). At its redline an engine's limiter
-  holds its torque to what brings it there, with the wheels it turns with or through what its
-  slipping clutch hands, so a gear tops out at the speed it
+  fall to the wheels' standstill and shut the throttle: in gear from rest the car never moved).
+  At its redline an engine's limiter holds its torque to what brings it there, with the wheels it
+  turns with or through what its slipping clutch hands, so a gear tops out at the speed it
   turns the redline at; Jolt, which has none, held the engine at its redline and left the wheels
   the torque that spun it past, some 9 % past that speed at half the car's redline. The car's default stays a sports
   car's six gears (the module's five, plus 0.50); pass `gears` for five. `gearbox:

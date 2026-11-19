@@ -125,8 +125,7 @@ void add(const VehicleWords &v) {
   }
   tuneVehicle(vehicle, v);
   // It starts at idle, its tune having held Jolt's own start to its speeds.
-  VehicleEngine &started = engineOf(vehicle);
-  started.SetCurrentRPM(started.mMinRPM);
+  setEngine(vehicle, engineOf(vehicle).mMinRPM / VehicleEngine::cAngularVelocityToRPM);
   vehicle.onBodyAt = onBody.add(slotIndex, index);
   world().system->AddConstraint(vehicle.constraint);
   world().system->AddStepListener(vehicle.constraint);
@@ -189,7 +188,7 @@ void applyInput(Vehicle &v, float dt) {
   }
   if (v.parked && forward == 0) {
     brake = 1;
-    if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
+    if (!engine.AllowSleep()) setEngine(v, engine.mMinRPM / VehicleEngine::cAngularVelocityToRPM);
   } else slowVehicle(v, body, forward, brake, dt);
   // What a tracked vehicle's engine loses within the step, its tracks' ratios set (`holdEngine`);
   // a car's or a motorcycle's engine and clutch are its controller's (`stepDrivetrain`).
@@ -346,6 +345,9 @@ struct WheelGround final : Wheel {
   template <class W> static auto &along(W &wheel) { return wheel.*&WheelGround::mContactLongitudinal; }
 };
 
+/// The controller of the motorcycle `vehicle`, its lean ours (`Motorcycle`).
+Motorcycle &bikeOf(const Vehicle &vehicle) { return *static_cast<Motorcycle *>(vehicle.constraint->GetController()); }
+
 }  // namespace
 
 void writeVehicles() {
@@ -384,12 +386,16 @@ bool saveVehicle(uint32_t id, StateRecorder &out) {
   // Its drivetrain's clutch as the last step left it (`Drivetrain`): engaged or not and in which
   // gear, the way it slipped, what it carried, and the engine's speed as that step started, which
   // Jolt's gearbox reads the engine against; the module replaced engages it, lets it go and shifts
-  // as the fresh one does.
+  // as the fresh one does. Then the engine's own speed, which Jolt's holds within its idle and its
+  // redline, and a motorcycle's lean's error summed over time, which Jolt's own state leaves out:
+  // the fresh module's lean controller would push it as from none.
   out.Write(vehicle->drive.locked);
   out.Write(vehicle->drive.ratio);
   out.Write(vehicle->drive.way);
   out.Write(vehicle->drive.held);
   out.Write(vehicle->drive.readRPM);
+  out.Write(vehicle->drive.spin);
+  if (vehicle->kind == MOTORCYCLE) out.Write(bikeOf(*vehicle).leanIntegral());
   // The last step's length, the tyres' loads read over it: the fresh module's first run, of no
   // step, writes them as the module replaced did.
   out.Write(stepped);
@@ -425,6 +431,8 @@ bool restoreVehicle(uint32_t id, StateRecorder &in) {
   in.Read(vehicle->drive.way);
   in.Read(vehicle->drive.held);
   in.Read(vehicle->drive.readRPM);
+  in.Read(vehicle->drive.spin);
+  if (vehicle->kind == MOTORCYCLE) in.Read(bikeOf(*vehicle).leanIntegral());
   in.Read(stepped);
   for (Wheel *wheel : vehicle->constraint->GetWheels()) {
     SubShapeID::Type part = 0;
