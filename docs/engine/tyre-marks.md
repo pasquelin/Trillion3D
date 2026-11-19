@@ -30,8 +30,11 @@ longer. What its strips laid stays in the ring.
 Each wheel reads `WHEEL_TYRE_AT`: on the ground, the contact point and normal (held upward), the
 load (N), `slideAlong` and `slideAcross` (m/s), the body and the terrain rank it touches. The ground
 says what it keeps (`readGroundMatter`, read at every step, so a page's write marks from the next;
-the body, its rank, whether it moves and the mesh it is, `readGround`, read again only where they
-change, so no step hands a body's id into a call): a body its matter as the physics reads it — its
+the body, whether it moves and the mesh it is read again only where it changes, so no step hands a
+body's id into a call; off the ground a wheel holds none). The wheels' grounds and the tyre's law
+there are read once a step for the marks and the vehicle sounds both (`readWheelGrounds`,
+`sdk-core/modules/marks/ring/wheelGrounds.ts`): the page lays a tick's marks before it reads its
+newest records, so the sounds hear the last step's without reading it again. A body its matter as the physics reads it — its
 material's preset (`material.physics`, `PHYSICS_MATERIALS`:
 `asphalt` keeps all the rubber, `sand` 0.5 print, `snow` 0.6, `grass` 0.3, `mud` 0.8), the
 material's own `rubber` and `print` over it, the default's (a hard ground) for a group's body,

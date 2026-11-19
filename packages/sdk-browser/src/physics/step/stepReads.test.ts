@@ -1,7 +1,8 @@
 // What the page reads lags the steps its hooks run at (`stepReads.ts`): each tick held while a hook
 // is, read in order once the hooks reach its step, the oldest at once past the ring, all of them
 // as the last hook goes; a body's physics reads the lagging state, drawn at the newest; the
-// vehicles' records of each step follow their tick, in order, which the tyre marks are laid from.
+// vehicles' records of each step follow their tick, in order, which the tyre marks are laid from,
+// before its newest records are read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
@@ -120,4 +121,26 @@ test('each step’s vehicle records go with their tick, in order, kept up with o
     ],
     'read in order as the hooks reach them',
   )
+})
+
+test('a tick’s vehicle steps are laid before its newest records are read, kept up with or held', () => {
+  const order: string[] = []
+  const reads = createStepReads({
+    poses: { lag() {}, note() {} },
+    vehicles: { note: () => void order.push('note'), lay: () => void order.push('lay') },
+    bodies: { generation: new Uint8Array(1) },
+  })
+  const tick = (step: number) =>
+    reads.receive(
+      record(step),
+      1,
+      { words: Uint32Array.of(step), befores: null, steps: Uint32Array.of(step) },
+      step,
+    )
+  tick(1)
+  assert.deepEqual(order, ['lay', 'note'], 'keeping up')
+  reads.follow(true)
+  tick(2)
+  reads.reach(2)
+  assert.deepEqual(order.slice(2), ['lay', 'note'], 'held')
 })

@@ -9,8 +9,10 @@ const HELD = 2 * STEP_DELAY
 
 /** Where what the page reads of a tick goes: the bodies' (`../poses.ts`) — which a tick writes
  *  itself while the reads keep up, held back from it (`lag`) while they lag — and the vehicles'
- *  (`../vehicles/vehicles.ts`): their newest records (`note`), and each step's, in order, which
- *  their tyre marks are laid from (`lay`); `generation` the bodies' slots' now. */
+ *  (`../vehicles/vehicles.ts`): each step's records, in order, which their tyre marks are laid
+ *  from (`lay`), then their newest (`note`) — a vehicle's newest is its last step's, whose wheels'
+ *  grounds its sounds hear as its marks read them (`heardWheelGrounds`); `generation` the bodies'
+ *  slots' now. */
 type Readers = {
   poses: {
     lag(on: boolean): void
@@ -79,8 +81,8 @@ export function createStepReads(readers: Readers) {
     const { poses, vehicles, steps } = ring[first]
     const { generation } = readers.bodies
     readers.poses.note(poses.words, poses.floats, poses.length / POSE_WORDS, generation)
-    readers.vehicles.note(vehicles.words, vehicles.floats, vehicles.length)
     readers.vehicles.lay(steps.words, steps.floats, steps.length)
+    readers.vehicles.note(vehicles.words, vehicles.floats, vehicles.length)
     first = (first + 1) % HELD
     count--
   }
@@ -104,8 +106,8 @@ export function createStepReads(readers: Readers) {
       if (!lagging) {
         if (!vehicles) return
         const { words: from, steps } = vehicles
-        readers.vehicles.note(from, floatsOf(from), from.length)
         if (steps) readers.vehicles.lay(steps, floatsOf(steps), steps.length)
+        readers.vehicles.note(from, floatsOf(from), from.length)
         return
       }
       if (count === HELD) readOldest()

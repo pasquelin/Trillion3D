@@ -1,5 +1,5 @@
 // Whether the body an engine id names moves, as the physics made it: what a tyre's marks read of
-// the ground it touches (`readGround`), a cooked body no mesh names as well as a page's mesh.
+// the ground it touches (`readWheelGrounds`), a cooked body no mesh names as well as a page's mesh.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'

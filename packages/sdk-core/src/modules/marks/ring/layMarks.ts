@@ -5,8 +5,6 @@ import {
   wheelsOf,
   type Vehicle,
 } from '../../../physics/vehicle/engine.ts'
-import { readGroundMatter } from '../../../physics/ground/engine.ts'
-import { readGround } from './groundMarks.ts'
 import { NO_PREVIOUS, TREAD_PERIOD } from './markLayout.ts'
 import {
   markStoreOf,
@@ -20,8 +18,8 @@ import {
   type MarkStore,
   type VehicleTracks,
 } from './markStore.ts'
-import { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
 import { resolveVehicleMarks } from './vehicleMarksRead.ts'
+import { groundsOf, readWheelGrounds, WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
 
 /**
  * The tyre marks laid after a step: each wheel of a vehicle read from the words the physics wrote of
@@ -30,8 +28,9 @@ import { resolveVehicleMarks } from './vehicleMarksRead.ts'
  * on in its world's ring (`MarkStore`). A tyre lays rubber as it slides (a smooth step from
  * `slideStart` to `slideFull` m/s), times the share its load gives (`2k / (1 + k)` of `k` its load
  * over the rest load: 1 on it, rising slower past it, none without load) and the share the ground
- * keeps (`PhysicsMatter.rubber`, read each step: `readGroundMatter`) — the tyre's law, which the
- * vehicle sounds' squeal reads too (`./tyreLaw.ts`); on soft ground it presses a print by its load
+ * keeps (`PhysicsMatter.rubber`, read each step: `readGroundMatter`) — the tyre's law
+ * (`./tyreLaw.ts`), read once a step with the wheels' grounds for the marks and the vehicle sounds'
+ * squeal both (`./wheelGrounds.ts`); on soft ground it presses a print by its load
  * alone (`PhysicsMatter.print`), a track's links where the vehicle is tracked. Its strip is cut where it
  * leaves the ground, lays nothing, touches another body, touches a body that moves, or jumps
  * farther than a step can go. Each sample is owed to the ring until the next one shows how far it
@@ -42,7 +41,7 @@ import { resolveVehicleMarks } from './vehicleMarksRead.ts'
  * its removal lets its tracks go (`dropVehicleMarks`). Nothing is allocated past a vehicle's first
  * marks, each `vehicle.set` and each making: a step's functions hand each other no fractional
  * number, which V8 boxes where it does not inline the call (`../../../world/animation/handOver.ts`)
- * — the sample in `fresh`, the reach in `reached`, the tyre's law's figures in `TYRE` —, and compute their
+ * — the sample in `fresh`, the reach in `reached`, the tyre's law's figures in the wheels' grounds —, and compute their
  * lengths, shares and steps as expressions.
  */
 
@@ -118,8 +117,7 @@ function readTracks(store: MarkStore, vehicle: Vehicle, held: VehicleTracks | un
   }
   if (tracksIn.get(vehicle) !== store) dropVehicleMarks(vehicle)
   const state = new Float64Array(vehicle.wheels.length * TRACK_WORDS)
-  const grounds: VehicleTracks['grounds'] = vehicle.wheels.map(() => null)
-  const tracks = { owner: vehicle, spec, marks, links, halfWidths, state, grounds }
+  const tracks = { owner: vehicle, spec, marks, links, halfWidths, state }
   for (let at = 0; at < state.length; at += TRACK_WORDS) resetTrack(state, at)
   store.tracks.push(tracks)
   store.byOwner.set(vehicle, tracks)
@@ -250,43 +248,37 @@ function carryStrip(store: MarkStore, tracks: VehicleTracks, w: number) {
   state[at + TRACK.lastSeq] = store.laid - 1
 }
 
-/** The terrain rank of a word: −1 for none, a body that is no terrain's. */
-const rankOf = (word: number) => (word >= 0 ? Math.round(word) : -1)
+/** A wheel as `noteWheel` reads it: a step's state words as floats (over any buffer, a shared one
+ *  included), its tyre's at `t`, and its vehicle's grounds as that step left them
+ *  (`readWheelGrounds`). */
+type TyreRead = { floats: Float32Array; t: number; grounds: Float64Array }
 
-/** A wheel as `noteWheel` reads it: a step's state words (`floats` the same words, over any buffer,
- *  a shared one included), its tyre's at `t`. */
-type TyreRead = { words: Uint32Array; floats: Float32Array; t: number }
-
-/** Wheel `w` of `tracks` after a step, its tyre words at `t`, its full share's load written
- *  (`writeRestLoad`):
- *  the sample it marks with made (`fresh`) and its strip carried on (`carryStrip`), or its strip
- *  cut where it marks nothing. */
+/** Wheel `w` of `tracks` after a step, its tyre words at `t` and its ground's in `grounds`
+ *  (`WHEEL_GROUND`): the sample it marks with made (`fresh`) and its strip carried on
+ *  (`carryStrip`), or its strip cut where it marks nothing — off the ground, on a body that moves,
+ *  or on another body than its strip's. */
 function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: TyreRead) {
-  const { words, floats, t } = tyre,
-    { state, marks } = tracks,
-    at = w * TRACK_WORDS
+  const { floats, t, grounds } = tyre,
+    { state } = tracks,
+    at = w * TRACK_WORDS,
+    g = w * WHEEL_GROUND_WORDS
   const nx = floats[t + WHEEL_TYRE_AT.normalX],
     ny = floats[t + WHEEL_TYRE_AT.normalY],
     nz = floats[t + WHEEL_TYRE_AT.normalZ]
   // The ground's normal, held upward whichever way the contact names it.
   const normal = Math.sqrt(nx * nx + ny * ny + nz * nz) * (ny < 0 ? -1 : 1)
-  if (floats[t + WHEEL_TYRE_AT.onGround] !== 1 || !normal) {
-    // Off the ground it holds no body: a ground the page takes out meanwhile is let go.
+  if (!grounds[g + WHEEL_GROUND.on] || !normal) {
     state[at + TRACK.body] = -1
-    tracks.grounds[w] = null
     return cutStrip(store, tracks, w)
   }
-  const body = words[t + WHEEL_TYRE_AT.contactBody]
+  const body = grounds[g + WHEEL_GROUND.body]
   if (body !== state[at + TRACK.body]) {
     cutStrip(store, tracks, w)
-    readGround(tracks, w, body)
+    state[at + TRACK.body] = body
   }
-  if (state[at + TRACK.moving]) return cutStrip(store, tracks, w)
-  state[at + TRACK.rank] = rankOf(floats[t + WHEEL_TYRE_AT.groundMaterial])
-  readGroundMatter(tracks.grounds[w], state, at + TRACK.ground)
-  writeTyreShares(marks, floats, t, state, at + TRACK.ground)
-  const rubber = TYRE[TYRE_AT.rubber],
-    print = Math.min(1, state[at + TRACK.groundPrint] * TYRE[TYRE_AT.load])
+  if (grounds[g + WHEEL_GROUND.moving]) return cutStrip(store, tracks, w)
+  const rubber = grounds[g + WHEEL_GROUND.rubber],
+    print = Math.min(1, grounds[g + WHEEL_GROUND.print] * grounds[g + WHEEL_GROUND.load])
   if (!(rubber > 0) && !(print > 0)) return cutStrip(store, tracks, w)
   for (let k = 0; k < 3; k++) fresh[k] = floats[t + WHEEL_TYRE_AT.contactPoint + k]
   fresh[TRACK_SAMPLE.normal] = nx / normal
@@ -297,19 +289,22 @@ function noteWheel(store: MarkStore, tracks: VehicleTracks, w: number, tyre: Tyr
   carryStrip(store, tracks, w)
 }
 
-/** No words: what `tyre` holds between two steps, so it keeps no step's buffer. */
-const NO_WORDS = new Uint32Array(0),
-  NO_FLOATS = new Float32Array(0)
+/** No words: what `tyre` holds between two steps, so it keeps no step's buffer nor vehicle's
+ *  grounds. */
+const NO_FLOATS = new Float32Array(0),
+  NO_GROUNDS = new Float64Array(0)
 /** What a step's words of one wheel are read through, rewritten in place for each. */
-const tyre: TyreRead = { words: NO_WORDS, floats: NO_FLOATS, t: 0 }
+const tyre: TyreRead = { floats: NO_FLOATS, t: 0, grounds: NO_GROUNDS }
 
 /**
  * The marks `vehicle`'s wheels leave after a step, read from its state's words (`words`, `floats`
  * the same words) whose tyres begin at `first` (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel): laid in
  * its world's marks (`markStoreOf`, by its body's scene) while the marks module runs — its stop let
  * them go (`createMarkStore`) —, none for a vehicle in no world or whose marks are off
- * (`VehicleMarksOptions`). Allocation-free but at a vehicle's first marks, after each `vehicle.set`
- * and each making.
+ * (`VehicleMarksOptions`). Its wheels' grounds and the tyre's law there are read once for the step
+ * (`readWheelGrounds`), which its sounds hear without reading them again where the step is its
+ * newest (`heardWheelGrounds`); where it lays none, its sounds read them. Allocation-free but at a
+ * vehicle's first marks, after each `vehicle.set` and each making.
  */
 export function layVehicleMarks(
   vehicle: Vehicle,
@@ -318,17 +313,19 @@ export function layVehicleMarks(
   first: number,
 ) {
   const store = markStoreOf(vehicle.body)
-  if (!store?.drawn) return
-  const tracks = tracksOf(store, vehicle)
-  if (!tracks) return
-  const count = tracks.owner.wheels.length
-  tyre.words = words
+  const tracks = store?.drawn ? tracksOf(store, vehicle) : undefined
+  if (!store || !tracks) {
+    groundsOf(vehicle).fresh = false
+    return
+  }
+  const grounds = readWheelGrounds(vehicle, tracks.marks, words, floats, first)
+  grounds.fresh = true
   tyre.floats = floats
-  writeRestLoad(tracks.marks, count, floats, first)
-  for (let w = 0; w < count; w++) {
+  tyre.grounds = grounds.state
+  for (let w = 0; w < tracks.owner.wheels.length; w++) {
     tyre.t = first + w * WHEEL_TYRE_WORDS
     noteWheel(store, tracks, w, tyre)
   }
-  tyre.words = NO_WORDS
   tyre.floats = NO_FLOATS
+  tyre.grounds = NO_GROUNDS
 }

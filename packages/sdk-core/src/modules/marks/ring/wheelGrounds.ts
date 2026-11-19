@@ -1,0 +1,132 @@
+import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
+import { groundMesh, readGroundMatter, type GroundNamer } from '../../../physics/ground/engine.ts'
+import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
+import type { Object3D } from '../../../world/object/object3d.ts'
+import { TYRE, TYRE_AT, writeRestLoad, writeTyreShares } from './tyreLaw.ts'
+import type { VehicleMarks } from './vehicleMarksRead.ts'
+
+/**
+ * A VEHICLE'S WHEELS ON THEIR GROUND after a step, read once for its tyre marks and its sounds
+ * (`readWheelGrounds`): each wheel's ground words (`GROUND`: the body it touches, the terrain rank
+ * under it, the shares of rubber and print it keeps, `readGroundMatter`), whether that body moves,
+ * whether the wheel stands on the ground, and the tyre's law there (`writeTyreShares`: its slide's
+ * step, its load's share, the rubber it lays). The body is named where it changes (`groundMesh`,
+ * `host.moves`) — an id handed into a call is boxed past the small integers —, the rank and the
+ * matter read at each step, so a page's write of a share is read from the next. Off the ground a
+ * wheel holds no body nor mesh — a ground the page takes out meanwhile is let go — and every share
+ * is 0. Nothing allocated past a vehicle's first read.
+ */
+
+/** What names the body a wheel touches by its engine id (`Vehicle._host.meshOf`, `GroundNamer`)
+ *  and says whether it moves (`Vehicle._host.moves`). */
+export type BodyNamer = (NonNullable<GroundNamer> & { moves(id: number): boolean }) | null
+
+/** What a vehicle's grounds are read for: its wheels and the host that names its bodies, none once
+ *  the physics let it go. */
+export interface GroundOwner {
+  readonly wheels: readonly Object3D[]
+  readonly _host: BodyNamer
+}
+
+/** A wheel's words in its vehicle's grounds (`VehicleGrounds.state`): its ground's (`GROUND`), then
+ *  whether its body moves, whether it stands on the ground, and the tyre's law's slide step, load
+ *  share and rubber (`TYRE_AT`). */
+export const WHEEL_GROUND = {
+  ...GROUND,
+  moving: GROUND_WORDS,
+  on: GROUND_WORDS + 1,
+  slide: GROUND_WORDS + 2,
+  load: GROUND_WORDS + 3,
+  rubber: GROUND_WORDS + 4,
+} as const
+/** Words of a wheel's ground (`WHEEL_GROUND`). */
+export const WHEEL_GROUND_WORDS = GROUND_WORDS + 5
+
+/** A vehicle's wheels' grounds: their words (`WHEEL_GROUND`), their meshes (`null` for none), and
+ *  whether its tyre marks read them from its newest record, which its sounds have not heard yet
+ *  (`heardWheelGrounds`). */
+export interface VehicleGrounds {
+  readonly state: Float64Array
+  readonly meshes: (Object3D | null)[]
+  fresh: boolean
+}
+
+const byOwner = new WeakMap<GroundOwner, VehicleGrounds>()
+
+/** `owner`'s grounds, made at its first read and again where its wheels' count changed: no body
+ *  touched yet, each wheel's named at its first step on the ground. */
+export function groundsOf(owner: GroundOwner): VehicleGrounds {
+  const count = owner.wheels.length
+  let grounds = byOwner.get(owner)
+  if (grounds?.meshes.length === count) return grounds
+  const state = new Float64Array(count * WHEEL_GROUND_WORDS)
+  for (let at = 0; at < state.length; at += WHEEL_GROUND_WORDS) state[at + GROUND.body] = -1
+  grounds = { state, meshes: owner.wheels.map(() => null), fresh: false }
+  byOwner.set(owner, grounds)
+  return grounds
+}
+
+/**
+ * `owner`'s grounds read from a step's words (`words`, `floats` the same words) whose tyres begin at
+ * `first` (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel), by the tyre's law of its `marks`
+ * (`writeRestLoad` once, then `writeTyreShares` a wheel on the ground).
+ */
+export function readWheelGrounds(
+  owner: GroundOwner,
+  marks: VehicleMarks,
+  words: Uint32Array,
+  floats: Float32Array,
+  first: number,
+) {
+  const grounds = groundsOf(owner),
+    { state, meshes } = grounds,
+    host = owner._host,
+    count = owner.wheels.length
+  writeRestLoad(marks, count, floats, first)
+  for (let w = 0; w < count; w++) {
+    const t = first + w * WHEEL_TYRE_WORDS,
+      at = w * WHEEL_GROUND_WORDS
+    if (floats[t + WHEEL_TYRE_AT.onGround] !== 1) {
+      for (let k = 0; k < WHEEL_GROUND_WORDS; k++) state[at + k] = 0
+      state[at + GROUND.body] = -1
+      meshes[w] = null
+      continue
+    }
+    const body = words[t + WHEEL_TYRE_AT.contactBody]
+    if (body !== state[at + GROUND.body]) {
+      state[at + GROUND.body] = body
+      state[at + WHEEL_GROUND.moving] = body !== NO_INDEX && host?.moves(body) ? 1 : 0
+      meshes[w] = groundMesh(host, body)
+    }
+    const rank = floats[t + WHEEL_TYRE_AT.groundMaterial]
+    state[at + GROUND.rank] = rank >= 0 ? Math.round(rank) : -1
+    state[at + WHEEL_GROUND.on] = 1
+    readGroundMatter(meshes[w], state, at)
+    writeTyreShares(marks, floats, t, state, at)
+    state[at + WHEEL_GROUND.slide] = TYRE[TYRE_AT.slide]
+    state[at + WHEEL_GROUND.load] = TYRE[TYRE_AT.load]
+    state[at + WHEEL_GROUND.rubber] = TYRE[TYRE_AT.rubber]
+  }
+  return grounds
+}
+
+/**
+ * `owner`'s grounds for its sounds, from its newest record (`words`, `floats`, `first` as
+ * `readWheelGrounds` reads them): those its tyre marks read from that record's step — the page lays
+ * a tick's marks before it reads its newest records (`physics/step/stepReads.ts`), and a vehicle's
+ * newest record is its last step's —, else read now. Either way heard: the next are read again
+ * unless the marks read them first.
+ */
+export function heardWheelGrounds(
+  owner: GroundOwner,
+  marks: VehicleMarks,
+  words: Uint32Array,
+  floats: Float32Array,
+  first: number,
+) {
+  const held = groundsOf(owner)
+  const grounds = held.fresh ? held : readWheelGrounds(owner, marks, words, floats, first)
+  grounds.fresh = false
+  return grounds
+}

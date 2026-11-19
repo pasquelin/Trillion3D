@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
+import { groundsOf } from './wheelGrounds.ts'
 import { Material } from '../../../world/material/material.ts'
 import type { Mesh } from '../../../world/object/mesh.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
@@ -81,11 +82,11 @@ test('a wheel’s ground is named once a body: no step hands its id to the host'
 test('a wheel off the ground holds no ground: one the page takes out meanwhile is let go', () => {
   const rig = markRig()
   rig.step(carAt(0))
-  const { grounds } = rig.store.byOwner.get(rig.made)!
+  const { meshes } = groundsOf(rig.made)
   assert.ok(
-    grounds.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
+    meshes.every((mesh) => mesh === rig.grounds[GROUNDS.asphalt]),
     'named on the road',
   )
   rig.step(() => null)
-  assert.deepEqual(grounds, [null, null, null, null], 'let go in the air')
+  assert.deepEqual(meshes, [null, null, null, null], 'let go in the air')
 })

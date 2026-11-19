@@ -9,9 +9,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carAt, GROUNDS, heldNodes, markRig } from './marks.fixture.ts'
-import { presetMatterOf } from '../../../physics/body/engine.ts'
+import { GROUND, presetMatterOf } from '../../../physics/body/engine.ts'
 import { PHYSICS_MATERIALS } from '../../../physics/index.ts'
 import { TRACK, TRACK_SAMPLE, TRACK_WORDS } from './markStore.ts'
+import { groundsOf, WHEEL_GROUND, WHEEL_GROUND_WORDS } from './wheelGrounds.ts'
 
 /** The distance between two points. */
 const distance = (a: readonly number[], b: readonly number[]) =>
@@ -151,8 +152,8 @@ test('a wheel on a cooked body that moves, which no mesh names, lays nothing eit
   for (let k = 0; k < 20; k++)
     step((w) => ({ ...carAt(k * 0.2)(w), along: 6, body: GROUNDS.cooked }))
   assert.equal(store.count, 0, 'no mark left behind as the body goes')
-  const { state } = store.byOwner.get(made)!
-  for (let w = 0; w < 4; w++) assert.equal(state[w * TRACK_WORDS + TRACK.moving], 1)
+  const { state } = groundsOf(made)
+  for (let w = 0; w < 4; w++) assert.equal(state[w * WHEEL_GROUND_WORDS + WHEEL_GROUND.moving], 1)
 })
 
 test('soft ground takes a print without a slide, its tread’s phase along the strip; a track’s links are its opposite', () => {
@@ -208,8 +209,8 @@ test('the ground’s matter is the body’s as the physics reads it: a sand heig
   const group = markRig()
   for (let k = 0; k < 6; k++)
     group.step((w) => ({ ...carAt(k * 0.3)(w), along: 8, body: GROUNDS.group }))
-  const { state } = group.store.byOwner.get(group.made)!
+  const { state } = groundsOf(group.made)
   const none = presetMatterOf(undefined)
-  assert.equal(state[TRACK.groundRubber], none.rubber, 'a group wears no material')
-  assert.equal(state[TRACK.groundPrint], none.print)
+  assert.equal(state[GROUND.rubber], none.rubber, 'a group wears no material')
+  assert.equal(state[GROUND.print], none.print)
 })

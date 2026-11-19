@@ -1,9 +1,7 @@
-import type { Object3D } from '../../../world/object/object3d.ts'
 import { heldByScene } from '../../../world/object/hangsUnder.ts'
 import { MARKS_RULES } from '../../../contracts/marksOptions.ts'
 import { MARK_NODE, MARK_NODE_WORDS, NO_PREVIOUS } from './markLayout.ts'
-import { GROUND, GROUND_WORDS } from '../../../physics/body/engine.ts'
-import type { BodyNamer } from './groundMarks.ts'
+import type { GroundOwner } from './wheelGrounds.ts'
 import type { VehicleMarks } from './vehicleMarksRead.ts'
 
 /**
@@ -15,13 +13,9 @@ import type { VehicleMarks } from './vehicleMarksRead.ts'
  * once the next sample shows how far it went, so the strip never runs ahead of the drawn tyre —;
  * that sample — the contact point, the ground's normal, the strip's half width, the shares of rubber
  * and print and the tread's phase there — in a row, as a node holds them (`writeNode`); and the
- * ground it touches: its body's engine id, its terrain
- * rank (−1 for none), the shares of rubber and print it keeps and whether it moves (a body not
- * static): the body read again only where it changes, the rank written at each step.
+ * engine id of the body its strip lies on (−1 for none): a strip is cut where the wheel's ground
+ * (`./wheelGrounds.ts`) names another.
  */
-/** Where a track's ground words begin (`TRACK.ground`). */
-const GROUND_AT = 21
-
 export const TRACK = {
   last: 0,
   lastSeq: 1,
@@ -37,16 +31,10 @@ export const TRACK = {
   /** x, y, z, then the normal's, the half width, the rubber, the print and the tread's phase
    *  (`TRACK_SAMPLE`). */
   sample: 11,
-  /** Its ground's words (`GROUND`, `readGroundMatter`): body, rank, rubber, print. */
-  ground: GROUND_AT,
-  body: GROUND_AT + GROUND.body,
-  rank: GROUND_AT + GROUND.rank,
-  groundRubber: GROUND_AT + GROUND.rubber,
-  groundPrint: GROUND_AT + GROUND.print,
-  moving: GROUND_AT + GROUND_WORDS,
+  body: 21,
 } as const
 /** Words of a wheel's track. */
-export const TRACK_WORDS = TRACK.moving + 1
+export const TRACK_WORDS = TRACK.body + 1
 /** The sample's words, after its point: the normal, the strip's half width, the rubber, the print —
  *  a node's order up to its birth (`MARK_NODE`) —, then the tread's phase. */
 export const TRACK_SAMPLE = {
@@ -59,28 +47,17 @@ export const TRACK_SAMPLE = {
 /** Words of a sample (`TRACK_SAMPLE`). */
 export const TRACK_SAMPLE_WORDS = 10
 
-/** What owns a vehicle's tracks: the vehicle, its wheels, and its host while the physics holds it
- *  (`Vehicle._host`), which names its bodies, none once it is taken out. */
-interface TrackOwner {
-  readonly wheels: readonly Object3D[]
-  readonly _host: BodyNamer
-}
-
 /** A vehicle's tracks, one a wheel of its owner's: its options as last read (`spec`, the one they
  *  were read from), whether its prints are a track's links, each wheel's strip half width — of its
- *  width as the physics was given it, the vehicle's as it was made —, the wheels' tracks
- *  (`TRACK`) and the ground meshes they touch. */
+ *  width as the physics was given it, the vehicle's as it was made —, and the wheels' tracks
+ *  (`TRACK`); its owner the vehicle, whose wheels' grounds are read apart (`GroundOwner`). */
 export interface VehicleTracks {
-  readonly owner: TrackOwner
+  readonly owner: GroundOwner
   spec: object | undefined
   marks: VehicleMarks
   links: boolean
   halfWidths: Float64Array
   readonly state: Float64Array
-  /** Each wheel's ground mesh, named where its body changes (`readGround`), `null` for none and off
-   *  the ground: what
-   *  each step reads the ground's matter of (`readGroundMatter`). */
-  readonly grounds: (Object3D | null)[]
 }
 
 /**
