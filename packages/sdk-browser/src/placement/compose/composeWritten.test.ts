@@ -25,10 +25,11 @@ const local = (x: number, z: number, lean = 0) => {
   return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, x, 0, z, 1]
 }
 
-/** `HELD` blended roots under one parent, every one linked whole, each page an entry of its own;
- *  the selection hears each root touched and each group named. */
-function forest() {
-  const rows = createPlacementRows(HELD)
+/** `HELD` blended roots under one parent, every one linked whole, each page an entry of its own,
+ *  rows of a partition (`partition`, their cells column made) or a loaded model's; the selection
+ *  hears each root touched and each group named. */
+function forest(partition = true) {
+  const rows = partition ? { ...createPlacementRows(HELD), cells: [] } : createPlacementRows(HELD)
   const roots = Array.from({ length: HELD }, (_, index) => ({
     placement: { rows, index },
     world: { elements: new Float64Array(16) },
@@ -118,6 +119,18 @@ test('a parent’s move names the groups its roots stand in now, the tree’s se
   seats.seating++
   composeWebgpuPlacements(rt, parent, local(7, -3), [], false)
   assert.ok(heard.groups.includes(99), 'the group root 0 stands in now fits again')
+})
+
+test('a parent of no partition’s row keeps its groups through the seats’ trades, which never move its roots', () => {
+  const { rt, heard, parent, seats } = forest(false)
+  composeWebgpuPlacements(rt, parent, local(6, -3), [], false)
+  heard.groups.length = 0
+  // The seats traded elsewhere: the list the slot named stands, not made again.
+  seats.root0 = 99
+  seats.seating++
+  composeWebgpuPlacements(rt, parent, local(7, -3), [], false)
+  assert.ok(!heard.groups.includes(99), 'the list named before the trade')
+  assert.equal(heard.groups.length, HELD >> 6)
 })
 
 test('the distance fields poll the roots written alone, not the thousands composed beside them', () => {

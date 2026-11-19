@@ -11,6 +11,7 @@ import { moveRootRows, poseEntries } from '../../frame/render/movedRoot.ts'
 import { slotRanks, type ComposeState } from './gpuComposeState.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { noteMoved } from '../roots/rootMoves.ts'
+import { partitionRow } from '../../geometry/dag/placement/placementOrder.ts'
 
 /** The draw bins of the rows of `slot`'s roots are made again, from the world the GPU composes:
  *  a mirror changes which face each row's bin culls (`pipelineFor.ts`). Called when the parent's
@@ -23,21 +24,28 @@ function remakeBins(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
 
 /** The groups of the placement tree `slot`'s roots stand in fit again before the next cut: their
  *  leaves moved with the parent. One name a group, never one a root; the list is made once, as the
- *  slot's roots change, a cut is made over the tree again or its seats trade (`treeSeating`). */
+ *  slot's roots change or a cut is made over the tree again, and again when the tree's seats
+ *  traded (`treeSeating`) for a slot that holds a partition's row — the seats trade no other
+ *  placement (`../../geometry/dag/tree/treeSeats.ts`) — or named while no tree was (-1). */
 function moveGroups(rt: WebgpuPagesRuntime, state: ComposeState, slot: number) {
   const selection = rt.run.gpuSelection
   if (!selection) return
+  if (state.groups?.cut.deref() !== selection)
+    state.groups = { cut: new WeakRef(selection), bySlot: new Map() }
   const seating = selection.treeSeating
-  if (state.groups?.cut.deref() !== selection || state.groups.seating !== seating)
-    state.groups = { cut: new WeakRef(selection), seating, bySlot: new Map() }
-  let groups = state.groups.bySlot.get(slot)
-  if (!groups) {
+  let held = state.groups.bySlot.get(slot)
+  if (!held || (held.seating !== seating && (held.rows || held.seating < 0))) {
     const named = new Set<number>()
-    for (const rank of slotRanks(state, slot)) named.add(selection.groupOf(rank))
+    let rows = false
+    for (const rank of slotRanks(state, slot)) {
+      named.add(selection.groupOf(rank))
+      rows ||= partitionRow(rt.layout.selectionRoots, rank)
+    }
     named.delete(-1)
-    state.groups.bySlot.set(slot, (groups = Int32Array.from(named)))
+    held = { groups: Int32Array.from(named), seating, rows }
+    state.groups.bySlot.set(slot, held)
   }
-  selection.groupsMoved(groups)
+  selection.groupsMoved(held.groups)
 }
 
 /** No root linked anew: a parent's world sent alone. */
