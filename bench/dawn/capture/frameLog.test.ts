@@ -7,7 +7,9 @@
 // Mutants, each red here: `close` writing no line until `end` (the file empty mid-play); a count
 // kept since the session written as read (`loads` 12 not 2); the passes not grouped by `passKey`
 // (`shadow *` split in two); the engine's sample on every line, or a pass of its whose pair could
-// not be read named at 0; `lossLines` keeping every line or forgetting the frame in flight.
+// not be read named at 0; `lossLines` keeping every line or forgetting a frame in flight. Frames in
+// flight together (`BENCH_FED`): a loss names every one unwritten, and a play that throws still
+// writes those whose GPU work came back, whatever came before them.
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -181,4 +183,62 @@ test('runFrames writes each frame to the file as it ends, the play still under w
     [0, 1, 2].map((k) => [k, 'drive', k + 1, 1.5, 0.75, { sky: 1.5 }]),
   )
   log.end()
+})
+
+test('a loss names every frame opened whose line is not written, two in flight together', () => {
+  const { sink } = listSink()
+  const log = createFrameLog('out/frames.ndjson', sink)
+  log.close(log.open(0), record(0, null))
+  log.open(10) // its work submitted, the timer reading it back
+  log.open(20) // the next opened meanwhile
+  const flying = log.lossLines().filter((line) => line.includes('in flight'))
+  assert.equal(flying.length, 2, flying.join('\n'))
+  assert.match(flying[0]!, /"n":1/, 'the older one, the possible killer, named too')
+  assert.match(flying[1]!, /"n":2/)
+})
+
+test('a fed play that throws writes the frames read back after the one that never came back', async (t) => {
+  const kept = process.env.BENCH_FIXED_STEP_MS
+  delete process.env.BENCH_FIXED_STEP_MS
+  t.after(() => {
+    if (kept !== undefined) process.env.BENCH_FIXED_STEP_MS = kept
+  })
+  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
+  const reader = { read: () => null, flush: async () => {}, close: () => {} }
+  let drawn = 0,
+    closed = 0
+  const world = {
+    clock: { paused: false },
+    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
+      listeners.add(listener),
+      () => listeners.delete(listener)
+    ),
+    diagnostic: { time: { open: async () => reader } },
+  }
+  const browser = {
+    canvases: [{ width: 1000 }],
+    frame() {
+      drawn++
+      const metrics = { frame: drawn, heldOn: null }
+      listeners.forEach((listener) => listener({ metrics }))
+    },
+  }
+  // The second frame's GPU work never comes back: its read fails.
+  const close = async () => {
+    if (++closed === 2) throw new Error('device lost')
+    return frameGpu(['sky', 1])
+  }
+  const gpu = { ...idleGpu(), timer: { open() {}, close } }
+  const { lines, sink } = listSink()
+  const log = createFrameLog('out/frames.ndjson', sink)
+  const rig = { browser, gpu, world, log } as unknown as FrameRig
+  await assert.rejects(runFrames(rig, createClock(), 3, undefined, undefined, true), /device lost/)
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).n),
+    [0, 2],
+    'the third frame read back: written though the second never was',
+  )
+  const flying = log.lossLines().filter((line) => line.includes('in flight'))
+  assert.equal(flying.length, 1)
+  assert.match(flying[0]!, /"n":1/, 'the frame that never came back, named')
 })
