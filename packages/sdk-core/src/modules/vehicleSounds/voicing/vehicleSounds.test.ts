@@ -262,6 +262,27 @@ test('a drawing stops at its first step after its vehicle is let go: nothing dra
   assert.equal(sound('engine'), undefined, 'no sound made')
 })
 
+test('a drawing that threw waits no more: the next sound set draws again', () => {
+  const { store, car, tick, sound } = soundRig((steps) => {
+    try {
+      drawnNow(steps)
+    } catch {
+      // The page's task reports it (`reportUncaught`) and runs the next drawings.
+    }
+  })
+  const writable = store as { makeBuffer: typeof store.makeBuffer },
+    make = store.makeBuffer
+  writable.makeBuffer = () => {
+    throw new Error('no buffer')
+  }
+  tick({})
+  assert.equal(sound('engine'), undefined, 'none made by the drawing that threw')
+  writable.makeBuffer = make
+  car.set({ sound: { cylinders: 6 } })
+  tick({})
+  assert.ok(sound('engine'), 'drawn again')
+})
+
 test("a wheel's ground is named once a body: no tick hands its id to the host", () => {
   const { car, ticks } = soundRig()
   const host = car._host!,
