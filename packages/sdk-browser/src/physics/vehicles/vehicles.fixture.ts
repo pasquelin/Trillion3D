@@ -1,4 +1,5 @@
-import { HALF_PI } from '../../../../math/src/constants.ts'
+import assert from 'node:assert/strict'
+import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -6,11 +7,15 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../joints/joints.fixture.ts'
 import {
   vehicle,
+  type Vehicle,
   type VehicleInput,
   type VehicleKind,
   type VehicleOptions,
 } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { VEHICLE_MASSES } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+import {
+  VEHICLE_MASSES,
+  VEHICLE_SPECS,
+} from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 
 /** Each kind's body — size, mass, wheels `[x, y, z]` from its centre, wheel radius and width —
  *  drawn from the machines of `VEHICLE_SPECS`. */
@@ -261,4 +266,24 @@ export async function until10(options: Partial<VehicleOptions>) {
     steps += +(rig.vehicle.speed < 10)
   })
   return steps
+}
+
+/** Kilometres an hour, in metres a second. */
+export const kmh = (speed: number) => speed / 3.6
+
+/** Full throttle until the car runs at `speed` m/s, within `seconds`. */
+export function reach(rig: VehicleRig, speed: number, seconds: number) {
+  for (let s = 0; s < seconds * 60 && rig.vehicle.speed < speed; s++)
+    rig.hold({ throttle: 1 }, PHYSICS_STEP)
+  assert.ok(rig.vehicle.speed >= speed, `reaches ${speed} m/s: ${rig.vehicle.speed} m/s`)
+}
+
+/** The car's engine against its driven rear wheels' mean spin at the clutch through its gear —
+ *  its reverse below 0 —, rpm: what the clutch slips. */
+export function clutchSlip({ vehicle }: { vehicle: Vehicle }) {
+  const CAR = VEHICLE_SPECS.car
+  const [, , rearLeft, rearRight] = vehicle.wheelStates
+  const spin = (Math.abs(rearLeft.angularVelocity) + Math.abs(rearRight.angularVelocity)) / 2
+  const ratio = vehicle.gear < 0 ? CAR.reverse : CAR.gears[vehicle.gear - 1]
+  return vehicle.rpm - (spin * ratio * CAR.finalDrive * 60) / TAU
 }
