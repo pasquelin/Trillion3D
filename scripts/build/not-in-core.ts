@@ -267,4 +267,12 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: ['sdk-core/src/physics/soft/softBody.js'],
     held: [],
   },
+  {
+    // The states of each tick held for the page's per-step hooks and read in order as they reach
+    // them (`createStepReads`), which a world's physics session alone runs: the core holds the
+    // hooks and their delay alone (`physics/step/stepHooks.ts`).
+    name: 'the step reads',
+    under: ['sdk-browser/src/physics/step/stepReads.js'],
+    held: [],
+  },
 ]
