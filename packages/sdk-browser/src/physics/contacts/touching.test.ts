@@ -7,6 +7,7 @@ import { EVENT, EVENT_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { reportThrown } from '../pageThrown.ts'
 import { emitContacts, leaveAll, type Touching } from './contacts.ts'
+import { bodiesOnly, tell } from './contacts.fixture.ts'
 
 /** A body in slot `id`, its handlers counted. */
 function bodyOf(id: number) {
@@ -14,22 +15,10 @@ function bodyOf(id: number) {
   return { id, physics: new ObjectPhysics('dynamic'), heard }
 }
 
-/** `records` — kind, two engine ids — told through `parts` as a tick's events, then the step of
- *  each (all 0), as its result buffer holds them; the leaves queued told first. */
-function tell(parts: Parameters<typeof emitContacts>[3], ...records: [number, number, number][]) {
-  const out = new Uint32Array(records.length * (EVENT_WORDS + 1))
-  records.forEach((record, r) => out.set(record, r * EVENT_WORDS))
-  emitContacts(out, 0, records.length, parts, records.length * EVENT_WORDS, 0)
-}
-
 test('no body listens: no pair listed, whatever the events', () => {
   const [a, b] = [bodyOf(1), bodyOf(2)]
   const touching: Touching = new Map()
-  const physicsOf = (id: number) => (id === 1 ? a.physics : id === 2 ? b.physics : null)
-  const parts = {
-    ...{ physicsOf, objectOf: () => null, partOf: () => null, struck: () => {} },
-    ...{ touching, left: [] },
-  }
+  const parts = bodiesOnly((id) => (id === 1 ? a.physics : id === 2 ? b.physics : null), touching)
   for (let n = 0; n < 100; n++) {
     tell(parts, [EVENT.begin, 1, 2])
     tell(parts, [EVENT.end, 1, 2])
