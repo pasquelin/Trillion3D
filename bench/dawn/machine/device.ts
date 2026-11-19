@@ -135,28 +135,22 @@ export function installGpu(profile: {
       const descriptor = args[0] as GPURenderPassDescriptor | undefined
       if (quietNow) return begin.call(this, descriptor)
       add(kind === 'render' ? 'renderPasses' : 'computePasses')
-      if (descriptor?.timestampWrites) add('timedPasses')
+      const own = descriptor?.timestampWrites
+      if (own) add('timedPasses')
       const timed = (d?: GPURenderPassDescriptor | GPUComputePassDescriptor) => {
         const before = timer.size()
         const pass = begin.call(this, timer.wrap(kind, d, this.label))
         timer.watch(pass, timer.size() > before)
         return pass
       }
-      const own = descriptor?.timestampWrites
       if (kind === 'compute' && splitDispatches && (!own || timer.isOpen())) {
-        const label = descriptor?.label || this.label || '(compute pass)'
-        if (!own)
-          return splitComputePass(
-            label,
-            (piece) => timed({ ...descriptor, label: piece }) as GPUComputePassEncoder,
-          )
         // A pass the engine times (every image of a steered render scale) is split as well, its
         // pieces the bench's, the engine's pair given their span where it reads it (`lend`).
-        const { timestampWrites: _, ...untimed } = descriptor!
+        const { timestampWrites: _, ...untimed } = (descriptor ?? {}) as GPUComputePassDescriptor
         return splitComputePass(
-          label,
+          descriptor?.label || this.label || '(compute pass)',
           (piece) => timed({ ...untimed, label: piece }) as GPUComputePassEncoder,
-          (first, last) => timer.lend(own, first, last),
+          own && ((first, last) => timer.lend(own, first, last)),
         )
       }
       return timed(descriptor)
