@@ -153,6 +153,13 @@ test('the module off lets every sound go; on again, the vehicle is heard from it
   assert.ok(sound('engine'), 'made again')
 })
 
+test('a body destroyed before its vehicle is let go: its sounds go with nothing thrown', () => {
+  const { store, ticks, body } = soundRig()
+  ticks({})
+  body.destroy()
+  assert.doesNotThrow(() => (store.on = false))
+})
+
 test("a vehicle's sounds are its own: no save writes them, no clone of its body carries them", () => {
   const { ticks, body } = soundRig()
   ticks({})

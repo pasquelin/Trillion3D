@@ -399,15 +399,17 @@ export class VehicleVoices implements HeldVoices {
     }
   }
 
-  /** Lets go at once: its sounds taken off the vehicle — their voices stopped —, its knocks no
-   *  longer listened for, the store holding it no more. Once. */
+  /** Lets go at once: its sounds taken off the vehicle — their voices stopped —, but those its
+   *  body's destroy took already, its knocks no longer listened for, the store holding it no more.
+   *  Once. */
   release() {
     if (this.released) return
     this.released = true
     this.unhear?.()
     this.unhear = undefined
-    for (const sound of this.loops ?? []) sound.removeFromParent()
-    this.knock?.removeFromParent()
+    // A sound destroyed with its body (`destroy` before the physics let the vehicle go) is off it.
+    for (const sound of this.loops ?? []) if (sound._alive) sound.removeFromParent()
+    if (this.knock?._alive) this.knock.removeFromParent()
     this.loops = this.knock = null
     const held = this.store.held,
       at = held.indexOf(this)
