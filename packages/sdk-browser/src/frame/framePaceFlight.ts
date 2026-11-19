@@ -73,24 +73,22 @@ export function flightSent(f: Flight, due: number) {
  * hold the frame after it till the device ran it out, a frame costing its CPU and its GPU in turn
  * rather than the longer of the two: 63 ms of GPU behind 13 of CPU at 120 Hz, held to four
  * refreshes, begun ten refreshes apart where the device allows eight; 30 behind 20, six and four
- * in turn where the device allows four. The loop then leaves no tick out for the late images: the device's admission
- * alone bounds them (`deviceSaturated`), the frame after one encoded while the device runs it, each
- * image shown as its work ends — one after the other at the device's own rate, which no queue
- * catches up on —, till one is on time again or the pace's schedule holds them.
+ * in turn where the device allows four. The loop then leaves no tick out for the late images: the
+ * device's admission alone bounds them (`deviceSaturated`), the frame after one encoded while the
+ * device runs it, each image shown as its work ends — one after the other at the device's own
+ * rate, which no queue catches up on —, till one is on time again or the pace's schedule holds
+ * them.
  */
-export function behind(f: Flight, inFlight: number, at: number, period: number, pinned = false) {
+export function behind(f: Flight, inFlight: number, at: number, period: number, pinned: boolean) {
   const n = Math.min(inFlight, f.sent, FLIGHT),
     image = f.sent - n,
-    oldest = n > 0 ? f.dues[image % FLIGHT] : NaN
-  if (!(at >= oldest - 0.5 * period)) {
-    f.waits = NaN
-    return false
-  }
-  if (image !== f.late) {
+    oldest = n > 0 ? f.dues[image % FLIGHT] : NaN,
+    late = at >= oldest - 0.5 * period
+  if (late && image !== f.late) {
     f.moves = !pinned || (image !== f.next && (f.late !== image - 1 || f.moves))
     f.late = image
   }
-  if (!f.moves) {
+  if (!late || !f.moves) {
     f.waits = NaN
     return false
   }
