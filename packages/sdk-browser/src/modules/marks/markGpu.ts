@@ -1,7 +1,4 @@
-import { resized } from '../../../../math/src/sequence/resized.ts'
-import { MARK_NODE_WORDS } from '../../../../sdk-core/src/modules/marks/ring/markLayout.ts'
 import type { MarkStore } from '../../../../sdk-core/src/modules/marks/ring/markStore.ts'
-import { writeMarkHeads } from '../../../../sdk-core/src/modules/marks/ring/markHeads.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import {
   computeBufferEntry,
@@ -9,7 +6,6 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -23,14 +19,10 @@ import { SURFACE_COLOURS_FORMAT } from '../../materials/surface/surfaceOutputs.t
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { loaded } from '../../blend/drawColour.ts'
 import { MARK_BINDINGS, MARK_BOX_VERTICES, MARK_VIEW, markWgsl } from './markWgsl.ts'
+import { copyHeads, nodeCopy, sendNodes, type NodeCopy } from './markCopy.ts'
 
 /** The label of the marks' pass and its resources. */
 const LABEL = 'Trillion3D tyre marks'
-/** Bytes of a node. */
-const NODE_BYTES = MARK_NODE_WORDS * 4
-/** The heads the heads' copy holds room for at first; past it, the engine's growth
- *  (`sizedBuffer`). */
-const FIRST_HEADS = 8
 
 /** The device's layout: the view, the ring's nodes, the heads, the scene's depth, the surfaces'
  *  flags. */
@@ -87,90 +79,6 @@ export interface MarkTargets {
   readonly size: readonly [number, number]
 }
 
-/** The nodes' copies on the GPU. The ring's, of the ring's capacity — made again where it changes,
- *  written whole then —, and what it holds of the ring: the nodes laid up to `sent`, under the
- *  marks' revision `revision`. The heads' own (`room` of them, `written` as the CPU writes them),
- *  grown by the engine's rule for a buffer the CPU grows (`sizedBuffer`), so more heads never make
- *  the ring again nor send it whole. */
-function nodeCopy(device: GPUDevice) {
-  // The usage of both copies: read by the program, written by the queue. WebGPU's flags are read
-  // here, never at the module's load, which runs where there is no WebGPU (a test under Node).
-  const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-  const copy = {
-    ring: undefined as GPUBuffer | undefined,
-    capacity: 0,
-    heads: undefined as GPUBuffer | undefined,
-    room: 0,
-    written: new Float32Array(0),
-    sent: 0,
-    revision: -1,
-    /** A ring for `store`'s capacity, made again, empty: the whole ring sent next. */
-    fitRing(store: MarkStore) {
-      if (copy.ring) retire(device, copy.ring)
-      copy.capacity = store.capacity
-      copy.ring = device.createBuffer({
-        label: `${LABEL} nodes`,
-        size: copy.capacity * NODE_BYTES,
-        usage,
-      })
-      copy.sent = 0
-      copy.revision = -1
-    },
-    /** Room for `heads` heads, `FIRST_HEADS` at least: the heads' buffer grown where it holds
-     *  fewer (`sizedBuffer`, never under what it is asked), the CPU's words to its size by the
-     *  engine's rule (`resized`). */
-    fitHeads(heads: number) {
-      const bytes = Math.max(heads, FIRST_HEADS) * NODE_BYTES
-      copy.heads = sizedBuffer(device, copy.heads, bytes, usage, `${LABEL} heads`)
-      copy.room = Math.floor(copy.heads.size / NODE_BYTES)
-      copy.written = resized(copy.written, copy.room * MARK_NODE_WORDS)
-    },
-    release() {
-      if (copy.ring) retire(device, copy.ring)
-      if (copy.heads) retire(device, copy.heads)
-      copy.ring = copy.heads = undefined
-      copy.capacity = copy.room = copy.sent = 0
-      copy.written = new Float32Array(0)
-      copy.revision = -1
-    },
-  }
-  return copy
-}
-
-/** Sends the nodes `store` laid since `copy` last held them — the ring's new range, in two writes
- *  where it wraps, the whole ring where it went round —, then `heads` heads into their own copy. */
-function sendNodes(
-  device: GPUDevice,
-  copy: ReturnType<typeof nodeCopy>,
-  store: MarkStore,
-  heads: number,
-) {
-  const buffer = copy.ring!,
-    nodes = store.nodes,
-    { capacity } = store
-  if (copy.revision !== store.revision) {
-    copy.revision = store.revision
-    copy.sent = 0
-  }
-  const owed = store.laid - copy.sent
-  if (nodes && owed > 0) {
-    const from = owed >= capacity ? 0 : copy.sent % capacity,
-      count = Math.min(owed, capacity),
-      first = Math.min(count, capacity - from)
-    device.queue.writeBuffer(
-      buffer,
-      from * NODE_BYTES,
-      nodes,
-      from * MARK_NODE_WORDS,
-      first * MARK_NODE_WORDS,
-    )
-    if (count > first)
-      device.queue.writeBuffer(buffer, 0, nodes, 0, (count - first) * MARK_NODE_WORDS)
-  }
-  copy.sent = store.laid
-  if (heads) device.queue.writeBuffer(copy.heads!, 0, copy.written, 0, heads * MARK_NODE_WORDS)
-}
-
 /** The marks' one pipeline on `device`, prepared off the frame, owned by `owner`, which lets it go
  *  (`releasePipelines`). */
 function markPipeline(device: GPUDevice, layout: GPUBindGroupLayout, owner: object) {
@@ -191,12 +99,7 @@ function markPipeline(device: GPUDevice, layout: GPUBindGroupLayout, owner: obje
 /** The group over the view's uniform `view`, the nodes' and the heads' `copy`, the depth and the
  *  flags: `of` the one of an image's targets, made again where one of them or a copy moved;
  *  `forget` lets it go. */
-function markGroup(
-  device: GPUDevice,
-  layout: GPUBindGroupLayout,
-  view: GPUBuffer,
-  copy: ReturnType<typeof nodeCopy>,
-) {
+function markGroup(device: GPUDevice, layout: GPUBindGroupLayout, view: GPUBuffer, copy: NodeCopy) {
   const identity = createWebgpuBindIdentity()
   let group: GPUBindGroup | undefined
   return {
@@ -225,6 +128,31 @@ function markGroup(
   }
 }
 
+/** The ring's nodes and the heads, `instances` of them, laid over `targets` by `program` through
+ *  `group`, the blend constant the rubber's `colour` and `roughness`: the pass encoded. */
+function encodeMarks(
+  encoder: GPUCommandEncoder,
+  program: GPURenderPipeline,
+  group: GPUBindGroup,
+  targets: MarkTargets,
+  instances: number,
+  colour: number,
+  roughness: number,
+) {
+  layPass.colorAttachments[0].view = targets.base
+  layPass.colorAttachments[1].view = targets.normal
+  const pass = encoder.beginRenderPass(layPass)
+  pass.setViewport(0, 0, targets.size[0], targets.size[1], 0, 1)
+  pass.setScissorRect(0, 0, targets.size[0], targets.size[1])
+  rubber.r = rubber.g = rubber.b = colour
+  rubber.a = roughness
+  pass.setBlendConstant(rubber)
+  pass.setPipeline(program)
+  pass.setBindGroup(0, group)
+  pass.draw(MARK_BOX_VERTICES, instances)
+  pass.end()
+}
+
 /**
  * THE TYRE MARKS ON WEBGPU (`markWgsl.ts`): their one program, compiled off the frame — until it
  * lands no mark is drawn, its landing drawing the view again (`ready`) —, the view's uniform, the
@@ -238,7 +166,7 @@ export function createMarkGpu(device: GPUDevice) {
   const view = uniformBlock(device, `${LABEL} view`, MARK_VIEW.words * 4)
   const owner = {}
   const pipeline = markPipeline(device, layout, owner)
-  const copy = nodeCopy(device)
+  const copy = nodeCopy(device, LABEL)
   const group = markGroup(device, layout, view.buffer, copy)
   return {
     /** The view's uniform, which the frame writes once an image (`MARK_VIEW`). */
@@ -247,19 +175,13 @@ export function createMarkGpu(device: GPUDevice) {
     ahead: () => void (pipeline.ready || askedWhileLoading(device, pipeline)),
     /** The program where it is compiled, none while it is swapped in, its landing telling `gate`. */
     ready: (gate: LandingGate) => swappedPipeline(device, pipeline, gate),
-    /** The heads of `store`'s strips under way written into the heads' copy, which grows to hold
-     *  them (`fitHeads`), the ring's made at its capacity (`fitRing`); how many it holds. */
-    heads(store: MarkStore) {
-      if (!copy.ring || copy.capacity !== store.capacity) copy.fitRing(store)
-      const heads = writeMarkHeads(store, copy.written, copy.room)
-      if (copy.heads && heads <= copy.room) return heads
-      copy.fitHeads(heads)
-      return writeMarkHeads(store, copy.written, copy.room)
-    },
+    /** The heads of `store`'s strips under way written into the heads' copy (`copyHeads`); how
+     *  many it holds. */
+    heads: (store: MarkStore) => copyHeads(copy, store),
     /** `store`'s nodes laid since the last image sent, then `heads` heads (`sendNodes`). */
     send: (store: MarkStore, heads: number) => sendNodes(device, copy, store, heads),
     /** The ring's nodes and the heads, `instances` of them, laid over `targets` by `program`, the
-     *  blend constant the rubber's `colour` and `roughness`: the draws encoded. */
+     *  blend constant the rubber's `colour` and `roughness` (`encodeMarks`): the draws encoded. */
     draw(
       encoder: GPUCommandEncoder,
       program: GPURenderPipeline,
@@ -268,18 +190,7 @@ export function createMarkGpu(device: GPUDevice) {
       colour: number,
       roughness: number,
     ) {
-      layPass.colorAttachments[0].view = targets.base
-      layPass.colorAttachments[1].view = targets.normal
-      const pass = encoder.beginRenderPass(layPass)
-      pass.setViewport(0, 0, targets.size[0], targets.size[1], 0, 1)
-      pass.setScissorRect(0, 0, targets.size[0], targets.size[1])
-      rubber.r = rubber.g = rubber.b = colour
-      rubber.a = roughness
-      pass.setBlendConstant(rubber)
-      pass.setPipeline(program)
-      pass.setBindGroup(0, group.of(targets))
-      pass.draw(MARK_BOX_VERTICES, instances)
-      pass.end()
+      encodeMarks(encoder, program, group.of(targets), targets, instances, colour, roughness)
       return 1
     },
     /** Lets go of all it holds — the program and its pipeline, the view's uniform, the nodes' and
