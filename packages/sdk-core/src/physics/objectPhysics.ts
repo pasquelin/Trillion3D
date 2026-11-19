@@ -127,7 +127,9 @@ export class ObjectPhysics {
    *  handler held for it. */
   private readonly leasts = new Map<(event: ContactEvent) => void, number>()
   /** N·s: the least impulse a `contact` is made into an event at — the least its handlers ask, 0
-   *  while one asks none (`leastImpulse`): what the world reads before it makes one. */
+   *  while one asks none (`leastImpulse`): what the page reads of each contact record before it
+   *  builds an event of it (`sdk-browser/src/physics/contacts/contacts.ts`), a lighter one
+   *  allocating nothing; the simulation reports every contact all the same. */
   _contactLeast = 0
   /** The world simulating this body, set while it does. */ _host: PhysicsHost | null = null
   /** The body's slot in the simulation, -1 outside one. */ _index = -1
