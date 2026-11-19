@@ -41,6 +41,12 @@ export function stepsOf(cuts: readonly string[], variants: readonly Variant[]) {
   return { steps, driftMs: drift, noiseMs: noise, wholeMs: base, wholePassMs: wholePass }
 }
 
+/** What a cut variant runs beyond its segment, said in every report: the cut is made in the shader
+ *  as the engine creates it (`dissectHooks.ts`), once, most often while the page loads — a module
+ *  made whole then is never made again —, so it cannot wait for the segment dissected. */
+export const CUT_FROM_THE_START =
+  'A cut variant runs its cut shader from the moment the engine makes it, the loading and the way in to the segment included: what that shader feeds — a residency, a stream, a history — may stand otherwise at the segment than in a play of the shader whole, and the step then counts that too.'
+
 /** The dissect report, as Markdown. */
 export function dissectText(
   pass: string,
@@ -57,6 +63,8 @@ export function dissectText(
     `# Dissect — ${pass}, segment ${segment}`,
     '',
     `The pass takes ${ms(result.wholePassMs, 3)} ms of a ${ms(result.wholeMs)} ms frame. Each cut variant ran the shader up to a named point; a step is the difference between a cut and the one before. Drift between the two whole runs: ${ms(result.driftMs, 3)} ms; steps under ${ms(result.noiseMs, 3)} ms are noise.${left}`,
+    '',
+    CUT_FROM_THE_START,
     '',
     table(
       ['step', 'frame ms', 'pass ms', 'share of pass', ''],
