@@ -28,7 +28,11 @@ private:
 /// (`ragdoll.cpp` make), whatever filter keeps them apart (`collide`) — but those torn off it, and
 /// what it holds — the
 /// moving bodies jointed to its parts, which it carries, and its weapons. A rifle at its hip is no
-/// wall, a crate in its arms no ground; a floor a foot is pinned to is ground still.
+/// wall, a crate in its arms no ground; a floor a foot is pinned to is ground still. No sensor
+/// either, whatever channel it stops: a trigger zone is no surface — nothing rests on it, nothing
+/// is stopped by it —, and a cast that met its face, or started inside it, would stand a foot, lay
+/// a hand or find a fall's ground in the air. The water a ragdoll wades or swims in is the world's,
+/// told to its parts by its own pass (`noteRagdollWater`), never met by a cast.
 class NotTheRig final : public JPH::BodyFilter {
 public:
   explicit NotTheRig(const Rig &rig) : rig(rig), own(rigIndex(rig)) {}
@@ -38,6 +42,7 @@ public:
     return true;
   }
   bool ShouldCollideLocked(const JPH::Body &body) const override {
+    if (body.IsSensor()) return false;
     const JPH::CollisionGroup &group = body.GetCollisionGroup();
     // A part torn off is a body of its own (`ragdollTear.cpp`): what it meets, it meets.
     if (group.GetGroupID() == own) return rig.torn && rig.parts[group.GetSubGroupID()].torn;
@@ -127,9 +132,10 @@ inline float castNormal(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::Vec3
   return hit.mFraction;
 }
 
-/// What a cast that proves ground meets (`ragdollStep.cpp` standsOn): of what `NotTheRig` lets
-/// through, the static bodies alone — what stays where it is while the world's static epoch does
-/// (`World::staticEpoch`).
+/// What a cast that proves ground meets (`ragdollStep.cpp` standsOn), and what a hand reaching for a
+/// point of the world is laid on and closes on (`ragdollGrab.cpp` laidAt, touched): of what
+/// `NotTheRig` lets through, the static bodies alone — what stays where it is while the world's
+/// static epoch does (`World::staticEpoch`).
 class StaticOfScene final : public JPH::BodyFilter {
 public:
   explicit StaticOfScene(const Rig &rig) : others(rig) {}
