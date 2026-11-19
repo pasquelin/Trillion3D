@@ -270,10 +270,11 @@ test("a wheel's ground is named once a body: no tick hands its id to the host", 
 test('a tick allocates nothing once the sounds are made', () => {
   const { tick, sound } = soundRig()
   // Two states a tick apart whose every level and pitch moves past what the ear tells apart: each
-  // written at every tick.
+  // written at every tick. Their figures fractional, as a drive's are: a whole one is no proof, V8
+  // handing it on as a small integer where it would box a fractional one.
   const states = [
-    { rpm: 2000, throttle: 1, across: 3, speed: 15 },
-    { rpm: 2600, throttle: 1, across: 5, speed: 25 },
+    { rpm: 2000.5, throttle: 1, applied: 0.75, across: 3.5, speed: 15.5 },
+    { rpm: 2600.5, throttle: 1, applied: 0.85, across: 5.5, speed: 25.5 },
   ]
   tick(states[0])
   assert.ok(sound('engine'), 'made')

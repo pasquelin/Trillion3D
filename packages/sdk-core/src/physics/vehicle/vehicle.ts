@@ -131,15 +131,16 @@ export class Vehicle implements VehicleDriver {
     readTyres(tyres: WheelState[], words: Uint32Array, floats: Float32Array): void
   } | null = null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
-  private _speed = 0
-  private _rpm = 0
-  private _gear = 0
-  /** The throttle the engine applied over the last step and the body's mass as the simulation
-   *  weighs it, kg (`throttle`, `mass`): plain number fields the state reader writes, which the
-   *  vehicle sounds read at each tick through no getter, as a mixer's update reads its numbers
+  /** The speed forward, m/s, the engine's revolutions a minute, the throttle the engine applied
+   *  over the last step and the body's mass as the simulation weighs it, kg (`speed`, `rpm`,
+   *  `throttle`, `mass`): plain number fields the state reader writes, which the vehicle sounds
+   *  read at each tick through no getter, as a mixer's update reads its numbers
    *  (`world/animation/handOver.ts`). */
+  _speed = 0
+  _rpm = 0
   _throttle = 0
   _mass = 0
+  private _gear = 0
 
   /** What the vehicle is. */ readonly kind: VehicleKind
   /** The body the wheels carry. */ readonly body: Object3D
