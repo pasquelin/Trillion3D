@@ -54,9 +54,11 @@ cylinders × 2 / strokes` hertz. Its level grows as its speed to the power 1.5 (
   `slideAlong` and `slideAcross` — from the vehicle's marks' `slideStart` (1.5 m/s) to their
   `slideFull` (6 m/s), the slide a mark is laid from, times its load's share (`2k / (1 + k)`, `k` its
   load over the marks' `loadRest`, else the mean of its wheels on the ground) and the share of
-  rubber its ground keeps (`readGroundMatter`, the physics' read the marks make too: a road
-  squeals, ice little, sand and mud hardly), at most 1: the rubber a mark would lay, by the law the
-  marks lay by (`writeTyreShares`, `marks/ring/tyreLaw.ts`). The wheels' energy's mean is the
+  rubber its ground keeps (`readGroundMatter`: a road squeals, ice little, sand and mud hardly), at
+  most 1: the rubber a mark would lay, by the law the marks lay by (`marks/ring/tyreLaw.ts`) — the
+  wheels' grounds and that law read once a step for both (`heardWheelGrounds`,
+  `marks/ring/wheelGrounds.ts`), the sounds hearing the last step the marks read, reading it
+  themselves where the marks read none. The wheels' energy's mean is the
   level, every tyre sliding fully the loudest; the pitch rises with the loudest tyre's slide.
 - **The roll.** The vehicle's speed to the power 1.75 (tyre/road noise rises 30 to 40 dB a decade of
   speed), none in the air, its pitch as the speed to the power 1/3 (its band a third of an octave up
@@ -88,7 +90,8 @@ needs no audio context.
 ## Cost
 
 Per vehicle and tick: a read of its spec and settings' revision, three powers,
-and per wheel a dozen operations and the ground's shares (`readGroundMatter`, a few property
+and per wheel a few operations, the ground's shares and the tyre's law read once a step with the
+marks' (`heardWheelGrounds`; where the marks lay none, read here, `readGroundMatter` a few property
 reads); at most ten writes of a sound's level or pitch, into its number fields (`Sound._volume`,
 `_pitch`), each of the five loops moved heard again once by the audio module (`WorldAudio.changed`,
 under a microsecond a sound, `docs/sdk/sound.md`, "Costs"). Nothing allocated past its first tick
