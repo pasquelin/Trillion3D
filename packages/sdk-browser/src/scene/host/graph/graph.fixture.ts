@@ -1,6 +1,7 @@
 /**
  * TEST SCENES BUILT OF THE ENGINE'S OWN GRAPH: every node, surface, texture, light and camera a
- * test hands the engine, made of `../../../../../sdk-core/src/world/` and the core's numbers — never of a rendering library.
+ * test hands the engine, made of `../../../../../sdk-core/src/world/` and the core's numbers —
+ * never of a rendering library.
  *
  * A test imports the classes from their own modules; the builders below cover the few it declares
  * by positional arguments (a camera by its optics, a light by its colour and range, a raw texture
