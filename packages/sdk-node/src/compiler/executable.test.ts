@@ -1,10 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { currentCompilerExecutable } from './executable.mts'
+import { fileURLToPath } from 'node:url'
+import { crateFrom, currentCompilerExecutable } from './executable.mts'
 import { COMPILER_PLATFORMS } from './platform.mts'
+
+const ROOT = new URL('../../../../', import.meta.url)
 
 /** An installed package: the crate folder beside it carries no `Cargo.toml`. */
 async function installed(run: (crate: string) => void) {
@@ -15,6 +19,19 @@ async function installed(run: (crate: string) => void) {
     await rm(crate, { recursive: true, force: true })
   }
 }
+
+// Behaviour: the crate is looked for from the repository root, so this module and its build under
+// `dist/` find the same crate; a path that climbs only to `packages/` sends the build to `dist/`,
+// which holds none, and a checkout is taken for an installed package.
+test('the source module and its build under dist/ find the crate at the repository root', () => {
+  const crate = fileURLToPath(new URL('packages/asset-compiler-rust/', ROOT))
+  assert.ok(existsSync(join(crate, 'Cargo.toml')))
+  for (const file of [
+    'packages/sdk-node/src/compiler/executable.mts',
+    'dist/sdk-node/src/compiler/executable.mjs',
+  ])
+    assert.equal(crateFrom(new URL(file, ROOT).href), crate, file)
+})
 
 // Behaviour: an installed package with no compiler program tells the user what to do — reinstall,
 // or name a program with `TRILLION3D_COMPILER_BIN` — and names no path of this repository.
