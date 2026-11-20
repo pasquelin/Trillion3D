@@ -4,14 +4,11 @@
 // that run on it, buffers that keep their samples (no audio), a drawing of them run at once, step
 // after step (`drawnNow`), and, where a test asks, a world that plays its sounds on a clock the test
 // moves (`audioClock`).
-import { HALF_PI } from '../../../../../math/src/constants.ts'
-import { box, cylinder } from '../../../world/geometry/basic.ts'
-import { Material } from '../../../world/material/material.ts'
-import { Mesh } from '../../../world/object/mesh.ts'
 import { Group } from '../../../world/object/object3d.ts'
-import { vehicle, type PhysicsMaterialPreset } from '../../../physics/index.ts'
+import { vehicle } from '../../../physics/index.ts'
 import { bodyOfNode } from '../../../physics/body/engine.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
+import { FOUR, ground, rig } from '../../../physics/vehicle/kit.fixture.ts'
 import { playSoundsThrough, type Sound } from '../../audio/engine.ts'
 import type { SceneLink } from '../../../world/object/sceneLink.ts'
 import {
@@ -23,13 +20,6 @@ import { voiceVehicle } from './voiceVehicle.ts'
 
 /** A buffer of no audio: its samples kept, its length in seconds. */
 type KeptBuffer = { readonly duration: number; readonly samples: Float32Array }
-
-/** A static ground of `matter`. */
-function ground(matter: PhysicsMaterialPreset) {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
-  mesh.physics = { type: 'static' }
-  return mesh
-}
 
 /** A world's sound clock a test moves by hand (`time`, seconds, standing still till it does), and
  *  the last fade each sound was asked, seconds (`fades`): every voice plays. */
@@ -136,17 +126,8 @@ export function tickWords(given: TickState) {
 export function soundRig(schedule: SampleScheduler = drawnNow, audio?: AudioClock) {
   const root = new Group()
   if (audio) playOn(root, audio)
-  const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
+  const { body, wheels } = rig(FOUR)
   body.physics = { type: 'dynamic', mass: 1470 }
-  const wheels = [-1.25, 1.25].flatMap((z) =>
-    [-0.8, 0.8].map((x) => {
-      const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), new Material('meshStandard'))
-      wheel.position.set(x, -0.3, z)
-      wheel.rotation.z = HALF_PI
-      body.add(wheel)
-      return wheel
-    }),
-  )
   root.add(body)
   const grounds = [ground('asphalt'), ground('sand')]
   const car = vehicle.car(body, { wheels })

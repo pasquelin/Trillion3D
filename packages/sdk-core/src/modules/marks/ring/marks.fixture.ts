@@ -4,54 +4,17 @@
 // (4), a group's body (5), a cooked body that moves, which no mesh names (6) —, the world's clock,
 // and a step that writes each wheel's words and lays the marks (`layVehicleMarks`); the grounds its
 // sounds hear of that step (`heard`); more vehicles made in the same world (`another`).
-import { DEG2RAD, HALF_PI } from '../../../../../math/src/constants.ts'
-import { box, cylinder } from '../../../world/geometry/basic.ts'
-import { Material } from '../../../world/material/material.ts'
-import { Mesh } from '../../../world/object/mesh.ts'
+import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import type { Mesh } from '../../../world/object/mesh.ts'
 import { bodyMoves, Group } from '../../../world/object/object3d.ts'
-import { vehicle, type PhysicsMaterialPreset, type VehicleKind } from '../../../physics/index.ts'
+import { vehicle, type VehicleKind } from '../../../physics/index.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from '../../../physics/vehicle/engine.ts'
+import { FOUR, ground, HULL, rig } from '../../../physics/vehicle/kit.fixture.ts'
 import { layVehicleMarks, vehicleMarksMade } from './layMarks.ts'
 import { MARK_NODE, MARK_NODE_WORDS } from './markLayout.ts'
 import { createMarkStore, holdMarkStore, writeMarkSettings } from './markStore.ts'
 import { resolveVehicleMarks } from './vehicleMarksRead.ts'
 import { heardWheelGrounds } from './wheelGrounds.ts'
-
-/** A body 4 m long, its wheels of radius 0.3 and width 0.2, 0.3 below its centre, at each `[x, z]`
- *  of `pairs` mirrored across x: a car's four, a tracked vehicle's six. */
-function chassis(pairs: readonly (readonly [number, number])[]) {
-  const body = new Mesh(box(2, 0.5, 4), new Material('meshStandard'))
-  const wheels = pairs.flatMap(([x, z]) =>
-    [-x, x].map((side) => {
-      const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), new Material('meshStandard'))
-      wheel.position.set(side, -0.3, z)
-      wheel.rotation.z = HALF_PI
-      body.add(wheel)
-      return wheel
-    }),
-  )
-  return { body, wheels }
-}
-
-/** The wheels' pairs of a car, front first, and of a tracked vehicle, three a side. */
-const PAIRS = {
-  car: [
-    [0.8, -1.25],
-    [0.8, 1.25],
-  ],
-  tracked: [
-    [1, -1],
-    [1, 0],
-    [1, 1],
-  ],
-} as const
-
-/** A ground of `matter`, its body `type`. */
-function ground(matter: PhysicsMaterialPreset, type: 'static' | 'dynamic' = 'static') {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
-  mesh.physics = { type }
-  return mesh
-}
 
 /** What a wheel says after a step: where it touches, its load (N), its slide along and across the
  *  tyre (m/s), the body it touches (`GROUNDS`' engine id), its terrain rank, its normal. */
@@ -69,7 +32,7 @@ export interface Tyre {
 
 /** A static height field of sand, 3 samples a side, that names no material of its own. */
 function sandField() {
-  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: 'sand' }))
+  const mesh = ground('sand')
   const heights = new Float32Array(9)
   mesh.physics = {
     type: 'static',
@@ -108,7 +71,7 @@ export function markRig(kind: VehicleKind = 'car', capacity = 20000) {
   ]
   /** A `kind` of vehicle made in the world, as the physics makes one (`vehicleMarksMade`). */
   const another = () => {
-    const { body, wheels } = chassis(kind === 'tracked' ? PAIRS.tracked : PAIRS.car)
+    const { body, wheels } = rig(kind === 'tracked' ? HULL : FOUR)
     root.add(body)
     const car = vehicle[kind](body, { wheels })
     car._host = {
