@@ -95,8 +95,6 @@ const HEARD = {
 }
 /** The fields a sound reads as it plays, each with its type: `SoundOptions` gives them. */
 export type SoundFields = { -readonly [K in keyof typeof HEARD]: (typeof HEARD)[K] }
-/** The heard fields a sound keeps in `_values`: all but its level and pitch, own number fields. */
-type KeptField = Exclude<keyof SoundFields, 'volume' | 'pitch'>
 
 /** The range each number of a sound takes, its ends included — its fields and the `level` its
  *  fades bring it to —: a pitch past 4 or under 0.125 is heard clamped there, a value with no
@@ -170,8 +168,9 @@ export class Sound extends Object3D {
   /** Seconds between two checks of what blocks its line to the listener, while its attenuation asks
    *  for occlusion, 0 or more. @defaultValue 0.1 @unit seconds */
   declare occlusionInterval: number
-  /** The heard fields written so far but its level and pitch; the others read their defaults. */
-  _values: Partial<Pick<SoundFields, KeptField>> = {}
+  /** The heard fields written so far but its level and pitch, its own number fields; the others
+   *  read their defaults. Written out here, a member naming no type the SDK keeps to itself. */
+  _values: Partial<Omit<SoundFields, 'volume' | 'pitch'>> = {}
   /** Its level and pitch, each a field that only ever holds a number: a path run each frame (a
    *  vehicle's voices) writes them there and tells the sound (`_written`), no fractional number
    *  handed through an accessor, which V8 boxes where it does not inline the call
@@ -190,7 +189,7 @@ export class Sound extends Object3D {
     super()
     this._buffer = buffer
     const { attenuation, concurrency, volume, pitch, ...heard } = options
-    for (const name of Object.keys(heard) as KeptField[]) checked(name, heard[name])
+    for (const name of Object.keys(heard) as (keyof typeof heard)[]) checked(name, heard[name])
     if (volume !== undefined) this._volume = checked('volume', volume) as number
     if (pitch !== undefined) this._pitch = checked('pitch', pitch) as number
     Object.assign(this._values, heard)

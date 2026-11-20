@@ -3,13 +3,13 @@
 // family reads them, fetched with it; the core, which makes and checks a vehicle, holds neither.
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
-import type { VehicleWheelState } from './vehicle.ts'
+import type { Vehicle } from './vehicle.ts'
 import { WHEEL_TYRE_AT, WHEEL_TYRE_WORDS } from './vehicleLayout.ts'
 import type { VehicleSpec } from './vehicleSpec.ts'
 import { wheelSpecOf, type VehicleWheelsSpec } from './vehicleWheelSpec.ts'
 
-/** A wheel's state as the simulation writes it. */
-export type WheelState = { -readonly [K in keyof VehicleWheelState]: VehicleWheelState[K] }
+/** A wheel's state as the simulation writes it: as `Vehicle._host.readTyres` takes it. */
+export type WheelState = Parameters<NonNullable<Vehicle['_host']>['readTyres']>[0][number]
 
 /** Each of `tyres` read from its words of a step (`WHEEL_TYRE_AT`, `WHEEL_TYRE_WORDS` a wheel;
  *  `floats` the same words): the body a wheel touches the mesh `meshOf` names. */
