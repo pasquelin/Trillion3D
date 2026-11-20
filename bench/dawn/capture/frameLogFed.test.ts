@@ -7,28 +7,19 @@ import { test } from 'node:test'
 import { createFrameLog } from './frameLog.ts'
 import { createClock, runFrames, type FrameRig } from './frames.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
+import { frameWorld } from './frameWorld.fixture.ts'
 import { listSink, frameGpu, record } from './frameLog.fixture.ts'
 import type { FrameGpu } from './frameGpu.ts'
 
 /** A world and a browser whose every `frame()` draws one frame, its metrics holding `extra`. */
 function drawingWorld(extra: Record<string, unknown>) {
-  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
-  const reader = { read: () => null, flush: async () => {}, close: () => {} }
+  const { world, draw } = frameWorld()
   let drawn = 0
-  const world = {
-    clock: { paused: false },
-    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
-      listeners.add(listener),
-      () => listeners.delete(listener)
-    ),
-    diagnostic: { time: { open: async () => reader } },
-  }
   const browser = {
     canvases: [{ width: 1000 }],
     frame() {
       drawn++
-      const metrics = { frame: drawn, heldOn: null, ...extra }
-      listeners.forEach((listener) => listener({ metrics }))
+      draw({ frame: drawn, heldOn: null, ...extra })
     },
   }
   return { world, browser }

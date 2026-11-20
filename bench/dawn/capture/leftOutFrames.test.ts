@@ -19,6 +19,7 @@ import {
 } from './frames.ts'
 import { imagesPlayed } from '../runs/shots.ts'
 import { idleGpu } from './idleGpu.fixture.ts'
+import { frameWorld } from './frameWorld.fixture.ts'
 
 /** The pace at its slowest on a 120 Hz display: 11 refreshes, a frame begun half a refresh
  *  sooner left out (`framePace.ts` `slowest`, `capRule.ts` `tooSoon`). */
@@ -29,24 +30,14 @@ const PACE_MS = (11 - 0.5) * REFRESH_MS
 function pacedRig(spacing: number) {
   const drawn: number[] = []
   const given = { frames: 0 }
-  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
-  const reader = { read: () => null, flush: async () => {}, close: () => {} }
-  const world = {
-    clock: { paused: false },
-    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
-      listeners.add(listener),
-      () => listeners.delete(listener)
-    ),
-    diagnostic: { time: { open: async () => reader } },
-  }
+  const { world, draw } = frameWorld()
   const gpu = idleGpu()
   const browser = {
     frame(time: number) {
       given.frames++
       if (drawn.length && time - drawn.at(-1)! < spacing) return
       drawn.push(time)
-      const metrics = { frame: drawn.length, heldOn: null }
-      listeners.forEach((listener) => listener({ metrics }))
+      draw({ frame: drawn.length, heldOn: null })
     },
   }
   return { rig: { browser, gpu, world } as unknown as FrameRig, drawn, given }

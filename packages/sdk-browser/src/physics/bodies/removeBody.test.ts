@@ -1,4 +1,3 @@
-import { HALF_PI } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
@@ -9,7 +8,8 @@ import {
 } from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import { writeVehicle } from '../../../../sdk-core/src/physics/vehicle/vehicleCommands.ts'
 import { vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { fourAt, rig } from '../../../../sdk-core/src/physics/vehicle/vehicle.fixture.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { events, startModule, type Module } from '../module.fixture.ts'
@@ -18,15 +18,7 @@ import { body } from '../records.fixture.ts'
 /** A car whose four wheels sit inside its body's box: the box itself rests on the floor. */
 function car() {
   const hull = new Mesh(box(2, 2, 2), new Material('meshStandard'))
-  const wheels = [-0.6, 0.6].flatMap((z) =>
-    [-0.6, 0.6].map((x) => {
-      const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), new Material('meshStandard'))
-      wheel.position.set(x, -0.3, z)
-      wheel.rotation.z = HALF_PI
-      hull.add(wheel)
-      return wheel
-    }),
-  )
+  const { wheels } = rig(fourAt(0.6, 0.6), hull)
   return vehicle.car(hull, { wheels })
 }
 
