@@ -13,7 +13,7 @@ import { fieldLayout } from '../gpu/core/fieldLayout.ts'
  */
 const PAGE_FIELDS = [
   ['world', 'mat4x4f'],
-  // The geometry's flags OR'd with its surface's (`../geometry/clusters/infoWrite.ts`): what the
+  // The geometry's flags OR'd with its surface's (`../geometry/cluster/infoWrite.ts`): what the
   // passes branch on without reading the record.
   ['flags', 'u32'],
   // The page's place in the geometry pool, in words.

@@ -11,7 +11,7 @@ on a ground that keeps rubber, costs nothing: no buffer, no program, no byte fet
 
 A tick of the physics worker keeps, beside each vehicle's newest record, the records of each step
 it took, in order (`TickRecords.steps`, `physics/recordTick.ts`). The page hands each step's tyre
-words, raw, to `layVehicleMarks` (`physics/vehicles/vehicles.ts`, `lay`;
+words, raw, to `layVehicleMarks` (`physics/vehicle/vehicles.ts`, `lay`;
 `sdk-core/modules/marks/ring/layMarks.ts`, through `sdk-core/modules/marks/laying/engine.ts`), as
 the tick comes or held for the per-step hooks' delay (`physics/step/stepReads.ts`): a slide of one
 step marks whatever the steps a tick takes — at 30 images a second and 60 steps, two a tick. No
@@ -128,4 +128,4 @@ darkness by slide and load, jump, kerb, a moving body, soft ground, a spin on th
 ground's matter), `markRing.test.ts` (wrap, heads, a removal's tracks, widths as made, clear, off,
 per-vehicle options, the quiet view's fade, no allocation), `modules/marks/markWgsl.test.ts`,
 `modules/marks/marksModule.test.ts` (a session's close keeps the ring),
-`physics/vehicles/vehicleMarkSteps.test.ts` (one step a tick or two, the same nodes).
+`physics/vehicle/vehicleMarkSteps.test.ts` (one step a tick or two, the same nodes).

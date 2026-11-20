@@ -12,7 +12,7 @@ import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { fieldOf } from '../heightField.fixture.ts'
-import { jointRig } from '../joints/joints.fixture.ts'
+import { jointRig } from '../joint/joints.fixture.ts'
 import {
   driveCar,
   MACHINES,

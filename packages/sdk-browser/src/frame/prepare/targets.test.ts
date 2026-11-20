@@ -15,7 +15,7 @@ import { HISTORY_MOST_PIXELS, wantedShapeOf } from '../../post/taa/historyShape.
 import { MEASURE_HEIGHT, MEASURE_WIDTH } from '../../../../../tests/gpu/webgpu/measureResolution.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
-import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
 
 // The defect this test catches: a 288 MiB ceiling, sampled once on this Mac, refused 4K and the
 // compute raster at 2496×1404 (`SURFACE_BUDGET: 415 MB > 288 MiB`, 18 Sept. 2026) on a machine that

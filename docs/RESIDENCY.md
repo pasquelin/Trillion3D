@@ -95,18 +95,17 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 
 ### WebGPU: streaming and eviction
 
-| Mechanism                                                                 | Where                                                                                              |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Requests per view, GPU priorities                                         | `dag/request/request.ts`, `gpu/core/selection.ts`                                                  |
-| Requests, dependencies                                                    | `geometry/residency/pageRequests.ts`, `requestedUnits.ts`, `requestReach.ts`                       |
-| Update: pages, victims, installs                                          | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                |
-| Pool-pressure quality                                                     | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                     |
-| Nine settings                                                             | `packages/sdk-core/src/contracts/streamingOptions.ts`                                              |
-| Pacing installs                                                           | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                          |
-| Cluster records; visible list                                             | `geometry/clusters/clusterResidency.ts`, `geometry/clusters/infoWrite.ts`,                         |
-| `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
-| Root cover pins                                                           | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts`                                       |
-| What the host keeps, by request rank                                      | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts` |
+| Mechanism                            | Where                                                                                                                                              |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Requests per view, GPU priorities    | `dag/request/request.ts`, `gpu/core/selection.ts`                                                                                                  |
+| Requests, dependencies               | `geometry/residency/pageRequests.ts`, `requestedUnits.ts`, `requestReach.ts`                                                                       |
+| Update: pages, victims, installs     | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                                                                |
+| Pool-pressure quality                | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                                                                     |
+| Nine settings                        | `packages/sdk-core/src/contracts/streamingOptions.ts`                                                                                              |
+| Pacing installs                      | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                                                                          |
+| Cluster records; visible list        | `geometry/cluster/clusterResidency.ts`, `geometry/cluster/infoWrite.ts`, `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
+| Root cover pins                      | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts`                                                                                       |
+| What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts`                                                 |
 
 - A view asks for a LEAF of the culling tree (clusters of one group; consecutive packed pages) in one
   three-word request: first page, page count, priority. Readout holds one request per leaf; its two
@@ -286,17 +285,17 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 ## Virtual textures
 
-| Mechanism                              | Where                                                          |
-| -------------------------------------- | -------------------------------------------------------------- |
-| Tile geometry, layer size, pinned tail | `texture/tiles.ts`                                             |
+| Mechanism                              | Where                                                                |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| Tile geometry, layer size, pinned tail | `texture/tiles.ts`                                                   |
 | Image feedback                         | `materials/virtual/feedback.ts`, `modules/virtualTextures/reduce.ts` |
 | Request priority, prefetch             | `modules/virtualTextures/requests.ts`                                |
-| Victim queue, exact LRU                | `materials/virtual/evictSortWgsl.ts`                           |
-| Residency bias                         | `materials/virtual/residencyBias.ts`                           |
-| Streamer                               | `virtual/streamer/streamer.ts`                                 |
-| Lanes and pools                        | `geometry/residency/memoryBudgets.ts`                          |
-| Pool growth                            | `frame/io/memory.ts` (`followTexturePressure`)                 |
-| `flush()` pose                         | `modules/virtualTextures/barrier/converge.ts`                                |
+| Victim queue, exact LRU                | `materials/virtual/evictSortWgsl.ts`                                 |
+| Residency bias                         | `materials/virtual/residencyBias.ts`                                 |
+| Streamer                               | `virtual/streamer/streamer.ts`                                       |
+| Lanes and pools                        | `geometry/residency/memoryBudgets.ts`                                |
+| Pool growth                            | `frame/io/memory.ts` (`followTexturePressure`)                       |
+| `flush()` pose                         | `modules/virtualTextures/barrier/converge.ts`                        |
 
 - Only layer count follows budget. Every texture's tail is resident from `prepare()`; a missing tile
   uses its finest resident ancestor.

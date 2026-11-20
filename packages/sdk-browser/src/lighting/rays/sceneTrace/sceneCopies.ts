@@ -17,7 +17,7 @@ const readers = new WeakMap<WebgpuPagesRuntime, TracedCopyReader<ClusterRoot<Pag
  * them (`SCENE_COPY_WGSL`, `sceneCopyWgsl.ts`): the random number and the fade group's word its row
  * carries (`PlacementRows.instanceData`, the group's word in the session's table, `copyFadesOf`) and
  * the centre of the whole copy, which its fade is measured to as the raster's record gives it
- * (`rowCopyCentre`, `../../../geometry/clusters/placementInfo.ts`). They stand while the fades' table stands (its stamp), but for the ranks the session
+ * (`rowCopyCentre`, `../../../geometry/cluster/placementInfo.ts`). They stand while the fades' table stands (its stamp), but for the ranks the session
  * noted moved (`WebgpuVisState.copyMoves`), which the writer reads from its mark; a compaction of the ranks lets the notes go
  * (`letCopyMovesGo`), and the writer writes every placement's words at its new rank.
  */

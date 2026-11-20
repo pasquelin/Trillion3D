@@ -17,7 +17,7 @@ import {
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'
-import { createJointList } from './joints/jointList.ts'
+import { createJointList } from './joint/jointList.ts'
 import { createWaterCarry } from './water/waterCarry.ts'
 import type { PhysicsSession } from './session/session.ts'
 import type { Carry } from './session/sessionCarry.ts'

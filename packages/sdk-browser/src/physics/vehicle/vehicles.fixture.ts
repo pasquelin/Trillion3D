@@ -4,7 +4,7 @@ import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { jointRig, type Rig } from '../joints/joints.fixture.ts'
+import { jointRig, type Rig } from '../joint/joints.fixture.ts'
 import {
   vehicle,
   type Vehicle,

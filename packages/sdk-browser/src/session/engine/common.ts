@@ -44,7 +44,7 @@ export const DEFAULT_FOV = 55,
    * Fetching and decoding run in workers and spend none of it; the geometry pool's streaming pages
    * neither, nor the cluster records of the pages they bring: a frame installs a count of streaming
    * pages (`streamingMaxInstallsPerFrame`, `../../geometry/residency/queue.ts`) and writes their
-   * records whole (`../../geometry/clusters/clusterResidency.ts`).
+   * records whole (`../../geometry/cluster/clusterResidency.ts`).
    */
   MAIN_THREAD_FRAME_MS = 2
 /**

@@ -153,7 +153,7 @@ A cluster's list index is the number its pixels carry: visibility identifier
 
 The cluster cull judges a cluster by its cluster record (`geometry/dag/info/clusterInfoLayout.ts`:
 flags, slot, geometry, surface; host-written once, when its page is in its pool slot, moves, or its
-surface changes, `geometry/clusters/infoWrite.ts`), its placement's, and its triangles' longest edge,
+surface changes, `geometry/cluster/infoWrite.ts`), its placement's, and its triangles' longest edge,
 GPU-measured once (`geometry/dag/info/measureWgsl.ts`; zero until measured). The cut's view block is
 one uniform in the kernels (`cutView`, `geometry/dag/shader/viewsWgsl.ts`); shadow and imprint views are
 not wired to the cut.

@@ -15,7 +15,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wantsSubsurface } from './subsurface.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
-import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
 
 const DIRECT_LIGHTING_WGSL = wgslModule(directLightingWgsl())
 

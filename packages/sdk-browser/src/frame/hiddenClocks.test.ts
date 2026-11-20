@@ -1,6 +1,6 @@
 // A member whose graph reads the world's time, the clock running: the image moves with that clock
 // while a view draws the member or its shadow, and only then (`WebgpuVisState.graphsAnimated`: the
-// classes the views draw and the casters' raster outputs, `../geometry/clusters/shownPrimitives.ts`).
+// classes the views draw and the casters' raster outputs, `../geometry/cluster/shownPrimitives.ts`).
 // Each scene first opens and rests, the clock standing. Shown, the clock running, the main view is
 // drawn at every tick, for the member's clock (`graphsAnimated`); hidden, it rests, the clock no
 // reason; shown again, it is drawn from the next tick, for the clock again. Under a distant lamp

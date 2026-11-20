@@ -2,7 +2,7 @@
 // engine's shader texts (`gpu/core/engineShaders.fixture.ts`); its code loaded by its family, for
 // the tests of its row of the pass slots; and a world's marks held under a scene and the words of
 // one of their nodes, for the tests that drive vehicles through the physics' page side
-// (`physics/vehicles/`).
+// (`physics/vehicle/`).
 import { families } from '../../session/host/families.ts'
 
 export { markWgsl } from './markWgsl.ts'

@@ -34,7 +34,7 @@ import {
   type RagdollMeasures,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { endPoseOf } from '../joints/jointFrames.ts'
+import { endPoseOf } from '../joint/jointFrames.ts'
 import { toLocal } from './ragdollReach.ts'
 import { finiteXyz } from './ragdollStrikes.ts'
 import type { RagdollActOptions } from './ragdollTypes.ts'

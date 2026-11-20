@@ -29,7 +29,7 @@ import {
   pagedShadowRenderParamSlots,
   pagedShadowViewsLaid,
 } from '../bytes/renderBytes.ts'
-import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
+import { shadowCasterCount } from '../../../../geometry/cluster/clusterState.ts'
 import { INITIAL_VISIBLE } from '../../../../geometry/dag/visible/layout.ts'
 import { pagedShadowViewsPerPass } from '../render/renderViewPasses.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'

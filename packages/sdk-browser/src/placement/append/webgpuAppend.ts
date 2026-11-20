@@ -289,7 +289,7 @@ export const webgpuSourcePages = (rt: WebgpuPagesRuntime, rows: PlacementRows, r
 /** How row `row` of `rows` draws in the image that follows: `'resident'` — the root that reads it in
  *  the cut (`rootRankOfRow`, the rows' index the follow keeps), and every page of its primitive in
  *  its pool slot with its bytes: what that image's residency pass flags resident, its record written
- *  in the same pass (`../../geometry/clusters/clusterResidency.ts`): a root that joined the cut with
+ *  in the same pass (`../../geometry/cluster/clusterResidency.ts`): a root that joined the cut with
  *  its cover loaded draws whole in the image of its join —; where `given` asks, `'given-up'` — every
  *  page it misses given up for good, its bytes failed or the opening could not read it (`refused`):
  *  no wait for it ever ends with it whole —; else `'missing'`. The pages missing are asked for

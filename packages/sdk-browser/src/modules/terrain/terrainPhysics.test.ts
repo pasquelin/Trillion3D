@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { jointRig, type Rig } from '../../physics/joints/kit.fixture.ts'
+import { jointRig, type Rig } from '../../physics/joint/kit.fixture.ts'
 import { createSessionHost } from '../../physics/session/kit.fixture.ts'
 import { standCharacter, startModule, body } from '../../physics/kit.fixture.ts'
 import {

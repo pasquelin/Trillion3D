@@ -129,7 +129,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
  * the POOL holds: the cut rule at no threshold (`../../geometry/cut/rule.ts`) over the readiness of the
  * engine's one derivation (`createCutReadiness`), fed by the pool's residency — never by the
  * clusters this frame's views draw, so a page out of every view is met as one in it. A record's slot is
- * read where it is true, on the cache (`../../geometry/clusters/pageState.ts`, `offsetOf`), never kept on the host:
+ * read where it is true, on the cache (`../../geometry/cluster/pageState.ts`, `offsetOf`), never kept on the host:
  * the residency log names the pages whose slot moved (`moved`), each record written again from the
  * cache, and the words go up in runs (`rayQuery.ts`).
  */
@@ -162,7 +162,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     },
     /** Packed page `page` — its primitive page's least rank — took a slot, moved or left the pool,
      *  as the residency log names it once per primitive (`../../geometry/residency/residencyFollow.ts`),
-     *  or was given up for good or taken back (`../../geometry/clusters/clusterResidency.ts`,
+     *  or was given up for good or taken back (`../../geometry/cluster/clusterResidency.ts`,
      *  `onRefused`): its record, shared by every placement, reads the slot again on the cache. */
     moved(page: number) {
       const { tables } = t

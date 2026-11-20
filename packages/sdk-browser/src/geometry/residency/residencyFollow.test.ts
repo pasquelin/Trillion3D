@@ -1,12 +1,12 @@
 // A pooled key names every placement's packed rank at its arrival (`onOffsetChange`), whether a
 // cluster record was written or not; and a page's slot is read on the cache,
-// never mirrored (`../clusters/pageState.ts`): a slot the cache moved is the one every reader sees, before
+// never mirrored (`../cluster/pageState.ts`): a slot the cache moved is the one every reader sees, before
 // any sync, and nothing is ever rebuilt from the catalogue.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createResidencyFollower } from './residencyFollow.ts'
 import { createGpuPageCache } from '../pages/pool/pages.ts'
-import { createClusterState } from '../clusters/clusterState.ts'
+import { createClusterState } from '../cluster/clusterState.ts'
 import { pageAddress } from '../rows/page/pageSlots.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'

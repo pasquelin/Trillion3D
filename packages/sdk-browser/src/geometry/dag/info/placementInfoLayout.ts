@@ -12,7 +12,7 @@ import { MAX_DEPTH_LAYER } from '../../../../../sdk-core/src/lod/depthLayer.ts'
  * `w` a visible cluster names): the words of a drawn cluster that no cluster decides
  * (`./clusterInfoLayout.ts` holds those). The host writes it when a placement is made, its
  * deformation's record moves, its object's offset switches change, the HLOD level it draws as
- * changes or its pages' deformed results are laid out again (`../../clusters/placementInfo.ts`); the
+ * changes or its pages' deformed results are laid out again (`../../cluster/placementInfo.ts`); the
  * world itself is the root worlds' (`../../../placement/roots/rootWorlds.ts`), which the GPU holds
  * in doubles and the decode turns to single precision. The decode reads this and the cluster's
  * record and writes the drawn cluster's words (`../../../visibility/decode/decodeWgsl.ts`).

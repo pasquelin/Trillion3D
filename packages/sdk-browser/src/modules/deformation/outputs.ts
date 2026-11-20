@@ -204,7 +204,7 @@ export function followRootBlocks(
 /** The tail of the float pool laid out again moves the deformation block and the result blocks
  *  (`SessionDeformation.place`, `pooledRows.ts`). The placements' records, which name a record and a
  *  block, are made again with their pages' results laid out anew
- *  (`../../geometry/clusters/placementInfo.ts`), and the transparent spans that read a block are
+ *  (`../../geometry/cluster/placementInfo.ts`), and the transparent spans that read a block are
  *  pointed at them again, before the next image's deformation reads them. */
 export function followPooledBlocks(rt: Pick<WebgpuPagesRuntime, 'layout' | 'blendState'>) {
   rt.layout.clusters.placementInfo.layOut(rt.layout.selectionRoots.length)

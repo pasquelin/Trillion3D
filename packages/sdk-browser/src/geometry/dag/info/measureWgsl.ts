@@ -22,7 +22,7 @@ const MEASURE_INFO = wgslBlock('MEASURE_INFO', [], CLUSTER_INFO.wgsl)
 
 /**
  * THE LONGEST EDGE OF A CLUSTER, measured once on the GPU: a workgroup a cluster record the host listed
- * (its page arrived, its record written, `../../clusters/clusterResidency.ts`), each of its lanes
+ * (its page arrived, its record written, `../../cluster/clusterResidency.ts`), each of its lanes
  * some of the cluster's triangles, read from the pool as every pass reads them — the quantized
  * page in place, or the float geometry — at the rest pose, the longest of their three edges folded
  * by the workgroup and written to `edges` (`CLUSTER_EDGE_BYTES`). A cluster of no triangle is left

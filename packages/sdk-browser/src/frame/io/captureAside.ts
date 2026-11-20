@@ -221,7 +221,7 @@ const cutRead = ({ run, views, growth }: WebgpuPagesRuntime) =>
 /**
  * Whether the capture's cut is whole: read back (`cutRead`), every page of it the pool accepted
  * resident, its instance ready for the GPU cut — bytes and cluster record
- * (`../../geometry/clusters/clusterResidency.ts`) —, no record owed, and the streaming leaves no
+ * (`../../geometry/cluster/clusterResidency.ts`) —, no record owed, and the streaming leaves no
  * page to start (`busy`). A page past the budget is drawn by its nearest resident ancestor, as on
  * any image.
  */

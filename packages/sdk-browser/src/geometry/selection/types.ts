@@ -81,17 +81,17 @@ export type PageRec = {
   transparent?: boolean
   /** A blended page whose surface scatters the light it transmits (`castsFrosted`), decided at open as
    *  `transparent` is: it casts into the shadow maps as an opaque page does, from a cluster record of its
-   *  own (`../clusters/clusterResidency.ts`), where clear glass lets the light through. */
+   *  own (`../cluster/clusterResidency.ts`), where clear glass lets the light through. */
   frosted?: boolean
   /** A blended page the imprints draw (`showsInImprints`), decided at open as `transparent` is: the capture draws and shades it from a
-   *  cluster record of its own (`../clusters/clusterResidency.ts`). */
+   *  cluster record of its own (`../cluster/clusterResidency.ts`). */
   carded?: boolean
   /** What the page is drawn from: its attributes, declaration and node (`./drawSource.ts`). */
   drawSource?: DrawSource
   /** Its root let go for good — its source left the session, a class move left its generation
    *  (`../../placement/append/classMoveParked.ts`), or its join was refused once the catalogue took
    *  it (`../../frame/prepare/catalogueGrowth.ts`, `leaveCatalogue`) —: no cluster record of it is
-   *  written or counted any more (`../clusters/clusterResidency.ts`), nor its surface by the census
+   *  written or counted any more (`../cluster/clusterResidency.ts`), nor its surface by the census
    *  (`../../visibility/passes/shadeCensus.ts`). Its rank stays, as its root's does, until the next
    *  cut made beside packs the roots without it (`../../placement/ranks/compactSession.ts`). */
   left?: true

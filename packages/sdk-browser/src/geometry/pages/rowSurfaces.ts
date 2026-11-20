@@ -11,7 +11,7 @@ type Held = { surfaces: readonly PageSurface[]; epoch: number; answer: boolean }
 /**
  * Whether a surface the resident clusters wear answers `question` (each read in place), one answer
  * held per cluster state: taken again only once the list of surfaces changed — one came or went
- * (`ResidentSurfaces.list`, `../clusters/surfaces.ts`) — or the records aged (`infoEpoch`): a
+ * (`ResidentSurfaces.list`, `../cluster/surfaces.ts`) — or the records aged (`infoEpoch`): a
  * material's new values that change what its clusters read beside its record
  * (`materialTable.follow`, `../../frame/render/render.ts`), an alpha change
  * (`refreshWebgpuMaterials`) — else read where it was held. A frame over still clusters and

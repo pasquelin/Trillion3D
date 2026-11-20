@@ -12,7 +12,7 @@ while the audio module is off they are held silent, as every sound.
 ## From a tick to the sounds
 
 After each physics tick the page reads each vehicle's record into what it says (`noteState`,
-`physics/vehicles/vehicles.ts`) and hands it, raw, to `voiceVehicle`
+`physics/vehicle/vehicles.ts`) and hands it, raw, to `voiceVehicle`
 (`sdk-core/modules/vehicleSounds/voicing/voiceVehicle.ts`, through `voicing/engine.ts`): its
 revolutions, the throttle its engine applied and its body's mass (`Vehicle._throttle`, `_mass`,
 plain fields the record is read into), its speed, and each wheel's tyre words (`WHEEL_TYRE_AT`). The world's

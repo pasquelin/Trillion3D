@@ -119,7 +119,7 @@ function recordKey(
 
 /**
  * THE TWO STEPS EVERYTHING THE PHYSICS DRAWS IS DRAWN BETWEEN: a body's pose (`../poses.ts`), a
- * vehicle's wheels (`../vehicles/vehicles.ts`), a soft body's vertices (`../soft/softVertices.ts`), the character's feet
+ * vehicle's wheels (`../vehicle/vehicles.ts`), a soft body's vertices (`../soft/softVertices.ts`), the character's feet
  * (`../character/physicsCharacter.ts`). Each is kept, under a key below `capacity`, as its state at the newest
  * step a tick brought and its state a step before (`FROM`), in its drawer's own store; every frame
  * draws all of them at the one fraction `t` of that step the frame's time stands at (`along`,

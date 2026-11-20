@@ -10,7 +10,7 @@ import { visSlotPipeline } from '../prepare/pipelineFor.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 // The coplanar-layer lot was reapplied in eleven WebGPU modules; each test below exercises the
-// layer in a module that `../../geometry/clusters/infoWrite.test.ts` (the cluster record's bias) does not cover.
+// layer in a module that `../../geometry/cluster/placementInfo.test.ts` (the placement record's layer) does not cover.
 // The suite continues in `../../visibility/passes/drawLayers.test.ts` for the per-image draw modules.
 
 const fakeSetup = (overrides: Partial<WebgpuPagesSetup> = {}) =>

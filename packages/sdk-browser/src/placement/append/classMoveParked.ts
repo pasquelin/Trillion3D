@@ -128,7 +128,7 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
 /** The records of `roots`, let go for good, let go of their pages' bytes, as a released source's
  *  do, and of the surface their roots wore, and leave the catalogue (`leaveCatalogue`): each packed page of theirs is named to the
  *  cluster residency, which lets their cluster records go and the classes they wore with them
- *  (`../../geometry/clusters/clusterResidency.ts`), and the census counts out the surfaces they
+ *  (`../../geometry/cluster/clusterResidency.ts`), and the census counts out the surfaces they
  *  wore, once each — the pages themselves stay where another source reads them
  *  (`webgpuRelease.ts`). Each root lets go of its local box, which every reader of a root let go
  *  skips — parked for good, read by no follow, cloned for no row — or reads as none, and so does

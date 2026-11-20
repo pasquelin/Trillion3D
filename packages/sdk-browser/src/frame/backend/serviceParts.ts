@@ -1,8 +1,8 @@
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { updateTransparentSpan } from '../../blend/transparent/spans.ts'
 import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
-import { createClusterResidency } from '../../geometry/clusters/clusterResidency.ts'
-import { createInfoWriter } from '../../geometry/clusters/infoWrite.ts'
+import { createClusterResidency } from '../../geometry/cluster/clusterResidency.ts'
+import { createInfoWriter } from '../../geometry/cluster/infoWrite.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
 import { placementSource } from '../render/placementTables.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
@@ -23,7 +23,7 @@ import type { WebgpuPagesCore } from './runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** The clusters' residency: the residency follower, the writer of cluster records and the pass
- *  that brings them level with the pool (`../../geometry/clusters/clusterResidency.ts`), each page
+ *  that brings them level with the pool (`../../geometry/cluster/clusterResidency.ts`), each page
  *  it names read given up for good or not as the streaming has it (`residency.refused`) — a ray's
  *  record reading it again once it moved. */
 export function createClusterSyncFor(

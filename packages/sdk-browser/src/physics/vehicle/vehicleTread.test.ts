@@ -11,7 +11,7 @@ import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.t
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import type { Rig } from '../joints/joints.fixture.ts'
+import type { Rig } from '../joint/joints.fixture.ts'
 import {
   flatRig,
   MACHINES,

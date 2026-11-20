@@ -94,7 +94,7 @@ export type ToPhysics =
  * when the tick wrote none twice). The page draws between the two (`step/twoSteps.ts`). The
  * vehicles' alone hold `steps`: the records each step of the tick wrote, whole, one step's after
  * the step's before (`null` when no run took a step), which the tyre marks are laid from step by
- * step (`vehicles/vehicles.ts`, `lay`).
+ * step (`vehicle/vehicles.ts`, `lay`).
  */
 export interface TickRecords {
   words: Uint32Array

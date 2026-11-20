@@ -82,7 +82,7 @@ type AreaTime = { area: string; selfMs: number; perImageMs: number }
 
 /**
  * The area a function's place (`where`, `functionTimes`) lies in: in an engine package, its first
- * two folders under `src/` — `modules/audio`, `modules/marks`, `physics/vehicles`, `frame/render` —,
+ * two folders under `src/` — `modules/audio`, `modules/marks`, `physics/vehicle`, `frame/render` —,
  * the same area whichever package (`sdk-core`, `sdk-browser`) holds it, or the file's name for one
  * at `src/` itself; in a site's pages, `site/<folder>` (`site/chase`, `site/kit`); the bench's own
  * code, `bench`; Node's, `(node)`; WebAssembly, `(wasm)`; a place-less frame by its name — the

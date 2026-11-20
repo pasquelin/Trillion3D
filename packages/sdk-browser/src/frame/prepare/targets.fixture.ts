@@ -2,7 +2,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createShapeMemo } from '../../post/taa/historyShape.ts'
 import { createFrameRing } from '../../post/taa/historyFrames.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { standardSurface } from '../../scene/host/graph/graph.fixture.ts'
 
