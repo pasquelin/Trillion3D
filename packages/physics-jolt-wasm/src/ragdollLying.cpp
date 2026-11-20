@@ -1,5 +1,6 @@
 // Lying after the fall (`ragdollReflexes.h`, control law 4): it writhes about the pose it came to
-// rest in, the motion fading, then relaxes; at rest, it tells it, and whether it lies face down.
+// rest in, the motion fading, then relaxes, none of its muscles holding a limb up off what it lies
+// on; at rest, it tells it, and whether it lies face down.
 #include "ragdollArms.h"
 
 #include <Jolt/Physics/Body/BodyInterface.h>
@@ -50,6 +51,56 @@ void rest(Rig &rig) {
 
 }  // namespace
 
+/// The most muscle each joint of `rig` may hold its limb with as it lies now — its part and every
+/// part hanging from it, none torn off —, one a part by rank, a muscle as its motor reads one
+/// (`torqueAt`): its limb raised over its joint and its target (`RagdollPartState::local`, set
+/// before) turning it up, its centre risen `e` of the way from level to straight up, what gives
+/// 1 − e of the torque its weight makes about the joint across `up` now, under the pull it lies in
+/// (`pullOn`); a limb level or hanging, one its target turns down, and the root, unbounded. So
+/// held, a limb raised is held short of its weight at every height, however strong its tone, and
+/// comes down onto what it lies on — slowly near level, near upright as freely as a slack one —;
+/// and a muscle drawing it down the way its weight takes it, which holds nothing up, lets it down
+/// at its tone: a lying body's every joint (`lie`), and a fallen one's knees and ankles once it is
+/// down (`ragdollBrace.cpp` legsInFall). Bounded whichever way its target turned it, a shin
+/// standing near upright over its knee, where its weight makes next to no torque, got next to none
+/// from a knee drawing it down behind toward the pose the body stood in, and balanced there till
+/// the body's motion tipped it: the test humanoid tackled forward lay on its chest from 0.55 s with
+/// both shins up to 88°, down only at 2 s. One walk from the last part to the first, each part's
+/// parents before it, its sums about the body's own centre (`Reflexes::own`): no world coordinate
+/// summed.
+const std::vector<float> &holdsAtMost(const Rig &rig, Vec3 up) {
+  static std::vector<float> most, mass;
+  static std::vector<Vec3> moment;
+  size_t n = rig.parts.size();
+  most.assign(n, std::numeric_limits<float>::infinity());
+  mass.assign(n, 0.0f);
+  moment.assign(n, Vec3::sZero());
+  Vec3 own = rig.reflexes.own;
+  float pull = pullOn(rig), loads = rig.tuned[TUNE_MUSCLE_LOADS];
+  for (size_t i = n; i-- > 0;) {
+    const RagdollPartState &part = rig.parts[i];
+    if (part.torn) continue;
+    mass[i] += part.mass;
+    moment[i] += (part.nowCentre - own) * part.mass;
+    if (part.parent < 0) continue;
+    const RagdollPartState &parent = rig.parts[size_t(part.parent)];
+    mass[size_t(part.parent)] += mass[i];
+    moment[size_t(part.parent)] += moment[i];
+    // Its mass times the way from its joint to its centre.
+    Vec3 lever = moment[i] - (nowAt(part, part.joint) - own) * mass[i];
+    float rise = lever.Dot(up), reach = lever.Length();
+    if (rise <= 0 || reach <= 0 || part.load <= 0) continue;
+    // The turn, in the world, from where it stands to its target on its parent as it stands — its
+    // axis by the sine of half its angle, the shorter way —: turned so, its centre going down, its
+    // muscle draws it the way its weight does.
+    Quat toward = parent.nowTurn * part.local * part.nowTurn.Conjugated();
+    Vec3 axis = toward.GetW() < 0 ? -toward.GetXYZ() : toward.GetXYZ();
+    if (axis.Cross(lever).Dot(up) < 0) continue;
+    most[i] = (1 - rise / reach) * pull * flat(lever, up).Length() / (loads * part.load);
+  }
+  return most;
+}
+
 void beginLying(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.phase = Phase::Lying;
@@ -59,6 +110,73 @@ void beginLying(Rig &rig) {
   endWall(r);
   measureLie(rig);
 }
+
+namespace {
+
+/// Whether part `i` of `rig` is of an arm whose hand grips (`grips`: a hand of it does): it keeps
+/// its pose and its whole muscle lying, as every reflex leaves such a hand to its grip (`handFree`).
+bool gripsWith(const Rig &rig, bool grips, size_t i) { return grips && ofGrippingArm(rig, int(i)); }
+
+/// The lying `rig`'s targets, what is left of its writhe swinging `swing` radians: the pose it lies
+/// in, each joint swung about its bend at its own rate — `writhe.spread` faster for each of four in a
+/// row from `writhe.period`'s — and phase (`writhe.phase` on from the one before), the motion never
+/// repeating in step; its writhe faded, the pose itself. An arm whose hand grips (`grips`) keeps it
+/// all along: two arms writhing each its own way would wrench what both hold.
+void writheTargets(Rig &rig, float swing, bool grips) {
+  float slowest = 1 / rig.tuned[TUNE_WRITHE_PERIOD];
+  float spread = rig.tuned[TUNE_WRITHE_SPREAD], phases = rig.tuned[TUNE_WRITHE_PHASE];
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    if (part.parent < 0) continue;
+    if (swing == 0 || gripsWith(rig, grips, i)) {
+      part.local = part.lie;
+      continue;
+    }
+    float rate = slowest * (1 + spread * float(i % 4)), phase = phases * float(i);
+    float angle = swing * std::sin(2 * JPH_PI * rate * rig.reflexes.clock + phase);
+    part.local = (part.lie * Quat::sRotation(part.bend, angle)).Normalized();
+  }
+}
+
+/// The lying `rig`'s muscles at `tone`, on the targets just set (`writheTargets`), none held in the
+/// world nor moved by the animation. No muscle of a lying body holds a limb up: one raised over its
+/// joint and turned up toward its target gives less than its weight asks there, the less the higher
+/// it stands (`holdsAtMost`), and comes down onto what it lies on, whatever its tone; one lying level
+/// on it, hanging, or turned down toward its target is held at its whole tone, writhing and damped
+/// as ever — a writhe that swings a raised limb down lets it down, and never lifts it back. Held to
+/// the pose it landed in at its whole tone, a body come down on its knees kept its shins up behind
+/// it for seconds — the writhe's muscle holding a shin raised past 41°, the relaxed one braking one
+/// within 9° of upright till it slept there —, and one come down on its seat could be held sat up;
+/// held weaker the higher a limb stood, but by a share of its own tone, a limb was held short of its
+/// weight only under 0.88 of what holds it out straight, and the writhe's tone — half the page's
+/// muscle, 1.5 times that at its whole muscle — held it up at every height. An arm whose hand grips
+/// (`grips`) keeps its whole muscle: it holds on; what an act asks of a lying body's limbs comes
+/// after it (`poseActs`).
+void lyingMuscles(Rig &rig, float tone, bool grips) {
+  const std::vector<float> &most = holdsAtMost(rig, upward());
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    part.driveHold = 0;
+    part.driveMuscle = gripsWith(rig, grips, i) ? part.muscle * tone : std::min(part.muscle * tone, most[i]);
+    part.driveKinematic = false;
+  }
+}
+
+/// Writhing, the lying `rig` moves: no part sleeps before its writhe has faded (`asleep`: it was put
+/// to sleep, and is woken). Woken only once asleep, the weak late writhe let Jolt sleep it, and the
+/// page heard it at rest again at each wake. A part torn off is a body of its own: none of it keeps
+/// it awake.
+void keepAwake(Rig &rig, bool asleep) {
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (rig.parts[i].torn) continue;
+    BodyID id = rig.ragdoll->GetBodyID(int(i));
+    if (asleep) bodies.ActivateBody(id);
+    bodies.ResetSleepTimer(id);
+  }
+}
+
+}  // namespace
 
 void lie(Rig &rig, float dt, bool asleep) {
   Reflexes &r = rig.reflexes;
@@ -70,41 +188,10 @@ void lie(Rig &rig, float dt, bool asleep) {
   // let down.
   float relax = rig.tuned[TUNE_WRITHE_RELAX];
   float tone = relax + std::max(0.0f, rig.tuned[TUNE_WRITHE_TONE] * r.inFall.writhe - relax) * envelope;
-  // The slowest joint's rate, Hz (`writhe.period`), and what is left of the swing (`writhe.angle`).
-  float slowest = 1 / rig.tuned[TUNE_WRITHE_PERIOD], swing = rig.tuned[TUNE_WRITHE_ANGLE] * envelope;
-  float spread = rig.tuned[TUNE_WRITHE_SPREAD], phases = rig.tuned[TUNE_WRITHE_PHASE];
   bool grips = r.targets.grip[0] || r.targets.grip[1];
-  for (size_t i = 0; i < rig.parts.size(); ++i) {
-    RagdollPartState &part = rig.parts[i];
-    part.driveHold = 0;
-    part.driveMuscle = part.muscle * tone;
-    part.driveKinematic = false;
-    if (part.parent < 0) continue;
-    // Its writhe faded, its muscles keep the pose it lies in; an arm whose hand grips keeps it all
-    // along, as every reflex leaves such a hand to its grip (`handFree`): two arms writhing each
-    // its own way would wrench what both hold.
-    if (swing == 0 || (grips && ofGrippingArm(rig, int(i)))) {
-      part.local = part.lie;
-      continue;
-    }
-    // Each joint at its own rate — `writhe.spread` faster for each of four in a row — and phase
-    // (`writhe.phase` on from the one before): the motion never repeats in step.
-    float rate = slowest * (1 + spread * float(i % 4)), phase = phases * float(i);
-    float angle = swing * std::sin(2 * JPH_PI * rate * r.clock + phase);
-    part.local = (part.lie * Quat::sRotation(part.bend, angle)).Normalized();
-  }
-  // Writhing, it moves: no part sleeps before the writhe has faded. Woken only once asleep, the
-  // weak late writhe let Jolt sleep it, and the page heard it at rest again at each wake. A part
-  // torn off is a body of its own: none of it keeps it awake.
-  if (envelope > 0) {
-    BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-    for (size_t i = 0; i < rig.parts.size(); ++i) {
-      if (rig.parts[i].torn) continue;
-      BodyID id = rig.ragdoll->GetBodyID(int(i));
-      if (asleep) bodies.ActivateBody(id);
-      bodies.ResetSleepTimer(id);
-    }
-  }
+  writheTargets(rig, rig.tuned[TUNE_WRITHE_ANGLE] * envelope, grips);
+  lyingMuscles(rig, tone, grips);
+  if (envelope > 0) keepAwake(rig, asleep);
   bool still = resting(rig);
   r.still = still ? r.still + dt : 0;
   r.stirred = still ? 0 : r.stirred + dt;

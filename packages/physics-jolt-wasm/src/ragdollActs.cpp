@@ -66,7 +66,7 @@ struct Family {
 constexpr Family FAMILIES[] = {
     {HANDS, askHang, poseHang, endHang, nullptr},
     {OBJECTS, askObjects, poseObjects, endObjects, objectsPush},
-    {WALLS, askWall, poseWall, nullptr, wallPush},
+    {WALLS, askWall, poseWall, nullptr, nullptr},
     {GROUND, askGround, poseGround, nullptr, nullptr},
     {BODIES, askBodies, poseBodies, endBodies, bodiesPush},
     {RIDES, askRide, poseRide, endRide, nullptr},
@@ -255,9 +255,8 @@ namespace {
 /// animation's nor torn off.
 bool drivenTrunk(const RagdollPartState &part) { return ofTrunk(part) && !part.driveKinematic && !part.torn; }
 
-}  // namespace
-
-// Shared with the acts with an object in its hands (`ragdollActsObjects.cpp`).
+/// Pushes `rig`'s trunk by `force`, N, shared by its simulated parts as they weigh: a forced lean's
+/// push (`lean.force`).
 void pushTrunk(Rig &rig, Vec3 force) {
   float mass = 0;
   for (const RagdollPartState &part : rig.parts)
@@ -268,8 +267,6 @@ void pushTrunk(Rig &rig, Vec3 force) {
     if (const RagdollPartState &part = rig.parts[i]; drivenTrunk(part))
       bodies.AddForce(rig.ragdoll->GetBodyID(int(i)), force * (part.mass / mass));
 }
-
-namespace {
 
 /// A blast's push on each part of `rig` — its own: none torn off —, away from its point with
 /// `blast.lift` of it up, weaker the farther, and every muscle gone.
@@ -393,52 +390,84 @@ Vec3 tieOf(const Rig &rig, int on) {
   return rig.parts[on].nowCentre;
 }
 
-/// Reels the ropes of pull `kind` in by a step of `dt` — its part's, and its twin's when asked —:
-/// each made, from where it is tied on its part (`tieOf`), to the act's point — far along its way;
-/// a lift with neither, `pull.lift` above `up` —, its end tied where that point stands to the body
-/// the act is about — it follows that body, and that body feels its pull — else to the world, as
-/// long as from tie to end; tied again in its place (`startAct`), the same rope with its end moved:
-/// tied where it was on its part, as it was reeled to. A spring of `pull.hertz` critically damped,
-/// as the whole body's mass on it has it — whatever part it is tied to —; then shortened at its
-/// speed while it bears less than its most (`pull.force`), slowing to a stop over the last
-/// `pull.ease` of that most — what it bears its joint's pull at the last step, the rope's it was
-/// tied again from once more. Its spring stretched is no measure of that pull: a part following
-/// its rope draws its damping, a stretch that pulls on nothing.
+/// Makes rope `n` of pull `kind` on part `on` (`reel`): from where it is tied on its part
+/// (`tieOf`), to the act's point — far along its way; a lift with neither, `pull.lift` above `up` —,
+/// its end tied where that point stands to the body the act is about — it follows that body, and
+/// that body feels its pull — else to the world, as long as from tie to end; tied again in its
+/// place (`startAct`), the same rope with its end moved: tied where it was on its part, as it was
+/// reeled to, and bearing what it bore (`bore`, N, over a step of `dt`; made anew, none). A spring of
+/// `pull.hertz` critically damped, as the whole body's mass on it has it — whatever part it is tied
+/// to. False where none is made: no point, or no body to tie it to.
+bool makeRope(Rig &rig, uint32_t kind, const Act &act, int n, int on, float dt, Vec3 up, float &bore) {
+  Reflexes &r = rig.reflexes;
+  Acts &a = r.acts;
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  Body *body = locks.TryGetBody(rig.ragdoll->GetBodyID(on));
+  if (!body) return false;
+  // Tied again in its place, it is tied where it was on its part, and bears what it bore.
+  bool again = a.ropeLength[n] >= 0;
+  Vec3 tie = again ? Vec3(body->GetCenterOfMassTransform() * RVec3(a.ropeTie[n])) : tieOf(rig, on);
+  // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
+  Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = tie + way * WAY_FAR;
+  if (kind == ACT_LIFT && way.IsNearZero()) end = tie + up * rig.tuned[TUNE_PULL_LIFT];
+  if (pointed(act) ? !pointOf(act, end) : end == tie) return false;
+  Body *holder = act.body.IsInvalid() ? &Body::sFixedToWorld : locks.TryGetBody(act.body);
+  if (!holder) return false;
+  float made = (end - tie).Length();
+  a.ropeLength[n] = again ? std::min(a.ropeLength[n], made) : made;
+  bore = again ? a.ropeBore[n] / dt : 0.0f;
+  // Its spring is the whole body's on it: sized by the part it is tied to — a hand, a few hundred
+  // grams —, a hanging body would stretch it by half a metre.
+  float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
+  a.rope[n] = tether(*holder, *body, end, tie, a.ropeLength[n], r.mass, rate, 1.0f);
+  // A body it is tied to leaves the world with its rope (`forgetBody`, `dropTies`).
+  if (!act.body.IsInvalid()) noteHeld();
+  return true;
+}
+
+/// The way `rope` pulls the part it is tied to: from where it is tied on it toward its end, as both
+/// stand now.
+Vec3 ropeWay(const TwoBodyConstraint &rope) {
+  RVec3 end = rope.GetBody1()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody1Matrix().GetTranslation());
+  RVec3 tie = rope.GetBody2()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody2Matrix().GetTranslation());
+  return Vec3(end - tie).NormalizedOr(Vec3::sZero());
+}
+
+/// A standing `rig` its lift's ropes pull with `pull`, N — what they bore at the last step —,
+/// harder than its soles hold it against — along up past its weight, none of it left on them;
+/// across up past what their grip holds of what is left (`Reflexes::holds`) —: its ropes hold it,
+/// not its feet. Its balance is given up to them (`loseBalance`), as a slide's to its wall, and it
+/// hangs from them (`Acts::borne`). Pinned at its chest by a rope of no length and thrown at 2.9
+/// legs a second, a body took four steps under its rope and stood: its first step is always tried
+/// (`goesOn`), and its rope stopped it on its feet.
+void hangFrom(Rig &rig, Vec3 pull, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  if (r.phase != Phase::Standing || !r.balanced) return;
+  float left = weightOf(rig) - pull.Dot(up);
+  if (left > 0 && flat(pull, up).Length() <= r.holds * left) return;
+  loseBalance(rig);
+}
+
+/// Reels the ropes of pull `kind` in by a step of `dt` — its part's, and its twin's when asked —,
+/// each made where it has none (`makeRope`): shortened at its speed while it bears less than its
+/// most (`pull.force`), slowing to a stop over the last `pull.ease` of that most — what it bears its
+/// joint's pull at the last step, the rope's it was tied again from once more. Its spring stretched
+/// is no measure of that pull: a part following its rope draws its damping, a stretch that pulls on
+/// nothing. A lift's ropes pulling it harder than its soles hold it against, it hangs from them
+/// (`hangFrom`).
 void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
   std::array<int, 2> parts = partsOf(rig, act);
+  Vec3 pull = Vec3::sZero();
   for (int k = 0; k < 2; ++k) {
     int n = ropeOf(kind) + k, on = parts[k];
     if (on < 0 || rig.parts[on].driveKinematic || w <= 0 || !(act.flags & ACT_FLAG_ON)) {
       dropRope(a, n);
       continue;
     }
-    BodyID id = rig.ragdoll->GetBodyID(on);
     float bore = -1;
-    if (!a.rope[n]) {
-      const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
-      Body *body = locks.TryGetBody(id);
-      if (!body) continue;
-      // Tied again in its place, it is tied where it was on its part, and bears what it bore.
-      bool again = a.ropeLength[n] >= 0;
-      Vec3 tie = again ? Vec3(body->GetCenterOfMassTransform() * RVec3(a.ropeTie[n])) : tieOf(rig, on);
-      // With neither a point nor a way, a lift goes up by `pull.lift`; another pull has no rope.
-      Vec3 way = act.at.NormalizedOr(Vec3::sZero()), end = tie + way * WAY_FAR;
-      if (kind == ACT_LIFT && way.IsNearZero()) end = tie + up * rig.tuned[TUNE_PULL_LIFT];
-      if (pointed(act) ? !pointOf(act, end) : end == tie) continue;
-      Body *holder = act.body.IsInvalid() ? &Body::sFixedToWorld : locks.TryGetBody(act.body);
-      if (!holder) continue;
-      float made = (end - tie).Length();
-      a.ropeLength[n] = again ? std::min(a.ropeLength[n], made) : made;
-      bore = again ? a.ropeBore[n] / dt : 0.0f;
-      // Its spring is the whole body's on it: sized by the part it is tied to — a hand, a few
-      // hundred grams —, a hanging body would stretch it by half a metre.
-      float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
-      a.rope[n] = tether(*holder, *body, end, tie, a.ropeLength[n], r.mass, rate, 1.0f);
-      // A body it is tied to leaves the world with its rope (`forgetBody`, `dropTies`).
-      if (!act.body.IsInvalid()) noteHeld();
-    }
+    if (!a.rope[n] && !makeRope(rig, kind, act, n, on, dt, up, bore)) continue;
     auto &rope = static_cast<DistanceConstraint &>(*a.rope[n]);
     float most = rig.tuned[TUNE_PULL_FORCE] * w * r.mass * STANDARD_GRAVITY;
     if (bore < 0) bore = tetherPull(rope, dt);
@@ -446,8 +475,10 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
     float pace = most > 0 ? Clamp((most - bore) / (ease * most), 0.0f, 1.0f) : 0.0f;
     a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
     rope.SetDistance(0, a.ropeLength[n]);
-    world().system->GetBodyInterfaceNoLock().ActivateBody(id);
+    world().system->GetBodyInterfaceNoLock().ActivateBody(rig.ragdoll->GetBodyID(on));
+    pull += ropeWay(rope) * bore;
   }
+  if (kind == ACT_LIFT) hangFrom(rig, pull, up);
 }
 
 }  // namespace
@@ -1075,7 +1106,7 @@ void actsEnd(Rig &rig, float dt) {
     }
   }
   // What its families hold on it: its hands on what they push, pull, throw, catch or swing (law
-  // 12), on a wall (law 13), joined to another body (law 15).
+  // 12), joined to another body (law 15).
   for (const Family &family : FAMILIES)
     if (family.push && (a.live & family.acts).any()) family.push(rig, dt, up, held);
   // It comes to feel a push a reaction after it began, and to miss it as long after it ended.

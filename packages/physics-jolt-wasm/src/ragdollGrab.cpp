@@ -336,15 +336,16 @@ namespace {
 
 /// Gives part `i` of `rig` its muscle's turn against `moment` about its joint, ahead of its motor,
 /// and its parent the other way — no turn the body gives itself —, no more than its muscle gives
-/// (`torqueAt`), that much taken from its motor's limit (`RagdollPartState::borne`).
-void bearMoment(Rig &rig, size_t i, Vec3 moment, BodyInterface &bodies) {
+/// (`torqueAt`), that much taken from its motor's limit (`RagdollPartState::borne`). `toGround`:
+/// what turns the part goes down it to the ground, which takes it — its parent alone is turned.
+void bearMoment(Rig &rig, size_t i, Vec3 moment, BodyInterface &bodies, bool toGround = false) {
   RagdollPartState &part = rig.parts[i];
   float size = moment.Length(), given = std::min(size, torqueAt(rig, part, part.driveMuscle));
   if (given <= 0) return;
   Vec3 torque = moment * (-given / size);
   part.borne = given;
   // Asleep, it bears its load still: nothing to turn.
-  bodies.AddTorque(rig.ragdoll->GetBodyID(int(i)), torque, EActivation::DontActivate);
+  if (!toGround) bodies.AddTorque(rig.ragdoll->GetBodyID(int(i)), torque, EActivation::DontActivate);
   bodies.AddTorque(rig.ragdoll->GetBodyID(part.parent), -torque, EActivation::DontActivate);
 }
 
@@ -353,11 +354,17 @@ void bearMoment(Rig &rig, size_t i, Vec3 moment, BodyInterface &bodies) {
 void bearOnTrunk(Rig &rig) {
   Vec3 gravity = world().system->GetGravity();
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  // What the weight of every load on the parts `on` names turns about `joint`.
+  // What the weight of every load on the parts `on` names turns about `joint`, as far as its hands
+  // feel it (`Carried::felt`): a muscle bears a load as it comes onto it, never ahead of it. Borne
+  // whole from the step it is read — a box welded to its hands at once, a crate the step its stand
+  // is taken away —, it turns the trunk back, as hard as the load would turn it forward, before
+  // its arms have brought any of it there.
   auto momentOf = [&](Vec3 joint, auto on) {
     Vec3 moment = Vec3::sZero();
-    for (const Carried &carried : rig.carried)
-      if (carried.load > 0 && carried.part >= 0 && on(carried.part)) moment += (carried.at - joint).Cross(gravity * carried.load);
+    for (const Carried &carried : rig.carried) {
+      float felt = std::min(carried.felt, carried.load);
+      if (felt > 0 && carried.part >= 0 && on(carried.part)) moment += (carried.at - joint).Cross(gravity * felt);
+    }
     return moment;
   };
   // Each joint of its trunk a load hangs from: what the load turns there turns what hangs from it.
@@ -367,13 +374,20 @@ void bearOnTrunk(Rig &rig) {
     bearMoment(rig, i, momentOf(nowAt(part, part.joint), [&](int k) { return hangsFrom(rig.parts, k, int(i)); }), bodies);
   }
   // Its planted legs bear it at their hips, each its share: the load turns the pelvis on them — a
-  // load before the chest pitches it forward. Below the hips its legs carry it by the push along
-  // their bones: the balance stands its centre over its soles, the load's weight counted
-  // (`Reflexes::centre`), and there the moment of all that stands over a knee or an ankle about it
-  // is the body's lean against the load's, nil — the hips back over the knees, the push down the
-  // thighs makes the couple the hips' share leaves on them. Fed the load's moment alone, a knee
-  // spent its muscle against that lean (`borne`), and the sole under it was turned by a moment no
-  // ground takes at a point: a calf on its round end, with no foot.
+  // load before the chest pitches it forward —, each hip's muscle turning it back. What that turns
+  // the thigh by goes down the planted leg to the ground under its sole, which takes it as it takes
+  // every turn its holds hold its pose at (`takeBack`): no part of the leg is turned by it. On its
+  // feet each part's hold carries that part's own weight (`holdBody`, `RagdollPartState::carry`):
+  // no push of its weight comes down its thighs to make the couple that would stand against such a
+  // turn, and the balance alone stands its loaded centre over its soles, by the ground's push
+  // (`pushStance`, `Reflexes::centre`). Left on the thighs, that turn pitched them forward on their
+  // knees and drove its hips forward against its soles' grip — a push no stance asked, growing with
+  // the load: on feet, 10 kg welded before its chest stood its pelvis 2.1 cm before where it stands
+  // empty, where its loaded centre over its soles puts it back; on calves' ends, a 5 kg crate's
+  // stand taken away, its centre was carried forward past its soles while its stance pushed it back.
+  // Fed to the knees and ankles too, a knee spent its muscle against it (`borne`), and the sole
+  // under it was turned by a moment no ground takes at a point: a calf on its round end, with no
+  // foot.
   const Reflexes &r = rig.reflexes;
   float planted = float(r.legs[0].planted) + float(r.legs[1].planted);
   for (const Leg &leg : r.legs) {
@@ -381,7 +395,7 @@ void bearOnTrunk(Rig &rig) {
     const RagdollPartState &thigh = rig.parts[size_t(leg.thigh)];
     if (thigh.torn || thigh.driveKinematic) continue;
     Vec3 above = momentOf(nowAt(thigh, thigh.joint), [&](int k) { return !hangsFrom(rig.parts, k, leg.thigh); });
-    bearMoment(rig, size_t(leg.thigh), above * (-1.0f / planted), bodies);
+    bearMoment(rig, size_t(leg.thigh), above * (-1.0f / planted), bodies, true);
   }
 }
 
@@ -568,25 +582,90 @@ void letGoTorn(Rig &rig) {
   if (dropped) noteHeld();
 }
 
+namespace {
+
+/// What `body` — a free body; a part of `other`, that whole ragdoll but what is torn off it —
+/// moves at along `up`: its momentum along up, N·s; its mass, kg (`moving`), and that mass as the
+/// world's gravity pulls it, each body by its own share of it (`weighs`). A body the animation or
+/// the page moves is none of it.
+float riseOf(BodyID body, const Rig *other, Vec3 up, float &moving, float &weighs) {
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  float rise = moving = weighs = 0;
+  auto add = [&](BodyID id) {
+    BodyLockRead lock(locks, id);
+    if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) return;
+    const MotionProperties &motion = *lock.GetBody().GetMotionPropertiesUnchecked();
+    float mass = 1 / motion.GetInverseMass();
+    rise += mass * motion.GetLinearVelocity().Dot(up);
+    moving += mass;
+    weighs += mass * motion.GetGravityFactor();
+  };
+  if (!other) add(body);
+  else
+    for (size_t i = 0; i < other->parts.size(); ++i)
+      if (!other->parts[i].torn) add(other->ragdoll->GetBodyID(int(i)));
+  return rise;
+}
+
+}  // namespace
+
 float carriedLoad(Rig &rig, BodyID body, float mass, Vec3 up, float weight) {
   Targets &t = rig.reflexes.targets;
-  // What each grip bore in the last step: the impulse up it gave the body, over its weight's — a
-  // grip that pressed it down bears less than none, and what its grips bear together, signed, is
-  // what the body bears: counted one by one, a grip lifting it beside one pressing it onto its
-  // stand weighed a crate the stand still carried.
-  float borne = 0;
+  World &w = world();
+  // What its grips gave it along up at the last step, N·s, each and together: signed — a grip
+  // that pressed it down gave less than none —, summed before anything is weighed: counted one by
+  // one, a grip lifting it beside one pressing it onto its stand weighed a crate the stand still
+  // carried.
+  Carried *first = nullptr;
   bool jointed = weight <= 0;
-  for (const Carried &carried : rig.carried) {
+  float each[2] = {0, 0}, gave = 0;
+  uint32_t hands = 0;
+  int grips = 0;
+  for (Carried &carried : rig.carried) {
     if (carried.body != body) continue;
+    if (!first) first = &carried;
     if (carried.joint < GRIPPED) {
       jointed = true;
       continue;
     }
     int s = int(carried.joint - GRIPPED);
-    t.borne[s] = weight > 0 ? gripImpulse(t, s).Dot(up) / weight : 0.0f;
-    borne += t.borne[s];
+    gave += each[s] = gripImpulse(t, s).Dot(up);
+    hands |= handBit(s);
+    ++grips;
   }
-  return jointed ? mass : Clamp(borne, 0.0f, mass);
+  if (!first) return 0;
+  // What it gained along up over that step, read at the first measure of a step after one step
+  // of the world: none known — held since, or not read at the step before —, none. The world's
+  // drives count from 1: a body never read was read at none.
+  float moving, weighs, rise = riseOf(body, rigAt(first->rig), up, moving, weighs);
+  bool known = false;
+  if (first->read != w.drives) {
+    known = first->read > 0 && first->read + 1 == w.drives;
+    first->gained = known ? rise - first->rose : 0.0f;
+    first->rose = rise;
+    first->read = w.drives;
+  }
+  // Each grip bears what it gave less its even share of what the body gained: what moved it is no
+  // weight on the arm (`Targets::borne`).
+  float share = grips > 0 ? first->gained / float(grips) : 0.0f;
+  for (int s = 0; s < 2; ++s)
+    if (hands & handBit(s)) t.borne[s] = weight > 0 ? (each[s] - share) / weight : 0.0f;
+  // What nothing else bears of it: its weight over the step less what its other supports gave it
+  // — the ground, its stand, another hand —, which its momentum tells: what it gained is what its
+  // grips and those supports gave it less its weight. Its stand taken away, all of it however its
+  // hands move it — read as their grips' impulse alone, it swung by what they gave it to move, a
+  // 5 kg crate weighing 2 kg at a step and 5 at the next, and the body bowed under it —; on its
+  // stand and barely gripped, next to none. What weighs nothing nothing bears: all of it moves
+  // with the hands. Jointed by the page, all of it.
+  float heavy = weighs * weight;
+  float load = jointed ? mass : heavy > 0 ? moving * Clamp((gave - first->gained) / heavy, 0.0f, 1.0f) : moving;
+  // What holds it to the body bore of it along up over that step (`Carried::felt`, what its trunk
+  // bears: `bearOnTrunk`), none to its load: its grips' impulse; jointed by the page, its gain and
+  // its weight, its joints its only support — that gain unknown, as it felt: none at its first
+  // step held. A box welded to its hands falls with them till its arms hold it.
+  float held = jointed ? first->gained + heavy : gave;
+  if (!jointed || known) first->felt = weight > 0 ? Clamp(held / weight, 0.0f, load) : load;
+  return load;
 }
 
 Vec3 gripsPull(const Targets &t, uint32_t hands) {

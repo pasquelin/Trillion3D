@@ -7,9 +7,10 @@ import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragd
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { humanoid } from './ragdollHumanoid.fixture.ts'
-import { block, HUMANOID, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
+import { block, tipOf, withPerson } from './ragdollBehaviour.fixture.ts'
 import { AHEAD, armsForward, DOWN, frames, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { FOOTED, withFeet } from './ragdollFeet.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** The total of the masses of the parts of `ragdoll`'s asset, kg. */
@@ -23,14 +24,20 @@ export const BODY_MASS = massOf({ asset: withPerson(humanoid().asset) })
 /** Frames the arms take to their pose before anything is held. */
 export const SETTLE = 60
 
-/** The humanoid with hands (`withPerson`, tuned for its arm to its hand's tip) standing, balance
- *  on, its arms held before its chest (`armsForward`); a reader of its status and of the bodies put
- *  in `meshes`, and its hands' ranks. */
+/** The humanoid with hands (`withPerson`) on feet (`withFeet`), tuned for its arm to its hand's
+ *  tip, standing, balance on, its arms held before its chest (`armsForward`); a reader of its
+ *  status and of the bodies put in `meshes`, and its hands' ranks. A person carries on its feet:
+ *  what it holds before it moves its loaded centre forward — 10 kg at its hands some 5 cm —, and
+ *  its stance stands that centre over its soles, its pelvis back. On its calves' ends, their
+ *  rounding 2.5 cm before where its stance stands its centre, a 5 kg crate at its hands put that
+ *  centre on the rim at once as its stand was taken away, and 10 kg past it: no push of the ground
+ *  passes ahead of a centre there, nothing but its trunk brought it back, and it bowed and
+ *  stepped. */
 export async function holding() {
   const meshes: Mesh[] = []
   const body = await standingBody({
-    asset: withPerson,
-    measures: { ...HUMANOID, arm: HUMANOID.arm + 0.18 },
+    asset: (asset) => withFeet(withPerson(asset)),
+    measures: { ...FOOTED, arm: FOOTED.arm + 0.18 },
     animate: (model) => armsForward(model, DOWN, AHEAD),
     meshes,
     settle: SETTLE,

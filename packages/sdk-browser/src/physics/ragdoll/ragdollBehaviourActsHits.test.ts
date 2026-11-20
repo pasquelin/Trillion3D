@@ -26,7 +26,8 @@ import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
 prove(HITS_PROOFS)
 
 /** Row `id` staged, `first` done to the body, shown with `params` and run for its time: the body,
- *  and where its crate ends. */
+ *  where its crate ends, and the farthest back its crate's centre came while above its pelvis — as
+ *  it flew at the body, before it fell past its hips (-Infinity: it never flew there). */
 async function crateEnds(
   id: RagdollBehaviourId,
   params: RagdollPerformParams,
@@ -38,8 +39,12 @@ async function crateEnds(
   const run = reader(world, engine, [object])
   first?.(ragdoll)
   ragdoll.show(id, { ...params, object })
-  run.run(frames(row.within))
-  return { ragdoll, at: run.poses[0].position }
+  let reach = -Infinity
+  run.run(frames(row.within), () => {
+    const { y, z } = run.poses[0].position
+    if (y > ragdoll.parts[0].position.y) reach = Math.max(reach, z)
+  })
+  return { ragdoll, at: run.poses[0].position, reach }
 }
 
 test('collisions: set to ignore what a thrown crate is, the crate goes through the body and lands behind it; set to stop it, it is stopped before it', async () => {
@@ -58,10 +63,21 @@ test('collisions: a channel and a response named as before their rename are read
 })
 
 test("a part's own collision stands over its ragdoll's: the body set to ignore the crate, its chest set to stop it, the crate is stopped", async () => {
-  const { at } = await crateEnds('collisions', {}, (ragdoll) => {
-    ragdoll.part('chest').collision = { profile: 'ragdoll' }
+  const { ragdoll, reach } = await crateEnds('collisions', {}, (body) => {
+    body.part('chest').collision = { profile: 'ragdoll' }
   })
-  assert.ok(at.z < 0, `its chest stopping it, the crate ends ${n(at.z)} m before its place`)
+  // Read as it flies at the body, above its hips. Measured: its chest alone stops it on the whole
+  // body's path — z −0.217 as it strikes, −0.208 as it falls past its hips, the chest pushed back
+  // 1.1 cm —; on the ground it rolls between legs set to ignore it, to rest at +0.071 (−0.131 the
+  // whole body stopping it, its legs sending it back): where it ends is its roll, not its stop.
+  // Stopped, its centre stays before the chest's front, half its width before it; let through, it
+  // passes the body's place.
+  const front = -ragdoll.asset.parts[ragdoll.part('chest').index].radius
+  assert.ok(reach > -Infinity, 'the crate flew at it above its hips')
+  assert.ok(
+    reach < front,
+    `above its hips the crate came to ${n(reach)} m, its chest's front ${n(front)}`,
+  )
 })
 
 /** A bullet's push as the `bullets` row gives it — its shot's speed on the body's mass —, N·s. */

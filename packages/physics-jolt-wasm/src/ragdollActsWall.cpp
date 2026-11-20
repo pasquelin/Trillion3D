@@ -145,9 +145,9 @@ bool leaning(const Rig &rig, const Faced &faced, Vec3 up) {
 /// the speed it comes at it kept; a reaction after (`body.reaction`), met faster than its arms take
 /// (`tooFast`), its forearms go between its head and the wall — a guard toward it (`Acts::guard`,
 /// `guardStanding`) —. Once a hand or a forearm touches the wall it bears on it (`Faced::bearing`,
-/// felt by its balance: `wallPush`) until its arms have it back over its feet, coming on no more
-/// (`leaning`): it lets the wall go. Clear of the wall by its reach and driven toward it no more
-/// before it touched it, it forgets it.
+/// in its support while it touches: `wallSupport`) until its arms have it back over its feet,
+/// coming on no more (`leaning`): it lets the wall go. Clear of the wall by its reach and driven
+/// toward it no more before it touched it, it forgets it.
 void askPush(Rig &rig, Act &act, float w, Vec3 up, float dt) {
   Reflexes &r = rig.reflexes;
   Faced &faced = r.acts.walls[PUSH];
@@ -223,11 +223,27 @@ void poseWall(Rig &rig, Pose pose, Vec3 up) {
   if (float w = shareOf(a, ACT_WALL_SLIDE); w > 0 && pose == Pose::Loose && stageOf(slide) == MET) poseSlide(rig, slide, w);
 }
 
-void wallPush(Rig &rig, float, Vec3, Vec3 &held) {
+bool handsOnWall(const Rig &rig) {
   const Faced &faced = rig.reflexes.acts.walls[PUSH];
-  float w = shareOf(rig.reflexes.acts, ACT_WALL_PUSH);
-  if (w <= 0 || !faced.bearing || !armsOn(rig, faced)) return;
-  held += faced.normal * (rig.tuned[TUNE_WALL_PUSH_STRENGTH] * float(armCount(rig)) * weightOf(rig) * w);
+  return faced.bearing && shareOf(rig.reflexes.acts, ACT_WALL_PUSH) > 0 && armsOn(rig, faced);
+}
+
+// A wall pushes back what the body leans on it, no more. Felt as a steady push of all its arms give,
+// whatever they bore, its capture point was read 0.27 m back while a hand touched it (`lean.into`)
+// and that far on again as none did: staggered into a wall an arm off, a body caught itself seven
+// times in place, then gave up.
+void wallSupport(const Rig &rig, Vec3 up, Polygon &support) {
+  if (!handsOnWall(rig)) return;
+  const Faced &faced = rig.reflexes.acts.walls[PUSH];
+  float touch = rig.tuned[TUNE_BODY_TOUCH_GAP];
+  for (const Arm &arm : rig.reflexes.arms)
+    for (int i : {arm.lower, arm.hand}) {
+      if (i < 0 || support.n >= Polygon::MOST || gapOf(rig.parts[i], faced) > touch) continue;
+      // Where it touches: the end of its capsule nearest the face, on the face.
+      const RagdollPartState &part = rig.parts[i];
+      Vec3 a = nowAt(part, part.endA), b = nowAt(part, part.endB), end = a.Dot(faced.normal) < b.Dot(faced.normal) ? a : b;
+      support.at[support.n++] = flat(end - faced.normal * (end - faced.point).Dot(faced.normal), up);
+    }
 }
 
 }  // namespace trillion

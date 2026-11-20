@@ -1043,8 +1043,9 @@ value })`: its hands on the object's near face — at its chest's height to push
   later (`tuning.body.reaction`) each free hand reaches its whole arm toward it, each joint no
   stronger than `strength` of its weight on its bone: short of the wall its arms reach out; on it,
   no hold on its arms — their muscles alone push —, the wall stops its hands, its elbows give under what its body brings on and, it stopped,
-  straighten and push it back over its feet — its balance feels the wall's push while a hand bears
-  on it, as any steady push —, and it lets the wall go. Met at v faster than its arms stop it over
+  straighten and push it back over its feet — while a hand or a forearm touches the wall, where it
+  touches stands in its support as its soles do: its capture point between its soles and its hands
+  is no catch, the ground's force passing within its soles alone —, and it lets the wall go. Met at v faster than its arms stop it over
   `give` (v² > 2·a·`give`, a its arms' `strength` of g each), it takes the wall on its forearms, its
   guard up and its head turned `turn` away: the rows `wallSlide` (a wall a third of a leg behind
   it, a shove back) and `wallPush` (three quarters of a leg ahead, a shove forward). A scene's

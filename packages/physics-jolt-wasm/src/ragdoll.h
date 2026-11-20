@@ -141,16 +141,22 @@ constexpr float NO_PLANE = -std::numeric_limits<float>::infinity();
 /// A body jointed to a part by the page (`joints.cpp`), or held by a hand's grip (`ragdollGrab.cpp`)
 /// — fast, or by a point on another ragdoll's part —: what the body carries, its balance counts; the
 /// joint, the part it is on by rank — what holds it —, and the ragdoll whose part it is, by its id's
-/// slot (`NO_RIG`: none), read once as it is held; then what it weighs on the body, kg, and where its
-/// centre of mass stands, as the last measure read them (`measureParts`: a body held twice weighs
-/// once, at the first).
+/// slot (`NO_RIG`: none), read once as it is held; then what it weighs on the body, kg — and of
+/// that, the share its holds on the body bore along up over the step before, kg (`felt`: its hands
+/// feel a load as it comes onto them) —, and where its centre of mass stands, as the last
+/// measure read them (`measureParts`: a body held twice weighs once, at the first); and at the
+/// first, its momentum along up as it was read, N·s, the world's drive count then
+/// (`World::drives`), and what it had gained along up over the step before that read
+/// (`carriedLoad`: none known, none).
 struct Carried {
   JPH::BodyID body;
   uint32_t joint = 0;
   int part = -1;
   uint32_t rig = NO_RIG;
-  float load = 0;
+  float load = 0, felt = 0;
   JPH::Vec3 at = JPH::Vec3::sZero();
+  float rose = 0, gained = 0;
+  uint32_t read = 0;
 };
 
 /// Another ragdoll's hand gripping a part of a ragdoll (`ragdollGrab.cpp` grip): that ragdoll by its

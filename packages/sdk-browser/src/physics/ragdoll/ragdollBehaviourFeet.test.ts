@@ -3,7 +3,8 @@
 // steps onto the ground found under its landing (`ragdollBalance.cpp` standsOn, footprint,
 // plantFeet, aimLeg; `ragdollStep.cpp` onGround, swingStep). Realism: a person stands still on
 // flat feet; a light shove is caught on the toes where a body standing on its shins' ends must
-// step; a harder one is caught by one step, the foot set down flat and neither foot sliding; a kerb
+// step; a harder one is caught by one step, the foot set down flat and neither foot sliding, the
+// other brought beside it after; a kerb
 // is stepped down and up onto; pushed over, the feet end on the ground and never through it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -154,17 +155,25 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
   })
   const told = `${feet.steps.map((s) => `sole ${s.sole} up ${at(s.up)}, down ${at(s.down)}`).join('; ') || 'no step'}; lost ${at(run.rose.get(S.lost))}`
   assert.ok(!run.rose.has(S.lost), `its balance kept: ${told}`)
-  assert.equal(feet.steps.length, 1, `one step: ${told}`)
-  const [step] = feet.steps
+  // One step catches it; the foot it then bears least on may come beside it, its stance closed
+  // (`closeStance`): the other sole, once the first is down — a step after the catch, none of it.
+  const [step, closing, ...more] = feet.steps
+  assert.ok(step, `it stepped: ${told}`)
   assert.ok(step.down !== undefined, `its foot came down: ${told}`)
+  assert.ok(
+    more.length === 0 && (!closing || (closing.sole !== step.sole && closing.up > step.down)),
+    `one step, its stance closed after it at most: ${told}`,
+  )
   const s = feet.soles.indexOf(step.sole)
   const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
   const tilt = maxOf(landing.map((frame) => frame.tilts[s]))
   assert.ok(tilt <= LANDS_FLAT, `it landed within ${LANDS_FLAT} rad of level (${n(tilt)}): ${told}`)
+  // A foot slides while it stands: the one that closes the stance, till it leaves the ground.
   const planted = kept.slice(step.down, step.down + frames(PLANTED) + 1)
-  const slid = feet.soles.map((_, j) =>
-    maxOf(planted.map((frame) => flatGap(frame.places[j], planted[0].places[j]))),
-  )
+  const slid = feet.soles.map((k, j) => {
+    const stands = closing?.sole === k ? planted.slice(0, closing.up - step.down! + 1) : planted
+    return maxOf(stands.map((frame) => flatGap(frame.places[j], planted[0].places[j])))
+  })
   assert.ok(
     maxOf(slid) <= SLIDE,
     `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}`,

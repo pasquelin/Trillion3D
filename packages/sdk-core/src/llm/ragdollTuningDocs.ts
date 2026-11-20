@@ -291,11 +291,11 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'fall.landStill':
     "Off its feet — across a wall, a rail, a car's bonnet —, how slowly its centre of mass must move, gathering no speed, for a quarter second for its fall to have landed however high it lies: 0.05 m/s on `RAGDOLL_REFERENCE_BODY`.",
   'fall.land':
-    "The highest drop it lands on its feet: off the ground, its balance is lost once no foot has been down for longer than a fall from that height lasts — a step down, a kerb, a low wall jumped off are landed, its legs giving; thrown up faster than such a fall lands, it is lost as soon as a hop is past, as with 0 — an asked hop's flight (`act('hop')`) it waits out however high.",
+    "The highest drop it lands on its feet: off the ground, its balance is lost once no foot has been down for longer than a fall from that height lasts — a step down, a kerb, a low wall jumped off are landed, its legs giving; thrown up faster than such a fall lands, it is lost as soon as a hop is past, as with 0 — an asked hop's flight (`act('hop')`) it waits out however high. Falling, what bears it — its legs, its hands down — brakes it as hard as it reacts once it comes onto them as fast as such a drop lands: it comes down no faster than a landing its legs take.",
   'fall.reactions':
     "How strongly it reacts as it falls, all its fall's reflexes at once: its arms bracing, its head guarded, its arms circling and its legs pedalling in the air, its writhing once down, each by its own strength (`Ragdoll.reflexes`) times this, and the muscle it falls with — 0 a dead fall, its muscles slack; 1 each reflex as strong as its own.",
   'fall.tone':
-    "A falling body's muscle at full `reactions`, a share of the page's: its shape kept loosely, its knees giving.",
+    "A falling body's muscle at full `reactions`, a share of the page's: its shape kept loosely, its knees giving; and the share of its weight its legs and its hands down carry as it comes onto them slowly, more the faster it comes (`land`).",
   'fall.braceArm':
     "The bracing arms at brace 1: its shoulders' and elbows' muscle, multiples of the page's; its elbows' once the impact comes — its shoulders' too once a hand is down —; and how long before the impact its elbows give.",
   'fall.braceElbow':
@@ -348,24 +348,26 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
     "How many times each step the solver puts its joints' and contacts' places right — 0 the world's own, 2 —: what keeps a part on its joint under a load its own mass is small for.",
   'muscle.give':
     'The error at which a muscle that bears a load — a limb pressing on the ground, an arm holding what it carries — gives its whole torque: a tensed muscle stiffens with the torque it holds, some 3 to 5 N·m a radian for each N·m, whatever its limb weighs. A limb that bears nothing keeps its rate (`frequency`), as soft as its muscle.',
-  step: '`reflexes.balance`: the step that catches it.',
-  'step.reach': "The longest step from the hip at a `balance` of 1, in the leg's lengths.",
+  step: '`reflexes.balance`: the step that catches it, and the one that closes its stance after.',
+  'step.reach':
+    "The longest step from the hip at a `balance` of 1, in the leg's lengths — never farther than its leg stands on, its pelvis let down less than `balance.dropLost`. With how far the leg it leaves stands from its hip, the stride past that foot by which it reads what any steps could ever catch.",
   'step.time':
-    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest`.",
+    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest` — and no longer than the leg it leaves the body on bears it: shoved harder, it steps quicker, down before its centre takes that leg's hip past where it stands on its ankle, its pelvis let down `balance.dropLost`.",
   'step.shortest':
-    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest`.",
+    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest` — and no longer than the leg it leaves the body on bears it: shoved harder, it steps quicker, down before its centre takes that leg's hip past where it stands on its ankle, its pelvis let down `balance.dropLost`.",
   'step.longest':
-    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest`.",
+    "How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's height: 0.3 s for an adult), held between `shortest` and `longest` — and no longer than the leg it leaves the body on bears it: shoved harder, it steps quicker, down before its centre takes that leg's hip past where it stands on its ankle, its pelvis let down `balance.dropLost`.",
   'step.lift': "How high the foot is lifted through a step, in the leg's lengths.",
-  'step.most': 'The steps it takes in a row before its balance gives up: 0 never steps.',
+  'step.most':
+    'The steps in a row that do not gain on its capture point — none finding it less far past its soles than a step before it in the stumble had — before its balance gives up: a stumble whose steps gain goes on however many it takes; 0 never steps.',
   'step.slack':
     "How far past what its trunk's and arms' momentum bring back its capture point goes before it steps: 0.01 m on `RAGDOLL_REFERENCE_BODY`.",
   'step.hold':
-    "The swinging leg's hold, a multiple of the page's: it carries its foot through the step.",
+    "The swinging leg's hold, a multiple of the page's: it carries its foot through the step — a muscle's, which moves the body's centre none.",
   'step.retarget':
-    'The share of a step its target follows the capture point for; the share over which its foot climbs to a higher landing, or comes down to a lower one.',
+    'The share of a step its target follows the capture point for; the share of its time over which its foot climbs to a higher landing, and of its way over which it comes down to a lower one.',
   'step.climb':
-    'The share of a step its target follows the capture point for; the share over which its foot climbs to a higher landing, or comes down to a lower one.',
+    'The share of a step its target follows the capture point for; the share of its time over which its foot climbs to a higher landing, and of its way over which it comes down to a lower one.',
   'step.aside':
     "Which leg steps: the one on its capture point's side once that point stands past `aside` of its stance's width from its middle; else the farther one — the two within `even` of that width as far, the one that did not step last.",
   'step.even':
