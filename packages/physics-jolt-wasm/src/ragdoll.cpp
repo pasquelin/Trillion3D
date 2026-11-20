@@ -416,6 +416,10 @@ void goOn(Rig &rig, const Left &was) {
   r.time = o.time, r.clock = o.clock, r.steady = o.steady, r.unsupported = o.unsupported;
   r.slow = o.slow, r.lastSpeed = o.lastSpeed, r.still = o.still, r.stirred = o.stirred, r.unbraced = o.unbraced;
   r.headHit = o.headHit, r.guard = o.guard, r.hitFrom = o.hitFrom;
+  // The ground its soles and its hands were found on in this fall, and whether anything else of it
+  // is down since.
+  std::copy(std::begin(o.footing), std::end(o.footing), r.footing);
+  r.footed = o.footed, r.landed = o.landed;
   // A landing's crouch it was rising from goes on (`AFOOT_RISEN`): its legs plant anew.
   r.landing = o.landing;
   r.afoot = o.afoot & AFOOT_RISEN;

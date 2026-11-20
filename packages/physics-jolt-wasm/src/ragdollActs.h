@@ -144,7 +144,8 @@
 //     `gait.bow`; a leg weaker than the other — by s, what the acts leave of its strength against
 //     the other's (`Acts::leg`: a leg spared, `injuredLeg`) — it limps on: its stance on that leg
 //     short — the other's step 1 − s·`gait.limp` as long, its lead 1 + s as far while it stands on
-//     it alone.
+//     it alone; led no farther than its legs carry their feet through its stride (`walkCarried`), a
+//     weak leg's slow swing slowing the walk.
 //     A drunk's gait and a worn-out body's are two sets of these numbers; a limp, this walk with a
 //     leg spared. BEAM: its steps land in line (where the animation holds a foot across, none),
 //     its support what stands under its soles' rims (`rimFootprint`: a sole's end padded only where
@@ -220,9 +221,9 @@
 //     A free body is held fast whatever it weighs — the act's grab bears what it closes on
 //     (`Targets::carries`), and never hangs the body —: its arms' strength says what of it moves; a
 //     grab ending with its act, closed or still reaching, lets go (`handsFor`). What
-//     its held hands' grips bear across up is felt on its trunk — the holds that move its hands give
-//     no push of their own; a hand its joints alone drive passes what it gives on through them —,
-//     and its balance leans into it as into any push (law 6). CARRY the object
+//     its held hands' grips bear across up reaches its trunk through its arms — the holds that move
+//     its hands give its body no momentum of their own (`ragdollReflexes.h` law 1) —, and its
+//     balance leans into it as into any push (law 6). CARRY the object
 //     given: out of reach, it walks to it (`gait.lead` at most); its hands taken to its sides
 //     `carry.hold` of its height under its top, it comes down to them — its shoulders `carry.reach`
 //     over them, from a crouch for one past `carry.heavy` of its mass, its trunk upright, else
@@ -303,12 +304,13 @@
 //     each joint of the arm no stronger than `wallPush.strength` of its weight on its bone's length:
 //     short of the wall its arms reach out to it; on it, no hold on its arms, the wall stops its
 //     hands, its elbows give under what its body brings on, and, it stopped, straighten and push it
-//     back off the wall by their muscles alone — while a hand bears on it, the wall's push felt as
-//     any steady push (law 6, `Acts::push`);
-//     back over its feet and coming on no more, it lets the wall go. Met at v faster than its arms
-//     stop it over their give, v² > 2·a·`wallPush.give` (a = `wallPush.strength`·g on each arm), it
-//     takes the wall on its forearms — a guard toward it (`Acts::guard`) — its head turned
-//     `wallPush.turn` away.
+//     back off the wall by their muscles alone — while a hand or a forearm touches it, where it
+//     touches stands in its support as its soles do (`wallSupport`): its capture point between its
+//     soles and its hands is no catch, the ground's force passing within its soles alone
+//     (`pushStance`) —; back over its feet and coming on no more, it lets the wall go. Met at v
+//     faster than its arms stop it over their give, v² > 2·a·`wallPush.give` (a =
+//     `wallPush.strength`·g on each arm), it takes the wall on its forearms — a guard toward it
+//     (`Acts::guard`) — its head turned `wallPush.turn` away.
 // 14. ON THE GROUND (`ragdollRise.cpp`, `ragdollCrawl.cpp`), a reaction after its fall has landed,
 //     through its joints' motors alone — each no stronger than its share of the body's weight on its
 //     bone's own length (`muscleFor`), giving it within `muscle.give` of its target as a load borne
@@ -1080,17 +1082,15 @@ void poseHang(Rig &rig, Pose pose, JPH::Vec3 up);
 void endHang(Rig &rig, uint32_t kind);
 
 // An object in its hands (`ragdollActsObjects.cpp`, law 12).
-/// Pushes `rig`'s trunk by `force`, N, shared by its simulated parts as they weigh.
-void pushTrunk(Rig &rig, JPH::Vec3 force);
 /// What act `kind` — a carry, a push or a pull, a throw, a catch, a swing — asks of this step, at
 /// `w`, `up` the world's.
 void askObjects(Rig &rig, uint32_t kind, Act &act, float w, float dt, JPH::Vec3 up);
 /// Poses the arms that hold, throw, catch or swing what the acts ask, as `pose` (aimed alone: on
 /// its feet).
 void poseObjects(Rig &rig, Pose pose, JPH::Vec3 up);
-/// What its held hands' grips bear across up felt on its trunk while it pushes, pulls, throws,
-/// catches or swings — a hand its joints alone drive passes it on through them —, added to `held`,
-/// the forces its acts hold on it, N.
+/// What its held hands' grips bear across up while it pushes, pulls, throws, catches or swings — a
+/// hand its joints alone drive none: a blow, no steady push —, added to `held`, the forces its acts
+/// hold on it, N, which its balance leans into; its body feels it through its arms (`applyDrive`).
 void objectsPush(Rig &rig, float dt, JPH::Vec3 up, JPH::Vec3 &held);
 /// Act `kind` over: what it holds for it let go of, and what it kept forgotten.
 void endObjects(Rig &rig, uint32_t kind);
@@ -1108,8 +1108,10 @@ bool reachesFor(const Rig &rig, int s, JPH::BodyID id);
 /// point grip it hung by closed again.
 void takeHold(Rig &rig, int s, JPH::BodyID id, JPH::Vec3 local, bool bears);
 /// Walks `rig` by `w`, its balance's reference brought `lead` (across up) ahead of its centre of mass
-/// (`bringOver`, weighed with what its other acts ask of its feet), its trunk upright and its steps
-/// drawn along: a fall its steps catch — a stagger walk's.
+/// (`bringOver`, weighed with what its other acts ask of its feet) — no farther than its legs carry
+/// their feet through its stride at the paces asked of its steps so far (`walkCarried`,
+/// `FeetAsk::stepTime`) —, its trunk upright and its steps drawn along: a fall its steps catch — a
+/// stagger walk's.
 void walk(Rig &rig, JPH::Vec3 lead, float w, JPH::Vec3 up);
 /// Walks `rig` toward `to` across `up` while it stands farther than `carry.walk` of its arms' mean
 /// length (`meanArm`) from its centre, as far as `carry.near` of that, no faster than a stagger
@@ -1188,9 +1190,6 @@ void askWall(Rig &rig, uint32_t kind, Act &act, float w, float dt, JPH::Vec3 up)
 /// Poses what the acts by a wall ask, as `pose`: its hands on the wall standing, its seat against it
 /// off its feet.
 void poseWall(Rig &rig, Pose pose, JPH::Vec3 up);
-/// What the wall a push by its hands bears on pushes `rig` with at this step, added to `held`, N:
-/// what its arms push off it with at most, while a hand bears on it — felt as any steady push.
-void wallPush(Rig &rig, float dt, JPH::Vec3 up, JPH::Vec3 &held);
 
 // On the ground (`ragdollRise.cpp`, `ragdollCrawl.cpp`, law 14).
 /// What act `kind` — a rise, a crawl — asks of this step, at `w`, `up` the world's.

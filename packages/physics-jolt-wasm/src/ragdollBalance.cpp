@@ -1,9 +1,13 @@
 // The balance and its steps (`ragdollReflexes.h`, control law 1): the linear inverted pendulum
 // over the support polygon of the planted feet, its centre of pressure set from the capture point,
 // the pose held about the centre of mass, the legs reaching their ankles, a step when the capture
-// point leaves the feet (`ragdollStep.cpp`), the fall when no step catches it.
+// point leaves the feet (`ragdollStep.cpp`), the stance closed once its steps caught it, the fall
+// when no step catches it.
 #include "ragdollArms.h"
+#include "ragdollScene.h"
 #include "ragdollStep.h"
+
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
 
 using namespace JPH;
 
@@ -14,9 +18,20 @@ namespace {
 /// How many times the pressure that gives the trunk's momentum back is halved to stand within the
 /// feet before none is given (`giveBack`).
 constexpr int GIVE_HALVINGS = 3;
-/// How far a planted leg's centre follows its hip, a share — a two-bone leg reaching its ankle anew
-/// carries its centre about half as far as its hip —; the stance is centred within this, metres.
-constexpr float PLANTED_FOLLOWS = 0.5f, CENTRED = 1e-3f;
+/// The halvings that find how far along its line the pressure that brings the capture point onto
+/// the sole that stays reaches within the soles (`closingOver`): to a 256th of that line.
+constexpr int PRESS_HALVINGS = 8;
+/// How far a planted leg's centre follows its hip, a share, as the stance's first move reckons it —
+/// a two-bone leg reaching its ankle anew carries its centre about half as far as its hip; each
+/// move after is sized by how far the one before carried the pose's centre (`centreStance`).
+constexpr float PLANTED_FOLLOWS = 0.5f;
+/// How near the pose's centre of mass is set to the body's own across up, metres, and the most
+/// moves that set it there (`centreStance`). What the holds give the body across up is taken back
+/// (`applyDrive`): however far off its centre the pose stands, they push it nowhere. Off by as
+/// much, its legs are aimed to reach their planted ankles from hips that far from its own, its
+/// trunk held that far from where they hold its pelvis: within a millimetre, one pose.
+constexpr float CENTRED = 1e-3f;
+constexpr int CENTRE_MOVES = 6;
 /// The pelvis's drop past a planted leg's reach (`dropToReach`): none would reach, the balance is
 /// lost; and what no height found yet stands at.
 constexpr float UNREACHED = std::numeric_limits<float>::infinity();
@@ -28,27 +43,64 @@ bool reachingPart(const Rig &rig, int i) {
   return s >= 0 && (rig.reflexes.legs[s].planted || s == rig.reflexes.swing);
 }
 
-/// The pelvis's drop, its hips moved across by `by`, that lets each planted leg reach its ankle
-/// from its hip, and the swinging one its ankle on its way — what a long step asks comes as the
-/// foot goes out, not whole as it lands —, within `balance.legReach` of its length: a ready
-/// stance's knee, bent some 23° (near straight, it would swing eleven times as far as its hip
-/// moves, bent so two and a half); past a planted leg's length across up, a drop that loses the
-/// balance.
-float dropToReach(const Rig &rig, Vec3 up, Vec3 by) {
+/// How far the pelvis drops for a leg `length` long to reach, from its hip, an ankle `rise` under it
+/// and `across` off it across up: none while it reaches it; past its length across, none does
+/// (`UNREACHED`).
+float reachDrop(float rise, float across, float length) {
+  return across >= length ? UNREACHED : std::max(0.0f, rise - std::sqrt(length * length - across * across));
+}
+
+/// The pelvis's drop that lets leg `s` reach from its hip at `hip` — where the stance aims it,
+/// lowered by nothing yet —, within `balance.legReach` of its length: a ready stance's knee, bent
+/// some 23° (near straight, it would swing eleven times as far as its hip moves, bent so two and a
+/// half). Planted, its ankle: past its length across up, a drop that loses the balance
+/// (`UNREACHED`). Swinging, it bears nothing: what where it left asked goes as its foot is carried
+/// (`swingDone`), and what where it lands asks (`Reflexes::swingTo`) comes as it is carried — from
+/// none as it leaves, at the constant push its leg carries its foot at, whole as it lands: a
+/// descent from rest at 2·d / T² over the step's time T, what a long step asks coming as the foot
+/// goes out, not whole as it lands —, each no more than its knees hold (`balance.dropLost`) however
+/// far from its hip: a foot leaving the ground 0.85 m behind its hip asked the pelvis 0.7 m lower
+/// as it left, and the balance was lost by that drop; a landing just within its length asked it
+/// down nearly its whole height, one just past it none, and the pelvis jumped as the one crossed
+/// into the other. Asked as far from under its hip as its foot had gone across, through the
+/// reach's square root, a landing's drop came nearly whole in the swing's last frames — a foot
+/// carried at a constant push never slows as it lands —, faster than its weight brings its pelvis
+/// down (`roomUnder`): put back on its animation 3 cm higher and shoved, a body stood on soles
+/// 0.091 and 0.088 m over the ground after its steps, where it had stood on 0.079. None for a leg
+/// neither planted nor swinging.
+float legDrop(const Rig &rig, int s, Vec3 hip, Vec3 up) {
   const Reflexes &r = rig.reflexes;
-  float drop = 0, reach = rig.tuned[TUNE_BALANCE_LEG_REACH];
-  for (int s = 0; s < 2; ++s) {
-    const Leg &leg = r.legs[s];
-    if (!leg.planted && s != r.swing) continue;
-    const RagdollPartState &thigh = rig.parts[leg.thigh];
-    Vec3 rise = aimedAt(rig.parts[thigh.parent], thigh.onParent) + by - leg.ankle;
-    float length = reach * legOf(leg), across = flat(rise, up).Length();
-    if (across >= length) {
-      if (leg.planted) return UNREACHED;
-      continue;
-    }
-    drop = std::max(drop, rise.Dot(up) - std::sqrt(length * length - across * across));
-  }
+  const Leg &leg = r.legs[s];
+  float length = rig.tuned[TUNE_BALANCE_LEG_REACH] * legOf(leg);
+  if (leg.planted) return reachDrop((hip - leg.ankle).Dot(up), flat(hip - leg.ankle, up).Length(), length);
+  if (s != r.swing) return 0;
+  float done = swingDone(rig), most = rig.tuned[TUNE_BALANCE_DROP_LOST] * legLength(r);
+  Vec3 from = hip - r.swingFrom, to = hip - r.swingTo;
+  float left = std::min(reachDrop(from.Dot(up), flat(from, up).Length(), length), most) * (1 - done);
+  return std::max(left, std::min(reachDrop(to.Dot(up), flat(to, up).Length(), length), most) * done);
+}
+
+/// Where the stance aims leg `s`'s hip: on the part its thigh hangs from.
+Vec3 hipAimed(const Rig &rig, int s) {
+  const RagdollPartState &thigh = rig.parts[rig.reflexes.legs[s].thigh];
+  return aimedAt(rig.parts[thigh.parent], thigh.onParent);
+}
+
+/// The pelvis's drop that lets both legs reach (`legDrop`) from their hips as aimed, moved across
+/// by `by`, past the `lowered` they were lowered by already.
+float dropToReach(const Rig &rig, Vec3 up, Vec3 by, float lowered) {
+  float drop = 0;
+  for (int s = 0; s < 2; ++s) drop = std::max(drop, legDrop(rig, s, hipAimed(rig, s) + by + up * lowered, up) - lowered);
+  return drop;
+}
+
+/// What its planted legs alone ask the pelvis down by (`legDrop`) — leg `without` aside —, their
+/// hips as aimed and lowered by `lowered`: what its knees bear — a leg in the air asks its pelvis
+/// down, and gives way under nothing.
+float borneDrop(const Rig &rig, Vec3 up, float lowered, int without = -1) {
+  float drop = 0;
+  for (int s = 0; s < 2; ++s)
+    if (s != without && rig.reflexes.legs[s].planted) drop = std::max(drop, legDrop(rig, s, hipAimed(rig, s) + up * lowered, up));
   return drop;
 }
 
@@ -111,47 +163,64 @@ void aimLegs(Rig &rig) {
   }
 }
 
-/// Moves the aims so that their centre of mass is the body's own, across up — what holds the pose
-/// then gives its centre no push; a part held by none counted where it stands —: every part but
-/// the legs that reach their ankles' aims, which reach them anew from the hips as moved, lowered as
-/// far as that reach then asks, never raised; the arms whose hands are held at a point reach it
-/// anew from the shoulders as moved. A leg or an arm reaching anew carries its own centre about
-/// half as far as its hip or shoulder (`PLANTED_FOLLOWS`); what that leaves is moved once more.
-/// Returns how far it lowered the pelvis: past a planted leg's length across up, the drop that
-/// loses the balance, none made.
-float centreStance(Rig &rig, Vec3 up) {
+/// Moves the aims so that their centre of mass is the body's own, across up, within `CENTRED` —
+/// the pose held where the body stands, its legs reaching their planted ankles from its own hips;
+/// a part held by none counted where it stands —: every part but the legs that reach their ankles'
+/// aims, which reach them anew from the hips as
+/// moved, lowered as far as that reach then asks, never raised; the arms whose hands are held at a
+/// point reach it anew from the shoulders as moved. A leg or an arm reaching anew carries its own
+/// centre some way as far as its hip or shoulder: the first move reckons it half
+/// (`PLANTED_FOLLOWS`), each after by the share of the move before that the pose's centre followed
+/// along it — no less than the parts moved whole carry, no more than all of it —, till it is
+/// centred or `CENTRE_MOVES` are made. Returns how far it lowered the pelvis, past the `dropped` it
+/// was lowered by already — never past the `room` its weight lets it come down by at this step
+/// (`roomUnder`), as far under its pose as aimed: lowered no further, its legs reach for their
+/// ankles from hips that high —: past a planted leg's length across up, the drop that loses the
+/// balance, none made.
+float centreStance(Rig &rig, Vec3 up, float dropped, float room) {
   Reflexes &r = rig.reflexes;
   std::vector<RagdollPartState> &parts = rig.parts;
   bool held[2] = {handHeld(rig, 0), handHeld(rig, 1)};
-  float lowered = 0;
-  for (int pass = 0; pass < 2; ++pass) {
+  // A part no hold draws to its aim — an arm hanging from its grip (`holdGrip`), a part the page
+  // holds by none — is moved by none: it counts where it stands, and goes with no aim. Counted where
+  // it is aimed, the others would be held as far off where the body stands as it stands from it.
+  auto unheld = [&](int i) { return parts[size_t(i)].driveHold <= 0; };
+  float follows = 0, loose = 0;
+  for (size_t i = 0; i < parts.size(); ++i) {
+    if (unheld(int(i))) loose += parts[i].mass;
+    else if (reachingPart(rig, int(i))) follows += parts[i].mass;
+  }
+  for (int s = 0; s < 2; ++s)
+    for (int i : {r.arms[s].upper, r.arms[s].lower, r.arms[s].hand})
+      if (held[s] && i >= 0 && !unheld(i)) follows += parts[size_t(i)].mass;
+  // The pose's own centre is set under the parts' own: what the body carries is no part of it. How
+  // far the body's own stands from it, across up, summed from the body's own: near it, no world
+  // coordinate summed.
+  auto off = [&]() {
     Vec3 sum = Vec3::sZero();
-    float follows = 0, loose = 0;
-    // A part no hold draws to its aim — an arm hanging from its grip (`holdGrip`), a part the page
-    // holds by none — is pushed by none: it counts where it stands, and goes with no aim. Counted
-    // where it is aimed, what holds the others would push the body by as far as it stands from it.
-    auto unheld = [&](int i) { return parts[size_t(i)].driveHold <= 0; };
-    for (size_t i = 0; i < parts.size(); ++i) {
-      sum += (unheld(int(i)) ? parts[i].nowCentre : aimedAt(parts[i], parts[i].centre)) * parts[i].mass;
-      if (unheld(int(i))) loose += parts[i].mass;
-      else if (reachingPart(rig, int(i))) follows += parts[i].mass;
-    }
-    for (int s = 0; s < 2; ++s)
-      for (int i : {r.arms[s].upper, r.arms[s].lower, r.arms[s].hand})
-        if (held[s] && i >= 0 && !unheld(i)) follows += parts[size_t(i)].mass;
-    // The pose's own centre is set under the parts' own: what the body carries is no part of it.
-    float moved = r.mass - (1 - PLANTED_FOLLOWS) * follows - loose;
-    Vec3 move = flat(flat(r.own, up) - sum / r.mass, up) * (r.mass / std::max(moved, 1e-3f));
-    if (move.LengthSq() < CENTRED * CENTRED) break;
-    float drop = dropToReach(rig, up, move);
+    for (size_t i = 0; i < parts.size(); ++i) sum += ((unheld(int(i)) ? parts[i].nowCentre : aimedAt(parts[i], parts[i].centre)) - r.own) * parts[i].mass;
+    return flat(sum / -r.mass, up);
+  };
+  // Centred within `CENTRED`, or as near as the floats the body stands at in the world tell apart.
+  float near = std::max(CENTRED, 4 * std::numeric_limits<float>::epsilon() * r.own.Length());
+  float whole = std::max(r.mass - follows - loose, 1e-3f) / r.mass;
+  float gain = r.mass / std::max(r.mass - (1 - PLANTED_FOLLOWS) * follows - loose, 1e-3f), lowered = 0;
+  Vec3 left = off();
+  for (int k = 0; k < CENTRE_MOVES && left.LengthSq() >= near * near; ++k) {
+    Vec3 across = left * gain;
+    float drop = dropToReach(rig, up, across, dropped + lowered);
     if (std::isinf(drop)) return drop;
+    drop = std::min(drop, std::max(room - dropped - lowered, 0.0f));
     lowered += drop;
-    move -= up * drop;
+    Vec3 move = across - up * drop;
     for (size_t i = 0; i < parts.size(); ++i)
       if (!reachingPart(rig, int(i))) parts[i].aim += move;
     aimLegs(rig);
     for (int s = 0; s < 2; ++s)
       if (held[s]) reachAgain(rig, r.arms[s], move);
+    Vec3 now = off();
+    gain = 1 / Clamp((left - now).Dot(across) / across.LengthSq(), whole, 1.0f);
+    left = now;
   }
   return lowered;
 }
@@ -176,25 +245,87 @@ void aimTrunk(Rig &rig, Vec3 shift, Quat turn, Quat bend) {
   }
 }
 
+/// The least drop its legs' reach may aim the pelvis at, `was` the one they aimed it at a step of
+/// `dt` before and `asked` the one they ask now: rising, it comes up at the rate its pendulum falls
+/// at, `omega` — the rise still to come shrinks as e^(−ω·t), slowing at ω²·h, under its weight's g
+/// while that rise h is shorter than its centre stands over its soles (g / ω²): its soles bear it
+/// all the way up. Its legs can only push on the ground: a rise stopped harder than its weight stops
+/// it carries the trunk on, and the leg it stands on with it, off the ground. Let up as fast as the
+/// swing of the leg it left behind went, the pelvis rose 0.23 m in 0.13 s, the sole it stood on was
+/// thrown off its plant (`balance.liftOff`), and the body, shoved back at 1.6 m/s, ran on with its
+/// soles in the air most of the time, faster at each step; let up at √(2·g·h), stopped by its weight
+/// alone — none of it borne the whole rise —, a 1.8 m body shoved at a leg a second came up 0.3 m
+/// out of its lunge in 0.3 s, both its soles left the ground at its top, and its steps ran on from
+/// where they came down. Lowered, it is as low as they ask, as fast as its weight brings it down
+/// (`roomUnder`). A crouch (`Reflexes::crouch`) is no reach: what a reaction or an act lowers it by
+/// is let up as it asks — a hop's legs straighten at their own push. Held to its weight's pace too,
+/// a hop's crouch came up slower than its legs pushed, its holds held it down, and it rose 6 cm of
+/// the 22 its legs give; on the Moon, a sixth as fast, 7 mm.
+float riseFrom(float was, float asked, float omega, float dt) {
+  float rise = was - asked;
+  return rise > 0 ? asked + rise * std::exp(-omega * dt) : asked;
+}
+
+/// How far under where its pelvis is aimed now along `up`, its pose's own height as this step
+/// aims it, the stance may lower it at this step of `dt` (under none: how far it raises it at
+/// least): to the lowest aim its hold takes it down from no faster than a fall under `pull`, as
+/// `holdBody` drives it — a spring of ω = 2π·`muscle.hold`·its hold on its centre, critically
+/// damped, integrated implicitly: ω²·(y − x) − 2ω·(v − (y − y₀)/dt) ≥ −pull·(1 + ω·dt)², y that
+/// aim, x where its centre stands and v how fast it rises, y₀ the step before's aim — on its first
+/// step aimed, the one its holds read moving as it moves (`settleAims`) —: y ≥ (y₀ + k·x + v·dt −
+/// k·s) / (1 + k), k = ω·dt / 2, s = pull·(1 + ω·dt)² / ω² the sag its hold pulls it down at its
+/// weight's pace by. Its legs push on the ground and never pull: no hold takes its pelvis down
+/// faster than its weight would — the law in what the stance asks, nowhere else (`takeBack`).
+/// Lowered at once as far as its legs' reach, a crouch or an act asked — a hop's gathering, a
+/// crate taken up from a crouch, a lean into a push —, its holds pulled its pelvis down faster
+/// than its weight while its legs folded as fast as asked: what was taken back of it lifted its
+/// calves, and its soles with them, off the ground — till no foot had been down for longer than a
+/// fall lasts, and its balance was lost. Paced as a fall of the aim itself — from where the step
+/// before aimed it, at the speed that aim came down at —, the pose came down slower than its
+/// weight brings it: its hold lags its aim by that sag, some 5 cm at 3 Hz and a 60 Hz step, and
+/// that speed began from none after any step its aim rose, whatever its pelvis's own.
+float roomUnder(const Rig &rig, Vec3 up, float pull, float dt) {
+  const Reflexes &r = rig.reflexes;
+  const RagdollPartState &pelvis = rig.parts[r.pelvis];
+  float omega = 2 * JPH_PI * rig.tuned[TUNE_MUSCLE_HOLD] * pelvis.driveHold;
+  if (omega <= 0) return UNREACHED;
+  float k = 0.5f * omega * dt, sag = pull * Square(1 + omega * dt) / Square(omega);
+  Vec3 aim = aimedAt(pelvis, pelvis.centre);
+  float stands = (pelvis.nowCentre - aim).Dot(up);
+  if (!r.aimedLast) return sag - stands;
+  float was = (aimedBefore(pelvis, pelvis.centre) - aim).Dot(up);
+  return (k * (sag - stands) - was - pelvis.speed.Dot(up) * dt) / (1 + k);
+}
+
 /// The stance's aims: the animated pose held about the centre of mass — moved across up by
 /// `shift`, turned about up by `turn` (a shot's spin, `Shot::turned`) and the trunk bent by `bend`
-/// about the pelvis (`aimTrunk`), lowered to the legs' reach —, the legs reaching their ankles'
-/// aims (`Leg::ankle`) from the hips so turned, the others hanging; then centred on the body's
-/// centre of mass (`centreStance`). Returns the pelvis's drop.
-float aimStance(Rig &rig, const Pendulum &at, Vec3 shift, Quat turn, Quat bend) {
+/// about the pelvis (`aimTrunk`), lowered to the legs' reach, rising from the drop `was` that reach
+/// aimed it at a step of `dt` before at its pendulum's rate (`riseFrom`), a crouch on
+/// top — on its feet (`touching`), no faster than its weight brings it down (`roomUnder`) —, the
+/// legs reaching their ankles' aims (`Leg::ankle`) from the hips so turned, the others hanging;
+/// then centred on the body's centre of mass (`centreStance`). Returns the drop its planted legs ask
+/// of the pelvis (`borneDrop`): past what its knees hold (`balance.dropLost`), its balance is lost.
+float aimStance(Rig &rig, const Pendulum &at, Vec3 shift, Quat turn, Quat bend, float was, float dt, bool touching) {
   Reflexes &r = rig.reflexes;
   Vec3 up = at.up;
   std::vector<RagdollPartState> &parts = rig.parts;
   aimTrunk(rig, shift, turn, bend);
-  float drop = dropToReach(rig, up, Vec3::sZero());
-  if (std::isinf(drop)) return drop;
-  // What a reaction lowers the pelvis by comes on top (`Reflexes::crouch`).
-  drop += r.crouch;
-  if (drop > 0)
+  float reach = dropToReach(rig, up, Vec3::sZero(), 0);
+  if (std::isinf(reach)) return reach;
+  // From where its legs' reach aimed it, it rises at its pendulum's rate (`riseFrom`); what a
+  // reaction or an act lowers the pelvis by comes on top, as it asks (`Reflexes::crouch`) — on its
+  // feet, as far as its weight brings it down at this step at most (`roomUnder`); off them its
+  // holds move its centre none (`applyDrive`).
+  reach = riseFrom(was, reach, at.omega, dt);
+  float room = touching ? roomUnder(rig, up, at.pull, dt) : UNREACHED, drop = std::min(reach + r.crouch, room);
+  if (drop != 0)
     for (size_t i = 0; i < parts.size(); ++i)
       if (parts[i].leg < 0) parts[i].aim -= up * drop;
   aimLegs(rig);
-  return drop + centreStance(rig, up);
+  float centred = centreStance(rig, up, drop, room);
+  if (std::isinf(centred)) return centred;
+  r.lowered = drop - r.crouch + centred;
+  return borneDrop(rig, up, r.lowered + r.crouch);
 }
 
 /// Whether both legs are found and simulated: what the balance stands on.
@@ -257,6 +388,7 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support, bool feet) {
   }
   r.afoot = (r.afoot & (AFOOT_WARY | AFOOT_RISEN)) | afoot;
   if (std::isfinite(under)) r.level = under - clipFeetHeight(rig, up);
+  wallSupport(rig, up, support);
   hullOf(support, up);
   return any;
 }
@@ -267,14 +399,24 @@ float lifted(const Rig &rig, const Leg &leg, Vec3 up) {
   return lowestNow(sole, up) - leg.plantLow;
 }
 
+/// How fast `sole` moves where it stands on the ground: at its capsule's lower end, along `up` the
+/// lower — a sole turning about that end, a footless leg's shin about its ankle as its knee comes
+/// up, leaves no ground.
+Vec3 groundSpeed(const RagdollPartState &sole, Vec3 up) {
+  Vec3 a = nowAt(sole, sole.endA), b = nowAt(sole, sole.endB);
+  return sole.speed + sole.spin.Cross((a.Dot(up) < b.Dot(up) ? a : b) - sole.nowCentre);
+}
+
 /// Plants the legs whose soles touch the ground (`plantFeet`), counting the seconds none does;
 /// off the ground — past `balance.letGo`, or a sole up past `balance.liftOff`: a jump, a throw —
 /// its feet are let go of: they leave from where they stand, carried with the body, and stand anew
 /// where they come down, a leg let go of coming to hang under it over `balance.hang`, `feet`
 /// whether an act asks anything of them. A planted sole rising off its ground faster than a fall
 /// from `balance.liftOff` under `pull` lands — thrown, never by a step nor an act's ask — is let go
-/// of at once, its ground's own motion aside: it would be past that height before it was read
-/// again, its holds damping the throw meanwhile; every sole so let go of, it touches none from
+/// of at once, its ground's own motion aside — read where it stands on the ground (`groundSpeed`):
+/// its centre rises as it turns about that end, a footless shin's as its knee comes up over its
+/// ankle, while the end it stands on leaves none —: it would be past that height before it was
+/// read again, its holds damping the throw meanwhile; every sole so let go of, it touches none from
 /// this step. Whether a sole touches.
 bool feetDown(Rig &rig, Vec3 up, Polygon &support, bool feet, float pull, float dt) {
   Reflexes &r = rig.reflexes;
@@ -289,7 +431,7 @@ bool feetDown(Rig &rig, Vec3 up, Polygon &support, bool feet, float pull, float 
       leg.hang = std::min(1.0f, leg.hang + dt / hang);
       continue;
     }
-    bool leaves = !feet && (rig.parts[size_t(soleOf(leg))].speed - floor).Dot(up) > leaving;
+    bool leaves = !feet && (groundSpeed(rig.parts[size_t(soleOf(leg))], up) - floor).Dot(up) > leaving;
     if (!leaves && !(!touching && (r.unsupported > letGoAfter || lifted(rig, leg, up) > liftOff))) continue;
     letGo(leg, ankleNow(rig, leg), r.own);
     thrown = thrown || leaves;
@@ -337,15 +479,17 @@ Vec3 pendulumOf(const Rig &rig, Pendulum &at, float pull) {
 }
 
 /// What standing steady — slower than `balance.steadySpeed` over the floor it stands on, `moving`
-/// across up — ends, once, as it has stood so for `balance.steadyTime`: the stagger and a catch no
-/// step answered — a step, which alone starts them, stands it unsteady again —; and a teeter, which
+/// across up, its stance closed (`closeStance`), its capture point no catch to answer (`out`:
+/// within its soles, or held where it stands, `toAnswer`) — ends, once, as it has stood so for
+/// `balance.steadyTime`: the stagger and a catch no step answered — a step, which alone starts
+/// them, stands it unsteady again —; and a teeter, which
 /// ends too once the body's weight is back from the edge, its capture point `xi` the teeter's lean
 /// and reach (`teeterLean`, `teeterHolds`) behind it for `teeter.back`, still moving or not, a step
 /// back on its way or not: with both feet at the edge that point stands past their heels.
 void steadied(Rig &rig, Vec3 xi, float out, Vec3 moving, Vec3 up, float dt) {
   Reflexes &r = rig.reflexes;
   float speed = rig.tuned[TUNE_BALANCE_STEADY_SPEED], time = rig.tuned[TUNE_BALANCE_STEADY_TIME];
-  bool steady = r.swing < 0 && out <= 0 && moving.LengthSq() < speed * speed;
+  bool steady = r.swing < 0 && r.closing < 0 && out <= 0 && moving.LengthSq() < speed * speed;
   float was = r.steady;
   r.steady = steady ? r.steady + dt : 0;
   if (r.steady > time && was <= time) {
@@ -470,6 +614,321 @@ Quat hipBend(Rig &rig, float trunk, Vec3 front, Vec3 up, float dt) {
   return bend;
 }
 
+/// Whether the step leg `with` (-1: the one `stepLeg` chooses) would take to catch `xi`, running
+/// from `runs`, is one in place (`stepsInPlace`), the body on its feet (`touching`) with no step on
+/// its way: its sole covers where it would set its ankle already, and none is taken. Its feet then
+/// hold that point where it stands — as a step there, which gains nothing, would leave it —: it is
+/// no catch to answer, no reaction is counted toward it and no balance lost by it, its stumble
+/// steadies as with that point within its soles (`toAnswer`), and its knees do not give way for
+/// that foot (`kneesHold`); its pelvis rises where it stands. Read as a catch, a step none takes
+/// would lose the balance, or be asked again at every step once its reaction had run.
+bool heldInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, bool touching, int with = -1) {
+  return touching && rig.reflexes.swing < 0 && stepsInPlace(rig, xi, runs, at, with);
+}
+
+/// How far past its soles' rounding its capture point `xi`, running from `runs`, stands as a catch
+/// to answer, `out` past them: none where its feet hold it where it stands (`heldInPlace`) — the
+/// step of the leg that would take that catch (`stepLeg`; its stance open, the foot named to close,
+/// as `chooseLeg` names it) one in place, or, its stance open, the sole that stays covering what
+/// its own step would land on —; none while a hop is asked (`act('hop')`): its legs answer it —
+/// their push off the ground, a flight drawn down under that point, a landing on them
+/// (`ragdollActsStand.cpp`) — and no catch judges it, a hop no trip. Judged as one, an asked high
+/// hop, on Earth as on the Moon, lost its balance by a step its stumble could not take. Judged on
+/// the sole that stays alone, a body shoved aside — on calves' ends at a leg a second, on feet at
+/// 1.6 —, its feet 8 to 11 cm apart and the foot named to close 10 to 12 cm from its place, read a
+/// catch of a point 3 cm past its soles that the named foot, which takes it, would have taken in
+/// place: refused, its balance was lost 0.05 to 0.07 s after that foot was named.
+float toAnswer(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, bool touching) {
+  const Reflexes &r = rig.reflexes;
+  if (out <= 0) return out;
+  if (r.acts.live.test(ACT_HOP)) return 0.0f;
+  bool held = heldInPlace(rig, xi, runs, at, touching) || (r.closing >= 0 && heldInPlace(rig, xi, runs, at, touching, 1 - r.closing));
+  return held ? 0.0f : out;
+}
+
+/// How far past `xi` along `away` the pressure that drives it back along that line stands within
+/// `support`'s rounding, a share of `away`: `far` at most; where that line leaves the rounding
+/// before, there (`PRESS_HALVINGS`); none where `xi` stands past it already.
+float pressedAlong(const Polygon &support, Vec3 xi, Vec3 away, float far, Vec3 up) {
+  Vec3 nearest;
+  auto within = [&](float share) { return outside(support, xi + away * share, up, nearest) <= support.pad; };
+  if (within(far)) return far;
+  if (!within(0)) return 0;
+  float in = 0, past = far;
+  for (int k = 0; k < PRESS_HALVINGS; ++k) {
+    float share = 0.5f * (in + past);
+    (within(share) ? in : past) = share;
+  }
+  return in;
+}
+
+/// Where the stance drives its capture point `xi` while the foot named to close comes (law 1,
+/// `closeStance`): onto the middle of the sole that stays (`soleMiddle`), there within the world's
+/// step of `dt` — its pressure p held over that step brings it there, p + (ξ − p)·e^(ω·dt) on
+/// it —, then held on it. That pressure stands on the line from that middle through ξ, past ξ by
+/// its way over e^(ω·dt) − 1, and no farther along it than its soles press (`support`,
+/// `pressedAlong`): ξ goes straight onto that middle. The pressure stands as far past ξ from that
+/// reference as ξ stands from it (`balance`): that reference stands as far on the other side.
+/// Driven toward it as a reference alone, that point's way left shrinking as e^(−ω·t), a body on
+/// calves' ends shoved toward its front at 40 N·s stood 0.8 s with that point creeping onto the
+/// foot that had caught it, the foot it left behind 0.5 m back, till that point passed the sole.
+/// Asked past the soles, the pressure was set at the point of their rim nearest what was asked, off
+/// that line, which pushes ξ across it: shoved aside, its feet nearly together, a body's ξ stood
+/// 3 cm past its soles' rounding 0.07 s after the foot to close was named.
+Vec3 closingOver(Rig &rig, const Polygon &support, Vec3 xi, const Pendulum &at, float dt) {
+  const Reflexes &r = rig.reflexes;
+  Polygon stays;
+  Vec3 away = flat(xi - soleMiddle(rig, r.legs[1 - r.closing], at.up, stays), at.up);
+  float grows = std::exp(at.omega * dt) - 1;
+  float far = grows > 0 ? pressedAlong(support, xi, away, 1 / grows, at.up) : 0.0f;
+  return xi - away * far;
+}
+
+/// Whether its knees hold the drop its planted legs ask of the pelvis, `drop` (`borneDrop`), its
+/// stance aimed (`aimStance`): within what they hold, `most` (`balance.dropLost`); past it, where
+/// the foot it left behind (`leftBehind`) stands where its step would put it already
+/// (`heldInPlace`) and the other asks no more than they hold alone — what that step, taken, would
+/// leave them bearing, a leg in the air asking no more than they hold (`legDrop`) —; past a planted
+/// leg's length across up, never.
+bool kneesHold(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, Vec3 moving, bool touching, float drop, float most) {
+  const Reflexes &r = rig.reflexes;
+  if (drop <= most) return true;
+  int s = leftBehind(rig, at, moving);
+  if (s < 0 || std::isinf(drop) || !heldInPlace(rig, xi, runs, at, touching, s)) return false;
+  return borneDrop(rig, at.up, r.lowered + r.crouch, s) <= most;
+}
+
+/// Stands `leg`, planted at this step where its swing came down (`swingStep`), in `support`: what
+/// of its sole stands on the ground (`standsOn`, `footprint`, `feet` whether an act asks anything
+/// of them) bears from this step. Whether any of it does.
+bool landedOn(Rig &rig, Leg &leg, Vec3 up, Polygon &support, bool feet) {
+  uint32_t on = standsOn(rig, leg, up);
+  leg.on = uint8_t(on);
+  if (!on) return false;
+  footprint(rig, leg, on, up, support, feet);
+  hullOf(support, up);
+  return true;
+}
+
+/// Whether the trunk straightens at this step (`giveBack`): on its feet, no catch on its way — the
+/// step that closes its stance is none (`closeStance`): its weight goes over the sole that stays,
+/// and its trunk comes up as its pelvis comes back over it, the pose held about its centre
+/// (`centreStance`) —, its capture point within its soles' rounding (`out`), the pressure it asks
+/// there too (`beyond`, past its soles; `pad`, their rounding). Straightened only with no step on
+/// its way, a body on calves' ends shoved toward its front at a leg a second stood 23° bowed from
+/// its first catch to its seventh step, 2.4 s on, its trunk bringing none of its catches back.
+bool straightens(const Reflexes &r, bool touching, float out, float beyond, float pad) {
+  bool catching = r.swing >= 0 && r.swingKind != Swing::Closing;
+  return touching && !catching && out <= 0 && beyond <= pad;
+}
+
+/// Whether its flight is over with no landing, under `pull` along `up`, `feet` whether an act asks
+/// anything of them: off the ground it still lands on its feet from a drop its legs take
+/// (`fall.land`): lost once no foot has been down for longer than a fall from that height lasts,
+/// never sooner than `balance.aloft` — a hop past, at once when a lift or its own grip holds it up,
+/// it waits for no landing, nor when it was thrown up faster than a fall from that height lands:
+/// the speed it left the ground at, its speed up now and what its weight has taken of it since.
+/// Asked to hop (`act('hop')` in the air, `FeetAsk::keep`), it waits its flight out however high:
+/// up to its top at the speed it left at, then down past where it left by `fall.land`.
+bool flownOut(const Rig &rig, Vec3 up, float pull, bool feet) {
+  const Reflexes &r = rig.reflexes;
+  if (r.unsupported <= rig.tuned[TUNE_BALANCE_ALOFT]) return false;
+  float land = 2 * rig.tuned[TUNE_FALL_LAND], thrown = r.velocity.Dot(up) + pull * r.unsupported, g = std::max(pull, 1e-3f);
+  bool hop = feet && (r.acts.feet.keep[0] || r.acts.feet.keep[1]);
+  bool waits = !r.acts.borne && !hangs(rig) && (hop || thrown <= 0 || thrown * thrown <= land * pull);
+  float rise = hop ? std::max(thrown, 0.0f) / g : 0.0f;
+  return !waits || r.unsupported > (hop ? rise + std::sqrt(rise * rise + land / g) : std::sqrt(land / g));
+}
+
+/// Of what a cast through the scene meets (`NotTheRig`), whether the broad phase found one in the
+/// box it was asked: the first found ends the search.
+class AnyMet final : public CollideShapeBodyCollector {
+public:
+  explicit AnyMet(const BodyFilter &bodies) : bodies(bodies) {}
+  void AddHit(const BodyID &id) override {
+    if (!bodies.ShouldCollide(id)) return;
+    BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
+    if (!lock.Succeeded() || !bodies.ShouldCollideLocked(lock.GetBody())) return;
+    found = true;
+    ForceEarlyOut();
+  }
+  bool found = false;
+
+private:
+  const BodyFilter &bodies;
+};
+
+/// Whether a wall its fall would go over may stand in its way across `up` (`meetWall`): its reflex
+/// on, the body going at `overWall.speed` at least, and the broad phase — never a cast — finding
+/// what a cast meets (`NotTheRig`, `MetByParts`) in the box every cast that looks for that wall
+/// runs in: from its pelvis along its way to `overWall.reach` ahead, and its top's look
+/// `overWall.behind` past that, from the lowest top it goes over up to its centre or its pelvis,
+/// the higher. Plain ground ends under that box: over it, nothing is cast.
+bool wallMayStand(const Rig &rig, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 way = flat(r.velocity, up);
+  float speed = way.Length();
+  if (r.overWall <= 0 || speed < rig.tuned[TUNE_OVER_WALL_SPEED]) return false;
+  const RagdollPartState &pelvis = rig.parts[r.pelvis];
+  float reach = rig.tuned[TUNE_OVER_WALL_REACH] * (1 + rig.tuned[TUNE_OVER_WALL_BEHIND]);
+  float lowest = feetHeight(rig, up) + rig.tuned[TUNE_OVER_WALL_LOW], highest = std::max(r.own.Dot(up), pelvis.nowCentre.Dot(up));
+  Vec3 from = pelvis.nowCentre, to = from + way * (reach / speed);
+  AABox box = AABox::sFromTwoPoints(from + up * (lowest - from.Dot(up)), to + up * (highest - to.Dot(up)));
+  box.Encapsulate(from + up * (highest - from.Dot(up)));
+  box.Encapsulate(to + up * (lowest - to.Dot(up)));
+  NotTheRig others(rig);
+  AnyMet met(others);
+  world().system->GetBroadPhaseQuery().CollideAABox(box, met, {}, MetByParts(rig.settings->mParts[0].mObjectLayer));
+  return met.found;
+}
+
+/// Whether a low wall bars the way its capture point `xi` runs, across `up`: one its fall would go
+/// over (`meetWall`: its face in its way within `overWall.reach` of its pelvis, its top between
+/// its knees and its centre — higher than a step takes, lower than what stops it) whose face stands
+/// before that point by more than a step answers: a sole set against that face reaches it with its
+/// rounding, and its trunk and arms bring back `back` past it — with `slack`, as a catch is read.
+/// No step lands past it, nor goes round it in a step's time: its balance is lost to it, and it
+/// goes over (`loseBalance`) — what was met here is let go of, its fall meets it anew. A face that
+/// leaves that point within a step's answer is no bar: the step goes, and where the face stops its
+/// foot it is set down (`catchSwing`). Looked for only where such a wall may stand
+/// (`wallMayStand`): a step over plain ground casts no more for it. Read as a step to take, its
+/// feet stood against the wall while its point ran on behind it: shoved at 2.7 m/s at a 0.9 m
+/// wall half a metre ahead, a body came down on both soles at 1.4 m/s, its capture point 0.4 m
+/// past the wall's face, a step a reaction away — and was back off the wall at 0.86 m/s 0.2 s
+/// later, its balance never lost. Barred as soon as that point passed the face, a body shoved at
+/// 0.5 m/s toward a 0.6 m face 0.2 m ahead lost its balance with no step, where its foot, stopped
+/// by the face a few centimetres short of its aim, answered it; and five casts a step went to a
+/// wall over plain ground for as long as a step's reaction ran.
+bool wallBars(Rig &rig, Vec3 xi, float back, float slack, Vec3 up) {
+  Reflexes &r = rig.reflexes;
+  if (r.wallTime >= 0 || !wallMayStand(rig, up)) return false;
+  meetWall(rig);
+  if (r.wallTime < 0) return false;
+  bool bars = flat(xi - r.wallTop, up).Dot(r.wallWay) > back + slack;
+  endWall(r);
+  return bars;
+}
+
+/// Reads what its ground asks of its stance at this step, `afoot` as a step come down at this one
+/// left it (`swingStep`): each leg's knee as the animation bends it (`readKnee`), a planted foot on
+/// a slope laid on the ground under it (`fitFoot`), read once a step; wary of its footing, it
+/// stands lower on its bent knees (`slip.crouch`); on its feet again from a landing, its legs give,
+/// then rise (`ragdollRoll.cpp`), under `pull` over `dt`. False where its legs push no more than
+/// its weight: they give way.
+bool readFooting(Rig &rig, uint8_t afoot, Vec3 up, float pull, float dt) {
+  Reflexes &r = rig.reflexes;
+  for (int s = 0; s < 2; ++s) {
+    Leg &leg = r.legs[s];
+    readKnee(rig, leg);
+    if ((afoot & AFOOT_SLOPE) && leg.planted && !leg.ground.level && leg.foot >= 0) r.laid[s] = fitFoot(rig, leg, up);
+  }
+  if (afoot & AFOOT_WARY) r.crouch += rig.tuned[TUNE_SLIP_CROUCH] * r.wary;
+  if (!(afoot & AFOOT_RISEN)) return true;
+  float push = legsPush(rig, pull);
+  if (push <= 0) return false;
+  r.crouch += landingCrouch(rig, push, dt);
+  return true;
+}
+
+/// `pressure` brought within the rounding of what of `rig`'s planted soles stands on the ground
+/// (`footprint`, as `plantFeet` read it at this step) across `up`: where the ground's force may
+/// pass. What its support holds past them — its hands on a wall (`wallSupport`) — is borne by what
+/// else it leans on.
+Vec3 onSoles(Rig &rig, Vec3 pressure, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  Polygon soles;
+  bool feet = r.acts.live.any() && r.acts.feet.asked;
+  for (const Leg &leg : r.legs)
+    if (leg.planted) footprint(rig, leg, leg.on, up, soles, feet);
+  hullOf(soles, up);
+  Vec3 nearest;
+  float off = outside(soles, pressure, up, nearest);
+  return off > soles.pad ? nearest + (pressure - nearest) * (soles.pad / off) : pressure;
+}
+
+/// The ground pushes through the soles on it alone (`pushOffGround`), at the `pressure` the stance
+/// asks of them for its pendulum `at`, under `pull`, as far as their grip on it holds
+/// (`gripGround`): past it they slide. Leaning less than every sole that grips holds
+/// (`Reflexes::holds`) by what it feels of it (`slip.felt`), none sliding nor wary (`afoot`), it
+/// gives the push as asked: no sole is looked at. Its hands on a wall (`wallSupport`), what its
+/// stance asks past its soles toward them is its arms' to give against the wall: the ground's
+/// force passes within its soles (`onSoles`).
+void pushStance(Rig &rig, const Pendulum &at, Vec3 pressure, uint8_t afoot, float pull, float dt) {
+  if (handsOnWall(rig)) pressure = onSoles(rig, pressure, at.up);
+  Vec3 accel = (at.centre - pressure) * (at.omega * at.omega);
+  float felt = rig.tuned[TUNE_SLIP_FELT];
+  bool holds = !(afoot & (AFOOT_RIDES | AFOOT_WARY)) && accel.LengthSq() * (felt * felt) <= Square(rig.reflexes.holds * pull);
+  pushOffGround(rig, holds ? accel : gripGround(rig, accel, pressure, at, dt), pressure, at.up, pull, Pusher::Stance);
+}
+
+/// What pushes it steadily (`Acts::push`, none with no act) — and a floor's acceleration under it,
+/// which pushes it the other way in that floor's frame (`Reflexes::floorFelt`) — carries a pendulum
+/// as a centre a/ω² further along the push would be: its capture point is read there, so it leans
+/// into the push by as much — no further than `lean.into`: past it the push carries it, and it
+/// steps. How far, set in its pendulum `at` (`Pendulum::pushed`).
+Vec3 leanInto(const Rig &rig, Pendulum &at) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 carried = (r.acts.push - r.floorFelt) / Square(at.omega);
+  float far = carried.Length(), most = rig.tuned[TUNE_LEAN_INTO];
+  at.pushed = far > most ? carried * (most / far) : carried;
+  return at.pushed;
+}
+
+/// A step on its way moves on first (`swingStep`), its capture point running from where its soles
+/// stand now (`runsFrom`); come down at this step, the foot it came down on stands in its support
+/// from this step (`landedOn`): the catch it answers, the stance it closes, the foot it leaves
+/// behind and the ground's push all read it there. Read against the sole it had left, a point that
+/// foot caught still stood a stride past its soles, the stride the foot it left behind, its knees
+/// at their limit, was then weighed against (`goesOn`): shoved back or aside at 1.6 legs a second,
+/// a 1.8 m body lost its balance in the frame its first step came down. Where its capture point
+/// `xi` runs from, `out` past its soles, `touching` whether a sole is down.
+Vec3 swingOn(Rig &rig, Vec3 xi, const Pendulum &at, Polygon &support, bool &touching, float &out, bool feet, float dt) {
+  Reflexes &r = rig.reflexes;
+  Vec3 runs = runsFrom(support, xi, at, touching, out);
+  if (int swung = r.swing; swung >= 0) {
+    swingStep(rig, xi, runs, at, dt);
+    if (r.swing < 0 && r.legs[swung].planted && landedOn(rig, r.legs[swung], at.up, support, feet)) {
+      touching = true;
+      r.unsupported = 0;
+      runs = runsFrom(support, xi, at, touching, out);
+    }
+  }
+  return runs;
+}
+
+/// Its stance's reference, where it drives its capture point `xi` (`balance`), from the animation's
+/// centre carried to where its feet stand, `stance` (`pendulumOf`): leant away from an edge that
+/// holds it back (`teeterLean`) and as an act leans it, `acting` whether one is live
+/// (`Acts::lean`); `feet` whether an act asks anything of them, `touching` whether a sole is down.
+Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, const Pendulum &at, bool touching, bool acting, bool feet, float dt) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 reference = stance + teeterLean(rig), within;
+  if (acting) reference += r.acts.lean;
+  // Its weight is asked no further than its feet hold it: leant past them it would never stand
+  // steady, and a teeter never end.
+  float leant = rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * support.pad;
+  if (float off = outside(support, reference, at.up, within); touching && off > leant)
+    reference = within + (reference - within) * (leant / off);
+  // Closing its stance (`closeStance`), its weight is brought onto the sole that stays and held
+  // there while the other foot comes to its place (`closingOver`).
+  if (r.closing >= 0 && !feet) reference = closingOver(rig, support, xi, at, dt);
+  // The acts on its feet bring it toward the points they ask (`FeetAsk::over`), their mean by
+  // their shares, wholly at most, as far past its feet as that is: over the sole it stands on;
+  // ahead along its walk — it never stands steady, its steps catch it.
+  if (float share = feet ? r.acts.feet.overShare : 0.0f; share > 0)
+    reference += (r.acts.feet.over / share - reference) * std::min(share, 1.0f);
+  return reference;
+}
+
+/// Its stumble on, the foot it left behind comes to its place beside the other as soon as the
+/// stance it closes holds its capture point, as its stance stands turned — on its way, it is the
+/// catch where that stance would leave that point past what it and its trunk bring back
+/// (`closeStance`) —; an act on its feet asks its own, and off them there is none to close.
+void closeOnFeet(Rig &rig, Vec3 xi, float back, const Pendulum &at, Quat turn, bool feet, bool touching) {
+  if (feet || !touching) rig.reflexes.closing = -1;
+  else closeStance(rig, xi, back, at, turn);
+}
+
 /// The balance of a standing body over a step of `dt`: false when it is lost.
 bool balance(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
@@ -487,45 +946,19 @@ bool balance(Rig &rig, float dt) {
   float pull = pullOn(rig);
   bool touching = feetDown(rig, at.up, support, feet, pull, dt);
   if (trunkTilt(rig) < rig.tuned[TUNE_BALANCE_UPRIGHT]) return false;
-  // Off the ground it still lands on its feet from a drop its legs take (`fall.land`): lost once
-  // no foot has been down for longer than a fall from that height lasts, never sooner than
-  // `balance.aloft` — a hop past, at once when a lift or its own grip holds it up, it waits for no
-  // landing, nor when it was thrown up faster than a fall from that height lands: the speed it left
-  // the ground at, its speed up now and what its weight has taken of it since. Asked to hop
-  // (`act('hop')` in the air, `FeetAsk::keep`), it waits its flight out however high: up to its top
-  // at the speed it left at, then down past where it left by `fall.land`.
-  if (r.unsupported > rig.tuned[TUNE_BALANCE_ALOFT]) {
-    float land = 2 * rig.tuned[TUNE_FALL_LAND], thrown = r.velocity.Dot(at.up) + pull * r.unsupported, g = std::max(pull, 1e-3f);
-    bool hop = feet && (r.acts.feet.keep[0] || r.acts.feet.keep[1]);
-    bool waits = !r.acts.borne && !hangs(rig) && (hop || thrown <= 0 || thrown * thrown <= land * pull);
-    float rise = hop ? std::max(thrown, 0.0f) / g : 0.0f;
-    if (!waits || r.unsupported > (hop ? rise + std::sqrt(rise * rise + land / g) : std::sqrt(land / g))) return false;
-  }
-  Vec3 reference = pendulumOf(rig, at, pull) + teeterLean(rig), within;
-  if (acting) reference += r.acts.lean;
-  // Its weight is asked no further than its feet hold it: leant past them it would never stand
-  // steady, and a teeter never end.
-  float leant = rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * support.pad;
-  if (float off = outside(support, reference, at.up, within); touching && off > leant)
-    reference = within + (reference - within) * (leant / off);
-  // The acts on its feet bring it toward the points they ask (`FeetAsk::over`), their mean by
-  // their shares, wholly at most, as far past its feet as that is: over the sole it stands on;
-  // ahead along its walk — it never stands steady, its steps catch it.
-  if (float share = feet ? r.acts.feet.overShare : 0.0f; share > 0)
-    reference += (r.acts.feet.over / share - reference) * std::min(share, 1.0f);
+  // Off the ground, lost once its flight outlasts a landing (`flownOut`).
+  if (flownOut(rig, at.up, pull, feet)) return false;
+  Vec3 stance = pendulumOf(rig, at, pull);
   // Its capture point in the frame of the floor it stands on: from its velocity over that floor.
   bool rides = (r.afoot & AFOOT_RIDES) && r.rode;
   Vec3 moving = flat(rides ? r.velocity - r.floorVelocity : r.velocity, at.up), xi = at.centre + moving / at.omega;
-  // What pushes it steadily (`Acts::push`, none with no act) — and a floor's acceleration under
-  // it, which pushes it the other way in that floor's frame (`Reflexes::floorFelt`) — carries a
-  // pendulum as a centre a/ω² further along the push would be: its capture point is read there, so
-  // it leans into the push by as much — no further than `lean.into`: past it the push carries it,
-  // and it steps.
-  if (acting || rides) {
-    Vec3 carried = (r.acts.push - r.floorFelt) / Square(at.omega);
-    float far = carried.Length(), most = rig.tuned[TUNE_LEAN_INTO];
-    xi += far > most ? carried * (most / far) : carried;
-  }
+  // It leans into what pushes it steadily, its capture point read where it carries it (`leanInto`).
+  if (acting || rides) xi += leanInto(rig, at);
+  bool walks = walking(r);
+  float out;
+  // A step on its way moves on first, the foot it comes down on in its support (`swingOn`).
+  Vec3 runs = swingOn(rig, xi, at, support, touching, out, feet, dt);
+  Vec3 reference = stanceReference(rig, support, stance, xi, at, touching, acting, feet, dt);
   // As the acts on its feet read it (`ragdollActsStand.cpp`), asked of it at the step before: from
   // its centre, and from where it means it — what presses it past its own walk (`Reflexes::pressed`).
   if (feet) {
@@ -534,77 +967,96 @@ bool balance(Rig &rig, float dt) {
   }
   // The centre of pressure: the capture point driven to the reference, within the soles; past
   // them, the line of the ground's force goes on while its trunk and arms take the momentum.
-  Vec3 want = xi + (xi - reference), nearest, caught, front = facing(rig, at.up);
+  Vec3 want = xi + (xi - reference), nearest, front = facing(rig, at.up);
   float weight = r.loaded * pull, beyond = outside(support, want, at.up, nearest);
   Vec3 way = (want - nearest).NormalizedOr(Vec3::sZero());
-  // Walking (`FeetAsk::upright`), its trunk takes none: it answers by its feet alone — what it took
-  // before, it still gives back as it straightens (`giveBack`, `hipBend`).
+  // Walking (`FeetAsk::upright`), its trunk takes none: no catch, it answers by its feet alone —
+  // what it took before, it still gives back as it straightens (`giveBack`, `hipBend`). Closing
+  // its stance (`closeStance`), it takes as in a catch what its feet cannot press of its weight's
+  // way onto the sole that stays: taking none there, a capture point caught at that sole's outer
+  // rim — its step cut short by its reach, its trunk bringing the rest back — could never come
+  // within it, nor the foot left behind leave. Its capture point within its soles (`out`), the
+  // pressure at their edge stands past it on its way and brings it back alone — its ankles hold it,
+  // its hips are for a fall —: its trunk spends nothing (`spend`). Spending there, a body whose 5 kg
+  // crate's stand was taken from its hands, its capture point at its soles' edge, asked its
+  // pressure a hair past them every other step: what its trunk took grew to 15 N·m·s in 36 steps,
+  // it bowed, its arms took the crate 0.24 m down, and a step left.
   Momentum held = momentumOf(rig, way, bendWay(rig, way, front), at.up, at.omega, weight);
-  Momentum taking = feet && r.acts.feet.upright ? Momentum{0, 0, 0} : held;
-  Vec3 pressure = !touching || beyond <= support.pad
-                    ? want
-                    : nearest + way * (support.pad + spend(rig, taking, beyond - support.pad, way, weight, dt));
-  float out = outside(support, xi, at.up, caught) - support.pad, slack = rig.tuned[TUNE_STEP_SLACK];
+  Momentum taking = walks ? Momentum{0, 0, 0} : held;
+  float spent = touching && out > 0 && beyond > support.pad ? spend(rig, taking, beyond - support.pad, way, weight, dt) : 0.0f;
+  Vec3 pressure = !touching || beyond <= support.pad ? want : nearest + way * (support.pad + spent);
+  float slack = rig.tuned[TUNE_STEP_SLACK];
   // Its capture point past what its feet and that momentum bring back, it steps a reaction later
   // (`body.reaction`) — at once when it already stumbles —, from a foot on the ground: the reaction
-  // runs on while a foot hops. With no step to take it is lost — at once when none would catch it,
-  // its reaction is to what it can answer —, unless an edge holds it back and its weight is not yet
-  // over it.
-  bool past = r.swing < 0 && out > slack && out > brought(rig, taking, at.omega, weight) + slack;
+  // runs on while a foot hops. With no step to take it is lost — at once when no steps would catch
+  // it (`canStep`), its reaction is to what it can answer; once its steps no longer gain on that
+  // point (`startStep`) —, unless an edge holds it back and its weight is not yet over it. The step
+  // is aimed at where that point stands as its foot comes down (`landsAt`): past its soles it runs
+  // from their nearest edge — the nearest the ground's force can pass, whatever pressure its
+  // stance asks: one that leans it on purpose asks it at the far edge, and the point goes where it
+  // is meant, not away —; no sole down, from its centre; within its soles they hold it, and it
+  // stays. Its stance's reference for that point stands within its soles
+  // (`balance.leanWithin`), behind a point past them: the pressure that point asks stands farther
+  // out still, and it falls away from their edge — no nearer that reference as it goes. What its
+  // trunk and arms still bring back of it (`brought`) is no fall: it steps only for what they leave
+  // of it. But it aims that step at where the point itself lands: what they hold, they spend while
+  // the foot swings — the ground's force carried past the sole it stands on (`spend`) —, which
+  // slows that point, and its foot comes down past where it comes to. Aimed short by what they
+  // would bring back, the foot came down short twice over — that momentum gone by the landing, and
+  // the shortfall grown e^(ω·T) by the forecast —: shoved toward its front, a body took six steps,
+  // the last four of 7 cm, its capture point never back within its feet, its trunk never straight.
+  // What a push leans it by (`Pendulum::pushed`) runs with none of it: its speed alone carries that
+  // point on, and a push that ends as its foot comes down — a swung weapon's — strode it 0.8 m at
+  // 0.6 m/s, into a split. A walk's steps (`FeetAsk::upright`) are no catch: each lands behind
+  // where that point comes to by what keeps the walk at its pace (`walkBehind`), its legs in turn
+  // (`chooseLeg`). Where the step that would catch it is one in place, its feet hold that point
+  // where it stands: no catch to answer (`toAnswer`). Where a low wall's face stands before that
+  // point past what a step set against it answers, no step does: it goes over (`wallBars`).
+  float back = brought(rig, taking, at.omega, weight), asks = toAnswer(rig, xi, runs, at, out, touching);
+  bool past = r.swing < 0 && asks > slack && asks > back + slack;
+  if (past && touching && wallBars(rig, xi, back, slack, at.up)) return false;
   // An asked hop's flight (`FeetAsk::keep`, no sole down) is no reaction's: it comes down where its
   // flight takes it, both feet together. Counted through it, its 0.25 s flight answered its first
   // sole down with a step at once, the other leg swung up as it landed and the body sank on one.
   bool flies = feet && !touching && (r.acts.feet.keep[0] || r.acts.feet.keep[1]);
   r.reacting = past && !flies ? r.reacting + dt : 0;
   bool steps = past && touching && (r.steps > 0 || r.reacting > reactionOf(rig));
-  bool answered = !past || !touching || (steps ? startStep(rig, xi, at) : canStep(rig, xi, at));
+  // A step begun at this step — at the one the last came down at, in a row — moves on at once.
+  bool began = steps && startStep(rig, xi, runs, at, out);
+  bool answered = !past || !touching || (steps ? began : canStep(rig, xi, runs, at, out));
   if (!answered && !teeterHolds(rig, out)) return false;
-  if (r.swing >= 0) swingStep(rig, xi, at, dt);
-  steadied(rig, xi, out, moving, at.up, dt);
-  // Its capture point and the pressure it asks within its feet, its trunk straightens.
-  if (touching && r.swing < 0 && out <= 0 && beyond <= support.pad) giveBack(rig, support, want, front, at, weight, dt);
+  if (began) swingStep(rig, xi, runs, at, dt);
+  steadied(rig, xi, asks, moving, at.up, dt);
+  Quat turn = stanceTurn(r, at.up);
+  // Its stumble on, the foot it left behind comes to its place beside the other (`closeOnFeet`).
+  closeOnFeet(rig, xi, back, at, turn, feet, touching);
+  // Its capture point and the pressure it asks within its feet, its trunk straightens (`straightens`).
+  if (straightens(r, touching, out, beyond, support.pad)) giveBack(rig, support, want, front, at, weight, dt);
   Quat bend = hipBend(rig, held.trunk, front, at.up, dt);
   // Its pose is held about its centre: across up on its feet, at the level they stand
   // (`Reflexes::level`); whole off the ground, where nothing but its weight moves it.
   Vec3 shift = r.own - at.clipCentre;
-  Quat turn = stanceTurn(r, at.up);
   // What its ground asks of the step, as a step come down at this one left it (`swingStep`).
   uint8_t afoot = r.afoot;
-  for (int s = 0; s < 2; ++s) {
-    Leg &leg = r.legs[s];
-    readKnee(rig, leg);
-    // A planted foot on a slope lies on the ground under it (`fitFoot`), read once a step.
-    if ((afoot & AFOOT_SLOPE) && leg.planted && !leg.ground.level && leg.foot >= 0) r.laid[s] = fitFoot(rig, leg, at.up);
-  }
-  if (afoot & (AFOOT_WARY | AFOOT_RISEN)) {
-    // Wary of its footing, it stands lower on its bent knees (`slip.crouch`).
-    if (afoot & AFOOT_WARY) r.crouch += rig.tuned[TUNE_SLIP_CROUCH] * r.wary;
-    // On its feet again from a landing, its legs give, then rise (`ragdollRoll.cpp`); legs that
-    // push no more than its weight give way.
-    if (afoot & AFOOT_RISEN) {
-      float push = legsPush(rig, pull);
-      if (push <= 0) return false;
-      r.crouch += landingCrouch(rig, push, dt);
-    }
-  }
-  float drop = aimStance(rig, at, touching ? flat(shift, at.up) + at.up * r.level : shift, turn, bend);
-  if (drop - r.crouch > rig.tuned[TUNE_BALANCE_DROP_LOST] * legLength(r)) return false;
+  if (!readFooting(rig, afoot, at.up, pull, dt)) return false;
+  // Its stance rises from where the step before aimed its pelvis (`riseFrom`), aimed anew or not.
+  Vec3 stood = touching ? flat(shift, at.up) + at.up * r.level : shift;
+  float was = r.lowered, most = rig.tuned[TUNE_BALANCE_DROP_LOST] * legLength(r);
+  float drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
+  // Its legs asking the pelvis lower than they hold it, the foot it left behind closes on the other
+  // (`closeBehind`), and its stance is aimed anew on the other; with none to close, or that one's leg
+  // asking as much alone, its knees give way — one standing where its step would put it already
+  // closes none, and what the other asks alone is what they bear (`kneesHold`).
+  if (drop > most && closeBehind(rig, xi, runs, at, out, moving, turn)) drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
+  if (!kneesHold(rig, xi, runs, at, moving, touching, drop, most)) return false;
   float swingHold = rig.tuned[TUNE_STEP_HOLD];
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     part.carry = touching ? 1.0f : 0.0f;
     if (r.swing >= 0 && part.leg == r.swing) part.driveHold *= swingHold;
   }
-  // The ground pushes through the soles on it alone (`pushOffGround`), as far as their grip on it
-  // holds (`gripGround`): past it they slide. Leaning less than every sole that grips holds
-  // (`Reflexes::holds`) by what it feels of it (`slip.felt`), none sliding nor wary, it gives the
-  // push as asked: no sole is looked at.
-  if (touching) {
-    Vec3 accel = (at.centre - pressure) * (at.omega * at.omega);
-    float felt = rig.tuned[TUNE_SLIP_FELT];
-    bool holds = !(afoot & (AFOOT_RIDES | AFOOT_WARY)) && accel.LengthSq() * (felt * felt) <= Square(r.holds * pull);
-    pushOffGround(rig, holds ? accel : gripGround(rig, accel, pressure, at, dt), pressure, at.up, pull, Pusher::Stance);
-  }
+  // The ground pushes through the soles on it alone (`pushStance`).
+  if (touching) pushStance(rig, at, pressure, afoot, pull, dt);
   r.aloft = !touching;
   return true;
 }
@@ -654,6 +1106,56 @@ float turnedInertia(const Rig &rig, In in, Vec3 pivot, Vec3 axis) {
   return std::max(inertia - mass * mass * (centre.LengthSq() - Square(centre.Dot(axis))) / rig.reflexes.mass, 0.0f);
 }
 
+/// Its balance let go of — the reflex set to 0, its legs taken back by the animation —, its trunk
+/// gives back no momentum it took, nor does its pelvis rise from the drop it was aimed at; the step
+/// it was taking and the feet it stood on are no more: it neither stumbles nor teeters, nor rides a
+/// floor or minds its footing — what only its balance sets, forgotten once.
+void unbalanced(Rig &rig) {
+  Reflexes &r = rig.reflexes;
+  r.hips = r.taken = Vec3::sZero();
+  r.lowered = 0;
+  if (r.afoot || r.tripped) forgetGround(r);
+  if (!(r.swing >= 0 || (r.bits & (RAGDOLL_STATUS_STUMBLING | RAGDOLL_STATUS_TEETERING)) || r.legs[0].planted || r.legs[1].planted))
+    return;
+  r.swing = r.closing = -1;
+  r.steps = 0;
+  r.steady = r.unsupported = r.reacting = r.circle = 0;
+  r.bits &= ~uint32_t(RAGDOLL_STATUS_STUMBLING);
+  // Its legs hang as the animation holds them, whenever its balance takes them again.
+  for (Leg &leg : r.legs) {
+    leg.planted = false;
+    leg.hang = 1;
+  }
+  endTeeter(rig);
+}
+
+/// A head or an arm posed anew over the stance moved the pose's centre (`Reflexes::reposed`): it
+/// is set back under the body's (`centreStance`), the pose held where the body stands — on its
+/// feet lowered no faster than its weight brings it down over `dt` (`roomUnder`). False past a
+/// planted leg's reach: it is lost.
+bool centreReposed(Rig &rig, float dt) {
+  Reflexes &r = rig.reflexes;
+  Vec3 up = upward();
+  float dropped = r.lowered + r.crouch, room = r.aloft ? UNREACHED : dropped + roomUnder(rig, up, pullOn(rig), dt);
+  float centred = centreStance(rig, up, dropped, room);
+  if (std::isinf(centred)) return false;
+  r.lowered += centred;
+  return true;
+}
+
+/// Its first step aimed — stood again (`standUp`), its balance taken anew —, each part's aim moves
+/// as the part does, a planted sole's not at all: its holds carry on what it moves at, stopped no
+/// harder than they pull — and a landing's no harder than its legs brake it —, never at once, over
+/// `dt`.
+void settleAims(Rig &rig, float dt) {
+  if (rig.reflexes.aimedLast) return;
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    part.aimBefore = fixedPart(rig, int(i)) ? part.aim : part.aim - part.speed * dt;
+    part.aimBeforeTurn = part.aimTurn;
+  }
+}
+
 }  // namespace
 
 void mapMoments(Rig &rig) {
@@ -698,10 +1200,12 @@ void loseBalance(Rig &rig) {
 void forgetStance(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.time = r.slow = 0;
-  r.swing = -1;
+  r.swing = r.closing = -1;
+  r.closed = false;
   for (Leg &leg : r.legs) leg.planted = false;
-  // The level its feet stood at is not the one it stands up at: its model is put where it rises.
-  r.level = 0;
+  // The level its feet stood at is not the one it stands up at: its model is put where it rises;
+  // nor does its next stance rise from the drop its pelvis was aimed at (`riseFrom`).
+  r.level = r.lowered = 0;
   r.hips = r.taken = Vec3::sZero();
   r.unbraced = r.guard = r.reacting = r.circle = 0;
   rig.aimed = false;
@@ -726,26 +1230,8 @@ void stand(Rig &rig, float dt) {
   bool balancing = r.balance > 0 && legsSimulated(rig) && world().system->GetGravity().LengthSq() > 1e-6f;
   // Wary of its footing (`ragdollGround.cpp`), it spreads its arms.
   bool posing = r.shot.time >= 0 || targetsRun(rig) || r.acts.live.any() || (r.afoot & AFOOT_WARY);
-  // Its balance let go of — the reflex set to 0, its legs taken back by the animation —, its trunk
-  // gives back no momentum it took; the step it was taking and the feet it stood on are no more:
-  // it neither stumbles nor teeters, nor rides a floor or minds its footing — what only its balance
-  // sets, forgotten once.
-  if (!balancing) {
-    r.hips = r.taken = Vec3::sZero();
-    if (r.afoot || r.tripped) forgetGround(r);
-  }
-  if (!balancing && (r.swing >= 0 || (r.bits & (RAGDOLL_STATUS_STUMBLING | RAGDOLL_STATUS_TEETERING)) || r.legs[0].planted || r.legs[1].planted)) {
-    r.swing = -1;
-    r.steps = 0;
-    r.steady = r.unsupported = r.reacting = r.circle = 0;
-    r.bits &= ~uint32_t(RAGDOLL_STATUS_STUMBLING);
-    // Its legs hang as the animation holds them, whenever its balance takes them again.
-    for (Leg &leg : r.legs) {
-      leg.planted = false;
-      leg.hang = 1;
-    }
-    endTeeter(rig);
-  }
+  // Its balance let go of, what only its balance sets is forgotten (`unbalanced`).
+  if (!balancing) unbalanced(rig);
   if (!balancing && r.headHit <= 0 && r.guard <= 0 && !posing) return;
   // The aims start from the animation's targets, and from where they stood a step before.
   for (RagdollPartState &part : rig.parts) {
@@ -779,20 +1265,12 @@ void stand(Rig &rig, float dt) {
     poseShot(rig, dt, Pose::Aimed);
     grabStep(rig, dt, Pose::Aimed);
   }
-  // A head or an arm posed anew moved the pose's centre: it is set back under the body's, or what
-  // holds the pose would push the body off its feet — past a planted leg's reach, it is lost.
-  if (balancing && r.reposed && std::isinf(centreStance(rig, upward()))) return loseBalance(rig);
+  // A head or an arm posed anew moved the pose's centre: set back under the body's
+  // (`centreReposed`) — past a planted leg's reach, it is lost.
+  if (balancing && r.reposed && !centreReposed(rig, dt)) return loseBalance(rig);
   anchorLegs(rig, dt);
   turnToAims(rig);
-  // Its first step aimed — stood again (`standUp`), its balance taken anew —, each part's aim moves
-  // as the part does, a planted sole's not at all: its holds carry on what it moves at, stopped no
-  // harder than they pull — and a landing's no harder than its legs brake it —, never at once.
-  if (!r.aimedLast)
-    for (size_t i = 0; i < rig.parts.size(); ++i) {
-      RagdollPartState &part = rig.parts[i];
-      part.aimBefore = fixedPart(rig, int(i)) ? part.aim : part.aim - part.speed * dt;
-      part.aimBeforeTurn = part.aimTurn;
-    }
+  settleAims(rig, dt);
   rig.aimed = true;
 }
 

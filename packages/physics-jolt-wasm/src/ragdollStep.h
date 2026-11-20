@@ -1,6 +1,6 @@
 // What the balance stands on and how it steps (`ragdollStep.cpp`, `ragdollReflexes.h` control law
-// 1): the convex polygon of the planted feet, and a leg's step out to the capture point when it
-// leaves them (`ragdollBalance.cpp`).
+// 1): the convex polygon of the planted feet, a leg's step out to the capture point when it
+// leaves them (`ragdollBalance.cpp`), and the step that closes the stance once they caught it.
 #pragma once
 
 #include "ragdollShared.h"
@@ -25,11 +25,23 @@ void hullOf(Polygon &poly, JPH::Vec3 up);
 float outside(const Polygon &poly, JPH::Vec3 p, JPH::Vec3 up, JPH::Vec3 &nearest);
 
 /// What a step reads: the centre of mass and the animation's, across up; the pendulum's rate, and
-/// the pull of gravity on the body, m/s² — the share its acts leave it (`Acts::weigh`).
+/// the pull of gravity on the body, m/s² — the share its acts leave it (`Acts::weigh`); what pushes
+/// it steadily, carrying its capture point on as a centre that much further along (`balance`: an
+/// act's push, a floor's acceleration felt), metres.
 struct Pendulum {
   JPH::Vec3 up, centre, clipCentre;
   float omega, pull;
+  JPH::Vec3 pushed = JPH::Vec3::sZero();
 };
+
+/// Whether an act on `r`'s feet walks it (`FeetAsk::upright`): its steps no catch, its legs in turn,
+/// each landing behind where its capture point comes to by what keeps the walk at its pace
+/// (`walkBehind`, `ragdollStep.cpp`).
+inline bool walking(const Reflexes &r) { return r.acts.live.any() && r.acts.feet.asked && r.acts.feet.upright; }
+/// How far ahead of its centre of mass a walk may lead `rig`'s capture point across `up`, metres:
+/// as far as its legs carry their feet through its stride (`ragdollStep.cpp`); none bounds it where
+/// no leg's hip muscle moves its foot.
+float walkCarried(const Rig &rig, JPH::Vec3 up);
 
 /// The ankle of `leg`: its calf's far end, now and where the animation holds it.
 inline JPH::Vec3 ankleNow(const Rig &rig, const Leg &leg) { return nowAt(rig.parts[leg.calf], rig.parts[leg.calf].tip); }
@@ -85,6 +97,12 @@ inline float solesLowest(const Rig &rig, JPH::Vec3 up, bool clip) {
 }
 /// The lowest sole of `rig` along `up` where it stands now (`solesLowest`).
 inline float feetHeight(const Rig &rig, JPH::Vec3 up) { return solesLowest(rig, up, false); }
+/// The rate `rig`'s pendulum falls at as it stands now (`omegaOf`): its centre of mass over its
+/// lowest sole along `up`, under its pull — what leads a walk (`leadFor`, `walkCarried`).
+inline float omegaNow(const Rig &rig, JPH::Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  return omegaOf(r, r.centre.Dot(up) - feetHeight(rig, up), std::max(pullOn(rig), 1e-3f));
+}
 /// The lowest sole of `rig` along `up` where the animation holds it (`solesLowest`): what its
 /// stance's level is counted from (`Reflexes::level`).
 inline float clipFeetHeight(const Rig &rig, JPH::Vec3 up) { return solesLowest(rig, up, true); }
@@ -162,16 +180,171 @@ inline void footprint(Rig &rig, const Leg &leg, uint32_t on, JPH::Vec3 up, Polyg
     if (on & (1u << e)) poly.at[poly.n++] = flat(nowAt(sole, e ? sole.endB : sole.endA), up);
   poly.pad = std::max(poly.pad, sole.radius);
 }
+/// Whether `rig`'s hands bear on the wall its push by them met (`act('wallPush')`, `Faced::bearing`):
+/// a hand or a forearm touching it (`ragdollActsWall.cpp`).
+bool handsOnWall(const Rig &rig);
+/// Adds to `support` where `rig`'s hands bear on a wall (`handsOnWall`), across `up`: where its
+/// hands and forearms touch its face — what holds it there is its arms, as its soles hold it on the
+/// ground. Its capture point between its soles and its hands is no catch; the ground's force passes
+/// within its soles alone (`pushStance`).
+void wallSupport(const Rig &rig, JPH::Vec3 up, Polygon &support);
 
-/// Whether a step could catch `xi`: within the stepping leg's reach, and not one too many in a
-/// row — what it stands on left aside, no cast made.
-bool canStep(const Rig &rig, JPH::Vec3 xi, const Pendulum &at);
-/// Starts a step to catch `xi`; false when none can: too far, or too many in a row.
-bool startStep(Rig &rig, JPH::Vec3 xi, const Pendulum &at);
-/// Moves the step on by `dt`, its target following `xi` early on: the swinging ankle aimed on its
-/// way (`Leg::ankle`), lifted and set down from rest; landed, the leg planted where its foot came
-/// down on the ground — come down on none, let go of (`letGo`), the body on its other foot.
-void swingStep(Rig &rig, JPH::Vec3 xi, const Pendulum &at, float dt);
+/// Where the capture point `xi` runs from as `support` stands (`landsAt`), and in `out` how far
+/// past its soles' rounding it stands: within them, from itself — they hold it, and it stays —;
+/// past them, from their nearest edge — the nearest the ground's force can pass —; no sole down
+/// (`touching`), from the centre (`at`); what pushes it steadily (`Pendulum::pushed`) carrying either
+/// on. A walk's too: its steps are aimed behind where that point comes to, not where it stands as a
+/// foot leaves (`walkBehind`).
+JPH::Vec3 runsFrom(const Polygon &support, JPH::Vec3 xi, const Pendulum &at, bool touching, float &out);
+/// Whether steps could catch `xi`, `out` past its soles, running from `runs`, before its first is
+/// taken: a leg free to step (`stepLeg`), `step.most` not 0, and that point within what the steps
+/// its legs take in turn from its first could catch — each leg doing what it can in that step's
+/// time (T), the time the leg it leaves the body on bears it (`startStep`): it runs from the soles
+/// as e^(ω·t) through what is left of the reaction and through each step, and a step sets its foot
+/// past the one it leaves as far as its leg carries it from where it leaves in that time (L), no
+/// farther than that other leg stands from its hip, the swing over before the centre takes that hip
+/// past it (`bears`), and as far again as the stepping leg reaches from its own (`stepReach`) —,
+/// the next leaving from as far behind as this one set its foot past it: caught where its first
+/// three steps catch it, or where its second and third gain on it, as every pair after them then
+/// does — read from its stumble's second step on: its first is always tried, a person shoved steps
+/// whatever comes of it. Its stride read as a step's own reach from its hip alone, a 1.8 m body
+/// shoved back at 1.8 m/s gave up with no step tried, where at 1.6 m/s three steps caught it; read
+/// before its first step, a test body shoved back at 2 legs a second lost its balance in the frame
+/// of the shove, no foot lifted. Past it no stepping answers, and it tries no more; under it, it
+/// steps — and may still fall: each step asks it again, and whether the steps before it gained
+/// (`startStep`). Drawn along (`Acts::drawn`), it follows. What it stands on is left aside, no cast
+/// made.
+bool canStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out);
+/// Where the capture point, at `xi` now, stands `left` seconds on, as a step in the air comes
+/// down: it runs from the point `runs` as e^(ω·t) — a pendulum's law, ξ' = ω·(ξ − p), p the point
+/// the ground's force passes through, held at its soles' edge while the step is in the air; no sole
+/// down, its centre, which goes on as it goes; `xi` itself where its soles hold it, and it stays.
+/// A foot aimed at where that point stands as it leaves comes down short of it — by e^(−ω·T), 0.4
+/// of the way for an adult's 0.3 s step — and the step after it too: four steps where a person
+/// takes one.
+JPH::Vec3 landsAt(JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float left);
+/// Starts a step to catch `xi` where it lands (`landsAt`), as far as the leg reaches, its swing
+/// over before the centre takes the other planted leg's hip past where that leg stands on its ankle
+/// (`balance.dropLost`) — never quicker than `step.shortest` for it: a person shoved harder steps
+/// quicker —, the capture point `out` past its soles, running from `runs` while they both stand;
+/// once the leg leaves, the ground's force passes through the sole it leaves the body on alone, and
+/// both read that point running from there. Its time and its target go together, as far as its
+/// leg's muscles carry its foot from rest, their push all its way (`swingDone`) — the torque its
+/// hip gives at most over what the leg turns about it, `muscle.loads`·g·1.5 for an even leg —: a
+/// target farther than that takes a longer step, that point forecast for it, as long as the other
+/// leg bears it; past that, it lands as far as its leg carries it then, where it is aimed. False
+/// when none can: no leg free, no ground before an edge, or its stumble given up — `step.most` steps
+/// in a row that did not gain on that point, each read as the next is taken (`Reflexes::lead`), or,
+/// from its stumble's second step on, that point past what the steps its legs take in turn from this
+/// one could catch, as `canStep` reads it with its foot down that step's time from now —; and when
+/// none is taken:
+/// one in place (`stepsInPlace`), which holds that point where it stands. `with`, the leg that steps
+/// (-1: the one `stepLeg` chooses). Taken, it opens its stance to a closing step anew
+/// (`closeStance`).
+bool startStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, int with = -1);
+/// Whether the step `startStep` would take to catch `xi`, running from `runs` while both soles
+/// stand, is one in place: its leg planted, no act asking its own steps of its feet (`FeetAsk`), and
+/// its sole covering where it would set its ankle already — within what it stands on from its ankle
+/// toward there (`soleReach`). Such a step moves its foot no farther than its sole reaches and gains
+/// nothing: none is taken (`startStep` false), and the body holds that point where it stands — no
+/// lost balance. Taken, steps of 0 to 2 cm went on for 4 s, its capture point within its feet.
+/// `with`, the leg asked (-1: the one `stepLeg` chooses).
+bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, int with = -1);
+/// Moves the step on by `dt`, its target following the capture point `xi` early on, where it lands
+/// (`landsAt`, from `runs`) — a closing step's, its place beside the other (`closeStance`) —, no
+/// farther than its leg carries its foot in its time: the swinging ankle
+/// aimed on its way (`Leg::ankle`), the way its leg's push carries it across up (`swingDone`),
+/// lifted from rest by its time and set down to rest by its way — from above, as it comes over
+/// where it lands; stopped by what stands in its way, by its time too —; landed — its time over
+/// and its sole touching where it stands once down, or still in the air as long after as its leg
+/// takes to bring its foot where it lands —, the leg planted
+/// where its foot came down on the ground — come down on none, let go of (`letGo`), the body on its
+/// other foot. The capture point is the body's own as it stands, its swinging leg in it: what moves that
+/// leg are its muscles, which move the body's centre none (`applyDrive`).
+void swingStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float dt);
+/// The share of its way across up the swinging ankle of `rig`'s step on its way is asked to have
+/// gone (`swingStep`), from 0 as its foot leaves to 1 as its time is over: its leg's push all its
+/// way from rest, the square of the share of the time its foot has been carried — the step that
+/// answers a catch carries it from half its `step.climb` on (`Swing::Recovery`). What its leg asks
+/// of its pelvis as it goes reads it too (`legDrop`).
+float swingDone(const Rig &rig);
+/// What of planted `leg`'s sole stands on the ground (`footprint`), into `sole`, its hull — its
+/// ankle where none of it reads down at this step.
+void soleFootprint(Rig &rig, const Leg &leg, JPH::Vec3 up, Polygon &sole);
+/// The middle of what of planted `leg`'s sole stands on the ground (`soleFootprint`, into `sole`):
+/// where a weight over that sole alone stands.
+JPH::Vec3 soleMiddle(Rig &rig, const Leg &leg, JPH::Vec3 up, Polygon &sole);
+/// THE FOOT LEFT BEHIND (law 1): its stumble on — both soles planted, no step on its way, at no
+/// edge (`Reflexes::edged`) —, at once, the body still moving onto the foot that caught it, the
+/// other — the one that did not take the stumble's last step — is named (`Reflexes::closing`): its
+/// capture point is brought onto the middle of the sole that stays (`soleMiddle`) within a world's
+/// step, its pressure on the line from that middle through it as far as its soles press it, and
+/// held there (`closingOver`, `ragdollBalance.cpp`); what of it its feet cannot press, its trunk
+/// takes as in a catch; a catch while it is named is that foot's where it reaches past that point
+/// (`chooseLeg`, `closingTakes`), the first of a row anew (`ungainedWith`) — its steps had caught
+/// it. Its sole over its place beside the other already, as the pose holds the two
+/// apart (turned with the stance, `turn`) — that place within what the sole covers from its ankle
+/// toward it (`soleReach`) —, its stance stands as it is. Else it leaves as soon as the sole that
+/// stays bears the body alone through its swing — the stance it closes, its foot set at its place
+/// beside the other, holding the capture point `xi` as its foot comes down, in a step's time
+/// (`step.time`) and no less than its leg's muscles take to carry its foot there (`startStep`) —;
+/// till then it
+/// stays down, its weight brought over the other: through the swing that point runs from where the
+/// sole that stays touches the ground,
+/// its ends flat — a capsule touches it under its axis alone, and its rounding bears nothing
+/// (`landsAt`) —, and then stands within the rounding of that sole and its own set at its place:
+/// no foot lifted while the body tips onto it further than that; nor while that point, as it moves
+/// now — read from one step to the next, the ground's force passing where it passes now, ξ − ξ'/ω:
+/// what the leg that caught it still does to the body —, would stand past that stance: none read
+/// at the step before, it waits a step. The body comes to rest on the sole that stays first, then
+/// the other foot comes. What its trunk brings back is no
+/// part of that: where that point
+/// runs from the sole that stays, the pressure it asks stands past that sole farther still, and its
+/// trunk spends its momentum there through the swing (`spend`), the way that point runs — counted
+/// again for the stance it closes, it would be counted twice —; where that point stays, it needs
+/// none. It goes there, set on the ground (`Swing::Closing`) — before a drop's edge, nowhere —, its
+/// target following its place over its first `step.retarget` as the stance turns, never carried
+/// toward where that point lands, within its reach and what its leg swings its foot in its time:
+/// carried there, a foot left behind came down 4 cm before the one that had caught the body, or
+/// 6 cm wide of its place, that point running on past it, and a step went back 0.35 to 0.38 m.
+/// That stance is judged again on what is left of its swing: one its
+/// foot would come down to with that point past it by more than its trunk then brings back
+/// (`held`) and `step.slack` — a catch as its foot came down — makes the step that catch, taken
+/// anew from where its foot is aimed (`startStep`), rather than set down beside the other to step
+/// out again; refused, it goes on.
+/// Closed once its stance stands as the pose holds it (`Reflexes::closed`): one a closing step left
+/// wider — its foot short of its place, past its reach — the other foot closes in turn, foot after
+/// foot. A sole off the ground names none, and a catch it takes opens the stance anew
+/// (`startStep`). A person shoved into a step brings the foot it left behind
+/// up beside the other as the foot that caught it takes its weight, and stands straight. Left in
+/// its lunge, a 1.8 m body stood for good 0.4 m astride, its pelvis 5 cm low, its trunk bowed
+/// 0.24 rad; kept down till its weight stood within half a sole's rounding of the other's, the foot
+/// it left behind held its pelvis down as its centre went on over the foot that caught it — shoved
+/// toward its front at 1.6 legs a second, a 1.8 m body on feet sank to little more than half its
+/// height, that foot 0.6 m back —; brought to its place from within its own sole's length of it, a
+/// foot was lifted and set down where it stood. Set down beside the other with its capture point
+/// 0.1 m behind both, a body on calves' ends shoved toward its front at a leg a second stepped back
+/// and closed again: eight steps, catch and close by turns.
+void closeStance(Rig &rig, JPH::Vec3 xi, float held, const Pendulum &at, JPH::Quat turn);
+/// The planted foot the body has left behind, both down and none in the air: the one farther back
+/// along the way its centre goes across up (`moving`), behind that centre; -1 with none.
+int leftBehind(const Rig &rig, const Pendulum &at, JPH::Vec3 moving);
+/// THE FOOT ITS KNEES CANNOT KEEP DOWN (law 1): the foot the body has left behind, its centre going
+/// `moving` (`leftBehind`), its leg asking the pelvis lower than the knees hold. A leg is no longer
+/// than it is: it leaves at once, and leaves as the foot its stumble left behind does
+/// (`closeStance`) — named to close the stance, its closing step aimed where that stance, the sole
+/// that stays and its own, holds the capture point `xi` as its foot comes down, turned with the
+/// stance (`turn`): never a catch from the ground, which a capture point within its soles does not
+/// ask; that stance judged again on what is left of its swing, it becomes the catch only where the
+/// point would come down past it. An act on its feet asks its own steps (`FeetAsk`): it takes its
+/// walk's next (`startStep`, to catch `xi` from `runs`, `out` past its soles). Whether a step left
+/// — none with no foot left behind, none before a drop's edge. Kept down, the pelvis sank for it
+/// until its balance was lost by that drop, its trunk upright: shoved back at 1.8 m/s, a 1.8 m body
+/// took one 0.8 m step and sat down in the frame its foot landed. Taken as a catch aimed past that
+/// point, a body on calves' ends shoved toward its front at a leg a second strode that foot 0.79 m,
+/// 0.2 m past its centre, tipped back and fell; on a cooked body shoved aside at 1.6 legs a second,
+/// two such catches made five steps over 2.6 s.
+bool closeBehind(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, JPH::Vec3 moving, JPH::Quat turn);
 /// `ankle`, where a step would put `leg`'s, set on the ground under it: as high over what stands
 /// within a drop (`teeter.drop`) of it as the animation holds the ankle over its sole, and its
 /// sole over the ground it stands on — a step down a kerb lands on the road, one up it on the

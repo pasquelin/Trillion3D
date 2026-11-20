@@ -110,7 +110,9 @@ void takeHold(Rig &rig, int s, BodyID id, Vec3 local, bool bears) {
 
 void walk(Rig &rig, Vec3 lead, float w, Vec3 up) {
   Acts &a = rig.reflexes.acts;
-  bringOver(a.feet, flat(rig.reflexes.centre, up) + lead, w);
+  // Led no farther than its legs carry their feet through its stride (`walkCarried`).
+  float far = lead.Length(), most = walkCarried(rig, up);
+  bringOver(a.feet, flat(rig.reflexes.centre, up) + (far > most ? lead * (most / far) : lead), w);
   a.feet.upright = true;
   a.drawn = true;
 }
@@ -124,10 +126,7 @@ bool walkTo(Rig &rig, Vec3 to, float w, Vec3 up) {
   return true;
 }
 
-float leadFor(const Rig &rig, float speed, Vec3 up) {
-  const Reflexes &r = rig.reflexes;
-  return speed / omegaOf(r, r.centre.Dot(up) - feetHeight(rig, up), std::max(pullOn(rig), 1e-3f));
-}
+float leadFor(const Rig &rig, float speed, Vec3 up) { return speed / omegaNow(rig, up); }
 
 float leadAgainst(const Rig &rig, float speed, float bears, float most, Vec3 up) {
   return leadFor(rig, speed, up) * std::max(0.0f, 1 - bears / std::max(most, 1e-3f));
@@ -792,12 +791,12 @@ void objectsPush(Rig &rig, float dt, Vec3 up, Vec3 &held) {
   const Acts &a = rig.reflexes.acts;
   float w = std::max({shareOf(a, ACT_PUSH_PULL), shareOf(a, ACT_THROW_OBJECT), shareOf(a, ACT_CATCH_OBJECT), shareOf(a, ACT_SWING)});
   if (w <= 0) return;
-  // What the holds that move its hands gave what they hold reaches its trunk, as a person's arms
-  // carry it there: no push of their own. A hand an act drives by its joints alone (`Acts::posed`)
-  // passes on what it gives through them.
-  Vec3 force = gripsBear(rig, fastHands(rig) & ~uint32_t(a.posed), up, dt) * w;
-  pushTrunk(rig, force);
-  held += force;
+  // What its hands bear of what they hold reaches its trunk through its arms, as a person's do:
+  // the holds that move its hands give its body none of their own (`applyDrive`), so what holds
+  // them back holds the body back. Its balance leans into it as into any steady push, no push of
+  // its own added: one would be felt twice. A hand an act drives by its joints alone
+  // (`Acts::posed`) is no steady push.
+  held += gripsBear(rig, fastHands(rig) & ~uint32_t(a.posed), up, dt) * w;
 }
 
 void endObjects(Rig &rig, uint32_t kind) {
