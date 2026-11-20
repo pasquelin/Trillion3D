@@ -9,12 +9,11 @@ import {
   compilerPackage,
   installedCompiler,
 } from './platform.mts'
+import { repositoryRoot } from './repository.mts'
 
-/** @internal The crate seen from the module at `url`, by way of the repository root: this source
- *  (`packages/sdk-node/src/compiler/`) and its build (`dist/sdk-node/src/compiler/`) lie at the
- *  same depth under it, so both find the one crate. */
+/** @internal The compiler's crate under `repositoryRoot(url)`. */
 export const crateFrom = (url: string) =>
-  fileURLToPath(new URL('../../../../packages/asset-compiler-rust/', url))
+  fileURLToPath(new URL('packages/asset-compiler-rust/', repositoryRoot(url)))
 /** The crate this checkout builds the compiler from; absent from an installed package. */
 const CRATE = crateFrom(import.meta.url)
 const built = (crate: string, platform: NodeJS.Platform) =>
