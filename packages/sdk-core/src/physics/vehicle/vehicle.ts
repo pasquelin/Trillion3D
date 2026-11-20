@@ -121,14 +121,19 @@ export class Vehicle implements VehicleDriver {
    *  the spec does — `before`, the spec the set went over, which it reads whether the vehicle is
    *  made again (`vehicle.set`, `rebuilds`); `meshOf` names the mesh of an engine id's body,
    *  `moves` says whether that body moves — dynamic or kinematic —, a cooked one too, which no
-   *  mesh names; `readTyres` reads a step's tyre words into the wheels' states. The physics family
-   *  is it, and holds what it reads (`vehicleHosted.ts`), which the core never loads. */
+   *  mesh names; `readTyres` reads a step's tyre words into the wheels' states, written out here, a
+   *  member naming no type the SDK keeps to itself. The physics family is it, and holds what it
+   *  reads (`vehicleHosted.ts`), which the core never loads. */
   _host: {
     drive(vehicle: Vehicle): void
     tune(vehicle: Vehicle, before: Readonly<VehicleSpec>): void
     meshOf(id: number): Object3D | null
     moves(id: number): boolean
-    readTyres(tyres: WheelState[], words: Uint32Array, floats: Float32Array): void
+    readTyres(
+      tyres: { -readonly [K in keyof VehicleWheelState]: VehicleWheelState[K] }[],
+      words: Uint32Array,
+      floats: Float32Array,
+    ): void
   } | null = null
   /** The vehicle's id in the simulation (slot and generation), -1 outside one. */ _id = -1
   /** The speed forward, m/s, the engine's revolutions a minute, the throttle the engine applied
