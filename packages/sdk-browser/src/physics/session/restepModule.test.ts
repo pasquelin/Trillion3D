@@ -12,7 +12,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { flatRig, placeVehicle } from '../vehicles/vehicles.fixture.ts'
+import { flatRig, placeVehicle } from '../vehicle/vehicles.fixture.ts'
 
 /** A car on flat stone, a bouncing cube, a cloth hung by two corners, declared rigid — its bends
  *  held at the stiffest the solver resolves at the step (`floorBends`), floored again from the

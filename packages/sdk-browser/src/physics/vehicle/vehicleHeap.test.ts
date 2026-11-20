@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import type { Rig } from '../joints/joints.fixture.ts'
+import type { Rig } from '../joint/joints.fixture.ts'
 import { flatRig, placeVehicle, RELEASED } from './vehicles.fixture.ts'
 
 const KINDS = ['car', 'motorcycle', 'tracked'] as const

@@ -9,8 +9,8 @@ test('a function lies in its folder under src/, a site’s in its folder, the re
   assert.equal(areaOf('step', audio), 'modules/audio')
   assert.equal(areaOf('step', 'packages/sdk-core/src/modules/audio/engine.ts:3'), 'modules/audio')
   assert.equal(
-    areaOf('drive', 'packages/sdk-browser/src/physics/vehicles/wheels/tyre.ts:40'),
-    'physics/vehicles',
+    areaOf('drive', 'packages/sdk-browser/src/physics/vehicle/wheels/tyre.ts:40'),
+    'physics/vehicle',
   )
   assert.equal(areaOf('post', 'packages/sdk-browser/src/physics/physicsLink.ts:9'), 'physics')
   assert.equal(areaOf('createWorld', 'packages/sdk-browser/src/index.ts:1'), 'index')

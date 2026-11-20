@@ -27,7 +27,7 @@ import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 export type { SelectionUniforms }
 
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
- *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`); and,
+ *  the pages a change names, every page at a rebuild (`../../geometry/cluster/pageState.ts`); and,
  *  beside it, whether the page was given up for good (`refused`): its bytes never come, so a root
  *  among them holds its sibling roots back no longer (`../../geometry/cut/readiness.ts`). */
 export type PageResidency = {
@@ -117,7 +117,7 @@ export type GpuSelection = JoinedObject & {
   /** The cluster records the cut reads (`../../geometry/dag/info/clusterInfoLayout.ts`), one for each
    *  page of each distinct page array its packing holds, and the longest edge of each cluster, one
    *  float a record, zero until measured (`../../geometry/dag/info/measureWgsl.ts`): the host writes
-   *  the first as pages land (`../../geometry/clusters/clusterResidency.ts`), the GPU the second. */
+   *  the first as pages land (`../../geometry/cluster/clusterResidency.ts`), the GPU the second. */
   readonly info: GPUBuffer
   readonly edges: GPUBuffer
   /** What a packed page's index adds to reach its cluster record, by placement (`PackedDag.infoShift`). */

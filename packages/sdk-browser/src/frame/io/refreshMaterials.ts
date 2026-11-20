@@ -43,7 +43,7 @@ const COMPILED_BLENDED = 'its primitive was compiled into the blended pass, whic
 
 /**
  * Opaque and masked clusters are drawn by the same visibility passes, told apart by the flag and
- * cutoff the cluster records' writer rereads off the surface (`../../geometry/clusters/infoWrite.ts`),
+ * cutoff the cluster records' writer rereads off the surface (`../../geometry/cluster/infoWrite.ts`),
  * a resolve class a material changed into compiled before the image that draws it
  * (`../loop/framePipelines.ts`): a material moves between them in place. A drawable moved into or
  * out of the blended pass — or, drawn blended, given another surface, which its copies wear —

@@ -19,7 +19,7 @@ export const createPresentClasses = (): PresentClasses => ({
 
 /**
  * A resident cluster of class `key` joins the classes (`delta` 1) or leaves them (`delta` -1), as
- * the cluster residency writes or drops its record (`../../geometry/clusters/clusterResidency.ts`):
+ * the cluster residency writes or drops its record (`../../geometry/cluster/clusterResidency.ts`):
  * the classes of the clusters in the pool, which are those the image's clusters wear.
  */
 export function noteClass(into: PresentClasses, key: number, delta: 1 | -1) {

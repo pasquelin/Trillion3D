@@ -22,7 +22,7 @@ import { Joint } from '../../../sdk-core/src/physics/joint/joint.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from './bodies/bodied.ts'
-import { framesOf } from './joints/jointFrames.ts'
+import { framesOf } from './joint/jointFrames.ts'
 import { moversOf, moversWalk, wantedNear, type Placed } from './tiles/tilePlace.ts'
 import { createPhysicsView } from './view.ts'
 

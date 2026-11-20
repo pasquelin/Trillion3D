@@ -6,7 +6,7 @@ import { traceGpuCutFrame, traceGpuCutWaiting } from './gpuCutTrace.ts'
 import { submitColorCopy } from './encoder.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
+import { createResidentSurfaces } from '../../geometry/cluster/surfaces.ts'
 import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 
 /** The runtime slice the trace sites read, counting the records they emit. */

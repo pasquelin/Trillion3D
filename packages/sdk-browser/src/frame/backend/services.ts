@@ -97,7 +97,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   holdServiceRanks(rt, residencySets)
   return {
-    /** The clusters' records brought level with the pool's pages (`../../geometry/clusters/clusterResidency.ts`);
+    /** The clusters' records brought level with the pool's pages (`../../geometry/cluster/clusterResidency.ts`);
      *  whether it did anything. */
     syncClusters: clusterSync.sync,
     /** Whether the pass is owed: the cache moved a page, or the surfaces did. */

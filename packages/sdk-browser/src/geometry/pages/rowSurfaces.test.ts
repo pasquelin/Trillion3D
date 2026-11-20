@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { someRowSurface } from './rowSurfaces.ts'
 import type { PageSurface } from './surface.ts'
-import { createResidentSurfaces } from '../clusters/surfaces.ts'
+import { createResidentSurfaces } from '../cluster/surfaces.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 test('a question over still clusters is asked of their surfaces once, again once they move', () => {

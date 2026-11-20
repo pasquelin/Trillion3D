@@ -132,7 +132,7 @@ function readTracks(store: MarkStore, vehicle: Vehicle, held: VehicleTracks | un
 }
 
 /**
- * `vehicle` taken out of the simulation for good (`physics/vehicles/vehicles.ts`, not made again):
+ * `vehicle` taken out of the simulation for good (`physics/vehicle/vehicles.ts`, not made again):
  * its strips cut — each ending where its tyre last marked — and its tracks let go of its world's
  * marks at once, so they hold the vehicle no longer, whether a frame draws them or not; its wheels'
  * grounds let go too, its marks on or off (`dropWheelGrounds`). What its strips laid stays in the

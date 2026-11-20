@@ -1,4 +1,4 @@
-// What the world simulating a vehicle reads of it (`Vehicle._host`, `sdk-browser/src/physics/vehicles/
+// What the world simulating a vehicle reads of it (`Vehicle._host`, `sdk-browser/src/physics/vehicle/
 // vehicles.ts`): its tyres' words of a step, and whether a spec set makes it again. The physics
 // family reads them, fetched with it; the core, which makes and checks a vehicle, holds neither.
 import { NO_INDEX } from '../../../../math/src/constants.ts'

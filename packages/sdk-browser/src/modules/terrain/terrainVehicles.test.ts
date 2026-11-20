@@ -8,8 +8,8 @@ import { HEIGHT_FIELD_HOLE } from '../../../../sdk-core/src/physics/engine.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { fieldOf } from '../../physics/kit.fixture.ts'
-import { jointRig, type Rig } from '../../physics/joints/kit.fixture.ts'
-import { placeVehicle, RELEASED } from '../../physics/vehicles/kit.fixture.ts'
+import { jointRig, type Rig } from '../../physics/joint/kit.fixture.ts'
+import { placeVehicle, RELEASED } from '../../physics/vehicle/kit.fixture.ts'
 
 /** Flat stone 96 m a side at y 0 about the origin, a hole from x −12 to 12 and z −28 to −8. */
 function holedGround(rig: Rig) {

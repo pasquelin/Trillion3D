@@ -65,7 +65,7 @@ export type QueueOptions = {
   /** The rank of a page a later holder brought into the root cover: the lowest loaded first. */
   coverRank: (page: PageRec) => number
   /** The pages of a streaming page given up for good, or taken back (`refused`): who reads the
-   *  refusal is told (`../clusters/clusterResidency.ts`). */
+   *  refusal is told (`../cluster/clusterResidency.ts`). */
   refusalMoved?: (pages: readonly PageRec[]) => void
   signal?: AbortSignal
   markLost: (error: unknown) => void
