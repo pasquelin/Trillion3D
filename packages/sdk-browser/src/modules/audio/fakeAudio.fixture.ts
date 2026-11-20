@@ -136,6 +136,20 @@ export class FakeBuffer {
   getChannelData(channel: number) {
     return this.data[channel]
   }
+  /** As the browser's: `source` copied into channel `channelNumber` from frame `bufferOffset` on,
+   *  what passes the buffer's end left out. */
+  copyToChannel(source: Float32Array, channelNumber: number, bufferOffset = 0) {
+    const at = Math.min(bufferOffset, this.length)
+    this.data[channelNumber].set(source.subarray(0, this.length - at), at)
+  }
+}
+
+/** The platform's `AudioBuffer` in Node, made from the options its constructor takes (one channel
+ *  where none is said): what a test sets on the global scope for the page's own buffers. */
+export class PageBuffer extends FakeBuffer {
+  constructor({ numberOfChannels = 1, length, sampleRate }: AudioBufferOptions) {
+    super(numberOfChannels, length, sampleRate)
+  }
 }
 
 /** The context: its clock, set by hand, and every source it made. */
