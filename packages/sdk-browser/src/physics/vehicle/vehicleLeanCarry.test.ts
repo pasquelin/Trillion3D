@@ -4,7 +4,7 @@
 // saveVehicle). Left out, the fresh module's lean controller pushed it as from none of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gap } from '../joints/joints.fixture.ts'
+import { gap } from '../joint/joints.fixture.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { flatRig, placeVehicle, RELEASED } from './vehicles.fixture.ts'
 

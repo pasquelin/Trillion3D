@@ -30,7 +30,7 @@ import {
 import { boundedGrip, RAGDOLL_GRIP } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { endPoseOf } from '../joints/jointFrames.ts'
+import { endPoseOf } from '../joint/jointFrames.ts'
 import { finiteXyz, refuseNotFinite } from './ragdollStrikes.ts'
 import type { RagdollGrabOptions, RagdollWeapon } from './ragdollTypes.ts'
 

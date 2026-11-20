@@ -18,7 +18,7 @@ import { createPhysicsJoints } from './joints.ts'
 import { moduleRaycast, startModule } from '../module.fixture.ts'
 import { physicsLink } from '../physicsLink.ts'
 import { createPhysicsPoses } from '../poses.ts'
-import { createPhysicsVehicles } from '../vehicles/vehicles.ts'
+import { createPhysicsVehicles } from '../vehicle/vehicles.ts'
 
 /** A scene, its bodies, joints and vehicles as a session keeps them, stepped on the committed
  *  module in place of the worker: commands, poses, broken joints, vehicles drawn and read at each

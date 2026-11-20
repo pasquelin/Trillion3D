@@ -1,6 +1,6 @@
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { createClusterState } from '../../geometry/clusters/clusterState.ts'
+import { createClusterState } from '../../geometry/cluster/clusterState.ts'
 import type { WebgpuPagesSetup } from './setup.ts'
 import { postPackedBases } from '../../geometry/selection/placements.ts'
 import { createPackedPages, createPageCatalogue } from '../../geometry/selection/catalogue.ts'
@@ -65,7 +65,7 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
 }
 
 /** The geometry of the drawing path: the packed pages, the placements that place them and the
- *  residency of their clusters (`../../geometry/clusters/`). Nothing here is sized by the clusters a
+ *  residency of their clusters (`../../geometry/cluster/`). Nothing here is sized by the clusters a
  *  frame draws: those are the cut's list of visible clusters, written by the GPU
  *  (`../../geometry/dag/visible/layout.ts`). */
 export function createWebgpuPagesLayout(
@@ -117,7 +117,7 @@ export function createWebgpuPagesLayout(
     worldsScanned: new Int32Array(8),
     gpuWanted,
     /** The clusters' residency: which page is in its pool slot, its cluster record written
-     *  (`../../geometry/clusters/clusterResidency.ts`), and the placements' records. */
+     *  (`../../geometry/cluster/clusterResidency.ts`), and the placements' records. */
     clusters,
     /** The growth under way — the tables', the layers', an atlas lane's —, which the next one
      *  waits for (`growthQueue.ts`). */

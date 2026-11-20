@@ -1,6 +1,6 @@
 // What the paged shadow maps ask of the GPU budget before the frame makes them: their mask with
 // the frame targets, the set the first lit frame draws, reserved before the pools grant themselves.
-import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
+import { shadowCasterCount } from '../../../../geometry/cluster/clusterState.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   castingCount,

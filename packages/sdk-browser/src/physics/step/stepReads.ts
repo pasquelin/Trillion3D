@@ -9,7 +9,7 @@ const HELD = 2 * STEP_DELAY
 
 /** Where what the page reads of a tick goes: the bodies' (`../poses.ts`) — which a tick writes
  *  itself while the reads keep up, held back from it (`lag`) while they lag — and the vehicles'
- *  (`../vehicles/vehicles.ts`): each step's records, in order, which their tyre marks are laid
+ *  (`../vehicle/vehicles.ts`): each step's records, in order, which their tyre marks are laid
  *  from (`lay`), then their newest (`note`) — a vehicle's newest is its last step's, whose wheels'
  *  grounds its sounds hear as its marks read them (`heardWheelGrounds`); `generation` the bodies'
  *  slots' now. */

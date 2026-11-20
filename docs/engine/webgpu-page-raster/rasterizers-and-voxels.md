@@ -20,7 +20,7 @@ Between cull and rasters the visibility passes decode, order and list the cluste
   160 bytes, `visibility/pageInfo.ts`) at its visible-cluster index, from the cluster's record, its
   placement's world (doubles on the GPU, taken in single precision) and its placement's record
   (`geometry/dag/info/placementInfoLayout.ts`: deformation, offset switches, coplanar layer, HLOD level
-  drawn, deformed pages' results; host-written, `geometry/clusters/placementInfo.ts`). A blended cluster has no record.
+  drawn, deformed pages' results; host-written, `geometry/cluster/placementInfo.ts`). A blended cluster has no record.
   A plan kernel writes the pass's ranges and the decode's dispatch; clusters a deformation moves are
   listed for it, between decode and bins (`deformation/computeWgsl.ts`, `deformListed`), as the
   shadow casters' decode lists its own ([GPU deformation](../gpu-deformation.md#gpu-deformation)).

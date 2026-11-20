@@ -1,5 +1,5 @@
 import { HLOD_INDEX } from '../../diagnostic/see/colors.ts'
-import type { PlacementInfoSource } from '../../geometry/clusters/placementInfo.ts'
+import type { PlacementInfoSource } from '../../geometry/cluster/placementInfo.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
 import { rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -10,7 +10,7 @@ import { families } from '../../session/host/families.ts'
 import { rowCopyCentre } from '../../placement/rows/rows.ts'
 
 /**
- * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
+ * What the placements' records are made from (`../../geometry/cluster/placementInfo.ts`), read
  * off the runtime when a record is made: the session's deformation, what each root's object says of
  * its surfaces' offsets, the HLOD level the placement draws as, the cut's pages, the deformed results
  * of the root's pages and the placement's coplanar layer. Bound once, at the services' making.

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../sdk-core/src/physics/joint/joint.ts'
 import type { JointMotor } from '../../../sdk-core/src/physics/joint/jointOptions.ts'
-import { gap, jointRig } from './joints/joints.fixture.ts'
+import { gap, jointRig } from './joint/joints.fixture.ts'
 import { energiesOverALap, G } from './pathEnergy.fixture.ts'
 
 test('a body on a frictionless vertical loop keeps its energy over a lap, to within a step of gravity', async () => {

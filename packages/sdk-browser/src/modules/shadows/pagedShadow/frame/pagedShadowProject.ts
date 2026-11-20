@@ -2,7 +2,7 @@
 import type { AtlasFrame } from '../../classic/atlas/atlasRaster.ts'
 import type { ComputeRun } from '../../../../gpu/core/lazyComputePass.ts'
 import { clamp } from '../../../../../../math/src/scalar/reals.ts'
-import { shadowCasterCount } from '../../../../geometry/clusters/clusterState.ts'
+import { shadowCasterCount } from '../../../../geometry/cluster/clusterState.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
