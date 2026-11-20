@@ -1,7 +1,9 @@
-// The vehicles the tests build: a body and its wheels, placed as a page places them.
+// The vehicles the tests build: a body and its wheels, placed as a page places them, and a ground
+// under them (`ground`).
 import { box, cylinder } from '../../world/geometry/basic.ts'
 import { Material } from '../../world/material/material.ts'
 import { Mesh } from '../../world/object/mesh.ts'
+import type { PhysicsMaterialPreset } from '../index.ts'
 import { CommandWriter } from '../commands.ts'
 import type { Vehicle } from './vehicle.ts'
 import { writeVehicle } from './vehicleCommands.ts'
@@ -16,20 +18,31 @@ import {
 import { HALF_PI } from '../../../../math/src/constants.ts'
 
 const stuff = () => new Material('meshStandard')
-/** A body with a wheel of radius 0.3 and width 0.2 at each `[x, z]`, 0.3 below its centre. */
-export function rig(at: readonly (readonly number[])[]) {
-  const body = new Mesh(box(2, 0.5, 4), stuff())
-  const wheels = at.map(([x, z]) => {
-    const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), stuff())
-    wheel.position.set(x, -0.3, z)
-    wheel.rotation.z = HALF_PI
-    body.add(wheel)
-    return wheel
-  })
-  return { body, wheels }
+/** A wheel of radius 0.3 and width 0.2 added to `body` at `[x, z]`, 0.3 below its centre. */
+function wheelOn(body: Mesh, [x, z]: readonly number[]) {
+  const wheel = new Mesh(cylinder(0.3, 0.3, 0.2), stuff())
+  wheel.position.set(x, -0.3, z)
+  wheel.rotation.z = HALF_PI
+  body.add(wheel)
+  return wheel
 }
+/** `body` — a box 2 wide, 0.5 high and 4 long unless given — with a wheel (`wheelOn`) at each
+ *  `[x, z]`. */
+export function rig(at: readonly (readonly number[])[], body = new Mesh(box(2, 0.5, 4), stuff())) {
+  return { body, wheels: at.map((place) => wheelOn(body, place)) }
+}
+/** A ground of `matter` a test's vehicle stands on — a box of side 1 —, its body `type`. */
+export function ground(matter: PhysicsMaterialPreset, type: 'static' | 'dynamic' = 'static') {
+  const mesh = new Mesh(box(1, 1, 1), new Material('meshStandard', { physics: matter }))
+  mesh.physics = { type }
+  return mesh
+}
+/** A car's four wheels' `[x, z]`: `halfTrack` either side of the centre and `halfBase` before and
+ *  behind it, front pair first. */
+export const fourAt = (halfBase: number, halfTrack = 0.8) =>
+  [-halfBase, halfBase].flatMap((z) => [-halfTrack, halfTrack].map((x) => [x, z]))
 /** A car's four wheels, front pair first. */
-export const FOUR = [-1.25, 1.25].flatMap((z) => [-0.8, 0.8].map((x) => [x, z]))
+export const FOUR = fourAt(1.25)
 /** A motorcycle's two wheels in line, and a hull's three a side. */
 export const BIKE = [
   [0, -0.7],
