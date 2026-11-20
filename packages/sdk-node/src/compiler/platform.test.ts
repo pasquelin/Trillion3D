@@ -6,8 +6,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { currentCompilerExecutable } from './executable.mts'
 import { COMPILER_PLATFORMS, compilerPackage, installedCompiler } from './platform.mts'
+import { repositoryRoot } from './repository.mts'
 
-const ROOT = new URL('../../../../', import.meta.url)
+const ROOT = repositoryRoot(import.meta.url)
 const readJson = async (path: string) =>
   JSON.parse(await readFile(new URL(path, ROOT), 'utf8')) as Record<string, unknown>
 

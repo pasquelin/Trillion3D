@@ -7,8 +7,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { crateFrom, currentCompilerExecutable } from './executable.mts'
 import { COMPILER_PLATFORMS } from './platform.mts'
+import { repositoryRoot } from './repository.mts'
 
-const ROOT = new URL('../../../../', import.meta.url)
+const ROOT = repositoryRoot(import.meta.url)
 
 /** An installed package: the crate folder beside it carries no `Cargo.toml`. */
 async function installed(run: (crate: string) => void) {
