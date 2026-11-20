@@ -14,7 +14,16 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { centreOf, dot, FRONT, G, HUMANOID, lineOf, pointOf } from './ragdollBehaviour.fixture.ts'
+import {
+  centreOf,
+  dot,
+  FRONT,
+  G,
+  HUMANOID,
+  lineOf,
+  pointOf,
+  tipOf,
+} from './ragdollBehaviour.fixture.ts'
 import { solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
 import { partMasses } from './ragdollMeasures.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
@@ -115,6 +124,25 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
   }
 }
 
+/** How far past the ankle of the leg a step leaves `ragdoll` on its step sets its own at most, m
+ *  (`ragdollStep.cpp` strideOf, standsReach, stepReach), its legs as its animation holds them: as
+ *  far as that leg stands from its hip — its pelvis let down `balance.dropLost` of a leg, the leg
+ *  reaching its ankle within `balance.legReach` of its length —, and as far again as the stepping
+ *  leg reaches from its own, no farther than `step.reach` of its length. Its hip its thigh's
+ *  joint, its knee its calf's, its ankle its calf's far end (`tipOf`). */
+function strideOf(ragdoll: Ragdoll, values: ReturnType<typeof defaultTuning>) {
+  const [thigh, calf] = (['thigh', 'calf'] as const).map((role) => ragdoll.part(role, 1).index)
+  const jointOf = (i: number) => pointOf(ragdoll, i, ragdoll.asset.parts[i].joint.position)
+  const hip = jointOf(thigh),
+    knee = jointOf(calf),
+    ankle = tipOf(ragdoll, calf)
+  const length = knee.distanceTo(hip) + ankle.distanceTo(knee)
+  const reach = values.balance.legReach * length
+  const over = hip.y - ankle.y - values.balance.dropLost * length
+  const stands = over > 0 ? Math.sqrt(Math.max(reach ** 2 - over ** 2, 0)) : reach
+  return Math.min(values.step.reach * length, stands) + stands
+}
+
 /**
  * `ragdoll` standing, as its balance reads it shoved toward its front (`FRONT`) — its masses as the
  * module runs them, its tuning `tuning` over the defaults for a body of `leg`, its teeter and
@@ -124,11 +152,11 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
  * lever each spends it at, m — the trunk's torque charged for the stop that ends its turn,
  * τ·(1 − e^(−ω·T)), the arms' as they come up to speed —; its reaction, s; its teeter's lean back
  * and reach past its feet, m; and the rest of its tuning its balance reads at an edge, as the
- * module reads it: its holds' rate (`muscle.hold`), Hz; the share of its soles' rounding its
+ * module reads it: the share of its soles' rounding its
  * reference may stand past them (`balance.leanWithin`); how far past what its momentum brings back
  * its capture point goes before a step (`step.slack`) and the shortest step worth taking at an edge
  * (`teeter.least`), m; how long its arms take to come to their circle there (`teeter.circle`), s;
- * its steps (`step`).
+ * its steps (`step`), and the stride they set a foot past the last at most (`strideOf`), m.
  */
 export function edgeBody(
   ragdoll: Ragdoll,
@@ -164,11 +192,11 @@ export function edgeBody(
     reaction: values.body.reaction,
     lean: values.teeter.lean * leg * teeter,
     reach: values.teeter.reach * leg * teeter,
-    hold: values.muscle.hold,
     leanWithin,
     slack: values.step.slack * leg,
     least: values.teeter.least * leg,
     circle: values.teeter.circle,
     step: values.step,
+    stride: strideOf(ragdoll, values),
   }
 }

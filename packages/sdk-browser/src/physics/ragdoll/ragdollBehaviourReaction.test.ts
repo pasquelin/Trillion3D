@@ -14,8 +14,10 @@ import { shove, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
 
 /** A shove whose first step, a reaction late, lands short of its capture point: a row of steps
  *  (`STEPS_ONCE`, the one that steps it once, puts its capture point some 0.2 m ahead, past its
- *  calves' ends and hips, 0.09 m). */
-const ROW = 60
+ *  calves' ends and hips, 0.09 m) — some 1.5 of its legs a second on its 68 kg, past what one step
+ *  as long as its leg stands on catches (`ragdollStumbleSteps.test.ts`: at a leg a second, 60 N·s,
+ *  one step catches it, and the next is the one that closes its stance). */
+const ROW = 90
 /** A reaction short of the default, seconds. */
 const QUICK = 0.02
 /** Frames run after the shove, at most. */

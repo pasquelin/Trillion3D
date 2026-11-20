@@ -20,78 +20,175 @@
 //    (at the windmill's rate, about the axis it tips over and its way alone) take, read from the
 //    parts' masses and shapes at the make, is not spent, Σ M·|g|·d·dt, d no more than the trunk's
 //    torque charged for the stop that ends its turn, τ·(1 − e^(−ω·T)), T its bend's time, and the
-//    arms' as they come up to speed (`windmill.accel`) give over M·|g|; ξ back within the feet, it
-//    is given back at `balance.straighten` of the lever it is spent at along the way it was taken,
-//    as far as the soles can press it; the ground then pushes the centre by a = ω²·(flat(c) − p −
-//    d), through a planted sole alone (`pushOffGround`), a force on each part it moves by its mass,
-//    no harder than its legs push together (`legsMost`: `roll.brake` times its weight, as its
-//    strength and its weaker planted leg leave it, its weight held within it) — one budget a step,
-//    the stance's first, its acts' on top within what is left —; the holds damp it as a speed the
-//    parts move at over the step (`Reflexes::pushed`) — on still ground, the ground takes it; on a
-//    body that gives under it (a bed, a boat), its weight its holds carry and that push are pressed
-//    into it, by the share each sole bears —, which drives ξ to r at the rate ω. The
-//    animated pose is held around the real centre of mass — its parts' world holds aimed there
-//    carry their weight and keep its shape but give the centre no horizontal force; off the
-//    ground, what they change of its parts' momentum and of their angular momentum about their
-//    centre together is taken back from them all as one body moving and turning, its centre's
-//    flight and its whole turning its own —, the legs
-//    reach their planted ankles by two-bone IK (knees bending as the animation's) within
-//    `balance.legReach` of their length — a ready stance's knees, some 23° bent —, the pelvis lowered
-//    when they cannot; the hip strategy bends the trunk toward the fall by the share of the
-//    trunk's momentum spent, its hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood
-//    outside the padded polygon by more than that momentum left brings back — the trunk stopped
-//    again within the stance, the flywheel's capture — for the body's reaction time
-//    (`body.reaction`; the next steps of a row at once), a sole down, the leg in the air of a body
-//    on one foot, else the leg on ξ's side (else the farther one) swings its ankle to ξ plus its
-//    own place under the animated pose, set on the ground found within a drop (`teeter.drop`) of
-//    it, in `step.time`/ω seconds — one drawn back before an edge as much quicker as it is shorter, never
-//    under `step.shortest` —, lifted `step.lift` of the leg by sin²(π s) — off the ground and onto it
-//    from rest —, its target following ξ for the first `step.retarget` of the swing, and stands
-//    where its foot came down on the ground — come down on none, it hangs; off the ground past
-//    `balance.letGo`, both do, coming to hang under the body over `balance.hang` —; a step longer
-//    than `step.reach`·balance legs, `step.most` steps in a row, no foot down for longer than a fall
-//    of `fall.land` lasts — from less it lands on its feet; never sooner than `balance.aloft`, and no
-//    later when a lift or its own grip holds it up, or it left the ground faster than such a fall
-//    lands; asked to hop (`act('hop')`), its flight waited out however high: up at the speed u it
-//    left at, then down past where it left by `fall.land`, u/g + √(u²/g² + 2·`fall.land`/g) —, a
+//    arms' as they come up to speed (`windmill.accel`) give over M·|g|; ξ back within the feet — no
+//    catch on its way: through the step that closes its stance too —, it is given back at
+//    `balance.straighten` of the lever it is spent at along the way it was taken, as far as the
+//    soles can press it; the ground then pushes the centre by a = ω²·(flat(c) − p − d), through a
+//    planted sole alone (`pushOffGround`), a force on each part it moves by its mass, no harder
+//    than its legs push together (`legsMost`: `roll.brake` times its weight, as its strength and
+//    its weaker planted leg leave it, its weight held within it) — one budget a step, the stance's
+//    first, its acts' on top within what is left —, a speed the parts move at over the step that
+//    their holds see (`Reflexes::pushed`) — on still ground, the ground takes it; on a body that
+//    gives under it (a bed, a boat), its weight its holds carry and that push are pressed into it,
+//    by the share each sole bears —, which drives ξ to r at the rate ω. The animated pose is held
+//    around the real centre of mass — its parts' world holds aimed there, their centre of mass the
+//    body's own within 1 mm, carry their weight and keep its shape. Those holds are its muscles,
+//    which give a body no momentum of its own (`applyDrive`): what they change of its parts'
+//    momentum across up together — a planted sole's by its turn about where it stands alone, the
+//    rest of it the ground's grip that keeps it there — is taken back from them all as one body
+//    moving — every part joined to it, its hold on or let go of: no joint pulls a part it leaves
+//    behind —, its centre moved across up by the ground's push and what strikes it alone, and along
+//    up never pulled down — its stance never aims its pelvis lower than its hold brings it down at
+//    its weight's pace (`roomUnder`): at worst it falls —; off the ground, what they change of its
+//    parts' momentum and of their angular momentum about their centre together, as one body moving
+//    and turning, its centre's flight and its whole turning its own; the weapons its hands hold,
+//    held as its parts are, counted with them —, the legs reach their planted ankles by two-bone IK
+//    (knees bending as the animation's) within `balance.legReach` of their length — a ready
+//    stance's knees, some 23° bent —, the pelvis lowered when they cannot, and rising at its
+//    pendulum's rate, the rise still to come shrinking as e^(−ω·t) — slowing under g, its soles
+//    bearing it all the way up; a crouch a reaction or an act asks on top, let up as it asks —; the
+//    hip strategy bends the trunk toward the fall by the share of the trunk's momentum spent, its
+//    hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood outside the padded polygon by
+//    more than that momentum left brings back — the trunk stopped again within the stance, the
+//    flywheel's capture — for the body's reaction time (`body.reaction`; the next steps of a row at
+//    once, in the very step the last comes down, read against the soles it came down on), a sole
+//    down, the leg in the air of a body on one foot, a walk's legs in turn, its stance open the
+//    foot named to close it — never the foot that caught the body again, the other waiting behind,
+//    unless ξ stands past that foot on its own side by more than `balance.leanWithin` of the named
+//    sole's rounding: the named foot could not reach past it —, else the leg on ξ's side (else the
+//    farther one) — the other first once the side's stepped last, ξ within `balance.leanWithin` of
+//    its own sole's rounding past it, or the other bearing no swing of it as quick as
+//    `step.shortest` — swings its ankle to where ξ stands as it comes down — running from the
+//    nearest edge of the sole it leaves the body on as e^(ω·t) (`landsAt`), what that momentum
+//    spends on the way only slowing it —, past it by its sole's rounding, plus as much of its own
+//    place under the animated pose as leaves ξ between its feet — none ahead along ξ's way, all
+//    behind it, across it within `balance.leanWithin` of the soles' rounding from the line to its
+//    other planted ankle, on its own side of that ankle by their soles' roundings, no leg crossing
+//    the other; the place an act on its feet asks, whole —, no farther from its hip than
+//    `step.reach`·balance legs nor than the leg stands on, its pelvis let down less than
+//    `balance.dropLost`, set on the ground found within a drop (`teeter.drop`) of it, in
+//    `step.time`/ω seconds — no longer than the leg it leaves the body on bears it: down before the
+//    centre, carried on from that sole's edge as the pendulum carries it, takes that leg's hip past
+//    where it stands on its ankle, its pelvis let down `balance.dropLost`; one drawn back before an
+//    edge as much quicker as it is shorter; never under `step.shortest` —, lifted `step.lift` of
+//    the leg by sin²(π s) over the first half of its time and set down by sin²(π p) over the last
+//    half of its way, p the share of it its ankle has gone along it, stopped no less than the share
+//    of its time — off the ground and onto it from rest, from above as it comes over where it lands
+//    —, its target following ξ for the first `step.retarget` of the swing, and stands where its
+//    foot came down on the ground, its sole's lowest point within the world's contact distance of
+//    where it stands there — come down on none, it hangs; off the ground past `balance.letGo`, both
+//    do, coming to hang under the body over `balance.hang` —; ξ past what steps of `step.shortest`,
+//    each a stride past the last — as far as the leg it leaves stands from its hip and the stepping
+//    one reaches from its own —, could ever catch (`canStep`; read from its stumble's second step
+//    on: its first is always tried), `step.most` steps in a row that do not gain on ξ — none
+//    finding it less far past the soles, as the next is taken, than any step of the stumble had: a
+//    stumble whose steps gain goes on however many it takes —, no foot down for longer than a fall
+//    of `fall.land` lasts — from less it lands on its feet; never sooner than `balance.aloft`, and
+//    no later when a lift or its own grip holds it up, or it left the ground faster than such a
+//    fall lands; asked to hop (`act('hop')`), its flight waited out however high: up at the speed u
+//    it left at, then down past where it left by `fall.land`, u/g + √(u²/g² + 2·`fall.land`/g) —, a
 //    step on its way or not, the trunk tilted past `balance.upright` (a cosine: 60°) or the pelvis
-//    dropped `balance.dropLost` of a leg under its stance lose the balance: the holds let go and the
-//    body falls.
-//    Its stance stands on the ground under its lowest planted sole (`Reflexes::level`), however
-//    far under its animation that is — down a kerb, landed from a drop —, and on its feet there it
-//    has not fallen. A fall the balance never saw — off, or on legs the animation moves — is one
-//    too: the root dropped `fall.fallen` of its standing height (`RAGDOLL_STATUS_FALLEN`). What the acts
+//    dropped `balance.dropLost` of a leg under its stance — the foot it left behind, both down,
+//    leaving first to close the stance, never a catch from the ground (`closeBehind`) — lose the
+//    balance: the holds let go and the body falls — a stumble whose steps only keep up with ξ would
+//    run on, its push off the ground carrying it, and a body no step catches falls. No step is
+//    taken in place — its leg planted, no act asking its own steps of its feet, its sole covering
+//    where it would set its ankle already, from its ankle toward there (`stepsInPlace`) —: the body
+//    holds ξ where it stands, no catch to answer — no reaction counted toward it, no balance lost
+//    by it, its stumble steadying as with ξ within its soles —; the foot it left behind standing
+//    where its step would put it already, its knees give way only for what the other leg asks
+//    alone; its pelvis rises there.
+//    THE FOOT LEFT BEHIND (`closeStance`): its stumble on — both soles down, no step on its way, no
+//    act asking of its feet, at no edge —, at once, the body still moving onto the foot that caught
+//    it, the foot that did not take its last step, its sole not over its place beside the other as
+//    the pose holds the two apart (that place beyond what its sole covers from its ankle toward
+//    it), is brought there once a stumble: ξ brought onto the middle of the sole that stays within
+//    a world's step, its pressure on the line from that middle through ξ as far as its soles press
+//    it, and held there — what its feet cannot press of it, its trunk takes as in a catch; a catch
+//    while it is named is that foot's where it reaches past ξ, and begins a row anew —, the foot
+//    leaving as soon as the stance it closes, its foot at its place beside the other, holds ξ as it
+//    comes down — or its knees can keep it down no longer —: in a step's time, through which the
+//    sole that stays holds ξ — within its rounding, it stays; past it, it runs from there as
+//    e^(ω·t) —, then within the rounding of that sole and its own at its place; its target
+//    following, over the first `step.retarget` of its swing, its place beside the other as the
+//    stance turns, within its reach — never carried toward where ξ lands —, and the step the catch,
+//    taken anew from where its foot is aimed, where that stance would leave ξ past it by more than
+//    the trunk then brings back and `step.slack`. The legs reaching their ankles together again,
+//    its pelvis rises and its trunk straightens. Its stumble is over once it has stood steady so
+//    for `balance.steadyTime`.
+//    Its stance stands on the ground under its lowest planted sole (`Reflexes::level`), however far
+//    under its animation that is — down a kerb, landed from a drop —, and on its feet there it has
+//    not fallen. A fall the balance never saw — off, or on legs the animation moves — is one too:
+//    the root dropped `fall.fallen` of its standing height (`RAGDOLL_STATUS_FALLEN`). What the acts
 //    ask of its feet comes on top (`FeetAsk`, `ragdollActs.h` law 10): its reference brought toward
 //    a point of theirs past where its feet hold it, a leg kept off the ground and held up, its
-//    steps' time, lift and place, its support what stands under its soles' rims; none asked, all
-//    of it is as above, bit for bit. A part's pose the page asks (`ragdollJointPose.cpp`) is its
+//    steps' time, lift and place, its support what stands under its soles' rims; none asked, all of
+//    it is as above, bit for bit. A part's pose the page asks (`ragdollJointPose.cpp`) is its
 //    animation's: the stance holds it on every part it takes from the animation — its trunk, head
 //    and arms, a leg off the ground —, and a leg that carries the body yields its pose to its
 //    plant: its ankle stays where its sole stands, its hip and knee reaching it, its knee bending
 //    the way the posed leg bends — how far, its plant decides —, its foot lying on the ground.
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,
 //    c(t) = c + v·t + g·t²/2 over `PREDICT_TIME`, cast through the scene in `PREDICT_CHORDS` chords
-//    against what the ragdoll collides with; each hand reaches the impact point beside its shoulder,
-//    led along the fall by the chest's height times the horizontal share of its velocity (where a
-//    toppling body lands), by two-bone IK at most `aim.farthest` of its arm, elbows out and back,
-//    the shoulders' muscle `fall.braceArm`·brace, the elbows' `fall.braceElbow`, softened to
-//    `fall.elbowSoft` once a hand touches — within `fall.touch` — or the impact is `fall.braceSoon`
-//    away, so they give and absorb it; once one
-//    touches, each hand is pressed onto the ground where it stands, never reaching on for an impact
-//    re-predicted ahead of the chest, out of its reach, its shoulder giving as its elbow does — there
-//    when the chest lands —; a hand down carries its share of the body's weight, the body a plank
-//    between the hands down and its legs' ends on the ground (all of it with none): its arm reaches
-//    on through it to its length, its elbow and shoulder at most the torque that share makes about
-//    them, the elbow's off the shoulder–hand line, the shoulder's across up — the weight held, a
-//    harder blow given way to, the body never thrown back up —; every
-//    part is simulated, at the fall's tone (`fall.tone` active, none limp). It is braced
+//    against what the ragdoll collides with; each hand reaches beside its shoulder for where its
+//    chest comes down at the impact's height — pivoting about what bears it (its soles on its feet;
+//    come down, its seat, else its knees), as far from it as the chest stands now, the way it
+//    moves;
+//    bearing on nothing, where the path meets the scene —, by two-bone IK at most `aim.farthest` of
+//    its arm, elbows out and back, the shoulders' muscle `fall.braceArm`·brace, the elbows'
+//    `fall.braceElbow`, softened to `fall.elbowSoft` once a hand touches — within `fall.touch` — or
+//    the impact is `fall.braceSoon` away, so they give and absorb it; once one touches, each hand
+//    is
+//    pressed onto the ground where it stands, never reaching on for an impact re-predicted ahead of
+//    the chest, out of its reach, its shoulder giving as its elbow does — there when the chest
+//    lands.
+//    WHAT BEARS IT — a hand its brace poses down (a cuffed, gripping or armed one carries none), a
+//    leg on its sole or its knee — carries of its share of the weight the fall's tone, more the
+//    faster the body comes onto it — its centre onto a leg, its shoulder onto a hand —, all of it
+//    as fast as the highest drop it lands on its feet
+//    (`fall.land`) lands, each joint at the torque that share makes about it where it stands,
+//    giving
+//    it within `muscle.give`: it brakes the body coming down, as a muscle stretched, never holds it
+//    up still nor thrusts it back; its hands carry none of it while its centre stands within what
+//    else of it bears — its legs' ends, its seat, its trunk —, past that the body a plank between
+//    its
+//    hands and the point of those nearest its centre, all of it with nothing else down; a hand
+//    carrying reaches on through the ground to its arm's length. ITS LEGS, while a sole stands on
+//    the
+//    ground it was found on in this fall — as far over it as its animation stands its soles — and
+//    nothing else of it is down, carry what its hands leave, its knees holding where they stand: it
+//    topples about its soles and sinks on them slower than a fall and no faster than a landing, sat
+//    down on its knees falling back, straight-legged falling forward. ITS TRUNK falls with what
+//    bears
+//    it — on its soles, or on its knees with none of its trunk down, its hips lean it the way the
+//    body
+//    leans about them, at the more of the fall's tone of what it weighs held out on them and what
+//    their leg's share makes about them, never back up against the way it falls — the way its
+//    capture point (law 1) stands from them: a trunk leading it is held where it stands —: never
+//    left behind by a shove nor raised against its fall, it comes down on its seat leaning back and
+//    goes on back, or on its knees goes on over them onto its hands, never kneeling up. OFF ITS
+//    FEET
+//    — no sole standing, nothing of it down: in the air, or borne by water, mud, a rope —, its legs
+//    keep the fall's tone toward the pose it stood in, nothing folding them, and its hips hold its
+//    trunk on them as on its feet: thrown off its feet it turns as one, never piked onto its seat
+//    nor dropped on its knees, its shins folded up behind them. Once anything else of it is down —
+//    its
+//    seat, its trunk, a knee —, every other joint of its legs is drawn at the fall's tone toward
+//    the
+//    pose it stood in, no knee nor ankle holding its shin or its foot up off the ground (law 4's
+//    bound), a raised one drawn down at that tone: from its seat it goes on onto its back, its legs
+//    out, and no shin is left up behind a knee. Every part is simulated, at the fall's tone
+//    (`fall.tone` active; limp none, its legs slack and its arms bracing all the same). It is
+//    braced
 //    (`RAGDOLL_STATUS_BRACED`) while a hand's tip is down on a surface, until none has been for
-//    `fall.braceLost` or it lies. A body hanging by a grip braces with no arm; a hand that aims, holds a weapon,
+//    `fall.braceLost` or it lies. A body hanging by a grip braces with no arm; a hand that aims,
+//    holds a weapon,
 //    grips, reaches for a grip or is held by a joint the page made — cuffed, welded to what it
 //    carries — keeps to it (`handFree`). Gone limp on its knees after a shot, it neither braces nor
 //    holds a tone.
 // 3. PROTECT HEAD (`ragdollBrace.cpp`): when the head's own predicted impact comes first (within
-//    `fall.headFirst` of the chest's, before `fall.protectTime`), or a reaction time
+//    `fall.headFirst` of the chest's, before `fall.protectTime`) off its feet — on them it topples
+//    about its soles, its head coming down with its chest —, or a reaction time
 //    (`body.reaction`) after a hit lands on the head or neck and for `fall.headGuard`, the hands go
 //    beside the head on its impact side (`fall.guardAhead` past it), elbows out, blended with the
 //    brace by protectHead — braced, its hands on the ground are its guard: a hit on the head alone
@@ -104,12 +201,18 @@
 //    over `writhe.time`·writhe seconds, at `writhe.tone`·writhe muscle (f_k `writhe.spread` faster
 //    each of four joints in a row, φ_k `writhe.phase` on from the one before); then relaxed,
 //    `writhe.relax`, each joint's target the turn it sinks into at each step: a limb let down is
-//    damped, never pulled back up. At rest — every part but those torn off slower than
+//    damped, never pulled back up. No muscle of a lying body holds a limb up off what it lies on, a
+//    gripping hand's arm excepted: a limb raised over its joint and turned up toward its target is
+//    held at most 1 − e of the torque its weight makes there, e how far its centre has risen from
+//    level toward straight up over its joint (`holdsAtMost`); one level, hanging, or drawn down
+//    toward its target is held at its whole tone — let down at it, none left balanced upright. At
+//    rest — every part but those torn off slower than
 //    `writhe.restSpeed` and `writhe.restSpin` for `writhe.restTime`, or put to sleep by a step — it
 //    tells it in that step, and whether it lies face down: its pelvis's front, found from its rest
 //    pose (up across the hips' right), turned below the horizon; its joints' targets are then the
 //    pose it rests in, the one it sleeps in once a step puts it to sleep; moved again, faster than
-//    `writhe.stir` times rest or for `writhe.restTime`, it lies anew from the pose it was moved from.
+//    `writhe.stir` times rest or for `writhe.restTime`, it lies anew from the pose it was moved
+//    from.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies — its model moved there, and down onto the ground it lies on —,
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it
@@ -120,9 +223,11 @@
 //    hold, fading over `stagger.time`; its momentum moves the centre of mass, and the balance
 //    steps to catch it or loses it, a hard hit only. A BUMP: of a body's blow — one moving, of an
 //    channel the ragdoll answers (`Rig::struckBy`, RAGDOLL_COLLISION) —, its reflexes feel
-//    `bump.felt` of J, `bump.share` of the way (none as made) to the share that body brings: its own
+//    `bump.felt` of J, `bump.share` of the way (none as made) to the share that body brings: its
+//    own
 //    speed into the part over the floor the ragdoll stands on, over the speed the two closed at —
-//    none of a thing the body runs into, all of one striking it where it stands, on a moving deck as
+//    none of a thing the body runs into, all of one striking it where it stands, on a moving deck
+//    as
 //    on the ground. Rides the contacts the module reports: nothing a step.
 // 7. TEETER (`ragdollEdge.cpp`), balancing: a step's landing with no ground within a drop
 //    (`teeter.drop`, of a leg) of its sole is past an edge, found between the stance and the
@@ -131,7 +236,8 @@
 //    its end over the drop: a step along the edge crosses it aslant) and kept until the body stands
 //    steady or its capture point has been back behind it, past its lean and its reach, for
 //    `teeter.back`; no sole lands past it — a shorter step, toward the edge or along it, is still
-//    taken while it goes `teeter.least` of a leg or sets a foot in the air down —, the animation's centre is leaned
+//    taken while it goes `teeter.least` of a leg or sets a foot in the air down —, the animation's
+//    centre is leaned
 //    `teeter.lean`·teeter of a leg back from it, and the balance holds on the feet it has — the
 //    ground through its soles and the momentum its trunk and circling arms take, nothing more —
 //    until the capture point is `teeter.reach`·teeter of a leg past them: then it is lost, over
@@ -169,11 +275,13 @@
 //    nor is read —, in the air the turn that brings its trunk upright is taken too (above), and
 //    its legs pedal with them (`act('pedal')`'s law) at `windmill.legs` of their rate as far as
 //    that axis is the hips', and its hips and knees fold `windmill.tuck` while it tilts
-//    `windmill.tuckTilt` from upright, less the nearer it comes: the rest of it turns the faster for
+//    `windmill.tuckTilt` from upright, less the nearer it comes: the rest of it turns the faster
+//    for
 //    the arms. Where the turn that brings it upright lies about its trunk off its hips' axis more
 //    than `windmill.within` (a tangent: 20°) —
 //    let go on its side —, it first twists about its length, a falling cat's turn, a whole cycle
-//    at a time: over `windmill.twistTime` its upper body turned `windmill.trunkTwist` against its hips
+//    at a time: over `windmill.twistTime` its upper body turned `windmill.trunkTwist` against its
+//    hips
 //    through its spine its way, its hands in at its chest and its legs `windmill.apart`, folded
 //    `windmill.tuck` — its upper body turning far, its lower back a little —, then turned back as
 //    long, its arms out to its sides and its legs together — its lower body turning far after it —:
@@ -184,7 +292,8 @@
 //    aims, or is not free (`handFree`), keeps to it.
 // 10. THE TARGETS the page sets (`ragdollLook.cpp`, `ragdollAim.cpp`, `ragdollGrab.cpp`): the head
 //    turned toward a point as a neck turns it, aside at most `look.most` radians from its animated
-//    turn, up or down `look.pitch` of that; an arm reaching `aim.reach` of its length toward its own point — drawn
+//    turn, up or down `look.pitch` of that; an arm reaching `aim.reach` of its length toward its
+//    own point — drawn
 //    in for a point nearer than its hand, and
 //    turned no further round than a shoulder points, never behind the back —, its hand turned so
 //    its weapon's line of fire — else its own axis — passes through it, the weapon held as one
@@ -197,19 +306,23 @@
 //    its end touches what it grabs — the body wherever, else the static scenery within its hand's
 //    length, its end's radius and `grab.near` of the point; a point of the world in the open once
 //    its tip is `grab.near` of it —, by a joint where it touches that closes the hand on it, its
-//    end then passing into what it grips, solved after the body's own joints (`HOLD_PRIORITY`) — a point joint on
+//    end then passing into what it grips, solved after the body's own joints (`HOLD_PRIORITY`) — a
+//    point joint on
 //    what holds it in place (the world, a static or animated body, one a joint of the page holds,
 //    a ragdoll's part, which its own joints move, or a free body heavier than the body the page's
 //    grab closes on), which it hangs and swings from; fixed, its turn too, on a free body no
-//    heavier than the body — whatever it weighs for a grab an act took to bear it (`Targets::carries`,
+//    heavier than the body — whatever it weighs for a grab an act took to bear it
+//    (`Targets::carries`,
 //    which never hangs the body) —, which it carries, weighed by what its grips bear
-//    of it — its arm's strength saying how much of it moves —, the grip let go once its pull P — held fast, its twist across
+//    of it — its arm's strength saying how much of it moves —, the grip let go once its pull P —
+//    held fast, its twist across
 //    the hand's width too —, felt over a reaction time, passes what the hand holds — P·k past W·s,
 //    W the body's weight under standard gravity, k `grip.load` (0 as made: a hand holds whatever it
 //    grips; a person's some 0.9, a hand holding a little past its weight), s its state: the body's
 //    strength as it leaves it (its acts' share of its muscles, its arm's own: hurt, worn out,
 //    knocked out, it holds the less, limp as well) times what is left of that hand's endurance e —
-//    or passes the page's strength — times s once `grip.load` is set; e, 1 fresh, falls by r·(f − f₀) / (1 − f₀) a second,
+//    or passes the page's strength — times s once `grip.load` is set; e, 1 fresh, falls by r·(f −
+//    f₀) / (1 − f₀) a second,
 //    f = P·k / W over the body's strength, f₀ `grip.light`, r `grip.tire` (0 as made: its hands
 //    never tire; a person's some 0.03, who hangs by both hands most of a minute, by one a few
 //    seconds; a light hold never tires; draining, the body does not sleep), and rises by
@@ -218,7 +331,8 @@
 //    and the grip alone, posed toward where its hand is held — on a body that moves with it, where
 //    its wrist stood as it closed, before its trunk — and bent by its pull, its muscles raised to
 //    `grab.hang` of the page's by that pull: a pull of 1 is a pull-up, which a body too weak for
-//    its weight does not finish; a grip whose ends parted past `grab.parted` (2) of `grab.near` — paused, asleep, or one put elsewhere
+//    its weight does not finish; a grip whose ends parted past `grab.parted` (2) of `grab.near` —
+//    paused, asleep, or one put elsewhere
 //    at once — opened and reached for again rather than closed with a yank; a hand held
 //    at a point reaches it anew from where the stance moves its shoulder, one stretched toward a
 //    point out of its reach goes with the body. A side with no arm takes no aim nor grab.
@@ -230,20 +344,28 @@
 //    after the bullet, each next one `shot.snapFade` of it and the other way, their muscle
 //    `shot.snapTone` more at the peak: falling, by their muscles, no momentum added;
 //    standing, by the aims its holds reach —; SPIN — the body turned whole about up, as one piece
-//    of its parts' masses and their own inertia, by `shot.spinFooted` of `shot.spinGain`·spin of the
+//    of its parts' masses and their own inertia, by `shot.spinFooted` of `shot.spinGain`·spin of
+//    the
 //    bullet's moment about its centre, at most `shot.spinMost` rad/s, lent by the ground through a
 //    foot on it — standing, its balance on or off, its stance turned so about its pelvis (a pelvis
-//    the animation moves kept to it), its head and arms posed within it, its planted feet where they
+//    the animation moves kept to it), its head and arms posed within it, its planted feet where
+//    they
 //    stand, its holds carrying it, then turned back to the animation's
 //    heading once given (`SPIN_OVER` spin times) at `shot.turnBack` rad/s at most —: off its feet —
-//    falling, kneeling, lying, in the air — the bullet's own push alone turns it —; GUTS — struck in the pelvis or the spine from in front
+//    falling, kneeling, lying, in the air — the bullet's own push alone turns it —; GUTS — struck
+//    in the pelvis or the spine from in front
 //    (`shot.frontShot`), the trunk bent `shot.gutsBend` and the pelvis lowered `shot.gutsSink` for
 //    `shot.gutsTime` —; KNEES —
-//    `shot.kneesAfter` on, or as its balance is lost with a foot on the ground, active, on two legs,
-//    its shins fold back to the ground about its feet over `shot.kneelFold`, its thighs come over its
-//    knees leaned back `shot.kneelSit`, the ground's push through its feet and knees bringing its hips
-//    there, its hips and knees holding its trunk up against the ground, stooped `shot.kneelStoop` and
-//    by `shot.foldSeen` of a gut shot's fold, its muscles firm, for `shot.kneelTime`·knees, sagging;
+//    `shot.kneesAfter` on, or as its balance is lost with a foot on the ground, active, on two
+//    legs,
+//    its shins fold back to the ground about its feet over `shot.kneelFold`, its thighs come over
+//    its
+//    knees leaned back `shot.kneelSit`, the ground's push through its feet and knees bringing its
+//    hips
+//    there, its hips and knees holding its trunk up against the ground, stooped `shot.kneelStoop`
+//    and
+//    by `shot.foldSeen` of a gut shot's fold, its muscles firm, for `shot.kneelTime`·knees,
+//    sagging;
 //    then it goes limp — nothing poses it — and falls on; a leg torn off under it, it falls on at
 //    once —; LOOK — from the body's reaction, the page's look kept till then, the head to the wound
 //    for `shot.lookWound`, then to where the bullet came from, that share of the way (`look`) from
@@ -261,8 +383,10 @@
 //    it yield `give` as a hit's stagger yields, whatever the push, whole for `weak`, back over
 //    `recover` (`woundLeft`), and WEAR — `wear` of the whole body's muscle and hold, so gathered,
 //    the strength every grip, lift, drag and throw reads (`strengthOf`) —, on a clock of their own
-//    (`Shot::woundTime`): the shot's reactions over, stood up again, it is wounded still; a hit adds to what the
-//    last left of both by `adds`: 0 the larger, 1 its share of what was left whole, a burst bringing
+//    (`Shot::woundTime`): the shot's reactions over, stood up again, it is wounded still; a hit
+//    adds to what the
+//    last left of both by `adds`: 0 the larger, 1 its share of what was left whole, a burst
+//    bringing
 //    the body down as its legs give; struck on BONE — the pelvis, the chest, a shoulder, the neck,
 //    the head —, its muscles' snap `bone` times as strong and its wound `bone` times less, its push
 //    and its turn the bullet's own; and its STARTLE — `act('flinch')` asked at `flinch` of its
@@ -276,29 +400,35 @@
 //    reaction an arm, a leg or a trunk to pose (laws 10 and 11); each act the parts it poses. A
 //    body with nothing to stand on — no thigh and calf on a side: a quadruped, a bird, a tail or a
 //    limb alone — never stands on a balance, and the page gets it up never (law 5); its muscles and
-//    holds toward the animation, its soft limits, its fall's reflexes where its limbs have them, its
+//    holds toward the animation, its soft limits, its fall's reflexes where its limbs have them,
+//    its
 //    stagger, the forces of its acts and what its parts take of the others' drive it; it is told
 //    passive (`RAGDOLL_STATUS_PASSIVE`).
 // 14. UNDER ITS FEET (`ragdollGround.cpp`), through law 1's stance and steps. Each planted sole
 //    knows what it stands on as the cast that planted it, or the last that looked for its ground —
 //    as the sole moved on, what stands still changed, or on a floor that moves and is awake —, or
-//    the proof of its ground, met it (`Met`, `meetGround`): the body, its friction and normal there,
+//    the proof of its ground, met it (`Met`, `meetGround`): the body, its friction and normal
+//    there,
 //    whether it moves and gives, whether it is level. GRIP, as far as it is felt (`slip.felt`; none
 //    as made: its soles hold whatever is asked): the ground's force on the body — its weight held
-//    up and its push, ω²·(c − p − d) — leans off each planted sole's ground's normal no further than
+//    up and its push, ω²·(c − p − d) — leans off each planted sole's ground's normal no further
+//    than
 //    their contact's friction holds (`Leg::grip`) — whatever share of it the sole bears, that share
 //    leans as the whole —, μ the sole's friction as its body has it (`act('friction')` sets it
 //    there) and the ground's, met as the world meets two bodies (`combinedFriction`), read anew as
-//    either changes (`World::frictionChanged`, `regrip`: the soles on or of a body changed alone); past it, or sliding already, that sole
+//    either changes (`World::frictionChanged`, `regrip`: the soles on or of a body changed alone);
+//    past it, or sliding already, that sole
 //    slides, bearing its share of the force as the pressure stands between two planted ankles (the
 //    lever's rule): the ground gives the body that friction alone, against the slide, and the leg's
 //    push past it throws the foot over the ground, the body's mass over its leg's — a foot shot out
 //    on ice, a sole carried down a slope too steep for it —, until friction stops it. Once a sole
 //    slides the body grows wary of its footing over its reaction, and
 //    calm again over `slip.calm`: its stance `slip.crouch` lower, its arms spread `slip.arms`, its
-//    steps `slip.quick` as long and `slip.lift` as high, landed no farther across from its centre of
+//    steps `slip.quick` as long and `slip.lift` as high, landed no farther across from its centre
+//    of
 //    mass than its grip lets a leg lean, μ·h — h that centre's height, g/ω² —: small quick steps,
-//    and past what they catch, its balance is lost. A FLOOR THAT MOVES: a sole planted on a body that
+//    and past what they catch, its balance is lost. A FLOOR THAT MOVES: a sole planted on a body
+//    that
 //    is not static rides it — its plant, its turn and the step on its way carried at the floor's
 //    velocity under it, the ground under it turned with the floor, no ground proved; an end still
 //    where it was cast for in the floor's own frame stands as it was found, one moved on it cast
@@ -307,19 +437,24 @@
 //    none, as the centre of mass stands between two planted ankles —, its capture point from its
 //    velocity over that frame, the frame's acceleration felt a reaction behind and leaned into as a
 //    steady push is (`ragdollActs.h` law 6), no further than `lean.into` — past it, it steps; past
-//    its grip, its feet slide —: a floor's steady speed asks nothing of it, a foot set on a platform
-//    the less the less it bears; what gives under it (`Met::gives`: a bed, a boat) is pressed by the
+//    its grip, its feet slide —: a floor's steady speed asks nothing of it, a foot set on a
+//    platform
+//    the less the less it bears; what gives under it (`Met::gives`: a bed, a boat) is pressed by
+//    the
 //    weight its holds carry and the ground's push, by what each sole bears (`pushOffGround`). A
 //    SLOPE, `slip.slope` of the way (none as made): a planted foot lies on the ground under it,
 //    turned from up onto its normal, held within its ankle's own limits on its calf as the stance
-//    last aimed it (`withinLimits`); a step up — as far as `step.onto` asks (none as made) — lands on
+//    last aimed it (`withinLimits`); a step up — as far as `step.onto` asks (none as made) — lands
+//    on
 //    what its sole stands on as high or higher that far along it from its ankle — its far end's
 //    ground looked for as its ankle's was, the cast the teeter made there reused —, and over a lip
 //    narrower than that it goes on level, to be stopped by it. A FOOT CAUGHT, as far as it is felt
 //    (`trip.felt`; none as made): a swinging foot
-//    behind its aim along its step by `trip.lag` of a leg, that goes on along it no more — held back:
+//    behind its aim along its step by `trip.lag` of a leg, that goes on along it no more — held
+//    back:
 //    one that lags as it goes is no catch, and casts nothing —, is caught by what stands in its way
-//    along the path its step aims it on, which climbs what it steps onto — felt for once a swing, by
+//    along the path its step aims it on, which climbs what it steps onto — felt for once a swing,
+//    by
 //    a cast from its ankle to its aim's toes: its own other leg is none, nor a slope or a kerb it
 //    steps onto —: it comes down where it was
 //    stopped over `trip.lower`, and the step that answers it, the other leg's at once, takes
@@ -328,15 +463,18 @@
 //    other may stand at its toes —: over it, it recovers; caught again, out of reach or of steps,
 //    it falls forward, bracing. A SOLE SWEPT (`sweepSole`, none as made): a blow J on a planted
 //    leg's shin or foot, past a touch (`stagger.struck`), `slip.sweep` of it what the ground must
-//    hold that sole against over the step dt beside its share of the body's weight — N as its centre
+//    hold that sole against over the step dt beside its share of the body's weight — N as its
+//    centre
 //    stands between its ankles —: the ground's force N − s·J/dt in the same friction cone as the
 //    slip's, a blow lifting the sole pressing it the less; past it, the sole slides as a slipping
 //    sole does: a sweep of the leg it stands on takes its support from under it — a step of the
-//    other catches it, or it falls —, one of a leg that bears nothing leaves its sole to its leg. On
+//    other catches it, or it falls —, one of a leg that bears nothing leaves its sole to its leg.
+//    On
 //    still, level ground that holds its soles, with nothing in a step's way, none of it changes the
 //    stance by a bit, nor casts once more.
 // 15. THE FALL'S REACTIONS AS ONE (`fall.reactions`): falling, the brace (law 2), the head's guard
-//    (law 3), the windmill and its legs (law 9) and the writhe once down (law 4) each run at its own
+//    (law 3), the windmill and its legs (law 9) and the writhe once down (law 4) each run at its
+//    own
 //    strength times it, and the fall's tone (`fall.tone`) and a trained landing's muscle (law 16)
 //    too — read once as a strength or the tuning changes (`FallReflexes`), every reader of a fall's
 //    strength taking it so: at 0 a dead fall, its muscles slack, no landing trained, at 1 — the
@@ -355,24 +493,32 @@
 //    the ground; ROLLING out of it while v is within `roll.up`; past it SPREAD, its arms and legs
 //    meeting the ground together (`absorb` and `up` as `skill` of a trained person's). Feet first —
 //    the feet or a roll —, its arms circling circle on through the impact (law 9: what they took of
-//    its spin they keep), never bracing; spread, its windmill turns its trunk level, not upright, its hands
+//    its spin they keep), never bracing; spread, its windmill turns its trunk level, not upright,
+//    its hands
 //    brace (law 2) and its chin is tucked (`curl.neck`). `roll.ready` before its impact its legs
 //    come down under it as its animation holds them — on its FEET, its knees bent as its stance's
 //    (`balance.legReach`) —, at its muscle. A sole come down within
-//    `body.touchGap` of that impact's height, or under it, with a surface under it within that gap —
+//    `body.touchGap` of that impact's height, or under it, with a surface under it within that gap
+//    —
 //    a sole hanging beside a wall, a table or a ledge the chest's path meets is in the air —, after
 //    none was, faster than a drop of `fall.land` lands — on what gives under it (a bed), however
 //    slowly —, its trunk within `balance.upright` of upright: on its FEET
 //    — within `roll.upright` of upright — it stands again at once (`standUp`) — asked to bounce on
-//    what gives under it, it rides it on its legs instead (`ragdollActs.h` law 16) —, its stance lowered at
-//    the speed it came down at, braking at a to rest d down, then rising over `roll.rise`, no faster
-//    than a lifts it (6·d / T² ≤ a) — legs with no a give way —, each part's aim carried on as the part moves
-//    from its first step — its holds stop it no harder than its legs; past them, it ROLLS along its way — across the ground, its
-//    front with none —, over the shoulder on its side: curled (`act('curl')`'s fold, its chin to its
+//    what gives under it, it rides it on its legs instead (`ragdollActs.h` law 16) —, its stance
+//    lowered at
+//    the speed it came down at, braking at a to rest d down, then rising over `roll.rise`, no
+//    faster
+//    than a lifts it (6·d / T² ≤ a) — legs with no a give way —, each part's aim carried on as the
+//    part moves
+//    from its first step — its holds stop it no harder than its legs; past them, it ROLLS along
+//    its way — across the ground, its
+//    front with none —, over the shoulder on its side: curled (`act('curl')`'s fold, its chin to
+//    its
 //    chest), its trunk turned `roll.twist` about its length that shoulder forward, its hands to the
 //    ground (law 2) — the turn its momentum makes over its round back is the ground's alone, no
 //    torque but its muscles' —; once its trunk has turned past half a turn and stands within
-//    `balance.upright` of upright again, a sole down, it stands up from where its pelvis is, rising over `roll.rise`;
+//    `balance.upright` of upright again, a sole down, it stands up from where its pelvis is,
+//    rising over `roll.rise`;
 //    landed past `roll.up`, past `roll.time`, or stilled first, it lies.
 #pragma once
 
@@ -386,6 +532,7 @@
 #include <Jolt/Physics/Constraints/TwoBodyConstraint.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace trillion {
 
@@ -411,8 +558,9 @@ struct Met {
 };
 
 /// How a step swings its leg (law 14): a step; a foot caught on its way, lowered where it was
-/// stopped; the step that answers a catch, its foot lifted high early.
-enum class Swing : uint8_t { Step, Lowered, Recovery };
+/// stopped; the step that answers a catch, its foot lifted high early; the step that closes its
+/// stance once a stumble is caught, to its place beside the other foot (law 1, `closeStance`).
+enum class Swing : uint8_t { Step, Lowered, Recovery, Closing };
 
 /// How a trained body takes the ground it reads coming (law 16): not read — the ground still far,
 /// or no trained landing —; on its feet; rolling out of it; its arms and legs meeting it together.
@@ -577,7 +725,8 @@ struct Targets {
   float endurance[2] = {1, 1};
   double freed[2] = {0, 0};
   /// What each grip holding fast bore at the last step of what it holds, along up, kg — less than
-  /// none pressing it down (`carriedLoad`): what its arm bears at its hand (`holdGrip`).
+  /// none pressing it down —: what it gave it, less its even share of what that body gained, which
+  /// moved it and weighs on no arm (`carriedLoad`): what its arm bears at its hand (`holdGrip`).
   float borne[2] = {0, 0};
   /// Whether each reaching hand's end touched nothing it grabs as it last asked the scene, and where
   /// its end's centre and the goal its end is laid toward stood then: still there, it asks nothing
@@ -678,13 +827,32 @@ struct Reflexes {
   float time = 0, clock = 0;
   uint32_t bits = 0;
   /// The step on its way: the swinging leg (-1: none), its seconds and span, the ankle's start and
-  /// target; the steps in a row, the seconds stood steady and with no foot down; the last leg that
-  /// swung; the seconds its capture point has stood past its feet with no step begun.
+  /// target; the steps of its stumble, every one, the seconds stood steady and with no foot down;
+  /// the last leg that swung; the seconds its capture point has stood past its feet with no step
+  /// begun.
   int swing = -1, steps = 0, last = -1;
   float swingTime = 0, swingSpan = 0, steady = 0, unsupported = 0, reacting = 0;
+  /// The least its capture point stood past its soles as a step of its stumble was taken, metres,
+  /// and the steps in a row up to the last that did not gain on that point — none finding it less
+  /// far past them than that, as the next was taken (`startStep`): read only while it stumbles
+  /// (`steps`), a stumble's first step its first; one an act draws it along by counts none.
+  float lead = 0;
+  int ungained = 0;
+  /// The foot its stumble left behind, brought to its place beside the other (`closeStance`; -1:
+  /// none), named once a step of its stumble is down, while its weight goes over that other and
+  /// while it swings; whether its stance stands closed as the pose holds it since its last catch
+  /// (`nameClosing`): one a closing step left wider closes again, the other foot in turn.
+  int closing = -1;
+  bool closed = false;
+  /// Where its capture point stood at the last step its stance stood open to a closing step, and
+  /// the world's step that was (`closeStance`): its motion is read off it at the step after.
+  JPH::Vec3 openSeen = JPH::Vec3::sZero();
+  uint32_t openSeenAt = 0;
   /// Whether it balances at this step with no sole down: its holds then keep its shape and leave
-  /// its centre's flight and its whole turning its own (`applyDrive`); whether its balance held at this step: on its own feet it
-  /// has not fallen, however far under its animation it stands (`measureStatus`).
+  /// its centre's flight and its whole turning its own (`applyDrive`); whether its balance held at
+  /// this step: on its own feet it has not fallen, however far under its animation it stands
+  /// (`measureStatus`), and its holds leave its centre's momentum across up its own and pull it
+  /// down none (`applyDrive`).
   bool aloft = false, balanced = false;
   /// How far over where its animation stands — its lower sole — the ground under its lowest
   /// planted sole is, along up (under it: negative): its stance stands there, and its steps look
@@ -714,8 +882,9 @@ struct Reflexes {
   /// asks its feet.
   JPH::Vec3 capture = JPH::Vec3::sZero(), pressed = JPH::Vec3::sZero();
   /// What the ground's pushes at this step give the parts they move (`pushOffGround`), m/s²: the
-  /// force by their mass the world integrates over the step, which their holds damp as a speed
-  /// they move at over it (`holdBody`); and the legs' budget its next push at this step draws on.
+  /// force by their mass the world integrates over the step, which their holds see as a speed they
+  /// move at over it (`holdBody`) — what they damp of it across up, on its feet, given back with
+  /// all they give (`applyDrive`) —; and the legs' budget its next push at this step draws on.
   JPH::Vec3 pushed = JPH::Vec3::sZero();
   /// How many times as high as a step's lift the step on its way lifts its foot; how wary of its
   /// footing it is, from 0 to 1 (law 14): up over its reaction once a planted sole slides, down over
@@ -743,6 +912,15 @@ struct Reflexes {
   JPH::Vec3 hitFrom = JPH::Vec3::sZero();
   /// Braced: the seconds since a hand was last down.
   float unbraced = 0;
+  /// Its fall on its feet (`ragdollBrace.cpp` legsInFall): the height along up of the ground each
+  /// sole (left, right), then each hand (left, right), was last found on in this fall — known for
+  /// the `footed` bits (1 the left sole, 2 the right, 4 the left hand, 8 the right: `handDown`) —,
+  /// the soles standing on it at this step (`feet`, the soles' bits: none, it is not on its feet),
+  /// and whether anything else of it has come down in this fall — from then on no sole bears it, a
+  /// knee may. Begun anew at the fall's first step.
+  float footing[4] = {0, 0, 0, 0};
+  uint8_t footed = 0, feet = 0;
+  bool landed = false;
   /// Lying: the seconds every part has rested, and the seconds one has moved since.
   float still = 0, stirred = 0;
   /// Whether the last step's holds reached the aims: this step's start where they stood.
@@ -750,6 +928,12 @@ struct Reflexes {
   /// What a reaction asks of the stance this step: the trunk folded forward, radians, and the
   /// pelvis lowered, metres.
   float fold = 0, crouch = 0;
+  /// How far the stance lowered its pelvis at this step for its legs to reach, its crouch
+  /// (`crouch`) aside (`aimStance`) — less than they asked while its weight brings it down no
+  /// further (`roomUnder`) —: what a pose centred anew after it lowers it past, with that crouch
+  /// (`centreStance`), and what the stance rises from at the next (`riseFrom`) — none once its
+  /// stance is forgotten.
+  float lowered = 0;
   /// The trunk's bend by the hips now, its axis times its angle in the world (`balance`); the
   /// angular momentum its trunk's bend and its arms' circling have taken about its centre, N·m·s,
   /// along the way it carried the ground's force past its soles (`balance`); whether a head or an
@@ -840,6 +1024,12 @@ void fall(Rig &rig, float dt);
 /// Lying, every part asleep or not (`asleep`); its start, where the fall came to rest.
 void lie(Rig &rig, float dt, bool asleep);
 void beginLying(Rig &rig);
+/// The most muscle each joint of `rig` may hold its limb with as it stands now toward its target
+/// (`RagdollPartState::local`, set before), one a part by rank (`ragdollLying.cpp`): a limb raised
+/// over its joint and turned up held short of its weight there, the less the higher it stands; one
+/// turned down let down at its tone — what a lying body's joints hold with (law 4), and a fallen
+/// one's knees and ankles once it is down (law 2).
+const std::vector<float> &holdsAtMost(const Rig &rig, JPH::Vec3 up);
 /// Lying, its writhe over, and put to sleep by the step: at rest in that step. At rest already and
 /// put to sleep by it: its muscles keep the pose it sleeps in.
 void restAsleep(Rig &rig);
@@ -1048,10 +1238,15 @@ void openGrips(Rig &rig, uint32_t hands);
 /// (`Rig::carried`), its grip kept.
 void letGoTorn(Rig &rig);
 /// What `rig` bears of `body`, of `mass` kg, which it carries (`Rig::carried`): all of it, held by
-/// a joint of the page; held by its hands — fast, or by a point on another ragdoll's part, `mass`
-/// then that ragdoll's —, what their grips bore of it together at the last step along `up`,
-/// signed — none of a crate its stand still carries —, over `weight`, a kilogram's weight over a
-/// step (N·s; none: all of it), from none to its mass; each grip's own kept (`Targets::borne`).
+/// a joint of the page; held by its hands — fast, or by a point on another ragdoll's part, then
+/// that whole ragdoll —, what nothing else bears of it: its weight at the last step less what its
+/// other supports gave it along `up` — its momentum gained there, less what their grips gave it
+/// together, signed, plus its weight —, its share of its mass from none to all: all of it once its
+/// stand is taken away, however its hands move it; next to none of a crate its stand still
+/// carries. `weight` is a kilogram's weight over a step (N·s; none: all of it). Each grip's own
+/// kept (`Targets::borne`), and what its holds on the body bore of it along up at that step, from
+/// none to that share (`Carried::felt`): its grips' impulse; jointed by the page, its momentum gained there
+/// plus its weight.
 float carriedLoad(Rig &rig, JPH::BodyID body, float mass, JPH::Vec3 up, float weight);
 /// What the grips of the hands `hands` (`handBit`s) of `t` were given back at the last step, N·s:
 /// minus what each gave what it grips (`gripImpulse`) — what pulls those hands.
@@ -1065,11 +1260,13 @@ float bearsAtMost(const Rig &rig, int s, JPH::Vec3 up);
 /// holds to a part, another ragdoll its grip bears) on its trunk and its planted legs' hips: each
 /// joint of its trunk a load hangs from, and the hip of each planted leg — its share of the pelvis
 /// —, is given ahead of its motor the moment of the load's weight about it — from the joint to the
-/// load's centre —, every load summed, no more than its muscle gives (`torqueAt`), the part and its
-/// parent turned each their way (`RagdollPartState::borne`): its motor's spring corrects what is
-/// left, as stiff as ever, and a crate held before the chest leans no trunk over, nor pitches its
-/// pelvis on its hips. Below the hips, the balance standing its centre over its soles, the legs
-/// carry the load by the push along their bones: no knee, ankle or sole is turned by it.
+/// load's centre, as far as its hands felt it at the last step (`Carried::felt`), never ahead of
+/// what comes onto them —, every load summed, no more than its muscle gives (`torqueAt`), the part
+/// and its parent turned each their way (`RagdollPartState::borne`) — at a planted hip the pelvis
+/// alone: what turns the thigh goes down the leg to the ground, which takes it —: its motor's
+/// spring corrects what is left, as stiff as ever, and a crate held before the chest leans no
+/// trunk over, nor pitches its pelvis on its hips. Below the hips no thigh, knee, ankle or sole is turned by
+/// it: the balance stands its loaded centre over its soles by the ground's push alone.
 void bearOnTrunk(Rig &rig);
 /// The body hand `s`'s grip holds fast — what moves with the hand —; none (invalid) for none.
 JPH::BodyID heldFast(const Rig &rig, int s);

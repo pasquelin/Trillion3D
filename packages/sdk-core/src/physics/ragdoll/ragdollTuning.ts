@@ -549,7 +549,9 @@ export const RAGDOLL_TUNING = {
      *  has been down for longer than a fall from that height lasts — a step down, a kerb, a low
      *  wall jumped off are landed, its legs giving; thrown up faster than such a fall lands, it
      *  is lost as soon as a hop is past, as with 0 — an asked hop's flight (`act('hop')`) it
-     *  waits out however high. */
+     *  waits out however high. Falling, what bears it — its legs, its hands down — brakes it as
+     *  hard as it reacts once it comes onto them as fast as such a drop lands: it comes down no
+     *  faster than a landing its legs take. */
     land: legs(0.5, 0, 3),
     /** How strongly it reacts as it falls, all its fall's reflexes at once: its arms bracing, its
      *  head guarded, its arms circling and its legs pedalling in the air, its writhing once down,
@@ -557,7 +559,8 @@ export const RAGDOLL_TUNING = {
      *  a dead fall, its muscles slack; 1 each reflex as strong as its own. */
     reactions: ratio(1, 0, 1),
     /** A falling body's muscle at full `reactions`, a share of the page's: its shape kept loosely,
-     *  its knees giving. */
+     *  its knees giving; and the share of its weight its legs and its hands down carry as it comes
+     *  onto them slowly, more the faster it comes (`land`). */
     tone: ratio(0.35, 0, 2),
     /** The bracing arms at brace 1: its shoulders' and elbows' muscle, multiples of the page's;
      *  its elbows' once the impact comes — its shoulders' too once a hand is down —; and how long
@@ -629,26 +632,36 @@ export const RAGDOLL_TUNING = {
      *  nothing keeps its rate (`frequency`), as soft as its muscle. */
     give: radians(0.25, 0.02, 2),
   },
-  /** `reflexes.balance`: the step that catches it. */
+  /** `reflexes.balance`: the step that catches it, and the one that closes its stance after. */
   step: {
-    /** The longest step from the hip at a `balance` of 1, in the leg's lengths. */
+    /** The longest step from the hip at a `balance` of 1, in the leg's lengths — never farther
+     *  than its leg stands on, its pelvis let down less than `balance.dropLost`. With how far the
+     *  leg it leaves stands from its hip, the stride past that foot by which it reads what any
+     *  steps could ever catch. */
     reach: ratio(0.8, 0.2, 1.2),
     /** How long a step takes, in the times its pendulum falls by (√(h / g), h its centre's
-     *  height: 0.3 s for an adult), held between `shortest` and `longest`. */
+     *  height: 0.3 s for an adult), held between `shortest` and `longest` — and no longer than the
+     *  leg it leaves the body on bears it: shoved harder, it steps quicker, down before its centre
+     *  takes that leg's hip past where it stands on its ankle, its pelvis let down
+     *  `balance.dropLost`. */
     time: ratio(0.9, 0.3, 3),
     shortest: seconds(0.2, 0.05, 1),
     longest: seconds(0.45, 0.1, 2),
     /** How high the foot is lifted through a step, in the leg's lengths. */
     lift: ratio(0.08, 0, 0.5),
-    /** The steps it takes in a row before its balance gives up: 0 never steps. */
+    /** The steps in a row that do not gain on its capture point — none finding it less far past
+     *  its soles than a step before it in the stumble had — before its balance gives up: a
+     *  stumble whose steps gain goes on however many it takes; 0 never steps. */
     most: count(4, 0, 20),
     /** How far past what its trunk's and arms' momentum bring back its capture point goes before
      *  it steps: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
     slack: legs(0.01 / RAGDOLL_REFERENCE_BODY.leg, 0, 0.1),
-    /** The swinging leg's hold, a multiple of the page's: it carries its foot through the step. */
+    /** The swinging leg's hold, a multiple of the page's: it carries its foot through the step — a
+     *  muscle's, which moves the body's centre none. */
     hold: ratio(2, 0, 10),
-    /** The share of a step its target follows the capture point for; the share over which its foot
-     *  climbs to a higher landing, or comes down to a lower one. */
+    /** The share of a step its target follows the capture point for; the share of its time over
+     *  which its foot climbs to a higher landing, and of its way over which it comes down to a lower
+     *  one. */
     retarget: ratio(0.6, 0, 1),
     climb: ratio(0.4, 0.05, 0.5),
     /** Which leg steps: the one on its capture point's side once that point stands past `aside` of
