@@ -908,7 +908,7 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   as high or higher (looked for as its ankle's ground was, the teeter's cast there reused): a
   kerb, a stair, a slope (the row `stepUp`), and over a lip narrower than its sole the step goes on
   level, to be stopped by it. _A foot caught_: a swinging foot behind its aim along its step by
-  `tuning.trip.lag` that goes on along it no more — one that lags as it goes casts nothing — is
+  `tuning.trip.lag`, its ankle going on along it no more — one that lags as it goes casts nothing — is
   held back by what of the scene stands in its way along the path its step aims it on, which
   climbs what it steps onto — felt for once a swing, by a cast from its ankle to its aim's toes;
   its own other leg, a slope or a kerb it steps onto are no obstacle — is caught, as a person who

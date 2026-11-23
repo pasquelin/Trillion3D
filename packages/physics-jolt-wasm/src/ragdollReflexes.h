@@ -474,9 +474,8 @@
 //    what its sole stands on as high or higher that far along it from its ankle — its far end's
 //    ground looked for as its ankle's was, the cast the teeter made there reused —, and over a lip
 //    narrower than that it goes on level, to be stopped by it. A FOOT CAUGHT, as far as it is felt
-//    (`trip.felt`; none as made): a swinging foot
-//    behind its aim along its step by `trip.lag` of a leg, that goes on along it no more — held
-//    back:
+//    (`trip.felt`; none as made): a swinging foot behind its aim along its step by `trip.lag` of a
+//    leg, its ankle going on along it no more — held back:
 //    one that lags as it goes is no catch, and casts nothing —, is caught by what stands in its way
 //    along the path its step aims it on, which climbs what it steps onto — felt for once a swing,
 //    by

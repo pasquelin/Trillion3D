@@ -402,13 +402,20 @@ void catchSwing(Rig &rig, Leg &leg, const Pendulum &at) {
   Reflexes &r = rig.reflexes;
   // How far its ankle stands behind where its step aimed it at the last step along the step, times
   // the step's length — `trip.felt` of it felt; none as made: what stands in its way stops its foot
-  // unfelt —; and whether its sole still goes on along it: one that lags as it goes is not held
-  // back, and is felt for with no cast.
+  // unfelt —; and whether its ankle still goes on along it — the end its leg carries, as `setDown`
+  // reads it: one that lags as it goes is not held back, and is felt for with no cast. Read by its
+  // sole's middle — which goes on as a foot turns, its toes riding up what stops them —, a foot
+  // whose toes met a lip's face some 3 cm before them was felt 0.27 s into its step, the lip
+  // pushing its ankle back from its first frames at up to 0.6 m/s: its hold pressing it into the
+  // lip all that while, the lip's push reached the whole body through its leg — 35 N·s along the
+  // shove turned to 12 the other way —, and the body that should pitch over the foot caught stood.
   float felt = rig.tuned[TUNE_TRIP_FELT];
   if (felt <= 0) return;
   Vec3 up = at.up, span = flat(r.swingTo - r.swingFrom, up), ankle = ankleNow(rig, leg);
+  const RagdollPartState &calf = rig.parts[leg.calf];
+  Vec3 going = calf.speed + calf.spin.Cross(ankle - calf.nowCentre);
   float behind = flat(leg.ankle - ankle, up).Dot(span) * felt, lag = rig.tuned[TUNE_TRIP_LAG];
-  if (behind <= 0 || behind * behind <= lag * lag * span.LengthSq() || rig.parts[soleOf(leg)].speed.Dot(span) > 0) return;
+  if (behind <= 0 || behind * behind <= lag * lag * span.LengthSq() || going.Dot(span) > 0) return;
   // Felt for once a swing: what holds it back stands in the scene, in its way along the path its
   // step aims it on — which climbs what it steps onto —, from its ankle to its aim's toes: its own
   // other leg is none, nor a slope or a kerb it steps onto.
