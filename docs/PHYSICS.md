@@ -685,7 +685,11 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   comes; once one touches, each is pressed onto the ground where it stands, never reaching on for an
   impact re-predicted ahead of the chest, its shoulders giving with its elbows: down when the chest
   lands; `'braced'` while a hand is down on a surface, until it lies, and a body hanging by a grip
-  braces with no arm. _Protect head_: the head's impact first, or a reaction time after a hit on
+  braces with no arm. Its legs carry what its hands leave while a sole stands, each joint — its
+  ankle as its knee — at the torque its share makes about it, giving as the body comes onto them;
+  down on one knee, a sole on the side of it the body comes down onto bears with it, as a person
+  leans on the foot before them, and a foot it pitches away from, left behind, bears nothing.
+  _Protect head_: the head's impact first, or a reaction time after a hit on
   it (a body striking it too): hands beside the head — once braced, a hit on the head alone lifts
   them off the ground —, chin down; standing, the arms rise there and go back, never thrown. _Writhe_: lying — its fall
   landed on the ground, or still across a wall or a rail however high, its centre slower than
