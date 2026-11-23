@@ -1285,13 +1285,21 @@ bool comesDown(const Rig &rig, const Leg &leg, Vec3 down, Vec3 up) {
 /// where it stopped —, the other, the foot it now leaves behind (`leftBehind`), closes on it, and
 /// the one its weight comes back to stays. Kept named, a body staggered into a wall a step and an
 /// arm off, its arms pushing it back off it, took the named foot's catch 0.25 m farther back, its
-/// other foot 1.2 m ahead, and its knees gave way.
+/// other foot 1.2 m ahead, and its knees gave way. Only a stance its feet stand wider in than the
+/// pose holds them apart leaves a foot behind: in one narrower — a closing foot come down past its
+/// place, toward the other —, the foot behind would go back to its place, away from the foot its
+/// weight goes over, against the way it goes; the foot named closes it, out along that way.
+/// Renamed there, a body on feet shoved aside at a leg a second, its closing foot down 7 cm past
+/// its place, stepped that same foot 7 cm back against the shove.
 void renameClosing(Rig &rig, const Pendulum &at) {
   Reflexes &r = rig.reflexes;
   bool rides = (r.afoot & AFOOT_RIDES) && r.rode;
   Vec3 moving = flat(rides ? r.velocity - r.floorVelocity : r.velocity, at.up);
   float steady = rig.tuned[TUNE_BALANCE_STEADY_SPEED];
   if (moving.LengthSq() <= steady * steady) return;
+  // Its planted ankles no farther apart than the animation holds them: no foot left behind.
+  float stands = flat(r.legs[0].ankle - r.legs[1].ankle, at.up).LengthSq();
+  if (stands <= flat(ankleClip(rig, r.legs[0]) - ankleClip(rig, r.legs[1]), at.up).LengthSq()) return;
   if (int behind = leftBehind(rig, at, moving); behind >= 0) r.closing = behind;
 }
 
