@@ -542,6 +542,47 @@ uint8_t legsBearing(Rig &rig, bool first, Vec3 up) {
   return uint8_t(r.feet | knees);
 }
 
+/// Whether the falling `rig`, down on a knee at `knee`, comes down onto the sole whose lower end
+/// stands at `sole`: its capture point (law 1) across up — its centre's lean from that knee carried
+/// on by its speed, as its trunk reads the way it falls (`trunkTurn`) — on that sole's side of the
+/// knee. Two ends bearing a body share its weight as that point stands between them, and the ground
+/// only pushes: past the knee from the sole, nothing of it presses that sole — the body turns over
+/// the knee alone, the foot it leaves behind lifted or dragged —, as a person pitching forward over
+/// one knee leans on the foot before it, never on the one trailing behind. Read on either side, the
+/// sole a body toppled forward left behind the knee it came down on bore half of it as on its feet,
+/// that leg held stiff behind it: the test humanoid shoved forward at 2.9 m/s, down on its leading
+/// knee at 3.7 m/s, so bore 6 steps on its trailing sole and rose from its face 0.310 m, short of
+/// its rise's 0.315; its wrists cuffed 0.15 m apart, they parted 0.161 m.
+bool comesOnto(const Rig &rig, Vec3 knee, Vec3 sole, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 lean = r.own - knee;
+  Vec3 falls = flat(lean, up) * omegaOf(r, lean.Dot(up), pullOn(rig)) + flat(r.ownVelocity, up);
+  return falls.Dot(flat(sole - knee, up)) > 0;
+}
+
+/// The legs of the falling `rig`, come down on a knee of its other leg — `bears` (`legsBearing`)
+/// once down: none of its trunk down —, whose sole still stands on the ground (`soleStands`) on the
+/// side of that knee the body comes down onto (`comesOnto`), a bit a leg: a body down on one knee,
+/// its other foot on the ground before it, bears on that sole as on that knee; a sole it leaves
+/// behind bears none of it, read before any cast for it. Read as bearing nothing once its knee was
+/// down, the leg it stood on before it was let go under the body coming over it, its knee drawn
+/// toward the pose it stood in: the test humanoid on a person's joints felled forward at 180 N·s,
+/// both its legs read as bearing none 0.1 s after its balance was lost, took 27 N·s back from the
+/// ground over the next two steps, its leading shin thrown up off it at 2 m/s.
+uint8_t solesBeside(Rig &rig, uint8_t bears, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  uint8_t soles = 0;
+  for (int s = 0; r.landed && s < 2; ++s) {
+    const Leg &leg = r.legs[s];
+    bool knelt = (bears & (1u << (1 - s))) != 0, own = (bears & (1u << s)) != 0;
+    if (!knelt || own || leg.thigh < 0 || leg.calf < 0 || rig.parts[size_t(soleOf(leg))].torn) continue;
+    const RagdollPartState &shin = rig.parts[size_t(r.legs[1 - s].calf)];
+    Vec3 knee = nowAt(shin, shin.joint), sole = lowerEnd(rig.parts[size_t(soleOf(leg))], up);
+    if (comesOnto(rig, knee, sole, up) && soleStands(rig, s, false, up)) soles |= uint8_t(1u << s);
+  }
+  return soles;
+}
+
 /// The torque, N·m, each hip of the legs `bears` (bits) bearing the falling `rig` holds its trunk
 /// with about their middle (`trunkHold`), its trunk laid by `turn` the way it falls about what it
 /// pivots on (`pivotOf`, `trunkTurn`); none, `turn` none, with no leg bearing it or no turn read.
@@ -589,15 +630,25 @@ void aimFallingLeg(Rig &rig, const Leg &leg, bool stands, bool kneels, Quat turn
 
 /// Leg `leg` of the falling `rig` bearing it — on its sole (`stands`), else on its knee — carries
 /// `share` of its weight as a limb gives as the body comes onto it there (`giving`), each joint at
-/// the torque that load makes about it on its lever (`leverAbout`), its hip `hold` at least
-/// (`trunkOnLegs`), giving it within `muscle.give` (`bearAt`).
+/// the torque that load makes about it on its lever (`leverAbout`) — its hip, `hold` at least
+/// (`trunkOnLegs`); on its sole its knee, and its ankle where it has a foot —, giving it within
+/// `muscle.give` (`bearAt`). Its target read anew at each step where it stands (`aimFallingLeg`), a
+/// joint so held brakes a turn under that load and lets a slow one through. Its ankle left at the
+/// fall's tone under a leg that carried, the foot of the test humanoid felled forward at 180 N·s,
+/// come down on its toes ahead of it, was turned over them in a step from 12 to 39 rad/s, 1.2 cm
+/// into the ground — then 3.1 —: no contact meets its heel's swing within a step (the world casts a
+/// part's move along its path, never its turn), and it bounds a body's turn at 47 rad/s.
 void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, Vec3 up) {
   RagdollPartState &thigh = rig.parts[size_t(leg.thigh)], &calf = rig.parts[size_t(leg.calf)];
   if (thigh.torn || calf.torn || !thigh.constraint || !calf.constraint) return;
   Vec3 at = stands ? lowerEnd(rig.parts[soleOf(leg)], up) : nowAt(calf, calf.joint);
   float load = weightOf(rig) * share * giving(rig, onto(rig, at));
   bearAt(rig, thigh, std::max(hold, load * leverAbout(rig, at, nowAt(thigh, thigh.joint), up)));
-  if (stands) bearAt(rig, calf, load * leverAbout(rig, at, nowAt(calf, calf.joint), up));
+  if (!stands) return;
+  bearAt(rig, calf, load * leverAbout(rig, at, nowAt(calf, calf.joint), up));
+  if (leg.foot < 0) return;
+  RagdollPartState &foot = rig.parts[size_t(leg.foot)];
+  if (!foot.torn && foot.constraint) bearAt(rig, foot, load * leverAbout(rig, at, nowAt(foot, foot.joint), up));
 }
 
 /// The legs of the falling `rig` at the fall's tone (`FallReflexes::tone`), those of `bears`
@@ -611,7 +662,8 @@ void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, 
 /// a sole standing on the ground (`soleStands`), nothing else of it down (`landedOn`) —, each leg
 /// whose sole stands goes on carrying the body as it topples about it, yielding: what its arms
 /// leave of its weight — their hands' share (`handsShare`), as far as they take it —, shared among
-/// the soles standing, its knee holding the pose it stands in, its target read anew at each step:
+/// the soles standing, its knee and its ankle holding the pose they stand in (`legCarries`), their
+/// targets read anew at each step:
 /// toppling back, where the ground's force passes behind its knees, it sits down on them, its seat
 /// coming down near its heels; toppling forward, in front of them, they stay straight; its soles
 /// stay on the ground and its centre comes down onto them slower than a fall and no faster than a
@@ -631,7 +683,10 @@ void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, 
 /// its legs swung up before its seat while its trunk stands. Far from the ground, its legs are its
 /// windmill's (law 9), which tucks its hips and its knees together. DOWN — anything else of it come
 /// down in this fall: its seat, its trunk, a knee —, a leg whose knee is down while none of its trunk is
-/// bears it there, of the share its hands leave, its hip turning its trunk on as above; every other
+/// bears it there, of the share its hands leave, its hip turning its trunk on as above, and the
+/// other leg whose sole still stands on the side of that knee the body comes down onto bears it on
+/// that sole as on its feet (`solesBeside`): down on one knee, its other foot before it, it comes
+/// down over both, a foot it leaves behind bearing none of it; every other
 /// joint of its legs is drawn at the fall's tone toward the pose it stood in, as the rest of it is
 /// — come down on its seat, its hips lay it out, its trunk going on back and its legs out before it
 /// —, and no knee nor ankle holds its shin or its foot raised over it, held at most short of its
@@ -677,6 +732,10 @@ void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, 
 /// —, its legs let go of a weight nothing bore.
 void legsInFall(Rig &rig, uint8_t bears, uint32_t hands, float carried, Vec3 up) {
   Reflexes &r = rig.reflexes;
+  // Down on a knee, a sole standing beside it, on the side the body comes down onto, bears the body
+  // with that knee (`solesBeside`).
+  uint8_t beside = solesBeside(rig, bears, up), soles = uint8_t(r.feet | beside);
+  bears |= beside;
   int bearing = int(bears & 1u) + int((bears >> 1) & 1u);
   float left = carried > 0 ? 1 - carried * handsShare(rig, hands, up) : 1.0f;
   float share = bearing ? left / float(bearing) : 0.0f;
@@ -687,7 +746,7 @@ void legsInFall(Rig &rig, uint8_t bears, uint32_t hands, float carried, Vec3 up)
   const std::vector<float> *most = r.landed ? &holdsAtMost(rig, up) : nullptr;
   for (int s = 0; s < 2; ++s) {
     const Leg &leg = r.legs[s];
-    bool stands = (r.feet & (1u << s)) != 0, kneels = !stands && (bears & (1u << s)) != 0;
+    bool stands = (soles & (1u << s)) != 0, kneels = !stands && (bears & (1u << s)) != 0;
     // On its feet, a leg whose sole is up keeps the fall's tone toward its stance.
     if (leg.thigh < 0 || leg.calf < 0 || (!stands && r.feet)) continue;
     aimFallingLeg(rig, leg, stands, kneels, turn, most);
