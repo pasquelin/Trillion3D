@@ -1021,7 +1021,8 @@ value })`: its hands on the object's near face — at its chest's height to push
   what its joints give the object is all its speed — some 10 m/s for 1 kg, 5 for 10 kg —; let go
   once it goes as fast as the ballistic path to the point at `arc` (or steeper) asks, else once its
   wrist is past its release point — too heavy, it falls short —, followed through over `follow`;
-  what it carried it does not take up again. `act('catchObject', { object })`: it reads the flying
+  what it carried it does not take up again; thrown before its lift is over, it goes on standing up
+  from it at its lift's pace, never at once. `act('catchObject', { object })`: it reads the flying
   object's path under gravity — no search, the act names it — anew only once it leaves the path it
   was read on; a reaction after it is asked (`tuning.body.reaction`) its hands are swept at the
   arm's speed, as an aim sweeps them, to where it first comes within `tuning.catching.reach` of its
