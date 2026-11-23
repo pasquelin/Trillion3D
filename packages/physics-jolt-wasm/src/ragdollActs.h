@@ -55,8 +55,11 @@
 //     body's own (`pull.hertz`, slowing over the last `pull.ease` of its most), told while it holds
 //     (`RAGDOLL_STATUS_PULLED`: a yank's until `pull.time` is over, another's until it is let go): it pulls no harder than `pull.force`·w·W — past it the reel
 //     waits —, a yank for `pull.time`, the pulled limb giving; dragged, its steps follow as a
-//     forced lean's. Lifted off its feet it hangs (`RAGDOLL_STATUS_HANGING`), neither landed nor
-//     braced, the lifted limb's holds let go — its rope carries it, not the stance —; a lift at
+//     forced lean's, and a free arm drawn by its wrist reaches for its rope's end, given to it
+//     (`giveArmsToRope`: held at its pose, its muscles would pass the rope's pull on to the body
+//     for as long as they held). Lifted off its feet it hangs (`RAGDOLL_STATUS_HANGING`), neither
+//     landed nor braced, the lifted limb's holds let go — its rope carries it, not the stance —; a
+//     lift at
 //     no speed is a rope of the length it is made at: its part pinned there.
 //     Its spring's damping (c = 2·M·ω for k = M·ω²) bears on how fast its part closes on its end,
 //     not on how fast it is reeled: set short of its length by c/k = 2/ω times how fast its part
