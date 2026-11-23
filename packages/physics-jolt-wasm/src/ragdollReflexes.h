@@ -43,8 +43,11 @@
 //    around the real centre of mass — its parts' world holds aimed there, their centre of mass the
 //    body's own within 1 mm, carry their weight and keep its shape. Those holds are its muscles,
 //    which give a body no momentum of its own (`applyDrive`): what they change of its parts'
-//    momentum across up together — a planted sole's by its turn about where it stands alone, the
-//    rest of it the ground's grip that keeps it there — is taken back from them all as one body
+//    momentum across up together — a sole planted at this step's by its turn about where it stands
+//    alone, the rest of it the ground's grip that stops it there; one that stood there the step
+//    before held by that grip alone, all that grip passed up its leg over the world's step given
+//    back (`groundGrip`): its hold carries its weight, no friction holds it — is taken back from
+//    them all as one body
 //    moving — every part joined to it, its hold on or let go of: no joint pulls a part it leaves
 //    behind —, its centre moved across up by the ground's push and what strikes it alone, and along
 //    up never pulled down — its stance never aims its pelvis lower than its hold brings it down at
@@ -906,6 +909,14 @@ struct Reflexes {
   /// move at over it (`holdBody`) — what they damp of it across up, on its feet, given back with
   /// all they give (`applyDrive`) —; and the legs' budget its next push at this step draws on.
   JPH::Vec3 pushed = JPH::Vec3::sZero();
+  /// The legs planted at its drive's last step, a bit each (1 the left, 2 the right): a sole
+  /// planted then and now stood held where it stands over the world's step between, and what its
+  /// grip passed up its leg over that step is given back (`ragdollDrive.cpp` groundGrip).
+  uint8_t gripped = 0;
+  /// The ragdolls' drive (`World::drives`) `gripped` was read at, each sole awake as it was read: a
+  /// sole stood held through the world's step just run only where it was read at the drive before
+  /// (`ragdollDrive.cpp` heldThrough).
+  uint32_t grippedAt = 0;
   /// How many times as high as a step's lift the step on its way lifts its foot; how wary of its
   /// footing it is, from 0 to 1 (law 14): up over its reaction once a planted sole slides, down over
   /// `slip.calm` once none does.
