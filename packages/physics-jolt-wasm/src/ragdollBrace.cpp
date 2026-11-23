@@ -256,9 +256,11 @@ Vec3 landingOf(const Rig &rig, Vec3 up) {
 /// shoulder's across up —, each giving it within `muscle.give` of its target (`bearAt`): it holds
 /// no more than that weight, and gives under a harder blow, never throwing the body back up. Its
 /// muscles raised to that torque at their own rate — a spring the softer the less its share asks
-/// —, its arms gave way under the body: the test humanoid falling forward onto its hands, a hand
-/// down carrying 0.7 of its weight, met the ground with its chest at 1.37 m/s, at 1.58 m/s with no
-/// brace, where carrying half that share all the way down they would have taken it under 0.7 m/s.
+/// —, its arms gave way under the body. So carried, the test humanoid on a person's joints falling
+/// forward onto its hands at 3.8 m/s, its hands down carrying 0.61 of its weight, comes down onto
+/// them no faster — 3.57 m/s two steps on, 4.00 with its arms carrying nothing —, is caught with
+/// its chest's lowest point 16 cm over the ground and sinks on its giving arms at 1.26 m/s at most,
+/// where with no brace its chest strikes its forearm at 3.93 m/s.
 void carryOn(Rig &rig, const Arm &arm, float load, Vec3 up) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
   Vec3 shoulder = nowAt(upper, upper.joint), elbow = nowAt(lower, lower.joint), hand = handTip(rig, arm);
