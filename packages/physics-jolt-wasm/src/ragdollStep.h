@@ -291,7 +291,8 @@ JPH::Vec3 soleMiddle(Rig &rig, const Leg &leg, JPH::Vec3 up, Polygon &sole);
 /// stays bears the body alone through its swing — the stance it closes, its foot set at its place
 /// beside the other, holding the capture point `xi` as its foot comes down, in a step's time
 /// (`step.time`) and no less than its leg's muscles take to carry its foot there from rest to rest
-/// (`startStep`), at rest as it comes down —; till then it
+/// (`startStep`), at rest as it comes down —, its way leaving from where its ankle stands, no
+/// lower than its plant: a foot left on its toes leaves from its ankle up —; till then it
 /// stays down, its weight brought over the other: through the swing that point runs from where the
 /// sole that stays touches the ground,
 /// its ends flat — a capsule touches it under its axis alone, and its rounding bears nothing
