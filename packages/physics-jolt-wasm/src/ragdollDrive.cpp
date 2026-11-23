@@ -6,7 +6,8 @@
 // world by its velocities: a hit moves it, the hold brings it back. Those holds stand for its
 // muscles, which give a body no momentum of its own: on a body its balance keeps, what they give
 // its parts together — across up on its feet — is taken back from all that is joined to it, held or
-// not (`takeBack`).
+// not (`takeBack`), and what the ground's grip on a planted sole passes up its leg with it
+// (`groundGrip`).
 #include "ragdollArms.h"
 #include "ragdollStep.h"
 
@@ -104,7 +105,8 @@ void holdBody(Body &body, const Target &target, float hertz, float hold, float c
 /// mass as the step began (`Reflexes::own`): near them all, no world coordinate summed —: their
 /// momentum, and the mass of all it is taken back from (`counted`, `countLetGo`); off the ground
 /// (`turns`), their angular momentum too, the moment of that mass about the origin and its turning
-/// inertia there, kg·m²; the weapons counted (`armed` of them).
+/// inertia there, kg·m²; the weapons counted (`armed` of them); the legs whose sole stood held
+/// where it stands through the world's step just run, a bit each (`heldThrough`, `groundGrip`).
 struct Given {
   Vec3 origin, momentum = Vec3::sZero(), turning = Vec3::sZero(), moment = Vec3::sZero();
   Mat44 inertia = Mat44::sZero();
@@ -112,6 +114,7 @@ struct Given {
   bool turns = false;
   BodyID weapons[2];
   int armed = 0;
+  uint8_t gripped = 0;
 };
 
 /// Counts in `given` what a hold gave `body`, of `mass`, that moved at `was` and turned at `spun`
@@ -132,16 +135,46 @@ void count(Given &given, const Body &body, float mass, Vec3 was, Vec3 spun) {
   given.inertia += own + (Mat44::sScale(at.LengthSq()) - Mat44::sOuterProduct(at, at)) * mass;
 }
 
-/// Counts in `given` what a hold gave a planted sole `body`, of `mass`, that turned at `spun` before
-/// it, standing at `stands` — its planted ankle —: what it changed of the velocity of the point it
-/// stands on is the ground's grip on it, the friction at a planted sole, which stops a foot as it
-/// comes down; what it changed of its centre's past that, turning it about that point, its leg's
-/// muscles — a footless leg's whole shin, turned about its ankle as its knee goes. Its mass is not
-/// counted: none is given back to it, the ground holding it where it stands (`takeBack`). Left out
+/// Counts in `given` what a hold gave a sole `body` planted at this step (`groundGrip`), of `mass`,
+/// that turned at `spun` before it, standing at `stands` — its planted ankle —: what it changed of
+/// the velocity of the point it stands on is the ground's grip on it, the friction at a planted
+/// sole, which stops a foot as it comes down; what it changed of its centre's past that, turning it
+/// about that point, its leg's muscles — a footless leg's whole shin, turned about its ankle as its
+/// knee goes. Its mass is not counted: none is given back to it, the ground holding it where it
+/// stands (`takeBack`). Left out
 /// whole, as the friction alone, a footless shin's turn about its ankle was a push no muscle gives:
 /// its hold moved the body's centre with every move of its knee.
 void turnedAbout(Given &given, const Body &body, float mass, Vec3 spun, Vec3 stands) {
   given.momentum += (body.GetAngularVelocity() - spun).Cross(Vec3(body.GetCenterOfMassPosition()) - stands) * mass;
+}
+
+/// Counts in `given` what the ground's grip on part `i` of `rig` — a planted sole of `mass`, that
+/// turned at `spun` before its hold — gives the parts its joints hold it to. Held where it stands
+/// through the world's step just run (`Given::gripped`, `heldThrough`): what reached those parts
+/// from it over that step — each joint's point's impulse, its own joint's on its parent, its
+/// children's on them — is that grip passed up its leg, given back with all its holds give
+/// (`takeBack`); its hold's change of it is its grip on it alone. The ground gives the body its
+/// push alone (`pushOffGround`), its soles' friction its bound (`gripGround`): given back whole,
+/// none of that grip left to the body, it gets no more than its floor holds — on ice, a body
+/// shoved at 1.3 m/s on both soles sped up along the shove, 1.163 to 1.195 m/s over eight steps,
+/// as its push asked 3.1 N·s against it. Come down at this step, it is turned
+/// about its ankle by its leg (`turnedAbout`), and what it carried down the ground stops. Its hold
+/// carries its weight: no friction holds a planted sole over the world's step, its hold pulls it
+/// back at each drive against what its leg dragged it by as the body moved over it, and that pull,
+/// left to the body, worked against the ground's push. On both feet, a body shoved toward an edge
+/// at 0.5 m/s got 0.054 m/s of the 0.085 m/s its push asked over eight steps — of the 2.1 N·s it
+/// missed, its soles' holds gave them 1.35 its way over the last seven —, and on one foot, the step
+/// after, all of it; one shoved at 0.88 m/s kept its speed eight steps while its push asked
+/// 0.05 m/s off it, its soles' holds giving them 2.6 N·s its way over the last seven.
+void groundGrip(Given &given, const Rig &rig, int i, const Body &body, float mass, Vec3 spun) {
+  const RagdollPartState &sole = rig.parts[size_t(i)];
+  if (!(given.gripped & (1u << sole.leg))) return turnedAbout(given, body, mass, spun, rig.reflexes.legs[size_t(sole.leg)].ankle);
+  // A joint's point pushes its part (its second body) by its impulse, the part it hangs from back.
+  auto joined = [](const RagdollPartState &part) { return !part.torn && part.constraint && part.constraint->GetEnabled(); };
+  Vec3 passed = joined(sole) ? -sole.constraint->GetTotalLambdaPosition() : Vec3::sZero();
+  for (const RagdollPartState &part : rig.parts)
+    if (part.parent == i && joined(part)) passed += part.constraint->GetTotalLambdaPosition();
+  given.momentum += passed;
 }
 
 /// Whether the take-back reaches part `i` of `rig` (`takeBack`), off the ground or not (`turns`):
@@ -228,7 +261,8 @@ void holdWeapons(const Rig &rig, float dt, Vec3 gravity, Given *given) {
 /// down 0.28 s after the shove, where a fall from rest reaches 2.8. And
 /// the turn they hold its pose at is the ground's torque through its soles: across up the
 /// ground gives it the pendulum's push alone (`pushOffGround`) and the grip that keeps a planted
-/// sole where it stands, and nothing else moves its centre but what strikes it — however unequal
+/// sole where it stands — none of what that grip passes up its leg once it stands there
+/// (`groundGrip`) —, and nothing else moves its centre but what strikes it — however unequal
 /// its holds (the swinging leg's at `step.hold`, a part a hit yields), however far its arm is
 /// driven by its joints alone. Held by springs in the world and left their pull, it was moved by
 /// forces no body has: the holds stopped a third of every shove in the step it came — shoved
@@ -261,6 +295,27 @@ void takeBack(Rig &rig, Given &given) {
   for (int k = 0; k < given.armed; ++k) give(given.weapons[k]);
 }
 
+/// The legs of `rig` whose sole stood held where it stands through the world's step just run, a
+/// bit each (1 the left, 2 the right): planted, its body awake — its joints solved over the step
+/// that follows — at this drive and at the drive of that step (`World::drives`), as kept for the
+/// next (`Reflexes::gripped`, `Reflexes::grippedAt`). What its joints passed is that step's alone
+/// (`groundGrip`): read at a drive a step it slept through followed, or after steps no drive came
+/// at — its reflexes at rest —, their impulse was an older step's.
+uint8_t heldThrough(Rig &rig) {
+  Reflexes &r = rig.reflexes;
+  const BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  uint8_t now = 0;
+  for (int s = 0; s < 2; ++s) {
+    int sole = soleOf(r.legs[s]);
+    if (r.legs[s].planted && sole >= 0 && bodies.IsActive(rig.ragdoll->GetBodyID(sole))) now |= uint8_t(1u << s);
+  }
+  uint32_t drive = world().drives;
+  uint8_t was = r.grippedAt + 1 == drive ? r.gripped : 0;
+  r.gripped = now;
+  r.grippedAt = drive;
+  return uint8_t(was & now);
+}
+
 /// The count of what the holds of `rig` give its parts at this step (`Given`), begun about its
 /// centre as the step began; none where nothing is taken back. Its holds are its muscles, which
 /// give its body no momentum of its own: on a body its balance keeps (`Reflexes::balanced`), what
@@ -269,14 +324,17 @@ void takeBack(Rig &rig, Given &given) {
 /// angular momentum; on its feet their momentum across up: along up they are its legs' push, never
 /// asked to bring it down past its weight's pace (`roomUnder`). A part the animation moves holds
 /// the body to it, and nothing is taken back. Falling or lying, no part is held: nothing to take
-/// back.
-std::optional<Given> toTakeBack(const Rig &rig) {
+/// back. The soles held through the world's step just run (`heldThrough`) are those whose grip it
+/// gives back (`groundGrip`).
+std::optional<Given> toTakeBack(Rig &rig) {
   const Reflexes &r = rig.reflexes;
   auto moved = [](const RagdollPartState &part) { return part.driveKinematic; };
+  uint8_t held = heldThrough(rig);
   std::optional<Given> given;
   if (rig.aimed && r.balanced && std::none_of(rig.parts.begin(), rig.parts.end(), moved)) {
     given.emplace(Given{r.own});
     given->turns = r.aloft;
+    given->gripped = held;
   }
   return given;
 }
@@ -392,7 +450,7 @@ void applyDrive(Rig &rig, float dt) {
     else
       holdBody(body, {part.at, part.before, part.atTurn, part.beforeTurn}, hertz, part.driveHold, part.driveHold, dt, gravity, Vec3::sZero());
     if (given && counted(rig, int(i), given->turns)) count(*given, body, part.mass, was, spun);
-    else if (given && fixedPart(rig, int(i))) turnedAbout(*given, body, part.mass, spun, r.legs[size_t(part.leg)].ankle);
+    else if (given && fixedPart(rig, int(i))) groundGrip(*given, rig, int(i), body, part.mass, spun);
   }
   if (rig.aimed && r.targets.aims) holdWeapons(rig, dt, w.system->GetGravity(), given ? &*given : nullptr);
   if (given && given->mass > 0) takeBack(rig, *given);
