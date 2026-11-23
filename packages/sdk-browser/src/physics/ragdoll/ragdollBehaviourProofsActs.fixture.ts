@@ -60,7 +60,18 @@ export const ACT_PROOFS: Proofs = {
   bound: proof(closes('hand', 'pelvis'), 0.3),
   pinned: proof(less(ends('pelvis', 'front')), 1, UNASKED),
   blast: proof(ends('pelvis', 'back'), 0.5),
-  pushStream: proof(ends('chest', 'back'), 0.05),
+  // A steady stream toward its back: on its feet it leans into it (law 6, `leanInto`), its centre
+  // a/ω² upstream, where the ground's push through its soles bears the stream's — its chest ends
+  // toward its front, where the same body left alone stands upright. Its lean taken as the stream
+  // comes on, by its ankles and its trunk (`leanGrows`), it takes no step: one carried it back
+  // with the stream, its chest behind where it stood, and one that fell forward would pass the
+  // measure alone.
+  pushStream: proof(ends('chest', 'front'), 0.05, {
+    keeps: {
+      what: 'at its default speed it keeps its feet: it neither steps nor loses its balance',
+      never: ['stumbled', 'lostBalance'],
+    },
+  }),
   // Floating as one nothing weighs on, it takes the posture of one (`weightless`): its hands afloat
   // before its chest, `weightless.reach` of its arm from its shoulders, its elbows folded some
   // 1.5 rad — where the same body left alone stands, its arms out straight as its animation holds

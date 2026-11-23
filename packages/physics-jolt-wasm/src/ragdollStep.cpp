@@ -78,11 +78,11 @@ float strideOf(const Rig &rig, const Leg &leg, const Leg &stands, Vec3 up) {
 /// speed, 0.79 m in 0.183 s (2·far / T² = 47 m/s²): it never brakes. Asked the way from rest to
 /// rest (3s² − 2s³, 6·far / T² at its ends) it lagged it 0.36 m halfway through, and steps whose
 /// time and target counted that way fell short of their capture point: both test bodies fell from
-/// 1.6 legs a second every way. Braked to rest before it comes down (4·far / T² at most) it would
-/// carry its foot half as far in a time — the body on calves' ends still fell at 1.6 legs a second
-/// every way — for nothing the body keeps: the ground stops a sole come down at speed, its own
-/// momentum alone (`turnedAbout`), and what its holds stop of its thigh and its calf comes back to
-/// the body as a hip braking them would give it back (`takeBack`).
+/// 1.6 legs a second every way. Braked to rest before it comes down, its time and its target
+/// counted so (4·far / T² at most), it would carry its foot half as far in a time — the body on
+/// calves' ends still fell at 1.6 legs a second every way: a step's time and how far it goes in it
+/// are read as this push all its way (`swingFar`), and its foot comes down at that way's peak
+/// speed, twice its mean.
 float swingWay(float s) {
   float carried = Clamp(s, 0.0f, 1.0f);
   return carried * carried;
@@ -91,6 +91,22 @@ float swingWay(float s) {
 /// What the way of a swinging ankle asks of it (`swingWay`), in its length over the time its foot
 /// is carried squared: 2, the same all its way.
 constexpr float SWING_PEAK = 2;
+
+/// The share of its way across up the ankle of a closing step (`Swing::Closing`) has gone at the
+/// share `s` of its time (`swingDone`): from rest to rest — its leg's push carrying its foot over
+/// the first half of its way, braking it over the second —, so that it comes down at rest at its
+/// place beside the other. Carried by its push all its way (`swingWay`), its foot came down at its
+/// way's peak speed, which the ground takes with that sole (`turnedAbout`): on calves' ends shoved
+/// toward its front at a leg a second, a body's capture point went 0.06 m back over the four frames
+/// after its closing calf came down beside the other, and it stepped back.
+float closingWay(float s) {
+  float carried = Clamp(s, 0.0f, 1.0f);
+  return carried < 0.5f ? 2 * carried * carried : 1 - 2 * Square(1 - carried);
+}
+
+/// What a closing step's way asks of it (`closingWay`), in its length over its time squared: 4, the
+/// same all its way.
+constexpr float CLOSING_PEAK = 4;
 
 /// The share of a step's time its foot is carried across up over (`swingWay`): all of it but for
 /// the step that answers a catch (`Swing::Recovery`), which lifts its foot over the first half of
@@ -118,6 +134,11 @@ float swingPush(const Rig &rig, const Leg &leg) {
   float muscle = thigh.muscle * strengthOf(rig) * rig.reflexes.acts.leg[s];
   return turned > 0 ? torqueAt(rig, thigh, muscle) * legOf(leg) / turned : 0.0f;
 }
+
+/// The push of `leg`'s muscles (`swingPush`) as a closing step's foot reads it, its way from rest
+/// to rest (`closingWay`): what `swingFar` and `swingTime`, which read a push all its way, carry it
+/// by — as far in a time as SWING_PEAK / CLOSING_PEAK of that push all its way carries it.
+float closingPush(const Rig &rig, const Leg &leg) { return swingPush(rig, leg) * SWING_PEAK / CLOSING_PEAK; }
 
 /// How far across up a leg whose muscles give its foot `push` m/s² at most (`swingPush`) carries it
 /// from rest in `time` seconds: its way asks SWING_PEAK·far / T² all along (`swingWay`), so
@@ -1048,10 +1069,10 @@ bool openRate(Reflexes &r, Vec3 xi, Vec3 up, Vec3 &rate) {
 }
 
 /// How long `leg`'s closing step to `to` takes: a step's time (`step.time`), no less than its leg
-/// takes to carry its foot there (`swingTime`).
+/// takes to carry its foot there from rest to rest (`swingTime`, `closingPush`).
 float closingSpan(const Rig &rig, const Leg &leg, Vec3 to, const Pendulum &at) {
   float span = stepSpan(rig, at.omega);
-  return std::max(span, swingTime(swingPush(rig, leg), flat(to - leg.ankle, at.up).Length()));
+  return std::max(span, swingTime(closingPush(rig, leg), flat(to - leg.ankle, at.up).Length()));
 }
 
 /// Where `leg`'s closing step sets its ankle: its place beside the other (`besideOther`, turned with
@@ -1072,12 +1093,13 @@ Vec3 closingPlace(const Rig &rig, const Leg &leg, Vec3 up, Quat turn) {
 
 /// Where `leg`'s closing step, leaving now, sets its ankle, its time into `span`: its place beside
 /// the other (`closingPlace`, turned with the stance, `turn`), as far as its leg swings its foot in
-/// that time (`withinSwing`) — a step's time, no less than its leg takes to carry its foot there
-/// (`closingSpan`). What its leaving is judged on (`closedOut`) and where it goes are one.
+/// that time from rest to rest (`withinSwing`, `closingPush`) — a step's time, no less than its leg
+/// takes to carry its foot there (`closingSpan`). What its leaving is judged on (`closedOut`) and
+/// where it goes are one.
 Vec3 closingTarget(const Rig &rig, const Leg &leg, const Pendulum &at, Quat turn, float &span) {
   Vec3 to = closingPlace(rig, leg, at.up, turn);
   span = closingSpan(rig, leg, to, at);
-  return withinSwing(swingPush(rig, leg), leg.ankle, to, span, at.up);
+  return withinSwing(closingPush(rig, leg), leg.ankle, to, span, at.up);
 }
 
 /// Starts the closing step of `rig`'s leg `k` to `to` over `span` seconds (`Swing::Closing`): before
@@ -1222,10 +1244,27 @@ bool comesDown(const Rig &rig, const Leg &leg, Vec3 down, Vec3 up) {
   return r.swingTime - r.swingSpan >= swingTime(swingPush(rig, leg), (r.swingTo - ankleNow(rig, leg)).Length());
 }
 
+/// Names anew the foot that closes `rig`'s stance (`Reflexes::closing`) where its weight goes back
+/// over it: its centre moving toward that foot faster than it stands steady
+/// (`balance.steadySpeed`) — pushed back off a wall its hands stopped it on, or come back past
+/// where it stopped —, the other, the foot it now leaves behind (`leftBehind`), closes on it, and
+/// the one its weight comes back to stays. Kept named, a body staggered into a wall a step and an
+/// arm off, its arms pushing it back off it, took the named foot's catch 0.25 m farther back, its
+/// other foot 1.2 m ahead, and its knees gave way.
+void renameClosing(Rig &rig, const Pendulum &at) {
+  Reflexes &r = rig.reflexes;
+  bool rides = (r.afoot & AFOOT_RIDES) && r.rode;
+  Vec3 moving = flat(rides ? r.velocity - r.floorVelocity : r.velocity, at.up);
+  float steady = rig.tuned[TUNE_BALANCE_STEADY_SPEED];
+  if (moving.LengthSq() <= steady * steady) return;
+  if (int behind = leftBehind(rig, at, moving); behind >= 0) r.closing = behind;
+}
+
 }  // namespace
 
 float swingDone(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
+  if (r.swingKind == Swing::Closing) return closingWay(r.swingTime / r.swingSpan);
   float carried = carriedShare(rig, r.swingKind);
   return swingWay((r.swingTime / r.swingSpan - (1 - carried)) / carried);
 }
@@ -1253,6 +1292,8 @@ void closeStance(Rig &rig, Vec3 xi, float held, const Pendulum &at, Quat turn) {
   // short of the foot that caught it, then carried back onto it from rest, the foot it left behind
   // 0.7 m back all that while: its pelvis sank 0.4 m, held there half a second.
   if (r.closing < 0 && !nameClosing(rig, at.up, turn)) return;
+  // Its weight gone back over the foot named, the other closes instead (`renameClosing`).
+  renameClosing(rig, at);
   // It leaves once the sole that stays bears the body alone through its swing: its capture point,
   // running from where that sole touches the ground, comes down within the rounding of the stance it
   // closes, its foot set at its place beside the other (`closedOut`, `closingTarget`), in a step's
@@ -1321,8 +1362,9 @@ void swingStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float dt) {
   // Up a kerb its foot rises to the landing's height early, over its first `step.climb` of its time,
   // down one it comes down late, over the last of its way: it crosses the edge above the higher
   // side. Across up it goes the way its leg's push carries it, from rest and gathering speed all
-  // along (`swingDone`); the step that answers a catch lifts its foot before it carries it on, from
-  // half its rise: what caught the other may stand at its toes.
+  // along — the step that closes its stance from rest to rest (`swingDone`); the step that answers
+  // a catch lifts its foot before it carries it on, from half its rise: what caught the other may
+  // stand at its toes.
   Vec3 span = r.swingTo - r.swingFrom;
   float climb = span.Dot(at.up), climbed = climb > 0 ? smooth(s / climbs) : smooth((over - (1 - climbs)) / climbs);
   leg.ankle = r.swingFrom + flat(span, at.up) * swingDone(rig) + at.up * (climb * climbed + lift);

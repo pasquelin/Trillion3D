@@ -268,6 +268,10 @@ void pushTrunk(Rig &rig, Vec3 force) {
       bodies.AddForce(rig.ragdoll->GetBodyID(int(i)), force * (part.mass / mass));
 }
 
+/// What a forced lean `act` at `w` pushes its body by along its way over its mass, m/s²:
+/// `lean.force` of its weight on the world's standard gravity (`pushTrunk`).
+Vec3 forcedPush(const Rig &rig, const Act &act, float w) { return act.kept * (rig.tuned[TUNE_LEAN_FORCE] * w * STANDARD_GRAVITY); }
+
 /// A blast's push on each part of `rig` — its own: none torn off —, away from its point with
 /// `blast.lift` of it up, weaker the farther, and every muscle gone.
 void blastParts(Rig &rig, const Act &act, Vec3 up) {
@@ -433,6 +437,30 @@ Vec3 ropeWay(const TwoBodyConstraint &rope) {
   return Vec3(end - tie).NormalizedOr(Vec3::sZero());
 }
 
+/// How fast the part `rope` is tied to closes on its end, m/s: the speeds of the points where it is
+/// tied and where its end stands (`Body::GetPointVelocity`) along the way it pulls (`ropeWay`).
+float closingSpeed(const TwoBodyConstraint &rope) {
+  const Body &end = *rope.GetBody1(), &tied = *rope.GetBody2();
+  RVec3 at = end.GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody1Matrix().GetTranslation());
+  RVec3 tie = tied.GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody2Matrix().GetTranslation());
+  return (tied.GetPointVelocity(tie) - end.GetPointVelocity(at)).Dot(ropeWay(rope));
+}
+
+/// The distance `rope`, `length` long and reeled in at `speed`, is set at (`reel`): short of that
+/// length by what its spring's damping would hold its part back by. Critically damped as the whole
+/// body's mass on it has it (`makeRope`) — c = 2·M·ω for k = M·ω², ω = 2π·`pull.hertz` —, its
+/// damping bears on how fast its part closes on its end (`closingSpeed`), not on how fast the rope
+/// is reeled: set short by c/k = 2/ω times that speed, no faster than it is reeled — the speed it
+/// follows its reel at —, its damping bears on how far its part overruns its reel alone, and its
+/// stretch is what its part bears. Set at its length, a hand yanked at a leg a second followed its
+/// rope 6 cm behind through the whole yank — its damping holding it back as hard as its stretch
+/// drew it on, the rope bearing 35 to 115 N of the 1085 it may — and reached 0.18 m of the
+/// 0.225 m it was reeled in by.
+float reeledTo(const Rig &rig, const TwoBodyConstraint &rope, float length, float speed) {
+  float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
+  return std::max(0.0f, length - 2 / rate * Clamp(closingSpeed(rope), 0.0f, speed));
+}
+
 /// A standing `rig` its lift's ropes pull with `pull`, N — what they bore at the last step —,
 /// harder than its soles hold it against — along up past its weight, none of it left on them;
 /// across up past what their grip holds of what is left (`Reflexes::holds`) —: its ropes hold it,
@@ -474,7 +502,7 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
     float ease = std::max(rig.tuned[TUNE_PULL_EASE], 1e-3f);
     float pace = most > 0 ? Clamp((most - bore) / (ease * most), 0.0f, 1.0f) : 0.0f;
     a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
-    rope.SetDistance(0, a.ropeLength[n]);
+    rope.SetDistance(0, reeledTo(rig, rope, a.ropeLength[n], act.value * pace));
     world().system->GetBodyInterfaceNoLock().ActivateBody(rig.ragdoll->GetBodyID(on));
     pull += ropeWay(rope) * bore;
   }
@@ -528,7 +556,11 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
     case ACT_FORCE_LEAN: {
       act.kept = wayOf(rig, act, r.own, up);
       a.drawn = a.drawn || kind == ACT_FORCE_LEAN;
-      if (kind == ACT_FORCE_LEAN) break;
+      // Forced, its weight leans none of its own: it yields to the push on its trunk (`actsEnd`).
+      if (kind == ACT_FORCE_LEAN) {
+        a.yields += forcedPush(rig, act, w);
+        break;
+      }
       a.lean += act.kept * (rig.tuned[TUNE_LEAN_REACH] * w);
       a.bend += up.Cross(act.kept) * (rig.tuned[TUNE_LEAN_BEND] * w * (kind == ACT_LEAN ? 1.0f : -1.0f));
       break;
@@ -984,7 +1016,7 @@ bool actsMove(const Rig &rig) {
 void actsBegin(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
-  a.lean = a.bend = Vec3::sZero();
+  a.lean = a.bend = a.yields = Vec3::sZero();
   a.guard = a.avoid = a.kick[0] = a.kick[1] = 0;
   a.strength = a.slow = a.weigh = a.arm[0] = a.arm[1] = a.leg[0] = a.leg[1] = 1;
   a.out = a.floats = a.borne = a.drawn = a.easing = a.stirs = a.carried = false;
@@ -1018,7 +1050,7 @@ void actsBegin(Rig &rig, float dt) {
   }
   if ((a.live & STAND).any()) askFeet(rig, up, dt);
   // Its last act over, nothing pushes it.
-  if (!a.live.any()) a.push = Vec3::sZero();
+  if (!a.live.any()) a.push = a.pushGrew = Vec3::sZero();
 }
 
 void poseActs(Rig &rig, Pose pose, Vec3 up) {
@@ -1066,7 +1098,7 @@ void actsEnd(Rig &rig, float dt) {
     if (w <= 0 && !PULLS.test(kind)) continue;
     const Act &act = a.all[kind];
     switch (kind) {
-      case ACT_FORCE_LEAN: pushTrunk(rig, act.kept * (rig.tuned[TUNE_LEAN_FORCE] * w * weight)); break;
+      case ACT_FORCE_LEAN: pushTrunk(rig, forcedPush(rig, act, w) * r.mass); break;
       case ACT_FLAIL:
         // On its feet its legs drive it about, pushing off the ground (`pushOffGround`); lying, its
         // trunk rocks (`rockTrunk`).
@@ -1109,8 +1141,10 @@ void actsEnd(Rig &rig, float dt) {
   // 12), joined to another body (law 15).
   for (const Family &family : FAMILIES)
     if (family.push && (a.live & family.acts).any()) family.push(rig, dt, up, held);
-  // It comes to feel a push a reaction after it began, and to miss it as long after it ended.
-  a.push += (flat(held, up) / r.mass - a.push) * reactionShare(rig, dt);
+  // It comes to feel a push a reaction after it began, and to miss it as long after it ended — and
+  // feels how much it grew by (`Acts::pushGrew`).
+  a.pushGrew = (flat(held, up) / r.mass - a.push) * reactionShare(rig, dt);
+  a.push += a.pushGrew;
 }
 
 void fallAgain(Rig &rig) {

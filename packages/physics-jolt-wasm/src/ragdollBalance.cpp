@@ -684,6 +684,89 @@ Vec3 closingOver(Rig &rig, const Polygon &support, Vec3 xi, const Pendulum &at, 
   return xi - away * far;
 }
 
+/// Whether its ankles press (`anklesPress`): standing steady on its soles alone (`touching`) — no
+/// stumble on (`Reflexes::steps`): its steps answer its capture point and close its stance —; no
+/// act on its feet — they drive that point where they ask (`FeetAsk`) —; on still and sure ground
+/// — riding a floor or wary of its footing, its push is held to what its soles grip
+/// (`gripGround`) —; no hand on a wall: its support then reaches past its soles, where the
+/// ground's force never passes (`onSoles`).
+bool anklesBear(const Rig &rig, bool touching) {
+  const Reflexes &r = rig.reflexes;
+  bool feet = r.acts.live.any() && r.acts.feet.asked, unsure = (r.afoot & (AFOOT_RIDES | AFOOT_WARY)) != 0;
+  return touching && r.steps <= 0 && r.swing < 0 && !feet && !unsure && !handsOnWall(rig);
+}
+
+/// The share of the way its capture point stands from its stance's goal that its ankles take back
+/// over a step of `dt`: as fast as its muscles answer — that way shrinking as e^(−t/T), T the time
+/// a muscle answers in, 1 / (2π·`muscle.frequency`): its spring's own —, 1 − e^(−dt/T): the same
+/// way over any step of the world; all of it in one step for muscles that answer at once.
+float anklesShare(const Rig &rig, float dt) {
+  float lag = 1 / (2 * JPH_PI * rig.tuned[TUNE_MUSCLE_FREQUENCY]);
+  return lag > 0 ? 1 - std::exp(-dt / lag) : 1.0f;
+}
+
+/// How far past its stance's goal its own drive holds its capture point under what pushes it
+/// steadily and it does not lean into (`Acts::yields`), across its pendulum `at`'s up: a/ω², ω its
+/// rate — driven to r at ω while a pushes it on, ξ stands where ω·(ξ − r) = a/ω: law 6's pendulum,
+/// carried as far along the push as it leans into one it feels (`leanInto`) —; none with no act.
+Vec3 yieldedLean(const Rig &rig, const Pendulum &at) {
+  const Acts &a = rig.reflexes.acts;
+  return a.live.any() ? flat(a.yields, at.up) / Square(at.omega) : Vec3::sZero();
+}
+
+/// How far the lean it takes into what pushes it steadily (`leanInto`, its pendulum `at`'s
+/// `Pendulum::pushed`) grew at the step before, across up: that lean less the one the push it felt
+/// then — what it feels now less what that grew by (`Acts::pushGrew`) — leant it, on the floor it
+/// stands on now; none with no act. A push that grows carries its capture point out by as much at
+/// each step, on top of the way its pendulum runs.
+Vec3 leanGrows(const Rig &rig, const Pendulum &at) {
+  const Reflexes &r = rig.reflexes;
+  if (!r.acts.live.any()) return Vec3::sZero();
+  Vec3 was = (r.acts.push - r.acts.pushGrew - r.floorFelt) / Square(at.omega);
+  float far = was.Length(), most = rig.tuned[TUNE_LEAN_INTO];
+  return at.pushed - (far > most ? was * (most / far) : was);
+}
+
+/// Where its ankles press, its capture point `xi` within its soles (`support`) and the pressure its
+/// stance asks there, `want` — as far past `xi` as `xi` stands from where its stance means it —,
+/// within them too: on the line from where its stance's own drive holds that point — that goal,
+/// carried by what it yields to (`yieldedLean`) — through `xi`, as far past `xi` as takes back its
+/// ankles' share of its way to that goal over the world's step of `dt` (`anklesShare`) — its
+/// pressure p held over that step brings it to p + (ξ − p)·e^(ω·dt), ω its pendulum `at`'s rate:
+/// p stands that share over e^(ω·dt) − 1 of that way past ξ —, no farther than its soles press
+/// (`pressedAlong`), never short of what that drive asks where they reach it; then past that, as
+/// far as they reach again, by what the lean it takes into a push it feels grew by at the step
+/// before (`leanGrows`) over e^(ω·dt) − 1: that growth carries ξ as far out over the step, its goal
+/// moving as the push comes on, and its ankles take it back with the rest. A body moved within its
+/// feet comes back over them by its ankles: its centre of pressure carried toward its heels or its
+/// toes as far as they reach, its capture point back on its goal as fast as its muscles answer, or
+/// as its soles let it. Standing steady on its soles alone (`anklesBear`); else `want`. Pressing
+/// for its way to its goal alone, a body leaning into a stream its act eased in over a quarter
+/// second pressed its soles' edge only 0.1 s on, its capture point carried out by the push it felt
+/// grow faster than they brought it back. Pressed at `want` alone, its capture
+/// point came back at its pendulum's own rate and its centre as (1 + ω·t)·e^(−ω·t): a body that
+/// had brought its arms before it as it stood was still coming 1.4 cm nearer its stance over the
+/// 0.6 s after a second, 0.4 cm over the second after that; shot in the chest with 8 N·s, its
+/// pelvis went 7.6 cm back with no step and stood 4.9 cm back 1.1 s later, its hand out of reach
+/// of the bar it closed on. Pressed toward its stance's goal itself, a body whose trunk a forced
+/// lean pushed aside at 6 % of its weight, which its stance's drive lets carry it, stood its chest
+/// 4 mm from where it stands left alone: its ankles held it against what it yields to. Brought onto
+/// that goal within the world's step, it pressed as much harder as that step was shorter — 18 times
+/// that way past ξ at 60 Hz, 72 at 240 —: the same body stood the stiffer, the finer its world was
+/// stepped.
+Vec3 anklesPress(const Rig &rig, const Polygon &support, Vec3 xi, Vec3 want, const Pendulum &at, bool touching, float dt) {
+  float grows = std::exp(at.omega * dt) - 1;
+  if (!anklesBear(rig, touching) || grows <= 0) return want;
+  Vec3 asked = want - yieldedLean(rig, at), away = flat(asked - xi, at.up), nearest, pressed = asked;
+  if (!away.IsNearZero(1e-12f)) {
+    float far = pressedAlong(support, xi, away, anklesShare(rig, dt) / grows, at.up);
+    pressed = xi + away * (outside(support, asked, at.up, nearest) <= support.pad ? std::max(far, 1.0f) : far);
+  }
+  Vec3 grown = leanGrows(rig, at) / grows;
+  if (grown.IsNearZero(1e-12f)) return pressed;
+  return pressed + grown * pressedAlong(support, pressed, grown, 1.0f, at.up);
+}
+
 /// Whether its knees hold the drop its planted legs ask of the pelvis, `drop` (`borneDrop`), its
 /// stance aimed (`aimStance`): within what they hold, `most` (`balance.dropLost`); past it, where
 /// the foot it left behind (`leftBehind`) stands where its step would put it already
@@ -874,6 +957,35 @@ Vec3 leanInto(const Rig &rig, Pendulum &at) {
   return at.pushed;
 }
 
+/// How far across up its stance's goal `goal` leans toward what its hands reach for, metres: a hand
+/// reaching for a point within its reach, or holding on to it by a point (`reachingFor`), leans it
+/// toward that point as far as brings it within the reach its posed arm keeps — `aim.farthest` of
+/// its length to the wrist, and its hand: short of straight, its elbow keeps its bend —,
+/// D − √(L² − H²), D and H that point's way across up and along it from where its shoulder would
+/// stand were its centre (its pendulum `at`'s) on that goal — its shoulder now, carried back by how
+/// far its centre stands from the goal: what a push, or this very lean, moved it by is no reach —,
+/// L that reach; none for a point within it, nor for one its height alone holds out of it — a
+/// crouch's or a rise's, no lean's —; each hand from where the leans before carry its shoulder,
+/// its soles bounding them all (`stanceReference`). Held on its stance, a body whose arm came up to
+/// a bar 0.49 m from its shoulder stood its shoulder 0.52 m from it — its pose carried back over
+/// its feet by the arm come up before it —, its arm straight (0.53 m): its hand closed on the bar
+/// at the end of a second, or never.
+Vec3 reachLean(const Rig &rig, Vec3 goal, const Pendulum &at) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 lean = Vec3::sZero(), point;
+  for (int s = 0; s < 2; ++s) {
+    if (!reachingFor(rig, s, point)) continue;
+    const Arm &arm = r.arms[s];
+    Vec3 way = point - shoulderOf(rig, arm, Pose::Loose) + flat(at.centre - goal, at.up) - lean;
+    float reach = rig.tuned[TUNE_AIM_FARTHEST] * armOf(arm) + arm.handLength, high = way.Dot(at.up);
+    if (std::abs(high) >= reach) continue;
+    Vec3 across = flat(way, at.up);
+    float far = across.Length(), past = far - std::sqrt(reach * reach - high * high);
+    if (past > 0) lean += across * (past / far);
+  }
+  return lean;
+}
+
 /// A step on its way moves on first (`swingStep`), its capture point running from where its soles
 /// stand now (`runsFrom`); come down at this step, the foot it came down on stands in its support
 /// from this step (`landedOn`): the catch it answers, the stance it closes, the foot it leaves
@@ -898,12 +1010,16 @@ Vec3 swingOn(Rig &rig, Vec3 xi, const Pendulum &at, Polygon &support, bool &touc
 
 /// Its stance's reference, where it drives its capture point `xi` (`balance`), from the animation's
 /// centre carried to where its feet stand, `stance` (`pendulumOf`): leant away from an edge that
-/// holds it back (`teeterLean`) and as an act leans it, `acting` whether one is live
-/// (`Acts::lean`); `feet` whether an act asks anything of them, `touching` whether a sole is down.
+/// holds it back (`teeterLean`), as an act leans it, `acting` whether one is live (`Acts::lean`),
+/// and toward what its hands reach for (`reachLean`); `feet` whether an act asks anything of them,
+/// `touching` whether a sole is down.
 Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, const Pendulum &at, bool touching, bool acting, bool feet, float dt) {
   const Reflexes &r = rig.reflexes;
   Vec3 reference = stance + teeterLean(rig), within;
   if (acting) reference += r.acts.lean;
+  // On its feet, what its hands reach for past their arms leans it — an act on its feet brings it
+  // where that act asks.
+  if (touching && !feet) reference += reachLean(rig, reference, at);
   // Its weight is asked no further than its feet hold it: leant past them it would never stand
   // steady, and a teeter never end.
   float leant = rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * support.pad;
@@ -984,7 +1100,7 @@ bool balance(Rig &rig, float dt) {
   Momentum held = momentumOf(rig, way, bendWay(rig, way, front), at.up, at.omega, weight);
   Momentum taking = walks ? Momentum{0, 0, 0} : held;
   float spent = touching && out > 0 && beyond > support.pad ? spend(rig, taking, beyond - support.pad, way, weight, dt) : 0.0f;
-  Vec3 pressure = !touching || beyond <= support.pad ? want : nearest + way * (support.pad + spent);
+  Vec3 pressure = !touching || beyond <= support.pad ? anklesPress(rig, support, xi, want, at, touching, dt) : nearest + way * (support.pad + spent);
   float slack = rig.tuned[TUNE_STEP_SLACK];
   // Its capture point past what its feet and that momentum bring back, it steps a reaction later
   // (`body.reaction`) — at once when it already stumbles —, from a foot on the ground: the reaction

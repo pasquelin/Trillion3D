@@ -657,7 +657,13 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   over the planted feet — the centre of pressure at the capture point plus its error to the
   animation's centre, held in the feet's polygon, the ground's force carried past it while the
   angular momentum the trunk's bend and the arms' circling take lasts (a flywheel, as Pratt's) —,
-  the pose held about the
+  its ankles, standing steady within its soles, pressing on along that line: its capture point
+  brought back onto its goal as fast as its muscles answer (that way shrinking as e^(−t/T),
+  T = 1/(2π·`tuning.muscle.frequency`) the time its muscles answer in, the same over any step of
+  the world) — what its lean into a push grows by as it comes to feel it taken back with the rest
+  —, as far as its soles reach, and that goal leant toward what a hand reaches for within its reach, or
+  holds on to by a point, past the reach its posed arm keeps (`tuning.aim.farthest`), as far as
+  brings it within that reach and its soles let it; the pose held about the
   centre of mass, the legs on their ankles by two-bone IK; a _step_ lands an ankle at the capture
   point, on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no

@@ -492,6 +492,23 @@ bool handHeld(const Rig &rig, int s) {
   return t.grip[s] ? !t.fast[s] : (t.grabs & handBit(s)) && !t.far[s];
 }
 
+bool reachingFor(const Rig &rig, int s, Vec3 &point) {
+  const Targets &t = rig.reflexes.targets;
+  const Arm &arm = rig.reflexes.arms[s];
+  // An act that bears what it closes on brings its body there itself: it walks to it and comes
+  // down to it (`ragdollActs.h` law 12).
+  if (arm.lower < 0 || !(t.grabs & handBit(s)) || t.far[s] || (t.carries & handBit(s))) return false;
+  // Closed on it, what it holds on to by a point still asks its reach — what it holds fast moves
+  // with its hand (`hangsBy`): let go of as it closes, the lean that brought it there would go,
+  // and its body come back from its grip.
+  if (t.grip[s] && !hangsBy(t, s)) return false;
+  Vec3 moving;
+  if (!grabPoint(t, s, point, moving)) return false;
+  // Within its reach from where its shoulder stands now (`grab.reach`), as `grabStep` reads it: a
+  // grab asked at this step has not been read there yet.
+  return (point - shoulderOf(rig, arm, Pose::Loose)).Length() <= rig.tuned[TUNE_GRAB_REACH];
+}
+
 void releaseGrips(Rig &rig, uint32_t hands) {
   Targets &t = rig.reflexes.targets;
   bool held = false;
