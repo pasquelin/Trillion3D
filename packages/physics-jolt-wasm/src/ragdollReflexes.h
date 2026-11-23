@@ -41,7 +41,9 @@
 //    —, no farther than the soles reach (`anklesPress`): a body moved within its feet comes back
 //    over them as fast as its muscles answer, or as they let it. The animated pose is held
 //    around the real centre of mass — its parts' world holds aimed there, their centre of mass the
-//    body's own within 1 mm, carry their weight and keep its shape. Those holds are its muscles,
+//    body's own within 1 mm, carry their weight and keep its shape — a part asleep woken once its
+//    aim moves on past how far the world lets a body drift and still sleep (`wakeDriven`): no
+//    hold moves it asleep —. Those holds are its muscles,
 //    which give a body no momentum of its own (`applyDrive`): what they change of its parts'
 //    momentum across up together — a sole planted at this step's by its turn about where it stands
 //    alone, the rest of it the ground's grip that stops it there; one that stood there the step

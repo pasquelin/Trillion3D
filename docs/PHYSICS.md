@@ -666,7 +666,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   brings it within that reach and its soles let it; the pose held about the
   centre of mass by holds that give the body no momentum of their own — nor does the grip that
   holds a planted sole where it stands, whatever it passes up its leg: the ground gives the body
-  its push alone —, the legs on their ankles by two-bone IK; a _step_ lands an ankle at the capture
+  its push alone —, a part asleep woken once its aim moves on past how far the world lets a body
+  drift and still sleep (a tiring body's sinking pelvis follows its stance down), the legs on their
+  ankles by two-bone IK; a _step_ lands an ankle at the capture
   point, on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no
   longer hold it, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
