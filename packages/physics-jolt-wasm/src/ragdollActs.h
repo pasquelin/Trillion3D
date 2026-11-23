@@ -344,8 +344,12 @@
 //     arm over its chest past its far shoulder —, till its pelvis's front is within `rise.prone` of
 //     straight down; PUSH, its hands brought onto the ground `rise.hand` ahead of its shoulders over
 //     a pace — from wherever they lie, never pressed stretched out ahead, at their whole length's
-//     lever —, then pressed straight down from its shoulders over another, its legs straight, till
-//     its shoulders stand `rise.arms` over the ground; KNEES, its hips
+//     lever —, then pressed straight down from its shoulders over another, its legs straight, both
+//     pressing its shoulders to one height — rolled toward a side, the lower shoulder's arm presses
+//     it up and the higher one's lets its own down, carrying its hand from behind that shoulder
+//     over the ground, never along it, where an arm stretched back would lever that shoulder up
+//     and roll the body on onto its lower side (`broughtOver`): its trunk square across the
+//     ground —, till its shoulders stand `rise.arms` over the ground; KNEES, its hips
 //     and knees folded `rise.kneel` under it, till its pelvis stands `rise.hips` up; UP, its hips
 //     straight on its knees, its hands pressing till they hang off the ground, till its trunk
 //     stands within `rise.upright` of upright; FOOT, its hands off the ground, the leading leg's hip
