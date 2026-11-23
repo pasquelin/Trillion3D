@@ -837,13 +837,16 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   ankle and hips, a harder one steps the foot in the air down, lifted again once it is steady; let
   go of, the foot comes down and stands. `act('hop', { side, toward })`: again and again while
   held, on both feet or on the one named, the other held up — crouched `tuning.hop.depth` over
-  `crouch`, its legs straightened against the ground at a constant push that would take it off at
+  `crouch` and on till it rests in its crouch (its weight brings it down no faster than a fall),
+  its legs straightened against the ground at a constant push that would take it off at
   √(2·g·`height`) — no higher than `tuning.fall.land` —, no faster than their strongest push past
   its weight gives over that crouch (`tuning.roll.brake` times its weight under standard gravity
   as its strength and its weaker leg's leave it, less its weight where it stands: a weak or hurt
   body hops lower, one on the Moon as hard as on Earth, one whose legs carry
   no more than its weight not at all), led along its way at the pace `reach` over its flight
-  asks; it leaves the ground at the speed its legs gave it — nothing pushes it from outside —,
+  asks; it leaves the ground at the speed its legs gave it — nothing pushes it from outside — and
+  through its centre (what its holds turned it by about its centre while its soles bore it taken
+  back as it leaves, as far as its soles reach),
   and its balance waits its flight out, never reading it as a fall; its feet kept where they left the ground under it,
   drawn up `tuck` at the top and let down to land under its capture point; landed, its knees give
   as a landing on its feet's do (braked at its legs' strongest push from the speed it came down

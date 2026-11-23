@@ -126,7 +126,10 @@
 //     (`chooseLeg`), lifted again once its weight is back over the other; let go of, the foot comes
 //     down as the act ebbs and stands where it touches. HOP, on both legs or on the one named — the
 //     other held up as on one leg —, again and again while asked: crouched `hop.depth` over
-//     `hop.crouch`, then its legs straightened against the ground — its stance's crouch let go of,
+//     `hop.crouch` and held there till it has come to rest in its crouch — what its centre still
+//     comes down at no more than one step of its push takes away: its weight brings it down no
+//     faster than a fall, on the Moon a sixth as fast —, then its legs straightened against the
+//     ground — its stance's crouch let go of,
 //     its holds carrying the body up with it — at a constant push from rest that reaches
 //     u = √(2·g·h) as they straighten (over 2·depth / u), h `hop.height` — no higher than a drop
 //     its legs take, `fall.land` —, no faster than their strongest push gives over that crouch,
@@ -134,7 +137,10 @@
 //     body hops lower, one whose legs carry no more than its weight not at all), its balance's
 //     reference led along its way at the pace `hop.reach` over its flight asks; straight, its soles
 //     let go of: it leaves the ground at whatever speed its legs gave it, nothing given from
-//     outside; in the air its flight, 2v / g at the speed v it left at, which its balance waits out
+//     outside, and through its centre — the ground's force on its soles turns it about its centre
+//     no more than it passes off it, as far as they reach: what its holds turned it by about that
+//     centre across up while its soles bore it is taken back from its whole body as it leaves —;
+//     in the air its flight, 2v / g at the speed v it left at, which its balance waits out
 //     as it waits out any flight whose top is within `fall.land` (law 1), its legs kept off the ground while it rises and
 //     at the place under the body they left it from — on one foot, under its weight —, its feet
 //     drawn up `hop.tuck` at the flight's top, its knees folding, let down to land ahead where its
