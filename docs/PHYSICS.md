@@ -1072,8 +1072,12 @@ value })`: its hands on the object's near face — at its chest's height to push
   and feet press on the ground: no hold, no lift, no push of its own; not at rest while it moves).
   `act('rise', { side })`, an `'active'` body's: over onto its front toward `side` (the right with
   none) — its trunk turned `tuning.rise.twist`, the other knee and arm across —, till its front is
-  within `prone` of straight down; up on its arms, its hands `hand` ahead of its shoulders, till they
-  stand `arms` up; its knees under it (`kneel`) till its pelvis stands `hips` up; its trunk up on
+  within `prone` of straight down; up on its arms, its hands `hand` ahead of its shoulders,
+  pressing them to one height — lying rolled toward a side, the lower one's arm presses it up, the
+  higher one's lets its own down, its hand brought from behind that shoulder over the ground, never
+  swept along it, where an arm stretched back would lever that shoulder up and roll the body on
+  onto its lower side: its trunk comes up square across the ground —, till they stand `arms` up;
+  its knees under it (`kneel`) till its pelvis stands `hips` up; its trunk up on
   its knees till it stands within `upright` of upright; its leading foot drawn up (`lunge`) and set
   down (`kneel`) till it is down `foot` ahead of its hip — on its hands, a hip that folds as far
   as a person's never brings it ahead —: then its balance takes it the rest of the way up, as out

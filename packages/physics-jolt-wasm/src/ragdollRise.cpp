@@ -57,28 +57,72 @@ bool through(const Rig &rig, int stage, const Leg &lead, Vec3 up) {
 /// Whether `rig` rises at this step for `act`: it moves on the ground (`movesLying`), not lain back.
 bool rises(const Rig &rig, const Act &act) { return movesLying(rig, act) && stageOf(act) != LAIN; }
 
+/// How high along `up` the middle of `rig`'s free arms' shoulders (`armFree`) stands now: the one
+/// height a rise's arms press both its shoulders to (`armsDown`).
+float shouldersLevel(const Rig &rig, Vec3 up) {
+  float sum = 0, arms = 0;
+  for (int s = 0; s < 2; ++s) {
+    if (!armFree(rig, s)) continue;
+    sum += shoulderOf(rig, rig.reflexes.arms[s], Pose::Loose).Dot(up);
+    arms += 1;
+  }
+  return arms > 0 ? sum / arms : 0.0f;
+}
+
+/// Where a rise's hand is brought at this step (`armsDown`): `share` of the way from its tip `tip`
+/// to its goal `goal`; a hand that lies behind its shoulder at `shoulder` along the way it rises,
+/// `ahead` — beside its hip, under its chest —, no lower than its goal stands. The arm of its
+/// higher shoulder, whose goal stands over the ground, so carries it forward over the ground, never
+/// along it: an arm stretched back along its side, swung forward with its hand on the ground,
+/// levers its shoulder up, and the higher one's rolls its trunk on onto its lower side. The lower
+/// shoulder's, whose goal is under the ground, is brought along it as before: what it presses lifts
+/// the shoulder its push is to lift. Brought along the ground, the test humanoid knocked down onto
+/// its face at 2.9 m/s, come to lie rolled onto its left forearm — its shoulders 0.08 and 0.26 m up,
+/// its right hand 0.61 m behind its shoulder, its left forearm under its chest —, came up 0.17 m
+/// on its right shoulder in 0.2 s, that hand its part pressed deepest into the ground, its trunk
+/// rolled 0.3 rad on onto its left side and its body sent up at 0.5 m/s — lying square, at 0.3 m/s
+/// slowed within 0.2 s —; its pelvis, off the ground from 0.3 s, rolled on over its left side, its
+/// front level at 0.55 s and facing up at 0.95 s.
+Vec3 broughtOver(Vec3 tip, Vec3 goal, float share, Vec3 shoulder, Vec3 ahead, Vec3 up) {
+  Vec3 way = tip + (goal - tip) * share;
+  if (flat(tip - shoulder, up).Dot(ahead) >= 0) return way;
+  return way + up * std::max(0.0f, (goal - way).Dot(up));
+}
+
 /// Each free arm of `rig` brought onto the ground `rise.hand` ahead of its shoulder, then pressed
 /// straight down from its shoulder there, its elbow back and out — what pushes its trunk up off the
-/// ground —: its goal its hand just over the ground there, as a crawl's reaching hand's, `press` of
-/// the way from it to a whole arm under its shoulder — an arm left stretched out ahead along the
-/// ground would press at its whole length's lever, past what lifts the trunk —; `share` of the way
-/// there from where its hand stands, its joints at `w` of what lifts `lift` of its weight on their
-/// bones.
+/// ground —: its goal its hand as far under its shoulder as its shoulders' middle stands over the
+/// ground (`shouldersLevel`) — just over the ground there, as a crawl's reaching hand's, with its
+/// shoulders level —, `press` of the way from there to a whole arm under its shoulder — an arm left
+/// stretched out ahead along the ground would press at its whole length's lever, past what lifts
+/// the trunk —; `share` of the way there from where its hand stands — from behind its shoulder,
+/// no lower than its goal (`broughtOver`) —, its joints at `w` of what lifts `lift` of its weight
+/// on their bones. Lying rolled toward a side, the arm under its lower shoulder presses it up to
+/// that height and the other's folds, its shoulder let down to it: its
+/// trunk comes up square across the ground. Each pressed from its own shoulder's height, the test
+/// humanoid knocked down onto its face at 2.9 m/s, come to lie rolled onto its left side — its
+/// shoulders 0.08 and 0.26 m up —, was pushed up on its right arm, its hand swept forward along
+/// the ground from beside its hip: its shoulders 0.29 and 0.59 m up as its knees came under it, its
+/// right hand 0.24 m off the ground; folded about its tilted right, its thighs swept ahead of its
+/// hips along the ground, and it sat on its hip, its pelvis 0.18 to 0.20 m up for a second —
+/// `rise.hips` 0.315 m —, then lay back.
 void armsDown(Rig &rig, float lift, float share, float press, float w, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   Vec3 ahead = headWay(rig, up), right = rightNow(rig);
-  float farthest = rig.tuned[TUNE_AIM_FARTHEST], ground = groundLain(rig, up);
+  float farthest = rig.tuned[TUNE_AIM_FARTHEST], ground = groundLain(rig, up), level = shouldersLevel(rig, up);
   for (int s = 0; s < 2; ++s) {
     if (!armFree(rig, s)) continue;
     const Arm &arm = r.arms[s];
     Vec3 plant = shoulderOf(rig, arm, Pose::Loose) + ahead * rig.tuned[TUNE_RISE_HAND];
-    Vec3 over = flat(plant, up) + up * (ground + rig.parts[endOf(arm)].radius);
-    Vec3 tip = handTip(rig, arm), goal = over + (plant - up * armReach(arm) - over) * press;
+    float hand = ground + rig.parts[endOf(arm)].radius;
+    float under = (level - hand) * (1 - press) + armReach(arm) * press;
+    Vec3 tip = handTip(rig, arm), goal = plant - up * under;
     // Its hand's tip brought there, the wrist short of it by the hand (`wristFor`): the wrist put
     // on the hand's goal reached the hand its length past it, into the ground ahead. Nearer its
     // shoulder than its elbow folds, along the ground out to the fold, never pushed deeper.
     Vec3 shoulder = shoulderOf(rig, arm, Pose::Loose), pole = right * signOf(s) - ahead;
-    armTo(rig, arm, wristFor(arm, shoulder, tip + (goal - tip) * share, pole, 0, up), pole, Pose::Loose, farthest);
+    Vec3 point = broughtOver(tip, goal, share, shoulder, ahead, up);
+    armTo(rig, arm, wristFor(arm, shoulder, point, pole, 0, up), pole, Pose::Loose, farthest);
     bearArm(rig, arm, lift, w);
   }
 }
