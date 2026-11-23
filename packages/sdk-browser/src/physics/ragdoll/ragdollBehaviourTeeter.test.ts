@@ -4,7 +4,8 @@
 // catch. Realism: a person shoved at a ledge never steps into the void; a shove within what its
 // build holds there is caught on the edge, a harder one is windmilled against a while, then not;
 // with no teeter it simply steps off. Its tuning's `teeter.drop` decides what an edge is. The
-// shoves come from its build and tuning (`ragdollEdgeWindow.fixture.ts`), not from a run.
+// shoves come from its build and tuning (`ragdollEdgeWindow.fixture.ts`, its soles on the shove's
+// line; `ragdollEdgePlane.fixture.ts`, to either side of it), not from a run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
@@ -22,6 +23,7 @@ import {
   type World,
 } from './ragdollBehaviour.fixture.ts'
 import { at, n, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { edgeRunPlane } from './ragdollEdgePlane.fixture.ts'
 import { edgeBody, edgeStepsOff, edgeWindow, heldShove } from './ragdollEdgeWindow.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { ledge, motionOf, solesHeight, stepsOf } from './ragdollBehaviourStand.fixture.ts'
@@ -33,8 +35,8 @@ import type { Ragdoll } from './ragdollTypes.ts'
 const [TOP, EDGE] = [2, -0.25]
 /** The platform `TOP` high, its edge `off` ahead of the ankles. */
 const platform = (off: number) => (world: World) => void ledge(world, TOP, FRONT, off)
-/** A shove past what a body of its build holds at the edge, a share past the most it holds there
- *  (`edgeWindow`); the least it teeters before it goes over, s — two quick steps drawn back to the
+/** A shove past what its build holds at the edge, a share past the most it holds in the plane
+ *  (`inPlane`); the least it teeters before it goes over, s — two quick steps drawn back to the
  *  edge, `STEP_SHORTEST` each at least (`ragdollStep.cpp`) —; the least its trunk bends from its
  *  pelvis then, rad: its hips spend all the momentum they take, the whole `HIP_BEND` of 0.5 rad
  *  (`ragdollBalance.cpp`). */
@@ -100,14 +102,18 @@ const held =
   (ragdoll: Ragdoll) =>
     heldShove(ragdoll, -EDGE, teeter, windmill)
 
-/** The hardest shove `ragdoll` holds teetering at the edge, N·s (`edgeWindow`): one that steps its
- *  ankle past it with no teeter (`edgeStepsOff`) — a lesser one may land it whole before it. */
-function hardest(ragdoll: Ragdoll) {
+/** The hardest shove `ragdoll` holds teetering at the edge, N·s (`edgeWindow`), as `run` reads its
+ *  laws — its soles on the shove's line by default —: one that steps its ankle past it with no
+ *  teeter (`edgeStepsOff`) — a lesser one may land it whole before it. */
+function hardest(ragdoll: Ragdoll, run?: Parameters<typeof edgeWindow>[2]) {
   const body = edgeBody(ragdoll)
-  const [{ high }, off] = [edgeWindow(body, -EDGE), edgeStepsOff(body, -EDGE)]
+  const [{ high }, off] = [edgeWindow(body, -EDGE, run), edgeStepsOff(body, -EDGE, run)]
   assert.ok(high !== undefined && off !== undefined && off <= high, JSON.stringify({ high, off }))
   return high
 }
+/** The hardest shove `ragdoll` holds teetering at the edge, its soles where they stand to either
+ *  side of the shove's line (`edgeRunPlane`), N·s. */
+const inPlane = (ragdoll: Ragdoll) => hardest(ragdoll, edgeRunPlane)
 
 test('shoved within what its build holds at an edge, it steps no foot past it, teeters, arms circling, leans back, and stands 3 s later', async () => {
   const { run, impulse, past, fastest, leant, pelvis } = await atEdge(1, 1, held())
@@ -128,7 +134,7 @@ test('teetering with its windmill off, its hands stay under 1.5 m/s', async () =
 })
 
 test('shoved past what its build holds there, it teeters 0.4 s — no foot past the edge, arms circling, trunk bent — and only then goes over', async () => {
-  const hard = (ragdoll: Ragdoll) => HARD * hardest(ragdoll)
+  const hard = (ragdoll: Ragdoll) => HARD * inPlane(ragdoll)
   const { run, impulse, past, fastest, bent, pelvis } = await atEdge(1, 1, hard)
   const [teetered, lost, fallen] = [S.teetering, S.lost, S.fallen].map((bit) => run.rose.get(bit))
   const told = `${n(impulse, 1)} N·s, ${HARD} times the most it holds: teetered ${at(teetered)}, lost ${at(lost)}, fell ${at(fallen)}`
@@ -141,14 +147,29 @@ test('shoved past what its build holds there, it teeters 0.4 s — no foot past 
   assert.ok(pelvis < TOP, `it went over: its pelvis at ${n(pelvis)} m`)
 })
 
-test('its teeter off, the hardest shove it holds with it steps it off the edge and it falls', async () => {
-  const kept = await atEdge(1, 1, hardest)
-  assert.ok(!kept.run.rose.has(S.lost), `with its teeter it holds ${n(kept.impulse, 1)} N·s`)
-  const { run, past, pelvis } = await atEdge(0, 1, hardest)
+test('its teeter off, the hardest shove its laws hold with it in the plane steps it off the edge and it falls', async () => {
+  const most = await atEdge(1, 1, inPlane)
+  const told = `${n(most.impulse, 1)} N·s, lost ${at(most.run.rose.get(S.lost))}`
+  assert.ok(!most.run.rose.has(S.lost), `with its teeter it holds the most its laws give: ${told}`)
+  const { run, past, pelvis } = await atEdge(0, 1, inPlane)
   assert.ok(!run.rose.has(S.teetering), 'no teeter')
   assert.ok(past > 0, `an ankle landed past the edge (${n(past)} m past it)`)
   assert.ok(run.rose.has(S.fallen), `it fell (${at(run.rose.get(S.fallen))})`)
   assert.ok(pelvis < TOP, `off the platform: its pelvis at ${pelvis.toFixed(3)} m`)
+})
+
+// The plane's model is the line's with its laws read across the shove's line too: its soles and
+// its catch on that line — no width, no roundings apart —, it holds the line's shoves. The laws it
+// keeps there that the line's leaves out — its stance's reference held within its soles' rounding
+// before them, the ground's force within it behind them — bind only on a step with no teeter
+// leaning it back.
+test("its laws in the plane, its soles and its catch on the shove's line, give the line's shoves", async () => {
+  const { ragdoll } = await standingBody({ at: [0, TOP, 0], scene: platform(-EDGE) })
+  const body = edgeBody(ragdoll),
+    line = edgeWindow(body, -EDGE)
+  const plane = edgeWindow({ ...body, width: 0, apart: 0 }, -EDGE, edgeRunPlane)
+  const told = `in the plane ${JSON.stringify(plane)}, on the line ${JSON.stringify(line)}`
+  assert.deepEqual(plane, line, told)
 })
 
 test("its tuning's drop raised past the platform's height, the edge is a step down: it steps off", async () => {
