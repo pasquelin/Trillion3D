@@ -16,6 +16,7 @@ import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   ragdollBehaviour,
+  type RagdollBehaviour,
   type RagdollBehaviourId,
   type RagdollState,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
@@ -206,11 +207,20 @@ export const theirs = (by: Measure): Measure => ({
   of: (s) => by.of(otherSeen(s.ragdoll)),
 })
 
+/** What a row's showing keeps, said as `what`: the events it `never` tells from its staging on. A
+ *  proof read where the body ends passes a body that steps or falls the right way too: this holds
+ *  it to what it keeps. */
+interface Keeps {
+  readonly what: string
+  readonly never: RagdollBehaviour['events']
+}
+
 /** A row's proof: `by` is `least` greater shown — with the params `shown` — than `plain` (left
  *  alone unless params are given; the row `beside` shown with them, when given), `first` done to
  *  the body before either, both staged `on` a body and a scene of their own when given — what its
- *  law needs to show (`Showing`). A row that does something to the body (`stimulus`) is never
- *  measured beside a body left alone: `plain` gives the same to the body it is measured beside. */
+ *  law needs to show (`Showing`) —, and its showing `keeps` what it says. A row that does
+ *  something to the body (`stimulus`) is never measured beside a body left alone: `plain` gives
+ *  the same to the body it is measured beside. */
 interface Proof {
   readonly by: Measure
   readonly least: number
@@ -219,6 +229,7 @@ interface Proof {
   readonly beside?: RagdollBehaviourId
   readonly first?: Hook
   readonly on?: Omit<Showing, 'lines'>
+  readonly keeps?: Keeps
 }
 export const proof = (
   by: Measure,
@@ -248,10 +259,12 @@ export function inOrder(told: readonly string[], events: readonly string[]) {
 }
 
 /** One test for each proof of `proofs`: its row shown — a row shown as it says (`showsRow`) checked
- *  for its events told in order and its end reached —, then the body it is measured beside. */
+ *  for its events told in order and its end reached —, then the body it is measured beside; and,
+ *  for one that `keeps` what it says, one more on that very showing: none of the events it never
+ *  tells. */
 export function prove(proofs: Proofs) {
   for (const [id, p] of Object.entries(proofs)) {
-    const { by, least, shown = {}, plain = null, beside = id, first, on } = p
+    const { by, least, shown = {}, plain = null, beside = id, first, on, keeps } = p
     const row = ragdollBehaviour(id)
     const want = { ...on, lines: by.lines }
     test(`${id}: ${by.what}, ${least} more than ${beside !== id ? beside : plain ? 'with other params' : 'left alone'}`, async (t) => {
@@ -266,5 +279,11 @@ export function prove(proofs: Proofs) {
       t.diagnostic(`${id}: ${by.what} ${n(got)}`)
       assert.ok(got >= least, `${by.what}: ${n(got)} more, ${least} asked`)
     })
+    if (keeps)
+      test(`${id}: ${keeps.what}`, async () => {
+        const { told } = await seen(id, shown, first, want)
+        const heard = keeps.never.filter((event) => told.includes(event))
+        assert.deepEqual(heard, [], `it told ${told.join(', ') || 'nothing'}`)
+      })
   }
 }

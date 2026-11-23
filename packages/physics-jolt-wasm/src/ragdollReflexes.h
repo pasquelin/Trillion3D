@@ -30,7 +30,16 @@
 //    first, its acts' on top within what is left —, a speed the parts move at over the step that
 //    their holds see (`Reflexes::pushed`) — on still ground, the ground takes it; on a body that
 //    gives under it (a bed, a boat), its weight its holds carry and that push are pressed into it,
-//    by the share each sole bears —, which drives ξ to r at the rate ω. The animated pose is held
+//    by the share each sole bears —, which drives ξ to r at the rate ω. Standing steady — no
+//    stumble on, no act on its feet, on still and sure ground, no hand on a wall —, ξ and p both
+//    within the soles, its ankles press on along that line, as far as takes back 1 − e^(−dt/T) of
+//    ξ's way to r over the step, T = 1/(2π·`muscle.frequency`) the time its muscles answer in:
+//    the same way over any step of the world — r carried a/ω² along what pushes it steadily and
+//    it does not lean into (`Acts::yields`), where that drive holds it; p + (ξ − p)·e^(ω·dt) on
+//    it —, then past that by what the lean it takes into a push it feels grew by at the step
+//    before (`leanGrows`, `Acts::pushGrew`) over e^(ω·dt) − 1 — that growth carries ξ out as far
+//    —, no farther than the soles reach (`anklesPress`): a body moved within its feet comes back
+//    over them as fast as its muscles answer, or as they let it. The animated pose is held
 //    around the real centre of mass — its parts' world holds aimed there, their centre of mass the
 //    body's own within 1 mm, carry their weight and keep its shape. Those holds are its muscles,
 //    which give a body no momentum of its own (`applyDrive`): what they change of its parts'
@@ -336,6 +345,13 @@
 //    at once — opened and reached for again rather than closed with a yank; a hand held
 //    at a point reaches it anew from where the stance moves its shoulder, one stretched toward a
 //    point out of its reach goes with the body. A side with no arm takes no aim nor grab.
+//    Standing, no act asking its feet, a hand reaching for a point within its reach, or holding on
+//    to it by a point — the page's grab, a hang's; not what an act took to bear, which walks and
+//    comes down to it — leans its stance's goal toward that point across up, as far as brings it
+//    within the reach its posed arm keeps (`aim.farthest` of its length, and its hand) from where
+//    its shoulder would stand were its centre on that goal, D − √(L² − H²), and as far as its
+//    soles let it (law 1); none for a point its height alone holds out of that reach
+//    (`reachLean`).
 // 11. A SHOT (`ragdollShot.cpp`), on a part its drive simulates — the parts a drive in the same
 //    commands lets go of simulated at once —: the bullet's impulse, the stagger's yield, then
 //    SNAP — a twitch of the joints from the struck part up to the pelvis (the pelvis struck: its
@@ -1224,6 +1240,12 @@ uint32_t handStatus(const Rig &rig);
 /// reach, or gripping what it does not hold fast — the world, a static or animated body, one
 /// anchored, or a ragdoll's part.
 bool handHeld(const Rig &rig, int s);
+/// Whether arm `s`'s hand reaches for a point within its reach (`grab.reach` from its shoulder) —
+/// a grab of the page's, a hang's, none an act took to bear what it closes on
+/// (`Targets::carries`) —, gripping nothing yet or holding on to it by a point (`hangsBy`), and
+/// where that point stands in the world now, `point`: what its stance leans toward
+/// (`ragdollBalance.cpp` reachLean).
+bool reachingFor(const Rig &rig, int s, JPH::Vec3 &point);
 /// Lets go of the grabs and the grips of the hands `hands` (`RagdollHand` bits): what they held
 /// moves on its own again, asleep or not.
 void releaseGrips(Rig &rig, uint32_t hands);

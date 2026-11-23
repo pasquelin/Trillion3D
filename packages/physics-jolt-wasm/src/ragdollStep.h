@@ -229,7 +229,7 @@ JPH::Vec3 landsAt(JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float left);
 /// quicker —, the capture point `out` past its soles, running from `runs` while they both stand;
 /// once the leg leaves, the ground's force passes through the sole it leaves the body on alone, and
 /// both read that point running from there. Its time and its target go together, as far as its
-/// leg's muscles carry its foot from rest, their push all its way (`swingDone`) — the torque its
+/// leg's muscles carry its foot from rest, their push all its way (`swingFar`) — the torque its
 /// hip gives at most over what the leg turns about it, `muscle.loads`·g·1.5 for an even leg —: a
 /// target farther than that takes a longer step, that point forecast for it, as long as the other
 /// leg bears it; past that, it lands as far as its leg carries it then, where it is aimed. False
@@ -265,8 +265,10 @@ void swingStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float
 /// The share of its way across up the swinging ankle of `rig`'s step on its way is asked to have
 /// gone (`swingStep`), from 0 as its foot leaves to 1 as its time is over: its leg's push all its
 /// way from rest, the square of the share of the time its foot has been carried — the step that
-/// answers a catch carries it from half its `step.climb` on (`Swing::Recovery`). What its leg asks
-/// of its pelvis as it goes reads it too (`legDrop`).
+/// answers a catch carries it from half its `step.climb` on (`Swing::Recovery`) —, its foot coming
+/// down at that way's peak speed; the step that closes its stance from rest to rest, set down at
+/// rest beside the other (`closingWay`). What its leg asks of its pelvis as it goes reads it too
+/// (`legDrop`).
 float swingDone(const Rig &rig);
 /// What of planted `leg`'s sole stands on the ground (`footprint`), into `sole`, its hull — its
 /// ankle where none of it reads down at this step.
@@ -287,8 +289,8 @@ JPH::Vec3 soleMiddle(Rig &rig, const Leg &leg, JPH::Vec3 up, Polygon &sole);
 /// toward it (`soleReach`) —, its stance stands as it is. Else it leaves as soon as the sole that
 /// stays bears the body alone through its swing — the stance it closes, its foot set at its place
 /// beside the other, holding the capture point `xi` as its foot comes down, in a step's time
-/// (`step.time`) and no less than its leg's muscles take to carry its foot there (`startStep`) —;
-/// till then it
+/// (`step.time`) and no less than its leg's muscles take to carry its foot there from rest to rest
+/// (`startStep`), at rest as it comes down —; till then it
 /// stays down, its weight brought over the other: through the swing that point runs from where the
 /// sole that stays touches the ground,
 /// its ends flat — a capsule touches it under its axis alone, and its rounding bears nothing

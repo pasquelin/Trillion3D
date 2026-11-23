@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   FELLS,
@@ -116,22 +117,82 @@ test('asleep on a still animation, a plain active ragdoll is driven no more; the
   assert.equal(woken, 1, 'driven in the step that takes the hit')
 })
 
-/** A fall from a hard shove, its head's guard at `protectHead`: the casts through the scene
- *  (`jolt_scene_cast_visits`) from the shove to its rest. */
+/** A fall from a hard shove, its head's guard at `protectHead`, frame by frame from the shove to
+ *  its rest: the casts through the scene at each (`jolt_scene_cast_visits`), the digest of its
+ *  poses up to it (`foldPoses`), and the first frame its balance is lost in (`lostBalance`; −1
+ *  never). */
 async function fallCasts(protectHead: number) {
   const { world, ragdoll } = await standing({ reflexes: { protectHead, getUp: 0 }, frames: 20 })
-  const casts = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
+  const visits = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
   shove(ragdoll, [0, 0, -1], FELLS)
-  const before = casts()
-  world.run(240)
-  return { casts: casts() - before }
+  const casts: number[] = [],
+    poses: number[] = []
+  let hash = FNV_SEED,
+    lost = -1
+  for (let f = 0; f < 240; f++) {
+    const before = visits()
+    world.run(1)
+    casts.push(visits() - before)
+    poses.push((hash = foldPoses([ragdoll], hash)))
+    if (lost < 0 && ragdoll.is('lostBalance')) lost = f
+  }
+  return { casts, poses, lost }
 }
 
-test("its head unguarded, a fall casts its chest's path alone: under 0.7 of the guarded fall's casts", async () => {
+/** The most casts one path through the scene takes at a step: its chords (`ragdollBrace.cpp`
+ *  PREDICT_CHORDS). */
+const CHORDS = 2
+/** The most an unguarded fall casts at a step after the one its balance is lost in — no wall, grip,
+ *  shot nor act; lying, none (`ragdollBrace.cpp` `fall`): its chest's path (`impactOf`), its
+ *  chords; one under each hand low on its impact (`handDown`) and under each sole not yet down
+ *  (`soleStands`); slowed while it may still stand, one under each end of each sole (`hasLanded`,
+ *  `feetBearing`, `standsOn`). */
+const UNGUARDED = CHORDS + 2 + 2 + 2 * 2
+
+test("its head unguarded, a fall casts no path for its head: its balance lost, its chest's and its ground's alone, ten a step at most; guarded, it casts none more on its feet, then its head's path more, a chord or two a step, while both falls move alike, and its head's path more at most to its rest; lying, neither casts", async () => {
   const [bare, guarded] = [await fallCasts(0), await fallCasts(1)]
-  assert.ok(guarded.casts > 60, `the guarded fall casts both paths (${guarded.casts})`)
+  // Alike up to the step its guard first moves its arms, whose casts read the poses it began with.
+  const parted = guarded.poses.findIndex((hash, f) => hash !== bare.poses[f])
+  const alike = parted < 0 ? guarded.poses.length : parted + 1
+  const more = guarded.casts.slice(0, alike).map((cast, f) => cast - bare.casts[f])
+  const added = more.reduce((sum, m) => sum + m, 0),
+    steps = more.filter((m) => m > 0).length
+  const told = `alike ${alike} frames, the guarded fall casting ${added} more over ${steps} of them`
   assert.ok(
-    bare.casts < 0.7 * guarded.casts,
-    `unguarded ${bare.casts} casts, guarded ${guarded.casts}`,
+    more.every((m) => m >= 0 && m <= CHORDS),
+    `its head's path alone more: ${told}`,
+  )
+  assert.ok(added > 0, `the guarded fall casts its head's path, the unguarded none: ${told}`)
+  // On its feet its head's path is cast for nothing (`headGuard`): none before its balance is lost,
+  // its fall not begun, nor in the step it is lost in, its fall's first, where its soles stand as
+  // its stance planted them (`soleStands`).
+  const { lost } = guarded,
+    feet = more.slice(0, lost + 1)
+  assert.ok(lost >= 0 && lost < alike, `its balance lost at frame ${lost}: ${told}`)
+  assert.ok(
+    feet.every((m) => m === 0),
+    `on its feet up to frame ${lost}, the guarded fall casts what the unguarded does: ${feet}`,
+  )
+  // Its balance lost, the unguarded fall casts its chest's path and its ground alone.
+  const fell = bare.casts.slice(bare.lost + 1),
+    most = maxOf(fell)
+  assert.ok(bare.lost >= 0 && fell.length > 0, `the unguarded fall loses its balance: ${bare.lost}`)
+  assert.ok(
+    most <= UNGUARDED,
+    `a step of the unguarded fall casts its chest's path (${CHORDS} chords), one under each hand ` +
+      `and each sole, and slowed on its feet one under each end of its soles: ${UNGUARDED} at ` +
+      `most, ${most} at a step after frame ${bare.lost}`,
+  )
+  // Guarded, its head's path more at a step, all its fall long; lying at its rest, neither casts.
+  const guardedMost = maxOf(guarded.casts.slice(guarded.lost + 1))
+  assert.ok(
+    guardedMost <= UNGUARDED + CHORDS,
+    `a step of the guarded fall casts its head's path more, ${UNGUARDED + CHORDS} at most: ` +
+      `${guardedMost} at a step after frame ${guarded.lost}`,
+  )
+  assert.deepEqual(
+    [bare.casts.at(-1), guarded.casts.at(-1)],
+    [0, 0],
+    'lying at its rest, neither fall casts',
   )
 })
