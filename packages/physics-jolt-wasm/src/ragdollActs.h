@@ -58,6 +58,10 @@
 //     forced lean's. Lifted off its feet it hangs (`RAGDOLL_STATUS_HANGING`), neither landed nor
 //     braced, the lifted limb's holds let go — its rope carries it, not the stance —; a lift at
 //     no speed is a rope of the length it is made at: its part pinned there.
+//     Its spring's damping (c = 2·M·ω for k = M·ω²) bears on how fast its part closes on its end,
+//     not on how fast it is reeled: set short of its length by c/k = 2/ω times how fast its part
+//     closes on its end, no faster than it is reeled (`reeledTo`), its part follows its reel
+//     stretched by what it bears alone, and one that overruns it is damped.
 //     With its TWIN (`ACT_FLAG_TWIN`) a force or a pull is on the same part of the other side
 //     too, each by a rope of its own: both wrists, both ankles.
 //     LEANING INTO A PUSH: what a force or a stream holds on it, F across up, moves a pendulum
@@ -66,6 +70,9 @@
 //     a/ω² against the push, the ground's force back under its feet — a body leaning into the
 //     wind —, a reaction after the push began (`body.reaction`), no further than `lean.into`:
 //     past it the push carries it, and it steps.
+//     As what it feels grows, that lean grows by as much at each step (`Acts::pushGrew`): its
+//     capture point carried out on top of the way its pendulum runs. Its ankles press past it by
+//     that growth over e^(ω·dt) − 1, as far as its soles reach (law 1, `leanGrows`).
 //  7. BLAST: each part pushed away from the point, with `blast.lift` of it up, at
 //     value / (1 + (d / `blast.reach`)²), `blast.weak` of its muscle gone for `blast.stun`, the head
 //     guarded. STREAM: each part pushed ½·ρ·A·|u − v|·(u − v), A its capsule's side, u the
@@ -900,6 +907,15 @@ struct Acts {
   /// What pushes it steadily, across up, m/s² — the forces its acts hold on it over its mass —, as
   /// the body has come to feel it: a reaction behind (`body.reaction`). Its balance leans into it.
   JPH::Vec3 push = JPH::Vec3::sZero();
+  /// What that push as it feels it grew by at its last step, across up, m/s² (`actsEnd`): how fast
+  /// what it leans into comes on — its ankles and its trunk answer it as it comes
+  /// (`ragdollBalance.cpp` leanGrows).
+  JPH::Vec3 pushGrew = JPH::Vec3::sZero();
+  /// What pushes it steadily at this step that it does not lean into, across up, m/s² — a forced
+  /// lean's push on its trunk over its mass (`pushTrunk`): it yields to it, its stance's drive
+  /// letting it carry its centre a/ω² along it, and its ankles serve its goal so carried
+  /// (`anklesPress`).
+  JPH::Vec3 yields = JPH::Vec3::sZero();
   /// How far what each hand fires draws its aiming wrist back at this step, metres (left, right).
   float kick[2] = {0, 0};
   /// The pulls' ropes, and how long each is, metres (-1: none reeled — made, it is as long as from
