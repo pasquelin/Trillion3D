@@ -509,6 +509,29 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
   if (kind == ACT_LIFT) hangFrom(rig, pull, up);
 }
 
+/// Poses each free arm (`armFree`) a drag's rope draws by its hand or its forearm toward that
+/// rope's end: its wrist on its way there, as far as its arm reaches (`aim.farthest`), its elbow
+/// as its side bends it (`elbowPole`). A pull it cannot refuse at its wrist is given its arm:
+/// held at the pose its stance gives it against its rope, an arm's muscles pass that rope's pull
+/// on to its body — no hold of its gives it momentum of its own (`ragdollReflexes.h` law 1) —, and
+/// its rope, reeled in, pulls on for as long as they hold, a pull no stance leans into. Tied by
+/// both wrists to a point before its hips 0.09 m past their reach, a body whose arms held their
+/// pose was drawn 0.24 m/s toward it within 0.15 s, 0.78 m/s within half a second.
+void giveArmsToRope(Rig &rig, Pose pose, Vec3 up) {
+  const Acts &a = rig.reflexes.acts;
+  std::array<int, 2> parts = partsOf(rig, a.all[ACT_DRAG]);
+  for (int k = 0; k < 2; ++k) {
+    const Ref<TwoBodyConstraint> &rope = a.rope[ropeOf(ACT_DRAG) + k];
+    if (!rope || parts[k] < 0) continue;
+    RVec3 end = rope->GetBody1()->GetCenterOfMassTransform() * RVec3(rope->GetConstraintToBody1Matrix().GetTranslation());
+    for (int s = 0; s < 2; ++s) {
+      const Arm &arm = rig.reflexes.arms[s];
+      if ((parts[k] == arm.lower || parts[k] == arm.hand) && armFree(rig, s))
+        armTo(rig, arm, Vec3(end), elbowPole(rig, s, pose, up), pose, rig.tuned[TUNE_AIM_FARTHEST]);
+    }
+  }
+}
+
 }  // namespace
 
 namespace {
@@ -1075,6 +1098,8 @@ void poseActs(Rig &rig, Pose pose, Vec3 up) {
   // Each family's poses, laid one on another in its order.
   for (const Family &family : FAMILIES)
     if ((a.live & family.acts).any()) family.pose(rig, pose, upNow());
+  // A wrist its drag's rope draws, its arm goes with it.
+  if (shareOf(a, ACT_DRAG) > 0) giveArmsToRope(rig, pose, upNow());
   // Dazed, its head hangs, its neck slack.
   if (float w = shareOf(a, ACT_SWAY); w > 0 && r.head >= 0) {
     bowHead(rig, rig.tuned[TUNE_SWAY_DROOP] * w, 0);
