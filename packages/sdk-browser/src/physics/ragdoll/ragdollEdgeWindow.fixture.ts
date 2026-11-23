@@ -13,18 +13,19 @@
  * where ξ comes to as its foot comes down, running from the soles' front as e^(ω·t), past it by its
  * sole's rounding (`ragdollStep.cpp` aimedFor) — along the shove the sole it leaves the body on
  * stands as far ahead as both —, and the stumble gives up after `step.most` steps in a row that do
- * not gain on ξ, or once no steps could catch it (`goesOn`).
+ * not gain on ξ, or once no steps could catch it (`goesOn`). Its soles and its catch on one line;
+ * the same laws read across it too: `ragdollEdgePlane.fixture.ts`.
  */
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { G, STEP } from './ragdollBehaviour.fixture.ts'
-import { edgeBody, type EdgeBody } from './ragdollEdgeBody.fixture.ts'
+import { edgeBody, trunkLever, type EdgeBody } from './ragdollEdgeBody.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 export { edgeBody, type EdgeBody }
 
 /** Seconds a shove is followed; the hardest shove looked at for a window, N·s, and the spacing. */
-const RUN = 3
+export const RUN = 3
 const HARDEST = 150
 const SPACING = 0.5
 
@@ -54,29 +55,33 @@ function stanceOf(body: EdgeBody, push: number) {
   }
 }
 type Stance = ReturnType<typeof stanceOf>
+/** What its momentum and its stumble read of a stance, along the line or in the plane. */
+type Count = Pick<Stance, 'teetered' | 'reacting' | 'steps' | 'lead' | 'ungained'>
 
-const weightOf = (body: EdgeBody) => body.mass * G
+export const weightOf = (body: EdgeBody) => body.mass * G
 /** How far `body`'s circle has come up at `t`, its teeter begun, smoothed. */
-function circleAt(body: EdgeBody, s: Stance, t: number) {
+function circleAt(body: EdgeBody, s: Count, t: number) {
   if (s.teetered === undefined) return 0
   const rise = Math.min(1, (t - s.teetered) / body.circle)
   return rise * rise * (3 - 2 * rise)
 }
 
 /** The momentum `body` may take at `t`, its trunk's and its arms' as their circle comes up — their
- *  rate rising at its `accel` —, and the lever it is spent at. */
-function heldAt(body: EdgeBody, s: Stance, t: number) {
+ *  rate rising at its `accel` —, and the lever it is spent at: toward a way its trunk bends
+ *  `share` as far as forward and its arms' circle turns it `tips` as far as out over the edge
+ *  (`ragdollBalance.cpp` momentumOf; along the shove, both 1). */
+export function heldAt(body: EdgeBody, s: Count, t: number, share = 1, tips = 1) {
   const circle = body.slow > 0 ? circleAt(body, s, t) : 0,
     since = s.teetered === undefined ? 0 : t - s.teetered
   const rate = body.slow > 0 ? Math.min(1, (body.accel * since) / body.slow) : 0
   return {
-    all: body.trunk + body.arms * rate * circle,
-    lever: body.trunkLever + body.armsLever * circle,
+    all: body.trunk * share + body.arms * rate * circle * tips,
+    lever: trunkLever(body, share) + body.armsLever * circle * tips,
   }
 }
 
-/** The line of the ground's force at `t` for the capture point `xi`, driven to the reference:
- *  within the soles, past them as the momentum left pays; and the soles' front. */
+/** The line of the ground's force at `t` for the capture point `xi`, driven to its stance's
+ *  reference: within the soles, past them as the momentum left pays; and the soles' front. */
 function pressureAt(body: EdgeBody, s: Stance, xi: number, t: number) {
   const standing = s.feet.filter((_, k) => k !== s.swing)
   const lead = maxOf(standing) + body.front
@@ -93,10 +98,10 @@ function pressureAt(body: EdgeBody, s: Stance, xi: number, t: number) {
   return { lead, line: lead + pivot }
 }
 
-/** How far past its soles ξ comes back by the momentum left, its trunk stopped again. */
-function brought(body: EdgeBody, s: Stance, t: number) {
-  const held = heldAt(body, s, t),
-    left = held.all - s.taken
+/** How far past its soles ξ comes back by the momentum `held` leaves past what was `taken`, its
+ *  trunk stopped again (`ragdollBalance.cpp` brought). */
+export function broughtBy(body: EdgeBody, held: { all: number; lever: number }, taken: number) {
+  const left = held.all - taken
   if (held.lever <= 0 || left <= 0) return 0
   const lost = 1 - Math.exp((-body.omega * left) / (weightOf(body) * held.lever))
   return held.lever * lost * lost
@@ -113,7 +118,7 @@ function landingOf(body: EdgeBody, s: Stance, xi: number, from: number, edge: nu
 
 /** The steps in a row that do not gain on ξ, `out` past the soles, with the one taken now
  *  (`ragdollStep.cpp` ungainedWith). */
-function ungainedWith(s: Stance, out: number) {
+export function ungainedWith(s: Count, out: number) {
   return s.steps > 0 && out >= s.lead ? s.ungained + 1 : 1
 }
 
@@ -121,7 +126,7 @@ function ungainedWith(s: Stance, out: number) {
  *  soles and its foot down `wait` from now (`ragdollStep.cpp` goesOn): no more than `step.most`,
  *  and ξ within what steps of `step.shortest`, each a stride past the last (`EdgeBody.stride`),
  *  could ever catch. */
-function goesOn(body: EdgeBody, run: number, out: number, wait: number) {
+export function goesOn(body: EdgeBody, run: number, out: number, wait: number) {
   const { shortest, most } = body.step
   const caught = out * Math.exp(body.omega * wait) * (1 - Math.exp(-body.omega * shortest))
   return run <= most && caught <= body.stride
@@ -129,7 +134,7 @@ function goesOn(body: EdgeBody, run: number, out: number, wait: number) {
 
 /** Whether a step could catch ξ, `out` past the soles, its reaction still running
  *  (`ragdollStep.cpp` canStep). */
-function canStep(body: EdgeBody, s: Stance, out: number) {
+export function canStep(body: EdgeBody, s: Count, out: number) {
   const wait = Math.max(body.reaction - s.reacting, 0) + body.step.shortest
   return goesOn(body, ungainedWith(s, out), out, wait)
 }
@@ -188,7 +193,8 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
   const xi = s.c + s.v / body.omega
   const { lead, line } = pressureAt(body, s, xi, t)
   const out = xi - lead
-  const past = s.swing < 0 && out > body.slack && out > brought(body, s, t) + body.slack
+  const back = () => broughtBy(body, heldAt(body, s, t), s.taken)
+  const past = s.swing < 0 && out > body.slack && out > back() + body.slack
   s.reacting = past ? s.reacting + STEP : 0
   const steps = past && (s.steps > 0 || s.reacting > body.reaction)
   const answered =
@@ -209,15 +215,23 @@ function edgeRun(body: EdgeBody, edge: number, push: number) {
   return { teetered: s.teetered, lost: s.lost, steps: s.steps }
 }
 
+/** A shove's run at an edge, as the line or the plane reads its laws: the seconds it began
+ *  teetering and lost its balance (none: never). */
+type EdgeRun = (
+  body: EdgeBody,
+  edge: number,
+  push: number,
+) => { teetered: number | undefined; lost: number | undefined }
+
 /**
  * The shoves, N·s, `body` holds at an edge `edge` ahead of its ankles teetering — the least and the
- * most of the first run of them, and their middle (none: no shove does).
+ * most of the first run of them, and their middle (none: no shove does) —, as `run` reads them.
  */
-export function edgeWindow(body: EdgeBody, edge: number) {
+export function edgeWindow(body: EdgeBody, edge: number, run: EdgeRun = edgeRun) {
   let low: number | undefined, high: number | undefined
   for (let push = SPACING; push <= HARDEST; push += SPACING) {
-    const run = edgeRun(body, edge, push)
-    if (run.teetered !== undefined && run.lost === undefined) [low, high] = [low ?? push, push]
+    const { teetered, lost } = run(body, edge, push)
+    if (teetered !== undefined && lost === undefined) [low, high] = [low ?? push, push]
     else if (low !== undefined) break
   }
   return { low, high, middle: low === undefined ? undefined : (low + high!) / 2 }
@@ -233,9 +247,10 @@ export function heldShove(ragdoll: Ragdoll, edge: number, teeter = 1, windmill =
 }
 
 /** The least shove, N·s, that steps `body`'s ankle past an edge `edge` ahead of it with no teeter
- *  — the least a body kept before it by its ankle alone is drawn back at (none: no shove does). */
-export function edgeStepsOff(body: EdgeBody, edge: number) {
+ *  — the least a body kept before it by its ankle alone is drawn back at (none: no shove does) —,
+ *  as `run` reads it. */
+export function edgeStepsOff(body: EdgeBody, edge: number, run: EdgeRun = edgeRun) {
   for (let push = SPACING; push <= HARDEST; push += SPACING)
-    if (edgeRun({ ...body, ahead: 0 }, edge, push).teetered !== undefined) return push
+    if (run({ ...body, ahead: 0 }, edge, push).teetered !== undefined) return push
   return undefined
 }

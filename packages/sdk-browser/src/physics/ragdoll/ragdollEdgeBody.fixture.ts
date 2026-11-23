@@ -124,6 +124,28 @@ function soleOf(ragdoll: Ragdoll, way: Vector3) {
   }
 }
 
+/** How far each of `ragdoll`'s ankles stands across `way` from the middle of the two, m, as it
+ *  stands: its place across under its pose (`ragdollStep.cpp` reachOf, caughtPlace). */
+function widthOf(ragdoll: Ragdoll, way: Vector3) {
+  const [left, right] = ([-1, 1] as const).map((side) =>
+    tipOf(ragdoll, ragdoll.part('calf', side).index),
+  )
+  const apart = right.clone().sub(left)
+  apart.y = 0
+  return apart.addScaledVector(way, -dot(apart, way)).length() / 2
+}
+
+/** The lever, m, past its soles a body's trunk spends its momentum at, bent `share` as far as
+ *  forward: its torque `turned`, N·m, charged for the stop that ends its turn — its share
+ *  1 − e^(−ω·T) of it, T the time its bend takes at `hipSpeed` to `hipBend` —, over its weight
+ *  (`ragdollBalance.cpp` momentumOf). */
+export const trunkLever = (
+  body: { turned: number; omega: number; hipBend: number; hipSpeed: number; mass: number },
+  share: number,
+) =>
+  (body.turned * share * (1 - Math.exp((-body.omega * body.hipBend * share) / body.hipSpeed))) /
+  (body.mass * G)
+
 /** How far past the ankle of the leg a step leaves `ragdoll` on its step sets its own at most, m
  *  (`ragdollStep.cpp` strideOf, standsReach, stepReach), its legs as its animation holds them: as
  *  far as that leg stands from its hip — its pelvis let down `balance.dropLost` of a leg, the leg
@@ -147,12 +169,15 @@ function strideOf(ragdoll: Ragdoll, values: ReturnType<typeof defaultTuning>) {
  * `ragdoll` standing, as its balance reads it shoved toward its front (`FRONT`) — its masses as the
  * module runs them, its tuning `tuning` over the defaults for a body of `leg`, its teeter and
  * windmill strengths —: its mass, kg, its pendulum's rate, 1/s, its leg, m; its soles (`soleOf`),
- * m; what its trunk's bend at `hipSpeed` to `balance.hipBend` and its arms' circling at `slow`
- * (rad/s) — its rate changing at `accel`, rad/s² — take of its angular momentum, N·m·s, and the
- * lever each spends it at, m — the trunk's torque charged for the stop that ends its turn,
- * τ·(1 − e^(−ω·T)), the arms' as they come up to speed —; its reaction, s; its teeter's lean back
- * and reach past its feet, m; and the rest of its tuning its balance reads at an edge, as the
- * module reads it: the share of its soles' rounding its
+ * how far each ankle stands to its side of the shove's line (`widthOf`) and how far apart across
+ * two soles stand at least, their roundings (`ragdollStep.cpp` ownSide), m; what its trunk's bend
+ * at `hipSpeed` to `balance.hipBend` and its arms' circling at `slow` (rad/s) — its rate changing
+ * at `accel`, rad/s² — take of its angular momentum, N·m·s, the trunk's torque, N·m, and the lever
+ * each spends it at, m — the trunk's torque charged for the stop that ends its turn,
+ * τ·(1 − e^(−ω·T)) (`trunkLever`), the arms' as they come up to speed —, the trunk bent
+ * `balance.hipSide` as far to its side and `balance.hipBack` back; its reaction, s; its teeter's
+ * lean back and reach past its feet, m; and the rest of its tuning its balance reads at an edge, as
+ * the module reads it: the share of its soles' rounding its
  * reference may stand past them (`balance.leanWithin`); how far past what its momentum brings back
  * its capture point goes before a step (`step.slack`) and the shortest step worth taking at an edge
  * (`teeter.least`), m; how long its arms take to come to their circle there (`teeter.circle`), s;
@@ -173,20 +198,28 @@ export function edgeBody(
     mass = masses.reduce((sum, m) => sum + m, 0)
   const omega = Math.sqrt(G / (massCentre(ragdoll, masses).y - solesHeight(ragdoll)))
   const inertia = inertiasOf(ragdoll)
-  const { hipSpeed, hipBend, leanWithin } = values.balance,
+  const { hipSpeed, hipBend, hipSide, hipBack, leanWithin } = values.balance,
     { slow, accel } = values.windmill
   const trunk = inertia.trunk * hipSpeed,
     turned = (trunk * hipSpeed) / hipBend
+  const way = new Vector3(...FRONT),
+    sole = soleOf(ragdoll, way)
   return {
     mass,
     omega,
     leg,
-    ...soleOf(ragdoll, new Vector3(...FRONT)),
+    ...sole,
+    width: widthOf(ragdoll, way),
+    apart: 2 * sole.pad,
     trunk,
+    turned,
     arms: inertia.arms * slow * windmill,
-    trunkLever: (turned * (1 - Math.exp((-omega * hipBend) / hipSpeed))) / (mass * G),
+    trunkLever: trunkLever({ turned, omega, hipBend, hipSpeed, mass }, 1),
     armsLever: (inertia.arms * accel * windmill) / (mass * G),
     hipSpeed,
+    hipBend,
+    hipSide,
+    hipBack,
     slow,
     accel,
     reaction: values.body.reaction,
