@@ -339,6 +339,36 @@ std::optional<Given> toTakeBack(Rig &rig) {
   return given;
 }
 
+/// How far `part` stands from its aim `at`, `turn`, m: the farther of its capsule's two ends
+/// (`RagdollPartState::endA`, `endB`) from where that aim would hold it.
+float offAim(const RagdollPartState &part, Vec3 at, Quat turn) {
+  float most = 0;
+  for (Vec3 end : {part.endA, part.endB}) most = std::max(most, (at + turn * end - nowAt(part, end)).Length());
+  return most;
+}
+
+/// Whether the aim of `part`, asleep where it stands (`RagdollPartState::now`), left it: moved on
+/// away from it — farther than the aim at the step before — past how far the world lets a body's
+/// points drift and still sleep, `mPointVelocitySleepThreshold` over `mTimeBeforeSleep`
+/// (`offAim`). A body following that aim would have been kept awake; asleep, no hold moves it.
+bool leftByAim(const RagdollPartState &part) {
+  const PhysicsSettings &settings = world().system->GetPhysicsSettings();
+  float drift = settings.mPointVelocitySleepThreshold * settings.mTimeBeforeSleep;
+  float off = offAim(part, part.aim, part.aimTurn);
+  return off > drift && off > offAim(part, part.aimBefore, part.aimBeforeTurn);
+}
+
+/// Wakes `part` of `rig`, its body `id`, as what drives it moves on: a target on its way
+/// (`Rig::moving`) wakes a driven part — one standing still lets it sleep where it holds —, and so
+/// does an aim of the reflexes (`Rig::aimed`) that left a held part asleep (`leftByAim`). Woken by
+/// the animation's targets alone, a body wearing out on its feet, its stance sinking its pelvis
+/// 2.4 cm a second — slower than the world sleeps a body at —, slept 4 cm down and stood there
+/// while its aim went on 5 cm lower.
+void wakeDriven(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, BodyID id) {
+  if (rig.moving && (part.driveMuscle > 0 || part.driveHold > 0)) bodies.ActivateBody(id);
+  else if (rig.aimed && part.driveHold > 0 && !bodies.IsActive(id) && leftByAim(part)) bodies.ActivateBody(id);
+}
+
 }  // namespace
 
 void freeParts(Rig &rig, bool all) {
@@ -430,8 +460,8 @@ void applyDrive(Rig &rig, float dt) {
       }
       continue;
     }
-    // A target on its way wakes a driven part; one standing still lets it sleep where it holds.
-    if (rig.moving && (part.driveMuscle > 0 || part.driveHold > 0)) bodies.ActivateBody(id);
+    // A target or an aim on its way wakes a driven part; one standing still lets it sleep.
+    wakeDriven(rig, part, bodies, id);
     if (part.driveHold <= 0) continue;
     BodyLockWrite lock(locks, id);
     if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
