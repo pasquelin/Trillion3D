@@ -326,8 +326,22 @@ void liftOn(Rig &rig, Act &act, const Object &o, float w, float dt, Vec3 up) {
   bowBy(rig, l.bow, 1 - smooth(l.risen), w);
 }
 
+/// A lift whose object a throw took (`Lift::thrown`): its arms are the throw's, and the body goes
+/// on standing up from where its lift had come, at its lift's own pace (`riseBy`, `carry.lift`),
+/// what it came down by eased out as the lift eases it (`bowBy`) — a person rises on as it winds
+/// up. Dropped in the step the throw took the object, the bow of a body stooped over a box on a low
+/// table went at once: its holds gave its body some 91 N·m·s about its side in one step and 255 N·s
+/// up over two, and its planted soles passed that turn to its centre — 0.19 m/s back in one step,
+/// a catch backward after the throw.
+void riseOn(Rig &rig, Lift &l, float w, float dt) {
+  riseBy(rig, l.risen, dt);
+  rig.reflexes.acts.easing = rig.reflexes.acts.easing || l.risen < 1;
+  bowBy(rig, l.bow, 1 - smooth(l.risen), w);
+}
+
 /// CARRY's ask (law 12): on its feet, about the object asked — another one, or asked anew, from its
-/// start —, stage by stage; what it threw it leaves. What it reads of the object its pose takes.
+/// start —, stage by stage; what it threw it leaves, standing up on from its lift (`riseOn`). What
+/// it reads of the object its pose takes.
 void askCarry(Rig &rig, Act &act, float w, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Lift &l = r.acts.handled.lift;
@@ -338,6 +352,7 @@ void askCarry(Rig &rig, Act &act, float w, float dt, Vec3 up) {
     toStage(act, REACHING);
   }
   l.read = !l.thrown && r.phase == Phase::Standing && objectOf(act.body, o);
+  if (l.thrown && r.phase == Phase::Standing) return riseOn(rig, l, w, dt);
   if (!l.read) return;
   l.centre = o.centre;
   l.depth = halfAlong(o.bounds, frontOf(rig, up));

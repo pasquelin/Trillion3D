@@ -251,7 +251,9 @@
 //     Too heavy — its grips bearing `carry.strainShare` of what its
 //     arms bear at most while the object lags its rise by `carry.lag` (`liftStrains`) —, it rises no
 //     further and strains; `carry.strain` so, it lets go and stands. Let go of, it lets go. What it
-//     throws it leaves to the throw, and does not take up again till asked anew. PUSH or PULL the
+//     throws it leaves to the throw, and does not take up again till asked anew — thrown before
+//     its lift is over, it goes on standing up from it at its lift's pace (`riseOn`), never at
+//     once. PUSH or PULL the
 //     object given: its hands taken on its near face — at its chest's height to push, at its top to
 //     pull —, come down to them as to what it carries, it walks along its way — away from it
 //     pushing, back pulling — its capture point led v/ω along it (v the act's speed), less as what
