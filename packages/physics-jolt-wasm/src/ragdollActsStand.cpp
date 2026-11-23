@@ -6,6 +6,10 @@
 #include "ragdollArms.h"
 #include "ragdollStep.h"
 
+#include <Jolt/Physics/Body/BodyInterface.h>
+
+#include <limits>
+
 using namespace JPH;
 
 namespace trillion {
@@ -13,8 +17,9 @@ namespace trillion {
 namespace {
 
 /// A hop's stages (`stageOf`; `Act::kept`'s z the speed up it took off at):
-/// gathering — on one leg, its other up first —, crouched and pushing off; in the air; landed.
-enum Stage : int { GATHER, AIR, LANDED };
+/// gathering — on one leg, its other up first —, crouching; in the air; landed; pushing off from
+/// its crouch.
+enum Stage : int { GATHER, AIR, LANDED, PUSH };
 
 /// The middle of `poly`'s corners.
 Vec3 middleOf(const Polygon &poly) {
@@ -83,22 +88,102 @@ Leap leapOf(const Rig &rig, float depth, float pull) {
   return {rise, rise > 0 ? 2 * depth / rise : 0.0f};
 }
 
-/// Gathering for a hop off its legs `hops`, `since` seconds in: crouched `hop.depth` by `w` over
-/// `hop.crouch`, then its legs straightened against the ground at a constant push from rest over
-/// the `leapOf` time — that push its legs' off the ground (`pushOffGround`), its stance's crouch
-/// let go of as fast —, its reference brought ahead along its way as far as its pace over `hop.reach` asks
-/// (law 1: its capture point that pace over ω ahead) —; straight, asked still, every leg it hops on
-/// planted and no step on its way, its soles let go of: it leaves the ground at whatever speed its
-/// legs gave it, kept (`Act::kept`'s z). Whether it took off.
-bool gather(Rig &rig, Act &act, const bool hops[2], float since, float w, Vec3 up) {
+/// Gathering for a hop, `since` seconds in: crouched `hop.depth` by `w` over `hop.crouch`, then
+/// held there till it is crouched — its centre come down to rest in its crouch, what it still comes
+/// down at against its floor no more than one step `dt` of its push takes away (`leapOf`) —: its
+/// push begins from rest at the depth it reckons with, and the speed its legs give over that depth
+/// is all its own. Its weight brings it down no faster than a fall (`roomUnder`) and its holds lag
+/// their aims: pushing as its aim came to rest, a body still came down at 0.72 m/s on Earth — its
+/// push stopped that first, and it left at 1.77 m/s of the 2.1 its legs give —, and on the Moon
+/// its pelvis was down 3.3 cm of the 8.6 asked: it left at 0.62 m/s of 0.94. Whether it is
+/// crouched.
+bool crouched(Rig &rig, float since, float w, Vec3 up, float dt) {
   Reflexes &r = rig.reflexes;
-  float crouch = rig.tuned[TUNE_HOP_CROUCH], depth = rig.tuned[TUNE_HOP_DEPTH] * w, pull = pullOn(rig);
-  Leap leap = leapOf(rig, depth, pull);
-  float pushed = since - crouch;
-  if (pushed < 0) {
-    r.crouch += depth * smooth(since / crouch);
-    return false;
+  float crouch = rig.tuned[TUNE_HOP_CROUCH], depth = rig.tuned[TUNE_HOP_DEPTH] * w;
+  r.crouch += depth * smooth(since / crouch);
+  Leap leap = leapOf(rig, depth, pullOn(rig));
+  float step = depth > 0 ? Square(leap.rise) / (2 * depth) * dt : 0.0f;
+  return since >= crouch && (leap.rise <= 0 || (r.floorVelocity - r.ownVelocity).Dot(up) <= step);
+}
+
+/// Whether part `p` moves with the body as its own: neither moved kinematic nor torn off.
+bool ownPart(const RagdollPartState &p) { return !p.torn && !p.driveKinematic; }
+
+/// The angular momentum of `rig`'s own parts (`ownPart`) about its centre of mass as they move at
+/// this step (`measureParts`) — each one's centre's about it and its own turn's, its turning
+/// inertia the world's —, and in `inertia` theirs about that centre, kg·m².
+Vec3 turningOf(const Rig &rig, Mat44 &inertia) {
+  const Reflexes &r = rig.reflexes;
+  const BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  Vec3 turning = Vec3::sZero();
+  inertia = Mat44::sZero();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    const RagdollPartState &part = rig.parts[i];
+    Mat44 own;
+    if (!ownPart(part) || !own.SetInversed3x3(bodies.GetInverseInertia(rig.ragdoll->GetBodyID(int(i))))) continue;
+    Vec3 at = part.nowCentre - r.own;
+    turning += at.Cross(part.speed - r.ownVelocity) * part.mass + own.Multiply3x3(part.spin);
+    inertia += own + (Mat44::sScale(at.LengthSq()) - Mat44::sOuterProduct(at, at)) * part.mass;
   }
+  return turning;
+}
+
+/// How far from `rig`'s centre of mass, along `way` across `up`, the ground's force may pass
+/// through the soles of the legs `hops`: as far as they reach that way past it, their rounding with
+/// them (`footprint`) — none where they stand all behind it.
+float reachOf(Rig &rig, const bool hops[2], Vec3 way, Vec3 up) {
+  Polygon soles;
+  for (int k = 0; k < 2; ++k)
+    if (hops[k]) footprint(rig, rig.reflexes.legs[k], 3u, up, soles, false);
+  Vec3 centre = flat(rig.reflexes.own, up);
+  float most = -std::numeric_limits<float>::infinity();
+  for (int i = 0; i < soles.n; ++i) most = std::max(most, (soles.at[i] - centre).Dot(way));
+  return std::max(most + soles.pad, 0.0f);
+}
+
+/// IT LEAVES THROUGH ITS CENTRE (law 10): its legs push it straight off the ground through its
+/// centre of mass, and the ground's force on its soles turns it about that centre no more than it
+/// passes off it. What it turns about its centre across `up` as it leaves — what its holds gave it
+/// while its soles bore it, which on its feet nothing takes back (`takeBack`): its knees going back
+/// as they straighten under a trunk held upright, the pose's centre held over its feet, fastest as
+/// it leaves — is taken back from its whole body as one rigid turn about that centre, as far as its
+/// push of `impulse` N·s up through the soles of the legs `hops` turns it, passing as far ahead of
+/// that centre or behind it as they reach (`reachOf`). Off the ground its holds turn it no more
+/// (`takeBack`), its legs held under its centre (`inAir`): its soles come down under it. Left it,
+/// a hop in place at 1.13 m/s left the ground its pelvis turning forward at 0.9 rad/s, at 1.2 on
+/// Earth's high hop, as fast with the ground's grip or without: its soles came down 0.35 to
+/// 0.52 m behind its centre, and its knees gave way.
+void leaveThrough(Rig &rig, const bool hops[2], float impulse, Vec3 up) {
+  Reflexes &r = rig.reflexes;
+  Mat44 inertia, inverse;
+  Vec3 back = -flat(turningOf(rig, inertia), up);
+  // Passing `far` from its centre across up, a push of `impulse` up turns it by `far · impulse`.
+  float far = back.Length() / std::max(impulse, 1e-6f);
+  if (far <= 0 || !inverse.SetInversed3x3(inertia)) return;
+  float reach = reachOf(rig, hops, up.Cross(back).Normalized(), up);
+  Vec3 turn = inverse.Multiply3x3(back * std::min(1.0f, reach / far));
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    if (!ownPart(part)) continue;
+    Vec3 by = turn.Cross(part.nowCentre - r.own);
+    bodies.AddLinearAndAngularVelocity(rig.ragdoll->GetBodyID(int(i)), by, turn);
+    part.speed += by;
+    part.spin += turn;
+  }
+}
+
+/// Pushing off for a hop off its legs `hops`, `pushed` seconds after it was crouched (`crouched`):
+/// its legs straightened against the ground at a constant push from rest over the `leapOf` time —
+/// that push its legs' off the ground (`pushOffGround`), its stance's crouch let go of as fast —,
+/// its reference brought ahead along its way as far as its pace over `hop.reach` asks (law 1: its
+/// capture point that pace over ω ahead) —; straight, asked still, every leg it hops on planted and
+/// no step on its way, its soles let go of: it leaves the ground at whatever speed its legs gave
+/// it, kept (`Act::kept`'s z), through its centre (`leaveThrough`). Whether it took off.
+bool pushOff(Rig &rig, Act &act, const bool hops[2], float pushed, float w, Vec3 up) {
+  Reflexes &r = rig.reflexes;
+  float depth = rig.tuned[TUNE_HOP_DEPTH] * w, pull = pullOn(rig);
+  Leap leap = leapOf(rig, depth, pull);
   if (pushed < leap.push) {
     r.crouch += depth * (1 - Square(pushed / leap.push));
     // Its legs push off the ground (law 14) at the constant push that gives that speed over that
@@ -118,6 +203,7 @@ bool gather(Rig &rig, Act &act, const bool hops[2], float since, float w, Vec3 u
   for (int k = 0; k < 2; ++k)
     if (hops[k]) letGo(r.legs[k], ankleNow(rig, r.legs[k]), r.own);
   act.kept.SetZ(std::max(0.0f, r.ownVelocity.Dot(up)));
+  leaveThrough(rig, hops, r.mass * (act.kept.GetZ() + pull * leap.push), up);
   return true;
 }
 
@@ -144,10 +230,11 @@ bool inAir(Rig &rig, const bool hops[2], float since, float rise, float w, Vec3 
 }
 
 /// HOP: on both legs, or on the one `act` names — the other held up as on one leg throughout —,
-/// again and again while it is asked, stage after stage (`Stage`); landed, its knees give as a
-/// landing on its feet's do (`Landing`, `landingCrouch`: braked at its legs' strongest push from
-/// the speed it came down at, then rising over `roll.rise`), and it gathers again once risen.
-void hop(Rig &rig, Act &act, float w, Vec3 up) {
+/// again and again while it is asked, stage after stage (`Stage`) at steps of `dt`; landed, its
+/// knees give as a landing on its feet's do (`Landing`, `landingCrouch`: braked at its legs'
+/// strongest push from the speed it came down at, then rising over `roll.rise`), and it gathers
+/// again once risen.
+void hop(Rig &rig, Act &act, float w, Vec3 up, float dt) {
   bool on = (act.flags & ACT_FLAG_ON) != 0;
   int named = namedSide(act);
   bool hops[2] = {named != 1, named != 0};
@@ -156,7 +243,11 @@ void hop(Rig &rig, Act &act, float w, Vec3 up) {
   switch (Stage(stageOf(act))) {
     case GATHER:
       if (!ready) toStage(act, GATHER);
-      else if (gather(rig, act, hops, since, w, up)) {
+      else if (crouched(rig, since, w, up, dt)) toStage(act, PUSH);
+      break;
+    case PUSH:
+      if (!ready) toStage(act, GATHER);
+      else if (pushOff(rig, act, hops, since, w, up)) {
         toStage(act, AIR);
         inAir(rig, hops, 0, act.kept.GetZ(), w, up);
       }
@@ -237,8 +328,8 @@ void beam(Rig &rig, const Act &act, float w, Vec3 up) {
   bringOver(feet, onLine + front * (soleReach(rig, stood, front, up) + soleReach(rig, other, -front, up)), 1);
 }
 
-/// What act `kind` — one leg, a hop, a walk, a beam — asks of this step, at `w`, standing.
-void askStand(Rig &rig, uint32_t kind, Act &act, float w, Vec3 up) {
+/// What act `kind` — one leg, a hop, a walk, a beam — asks of this step of `dt`, at `w`, standing.
+void askStand(Rig &rig, uint32_t kind, Act &act, float w, Vec3 up, float dt) {
   const Reflexes &r = rig.reflexes;
   // What it starts from as it first stands asked: the leg its weight is over; a beam's line, under
   // the middle of its ankles; a hop's gathering.
@@ -250,7 +341,7 @@ void askStand(Rig &rig, uint32_t kind, Act &act, float w, Vec3 up) {
     case ACT_ONE_LEG:
       overOne(rig, namedSide(act, int(act.kept.GetX())), (act.flags & ACT_FLAG_ON) != 0, act.time > 0, w, up);
       break;
-    case ACT_HOP: hop(rig, act, w, up); break;
+    case ACT_HOP: hop(rig, act, w, up, dt); break;
     case ACT_STAGGER_WALK: staggerWalk(rig, act, w, up); break;
     case ACT_BEAM: beam(rig, act, w, up); break;
     default: break;
@@ -272,7 +363,7 @@ void askFeet(Rig &rig, Vec3 up, float dt) {
       continue;
     }
     a.feet.asked = true;
-    askStand(rig, kind, act, smooth(act.level) * act.weight, up);
+    askStand(rig, kind, act, smooth(act.level) * act.weight, up, dt);
     act.time += dt;
   }
 }
