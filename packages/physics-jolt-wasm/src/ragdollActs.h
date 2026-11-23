@@ -239,7 +239,9 @@
 //     grab ending with its act, closed or still reaching, lets go (`handsFor`). What
 //     its held hands' grips bear across up reaches its trunk through its arms — the holds that move
 //     its hands give its body no momentum of their own (`ragdollReflexes.h` law 1) —, and its
-//     balance leans into it as into any push (law 6). CARRY the object
+//     balance leans into what of it comes from without as into any push (law 6): of a body of mass
+//     m its centre weighs L of (`Carried::load`), (1 − L/m) of the pull — the share its centre
+//     counts is one body with it, moved from within. CARRY the object
 //     given: out of reach, it walks to it (`gait.lead` at most); its hands taken to its sides
 //     `carry.hold` of its height under its top, it comes down to them — its shoulders `carry.reach`
 //     over them, from a crouch for one past `carry.heavy` of its mass, its trunk upright, else
@@ -1116,8 +1118,10 @@ void askObjects(Rig &rig, uint32_t kind, Act &act, float w, float dt, JPH::Vec3 
 /// its feet).
 void poseObjects(Rig &rig, Pose pose, JPH::Vec3 up);
 /// What its held hands' grips bear across up while it pushes, pulls, throws, catches or swings — a
-/// hand its joints alone drive none: a blow, no steady push —, added to `held`, the forces its acts
-/// hold on it, N, which its balance leans into; its body feels it through its arms (`applyDrive`).
+/// hand its joints alone drive none: a blow, no steady push —, less the share of what each holds
+/// that its centre weighs as its own (`Carried::load`): moved from within, no push. Added to
+/// `held`, the forces its acts hold on it, N, which its balance leans into; its body feels it
+/// through its arms (`applyDrive`).
 void objectsPush(Rig &rig, float dt, JPH::Vec3 up, JPH::Vec3 &held);
 /// Act `kind` over: what it holds for it let go of, and what it kept forgotten.
 void endObjects(Rig &rig, uint32_t kind);

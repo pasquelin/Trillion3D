@@ -810,8 +810,24 @@ void objectsPush(Rig &rig, float dt, Vec3 up, Vec3 &held) {
   // the holds that move its hands give its body none of their own (`applyDrive`), so what holds
   // them back holds the body back. Its balance leans into it as into any steady push, no push of
   // its own added: one would be felt twice. A hand an act drives by its joints alone
-  // (`Acts::posed`) is no steady push.
-  held += gripsBear(rig, fastHands(rig) & ~uint32_t(a.posed), up, dt) * w;
+  // (`Acts::posed`) is no steady push. Nor is the share of what a hand holds that its centre
+  // weighs as its own (`Carried::load` of that body's mass, `measureParts`): held as one body with
+  // it, that share is moved from within — of a pull F from a body of mass m its centre counts L
+  // of, (1 − L/m)·F comes from without. Leant into whole, a body winding up to throw the 1.4 kg
+  // box it carried read its capture point 0.12 m ahead of where its own velocity put it and leant
+  // back against its hand's pull: its ground pushed it 14 N·s back over its wind-up, its capture
+  // point past its heels as its arm drove, and it stepped back after the throw.
+  uint32_t felt = fastHands(rig) & ~uint32_t(a.posed);
+  for (int s = 0; s < 2; ++s) {
+    if (!(felt & handBit(s))) continue;
+    BodyID id = heldFast(rig, s);
+    float load = 0;
+    for (const Carried &carried : rig.carried)
+      if (carried.body == id) load += carried.load;
+    Object o;
+    float counted = objectOf(id, o) ? Clamp(load / o.mass, 0.0f, 1.0f) : 0.0f;
+    held += gripsBear(rig, handBit(s), up, dt) * ((1 - counted) * w);
+  }
 }
 
 void endObjects(Rig &rig, uint32_t kind) {

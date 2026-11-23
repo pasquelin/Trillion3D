@@ -997,7 +997,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   the hang, ledge and ladder grips, hold fast only a free body no heavier than the ragdoll; from a
   heavier one the body hangs (`'hanging'`). What its held hands' grips bear across up while it pushes, pulls,
   throws, catches or swings is felt on its trunk — a hand its joints alone drive passes it on
-  through them —, and its balance leans into it as into any push. `act('carry', { object, value })`:
+  through them —, and its balance leans into what of it comes from without as into any push: of
+  a body of mass m its balance weighs L of, (1 − L/m) of the pull — what its hands hold in the
+  air, counted whole, is moved from within. `act('carry', { object, value })`:
   out of reach it walks to the object; its hands taken to its sides `tuning.carry.hold` of its
   height under its top, it comes down to them
   — from a crouch, its trunk near upright, for one past `tuning.carry.heavy` of its mass, stooped
