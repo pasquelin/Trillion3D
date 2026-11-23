@@ -174,7 +174,9 @@
 //    carrying reaches on through the ground to its arm's length. ITS LEGS, while a sole stands on
 //    the
 //    ground it was found on in this fall — as far over it as its animation stands its soles — and
-//    nothing else of it is down, carry what its hands leave, its knees holding where they stand: it
+//    nothing else of it is down, carry what its hands leave, its knees and its ankles holding where
+//    they stand, each at the torque its share makes about it — a foot come down on its toes under a
+//    carrying leg is not whipped over them, its heel under the ground in a step —: it
 //    topples about its soles and sinks on them slower than a fall and no faster than a landing, sat
 //    down on its knees falling back, straight-legged falling forward. ITS TRUNK falls with what
 //    bears
@@ -191,7 +193,11 @@
 //    trunk on them as on its feet: thrown off its feet it turns as one, never piked onto its seat
 //    nor dropped on its knees, its shins folded up behind them. Once anything else of it is down —
 //    its
-//    seat, its trunk, a knee —, every other joint of its legs is drawn at the fall's tone toward
+//    seat, its trunk, a knee —, a knee down while none of its trunk is bears it, and so does a sole
+//    standing beside it, as on its feet, where the body comes down onto that sole — its capture
+//    point (law 1) on that sole's side of the knee —: down on one knee, its other foot before it,
+//    it comes down over both; pitching on over the knee, the foot it leaves behind bears none of it
+//    — the ground only pushes —; every other joint of its legs is drawn at the fall's tone toward
 //    the
 //    pose it stood in, no knee nor ankle holding its shin or its foot up off the ground (law 4's
 //    bound), a raised one drawn down at that tone: from its seat it goes on onto its back, its legs
@@ -948,8 +954,9 @@ struct Reflexes {
   /// sole (left, right), then each hand (left, right), was last found on in this fall — known for
   /// the `footed` bits (1 the left sole, 2 the right, 4 the left hand, 8 the right: `handDown`) —,
   /// the soles standing on it at this step (`feet`, the soles' bits: none, it is not on its feet),
-  /// and whether anything else of it has come down in this fall — from then on no sole bears it, a
-  /// knee may. Begun anew at the fall's first step.
+  /// and whether anything else of it has come down in this fall — from then on it is on its feet no
+  /// more: a knee may bear it, and a sole standing beside that knee on the side the body comes down
+  /// onto (`ragdollBrace.cpp` solesBeside). Begun anew at the fall's first step.
   float footing[4] = {0, 0, 0, 0};
   uint8_t footed = 0, feet = 0;
   bool landed = false;
