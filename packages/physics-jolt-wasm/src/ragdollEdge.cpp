@@ -9,8 +9,15 @@ namespace trillion {
 
 namespace {
 
-/// Casts of the bisection that finds an edge along a line: it is known to the line's length / 2ⁿ.
-constexpr int EDGE_PROBES = 5;
+/// Casts of the bisection that finds an edge along a line: it is known to the line's length / 2ⁿ —
+/// a step's line of 0.7 m to 3 mm —, and the way out over it, across two such lines
+/// `teeter.aside` of a leg apart (`findEdge`), to that over their distance. Bisected in 5, a line
+/// was known to 2.2 cm: a straight edge's way out read 0.076 rad off it, its line 1.1 cm past it
+/// at the other foot, and a step held back there set its toes past it. Cast as an edge is found —
+/// a step's landing over no ground with none known (`pastEdge`) —, not at every step of the world:
+/// known, it stays till the body stands steady, has come back behind it or falls (`endTeeter`);
+/// 3 casts more a line, 6 an edge, paid once for it.
+constexpr int EDGE_PROBES = 8;
 
 /// Whether ground stands within `drop` under a sole at `at`, or above it (a step up).
 bool grounded(const Rig &rig, Vec3 at, Vec3 up, float drop) { return castScene(rig, at + up * drop, up * (-2 * drop)) >= 0; }

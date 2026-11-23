@@ -80,33 +80,37 @@
 //    centre, carried on from that sole's edge as the pendulum carries it, takes that leg's hip past
 //    where it stands on its ankle, its pelvis let down `balance.dropLost`; one drawn back before an
 //    edge as much quicker as it is shorter; never under `step.shortest` —, lifted `step.lift` of
-//    the leg by sin²(π s) over the first half of its time and set down by sin²(π p) over the last
-//    half of its way, p the share of it its ankle has gone along it, stopped no less than the share
-//    of its time — off the ground and onto it from rest, from above as it comes over where it lands
-//    —, its target following ξ for the first `step.retarget` of the swing, and stands where its
-//    foot came down on the ground, its sole's lowest point within the world's contact distance of
-//    where it stands there — come down on none, it hangs; off the ground past `balance.letGo`, both
-//    do, coming to hang under the body over `balance.hang` —; ξ past what steps of `step.shortest`,
-//    each a stride past the last — as far as the leg it leaves stands from its hip and the stepping
-//    one reaches from its own —, could ever catch (`canStep`; read from its stumble's second step
-//    on: its first is always tried), `step.most` steps in a row that do not gain on ξ — none
-//    finding it less far past the soles, as the next is taken, than any step of the stumble had: a
-//    stumble whose steps gain goes on however many it takes —, no foot down for longer than a fall
-//    of `fall.land` lasts — from less it lands on its feet; never sooner than `balance.aloft`, and
-//    no later when a lift or its own grip holds it up, or it left the ground faster than such a
-//    fall lands; asked to hop (`act('hop')`), its flight waited out however high: up at the speed u
-//    it left at, then down past where it left by `fall.land`, u/g + √(u²/g² + 2·`fall.land`/g) —, a
-//    step on its way or not, the trunk tilted past `balance.upright` (a cosine: 60°) or the pelvis
-//    dropped `balance.dropLost` of a leg under its stance — the foot it left behind, both down,
-//    leaving first to close the stance, never a catch from the ground (`closeBehind`) — lose the
-//    balance: the holds let go and the body falls — a stumble whose steps only keep up with ξ would
-//    run on, its push off the ground carrying it, and a body no step catches falls. No step is
-//    taken in place — its leg planted, no act asking its own steps of its feet, its sole covering
-//    where it would set its ankle already, from its ankle toward there (`stepsInPlace`) —: the body
-//    holds ξ where it stands, no catch to answer — no reaction counted toward it, no balance lost
-//    by it, its stumble steadying as with ξ within its soles —; the foot it left behind standing
-//    where its step would put it already, its knees give way only for what the other leg asks
-//    alone; its pelvis rises there.
+//    the leg by sin²(π s) over the first half of its time and set down by sin(π (1 − p)) over the
+//    last half of its way, p the share of it its ankle has gone along it, stopped no less than the
+//    share of its time — off the ground from rest, onto it from above as it comes over where it
+//    lands, at π·`step.lift` of the leg a unit of its way: as fast along up as its way still goes
+//    across, a heel set down, at rest where its way ends at rest; its sole lifted so, not its ankle
+//    alone: its ankle raised too, by the share of its lift risen, by as far as its sole hangs
+//    under it past the animation's — a foot left behind on its toes, its heel up —, but in a walk,
+//    which leaves no foot behind —, its target following ξ for the first `step.retarget` of the
+//    swing, and stands where its foot came down on the ground, its sole's lowest point within the
+//    world's contact distance of where it stands there — come down on none, it hangs; off the
+//    ground past `balance.letGo`, both do, coming to hang under the body over `balance.hang` —; ξ
+//    past what steps of `step.shortest`, each a stride past the last — as far as the leg it leaves
+//    stands from its hip and the stepping one reaches from its own —, could ever catch (`canStep`;
+//    read from its stumble's second step on: its first is always tried), `step.most` steps in a row
+//    that do not gain on ξ — none finding it less far past the soles, as the next is taken, than
+//    any step of the stumble had: a stumble whose steps gain goes on however many it takes —, no
+//    foot down for longer than a fall of `fall.land` lasts — from less it lands on its feet; never
+//    sooner than `balance.aloft`, and no later when a lift or its own grip holds it up, or it left
+//    the ground faster than such a fall lands; asked to hop (`act('hop')`), its flight waited out
+//    however high: up at the speed u it left at, then down past where it left by `fall.land`,
+//    u/g + √(u²/g² + 2·`fall.land`/g) —, a step on its way or not, the trunk tilted past
+//    `balance.upright` (a cosine: 60°) or the pelvis dropped `balance.dropLost` of a leg under its
+//    stance — the foot it left behind, both down, leaving first to close the stance, never a catch
+//    from the ground (`closeBehind`) — lose the balance: the holds let go and the body falls — a
+//    stumble whose steps only keep up with ξ would run on, its push off the ground carrying it, and
+//    a body no step catches falls. No step is taken in place — its leg planted, no act asking its
+//    own steps of its feet, its sole covering where it would set its ankle already, from its ankle
+//    toward there (`stepsInPlace`) —: the body holds ξ where it stands, no catch to answer — no
+//    reaction counted toward it, no balance lost by it, its stumble steadying as with ξ within its
+//    soles —; the foot it left behind standing where its step would put it already, its knees give
+//    way only for what the other leg asks alone; its pelvis rises there.
 //    THE FOOT LEFT BEHIND (`closeStance`): its stumble on — both soles down, no step on its way, no
 //    act asking of its feet, at no edge —, at once, the body still moving onto the foot that caught
 //    it, the foot that did not take its last step, its sole not over its place beside the other as
