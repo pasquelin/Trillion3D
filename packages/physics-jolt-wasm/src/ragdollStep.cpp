@@ -1200,15 +1200,27 @@ float setDown(const Rig &rig, const Leg &leg, float s, Vec3 up) {
 
 /// How high over its way the swinging ankle of `rig`'s step, `leg`'s, is lifted at the share `s` of
 /// its time, set down by the share `over` of its way (`setDown`): it leaves the ground by its time
-/// and comes down on it by its way — set down from above as it comes over where it lands, held up
-/// as long as it lags its way as it goes —, from rest and to rest, as a straight leg's knee could
-/// follow no faster: `step.lift` of its leg at most, as many times as high as an act asks
-/// (`FeetAsk::stepLift`: dragged feet) and as its swing does (`Reflexes::swingLift`). The step that
-/// answers a catch rises over its first `step.climb` and comes down over its last, as a step up a
-/// kerb and down again: high early, over what caught the other foot; any other step as a sine's
-/// square over each half. Set down by its time alone, a test body's foot asked a 0.75 m catch lagged
-/// its way 0.19 m as its time ran out, came down on the ground short of where it landed, and slid
-/// those 0.19 m there, its sole within 1.6 cm of the ground.
+/// and comes down on it by its way — held up while it is carried, as long as it lags its way as it
+/// goes, and set down from above as it comes over where it lands: `step.lift` of its leg at most,
+/// as many times as high as an act asks (`FeetAsk::stepLift`: dragged feet) and as its swing does
+/// (`Reflexes::swingLift`). The step that answers a foot caught rises over its first `step.climb`
+/// and comes down over its last, as a step up a kerb and down again: high early, over what caught
+/// the other foot. Any other rises from rest by a sine's square over the first half of its time,
+/// as a straight leg's knee could follow no faster, and comes down by a sine of what is left of
+/// its way over the last half of it: it meets the ground at π·lift a unit of its way, as fast along
+/// up as its way still goes across — a heel set down on the ground, not laid along it. A step its
+/// leg's push carries all its way (`swingWay`) lands at 2/T a unit of it, T its time, so at
+/// 2π·lift/T along up: some 1.7 m/s for a 0.93 m leg lifting 0.074 m in a 0.28 s step, which the
+/// ground meets along up and takes nothing of across; a closing step's way ends at rest
+/// (`closingWay`), and its foot comes down at rest. A foot at rest along up while its way still
+/// goes skims the ground over the last of it, whatever its shape — brought to rest over the last
+/// hundredths of its way, it crosses them within a world's step, faster than its hold follows its
+/// aim (`muscle.frequency`) —, and its hold lays it there late: set down by a sine's square, 0.10
+/// of its lift at 0.9 of its way (0.31 by a sine), 0.02 at 0.95 (0.16), a walk's foot touched the
+/// ground at 1.2 to 2.9 m/s still carried, its hold stopped it, and its walk lost 6 to 10 N·s a
+/// landing. Set down by its time alone, a test body's foot asked a 0.75 m catch lagged its way
+/// 0.19 m as its time ran out, came down on the ground short of where it landed, and slid those
+/// 0.19 m there, its sole within 1.6 cm of the ground.
 float liftAt(const Rig &rig, const Leg &leg, float s, float over) {
   const Reflexes &r = rig.reflexes;
   float climbs = rig.tuned[TUNE_STEP_CLIMB], rises, sets;
@@ -1217,10 +1229,33 @@ float liftAt(const Rig &rig, const Leg &leg, float s, float over) {
     sets = 1 - smooth((over - (1 - climbs)) / climbs);
   } else {
     rises = Square(std::sin(JPH_PI * std::min(s, 0.5f)));
-    sets = Square(std::sin(JPH_PI * std::max(over, 0.5f)));
+    sets = std::sin(JPH_PI * std::min(1 - over, 0.5f));
   }
   float lift = rig.tuned[TUNE_STEP_LIFT] * (r.acts.live.any() ? r.acts.feet.stepLift : 1.0f) * legOf(leg);
   return lift * std::min(rises, sets) * r.swingLift;
+}
+
+/// How much higher than its lift (`liftAt`) the swinging ankle of `rig`'s step, `leg`'s, is raised
+/// at the share `s` of its time, set down by the share `over` of its way, along `up`: as far as its
+/// sole hangs now under where the animation holds it under that ankle (`ankleOver`) — a foot left
+/// far behind, its toes pitched down —, by the share of its lift risen then: its sole, not its
+/// ankle alone, leaves the ground as its lift asks, from rest, and comes down flat as its lift is
+/// set down; none where its lift is none (`FeetAsk::stepLift`: dragged feet). Lifted at its ankle
+/// alone, a footed body shoved harder dragged its toes all the 0.67 m of its closing step — its
+/// ankle rose 6.4 cm, its sole never 1 cm, pitched 0.41 to 0.58 rad toes down —; on calves' ends,
+/// the catch after a row's first, leaving as the first landed, its way 1.16 m, kept its sole's
+/// lowest point within 2 cm of the ground 0.2 s, its ankle 5.6 cm up, its pelvis 0.3 m low.
+/// None in a walk (`walking`): a walk leaves no foot behind — each lands behind where its capture
+/// point comes to by what keeps it at its pace (`walkBehind`), within the stride its legs carry
+/// (`walkCarried`), and the next leaves from there —, so what its sole hangs under its ankle as it
+/// swings is its own gait's, its shin tilted and its foot rolled over its toes by its stride, some
+/// millimetres where a foot left behind hangs 5 to 10 cm. Raised by that hang too, a crowd body
+/// walking its way alone turned its trunk as under a press (`Reflexes::pressed`).
+float toesHung(const Rig &rig, const Leg &leg, float s, float over, Vec3 up) {
+  float most = liftAt(rig, leg, 0.5f, 0.5f);
+  if (most <= 0 || walking(rig.reflexes)) return 0.0f;
+  float hangs = ankleNow(rig, leg).Dot(up) - ankleOver(rig, leg, up) - lowestNow(rig.parts[soleOf(leg)], up);
+  return std::max(hangs, 0.0f) * liftAt(rig, leg, s, over) / most;
 }
 
 /// Whether the swinging `leg`, its step's time over, comes down at this step: its sole touches where
@@ -1357,8 +1392,9 @@ void swingStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float dt) {
     if (landing(rig, leg, r.swingFrom, at, to)) r.swingTo = to;
   }
   // Its foot leaves the ground by its time and comes down on it by its way, from above as it comes
-  // over where it lands — stopped, by its time too (`liftAt`, `setDown`).
-  float over = setDown(rig, leg, s, at.up), lift = liftAt(rig, leg, s, over);
+  // over where it lands — stopped, by its time too (`liftAt`, `setDown`) —, its sole lifted, not
+  // its ankle alone (`toesHung`).
+  float over = setDown(rig, leg, s, at.up), lift = liftAt(rig, leg, s, over) + toesHung(rig, leg, s, over, at.up);
   // Up a kerb its foot rises to the landing's height early, over its first `step.climb` of its time,
   // down one it comes down late, over the last of its way: it crosses the edge above the higher
   // side. Across up it goes the way its leg's push carries it, from rest and gathering speed all
