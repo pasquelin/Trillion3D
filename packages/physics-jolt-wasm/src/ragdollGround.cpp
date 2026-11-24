@@ -412,8 +412,7 @@ void catchSwing(Rig &rig, Leg &leg, const Pendulum &at) {
   float felt = rig.tuned[TUNE_TRIP_FELT];
   if (felt <= 0) return;
   Vec3 up = at.up, span = flat(r.swingTo - r.swingFrom, up), ankle = ankleNow(rig, leg);
-  const RagdollPartState &calf = rig.parts[leg.calf];
-  Vec3 going = calf.speed + calf.spin.Cross(ankle - calf.nowCentre);
+  Vec3 going = speedAt(rig.parts[leg.calf], ankle);
   float behind = flat(leg.ankle - ankle, up).Dot(span) * felt, lag = rig.tuned[TUNE_TRIP_LAG];
   if (behind <= 0 || behind * behind <= lag * lag * span.LengthSq() || going.Dot(span) > 0) return;
   // Felt for once a swing: what holds it back stands in the scene, in its way along the path its

@@ -571,10 +571,11 @@ void rimFootprint(Rig &rig, const Leg &leg, uint32_t on, Vec3 up, Polygon &poly)
         if (leg.ground.moves ? castHit(rig, from, way, hit) : castStatic(rig, from, way, hit)) found |= 1u << k;
       }
     }
+    // No more corners than `poly` holds (`Polygon::MOST`).
     for (int k = 0; k < ways; ++k)
-      if (found & (1u << k)) poly.at[poly.n++] = flat(ends[e] + out[k], up);
+      if ((found & (1u << k)) && poly.n < Polygon::MOST) poly.at[poly.n++] = flat(ends[e] + out[k], up);
     // Ground under its middle alone: it stands on that point.
-    if (!found) poly.at[poly.n++] = flat(ends[e], up);
+    if (!found && poly.n < Polygon::MOST) poly.at[poly.n++] = flat(ends[e], up);
   }
 }
 
@@ -713,16 +714,6 @@ Vec3 aimedFor(const Rig &rig, const Leg &leg, Vec3 xi, Vec3 runs, const Pendulum
   return lands + way * rig.parts[soleOf(leg)].radius;
 }
 
-/// A step of leg `k` to catch `xi` as it would leave now (`startStep`): where that point runs from
-/// once the leg leaves (`runs`), where its ankle leaves from (`from`), how long its swing takes
-/// before a pace, and that pace — how many times as long an act, a foot caught and its footing make
-/// it —, the share of its time its foot is carried over (`carriedShare`), and where it would set its
-/// ankle (`target`).
-struct Planned {
-  Vec3 runs, from, target;
-  float span, pace, carried;
-};
-
 /// Where a step of `leg` leaves from: its plant, else where the step before aimed its ankle — a leg
 /// let go of, on its way to hang, or a closing step become the catch (`closeStance`) —, else where
 /// it is.
@@ -740,9 +731,11 @@ Vec3 leavesFrom(const Rig &rig, const Leg &leg) {
 /// `bear` at most; past what its leg carries it in that, the step of that time, its target as far
 /// along its way as its leg carries its foot then: it lands where it is aimed, and the next step
 /// catches what it left. Asked a metre in 0.2 s, a 0.78 m leg's foot came down 0.22 m short of its
-/// target and 0.175 m outward, planted there: the stance it then stood in was 0.77 m wide.
+/// target and 0.175 m outward, planted there: the stance it then stood in was 0.77 m wide. Its
+/// leg's push read once, kept for what reads the step after (`Planned::push`).
 void fitSwing(const Rig &rig, const Leg &leg, Vec3 xi, const Pendulum &at, float bear, Planned &plan) {
-  float push = swingPush(rig, leg), pace = plan.pace, carried = pace * plan.carried;
+  plan.push = swingPush(rig, leg);
+  float push = plan.push, pace = plan.pace, carried = pace * plan.carried;
   auto aim = [&](float span) {
     bool reached;
     Vec3 way, lands = aimedFor(rig, leg, xi, plan.runs, at, span * pace, span * pace, way);
@@ -807,11 +800,40 @@ Planned planStep(Rig &rig, int k, Vec3 xi, Vec3 runs, const Pendulum &at) {
   return plan;
 }
 
-/// The leg that steps to catch `xi`: `with` (-1: the one `stepLeg` chooses); none (-1) where what
-/// it stands in holds it past what it pulls it out with — mud (law 16).
-int steppingLeg(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, int with) {
+/// Keeps `plans` while they were made for the capture point `xi` running from `runs`, `rig`'s trip
+/// standing as it stood then (`StepPlans`); else empties them, to be made for these anew.
+void keepFor(const Rig &rig, StepPlans &plans, Vec3 xi, Vec3 runs) {
+  bool tripped = rig.reflexes.tripped;
+  if (plans.xi == xi && plans.runs == runs && plans.tripped == tripped) return;
+  plans.xi = xi;
+  plans.runs = runs;
+  plans.tripped = tripped;
+  plans.picked = plans.made[0] = plans.made[1] = false;
+}
+
+/// The step of leg `k` to catch `xi`, running from `runs` while both soles stand (`planStep`), as
+/// `plans` made it at this step — made there now, else.
+const Planned &planned(Rig &rig, StepPlans &plans, int k, Vec3 xi, Vec3 runs, const Pendulum &at) {
+  keepFor(rig, plans, xi, runs);
+  if (!plans.made[k]) {
+    plans.plan[k] = planStep(rig, k, xi, runs, at);
+    plans.made[k] = true;
+  }
+  return plans.plan[k];
+}
+
+/// The leg that steps to catch `xi`: `with` (-1: the one `stepLeg` chooses, once for that point in
+/// `plans`); none (-1) where what it stands in holds it past what it pulls it out with — mud
+/// (law 16).
+int steppingLeg(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, int with, StepPlans &plans) {
   const Acts &a = rig.reflexes.acts;
-  return with < 0 ? stepLeg(rig, xi, runs, at) : a.live.any() && a.feet.stuck[with] ? -1 : with;
+  if (with >= 0) return a.live.any() && a.feet.stuck[with] ? -1 : with;
+  keepFor(rig, plans, xi, runs);
+  if (!plans.picked) {
+    plans.chosen = stepLeg(rig, xi, runs, at);
+    plans.picked = true;
+  }
+  return plans.chosen;
 }
 
 /// Whether a step of planted `leg` to `target` is one in place: its sole covers that target
@@ -837,14 +859,14 @@ int ungainedWith(const Reflexes &r, float out) { return r.steps > 0 && r.closing
 
 /// How far past the ankle of `stands`, the leg a step of `leg` leaves the body on, that step sets
 /// its own along `way` (a unit vector) at most, its foot leaving `behind` metres behind that ankle
-/// along it and carried `carried` seconds: as far as its leg carries its foot then (`swingFar`) less
-/// that, none back, no farther than its stride (`strideOf`) — a leg its hip's muscle moves none,
-/// its stride —; and where `way` runs toward the other leg's side of the body's right, as far as it
-/// runs along the body's front alone: no leg crosses over the other (`ownSide`), and a body carried
-/// straight aside gains nothing on its way by the leg on the far side, which comes up beside the
-/// other (`chooseLeg`).
-float gainOf(const Rig &rig, const Leg &leg, const Leg &stands, float behind, float carried, Vec3 way, Vec3 up) {
-  float stride = strideOf(rig, leg, stands, up), push = swingPush(rig, leg);
+/// along it and carried `carried` seconds: as far as its leg carries its foot then (`swingFar`, its
+/// muscles' `push`) less that, none back, no farther than its stride (`strideOf`) — a leg its hip's
+/// muscle moves none, its stride —; and where `way` runs toward the other leg's side of the body's
+/// right, as far as it runs along the body's front alone: no leg crosses over the other
+/// (`ownSide`), and a body carried straight aside gains nothing on its way by the leg on the far
+/// side, which comes up beside the other (`chooseLeg`).
+float gainOf(const Rig &rig, const Leg &leg, const Leg &stands, float push, float behind, float carried, Vec3 way, Vec3 up) {
+  float stride = strideOf(rig, leg, stands, up);
   float gain = push > 0 && carried > 0 ? Clamp(swingFar(push, carried) - behind, 0.0f, stride) : stride;
   Vec3 right = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero());
   float across = way.Dot(right) * signOf(legSide(rig.reflexes, leg));
@@ -881,48 +903,50 @@ bool goesOn(const Rig &rig, int k, int run, float out, const Pendulum &at, float
   Vec3 base = stands.planted ? stands.ankle : ankleNow(rig, stands);
   float time = plan.span * plan.pace, grows = std::exp(at.omega * time);
   // This step, its foot carried over its share of its time (`carriedShare`); the next two, steps
-  // of the stumble carried all theirs.
-  float first = gainOf(rig, leg, stands, flat(base - plan.from, up).Dot(way), time * plan.carried, way, up);
-  float second = gainOf(rig, stands, leg, first, time, way, up), third = gainOf(rig, leg, stands, second, time, way, up);
+  // of the stumble carried all theirs — each leg's push read once (`Planned::push`).
+  float push = swingPush(rig, stands);
+  float first = gainOf(rig, leg, stands, plan.push, flat(base - plan.from, up).Dot(way), time * plan.carried, way, up);
+  float second = gainOf(rig, stands, leg, push, first, time, way, up);
+  float third = gainOf(rig, leg, stands, plan.push, second, time, way, up);
   float landed = out * std::exp(at.omega * wait) - first, next = landed * grows - second;
   return landed <= 0 || next <= 0 || next * grows - third < landed;
 }
 
 /// How long, before its pace, the step `plan` of `leg` drawn back before an edge from the `asked`
 /// metres to the `went` takes: as much quicker as it is shorter, no quicker than `step.shortest`
-/// nor than its leg carries its foot there (`swingTime`).
-float drawnSpan(const Rig &rig, const Leg &leg, const Planned &plan, float asked, float went) {
+/// nor than its leg carries its foot there (`swingTime`, `Planned::push`).
+float drawnSpan(const Rig &rig, const Planned &plan, float asked, float went) {
   float span = std::max(rig.tuned[TUNE_STEP_SHORTEST], plan.span * went / asked), carried = plan.pace * plan.carried;
-  return carried > 0 ? std::max(span, swingTime(swingPush(rig, leg), went) / carried) : span;
+  return carried > 0 ? std::max(span, swingTime(plan.push, went) / carried) : span;
 }
 
 }  // namespace
 
-bool canStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out) {
+bool canStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, StepPlans &plans) {
   const Reflexes &r = rig.reflexes;
-  int k = stepLeg(rig, xi, runs, at);
+  int k = steppingLeg(rig, xi, runs, at, -1, plans);
   if (k < 0) return false;
   if (r.acts.drawn) return true;
-  Planned plan = planStep(rig, k, xi, runs, at);
+  Planned plan = planned(rig, plans, k, xi, runs, at);
   float wait = std::max(reactionOf(rig) - r.reacting, 0.0f) + plan.span * plan.pace;
   return goesOn(rig, k, ungainedWith(r, out), out, at, wait, xi, plan);
 }
 
-bool stepsInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, int with) {
-  int k = steppingLeg(rig, xi, runs, at, with);
+bool stepsInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, StepPlans &plans, int with) {
+  int k = steppingLeg(rig, xi, runs, at, with, plans);
   // A leg in the air comes down wherever it lands: no plan is read for it.
   if (k < 0 || !rig.reflexes.legs[k].planted) return false;
-  return inPlace(rig, rig.reflexes.legs[k], planStep(rig, k, xi, runs, at).target, at.up);
+  return inPlace(rig, rig.reflexes.legs[k], planned(rig, plans, k, xi, runs, at).target, at.up);
 }
 
-bool startStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, int with) {
+bool startStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, StepPlans &plans, int with) {
   Reflexes &r = rig.reflexes;
   // A leg what it stands in holds past what it pulls it out with — mud — steps not (law 16): the
   // other steps; held by both, none. The leg asked for (`with`) steps or none does.
-  int k = steppingLeg(rig, xi, runs, at, with);
+  int k = steppingLeg(rig, xi, runs, at, with, plans);
   if (k < 0) return false;
   Leg &leg = r.legs[k];
-  Planned plan = planStep(rig, k, xi, runs, at);
+  Planned plan = planned(rig, plans, k, xi, runs, at);
   // A stumble goes on while its steps gain on its capture point, however many it takes: it gives up
   // after `step.most` in a row that do not, or once no steps such as this one could catch that
   // point (`goesOn`) — a body its steps only keep up with is carried on by its stance's push off the
@@ -944,7 +968,7 @@ bool startStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, int 
   // Drawn back before an edge, it is as much quicker as it is shorter than the step asked, as its
   // leg carries its foot there (`drawnSpan`).
   float asked = flat(plan.target - from, at.up).Length(), went = flat(to - from, at.up).Length();
-  r.swingSpan = (asked > went ? drawnSpan(rig, leg, plan, asked, went) : plan.span) * plan.pace;
+  r.swingSpan = (asked > went ? drawnSpan(rig, plan, asked, went) : plan.span) * plan.pace;
   // The step that answers a foot caught lifts its foot high (law 14); wary of its footing, its
   // feet go lower.
   r.swingKind = r.tripped ? Swing::Recovery : Swing::Step;
@@ -1072,10 +1096,11 @@ bool openRate(Reflexes &r, Vec3 xi, Vec3 up, Vec3 &rate) {
 }
 
 /// How long `leg`'s closing step to `to` takes: a step's time (`step.time`), no less than its leg
-/// takes to carry its foot there from rest to rest (`swingTime`, `closingPush`).
-float closingSpan(const Rig &rig, const Leg &leg, Vec3 to, const Pendulum &at) {
+/// takes to carry its foot there from rest to rest, its muscles' `push` read so (`swingTime`,
+/// `closingPush`).
+float closingSpan(const Rig &rig, const Leg &leg, float push, Vec3 to, const Pendulum &at) {
   float span = stepSpan(rig, at.omega);
-  return std::max(span, swingTime(closingPush(rig, leg), flat(to - leg.ankle, at.up).Length()));
+  return std::max(span, swingTime(push, flat(to - leg.ankle, at.up).Length()));
 }
 
 /// Where `leg`'s closing step sets its ankle: its place beside the other (`besideOther`, turned with
@@ -1101,8 +1126,9 @@ Vec3 closingPlace(const Rig &rig, const Leg &leg, Vec3 up, Quat turn) {
 /// where it goes are one.
 Vec3 closingTarget(const Rig &rig, const Leg &leg, const Pendulum &at, Quat turn, float &span) {
   Vec3 to = closingPlace(rig, leg, at.up, turn);
-  span = closingSpan(rig, leg, to, at);
-  return withinSwing(closingPush(rig, leg), leg.ankle, to, span, at.up);
+  float push = closingPush(rig, leg);
+  span = closingSpan(rig, leg, push, to, at);
+  return withinSwing(push, leg.ankle, to, span, at.up);
 }
 
 /// Starts the closing step of `rig`'s leg `k` to `to` over `span` seconds (`Swing::Closing`): before
@@ -1183,7 +1209,8 @@ void followClosing(Rig &rig, Vec3 xi, float held, const Pendulum &at, Quat turn)
   if (closedOut(rig, leg, sole, r.swingTo, xi, at, turn, left) <= held + slack) return;
   float out;
   Vec3 runs = runsFrom(sole, xi, at, true, out);
-  startStep(rig, xi, runs, at, out, r.swing);
+  StepPlans plans;
+  startStep(rig, xi, runs, at, out, plans, r.swing);
 }
 
 /// The share of its way across up the swinging ankle of `rig`'s step, `leg`'s, has gone: how far it
@@ -1208,8 +1235,7 @@ float wayOver(const Rig &rig, const Leg &leg, Vec3 up) {
 /// back from the face at 2.3 m/s.
 float setDown(const Rig &rig, const Leg &leg, float s, Vec3 up) {
   const Reflexes &r = rig.reflexes;
-  const RagdollPartState &calf = rig.parts[leg.calf];
-  Vec3 going = calf.speed + calf.spin.Cross(ankleNow(rig, leg) - calf.nowCentre);
+  Vec3 going = speedAt(rig.parts[leg.calf], ankleNow(rig, leg));
   float over = wayOver(rig, leg, up);
   return going.Dot(flat(r.swingTo - r.swingFrom, up)) > 0 ? over : std::max(over, std::min(s, 1.0f));
 }
@@ -1408,13 +1434,13 @@ int leftBehind(const Rig &rig, const Pendulum &at, Vec3 moving) {
   return flat(r.legs[s].ankle - at.centre, at.up).Dot(moving) < 0 ? s : -1;
 }
 
-bool closeBehind(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, Vec3 moving, Quat turn) {
+bool closeBehind(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, Vec3 moving, Quat turn, StepPlans &plans) {
   Reflexes &r = rig.reflexes;
   int behind = leftBehind(rig, at, moving);
   if (behind < 0) return false;
   // An act on its feet asks its own steps of them (`FeetAsk`): the foot it left behind takes its
   // walk's next (`startStep`).
-  if (r.acts.live.any() && r.acts.feet.asked) return startStep(rig, xi, runs, at, out, behind);
+  if (r.acts.live.any() && r.acts.feet.asked) return startStep(rig, xi, runs, at, out, plans, behind);
   r.closing = behind;
   float span;
   Vec3 to = closingTarget(rig, r.legs[behind], at, turn, span);
