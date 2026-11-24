@@ -90,6 +90,8 @@ export function ragdollPage(
     bodies,
     writer,
     ragdolls,
+    /** Its joints, as a session keeps them: told the ones a step broke (`broke`). */
+    joints,
     wanted,
     vehicles,
     driven,
@@ -155,7 +157,7 @@ export const GROUND = [40, 1, 40] as const
  *  place of the worker: a frame, then one fixed step, then its tick. */
 export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number } = {}) {
   const page = ragdollPage(budget)
-  const { scene, writer, ragdolls, vehicles, driven } = page
+  const { scene, writer, ragdolls, joints, vehicles, driven } = page
   const jolt = await startModule(page.budget)
   const ground = new Mesh(box(...GROUND), new Material('meshStandard'))
   ground.position.y = -0.5
@@ -175,10 +177,12 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
      *  them, as the worker runs it. */
     step: () => water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, stepped++),
     /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
-     *  one by default —: its ragdolls', and its vehicles' while one is held (their speed, engine and
-     *  gear). */
+     *  one by default —: its ragdolls', its vehicles' while one is held (their speed, engine and
+     *  gear), and the joints that step broke (`../step/tickResults.ts`). */
     receive(steps = 1) {
       ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, steps, page.s.wakes)
+      const broken = jolt.broken()
+      if (broken.length) joints.broke(broken)
       if (driven.size) vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, steps)
     },
     /** `frames` frames of one fixed step each (`frame`, `step`, `receive`); `animate(frame)` writes
