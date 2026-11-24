@@ -78,13 +78,17 @@
 //    place under the animated pose as leaves ξ between its feet — none ahead along ξ's way, all
 //    behind it, across it within `balance.leanWithin` of the soles' rounding from the line to its
 //    other planted ankle, on its own side of that ankle by their soles' roundings, no leg crossing
-//    the other; the place an act on its feet asks, whole —, no farther from its hip than
-//    `step.reach`·balance legs nor than the leg stands on, its pelvis let down less than
-//    `balance.dropLost`, set on the ground found within a drop (`teeter.drop`) of it, in
+//    the other, and as far from it as the pose stands them apart — under its own hip — where the
+//    stance its soles then make holds ξ within `balance.leanWithin` of their rounding: nearer only
+//    as ξ's fall across asks (`besideHip`); the place an act on its feet asks, whole —, no farther
+//    from its hip than `step.reach`·balance legs nor than the leg stands on, its pelvis let down
+//    less than `balance.dropLost`, set on the ground found within a drop (`teeter.drop`) of it, in
 //    `step.time`/ω seconds — no longer than the leg it leaves the body on bears it: down before the
 //    centre, carried on from that sole's edge as the pendulum carries it, takes that leg's hip past
 //    where it stands on its ankle, its pelvis let down `balance.dropLost`; one drawn back before an
-//    edge as much quicker as it is shorter; never under `step.shortest` —, lifted `step.lift` of
+//    edge as much quicker as it is shorter; never under `step.shortest` —, carried round the other
+//    planted leg as it passes it, out to its own side as far as the legs stand apart there and back
+//    on its way once past, never through it (`roundOther`), lifted `step.lift` of
 //    the leg by sin²(π s) over the first half of its time and set down by sin(π (1 − p)) over the
 //    last half of its way, p the share of it its ankle has gone along it, stopped no less than the
 //    share of its time — off the ground from rest, onto it from above as it comes over where it
@@ -657,12 +661,12 @@ struct Leg {
   /// What its sole stands on (law 14): as the cast that planted it, or the last that looked for its
   /// ground, met it, or as its ground was proved since (`meetGround`).
   mutable Met ground;
-  /// The ground proved under each end of its sole (`standsOn`, `ragdollStep.cpp` provedGround) —
-  /// on a floor that moves, what its last cast found there, where it stood in that floor's frame
-  /// —: where the end stood, the world's
-  /// static epoch then (`World::staticEpoch`; 0: never), and whether one static piece stood under
-  /// the whole square about it — a planted sole's end near there stands on it with no cast. Kept
-  /// as the sole is read (`mutable`).
+  /// The ground proved under each end of its sole (`standsOn`, `ragdollStep.cpp` provedGround) — on
+  /// a floor that moves, what its last cast found there, where it stood in that floor's frame —:
+  /// where the end stood, the world's static epoch then (`World::staticEpoch`; 0: never, or seen
+  /// there moving on faster than a proof pays for, `staysOn`), and whether one static piece stood
+  /// under the whole square about it — a planted sole's end near there stands on it with no cast.
+  /// Kept as the sole is read (`mutable`).
   mutable JPH::Vec3 provedAt[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   int thigh = -1, calf = -1, foot = -1;
   float upper = 0, lower = 0, plantLow = 0, hang = 1;
