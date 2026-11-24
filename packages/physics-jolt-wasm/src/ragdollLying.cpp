@@ -37,15 +37,24 @@ void measureLie(Rig &rig) {
     if (part.parent >= 0) part.lie = (rig.parts[part.parent].nowTurn.Conjugated() * part.nowTurn).Normalized();
 }
 
+/// Tells whether `rig` lies face down: its pelvis's front turned below the horizon.
+void tellSide(Rig &rig) {
+  Reflexes &r = rig.reflexes;
+  r.bits &= ~uint32_t(RAGDOLL_STATUS_FACE_DOWN);
+  Vec3 front = rig.parts[r.pelvis].nowTurn * r.front;
+  if (front.Dot(upward()) < 0) r.bits |= RAGDOLL_STATUS_FACE_DOWN;
+}
+
 /// At rest: it tells it, and whether it lies face down; its muscles keep the pose it rests in. What
-/// stirs it is counted from now: put to sleep by a step, the motion it last had is not a stir.
+/// stirs it is counted from now: put to sleep by a step, the motion it last had is not a stir; what
+/// it sinks by from the height its centre rests at is its own (`sinksAlone`).
 void rest(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.phase = Phase::Rested;
   r.stirred = 0;
   r.bits |= RAGDOLL_STATUS_RESTED;
-  Vec3 front = rig.parts[r.pelvis].nowTurn * r.front;
-  if (front.Dot(upward()) < 0) r.bits |= RAGDOLL_STATUS_FACE_DOWN;
+  r.restHeight = r.own.Dot(upward());
+  tellSide(rig);
   measureLie(rig);
 }
 
@@ -176,6 +185,33 @@ void keepAwake(Rig &rig, bool asleep) {
   }
 }
 
+/// Whether `rig`, at rest, moves by its own weight alone: its parts' motion — their kinetic
+/// energy, none torn off — no more than its weight gave it in sinking since it came to rest
+/// (`Reflexes::restHeight`, its centre's height then). So moves a limb its muscles hold short of
+/// its weight (`holdsAtMost`) coming down onto what it lies on, a knee left drawn up toppling
+/// over: what it lies on bears no less of it than before. A blow, a push, its ground's motion or a
+/// body laid on it gives it more than its own descent does.
+bool sinksAlone(const Rig &rig) {
+  const Reflexes &r = rig.reflexes;
+  float moving = 0;
+  for (const RagdollPartState &part : rig.parts)
+    if (!part.torn) moving += 0.5f * part.mass * part.speed.LengthSq();
+  return moving <= r.mass * pullOn(rig) * std::max(r.restHeight - r.own.Dot(upward()), 0.0f);
+}
+
+/// At rest and moving by its own weight alone (`sinksAlone`): it rests on, its muscles keeping the
+/// pose it sinks into step by step, as they did before it came to rest — never pulling a limb back
+/// up toward the pose it rested in —, the side it lies on told afresh from it. Told out of its rest
+/// as it went on settling, a body come to rest after its rise lay back, a limb the rise had raised
+/// still coming down, was asked to rise again at once, its get-up's wait begun anew
+/// (`ragdollGetUp.ts`): the test humanoid shoved onto its back was told at rest every 55 to 90
+/// frames, never asleep.
+void restOn(Rig &rig) {
+  rig.reflexes.stirred = 0;
+  tellSide(rig);
+  measureLie(rig);
+}
+
 }  // namespace
 
 void lie(Rig &rig, float dt, bool asleep) {
@@ -199,10 +235,13 @@ void lie(Rig &rig, float dt, bool asleep) {
   // —, it lies anew from the pose it was moved from: at rest again once it stills, the side it then
   // lies on told afresh. Moved by an act, it rests not while it does, however slowly. At rest once
   // still for `writhe.restTime`; a contact's jitter, or a body a tap woke settling back within as
-  // long — no faster than `writhe.stir` times rest —, leaves it at rest.
-  bool stirs = r.acts.stirs;
+  // long — no faster than `writhe.stir` times rest —, leaves it at rest; and so does its own
+  // weight, what it lies on bearing it as before (`restOn`).
+  bool stirs = r.acts.stirs, rested = r.phase == Phase::Rested && !asleep;
   float restTime = rig.tuned[TUNE_WRITHE_REST_TIME];
-  if (r.phase == Phase::Rested && !asleep && (stirs || (!still && (r.stirred > restTime || !resting(rig, rig.tuned[TUNE_WRITHE_STIR]))))) {
+  bool moved = rested && !still && (r.stirred > restTime || !resting(rig, rig.tuned[TUNE_WRITHE_STIR]));
+  if (moved && !stirs && sinksAlone(rig)) restOn(rig);
+  else if (rested && (stirs || moved)) {
     r.phase = Phase::Lying;
     r.bits &= ~uint32_t(RAGDOLL_STATUS_RESTED | RAGDOLL_STATUS_FACE_DOWN);
     measureLie(rig);
