@@ -1333,8 +1333,11 @@ float bearsAtMost(const Rig &rig, int s, JPH::Vec3 up);
 /// and its parent turned each their way (`RagdollPartState::borne`) — at a planted hip the pelvis
 /// alone: what turns the thigh goes down the leg to the ground, which takes it —: its motor's
 /// spring corrects what is left, as stiff as ever, and a crate held before the chest leans no
-/// trunk over, nor pitches its pelvis on its hips. Below the hips no thigh, knee, ankle or sole is turned by
-/// it: the balance stands its loaded centre over its soles by the ground's push alone.
+/// trunk over, nor pitches its pelvis on its hips. The shoulder and the elbow of each arm whose
+/// hand holds a free body are given so the moment of its share of it — what holds it shared
+/// evenly — (`bearOnArm`): its arms carry it as its trunk feels it, never sinking first to load
+/// their motors. Below the hips no thigh, knee, ankle or sole is turned by it: the balance stands
+/// its loaded centre over its soles by the ground's push alone.
 void bearOnTrunk(Rig &rig);
 /// The body hand `s`'s grip holds fast — what moves with the hand —; none (invalid) for none.
 JPH::BodyID heldFast(const Rig &rig, int s);
