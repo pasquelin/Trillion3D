@@ -60,7 +60,8 @@ export const RAGDOLL_REFLEXES = {
   /** Falling, reaches the hands for the predicted impact, elbows soft; braced while a hand is
    *  down on a surface, until it lies. */
   brace: { default: 1, minimum: 0, maximum: 1 },
-  /** Guards the head with the arms and drops the chin when it would strike first or is hit. */
+  /** Guards the head with the arms and drops the chin when it would strike first off its feet — on
+   *  them it topples about its soles, its head coming down with its chest — or is hit. */
   protectHead: { default: 1, minimum: 0, maximum: 1 },
   /** Lying, moves weakly about where it fell a while (`RAGDOLL_TUNING.writhe`), then relaxes. */
   writhe: { default: 0.5, minimum: 0, maximum: 1 },

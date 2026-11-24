@@ -305,15 +305,15 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'fall.braceSoon':
     "The bracing arms at brace 1: its shoulders' and elbows' muscle, multiples of the page's; its elbows' once the impact comes — its shoulders' too once a hand is down —; and how long before the impact its elbows give.",
   'fall.protectTime':
-    "Its head is guarded when its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
+    "Its head is guarded when, off its feet — on them it topples about its soles, its head coming down with its chest —, its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
   'fall.headFirst':
-    "Its head is guarded when its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
+    "Its head is guarded when, off its feet — on them it topples about its soles, its head coming down with its chest —, its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
   'fall.chin':
-    "Its head is guarded when its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
+    "Its head is guarded when, off its feet — on them it topples about its soles, its head coming down with its chest —, its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
   'fall.guardAhead':
-    "Its head is guarded when its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
+    "Its head is guarded when, off its feet — on them it topples about its soles, its head coming down with its chest —, its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
   'fall.guardSide':
-    "Its head is guarded when its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
+    "Its head is guarded when, off its feet — on them it topples about its soles, its head coming down with its chest —, its own impact comes within `protectTime`, no later than its chest's by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`.",
   'fall.touch':
     "How near the ground a hand or a leg's end comes to touch it — 0.03 m on `RAGDOLL_REFERENCE_BODY` —; and how long with no hand down it tumbles on, its brace lost, to brace anew.",
   'fall.braceLost':
