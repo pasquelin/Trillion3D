@@ -1355,6 +1355,8 @@ void mapMoments(Rig &rig) {
     auto limb = [&](int i) { return ofArm(arm, i); };
     r.armsInertia += turnedInertia(rig, limb, shoulder, across);
   }
+  // What each leg's hip swings (`swingPush`), read once: a leg lost swings none.
+  for (int s = 0; s < 2; ++s) r.legsInertia[s] = r.legs[s].thigh >= 0 ? legInertia(rig, r.legs[s]) : 0.0f;
   // Its centre's, as what reads it reads the chest now — its centre's path cast to the ground
   // (`impactOf`): its bone's origin stands a half chest lower, which read a drop's feet 0.15 m
   // higher than they were.

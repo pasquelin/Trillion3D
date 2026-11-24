@@ -121,19 +121,16 @@ float carriedShare(const Rig &rig, Swing kind) { return kind == Swing::Recovery 
 /// acts and its wounds leave that leg — the share its drive is weakened by (`strengthOf`,
 /// `Acts::leg`, `weaken`) — (`torqueAt`: `muscle.loads` of the moment its leg's weight makes about
 /// that hip held out straight, its pendulum's m·g·d), over what the leg turns about the hip as it
-/// stands at rest — each of its parts' mass at its centre's distance, and its own turning
-/// (`RagdollPartState::turning`), I —, at its length from hip to ankle, l: loads·(m·g·d / I)·l,
-/// 1.5·loads·g for an even rod, 44 m/s² as made. Read frame by frame, the foot of a 0.78 m leg asked
-/// a metre in 0.2 s gathered 34 to 53 m/s², no more (`swingWay`). Read at the page's whole muscle,
-/// an exhausted walker's steps were timed and aimed for a foot two and a half times as quick as the
-/// 40 % its tiredness left it carried.
+/// stands at rest, I (`legInertia`, read once with the body's other moments: `Reflexes::
+/// legsInertia`), at its length from hip to ankle, l: loads·(m·g·d / I)·l, 1.5·loads·g for an even
+/// rod, 44 m/s² as made. Read frame by frame, the foot of a 0.78 m leg asked a metre in 0.2 s
+/// gathered 34 to 53 m/s², no more (`swingWay`). Read at the page's whole muscle, an exhausted
+/// walker's steps were timed and aimed for a foot two and a half times as quick as the 40 % its
+/// tiredness left it carried.
 float swingPush(const Rig &rig, const Leg &leg) {
   const RagdollPartState &thigh = rig.parts[leg.thigh];
-  Vec3 hip = thigh.restAt + thigh.restTurn * thigh.joint;
   int s = legSide(rig.reflexes, leg);
-  float turned = 0;
-  for (const RagdollPartState &part : rig.parts)
-    if (part.leg == s && !part.torn) turned += part.mass * (part.restAt + part.restTurn * part.centre - hip).LengthSq() + part.turning;
+  float turned = rig.reflexes.legsInertia[s];
   float muscle = thigh.muscle * strengthOf(rig) * rig.reflexes.acts.leg[s];
   return turned > 0 ? torqueAt(rig, thigh, muscle) * legOf(leg) / turned : 0.0f;
 }
@@ -797,6 +794,16 @@ Vec3 runsFrom(const Polygon &support, Vec3 xi, const Pendulum &at, bool touching
 
 Vec3 landsAt(Vec3 xi, Vec3 runs, const Pendulum &at, float left) {
   return flat(runs + (xi - runs) * std::exp(at.omega * std::max(left, 0.0f)), at.up);
+}
+
+float legInertia(const Rig &rig, const Leg &leg) {
+  const RagdollPartState &thigh = rig.parts[leg.thigh];
+  Vec3 hip = thigh.restAt + thigh.restTurn * thigh.joint;
+  int s = legSide(rig.reflexes, leg);
+  float turned = 0;
+  for (const RagdollPartState &part : rig.parts)
+    if (part.leg == s && !part.torn) turned += part.mass * (part.restAt + part.restTurn * part.centre - hip).LengthSq() + part.turning;
+  return turned;
 }
 
 // Led l ahead of its centre, a walk goes ω·l (`walkBehind`): the steps of its two legs, T₀ and T₁
