@@ -394,6 +394,19 @@ Vec3 tieOf(const Rig &rig, int on) {
   return rig.parts[on].nowCentre;
 }
 
+/// A rope's spring rate, rad/s: ω = 2π·`pull.hertz` (`makeRope`, `reeledTo`).
+float ropeRate(const Rig &rig) { return 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ]; }
+
+/// Where `rope`'s end stands in the world now: its first body's point.
+RVec3 ropeEnd(const TwoBodyConstraint &rope) {
+  return rope.GetBody1()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody1Matrix().GetTranslation());
+}
+
+/// Where `rope` is tied on its part in the world now: its second body's point.
+RVec3 ropeTied(const TwoBodyConstraint &rope) {
+  return rope.GetBody2()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody2Matrix().GetTranslation());
+}
+
 /// Makes rope `n` of pull `kind` on part `on` (`reel`): from where it is tied on its part
 /// (`tieOf`), to the act's point — far along its way; a lift with neither, `pull.lift` above `up` —,
 /// its end tied where that point stands to the body the act is about — it follows that body, and
@@ -422,8 +435,7 @@ bool makeRope(Rig &rig, uint32_t kind, const Act &act, int n, int on, float dt, 
   bore = again ? a.ropeBore[n] / dt : 0.0f;
   // Its spring is the whole body's on it: sized by the part it is tied to — a hand, a few hundred
   // grams —, a hanging body would stretch it by half a metre.
-  float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
-  a.rope[n] = tether(*holder, *body, end, tie, a.ropeLength[n], r.mass, rate, 1.0f);
+  a.rope[n] = tether(*holder, *body, end, tie, a.ropeLength[n], r.mass, ropeRate(rig), 1.0f);
   // A body it is tied to leaves the world with its rope (`forgetBody`, `dropTies`).
   if (!act.body.IsInvalid()) noteHeld();
   return true;
@@ -431,19 +443,15 @@ bool makeRope(Rig &rig, uint32_t kind, const Act &act, int n, int on, float dt, 
 
 /// The way `rope` pulls the part it is tied to: from where it is tied on it toward its end, as both
 /// stand now.
-Vec3 ropeWay(const TwoBodyConstraint &rope) {
-  RVec3 end = rope.GetBody1()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody1Matrix().GetTranslation());
-  RVec3 tie = rope.GetBody2()->GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody2Matrix().GetTranslation());
-  return Vec3(end - tie).NormalizedOr(Vec3::sZero());
-}
+Vec3 ropeWay(const TwoBodyConstraint &rope) { return Vec3(ropeEnd(rope) - ropeTied(rope)).NormalizedOr(Vec3::sZero()); }
 
 /// How fast the part `rope` is tied to closes on its end, m/s: the speeds of the points where it is
-/// tied and where its end stands (`Body::GetPointVelocity`) along the way it pulls (`ropeWay`).
+/// tied and where its end stands (`Body::GetPointVelocity`) along the way it pulls (`ropeWay`), read
+/// off those two points.
 float closingSpeed(const TwoBodyConstraint &rope) {
-  const Body &end = *rope.GetBody1(), &tied = *rope.GetBody2();
-  RVec3 at = end.GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody1Matrix().GetTranslation());
-  RVec3 tie = tied.GetCenterOfMassTransform() * RVec3(rope.GetConstraintToBody2Matrix().GetTranslation());
-  return (tied.GetPointVelocity(tie) - end.GetPointVelocity(at)).Dot(ropeWay(rope));
+  RVec3 at = ropeEnd(rope), tie = ropeTied(rope);
+  Vec3 way = Vec3(at - tie).NormalizedOr(Vec3::sZero());
+  return (rope.GetBody2()->GetPointVelocity(tie) - rope.GetBody1()->GetPointVelocity(at)).Dot(way);
 }
 
 /// The distance `rope`, `length` long and reeled in at `speed`, is set at (`reel`): short of that
@@ -457,8 +465,7 @@ float closingSpeed(const TwoBodyConstraint &rope) {
 /// drew it on, the rope bearing 35 to 115 N of the 1085 it may — and reached 0.18 m of the
 /// 0.225 m it was reeled in by.
 float reeledTo(const Rig &rig, const TwoBodyConstraint &rope, float length, float speed) {
-  float rate = 2 * JPH_PI * rig.tuned[TUNE_PULL_HERTZ];
-  return std::max(0.0f, length - 2 / rate * Clamp(closingSpeed(rope), 0.0f, speed));
+  return std::max(0.0f, length - 2 / ropeRate(rig) * Clamp(closingSpeed(rope), 0.0f, speed));
 }
 
 /// A standing `rig` its lift's ropes pull with `pull`, N — what they bore at the last step —,
@@ -523,7 +530,7 @@ void giveArmsToRope(Rig &rig, Pose pose, Vec3 up) {
   for (int k = 0; k < 2; ++k) {
     const Ref<TwoBodyConstraint> &rope = a.rope[ropeOf(ACT_DRAG) + k];
     if (!rope || parts[k] < 0) continue;
-    RVec3 end = rope->GetBody1()->GetCenterOfMassTransform() * RVec3(rope->GetConstraintToBody1Matrix().GetTranslation());
+    RVec3 end = ropeEnd(*rope);
     for (int s = 0; s < 2; ++s) {
       const Arm &arm = rig.reflexes.arms[s];
       if ((parts[k] == arm.lower || parts[k] == arm.hand) && armFree(rig, s))

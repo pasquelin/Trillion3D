@@ -314,9 +314,6 @@
   "packages/sdk-browser/src/physics/nodeFollow.test.ts": {
     "the reference": 1
   },
-  "packages/sdk-browser/src/physics/ragdoll/ragdollEdgeWindow.fixture.ts": {
-    "the reference": 1
-  },
   "packages/sdk-browser/src/physics/soft/soft.fixture.ts": {
     "the reference": 1
   },

@@ -131,7 +131,6 @@ export async function shoved(
   return {
     ragdoll,
     steps: landed,
-    landed: landed.length,
     catches,
     closes,
     lifted: feet.steps.filter((step) => lost === undefined || step.up < lost).length,

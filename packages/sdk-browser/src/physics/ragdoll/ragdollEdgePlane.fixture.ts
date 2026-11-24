@@ -26,6 +26,7 @@ import {
   goesOn,
   heldAt,
   RUN,
+  swingOn,
   ungainedWith,
   weightOf,
   type EdgeBody,
@@ -235,23 +236,10 @@ function startStep(body: EdgeBody, s: Stance, xi: P, out: number, edge: number, 
   return true
 }
 
-/** The step on its way at `t`: its target following where `xi` comes to early on — from the rim of
- *  the soles down, `support` —, landed at its end. */
-function swingOn(body: EdgeBody, s: Stance, xi: P, support: readonly P[], edge: number, t: number) {
-  s.swingTime += STEP
-  if (s.swingTime / s.span < body.step.retarget) {
-    const aimed = targetOf(body, s, s.swing, xi, support, s.span - s.swingTime)
-    const { to, worth } = landingOf(body, s, aimed, s.from, edge, t)
-    if (worth) s.to = to
-  }
-  if (s.swingTime < s.span) return
-  s.feet[s.swing] = s.to
-  s.swing = -1
-}
-
 /** One frame of the balance at `t` (`ragdollBalance.cpp` balance), then of the bodies — the
  *  ground's push, whole —, as the line's: `out` how far ξ stands past its soles' rounding, what its
- *  trunk and arms bring back of it read the way the pressure goes. */
+ *  trunk and arms bring back of it read the way the pressure goes; a step on its way aimed from the
+ *  rim of the soles down, `support` (`swingOn`). */
 function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
   const xi: P = [s.c[0] + s.v[0] / body.omega, s.c[1] + s.v[1] / body.omega]
   const support = supportOf(body, s)
@@ -264,7 +252,10 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
   const steps = past && (s.steps > 0 || s.reacting > body.reaction)
   const answered = !past || (steps ? startStep(body, s, xi, out, edge, t) : canStep(body, s, out))
   if (!answered && !(s.teetered !== undefined && out < body.reach)) s.lost = t
-  else if (s.swing >= 0) swingOn(body, s, xi, support, edge, t)
+  else if (s.swing >= 0)
+    swingOn(body, s, (left) =>
+      landingOf(body, s, targetOf(body, s, s.swing, xi, support, left), s.from, edge, t),
+    )
   const pull = body.omega ** 2
   s.v = [s.v[0] + pull * (s.c[0] - line[0]) * STEP, s.v[1] + pull * (s.c[1] - line[1]) * STEP]
   s.c = plus(s.c, s.v, STEP)

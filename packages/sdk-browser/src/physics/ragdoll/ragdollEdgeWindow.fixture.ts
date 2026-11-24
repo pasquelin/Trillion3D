@@ -173,13 +173,17 @@ function startStep(
   return true
 }
 
-/** The step on its way at `t`: its target following where `xi` comes to early on — running from
- *  the front `lead` of the sole it stands on —, landed at its end. */
-function swingOn(body: EdgeBody, s: Stance, xi: number, lead: number, edge: number, t: number) {
+/** The step on its way, a step on, along the line or in the plane: its target following early on
+ *  where `landing` sets it, given the seconds left before its foot comes down — where ξ comes to,
+ *  drawn back before the edge —, landed at its end. */
+export function swingOn<F>(
+  body: EdgeBody,
+  s: { swingTime: number; span: number; swing: number; feet: F[]; to: F },
+  landing: (left: number) => { to: F; worth: boolean },
+) {
   s.swingTime += STEP
   if (s.swingTime / s.span < body.step.retarget) {
-    const aimed = aimedFor(body, xi, lead, s.span - s.swingTime)
-    const { to, worth } = landingOf(body, s, aimed, s.from, edge, t)
+    const { to, worth } = landing(s.span - s.swingTime)
     if (worth) s.to = to
   }
   if (s.swingTime < s.span) return
@@ -200,7 +204,8 @@ function frame(body: EdgeBody, s: Stance, edge: number, t: number) {
   const answered =
     !past || (steps ? startStep(body, s, xi, lead, out, edge, t) : canStep(body, s, out))
   if (!answered && !(s.teetered !== undefined && out < body.reach)) s.lost = t
-  else if (s.swing >= 0) swingOn(body, s, xi, lead, edge, t)
+  else if (s.swing >= 0)
+    swingOn(body, s, (left) => landingOf(body, s, aimedFor(body, xi, lead, left), s.from, edge, t))
   s.v += body.omega ** 2 * (s.c - line) * STEP
   s.c += s.v * STEP
 }

@@ -689,7 +689,8 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   ankle as its knee — at the torque its share makes about it, giving as the body comes onto them;
   down on one knee, a sole on the side of it the body comes down onto bears with it, as a person
   leans on the foot before them, and a foot it pitches away from, left behind, bears nothing.
-  _Protect head_: the head's impact first, or a reaction time after a hit on
+  _Protect head_: the head's impact first off its feet — on them it topples about its soles, its
+  head coming down with its chest —, or a reaction time after a hit on
   it (a body striking it too): hands beside the head — once braced, a hit on the head alone lifts
   them off the ground —, chin down; standing, the arms rise there and go back, never thrown. _Writhe_: lying — its fall
   landed on the ground, or still across a wall or a rail however high, its centre slower than
