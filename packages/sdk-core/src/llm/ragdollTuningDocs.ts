@@ -902,7 +902,7 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
     "How long its hips and trunk take to turn through the throw: a hip throw's 0.3 to 0.6 s.",
   'grabThrow.along': "How near the throw's way the other's momentum must turn for it to let go.",
   'grabThrow.releaseFrom':
-    'The share of its drive past which that momentum lets it go: before, it holds on.',
+    'The share of its drive past which that momentum, gaining no more along the throw, lets it go: before, it holds on.',
   crowd: "`act('crowd')`: pressed in a crowd.",
   'crowd.guard':
     'How far before its chest its forearms are held, a share of its arm: room to breathe.',
