@@ -146,6 +146,7 @@ test('cuffed wrists (a distance joint of 0.15 m): as it topples and lies its mus
   )
   assert.ok(stage === 2, `its cuff gauged as it lay: reached ${when} alone`)
   assert.ok(held <= 0.01, `begun at its cuff, a step left its wrists ${n(0.15 + held)} m apart`)
+  assert.ok(reached > -Infinity, 'its wrists came to its cuff from within it')
   assert.ok(
     reached <= 0.01,
     `bringing them to its cuff, a step left its wrists ${n(reached)} m past where they parted to`,

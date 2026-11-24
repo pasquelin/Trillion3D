@@ -136,7 +136,7 @@ test('a hand torn off a weightless body is the body’s no more: it falls to the
 /** Flesh no slap tears, MPa. */
 const TOUGH = 100
 /** The share of a slap across a hand its wrist holds the step it lands — what drags the rest after
- *  it: some 3 N·s of 15 (`ragdollBehaviourActsMediaTear.fixture.ts`) —, how many times the pull a
+ *  it: some 6 N·s of 30 (`ragdollBehaviourActsMediaTear.fixture.ts`) —, how many times the pull a
  *  slap left is past the flesh turned on again, and pascals in a megapascal. */
 const WRIST = 0.2
 const PAST = 3
@@ -157,11 +157,13 @@ test('tearing turned off forgets the pull its flesh held: turned on again weaker
   // that impulse over the time: 120 N. Not forgotten, all but a step's share of it is read the
   // first step on, 80 N; flesh it is `PAST` times past on the hand's section, 0.0069 MPa: 26.7 N.
   // What its hand feels as its flesh is turned on again is the live pull of its spin, which
-  // nothing stops on a floating body — no pull remembered: read at its wrist by the weakest flesh
-  // it stays on at (a bisection), 16.5 N half a second after tearing was turned off, 8.0 N after
-  // the 2 s here — 7.6 on the main branch's module —, 6.9 to 7.0 N after 6 s, 1.2 N with no slap.
-  // Flesh of 0.002 MPa, 7.7 N on the hand's section, stood but 1 % over that live pull; this
-  // flesh, 26.7 N, stands 3.3 times past it, a third of the 80 N a pull not forgotten would read.
+  // nothing stops on a floating body — no pull remembered: read by the weakest flesh its hand
+  // stays on at (a bisection: a joint torn takes all that hangs from it — wrist, elbow or
+  // shoulder), told on its hand's section, 16.5 N half a second after tearing was turned off,
+  // 8.0 N after the 2 s here — 7.6 on the main branch's module —, 6.9 to 7.0 N after 6 s, 1.2 N
+  // with no slap. Flesh of 0.002 MPa, 7.7 N on the hand's section, stood 1 % over the main
+  // branch's 7.6 N, under this module's 8.0 N; this flesh, 26.7 N, stands 3.3 times past it, a
+  // third of the 80 N a pull not forgotten would read.
   const { time } = ragdoll.tuning.fracture
   const held = ((WRIST * SLAP) / time) * (1 - STEP / time)
   const { radius } = ragdoll.asset.parts[hand.index]

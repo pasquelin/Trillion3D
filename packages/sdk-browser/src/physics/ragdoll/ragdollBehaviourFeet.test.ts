@@ -207,7 +207,7 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
   // point held by its soles and its trunk, where a second catch leaves with it past what they hold
   // (`closerOf`). Read here, told with its slide, asserted after it.
   const off = closing ? closer.offAt(closing.up) : 0
-  const shut = `its second step left with its capture point ${n(off)} m off its soles' ends, ${n(closer.holds)} held`
+  const shut = `its second step ${off <= closer.holds ? 'closed its stance' : 'did not close its stance'}, its capture point ${n(off)} m off its soles' ends, ${n(closer.holds)} held`
   const s = feet.soles.indexOf(step.sole)
   const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
   const tilt = maxOf(landing.map((frame) => frame.tilts[s]))

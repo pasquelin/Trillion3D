@@ -160,12 +160,12 @@ test('its teeter off, the hardest shove its laws hold with it in the plane steps
   assert.ok(pelvis < TOP, `off the platform: its pelvis at ${pelvis.toFixed(3)} m`)
 })
 
-/** A shove a tenth past the hardest its laws hold in the plane: those laws are what the module
+/** A shove a twentieth past the hardest its laws hold in the plane: those laws are what the module
  *  holds there, not a bound well within it — the test humanoid's held 34.0 N·s, the module's own
  *  to half a newton-second (34.5 lost). */
-const PAST_MOST = 1.1
+const PAST_MOST = 1.05
 
-test('a tenth past the hardest shove its laws hold with its teeter in the plane, its balance goes', async () => {
+test('a twentieth past the hardest shove its laws hold with its teeter in the plane, its balance goes', async () => {
   const { run, impulse } = await atEdge(1, 1, (ragdoll) => PAST_MOST * inPlane(ragdoll))
   const told = `${n(impulse, 1)} N·s, ${PAST_MOST} times the most its laws hold: lost ${at(run.rose.get(S.lost))}`
   assert.ok(run.rose.has(S.lost), `its balance went: ${told}`)

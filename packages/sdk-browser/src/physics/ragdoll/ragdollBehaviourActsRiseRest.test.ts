@@ -51,6 +51,7 @@ test('shoved down onto its back, its get-up as made: it stands again, or it lies
   assert.ok(fell >= 0, `it fell (${told})`)
   if (standing) return
   assert.ok(rests.length >= 2, `lain back, it came to rest again (${told})`)
+  assert.ok(after.length >= 1, `a rest after a try ended (${told})`)
   assert.ok(
     after.every((s) => s >= wait - 2 * STEP),
     `never asked to rise again before its get-up’s wait (${told})`,
