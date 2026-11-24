@@ -1,12 +1,13 @@
 // The grab (`ragdollReflexes.h`, control law 10): a hand reaches for a point of a body or of the
 // world — its arm swept there about its shoulder at the arm's speed, as one that aims — and lays its
 // end on the surface its way there meets of what it grabs, come onto it from off it and slowing as
-// a person lays a hand on a thing — or its tip on the point in the open —, grips once it has stopped
-// where its end touches what it grabs by a joint that closes the hand there, lets go when it is
-// pulled past what the hand holds — its body's weight's share as `grip.load` says, none as made;
-// tiring at `grip.tire` —, or past the page's strength, and its arm, held by its muscles and the
-// grip alone, bends to lift the body — or what it holds — by its pull. The end of the arm passes
-// into what it grips, closed around it (`ragdollHolds`).
+// a person lays a hand on a thing — or its tip on the point in the open —, reaches on while it
+// rests short of it touching nothing, grips once it has stopped where its end touches what it
+// grabs by a joint that closes the hand there, lets go when it is pulled past what the hand holds
+// — its body's weight's share as `grip.load` says, none as made; tiring at `grip.tire` —, or past
+// the page's strength, and its arm, held by its muscles and the grip alone, bends to lift the body
+// — or what it holds — by its pull. The end of the arm passes into what it grips, closed around it
+// (`ragdollHolds`).
 #include "ragdollArms.h"
 #include "ragdollScene.h"
 
@@ -292,15 +293,16 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose, Ve
 /// it grips only where it touches it: closed on the point near it, the hand would hold the air in
 /// what lies there — a bar's middle, its tip drawn into the bar and pushed out by it at once, that
 /// push borne by its grip — and hold on to nothing once that body went. Touching nothing, it asks
-/// the scene nothing again till its end or its goal has moved half a `TOUCH`.
-void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal, bool laid) {
+/// the scene nothing again till its end or its goal has moved half a `TOUCH`: whether it rests so,
+/// unmoved where it last touched nothing — what reaches it on (`reachOn`).
+bool closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal, bool laid) {
   Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
   int h = endOf(arm);
   const RagdollPartState &end = rig.parts[h];
   float near = rig.tuned[TUNE_GRAB_NEAR];
   Vec3 tip = handTip(rig, arm), speed = end.speed + end.spin.Cross(tip - end.nowCentre) - moving;
-  if (speed.Length() * reactionOf(rig) > near) return;
+  if (speed.Length() * reactionOf(rig) > near) return false;
   constexpr float STILL = 0.25f * TOUCH * TOUCH;
   bool still = t.missed[s] && (end.nowCentre - t.missedEnd[s]).LengthSq() < STILL &&
                (goal - t.missedGoal[s]).LengthSq() < STILL;
@@ -314,8 +316,28 @@ void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal, bool laid) {
     t.missedEnd[s] = end.nowCentre;
     t.missedGoal[s] = goal;
   }
-  if (!touches && (named || laid || (tip - point).Length() > near)) return;
+  if (!touches && (named || laid || (tip - point).Length() > near)) return still;
   grip(rig, s, h, on, at, body);
+  return false;
+}
+
+/// Reaches hand `s` on, its arm swept and its end let down (`Targets::hover` within half a
+/// `TOUCH`), at rest where it last touched nothing (`closeOn`): its end — the centre of its cap
+/// laid on a surface (`laid`), else its tip — is posed past `goal` by what it still lacks of it
+/// (`Targets::beyond`), no faster than it would still close — `grab.near` in a reaction time —
+/// and no farther than `grab.reach` from `shoulder`. An arm its own weight, its joints or its
+/// trunk hold short of its pose reaches on, as a hand that feels nothing under it does, till it
+/// touches.
+void reachOn(Rig &rig, int s, Vec3 shoulder, Vec3 goal, bool laid, float dt) {
+  Targets &t = rig.reflexes.targets;
+  if (2 * t.hover[s] >= TOUCH) return;
+  const Arm &arm = rig.reflexes.arms[s];
+  const RagdollPartState &end = rig.parts[endOf(arm)];
+  Vec3 tip = handTip(rig, arm), lacks = goal - (laid ? tip + (end.nowCentre - tip).NormalizedOr(Vec3::sZero()) * end.radius : tip);
+  float most = rig.tuned[TUNE_GRAB_NEAR] * dt / std::max(reactionOf(rig), dt), far = lacks.Length();
+  Vec3 on = goal + t.beyond[s] + (far > most ? lacks * (most / far) : lacks) - shoulder;
+  float reach = rig.tuned[TUNE_GRAB_REACH];
+  t.beyond[s] = shoulder + (on.Length() > reach ? on.Normalized() * reach : on) - goal;
 }
 
 }  // namespace
@@ -540,8 +562,9 @@ void openGrips(Rig &rig, uint32_t hands) {
     t.borne[s] = 0;
     // From now on its hand rests (`grip`).
     t.freed[s] = world().time;
-    // Its arm reaches or aims anew from where it is (`sweepArm`).
+    // Its arm reaches or aims anew from where it is (`sweepArm`), posed where its end is laid.
     t.aiming[s] = false;
+    t.beyond[s] = Vec3::sZero();
     meetAnew(rig, s);
     for (size_t i = rig.carried.size(); i-- > 0;) {
       const Carried &carried = rig.carried[i];
@@ -742,12 +765,14 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     }
     Vec3 point, moving;
     if (!grabPoint(t, s, point, moving)) continue;
-    // A point out of reach is reached for along its way, never gripped: the arm stretched toward it
-    // goes with the body (`handHeld`). Within reach, the end is laid on what it grabs (`laidAt`).
+    // A point out of reach is reached for along its way, never gripped nor reached on past
+    // (`reachOn`): the arm stretched toward it goes with the body (`handHeld`). Within reach, the
+    // end is laid on what it grabs (`laidAt`).
     Vec3 out = point - shoulder, goal = point, off = Vec3::sZero();
     bool within = out.Length() <= reach;
     t.far[s] = !within;
     if (within) t.reachedAt = world().step;
+    else t.beyond[s] = Vec3::sZero();
     float radius = rig.parts[endOf(arm)].radius;
     bool laid = within && laidAt(rig, s, shoulder, point, radius, goal, off);
     // The arm sweeps there about its shoulder at its own speed (`sweepArm`) — put there at once, its
@@ -755,8 +780,9 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     // from off it: held `grab.hover` of its width off along the surface's way out while the arm
     // sweeps, let down `grab.letDown` times as fast as the sweep closes, its speed gone as it lands.
     // On its feet it takes `grab.landTime` at least to come down that far: what its swing carried
-    // its arm past its place is spent by then, and it lands where it was asked. It reaches as one
-    // that aims, at the aim's muscles (`aim.arm`, `aim.elbow`).
+    // its arm past its place is spent by then, and it lands where it was asked; come to rest short
+    // of it, touching nothing, it is posed on past it (`reachOn`). It reaches as one that aims, at
+    // the aim's muscles (`aim.arm`, `aim.elbow`).
     Vec3 to = (within ? goal : shoulder + out.Normalized() * reach) - shoulder;
     float length = to.Length(), high = hover * 2 * radius;
     Vec3 want = to.NormalizedOr(-up);
@@ -764,10 +790,10 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     if (!sweepArm(rig, s, want, dt)) t.settled = false;
     t.hover[s] = std::max(std::min(high, letDown * (t.aimWay[s] - want).Length() * length), lowest);
     Vec3 held = to + off * t.hover[s];
-    reachTip(rig, arm, shoulder, shoulder + Quat::sFromTo(want, t.aimWay[s]) * held, pole, pose, laid ? radius : 0.0f);
+    reachTip(rig, arm, shoulder, shoulder + Quat::sFromTo(want, t.aimWay[s]) * held + t.beyond[s], pole, pose, laid ? radius : 0.0f);
     toneArm(rig, arm, shoulderTone, elbowTone);
     if (!within) continue;
-    closeOn(rig, s, point, moving, goal, laid);
+    if (closeOn(rig, s, point, moving, goal, laid)) reachOn(rig, s, shoulder, goal, laid, dt);
     // Closed, its arm is its grip's from this step: left as it reached, the stance would move it
     // whole with the body (`centreStance`) and jerk what it has just closed on by as far.
     if (t.grip[s]) holdGrip(rig, s, shoulder, pole, dt, pose, up);

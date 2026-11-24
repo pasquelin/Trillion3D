@@ -98,6 +98,7 @@ void grabAt(Rig &rig, int s, BodyID body, Vec3 point) {
   t.grab[s] = point;
   t.far[s] = false;
   t.hover[s] = 0;
+  t.beyond[s] = Vec3::sZero();
   if (!body.IsInvalid()) watching = true;
 }
 

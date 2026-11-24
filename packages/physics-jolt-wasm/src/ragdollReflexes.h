@@ -335,12 +335,14 @@
 //    body —, its forearm and hand one bone, its end laid on the surface its way from the shoulder
 //    meets of what it grabs — the body, else the static scenery its parts meet —, its cap slowed
 //    onto it by its hold and resting there, pressing nothing in — its tip on the point where that
-//    way meets nothing —, gripping once too slow to come `grab.near` further in a reaction time and
-//    its end touches what it grabs — the body wherever, else the static scenery within its hand's
-//    length, its end's radius and `grab.near` of the point; a point of the world in the open once
-//    its tip is `grab.near` of it —, by a joint where it touches that closes the hand on it, its
-//    end then passing into what it grips, solved after the body's own joints (`HOLD_PRIORITY`) — a
-//    point joint on
+//    way meets nothing; at rest short of it touching nothing — its weight, its joints or its trunk
+//    holding its arm off its pose —, posed on past it by what it lacks, as fast as it would still
+//    close (`grab.near` in a reaction time) and within `grab.reach`, till it touches —, gripping
+//    once too slow to come `grab.near` further in a reaction time and its end touches what it
+//    grabs — the body wherever, else the static scenery within its hand's length, its end's radius
+//    and `grab.near` of the point; a point of the world in the open once its tip is `grab.near` of
+//    it —, by a joint where it touches that closes the hand on it, its end then passing into what
+//    it grips, solved after the body's own joints (`HOLD_PRIORITY`) — a point joint on
 //    what holds it in place (the world, a static or animated body, one a joint of the page holds,
 //    a ragdoll's part, which its own joints move, or a free body heavier than the body the page's
 //    grab closes on), which it hangs and swings from; fixed, its turn too, on a free body no
@@ -773,6 +775,10 @@ struct Targets {
   bool missed[2] = {false, false};
   JPH::Vec3 missedEnd[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   JPH::Vec3 missedGoal[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
+  /// How far past the goal its end is laid toward each reaching hand's end is posed, metres in the
+  /// world: what it lacked of that goal as it rested short of it touching nothing, taken up as it
+  /// rests (`ragdollGrab.cpp` reachOn); none as it reaches anew, nor for a point out of its reach.
+  JPH::Vec3 beyond[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   /// The step a hand last reached for its grab's point within its reach, gripping nothing yet
   /// (`World::step`; 0 none): a grip on its way, told at that step (`handStatus`).
   uint32_t reachedAt = 0;
