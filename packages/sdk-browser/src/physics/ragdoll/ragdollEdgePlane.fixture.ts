@@ -11,7 +11,8 @@
  * way and a length, what is gone the length of their sum (`spend`). A catch runs from the rim of
  * the sole that stays (`runsWithout`, `landsAt`) and is set past where its capture point lands by
  * its rounding, with as much of its place across as leaves that point between its feet
- * (`caughtPlace`), on its own side of the other foot (`ownSide`), drawn back before the edge along
+ * (`caughtPlace`), on its own side of the other foot (`ownSide`), under its own hip beside it where
+ * the stance there holds that point (`besideHip`), drawn back before the edge along
  * its way out (`drawnBack`); the leg farther from that point steps (`chooseLeg`, its rule of the
  * leg on that point's side — `step.aside` — left out). The rest — its pendulum, its reaction, its
  * steps' time, its stumble's count, its teeter's lean and reach — is the line's, and what the line
@@ -180,11 +181,25 @@ function ownSide(body: EdgeBody, k: number, to: P, other: P): P {
   return short > 0 ? [to[0], to[1] + side * short] : to
 }
 
+/** `to`, set out to leg `k`'s own side of the other ankle `other` as far as the pose stands the two
+ *  apart, where it stood nearer — under its own hip — wherever the stance its soles then make
+ *  (`supportOf`) holds `aimed` within `balance.leanWithin` of their rounding; else `to`, its fall
+ *  across asking it nearer (`ragdollStep.cpp` besideHip). */
+function besideHip(body: EdgeBody, s: Stance, k: number, aimed: P, to: P, other: P): P {
+  const side = k === 0 ? -1 : 1,
+    short = 2 * body.width - (to[1] - other[1]) * side
+  if (short <= 0) return to
+  const wide: P = [to[0], to[1] + side * short]
+  const soles = supportOf(body, { ...s, feet: [other, wide], swing: -1 })
+  return outside(soles, aimed).off <= body.leanWithin * body.pad ? wide : to
+}
+
 /** Where a step of leg `k` sets its ankle to catch `xi`, `left` seconds before its foot comes
  *  down, the soles that stay `stays` (`ragdollStep.cpp` aimedFor, reachOf): where that point
  *  lands, running from their rim nearest it as e^(ω·t) (`runsFrom`, `landsAt`), past it along its
  *  way by its sole's rounding, with what of its place a catch keeps (`caughtPlace`), on its own
- *  side of the other ankle (`ownSide`). */
+ *  side of the other ankle (`ownSide`), under its own hip beside it where the stance there holds
+ *  that point (`besideHip`). */
 function targetOf(body: EdgeBody, s: Stance, k: number, xi: P, stays: readonly P[], left: number) {
   const { nearest } = outside(stays, xi),
     way = unit(plus(xi, nearest, -1))
@@ -192,7 +207,8 @@ function targetOf(body: EdgeBody, s: Stance, k: number, xi: P, stays: readonly P
   const lands = plus(runs, plus(xi, runs, -1), Math.exp(body.omega * Math.max(left, 0)))
   const aimed = plus(lands, way, body.pad),
     other = s.feet[1 - k]
-  return ownSide(body, k, plus(aimed, caughtPlace(body, k, aimed, way, other)), other)
+  const caught = ownSide(body, k, plus(aimed, caughtPlace(body, k, aimed, way, other)), other)
+  return besideHip(body, s, k, aimed, caught, other)
 }
 
 /** Where a step from `from` to `aimed` lands, its sole kept whole before the edge — drawn back

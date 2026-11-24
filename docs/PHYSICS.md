@@ -668,8 +668,10 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   holds a planted sole where it stands, whatever it passes up its leg: the ground gives the body
   its push alone —, a part asleep woken once its aim moves on past how far the world lets a body
   drift and still sleep (a tiring body's sinking pelvis follows its stance down), the legs on their
-  ankles by two-bone IK; a _step_ lands an ankle at the capture
-  point, on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
+  ankles by two-bone IK; a _step_ lands an ankle at the capture point — on its own side of the other
+  planted ankle and, wherever the stance its soles then make holds that point, under its own hip
+  beside it as the pose stands them apart; its foot carried round the other leg, never through it —,
+  on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no
   longer hold it, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
   way or not: no step in the air, no push from a ground it is off) for longer than its flight
@@ -881,8 +883,10 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
 - **Under its feet** (`ragdollGround.cpp`, law 14 of `ragdollReflexes.h`; an `'active'` ragdoll's
   balance, no act asked). Each planted sole knows what it stands on — the body, its friction there
   (a height field's quad's material's), its normal, whether it moves — from the cast that planted
-  it, the proof of its ground, or the cast that looked for it anew as the sole moved on or what
-  stands still changed, no cast more; a friction changed (a material, `act('friction')`) is read
+  it, the proof of its ground (made only for an end that stays within it as many world steps as the
+  proof casts: an end moving on faster is looked for by its sole's one cast at each step, and proved
+  once it comes to stay), or the cast that looked for it anew as the sole moved on or what stands
+  still changed, no cast more; a friction changed (a material, `act('friction')`) is read
   anew, no ground looked for. _Grip_: the ground's force on the body — its weight held up and the
   balance's push — leans off each planted sole's ground's normal no further than their contact's
   friction (whatever share of it a sole bears, that share leans as the whole), the sole's friction
