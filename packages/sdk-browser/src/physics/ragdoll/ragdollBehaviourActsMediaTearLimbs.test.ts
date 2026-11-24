@@ -94,7 +94,7 @@ test('a bullet in a hand torn off pushes that hand alone: the body takes no shot
   assert.ok(finite(ragdoll), 'every part where a body can be')
 })
 
-test('its head torn off as it looks aside, every reflex 0: its look goes with the head — let go of, nothing more runs its reflexes', async () => {
+test('its head torn off as it looks aside, every reflex 0: its look and the turn it reached go with the head, the page asking nothing — nothing more runs its reflexes', async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
   ragdoll.tuning = { tear: { strength: FLESH } }
   ragdoll.reflexes = NO_REFLEXES
@@ -106,12 +106,12 @@ test('its head torn off as it looks aside, every reflex 0: its look goes with th
     until(world, () => head.torn, 1),
     'its head torn off',
   )
-  ragdoll.lookAt(null)
   world.run(frames(AFTER))
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
   const before = visits()
   world.run(30)
-  // A turn its look kept, with no head to bring it back, would keep its controller running.
+  // Its look, or the turn it reached, kept with no head to bring it back, would keep its
+  // controller running.
   assert.ok(visits() === before, `its reflexes ran ${visits() - before} steps for a look it lost`)
 })
 

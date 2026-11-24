@@ -1287,16 +1287,19 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   body on its feet, its balance is lost. `ragdoll.is('broken')` and each part's `broken` tell it
   (the state's fourth word, a bit a part, its first 32); `strength` set to 0 makes it whole again,
   and so does making it again (a new asset, the level of detail letting it go). Measured on the
-  test humanoid: at 0.25 a blow of 0.45 legs a second across its forearm breaks its elbow and it stands on,
-  a fall breaks its legs; at 1 a fall from standing breaks nothing; at 2 a body gone limp on its
-  feet breaks its knees as it folds on them, and so does a 2 m fall; at 4, neither, nor a 4 m
-  fall. What pulls a joint apart is the tear's (**Torn off** below). With `density` set (a
-  person's, some 1000 kg/m³; none at the default) the beam's radius is the bone's, not the
-  flesh's: a part's capsule radius, narrowed by √(ρ / `density`) where its capsule holds its
-  asset's mass more thinly than that — a heavier build, a coat or armour fitted round the same
-  masses holds no thicker bone, nor a light hand on a wide capsule —, so one `strength`, a
-  material's, breaks the same joint of a thin body and of a thick one; the row `fracture` sets it
-  (`ragdollFractureThick.test.ts`).
+  test humanoid: at 0.25 a fall breaks its legs; at 1 a fall from standing breaks nothing; at 2 a
+  body gone limp on its feet breaks its knees as it folds on them, and so does a 2 m fall; at 4,
+  neither, nor a 4 m fall. What pulls a joint apart is the tear's (**Torn off** below). With
+  `density` set (a person's, some 1000 kg/m³; none at the default) the beam's radius is the
+  bone's, not the flesh's: a part's capsule radius, narrowed by √(ρ / `density`) where its capsule
+  holds its asset's mass more thinly than that — a heavier build, a coat or armour fitted round the
+  same masses holds no thicker bone than those masses make at that density, nor a light hand on a
+  wide capsule —, so one `strength`, a material's, breaks the same joints of a thin body and of a
+  thick one. The row `fracture` sets it, at 0.25: a blow of 0.45 legs a second on the test
+  humanoid's outstretched hand breaks its elbow, driven back past straight, and its wrist, its hand
+  flung on into its cone, and it stands on, and so of the humanoid drawn half as thick again, where
+  bones as thick as its capsules would break none (`ragdollLimitsInPlace.test.ts`,
+  `ragdollFractureThick.test.ts`); across its forearm, its light hand lagging, its wrist alone.
 - **Torn off** (`tuning.tear`, `ragdollTear.cpp`; none until `strength` is set). The pull a joint
   holds — what a page's joint breaks by (`breakForce`) — is read each step and evened over
   `fracture.time`; past `strength · π r²` — the section of the thinner of the two parts it joins,
@@ -1316,7 +1319,10 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   ragdoll made anew is whole again. The row `breakable` sets a person's 2 MPa:
   a crash's blow on its hand, as a car's bumper meets it, tears the hand off at its wrist and the
   body flung by it goes on a hand less, where the same blow on flesh that never tears
-  (`strength` 0) leaves it whole (`ragdollBehaviourActsMediaTear.test.ts`).
+  (`strength` 0) leaves it whole (`ragdollBehaviourActsMediaTear.test.ts`). A shot's wound on a
+  part torn off moves to the stump it left; a forearm's stump is drawn in before the chest, where
+  the hand left lays its palm on it — held out where the animation holds it, the stump stood past
+  that hand's reach (the same file).
 - **Collisions while it lives** (`collision`, `part.collision`, `selfCollision`, `struckBy`;
   RAGDOLL_COLLISION). `ragdoll.collision` takes the engine's `CollisionOptions` (profile, object
   type, responses, enabled) at run time, a part's `collision` its own over it (`null`: the

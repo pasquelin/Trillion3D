@@ -1,11 +1,13 @@
 // A joint breaks by its bone, not by its capsule (`ragdollFracture.cpp`, `fracture.density`, which
-// the `fracture` row sets): the row's blow on the hand breaks the right elbow alone of the test
-// humanoid drawn with every capsule half as thick again — a forearm's 4 cm a 6.2 cm one, as a
-// heavier build or a coat fits it — at the same masses, as it does of the plain humanoid
-// (`ragdollLimitsInPlace.test.ts`): its capsules hold their mass more thinly than a person's, its
-// bones are no thicker. The humanoid's own hand, a light part on a wide capsule, has its bone
-// narrowed so: the same blow across its forearm, whose hand lags it, breaks its wrist, which its
-// capsule's would stand.
+// the `fracture` row sets): the row's blow on the hand breaks the right elbow and the right wrist
+// of the test humanoid drawn with every capsule half as thick again — a forearm's 4 cm a 6.2 cm
+// one, as a heavier build or a coat fits it — at the same masses, as it does of the plain humanoid
+// (`ragdollLimitsInPlace.test.ts`), where bones as thick as its capsules would break none: its
+// capsules hold their mass more thinly than a person's, and its bones are narrowed to that density
+// — its elbow's 4.8 cm and its wrist's 3.0, for the plain one's 4 and 2.85, whose forearm is as
+// dense as a person's or more. The same blow across the plain humanoid's forearm leaves its elbow
+// whole, and its light hand lags until its wrist takes it: its wrist breaks alone, whether or not
+// its hand's bone is narrowed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
@@ -39,13 +41,13 @@ async function broken(asset: (a: RagdollAsset) => RagdollAsset, stimulus?: Ragdo
   return { parts, standing: ragdoll.is('standing') }
 }
 
-test("the fracture row's blow breaks the elbow alone of a humanoid drawn half as thick again, its bone no thicker", async () => {
+test("the fracture row's blow breaks the elbow and the wrist of a humanoid drawn half as thick again, as of the plain one: its bones narrowed to a person's density, not its capsules", async () => {
   const { parts, standing } = await broken((a) => thickened(withPerson(a)))
-  assert.deepEqual(parts, ['lowerArm 1'], 'its right elbow alone')
+  assert.deepEqual(parts, ['lowerArm 1', 'hand 1'], 'its right elbow and wrist')
   assert.ok(standing, 'on its feet')
 })
 
-test("the same blow across the humanoid's forearm breaks its wrist alone: a light hand's bone is narrower than its capsule", async () => {
+test("the same blow across the humanoid's forearm breaks its wrist alone, its elbow whole: its light hand lags the forearm until its wrist takes it", async () => {
   const { parts } = await broken(withPerson, {
     kind: 'hit',
     role: 'lowerArm',

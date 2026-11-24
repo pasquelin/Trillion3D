@@ -17,11 +17,15 @@ export const DOWN = 0.1
  *  pulls its joint by what drags the rest after it, a share of the blow, the struck part turning
  *  at its joint — some 3 N·s of a 15 N·s slap across a hand free at its wrist —: measured, 15 N·s
  *  across the hand and 45 across the shin tear nothing at 0.05 MPa, twice them tear at once. A
- *  kick across its head, N·s. */
+ *  kick across its head, N·s, sized so: its head, on no neck, hangs from its chest by a joint as
+ *  thick as itself, 0.10 m, four times a shoulder's section; measured at 0.05 MPa, up to 200 N·s
+ *  tear nothing, 250 to 377 its right arm off at the shoulder, its head left on, and 378 its head
+ *  too, at the fourth step; twice the hardest that leaves its head on, 754, tears it off at the
+ *  second step, and nothing else. */
 export const KICK = 90
 export const SLAP = 30
 export const FLESH = 0.05
-export const HEAD_KICK = 45
+export const HEAD_KICK = 754
 
 /** The humanoid staged as `breakable` shows it, flesh `FLESH`, balance reflex 1, its right hand
  *  torn off by a `SLAP` it stands through, then `AFTER` seconds: the world, the ragdoll and the

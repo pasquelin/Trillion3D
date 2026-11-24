@@ -235,13 +235,13 @@ test('a knee broken under a body on its feet, its balance is lost at once; whole
   assert.ok(!ragdoll.is('standing'), 'off its feet')
 })
 
-test("struck on its hand as its row says, its elbow breaks alone and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
+test("struck on its hand as its row says, its elbow and its wrist break — a light hand's bone narrower than its capsule — and it stands on, its forearm hanging loose; whole again, its arm is its muscles' again", async () => {
   const { world, ragdoll } = await staged(ragdollBehaviour('fracture'))
   const hand = ragdoll.part('hand', 1),
     up = hand.position.y
   ragdoll.show('fracture')
   world.run(60)
-  assert.deepEqual(brokenOf(ragdoll), ['lowerArm 1'], 'its right elbow alone')
+  assert.deepEqual(brokenOf(ragdoll), ['lowerArm 1', 'hand 1'], 'its right elbow and wrist')
   const hung = up - hand.position.y
   assert.ok(hung > 0.25, `its hand hangs ${hung.toFixed(3)} m under where its arm held it`)
   assert.ok(ragdoll.is('standing'), 'on its feet')
