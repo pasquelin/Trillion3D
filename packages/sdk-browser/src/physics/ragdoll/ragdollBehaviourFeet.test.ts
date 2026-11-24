@@ -10,15 +10,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
   block,
   centreOf,
   FRONT,
   HUMANOID,
+  lineOf,
   lowestOf,
   made,
+  minus,
+  pointOf,
   STEP,
   type World,
 } from './ragdollBehaviour.fixture.ts'
@@ -28,6 +31,7 @@ import { flatGap, massOf, solesOf, stepsOf, tiltOf } from './ragdollBehaviourSta
 import { ON_FEET, shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { FOOTED } from './ragdollFeet.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Seconds it stands; seconds its feet are given to settle before they are read. */
 const STAND = 3
@@ -140,18 +144,51 @@ const LANDING = 0.1
 const SLIDE = 0.01
 const PLANTED = 0.5
 
+/** The lowest point of each rounded end of part `k`'s capsule now, where it stands in the world
+ *  (`point`) and as a point of the part (`local`, as `pointOf` reads one): a foot's toes and its
+ *  heel. */
+function endsOf(ragdoll: Ragdoll, k: number) {
+  const { halfHeight, radius } = ragdoll.asset.parts[k]
+  const line = lineOf(ragdoll, k)
+  const { position, quaternion } = ragdoll.parts[k]
+  const turn = quaternion.clone().invert()
+  return [halfHeight, -halfHeight].map((along) => {
+    const point = centreOf(ragdoll, k).addScaledVector(line, along)
+    point.y -= radius
+    const local = minus(point, position).applyQuaternion(turn)
+    return { point, local: [local.x, local.y, local.z] }
+  })
+}
+
+/** How far across the ground each end of sole `k` of `ragdoll` slid over the frame just run: its
+ *  lowest point at the frame before, `was` (`endsOf`), carried with the part to where it stands
+ *  now, where it stood within `ON_GROUND` of the ground then and now — on it to the eye, as feet
+ *  flat on the ground stand —; none higher. A heel or toes lifting as the foot rolls carry their
+ *  low point only the radius times the turn, some 2 mm by the time they are that high. A foot
+ *  turning on its toes or its heel slides none at that end; a flat foot turned about one end
+ *  slides by the other. */
+function slipsOf(ragdoll: Ragdoll, k: number, was: ReturnType<typeof endsOf>) {
+  return was.map(({ point, local }) => {
+    const now = pointOf(ragdoll, k, local)
+    const on = Math.max(point.y, now.y) <= ON_GROUND
+    return on ? new Vector3(now.x - point.x, 0, now.z - point.z) : new Vector3()
+  })
+}
+
 test('shoved harder, it takes one step: the stepping foot lands flat, and no planted foot slides', async () => {
   const { ragdoll, run } = await standingBody(ON_FEET)
   const feet = stepsOf(ragdoll, 0)
-  const kept: { tilts: number[]; places: Vector3[] }[] = []
+  const kept: { tilts: number[]; slips: Vector3[][] }[] = []
+  let ends = feet.soles.map((k) => endsOf(ragdoll, k))
   shove(ragdoll, FRONT, STEP_SPEED * FOOTED.leg * massOf(ragdoll))
   run.run(frames(2), (frame) => {
     // Each step's frames are counted as `kept`'s indices.
     feet.read(frame - SETTLE - 1)
     kept.push({
       tilts: feet.soles.map((k) => tiltOf(ragdoll, k)),
-      places: feet.soles.map((k) => centreOf(ragdoll, k)),
+      slips: feet.soles.map((k, j) => slipsOf(ragdoll, k, ends[j])),
     })
+    ends = feet.soles.map((k) => endsOf(ragdoll, k))
   })
   const told = `${feet.steps.map((s) => `sole ${s.sole} up ${at(s.up)}, down ${at(s.down)}`).join('; ') || 'no step'}; lost ${at(run.rose.get(S.lost))}`
   assert.ok(!run.rose.has(S.lost), `its balance kept: ${told}`)
@@ -168,12 +205,22 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
   const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
   const tilt = maxOf(landing.map((frame) => frame.tilts[s]))
   assert.ok(tilt <= LANDS_FLAT, `it landed within ${LANDS_FLAT} rad of level (${n(tilt)}): ${told}`)
-  // A foot slides while it stands: the one that closes the stance, till it leaves the ground.
-  const planted = kept.slice(step.down, step.down + frames(PLANTED) + 1)
-  const slid = feet.soles.map((k, j) => {
-    const stands = closing?.sole === k ? planted.slice(0, closing.up - step.down! + 1) : planted
-    return maxOf(stands.map((frame) => flatGap(frame.places[j], planted[0].places[j])))
-  })
+  // A sole slides where the end it stands on moves along the ground (`slipsOf`): the foot that
+  // closes the stance, turned onto its toes as the body goes on over the other, and the stepping
+  // foot, laid flat from its heel, turn on that end and slide none; a sole more than `ON_GROUND`
+  // up slides none. Read at its middle till its lowest point was `LIFT` up, the foot left behind
+  // was told 4.3 cm slid; at the point it touched the ground at, 2.4 cm, its toes dragged back as
+  // it turned about its ankle. How far its slips over those frames carried it from where the step
+  // came down, at most.
+  const planted = kept.slice(step.down + 1, step.down + frames(PLANTED) + 1)
+  const slid = feet.soles.map((_, j) =>
+    maxOf(
+      [0, 1].map((e) => {
+        const way = new Vector3()
+        return maxOf(planted.map((frame) => way.add(frame.slips[j][e]).length()))
+      }),
+    ),
+  )
   assert.ok(
     maxOf(slid) <= SLIDE,
     `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}`,
