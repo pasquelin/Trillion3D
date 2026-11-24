@@ -249,7 +249,8 @@ bool settle(Rig &rig, const uint32_t *w) {
     // Cast along its motion where a step carries it past a share of its width
     // (`EMotionQuality::LinearCast`): a thin limb — a wing's tip, a hand — swung or dropped fast
     // stops on the floor it would cross in a step, where the contacts found ahead of it
-    // (`mSpeculativeContactDistance`) reach 2 cm.
+    // (`mSpeculativeContactDistance`) reach 2 cm. Seated in what moves, it is cast as it moves in
+    // its seat (`ragdollActsRide.cpp`).
     part.mMotionQuality = EMotionQuality::LinearCast;
     part.mObjectLayer = ObjectLayer(w[3]);
     part.mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;

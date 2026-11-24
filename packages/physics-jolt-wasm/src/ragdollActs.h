@@ -497,26 +497,30 @@
 //     it, it lets itself down into it — off its feet, nothing lost — within `ride.sit`, hanging
 //     till it is in it (`RAGDOLL_STATUS_HANGING`: never on its feet). Asked about another body —
 //     another vehicle, or the one it waited for come —, it takes its seat anew. Riding, it is borne
-//     off its feet (`Acts::borne`): no balance, no landing, no brace, never fallen nor hanging while
-//     seated; every joint toward the animation's pose on its parent, its
-//     hips and knees folded `ride.hips` and `ride.knees`, its free hands on its thighs, its muscle
-//     from `ride.relaxed` of the page's — unaware, its head and limbs loll with each jolt as far as
-//     its joints let them — to `ride.tense` of it — braced, by its value. Its pelvis past
-//     `ride.seat` of its seat, its seat gone, or not in it within `ride.sit`, it is thrown out for
-//     as long as it is asked: its fall begins anew and its fall's own reflexes take it — it braces,
-//     guards its head, rolls if trained, lands. BELT: a lap strap on its pelvis and a shoulder strap
-//     on its chest, buckled as it is first asked where they stand, to what the act is about: each a
-//     distance joint from its anchor a radius behind its part — down behind the pelvis, up behind
-//     the chest; to the world, at the act's point — to the part's front, where the webbing lies, as long
-//     as it lies plus `belt.slack`: it holds the part no farther and never pushes it; past its
-//     length it stretches, half the body's mass ringing on it at `belt.hertz`, damped `belt.damping`
-//     of critical; past `belt.strength` of the weight it holds (half the body's) by the act's weight,
+//     off its feet (`Acts::borne`): no balance, no landing, no brace, never fallen nor hanging
+//     while seated; its parts cast as they move in its seat, not in the world — Jolt casts a part
+//     from where it stood a step before against a seat that already went on: leaning on a thin seat
+//     back at speed, a part would be held in it and pushed out behind —; every joint toward the
+//     animation's pose on its parent, its hips and knees folded `ride.hips` and `ride.knees`, its
+//     free hands on its thighs, each bearing its load (`RagdollPartState::bearing`) at its muscle,
+//     from `ride.relaxed` of the page's to `ride.tense` of it — braced, by its value —: its trunk
+//     kept up by its own muscle as long as what moves its seat asks no more of a joint than that
+//     muscle gives; past it — a jolt —, unaware, its head and limbs loll with it as far as its
+//     joints let them. Its pelvis past `ride.seat` of its seat, its seat gone, or not in it within
+//     `ride.sit`, it is thrown out for as long as it is asked: its fall begins anew and its fall's
+//     own reflexes take it — it braces, guards its head, rolls if trained, lands —, its parts cast
+//     along their motion again. BELT: a lap strap on its pelvis and a shoulder strap on its chest,
+//     buckled as it is first asked where they stand, to what the act is about: each a distance
+//     joint from its anchor a radius behind its part — down behind the pelvis, up behind the chest;
+//     to the world, at the act's point — to the part's front, where the webbing lies, as long as it
+//     lies plus `belt.slack`: it holds the part no farther and never pushes it; past its length it
+//     stretches, half the body's mass ringing on it at `belt.hertz`, damped `belt.damping` of
+//     critical; past `belt.strength` of the weight it holds (half the body's) by the act's weight,
 //     it pays out what it bears past that would stretch it — a load limiter: it holds at that pull.
 //     Off its feet — out of its seat, its balance gone —, it hangs in its straps
 //     (`RAGDOLL_STATUS_HANGING`). Its straps leave with the body they hold to, and wait while the
-//     level of detail pauses it; the
-//     body carried by the page, or the belt asked about another seat, they are let go of and buckled
-//     again where it now sits.
+//     level of detail pauses it; the body carried by the page, or the belt asked about another
+//     seat, they are let go of and buckled again where it now sits.
 //
 // A limp body takes the acts' poses as it takes its fall's reflexes — curled up where it lies,
 // trembling, afloat —; one whose muscles are gone (`Acts::out`) takes none.
@@ -1280,7 +1284,7 @@ bool ridesBed(const Rig &rig, JPH::Vec3 up);
 void askRide(Rig &rig, uint32_t kind, Act &act, float w, float dt, JPH::Vec3 up);
 /// Poses a ride, off its feet (`Pose::Loose` alone): seated, as braced as it is asked.
 void poseRide(Rig &rig, Pose pose, JPH::Vec3 up);
-/// Act `kind` over: a belt's straps taken out.
+/// Act `kind` over: a belt's straps taken out; a ride's parts cast along their motion again.
 void endRide(Rig &rig, uint32_t kind);
 /// Whether `a` sits in its seat (`RAGDOLL_STATUS_SEATED`).
 bool seated(const Acts &a);
