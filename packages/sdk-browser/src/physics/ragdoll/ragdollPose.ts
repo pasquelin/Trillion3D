@@ -46,9 +46,9 @@ const PLACE = 1,
   TURN = 2
 
 /** What `node`, a part's bone, still holds of `drawn`, the frame the ragdoll last drew there: its
- *  place (`PLACE`), its turn (`TURN`), each on its own (`holdsDrawn`). Each number `===`, as
- *  `holdsDrawn` compares (`sameRange`'s `!==`), read on the views of doubles alone: every bone's
- *  read at each frame (`readBone`). */
+ *  place (`PLACE`), its turn (`TURN`), each on its own — a clip of turns alone writes over the turn
+ *  and leaves the place. Each number `===`, as `sameRange` compares (`!==`), read on the views of
+ *  doubles alone: every bone's read at each frame (`readBone`). */
 function heldBy(drawn: Frame, node: Object3D) {
   const p = node.position.elements,
     q = node.quaternion.elements,
@@ -101,14 +101,10 @@ function tell(st: PoseState, count: number) {
   if (count) st.root._link?.posed(posed)
 }
 
-/** Whether part `k`'s bone still holds the position (`p`) or the turn (`q`) the ragdoll last drew
- *  there: each on its own — a clip of turns alone writes over the turn and leaves the place. */
-function holdsDrawn({ rig, wrote, written }: PoseState, k: number, field: 'p' | 'q') {
-  const { position, quaternion } = rig.nodes[rig.partAt[k]]
-  return (
-    wrote[k] === 1 &&
-    sameNumbers(written.at[k][field], (field === 'p' ? position : quaternion).elements)
-  )
+/** What part `k`'s bone still holds of what the ragdoll last drew there (`heldBy`): none where it
+ *  drew nothing since it gave its bones back to the animation (`restorePose`). */
+function holdsDrawn({ rig, wrote, written }: PoseState, k: number) {
+  return wrote[k] === 1 ? heldBy(written.at[k], rig.nodes[rig.partAt[k]]) : 0
 }
 
 /** Reads bone `c`'s node into the animation; whether it moved. What a part's bone still holds of
@@ -254,9 +250,10 @@ function restorePose(st: PoseState) {
   let n = 0
   for (let k = 0; k < rig.partAt.length; k++) {
     const c = rig.partAt[k],
-      { position, quaternion } = rig.nodes[c]
-    const p = holdsDrawn(st, k, 'p') ? anim.at[c].p : position.elements,
-      q = holdsDrawn(st, k, 'q') ? anim.at[c].q : quaternion.elements
+      { position, quaternion } = rig.nodes[c],
+      held = holdsDrawn(st, k)
+    const p = held & PLACE ? anim.at[c].p : position.elements,
+      q = held & TURN ? anim.at[c].q : quaternion.elements
     if (sameNumbers(p, position.elements) && sameNumbers(q, quaternion.elements)) continue
     poseQuietly(rig.nodes[c], p, q)
     posed[n++] = rig.nodes[c]
@@ -272,10 +269,10 @@ function heldUnder(st: PoseState) {
     const { p, q } = st.anim.at[c]
     return (field) =>
       field === 'position'
-        ? holdsDrawn(st, k, 'p')
+        ? holdsDrawn(st, k) & PLACE
           ? p
           : null
-        : field === 'quaternion' && holdsDrawn(st, k, 'q')
+        : field === 'quaternion' && holdsDrawn(st, k) & TURN
           ? q
           : null
   })

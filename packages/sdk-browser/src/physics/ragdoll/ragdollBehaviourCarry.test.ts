@@ -84,9 +84,8 @@ const ARM = new Set(['upperArm', 'lowerArm', 'hand'])
 // chose; from the next step the cuff stops them and its position steps take back nine tenths of it.
 // Whether a muscle pulls on the cuff its length cannot tell, the cuff holding: its pull tells. The
 // step that brings them to it leaves them no more than 1 cm past where the speed they parted at
-// the step before carries them, as every step after is held to: not none — read once, wrists
-// parting at 0.90 m/s, then 1.02 in the step they reached it, its arms turned by the fall with no
-// cuff on them yet, passed it 1.5 mm past that speed's 1.5 cm.
+// the step before carries them, as every step after is held to: a step that brings them there may
+// pass it by what their speed carries them, no more.
 test('cuffed wrists (a distance joint of 0.15 m): as it topples and lies its muscles never pull on the cuff past what its arms weigh, and from the step they reach it the cuff holds them, never 1 cm past', async () => {
   const { world, ragdoll, run, animate } = await standingBody({
     animate: (model) => armsForward(model, DOWN, INWARD),

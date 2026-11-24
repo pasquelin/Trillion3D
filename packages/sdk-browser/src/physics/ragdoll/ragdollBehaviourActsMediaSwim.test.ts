@@ -4,27 +4,10 @@
 // following its stroke. Lengths in metres, a frame one fixed step; its front -z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { centreOf, lowestOf } from './ragdollBehaviour.fixture.ts'
+import { AHEAD, READ, SETTLED, swimming } from './ragdollBehaviourActsMediaSwim.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { staged } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
-
-/** How long it swims before it is read, and how long it is read, s. */
-const SETTLED = 3
-const READ = 6
-
-/**
- * The body in `buoyancy`'s scene — its water a little denser than it, its surface 1.2 heights
- * over its soles: it floats, its head at the surface —, asked to swim trained along `toward`; with
- * none, it treads water.
- */
-async function swimming(toward?: { x: number; y: number; z: number }) {
-  const { world, ragdoll } = await staged(ragdollBehaviour('buoyancy'))
-  ragdoll.tuning = { swim: { skill: 1 } }
-  ragdoll.act('swim', toward ? { toward } : {})
-  return { world, ragdoll, surface: world.water.surface(0, 0)! }
-}
 
 /** The parts of `ragdoll`'s hands, its left first. */
 const handsOf = (ragdoll: Ragdoll) =>
@@ -53,8 +36,6 @@ test('treading water trained, in water denser than it, its hands stay in the wat
     )
 })
 
-/** Its front, the way it is asked to swim. */
-const AHEAD = { x: 0, y: 0, z: -1 }
 /** The most of the speed it pulls back at a trained swimmer's hand may come forth at: asked 0.3 /
  *  0.7 of it at `swim.power` 0.3, its muscles lagging its stroke. */
 const RELAXED = 0.6
