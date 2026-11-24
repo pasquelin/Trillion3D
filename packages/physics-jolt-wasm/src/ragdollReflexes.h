@@ -89,8 +89,9 @@
 //    last half of its way, p the share of it its ankle has gone along it, stopped no less than the
 //    share of its time — off the ground from rest, onto it from above as it comes over where it
 //    lands, at π·`step.lift` of the leg a unit of its way: as fast along up as its way still goes
-//    across, a heel set down, at rest where its way ends at rest; its sole lifted so, not its ankle
-//    alone: its ankle raised too, by the share of its lift risen, by as far as its sole hangs
+//    across, a heel set down, at rest where its way ends at rest — such a way over once its ankle
+//    comes over where it lands, its aim standing there from then —; its sole lifted so, not its
+//    ankle alone: its ankle raised too, by the share of its lift risen, by as far as its sole hangs
 //    under it past the animation's — a foot left behind on its toes, its heel up —, but in a walk,
 //    which leaves no foot behind —, its target following ξ for the first `step.retarget` of the
 //    swing, and stands where its foot came down on the ground, its sole's lowest point within the

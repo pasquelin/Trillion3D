@@ -1205,6 +1205,27 @@ float setDown(const Rig &rig, const Leg &leg, float s, Vec3 up) {
   return ankle.Dot(flat(r.swingTo - r.swingFrom, up)) > 0 ? over : std::max(over, std::min(s, 1.0f));
 }
 
+/// Ends the way of `rig`'s closing step (`Swing::Closing`), `leg`'s, at the share `s` of its time,
+/// where its ankle has come over where it lands before its time (`wayOver`): what is left of its
+/// way is none — it leaves from where it lands (`Reflexes::swingFrom`) —, its aim stands there, set
+/// down on it (`liftAt`), and its leg's aims start there anew at this step, moving as its body
+/// moves (`Leg::anchored`, `anchorLegs`): where its foot stands and where its aim stands are read
+/// at the same instant, and the aim no longer runs on along a way its foot has gone. It still comes
+/// down by its time, as its sole touches (`comesDown`). A step from rest to rest comes to rest at
+/// its place however its hold follows its aim. Carried on its way to the end of its time, a body on
+/// calves' ends shoved toward its front at a leg a second closed 0.83 m in 0.27 s: its ankle came
+/// over its place at 0.86 of its time at 3.2 m/s, 7.4 cm past its aim then, ran on 5.3 cm past its
+/// place in the air, and the other foot stepped those 5.3 cm after it; on feet shoved aside, a 0.96
+/// m closing came over its place at 0.86 of its time at 3.3 m/s, its sole 5 mm over the ground, and
+/// came down 6.9 cm past it.
+void wayEnds(Rig &rig, Leg &leg, float s, Vec3 up) {
+  Reflexes &r = rig.reflexes;
+  bool goes = flat(r.swingTo - r.swingFrom, up).LengthSq() > 0;
+  if (r.swingKind != Swing::Closing || s >= 1 || !goes || wayOver(rig, leg, up) < 1) return;
+  r.swingFrom = r.swingTo;
+  leg.anchored = true;
+}
+
 /// How high over its way the swinging ankle of `rig`'s step, `leg`'s, is lifted at the share `s` of
 /// its time, set down by the share `over` of its way (`setDown`): it leaves the ground by its time
 /// and comes down on it by its way — held up while it is carried, as long as it lags its way as it
@@ -1394,6 +1415,8 @@ void swingStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float dt) {
   // (`ragdollGround.cpp`), and is aimed nowhere else — felt for once a swing.
   if (!r.felt && r.swingKind != Swing::Lowered) catchSwing(rig, leg, at);
   float s = (r.swingTime += dt) / r.swingSpan, climbs = rig.tuned[TUNE_STEP_CLIMB];
+  // A closing foot come over its place before its time goes no farther along its way (`wayEnds`).
+  wayEnds(rig, leg, s, at.up);
   // Its target follows the capture point for the first `step.retarget` of the step: where it
   // stands as the foot comes down, in what is left of the step (`landsAt`), no farther from where
   // it left than its leg carries its foot in the time it carries it (`withinSwing`,

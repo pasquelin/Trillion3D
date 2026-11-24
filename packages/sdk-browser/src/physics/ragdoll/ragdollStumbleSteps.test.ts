@@ -94,7 +94,7 @@ test('throwing the 1.4 kg box it carries at a point before it, it stays on its f
 })
 
 test('shoved at a leg a second toward its front, its back or either side, it catches itself in a step or two, brings its feet together, and stands straight and still within a second of its last step', async () => {
-  // A person is upright and still again about a second after the step that caught it, its feet as
+  // A person is upright and still again within about a second of its last step, its feet as
   // far apart as it stood: the foot it left behind is brought beside the other — a step of its
   // own after the catch, its last, told from the step or two that catch it. Told steady once it
   // has stood so for `balance.steadyTime`. Straight: its trunk within a fifth of the most its hips
@@ -116,11 +116,15 @@ test('shoved at a leg a second toward its front, its back or either side, it cat
       (s.stumbled - s.last) * STEP <= still,
       `steady within ${still} s of its last step: ${told}`,
     )
-    const after = s.leans.slice(s.stumbled - s.from)
-    const leaned = after.length > 0 ? maxOf(after) : 0
+    // Straight from a second after its last step to the end of the watch: its trunk gives back the
+    // bend that caught it only as its capture point comes back between its feet, which may outlast
+    // its steps and its being told steady.
+    const after = s.leans.slice(s.last + frames(1) - s.from)
+    assert.ok(after.length >= frames(1), `watched a second at least after that: ${told}`)
+    const leaned = maxOf(after)
     assert.ok(
       leaned <= straight,
-      `straight once steady, ${n(leaned)} rad at most (${n(straight)}): ${told}`,
+      `straight a second after its last step, ${n(leaned)} rad at most (${n(straight)}): ${told}`,
     )
   }
 })
