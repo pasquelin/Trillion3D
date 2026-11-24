@@ -172,9 +172,10 @@ const way1: Vec = [0, 0, 0],
 /** A segment's squared length under which it is a point, m². */
 const POINT = 1e-12
 
-/** The squared distance between the segments from `p1` to `q1` and from `p2` to `q2`, m²: between
- *  their closest points, each within its segment's ends — a segment of no length a point. */
-function segmentsDistance2(p1: Vec, q1: Vec, p2: Vec, q2: Vec) {
+/** @internal The squared distance between the segments from `p1` to `q1` and from `p2` to `q2`,
+ *  m²: between their closest points, each within its segment's ends — a segment of no length a
+ *  point. Exported for its tests. */
+export function segmentsDistance2(p1: Vec, q1: Vec, p2: Vec, q2: Vec) {
   subVector3(way1, q1, p1)
   subVector3(way2, q2, p2)
   subVector3(apart, p1, p2)

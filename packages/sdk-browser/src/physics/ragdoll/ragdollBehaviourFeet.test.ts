@@ -203,11 +203,14 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
     more.length === 0 && (!closing || (closing.sole !== step.sole && closing.up > step.down)),
     `one step, its stance closed after it at most: ${told}`,
   )
-  // Its second step brings the foot it left behind beside the other: it leaves with its capture
-  // point held by its soles and its trunk, where a second catch leaves with it past what they hold
-  // (`closerOf`). Read here, told with its slide, asserted after it.
+  // Its second step, if it takes one, brings the foot it left behind beside the other: it leaves
+  // with its capture point held by its soles and its trunk, where a second catch leaves with it
+  // past what they hold (`closerOf`). Read here, told with its slide, asserted after it.
   const off = closing ? closer.offAt(closing.up) : 0
-  const shut = `its second step ${off <= closer.holds ? 'closed its stance' : 'did not close its stance'}, its capture point ${n(off)} m off its soles' ends, ${n(closer.holds)} held`
+  const point = `its capture point ${n(off)} m off its soles' ends, ${n(closer.holds)} held`
+  const shut = closing
+    ? `its second step ${off <= closer.holds ? 'closed' : 'did not close'} its stance, ${point}`
+    : 'no second step'
   const s = feet.soles.indexOf(step.sole)
   const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
   const tilt = maxOf(landing.map((frame) => frame.tilts[s]))
@@ -232,7 +235,7 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
     maxOf(slid) <= SLIDE,
     `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}; ${shut}`,
   )
-  assert.ok(off <= closer.holds, `its second step closed its stance: ${shut}; ${told}`)
+  if (closing) assert.ok(off <= closer.holds, `its second step closed its stance: ${shut}; ${told}`)
 })
 
 /** A kerb's height, m, and its edge ahead of the ankles: 6 cm past the toes. */

@@ -10,6 +10,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { once } from './ragdollBehaviour.fixture.ts'
 import { shod } from './ragdollBehaviourShot.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
 
@@ -19,9 +20,7 @@ const STOOD = 120
 const WATCHED = 180
 /** The most frames its stumble casts in: its two swings look for their landing (22), its soles
  *  slide on 10 and 7.5 cm after their landings, faster than any proof pays for, each looked for by
- *  a cast a frame (13), and their ends are proved as they slow and come to rest (10). Proved only
- *  where they stayed within half a span, its soles cast in 56; a proof that failed wide holding a
- *  still end's cast at each step, in 164. */
+ *  a cast a frame (13), and their ends are proved as they slow and come to rest (10). */
 const MOST = 45
 /** Its last frames, its soles at rest, and the most of them that cast: one proof again for each
  *  end of its soles, drifted past half its square. */
@@ -49,14 +48,18 @@ async function stumble() {
   }
 }
 
+/** Its stumble (`stumble`) run once a process, what it tells read by both tests, neither changing
+ *  it. */
+const stumbled = once(stumble)
+
 test('shoved back at a leg a second on its feet, its stumble casts in no more frames than its swings and its soles sliding on ask: a sole moving on is proved over its way, not cast for at each step', async () => {
-  const { ragdoll, casting, told } = await stumble()
+  const { ragdoll, casting, told } = await stumbled()
   assert.ok(ragdoll.is('standing'), `it stood: ${told}`)
   assert.ok(casting.length <= MOST, `in ${MOST} frames at most: ${told}`)
 })
 
 test('shoved back at a leg a second on its feet, its soles at rest cast no more: a proof that failed wide is tried again narrower as its end slows, and a still end stands on it', async () => {
-  const { ragdoll, casting, told } = await stumble()
+  const { ragdoll, casting, told } = await stumbled()
   const resting = casting.filter((f) => f > WATCHED - REST)
   assert.ok(ragdoll.is('standing'), `it stood: ${told}`)
   assert.ok(resting.length <= AT_REST, `in ${AT_REST} of its last ${REST} frames at most: ${told}`)
