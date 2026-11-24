@@ -423,7 +423,6 @@ void applyDrive(Rig &rig, float dt) {
   float hertz = 0;
   bool weighed = false;
   // Its holds are its muscles: what they give its parts is counted, and taken back (`toTakeBack`).
-  const Reflexes &r = rig.reflexes;
   std::optional<Given> given = toTakeBack(rig);
   // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one by what the
   // ground under its parts asks at this step over its clip's own (`groundPose`) — read while its
@@ -482,7 +481,7 @@ void applyDrive(Rig &rig, float dt) {
     if (given && counted(rig, int(i), given->turns)) count(*given, body, part.mass, was, spun);
     else if (given && fixedPart(rig, int(i))) groundGrip(*given, rig, int(i), body, part.mass, spun);
   }
-  if (rig.aimed && r.targets.aims) holdWeapons(rig, dt, w.system->GetGravity(), given ? &*given : nullptr);
+  if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, w.system->GetGravity(), given ? &*given : nullptr);
   if (given && given->mass > 0) takeBack(rig, *given);
   rig.redrive = false;
   if (rig.moving) --rig.moving;

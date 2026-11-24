@@ -61,7 +61,7 @@ test('breakable: the blow tears its right hand off — told once, by that very p
 })
 
 test('its right hand torn off by a slap it stands through, asked to grab with its other hand, it grips', async () => {
-  const { world, ragdoll, hand } = await slappedOff()
+  const { world, ragdoll } = await slappedOff()
   ragdoll.perform('grab', { hands: -1 })
   // The grab row's point, a fixed point of the world as its own scene has it (its `anchor`), read
   // on its left hand: the body's `gripping` rises for either hand.

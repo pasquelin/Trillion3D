@@ -344,6 +344,22 @@ float reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up, uint
   return carried;
 }
 
+/// The ground under limb end `k` of the falling `rig` (`Reflexes::footing`: its soles 0 and 1, its
+/// hands 2 and 3), cast for from `end` down `up` as far as `reach`: found, where it stands is kept
+/// and its `footed` bit set; none, that bit cleared (`soleStands`, `handDown`). Whether it was.
+bool findFooting(Rig &rig, int k, Vec3 end, float reach, Vec3 up) {
+  Reflexes &r = rig.reflexes;
+  uint8_t bit = uint8_t(1u << k);
+  float met = castScene(rig, end, up * -reach);
+  if (met < 0) {
+    r.footed &= uint8_t(~bit);
+    return false;
+  }
+  r.footing[k] = end.Dot(up) - met * reach;
+  r.footed |= bit;
+  return true;
+}
+
 /// Whether the end of `rig`'s arm `s` is down on what its fall strikes: its lowest point within
 /// `fall.touch` of the impact predicted — lying flat as well as pointing down —, and a surface
 /// within twice that under it — a hand hanging lower than a table its chest will strike is not on
@@ -364,14 +380,7 @@ bool handDown(Rig &rig, int s, Vec3 up) {
   int k = 2 + s;
   uint8_t bit = uint8_t(1u << k);
   if ((r.footed & bit) && low - r.footing[k] <= 2 * touch && low > r.footing[k] - touch) return true;
-  float met = castScene(rig, end, up * -reach);
-  if (met < 0) {
-    r.footed &= uint8_t(~bit);
-    return false;
-  }
-  r.footing[k] = end.Dot(up) - met * reach;
-  r.footed |= bit;
-  return true;
+  return findFooting(rig, k, end, reach, up);
 }
 
 /// The hands of `rig` down on what its fall strikes (`handBit`s, `handDown`).
@@ -435,14 +444,7 @@ bool soleStands(Rig &rig, int s, bool first, Vec3 up) {
   } else if (first ? low - leg.plantLow >= touch : (r.impactTime < 0 || low - r.impact.Dot(up) >= over)) {
     return false;
   }
-  float reach = sole.radius + over, met = castScene(rig, end, up * -reach);
-  if (met < 0) {
-    r.footed &= uint8_t(~bit);
-    return false;
-  }
-  r.footing[s] = end.Dot(up) - met * reach;
-  r.footed |= bit;
-  return true;
+  return findFooting(rig, s, end, sole.radius + over, up);
 }
 
 /// Whether anything of the falling `rig` is down but what bears it — its soles, which stand on the
@@ -462,6 +464,15 @@ bool landedOn(const Rig &rig, Vec3 up) {
     if (part.leg < 0 && !part.torn && !braces(int(i)) && onImpact(rig, part, up)) return true;
   }
   return kneeDown(rig, 0, up) || kneeDown(rig, 1, up);
+}
+
+/// The way the falling `rig`'s capture point (law 1) stands across `up` from a point its own centre
+/// (`Reflexes::own`) leans `lean` from: that offset times ω — ω·flat(lean) + flat(v), its centre's
+/// lean carried on by its speed —: its way alone is read, none divided by a pull a weightless body
+/// has not (`trunkTurn`, `comesOnto`).
+Vec3 fallsFrom(const Rig &rig, Vec3 lean, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  return flat(lean, up) * omegaOf(r, lean.Dot(up), pullOn(rig)) + flat(r.ownVelocity, up);
 }
 
 /// The turn, in the world, that lays the falling `rig`'s trunk — its pelvis's centre to its
@@ -484,9 +495,8 @@ bool trunkTurn(const Rig &rig, Vec3 at, Vec3 up, Quat &turn) {
   if (r.chest == r.pelvis || chest.torn || lean.Dot(up) <= 0 || now.IsNearZero(1e-8f)) return false;
   Vec3 stood = (clipAt(chest, chest.centre) - clipAt(pelvis, pelvis.centre)).NormalizedOr(up);
   Vec3 aim = Quat::sFromTo(up, lean.Normalized()) * stood;
-  // Its capture point's offset from `at` across up, times ω — ω·flat(lean) + flat(v) —: its way
-  // alone is read, none divided by a pull a weightless body has not.
-  Vec3 falls = flat(lean, up) * omegaOf(r, lean.Dot(up), pullOn(rig)) + flat(r.ownVelocity, up);
+  // Its capture point's offset from `at` across up, times ω (`fallsFrom`).
+  Vec3 falls = fallsFrom(rig, lean, up);
   now = now.Normalized();
   turn = now.Dot(falls) > aim.Dot(falls) ? Quat::sIdentity() : Quat::sFromTo(now, aim);
   return true;
@@ -554,10 +564,7 @@ uint8_t legsBearing(Rig &rig, bool first, Vec3 up) {
 /// knee at 3.7 m/s, so bore 6 steps on its trailing sole and rose from its face 0.310 m, short of
 /// its rise's 0.315; its wrists cuffed 0.15 m apart, they parted 0.161 m.
 bool comesOnto(const Rig &rig, Vec3 knee, Vec3 sole, Vec3 up) {
-  const Reflexes &r = rig.reflexes;
-  Vec3 lean = r.own - knee;
-  Vec3 falls = flat(lean, up) * omegaOf(r, lean.Dot(up), pullOn(rig)) + flat(r.ownVelocity, up);
-  return falls.Dot(flat(sole - knee, up)) > 0;
+  return fallsFrom(rig, rig.reflexes.own - knee, up).Dot(flat(sole - knee, up)) > 0;
 }
 
 /// The legs of the falling `rig`, come down on a knee of its other leg — `bears` (`legsBearing`)

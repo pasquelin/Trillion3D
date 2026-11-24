@@ -431,7 +431,7 @@ export const RAGDOLL_SCHEMA = {
     ),
     protectHead: reflex(
       'protectHead',
-      "Falling with the head's predicted impact first, or hit on the head (a moving body striking it too): the hands go beside the head on its impact side, elbows out, and the chin drops toward the chest.",
+      "Falling off its feet with the head's predicted impact first — on them it topples about its soles, its head coming down with its chest —, or hit on the head (a moving body striking it too): the hands go beside the head on its impact side, elbows out, and the chin drops toward the chest.",
     ),
     writhe: reflex(
       'writhe',

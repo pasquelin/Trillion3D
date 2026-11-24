@@ -28,13 +28,13 @@ import {
   seconds,
   trunkOf,
 } from './ragdollBehaviourBody.fixture.ts'
-import { solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { massOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Each fall's shove, legs a second; how long each is watched from it, s — a second past a chest
  *  down as late as 2 s. */
 const SPEED = { topple: 1, tackle: 2.3 } as const
-export type Fall = keyof typeof SPEED
+type Fall = keyof typeof SPEED
 export const FALLS = ['topple', 'tackle'] as const
 export const WAYS = ['back', 'front'] as const
 export const WATCHED = 3
@@ -57,7 +57,7 @@ export const STANDS = Math.sin(30 * DEG)
  *  any bone of its legs rises so from its joint; each sole's lowest point over where its stance
  *  stood it; the lowest of its arms' ends over the floor; and whether anything else is down: a
  *  part no leg's nor an arm's end, or a knee. */
-export interface Frame {
+interface Frame {
   t: number
   knees: number
   trunk: number
@@ -100,7 +100,7 @@ function framer(ragdoll: Ragdoll, floor: number, way: Vector3) {
   const others = roles.flatMap((role, k) =>
     LEG_ROLES.includes(role) || ends.includes(k) ? [] : [k],
   )
-  const mass = parts.reduce((sum, part) => sum + part.mass, 0)
+  const mass = massOf(ragdoll)
   const rise = (k: number) => boneOf(ragdoll, k).y / boneOf(ragdoll, k).length()
   const over = (k: number) => lowestOf(ragdoll, k) - floor
   const kneeOn = (k: number) => jointOf(ragdoll, k).y - floor <= parts[k].radius + TOUCH
