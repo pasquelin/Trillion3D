@@ -441,31 +441,33 @@ bool makeRope(Rig &rig, uint32_t kind, const Act &act, int n, int on, float dt, 
   return true;
 }
 
-/// The way `rope` pulls the part it is tied to: from where it is tied on it toward its end, as both
-/// stand now.
-Vec3 ropeWay(const TwoBodyConstraint &rope) { return Vec3(ropeEnd(rope) - ropeTied(rope)).NormalizedOr(Vec3::sZero()); }
+/// The way `rope` pulls the part it is tied to: from where it is tied on it (`tie`, `ropeTied`)
+/// toward its end (`at`, `ropeEnd`), as both stand now — read once a step, for its reel and for its
+/// pull (`reel`).
+Vec3 ropeWay(const TwoBodyConstraint &rope, RVec3 &at, RVec3 &tie) {
+  at = ropeEnd(rope), tie = ropeTied(rope);
+  return Vec3(at - tie).NormalizedOr(Vec3::sZero());
+}
 
 /// How fast the part `rope` is tied to closes on its end, m/s: the speeds of the points where it is
-/// tied and where its end stands (`Body::GetPointVelocity`) along the way it pulls (`ropeWay`), read
-/// off those two points.
-float closingSpeed(const TwoBodyConstraint &rope) {
-  RVec3 at = ropeEnd(rope), tie = ropeTied(rope);
-  Vec3 way = Vec3(at - tie).NormalizedOr(Vec3::sZero());
+/// tied (`tie`) and where its end stands (`at`, `Body::GetPointVelocity`) along the way it pulls
+/// (`way`, `ropeWay`).
+float closingSpeed(const TwoBodyConstraint &rope, RVec3 at, RVec3 tie, Vec3 way) {
   return (rope.GetBody2()->GetPointVelocity(tie) - rope.GetBody1()->GetPointVelocity(at)).Dot(way);
 }
 
-/// The distance `rope`, `length` long and reeled in at `speed`, is set at (`reel`): short of that
-/// length by what its spring's damping would hold its part back by. Critically damped as the whole
-/// body's mass on it has it (`makeRope`) — c = 2·M·ω for k = M·ω², ω = 2π·`pull.hertz` —, its
-/// damping bears on how fast its part closes on its end (`closingSpeed`), not on how fast the rope
-/// is reeled: set short by c/k = 2/ω times that speed, no faster than it is reeled — the speed it
-/// follows its reel at —, its damping bears on how far its part overruns its reel alone, and its
-/// stretch is what its part bears. Set at its length, a hand yanked at a leg a second followed its
-/// rope 6 cm behind through the whole yank — its damping holding it back as hard as its stretch
-/// drew it on, the rope bearing 35 to 115 N of the 1085 it may — and reached 0.18 m of the
-/// 0.225 m it was reeled in by.
-float reeledTo(const Rig &rig, const TwoBodyConstraint &rope, float length, float speed) {
-  return std::max(0.0f, length - 2 / ropeRate(rig) * Clamp(closingSpeed(rope), 0.0f, speed));
+/// The distance a rope `length` long and reeled in at `speed`, its part closing on its end at
+/// `closing` m/s (`closingSpeed`), is set at (`reel`): short of that length by what its spring's
+/// damping would hold its part back by. Critically damped as the whole body's mass on it has it
+/// (`makeRope`) — c = 2·M·ω for k = M·ω², ω = 2π·`pull.hertz` —, its damping bears on how fast its
+/// part closes on its end, not on how fast the rope is reeled: set short by c/k = 2/ω times that
+/// speed, no faster than it is reeled — the speed it follows its reel at —, its damping bears on
+/// how far its part overruns its reel alone, and its stretch is what its part bears. Set at its
+/// length, a hand yanked at a leg a second followed its rope 6 cm behind through the whole yank —
+/// its damping holding it back as hard as its stretch drew it on, the rope bearing 35 to 115 N of
+/// the 1085 it may — and reached 0.18 m of the 0.225 m it was reeled in by.
+float reeledTo(const Rig &rig, float closing, float length, float speed) {
+  return std::max(0.0f, length - 2 / ropeRate(rig) * Clamp(closing, 0.0f, speed));
 }
 
 /// A standing `rig` its lift's ropes pull with `pull`, N — what they bore at the last step —,
@@ -509,9 +511,11 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
     float ease = std::max(rig.tuned[TUNE_PULL_EASE], 1e-3f);
     float pace = most > 0 ? Clamp((most - bore) / (ease * most), 0.0f, 1.0f) : 0.0f;
     a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
-    rope.SetDistance(0, reeledTo(rig, rope, a.ropeLength[n], act.value * pace));
+    RVec3 at, tie;
+    Vec3 way = ropeWay(rope, at, tie);
+    rope.SetDistance(0, reeledTo(rig, closingSpeed(rope, at, tie, way), a.ropeLength[n], act.value * pace));
     world().system->GetBodyInterfaceNoLock().ActivateBody(rig.ragdoll->GetBodyID(on));
-    pull += ropeWay(rope) * bore;
+    pull += way * bore;
   }
   if (kind == ACT_LIFT) hangFrom(rig, pull, up);
 }
