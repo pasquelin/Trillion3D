@@ -6,36 +6,25 @@
 // speeds in metres a second; the ground's top at 0.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { centreOf, HUMANOID, lineOf, lowestOf, pointOf } from './ragdollBehaviour.fixture.ts'
+import { HUMANOID, lowestOf, pointOf } from './ragdollBehaviour.fixture.ts'
 import { tuned } from './ragdollBehaviourBody.fixture.ts'
 import { motionOf, solesOf } from './ragdollBehaviourStand.fixture.ts'
-import { FELLS, NO_REFLEXES, shove, standing } from './ragdollReflexes.fixture.ts'
+import { capsuleEnds } from './ragdollEdgeBody.fixture.ts'
+import { armEndsOf } from './ragdollFallLegs.fixture.ts'
+import { CHORDS, FELLS, NO_REFLEXES, shove, standing } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
-/** The most casts its chest's path takes at a step: its chords (`ragdollBrace.cpp`
- *  PREDICT_CHORDS). */
-const CHORDS = 2
 /** How near the ground a hand's end or a sole comes to touch it (`fall.touch`); how slowly a fall
  *  moves before its feet are asked whether they bear it (`fall.landStill`). */
 const TOUCH = tuned('fall.touch') * HUMANOID.leg
 const STILL = tuned('fall.landStill') * HUMANOID.leg
 
-/** The parts that end `ragdoll`'s arms, left then right: its hands, else its forearms
- *  (`ragdollArms.h` endOf). */
-const armEnds = (ragdoll: Ragdoll) =>
-  ([-1, 1] as const).map((side) => {
-    const hand = ragdoll.asset.parts.findIndex((p) => p.role === 'hand' && p.side === side)
-    return hand >= 0 ? hand : ragdoll.part('lowerArm', side).index
-  })
-
 /** How high over the ground the lowest point of part `k`'s capsule end away from its joint
- *  stands: a hand's, as its fall reads it (`handDown`). */
+ *  stands (`capsuleEnds`): a hand's, as its fall reads it (`handDown`). */
 function endLow(ragdoll: Ragdoll, k: number) {
   const part = ragdoll.asset.parts[k],
     joint = pointOf(ragdoll, k, part.joint.position)
-  const middle = centreOf(ragdoll, k),
-    half = lineOf(ragdoll, k).multiplyScalar(part.halfHeight)
-  const [a, b] = [middle.clone().add(half), middle.clone().sub(half)]
+  const [a, b] = capsuleEnds(ragdoll, k)
   return (a.distanceTo(joint) >= b.distanceTo(joint) ? a : b).y - part.radius
 }
 
@@ -49,7 +38,7 @@ const lies = (low: number) => Math.abs(low) < TOUCH
 async function fallOnHands() {
   const { world, ragdoll } = await standing({ reflexes: { protectHead: 0, getUp: 0 }, frames: 20 })
   const visits = world.jolt.raw.exports.jolt_scene_cast_visits as () => number
-  const [ends, soles, body] = [armEnds(ragdoll), solesOf(ragdoll), motionOf(ragdoll)]
+  const [ends, soles, body] = [armEndsOf(ragdoll), solesOf(ragdoll), motionOf(ragdoll)]
   shove(ragdoll, [0, 0, -1], FELLS)
   const frames: { hands: boolean; soles: boolean[]; speed: number; casts: number }[] = []
   let lost = -1

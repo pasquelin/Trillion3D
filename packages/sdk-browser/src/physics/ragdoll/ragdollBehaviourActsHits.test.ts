@@ -63,8 +63,13 @@ test('collisions: a channel and a response named as before their rename are read
 })
 
 test("a part's own collision stands over its ragdoll's: the body set to ignore the crate, its chest set to stop it, the crate is stopped", async () => {
-  const { ragdoll, reach } = await crateEnds('collisions', {}, (body) => {
-    body.part('chest').collision = { profile: 'ragdoll' }
+  // Its chest's front as it stands before the crate comes: its capsule's centre less its radius
+  // toward its front, -z.
+  let front = NaN
+  const { reach } = await crateEnds('collisions', {}, (body) => {
+    const chest = body.part('chest')
+    chest.collision = { profile: 'ragdoll' }
+    front = centreOf(body, chest.index).z - body.asset.parts[chest.index].radius
   })
   // Read as it flies at the body, above its hips. Measured: its chest alone stops it on the whole
   // body's path — z −0.217 as it strikes, −0.208 as it falls past its hips, the chest pushed back
@@ -72,7 +77,6 @@ test("a part's own collision stands over its ragdoll's: the body set to ignore t
   // whole body stopping it, its legs sending it back): where it ends is its roll, not its stop.
   // Stopped, its centre stays before the chest's front, half its width before it; let through, it
   // passes the body's place.
-  const front = -ragdoll.asset.parts[ragdoll.part('chest').index].radius
   assert.ok(reach > -Infinity, 'the crate flew at it above its hips')
   assert.ok(
     reach < front,

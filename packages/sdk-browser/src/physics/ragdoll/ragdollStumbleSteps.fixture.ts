@@ -3,8 +3,8 @@
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { RagdollTuningPatch } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { centreOf, HUMANOID, lineOf, lowestOf, WAYS } from './ragdollBehaviour.fixture.ts'
-import { at, frames, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { angleOf, HUMANOID, lineOf, lowestOf, UP, WAYS } from './ragdollBehaviour.fixture.ts'
+import { at, frames, trunkOf, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
 import {
   flatGap,
@@ -14,7 +14,7 @@ import {
   solesOf,
   stepsOf,
 } from './ragdollBehaviourStand.fixture.ts'
-import { edgeBody } from './ragdollEdgeBody.fixture.ts'
+import { capsuleEnds, edgeBody } from './ragdollEdgeBody.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -38,18 +38,11 @@ export const SIDES = [
   ['right', WAYS.right],
 ] as const
 
-/** How far `ragdoll`'s trunk leans from upright, rad: its pelvis-to-chest line from up. */
-function trunkTilt(ragdoll: Ragdoll) {
-  const line = centreOf(ragdoll, ragdoll.part('chest').index).sub(centreOf(ragdoll, 0))
-  return Math.acos(Math.min(1, line.y / line.length()))
-}
-
-/** Where the lower end of part `k`'s capsule's line stands now: a calf's at its ankle. */
+/** Where the lower end of part `k`'s capsule's line stands now — the end its line runs down to
+ *  (`capsuleEnds`) —: a calf's at its ankle. */
 function lowerEnd(ragdoll: Ragdoll, k: number) {
-  const line = lineOf(ragdoll, k)
-  return centreOf(ragdoll, k).sub(
-    line.multiplyScalar(Math.sign(line.y) * ragdoll.asset.parts[k].halfHeight),
-  )
+  const [along, against] = capsuleEnds(ragdoll, k)
+  return lineOf(ragdoll, k).y < 0 ? along : against
 }
 
 /** How far apart `ragdoll`'s soles stand across up, metres: their capsules' lower ends. */
@@ -71,6 +64,32 @@ function offLine(p: Vector3, a: Vector3, b: Vector3) {
 }
 
 /**
+ * What tells the step that closes `ragdoll`'s stance from one that catches it (`closeStance`), made
+ * as it stands before a shove, its tuning `tuning` over the defaults: `read` each frame, its
+ * centre's motion (`motion`), its capture point over `ground` and its soles' lower ends then; how
+ * far from the line between those ends its capture point stood at the `i`-th frame read (`offAt`),
+ * m; and the most a step that closes leaves it there (`holds`): its sole's rounding and the most
+ * its trunk brings back, its lever (`edgeBody`). A catch leaves with that point past what they
+ * hold.
+ */
+export function closerOf(ragdoll: Ragdoll, ground: number, tuning?: RagdollTuningPatch) {
+  const soles = solesOf(ragdoll),
+    motion = motionOf(ragdoll)
+  const captures: Vector3[] = [],
+    ends: Vector3[][] = []
+  return {
+    motion,
+    holds: roundingOf(ragdoll) + edgeBody(ragdoll, { tuning }).trunkLever,
+    read() {
+      motion.read()
+      captures.push(motion.capture(ground))
+      ends.push(soles.map((k) => lowerEnd(ragdoll, k)))
+    },
+    offAt: (i: number) => offLine(captures[i], ends[i][0], ends[i][1]),
+  }
+}
+
+/**
  * The humanoid standing — on its calves' ends, or of `asset` (`shod`: on feet) —, its tuning
  * `tuning` over the defaults, shoved on its trunk along `way` at
  * `speed` of its legs a second — its whole mass at that speed (`shove`) — and watched `WATCH` s:
@@ -79,10 +98,8 @@ function offLine(p: Vector3, a: Vector3, b: Vector3) {
  * after the shove, the frames before any loss with no sole within `body.touchGap` of the ground,
  * how far apart its soles stood before the shove and at the end, and its centre's speed across up
  * and height over the ground each frame. Its steps that caught it are told from the one that
- * closed its stance after (`closes`): its last, its foot leaving with its capture point within both
- * soles' rounding of their ends and the most its trunk brings back — its lever (`edgeBody`) —, the
- * stance it closes to holding that point as it comes down, where a catch leaves with that point
- * past what they hold (`closeStance`).
+ * closed its stance after (`closes`): its last, leaving as one that closes does (`closerOf`), the
+ * stance it closes to holding its capture point as it comes down.
  */
 export async function shoved(
   way: readonly [number, number, number],
@@ -94,28 +111,24 @@ export async function shoved(
   const ground = solesHeight(ragdoll)
   const feet = stepsOf(ragdoll, ground)
   const soles = solesOf(ragdoll)
-  const motion = motionOf(ragdoll)
+  const closer = closerOf(ragdoll, ground, tuning),
+    { motion } = closer
   const touch = tuned('body.touchGap') * HUMANOID.leg
   const from = run.frame
   const stood = apartOf(ragdoll)
-  const holds = roundingOf(ragdoll) + edgeBody(ragdoll).trunkLever
   const leans: number[] = [],
     speeds: number[] = [],
-    heights: number[] = [],
-    captures: Vector3[] = [],
-    ends: Vector3[][] = []
+    heights: number[] = []
   let stumbled = from,
     aloft = 0
   shove(ragdoll, way, speed * HUMANOID.leg * massOf(ragdoll))
   run.run(frames(WATCH), (frame) => {
     feet.read(frame)
-    motion.read()
+    closer.read()
     speeds.push(motion.across())
     heights.push(motion.centre.y - ground)
-    captures.push(motion.capture(ground))
-    ends.push(soles.map((k) => lowerEnd(ragdoll, k)))
     if (run.has(S.stumbling)) stumbled = frame
-    leans.push(trunkTilt(ragdoll))
+    leans.push(angleOf(trunkOf(ragdoll), UP))
     const up = soles.every((k) => lowestOf(ragdoll, k) - ground > touch)
     if (up && !run.rose.has(S.lost)) aloft++
   })
@@ -125,7 +138,7 @@ export async function shoved(
   // Its last step closed its stance: it left with its capture point held by its soles and trunk.
   const final = landed.at(-1)
   const left = final ? final.up - from - 1 : -1
-  const closes = left >= 0 && offLine(captures[left], ends[left][0], ends[left][1]) <= holds
+  const closes = left >= 0 && closer.offAt(left) <= closer.holds
   const catches = landed.length - (closes ? 1 : 0)
   const told = `${catches} steps catching it${closes ? ', one closing its stance' : ''}, the last down ${at(last - from)} after the shove, stumbling till ${at(stumbled - from)}, lost ${lost === undefined ? 'never' : at(lost - from)}`
   return {

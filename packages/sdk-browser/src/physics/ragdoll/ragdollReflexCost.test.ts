@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import {
+  CHORDS,
   FELLS,
   FNV_SEED,
   foldPoses,
@@ -139,9 +140,6 @@ async function fallCasts(protectHead: number) {
   return { casts, poses, lost }
 }
 
-/** The most casts one path through the scene takes at a step: its chords (`ragdollBrace.cpp`
- *  PREDICT_CHORDS). */
-const CHORDS = 2
 /** The most an unguarded fall casts at a step after the one its balance is lost in — no wall, grip,
  *  shot nor act; lying, none (`ragdollBrace.cpp` `fall`): its chest's path (`impactOf`), its
  *  chords; one under each hand low on its impact (`handDown`) and under each sole not yet down

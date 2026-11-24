@@ -28,7 +28,8 @@ import {
   seconds,
   trunkOf,
 } from './ragdollBehaviourBody.fixture.ts'
-import { massOf, solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { solesHeight, solesOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { massCentre, partMasses } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Each fall's shove, legs a second; how long each is watched from it, s — a second past a chest
@@ -40,7 +41,8 @@ export const WAYS = ['back', 'front'] as const
 export const WATCHED = 3
 /** A fall as a message's words. */
 export const FELL: Record<Fall, string> = { topple: 'toppled', tackle: 'tackled' }
-/** A part touches the floor with its lowest point this near it, m. */
+/** A part touches the floor with its lowest point this near it, m: nearer than the module's own
+ *  touch (`fall.touch`, 2.9 cm on the test humanoid), so a part read down here is down for it. */
 export const TOUCH = 0.02
 /** A part of a leg; anything else of the body landing — its arms' ends aside, which brace it — is
  *  something other than its soles. */
@@ -77,6 +79,14 @@ interface Frame {
 /** A bone of `ragdoll`'s from its joint to its far end. */
 const boneOf = (ragdoll: Ragdoll, k: number) => minus(tipOf(ragdoll, k), jointOf(ragdoll, k))
 
+/** The parts that end `ragdoll`'s arms, left then right: its hands, else its forearms
+ *  (`ragdollArms.h` endOf). */
+export const armEndsOf = (ragdoll: Ragdoll) =>
+  ([-1, 1] as const).map((side) => {
+    const hand = ragdoll.asset.parts.findIndex((p) => p.role === 'hand' && p.side === side)
+    return hand >= 0 ? hand : ragdoll.part('lowerArm', side).index
+  })
+
 /** What reads a frame of `ragdoll`'s fall over the floor at `floor`, shoved along `way`, made
  *  before the shove — its soles' heights read from where its stance stands them — and read at time
  *  `t`. A bone's rise is over level from its joint; a part's height its lowest point's over the
@@ -94,22 +104,18 @@ function framer(ragdoll: Ragdoll, floor: number, way: Vector3) {
   const soles = solesOf(ragdoll)
   const { parts } = ragdoll.asset
   const roles = parts.map((part) => part.role as string)
-  const ends = ([-1, 1] as const).map((side) =>
-    roles.includes('hand') ? rankOf(ragdoll, 'hand', side) : rankOf(ragdoll, 'lowerArm', side),
-  )
+  const ends = armEndsOf(ragdoll)
   const others = roles.flatMap((role, k) =>
     LEG_ROLES.includes(role) || ends.includes(k) ? [] : [k],
   )
-  const mass = massOf(ragdoll)
+  // Its centre of mass weighed as the module runs its parts (`partMasses`).
+  const masses = partMasses(ragdoll.asset)
   const rise = (k: number) => boneOf(ragdoll, k).y / boneOf(ragdoll, k).length()
   const over = (k: number) => lowestOf(ragdoll, k) - floor
   const kneeOn = (k: number) => jointOf(ragdoll, k).y - floor <= parts[k].radius + TOUCH
   return (t: number): Frame => {
     const shins = legs.map(([, calf]) => ({ rise: rise(calf), kneeDown: kneeOn(calf) }))
-    const centre = parts.reduce(
-      (sum, part, k) => sum.add(centreOf(ragdoll, k).multiplyScalar(part.mass / mass)),
-      new Vector3(),
-    )
+    const centre = massCentre(ragdoll, masses)
     const [left, right] = legs.map(([, calf]) => tipOf(ragdoll, calf))
     const trunk = trunkOf(ragdoll)
     return {

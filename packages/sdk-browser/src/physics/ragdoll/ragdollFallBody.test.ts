@@ -69,8 +69,9 @@ for (const by of FALLS)
     const told = (rose: number) =>
       `a knee down at ${when(seen, knee)}, its chest at ${when(seen, chest)}; its trunk back up ${deg(rose)} toward upright at the most between`
     assert.ok(chest >= 0, `its chest came down (${told(0)})`)
+    assert.ok(knee >= 0 && knee <= chest, `a knee came down by the time its chest did (${told(0)})`)
     let [tipped, rose] = [-Math.PI, 0]
-    for (const frame of knee < 0 ? [] : seen.slice(knee, chest + 1)) {
+    for (const frame of seen.slice(knee, chest + 1)) {
       tipped = Math.max(tipped, frame.lean)
       rose = Math.max(rose, tipped - frame.lean)
     }

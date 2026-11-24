@@ -17,7 +17,6 @@ import {
   centreOf,
   FRONT,
   HUMANOID,
-  lineOf,
   lowestOf,
   made,
   minus,
@@ -29,8 +28,10 @@ import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { at, frames, n, reader } from './ragdollBehaviourBody.fixture.ts'
 import { flatGap, massOf, solesOf, stepsOf, tiltOf } from './ragdollBehaviourStand.fixture.ts'
 import { ON_FEET, shod, standingBody } from './ragdollBehaviourShot.fixture.ts'
+import { capsuleEnds } from './ragdollEdgeBody.fixture.ts'
 import { FOOTED } from './ragdollFeet.fixture.ts'
 import { shove } from './ragdollReflexes.fixture.ts'
+import { closerOf } from './ragdollStumbleSteps.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Seconds it stands; seconds its feet are given to settle before they are read. */
@@ -144,16 +145,14 @@ const LANDING = 0.1
 const SLIDE = 0.01
 const PLANTED = 0.5
 
-/** The lowest point of each rounded end of part `k`'s capsule now, where it stands in the world
- *  (`point`) and as a point of the part (`local`, as `pointOf` reads one): a foot's toes and its
- *  heel. */
+/** The lowest point of each rounded end of part `k`'s capsule now (`capsuleEnds`), where it stands
+ *  in the world (`point`) and as a point of the part (`local`, as `pointOf` reads one): a foot's
+ *  toes and its heel. */
 function endsOf(ragdoll: Ragdoll, k: number) {
-  const { halfHeight, radius } = ragdoll.asset.parts[k]
-  const line = lineOf(ragdoll, k)
+  const { radius } = ragdoll.asset.parts[k]
   const { position, quaternion } = ragdoll.parts[k]
   const turn = quaternion.clone().invert()
-  return [halfHeight, -halfHeight].map((along) => {
-    const point = centreOf(ragdoll, k).addScaledVector(line, along)
+  return capsuleEnds(ragdoll, k).map((point) => {
     point.y -= radius
     const local = minus(point, position).applyQuaternion(turn)
     return { point, local: [local.x, local.y, local.z] }
@@ -178,12 +177,15 @@ function slipsOf(ragdoll: Ragdoll, k: number, was: ReturnType<typeof endsOf>) {
 test('shoved harder, it takes one step: the stepping foot lands flat, and no planted foot slides', async () => {
   const { ragdoll, run } = await standingBody(ON_FEET)
   const feet = stepsOf(ragdoll, 0)
+  // What tells a step that closes its stance, made as it stands before the shove.
+  const closer = closerOf(ragdoll, 0)
   const kept: { tilts: number[]; slips: Vector3[][] }[] = []
   let ends = feet.soles.map((k) => endsOf(ragdoll, k))
   shove(ragdoll, FRONT, STEP_SPEED * FOOTED.leg * massOf(ragdoll))
   run.run(frames(2), (frame) => {
-    // Each step's frames are counted as `kept`'s indices.
+    // Each step's frames are counted as `kept`'s indices, and as `closer`'s.
     feet.read(frame - SETTLE - 1)
+    closer.read()
     kept.push({
       tilts: feet.soles.map((k) => tiltOf(ragdoll, k)),
       slips: feet.soles.map((k, j) => slipsOf(ragdoll, k, ends[j])),
@@ -201,6 +203,11 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
     more.length === 0 && (!closing || (closing.sole !== step.sole && closing.up > step.down)),
     `one step, its stance closed after it at most: ${told}`,
   )
+  // Its second step brings the foot it left behind beside the other: it leaves with its capture
+  // point held by its soles and its trunk, where a second catch leaves with it past what they hold
+  // (`closerOf`). Read here, told with its slide, asserted after it.
+  const off = closing ? closer.offAt(closing.up) : 0
+  const shut = `its second step left with its capture point ${n(off)} m off its soles' ends, ${n(closer.holds)} held`
   const s = feet.soles.indexOf(step.sole)
   const landing = kept.slice(step.down, step.down + frames(LANDING) + 1)
   const tilt = maxOf(landing.map((frame) => frame.tilts[s]))
@@ -223,8 +230,9 @@ test('shoved harder, it takes one step: the stepping foot lands flat, and no pla
   )
   assert.ok(
     maxOf(slid) <= SLIDE,
-    `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}`,
+    `its feet slid ${slid.map((d) => n(d)).join(', ')} m over ${PLANTED} s after it landed: ${told}; ${shut}`,
   )
+  assert.ok(off <= closer.holds, `its second step closed its stance: ${shut}; ${told}`)
 })
 
 /** A kerb's height, m, and its edge ahead of the ankles: 6 cm past the toes. */
