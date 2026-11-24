@@ -537,8 +537,11 @@
 //    its spin they keep), never bracing; spread, its windmill turns its trunk level, not upright,
 //    its hands
 //    brace (law 2) and its chin is tucked (`curl.neck`). `roll.ready` before its impact its legs
-//    come down under it as its animation holds them — on its FEET, its knees bent as its stance's
-//    (`balance.legReach`) —, at its muscle. A sole come down within
+//    come down under it, however it takes the ground: its knees bent as its stance's
+//    (`balance.legReach`), its hips by half as much less the turn that lays its soles under its
+//    centre of mass along its front (`underCentre`) — the ground's stop passing through that
+//    centre, no lever that would throw it back off its own legs —, at its muscle. A sole come down
+//    within
 //    `body.touchGap` of that impact's height, or under it, with a surface under it within that gap
 //    —
 //    a sole hanging beside a wall, a table or a ledge the chest's path meets is in the air —, after

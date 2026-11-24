@@ -816,8 +816,10 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   windmill turning its trunk level rather than upright, its chin tucked, and it rolls with the
   impact and stays down (`absorb` and `up` as `skill` of a trained person's). Feet first, its arms
   circle on through the impact rather than brace — what they took of its turning they keep — and
-  `ready` before it its legs come down under it — to land on its feet, its knees bent as its
-  stance's (`balance.legReach`, some 23°): on straight ones the ground would stop it at once. Down on a sole — on a surface at the impact's
+  `ready` before it its legs come down under it however it takes the ground, its knees bent as its
+  stance's (`balance.legReach`, some 23°) and its soles under its centre of mass: on straight ones
+  the ground would stop it at once, ahead of it throw it back off them. Down on a sole — on a
+  surface at the impact's
   height or under it, not one hanging beside a wall, a table or a ledge its chest's path meets —,
   upright — within `upright` (some 30°) for its feet, 60° to roll —: on its feet it stands again at once, its holds carrying each part on as it moves, its knees and hips giving at the speed it came down at, braked at its legs'
   strongest push past its weight, then rising over `rise`, no faster than that push lifts it
