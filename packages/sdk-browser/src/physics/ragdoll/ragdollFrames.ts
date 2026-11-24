@@ -47,20 +47,50 @@ const along = new Float64Array(3),
   lineFrom = new Float64Array(3),
   lineTo = new Float64Array(3)
 
+/** Into `out` (not `q`), `(x, y, z)` turned by the unit quaternion `q`: the math's turn
+ *  (`rotateByQuaternion`), its terms in its order, the very numbers — read on the frames' views of
+ *  doubles alone. The math's is every caller's in the engine: its reads of `q` meet every kind of
+ *  array the engine turns, and go the slow way at each bone of each frame (as `sameRange` says). */
+function turnBy(out: Float64Array, q: Float64Array, x: number, y: number, z: number) {
+  const tx = 2 * (q[1] * z - q[2] * y),
+    ty = 2 * (q[2] * x - q[0] * z),
+    tz = 2 * (q[0] * y - q[1] * x)
+  out[0] = x + q[3] * tx + q[1] * tz - q[2] * ty
+  out[1] = y + q[3] * ty + q[2] * tx - q[0] * tz
+  out[2] = z + q[3] * tz + q[0] * ty - q[1] * tx
+}
+
+/** Into `out` (which may be `a` or `b`), the product `a · b` of two quaternions: the math's
+ *  (`multiplyQuaternion`), its terms in its order, read on the frames' views alone (`turnBy`). */
+function productOf(out: Float64Array, a: Float64Array, b: Float64Array) {
+  const ax = a[0],
+    ay = a[1],
+    az = a[2],
+    aw = a[3],
+    bx = b[0],
+    by = b[1],
+    bz = b[2],
+    bw = b[3]
+  out[0] = aw * bx + ax * bw + ay * bz - az * by
+  out[1] = aw * by - ax * bz + ay * bw + az * bx
+  out[2] = aw * bz + ax * by - ay * bx + az * bw
+  out[3] = aw * bw - ax * bx - ay * by - az * bz
+}
+
 /** Into `out`, the point `local` of `frame` in the world: turned, scaled and placed as a child's
  *  position is (`compose`). `out` may be `local`. */
 export function pointOutOf(out: Float64Array, frame: Frame, local: ArrayLike<number>) {
   const { p, q, s } = frame
-  rotateByQuaternion(along, q, s[0] * local[0], s[1] * local[1], s[2] * local[2])
+  turnBy(along, q, s[0] * local[0], s[1] * local[1], s[2] * local[2])
   for (let k = 0; k < 3; k++) out[k] = p[k] + along[k]
 }
 
 /** Into `out`, the point `at` (in the world) seen from `frame`: what a child placed there holds as
- *  its position (`localOf`). `out` may be `at`. */
+ *  its position (`localOf`). `out` may be `at`. It leaves `turn` the inverse of `frame`'s turn. */
 export function pointInto(out: Float64Array, frame: Frame, at: ArrayLike<number>) {
   const { p, q, s } = frame
   conjugateQuaternion(turn, q)
-  rotateByQuaternion(along, turn, at[0] - p[0], at[1] - p[1], at[2] - p[2])
+  turnBy(along, turn, at[0] - p[0], at[1] - p[1], at[2] - p[2])
   for (let k = 0; k < 3; k++) out[k] = along[k] / s[k]
 }
 
@@ -68,19 +98,20 @@ export function pointInto(out: Float64Array, frame: Frame, at: ArrayLike<number>
 export function compose(out: Frame, parent: Frame, local: Frame) {
   pointOutOf(out.p, parent, local.p)
   for (let k = 0; k < 3; k++) out.s[k] = parent.s[k] * local.s[k]
-  multiplyQuaternion(out.q, parent.q, local.q)
+  productOf(out.q, parent.q, local.q)
 }
 
 /** `out`'s position and quaternion = the frame at `position`, `quaternion` (unscaled, in the world)
- *  seen from `parent`: what a child posed there holds locally. Its scale is left. */
+ *  seen from `parent`: what a child posed there holds locally. Its scale is left. The inverse of
+ *  `parent`'s turn is the one its position was seen by (`pointInto`), conjugated once. */
 export function localOf(
   out: Frame,
   parent: Frame,
   position: ArrayLike<number>,
-  quaternion: ArrayLike<number>,
+  quaternion: Float64Array,
 ) {
   pointInto(out.p, parent, position)
-  multiplyQuaternion(out.q, conjugateQuaternion(turn, parent.q), quaternion)
+  productOf(out.q, turn, quaternion)
   normalizeQuaternion(out.q)
 }
 

@@ -109,9 +109,28 @@ const viewAt = <T>(
 /** `count` words of `memory` at byte `at` (`viewAt`), valid until the next step. */
 const u32At = (memory: WebAssembly.Memory, at: number, count: number) =>
   viewAt(Uint32Array, memory, at, count)
-/** `count` words of `memory` at byte `at`, valid until the next step; none makes no view. */
-const wordsAt = (memory: WebAssembly.Memory, at: number, count: number) =>
-  count ? u32At(memory, at, count) : NO_WORDS
+/**
+ * `viewAt` kept from call to call: the view it made last while the memory has not grown — the same
+ * buffer — and the call answers the same address and count, else a new one. The records of each
+ * kind a step leaves and the character's state stand where they stood step after step: read after
+ * every step, they make no view. The address and count are its arguments, answered before the
+ * buffer is read (`viewAt`).
+ */
+function keptView<T extends Uint32Array | Float32Array>(
+  Kind: new (buffer: ArrayBufferLike, at: number, count: number) => T,
+  memory: WebAssembly.Memory,
+) {
+  let kept: T | null = null
+  return (at: number, count: number) => {
+    const buffer = memory.buffer
+    if (kept?.buffer === buffer && kept.byteOffset === at && kept.length === count) return kept
+    return (kept = viewAt(Kind, memory, at, count))
+  }
+}
+
+/** The `count` words of a kept view (`keptView`) at byte `at`; none makes no view. */
+const wordsOf = (view: (at: number, count: number) => Uint32Array, at: number, count: number) =>
+  count ? view(at, count) : NO_WORDS
 /** The `count` numbers `at` gives, or `NONE`. */
 const listed = (count: number, at: (i: number) => number) =>
   count ? Array.from({ length: count }, (_, i) => at(i)) : NONE
@@ -189,13 +208,18 @@ const createIgnoreSets = (jolt: JoltExports, memory: WebAssembly.Memory) => ({
 function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
   /** The waves whose numbers the module's wave buffer holds (`planes`). */
   let waved: Waves | null = null
+  /** The views of what each step leaves, kept (`keptView`). */
+  const vehicleWords = keptView(Uint32Array, memory),
+    softWords = keptView(Uint32Array, memory),
+    ragdollWords = keptView(Uint32Array, memory),
+    characterState = keptView(Float32Array, memory)
   return {
     /** The vehicles' state after the last step (`vehicleLayout.ts`), valid until the next. */
-    vehicles: () => u32At(memory, jolt.jolt_vehicles(), jolt.jolt_vehicle_words()),
+    vehicles: () => vehicleWords(jolt.jolt_vehicles(), jolt.jolt_vehicle_words()),
     /** The soft bodies the last step moved (`softLayout.ts`), valid until the next. */
-    soft: () => u32At(memory, jolt.jolt_soft(), jolt.jolt_soft_words()),
+    soft: () => softWords(jolt.jolt_soft(), jolt.jolt_soft_words()),
     /** The ragdolls the last step moved (`ragdollLayout.ts`), valid until the next. */
-    ragdolls: () => wordsAt(memory, jolt.jolt_ragdolls(), jolt.jolt_ragdoll_words()),
+    ragdolls: () => wordsOf(ragdollWords, jolt.jolt_ragdolls(), jolt.jolt_ragdoll_words()),
     /** The pieces of the awake bodies reaching below `top`, cut past `sliceLength`
      *  (`WATER_PIECE_WORDS` each), valid until the next step. */
     water(top: number, sliceLength: number) {
@@ -236,7 +260,7 @@ function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
       return u32At(memory, jolt.jolt_overlap_hits(), count * OVERLAP_HIT_WORDS).slice()
     },
     /** The character's state after the last step (`CHARACTER_STATE_WORDS`). */
-    character: () => viewAt(Float32Array, memory, jolt.jolt_character(), CHARACTER_STATE_WORDS),
+    character: () => characterState(jolt.jolt_character(), CHARACTER_STATE_WORDS),
   }
 }
 
