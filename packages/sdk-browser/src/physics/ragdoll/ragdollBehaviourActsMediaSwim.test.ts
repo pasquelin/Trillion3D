@@ -4,6 +4,7 @@
 // following its stroke. Lengths in metres, a frame one fixed step; its front -z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { centreOf, lowestOf } from './ragdollBehaviour.fixture.ts'
 import { AHEAD, READ, SETTLED, swimming } from './ragdollBehaviourActsMediaSwim.fixture.ts'
 import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
@@ -18,17 +19,26 @@ const sideOf = (i: number) => (i ? 'right' : 'left')
 /** The share of its steps a trained swimmer's hand may stand wholly over the surface: none but a
  *  splash. */
 const OUT = 0.05
+/** How far under the surface its head's centre may stand on the mean, m: its mouth out to breathe,
+ *  as a swimmer keeps it treading water heavier than it (`ragdollBehaviourActsMedia.test.ts`). */
+const BREATHES = 0.1
 
 test('treading water trained, in water denser than it, its hands stay in the water: its stroke let down under the surface as far as its reach would bring a hand out of it', async (t) => {
   const { world, ragdoll, surface } = await swimming()
-  const hands = handsOf(ragdoll)
+  const hands = handsOf(ragdoll),
+    head = rankOf(ragdoll, 'head')
   world.run(frames(SETTLED))
-  const out = hands.map(() => 0)
-  world.run(frames(READ), () =>
-    hands.forEach((k, i) => void (out[i] += lowestOf(ragdoll, k) > surface ? 1 : 0)),
-  )
-  const shares = out.map((count) => count / frames(READ))
+  const out = hands.map(() => 0),
+    over: number[] = []
+  world.run(frames(READ), () => {
+    over.push(centreOf(ragdoll, head).y - surface)
+    hands.forEach((k, i) => void (out[i] += lowestOf(ragdoll, k) > surface ? 1 : 0))
+  })
+  const shares = out.map((count) => count / frames(READ)),
+    up = mean(over)
   t.diagnostic(`its hands out of the water ${shares.map((s) => n(s)).join(', ')} of its steps`)
+  // Its hands kept in the water by its stroke, not by a body sunk under it.
+  assert.ok(up > -BREATHES, `its head kept up: its centre ${n(up)} m over the water on the mean`)
   for (const [i, share] of shares.entries())
     assert.ok(
       share < OUT,

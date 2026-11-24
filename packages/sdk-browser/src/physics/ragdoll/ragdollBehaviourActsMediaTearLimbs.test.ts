@@ -106,6 +106,10 @@ test('its head torn off as it looks aside, every reflex 0: its look and the turn
     until(world, () => head.torn, 1),
     'its head torn off',
   )
+  // Twice the hardest kick that leaves its head on (`HEAD_KICK`): what it tore by the step its head
+  // went, its head alone — not an arm at its shoulder, as a kick that leaves its head on tears.
+  const torn = ragdoll.parts.filter((part) => part.torn).map((part) => part.role)
+  assert.deepEqual(torn, ['head'], 'the kick across its head tore its head alone')
   world.run(frames(AFTER))
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
   const before = visits()
