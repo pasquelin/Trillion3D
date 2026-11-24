@@ -669,9 +669,11 @@ struct Leg {
   /// The ground proved under each end of its sole (`standsOn`, `ragdollStep.cpp` provedGround) — on
   /// a floor that moves, what its last cast found there, where it stood in that floor's frame —:
   /// where the end stood, the world's static epoch then (`World::staticEpoch`; 0: never, or seen
-  /// there moving on faster than a proof pays for, `staysOn`), and whether one static piece stood
-  /// under the whole square about it — a planted sole's end near there stands on it with no cast.
-  /// Kept as the sole is read (`mutable`).
+  /// there moving on faster than any proof pays for, `proofSpans`), and how many `step.groundSpan`s
+  /// the square about it that one static piece stood under reaches — a planted sole's end within
+  /// half of it stands on it with no cast; 0 none, and less than 0 a proof that wide that failed
+  /// there, the end then looked for by a cast at each step until it leaves half of it or asks a
+  /// narrower one (`onProved`). Kept as the sole is read (`mutable`).
   mutable JPH::Vec3 provedAt[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   int thigh = -1, calf = -1, foot = -1;
   float upper = 0, lower = 0, plantLow = 0, hang = 1;
@@ -685,7 +687,7 @@ struct Leg {
   /// was found under its sole's rims on a beam stands (`rideGround`, `rimFootprint`).
   bool floorStill = false;
   uint8_t on = 0;
-  mutable bool proved[2] = {false, false};
+  mutable int8_t proved[2] = {0, 0};
 };
 
 /// An arm by part rank: its upper arm, its forearm, its hand (-1: none), and their lengths from the

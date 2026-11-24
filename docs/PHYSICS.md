@@ -885,10 +885,12 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
 - **Under its feet** (`ragdollGround.cpp`, law 14 of `ragdollReflexes.h`; an `'active'` ragdoll's
   balance, no act asked). Each planted sole knows what it stands on — the body, its friction there
   (a height field's quad's material's), its normal, whether it moves — from the cast that planted
-  it, the proof of its ground (made only for an end that stays within it as many world steps as the
-  proof casts: an end moving on faster is looked for by its sole's one cast at each step, and proved
-  once it comes to stay), or the cast that looked for it anew as the sole moved on or what stands
-  still changed, no cast more; a friction changed (a material, `act('friction')`) is read
+  it, the proof of its ground (over a square twice as wide as the way its end goes, at its sole's
+  speed there, in the world steps the proof casts, a span at least, as far as its sole's cast
+  reaches: an end moving on faster still is looked for by its sole's one cast at each step, and
+  proved once a proof reaches it; one that failed is tried again as soon as its end, slowing, asks
+  a narrower one), or the cast that looked for it anew as the sole moved on or what stands still
+  changed, no cast more; a friction changed (a material, `act('friction')`) is read
   anew, no ground looked for. _Grip_: the ground's force on the body — its weight held up and the
   balance's push — leans off each planted sole's ground's normal no further than their contact's
   friction (whatever share of it a sole bears, that share leans as the whole), the sole's friction
