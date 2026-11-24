@@ -454,9 +454,9 @@ void askGrabThrow(Rig &rig, Act &act, float w, Vec3 up) {
     if (walkTo(rig, chest, w, up)) return;
     takeHold(rig, s, other->ragdoll->GetBodyID(v.chest), other->parts[v.chest].tip, true);
     takeHold(rig, 1 - s, other->ragdoll->GetBodyID(v.pelvis), other->parts[v.pelvis].centre, true);
-    // A handle out of its hand's reach as its grab last read it (`Targets::far`) — the belt, lower
-    // than the collar —: it steps on in toward the other's chest, to where its walk stops.
-    if (r.targets.far[0] || r.targets.far[1]) walkOn(rig, chest, w, up);
+    // A handle out of its hand's reach as its grab last read it — the belt, lower than the collar
+    // —: it steps on in toward the other's chest, to where its walk stops (`walkOn`).
+    walkOn(rig, chest, w, up);
     if (handsOnBody(rig, *other) != BOTH_HANDS) return;
     toStage(act, THROWING);
     act.kept.SetZ(0);

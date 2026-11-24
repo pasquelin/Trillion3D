@@ -265,8 +265,11 @@
 //     its lift is over, it goes on standing up from it at its lift's pace (`riseOn`), never at
 //     once. PUSH or PULL the
 //     object given: its hands taken on its near face — at its chest's height to push, at its top to
-//     pull —, come down to them as to what it carries, it walks along its way — away from it
-//     pushing, back pulling — its capture point led v/ω along it (v the act's speed), less as what
+//     pull —, come down to them as to what it carries, on in while either hand's place stands out
+//     of its reach — come within `carry.walk` of a face low enough, its arms reach down to it no
+//     further — as far as `carry.near` of that and never back (`walkOn`); both closed on it, it
+//     walks along its way — away from it pushing, back pulling — its capture point led v/ω along it
+//     (v the act's speed), less as what
 //     its grips bear across up nears `pushPull.strength` of its weight: a crate that will not move,
 //     it leans into and strains on, its feet sliding only past their grip (law 14). A THROW and a
 //     SWING are one blow, driven by the arm's joints alone: wound up — its arm held as the stance
@@ -1178,12 +1181,14 @@ void takeHold(Rig &rig, int s, JPH::BodyID id, JPH::Vec3 local, bool bears);
 /// stagger walk's.
 void walk(Rig &rig, JPH::Vec3 lead, float w, JPH::Vec3 up);
 /// Walks `rig` toward `to` across `up` while it stands farther than `carry.walk` of its arms' mean
-/// length (`meanArm`) from its centre, as far as `carry.near` of that, no faster than a stagger
-/// walk's lead (`walkOn`); whether it walks.
+/// length (`meanArm`) from its centre, led on to `carry.near` of that, no faster than a stagger
+/// walk's lead; whether it walks.
 bool walkTo(Rig &rig, JPH::Vec3 to, float w, JPH::Vec3 up);
-/// Walks `rig` toward `to` across `up` as `walkTo` does once it walks, however near it stands: led
-/// on to `carry.near` of `carry.walk` of its arms' mean length from `to`, no faster than a stagger
-/// walk's lead — nearer, back out to there.
+/// Steps `rig` on in toward `to` across `up` while either hand's place stood out of its reach as
+/// its grab last read it (`Targets::far`) — an act come as near what it takes as its walk brings
+/// it (`walkTo`), its hands still short of it —: led as `walkTo` leads it, on to `carry.near` of
+/// `carry.walk` of its arms' mean length from `to`; nearer, it stands, for backing off brings no
+/// place nearer its shoulders. Both hands within reach, it asks nothing: two flags read.
 void walkOn(Rig &rig, JPH::Vec3 to, float w, JPH::Vec3 up);
 /// How far ahead of its centre of mass a walk leads `rig`'s weight to go `speed` m/s: v/ω, ω its
 /// pendulum's rate over its soles under its pull.
