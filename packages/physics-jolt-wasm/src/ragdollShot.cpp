@@ -208,6 +208,36 @@ Vec3 layPalm(Rig &rig, int s, Vec3 palm, Vec3 outward, float weight, Vec3 up, Po
   return palm;
 }
 
+/// Draws in, by `weight`, the arm whose forearm `stump` is the stump a shot's wound moved to — its
+/// hand torn off (`woundOnStump`), an arm the reflexes no longer have (`ragdollTear.cpp`
+/// loseLimbs) —: its forearm's tip brought before its chest's middle, its forearm's radius off the
+/// chest's front, its elbow out at its side and down (`elbowPole`), as stiffly as the hand laid on
+/// it is held (`shot.woundTone`), where the hand left lays its palm on it. Held out where the
+/// animation holds it, an arm's stump stands farther from the other shoulder than that arm reaches.
+/// A stump that is no forearm on an upper arm — torn at the elbow or the shoulder, at the trunk
+/// already — is left where it stands.
+void drawStumpIn(Rig &rig, int stump, float weight, Vec3 up, Pose pose) {
+  const RagdollPartState &lower = rig.parts[size_t(stump)];
+  if (lower.role != ROLE_LOWER_ARM || lower.parent < 0) return;
+  const RagdollPartState &upper = rig.parts[size_t(lower.parent)];
+  if (upper.role != ROLE_UPPER_ARM) return;
+  Arm arm;
+  arm.upper = lower.parent;
+  arm.lower = stump;
+  arm.upperLength = (upper.tip - upper.joint).Length();
+  arm.lowerLength = (lower.tip - lower.joint).Length();
+  mapArm(rig, arm);
+  const RagdollPartState &chest = rig.parts[size_t(rig.reflexes.chest)];
+  Vec3 goal = centreAs(chest, pose) + frontAs(rig, pose) * (chest.radius + lower.radius);
+  Vec3 pole = elbowPole(rig, lower.side > 0 ? 1 : 0, pose, up);
+  float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep;
+  float farthest = rig.tuned[TUNE_AIM_FARTHEST];
+  blendArm(rig, arm, weight, [&] {
+    (void)poseArm(rig, arm, shoulderOf(rig, arm, pose), goal, pole, pose, farthest);
+    toneArm(rig, arm, muscle, muscle);
+  });
+}
+
 }  // namespace
 
 void reachWound(Rig &rig, int s, int over, Vec3 wound, Vec3 outward, float weight, Vec3 up, Pose pose) {
@@ -610,7 +640,11 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (shot.time < 0 || shot.limp) return;
   Vec3 up = upward();
   poseSnap(rig, pose);
-  float since = shot.time - reactionOf(rig);
+  float since = shot.time - reactionOf(rig), weight = armsWeight(rig, since, pose);
+  // A hand on a forearm's stump: the stump drawn in to it first (`drawStumpIn`), where that hand
+  // reads the wound.
+  bool clutches = weight > 0 && shot.arms == SHOT_ARMS_WOUND && shot.hand >= 0;
+  if (clutches && !shot.tornWay.IsNearZero()) drawStumpIn(rig, shot.part, weight, up, pose);
   // Where the wound is aimed, standing: what the hand reaches for is where the body is going.
   const RagdollPartState &struck = rig.parts[shot.part];
   Vec3 wound = posedAt(struck, shot.wound, pose);
@@ -619,11 +653,10 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (shot.look > 0 && r.head >= 0 && since >= 0) lookShot(rig, wound, since, dt, pose);
   // Falling, the trunk doubles over by its joints; standing, the stance folds (`balance`).
   if (pose == Pose::Loose && r.fold > 0) foldSpine(rig, up);
-  float weight = armsWeight(rig, since, pose);
   if (weight <= 0) return;
   if (shot.arms == SHOT_ARMS_WINDMILL) return windmillArms(rig, weight, dt, pose, up);
   if (shot.arms == SHOT_ARMS_BRACE) return armsOut(rig, weight, up, pose);
-  if (shot.arms != SHOT_ARMS_WOUND || shot.hand < 0) return;
+  if (!clutches) return;
   // A hand on the wound, laid on it from out of the part struck — on its axis, a stump's toward
   // where its torn limb went on, turned with the stump, a bullet's toward where it came from —;
   // both on a belly's, the other on the back of the wound's hand (`reachWound`).
