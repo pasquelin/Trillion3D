@@ -8,6 +8,7 @@
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -154,5 +155,25 @@ private:
 inline bool castStatic(const Rig &rig, JPH::Vec3 from, JPH::Vec3 way, JPH::RayCastResult &hit) {
   return castThrough(rig, from, way, hit, StaticOfScene(rig));
 }
+
+/// Whether, among the bodies the broad phase finds in what it was asked, one is of `bodies` — what
+/// a cast meets (`NotTheRig`) in the box a wall is looked for in (`ragdollBalance.cpp`), one that
+/// came in or a moving body a part is read whole against (`ragdollGrounded.cpp`) —: the first
+/// found ends the search. Never a cast.
+class AnyOf final : public JPH::CollideShapeBodyCollector {
+public:
+  explicit AnyOf(const JPH::BodyFilter &bodies) : bodies(bodies) {}
+  void AddHit(const JPH::BodyID &id) override {
+    if (!bodies.ShouldCollide(id)) return;
+    JPH::BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
+    if (!lock.Succeeded() || !bodies.ShouldCollideLocked(lock.GetBody())) return;
+    found = true;
+    ForceEarlyOut();
+  }
+  bool found = false;
+
+private:
+  const JPH::BodyFilter &bodies;
+};
 
 }  // namespace trillion

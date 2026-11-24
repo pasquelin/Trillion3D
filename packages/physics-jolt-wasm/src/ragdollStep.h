@@ -34,6 +34,31 @@ struct Pendulum {
   JPH::Vec3 pushed = JPH::Vec3::sZero();
 };
 
+/// A step of a leg to catch the capture point as it would leave now (`startStep`, `planStep`):
+/// where that point runs from once the leg leaves (`runs`), where its ankle leaves from (`from`),
+/// how long its swing takes before a pace, and that pace — how many times as long an act, a foot
+/// caught and its footing make it —, the share of its time its foot is carried over
+/// (`carriedShare`), where it would set its ankle (`target`), and the push its leg's muscles give
+/// its foot at most (`swingPush`), m/s².
+struct Planned {
+  JPH::Vec3 runs, from, target;
+  float span, pace, carried, push;
+};
+
+/// The steps of the balance's step planned for its capture point `xi`, running from `runs` while
+/// both soles stand (`planStep`): a step of each leg, made once and read again at that step —
+/// whether it is one in place (`toAnswer`, `kneesHold`), whether its stumble goes on with it
+/// (`canStep`), the step taken (`startStep`) —, and the leg that steps for that point (`stepLeg`,
+/// `picked`), chosen once. Asked for another point, or once a trip ends between two reads
+/// (`Reflexes::tripped`: what it asks of a step's pace, `steadied`), they are made anew. Kept on
+/// the stack of the step that reads them (`balance`), its pendulum the same all through it.
+struct StepPlans {
+  JPH::Vec3 xi = JPH::Vec3::sZero(), runs = JPH::Vec3::sZero();
+  bool tripped = false, picked = false, made[2] = {false, false};
+  int chosen = -1;
+  Planned plan[2];
+};
+
 /// Whether an act on `r`'s feet walks it (`FeetAsk::upright`): its steps no catch, its legs in turn,
 /// each landing behind where its capture point comes to by what keeps the walk at its pace
 /// (`walkBehind`, `ragdollStep.cpp`).
@@ -46,6 +71,8 @@ float walkCarried(const Rig &rig, JPH::Vec3 up);
 /// The ankle of `leg`: its calf's far end, now and where the animation holds it.
 inline JPH::Vec3 ankleNow(const Rig &rig, const Leg &leg) { return nowAt(rig.parts[leg.calf], rig.parts[leg.calf].tip); }
 inline JPH::Vec3 ankleClip(const Rig &rig, const Leg &leg) { return clipAt(rig.parts[leg.calf], rig.parts[leg.calf].tip); }
+/// How fast the point `at` of `part` moves now: its centre's speed and its spin about that centre.
+inline JPH::Vec3 speedAt(const RagdollPartState &part, JPH::Vec3 at) { return part.speed + part.spin.Cross(at - part.nowCentre); }
 
 /// The part a leg stands on: its foot, else its calf.
 inline int soleOf(const Leg &leg) { return leg.foot >= 0 ? leg.foot : leg.calf; }
@@ -172,12 +199,13 @@ bool soleOnGround(const Rig &rig, JPH::Vec3 up, float under = std::numeric_limit
 void rimFootprint(Rig &rig, const Leg &leg, uint32_t on, JPH::Vec3 up, Polygon &poly);
 /// Adds to `poly` what of `leg`'s sole stands on the ground at the ends `on` (`standsOn`'s bits):
 /// the ends, its rounding no less than the sole's radius; with an act on its feet asked (`feet`)
-/// on narrow ground, what stands under their rims instead (`rimFootprint`).
+/// on narrow ground, what stands under their rims instead (`rimFootprint`). No more corners than
+/// `poly` holds (`Polygon::MOST`).
 inline void footprint(Rig &rig, const Leg &leg, uint32_t on, JPH::Vec3 up, Polygon &poly, bool feet) {
   if (feet && rig.reflexes.acts.feet.narrow) return rimFootprint(rig, leg, on, up, poly);
   const RagdollPartState &sole = rig.parts[soleOf(leg)];
   for (int e = 0; e < 2; ++e)
-    if (on & (1u << e)) poly.at[poly.n++] = flat(nowAt(sole, e ? sole.endB : sole.endA), up);
+    if ((on & (1u << e)) && poly.n < Polygon::MOST) poly.at[poly.n++] = flat(nowAt(sole, e ? sole.endB : sole.endA), up);
   poly.pad = std::max(poly.pad, sole.radius);
 }
 /// Whether `rig`'s hands bear on the wall its push by them met (`act('wallPush')`, `Faced::bearing`):
@@ -213,8 +241,8 @@ JPH::Vec3 runsFrom(const Polygon &support, JPH::Vec3 xi, const Pendulum &at, boo
 /// of the shove, no foot lifted. Past it no stepping answers, and it tries no more; under it, it
 /// steps — and may still fall: each step asks it again, and whether the steps before it gained
 /// (`startStep`). Drawn along (`Acts::drawn`), it follows. What it stands on is left aside, no cast
-/// made.
-bool canStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out);
+/// made. Its leg and its step read from `plans`, made there at this step once.
+bool canStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, StepPlans &plans);
 /// Where the capture point, at `xi` now, stands `left` seconds on, as a step in the air comes
 /// down: it runs from the point `runs` as e^(ω·t) — a pendulum's law, ξ' = ω·(ξ − p), p the point
 /// the ground's force passes through, held at its soles' edge while the step is in the air; no sole
@@ -239,17 +267,17 @@ JPH::Vec3 landsAt(JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float left);
 /// one could catch, as `canStep` reads it with its foot down that step's time from now —; and when
 /// none is taken:
 /// one in place (`stepsInPlace`), which holds that point where it stands. `with`, the leg that steps
-/// (-1: the one `stepLeg` chooses). Taken, it opens its stance to a closing step anew
-/// (`closeStance`).
-bool startStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, int with = -1);
+/// (-1: the one `stepLeg` chooses), its step read from `plans`. Taken, it opens its stance to a
+/// closing step anew (`closeStance`).
+bool startStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, StepPlans &plans, int with = -1);
 /// Whether the step `startStep` would take to catch `xi`, running from `runs` while both soles
 /// stand, is one in place: its leg planted, no act asking its own steps of its feet (`FeetAsk`), and
 /// its sole covering where it would set its ankle already — within what it stands on from its ankle
 /// toward there (`soleReach`). Such a step moves its foot no farther than its sole reaches and gains
 /// nothing: none is taken (`startStep` false), and the body holds that point where it stands — no
 /// lost balance. Taken, steps of 0 to 2 cm went on for 4 s, its capture point within its feet.
-/// `with`, the leg asked (-1: the one `stepLeg` chooses).
-bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, int with = -1);
+/// `with`, the leg asked (-1: the one `stepLeg` chooses), its step read from `plans`.
+bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, StepPlans &plans, int with = -1);
 /// Moves the step on by `dt`, its target following the capture point `xi` early on, where it lands
 /// (`landsAt`, from `runs`) — a closing step's, its place beside the other (`closeStance`) —, no
 /// farther than its leg carries its foot in its time: the swinging ankle
@@ -344,14 +372,15 @@ int leftBehind(const Rig &rig, const Pendulum &at, JPH::Vec3 moving);
 /// stance (`turn`): never a catch from the ground, which a capture point within its soles does not
 /// ask; that stance judged again on what is left of its swing, it becomes the catch only where the
 /// point would come down past it. An act on its feet asks its own steps (`FeetAsk`): it takes its
-/// walk's next (`startStep`, to catch `xi` from `runs`, `out` past its soles). Whether a step left
-/// — none with no foot left behind, none before a drop's edge. Kept down, the pelvis sank for it
-/// until its balance was lost by that drop, its trunk upright: shoved back at 1.8 m/s, a 1.8 m body
-/// took one 0.8 m step and sat down in the frame its foot landed. Taken as a catch aimed past that
-/// point, a body on calves' ends shoved toward its front at a leg a second strode that foot 0.79 m,
-/// 0.2 m past its centre, tipped back and fell; on a cooked body shoved aside at 1.6 legs a second,
-/// two such catches made five steps over 2.6 s.
-bool closeBehind(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, JPH::Vec3 moving, JPH::Quat turn);
+/// walk's next (`startStep`, to catch `xi` from `runs`, `out` past its soles, read from `plans`).
+/// Whether a step left — none with no foot left behind, none before a drop's edge. Kept down, the
+/// pelvis sank for it until its balance was lost by that drop, its trunk upright: shoved back at
+/// 1.8 m/s, a 1.8 m body took one 0.8 m step and sat down in the frame its foot landed. Taken as a
+/// catch aimed past that point, a body on calves' ends shoved toward its front at a leg a second
+/// strode that foot 0.79 m, 0.2 m past its centre, tipped back and fell; on a cooked body shoved
+/// aside at 1.6 legs a second, two such catches made five steps over 2.6 s.
+bool closeBehind(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, JPH::Vec3 moving, JPH::Quat turn,
+                 StepPlans &plans);
 /// `ankle`, where a step would put `leg`'s, set on the ground under it: as high over what stands
 /// within a drop (`teeter.drop`) of it as the animation holds the ankle over its sole, and its
 /// sole over the ground it stands on — a step down a kerb lands on the road, one up it on the
