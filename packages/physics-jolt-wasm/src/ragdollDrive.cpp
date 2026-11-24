@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <vector>
 
 using namespace JPH;
 
@@ -244,6 +245,15 @@ void holdWeapons(const Rig &rig, float dt, Vec3 gravity, Given *given) {
   }
 }
 
+/// The bodies of the parts of the rig whose holds are taken back (`toTakeBack`), as the drive's loop
+/// looked each one up (`applyDrive`), none where it looked up none: what is taken back is given
+/// through them (`takeBack`) — the same bodies, none made or removed between —, none looked up a
+/// second time. Its room kept from one drive to the next.
+std::vector<Body *> &drivenBodies() {
+  static std::vector<Body *> bodies;
+  return bodies;
+}
+
 /// Takes back from every part of `rig` it reaches (`counted`) — held, or let go of and counted here
 /// (`countLetGo`) —, awake, and the weapons its hands hold what `given` says the holds gave them
 /// together, a planted sole's turn about where it stands with it (`turnedAbout`): each one's velocity
@@ -282,16 +292,23 @@ void takeBack(Rig &rig, Given &given) {
     // A sum of bodies' inertias is never singular: what a degenerate one leaves is the turn untaken.
     if (inverse.SetInversed3x3(about)) turn = -inverse.Multiply3x3(turning);
   }
-  auto give = [&](BodyID id) {
-    BodyLockWrite lock(locks, id);
-    if (!lock.Succeeded() || !lock.GetBody().IsActive()) return;
-    Body &body = lock.GetBody();
+  auto giveTo = [&](Body &body) {
+    if (!body.IsActive()) return;
     Vec3 at = Vec3(body.GetCenterOfMassPosition()) - given.origin - centre;
     body.SetLinearVelocityClamped(body.GetLinearVelocity() + back + turn.Cross(at));
     if (given.turns) body.SetAngularVelocityClamped(body.GetAngularVelocity() + turn);
   };
-  for (size_t i = 0; i < rig.parts.size(); ++i)
-    if (counted(rig, int(i), given.turns)) give(rig.ragdoll->GetBodyID(int(i)));
+  auto give = [&](BodyID id) {
+    BodyLockWrite lock(locks, id);
+    if (lock.Succeeded()) giveTo(lock.GetBody());
+  };
+  // Each part through the body the drive looked it up as (`drivenBodies`), else looked up here.
+  const std::vector<Body *> &driven = drivenBodies();
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    if (!counted(rig, int(i), given.turns)) continue;
+    if (Body *body = driven[i]) giveTo(*body);
+    else give(rig.ragdoll->GetBodyID(int(i)));
+  }
   for (int k = 0; k < given.armed; ++k) give(given.weapons[k]);
 }
 
@@ -427,6 +444,9 @@ void applyDrive(Rig &rig, float dt) {
   bool weighed = false;
   // Its holds are its muscles: what they give its parts is counted, and taken back (`toTakeBack`).
   std::optional<Given> given = toTakeBack(rig);
+  // The bodies the loop below looks up, kept for what is taken back (`drivenBodies`).
+  std::vector<Body *> &driven = drivenBodies();
+  if (given) driven.assign(rig.parts.size(), nullptr);
   // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one by what the
   // ground under its parts asks at this step over its clip's own (`groundPose`) — read while its
   // targets move, and while its ground may have changed since it was read (`idle`, `groundHolds`):
@@ -465,6 +485,7 @@ void applyDrive(Rig &rig, float dt) {
     // A target or an aim on its way wakes a driven part; one standing still lets it sleep.
     BodyLockWrite lock(locks, id);
     wakeDriven(rig, part, bodies, lock);
+    if (given && lock.Succeeded()) driven[i] = &lock.GetBody();
     if (part.driveHold <= 0 || !lock.Succeeded() || !lock.GetBody().IsActive()) continue;
     // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
     Body &body = lock.GetBody();
