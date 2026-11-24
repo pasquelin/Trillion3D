@@ -125,6 +125,31 @@ void aimLeg(Rig &rig, const Leg &leg, Vec3 goal, Quat footTurn, Vec3 front) {
   if (leg.foot >= 0) aimAt(rig.parts[leg.foot], goal, footTurn);
 }
 
+/// Aims `leg`'s planted foot, named to close its stance (`Reflexes::closing`), as its leg rolls it
+/// onto its toes — its weight gone on over the other foot, its heel lifted —: turned as far toes
+/// down from its planted turn, `planted`, as it stands now — along the line of its sole's ends,
+/// from the one nearer its ankle to its toes, the farther —, its toes' end rolled as far along
+/// the ground from where it stood, its ankle aimed where that roll carries it, up and on over its
+/// toes, and its leg reaching it (`aimLeg`). Its toes not down, or not on the ground (`Leg::on`:
+/// past an edge they hang), it is aimed at its plant, turned as planted. Aimed flat at its plant
+/// while its leg lifts its heel, the foot turns about its ankle, its toes down into the ground and
+/// back along it: a footed body shoved harder pressed the toes of the foot it left behind 1.1 cm
+/// into the ground and slid them some 2 cm back over the third of a second its heel rose 2.5 cm,
+/// pitched 0.14 to 0.35 rad toes down, before it left.
+void aimOnToes(Rig &rig, const Leg &leg, Quat planted, Vec3 front) {
+  const RagdollPartState &foot = rig.parts[leg.foot];
+  Vec3 up = upward();
+  int ahead = (foot.endA - foot.joint).LengthSq() > (foot.endB - foot.joint).LengthSq() ? 0 : 1;
+  Vec3 toes = ahead == 0 ? foot.endA : foot.endB, line = toes - (ahead == 0 ? foot.endB : foot.endA);
+  Vec3 was = planted * line, way = flat(was, up).NormalizedOr(Vec3::sZero());
+  auto pitch = [&](Vec3 v) { return std::asin(Clamp(v.NormalizedOr(Vec3::sZero()).Dot(up), -1.0f, 1.0f)); };
+  float rolled = pitch(was) - pitch(foot.nowTurn * line);
+  if (rolled <= 0 || way.IsNearZero() || !(leg.on & (1u << ahead))) return aimLeg(rig, leg, leg.ankle, planted, front);
+  Quat turn = (Quat::sRotation(up.Cross(way), rolled) * planted).Normalized();
+  Vec3 stood = leg.ankle + planted * (toes - foot.joint) + way * (foot.radius * rolled);
+  aimLeg(rig, leg, stood - turn * (toes - foot.joint), turn, front);
+}
+
 /// Reaches `arm`, moved whole with the stance by `move`, anew from its shoulder for where its
 /// wrist stood before, its elbow bent the same way: its hand stays where it was held, turned as
 /// it was.
@@ -138,7 +163,8 @@ void reachAgain(Rig &rig, const Arm &arm, Vec3 move) {
 
 /// Aims the legs from the hips as aimed: those that reach their ankles' aims (`Leg::ankle`) — the
 /// planted ones, their feet turned as they stand on the ground under them (`Leg::laid` on a slope),
-/// and the swinging one, its foot as the animation's —, and the others hanging under the pelvis as
+/// the one named to close rolled on its toes as its leg lifts its heel (`aimOnToes`), and the
+/// swinging one, its foot as the animation's —, and the others hanging under the pelvis as
 /// the animation holds them from it, turned with it — or as an act on its feet holds them up
 /// (`heldLeg`) —, one let go of coming there from where its ankle stood, carried with the body
 /// (`Leg::loose`), as it hangs (`Leg::hang`): from rest, never in a jump.
@@ -153,7 +179,9 @@ void aimLegs(Rig &rig) {
     Quat animated = leg.foot < 0 ? Quat::sIdentity() : rig.parts[leg.foot].atTurn;
     if (leg.planted || s == r.swing) {
       Quat planted = slope && !leg.ground.level ? r.laid[s] : leg.footTurn;
-      aimLeg(rig, leg, leg.ankle, leg.planted && leg.foot >= 0 ? planted : animated, front);
+      // The foot named to close rolls on its toes as its leg lifts its heel (`aimOnToes`).
+      if (leg.planted && leg.foot >= 0 && r.closing == s) aimOnToes(rig, leg, planted, front);
+      else aimLeg(rig, leg, leg.ankle, leg.planted && leg.foot >= 0 ? planted : animated, front);
       continue;
     }
     Vec3 hung = pelvis.aim + turned * (ankleClip(rig, leg) - pelvis.at), from = r.own + leg.loose;

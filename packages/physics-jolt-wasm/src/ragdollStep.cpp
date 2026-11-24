@@ -1106,13 +1106,15 @@ Vec3 closingTarget(const Rig &rig, const Leg &leg, const Pendulum &at, Quat turn
 /// a drop's edge none (`landing`) — its stance stands as it is, closed. Else its stance is closed once
 /// it stands as the pose holds it (`nameClosing`): one left wider — the foot short of its place,
 /// past its reach (`closingPlace`) — the other foot closes in turn, foot after foot. Its way leaves
-/// from its plant (`Leg::ankle`) as high along up as its ankle stands now: a foot left behind rolls
-/// onto its toes as the body goes on over the other, its heel and ankle up, and its lift is counted
-/// from where its ankle is — counted from its plant, its first aims stand under that ankle and
-/// press its toes into the ground they leave as its way begins. So aimed, a footed body shoved
-/// harder lifted the ankle of the foot it left behind 3.3 cm over its plant and aimed it 2.9 cm
-/// under that: its toes 1.1 cm into the ground, pitched 0.35 to 0.65 rad down, dragged it 0.13 m
-/// before its sole was 2 cm up.
+/// from where its ankle stands, no lower than its plant (`Leg::ankle`): a foot left behind rolls
+/// onto its toes as the body goes on over the other, its heel and ankle up and on over its toes
+/// (`aimOnToes`), and its way is counted from where its ankle is. Counted from under that ankle,
+/// its first aims pressed its toes into the ground they leave as its way began: a footed body
+/// shoved harder lifted the ankle of the foot it left behind 3.3 cm over its plant and aimed it
+/// 2.9 cm under that, its toes 1.1 cm into the ground, pitched 0.35 to 0.65 rad down, dragged it
+/// 0.13 m before its sole was 2 cm up. Counted from behind it, at its plant, they drew it back as
+/// its way began: that ankle 8 mm on along its way, they took it back at 0.11 m/s, and its toes,
+/// 1.1 cm in the ground, went 5 mm back.
 void leaveClosing(Rig &rig, int k, Vec3 to, float span, const Pendulum &at) {
   Reflexes &r = rig.reflexes;
   Leg &leg = r.legs[k];
@@ -1128,7 +1130,8 @@ void leaveClosing(Rig &rig, int k, Vec3 to, float span, const Pendulum &at) {
   // The step that answers a foot caught lifts its foot high (law 14), the closing one as any.
   r.swingLift = r.tripped ? rig.tuned[TUNE_TRIP_LIFT] : 1.0f;
   r.tripped = r.felt = false;
-  r.swingFrom = leg.ankle + at.up * std::max((ankleNow(rig, leg) - leg.ankle).Dot(at.up), 0.0f);
+  Vec3 ankle = ankleNow(rig, leg);
+  r.swingFrom = ankle + at.up * std::max((leg.ankle - ankle).Dot(at.up), 0.0f);
   r.swingTo = to;
   leg.planted = false;
 }
@@ -1137,9 +1140,10 @@ void leaveClosing(Rig &rig, int k, Vec3 to, float span, const Pendulum &at) {
 /// that did not take its last step — the body comes onto the foot that caught it, which stays where
 /// it stands. False, none named, where that foot's sole stands over its place beside the other
 /// already (`besideOther`, turned with the stance, `turn`; `soleCovers`): its stance stands as the
-/// pose holds it (`Reflexes::closed`). Named as the foot farther from the capture point, the one
-/// that caught it was at times brought back to the other: stopped by a face, a stepping ankle came
-/// back from it at 2.5 m/s.
+/// pose holds it (`Reflexes::closed`). A foot named is aimed rolled on its toes from then
+/// (`aimOnToes`), its aims starting at rest (`Leg::anchored`). Named as the foot farther from the
+/// capture point, the one that caught it was at times brought back to the other: stopped by a
+/// face, a stepping ankle came back from it at 2.5 m/s.
 bool nameClosing(Rig &rig, Vec3 up, Quat turn) {
   Reflexes &r = rig.reflexes;
   int k = r.last == 0 ? 1 : 0;
@@ -1148,6 +1152,8 @@ bool nameClosing(Rig &rig, Vec3 up, Quat turn) {
     r.closed = true;
     return false;
   }
+  // A foot's aims roll it on its toes from this step (`aimOnToes`): they start there at rest.
+  if (leg.foot >= 0) r.legs[k].anchored = true;
   r.closing = k;
   return true;
 }
@@ -1328,7 +1334,12 @@ void renameClosing(Rig &rig, const Pendulum &at) {
   // Its planted ankles no farther apart than the animation holds them: no foot left behind.
   float stands = flat(r.legs[0].ankle - r.legs[1].ankle, at.up).LengthSq();
   if (stands <= flat(ankleClip(rig, r.legs[0]) - ankleClip(rig, r.legs[1]), at.up).LengthSq()) return;
-  if (int behind = leftBehind(rig, at, moving); behind >= 0) r.closing = behind;
+  if (int behind = leftBehind(rig, at, moving); behind >= 0 && behind != r.closing) {
+    // Its feet's aims change at this step, the one named rolled on its toes, the other as planted
+    // (`aimOnToes`): they start where they are aimed, at rest.
+    for (Leg &leg : r.legs) leg.anchored = leg.anchored || leg.foot >= 0;
+    r.closing = behind;
+  }
 }
 
 }  // namespace

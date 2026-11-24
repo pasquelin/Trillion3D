@@ -126,7 +126,9 @@
 //    it, and held there — what its feet cannot press of it, its trunk takes as in a catch; a catch
 //    while it is named is that foot's where it reaches past ξ, and begins a row anew —, the foot
 //    leaving as soon as the stance it closes, its foot at its place beside the other, holds ξ as it
-//    comes down — or its knees can keep it down no longer —: in a step's time, through which the
+//    comes down — or its knees can keep it down no longer —, rolled on its toes till then as its
+//    leg lifts its heel, its ankle aimed on over them, and leaving from where its ankle stands, no
+//    lower than its plant: in a step's time, through which the
 //    sole that stays holds ξ — within its rounding, it stays; past it, it runs from there as
 //    e^(ω·t) —, then within the rounding of that sole and its own at its place; its target
 //    following, over the first `step.retarget` of its swing, its place beside the other as the
