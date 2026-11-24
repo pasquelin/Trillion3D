@@ -63,7 +63,7 @@ test('the records a step leaves, read after every step, make no view of the modu
     soft: () => jolt.soft(),
     character: () => jolt.character(),
   }
-  // A view of the module's memory is some 50 to 100 bytes of heap: one a read, as it was.
+  // A view of the module's memory is some 50 to 100 bytes of heap: one a read if each made one.
   for (const [name, read] of Object.entries(reads)) {
     const bytes = bytesPerRead(read)
     assert.ok(bytes < 16, `${name}: ${bytes} bytes a read`)

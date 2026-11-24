@@ -8,7 +8,6 @@ import {
   conjugateQuaternion,
   multiplyQuaternion,
   normalizeQuaternion,
-  rotateByQuaternion,
   slerpQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
@@ -60,23 +59,6 @@ function turnBy(out: Float64Array, q: Float64Array, x: number, y: number, z: num
   out[2] = z + q[3] * tz + q[0] * ty - q[1] * tx
 }
 
-/** Into `out` (which may be `a` or `b`), the product `a · b` of two quaternions: the math's
- *  (`multiplyQuaternion`), its terms in its order, read on the frames' views alone (`turnBy`). */
-function productOf(out: Float64Array, a: Float64Array, b: Float64Array) {
-  const ax = a[0],
-    ay = a[1],
-    az = a[2],
-    aw = a[3],
-    bx = b[0],
-    by = b[1],
-    bz = b[2],
-    bw = b[3]
-  out[0] = aw * bx + ax * bw + ay * bz - az * by
-  out[1] = aw * by - ax * bz + ay * bw + az * bx
-  out[2] = aw * bz + ax * by - ay * bx + az * bw
-  out[3] = aw * bw - ax * bx - ay * by - az * bz
-}
-
 /** Into `out`, the point `local` of `frame` in the world: turned, scaled and placed as a child's
  *  position is (`compose`). `out` may be `local`. */
 export function pointOutOf(out: Float64Array, frame: Frame, local: ArrayLike<number>) {
@@ -98,7 +80,7 @@ export function pointInto(out: Float64Array, frame: Frame, at: ArrayLike<number>
 export function compose(out: Frame, parent: Frame, local: Frame) {
   pointOutOf(out.p, parent, local.p)
   for (let k = 0; k < 3; k++) out.s[k] = parent.s[k] * local.s[k]
-  productOf(out.q, parent.q, local.q)
+  multiplyQuaternion(out.q, parent.q, local.q)
 }
 
 /** `out`'s position and quaternion = the frame at `position`, `quaternion` (unscaled, in the world)
@@ -111,7 +93,7 @@ export function localOf(
   quaternion: Float64Array,
 ) {
   pointInto(out.p, parent, position)
-  productOf(out.q, turn, quaternion)
+  multiplyQuaternion(out.q, turn, quaternion)
   normalizeQuaternion(out.q)
 }
 
@@ -171,7 +153,7 @@ export function turnAbout(
   if (!arcBetween(turn, lineFrom, lineTo)) return
   for (let j = 0; j < bones.length; j++) {
     const { p, q } = frames[bones[j]]
-    rotateByQuaternion(along, turn, p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2])
+    turnBy(along, turn, p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2])
     for (let k = 0; k < 3; k++) p[k] = pivot[k] + along[k]
     multiplyQuaternion(q, turn, q)
   }
