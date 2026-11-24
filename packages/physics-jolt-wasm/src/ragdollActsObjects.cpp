@@ -130,12 +130,18 @@ void walk(Rig &rig, Vec3 lead, float w, Vec3 up) {
   a.drawn = true;
 }
 
+void walkOn(Rig &rig, Vec3 to, float w, Vec3 up) {
+  Vec3 off = flat(to - rig.reflexes.own, up);
+  float far = off.Length(), stop = rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * meanArm(rig.reflexes);
+  // It stops `carry.near` of `carry.walk` away: nearer than it walks from, however both are set.
+  walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - stop), w, up);
+}
+
 bool walkTo(Rig &rig, Vec3 to, float w, Vec3 up) {
   Vec3 off = flat(to - rig.reflexes.own, up);
   float far = off.Length(), arm = meanArm(rig.reflexes), walks = rig.tuned[TUNE_CARRY_WALK];
   if (far <= walks * arm) return false;
-  // It stops `carry.near` of `carry.walk` away: nearer than it walks from, whatever both are set to.
-  walk(rig, off / far * std::min(rig.tuned[TUNE_GAIT_LEAD], far - rig.tuned[TUNE_CARRY_NEAR] * walks * arm), w, up);
+  walkOn(rig, to, w, up);
   return true;
 }
 

@@ -427,7 +427,8 @@
 //     v/ω, less as what its grips pull across up nears `pushPull.strength` of its weight — a body too
 //     heavy it strains on —, leaning away from it as from any push. GRAB AND THROW, the part given's
 //     body, toward the side named —
-//     else its right — across its front: from a reaction it walks within reach and takes its collar
+//     else its right — across its front: from a reaction it walks within reach, on in while either
+//     handle is out of its hand's reach, and takes its collar
 //     — its chest at its neck — with that hand and its belt — its pelvis — with the other, within
 //     `grabThrow.seize`; then the objects' throw's sequence: over `throwing.windUp` its arms draw the
 //     other in by `grabThrow.pull` of their pull, its trunk turned `throwing.twist` away from the
@@ -435,7 +436,8 @@
 //     through toward the side, its weight along the throw, drawn along, its wrists kept before its
 //     trunk where they closed at `throwing.tone` of their muscle, carrying the other round; it lets go
 //     once, past `grabThrow.releaseFrom` of its drive, the other's momentum turns within
-//     `grabThrow.along` of the throw's way — or at its end —, and comes back over `throwing.follow`
+//     `grabThrow.along` of the throw's way and gains along it no more — or at its end —, and comes
+//     back over `throwing.follow`
 //     from where its drive left it: what goes over is
 //     what its muscles, its turn and the other's resistance leave — a heavier or braced body only
 //     shoved, or the thrower dragged down. CROWD: on its feet, its free forearms before its chest
@@ -1161,8 +1163,12 @@ void takeHold(Rig &rig, int s, JPH::BodyID id, JPH::Vec3 local, bool bears);
 void walk(Rig &rig, JPH::Vec3 lead, float w, JPH::Vec3 up);
 /// Walks `rig` toward `to` across `up` while it stands farther than `carry.walk` of its arms' mean
 /// length (`meanArm`) from its centre, as far as `carry.near` of that, no faster than a stagger
-/// walk's lead; whether it walks.
+/// walk's lead (`walkOn`); whether it walks.
 bool walkTo(Rig &rig, JPH::Vec3 to, float w, JPH::Vec3 up);
+/// Walks `rig` toward `to` across `up` as `walkTo` does once it walks, however near it stands: led
+/// on to `carry.near` of `carry.walk` of its arms' mean length from `to`, no faster than a stagger
+/// walk's lead — nearer, back out to there.
+void walkOn(Rig &rig, JPH::Vec3 to, float w, JPH::Vec3 up);
 /// How far ahead of its centre of mass a walk leads `rig`'s weight to go `speed` m/s: v/ω, ω its
 /// pendulum's rate over its soles under its pull.
 float leadFor(const Rig &rig, float speed, JPH::Vec3 up);
