@@ -400,8 +400,9 @@ void bearOnArm(Rig &rig, int s, Vec3 gravity, BodyInterface &bodies) {
   }
   if (mass <= 0) return;
   for (int i : {arm.upper, arm.lower}) {
-    if (i < 0 || rig.parts[size_t(i)].torn || rig.parts[size_t(i)].driveKinematic) continue;
+    if (i < 0) continue;
     const RagdollPartState &part = rig.parts[size_t(i)];
+    if (part.torn || part.driveKinematic) continue;
     bearMoment(rig, size_t(i), (held - nowAt(part, part.joint) * mass).Cross(gravity), bodies);
   }
 }

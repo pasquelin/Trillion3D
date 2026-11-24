@@ -208,11 +208,8 @@ void soleAlong(const Rig &rig, const Leg &leg, Vec3 ankle, Vec3 front, float &le
 /// stand level along the front square to `out`, √(W² − f²) as they stand f apart along it, none
 /// past W; the soles' roundings and d, D, where their lines overlap along it, √(D² − g²) as they
 /// stand g apart (`soleAlong`); no more than the pose stands the ankles apart, where it stands them
-/// nearer — the stance a closing step sets (`besideOther`) —; none with no other planted.
-float besideApart(const Rig &rig, const Leg &leg, Vec3 to, Vec3 out, Vec3 up) {
-  const Reflexes &r = rig.reflexes;
-  const Leg &other = r.legs[1 - legSide(r, leg)];
-  if (!other.planted) return 0.0f;
+/// nearer — the stance a closing step sets (`besideOther`) —; `other` the planted leg.
+float besideApart(const Rig &rig, const Leg &leg, const Leg &other, Vec3 to, Vec3 out, Vec3 up) {
   Vec3 front = up.Cross(out);
   float legs = legsApart(rig, up), off = std::abs((to - other.ankle).Dot(front)), a0, a1, b0, b1;
   float soles = rig.parts[soleOf(leg)].radius + rig.parts[soleOf(other)].radius + contactDistance();
@@ -223,6 +220,9 @@ float besideApart(const Rig &rig, const Leg &leg, Vec3 to, Vec3 out, Vec3 up) {
   return std::min(std::max(beside(legs, off), beside(soles, gap)), posed);
 }
 
+/// The way out to `rig`'s side `s` across `up` (0 its left, 1 its right), along the body's right.
+Vec3 sideOut(const Rig &rig, int s, Vec3 up) { return flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s); }
+
 /// `to`, where a catch would set `leg`'s ankle across up, held on its own side of the other planted
 /// ankle across the body's right, their soles' roundings apart: no leg crosses over the other — in
 /// the air, its foot goes round it (`roundOther`).
@@ -231,7 +231,7 @@ Vec3 ownSide(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up) {
   int s = legSide(r, leg);
   const Leg &other = r.legs[1 - s];
   if (!other.planted) return to;
-  Vec3 out = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s);
+  Vec3 out = sideOut(rig, s, up);
   float apart = rig.parts[soleOf(leg)].radius + rig.parts[soleOf(other)].radius;
   float shortfall = apart - (to - flat(other.ankle, up)).Dot(out);
   return shortfall > 0 ? to + out * shortfall : to;
@@ -266,7 +266,7 @@ Vec3 besideHip(const Rig &rig, const Leg &leg, Vec3 point, Vec3 to, float spread
   int s = legSide(r, leg);
   const Leg &other = r.legs[1 - s];
   if (!other.planted) return to;
-  Vec3 out = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s);
+  Vec3 out = sideOut(rig, s, up);
   float posed = flat(ankleClip(rig, leg) - ankleClip(rig, other), up).Dot(out) * spread;
   float shortfall = posed - (to - flat(other.ankle, up)).Dot(out);
   if (shortfall <= 0) return to;
@@ -627,6 +627,8 @@ int proofSpans(const Rig &rig, const Leg &leg, Vec3 end, float radius) {
 /// frames left of its stumble, its body standing still.
 bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float radius, bool &anew) {
   int8_t &proof = leg.proved[e];
+  // Proved, it stands on it while it stays within half its square: its way is read only past that.
+  if (proof > 0 && stillAt(end, leg.provedAt[e], leg.provedEpoch[e], up, halfSpan(rig) * float(proof))) return true;
   int asked = proofSpans(rig, leg, end, radius), spans = proof > 0 ? proof : proof < 0 ? -proof : std::max(asked, 1);
   bool narrower = asked > 0 && asked < -proof;
   if (!narrower && stillAt(end, leg.provedAt[e], leg.provedEpoch[e], up, halfSpan(rig) * float(spans))) {
@@ -1083,7 +1085,7 @@ bool canStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, StepPl
   int k = steppingLeg(rig, xi, runs, at, -1, plans);
   if (k < 0) return false;
   if (r.acts.drawn) return true;
-  Planned plan = planned(rig, plans, k, xi, runs, at);
+  const Planned &plan = planned(rig, plans, k, xi, runs, at);
   float wait = std::max(reactionOf(rig) - r.reacting, 0.0f) + plan.span * plan.pace;
   return goesOn(rig, k, ungainedWith(r, out), out, at, wait, xi, plan);
 }
@@ -1102,7 +1104,7 @@ bool startStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, Step
   int k = steppingLeg(rig, xi, runs, at, with, plans);
   if (k < 0) return false;
   Leg &leg = r.legs[k];
-  Planned plan = planned(rig, plans, k, xi, runs, at);
+  const Planned &plan = planned(rig, plans, k, xi, runs, at);
   // A stumble goes on while its steps gain on its capture point, however many it takes: it gives up
   // after `step.most` in a row that do not, or once no steps such as this one could catch that
   // point (`goesOn`) — a body its steps only keep up with is carried on by its stance's push off the
@@ -1527,9 +1529,9 @@ void roundOther(const Rig &rig, Leg &leg, Vec3 up) {
   int s = legSide(r, leg);
   const Leg &other = r.legs[1 - s];
   if (!other.planted || r.swingKind == Swing::Lowered || (r.acts.live.any() && r.acts.feet.asked)) return;
-  Vec3 out = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s), base = flat(other.ankle, up), aim = flat(leg.ankle, up);
+  Vec3 out = sideOut(rig, s, up), base = flat(other.ankle, up), aim = flat(leg.ankle, up);
   if ((flat(r.swingFrom, up) - base).Dot(out) < 0) return;
-  float shortfall = besideApart(rig, leg, aim, out, up) - (aim - base).Dot(out);
+  float shortfall = besideApart(rig, leg, other, aim, out, up) - (aim - base).Dot(out);
   if (shortfall > 0) leg.ankle += out * shortfall;
 }
 

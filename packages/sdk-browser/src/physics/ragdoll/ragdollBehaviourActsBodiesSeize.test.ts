@@ -20,9 +20,10 @@ test('seizing another to throw it, a belt out of its reach is stepped in to: bot
   let [left, right, both] = [false, false, false]
   for (let f = 0; f < frames(SEIZING) && !both; f++) {
     world.run(1)
-    left = left || ragdoll.is('gripLeft')
-    right = right || ragdoll.is('gripRight')
-    both = ragdoll.is('gripLeft') && ragdoll.is('gripRight')
+    const [gripLeft, gripRight] = [ragdoll.is('gripLeft'), ragdoll.is('gripRight')]
+    left ||= gripLeft
+    right ||= gripRight
+    both = gripLeft && gripRight
   }
   assert.ok(both, `both hands on it at once: its left ever closed ${left}, its right ${right}`)
 })

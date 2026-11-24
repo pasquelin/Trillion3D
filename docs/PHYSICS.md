@@ -1234,7 +1234,7 @@ toward })`: it looks for no other body — what presses it is what its contacts 
   it, it lets itself down into it within `ride.sit`, `'hanging'` till it is in it; asked about
   another object — another vehicle, or the one it waited for come —, it takes its seat anew.
   Riding, it is borne off its feet: no balance, landing nor brace, never `'fallen'` nor `'hanging'`
-  `'hanging'` while seated; its parts met in its seat as they move in it, not as they move in the
+  while seated; its parts met in its seat as they move in it, not as they move in the
   world — cast in the world, a part leaning on a thin seat back at speed is held in it and pushed
   out behind —; each joint toward the animation's pose on its parent, its hips and knees folded
   `ride.hips` and `ride.knees`, its free hands on its thighs, each bearing its load at its muscle,
