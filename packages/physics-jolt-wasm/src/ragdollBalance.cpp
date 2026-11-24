@@ -1103,46 +1103,68 @@ void closeOnFeet(Rig &rig, Vec3 xi, float back, const Pendulum &at, Quat turn, b
   else closeStance(rig, xi, back, at, turn);
 }
 
-/// The balance of a standing body over a step of `dt`: false when it is lost.
-bool balance(Rig &rig, float dt) {
+/// Reads where `rig` stands at a step of `dt` (`balance`): its support and its pendulum `at`, its
+/// planted soles gone with what moves them; `feet` whether an act asks anything of them, `pull` the
+/// pull of gravity on it, `touching` whether a sole is down; its capture point `xi` from its
+/// velocity over the floor it stands on (`moving`), where that point runs from (`runs`, `out` past
+/// its soles: `swingOn`) and its stance's reference for it (`stanceReference`); `walks` whether an
+/// act walks it (`walking`). False when it is lost first: its trunk tipped past upright, or its
+/// flight outlasting a landing (`flownOut`).
+bool readCapture(Rig &rig, Pendulum &at, Polygon &support, bool &feet, float &pull, bool &touching, Vec3 &moving,
+                 Vec3 &xi, bool &walks, float &out, Vec3 &runs, Vec3 &reference, float dt) {
   Reflexes &r = rig.reflexes;
-  Pendulum at;
   at.up = upward();
-  Polygon support;
   // Held back at an edge, it leans its weight away from it (`ragdollEdge.cpp`); an act leans it
   // its own way, and may leave it part of its weight (`Acts::lean`, `Acts::weigh`); an act on its
   // feet asks what it asks of them (`FeetAsk`).
-  bool acting = r.acts.live.any(), feet = acting && r.acts.feet.asked;
+  bool acting = r.acts.live.any();
+  feet = acting && r.acts.feet.asked;
   // Its planted soles go with what moves them: a floor that moves, their own slide
   // (`ragdollGround.cpp`) — on still ground that holds them, nothing to ask.
   if (r.afoot & AFOOT_RIDES) rideGround(rig, at.up, dt);
   // No sole down, a step on its way or not, counts toward the fall: a step leaves from a foot.
-  float pull = pullOn(rig);
-  bool touching = feetDown(rig, at.up, support, feet, pull, dt);
+  pull = pullOn(rig);
+  touching = feetDown(rig, at.up, support, feet, pull, dt);
   if (trunkTilt(rig) < rig.tuned[TUNE_BALANCE_UPRIGHT]) return false;
   // Off the ground, lost once its flight outlasts a landing (`flownOut`).
   if (flownOut(rig, at.up, pull, feet)) return false;
   Vec3 stance = pendulumOf(rig, at, pull);
   // Its capture point in the frame of the floor it stands on: from its velocity over that floor.
   bool rides = (r.afoot & AFOOT_RIDES) && r.rode;
-  Vec3 moving = flat(rides ? r.velocity - r.floorVelocity : r.velocity, at.up), xi = at.centre + moving / at.omega;
+  moving = flat(rides ? r.velocity - r.floorVelocity : r.velocity, at.up);
+  xi = at.centre + moving / at.omega;
   // It leans into what pushes it steadily, its capture point read where it carries it (`leanInto`).
   if (acting || rides) xi += leanInto(rig, at);
-  bool walks = walking(r);
-  float out;
+  walks = walking(r);
   // A step on its way moves on first, the foot it comes down on in its support (`swingOn`).
-  Vec3 runs = swingOn(rig, xi, at, support, touching, out, feet, dt);
-  Vec3 reference = stanceReference(rig, support, stance, xi, at, touching, acting, feet, dt);
+  runs = swingOn(rig, xi, at, support, touching, out, feet, dt);
+  reference = stanceReference(rig, support, stance, xi, at, touching, acting, feet, dt);
   // As the acts on its feet read it (`ragdollActsStand.cpp`), asked of it at the step before: from
   // its centre, and from where it means it — what presses it past its own walk (`Reflexes::pressed`).
   if (feet) {
     r.capture = xi - at.centre;
     r.pressed = xi - reference;
   }
+  return true;
+}
+
+/// The centre of pressure `rig` asks of its soles (`support`) at a step of `dt` (`balance`): its
+/// capture point `xi` driven to its stance's `reference` — `want`, `beyond` how far past its soles
+/// — within them, or past them at their edge, as far as its trunk and arms spend what they take of
+/// it (`held` their momentum, `taking` what they take at this step: none as an act walks it,
+/// `walks`); `front` the way it faces, `weight` the weight it stands on — gravity's `pull` on it —,
+/// `touching` whether a sole is down, `out` how far past its soles its capture point runs from.
+Vec3 pressureOf(Rig &rig, const Pendulum &at, const Polygon &support, Vec3 xi, Vec3 reference, float pull, bool walks,
+                bool touching, float out, Vec3 &want, Vec3 &front, float &weight, float &beyond, Momentum &held,
+                Momentum &taking, float dt) {
+  const Reflexes &r = rig.reflexes;
   // The centre of pressure: the capture point driven to the reference, within the soles; past
   // them, the line of the ground's force goes on while its trunk and arms take the momentum.
-  Vec3 want = xi + (xi - reference), nearest, front = facing(rig, at.up);
-  float weight = r.loaded * pull, beyond = outside(support, want, at.up, nearest);
+  want = xi + (xi - reference);
+  Vec3 nearest;
+  front = facing(rig, at.up);
+  weight = r.loaded * pull;
+  beyond = outside(support, want, at.up, nearest);
   Vec3 way = (want - nearest).NormalizedOr(Vec3::sZero());
   // Walking (`FeetAsk::upright`), its trunk takes none: no catch, it answers by its feet alone —
   // what it took before, it still gives back as it straightens (`giveBack`, `hipBend`). Closing
@@ -1155,10 +1177,21 @@ bool balance(Rig &rig, float dt) {
   // crate's stand was taken from its hands, its capture point at its soles' edge, asked its
   // pressure a hair past them every other step: what its trunk took grew to 15 N·m·s in 36 steps,
   // it bowed, its arms took the crate 0.24 m down, and a step left.
-  Momentum held = momentumOf(rig, way, bendWay(rig, way, front), at.up, at.omega, weight);
-  Momentum taking = walks ? Momentum{0, 0, 0} : held;
+  held = momentumOf(rig, way, bendWay(rig, way, front), at.up, at.omega, weight);
+  taking = walks ? Momentum{0, 0, 0} : held;
   float spent = touching && out > 0 && beyond > support.pad ? spend(rig, taking, beyond - support.pad, way, weight, dt) : 0.0f;
-  Vec3 pressure = !touching || beyond <= support.pad ? anklesPress(rig, support, xi, want, at, touching, dt) : nearest + way * (support.pad + spent);
+  return !touching || beyond <= support.pad ? anklesPress(rig, support, xi, want, at, touching, dt) : nearest + way * (support.pad + spent);
+}
+
+/// Answers `rig`'s capture point `xi` at a step of `dt` (`balance`), running from `runs` (`out`
+/// past its soles, `touching` whether a sole is down): a step it takes, begins or keeps on, else
+/// held back at an edge, else lost — false —; `back` what its trunk and arms bring back of that
+/// point from what they take (`taking`) of its `weight` (`broughtBack`), its steps for it planned
+/// once (`plans`), its velocity over its floor `moving` steadied (`steadied`); `feet` whether an
+/// act asks anything of them.
+bool answerCatch(Rig &rig, const Pendulum &at, Vec3 xi, Vec3 runs, float out, bool touching, bool feet, Vec3 moving,
+                 const Momentum &taking, float weight, StepPlans &plans, float &back, float dt) {
+  Reflexes &r = rig.reflexes;
   float slack = rig.tuned[TUNE_STEP_SLACK];
   // Its capture point past what its feet and that momentum bring back, it steps a reaction later
   // (`body.reaction`) — at once when it already stumbles —, from a foot on the ground: the reaction
@@ -1186,8 +1219,8 @@ bool balance(Rig &rig, float dt) {
   // (`chooseLeg`). Where the step that would catch it is one in place, its feet hold that point
   // where it stands: no catch to answer (`toAnswer`). Where a low wall's face stands before that
   // point past what a step set against it answers, no step does: it goes over (`wallBars`).
-  StepPlans plans;
-  float asks = toAnswer(rig, xi, runs, at, out, touching, plans), back = broughtBack(rig, taking, at, weight, asks, slack);
+  float asks = toAnswer(rig, xi, runs, at, out, touching, plans);
+  back = broughtBack(rig, taking, at, weight, asks, slack);
   bool past = r.swing < 0 && asks > slack && asks > back + slack;
   if (past && touching && wallBars(rig, xi, back, slack, at.up)) return false;
   // An asked hop's flight (`FeetAsk::keep`, no sole down) is no reaction's: it comes down where its
@@ -1202,6 +1235,28 @@ bool balance(Rig &rig, float dt) {
   if (!answered && !teeterHolds(rig, out)) return false;
   if (began) swingStep(rig, xi, runs, at, dt);
   steadied(rig, xi, asks, moving, at.up, dt);
+  return true;
+}
+
+/// The balance of a standing body over a step of `dt`: false when it is lost.
+bool balance(Rig &rig, float dt) {
+  Reflexes &r = rig.reflexes;
+  Pendulum at;
+  Polygon support;
+  bool feet, touching, walks;
+  float pull, out;
+  Vec3 moving, xi, runs, reference;
+  // Where it stands, its capture point, and where its stance drives that point (`readCapture`).
+  if (!readCapture(rig, at, support, feet, pull, touching, moving, xi, walks, out, runs, reference, dt)) return false;
+  Vec3 want, front;
+  float weight, beyond;
+  Momentum held, taking;
+  // The pressure that point asks of its soles, and what its trunk and arms take (`pressureOf`).
+  Vec3 pressure = pressureOf(rig, at, support, xi, reference, pull, walks, touching, out, want, front, weight, beyond, held, taking, dt);
+  StepPlans plans;
+  float back;
+  // That point past what its feet and its trunk bring back, it steps or is lost (`answerCatch`).
+  if (!answerCatch(rig, at, xi, runs, out, touching, feet, moving, taking, weight, plans, back, dt)) return false;
   Quat turn = stanceTurn(r, at.up);
   // Its stumble on, the foot it left behind comes to its place beside the other (`closeOnFeet`).
   closeOnFeet(rig, xi, back, at, turn, feet, touching);

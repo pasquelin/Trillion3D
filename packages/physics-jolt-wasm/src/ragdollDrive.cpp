@@ -375,17 +375,57 @@ bool leftByAim(const RagdollPartState &part) {
   return off > drift && off > offAim(part, part.aimBefore, part.aimBeforeTurn);
 }
 
-/// Wakes `part` of `rig`, its body `body`, as what drives it moves on: a target on its way
+/// Wakes `part` of `rig`, its body `id`, as what drives it moves on: a target on its way
 /// (`Rig::moving`) wakes a driven part — one standing still lets it sleep where it holds —, and so
 /// does an aim of the reflexes (`Rig::aimed`) that left a held part asleep (`leftByAim`), asleep as
-/// `body` reads it — the body its hold is then given through. Woken by the animation's targets
-/// alone, a body wearing out on its feet, its stance sinking its pelvis 2.4 cm a second — slower
-/// than the world sleeps a body at —, slept 4 cm down and stood there while its aim went on 5 cm
-/// lower.
-void wakeDriven(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, const Body &body) {
-  BodyID id = body.GetID();
+/// `body` reads it — the body its hold is then given through. A part no hold holds, nothing taken
+/// back through it, is woken by its id alone (`body` none): no aim wakes it, and no body is looked
+/// up for it — a lookup a part at every step of a body falling or lying awake. Woken by the
+/// animation's targets alone, a body wearing out on its feet, its stance sinking its pelvis 2.4 cm
+/// a second — slower than the world sleeps a body at —, slept 4 cm down and stood there while its
+/// aim went on 5 cm lower.
+void wakeDriven(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, BodyID id, const Body *body) {
   if (rig.moving && (part.driveMuscle > 0 || part.driveHold > 0)) bodies.ActivateBody(id);
-  else if (rig.aimed && part.driveHold > 0 && !body.IsActive() && leftByAim(part)) bodies.ActivateBody(id);
+  else if (rig.aimed && part.driveHold > 0 && !body->IsActive() && leftByAim(part)) bodies.ActivateBody(id);
+}
+
+/// Sets `part` of `rig`, its body `id`, as its drive moves it — kinematic, else dynamic —, and its
+/// joint's motors toward its drive over a step of `dt` (`driveJoint`): what its muscle bore ahead
+/// of them and the load it bore at this step spent (`RagdollPartState::borne`, `bearing`).
+void setMotion(const Rig &rig, RagdollPartState &part, BodyInterface &bodies, BodyID id, float dt) {
+  EMotionType type = part.driveKinematic ? EMotionType::Kinematic : EMotionType::Dynamic;
+  if (part.motion != type) bodies.SetMotionType(id, part.motion = type, EActivation::Activate);
+  // A slack joint whose motors are off already is left as it is.
+  bool slack = part.driveMuscle <= 0 || part.driveKinematic;
+  if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
+  part.borne = part.bearing = 0;
+}
+
+/// Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose of `rig` is raised as one by what
+/// the ground under its parts asks at this step of `dt` over its clip's own (`groundPose`) — read
+/// while its targets move, and while its ground may have changed since it was read (`idle`,
+/// `groundHolds`): what bore it taken away, its targets still, it comes down —: its kinematic parts
+/// move there, `raised`. What it is raised by over the step (`put`) is a change of place, not a
+/// motion: its parts are put up by it as they stand, and move over the step by the clip's own
+/// motion and their fall alone. Moved, a kerb's rise in one step would be a speed of metres a
+/// second, throwing what lies on them; put up into what lies on them, they leave it to the solver's
+/// position correction, which pushes it out of them the shortest way at no speed.
+void raiseOnGround(Rig &rig, float dt, Vec3 &raised, Vec3 &put) {
+  const float was = rig.lift;
+  groundPose(rig, dt);
+  raised = upward() * rig.lift;
+  put = upward() * std::max(rig.lift - was, 0.0f);
+}
+
+/// Moves kinematic `part` of `rig`, its body `id`, over a step of `dt`: aimed, with the reflexes'
+/// pose; else with the animation's, while it moves — raised onto its ground (`raised`), set on it:
+/// put up first by what it rose (`put`), awake to meet what it is put into (`raiseOnGround`).
+void driveKinematic(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, BodyID id, Vec3 raised, Vec3 put, float dt) {
+  if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
+  else if (rig.moving) {
+    if (put != Vec3::sZero()) bodies.SetPosition(id, bodies.GetPosition(id) + put, EActivation::Activate);
+    bodies.MoveKinematic(id, RVec3(part.at + raised), part.atTurn, dt);
+  }
 }
 
 }  // namespace
@@ -446,46 +486,25 @@ void applyDrive(Rig &rig, float dt) {
   // The bodies the loop below looks up, kept for what is taken back (`drivenBodies`).
   std::vector<Body *> &driven = drivenBodies();
   if (given) driven.assign(rig.parts.size(), nullptr);
-  // Set on its ground (`RAGDOLL_GROUNDED`), the animation's pose is raised as one by what the
-  // ground under its parts asks at this step over its clip's own (`groundPose`) — read while its
-  // targets move, and while its ground may have changed since it was read (`idle`, `groundHolds`):
-  // what bore it taken away, its targets still, it comes down —: its kinematic parts move there.
-  // What it is raised by over the step (`put`) is a change of place, not a motion: its parts are
-  // put up by it as they stand, and move over the step by the clip's own motion and their fall
-  // alone. Moved, a kerb's rise in one step would be a speed of metres a second, throwing what lies
-  // on them; put up into what lies on them, they leave it to the solver's position correction,
-  // which pushes it out of them the shortest way at no speed.
   Vec3 raised = Vec3::sZero(), put = Vec3::sZero();
-  if (rig.grounded) {
-    const float was = rig.lift;
-    groundPose(rig, dt);
-    raised = upward() * rig.lift;
-    put = upward() * std::max(rig.lift - was, 0.0f);
-  }
+  if (rig.grounded) raiseOnGround(rig, dt, raised, put);
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
-    EMotionType type = part.driveKinematic ? EMotionType::Kinematic : EMotionType::Dynamic;
-    if (part.motion != type) bodies.SetMotionType(id, part.motion = type, EActivation::Activate);
-    // A slack joint whose motors are off already is left as it is.
-    bool slack = part.driveMuscle <= 0 || part.driveKinematic;
-    if (part.constraint && (!slack || part.motors)) driveJoint(*part.constraint, part, rig, dt);
-    part.borne = part.bearing = 0;
+    setMotion(rig, part, bodies, id, dt);
     if (part.driveKinematic) {
-      // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves — raised
-      // onto its ground, set on it: put up first by what it rose, awake to meet what it is put into.
-      if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
-      else if (rig.moving) {
-        if (put != Vec3::sZero()) bodies.SetPosition(id, bodies.GetPosition(id) + put, EActivation::Activate);
-        bodies.MoveKinematic(id, RVec3(part.at + raised), part.atTurn, dt);
-      }
+      driveKinematic(rig, part, bodies, id, raised, put, dt);
       continue;
     }
     // A target or an aim on its way wakes a driven part; one standing still lets it sleep.
+    if (!given && part.driveHold <= 0) {
+      wakeDriven(rig, part, bodies, id, nullptr);
+      continue;
+    }
     BodyLockWrite lock(locks, id);
     if (!lock.Succeeded()) continue;
     Body &body = lock.GetBody();
-    wakeDriven(rig, part, bodies, body);
+    wakeDriven(rig, part, bodies, id, &body);
     if (given) driven[i] = &body;
     if (part.driveHold <= 0 || !body.IsActive()) continue;
     // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
