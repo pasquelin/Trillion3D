@@ -1216,20 +1216,23 @@ toward })`: it looks for no other body — what presses it is what its contacts 
   none): its pelvis within `tuning.ride.seat` (0.35 legs) of it, it is `'seated'`; asked away from
   it, it lets itself down into it within `ride.sit`, `'hanging'` till it is in it; asked about
   another object — another vehicle, or the one it waited for come —, it takes its seat anew.
-  Riding, it is borne off its feet: no balance, landing nor brace, never `'fallen'` nor
-  `'hanging'` while seated; each joint toward the
-  animation's pose on its parent, its hips and knees folded `ride.hips` and `ride.knees`, its free
-  hands on its thighs, its muscle from `ride.relaxed` of the page's (0.4: unaware, its head and
-  limbs loll with each jolt) to `ride.tense` of it (2: braced) by `value`. Its pelvis past
-  `ride.seat` of its seat, its seat gone, or not in it within `ride.sit`, it is thrown out for as
-  long as it is asked — no longer `'seated'` —: its fall begins anew and its fall's own reflexes
-  take it, its hands out, its head guarded, a roll if trained. `act('belt', { object })` straps its
-  pelvis and chest to `object` (the world at `at` with none) as a lap and a shoulder belt, buckled
-  where they stand as it is first asked: each a distance joint from its anchor a radius behind its
-  part — down behind the pelvis, up behind the chest — to the part's front, as long as it lies plus
-  `belt.slack` (0.03 legs); it holds the part no farther and never pushes it; past its length it
-  stretches, half the body's mass ringing on it at `belt.hertz` (6 Hz), damped `belt.damping`
-  (0.5) of critical, and past `belt.strength` (10) of the weight it holds — half the body's — by the
+  Riding, it is borne off its feet: no balance, landing nor brace, never `'fallen'` nor `'hanging'`
+  `'hanging'` while seated; its parts met in its seat as they move in it, not as they move in the
+  world — cast in the world, a part leaning on a thin seat back at speed is held in it and pushed
+  out behind —; each joint toward the animation's pose on its parent, its hips and knees folded
+  `ride.hips` and `ride.knees`, its free hands on its thighs, each bearing its load at its muscle,
+  from `ride.relaxed` of the page's (0.4) to `ride.tense` of it (2: braced) by `value`: its trunk
+  kept up by its own muscle as long as what moves its seat asks no more of a joint than that muscle
+  gives; past it — a jolt —, unaware, its head and limbs loll with it. Its pelvis past `ride.seat`
+  of its seat, its seat gone, or not in it within `ride.sit`, it is thrown out for as long as it is
+  asked — no longer `'seated'` —: its fall begins anew and its fall's own reflexes take it, its
+  hands out, its head guarded, a roll if trained. `act('belt', { object })` straps its pelvis and
+  chest to `object` (the world at `at` with none) as a lap and a shoulder belt, buckled where they
+  stand as it is first asked: each a distance joint from its anchor a radius behind its part — down
+  behind the pelvis, up behind the chest — to the part's front, as long as it lies plus `belt.slack`
+  (0.03 legs); it holds the part no farther and never pushes it; past its length it stretches, half
+  the body's mass ringing on it at `belt.hertz` (6 Hz), damped `belt.damping` (0.5) of critical, and
+  past `belt.strength` (10) of the weight it holds — half the body's — by the
   act's weight it pays out, a load limiter; off its feet — thrown out of its seat — it hangs in its
   straps (`'hanging'`); asked about another object, its straps let go of the old one and buckle
   where it then sits; its straps leave with the body they hold to, and wait

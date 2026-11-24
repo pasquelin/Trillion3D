@@ -24,14 +24,52 @@ bool rideAt(const Acts &a, int stage) { return a.live.test(ACT_RIDE) && stageOf(
 /// Whether `a` rides: a ride asked, taking its seat or in it — not thrown out of it.
 bool riding(const Acts &a) { return rideAt(a, SITTING) || rideAt(a, SEATED); }
 
-/// RIDE's ask: its seat — the act's point on the body it is about, that body's origin with none
-/// given — within `ride.seat` of its pelvis, it sits there (seated); asked away from it, it takes it
-/// — off its feet, it lets itself down into it — within `ride.sit`. Seated, its pelvis gone past
-/// `ride.seat` of its seat, or its seat gone with its body — or not taken in time —, it is thrown
-/// out, for as long as it is asked: its fall begins anew and its fall's own reflexes take it — it
-/// braces, guards its head, rolls if trained, lands. Riding, its seat bears it off its feet: it
-/// neither balances, lands nor braces (`Acts::borne`), and has not fallen.
-void takeSeat(Rig &rig, Act &act) {
+/// Casts every part of `rig` along its motion over a step (`EMotionQuality::LinearCast`), as it is
+/// made (`ragdoll.cpp`): no seat carries it.
+void castAlone(Rig &rig) {
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  for (size_t i = 0; i < rig.parts.size(); ++i)
+    bodies.SetMotionQuality(rig.ragdoll->GetBodyID(int(i)), EMotionQuality::LinearCast);
+}
+
+/// Casts each part of `rig` as it moves in the seat `act` is about, not as it moves in the world.
+/// Jolt casts a part along its motion over a step from where it stood at the step's start, against
+/// a body it does not cast where that body already stands at its end: in a seat gone `v · dt` on
+/// over the step, a part riding in it starts its cast that far back in it — past the middle of the
+/// seat back it leans on, the shortest way apart sets that seat back ahead of it, along its motion:
+/// the hit is taken, the part held where it stood while its seat goes on, the position correction
+/// then pushing it out behind. A part moving in its seat by more than `mLinearCastThreshold` of its
+/// radius over the step of `dt` — Jolt's own measure, read in its seat — is cast, any other met
+/// where it stands (`EMotionQuality::Discrete`); a part torn off rides nothing. Cast in the world,
+/// the test humanoid seated in a car running up at 9.92 m/s — 0.165 m a step, its pelvis's centre
+/// 0.165 m before the middle of its seat back — was put 0.039 m into it in one step at no speed of
+/// its own, then on through it: thrown out behind its seat a second before its car met its wall.
+void castInSeat(Rig &rig, const Act &act, float dt) {
+  if (act.body.IsInvalid()) return;
+  PhysicsSystem &system = *world().system;
+  const Body *seat = system.GetBodyLockInterfaceNoLock().TryGetBody(act.body);
+  if (!seat) return;
+  BodyInterface &bodies = system.GetBodyInterfaceNoLock();
+  float most = system.GetPhysicsSettings().mLinearCastThreshold;
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    const RagdollPartState &part = rig.parts[i];
+    Vec3 moves = (part.speed - seat->GetPointVelocity(RVec3(part.nowCentre))) * dt;
+    bool cast = part.torn || moves.Length() > most * part.radius;
+    EMotionQuality quality = cast ? EMotionQuality::LinearCast : EMotionQuality::Discrete;
+    bodies.SetMotionQuality(rig.ragdoll->GetBodyID(int(i)), quality);
+  }
+}
+
+/// RIDE's ask over a step of `dt`: its seat — the act's point on the body it is about, that body's
+/// origin with none given — within `ride.seat` of its pelvis, it sits there (seated); asked away
+/// from it, it takes it — off its feet, it lets itself down into it — within `ride.sit`. Seated,
+/// its pelvis gone past `ride.seat` of its seat, or its seat gone with its body — or not taken in
+/// time —, it is thrown out, for as long as it is asked: its fall begins anew and its fall's own
+/// reflexes take it — it braces, guards its head, rolls if trained, lands —, its parts cast along
+/// their motion again (`castAlone`). Riding, its seat bears it off its feet: it neither balances,
+/// lands nor braces (`Acts::borne`), and has not fallen; its parts are cast as they move in its
+/// seat (`castInSeat`).
+void takeSeat(Rig &rig, Act &act, float dt) {
   Reflexes &r = rig.reflexes;
   // Asked anew, it takes its seat anew, whatever stage the ride it eased out of had reached.
   if (act.time == 0) toStage(act, SITTING);
@@ -43,12 +81,14 @@ void takeSeat(Rig &rig, Act &act) {
   else if (!in && (stage == SEATED || sinceStage(act) > rig.tuned[TUNE_RIDE_SIT])) {
     toStage(act, THROWN);
     fallAgain(rig);
+    castAlone(rig);
     return;
   }
   // Off its feet it leaves them, nothing lost — no fall's reactions —; lying, it is borne off again.
   if (r.phase == Phase::Standing) leaveFeet(rig);
   else if (r.phase != Phase::Falling) fallAgain(rig);
   r.acts.borne = true;
+  castInSeat(rig, act, dt);
 }
 
 /// Whether arm `s` of `rig` is one a ride leaves as it is: no reflex may pose it (`armFree`) — it
@@ -63,9 +103,13 @@ bool busyArm(const Rig &rig, int s) {
 
 /// RIDE's pose, riding, by `w`, as braced as `act`'s value: every joint but a busy arm's
 /// (`busyArm`) toward the animation's pose on its parent, its muscle from `ride.relaxed` of the
-/// page's — unaware, its head and limbs loll with each jolt, as far as its joints let them — toward
-/// `ride.tense` of it — braced, it tenses —; its hips and knees folded `ride.hips` and
-/// `ride.knees`, seated; its free hands on its thighs, its elbows out.
+/// page's toward `ride.tense` of it — braced, it tenses —, each bearing its load by `w`
+/// (`RagdollPartState::bearing`): its trunk kept up over its pelvis by its own muscle as long as
+/// what moves its seat asks no more of a joint than that muscle gives — past it, a jolt, unaware,
+/// its head and limbs loll with it as far as its joints let them —; its hips and knees folded
+/// `ride.hips` and `ride.knees`, seated; its free hands on its thighs, its elbows out. At its
+/// muscle's own rate alone, as soft as that muscle, the test humanoid let down into its car sat
+/// with its trunk folded some 1.2 rad onto its thighs; bearing, it sits back 0.3 rad from upright.
 void seatedPose(Rig &rig, const Act &act, float w) {
   Reflexes &r = rig.reflexes;
   float relaxed = rig.tuned[TUNE_RIDE_RELAXED];
@@ -76,6 +120,7 @@ void seatedPose(Rig &rig, const Act &act, float w) {
     if ((busy[0] && ofArm(r.arms[0], int(i))) || (busy[1] && ofArm(r.arms[1], int(i)))) continue;
     rebase(rig, part);
     part.driveMuscle = part.muscle * muscle;
+    part.bearing = std::max(part.bearing, w);
   }
   for (const Leg &leg : r.legs)
     if (leg.calf >= 0) foldLeg(rig, leg, rig.tuned[TUNE_RIDE_HIPS] * w, rig.tuned[TUNE_RIDE_KNEES] * w);
@@ -138,7 +183,7 @@ void askBelt(Rig &rig, const Act &act, float w, float dt) {
 }  // namespace
 
 void askRide(Rig &rig, uint32_t kind, Act &act, float w, float dt, Vec3) {
-  if (kind == ACT_RIDE) takeSeat(rig, act);
+  if (kind == ACT_RIDE) takeSeat(rig, act, dt);
   else askBelt(rig, act, w, dt);
 }
 
@@ -151,6 +196,7 @@ void poseRide(Rig &rig, Pose pose, Vec3) {
 
 void endRide(Rig &rig, uint32_t kind) {
   if (kind == ACT_BELT) dropStraps(rig.reflexes.acts);
+  else castAlone(rig);
 }
 
 bool seated(const Acts &a) { return rideAt(a, SEATED); }
