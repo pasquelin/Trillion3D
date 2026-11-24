@@ -1150,15 +1150,17 @@ export const RAGDOLL_TUNING = {
     stand: ratio(0.92, 0.5, 1),
     /** How far behind the rungs its hips are held: its trunk close to the ladder. */
     close: legs(0.3, 0.05, 1),
-    /** How far up and back from its rung a foot comes over it before it is set down. */
+    /** How high over its rung a foot comes before it is set down, and how far behind the rungs,
+     *  past its sole's reach toward them, it goes on its way: clear of the one it passes. */
     lift: legs(0.08, 0, 0.5),
     /** How much of its weight one leg lifts on a rung, its hip and knee no stronger than that on
-     *  its thigh's and its shin's lengths. */
+     *  its thigh's and its shin's lengths; the leg on its way to its rung is held as strongly. */
     strength: ratio(0.8, 0, 4),
     /** Where a foot stands on its rung, back from it, a share of its sole's reach from its ankle:
      *  the ball of its foot. */
     ball: ratio(0.5, 0, 1),
-    /** The share of a foot's move it spends coming over its rung before it is set down. */
+    /** The share of a foot's move's time that goes by before it is set down onto its rung, once
+     *  over it. */
     over: ratio(0.7, 0.1, 0.9),
     /** How long a limb has to find its hold — its hands their first rung — before its rung is
      *  struck from the ladder, missing or broken, or it gives up taking to it: so many moves'
