@@ -864,8 +864,9 @@ struct Reflexes {
   JPH::Vec3 face = JPH::Vec3::sAxisZ();
   float chestHeight = 0;
   /// What turning takes of the body's angular momentum about its centre, per rad/s, kg·m²
-  /// (`mapMoments`): its trunk bent about the hips, and both arms circling about the shoulders.
-  float trunkInertia = 0, armsInertia = 0;
+  /// (`mapMoments`): its trunk bent about the hips, and both arms circling about the shoulders; and
+  /// what each leg turns about its hip, left then right (`legInertia`: none for a leg lost).
+  float trunkInertia = 0, armsInertia = 0, legsInertia[2] = {0, 0};
   /// How far the animation holds its soles over the ground it stands on, metres: the least seen
   /// as a standing foot was planted (0 before one). A step lands its foot as far over the ground.
   float clear = 0;
@@ -1077,9 +1078,10 @@ void countLimbs(Rig &rig);
 
 // The phases (`ragdollBalance.cpp`, `ragdollBrace.cpp`, `ragdollLying.cpp`).
 /// Reads what turning takes of the body's angular momentum about its centre (`Reflexes::
-/// trunkInertia`, `armsInertia`) and its chest's height at rest (`Reflexes::chestHeight`) from its
-/// parts' rest frames (`RagdollPartState::restAt`), its limbs and front found — at the make, and as
-/// a limb is torn off (`loseLimbs`): a part torn off weighs none, an arm lost circles none.
+/// trunkInertia`, `armsInertia`), what each leg turns about its hip (`Reflexes::legsInertia`) and
+/// its chest's height at rest (`Reflexes::chestHeight`) from its parts' rest frames
+/// (`RagdollPartState::restAt`), its limbs and front found — at the make, and as a limb is torn off
+/// (`loseLimbs`): a part torn off weighs none, an arm lost circles none, a leg lost swings none.
 void mapMoments(Rig &rig);
 void stand(Rig &rig, float dt);
 void fall(Rig &rig, float dt);
