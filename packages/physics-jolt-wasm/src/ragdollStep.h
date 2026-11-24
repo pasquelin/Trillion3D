@@ -71,8 +71,6 @@ float walkCarried(const Rig &rig, JPH::Vec3 up);
 /// The ankle of `leg`: its calf's far end, now and where the animation holds it.
 inline JPH::Vec3 ankleNow(const Rig &rig, const Leg &leg) { return nowAt(rig.parts[leg.calf], rig.parts[leg.calf].tip); }
 inline JPH::Vec3 ankleClip(const Rig &rig, const Leg &leg) { return clipAt(rig.parts[leg.calf], rig.parts[leg.calf].tip); }
-/// How fast the point `at` of `part` moves now: its centre's speed and its spin about that centre.
-inline JPH::Vec3 speedAt(const RagdollPartState &part, JPH::Vec3 at) { return part.speed + part.spin.Cross(at - part.nowCentre); }
 
 /// The part a leg stands on: its foot, else its calf.
 inline int soleOf(const Leg &leg) { return leg.foot >= 0 ? leg.foot : leg.calf; }

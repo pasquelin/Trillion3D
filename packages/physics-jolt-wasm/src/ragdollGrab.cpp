@@ -301,7 +301,7 @@ bool closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal, bool laid) {
   int h = endOf(arm);
   const RagdollPartState &end = rig.parts[h];
   float near = rig.tuned[TUNE_GRAB_NEAR];
-  Vec3 tip = handTip(rig, arm), speed = end.speed + end.spin.Cross(tip - end.nowCentre) - moving;
+  Vec3 tip = handTip(rig, arm), speed = speedAt(end, tip) - moving;
   if (speed.Length() * reactionOf(rig) > near) return false;
   constexpr float STILL = 0.25f * TOUCH * TOUCH;
   bool still = t.missed[s] && (end.nowCentre - t.missedEnd[s]).LengthSq() < STILL &&
