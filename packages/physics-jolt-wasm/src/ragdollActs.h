@@ -237,8 +237,11 @@
 //     gone —, it lets go of the rungs its hands took.
 // 12. AN OBJECT IN ITS HANDS (`ragdollActsObjects.cpp`), through the grab's own grips
 //     (`ragdollGrab.cpp`: what a hand holds fast it carries, weighed as its grip bears it and borne
-//     by its arm's joints, no stronger than the page's muscle: past it, the arm sinks), the arm holding it moved by where its
-//     wrist holds it before its trunk (`holdWristAt`), and the stance's crouch, fold, lean and walk.
+//     by its arm's joints — on its feet, their muscles turning against it ahead of their motors as
+//     its trunk's do (`bearOnArm`); what the page welds to its hands, an even share each —, no
+//     stronger than the page's muscle: past it, the arm sinks), the arm holding it moved by where
+//     its wrist holds it before its trunk (`holdWristAt`), and the stance's crouch, fold, lean and
+//     walk.
 //     A free body is held fast whatever it weighs — the act's grab bears what it closes on
 //     (`Targets::carries`), and never hangs the body —: its arms' strength says what of it moves; a
 //     grab ending with its act, closed or still reaching, lets go (`handsFor`). What

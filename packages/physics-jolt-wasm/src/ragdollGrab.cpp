@@ -371,6 +371,41 @@ void bearMoment(Rig &rig, size_t i, Vec3 moment, BodyInterface &bodies, bool toG
   bodies.AddTorque(rig.ragdoll->GetBodyID(part.parent), -torque, EActivation::DontActivate);
 }
 
+/// Gives the shoulder and the elbow of `rig`'s arm `s` their muscles' turn against what the free
+/// bodies its hand holds weigh about them (`bearMoment`), ahead of their motors, as its trunk's are
+/// given theirs: of each — gripped, or jointed by the page —, an even share among what holds it to
+/// the body (`Rig::carried`) of what its trunk bears of it (`Carried::felt`, no more than its
+/// `load`), hanging at its centre of mass (`Carried::at`). Left to their motors, which give their
+/// torque only as they are bent from their pose, a 10 kg crate's stand taken away, each shoulder
+/// gave 18 N·m of the 33 the crate asked a second on — its arm's holds bore the rest, as no muscle
+/// does —: the crate sank 5.7 cm, the trunk, given the whole load, bowed 0.09 rad, and a 5 kg crate
+/// in one hand, sinking, strained its grip to 173 N, past the 140 its weight and twist ask held.
+void bearOnArm(Rig &rig, int s, Vec3 gravity, BodyInterface &bodies) {
+  const Arm &arm = rig.reflexes.arms[s];
+  float mass = 0;
+  Vec3 held = Vec3::sZero();
+  for (const Carried &carried : rig.carried) {
+    if (carried.rig != NO_RIG || !ofArm(arm, carried.part)) continue;
+    // What it weighs is read on the first that holds that body (`measureParts`).
+    const Carried *first = nullptr;
+    int holders = 0;
+    for (const Carried &other : rig.carried) {
+      if (other.body != carried.body) continue;
+      if (!first) first = &other;
+      holders += other.part >= 0 ? 1 : 0;
+    }
+    float share = std::min(first->felt, first->load) / float(holders);
+    mass += share;
+    held += first->at * share;
+  }
+  if (mass <= 0) return;
+  for (int i : {arm.upper, arm.lower}) {
+    if (i < 0 || rig.parts[size_t(i)].torn || rig.parts[size_t(i)].driveKinematic) continue;
+    const RagdollPartState &part = rig.parts[size_t(i)];
+    bearMoment(rig, size_t(i), (held - nowAt(part, part.joint) * mass).Cross(gravity), bodies);
+  }
+}
+
 }  // namespace
 
 void bearOnTrunk(Rig &rig) {
@@ -379,8 +414,8 @@ void bearOnTrunk(Rig &rig) {
   // What the weight of every load on the parts `on` names turns about `joint`, as far as its hands
   // feel it (`Carried::felt`): a muscle bears a load as it comes onto it, never ahead of it. Borne
   // whole from the step it is read — a box welded to its hands at once, a crate the step its stand
-  // is taken away —, it turns the trunk back, as hard as the load would turn it forward, before
-  // its arms have brought any of it there.
+  // is taken away —, it turns the trunk back, as hard as the load would turn it forward, as its
+  // arms' muscles turn them back from it (`bearOnArm`).
   auto momentOf = [&](Vec3 joint, auto on) {
     Vec3 moment = Vec3::sZero();
     for (const Carried &carried : rig.carried) {
@@ -419,6 +454,8 @@ void bearOnTrunk(Rig &rig) {
     Vec3 above = momentOf(nowAt(thigh, thigh.joint), [&](int k) { return !hangsFrom(rig.parts, k, leg.thigh); });
     bearMoment(rig, size_t(leg.thigh), above * (-1.0f / planted), bodies, true);
   }
+  // Its arms bear what their hands hold as its trunk bears it, ahead of their motors.
+  for (int s = 0; s < 2; ++s) bearOnArm(rig, s, gravity, bodies);
 }
 
 BodyID heldFast(const Rig &rig, int s) {

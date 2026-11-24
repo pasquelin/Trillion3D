@@ -50,7 +50,8 @@ struct RagdollPartState {
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
   /// The torque, N·m, its muscle gives its joint ahead of its motor at this step — the moment of
-  /// what it carries (`bearOnTrunk`) —: what its motor's limit leaves the spring (`driveJoint`).
+  /// what it carries (`bearOnTrunk`, its arms' `bearOnArm`) —: what its motor's limit leaves the
+  /// spring (`driveJoint`).
   float borne = 0;
   /// How far, 0 to 1, an act has its joint bear a load at this step — a limb pressing on the
   /// ground, an arm holding what it carries (`bearLimb`, `bearLoad`) —: by that share its motor

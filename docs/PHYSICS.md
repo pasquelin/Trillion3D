@@ -1008,7 +1008,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   weight counted in the balance as far as the grips bear it — their pull up summed, a grip pressing
   it onto its stand bearing less than none —, and that weight borne at each hand by its arm's
   shoulder and elbow, each joint's muscle what gives the weight's torque about it, no more than
-  the page's and as its strength leaves it: past what its arms give, they sink with the load. A
+  the page's and as its strength leaves it — on its feet given ahead of their motors as its
+  trunk's is, what is welded to its hands too, an even share each: its arms do not sink to load
+  their motors —: past what its arms give, they sink with the load. A
   grip an act takes to bear a load — `carry`, `pushPull`, `catch`, `carryBody`, `grabAndThrow`,
   `holdHands` — holds a free body fast whatever it weighs — a crate heavier than the body too —:
   its arms' strength says what of it moves, and it never counts as hanging. A page's `grab`, and
