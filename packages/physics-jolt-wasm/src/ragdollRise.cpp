@@ -39,16 +39,35 @@ bool footDown(const Rig &rig, const Leg &leg, float ground, Vec3 up) {
   return lowestNow(sole, up) - ground < rig.tuned[TUNE_BODY_TOUCH_GAP] && footAhead(rig, leg, up) > rig.tuned[TUNE_RISE_FOOT];
 }
 
+/// Whether `rig`'s knees stand under its hips along the way it rises (`headWay`): neither hip ahead
+/// of its knee by more than the knee's own round (its shin's radius), where the weight its thigh
+/// brings down passes through what the knee rests on. A knee on the ground holds up no weight ahead
+/// of it: the turn of the knee that would hold it lifts its shin off the ground, which bears its
+/// own weight alone. Its pelvis `rise.hips` up read alone, the test humanoid knocked down onto its
+/// face was on its knees in 0.22 s, its hips still 0.40 and 0.33 m ahead of them on its arms' push,
+/// its knees folded 0.7 and 0.6 rad of `rise.kneel`'s 1.6; its hips straightened from there laid
+/// its thighs flat, its pelvis down from 0.32 to 0.17 m.
+bool kneesUnder(const Rig &rig, Vec3 up) {
+  Vec3 ahead = headWay(rig, up);
+  for (const Leg &leg : rig.reflexes.legs) {
+    const RagdollPartState &thigh = rig.parts[leg.thigh], &calf = rig.parts[leg.calf];
+    Vec3 hip = nowAt(thigh, thigh.joint), knee = nowAt(calf, calf.joint);
+    if (flat(hip - knee, up).Dot(ahead) > calf.radius) return false;
+  }
+  return true;
+}
+
 /// Whether `rig` is through `stage`, its leading leg `lead`: on its front; its shoulders `rise.arms`
 /// over the ground it lies on (`groundLain`, read past the turn alone); its pelvis `rise.hips` over
-/// it; its trunk within `rise.upright` of upright; that, its leading foot down ahead of its hip.
+/// it, its hips over its knees (`kneesUnder`); its trunk within `rise.upright` of upright; that,
+/// its leading foot down ahead of its hip.
 bool through(const Rig &rig, int stage, const Leg &lead, Vec3 up) {
   if (stage == TURN) return prone(rig, up);
   const Reflexes &r = rig.reflexes;
   float ground = groundLain(rig, up), upright = std::cos(rig.tuned[TUNE_RISE_UPRIGHT]);
   switch (stage) {
     case PUSH: return shouldersOf(rig, Pose::Loose).Dot(up) >= ground + rig.tuned[TUNE_RISE_ARMS];
-    case KNEES: return rig.parts[r.pelvis].nowCentre.Dot(up) - ground >= rig.tuned[TUNE_RISE_HIPS];
+    case KNEES: return rig.parts[r.pelvis].nowCentre.Dot(up) - ground >= rig.tuned[TUNE_RISE_HIPS] && kneesUnder(rig, up);
     case UP: return uprightOf(rig, up) >= upright;
     default: return uprightOf(rig, up) >= upright && footDown(rig, lead, ground, up);
   }
@@ -152,6 +171,13 @@ void legAt(Rig &rig, int s, int stage, bool leading, float lift, float paces, fl
   bearOn(rig, leg, lift, w);
 }
 
+/// `point` brought down across `up` onto the ground `rig` lies on (`groundLain`), as far over it
+/// as the end of its arm `s` is thick: where that hand lies on the ground there.
+Vec3 onGround(const Rig &rig, int s, Vec3 point, Vec3 up) {
+  float hand = rig.parts[endOf(rig.reflexes.arms[s])].radius;
+  return flat(point, up) + up * (groundLain(rig, up) + hand);
+}
+
 }  // namespace
 
 bool movesLying(const Rig &rig, const Act &act) {
@@ -190,16 +216,24 @@ void turnOver(Rig &rig, int s, float w, Vec3 up) {
   // held with it.
   holdTrunk(rig, w);
   bendTrunk(rig, along, twist, w);
-  // The other side's knee drawn up and dropped across toward it: its weight over that side.
+  // The other side's knee drawn up and across toward it, its hip held straight: its heel pressed
+  // into the ground lifts that side of its pelvis, which rolls over onto the side it turns to, its
+  // joints bearing what they lift (`rise.strength` of its weight, as the rise's limbs bear theirs).
+  // What a body lying on its back is turned over by is what its limbs press on the ground: its
+  // knee drawn up into the air and across turns the leg about the body as much as the body about
+  // the leg. So drawn, its hip folded as far as its knee, its muscle the page's, the test humanoid
+  // shoved onto its back never came within `rise.prone` of its front in 1.5 s, and one lying at
+  // rest moved its chest 0.08 m.
   const Leg &leg = r.legs[1 - s];
   float kneel = rig.tuned[TUNE_RISE_KNEEL] * w;
-  foldLeg(rig, leg, kneel, kneel);
+  foldLeg(rig, leg, 0, kneel);
   bendLoose(rig, rig.parts[leg.thigh], along, twist);
-  toneLeg(rig, leg, w);
+  bearOn(rig, leg, rig.tuned[TUNE_RISE_STRENGTH], w);
   // Its arm on that side reached over its chest, onto the ground its upper arm's length past its
-  // other shoulder.
+  // other shoulder: its hand held there by what it presses draws that shoulder over.
   if (!armFree(rig, 1 - s)) return;
-  Vec3 goal = shoulderOf(rig, r.arms[s], Pose::Loose) + toward * r.arms[1 - s].upperLength;
+  Vec3 past = shoulderOf(rig, r.arms[s], Pose::Loose) + toward * r.arms[1 - s].upperLength;
+  Vec3 goal = onGround(rig, 1 - s, past, up);
   handTo(rig, 1 - s, goal, front - toward, 1, Pose::Loose, w, w, rig.tuned[TUNE_AIM_FARTHEST]);
 }
 

@@ -339,9 +339,11 @@
 //     two arms and two legs, stage by stage, each stage's pose eased in over `rise.pace` from where it
 //     stands, each limb's joints bearing `rise.strength` of its weight: TURN, on its back, over onto
 //     its front toward the side named (with none, the side it lies lower on: the shorter way, on
-//     its back its right) — its trunk turned `rise.twist` about
-//     its length that way (`bendTrunk`), the other knee drawn up `rise.kneel` and across, the other
-//     arm over its chest past its far shoulder —, till its pelvis's front is within `rise.prone` of
+//     its back its right) — its trunk turned `rise.twist` about its length that way (`bendTrunk`),
+//     the other knee drawn up `rise.kneel` and across, its hip held straight and its joints bearing
+//     `rise.strength` of its weight — its heel pressed into the ground lifts that side of its
+//     pelvis —, the other arm over its chest onto the ground past its far shoulder: what turns it
+//     is what its limbs press on the ground —, till its pelvis's front is within `rise.prone` of
 //     straight down; PUSH, its hands brought onto the ground `rise.hand` ahead of its shoulders over
 //     a pace — from wherever they lie, never pressed stretched out ahead, at their whole length's
 //     lever —, then pressed straight down from its shoulders over another, its legs straight, both
@@ -349,8 +351,9 @@
 //     it up and the higher one's lets its own down, carrying its hand from behind that shoulder
 //     over the ground, never along it, where an arm stretched back would lever that shoulder up
 //     and roll the body on onto its lower side (`broughtOver`): its trunk square across the
-//     ground —, till its shoulders stand `rise.arms` over the ground; KNEES, its hips
-//     and knees folded `rise.kneel` under it, till its pelvis stands `rise.hips` up; UP, its hips
+//     ground —, till its shoulders stand `rise.arms` over the ground; KNEES, its hips and knees
+//     folded `rise.kneel` under it, till its pelvis stands `rise.hips` up and its hips over its
+//     knees — a knee on the ground holds up no weight ahead of it (`kneesUnder`) —; UP, its hips
 //     straight on its knees, its hands pressing till they hang off the ground, till its trunk
 //     stands within `rise.upright` of upright; FOOT, its hands off the ground, the leading leg's hip
 //     and knee drawn up `rise.lunge` over a pace, then set down at `rise.kneel` — its shin upright
@@ -1245,8 +1248,9 @@ void stirLying(Rig &rig);
 /// Whether `rig` lies on its front: its pelvis's front within `rise.prone` of straight down.
 bool prone(const Rig &rig, JPH::Vec3 up);
 /// Rolls `rig`, lying on its back, over toward side `s` (0 the left, 1 the right) onto its front by
-/// `w`, by its muscles alone: the other side's knee drawn up and across, its arm reached over the
-/// chest, its trunk turned about its length toward `s`, its head with it.
+/// `w`, by what its limbs press on the ground: the other side's knee drawn up and across, its hip
+/// straight — its heel pressed into the ground lifts that side —, its arm reached over the chest
+/// onto the ground, its trunk turned about its length toward `s`, its head with it.
 void turnOver(Rig &rig, int s, float w, JPH::Vec3 up);
 /// The side `rig` lies lower on across `up`: 0 its left, 1 its right — on its back, level, its
 /// right —: the side it turns over onto its front by, the shorter way.
