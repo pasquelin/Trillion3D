@@ -1,5 +1,7 @@
-// The balance's support and its steps (`ragdollStep.h`): the feet's polygon, and a step of the leg
-// on the capture point's side to where it catches the body, in a time the pendulum sets.
+// The balance's support and its steps (`ragdollStep.h`): the feet's polygon; a step of the leg on
+// the capture point's side to where it catches the body, in a time its pendulum sets, held to what
+// the leg it leaves the body on bears and its own muscles carry (`planStep`); and the step that
+// closes the stance once its steps caught it (`closeStance`).
 #include "ragdollArms.h"
 #include "ragdollScene.h"
 #include "ragdollStep.h"
@@ -40,8 +42,9 @@ Vec3 onGround(const Rig &rig, const Leg &leg, Vec3 ankle, Vec3 up, bool &found, 
 namespace {
 
 /// The halvings that find how much of a step's place across its way leaves its capture point
-/// between its feet (`caughtPlace`), and how long the leg a step leaves the body on bears it
-/// (`bears`): to a 256th of that place, of that step's time.
+/// between its feet (`caughtPlace`), how long the leg a step leaves the body on bears it (`bears`)
+/// and the shortest time its leg swings its foot to where it is aimed in (`fitSwing`): to a 256th
+/// of that place, of that step's time.
 constexpr int PLACE_HALVINGS = 8;
 
 /// How far from its hip, across up, `leg` stands on its ankle: its pelvis, held over that ankle as
@@ -1147,13 +1150,13 @@ void leaveClosing(Rig &rig, int k, Vec3 to, float span, const Pendulum &at) {
 bool nameClosing(Rig &rig, Vec3 up, Quat turn) {
   Reflexes &r = rig.reflexes;
   int k = r.last == 0 ? 1 : 0;
-  const Leg &leg = r.legs[k];
+  Leg &leg = r.legs[k];
   if (soleCovers(rig, leg, leg.ankle, besideOther(rig, leg, up, turn), up)) {
     r.closed = true;
     return false;
   }
   // A foot's aims roll it on its toes from this step (`aimOnToes`): they start there at rest.
-  if (leg.foot >= 0) r.legs[k].anchored = true;
+  if (leg.foot >= 0) leg.anchored = true;
   r.closing = k;
   return true;
 }
@@ -1206,9 +1209,9 @@ float wayOver(const Rig &rig, const Leg &leg, Vec3 up) {
 float setDown(const Rig &rig, const Leg &leg, float s, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &calf = rig.parts[leg.calf];
-  Vec3 ankle = calf.speed + calf.spin.Cross(ankleNow(rig, leg) - calf.nowCentre);
+  Vec3 going = calf.speed + calf.spin.Cross(ankleNow(rig, leg) - calf.nowCentre);
   float over = wayOver(rig, leg, up);
-  return ankle.Dot(flat(r.swingTo - r.swingFrom, up)) > 0 ? over : std::max(over, std::min(s, 1.0f));
+  return going.Dot(flat(r.swingTo - r.swingFrom, up)) > 0 ? over : std::max(over, std::min(s, 1.0f));
 }
 
 /// Ends the way of `rig`'s closing step (`Swing::Closing`), `leg`'s, at the share `s` of its time,
