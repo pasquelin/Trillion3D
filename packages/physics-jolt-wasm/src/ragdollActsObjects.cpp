@@ -132,19 +132,26 @@ void walk(Rig &rig, Vec3 lead, float w, Vec3 up) {
 
 namespace {
 
+/// How near what it walks to `rig`'s walk stops it, `arm` its arms' mean length (`meanArm`):
+/// `carry.near` of `carry.walk` of that — nearer than it walks from, however both are set.
+float walkStop(const Rig &rig, float arm) { return rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * arm; }
+
 /// Walks `rig` along `off` across up, `far` long — from its centre to where it walks to —, `arm`
-/// its arms' mean length (`meanArm`): as `walkOn` walks it.
+/// its arms' mean length (`meanArm`), led on to where its walk stops (`walkStop`): as `walkTo`
+/// walks it, and `walkOn` on in.
 void walkOff(Rig &rig, Vec3 off, float far, float arm, float w, Vec3 up) {
-  float stop = rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * arm;
-  // It stops `carry.near` of `carry.walk` away: nearer than it walks from, however both are set.
-  walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - stop), w, up);
+  walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - walkStop(rig, arm)), w, up);
 }
 
 }  // namespace
 
 void walkOn(Rig &rig, Vec3 to, float w, Vec3 up) {
+  const Targets &t = rig.reflexes.targets;
+  if (!t.far[0] && !t.far[1]) return;
   Vec3 off = flat(to - rig.reflexes.own, up);
-  walkOff(rig, off, off.Length(), meanArm(rig.reflexes), w, up);
+  float far = off.Length(), arm = meanArm(rig.reflexes);
+  // Nearer than its walk stops, it stands: backing off brings no place nearer its shoulders.
+  if (far > walkStop(rig, arm)) walkOff(rig, off, far, arm, w, up);
 }
 
 bool walkTo(Rig &rig, Vec3 to, float w, Vec3 up) {
@@ -421,9 +428,10 @@ void poseCarry(Rig &rig, const Act &act, Vec3 up) {
 
 /// PUSH or PULL's ask (law 12), the object asked: out of reach it walks to it; its hands taken on its
 /// near face — at its chest's height to push, at its top to pull —, come down to them as to what it
-/// carries (`comeDown`); both closed on it, it walks along its way — away from it to push, back to
-/// pull —, its capture point led v/ω ahead (v the act's speed, ω its pendulum's rate), less as what
-/// its grips bear across up nears `pushPull.strength` of its weight (`leadAgainst`).
+/// carries (`comeDown`), on in while either hand's place stands out of its reach (`walkOn`); both
+/// closed on it, it walks along its way — away from it to push, back to pull —, its capture point
+/// led v/ω ahead (v the act's speed, ω its pendulum's rate), less as what its grips bear across up
+/// nears `pushPull.strength` of its weight (`leadAgainst`).
 void askPush(Rig &rig, Act &act, float w, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Object o;
@@ -440,6 +448,10 @@ void askPush(Rig &rig, Act &act, float w, float dt, Vec3 up) {
   for (int s = 0; s < 2; ++s)
     if (!bearsFor(rig, s, act.body))
       takeHold(rig, s, act.body, inFrame(o, face + up * (at - middle) + right * (signOf(s) * 0.5f * rig.tuned[TUNE_GRAB_APART])), true);
+  // A hand whose place stands out of its reach as its grab last read it steps it on in (`walkOn`):
+  // a face low enough that, its walk stopped `carry.walk` off it, its arms reach down to it no
+  // further than its come-down brings its shoulders.
+  walkOn(rig, face, w, up);
   // Both hands closed on it — fast, or by a point on what a page's joint holds (a door, a cart on its
   // wheels) —, it walks; a point grip's wrist held before its trunk where it closed (`pullArm`).
   uint32_t on = handsWhere([&](int s) { return r.targets.grip[s] && reachesFor(rig, s, act.body); });
