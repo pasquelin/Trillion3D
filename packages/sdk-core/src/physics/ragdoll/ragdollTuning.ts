@@ -678,10 +678,11 @@ export const RAGDOLL_TUNING = {
     /** How near in height two grounds are one level: a sole's far end on its ankle's ground, a rise
      *  under it a step up: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
     sameLevel: legs(0.01 / RAGDOLL_REFERENCE_BODY.leg, 0, 0.1),
-    /** How wide about a sole's end the ground under it is proved — the half side of the square its
-     *  casts stand at —; half of it, how far that end moves, across up or along it, still on what
-     *  was proved — proved only for an end that stays within it four world steps, one moving on
-     *  faster looked for by one cast a step: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
+    /** How wide about a sole's end the ground under it is proved at least — the half side of the
+     *  square its casts stand at —; half of it, how far that end moves, across up or along it,
+     *  still on what was proved. An end moving on farther than that in the four world steps a proof
+     *  casts is proved over as many spans as its way over them asks, as far as its sole's cast
+     *  reaches; past that, looked for by one cast a step: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
     groundSpan: legs(0.01 / RAGDOLL_REFERENCE_BODY.leg, 0.001, 0.1),
   },
   /** `act('lean' | 'hipsLean' | 'forceLean')`: leaning its weight where it stands. */

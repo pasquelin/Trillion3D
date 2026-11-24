@@ -543,17 +543,16 @@ int stepLeg(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at) {
 constexpr int PROOF_CORNERS = 4;
 
 /// Whether one convex piece of a static body — a solid, a triangle of a mesh or a field — stands
-/// under every point of the square `step.groundSpan` (its half side) about `end` across `up`,
-/// within its sole's cast (`standsOn`) shortened that span at each end: the casts at the square's
-/// corners, through static bodies alone, meet that same piece, which then meets every cast from
-/// within the square, started up to half that span higher or lower. Nothing that moves can take it
-/// away, a body added only adds to what a cast meets, and what changes what stands still is counted
+/// under every point of the square `reach` (its half side) about `end` across `up`, within its
+/// sole's cast (`standsOn`) shortened that much at each end: the casts at the square's corners,
+/// through static bodies alone, meet that same piece, which then meets every cast from within the
+/// square, started up to half that reach higher or lower. Nothing that moves can take it away, a
+/// body added only adds to what a cast meets, and what changes what stands still is counted
 /// (`World::staticEpoch`). Proved, that piece is what the sole stands on (`ground`, `metBy`).
-bool provedGround(const Rig &rig, Vec3 end, Vec3 up, float radius, Met &ground) {
-  float span = rig.tuned[TUNE_STEP_GROUND_SPAN];
-  if (2 * radius <= span) return false;
-  Vec3 a = up.GetNormalizedPerpendicular() * span, b = up.Cross(a);
-  Vec3 from = end + up * (radius - span), way = up * -(4 * radius - 2 * span);
+bool provedGround(const Rig &rig, Vec3 end, Vec3 up, float radius, float reach, Met &ground) {
+  if (2 * radius <= reach) return false;
+  Vec3 a = up.GetNormalizedPerpendicular() * reach, b = up.Cross(a);
+  Vec3 from = end + up * (radius - reach), way = up * -(4 * radius - 2 * reach);
   RayCastResult first;
   for (int k = 0; k < PROOF_CORNERS; ++k) {
     RayCastResult hit;
@@ -565,20 +564,24 @@ bool provedGround(const Rig &rig, Vec3 end, Vec3 up, float radius, Met &ground) 
   return true;
 }
 
-/// Whether a sole's end of `rig` at `end` still stands where it stood, `at`, as the world's static
-/// epoch was `epoch`: within half its `step.groundSpan` of it, across `up` and along it, nothing
-/// that stands still changed since — what was found under it there is under it still.
-bool stillAt(const Rig &rig, Vec3 end, Vec3 at, uint32_t epoch, Vec3 up) {
+/// Half `rig`'s `step.groundSpan`: how far a sole's end moves, across up or along it, and still
+/// stands where it was looked for (`stillAt`), on what a one-span proof proved (`provedGround`).
+float halfSpan(const Rig &rig) { return 0.5f * rig.tuned[TUNE_STEP_GROUND_SPAN]; }
+
+/// Whether a sole's end at `end` still stands where it stood, `at`, as the world's static epoch was
+/// `epoch`: within `within` of it, across `up` and along it, nothing that stands still changed
+/// since — what was found under it there is under it still.
+bool stillAt(Vec3 end, Vec3 at, uint32_t epoch, Vec3 up, float within) {
   Vec3 moved = end - at;
-  float along = moved.Dot(up), span = 0.5f * rig.tuned[TUNE_STEP_GROUND_SPAN];
-  return epoch == world().staticEpoch && std::abs(along) <= span && (moved - up * along).LengthSq() <= span * span;
+  float along = moved.Dot(up);
+  return epoch == world().staticEpoch && std::abs(along) <= within && (moved - up * along).LengthSq() <= within * within;
 }
 
-/// Whether a sole's end of `rig` at `end` stands somewhere new since what was found under it at
-/// `at`, the world's static epoch then `epoch` (`stillAt`): `at` and `epoch` are then set to now —
-/// what stands there is looked for anew.
-bool movedOn(const Rig &rig, Vec3 &at, uint32_t &epoch, Vec3 end, Vec3 up) {
-  if (stillAt(rig, end, at, epoch, up)) return false;
+/// Whether a sole's end at `end` stands somewhere new since what was found under it at `at`, the
+/// world's static epoch then `epoch` (`stillAt`, `within` of it): `at` and `epoch` are then set to
+/// now — what stands there is looked for anew.
+bool movedOn(Vec3 &at, uint32_t &epoch, Vec3 end, Vec3 up, float within) {
+  if (stillAt(end, at, epoch, up, within)) return false;
   epoch = world().staticEpoch;
   at = end;
   return true;
@@ -593,34 +596,54 @@ bool floorFrame(BodyID floor, RMat44 &frame) {
   return true;
 }
 
-/// Whether a proof of the ground under the end of `leg`'s sole at `end` pays for its casts
-/// (`provedGround`, `PROOF_CORNERS`): that end, moving at its sole's speed there, stays within half
-/// `step.groundSpan` of where it stands (`stillAt`) for as many world steps as the proof casts —
-/// each a step its sole's one cast would have looked for its ground (`standsOn`). Proved anew each
-/// time they had moved half that span, the planted soles' ends of four bodies shoved back at a leg
-/// a second cast 944 times through their stumble, of the 1092 casts it made: proofs made again,
-/// four casts each, for ends that moved on as soon as they were proved.
-bool staysOn(const Rig &rig, const Leg &leg, Vec3 end) {
-  Vec3 going = speedAt(rig.parts[soleOf(leg)], end);
-  float span = 0.5f * rig.tuned[TUNE_STEP_GROUND_SPAN];
-  return going.Length() * world().fixedStep * PROOF_CORNERS <= span;
+/// How many `step.groundSpan`s the square a proof of the ground under the end of `leg`'s sole at
+/// `end` reaches about it (`provedGround`, `PROOF_CORNERS`) for that end, moving at its sole's
+/// speed there, to stay within half of it (`stillAt`) for as many world steps as the proof casts —
+/// each a step its sole's one cast would have looked for its ground (`standsOn`): one for an end
+/// that stays within half a span; as many as its way asks for one moving on faster, as long as its
+/// sole's cast, shortened by that square's half side at each end, still reaches some way (`radius`,
+/// its rounding: `provedGround`) and `Leg::proved` counts them; 0 past that — no proof pays, and
+/// one cast a step looks for it. Proved anew each time they had moved half a span, the planted
+/// soles' ends of four bodies shoved back at a leg a second cast 944 times through their stumble,
+/// of the 1092 casts it made: proofs made again, four casts each, for ends that moved on as soon as
+/// they were proved. Proved only where they stayed within half a span, any faster cast for once a
+/// step, the first of them cast at each of the 39 frames from its first foot's landing to its rest,
+/// one to eight casts a frame.
+int proofSpans(const Rig &rig, const Leg &leg, Vec3 end, float radius) {
+  float half = halfSpan(rig), far = speedAt(rig.parts[soleOf(leg)], end).Length() * world().fixedStep * PROOF_CORNERS;
+  float spans = std::max(std::ceil(far / half), 1.0f), most = float(std::numeric_limits<int8_t>::max());
+  bool reaches = spans * rig.tuned[TUNE_STEP_GROUND_SPAN] < 2 * radius && spans <= most;
+  return spans <= 1 || reaches ? int(spans) : 0;
 }
 
 /// Whether end `e` of `leg`'s sole, at `end`, stands on ground proved under it (`Leg::proved`):
-/// still where it was proved (`stillAt`); else proved anew where it stands, `anew` then set, the
-/// piece proved what it stands on (`meetGround`) — once: a proof that failed is tried again when
-/// the end or what stands still has moved on —, where that proof pays (`staysOn`): an end moving
-/// on faster is looked for by its sole's one cast (`standsOn`) and seen there unproved
-/// (`Leg::provedEpoch` 0: never), to be asked again at the next step, proved once it stays.
+/// still within half the square it was proved over (`stillAt`); else proved anew where it stands,
+/// `anew` then set, over as many spans as its way asks (`proofSpans`), the piece proved what it
+/// stands on (`meetGround`) — once: a proof that failed is tried again when the end has left half
+/// the square it was tried over, when what stands still has moved on, or when the end asks a
+/// narrower one, whose casts reach farther along up (`provedGround`); meanwhile, past one wider
+/// than a span, the end is looked for as one no proof pays for —; where none pays, an end moving on
+/// faster is looked for by its sole's one cast (`standsOn`), its ground met anew, and seen there
+/// unproved (`Leg::provedEpoch` 0: never), to be asked again at the next step. Held until it left
+/// half the square that failed, a planted sole's end whose proof six spans wide failed at its first
+/// corner, its casts there 1.7 cm long where one span's are 12, was cast for at each of the 123
+/// frames left of its stumble, its body standing still.
 bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float radius, bool &anew) {
-  if (!movedOn(rig, leg.provedAt[e], leg.provedEpoch[e], end, up)) return leg.proved[e];
+  int8_t &proof = leg.proved[e];
+  int asked = proofSpans(rig, leg, end, radius), spans = proof > 0 ? proof : proof < 0 ? -proof : std::max(asked, 1);
+  bool narrower = asked > 0 && asked < -proof;
+  if (!narrower && stillAt(end, leg.provedAt[e], leg.provedEpoch[e], up, halfSpan(rig) * float(spans))) {
+    anew = anew || proof < 0;
+    return proof > 0;
+  }
   anew = true;
-  bool pays = staysOn(rig, leg, end);
-  if (!pays) leg.provedEpoch[e] = 0;
+  leg.provedAt[e] = end;
+  leg.provedEpoch[e] = asked ? world().staticEpoch : 0;
   Met ground;
-  leg.proved[e] = pays && provedGround(rig, end, up, radius, ground);
-  if (leg.proved[e]) meetGround(rig, leg, ground, up);
-  return leg.proved[e];
+  bool proved = asked && provedGround(rig, end, up, radius, rig.tuned[TUNE_STEP_GROUND_SPAN] * float(asked), ground);
+  proof = int8_t(proved ? asked : asked > 1 ? -asked : 0);
+  if (proved) meetGround(rig, leg, ground, up);
+  return proved;
 }
 
 }  // namespace
@@ -689,7 +712,7 @@ void rimFootprint(Rig &rig, const Leg &leg, uint32_t on, Vec3 up, Polygon &poly)
   for (int e = 0; e < 2; ++e) {
     if (!(on & (1u << e))) continue;
     uint32_t &found = rims.found[s][e];
-    if (movedOn(rig, rims.at[s][e], rims.epoch[s][e], ends[e], up) || !stays) {
+    if (movedOn(rims.at[s][e], rims.epoch[s][e], ends[e], up, halfSpan(rig)) || !stays) {
       found = 0;
       for (int k = 0; k < ways; ++k) {
         Vec3 from = ends[e] + out[k] + up * sole.radius, way = up * (-4 * sole.radius);
@@ -733,7 +756,7 @@ uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
       on |= 1u << e;
       continue;
     }
-    if (held && !movedOn(rig, leg.provedAt[e], leg.provedEpoch[e], Vec3(toFloor * RVec3(ends[e])), floorUp)) {
+    if (held && !movedOn(leg.provedAt[e], leg.provedEpoch[e], Vec3(toFloor * RVec3(ends[e])), floorUp, halfSpan(rig))) {
       if (leg.proved[e]) on |= 1u << e;
       continue;
     }
