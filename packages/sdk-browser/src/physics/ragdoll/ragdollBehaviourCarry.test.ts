@@ -1,6 +1,7 @@
 // Carry (bodies jointed to parts, `collide: false`, `ragdollReflexes.cpp` measureParts, `ragdollGrab.cpp`): a box welded to both hands is
-// held before the chest, its weight counted in the balance; cuffed wrists stay together through a
-// fall; a crate gripped by both hands goes where the hands go until let go. Realism: a person
+// held before the chest, its weight counted in the balance; a cuff on its wrists bears no pull of
+// its muscles as it topples, braces and lies, and holds them from the step they reach it; a crate
+// gripped by both hands goes where the hands go until let go. Realism: a person
 // holding 10 kg before the chest leans back to stand still and the arms hold it steady; a crate
 // whose stand is taken away stays in the hands, and dropped it falls.
 import test from 'node:test'
@@ -8,7 +9,7 @@ import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { block, FRONT, lineOf, once, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import { block, FRONT, G, lineOf, once, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
 import { armsForward, at, DOWN, n, rankOf, turnBetween } from './ragdollBehaviourBody.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import {
@@ -17,7 +18,7 @@ import {
   holding,
   SETTLE,
 } from './ragdollBehaviourObjects.fixture.ts'
-import { shove } from './ragdollReflexes.fixture.ts'
+import { partMasses, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -75,31 +76,67 @@ test('a 10 kg box welded to both hands: it stands 3 s, no stumble, its pelvis fu
   assert.ok(held.bow <= UNBOWED, `its trunk bowed ${n(held.bow)} rad under the box`)
 })
 
-test('cuffed wrists (a distance joint of 0.15 m): they never part past 0.16 m as it topples and braces', async () => {
+/** The parts of an arm: a cuff no muscle pulls on bears at most what they weigh. */
+const ARM = new Set(['upperArm', 'lowerArm', 'hand'])
+
+// The world holds a distance joint's limit only from the step that begins with its ends at it or
+// past it: wrists that reach the cuff at v pass it by up to v·Δt in that one step, which no muscle
+// chose; from the next step the cuff stops them and its position steps take back nine tenths of it.
+// Whether a muscle pulls on the cuff its length cannot tell, the cuff holding: its pull tells.
+test('cuffed wrists (a distance joint of 0.15 m): as it topples and lies its muscles never pull on the cuff past what its arms weigh, and from the step they reach it the cuff holds them, never 1 cm past', async () => {
   const { world, ragdoll, run, animate } = await standingBody({
     animate: (model) => armsForward(model, DOWN, INWARD),
     settle: SETTLE,
   })
   const lowers = [rankOf(ragdoll, 'lowerArm', -1), rankOf(ragdoll, 'lowerArm', 1)]
-  const wrists = lowers.map((k) => tipOf(ragdoll, k))
-  const cuffs = joint.distance(ragdoll.part(lowers[0]), ragdoll.part(lowers[1]), {
-    anchor: wrists[0].toArray(),
-    anchorB: wrists[1].toArray(),
-    limits: { min: 0, max: 0.15 },
-  })
-  world.wanted.add(cuffs)
-  world.touch()
+  const armed = partMasses(ragdoll.asset).filter((_, k) => ARM.has(ragdoll.parts[k].role))
+  // What its arms weigh, N: cuffed hands its reflexes leave to the cuff (law 2, `handFree`) load
+  // it with no more.
+  const weight = G * armed.reduce((sum, mass) => sum + mass, 0)
+  const cuff = (breakForce: number) => {
+    const made = joint.distance(ragdoll.part(lowers[0]), ragdoll.part(lowers[1]), {
+      anchor: tipOf(ragdoll, lowers[0]).toArray(),
+      anchorB: tipOf(ragdoll, lowers[1]).toArray(),
+      limits: { min: 0, max: 0.15 },
+      breakForce,
+    })
+    world.wanted.add(made)
+    world.touch()
+    return made
+  }
+  let cuffs = cuff(Infinity)
+  const gauge = (breakForce: number) => {
+    world.wanted.delete(cuffs)
+    cuffs = cuff(breakForce)
+  }
   run.run(30, undefined, animate)
+  gauge(weight)
   shove(ragdoll, FRONT, 180)
-  let widest = 0
+  const apart = () => tipOf(ragdoll, lowers[0]).distanceTo(tipOf(ragdoll, lowers[1]))
+  // The cuff's 0.15 as the world reads it.
+  const MOST = Math.fround(0.15)
+  let [before, held, pulled, stage] = [apart(), 0, false, 0]
   run.run(Math.round(2 / STEP), () => {
-    widest = Math.max(widest, tipOf(ragdoll, lowers[0]).distanceTo(tipOf(ragdoll, lowers[1])))
+    pulled ||= cuffs.broken
+    // A hand down, the ground's blows on its arms come through the cuff: borne whole till it lies.
+    const lies = stage === 1 && !ragdoll.is('braced') && ragdoll.is('fallen')
+    const next = stage === 0 && ragdoll.is('braced') ? 1 : lies ? 2 : stage
+    if (next !== stage && !pulled) {
+      gauge(next === 1 ? Infinity : weight)
+      stage = next
+    }
+    const now = apart()
+    if (before >= MOST) held = Math.max(held, now - MOST)
+    before = now
   })
   assert.ok(run.rose.has(S.lost), 'it toppled')
+  const when = ['toppling', 'braced', 'lying'][stage]
   assert.ok(
-    widest <= 0.16,
-    `its wrists ${n(widest)} m apart at most (cuffed ${n(wrists[0].distanceTo(wrists[1]))} m apart)`,
+    !pulled,
+    `${when}, its cuff gave way: a muscle pulled on it past what its arms weigh, ${n(weight)} N`,
   )
+  assert.ok(stage === 2, `its cuff gauged as it lay: reached ${when} alone`)
+  assert.ok(held <= 0.01, `begun at its cuff, a step left its wrists ${n(0.15 + held)} m apart`)
 })
 
 /** What moves a crate held: the body, and the stand under the crate taken away. */
