@@ -95,6 +95,12 @@ inline bool twoArms(const Rig &rig) { return rig.reflexes.arms[0].lower >= 0 && 
 inline int legSide(const Reflexes &r, const Leg &leg) { return &leg == &r.legs[0] ? 0 : 1; }
 /// `leg`'s length from its hip to its ankle, metres.
 inline float legOf(const Leg &leg) { return leg.upper + leg.lower; }
+/// What `leg` of `rig` turns about its hip as it stands at rest, kg·m²: each of its parts' mass at
+/// its centre's distance from that hip, and its own turning (`RagdollPartState::turning`), a part
+/// torn off none — what its hip's muscles swing (`ragdollStep.cpp` swingPush). Its parts stand at
+/// rest as made, and a leg that loses one is lost whole (`loseLimbs`): read with the body's other
+/// moments (`mapMoments`, `Reflexes::legsInertia`).
+float legInertia(const Rig &rig, const Leg &leg);
 /// The legs' mean length, from hip to ankle.
 inline float legLength(const Reflexes &r) { return 0.5f * (r.legs[0].upper + r.legs[0].lower + r.legs[1].upper + r.legs[1].lower); }
 
