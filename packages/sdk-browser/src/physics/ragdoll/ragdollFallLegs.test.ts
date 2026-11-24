@@ -11,8 +11,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
-import { G, STEP } from './ragdollBehaviour.fixture.ts'
-import { DEG, deg, frames, n } from './ragdollBehaviourBody.fixture.ts'
+import { G, HUMANOID, STEP } from './ragdollBehaviour.fixture.ts'
+import { DEG, deg, frames, n, tuned } from './ragdollBehaviourBody.fixture.ts'
 import {
   FALLS,
   fallen,
@@ -26,8 +26,9 @@ import {
 } from './ragdollFallLegs.fixture.ts'
 
 /** A sole stands on the ground within the fall's touch of where its stance stood it (`fall.touch`,
- *  3 cm on the test humanoid): it bears the body while it does. */
-const FOOTED = 0.03
+ *  2.9 cm on the test humanoid): it bears the body while it does (`ragdollBrace.cpp`
+ *  soleStands). */
+const FOOTED = tuned('fall.touch') * HUMANOID.leg
 
 for (const toward of WAYS)
   test(`toppled ${toward} about its feet, its soles stay on the ground until something else of it lands`, async () => {
@@ -36,7 +37,7 @@ for (const toward of WAYS)
     const before = seen.slice(0, Math.max(0, landed))
     const highest = maxOf(before.map((frame) => maxOf(frame.soles)))
     const up = before.findIndex((frame) => maxOf(frame.soles) > FOOTED)
-    const told = `something else of it down at ${when(seen, landed)}; its soles ${n(highest, 3)} m up at the highest before, first past ${FOOTED} m at ${when(seen, up)}`
+    const told = `something else of it down at ${when(seen, landed)}; its soles ${n(highest, 3)} m up at the highest before, first past ${n(FOOTED, 3)} m at ${when(seen, up)}`
     assert.ok(landed > 0, `something of it landed (${told})`)
     assert.ok(highest <= FOOTED, `its soles stayed on the ground (${told})`)
   })

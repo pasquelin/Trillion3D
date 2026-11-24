@@ -76,6 +76,10 @@ export function shove(ragdoll: Ragdoll, way: readonly [number, number, number], 
 export const FELLS = 180
 export const STEPS_ONCE = 40
 
+/** The most casts one path through the scene takes at a step: its chords (`ragdollBrace.cpp`
+ *  PREDICT_CHORDS). */
+export const CHORDS = 2
+
 /** Every event `ragdoll` tells, in order, as they come. */
 export function heard(ragdoll: Ragdoll) {
   const told: string[] = []

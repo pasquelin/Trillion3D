@@ -156,10 +156,12 @@ test('tearing turned off forgets the pull its flesh held: turned on again weaker
   // slap pulling its wrist the step it landed, read the next step evened over `fracture.time` —
   // that impulse over the time: 120 N. Not forgotten, all but a step's share of it is read the
   // first step on, 80 N; flesh it is `PAST` times past on the hand's section, 0.0069 MPa: 26.7 N.
-  // Measured (its mass times its acceleration): nothing stops a floating body's spin, which pulls
-  // its hand by 2.0–2.3 N over the last half second, a twelfth of that. At 0.002 MPa — 7.7 N on
-  // the hand's section, 10 on its forearm's, 16 on its upper arm's, all that hangs from a joint
-  // torn with it — its hand tore all the same, its slap's pull forgotten: by that spin.
+  // What its hand feels as its flesh is turned on again is the live pull of its spin, which
+  // nothing stops on a floating body — no pull remembered: read at its wrist by the weakest flesh
+  // it stays on at (a bisection), 16.5 N half a second after tearing was turned off, 8.0 N after
+  // the 2 s here — 7.6 on the main branch's module —, 6.9 to 7.0 N after 6 s, 1.2 N with no slap.
+  // Flesh of 0.002 MPa, 7.7 N on the hand's section, stood but 1 % over that live pull; this
+  // flesh, 26.7 N, stands 3.3 times past it, a third of the 80 N a pull not forgotten would read.
   const { time } = ragdoll.tuning.fracture
   const held = ((WRIST * SLAP) / time) * (1 - STEP / time)
   const { radius } = ragdoll.asset.parts[hand.index]

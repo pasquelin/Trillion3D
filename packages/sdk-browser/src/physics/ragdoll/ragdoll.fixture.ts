@@ -174,15 +174,20 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     /** Its water (`world.physics.water`), stepped as the worker steps it: none until `water.set`. */
     water,
     /** One fixed step of the module, the frame's commands first — its water's buoyancy before
-     *  them, as the worker runs it. */
-    step: () => water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, stepped++),
-    /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
-     *  one by default —: its ragdolls', its vehicles' while one is held (their speed, engine and
-     *  gear), and the joints that step broke (`../step/tickResults.ts`). */
-    receive(steps = 1) {
-      ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, steps, page.s.wakes)
+     *  them, as the worker runs it —, the joints it broke told the page then, as the worker tells
+     *  them after each step (`../step/tickResults.ts` reportStep): the module forgets them at the
+     *  next. Its count of poses. */
+    step() {
+      const count = water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, stepped++)
       const broken = jolt.broken()
       if (broken.length) joints.broke(broken)
+      return count
+    },
+    /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
+     *  one by default —: its ragdolls', and its vehicles' while one is held (their speed, engine
+     *  and gear). */
+    receive(steps = 1) {
+      ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, steps, page.s.wakes)
       if (driven.size) vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, steps)
     },
     /** `frames` frames of one fixed step each (`frame`, `step`, `receive`); `animate(frame)` writes

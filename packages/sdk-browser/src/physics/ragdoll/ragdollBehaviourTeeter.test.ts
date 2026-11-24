@@ -111,9 +111,11 @@ function hardest(ragdoll: Ragdoll, run?: Parameters<typeof edgeWindow>[2]) {
   assert.ok(high !== undefined && off !== undefined && off <= high, JSON.stringify({ high, off }))
   return high
 }
-/** The hardest shove `ragdoll` holds teetering at the edge, its soles where they stand to either
- *  side of the shove's line (`edgeRunPlane`), N·s. */
-const inPlane = (ragdoll: Ragdoll) => hardest(ragdoll, edgeRunPlane)
+/** The hardest shove its build holds teetering at the edge, its soles where they stand to either
+ *  side of the shove's line (`edgeRunPlane`), N·s: worked out once, on the first body asked — every
+ *  body these tests stand there is of one build, settled alike. */
+let planeMost: number | undefined
+const inPlane = (ragdoll: Ragdoll) => (planeMost ??= hardest(ragdoll, edgeRunPlane))
 
 test('shoved within what its build holds at an edge, it steps no foot past it, teeters, arms circling, leans back, and stands 3 s later', async () => {
   const { run, impulse, past, fastest, leant, pelvis } = await atEdge(1, 1, held())
@@ -158,18 +160,15 @@ test('its teeter off, the hardest shove its laws hold with it in the plane steps
   assert.ok(pelvis < TOP, `off the platform: its pelvis at ${pelvis.toFixed(3)} m`)
 })
 
-// The plane's model is the line's with its laws read across the shove's line too: its soles and
-// its catch on that line — no width, no roundings apart —, it holds the line's shoves. The laws it
-// keeps there that the line's leaves out — its stance's reference held within its soles' rounding
-// before them, the ground's force within it behind them — bind only on a step with no teeter
-// leaning it back.
-test("its laws in the plane, its soles and its catch on the shove's line, give the line's shoves", async () => {
-  const { ragdoll } = await standingBody({ at: [0, TOP, 0], scene: platform(-EDGE) })
-  const body = edgeBody(ragdoll),
-    line = edgeWindow(body, -EDGE)
-  const plane = edgeWindow({ ...body, width: 0, apart: 0 }, -EDGE, edgeRunPlane)
-  const told = `in the plane ${JSON.stringify(plane)}, on the line ${JSON.stringify(line)}`
-  assert.deepEqual(plane, line, told)
+/** A shove a tenth past the hardest its laws hold in the plane: those laws are what the module
+ *  holds there, not a bound well within it — the test humanoid's held 34.0 N·s, the module's own
+ *  to half a newton-second (34.5 lost). */
+const PAST_MOST = 1.1
+
+test('a tenth past the hardest shove its laws hold with its teeter in the plane, its balance goes', async () => {
+  const { run, impulse } = await atEdge(1, 1, (ragdoll) => PAST_MOST * inPlane(ragdoll))
+  const told = `${n(impulse, 1)} N·s, ${PAST_MOST} times the most its laws hold: lost ${at(run.rose.get(S.lost))}`
+  assert.ok(run.rose.has(S.lost), `its balance went: ${told}`)
 })
 
 test("its tuning's drop raised past the platform's height, the edge is a step down: it steps off", async () => {

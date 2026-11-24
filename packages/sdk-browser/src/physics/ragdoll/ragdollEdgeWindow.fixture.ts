@@ -125,7 +125,14 @@ export function ungainedWith(s: Count, out: number) {
 /** Whether the stumble goes on with the `run`-th step in a row that does not gain, ξ `out` past the
  *  soles and its foot down `wait` from now (`ragdollStep.cpp` goesOn): no more than `step.most`,
  *  and ξ within what steps of `step.shortest`, each a stride past the last (`EdgeBody.stride`),
- *  could ever catch. */
+ *  could ever catch. Where the module reads more, the line and the plane leave it out: it tries its
+ *  stumble's first step whatever comes of it (`r.steps == 0`), where this asks it of the first too;
+ *  it judges ξ by three steps in turn, each gaining what its leg carries its foot through in that
+ *  step's time, a stride at most (`gainOf`), where this has every step gain a whole stride; and it
+ *  waits the step's own span at its pace (`plan.span * plan.pace`), where this waits
+ *  `step.shortest`. Measured on the test humanoid at the teeter tests' edge, the hardest shove
+ *  this holds in the plane is the module's to half a newton-second (34.0 N·s; the module holds
+ *  34.0 and loses 34.5): those gaps do not bind there. */
 export function goesOn(body: EdgeBody, run: number, out: number, wait: number) {
   const { shortest, most } = body.step
   const caught = out * Math.exp(body.omega * wait) * (1 - Math.exp(-body.omega * shortest))
