@@ -290,8 +290,10 @@
 //     `throwing.follow`, its hand on along its throw and down, its weight forward, its steps
 //     catching it as they do. CATCH the object given, flying: its path read under gravity from its
 //     place and velocity — no search: the act names it —, read anew only once it flies off the path
-//     it was read on (thrown, struck), a path known to come nowhere within reach read on only over
-//     the time it has not been; from a reaction after it is asked (`body.reaction`), its hands swept
+//     it was read on (thrown, struck) — off it, met where it is while it stands within reach before
+//     its shoulders: what strikes its chest its hands go to —, a path known to come nowhere within
+//     reach read on only over the time it has not been; from a reaction after it is asked
+//     (`body.reaction`), its hands swept
 //     about its shoulders at the arm's speed (`sweepArm`, `aim.speed`, as an aim and a grab sweep
 //     them) to where it first comes within `catching.reach` of its shoulders before them, at their
 //     sides of it, `catching.inside` of a hand's radius within it, its arms at `catching.tone`; a

@@ -1046,7 +1046,9 @@ value })`: its hands on the object's near face — at its chest's height to push
   what it carried it does not take up again; thrown before its lift is over, it goes on standing up
   from it at its lift's pace, never at once. `act('catchObject', { object })`: it reads the flying
   object's path under gravity — no search, the act names it — anew only once it leaves the path it
-  was read on; a reaction after it is asked (`tuning.body.reaction`) its hands are swept at the
+  was read on, and off it meets it where it is while it stands within reach before its shoulders —
+  what strikes its chest its hands go to —; a reaction after it is asked (`tuning.body.reaction`)
+  its hands are swept at the
   arm's speed, as an aim sweeps them, to where it first comes within `tuning.catching.reach` of its
   shoulders, `inside` of a hand's radius within it; each hand closes on it as it touches however
   fast they meet, holding what its hand holds (`tuning.grip`; the row `catchObject` sets a
