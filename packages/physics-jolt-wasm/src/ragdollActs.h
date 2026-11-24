@@ -526,7 +526,8 @@
 //     off its feet (`Acts::borne`): no balance, no landing, no brace, never fallen nor hanging
 //     while seated; its parts cast as they move in its seat, not in the world — Jolt casts a part
 //     from where it stood a step before against a seat that already went on: leaning on a thin seat
-//     back at speed, a part would be held in it and pushed out behind —; every joint toward the
+//     back at speed, a part would be held in it and pushed out behind —, along their motion while
+//     the body it is about is out of the world: no seat carries them; every joint toward the
 //     animation's pose on its parent, its hips and knees folded `ride.hips` and `ride.knees`, its
 //     free hands on its thighs, each bearing its load (`RagdollPartState::bearing`) at its muscle,
 //     from `ride.relaxed` of the page's to `ride.tense` of it — braced, by its value —: its trunk

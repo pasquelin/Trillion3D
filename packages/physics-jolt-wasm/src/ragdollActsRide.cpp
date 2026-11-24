@@ -44,11 +44,15 @@ void castAlone(Rig &rig) {
 /// the test humanoid seated in a car running up at 9.92 m/s — 0.165 m a step, its pelvis's centre
 /// 0.165 m before the middle of its seat back — was put 0.039 m into it in one step at no speed of
 /// its own, then on through it: thrown out behind its seat a second before its car met its wall.
+/// Its seat's body gone from the world while it still lets itself down into it — before `ride.sit`
+/// throws it out —, no seat carries it: cast as it is made (`castAlone`). About a point of the
+/// world, nothing is set: its parts stand as made, or as the ride it was asked from left them —
+/// asked about another body, a ride ends for the one it held (`startAct`, `endRide`).
 void castInSeat(Rig &rig, const Act &act, float dt) {
   if (act.body.IsInvalid()) return;
   PhysicsSystem &system = *world().system;
   const Body *seat = system.GetBodyLockInterfaceNoLock().TryGetBody(act.body);
-  if (!seat) return;
+  if (!seat) return castAlone(rig);
   BodyInterface &bodies = system.GetBodyInterfaceNoLock();
   float most = system.GetPhysicsSettings().mLinearCastThreshold;
   for (size_t i = 0; i < rig.parts.size(); ++i) {

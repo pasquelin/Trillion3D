@@ -1238,7 +1238,8 @@ toward })`: it looks for no other body — what presses it is what its contacts 
   Riding, it is borne off its feet: no balance, landing nor brace, never `'fallen'` nor `'hanging'`
   while seated; its parts met in its seat as they move in it, not as they move in the
   world — cast in the world, a part leaning on a thin seat back at speed is held in it and pushed
-  out behind —; each joint toward the animation's pose on its parent, its hips and knees folded
+  out behind —, and cast along their motion while `object` is out of the world; each joint toward
+  the animation's pose on its parent, its hips and knees folded
   `ride.hips` and `ride.knees`, its free hands on its thighs, each bearing its load at its muscle,
   from `ride.relaxed` of the page's (0.4) to `ride.tense` of it (2: braced) by `value`: its trunk
   kept up by its own muscle as long as what moves its seat asks no more of a joint than that muscle
