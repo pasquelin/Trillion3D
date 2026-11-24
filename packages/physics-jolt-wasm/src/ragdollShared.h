@@ -79,6 +79,8 @@ inline void aimAt(RagdollPartState &part, JPH::Vec3 joint, JPH::Quat turn) {
 
 /// A part's point `local` (its own frame) where it stands now.
 inline JPH::Vec3 nowAt(const RagdollPartState &part, JPH::Vec3 local) { return part.now + part.nowTurn * local; }
+/// How fast the point `at` of `part` moves now: its centre's speed and its spin about that centre.
+inline JPH::Vec3 speedAt(const RagdollPartState &part, JPH::Vec3 at) { return part.speed + part.spin.Cross(at - part.nowCentre); }
 /// A part's point `local` where the animation holds it this step.
 inline JPH::Vec3 clipAt(const RagdollPartState &part, JPH::Vec3 local) { return part.at + part.atTurn * local; }
 /// A part's point `local` where the reflexes aim it, and where they aimed it at the step before.
