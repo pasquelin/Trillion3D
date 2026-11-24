@@ -42,6 +42,19 @@ bool objectOf(BodyID id, Object &o) {
   return true;
 }
 
+/// The share of object `id`'s mass `rig`'s centre counts as its own: what its holds on it weigh of
+/// it there (`Carried::load`, `measureParts`) over that mass, at most all; none for none, gone, or
+/// one nothing moves (`objectOf`) — its mass alone read of it.
+float countedOf(const Rig &rig, BodyID id) {
+  if (id.IsInvalid()) return 0;
+  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
+  if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) return 0;
+  float load = 0;
+  for (const Carried &carried : rig.carried)
+    if (carried.body == id) load += carried.load;
+  return Clamp(load / (1 / lock.GetBody().GetMotionPropertiesUnchecked()->GetInverseMass()), 0.0f, 1.0f);
+}
+
 /// How far `bounds` reach from their middle along `way` (its length 1).
 float halfAlong(const AABox &bounds, Vec3 way) {
   Vec3 half = bounds.GetExtent();
@@ -818,14 +831,12 @@ void objectsPush(Rig &rig, float dt, Vec3 up, Vec3 &held) {
   // back against its hand's pull: its ground pushed it 14 N·s back over its wind-up, its capture
   // point past its heels as its arm drove, and it stepped back after the throw.
   uint32_t felt = fastHands(rig) & ~uint32_t(a.posed);
+  // What its centre counts of a body both its hands hold is read once.
+  BodyID read;
+  float counted = 0;
   for (int s = 0; s < 2; ++s) {
     if (!(felt & handBit(s))) continue;
-    BodyID id = heldFast(rig, s);
-    float load = 0;
-    for (const Carried &carried : rig.carried)
-      if (carried.body == id) load += carried.load;
-    Object o;
-    float counted = objectOf(id, o) ? Clamp(load / o.mass, 0.0f, 1.0f) : 0.0f;
+    if (BodyID id = heldFast(rig, s); id != read) counted = countedOf(rig, id), read = id;
     held += gripsBear(rig, handBit(s), up, dt) * ((1 - counted) * w);
   }
 }
