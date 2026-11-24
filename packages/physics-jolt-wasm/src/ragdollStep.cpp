@@ -1048,10 +1048,9 @@ void placedSole(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up, Quat turn, Pol
 /// e^(ω·t) − 1, and the foot left behind could never leave.
 Vec3 closedOn(const Rig &rig, const Leg &leg, const Polygon &sole, Vec3 to, Vec3 xi, const Pendulum &at, Quat turn,
               float span, Polygon &stance) {
-  Polygon touches = sole;
-  touches.pad = 0;
+  // Where it touches: the sole's corners, which `outside` reads with none of its rounding.
   Vec3 runs;
-  outside(touches, xi, at.up, runs);
+  outside(sole, xi, at.up, runs);
   stance = sole;
   placedSole(rig, leg, to, at.up, turn, stance);
   hullOf(stance, at.up);
@@ -1298,27 +1297,27 @@ float liftAt(const Rig &rig, const Leg &leg, float s, float over) {
   return lift * std::min(rises, sets) * r.swingLift;
 }
 
-/// How much higher than its lift (`liftAt`) the swinging ankle of `rig`'s step, `leg`'s, is raised
-/// at the share `s` of its time, set down by the share `over` of its way, along `up`: as far as its
-/// sole hangs now under where the animation holds it under that ankle (`ankleOver`) — a foot left
-/// far behind, its toes pitched down —, by the share of its lift risen then: its sole, not its
-/// ankle alone, leaves the ground as its lift asks, from rest, and comes down flat as its lift is
-/// set down; none where its lift is none (`FeetAsk::stepLift`: dragged feet). Lifted at its ankle
-/// alone, a footed body shoved harder dragged its toes all the 0.67 m of its closing step — its
-/// ankle rose 6.4 cm, its sole never 1 cm, pitched 0.41 to 0.58 rad toes down —; on calves' ends,
-/// the catch after a row's first, leaving as the first landed, its way 1.16 m, kept its sole's
-/// lowest point within 2 cm of the ground 0.2 s, its ankle 5.6 cm up, its pelvis 0.3 m low.
-/// None in a walk (`walking`): a walk leaves no foot behind — each lands behind where its capture
-/// point comes to by what keeps it at its pace (`walkBehind`), within the stride its legs carry
-/// (`walkCarried`), and the next leaves from there —, so what its sole hangs under its ankle as it
-/// swings is its own gait's, its shin tilted and its foot rolled over its toes by its stride, some
-/// millimetres where a foot left behind hangs 5 to 10 cm. Raised by that hang too, a crowd body
-/// walking its way alone turned its trunk as under a press (`Reflexes::pressed`).
-float toesHung(const Rig &rig, const Leg &leg, float s, float over, Vec3 up) {
+/// How much higher than its lift (`liftAt`), `lift` at this step, the swinging ankle of `rig`'s
+/// step, `leg`'s, is raised along `up`: as far as its sole hangs now under where the animation
+/// holds it under that ankle (`ankleOver`) — a foot left far behind, its toes pitched down —, by
+/// the share of its lift risen then: its sole, not its ankle alone, leaves the ground as its lift
+/// asks, from rest, and comes down flat as its lift is set down; none where its lift is none
+/// (`FeetAsk::stepLift`: dragged feet). Lifted at its ankle alone, a footed body shoved harder
+/// dragged its toes all the 0.67 m of its closing step — its ankle rose 6.4 cm, its sole never 1
+/// cm, pitched 0.41 to 0.58 rad toes down —; on calves' ends, the catch after a row's first,
+/// leaving as the first landed, its way 1.16 m, kept its sole's lowest point within 2 cm of the
+/// ground 0.2 s, its ankle 5.6 cm up, its pelvis 0.3 m low. None in a walk (`walking`): a walk
+/// leaves no foot behind — each lands behind where its capture point comes to by what keeps it at
+/// its pace (`walkBehind`), within the stride its legs carry (`walkCarried`), and the next leaves
+/// from there —, so what its sole hangs under its ankle as it swings is its own gait's, its shin
+/// tilted and its foot rolled over its toes by its stride, some millimetres where a foot left
+/// behind hangs 5 to 10 cm. Raised by that hang too, a crowd body walking its way alone turned its
+/// trunk as under a press (`Reflexes::pressed`).
+float toesHung(const Rig &rig, const Leg &leg, float lift, Vec3 up) {
   float most = liftAt(rig, leg, 0.5f, 0.5f);
   if (most <= 0 || walking(rig.reflexes)) return 0.0f;
   float hangs = ankleNow(rig, leg).Dot(up) - ankleOver(rig, leg, up) - lowestNow(rig.parts[soleOf(leg)], up);
-  return std::max(hangs, 0.0f) * liftAt(rig, leg, s, over) / most;
+  return std::max(hangs, 0.0f) * lift / most;
 }
 
 /// Whether the swinging `leg`, its step's time over, comes down at this step: its sole touches where
@@ -1418,12 +1417,13 @@ void closeStance(Rig &rig, Vec3 xi, float held, const Pendulum &at, Quat turn) {
   // time did not take it there, a body on calves' ends shoved toward its front at a leg a second kept
   // the foot it left behind down 0.32 s, its capture point within its soles all along, till its
   // knees could keep it down no longer: a catch then strode that foot 0.79 m, 0.2 m past its centre,
-  // and it tipped back.
+  // and it tipped back. Its capture point's motion not read yet, none of it is worked out.
+  if (!seen) return;
   Polygon sole;
   soleFootprint(rig, r.legs[1 - r.closing], at.up, sole);
   float span;
   Vec3 to = closingTarget(rig, r.legs[r.closing], at, turn, span);
-  if (!seen || closedOut(rig, r.legs[r.closing], sole, to, xi, at, turn, span, &rate) > 0) return;
+  if (closedOut(rig, r.legs[r.closing], sole, to, xi, at, turn, span, &rate) > 0) return;
   leaveClosing(rig, r.closing, to, span, at);
 }
 
@@ -1472,7 +1472,8 @@ void swingStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float dt) {
   // Its foot leaves the ground by its time and comes down on it by its way, from above as it comes
   // over where it lands — stopped, by its time too (`liftAt`, `setDown`) —, its sole lifted, not
   // its ankle alone (`toesHung`).
-  float over = setDown(rig, leg, s, at.up), lift = liftAt(rig, leg, s, over) + toesHung(rig, leg, s, over, at.up);
+  float over = setDown(rig, leg, s, at.up), lift = liftAt(rig, leg, s, over);
+  lift += toesHung(rig, leg, lift, at.up);
   // Up a kerb its foot rises to the landing's height early, over its first `step.climb` of its time,
   // down one it comes down late, over the last of its way: it crosses the edge above the higher
   // side. Across up it goes the way its leg's push carries it, from rest and gathering speed all
