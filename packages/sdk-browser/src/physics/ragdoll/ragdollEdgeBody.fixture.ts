@@ -24,6 +24,7 @@ import {
   pointOf,
   tipOf,
 } from './ragdollBehaviour.fixture.ts'
+import { jointOf } from './ragdollBehaviourBody.fixture.ts'
 import { solesHeight, solesOf } from './ragdollBehaviourStand.fixture.ts'
 import { partMasses } from './ragdollMeasures.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
@@ -90,6 +91,14 @@ function inertiasOf(ragdoll: Ragdoll) {
   return { trunk: turnedInertia(ragdoll, trunk, pelvis, across), arms }
 }
 
+/** The two ends of part `k`'s capsule's line now, in the world: along its line (`lineOf`), then
+ *  against it. */
+export function capsuleEnds(ragdoll: Ragdoll, k: number) {
+  const middle = centreOf(ragdoll, k),
+    half = lineOf(ragdoll, k).multiplyScalar(ragdoll.asset.parts[k].halfHeight)
+  return [middle.clone().add(half), middle.sub(half)]
+}
+
 /** How far `ragdoll`'s sole stands ahead of its ankle along `way` and behind it with its rounding
  *  — the ends within its radius of the lower one, as its support reads them (`footprint`) —, how
  *  far its capsule reaches ahead (`ahead`), both ends as its animation holds them — the fixtures'
@@ -100,9 +109,7 @@ function inertiasOf(ragdoll: Ragdoll) {
 function soleOf(ragdoll: Ragdoll, way: Vector3) {
   const k = solesOf(ragdoll)[1],
     part = ragdoll.asset.parts[k]
-  const middle = centreOf(ragdoll, k),
-    line = lineOf(ragdoll, k).multiplyScalar(part.halfHeight)
-  const ends = [middle.clone().add(line), middle.clone().sub(line)]
+  const ends = capsuleEnds(ragdoll, k)
   const low = minOf(ends.map((end) => end.y))
   const ankle =
     part.role === 'foot'
@@ -148,21 +155,26 @@ export const trunkLever = (
 
 /** How far past the ankle of the leg a step leaves `ragdoll` on its step sets its own at most, m
  *  (`ragdollStep.cpp` strideOf, standsReach, stepReach), its legs as its animation holds them: as
- *  far as that leg stands from its hip — its pelvis let down `balance.dropLost` of a leg, the leg
- *  reaching its ankle within `balance.legReach` of its length —, and as far again as the stepping
- *  leg reaches from its own, no farther than `step.reach` of its length. Its hip its thigh's
- *  joint, its knee its calf's, its ankle its calf's far end (`tipOf`). */
+ *  far as that leg stands from its hip — its pelvis let down `balance.dropLost` of its legs' mean
+ *  length (`legLength`), the leg reaching its ankle within `balance.legReach` of its own —, and as
+ *  far again as the stepping leg reaches from its own, no farther than `step.reach` of its length;
+ *  each leg stepping in turn from the other, the mean of the two. Its hip its thigh's joint, its
+ *  knee its calf's (`jointOf`), its ankle its calf's far end (`tipOf`). */
 function strideOf(ragdoll: Ragdoll, values: ReturnType<typeof defaultTuning>) {
-  const [thigh, calf] = (['thigh', 'calf'] as const).map((role) => ragdoll.part(role, 1).index)
-  const jointOf = (i: number) => pointOf(ragdoll, i, ragdoll.asset.parts[i].joint.position)
-  const hip = jointOf(thigh),
-    knee = jointOf(calf),
-    ankle = tipOf(ragdoll, calf)
-  const length = knee.distanceTo(hip) + ankle.distanceTo(knee)
-  const reach = values.balance.legReach * length
-  const over = hip.y - ankle.y - values.balance.dropLost * length
-  const stands = over > 0 ? Math.sqrt(Math.max(reach ** 2 - over ** 2, 0)) : reach
-  return Math.min(values.step.reach * length, stands) + stands
+  const legs = ([-1, 1] as const).map((side) => {
+    const [thigh, calf] = (['thigh', 'calf'] as const).map((role) => ragdoll.part(role, side).index)
+    const [hip, knee] = [jointOf(ragdoll, thigh), jointOf(ragdoll, calf)],
+      ankle = tipOf(ragdoll, calf)
+    return { hip, ankle, length: knee.distanceTo(hip) + ankle.distanceTo(knee) }
+  })
+  const drop = (values.balance.dropLost * (legs[0].length + legs[1].length)) / 2
+  const reaches = legs.map(({ hip, ankle, length }) => {
+    const reach = values.balance.legReach * length,
+      over = hip.y - ankle.y - drop
+    const stands = over > 0 ? Math.sqrt(Math.max(reach ** 2 - over ** 2, 0)) : reach
+    return Math.min(values.step.reach * length, stands) + stands
+  })
+  return (reaches[0] + reaches[1]) / 2
 }
 
 /**

@@ -114,17 +114,8 @@ test('a bullet that tears its right hand off: its left hand clutches the stump â
 const BACK = 2
 
 test('a hand torn off meets the forearm it was jointed to as any other body does: sent back at it, weightless, it stops on it â€” never through it', async () => {
-  const { world, ragdoll } = await staged(ragdollBehaviour('breakable'))
-  ragdoll.tuning = { tear: { strength: FLESH } }
-  ragdoll.reflexes = { balance: 1 }
-  const hand = ragdoll.part('hand', 1)
+  const { world, ragdoll, hand } = await slappedOff()
   const forearm = rankOf(ragdoll, 'lowerArm', 1)
-  ragdoll.hit(centreOf(ragdoll, hand.index), { x: 0, y: 0, z: SLAP }, hand)
-  assert.ok(
-    until(world, () => hand.torn, 1),
-    'its right hand torn off',
-  )
-  world.run(frames(AFTER))
   // From where it lies, straight at its forearm's middle.
   const slot = hand._engine & BODY_INDEX
   const way = centreOf(ragdoll, forearm).sub(centreOf(ragdoll, hand.index)).normalize()

@@ -13,12 +13,16 @@ import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { G, HUMANOID, STEP, WAYS } from './ragdollBehaviour.fixture.ts'
+import { G, HUMANOID, once, STEP, WAYS } from './ragdollBehaviour.fixture.ts'
 import { at, frames, n, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { shod } from './ragdollBehaviourShot.fixture.ts'
 import { massOf, motionOf, needOf, solesHeight, staged } from './ragdollBehaviourStand.fixture.ts'
 import { FELT, PUSH, roundingOf, SIDES, shoved } from './ragdollStumbleSteps.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+
+/** The humanoid on its calves' ends shoved along `way` at `PUSH` (`shoved`): run once a process
+ *  for each way, what it tells read by every test of it. */
+const pushed = once(async (way: readonly [number, number, number]) => shoved(way, PUSH))
 
 test('shoved, its holds take none of the shove: over its first frames its centre slows no more than the ground can push it', async () => {
   // Its holds are springs in the world standing for its muscles: they stopped a third of the shove
@@ -26,7 +30,7 @@ test('shoved, its holds take none of the shove: over its first frames its centre
   // within its soles and its trunk's lever, half a leg from its centre at most, slows it by
   // g·(half a leg)/h at most (the pendulum's ω² times that reach).
   for (const [name, way] of SIDES) {
-    const s = await shoved(way, PUSH)
+    const s = await pushed(way)
     const given = PUSH * HUMANOID.leg
     for (let k = 0; k < FELT; k++) {
       const most = (G * (HUMANOID.leg / 2)) / s.heights[k]
@@ -103,7 +107,7 @@ test('shoved at a leg a second toward its front, its back or either side, it cat
   const still = 1 + tuned('balance.steadyTime'),
     straight = tuned('balance.hipBend') / 5
   for (const [name, way] of SIDES) {
-    const s = await shoved(way, PUSH)
+    const s = await pushed(way)
     const told = `${name}: ${s.told}`
     const width = 2 * roundingOf(s.ragdoll)
     assert.ok(!s.lost, `its balance kept: ${told}`)
@@ -133,7 +137,7 @@ test('shoved toward its front at a leg a second, one step catches it, and within
   // Left in its lunge, a 1.8 m body stood for good 0.4 m astride, its pelvis 5 cm low, its trunk
   // bowed 0.24 rad. A person brings the foot left behind up beside the other within about a
   // second, along the way it was shoved.
-  const s = await shoved(WAYS.front, PUSH)
+  const s = await pushed(WAYS.front)
   const [caught, closed] = s.steps
   assert.ok(!s.lost, `its balance kept: ${s.told}`)
   assert.ok(s.catches === 1 && s.closes, `one step to catch it, one to close its stance: ${s.told}`)
