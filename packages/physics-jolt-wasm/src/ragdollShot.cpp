@@ -182,6 +182,17 @@ void blendArm(Rig &rig, const Arm &arm, float weight, Posing posing) {
   }
 }
 
+/// Poses `arm` from `shoulder` to `wrist`, its elbow toward `pole` (`poseArm`), by `weight`
+/// (`blendArm`), as stiff as the world's step resolves a joint's spring (`shot.woundTone`): what
+/// holds the arm there by itself where no hold carries its weight — falling, on its knees.
+void poseWoundArm(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 wrist, Vec3 pole, float weight, Pose pose) {
+  float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep, farthest = rig.tuned[TUNE_AIM_FARTHEST];
+  blendArm(rig, arm, weight, [&] {
+    (void)poseArm(rig, arm, shoulder, wrist, pole, pose, farthest);
+    toneArm(rig, arm, muscle, muscle);
+  });
+}
+
 /// Lays arm `s`'s palm's middle at `palm`, a point clear of the body (`palmOn`), by `weight`, on a
 /// surface whose way out is `outward`: moved along that surface out to where its arm folds, nearer
 /// its shoulder than that (`folded`), then, where that moved it, out of the body again along that
@@ -198,13 +209,7 @@ Vec3 layPalm(Rig &rig, int s, Vec3 palm, Vec3 outward, float weight, Vec3 up, Po
   float link = arm.palmLink;
   Vec3 laid = folded(arm, shoulder, palm, link, outward, pole);
   if (laid != palm) palm = outOfBody(rig, laid, outward, handRadius(rig, arm), pose);
-  // As stiff as the world's step resolves a joint's spring (`shot.woundTone`): what holds the arm
-  // there by itself where no hold carries its weight — falling, on its knees.
-  float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep, farthest = rig.tuned[TUNE_AIM_FARTHEST];
-  blendArm(rig, arm, weight, [&] {
-    (void)poseArm(rig, arm, shoulder, wristOnLink(arm, shoulder, palm, pole, link), pole, pose, farthest);
-    toneArm(rig, arm, muscle, muscle);
-  });
+  poseWoundArm(rig, arm, shoulder, wristOnLink(arm, shoulder, palm, pole, link), pole, weight, pose);
   return palm;
 }
 
@@ -230,12 +235,7 @@ void drawStumpIn(Rig &rig, int stump, float weight, Vec3 up, Pose pose) {
   const RagdollPartState &chest = rig.parts[size_t(rig.reflexes.chest)];
   Vec3 goal = centreAs(chest, pose) + frontAs(rig, pose) * (chest.radius + lower.radius);
   Vec3 pole = elbowPole(rig, lower.side > 0 ? 1 : 0, pose, up);
-  float muscle = rig.tuned[TUNE_SHOT_WOUND_TONE] / world().fixedStep;
-  float farthest = rig.tuned[TUNE_AIM_FARTHEST];
-  blendArm(rig, arm, weight, [&] {
-    (void)poseArm(rig, arm, shoulderOf(rig, arm, pose), goal, pole, pose, farthest);
-    toneArm(rig, arm, muscle, muscle);
-  });
+  poseWoundArm(rig, arm, shoulderOf(rig, arm, pose), goal, pole, weight, pose);
 }
 
 }  // namespace

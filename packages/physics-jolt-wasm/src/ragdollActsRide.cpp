@@ -25,11 +25,11 @@ bool rideAt(const Acts &a, int stage) { return a.live.test(ACT_RIDE) && stageOf(
 bool riding(const Acts &a) { return rideAt(a, SITTING) || rideAt(a, SEATED); }
 
 /// Casts every part of `rig` along its motion over a step (`EMotionQuality::LinearCast`), as it is
-/// made (`ragdoll.cpp`): no seat carries it.
+/// made (`ragdoll.cpp`, its settings' part): no seat carries it.
 void castAlone(Rig &rig) {
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   for (size_t i = 0; i < rig.parts.size(); ++i)
-    bodies.SetMotionQuality(rig.ragdoll->GetBodyID(int(i)), EMotionQuality::LinearCast);
+    bodies.SetMotionQuality(rig.ragdoll->GetBodyID(int(i)), rig.settings->mParts[i].mMotionQuality);
 }
 
 /// Casts each part of `rig` as it moves in the seat `act` is about, not as it moves in the world.

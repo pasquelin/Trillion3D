@@ -449,10 +449,11 @@ export function frameMade(
   writePoses(made, writer)
   // Let go by the level of detail, it takes no strike: its bodies sleep or follow the animation.
   // None asked, the queue is left as it stands: a list's length written is a call of its own.
-  const { _strikes: strikes } = made.ragdoll,
-    asked = strikes.length > 0
-  if (made.demoted && asked) strikes.length = 0
-  else if (asked) writeStrikes(strikes, writer, made.id, made.engines)
+  const strikes = made.ragdoll._strikes
+  if (strikes.length > 0) {
+    if (made.demoted) strikes.length = 0
+    else writeStrikes(strikes, writer, made.id, made.engines)
+  }
   // Given back to the animation, it has neither fallen nor settled; what lasts for its rig's life
   // — a part torn off, a joint broken — it keeps, told once.
   const { ragdoll } = made

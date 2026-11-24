@@ -13,8 +13,8 @@ import assert from 'node:assert/strict'
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { finite } from './ragdoll.fixture.ts'
-import { centreOf, lowestOf, pointOf, tipOf, until } from './ragdollBehaviour.fixture.ts'
-import { frames, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
+import { centreOf, lowestOf, tipOf, until } from './ragdollBehaviour.fixture.ts'
+import { frames, jointOf, n, rankOf } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { MEDIA_TEAR_PROOFS } from './ragdollBehaviourProofsMediaTear.fixture.ts'
 import { staged } from './ragdollBehaviourStand.fixture.ts'
@@ -119,7 +119,7 @@ test('a bullet that tears its right hand off, its flesh then a person’s: its r
   assert.deepEqual(torn, ['hand 1'], 'its right hand alone torn off')
   // Its shoulders' joints, its middle between them and its right across them.
   const [left, right] = ([-1, 1] as const).map((side) =>
-    pointOf(ragdoll, rankOf(ragdoll, 'upperArm', side), [0, 0, 0]),
+    jointOf(ragdoll, rankOf(ragdoll, 'upperArm', side)),
   )
   const middle = left.clone().add(right).multiplyScalar(0.5)
   const across = right.clone().sub(left).normalize()

@@ -130,18 +130,28 @@ void walk(Rig &rig, Vec3 lead, float w, Vec3 up) {
   a.drawn = true;
 }
 
-void walkOn(Rig &rig, Vec3 to, float w, Vec3 up) {
-  Vec3 off = flat(to - rig.reflexes.own, up);
-  float far = off.Length(), stop = rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * meanArm(rig.reflexes);
+namespace {
+
+/// Walks `rig` along `off` across up, `far` long — from its centre to where it walks to —, `arm`
+/// its arms' mean length (`meanArm`): as `walkOn` walks it.
+void walkOff(Rig &rig, Vec3 off, float far, float arm, float w, Vec3 up) {
+  float stop = rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * arm;
   // It stops `carry.near` of `carry.walk` away: nearer than it walks from, however both are set.
   walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - stop), w, up);
+}
+
+}  // namespace
+
+void walkOn(Rig &rig, Vec3 to, float w, Vec3 up) {
+  Vec3 off = flat(to - rig.reflexes.own, up);
+  walkOff(rig, off, off.Length(), meanArm(rig.reflexes), w, up);
 }
 
 bool walkTo(Rig &rig, Vec3 to, float w, Vec3 up) {
   Vec3 off = flat(to - rig.reflexes.own, up);
   float far = off.Length(), arm = meanArm(rig.reflexes), walks = rig.tuned[TUNE_CARRY_WALK];
   if (far <= walks * arm) return false;
-  walkOn(rig, to, w, up);
+  walkOff(rig, off, far, arm, w, up);
   return true;
 }
 
@@ -763,7 +773,7 @@ void driveSwing(Rig &rig, int s, Drive &d, float drive, float time) {
   Vec3 tip = wristNow(rig, arm), off = tip - d.from;
   float was = swungTo(rig, d), angle = was + std::remainder(std::atan2(off.Dot(d.way), off.Dot(d.to)) - was, 2 * JPH_PI);
   d.reached = std::max(d.reached, (angle + back) / (back + through));
-  float speed = (lower.speed + lower.spin.Cross(tip - lower.nowCentre)).Length();
+  float speed = speedAt(lower, tip).Length();
   d.fastest = std::max(d.fastest, speed);
   bool slowed = angle >= -(1 - rig.tuned[TUNE_SWING_BLOW_FROM]) * back && speed < rig.tuned[TUNE_SWING_STRUCK] * d.fastest;
   if (!slowed && drive < rig.tuned[TUNE_THROWING_DRIVE_MOST]) return;

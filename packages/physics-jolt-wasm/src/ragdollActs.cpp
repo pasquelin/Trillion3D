@@ -441,17 +441,9 @@ bool makeRope(Rig &rig, uint32_t kind, const Act &act, int n, int on, float dt, 
   return true;
 }
 
-/// The way `rope` pulls the part it is tied to: from where it is tied on it (`tie`, `ropeTied`)
-/// toward its end (`at`, `ropeEnd`), as both stand now — read once a step, for its reel and for its
-/// pull (`reel`).
-Vec3 ropeWay(const TwoBodyConstraint &rope, RVec3 &at, RVec3 &tie) {
-  at = ropeEnd(rope), tie = ropeTied(rope);
-  return Vec3(at - tie).NormalizedOr(Vec3::sZero());
-}
-
 /// How fast the part `rope` is tied to closes on its end, m/s: the speeds of the points where it is
 /// tied (`tie`) and where its end stands (`at`, `Body::GetPointVelocity`) along the way it pulls
-/// (`way`, `ropeWay`).
+/// (`way`).
 float closingSpeed(const TwoBodyConstraint &rope, RVec3 at, RVec3 tie, Vec3 way) {
   return (rope.GetBody2()->GetPointVelocity(tie) - rope.GetBody1()->GetPointVelocity(at)).Dot(way);
 }
@@ -511,8 +503,10 @@ void reel(Rig &rig, uint32_t kind, const Act &act, float w, float dt, Vec3 up) {
     float ease = std::max(rig.tuned[TUNE_PULL_EASE], 1e-3f);
     float pace = most > 0 ? Clamp((most - bore) / (ease * most), 0.0f, 1.0f) : 0.0f;
     a.ropeLength[n] = std::max(0.0f, a.ropeLength[n] - act.value * pace * dt);
-    RVec3 at, tie;
-    Vec3 way = ropeWay(rope, at, tie);
+    // The way it pulls its part: from where it is tied on it (`ropeTied`) toward its end
+    // (`ropeEnd`), as both stand now — read once, for its reel and for its pull.
+    RVec3 at = ropeEnd(rope), tie = ropeTied(rope);
+    Vec3 way = Vec3(at - tie).NormalizedOr(Vec3::sZero());
     rope.SetDistance(0, reeledTo(rig, closingSpeed(rope, at, tie, way), a.ropeLength[n], act.value * pace));
     world().system->GetBodyInterfaceNoLock().ActivateBody(rig.ragdoll->GetBodyID(on));
     pull += way * bore;

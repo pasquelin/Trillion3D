@@ -42,7 +42,7 @@ namespace {
 float underCentre(const Rig &rig, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   Vec3 front = flat(frontAs(rig, Pose::Loose), up).NormalizedOr(Vec3::sZero()), ankles = Vec3::sZero();
-  for (const Leg &leg : r.legs) ankles += nowAt(rig.parts[leg.calf], rig.parts[leg.calf].tip);
+  for (const Leg &leg : r.legs) ankles += ankleNow(rig, leg);
   return std::atan2((0.5f * ankles - r.own).Dot(front), legLength(r));
 }
 

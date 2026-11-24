@@ -541,6 +541,7 @@ void startLadder(Rig &rig, Act &act, Vec3 up) {
     c.hold[2 + s] = -1;
   }
   c.span = c.hold[0] + 1;
+  // Its first move a foot's: its first turn up (`TURNS[1]`) of a foot's rank (2 or 3).
   c.turn = 0;
   while (TURNS[1][c.turn] < 2) ++c.turn;
   toStage(act, CLIMBING);
@@ -626,30 +627,31 @@ void askLadder(Rig &rig, Act &act, float dt, Vec3 up) {
   stepLadder(rig, act, up, dt);
 }
 
-/// `at` drawn back off the rungs as far as it stands nearer their line than `clear` behind it.
-Vec3 clearOf(const Climb &c, Vec3 at, float clear) {
-  Vec3 toward = towardOf(c);
+/// `at` drawn back off the rungs, `toward` them (`towardOf`), as far as it stands nearer their line
+/// than `clear` behind it.
+Vec3 clearOf(const Climb &c, Vec3 toward, Vec3 at, float clear) {
   return at - toward * std::max((at - c.foot).Dot(toward) + clear, 0.0f);
 }
 
-/// Where `leg`'s foot on its way is aimed, `to` its place on its rung, `share` of its move's time
-/// gone: as far along its way as its ankle has come, each part of it within its sole's rounding.
+/// Where `leg`'s foot on its way is aimed, `to` its place on its rung, `toward` the rungs
+/// (`towardOf`), `share` of its move's time gone: as far along its way as its ankle has come, each
+/// part of it within its sole's rounding.
 /// Its ankle not at the height `ladder.lift` over its place, it goes there behind the rungs, clear
 /// of their line by its sole's reach toward them and `ladder.lift` more — straight back first while
 /// it stands nearer them —; at that height, over its place; over it, `ladder.over` of its time
 /// gone, onto it. Aimed by its time alone, ahead of a foot its leg is slower to carry, the foot
 /// bound for the lowest rung stayed a third of a metre off its aim, under that rung's top, till the
 /// rung was struck.
-Vec3 swingAim(const Rig &rig, const Climb &c, const Leg &leg, Vec3 to, float share, Vec3 up) {
+Vec3 swingAim(const Rig &rig, const Climb &c, const Leg &leg, Vec3 toward, Vec3 to, float share, Vec3 up) {
   float lift = rig.tuned[TUNE_LADDER_LIFT], rounding = rig.parts[soleOf(leg)].radius;
-  float clear = soleReach(rig, leg, towardOf(c), up) + lift;
   Vec3 ankle = ankleNow(rig, leg), high = to + up * lift;
   float over = (ankle - to).Dot(up), under = (high - ankle).Dot(up);
   if (flat(ankle - to, up).Length() <= rounding && over >= -rounding && over <= lift + rounding)
     return share >= rig.tuned[TUNE_LADDER_OVER] ? to : high;
   if (std::abs(under) <= rounding) return high;
-  bool near = (ankle - c.foot).Dot(towardOf(c)) + clear > rounding;
-  return clearOf(c, near ? ankle : high, clear);
+  float clear = soleReach(rig, leg, toward, up) + lift;
+  bool near = (ankle - c.foot).Dot(toward) + clear > rounding;
+  return clearOf(c, toward, near ? ankle : high, clear);
 }
 
 /// LADDER's pose, by `w`, on the ladder: its hips wanted `ladder.stand` of its leg over its feet's
@@ -667,7 +669,7 @@ void poseLadder(Rig &rig, const Act &act, float w, Vec3 up) {
   for (int s = 0; s < 2; ++s) {
     bool moving = c.moving == s + 2;
     Vec3 to = footPlace(rig, c, up, s, moving ? c.to : c.hold[s + 2]);
-    places[s] = moving ? swingAim(rig, c, r.legs[s], to, sinceStage(act) / pace, up) : to;
+    places[s] = moving ? swingAim(rig, c, r.legs[s], toward, to, sinceStage(act) / pace, up) : to;
     const RagdollPartState &thigh = rig.parts[r.legs[s].thigh];
     hips[s] = nowAt(thigh, thigh.joint);
   }

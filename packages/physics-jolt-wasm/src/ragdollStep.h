@@ -283,7 +283,7 @@ bool startStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float
 /// nothing: none is taken (`startStep` false), and the body holds that point where it stands — no
 /// lost balance. Taken, steps of 0 to 2 cm went on for 4 s, its capture point within its feet.
 /// `with`, the leg asked (-1: the one `stepLeg` chooses), its step read from `plans`.
-bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, StepPlans &plans, int with = -1);
+bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, StepPlans &plans, int with);
 /// Moves the step on by `dt`, its target following the capture point `xi` early on, where it lands
 /// (`landsAt`, from `runs`) — a closing step's, its place beside the other (`closeStance`) —, no
 /// farther than its leg carries its foot in its time: the swinging ankle
