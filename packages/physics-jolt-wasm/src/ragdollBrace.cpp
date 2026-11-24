@@ -112,8 +112,7 @@ float onto(const Rig &rig, Vec3 point) {
 float shoulderOnto(const Rig &rig, const Arm &arm) {
   const RagdollPartState &upper = rig.parts[arm.upper], &end = rig.parts[endOf(arm)];
   Vec3 shoulder = nowAt(upper, upper.joint), tip = handTip(rig, arm);
-  Vec3 comes = upper.speed + upper.spin.Cross(shoulder - upper.nowCentre);
-  Vec3 hand = end.speed + end.spin.Cross(tip - end.nowCentre);
+  Vec3 comes = speedAt(upper, shoulder), hand = speedAt(end, tip);
   return (comes - hand).Dot((tip - shoulder).NormalizedOr(Vec3::sZero()));
 }
 
@@ -749,8 +748,7 @@ void legsInFall(Rig &rig, uint8_t bears, float taken, Vec3 up) {
   uint8_t beside = solesBeside(rig, bears, up), soles = uint8_t(r.feet | beside);
   bears |= beside;
   int bearing = int(bears & 1u) + int((bears >> 1) & 1u);
-  float left = 1 - taken;
-  float share = bearing ? left / float(bearing) : 0.0f;
+  float share = bearing ? (1 - taken) / float(bearing) : 0.0f;
   Quat turn;
   float hold = trunkOnLegs(rig, bears, up, turn), aloft = hipsAloft(rig, bears);
   // Down, what its knees and ankles may hold their bones up with toward their targets — the pose it

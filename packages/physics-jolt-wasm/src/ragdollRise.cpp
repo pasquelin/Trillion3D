@@ -173,7 +173,7 @@ void legAt(Rig &rig, int s, int stage, bool leading, float lift, float paces, fl
 
 /// `point` brought down across `up` onto the ground `rig` lies on (`groundLain`), as far over it
 /// as the end of its arm `s` is thick: where that hand lies on the ground there.
-Vec3 onGround(const Rig &rig, int s, Vec3 point, Vec3 up) {
+Vec3 handOnGround(const Rig &rig, int s, Vec3 point, Vec3 up) {
   float hand = rig.parts[endOf(rig.reflexes.arms[s])].radius;
   return flat(point, up) + up * (groundLain(rig, up) + hand);
 }
@@ -233,7 +233,7 @@ void turnOver(Rig &rig, int s, float w, Vec3 up) {
   // other shoulder: its hand held there by what it presses draws that shoulder over.
   if (!armFree(rig, 1 - s)) return;
   Vec3 past = shoulderOf(rig, r.arms[s], Pose::Loose) + toward * r.arms[1 - s].upperLength;
-  Vec3 goal = onGround(rig, 1 - s, past, up);
+  Vec3 goal = handOnGround(rig, 1 - s, past, up);
   handTo(rig, 1 - s, goal, front - toward, 1, Pose::Loose, w, w, rig.tuned[TUNE_AIM_FARTHEST]);
 }
 

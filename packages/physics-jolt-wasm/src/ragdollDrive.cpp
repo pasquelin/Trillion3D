@@ -375,18 +375,17 @@ bool leftByAim(const RagdollPartState &part) {
   return off > drift && off > offAim(part, part.aimBefore, part.aimBeforeTurn);
 }
 
-/// Wakes `part` of `rig`, its body as `lock` holds it, as what drives it moves on: a target on its
-/// way (`Rig::moving`) wakes a driven part — one standing still lets it sleep where it holds —, and
-/// so does an aim of the reflexes (`Rig::aimed`) that left a held part asleep (`leftByAim`), asleep
-/// as that lock reads it — the one its hold is then given through, the body not looked up again
-/// for each part at each step (`BodyInterface::IsActive`). Woken by the animation's targets alone,
-/// a body wearing out on its feet, its stance sinking its pelvis 2.4 cm a second — slower than the
-/// world sleeps a body at —, slept 4 cm down and stood there while its aim went on 5 cm lower.
-void wakeDriven(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, const BodyLockWrite &lock) {
-  if (!lock.Succeeded()) return;
-  BodyID id = lock.GetBody().GetID();
+/// Wakes `part` of `rig`, its body `body`, as what drives it moves on: a target on its way
+/// (`Rig::moving`) wakes a driven part — one standing still lets it sleep where it holds —, and so
+/// does an aim of the reflexes (`Rig::aimed`) that left a held part asleep (`leftByAim`), asleep as
+/// `body` reads it — the body its hold is then given through. Woken by the animation's targets
+/// alone, a body wearing out on its feet, its stance sinking its pelvis 2.4 cm a second — slower
+/// than the world sleeps a body at —, slept 4 cm down and stood there while its aim went on 5 cm
+/// lower.
+void wakeDriven(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, const Body &body) {
+  BodyID id = body.GetID();
   if (rig.moving && (part.driveMuscle > 0 || part.driveHold > 0)) bodies.ActivateBody(id);
-  else if (rig.aimed && part.driveHold > 0 && !lock.GetBody().IsActive() && leftByAim(part)) bodies.ActivateBody(id);
+  else if (rig.aimed && part.driveHold > 0 && !body.IsActive() && leftByAim(part)) bodies.ActivateBody(id);
 }
 
 }  // namespace
@@ -484,11 +483,12 @@ void applyDrive(Rig &rig, float dt) {
     }
     // A target or an aim on its way wakes a driven part; one standing still lets it sleep.
     BodyLockWrite lock(locks, id);
-    wakeDriven(rig, part, bodies, lock);
-    if (given && lock.Succeeded()) driven[i] = &lock.GetBody();
-    if (part.driveHold <= 0 || !lock.Succeeded() || !lock.GetBody().IsActive()) continue;
-    // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
+    if (!lock.Succeeded()) continue;
     Body &body = lock.GetBody();
+    wakeDriven(rig, part, bodies, body);
+    if (given) driven[i] = &body;
+    if (part.driveHold <= 0 || !body.IsActive()) continue;
+    // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
     if (!weighed) {
       gravity = gravityOn(rig);
       hertz = rig.tuned[TUNE_MUSCLE_HOLD];

@@ -195,9 +195,8 @@ void strokeArms(Rig &rig, Vec3 along, Vec3 up, float turn, float power, float sk
 float hipTo(const Rig &rig, const Leg &leg, Vec3 way, float most) {
   const RagdollPartState &thigh = rig.parts[leg.thigh], &parent = rig.parts[thigh.parent];
   Vec3 right = rightNow(rig);
-  Vec3 hang = (parent.nowTurn * parent.atTurn.Conjugated() * thigh.atTurn) * (thigh.tip - thigh.joint);
-  hang -= right * hang.Dot(right);
-  way -= right * way.Dot(right);
+  Vec3 hang = flat((parent.nowTurn * parent.atTurn.Conjugated() * thigh.atTurn) * (thigh.tip - thigh.joint), right);
+  way = flat(way, right);
   return Clamp(std::atan2(hang.Cross(way).Dot(right), hang.Dot(way)), -most, most);
 }
 

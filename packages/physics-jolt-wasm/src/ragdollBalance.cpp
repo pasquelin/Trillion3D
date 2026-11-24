@@ -133,7 +133,7 @@ struct OnToes {
   Quat turn = Quat::sIdentity();
 };
 
-/// The aim of `leg`'s planted foot, named to close its stance (`Reflexes::closing`), as its leg
+/// The aim of leg `s`'s planted foot, named to close its stance (`Reflexes::closing`), as its leg
 /// rolls it onto its toes — its weight gone on over the other foot, its heel lifted —: turned as
 /// far toes down from its planted turn, `planted`, as it stands now — along the line of its sole's
 /// ends, from the one nearer its ankle to its toes, the farther —, its toes' end rolled as far
@@ -144,9 +144,9 @@ struct OnToes {
 /// back along it: a footed body shoved harder pressed the toes of the foot it left behind 1.1 cm
 /// into the ground and slid them some 2 cm back over the third of a second its heel rose 2.5 cm,
 /// pitched 0.14 to 0.35 rad toes down, before it left.
-OnToes aimOnToes(const Rig &rig, const Leg &leg, Quat planted) {
+OnToes aimOnToes(const Rig &rig, int s, Quat planted) {
+  const Leg &leg = rig.reflexes.legs[s];
   const RagdollPartState &foot = rig.parts[leg.foot];
-  int s = legSide(rig.reflexes, leg);
   Vec3 up = upward();
   int ahead = (foot.endA - foot.joint).LengthSq() > (foot.endB - foot.joint).LengthSq() ? 0 : 1;
   Vec3 toes = ahead == 0 ? foot.endA : foot.endB, line = toes - (ahead == 0 ? foot.endB : foot.endA);
@@ -174,7 +174,7 @@ OnToes namedOnToes(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
   if (r.closing < 0) return {};
   const Leg &leg = r.legs[r.closing];
-  return leg.planted && leg.foot >= 0 ? aimOnToes(rig, leg, plantedTurn(r, r.closing)) : OnToes{};
+  return leg.planted && leg.foot >= 0 ? aimOnToes(rig, r.closing, plantedTurn(r, r.closing)) : OnToes{};
 }
 
 /// Reaches `arm`, moved whole with the stance by `move`, anew from its shoulder for where its
