@@ -984,19 +984,22 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   three moves' time and six reactions, it lets go and takes to it no more till asked anew), and
   once both grip it leaves its feet for its hands (its balance never lost); then one limb at a time, `pace` after the last began (some 0.3 m/s up
   at 0.5 s and a speed of 1), each only while the other three hold — a hand its grip, a foot its
-  rung — in turn (up: right hand, left foot, left hand, right foot), of each pair the lower going
-  over the other up, the higher under it down, its hands as many rungs over its feet as it took to
-  the ladder with: up it stops at the top, its hands on the top rung; down on the ground with both
-  feet it lets go and stands. A foot comes over its rung `lift` up and back, then down, the ball of
-  its foot on the rung; its hips are held `stand` of its leg over its feet and `close` behind the
-  rungs, its legs at what a leg bearing `strength` of its weight gives — a foot come over the other
-  pushes it up. A foot stands on its rung — or on the ground where it stood — while its sole is on
-  that height and its ankle near its place, read with no cast. A rung broken or missing: the limb
-  that loses its hold reaches for it again, and finding none in three moves' time and six
-  reactions, the rung is there if another limb holds it (the limb takes the one under), else it is
-  struck from the ladder and the limb takes the one under: it hangs by its hands while its feet
-  search. While it climbs its hands are the ladder's; let go of, or off the ladder, it lets go of
-  the rungs its hands took.
+  rung — in turn (up: right hand, left foot, left hand, right foot; from the ground its left foot
+  first, its hands already on the highest rung they reach), of each pair the lower going over the
+  other up, the higher under it down, its hands as many rungs over its feet as it took to the ladder
+  with: up it stops at the top, its hands on the top rung; down on the ground with both feet it lets
+  go and stands. A foot on its way goes along its way as far as its ankle has come: to `lift` over
+  its rung behind the rungs (clear of them by its sole's reach and `lift` more), then over it, then
+  onto it once `over` of its move's time is gone, the ball of its foot on the rung; its hips are
+  held `stand` of its leg over its feet and `close` behind the rungs, its legs, the one on its way
+  as well, at what a leg bearing `strength` of its weight gives — a foot come over the other pushes
+  it up. A foot stands on its rung while its sole is on that height and its ankle near its place —
+  on the ground near where it stood, its sole on that height or under it, however far pressed in —,
+  read with no cast. A rung broken or missing: the limb that loses its hold reaches for it again,
+  and finding none in three moves' time and six reactions, the rung is there if another limb holds
+  it (the limb takes the one under), else it is struck from the ladder and the limb takes the one
+  under: it hangs by its hands while its feet search. While it climbs its hands are the ladder's;
+  let go of, or off the ladder, it lets go of the rungs its hands took.
 - **With an object in its hands** (`ragdollActsObjects.cpp`, law 12 of `ragdollActs.h`; acts of
   a person's body through the grab's own grips — no second grip, no second carry —). What a hand
   grips fast it carries: it passes through the whole ragdoll as an attached object does, its

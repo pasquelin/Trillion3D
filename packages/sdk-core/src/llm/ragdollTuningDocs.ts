@@ -685,12 +685,14 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'ladder.stand':
     'How high over its feet its hips are held, a share of its leg: near straight on the rung it stands on.',
   'ladder.close': 'How far behind the rungs its hips are held: its trunk close to the ladder.',
-  'ladder.lift': 'How far up and back from its rung a foot comes over it before it is set down.',
+  'ladder.lift':
+    "How high over its rung a foot comes before it is set down, and how far behind the rungs, past its sole's reach toward them, it goes on its way: clear of the one it passes.",
   'ladder.strength':
-    "How much of its weight one leg lifts on a rung, its hip and knee no stronger than that on its thigh's and its shin's lengths.",
+    "How much of its weight one leg lifts on a rung, its hip and knee no stronger than that on its thigh's and its shin's lengths; the leg on its way to its rung is held as strongly.",
   'ladder.ball':
     "Where a foot stands on its rung, back from it, a share of its sole's reach from its ankle: the ball of its foot.",
-  'ladder.over': "The share of a foot's move it spends coming over its rung before it is set down.",
+  'ladder.over':
+    "The share of a foot's move's time that goes by before it is set down onto its rung, once over it.",
   'ladder.paces':
     "How long a limb has to find its hold — its hands their first rung — before its rung is struck from the ladder, missing or broken, or it gives up taking to it: so many moves' time (`pace`), and so many of its reaction times more.",
   'ladder.reactions':
