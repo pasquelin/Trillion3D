@@ -569,7 +569,8 @@ export const RAGDOLL_TUNING = {
     braceElbow: ratio(1, 0, 10),
     elbowSoft: ratio(0.3, 0, 2),
     braceSoon: seconds(0.1, 0, 1),
-    /** Its head is guarded when its own impact comes within `protectTime`, no later than its chest's
+    /** Its head is guarded when, off its feet — on them it topples about its soles, its head coming
+     *  down with its chest —, its own impact comes within `protectTime`, no later than its chest's
      *  by `headFirst`; its chin drops `chin`; its hands stand `guardAhead` past its head toward what
      *  comes, and `guardSide` of that beside it — 0.12 m on `RAGDOLL_REFERENCE_BODY`. */
     protectTime: seconds(0.8, 0, 3),
