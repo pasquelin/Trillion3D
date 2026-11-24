@@ -680,7 +680,8 @@ export const RAGDOLL_TUNING = {
     sameLevel: legs(0.01 / RAGDOLL_REFERENCE_BODY.leg, 0, 0.1),
     /** How wide about a sole's end the ground under it is proved — the half side of the square its
      *  casts stand at —; half of it, how far that end moves, across up or along it, still on what
-     *  was proved: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
+     *  was proved — proved only for an end that stays within it four world steps, one moving on
+     *  faster looked for by one cast a step: 0.01 m on `RAGDOLL_REFERENCE_BODY`. */
     groundSpan: legs(0.01 / RAGDOLL_REFERENCE_BODY.leg, 0.001, 0.1),
   },
   /** `act('lean' | 'hipsLean' | 'forceLean')`: leaning its weight where it stands. */

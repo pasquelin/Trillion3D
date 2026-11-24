@@ -285,7 +285,8 @@ bool stepsInPlace(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, St
 /// lifted from rest by its time and set down by its way — from above, as it comes over where it
 /// lands, as fast along up as its way still goes across (`liftAt`); stopped by what stands in its
 /// way, by its time too —, a closing step's way over once its ankle comes over where it lands,
-/// its aim standing there from then (`wayEnds`); landed — its time over
+/// its aim standing there from then (`wayEnds`); beside the other planted leg, carried round it,
+/// out to its own side as far as the legs stand apart there (`roundOther`); landed — its time over
 /// and its sole touching where it stands once down, or still in the air as long after as its leg
 /// takes to bring its foot where it lands —, the leg planted
 /// where its foot came down on the ground — come down on none, let go of (`letGo`), the body on its

@@ -168,9 +168,67 @@ Vec3 withinSwing(float push, Vec3 from, Vec3 to, float time, Vec3 up) {
   return push > 0 && length > far ? to - way * (1 - far / length) : to;
 }
 
+/// The world's contact distance (`mSpeculativeContactDistance`, the library's own: the module never
+/// sets it): two bodies nearer than it meet a contact the world solves, touching or not.
+float contactDistance() { return world().system->GetPhysicsSettings().mSpeculativeContactDistance; }
+
+/// How far apart across up `rig`'s ankles stand at least, side by side, for no part of one leg to
+/// come within the world's contact distance d (`contactDistance`) of the other's: their calves'
+/// roundings and d, Rc + d — a shin's lower end stands at its ankle —; and their thighs', which
+/// meet at the knees: a knee stands its thigh's length u down the way from its hip to its ankle, l
+/// its calf's, so the knees stand (H·l + W·u) / (u + l) apart, H the hips' width as the pose holds
+/// them, W the ankles' — W ≥ ((Rt + d)·(u + l) − H·l) / u. Held apart by their soles' roundings
+/// alone (`ownSide`), 7 cm where the footed test body's calves are 10 cm thick together and its
+/// thighs meet with its ankles 12 cm apart, a body shoved back at a leg a second took its second
+/// step with its legs within that distance of each other — its feet touching, its shins and thighs
+/// within a millimetre —, and the world solved their contacts all through it: its frames cost 15 %
+/// more than a catch's.
+float legsApart(const Rig &rig, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  const Leg &a = r.legs[0], &b = r.legs[1];
+  const RagdollPartState &ta = rig.parts[a.thigh], &tb = rig.parts[b.thigh];
+  float touch = contactDistance(), upper = a.upper + b.upper, lower = a.lower + b.lower;
+  float hips = flat(clipAt(ta, ta.joint) - clipAt(tb, tb.joint), up).Length();
+  float calves = rig.parts[a.calf].radius + rig.parts[b.calf].radius + touch;
+  float thighs = upper > 0 ? ((ta.radius + tb.radius + touch) * (upper + lower) - hips * lower) / upper : 0.0f;
+  return std::max(calves, thighs);
+}
+
+/// How far along `front` the line of `leg`'s sole reaches from its ankle set at `ankle`, as the
+/// animation holds the sole about its ankle (`placedSole`, turned none): its two ends' reach, the
+/// lesser into `least`, the greater into `most`.
+void soleAlong(const Rig &rig, const Leg &leg, Vec3 ankle, Vec3 front, float &least, float &most) {
+  const RagdollPartState &sole = rig.parts[soleOf(leg)];
+  Vec3 clip = ankleClip(rig, leg);
+  float a = (ankle + clipAt(sole, sole.endA) - clip).Dot(front), b = (ankle + clipAt(sole, sole.endB) - clip).Dot(front);
+  least = std::min(a, b);
+  most = std::max(a, b);
+}
+
+/// How far across `out` — the body's right, toward `leg`'s own side — its ankle set at `to` stands
+/// at least from the other planted ankle for no part of either leg to come within the world's
+/// contact distance d of the other's: the legs' clearance W (`legsApart`) where the two ankles
+/// stand level along the front square to `out`, √(W² − f²) as they stand f apart along it, none
+/// past W; the soles' roundings and d, D, where their lines overlap along it, √(D² − g²) as they
+/// stand g apart (`soleAlong`); no more than the pose stands the ankles apart, where it stands them
+/// nearer — the stance a closing step sets (`besideOther`) —; none with no other planted.
+float besideApart(const Rig &rig, const Leg &leg, Vec3 to, Vec3 out, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  const Leg &other = r.legs[1 - legSide(r, leg)];
+  if (!other.planted) return 0.0f;
+  Vec3 front = up.Cross(out);
+  float legs = legsApart(rig, up), off = std::abs((to - other.ankle).Dot(front)), a0, a1, b0, b1;
+  float soles = rig.parts[soleOf(leg)].radius + rig.parts[soleOf(other)].radius + contactDistance();
+  soleAlong(rig, leg, to, front, a0, a1);
+  soleAlong(rig, other, other.ankle, front, b0, b1);
+  float gap = std::max(std::max(a0 - b1, b0 - a1), 0.0f), posed = flat(ankleClip(rig, leg) - ankleClip(rig, other), up).Length();
+  auto beside = [](float apart, float along) { return along < apart ? std::sqrt(apart * apart - along * along) : 0.0f; };
+  return std::min(std::max(beside(legs, off), beside(soles, gap)), posed);
+}
+
 /// `to`, where a catch would set `leg`'s ankle across up, held on its own side of the other planted
-/// ankle across the body's right, their soles' roundings apart: no leg crosses over the other — a
-/// swing goes straight to its landing, through whatever leg stands in its way.
+/// ankle across the body's right, their soles' roundings apart: no leg crosses over the other — in
+/// the air, its foot goes round it (`roundOther`).
 Vec3 ownSide(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   int s = legSide(r, leg);
@@ -180,6 +238,48 @@ Vec3 ownSide(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up) {
   float apart = rig.parts[soleOf(leg)].radius + rig.parts[soleOf(other)].radius;
   float shortfall = apart - (to - flat(other.ankle, up)).Dot(out);
   return shortfall > 0 ? to + out * shortfall : to;
+}
+
+/// Adds to `poly` what `leg`'s sole would stand on, its ankle at `to`: its capsule's ends within
+/// its rounding of the lower one as the animation holds them about its ankle, turned with the
+/// stance (`turn`) — a foot's heel and toes, a calf's lower end —, rounded no less than that sole.
+void placedSole(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up, Quat turn, Polygon &poly) {
+  const RagdollPartState &sole = rig.parts[soleOf(leg)];
+  Vec3 ankle = ankleClip(rig, leg), ends[] = {clipAt(sole, sole.endA), clipAt(sole, sole.endB)};
+  float low = std::min(ends[0].Dot(up), ends[1].Dot(up));
+  for (Vec3 end : ends)
+    if (end.Dot(up) - low <= sole.radius) poly.at[poly.n++] = flat(to, up) + turn * flat(end - ankle, up);
+  poly.pad = std::max(poly.pad, sole.radius);
+}
+
+/// `to`, where a catch would set `leg`'s ankle across up (`caughtPlace`, `ownSide`), set out to its
+/// own side of the other planted ankle, along the body's right, as far as the pose stands the two
+/// apart — `spread` times as far, as an act asks (`FeetAsk::place`) — where it stood nearer: under
+/// its own hip, beside the other, as a person sets a foot down. Set so only where the stance its
+/// two soles then make (`placedSole`, as the animation holds them about their ankles) holds
+/// `point`, what the catch aims at, within `balance.leanWithin` of their rounding — as its balance
+/// asks its weight within its feet (`stanceReference`); where that point stands past it, its fall
+/// across asks the foot nearer, and `to` stands. Set between that point and the other foot, their
+/// soles' roundings apart, whatever that stance held, a footed test body shoved back at a leg a
+/// second brought its second foot down 7 cm from the other ankle, its shin pressed on the other
+/// for 0.13 s, the world solving their contacts — its frames 15 % dearer —, and took a third step
+/// to set its feet apart again.
+Vec3 besideHip(const Rig &rig, const Leg &leg, Vec3 point, Vec3 to, float spread, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  int s = legSide(r, leg);
+  const Leg &other = r.legs[1 - s];
+  if (!other.planted) return to;
+  Vec3 out = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s);
+  float posed = flat(ankleClip(rig, leg) - ankleClip(rig, other), up).Dot(out) * spread;
+  float shortfall = posed - (to - flat(other.ankle, up)).Dot(out);
+  if (shortfall <= 0) return to;
+  Vec3 wide = to + out * shortfall, nearest;
+  Polygon stance;
+  placedSole(rig, other, other.ankle, up, Quat::sIdentity(), stance);
+  placedSole(rig, leg, wide, up, Quat::sIdentity(), stance);
+  hullOf(stance, up);
+  bool holds = outside(stance, flat(point, up), up, nearest) <= rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * stance.pad;
+  return holds ? wide : to;
 }
 
 /// Whether `leg`'s sole, its ankle at `from`, covers `to` already across up: `to` within what it
@@ -258,13 +358,18 @@ Vec3 caughtPlace(const Rig &rig, const Leg &leg, Vec3 aimed, Vec3 way, Vec3 plac
 /// animation's height over the level its feet stand at (`Reflexes::level`): its place under the
 /// animated pose — as far from its middle as an act asks (`FeetAsk::place`: in line, a wide base);
 /// with no act asking anything of its feet, what a catch keeps of it (`caughtPlace`), on its own
-/// side of the other foot (`ownSide`) —, carried from the animation's centre to `xi`, held within
-/// the reach its leg stands on from its hip (`stepReach`; `reached` false: `xi` asks for more).
+/// side of the other foot (`ownSide`), under its own hip beside it where the stance there holds
+/// `xi` (`besideHip`) —, carried from the animation's centre to `xi`, held within the reach its leg
+/// stands on from its hip (`stepReach`; `reached` false: `xi` asks for more).
 Vec3 reachOf(const Rig &rig, const Leg &leg, Vec3 xi, Vec3 way, const Pendulum &at, bool &reached) {
   Vec3 ankle = ankleClip(rig, leg), up = at.up;
   const Acts &a = rig.reflexes.acts;
-  Vec3 place = flat(ankle - at.clipCentre, up) * (a.live.any() ? a.feet.place : 1.0f);
-  Vec3 to = a.live.any() && a.feet.asked ? xi + place : ownSide(rig, leg, xi + caughtPlace(rig, leg, xi, way, place, up), up);
+  float spread = a.live.any() ? a.feet.place : 1.0f;
+  Vec3 place = flat(ankle - at.clipCentre, up) * spread, to = xi + place;
+  if (!a.live.any() || !a.feet.asked) {
+    Vec3 caught = ownSide(rig, leg, xi + caughtPlace(rig, leg, xi, way, place, up), up);
+    to = besideHip(rig, leg, xi, caught, spread, up);
+  }
   Vec3 hip = flat(nowAt(rig.parts[leg.thigh], rig.parts[leg.thigh].joint), up), out = to - hip;
   float reach = stepReach(rig, leg, up);
   reached = out.Length() <= reach;
@@ -433,6 +538,10 @@ int stepLeg(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at) {
   return a.feet.stuck[1 - k] ? -1 : 1 - k;
 }
 
+/// The casts a proof of the ground makes at most (`provedGround`): one at each corner of its
+/// square.
+constexpr int PROOF_CORNERS = 4;
+
 /// Whether one convex piece of a static body — a solid, a triangle of a mesh or a field — stands
 /// under every point of the square `step.groundSpan` (its half side) about `end` across `up`,
 /// within its sole's cast (`standsOn`) shortened that span at each end: the casts at the square's
@@ -446,7 +555,7 @@ bool provedGround(const Rig &rig, Vec3 end, Vec3 up, float radius, Met &ground) 
   Vec3 a = up.GetNormalizedPerpendicular() * span, b = up.Cross(a);
   Vec3 from = end + up * (radius - span), way = up * -(4 * radius - 2 * span);
   RayCastResult first;
-  for (int k = 0; k < 4; ++k) {
+  for (int k = 0; k < PROOF_CORNERS; ++k) {
     RayCastResult hit;
     if (!castStatic(rig, from + (k & 1 ? a : -a) + (k & 2 ? b : -b), way, hit)) return false;
     if (k == 0) first = hit;
@@ -484,15 +593,32 @@ bool floorFrame(BodyID floor, RMat44 &frame) {
   return true;
 }
 
+/// Whether a proof of the ground under the end of `leg`'s sole at `end` pays for its casts
+/// (`provedGround`, `PROOF_CORNERS`): that end, moving at its sole's speed there, stays within half
+/// `step.groundSpan` of where it stands (`stillAt`) for as many world steps as the proof casts —
+/// each a step its sole's one cast would have looked for its ground (`standsOn`). Proved anew each
+/// time they had moved half that span, the planted soles' ends of four bodies shoved back at a leg
+/// a second cast 944 times through their stumble, of the 1092 casts it made: proofs made again,
+/// four casts each, for ends that moved on as soon as they were proved.
+bool staysOn(const Rig &rig, const Leg &leg, Vec3 end) {
+  Vec3 going = speedAt(rig.parts[soleOf(leg)], end);
+  float span = 0.5f * rig.tuned[TUNE_STEP_GROUND_SPAN];
+  return going.Length() * world().fixedStep * PROOF_CORNERS <= span;
+}
+
 /// Whether end `e` of `leg`'s sole, at `end`, stands on ground proved under it (`Leg::proved`):
 /// still where it was proved (`stillAt`); else proved anew where it stands, `anew` then set, the
 /// piece proved what it stands on (`meetGround`) — once: a proof that failed is tried again when
-/// the end or what stands still has moved on.
+/// the end or what stands still has moved on —, where that proof pays (`staysOn`): an end moving
+/// on faster is looked for by its sole's one cast (`standsOn`) and seen there unproved
+/// (`Leg::provedEpoch` 0: never), to be asked again at the next step, proved once it stays.
 bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float radius, bool &anew) {
   if (!movedOn(rig, leg.provedAt[e], leg.provedEpoch[e], end, up)) return leg.proved[e];
   anew = true;
+  bool pays = staysOn(rig, leg, end);
+  if (!pays) leg.provedEpoch[e] = 0;
   Met ground;
-  leg.proved[e] = provedGround(rig, end, up, radius, ground);
+  leg.proved[e] = pays && provedGround(rig, end, up, radius, ground);
   if (leg.proved[e]) meetGround(rig, leg, ground, up);
   return leg.proved[e];
 }
@@ -1017,18 +1143,6 @@ Vec3 besideOther(const Rig &rig, const Leg &leg, Vec3 up, Quat turn) {
   return flat(other.ankle, up) + apart + up * (ankle.Dot(up) + r.level);
 }
 
-/// Adds to `poly` what `leg`'s sole would stand on, its ankle at `to`: its capsule's ends within its
-/// rounding of the lower one, as the animation holds them about its ankle, turned with the stance
-/// (`turn`) — a foot's heel and toes, a calf's lower end —; its rounding no less than that sole's.
-void placedSole(const Rig &rig, const Leg &leg, Vec3 to, Vec3 up, Quat turn, Polygon &poly) {
-  const RagdollPartState &sole = rig.parts[soleOf(leg)];
-  Vec3 ankle = ankleClip(rig, leg), ends[] = {clipAt(sole, sole.endA), clipAt(sole, sole.endB)};
-  float low = std::min(ends[0].Dot(up), ends[1].Dot(up));
-  for (Vec3 end : ends)
-    if (end.Dot(up) - low <= sole.radius) poly.at[poly.n++] = flat(to, up) + turn * flat(end - ankle, up);
-  poly.pad = std::max(poly.pad, sole.radius);
-}
-
 /// The stance a closing step of `leg` closes — the sole that stays, `sole`, and its own set at `to`
 /// (`placedSole`) —, into `stance`, its hull; and where the capture point `xi` stands as its foot
 /// comes down, `span` seconds on: through the swing that point runs as that sole alone holds it
@@ -1336,8 +1450,7 @@ float toesHung(const Rig &rig, const Leg &leg, float lift, Vec3 up) {
 /// it had left; a cooked foot hanging toes down read ground all its swing, its ankle 5.5 cm up.
 bool comesDown(const Rig &rig, const Leg &leg, Vec3 down, Vec3 up) {
   const Reflexes &r = rig.reflexes;
-  float touch = world().system->GetPhysicsSettings().mSpeculativeContactDistance;
-  if (lowestNow(rig.parts[soleOf(leg)], up) <= down.Dot(up) - ankleOver(rig, leg, up) + touch) return true;
+  if (lowestNow(rig.parts[soleOf(leg)], up) <= down.Dot(up) - ankleOver(rig, leg, up) + contactDistance()) return true;
   return r.swingTime - r.swingSpan >= swingTime(swingPush(rig, leg), (r.swingTo - ankleNow(rig, leg)).Length());
 }
 
@@ -1368,6 +1481,26 @@ void renameClosing(Rig &rig, const Pendulum &at) {
     for (Leg &leg : r.legs) leg.anchored = leg.anchored || leg.foot >= 0;
     r.closing = behind;
   }
+}
+
+/// Carries the swinging ankle of `rig`'s step, `leg`'s — its aim at this step (`Leg::ankle`) —,
+/// round the other planted leg: beside it, out to its own side as far as the two legs stand apart
+/// there (`besideApart`), back on its way once past it — the foot goes round the leg, as a person's
+/// does, not through it. None for a step an act asks of its feet (`FeetAsk`: in line on a beam, a
+/// walk's own place), nor for a foot caught (`Swing::Lowered`: it comes down where it was stopped),
+/// nor for one that left from the far side of that ankle: it goes back the way it came. Carried
+/// straight to its landing, a footed test body shoved back at a leg a second brought its legs
+/// within the world's contact distance of each other through its second step — its feet touching,
+/// its shins within a millimetre.
+void roundOther(const Rig &rig, Leg &leg, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  int s = legSide(r, leg);
+  const Leg &other = r.legs[1 - s];
+  if (!other.planted || r.swingKind == Swing::Lowered || (r.acts.live.any() && r.acts.feet.asked)) return;
+  Vec3 out = flat(rightNow(rig), up).NormalizedOr(Vec3::sZero()) * signOf(s), base = flat(other.ankle, up), aim = flat(leg.ankle, up);
+  if ((flat(r.swingFrom, up) - base).Dot(out) < 0) return;
+  float shortfall = besideApart(rig, leg, aim, out, up) - (aim - base).Dot(out);
+  if (shortfall > 0) leg.ankle += out * shortfall;
 }
 
 }  // namespace
@@ -1483,6 +1616,8 @@ void swingStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float dt) {
   Vec3 span = r.swingTo - r.swingFrom;
   float climb = span.Dot(at.up), climbed = climb > 0 ? smooth(s / climbs) : smooth((over - (1 - climbs)) / climbs);
   leg.ankle = r.swingFrom + flat(span, at.up) * swingDone(rig) + at.up * (climb * climbed + lift);
+  // Beside the other planted leg, its foot goes round it (`roundOther`).
+  roundOther(rig, leg, at.up);
   if (s < 1) return;
   // It stands where its foot came down — one stopped short of its landing is not dragged on to
   // it; asked the way its leg goes, it comes down where it was aimed —, on the ground there: before

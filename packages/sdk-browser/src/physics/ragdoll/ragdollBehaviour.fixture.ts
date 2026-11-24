@@ -270,7 +270,7 @@ export function lowestOf(ragdoll: Ragdoll, k: number) {
  *  are found, m (`mSpeculativeContactDistance`), and the share of a part's radius a step must carry
  *  it past to be cast along its motion (`mLinearCastThreshold`) — every ragdoll part's motion is cast
  *  (`EMotionQuality::LinearCast`). */
-const CONTACTS = { ahead: 0.02, castFrom: 0.75 } as const
+export const CONTACTS = { ahead: 0.02, castFrom: 0.75 } as const
 
 /** How deep part `k` of `ragdoll` may go into a floor in the step it lands on it, m: as far as a
  *  step carries it past the contacts found ahead of it uncast — under `castFrom` of its radius —,

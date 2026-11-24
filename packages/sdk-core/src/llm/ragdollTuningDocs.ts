@@ -377,7 +377,7 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'step.sameLevel':
     "How near in height two grounds are one level: a sole's far end on its ankle's ground, a rise under it a step up: 0.01 m on `RAGDOLL_REFERENCE_BODY`.",
   'step.groundSpan':
-    "How wide about a sole's end the ground under it is proved — the half side of the square its casts stand at —; half of it, how far that end moves, across up or along it, still on what was proved: 0.01 m on `RAGDOLL_REFERENCE_BODY`.",
+    "How wide about a sole's end the ground under it is proved — the half side of the square its casts stand at —; half of it, how far that end moves, across up or along it, still on what was proved — proved only for an end that stays within it four world steps, one moving on faster looked for by one cast a step: 0.01 m on `RAGDOLL_REFERENCE_BODY`.",
   lean: "`act('lean' | 'hipsLean' | 'forceLean')`: leaning its weight where it stands.",
   'lean.reach':
     'How far its weight goes the way it leans at a weight of 1 — never past what its feet hold.',
