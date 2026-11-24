@@ -146,43 +146,79 @@ void headUp(Rig &rig, Vec3 look, Vec3 up, float muscle) {
   tone(head, muscle);
 }
 
+/// The share of `swim.strength` a stroking arm bears at `turn` of its stroke, `power` of it
+/// pulling: all of it as it pulls; brought back over the rest, what moves it as far in that longer
+/// time — the water's drag on it and its own inertia each go as the square of its speed there:
+/// (power / (1 − power))² of it —, a swimmer's recovery relaxed. An arm at its strength's end goes
+/// no faster asked faster: borne as much both ways, it comes back as fast as it pulled and its
+/// stroke pushes nothing on. An even stroke bears as much both ways.
+float bearsAt(float turn, float power) { return turn < power ? 1.0f : Square(power / (1 - power)); }
+
 /// Its free arms' stroke at `turn` of it, `power` of it pulling: each hand from `swim.reach` along
 /// `along` from its shoulder back to `swim.pull` past it, sweeping `swim.sweep` out to its side
 /// and in again, then brought straight back over the rest of the stroke, its elbow out; each joint
-/// of the arm bearing `swim.strength` of its weight, by `w`. Its pull fast and its recovery slow, the
-/// water's drag on its own hand and arm (the world's water, `buoyancy.cpp`) is more back than forth:
-/// what carries it along.
-void strokeArms(Rig &rig, Vec3 along, float turn, float power, float w) {
+/// of the arm bearing `swim.strength` of its weight as it pulls, as it comes back what moves it
+/// there in that longer time (`bearsAt`), by `w`. As trained as `skill`, the whole stroke let down
+/// along `up` as far as its reach would bring its hand out of the water — its wrist its hand's
+/// length and its end's radius under the surface (`Media::level`) —, a reach let down within its
+/// folded arm of its shoulder moved out to its side at that height (`folded`): a hand in the air
+/// pulls on nothing. Its pull fast and its recovery slow, the water's drag on its own hand and arm
+/// (the world's water, `buoyancy.cpp`) is more back than forth: what carries it along.
+void strokeArms(Rig &rig, Vec3 along, Vec3 up, float turn, float power, float skill, float w) {
   const Reflexes &r = rig.reflexes;
   Vec3 right = rightNow(rig), across = (right - along * right.Dot(along)).NormalizedOr(along.GetNormalizedPerpendicular());
   float reach = rig.tuned[TUNE_SWIM_REACH], pull = rig.tuned[TUNE_SWIM_PULL], sweep = rig.tuned[TUNE_SWIM_SWEEP];
-  float straight = rig.tuned[TUNE_AIM_STRAIGHT];
+  float straight = rig.tuned[TUNE_AIM_STRAIGHT], level = r.acts.media.level;
+  float bears = rig.tuned[TUNE_SWIM_STRENGTH] * bearsAt(turn, power);
   for (int s = 0; s < 2; ++s) {
     if (!armFree(rig, s)) continue;
     const Arm &arm = r.arms[s];
-    float side = signOf(s);
+    float side = signOf(s), clear = arm.handLength + rig.parts[endOf(arm)].radius;
     Vec3 shoulder = shoulderOf(rig, arm, Pose::Loose), forth = shoulder + along * reach, back = shoulder - along * pull, goal;
+    if (float under = skill * std::max(0.0f, forth.Dot(up) + clear - level); under > 0) {
+      forth = folded(arm, shoulder, forth - up * under, arm.lowerLength, up, across * side);
+      back -= up * under;
+    }
     if (turn < power) {
       float u = turn / power;
       goal = forth + (back - forth) * smooth(u) + across * (side * sweep * std::sin(JPH_PI * u));
     } else
       goal = back + (forth - back) * smooth((turn - power) / (1 - power));
     armTo(rig, arm, goal, across * side, Pose::Loose, straight);
-    bearArm(rig, arm, rig.tuned[TUNE_SWIM_STRENGTH], w);
+    bearArm(rig, arm, bears, w);
   }
+}
+
+/// The angle `leg`'s hip folds its thigh by about the body's right — forward > 0, back < 0 — from
+/// where the animation holds it on its parent as that parent stands now, to lay it along `way`; no
+/// farther either way than `most`.
+float hipTo(const Rig &rig, const Leg &leg, Vec3 way, float most) {
+  const RagdollPartState &thigh = rig.parts[leg.thigh], &parent = rig.parts[thigh.parent];
+  Vec3 right = rightNow(rig);
+  Vec3 hang = (parent.nowTurn * parent.atTurn.Conjugated() * thigh.atTurn) * (thigh.tip - thigh.joint);
+  hang -= right * hang.Dot(right);
+  way -= right * way.Dot(right);
+  return Clamp(std::atan2(hang.Cross(way).Dot(right), hang.Dot(way)), -most, most);
 }
 
 /// Its legs' kick `swim.lag` of a stroke after its arms, at `turn` of the stroke, `power` of it
 /// kicking: drawn up — hips `swim.hips`, knees `swim.knees` — over the rest of it, slow, then kicked
-/// straight back, fast; each joint bearing `swim.strength` of its weight, by `w`. A spared leg drags.
-void kickLegs(Rig &rig, float turn, float power, float w) {
+/// straight back, fast; each joint bearing `swim.strength` of its weight, by `w`. As trained as
+/// `skill`, drawn up and kicked from its legs laid along its stroke behind it (`hipTo`, `along`
+/// back) as far as its hips swing them — no farther either way than they fold to draw up —: a
+/// swimmer lies along its way by the weight it trails behind it, and its kick drives the water
+/// back along it as far as its hips let its legs lie along it. A spared leg drags.
+void kickLegs(Rig &rig, Vec3 along, float turn, float power, float skill, float w) {
   const Reflexes &r = rig.reflexes;
   float kick = std::fmod(turn + rig.tuned[TUNE_SWIM_LAG], 1.0f);
   float drawn = kick < power ? 1 - smooth(kick / power) : smooth((kick - power) / (1 - power)), spared = rig.tuned[TUNE_INJURED_SPARED];
+  float hips = rig.tuned[TUNE_SWIM_HIPS];
   for (int s = 0; s < 2; ++s) {
     const Leg &leg = r.legs[s];
     if (leg.calf < 0 || r.acts.leg[s] <= spared) continue;
-    foldLeg(rig, leg, rig.tuned[TUNE_SWIM_HIPS] * drawn, rig.tuned[TUNE_SWIM_KNEES] * drawn);
+    float hip = hips * drawn;
+    if (skill > 0) hip += skill * hipTo(rig, leg, -along, hips);
+    foldLeg(rig, leg, hip, rig.tuned[TUNE_SWIM_KNEES] * drawn);
     bearOn(rig, leg, rig.tuned[TUNE_SWIM_STRENGTH], w);
   }
 }
@@ -190,8 +226,9 @@ void kickLegs(Rig &rig, float turn, float power, float w) {
 /// SWIM afloat in the world's water, by `w`: along its way rising `swim.climb` over level — with
 /// none, straight up: it treads water —, its trunk held straight, its head up to breathe, its arms
 /// pulling and its legs kicking; trained (`swim.skill`), each pulls and kicks in `swim.power` of a
-/// stroke, untrained in half: no faster one way than the other, its strokes push nothing on and it
-/// struggles where the water leaves it.
+/// stroke, its arms brought back relaxed, its stroke kept in the water and its legs laid along its
+/// way behind it; untrained, in half: no faster one way than the other, its strokes push nothing on
+/// and it struggles where the water leaves it.
 void poseSwim(Rig &rig, const Act &act, float w) {
   const Reflexes &r = rig.reflexes;
   Vec3 up = upward();
@@ -202,8 +239,8 @@ void poseSwim(Rig &rig, const Act &act, float w) {
   float power = EVEN + (rig.tuned[TUNE_SWIM_POWER] - EVEN) * skill, turn = act.kept.GetX();
   holdTrunk(rig, w);
   headUp(rig, way.IsNearZero() ? facing : way, up, w);
-  strokeArms(rig, along, turn, power, w);
-  kickLegs(rig, turn, power, w);
+  strokeArms(rig, along, up, turn, power, skill, w);
+  kickLegs(rig, along, turn, power, skill, w);
 }
 
 /// BOUNCE off its feet by `w`, as trained as its landing (`roll.skill`, `FallReflexes::trained`):

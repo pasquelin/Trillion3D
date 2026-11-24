@@ -1562,11 +1562,11 @@ export const RAGDOLL_TUNING = {
    *  pulling back along its way, then its legs kicking, `lag` of a stroke later —, the water's drag
    *  on its own limbs what carries it. At the defaults it has never learnt: it struggles. */
   swim: {
-    /** How well it swims: its strokes' pull and kick take `power` of each stroke at 1 — fast,
-     *  their recovery slow, the water pushed back more than it is drawn on —; 0, the default, a
-     *  body that cannot swim: as long both ways, it pushes nothing on and struggles where the water
-     *  leaves it — in water it is heavier than it sinks, where a trained swimmer's strokes hold it
-     *  up. */
+    /** How well it swims: its strokes' pull and kick take `power` of each stroke at 1 — fast, their
+     *  recovery slow, the water pushed back more than it is drawn on, its whole stroke kept in the
+     *  water —; 0, the default, a body that cannot swim: as long both ways, it pushes nothing on
+     *  and struggles where the water leaves it — in water it is heavier than it sinks, where a
+     *  trained swimmer's strokes hold it up. */
     skill: ratio(0, 0, 1),
     /** How long one stroke takes: a person's breaststroke some 1.2 to 1.8 s. */
     stroke: seconds(1.4, 0.4, 4),
@@ -1577,11 +1577,14 @@ export const RAGDOLL_TUNING = {
     reach: arms(0.85, 0.2, 1),
     pull: arms(0.35, 0, 1),
     sweep: arms(0.3, 0, 1),
-    /** How far its hips and its knees fold as its legs draw up before they kick: some 60° and 90°. */
+    /** How far its hips and its knees fold as its legs draw up before they kick: some 60° and 90° —
+     *  trained, from its legs laid along its way behind it, its hips swinging them there no farther
+     *  either way than `hips`. */
     hips: radians(1, 0, 2),
     knees: radians(1.6, 0, 2.4),
-    /** The share of its weight each joint of a stroking limb bears, on its bone's own length: a
-     *  person's arm pulls some 50 to 100 N through the water. */
+    /** The share of its weight each joint of a stroking limb bears as it drives, on its bone's own
+     *  length — an arm brought back bearing (power / (1 − power))² of it, relaxed —: a person's arm
+     *  pulls some 50 to 100 N through the water. */
     strength: ratio(0.25, 0, 1),
     /** How far over level the way it swims along rises: its strokes bear its head up out of the
      *  water to breathe, as a head-up stroke does. */

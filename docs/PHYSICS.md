@@ -1194,10 +1194,16 @@ toward })`: it looks for no other body — what presses it is what its contacts 
   there. `act('swim', { toward })` floats as `afloat` does, with no `afloat` asked: a head-up
   breaststroke along `toward` — with none, straight up:
   it treads water —, its arms pulling for `swim.power` of each `swim.stroke` and its legs kicking
-  half a stroke later, each stroking joint bearing `swim.strength` of its weight, its way rising
-  `swim.climb` over level to bear its head up, its head turned to face along its way to breathe,
+  half a stroke later — trained, from its legs laid along its way behind it as far as its hips swing
+  them, no farther either way than `swim.hips`: what lays a swimmer along its way, its kick driving
+  the water back —, each stroking joint bearing `swim.strength` of its weight, its way rising
+  `swim.climb` over level to bear its head up — trained, its whole stroke kept under the water, let
+  down as far as its reach would bring a hand out of it, its wrist its hand's length under the
+  surface: a hand in the air pulls on nothing —, its head turned to face along its way to breathe,
   tipped back to the sky as it goes under; the water's drag on its own limbs carries it — a fast
-  pull and a slow recovery. `swim.skill` 0, as made: its strokes as long both ways, it struggles
+  pull and a slow recovery, relaxed: each arm's joint bearing (power / (1 − power))² of what it
+  bears as it pulls, what moves it as far in that longer time, the water's drag and its inertia each
+  as the square of its speed. `swim.skill` 0, as made: its strokes as long both ways, it struggles
   and, heavier than the water, sinks; weakened or worn out (`act('fatigue')`), it keeps up the less.
   `act('bounce', { value })` on what gives under its feet — a body that moves: a trampoline's bed
   —, as trained as its landing (`roll.skill`): landed on its feet by the landing law it rides the

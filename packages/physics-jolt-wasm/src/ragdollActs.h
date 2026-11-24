@@ -471,18 +471,29 @@
 //     `swim.stroke`, its arms pulling for `swim.power` of it — trained; untrained (`swim.skill` 0),
 //     half: no faster one way than the other — each hand from `swim.reach` along its way from its
 //     shoulder back to `swim.pull` past it, sweeping `swim.sweep` out and in, then brought straight
-//     back over the rest of the stroke; `swim.lag` of a stroke later its legs kick straight in as long
-//     — drawn up `swim.hips` and `swim.knees` over the rest of it —; each joint of a stroking limb
-//     bearing `swim.strength` of its weight on its bone, as its strength leaves it. Its way rises
-//     `swim.climb` over level, its hands pulling along it: what tows it from its shoulders lays its
-//     body along it; with no way asked, straight up — it treads water, hanging under its hands. Its
-//     trunk held straight on its pelvis, its head turned the least way to face along its way level
-//     — to breathe —, tipped back to the sky by the share of it under the water. The water's drag
+//     back over the rest of the stroke, relaxed — each joint of its arm bearing (p / (1 − p))² of
+//     what it bears as it pulls, p the share of the stroke it pulls in: what moves it as far in
+//     that longer time, the water's drag on it and its own inertia each as the square of its speed;
+//     borne as much both ways, an arm at its strength's end comes back as fast as it pulled —;
+//     `swim.lag` of a stroke later its legs kick straight in as long — drawn up `swim.hips` and
+//     `swim.knees` over the rest of it —; each joint of a stroking limb bearing `swim.strength` of
+//     its weight on its bone as it drives, as its strength leaves it. Its way rises
+//     `swim.climb` over level, its hands pulling along it; trained, its legs drawn up and kicked
+//     from where they lie along it behind it (`hipTo`), its hips swinging them there — no farther
+//     either way than `swim.hips` —: a swimmer lies along its way by the weight it trails behind
+//     it, and its kick drives the water back along it as far as its hips let its legs lie along it;
+//     with no way asked, straight up — it treads water, hanging under its hands. Its trunk held
+//     straight on its pelvis, its head turned the least way to face along its way level — to
+//     breathe —, tipped back to the sky by the share of it under the water. The water's drag
 //     on its own limbs is what carries it: a fast pull and a slow recovery push the water back more
-//     than they draw it on; an even stroke pushes none — it struggles where the water leaves it —,
-//     and weakened, hurt or worn out (its muscles' share, `weaken`) its limbs move the slower and push
-//     the less. What bears it up is the water alone: in water it is heavier than, a body that cannot
-//     swim, or too weak or worn out, sinks, where a trained swimmer's strokes hold it up; in water
+//     than they draw it on — as trained as `swim.skill` says, its whole stroke let down along up as
+//     far as its reach would bring its hand out of the water, its wrist its hand's length and its
+//     end's radius under the surface (`Media::level`), a reach so let down within its folded arm of
+//     its shoulder moved out to its side at that height: a hand in the air pulls on nothing —; an
+//     even stroke pushes none — it struggles where the water leaves it —, and weakened, hurt or
+//     worn out (its muscles' share, `weaken`) its limbs move the slower and push the less. What
+//     bears it up is the water alone: in water it is heavier than, a body that cannot swim, or too
+//     weak or worn out, sinks, where a trained swimmer's strokes hold it up; in water
 //     it is lighter than, any body floats. BOUNCE on what gives under its feet — a sole down on a
 //     dynamic body (`Met::gives`) —, asked some
 //     height, as trained as its landing (law 16 of `ragdollReflexes.h`, `roll.skill`): standing on
