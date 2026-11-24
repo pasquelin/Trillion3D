@@ -9,11 +9,12 @@
  * them as it does a clip's (`writeModelNode`): the GPU skinning reads its bones as it reads an
  * animation, another placement of the same model left as it stands. No call allocates.
  */
+import { decomposeMatrix4 } from '../../../../math/src/matrix/matrix4Trs.ts'
 import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { worldPoseOf } from '../bodies/bodyFrame.ts'
+import { resolveCameraWorld } from '../../camera/world.ts'
 import { poseQuietly } from '../nodePose.ts'
 import {
   blendFrames,
@@ -31,23 +32,43 @@ import type { RagdollRig } from './ragdollRig.ts'
 /** Whether the numbers of `a` are exactly `b`'s: a frame's position, or its quaternion. */
 const sameNumbers = (a: ArrayLike<number>, b: ArrayLike<number>) => sameRange(a, b, a.length)
 
-/** Whether `frame`'s scale is exactly `s`'s numbers; then copies them. */
-function takeScale(frame: Frame, s: ArrayLike<number>) {
-  const same = sameRange(frame.s, s, 3)
+/** Whether `frame`'s scale is exactly `s`'s numbers; then copies them. Each number `===`, as
+ *  `sameRange` compares (`!==`), read on two views of doubles: what every bone's read does at each
+ *  frame, never through the compare every caller in the engine shares. */
+function takeScale(frame: Frame, s: Float64Array) {
+  const same = frame.s[0] === s[0] && frame.s[1] === s[1] && frame.s[2] === s[2]
   if (!same) for (let k = 0; k < 3; k++) frame.s[k] = s[k]
   return same
+}
+
+/** What `heldBy` tells a bone holds of the ragdoll's drawing: its place, its turn, a bit each. */
+const PLACE = 1,
+  TURN = 2
+
+/** What `node`, a part's bone, still holds of `drawn`, the frame the ragdoll last drew there: its
+ *  place (`PLACE`), its turn (`TURN`), each on its own (`holdsDrawn`). Each number `===`, as
+ *  `holdsDrawn` compares (`sameRange`'s `!==`), read on the views of doubles alone: every bone's
+ *  read at each frame (`readBone`). */
+function heldBy(drawn: Frame, node: Object3D) {
+  const p = node.position.elements,
+    q = node.quaternion.elements,
+    { p: place, q: turn } = drawn
+  const placed = place[0] === p[0] && place[1] === p[1] && place[2] === p[2],
+    turned = turn[0] === q[0] && turn[1] === q[1] && turn[2] === q[2] && turn[3] === q[3]
+  return (placed ? PLACE : 0) | (turned ? TURN : 0)
 }
 
 /** What a pose keeps: its rig and root; the animation's locals and worlds and the drawn worlds —
  *  each walk's own, those of the pose a recovery blends too (`blendTargets`) —, by bone of the rig;
  *  what each part's bone was last left holding and its recovery snapshot, by part; the world of the
- *  bones' top parent (the root, or a node under it) and a scratch frame; the parts' bodies at the
- *  frame's time (`sim`), their targets, and the bones a draw wrote, told to the world at its end;
- *  its limbs, as a get-up's blend carries them (`ragdollLimbs.ts`). */
+ *  bones' top parent (the root, or a node under it), the count of its recalculations it was read at
+ *  (`readTop`; none yet), a scratch frame and the one its matrix is taken apart into; the parts'
+ *  bodies at the frame's time (`sim`), their targets, and the bones a draw wrote, told to the world
+ *  at its end; its limbs, as a get-up's blend carries them (`ragdollLimbs.ts`). */
 function createPoseState(rig: RagdollRig, root: Object3D) {
   const bones = rig.nodes.length,
     parts = rig.partAt.length
-  const own = createFrames(2)
+  const own = createFrames(3)
   const sim = { position: new Float64Array(parts * 3), quaternion: new Float64Array(parts * 4) }
   return {
     ...{ rig, root, top: rig.top, limbs: limbsOf(rig) },
@@ -58,7 +79,9 @@ function createPoseState(rig: RagdollRig, root: Object3D) {
     snapshot: createFrames(parts),
     wrote: new Uint8Array(parts),
     world: own.at[0],
+    topVersion: -1,
     local: own.at[1],
+    now: own.at[2],
     sim,
     simAt: Array.from({ length: parts }, (_, k) => ({
       p: sim.position.subarray(k * 3, k * 3 + 3),
@@ -94,20 +117,35 @@ function holdsDrawn({ rig, wrote, written }: PoseState, k: number, field: 'p' | 
  *  it over the drawing before the ragdoll's frame, whole or its turn alone — moved too: the drawing
  *  is put back, the ragdoll's blend running after the animation every frame. */
 function readBone(st: PoseState, c: number) {
-  const { rig, anim, wrote } = st,
+  const { rig, anim, wrote, written } = st,
     node = rig.nodes[c],
     k = rig.partOf[c],
     last = anim.at[c]
   const kept = takeScale(last, node.scale.elements),
     drawn = k >= 0 && wrote[k] === 1
-  const place = drawn && holdsDrawn(st, k, 'p'),
-    turn = drawn && holdsDrawn(st, k, 'q')
-  if (place && turn) return !kept
-  const p = place ? last.p : node.position.elements,
-    q = turn ? last.q : node.quaternion.elements
+  const held = drawn ? heldBy(written.at[k], node) : 0
+  if (held === (PLACE | TURN)) return !kept
+  const p = held & PLACE ? last.p : node.position.elements,
+    q = held & TURN ? last.q : node.quaternion.elements
   if (samePose(last, p, q)) return !kept || drawn
   copyPose(last, p, q)
   return true
+}
+
+/** Reads the world of the bones' top parent into `world`; whether it moved since the last read.
+ *  Its matrix is taken apart only when the tree recalculated it since (`_worldVersion`, the count
+ *  it bumps at each recalculation, `world/transform/update.ts`): the same matrix takes apart into
+ *  the same numbers, which moved nothing — the count a skin palette holds a bone by. */
+function readTop(st: PoseState) {
+  const top = resolveCameraWorld(st.top),
+    version = top._worldVersion
+  if (version === st.topVersion) return false
+  st.topVersion = version
+  const { world, now } = st
+  decomposeMatrix4(top.matrixWorld.elements, now.p, now.q, now.s)
+  const moved = !samePose(world, now.p, now.q)
+  if (moved) copyPose(world, now.p, now.q)
+  return !takeScale(world, now.s) || moved
 }
 
 /** Reads the animation and the world of the bones' top parent; whether either moved since the last
@@ -115,10 +153,7 @@ function readBone(st: PoseState, c: number) {
 function readPose(st: PoseState) {
   const { rig, anim, animWorld, world } = st,
     { nodes, parentAt } = rig
-  const now = worldPoseOf(st.top)
-  let moved = !samePose(world, now.position, now.quaternion)
-  if (moved) copyPose(world, now.position, now.quaternion)
-  moved = !takeScale(world, now.scale.elements) || moved
+  let moved = readTop(st)
   for (let c = 0; c < nodes.length; c++) moved = readBone(st, c) || moved
   if (moved)
     for (let c = 0; c < nodes.length; c++)
@@ -178,7 +213,9 @@ function blendBone(
     localOf(local, parent, st.simAt[k].p, st.simAt[k].q)
     if (weight < 1) blendFrames(local, anim.at[c], local, weight)
   }
-  local.s.set(anim.at[c].s)
+  // Its scale the animation's, its three numbers copied one by one: a typed array's `set` is a
+  // built-in's call for each bone drawn at each frame.
+  for (let i = 0; i < 3; i++) local.s[i] = anim.at[c].s[i]
   return local
 }
 
