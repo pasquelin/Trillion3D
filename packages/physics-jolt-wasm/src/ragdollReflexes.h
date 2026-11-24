@@ -1377,7 +1377,8 @@ template <class Test> uint32_t handsWhere(Test test) {
 void takeShot(Rig &rig, const uint32_t *w);
 /// The shot's reactions over a step of `dt`: the snap given back, the spin, and its time moved on.
 void shotStep(Rig &rig, float dt);
-/// Poses the shot body's trunk, head and arms, as `pose`.
+/// Poses the shot body's trunk, head and arms, as `pose`: a hand on the wound, and the forearm's
+/// stump it is on, an arm's hand torn off, drawn in before the chest to that hand (`drawStumpIn`).
 void poseShot(Rig &rig, float dt, Pose pose);
 /// Lays arm `s`'s hand on `wound`, a point of its own body whose surface's way out is `outward`, by
 /// `weight` — and arm `over`'s (-1: none) on its back —, each hand free (`handFree`: its forearm
