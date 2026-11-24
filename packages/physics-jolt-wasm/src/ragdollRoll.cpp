@@ -35,11 +35,23 @@ float uprightOf(const Rig &rig, Vec3 up) { return trunkLine(rig, Pose::Loose).No
 
 namespace {
 
+/// How far `rig`'s legs coming down to land turn back at its hips, radians: the angle, over its
+/// leg's length, by which its ankles stand ahead of its centre of mass along its front across `up`.
+/// Turned back so, its soles come down under it, and the ground's stop passes through its centre:
+/// stopped a step ahead of it, a body dropped moving on was turned over backward off its own legs.
+float underCentre(const Rig &rig, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 front = flat(frontAs(rig, Pose::Loose), up).NormalizedOr(Vec3::sZero()), ankles = Vec3::sZero();
+  for (const Leg &leg : r.legs) ankles += nowAt(rig.parts[leg.calf], rig.parts[leg.calf].tip);
+  return std::atan2((0.5f * ankles - r.own).Dot(front), legLength(r));
+}
+
 /// In the air, under a pull of `pull`: how `rig` will take the ground, read from its chest's impact
 /// — the drop its feet still have over it and its speed now —; `roll.ready` before its soles
-/// touch, or its chest's impact were it sooner, its legs come down under it as its animation holds
-/// them — to land on its feet, its knees bent as its stance's —, at the page's muscle as strongly
-/// as it reacts (`FallReflexes::trained`) — and spread, its chin is tucked (`curl.neck`).
+/// touch, or its chest's impact were it sooner, its legs come down under it — its soles under its
+/// centre of mass (`underCentre`), its knees bent as its stance's, however it takes the ground —,
+/// at the page's muscle as strongly as it reacts (`FallReflexes::trained`) — and spread, its chin
+/// is tucked (`curl.neck`).
 void readTake(Rig &rig, Vec3 up, float pull) {
   Reflexes &r = rig.reflexes;
   Landing &l = r.landing;
@@ -55,13 +67,14 @@ void readTake(Rig &rig, Vec3 up, float pull) {
   l.ready = std::min(touch, r.impactTime) < rig.tuned[TUNE_ROLL_READY];
   if (!l.ready) return;
   float muscle = r.inFall.trained;
-  // To land on its feet its knees come down bent as its stance stands on them (`balance.legReach`:
-  // 2·acos of it, some 23°), its hips by half as much, each ankle under its hip: on straight knees
-  // the ground stops the whole body at once — a 0.9 m drop at 13.7 g in a step —, bent, they give
-  // against their muscles from the first touch.
-  float knee = l.take == Take::Feet ? 2 * std::acos(rig.tuned[TUNE_BALANCE_LEG_REACH]) : 0.0f;
+  // Its knees come down bent as its stance stands on them (`balance.legReach`: 2·acos of it, some
+  // 23°), its hips by half as much less the turn that lays its soles under its centre: on straight
+  // knees the ground stops the whole body at once — a 0.9 m drop at 13.7 g in a step; a roll's at
+  // 27 g, thrown back up off its soles —, bent, they give against their muscles from the first
+  // touch, however it takes the ground.
+  float knee = 2 * std::acos(rig.tuned[TUNE_BALANCE_LEG_REACH]), lean = underCentre(rig, up);
   for (const Leg &leg : r.legs) {
-    if (knee > 0 && !rig.parts[leg.thigh].torn && !rig.parts[leg.calf].torn) foldLeg(rig, leg, 0.5f * knee, knee);
+    if (!rig.parts[leg.thigh].torn && !rig.parts[leg.calf].torn) foldLeg(rig, leg, 0.5f * knee - lean, knee);
     toneLeg(rig, leg, muscle);
   }
   if (l.take == Take::Spread) bowHead(rig, rig.tuned[TUNE_CURL_NECK], muscle);
