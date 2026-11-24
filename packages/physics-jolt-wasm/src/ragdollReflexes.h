@@ -233,13 +233,15 @@
 //    held at most 1 − e of the torque its weight makes there, e how far its centre has risen from
 //    level toward straight up over its joint (`holdsAtMost`); one level, hanging, or drawn down
 //    toward its target is held at its whole tone — let down at it, none left balanced upright. At
-//    rest — every part but those torn off slower than
-//    `writhe.restSpeed` and `writhe.restSpin` for `writhe.restTime`, or put to sleep by a step — it
-//    tells it in that step, and whether it lies face down: its pelvis's front, found from its rest
-//    pose (up across the hips' right), turned below the horizon; its joints' targets are then the
-//    pose it rests in, the one it sleeps in once a step puts it to sleep; moved again, faster than
-//    `writhe.stir` times rest or for `writhe.restTime`, it lies anew from the pose it was moved
-//    from.
+//    rest — every part but those torn off slower than `writhe.restSpeed` and `writhe.restSpin` for
+//    `writhe.restTime`, or put to sleep by a step — it tells it in that step, and whether it lies
+//    face down: its pelvis's front, found from its rest pose (up across the hips' right), turned
+//    below the horizon; its joints' targets are then the pose it rests in, the one it sleeps in
+//    once a step puts it to sleep; moved again, faster than `writhe.stir` times rest or for
+//    `writhe.restTime`, by more than its weight gives it as it sinks from where its centre came to
+//    rest — its parts' kinetic energy past that weight times that fall —, it lies anew from the
+//    pose it was moved from; moved by its own weight alone, it rests on in the pose it sinks into,
+//    its joints' targets that pose at each step, the side it lies on told afresh (`restOn`).
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies — its model moved there, and down onto the ground it lies on —,
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it
@@ -965,6 +967,9 @@ struct Reflexes {
   bool landed = false;
   /// Lying: the seconds every part has rested, and the seconds one has moved since.
   float still = 0, stirred = 0;
+  /// At rest: how high along up its centre came to rest, m — what it sinks by from there is its
+  /// own weight's doing (`ragdollLying.cpp` sinksAlone).
+  float restHeight = 0;
   /// Whether the last step's holds reached the aims: this step's start where they stood.
   bool aimedLast = false;
   /// What a reaction asks of the stance this step: the trunk folded forward, radians, and the
