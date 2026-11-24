@@ -1501,7 +1501,8 @@ export const RAGDOLL_TUNING = {
     drive: seconds(0.45, 0.15, 2),
     /** How near the throw's way the other's momentum must turn for it to let go. */
     along: radians(0.5, 0.1, 1.5),
-    /** The share of its drive past which that momentum lets it go: before, it holds on. */
+    /** The share of its drive past which that momentum, gaining no more along the throw, lets it
+     *  go: before, it holds on. */
     releaseFrom: ratio(0.5, 0, 1),
   },
   /** `act('crowd')`: pressed in a crowd. */

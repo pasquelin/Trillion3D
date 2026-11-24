@@ -426,17 +426,19 @@ enum HurlStage : int { SEIZING, THROWING, FOLLOWING };
 
 /// GRAB AND THROW's ask, on its feet, the other's part named, its throw toward its side — the one
 /// named, else the right — across its front, as that stood once it seized it (`Bodies::hurl`). From a
-/// reaction it walks within reach of the other's chest (`walkTo`) and takes its collar — its chest
-/// at its neck — with that side's hand and its belt — its pelvis — with the other, within
-/// `grabThrow.seize`. Seized: over `throwing.windUp` its arms draw it in by `grabThrow.pull` of
-/// their grips' pull, its trunk turned `throwing.twist` away from its side and its weight
-/// `throwing.lean` back from the throw — off its own support, the other's balance answering by its
-/// own laws —; then over `grabThrow.drive` its trunk turns through toward its side and its weight
-/// goes along the throw, drawn along — its steps follow —, its wrists held before its trunk where
-/// they closed (`Targets::gripped`), carrying the other round; it lets go once past
-/// `grabThrow.releaseFrom` of its drive the other's momentum turns within `grabThrow.along` of the
-/// throw's way, or at the drive's end; then it comes back over `throwing.follow` from where its
-/// drive left it (`blowTurn`; `Act::kept`'s z).
+/// reaction it walks within reach of the other's chest (`walkTo`), on in while either handle is out
+/// of its hand's reach (`walkOn`), and takes its collar — its chest at its neck — with that side's
+/// hand and its belt — its pelvis — with the other, within `grabThrow.seize`. Seized: over
+/// `throwing.windUp` its arms draw it in by `grabThrow.pull` of their grips' pull, its trunk turned
+/// `throwing.twist` away from its side and its weight `throwing.lean` back from the throw — off its
+/// own support, the other's balance answering by its own laws —; then over `grabThrow.drive` its
+/// trunk turns through toward its side and its weight goes along the throw, drawn along — its steps
+/// follow —, its wrists held before its trunk where they closed (`Targets::gripped`), carrying the
+/// other round; it lets go once past `grabThrow.releaseFrom` of its drive the other's momentum
+/// turns within `grabThrow.along` of the throw's way and gains along it no more — its drive gives
+/// it none past there —, or at the drive's end; then it comes back over `throwing.follow` from
+/// where its drive left it (`blowTurn`). `Act::kept`'s z: the other's speed along the way at its
+/// drive's last step, then where its drive left it.
 void askGrabThrow(Rig &rig, Act &act, float w, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
@@ -448,11 +450,16 @@ void askGrabThrow(Rig &rig, Act &act, float w, Vec3 up) {
   const Reflexes &v = other->reflexes;
   if (stageOf(act) == SEIZING) {
     if (act.time < reactionOf(rig)) return;
-    if (walkTo(rig, partAt(*other, v.chest, other->parts[v.chest].centre), w, up)) return;
+    Vec3 chest = partAt(*other, v.chest, other->parts[v.chest].centre);
+    if (walkTo(rig, chest, w, up)) return;
     takeHold(rig, s, other->ragdoll->GetBodyID(v.chest), other->parts[v.chest].tip, true);
     takeHold(rig, 1 - s, other->ragdoll->GetBodyID(v.pelvis), other->parts[v.pelvis].centre, true);
+    // A handle out of its hand's reach as its grab last read it (`Targets::far`) — the belt, lower
+    // than the collar —: it steps on in toward the other's chest, to where its walk stops.
+    if (r.targets.far[0] || r.targets.far[1]) walkOn(rig, chest, w, up);
     if (handsOnBody(rig, *other) != BOTH_HANDS) return;
     toStage(act, THROWING);
+    act.kept.SetZ(0);
     way = rightOf(rig, up) * signOf(s);
   }
   float wind = rig.tuned[TUNE_THROWING_WIND_UP], drive = rig.tuned[TUNE_GRAB_THROW_DRIVE], since = sinceStage(act);
@@ -470,8 +477,10 @@ void askGrabThrow(Rig &rig, Act &act, float w, Vec3 up) {
     Vec3 centre, velocity;
     motionOf(*other, centre, &velocity);
     velocity = flat(velocity, up);
-    bool along = k >= rig.tuned[TUNE_GRAB_THROW_RELEASE_FROM] && velocity.Dot(way) >= std::cos(rig.tuned[TUNE_GRAB_THROW_ALONG]) * velocity.Length() &&
-                 !velocity.IsNearZero();
+    float gone = velocity.Dot(way), was = act.kept.GetZ();
+    act.kept.SetZ(gone);
+    bool along = k >= rig.tuned[TUNE_GRAB_THROW_RELEASE_FROM] && gone >= std::cos(rig.tuned[TUNE_GRAB_THROW_ALONG]) * velocity.Length() &&
+                 !velocity.IsNearZero() && gone <= was;
     if (along || since >= wind + drive) {
       // Every hand about it lets go: one whose grip opened mid-drive reaches for it no more.
       releaseGrips(rig, handsAbout(rig, *other));

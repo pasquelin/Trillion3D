@@ -1148,15 +1148,17 @@ value })`: its hands on the object's near face — at its chest's height to push
   further under its chest —, its rise waits, and past `carry.strain` it takes it under the arms;
   risen, it carries it ahead at `value` legs a second —; else it drags it, bowed `bow` over its
   hands, walking backwards at `value` as `pushPull` walks a crate. A grip given, it takes it again. `act('grabAndThrow', { object, side })`,
-  over by itself: a reaction after it is asked it walks within reach of the other's chest and,
+  over by itself: a reaction after it is asked it walks within reach of the other's chest — on in
+  while either handle is out of its hand's reach — and,
   within `tuning.grabThrow.seize`, takes its collar (its chest at its neck) with the hand of `side`
   (the right with none) and its belt (its pelvis) with the other; over `throwing.windUp` its arms
   draw it in by `pull` of their grips' pull as its trunk turns `throwing.twist` back and its weight
   `throwing.lean` back — the other drawn off its support —; then over `drive` its trunk turns
   through toward its side and its weight goes along the throw, its steps following, its wrists
   held where they closed at `throwing.tone` of its arms' muscle, carrying the other round; it lets
-  go once, past half its drive, the other's momentum turns within `along` of the throw's way, or at
-  the drive's end, and follows through over `throwing.follow`. The other falls as a thrown body
+  go once, past `releaseFrom` of its drive, the other's momentum turns within `along` of the
+  throw's way and gains along it no more, or at the drive's end, and follows through over
+  `throwing.follow`. The other falls as a thrown body
   does; a heavier or braced one is only shoved, or drags the thrower down. `act('crowd', { side,
 toward })`: it looks for no other body — what presses it is what its contacts give, as its
   balance reads its capture point carried past where it means it, its own walk none of it —; on
