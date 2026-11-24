@@ -193,11 +193,11 @@ float handsShare(const Rig &rig, uint32_t hands, Vec3 up) {
   return Clamp((centre - edge).Dot(span) / span.LengthSq(), 0.0f, 1.0f);
 }
 
-/// The weight, N, each hand of `hands` (`handBit`s) down carries of `rig`: its hands' share
+/// The weight, N, each hand of `hands` (`handBit`s) down carries of `rig`: its hands' `share`
 /// (`handsShare`), shared among them.
-float handLoad(const Rig &rig, uint32_t hands, Vec3 up) {
+float handLoad(const Rig &rig, uint32_t hands, float share) {
   int down = int(hands & 1u) + int((hands >> 1) & 1u);
-  return down ? weightOf(rig) * handsShare(rig, hands, up) / float(down) : 0.0f;
+  return down ? weightOf(rig) * share / float(down) : 0.0f;
 }
 
 /// What the falling `rig` pivots on, `at`, and whether it pivots: on its feet (`Reflexes::feet`)
@@ -302,17 +302,19 @@ Vec3 braceOf(const Rig &rig, const Arm &arm, Vec3 lands, Vec3 fallWay, bool brac
 /// on the ground, one its brace poses (`bracing`) — carries of its share of the body what an arm
 /// gives as the body comes onto it (`carryOn`, `giving`): it brakes the body coming down, never
 /// holds it up. Holding its whole share however slowly the body came, a hand behind a body down on
-/// its seat propped its trunk up as a post holds a load still. Returns what its arms take of the
-/// share its hands carry (`handsShare`): `weight` braced with its hands kept to the ground, none
-/// lifted toward its head — what its legs are left (`legsInFall`).
+/// its seat propped its trunk up as a post holds a load still. Returns the share of its weight its
+/// arms take: of the share its hands carry (`handsShare`), `weight` braced with its hands kept to
+/// the ground, none lifted toward its head — its legs are left the rest (`legsInFall`).
 float reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up, uint32_t hands) {
   Reflexes &r = rig.reflexes;
   if (weight <= 0) return 0;
   Vec3 right = rightNow(rig), front = frontAs(rig, Pose::Loose);
-  Vec3 lands = landingOf(rig, up);
+  bool soon = r.impactTime >= 0 && r.impactTime < rig.tuned[TUNE_FALL_BRACE_SOON], braced = (r.bits & RAGDOLL_STATUS_BRACED) != 0;
+  // Where its chest comes down, read only where a hand reaches for it (`braceOf`): unbraced, an
+  // impact cast for.
+  Vec3 lands = braced || r.impactTime < 0 ? r.impact : landingOf(rig, up);
   Vec3 fallWay = (flat(r.velocity, up).NormalizedOr(flat(front, up)) - up).NormalizedOr(-up);
   Vec3 toward = r.headTime >= 0 && r.head >= 0 ? (r.headImpact - rig.parts[r.head].nowCentre).NormalizedOr(-up) : r.hitFrom;
-  bool soon = r.impactTime >= 0 && r.impactTime < rig.tuned[TUNE_FALL_BRACE_SOON], braced = (r.bits & RAGDOLL_STATUS_BRACED) != 0;
   // At brace 1 its shoulders at `fall.braceArm` of the page's muscle and its elbows at
   // `fall.braceElbow`, softened to `fall.elbowSoft` as the impact comes. Braced and kept to the
   // ground, the shoulders give with the elbows: the trunk comes down onto its arms rather than
@@ -320,7 +322,10 @@ float reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up, uint
   float soft = rig.tuned[TUNE_FALL_ELBOW_SOFT], shoulderTone = braced && guard <= 0 ? soft : rig.tuned[TUNE_FALL_BRACE_ARM];
   float elbow = braced || soon ? soft : rig.tuned[TUNE_FALL_BRACE_ELBOW];
   float carried = braced && guard <= 0 ? weight : 0.0f;
-  float load = handLoad(rig, hands, up) * carried, farthest = rig.tuned[TUNE_AIM_FARTHEST];
+  // Its hands' share, read once — for what each carries and what its legs are left — where its
+  // arms take some of it.
+  float share = carried > 0 ? handsShare(rig, hands, up) : 0.0f;
+  float load = handLoad(rig, hands, share) * carried, farthest = rig.tuned[TUNE_AIM_FARTHEST];
   for (int s = 0; s < 2; ++s) {
     const Arm &arm = r.arms[s];
     // A hand that aims, or is not free (`handFree`), keeps to it.
@@ -341,7 +346,7 @@ float reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up, uint
     lower.driveMuscle = lower.muscle * (tone + (elbow - tone) * weight);
     if (carries) carryOn(rig, arm, load * giving(rig, shoulderOnto(rig, arm)), up);
   }
-  return carried;
+  return carried * share;
 }
 
 /// The ground under limb end `k` of the falling `rig` (`Reflexes::footing`: its soles 0 and 1, its
@@ -659,8 +664,8 @@ void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, 
 }
 
 /// The legs of the falling `rig` at the fall's tone (`FallReflexes::tone`), those of `bears`
-/// bearing it (`legsBearing`), its hands `hands` (`handBit`s: those its brace poses, `bracing`)
-/// down, their arms taking `carried` of the share those hands carry (`reachInFall`). WHAT BEARS
+/// bearing it (`legsBearing`), its arms taking `taken` of its weight off them — of what its hands
+/// down carry of it (`handsShare`), as far as they take it (`reachInFall`) —. WHAT BEARS
 /// IT carries of its share of the weight what a limb gives as the body comes onto it (`giving`),
 /// each joint of it at the torque that load makes about it now — on its lever off the line from
 /// where the limb bears to the body's centre (`leverAbout`), as a hand down carries its own share
@@ -737,14 +742,14 @@ void legCarries(Rig &rig, const Leg &leg, bool stands, float share, float hold, 
 /// behind its knees on the ground, past 30° for 0.2 s. Leaving its hands their whole share however
 /// little their arms took of it — a brace weaker than whole, its hands lifted to its head by a hit
 /// —, its legs let go of a weight nothing bore.
-void legsInFall(Rig &rig, uint8_t bears, uint32_t hands, float carried, Vec3 up) {
+void legsInFall(Rig &rig, uint8_t bears, float taken, Vec3 up) {
   Reflexes &r = rig.reflexes;
   // Down on a knee, a sole standing beside it, on the side the body comes down onto, bears the body
   // with that knee (`solesBeside`).
   uint8_t beside = solesBeside(rig, bears, up), soles = uint8_t(r.feet | beside);
   bears |= beside;
   int bearing = int(bears & 1u) + int((bears >> 1) & 1u);
-  float left = carried > 0 ? 1 - carried * handsShare(rig, hands, up) : 1.0f;
+  float left = 1 - taken;
   float share = bearing ? left / float(bearing) : 0.0f;
   Quat turn;
   float hold = trunkOnLegs(rig, bears, up, turn), aloft = hipsAloft(rig, bears);
@@ -788,8 +793,7 @@ float headGuard(Rig &rig, bool hit) {
 /// down on it (`handsDown`): out for it, about the head when it would strike first or was hit
 /// (`headGuard`), or circling while the ground is still far (`ragdollWindmill.cpp`) — feet first, a
 /// trained body's on through its impact (`ragdollRoll.cpp`) —; each as strongly as it reacts
-/// (`FallReflexes`). Returns what its arms take of the share its hands down carry (`reachInFall`):
-/// none circling.
+/// (`FallReflexes`). Returns the share of its weight its arms take (`reachInFall`): none circling.
 float armsInFall(Rig &rig, float tone, float dt, Vec3 up, uint32_t hands) {
   Reflexes &r = rig.reflexes;
   float brace = r.inFall.brace;
@@ -805,11 +809,11 @@ float armsInFall(Rig &rig, float tone, float dt, Vec3 up, uint32_t hands) {
   float lift = (r.bits & RAGDOLL_STATUS_BRACED) && !hit ? 0.0f : guard;
   // Feet first, a trained body's arms circling go on circling through its impact: none begins then.
   bool circles = guard <= 0 && (windmillTime(rig) || (r.circled && feetFirst(r)));
-  float carried = 0;
+  float taken = 0;
   if (circles) windmillArms(rig, r.inFall.windmill, dt, Pose::Loose, up, true);
-  else carried = reachInFall(rig, tone, std::max(brace, guard), lift, up, hands & bracing(rig));
+  else taken = reachInFall(rig, tone, std::max(brace, guard), lift, up, hands & bracing(rig));
   dropChin(rig, guard);
-  return carried;
+  return taken;
 }
 
 /// What the page and a shot ask of a falling body's head and arms, over the fall's own.
@@ -875,13 +879,13 @@ bool reactInFall(Rig &rig, float tone, bool wall, bool first, float dt, Vec3 up)
     r.impactTime = impactOf(rig, chest.nowCentre, chest.speed, r.impact);
   }
   if (trained && landTrained(rig, dt, up)) return true;
-  // Its hands down on what it strikes, read once for its legs — what those its brace poses leave
-  // its legs to carry (`bracing`) — and its arms.
+  // Its hands down on what it strikes, read for its arms: what those its brace poses take of its
+  // weight (`bracing`, `reachInFall`), its legs are left the rest.
   uint32_t hands = reacts && in.brace > 0 && r.impactTime >= 0 ? handsDown(rig, up) : 0;
   bool bearing = legs && !windmillTime(rig);
   uint8_t bears = bearing ? legsBearing(rig, first, up) : 0;
-  float carried = reacts ? armsInFall(rig, tone, dt, up, hands) : 0.0f;
-  if (bearing) legsInFall(rig, bears, hands & bracing(rig), carried, up);
+  float taken = reacts ? armsInFall(rig, tone, dt, up, hands) : 0.0f;
+  if (bearing) legsInFall(rig, bears, taken, up);
   return false;
 }
 
