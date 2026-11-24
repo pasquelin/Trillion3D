@@ -493,25 +493,6 @@ private:
   const FirmGround firm;
 };
 
-/// Whether, among the bodies its broad phase finds of what a part's sweep reads (`MetByAnyPart`),
-/// one is of `bodies` — one that came in (`ComingIn`), a moving body a part is read whole against
-/// (`FirmMoving`) —: the first found ends the search.
-class AnyOf final : public CollideShapeBodyCollector {
-public:
-  explicit AnyOf(const BodyFilter &bodies) : bodies(bodies) {}
-  void AddHit(const BodyID &id) override {
-    if (!bodies.ShouldCollide(id)) return;
-    BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
-    if (!lock.Succeeded() || !bodies.ShouldCollideLocked(lock.GetBody())) return;
-    found = true;
-    ForceEarlyOut();
-  }
-  bool found = false;
-
-private:
-  const BodyFilter &bodies;
-};
-
 /// Whether a moving body `rig`'s parts held under their clip's floor (`ownDepth`) are read whole
 /// against (`FirmMoving`) lies about them: within the box they fill — each where its body stands,
 /// or, `put` on its pose at once (`placeAll`), its target, and where the animation holds it —, from

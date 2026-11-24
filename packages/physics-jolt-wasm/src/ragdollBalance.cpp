@@ -432,7 +432,7 @@ float lifted(const Rig &rig, const Leg &leg, Vec3 up) {
 /// up, leaves no ground.
 Vec3 groundSpeed(const RagdollPartState &sole, Vec3 up) {
   Vec3 a = nowAt(sole, sole.endA), b = nowAt(sole, sole.endB);
-  return sole.speed + sole.spin.Cross((a.Dot(up) < b.Dot(up) ? a : b) - sole.nowCentre);
+  return speedAt(sole, a.Dot(up) < b.Dot(up) ? a : b);
 }
 
 /// Plants the legs whose soles touch the ground (`plantFeet`), counting the seconds none does;
@@ -602,6 +602,16 @@ float brought(const Rig &rig, const Momentum &held, float omega, float weight) {
   return most * lost * lost;
 }
 
+/// What its trunk and arms bring back of its capture point (`brought`), where its step reads it: a
+/// catch weighed — no step on its way, that point `asks` past its soles by more than `slack`
+/// (`balance`) —, or a closing step on its way judged again on it (`followClosing`); none else,
+/// read by none.
+float broughtBack(const Rig &rig, const Momentum &held, const Pendulum &at, float weight, float asks, float slack) {
+  const Reflexes &r = rig.reflexes;
+  bool read = r.swing < 0 ? asks > slack : r.swingKind == Swing::Closing;
+  return read ? brought(rig, held, at.omega, weight) : 0.0f;
+}
+
 /// Its capture point within its feet, the trunk straightens and the arms come to rest: what they
 /// took goes back at `balance.straighten` of the lever they spend it at along the way it was taken
 /// (`momentumOf`, the stance's `front` and its pendulum `at`), the soles pressing that much further
@@ -649,9 +659,10 @@ Quat hipBend(Rig &rig, float trunk, Vec3 front, Vec3 up, float dt) {
 /// no catch to answer, no reaction is counted toward it and no balance lost by it, its stumble
 /// steadies as with that point within its soles (`toAnswer`), and its knees do not give way for
 /// that foot (`kneesHold`); its pelvis rises where it stands. Read as a catch, a step none takes
-/// would lose the balance, or be asked again at every step once its reaction had run.
-bool heldInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, bool touching, int with = -1) {
-  return touching && rig.reflexes.swing < 0 && stepsInPlace(rig, xi, runs, at, with);
+/// would lose the balance, or be asked again at every step once its reaction had run. The step
+/// read from `plans`, made there once at this step.
+bool heldInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, bool touching, StepPlans &plans, int with = -1) {
+  return touching && rig.reflexes.swing < 0 && stepsInPlace(rig, xi, runs, at, plans, with);
 }
 
 /// How far past its soles' rounding its capture point `xi`, running from `runs`, stands as a catch
@@ -665,12 +676,14 @@ bool heldInPlace(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, bool touching
 /// the sole that stays alone, a body shoved aside — on calves' ends at a leg a second, on feet at
 /// 1.6 —, its feet 8 to 11 cm apart and the foot named to close 10 to 12 cm from its place, read a
 /// catch of a point 3 cm past its soles that the named foot, which takes it, would have taken in
-/// place: refused, its balance was lost 0.05 to 0.07 s after that foot was named.
-float toAnswer(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, bool touching) {
+/// place: refused, its balance was lost 0.05 to 0.07 s after that foot was named. Each leg's step
+/// made once in `plans`, read again by what answers that catch (`canStep`, `startStep`).
+float toAnswer(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, bool touching, StepPlans &plans) {
   const Reflexes &r = rig.reflexes;
   if (out <= 0) return out;
   if (r.acts.live.test(ACT_HOP)) return 0.0f;
-  bool held = heldInPlace(rig, xi, runs, at, touching) || (r.closing >= 0 && heldInPlace(rig, xi, runs, at, touching, 1 - r.closing));
+  bool held = heldInPlace(rig, xi, runs, at, touching, plans) ||
+              (r.closing >= 0 && heldInPlace(rig, xi, runs, at, touching, plans, 1 - r.closing));
   return held ? 0.0f : out;
 }
 
@@ -742,17 +755,24 @@ Vec3 yieldedLean(const Rig &rig, const Pendulum &at) {
   return a.live.any() ? flat(a.yields, at.up) / Square(at.omega) : Vec3::sZero();
 }
 
+/// How far a steady push it feels, `felt` (m/s² across up), leans its pendulum `at`: as a centre
+/// felt/ω² further along the push would be, no further than `lean.into` — past it the push
+/// carries it, and it steps (`leanInto`).
+Vec3 leanOf(const Rig &rig, Vec3 felt, const Pendulum &at) {
+  Vec3 carried = felt / Square(at.omega);
+  float far = carried.Length(), most = rig.tuned[TUNE_LEAN_INTO];
+  return far > most ? carried * (most / far) : carried;
+}
+
 /// How far the lean it takes into what pushes it steadily (`leanInto`, its pendulum `at`'s
 /// `Pendulum::pushed`) grew at the step before, across up: that lean less the one the push it felt
-/// then — what it feels now less what that grew by (`Acts::pushGrew`) — leant it, on the floor it
-/// stands on now; none with no act. A push that grows carries its capture point out by as much at
-/// each step, on top of the way its pendulum runs.
+/// then — what it feels now less what that grew by (`Acts::pushGrew`) — leant it (`leanOf`), on the
+/// floor it stands on now; none with no act. A push that grows carries its capture point out by as
+/// much at each step, on top of the way its pendulum runs.
 Vec3 leanGrows(const Rig &rig, const Pendulum &at) {
   const Reflexes &r = rig.reflexes;
   if (!r.acts.live.any()) return Vec3::sZero();
-  Vec3 was = (r.acts.push - r.acts.pushGrew - r.floorFelt) / Square(at.omega);
-  float far = was.Length(), most = rig.tuned[TUNE_LEAN_INTO];
-  return at.pushed - (far > most ? was * (most / far) : was);
+  return at.pushed - leanOf(rig, r.acts.push - r.acts.pushGrew - r.floorFelt, at);
 }
 
 /// Where its ankles press, its capture point `xi` within its soles (`support`) and the pressure its
@@ -783,8 +803,9 @@ Vec3 leanGrows(const Rig &rig, const Pendulum &at) {
 /// that way past ξ at 60 Hz, 72 at 240 —: the same body stood the stiffer, the finer its world was
 /// stepped.
 Vec3 anklesPress(const Rig &rig, const Polygon &support, Vec3 xi, Vec3 want, const Pendulum &at, bool touching, float dt) {
+  if (!anklesBear(rig, touching)) return want;
   float grows = std::exp(at.omega * dt) - 1;
-  if (!anklesBear(rig, touching) || grows <= 0) return want;
+  if (grows <= 0) return want;
   Vec3 asked = want - yieldedLean(rig, at), away = flat(asked - xi, at.up), nearest, pressed = asked;
   if (!away.IsNearZero(1e-12f)) {
     float far = pressedAlong(support, xi, away, anklesShare(rig, dt) / grows, at.up);
@@ -800,12 +821,13 @@ Vec3 anklesPress(const Rig &rig, const Polygon &support, Vec3 xi, Vec3 want, con
 /// the foot it left behind (`leftBehind`) stands where its step would put it already
 /// (`heldInPlace`) and the other asks no more than they hold alone — what that step, taken, would
 /// leave them bearing, a leg in the air asking no more than they hold (`legDrop`) —; past a planted
-/// leg's length across up, never.
-bool kneesHold(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, Vec3 moving, bool touching, float drop, float most) {
+/// leg's length across up, never. That step read from `plans`.
+bool kneesHold(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, Vec3 moving, bool touching, float drop, float most,
+               StepPlans &plans) {
   const Reflexes &r = rig.reflexes;
   if (drop <= most) return true;
   int s = leftBehind(rig, at, moving);
-  if (s < 0 || std::isinf(drop) || !heldInPlace(rig, xi, runs, at, touching, s)) return false;
+  if (s < 0 || std::isinf(drop) || !heldInPlace(rig, xi, runs, at, touching, plans, s)) return false;
   return borneDrop(rig, at.up, r.lowered + r.crouch, s) <= most;
 }
 
@@ -851,28 +873,10 @@ bool flownOut(const Rig &rig, Vec3 up, float pull, bool feet) {
   return !waits || r.unsupported > (hop ? rise + std::sqrt(rise * rise + land / g) : std::sqrt(land / g));
 }
 
-/// Of what a cast through the scene meets (`NotTheRig`), whether the broad phase found one in the
-/// box it was asked: the first found ends the search.
-class AnyMet final : public CollideShapeBodyCollector {
-public:
-  explicit AnyMet(const BodyFilter &bodies) : bodies(bodies) {}
-  void AddHit(const BodyID &id) override {
-    if (!bodies.ShouldCollide(id)) return;
-    BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
-    if (!lock.Succeeded() || !bodies.ShouldCollideLocked(lock.GetBody())) return;
-    found = true;
-    ForceEarlyOut();
-  }
-  bool found = false;
-
-private:
-  const BodyFilter &bodies;
-};
-
 /// Whether a wall its fall would go over may stand in its way across `up` (`meetWall`): its reflex
 /// on, the body going at `overWall.speed` at least, and the broad phase — never a cast — finding
 /// what a cast meets (`NotTheRig`, `MetByParts`) in the box every cast that looks for that wall
-/// runs in: from its pelvis along its way to `overWall.reach` ahead, and its top's look
+/// runs in (`AnyOf`): from its pelvis along its way to `overWall.reach` ahead, and its top's look
 /// `overWall.behind` past that, from the lowest top it goes over up to its centre or its pelvis,
 /// the higher. Plain ground ends under that box: over it, nothing is cast.
 bool wallMayStand(const Rig &rig, Vec3 up) {
@@ -888,7 +892,7 @@ bool wallMayStand(const Rig &rig, Vec3 up) {
   box.Encapsulate(from + up * (highest - from.Dot(up)));
   box.Encapsulate(to + up * (lowest - to.Dot(up)));
   NotTheRig others(rig);
-  AnyMet met(others);
+  AnyOf met(others);
   world().system->GetBroadPhaseQuery().CollideAABox(box, met, {}, MetByParts(rig.settings->mParts[0].mObjectLayer));
   return met.found;
 }
@@ -976,12 +980,10 @@ void pushStance(Rig &rig, const Pendulum &at, Vec3 pressure, uint8_t afoot, floa
 /// which pushes it the other way in that floor's frame (`Reflexes::floorFelt`) — carries a pendulum
 /// as a centre a/ω² further along the push would be: its capture point is read there, so it leans
 /// into the push by as much — no further than `lean.into`: past it the push carries it, and it
-/// steps. How far, set in its pendulum `at` (`Pendulum::pushed`).
+/// steps (`leanOf`). How far, set in its pendulum `at` (`Pendulum::pushed`).
 Vec3 leanInto(const Rig &rig, Pendulum &at) {
   const Reflexes &r = rig.reflexes;
-  Vec3 carried = (r.acts.push - r.floorFelt) / Square(at.omega);
-  float far = carried.Length(), most = rig.tuned[TUNE_LEAN_INTO];
-  at.pushed = far > most ? carried * (most / far) : carried;
+  at.pushed = leanOf(rig, r.acts.push - r.floorFelt, at);
   return at.pushed;
 }
 
@@ -1043,6 +1045,9 @@ Vec3 swingOn(Rig &rig, Vec3 xi, const Pendulum &at, Polygon &support, bool &touc
 /// `touching` whether a sole is down.
 Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, const Pendulum &at, bool touching, bool acting, bool feet, float dt) {
   const Reflexes &r = rig.reflexes;
+  // Closing its stance (`closeStance`), its weight is brought onto the sole that stays and held
+  // there while the other foot comes to its place (`closingOver`): nothing else leans it.
+  if (r.closing >= 0 && !feet) return closingOver(rig, support, xi, at, dt);
   Vec3 reference = stance + teeterLean(rig), within;
   if (acting) reference += r.acts.lean;
   // On its feet, what its hands reach for past their arms leans it — an act on its feet brings it
@@ -1053,9 +1058,6 @@ Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, con
   float leant = rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * support.pad;
   if (float off = outside(support, reference, at.up, within); touching && off > leant)
     reference = within + (reference - within) * (leant / off);
-  // Closing its stance (`closeStance`), its weight is brought onto the sole that stays and held
-  // there while the other foot comes to its place (`closingOver`).
-  if (r.closing >= 0 && !feet) reference = closingOver(rig, support, xi, at, dt);
   // The acts on its feet bring it toward the points they ask (`FeetAsk::over`), their mean by
   // their shares, wholly at most, as far past its feet as that is: over the sole it stands on;
   // ahead along its walk — it never stands steady, its steps catch it.
@@ -1156,7 +1158,8 @@ bool balance(Rig &rig, float dt) {
   // (`chooseLeg`). Where the step that would catch it is one in place, its feet hold that point
   // where it stands: no catch to answer (`toAnswer`). Where a low wall's face stands before that
   // point past what a step set against it answers, no step does: it goes over (`wallBars`).
-  float back = brought(rig, taking, at.omega, weight), asks = toAnswer(rig, xi, runs, at, out, touching);
+  StepPlans plans;
+  float asks = toAnswer(rig, xi, runs, at, out, touching, plans), back = broughtBack(rig, taking, at, weight, asks, slack);
   bool past = r.swing < 0 && asks > slack && asks > back + slack;
   if (past && touching && wallBars(rig, xi, back, slack, at.up)) return false;
   // An asked hop's flight (`FeetAsk::keep`, no sole down) is no reaction's: it comes down where its
@@ -1166,8 +1169,8 @@ bool balance(Rig &rig, float dt) {
   r.reacting = past && !flies ? r.reacting + dt : 0;
   bool steps = past && touching && (r.steps > 0 || r.reacting > reactionOf(rig));
   // A step begun at this step — at the one the last came down at, in a row — moves on at once.
-  bool began = steps && startStep(rig, xi, runs, at, out);
-  bool answered = !past || !touching || (steps ? began : canStep(rig, xi, runs, at, out));
+  bool began = steps && startStep(rig, xi, runs, at, out, plans);
+  bool answered = !past || !touching || (steps ? began : canStep(rig, xi, runs, at, out, plans));
   if (!answered && !teeterHolds(rig, out)) return false;
   if (began) swingStep(rig, xi, runs, at, dt);
   steadied(rig, xi, asks, moving, at.up, dt);
@@ -1188,11 +1191,10 @@ bool balance(Rig &rig, float dt) {
   float was = r.lowered, most = rig.tuned[TUNE_BALANCE_DROP_LOST] * legLength(r);
   float drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
   // Its legs asking the pelvis lower than they hold it, the foot it left behind closes on the other
-  // (`closeBehind`), and its stance is aimed anew on the other; with none to close, or that one's leg
-  // asking as much alone, its knees give way — one standing where its step would put it already
-  // closes none, and what the other asks alone is what they bear (`kneesHold`).
-  if (drop > most && closeBehind(rig, xi, runs, at, out, moving, turn)) drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
-  if (!kneesHold(rig, xi, runs, at, moving, touching, drop, most)) return false;
+  // (`closeBehind`), its stance aimed anew; still past it, or none closing, its knees give way
+  // (`kneesHold`) unless a foot left down stands where its step puts it, the other's drop held.
+  if (drop > most && closeBehind(rig, xi, runs, at, out, moving, turn, plans)) drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
+  if (!kneesHold(rig, xi, runs, at, moving, touching, drop, most, plans)) return false;
   float swingHold = rig.tuned[TUNE_STEP_HOLD];
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
