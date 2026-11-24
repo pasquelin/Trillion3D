@@ -574,18 +574,25 @@ float sweepsTo(const Rig &rig, Vec3 at) {
   return most;
 }
 
+/// Whether `at` stands where `rig`'s hands meet what comes: within `catching.reach` of the middle
+/// of its shoulders, `shoulders`, and before them along `front`.
+bool meets(const Rig &rig, Vec3 at, Vec3 shoulders, Vec3 front) {
+  Vec3 off = at - shoulders;
+  float reach = rig.tuned[TUNE_CATCHING_REACH];
+  return off.Dot(front) > 0 && off.LengthSq() <= reach * reach;
+}
+
 /// Where `rig`'s hands meet what comes, `o`: of its path under gravity, from `from` seconds on to
-/// `catching.ahead`, a world step apart, what stands within `catching.reach` of the middle of its
-/// shoulders and before them — the first point its free arms sweep to in time, `wait` seconds of
-/// its reaction waited out first (`sweepsTo`), else the last before it passes them, nearest the
-/// body: the most time they have.
+/// `catching.ahead`, a world step apart, what stands where they meet it (`meets`) — the first point
+/// its free arms sweep to in time, `wait` seconds of its reaction waited out first (`sweepsTo`),
+/// else the last before it passes them, nearest the body: the most time they have.
 bool meetOf(const Rig &rig, const Object &o, float from, float wait, Vec3 &meet, Vec3 up) {
   Vec3 front = frontOf(rig, up), shoulders = shouldersOf(rig, Pose::Loose);
-  float reach = rig.tuned[TUNE_CATCHING_REACH], step = world().fixedStep, ahead = rig.tuned[TUNE_CATCHING_AHEAD];
+  float step = world().fixedStep, ahead = rig.tuned[TUNE_CATCHING_AHEAD];
   bool found = false;
   for (float t = from; t <= ahead; t += step) {
-    Vec3 at = o.centre + o.velocity * t + o.gravity * (0.5f * t * t), off = at - shoulders;
-    if (off.Dot(front) <= 0 || off.LengthSq() > reach * reach) {
+    Vec3 at = o.centre + o.velocity * t + o.gravity * (0.5f * t * t);
+    if (!meets(rig, at, shoulders, front)) {
       if (found) break;
       continue;
     }
@@ -600,14 +607,21 @@ bool meetOf(const Rig &rig, const Object &o, float from, float wait, Vec3 &meet,
 /// `dt`, as its path changes: flying free — its velocity what its path at the last step asked, within
 /// what would carry it its hand's radius off over `catching.ahead` — the meeting found stands, and a
 /// path known to come nowhere within reach is read on only over the time it has not been; else — in
-/// a hand, struck, landed — none is found till it flies free.
+/// a hand, struck, landed — it is met where it is while it stands where its hands meet it
+/// (`meets`), read so again at the next step, and none is found elsewhere till it flies free.
 void readPath(const Rig &rig, Catching &c, const Object &o, float time, float dt, Vec3 up) {
   float hand = rig.parts[endOf(rig.reflexes.arms[0])].radius, ahead = rig.tuned[TUNE_CATCHING_AHEAD];
   bool free = c.read && (o.velocity - c.expect).Length() * ahead <= hand;
   c.expect = o.velocity + o.gravity * dt;
   c.read = true;
   if (!free) {
-    c.found = false;
+    // What struck its chest its hands go to where it is, and close on as they touch it: met
+    // nowhere till it flew free again, a 21 kg crate at 7.8 m/s, on its chest 0.03 s past its
+    // reaction, was swept to only at the steps it flew free, its hands left 0.33 m off it, and it
+    // knocked the body over unheld.
+    c.found = meets(rig, o.centre, shouldersOf(rig, Pose::Loose), frontOf(rig, up));
+    c.meet = o.centre;
+    c.read = !c.found;
     c.checked = time;
   } else if (!c.found && time + ahead > c.checked) {
     c.found = meetOf(rig, o, std::max(0.0f, c.checked - time), std::max(0.0f, reactionOf(rig) - time), c.meet, up);
