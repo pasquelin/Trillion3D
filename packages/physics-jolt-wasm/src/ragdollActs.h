@@ -215,21 +215,26 @@
 //     lost, its lower hand D rungs over its feet on the ground; then one limb
 //     at a time, the next only `ladder.pace` after the last began and once the other three hold —
 //     a hand its grip, a foot its rung —, in turn (up: right hand, left foot, left hand, right foot;
-//     down, the other way about), the lower of each pair over the other going up, the higher under
-//     it going down, its hands D − 1 to D + 1 rungs over its lower foot: up it stops at the top, its
-//     hands on the top rung; down on the ground with both feet it lets go and stands (`standUp`). A
-//     foot stands on its rung — or on the ground where it stood — while its sole is on that top's
-//     height and its ankle near its place, read with no cast. A foot on its
-//     way comes over its rung `ladder.lift` up and back over `ladder.over` of its move, then down
-//     onto it, its ankle back from the rung by `ladder.ball` of its sole's reach; its hips are wanted
-//     `ladder.stand` of its leg over its feet and
-//     `ladder.close` behind the rungs, its legs reaching their rungs from there at what a leg bearing
-//     `ladder.strength` of its weight gives: a foot come over the other pushes it up. A limb that
-//     loses its hold — a rung broken, a foot slipped off — reaches for it again; finding none in
-//     that time, the rung is there if another limb holds it — the limb reaches for the one under —,
-//     else it is struck from the ladder and the limb takes the one under: it hangs by its hands
-//     while its feet search. Let go of, or off the ladder — fallen, lying, knocked down as it takes
-//     to it, a limb torn off, its ladder gone —, it lets go of the rungs its hands took.
+//     down, the other way about), from the ground its left foot first — its hands already on the
+//     highest rung within `ladder.reach`, the next at the edge of their reach —, the lower of each
+//     pair over the other going up, the higher under it going down, its hands D − 1 to D + 1 rungs
+//     over its lower foot: up it stops at the top, its hands on the top rung; down on the ground
+//     with both feet it lets go and stands (`standUp`). A foot stands on its rung while its sole is
+//     on that top's height and its ankle near its place — on the ground, near where it stood, while
+//     its sole is on that height or under it, however far pressed in —, read with no cast. A foot
+//     on its way goes along its way as far as its ankle has come: not at `ladder.lift` over its
+//     rung, to that height behind the rungs — clear of their line by its sole's reach toward them
+//     and `ladder.lift` more, straight back first while nearer them —; at that height, over its
+//     rung; over it, once `ladder.over` of its move's time is gone, onto it, its ankle back from
+//     the rung by `ladder.ball` of its sole's reach; its hips are wanted `ladder.stand` of its leg
+//     over its feet and `ladder.close` behind the rungs, its legs reaching their rungs from there
+//     at what a leg bearing `ladder.strength` of its weight gives, the one on its way as strong: a
+//     foot come over the other pushes it up. A limb that loses its hold — a rung broken, a foot
+//     slipped off — reaches for it again; finding none in that time, the rung is there if another
+//     limb holds it — the limb reaches for the one under —, else it is struck from the ladder and
+//     the limb takes the one under: it hangs by its hands while its feet search. Let go of, or off
+//     the ladder — fallen, lying, knocked down as it takes to it, a limb torn off, its ladder
+//     gone —, it lets go of the rungs its hands took.
 // 12. AN OBJECT IN ITS HANDS (`ragdollActsObjects.cpp`), through the grab's own grips
 //     (`ragdollGrab.cpp`: what a hand holds fast it carries, weighed as its grip bears it and borne
 //     by its arm's joints, no stronger than the page's muscle: past it, the arm sinks), the arm holding it moved by where its
@@ -709,17 +714,16 @@ struct Rungs {
 /// —, a rung by its rank (-1: a hand on none yet, a foot on the ground); where each foot's ankle
 /// stood on the ground as it took to the ladder, and its sole's lowest point along up then — the
 /// ground's height under it; how many rungs over its lower foot its lower hand holds (`span`); the
-/// limb on its way (-1: none), the rung it goes to and where its foot left from; the next limb's
-/// turn; the ladder's way across — its right as it took to it — and toward it, across up, in what
-/// carries the ladder; what carries it (none: the world) and the act's point on it as last asked;
-/// the ladder's foot in the world and the turn of what carries it, at this step.
+/// limb on its way (-1: none) and the rung it goes to; the next limb's turn; the ladder's way
+/// across — its right as it took to it — and toward it, across up, in what carries the ladder; what
+/// carries it (none: the world) and the act's point on it as last asked; the ladder's foot in the
+/// world and the turn of what carries it, at this step.
 struct Climb {
   Rungs rungs;
   int hold[4] = {-1, -1, -1, -1};
   JPH::Vec3 ground[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
   float floor[2] = {0, 0};
   int span = 0, moving = -1, to = -1, turn = 0;
-  JPH::Vec3 from = JPH::Vec3::sZero();
   JPH::Vec3 across = JPH::Vec3::sAxisX(), toward = JPH::Vec3::sAxisZ();
   JPH::BodyID body;
   JPH::Vec3 at = JPH::Vec3::sZero(), foot = JPH::Vec3::sZero();
