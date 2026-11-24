@@ -4,9 +4,9 @@
 // where the plain body swings on; its grips tire as a person's do — by one hand it lets go within
 // seconds, by two after the time their endurance says, a light hold with its feet on the ground
 // never tires and the same hold, its feet off the ground, tires as a fresh one does —; and a grip
-// holds what its body's strength leaves it: hurt, it lets go of what a healthy body holds. Each
-// row's proof first (`HANG_PROOFS`). Lengths in metres, a frame one fixed step; its front -z, its
-// right +x.
+// that feels its load holds what its body's strength leaves it: hurt, it lets go of what a healthy
+// body holds. Each row's proof first (`HANG_PROOFS`). Lengths in metres, a frame one fixed step;
+// its front -z, its right +x.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
@@ -205,9 +205,12 @@ test('a light hold never tires: its feet on the ground, it holds the bar over it
   )
 })
 
-test('a grip holds what its strength leaves it: two hands each holding ¾ of its weight hold it healthy, and let go once its health is down to a fifth', async () => {
+test('a person’s grip holds what its strength leaves it: two hands each holding ¾ of its weight hold it healthy, and let go once its health is down to a fifth', async () => {
   for (const hurt of [false, true]) {
     const { world, ragdoll } = await hungFromBar(false, 0.75)
+    // A person's hands (`grip.load`): a grip that feels its load holds the page's strength as its
+    // body's strength leaves it — as made, whole (`ragdollReflexes.h` law 10).
+    ragdoll.tuning = { grip: { load: LOAD } }
     // A fifth of its health leaves its muscles and grips 1 − 0.8 × (1 − health.floor): 0.48, its
     // hands then holding 0.36 of its weight each where each bears half of it.
     if (hurt) ragdoll.act('health', { value: 0.2 })
