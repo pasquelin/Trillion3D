@@ -20,7 +20,7 @@ import {
   tipsOf,
   twinsApart,
 } from './ragdollBehaviourKneelLimp.fixture.ts'
-import { after, ARMS_OFF, CHEST_FRONT, type StandingBody } from './ragdollBehaviourShot.fixture.ts'
+import { after, CHEST_FRONT, type StandingBody } from './ragdollBehaviourShot.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -28,9 +28,6 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
 const ON_WOUND = 0.08
 /** How long the shot's arms are kept up, s: past its time on its knees, its hand would stay. */
 const HELD_LONG = 10
-/** How far its forearms' tips may stand from a body made limp as its time on its knees ran out
- *  with its arm reflexes off, metres, falling on. */
-const LIMP_SAME = 0.05
 
 /** Shot to its knees, the hand it lays on the wound kept there `HELD_LONG` s, its time there run
  *  out — every muscle of it then taken by the page (`strength` 0) when `slack` —: its nearer
@@ -115,8 +112,10 @@ test('every reflex off, its time on its knees up, it falls on limp all the same'
 const AIM_AHEAD = 2
 
 /** Shot to its knees — its right arm aiming ahead from its landing when `aimed` — and its time
- *  there run out — made `'limp'` then with `ARMS_OFF`, its aim let go of, when `limp` —: whether
- *  it still knelt then, and frame by frame its forearms' tips falling on (`tipsFalling`). */
+ *  there run out — made `'limp'` then with every reflex off (`NO_REFLEXES`: lying, a reflex left
+ *  to it, its writhe, would pose it, and nothing poses the body let go), its aim let go of, when
+ *  `limp` —: whether it still knelt then, and frame by frame its forearms' tips falling on
+ *  (`tipsFalling`). */
 async function fallingOn(limp: boolean, aimed = false) {
   const { body, knelt, stood } = await kneeling()
   assert.ok(knelt !== undefined, 'it never knelt')
@@ -126,7 +125,7 @@ async function fallingOn(limp: boolean, aimed = false) {
   after(body, Math.round(tuned('shot.kneelTime') / STEP))
   const kneels = body.run.has(S.kneeling)
   if (limp) {
-    ragdoll.reflexes = ARMS_OFF
+    ragdoll.reflexes = NO_REFLEXES
     if (aimed) ragdoll.aim(null)
     ragdoll.fall()
   }
@@ -145,7 +144,7 @@ test("its time on its knees up, it falls on limp — no brace, guard nor windmil
   const { kneels, most, frames } = await limpGap(false)
   assert.ok(kneels, 'it left its knees before its time there was up')
   assert.ok(
-    most <= LIMP_SAME,
+    most <= LET_GO,
     `falling on, a forearm's tip ${n(most)} m from the limp body's (${frames} frames read)`,
   )
 })
@@ -154,7 +153,7 @@ test('its time on its knees up, an arm the page aims falls on limp too: its hand
   const { kneels, most, frames } = await limpGap(true)
   assert.ok(kneels, 'it left its knees before its time there was up')
   assert.ok(
-    most <= LIMP_SAME,
+    most <= LET_GO,
     `falling on, a forearm's tip ${n(most)} m from the limp body's (${frames} frames read)`,
   )
 })
