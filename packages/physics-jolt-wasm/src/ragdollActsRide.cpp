@@ -44,15 +44,15 @@ void castAlone(Rig &rig) {
 /// the test humanoid seated in a car running up at 9.92 m/s — 0.165 m a step, its pelvis's centre
 /// 0.165 m before the middle of its seat back — was put 0.039 m into it in one step at no speed of
 /// its own, then on through it: thrown out behind its seat a second before its car met its wall.
-/// Its seat's body gone from the world while it still lets itself down into it — before `ride.sit`
-/// throws it out —, no seat carries it: cast as it is made (`castAlone`). About a point of the
-/// world, nothing is set: its parts stand as made, or as the ride it was asked from left them —
-/// asked about another body, a ride ends for the one it held (`startAct`, `endRide`).
+/// About a point of the world, nothing is set: its parts stand as made, or as the ride it was asked
+/// from left them — asked about another body, a ride ends for the one it held (`startAct`,
+/// `endRide`). Its seat's body gone from the world, it is thrown out before this, its parts cast as
+/// made (`takeSeat`).
 void castInSeat(Rig &rig, const Act &act, float dt) {
   if (act.body.IsInvalid()) return;
   PhysicsSystem &system = *world().system;
   const Body *seat = system.GetBodyLockInterfaceNoLock().TryGetBody(act.body);
-  if (!seat) return castAlone(rig);
+  if (!seat) return;
   BodyInterface &bodies = system.GetBodyInterfaceNoLock();
   float most = system.GetPhysicsSettings().mLinearCastThreshold;
   for (size_t i = 0; i < rig.parts.size(); ++i) {
@@ -66,9 +66,10 @@ void castInSeat(Rig &rig, const Act &act, float dt) {
 
 /// RIDE's ask over a step of `dt`: its seat — the act's point on the body it is about, that body's
 /// origin with none given — within `ride.seat` of its pelvis, it sits there (seated); asked away
-/// from it, it takes it — off its feet, it lets itself down into it — within `ride.sit`. Seated,
-/// its pelvis gone past `ride.seat` of its seat, or its seat gone with its body — or not taken in
-/// time —, it is thrown out, for as long as it is asked: its fall begins anew and its fall's own
+/// from it, it takes it — off its feet, it lets itself down into it — within `ride.sit`. Its seat
+/// gone with its body, seated or letting itself down — a body gone from the world never comes back
+/// to it —, its pelvis gone past `ride.seat` of its seat once seated, or its seat not taken in
+/// time, it is thrown out, for as long as it is asked: its fall begins anew and its fall's own
 /// reflexes take it — it braces, guards its head, rolls if trained, lands —, its parts cast along
 /// their motion again (`castAlone`). Riding, its seat bears it off its feet: it neither balances,
 /// lands nor braces (`Acts::borne`), and has not fallen; its parts are cast as they move in its
@@ -80,9 +81,10 @@ void takeSeat(Rig &rig, Act &act, float dt) {
   int stage = stageOf(act);
   if (stage == THROWN) return;
   Vec3 seat;
-  bool in = pointOf(act, seat) && (rig.parts[r.pelvis].nowCentre - seat).Length() <= rig.tuned[TUNE_RIDE_SEAT];
+  bool there = pointOf(act, seat);
+  bool in = there && (rig.parts[r.pelvis].nowCentre - seat).Length() <= rig.tuned[TUNE_RIDE_SEAT];
   if (in && stage == SITTING) toStage(act, SEATED);
-  else if (!in && (stage == SEATED || sinceStage(act) > rig.tuned[TUNE_RIDE_SIT])) {
+  else if (!in && (stage == SEATED || !there || sinceStage(act) > rig.tuned[TUNE_RIDE_SIT])) {
     toStage(act, THROWN);
     fallAgain(rig);
     castAlone(rig);
