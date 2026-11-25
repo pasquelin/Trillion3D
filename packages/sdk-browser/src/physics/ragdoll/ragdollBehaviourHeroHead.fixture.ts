@@ -41,8 +41,7 @@ function headBehind(asset: RagdollAsset): RagdollAsset {
 
 /** The slide's row staged on the test humanoid, its head reaching `BEHIND` past its pelvis's back
  *  (`headBehind`), then shown thrown back (`THROWN`): its row, world and body; how far part `k`'s
- *  surface stands off its wall (`wallFace`) — within `touch`, its touch gap, on it —; and the
- *  wall's side. */
+ *  surface stands off its wall (`wallFace`) — within `touch`, its touch gap, on it —. */
 export async function thrownBack() {
   const row = ragdollBehaviour('wallSlide')
   const { world, ragdoll } = await staged(row, headBehind)
@@ -50,5 +49,5 @@ export async function thrownBack() {
   const off = (k: number) => (centreOf(ragdoll, k).z - face) * side - ragdoll.asset.parts[k].radius
   const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   ragdoll.show('wallSlide', { weight: 1 }, THROWN)
-  return { row, world, ragdoll, off, touch, side }
+  return { row, world, ragdoll, off, touch }
 }

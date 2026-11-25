@@ -125,16 +125,18 @@ struct Lowering {
 /// than it stands — met, its legs give from where they are, and gone down faster than asked, they
 /// hold it there: they never straighten under it, which pushes it up the wall and, its centre
 /// ahead of its soles, tips it forward off it —; its knee bent toward `front` and its hip folded
-/// as that chain, closed by the wall and the ground, asks (`middleJoint`) — its pelvis upright
-/// over its thigh where the chain puts it, so that its hip comes down with its knee, never held
-/// back while its knee folds its shin back under it —, whole, whatever share the slide has come
-/// to: blended with the animation's standing legs, a slide met before it had come on whole asked
-/// them straighter than they stood. The chain's folds are added to the animation's pose of the
-/// leg (`foldLeg`). Its soles too near the wall for its seat, it stays as low as its knee's stop
-/// lets it, its leg a strut on its sole: past its friction its sole slides out under it, and it
-/// comes on down. Nothing holds its sole where it stands: as its knee folds, its shin may draw it
-/// back toward the wall. Sat (`Lowering::sat`), its hip folds no further than `wallSlide.hips` and
-/// its knee than `wallSlide.knees`: bearing nothing, its legs stretch out.
+/// by what that chain, closed by the wall and the ground, asks (`middleJoint`) — its pelvis
+/// upright over its thigh where the chain puts it, so that its hip comes down with its knee, never
+/// held back while its knee folds its shin back under it —, whole, whatever share the slide has
+/// come to: blended with the animation's standing legs, a slide met before it has come on whole
+/// would ask them straighter than they stand. Those folds are added to the animation's pose of
+/// the leg on its pelvis as it stands (`foldLeg`): where the animation bends the leg or its pelvis
+/// tilts, the leg is asked further than the chain closes. Its soles too near the wall for its
+/// seat, it stays as low as its knee's stop lets it, its leg a strut on its sole: past its
+/// friction its sole slides out under it, and it comes on down. Nothing holds its sole where it
+/// stands: as its knee folds, its shin may draw it back toward the wall. Sat (`Lowering::sat`),
+/// its hip folds no further than `wallSlide.hips` and its knee than `wallSlide.knees`: bearing
+/// nothing, its legs stretch out.
 void slideLeg(Rig &rig, const Leg &leg, const Lowering &at, float w, Vec3 front, Vec3 up) {
   const RagdollPartState &thigh = rig.parts[leg.thigh];
   Vec3 hip = nowAt(thigh, thigh.joint), ankle = ankleNow(rig, leg);
