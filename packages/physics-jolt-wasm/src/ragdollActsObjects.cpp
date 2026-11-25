@@ -136,11 +136,10 @@ namespace {
 /// `carry.near` of `carry.walk` of that — nearer than it walks from, however both are set.
 float walkStop(const Rig &rig, float arm) { return rig.tuned[TUNE_CARRY_NEAR] * rig.tuned[TUNE_CARRY_WALK] * arm; }
 
-/// Walks `rig` along `off` across up, `far` long — from its centre to where it walks to —, `arm`
-/// its arms' mean length (`meanArm`), led on to where its walk stops (`walkStop`): as `walkTo`
-/// walks it, and `walkOn` on in.
-void walkOff(Rig &rig, Vec3 off, float far, float arm, float w, Vec3 up) {
-  walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - walkStop(rig, arm)), w, up);
+/// Walks `rig` along `off` across up, `far` long — from its centre to where it walks to —, led on
+/// to `stop` from there, where its walk stops (`walkStop`): as `walkTo` walks it, and `walkOn` on in.
+void walkOff(Rig &rig, Vec3 off, float far, float stop, float w, Vec3 up) {
+  walk(rig, off / std::max(far, 1e-6f) * std::min(rig.tuned[TUNE_GAIT_LEAD], far - stop), w, up);
 }
 
 }  // namespace
@@ -149,16 +148,16 @@ void walkOn(Rig &rig, Vec3 to, float w, Vec3 up) {
   const Targets &t = rig.reflexes.targets;
   if (!t.far[0] && !t.far[1]) return;
   Vec3 off = flat(to - rig.reflexes.own, up);
-  float far = off.Length(), arm = meanArm(rig.reflexes);
+  float far = off.Length(), stop = walkStop(rig, meanArm(rig.reflexes));
   // Nearer than its walk stops, it stands: backing off brings no place nearer its shoulders.
-  if (far > walkStop(rig, arm)) walkOff(rig, off, far, arm, w, up);
+  if (far > stop) walkOff(rig, off, far, stop, w, up);
 }
 
 bool walkTo(Rig &rig, Vec3 to, float w, Vec3 up) {
   Vec3 off = flat(to - rig.reflexes.own, up);
   float far = off.Length(), arm = meanArm(rig.reflexes), walks = rig.tuned[TUNE_CARRY_WALK];
   if (far <= walks * arm) return false;
-  walkOff(rig, off, far, arm, w, up);
+  walkOff(rig, off, far, walkStop(rig, arm), w, up);
   return true;
 }
 
