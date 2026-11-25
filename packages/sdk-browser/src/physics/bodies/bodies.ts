@@ -317,10 +317,11 @@ function createBodyReconcile(
 const POSE = 7
 
 /** What the kinematic moves keep of the node of the body in slot `slot` (`createKinematicMoves`):
- *  its pose as the frame of its last move began (`was`, `wasTurn`) and since (`now`, `turn`),
- *  views of one array (`poses`); the frame that last moved it, the first one its body was moved
- *  in, and that body's generation; whether its last move left it short of its node, and whether
- *  it is listed so. */
+ *  its pose before its last frame's (`was`, `wasTurn`) and that one (`now`, `turn`), views of one
+ *  array (`poses`); the frame whose time that pose stands at (`moved`), and whether it was written
+ *  after that frame's commands went (`late`); the simulated seconds from the pose before to it
+ *  (`span`, 0 unknown), and the lead its body was set on its node at as its move began (`lag`,
+ *  `driveAlong`); that body's generation, and whether the frames' commands drive it (`listed`). */
 type FollowedNode = {
   slot: number
   poses: Float64Array
@@ -329,9 +330,10 @@ type FollowedNode = {
   now: Float64Array
   turn: Float64Array
   moved: number
-  since: number
+  late: boolean
+  span: number
+  lag: number
   generation: number
-  short: boolean
   listed: boolean
 }
 
@@ -345,41 +347,69 @@ function followedNode(slot: number): FollowedNode {
     wasTurn: poses.subarray(3, POSE),
     now: poses.subarray(POSE, POSE + 3),
     turn: poses.subarray(POSE + 3),
-    ...{ moved: -1, since: -1, generation: -1, short: false, listed: false },
+    ...{ moved: -1, late: false, span: 0, lag: 0, generation: -1, listed: false },
   }
 }
 
-/** Where a move short of its node sends its body, its place then its turn: scratch every world
- *  shares, written and sent at once. */
-const shortPlace = new Float64Array(3),
-  shortTurn = new Float64Array(4)
+/** Where a move carried on from its node's last pose sends its body, its place then its turn:
+ *  scratch every world shares, written and sent at once. */
+const alongPlace = new Float64Array(3),
+  alongTurn = new Float64Array(4)
 
-/** `node`'s body driven where its node stood `behind` of its move since the frame before back from
- *  where it stands now: on the line between its two places, on the shorter arc between its two
- *  turns. */
-function driveBehind(
+/** `node`'s body driven where its node's move carries it `lead` simulated seconds past its last
+ *  pose, less the lead it was set on its node at (`lag`): on the line through its two places, on
+ *  the arc through its two turns, short of the last or past it. A move of no known seconds — its
+ *  first, or one over a frame that simulated none — goes onto its node, its lead the lag. */
+function driveAlong(
   writer: Pick<CommandWriter, 'moveKinematic'>,
   node: FollowedNode,
-  behind: number,
+  lead: number,
 ) {
-  const along = 1 - behind
-  for (let k = 0; k < 3; k++) shortPlace[k] = lerp(node.was[k], node.now[k], along)
-  slerpQuaternion(shortTurn, node.wasTurn, 0, node.turn, 0, along)
-  normalizeQuaternion(shortTurn)
-  writer.moveKinematic(node.slot, shortPlace, shortTurn)
+  if (!(node.span > 0)) node.lag = lead
+  const ahead = lead - node.lag
+  if (ahead === 0) writer.moveKinematic(node.slot, node.now, node.turn)
+  else {
+    const along = 1 + ahead / node.span
+    for (let k = 0; k < 3; k++) alongPlace[k] = lerp(node.was[k], node.now[k], along)
+    slerpQuaternion(alongTurn, node.wasTurn, 0, node.turn, 0, along)
+    normalizeQuaternion(alongTurn)
+    writer.moveKinematic(node.slot, alongPlace, alongTurn)
+  }
 }
 
+/** `node` written for the body of generation `body` in its slot, in frame `frame` simulating
+ *  `seconds`: its first pose of the frame makes its last the one before, `seconds` back when the
+ *  frame before wrote it for that body, still driven — else at no known time (`span`, 0). */
+function framePose(node: FollowedNode, body: number, frame: number, seconds: number) {
+  const renewed = node.generation !== body
+  if (!renewed && node.moved === frame) return
+  node.span = !renewed && node.listed && node.moved === frame - 1 ? seconds : 0
+  node.poses.copyWithin(0, POSE)
+  node.generation = body
+  node.moved = frame
+}
+
+/** Whether `node`'s last pose reaches the commands of frame `frame`: written in it before they
+ *  go, or after the frame before's went. */
+const reaches = (node: FollowedNode, frame: number) => node.moved + (node.late ? 1 : 0) === frame
+
 /**
- * THE ONE RULE A KINEMATIC BODY FOLLOWS ITS NODE BY. A node the page poses in a frame stands at
- * the frame's time, the simulation short of it by what the frame's steps leave owed: `behind` of
- * the frame's time (`../step/stepClock.ts`). Its body is driven over the frame's steps
- * (`moveKinematic`) to where its node stood at the simulation's time: back from where it stands
- * now along its move since the frame before by that share (`driveBehind`). A node moving at a
- * steady rate then moves its body at that rate at every step, whatever the frames' lengths. A
- * body's first move, and a move of a frame with none behind — one owing no step: the next that
- * owes one moves it on —, go onto the node. A body left short, its node not moved again, is driven
- * onto it with the next frame's commands (`settle`): a node that stops leaves its body still on
- * it. Nothing is kept for a body no frame moves; a move copies its node's pose and, short, blends.
+ * THE ONE RULE A KINEMATIC BODY FOLLOWS ITS NODE BY, decided as each frame's commands go
+ * (`settle`), whenever the page wrote the node. A pose written in a frame stands at its time —
+ * written before its commands go (an animation, the controller) or after them (the page's frame
+ * functions, `onFrame`) —, its move from the pose of the frame before made over that frame's
+ * simulated seconds (`advanced` of `../step/stepClock.ts`). Its steps taken, the simulation trails
+ * the frame's time by what they leave owed (`left`): it stands that far short of a pose written
+ * before the commands go, the frame's seconds less that past one written after the frame
+ * before's went. Its body is driven over the frame's steps (`moveKinematic`) where its node's move
+ * carries it by that lead, less the one it was set on its node at as its move began
+ * (`driveAlong`): it never catches up, and a node moving at a steady rate moves its body at that
+ * rate at every step, whatever the frames' lengths and the moment the page writes it; a frame of
+ * no step leaves it where it was. A move with no pose of the frame before — its first, one after a
+ * frame that did not write its node — or of no simulated seconds goes onto its node. A body whose
+ * node a frame left unwritten is driven onto it once and let go: a node that stops leaves its body
+ * still on it, and a body at rest costs nothing. Until a frame tells them its time, and while the
+ * page's per-step hooks are held, moves go onto their nodes as written, each on its step (`frame`).
  */
 function createKinematicMoves(
   writer: Pick<CommandWriter, 'moveKinematic'>,
@@ -387,54 +417,56 @@ function createKinematicMoves(
 ) {
   /** By slot, the node of each kinematic body a frame moved, made once a slot (`followedNode`). */
   const followed: (FollowedNode | undefined)[] = []
-  /** The nodes whose body a move left short of them, each listed once. */
-  const short: FollowedNode[] = []
-  /** The frames begun (`frame`), and this one's share behind. */
+  /** The nodes whose bodies the frames' commands drive, each listed once. */
+  const driven: FollowedNode[] = []
+  /** The frames begun (`frame`), whether this one's commands went (`settle`), its simulated
+   *  seconds and what its steps leave owed of them, and whether its moves wait for the commands. */
   let frames = 0,
-    behind = 0
+    sent = false,
+    advanced = 0,
+    owed = 0,
+    timed = false
   return {
-    /** A frame begins, `share` of its time ahead of the simulation (`behind` of the clock): none
-     *  while each step's writes land on that step (the page's per-step hooks held). */
-    frame(share: number) {
+    /** A frame begins, simulating `seconds`, its steps leaving `left` owed (`advanced`, `left` of
+     *  the clock); `held`, the page's per-step hooks held: its moves are written at once. */
+    frame(seconds: number, left: number, held = false) {
       frames++
-      behind = share
+      sent = false
+      advanced = seconds
+      owed = left
+      timed = !held
     },
-    /** The kinematic body in slot `index`, its node now at `position` turned `quaternion`, driven
-     *  where that node stood at the simulation's time (the rule above). */
+    /** The kinematic body in slot `index`, its node now at `position` turned `quaternion`: driven
+     *  after it as the frame's commands go (`settle`), or onto it at once while untimed. */
     move(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
       const node = (followed[index] ??= followedNode(index))
-      if (node.generation !== generation[index]) {
-        node.generation = generation[index]
-        node.since = frames
-      }
-      // Its first move of the frame: where it stood as the frame began is where it stood last.
-      if (node.moved !== frames) node.poses.copyWithin(0, POSE)
-      node.moved = frames
+      framePose(node, generation[index], frames, advanced)
       for (let k = 0; k < 3; k++) node.now[k] = position[k]
       for (let k = 0; k < 4; k++) node.turn[k] = quaternion[k]
-      node.short = behind > 0 && node.since !== frames
-      if (!node.short) writer.moveKinematic(index, position, quaternion)
-      else {
-        driveBehind(writer, node, behind)
-        if (!node.listed) short.push(node)
+      node.late = sent
+      if (!timed) writer.moveKinematic(index, position, quaternion)
+      else if (!node.listed) {
         node.listed = true
+        driven.push(node)
       }
     },
-    /** The frame's moves written, before its commands go: each body an earlier frame left short
-     *  of its node and this one did not move driven onto it; those this one left short kept. */
+    /** The frame's commands go: each body whose node's pose reaches them driven after it, kept;
+     *  any other — all while untimed — driven onto its node and let go, or, taken out, let go. */
     settle() {
+      sent = true
       let kept = 0
-      for (let i = 0; i < short.length; i++) {
-        const node = short[i]
-        if (node.moved === frames && node.short) short[kept++] = node
-        else {
-          node.listed = false
-          // A body taken out since — its slot emptied or another's — is moved no more.
-          if (node.moved !== frames && node.generation === generation[node.slot])
-            writer.moveKinematic(node.slot, node.now, node.turn)
+      for (let i = 0; i < driven.length; i++) {
+        const node = driven[i],
+          present = node.generation === generation[node.slot]
+        if (present && timed && reaches(node, frames)) {
+          driveAlong(writer, node, (node.late ? advanced : 0) - owed)
+          driven[kept++] = node
+          continue
         }
+        node.listed = false
+        if (present) writer.moveKinematic(node.slot, node.now, node.turn)
       }
-      short.length = kept
+      driven.length = kept
     },
   }
 }

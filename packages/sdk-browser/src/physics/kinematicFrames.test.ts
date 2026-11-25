@@ -1,5 +1,7 @@
 // A kinematic body a page moves by its node each frame (`createNodeFollower`), on frames whose
-// lengths stray as a browser's do: driven to where its node stood at the simulation's time
+// lengths stray as a browser's do, its node written before the frame's commands go — as an
+// animation writes one — or after the frame's steps — as a page's frame functions do (`onFrame`):
+// driven where its node's move carries it by the time the frame's steps reach
 // (`createKinematicMoves`, `bodies/bodies.ts`), it moves at its node's speed at every fixed step,
 // a crate on it keeps its place on it, and its node stopped, it stops on it. Stepped on the
 // committed module as the worker steps it: each frame's kinematic moves over all its steps.
@@ -45,14 +47,15 @@ function hitX(jolt: Module, y: number) {
 
 /**
  * A kinematic slab with a crate on it, its node moved each frame as a page moves one — gathering
- * `GATHER` to `SPEED`, holding it `HOLD` s, then left still at once —, on frames of lengths about
- * `mean` (`unevenFrames`), the slab and the crate read by rays after every fixed step: the most
- * the slab's body's speed at a step strayed from `SPEED` once its node had held it a step's time
- * (a step before then reaches back into its gathering), the most the crate slid on it while it
- * moved, how far from its node the slab's body stood once it stood still, and how far it moved
- * after.
+ * `GATHER` to `SPEED`, holding it `HOLD` s, then left still at once — before the frame's commands
+ * go, or after its steps (`late`), on frames of lengths about `mean` (`unevenFrames`), the slab
+ * and the crate read by rays after every fixed step: the most the slab's body's speed at a step
+ * strayed from `SPEED` once the frames' commands had carried that speed a step's time (a step
+ * before then reaches back into its gathering; a move after a frame's steps goes with the next
+ * frame's commands), the most the crate slid on it while it moved, how far from its node the
+ * slab's body stood once it stood still, and how far it moved after.
  */
-async function ridden(mean: number) {
+async function ridden(mean: number, late: boolean) {
   const rig = await pushRig(GRAVITY_PRESETS.earth)
   const slab = new Mesh(box(SIDE, DEPTH, SIDE), new Material('meshStandard'))
   slab.position.set(0, -DEPTH / 2, 0)
@@ -65,8 +68,9 @@ async function ridden(mean: number) {
   let [x, crate] = read()
   const place = crate - x
   const next = unevenFrames(mean)
-  let [speed, node, held, strayed, slid] = [0, 0, 0, 0, 0]
-  /** The frame's length, and whether its node had held its speed a step's time as it began. */
+  let [speed, node, held, carried, strayed, slid] = [0, 0, 0, 0, 0, 0]
+  /** The frame's length, and whether its commands had carried its node's speed a step's time as
+   *  it began. */
   let seconds = 0,
     steady = false
   // The page's move of its node in the frame, as a scene's gathering floor moves one.
@@ -81,10 +85,14 @@ async function ridden(mean: number) {
     if (steady) strayed = Math.max(strayed, Math.abs((x - was) / PHYSICS_STEP / SPEED - 1))
     slid = Math.max(slid, Math.abs(crate - x - place))
   }
+  const [beforeSend, afterSteps] = late ? [undefined, move] : [move, undefined]
   while (held < HOLD) {
     seconds = next()
-    steady = held >= PHYSICS_STEP
-    rig.frame(seconds, move, stepped)
+    steady = carried >= PHYSICS_STEP
+    // The speed the frame before's move wrote: a move after its steps goes with this frame's.
+    const written = speed === SPEED
+    rig.frame(seconds, beforeSend, stepped, afterSteps)
+    if (late ? written : speed === SPEED) carried += seconds
     if (speed === SPEED) held += seconds
   }
   for (let f = 0; f < STILL; f++) rig.frame(next())
@@ -95,15 +103,25 @@ async function ridden(mean: number) {
   return { strayed, slid, off, moved: Math.abs(after - stopped) }
 }
 
-test('on uneven frames a slab keeps its node’s speed, carries its crate, stops on it', async () => {
+/** `ridden` on frames about each of `FRAME_MEANS`, its node moved after each frame's steps when
+ *  `late`: at its node's speed at every step, its crate riding it, stopped on its node. */
+async function ridesItsNode(late: boolean) {
   for (const mean of FRAME_MEANS) {
-    const { strayed, slid, off, moved } = await ridden(mean)
+    const { strayed, slid, off, moved } = await ridden(mean, late)
+    const order = late ? "after each frame's steps" : "before each frame's commands"
     const said =
-      `frames of ${(mean * 1000).toFixed(3)} ms ± ${FRAME_JITTER * 100} %: its speed ` +
-      `${(strayed * 100).toFixed(2)} % off at worst, the crate slid ${slid.toFixed(4)} m; ` +
-      `stopped ${off.toExponential(1)} m off its node, then moved ${moved.toExponential(1)} m`
+      `frames of ${(mean * 1000).toFixed(3)} ms ± ${FRAME_JITTER * 100} %, moved ${order}: ` +
+      `its speed ${(strayed * 100).toFixed(2)} % off at worst, the crate slid ` +
+      `${slid.toFixed(4)} m; stopped ${off.toExponential(1)} m off its node, then moved ` +
+      `${moved.toExponential(1)} m`
     assert.ok(strayed < SPEED_SHARE, `at its node's speed at every step: ${said}`)
     assert.ok(slid < SLID, `its crate rides it: ${said}`)
     assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
   }
-})
+}
+
+test('on uneven frames a slab keeps its node’s speed, carries its crate, stops on it', () =>
+  ridesItsNode(false))
+
+test('its node moved after each frame’s steps, a slab keeps its speed, carries its crate', () =>
+  ridesItsNode(true))

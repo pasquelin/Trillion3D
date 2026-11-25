@@ -93,14 +93,15 @@ export async function pushRig(gravity = 0) {
       scene.add(mesh)
       return mesh
     },
-    /** A frame `seconds` after the last: its time told the kinematic moves, what the page does in
-     *  it (`page`), the bodies reconciled, those an earlier frame left short of their nodes driven
-     *  on (`createKinematicMoves`), the forces applied since the last frame sent over the time it
-     *  moved the clock by, then the steps it owes as the worker takes them, `stepped` after
-     *  each. */
-    frame(seconds: number, page = () => {}, stepped = () => {}) {
+    /** A frame `seconds` after the last: what it simulates and what its steps leave owed told the
+     *  kinematic moves, what the page does in it (`page`), the bodies reconciled, the kinematic
+     *  ones driven after their nodes as its commands go (`createKinematicMoves`), the forces
+     *  applied since the last frame sent over the time it moved the clock by, then the steps it
+     *  owes as the worker takes them, `stepped` after each, and what the page does after them
+     *  (`after`), as a world's frame functions run (`onFrame`). */
+    frame(seconds: number, page = () => {}, stepped = () => {}, after = () => {}) {
       const steps = clock.frame(seconds)
-      bodies.kinematic.frame(clock.behind)
+      bodies.kinematic.frame(clock.advanced, clock.left)
       page()
       bodies.reconcile(new Set(), thrown)
       bodies.kinematic.settle()
@@ -113,6 +114,7 @@ export async function pushRig(gravity = 0) {
         poses.receive(jolt.poses(count), count, bodies, 1)
         stepped()
       }
+      after()
     },
     /** Frames of `seconds` for `duration` seconds, `each` run before each. */
     frames(seconds: number, duration: number, each: () => void = () => {}) {

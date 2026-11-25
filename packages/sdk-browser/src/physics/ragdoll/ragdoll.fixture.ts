@@ -221,11 +221,11 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
 
 /**
  * A frame of `world` `seconds` after the last on `clock`, a session's (`../step/stepClock.ts`), as
- * a page whose frames last as long as they come plays it: the kinematic moves told the share of it
- * its steps fall short of, its hooks and its page side (`frame`), the bodies left short of their
- * nodes driven on (`createKinematicMoves`), then the steps it owes as the worker takes them — the
- * frame's commands with the first, their kinematic moves over them all —, and their tick. A frame
- * owing none sends its commands with the next that does.
+ * a page whose frames last as long as they come plays it: the kinematic moves told what it
+ * simulates and what its steps leave owed, its hooks and its page side (`frame`), the kinematic
+ * bodies driven after their nodes as its commands go (`createKinematicMoves`), then the steps it
+ * owes as the worker takes them — the frame's commands with the first, their kinematic moves over
+ * them all —, and their tick. A frame owing none sends its commands with the next that does.
  */
 export function pacedFrame(
   world: Pick<Awaited<ReturnType<typeof ragdollWorld>>, 'bodies' | 'frame' | 'step' | 'receive'>,
@@ -233,7 +233,7 @@ export function pacedFrame(
   seconds: number,
 ) {
   const steps = clock.frame(seconds)
-  world.bodies.kinematic.frame(clock.behind)
+  world.bodies.kinematic.frame(clock.advanced, clock.left)
   world.frame(seconds, Math.max(1, steps))
   world.bodies.kinematic.settle()
   for (let owing = steps; owing > 0; owing--) world.step(owing)
