@@ -7,7 +7,8 @@
 // HOW AN ACT REACHES THE BODY, through the reflexes' frame (`reflexControl`):
 //  - `actsBegin`, before the phase: each act's time and level moved on, then what the acts ask of
 //    the stance this step, the acts on its feet last (`askFeet`, law 10) — where its weight leans
-//    (`Acts::lean`, added to the balance's reference), how its trunk bends (`Acts::bend`), how far it crouches and folds
+//    (`Acts::lean`, added to the balance's reference), the way an act throws it (`Acts::goes`),
+//    how its trunk bends (`Acts::bend`), how far it crouches and folds
 //    (`Reflexes::crouch`, `fold`), a guard it raises (`Acts::guard`) —, what they take of its
 //    muscles (`Acts::strength`, a limb's own) and of its quickness (`Acts::slow`), and the balance
 //    they end: curled up, seized, its muscles gone, it falls.
@@ -41,8 +42,18 @@
 //     the rate, `sway.phase` ahead —, its head hanging, its arms slack, its answers slow.
 //  5. FLINCH: the head's guard raised toward what comes (`ragdollBrace.cpp`'s guard), the trunk
 //     bent away, ducked, for `flinch.time`. DODGE: its legs push it off the ground the way asked
-//     (`pushOffGround`, as strong as every act of the step leaves them) toward `dodge.speed` over
-//     `dodge.push` — its steps catch it —, bent that way and ducked.
+//     (`pushOffGround`, as strong as every act of the step leaves them, no harder than its soles
+//     grip) toward `dodge.speed` over `dodge.push`, bent that way and ducked, its stance going
+//     with it (`Acts::goes`): pushing nothing against that way while its legs push, and along it
+//     its reference never behind its capture point for the act's time — it comes to rest where
+//     it is thrown, no farther than its feet hold it; thrown past what its soles bear that way —
+//     their ends, not their rounding, which bears nothing past them, read so on the feet it was
+//     thrown off (`ragdollBalance.cpp` thrownRuns) —, the step of its foot on that side catches
+//     it — leaving once a reaction has run since the act began, not since it was thrown past
+//     them: it knew where it went as it asked it (`Acts::thrownFor`) — and it stands where it
+//     came to —;
+//     let go of, it stands over its feet — those it stepped onto, or those it never left —, as a
+//     lean let go of does.
 //     STRIKE: its free hands — one, with a side asked — thrown at a point, or as far as the arm
 //     reaches along a way, the arm's muscle `strike.tone`, its weight `strike.lean` behind the
 //     blow, out and back within `strike.time`.
@@ -970,6 +981,18 @@ struct Acts {
   /// its axis times its angle in the world; how much of a guard it raises, from 0 to 1.
   JPH::Vec3 lean = JPH::Vec3::sZero(), bend = JPH::Vec3::sZero();
   float guard = 0;
+  /// The way an act throws it across up, a unit way times that act's share — a dodge's, from its
+  /// first step to its end (law 5) —, and whether its legs push it that way at this step: its
+  /// stance goes with it, along that way its reference never behind its capture point, and pushes
+  /// nothing against it while its legs push (`ragdollBalance.cpp` stanceReference, pushStance);
+  /// on the feet it was thrown off, that point is read along that way against their ends, not
+  /// their rounding (`ragdollBalance.cpp` thrownRuns). How long it has known that way, seconds:
+  /// the act that throws it, from its first step, this one counted as a reaction counts it
+  /// (`Reflexes::reacting`) — its reaction to the catch that throw asks has run since then
+  /// (`ragdollBalance.cpp` answerCatch).
+  JPH::Vec3 goes = JPH::Vec3::sZero();
+  bool throws = false;
+  float thrownFor = 0;
   /// The share of its muscles and holds left, and each arm's and each leg's own (left, right);
   /// how many times slower it reacts; how far a reaching hand keeps out of its body, metres (0:
   /// not at all); the share of gravity that weighs on it.
