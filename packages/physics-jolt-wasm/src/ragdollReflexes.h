@@ -249,7 +249,8 @@
 //    Nothing posing it (`unposed`: gone limp after a shot, or its muscles gone), it neither
 //    writhes nor holds a tone, nor is it kept from rest or awake by an act of its own: a crawl, a
 //    rise, a flail, a shiver, a guard — asked, or a crowd's —, its tiring (`movesLying`,
-//    `actsMove`, `actsBegin`, `guardFrom`).
+//    `actsMove`, `actsBegin`, `guardFrom`); an act's level as it changes, within `body.ease`,
+//    keeps it from rest all the same (`Acts::easing`).
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies — its model moved there, and down onto the ground it lies on —,
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it
@@ -413,7 +414,8 @@
 //    by `shot.foldSeen` of a gut shot's fold, its muscles firm, for `shot.kneelTime`·knees,
 //    sagging;
 //    then it goes limp — nothing poses it (`unposed`), falling or lying, nor do its own acts, which
-//    neither move it nor keep it from rest or awake, what is done to it acting on it alone; till
+//    neither move it nor keep it from rest or awake — but while their level changes (law 4) —,
+//    what is done to it acting on it alone; till
 //    an act of its own muscles is asked to move it (`endLimp`: tipping over on its knees still, it
 //    falls on at once), it is shot again once off them — shot on them, it kneels on limp — or
 //    reset (`resetReflexes`) — and falls on; a leg torn off

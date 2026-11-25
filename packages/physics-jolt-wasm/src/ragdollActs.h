@@ -552,8 +552,9 @@
 // A limp body takes the acts' poses as it takes its fall's reflexes — curled up where it lies,
 // trembling, afloat —; one nothing poses (`unposed`: its muscles gone, `Acts::out`, or gone limp
 // after a shot till an act of its own muscles is asked to move it, `endLimp`) takes none, and its
-// own acts neither move it, guard it nor keep it from rest or awake: what is done to it alone acts
-// on it — a force, a pull, a blast, a stream, its weight, the water, a belt (`UPON`, `actsMove`).
+// own acts neither move it, guard it nor keep it from rest or awake — but while an act's level
+// changes, within `body.ease` (`Acts::easing`) —: what is done to it alone acts on it — a force,
+// a pull, a blast, a stream, its weight, the water, a belt (`UPON`, `actsMove`).
 // None of those, nor one that only weighs on what it does (`QUIET`), nor one at no weight, nor
 // carried as awake as none (law 15: borne limp), moves it by its muscles (`byMuscles`): asked,
 // none takes it back.
@@ -939,8 +940,8 @@ struct Acts {
   /// The acts asked or still easing out; none: nothing runs.
   ActBits live;
   /// Whether an act's level changed at this step, or an act moves the body on — its tiring, a
-  /// climb, a lift, a rise —: it is not at rest. Nothing posing it (`unposed`), only one done to
-  /// it (`UPON`) moves it on so (`actsBegin`).
+  /// climb, a carry's lift, a rise —: it is not at rest. Nothing posing it (`unposed`), only an
+  /// act's level as it changes sets it (`actsBegin`).
   bool easing = false;
   /// What they ask of the stance: how far its weight leans across up, metres; its trunk's bend,
   /// its axis times its angle in the world; how much of a guard it raises, from 0 to 1.
