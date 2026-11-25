@@ -69,8 +69,9 @@
 //    began, `Acts::stepped`), along that way outside the polygon itself: a sole's rounding bears
 //    nothing past its ends (`ragdollBalance.cpp` thrownRuns) — by more than that momentum left
 //    brings back — the trunk stopped again within the stance, the flywheel's capture — for the
-//    body's reaction time (`body.reaction` — for the catch its own throw asks, from that act's
-//    first step: it knew where it went, `Acts::thrownFor` —; the next steps of a row at once, in
+//    body's reaction time (`body.reaction` — for the catch its own throw asks, no farther past
+//    those ends than that throw alone carries it, from that act's first step: it knew where it
+//    went, `Acts::thrownFor` —; the next steps of a row at once, in
 //    the very step the last comes down, read against the soles it came down on), a sole down, the
 //    leg in the air of a body on one foot, a walk's legs in turn, its stance open the
 //    foot named to close it — never the foot that caught the body again, the other waiting behind,

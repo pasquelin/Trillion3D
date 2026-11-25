@@ -584,18 +584,28 @@ Vec3 streamOn(Rig &rig, const Act &act, float w, float dt) {
   return all;
 }
 
-/// A dodge `act`, `on` while asked, its share `w`, thrown its way `away` across up at a step of
+/// A dodge `act`, `on` while asked, its share `w`, thrown its way `away` across `up` at a step of
 /// `dt`: its way kept while its legs push it there, over `dodge.push` (`actsEnd`), none after; its
 /// stance going that way with it for as long as it dodges (`Acts::goes`), pushing nothing against
 /// it while its legs push (`Acts::throws`); known since its first step, this one counted
-/// (`Acts::thrownFor`); at that first step, on the feet it is thrown off (`Acts::stepped`).
-void throwAway(Rig &rig, Act &act, Vec3 away, float w, bool on, float dt) {
+/// (`Acts::thrownFor`); at that first step, on the feet it is thrown off (`Acts::stepped`), how far
+/// its capture point stands past them not read yet (`Acts::thrownFrom`). Its legs push it toward
+/// `dodge.speed` over `dodge.push` for whole steps, a step past it at most: the speed v they give
+/// it over that time T carries its centre v·T / 2 while they push, and its capture point v / ω
+/// further (`omegaNow`) — as far as its throw alone carries that point (`Acts::thrownReach`).
+void throwAway(Rig &rig, Act &act, Vec3 away, Vec3 up, float w, bool on, float dt) {
   Acts &a = rig.reflexes.acts;
-  if (act.time == 0) a.stepped = false;
-  act.kept = on && act.time < std::max(rig.tuned[TUNE_DODGE_PUSH], dt) ? away : Vec3::sZero();
+  if (act.time == 0) {
+    a.stepped = false;
+    a.thrownFrom = std::numeric_limits<float>::infinity();
+  }
+  float push = std::max(rig.tuned[TUNE_DODGE_PUSH], dt), lasts = push + dt;
+  act.kept = on && act.time < push ? away : Vec3::sZero();
   a.goes += away * w;
   a.throws = a.throws || !act.kept.IsNearZero();
   a.thrownFor = std::max(a.thrownFor, act.time + dt);
+  float gives = rig.tuned[TUNE_DODGE_SPEED] * act.weight * lasts / push;
+  a.thrownReach = std::max(a.thrownReach, gives * (lasts / 2 + 1 / omegaNow(rig, up)));
 }
 
 /// What act `kind` asks of this step (`Acts`' asks, `Reflexes::crouch` and `fold`), and what it
@@ -669,7 +679,7 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
       if (kind == ACT_BLAST || kind == ACT_GUARD) break;
       a.bend += up.Cross(away) * (rig.tuned[dodge ? TUNE_DODGE_BEND : TUNE_FLINCH_BEND] * w);
       r.crouch += rig.tuned[dodge ? TUNE_DODGE_DUCK : TUNE_FLINCH_DUCK] * w;
-      if (dodge) throwAway(rig, act, away, w, on, dt);
+      if (dodge) throwAway(rig, act, away, up, w, on, dt);
       break;
     }
     // What pushes or draws it for as long as it is held: its steps follow, however many.
@@ -1086,7 +1096,7 @@ void actsBegin(Rig &rig, float dt) {
   // muscles gone at the last step — read before `Acts::out` is asked anew below.
   const bool limp = unposed(r);
   a.lean = a.bend = a.yields = a.goes = Vec3::sZero();
-  a.guard = a.avoid = a.kick[0] = a.kick[1] = a.thrownFor = 0;
+  a.guard = a.avoid = a.kick[0] = a.kick[1] = a.thrownFor = a.thrownReach = 0;
   a.strength = a.slow = a.weigh = a.arm[0] = a.arm[1] = a.leg[0] = a.leg[1] = 1;
   a.out = a.floats = a.borne = a.drawn = a.easing = a.stirs = a.carried = a.throws = false;
   a.steer = 0;

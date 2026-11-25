@@ -39,10 +39,13 @@ function bornMost(leg: number, omega: number, stood: number) {
   return (stood + slack) / (push / 2 + 1 / omega) / leg
 }
 
-/** Thrown at `legs` legs a second, which its soles bear: no foot stepped, and it ends the act
- *  where it was thrown, standing. */
-async function bornAt(legs: number) {
-  const { world, ragdoll, from, ground, steps } = await dodging({ dodge: { speed: legs } })
+/** A body as `dodging` stands it. */
+type Dodging = Awaited<ReturnType<typeof dodging>>
+
+/** Thrown at `legs` legs a second, which its soles bear, as `dodging` stood it (`body`): no foot
+ *  stepped, and it ends the act where it was thrown, standing. */
+function bornAt(legs: number, body: Dodging) {
+  const { world, ragdoll, from, ground, steps } = body
   const time = RAGDOLL_TUNING.dodge.time.default
   // The speed it is asked, m/s, and how far that speed carries its centre by the act's end.
   const speed = legs * ragdoll.measures.leg
@@ -62,8 +65,13 @@ async function bornAt(legs: number) {
 }
 
 test('a dodge its soles bear ends the act where it was thrown, no step taken', async () => {
-  const { ragdoll, from, ground, steps } = await dodging()
-  const { stood } = nearSole(ragdoll, steps.soles, from)
-  const most = bornMost(ragdoll.measures.leg, omegaOf(from, ground), stood)
-  for (const share of SHARES) await bornAt(share * most)
+  // The most read on the first body as it stood — its speed, read by the dodge alone, set on it
+  // then —, thrown at the first share; each next share on a body of its own, set as it is staged.
+  const first = await dodging()
+  const { stood } = nearSole(first.ragdoll, first.steps.soles, first.from)
+  const most = bornMost(first.ragdoll.measures.leg, omegaOf(first.from, first.ground), stood)
+  first.ragdoll.tuning = { dodge: { speed: SHARES[0] * most } }
+  bornAt(SHARES[0] * most, first)
+  for (const share of SHARES.slice(1))
+    bornAt(share * most, await dodging({ dodge: { speed: share * most } }))
 })

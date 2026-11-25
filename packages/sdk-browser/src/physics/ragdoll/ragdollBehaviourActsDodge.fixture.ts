@@ -1,9 +1,10 @@
 /**
  * The test humanoid as the dodge tests take it (`ragdollActs.h` law 5): staged on the dodge's row
- * by the engine (`staged`), its tuning patched, standing still a while before it is asked; the
- * speeds they throw it at; and what they read of a throw — how far its centre is carried by the
- * act's end, the sole on its way's side, the first step a shove then asks. Lengths in metres, a
- * frame one fixed step; its front -z, its right +x: the way it is thrown.
+ * by the engine (`staged`) or as a test stages it, its tuning patched, standing still a while
+ * before it is asked; the speeds they throw it at; and what they read of a throw — how far its
+ * centre is carried by the act's end, the sole on its way's side, the first step a shove then asks
+ * and whether it waited a reaction. Lengths in metres, a frame one fixed step; its front -z, its
+ * right +x: the way it is thrown.
  */
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import {
@@ -11,7 +12,7 @@ import {
   type RagdollTuningPatch,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
-import { centreOf, G, type World } from './ragdollBehaviour.fixture.ts'
+import { centreOf, G, STEP, type World } from './ragdollBehaviour.fixture.ts'
 import { frames } from './ragdollBehaviourBody.fixture.ts'
 import { solesHeight, staged, stepsOf } from './ragdollBehaviourStand.fixture.ts'
 import { massCentre, shove, STEPS_ONCE } from './ragdollReflexes.fixture.ts'
@@ -20,7 +21,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
 /** The way it is thrown: its right. */
 export const ASIDE = { x: 1, y: 0, z: 0 }
 /** How long it stands before it is asked to dodge, s: still on its feet. */
-export const STILL = 0.5
+const STILL = 0.5
 /** The share of each number its law gives that it keeps: its push lasts whole steps, its holds
  *  damp a few hundredths of what they see moving over a step, a frame's mean speed straddles the
  *  push's last step, and the duck its dodge asks lowers its centre — its pendulum a little
@@ -41,11 +42,17 @@ export const BORNE = 0.2
  *  0.7 s. */
 export const THROWN = 1 / 3
 
-/** The humanoid staged on the dodge's row, its tuning patched by `tuning`, stood `STILL`: its
- *  world, itself, its centre of mass then, the height its soles stand at and their steps followed
- *  from there (`stepsOf`). */
-export async function dodging(tuning?: RagdollTuningPatch) {
-  const { world, ragdoll } = await staged(ragdollBehaviour('dodge'))
+/** A body made in a world of its own and stood there: that world and that body. */
+type Stage = () => Promise<{ world: World; ragdoll: Ragdoll }>
+
+/** The humanoid staged on the dodge's row — or by `stage` —, its tuning patched by `tuning`, stood
+ *  `STILL`: its world, itself, its centre of mass then, the height its soles stand at and their
+ *  steps followed from there (`stepsOf`). */
+export async function dodging(
+  tuning?: RagdollTuningPatch,
+  stage: Stage = () => staged(ragdollBehaviour('dodge')),
+) {
+  const { world, ragdoll } = await stage()
   if (tuning) ragdoll.tuning = tuning
   world.run(frames(STILL))
   const ground = solesHeight(ragdoll)
@@ -89,4 +96,18 @@ export function shovedStep(
     if (ragdoll.is('stumbling')) return f
   }
   return -1
+}
+
+/** How far a shove's first step may leave from a reaction after it, frames, either side: the frame
+ *  and a half short of it a shove's first step is held to as the frames of its count add up
+ *  (`ragdollBehaviourReaction.test.ts`), and as far past it — the shove read in its own frame or
+ *  the next. */
+const LEEWAY = 1.5
+
+/** Whether the first step a shove asks, `stepped` frames after it (`shovedStep`), left a reaction
+ *  after it (`body.reaction`), its capture point past its soles at once: no sooner and no later,
+ *  within `LEEWAY`. */
+export function reactedTo(stepped: number) {
+  const reaction = RAGDOLL_TUNING.body.reaction.default
+  return stepped >= 0 && Math.abs(stepped * STEP - reaction) <= LEEWAY * STEP
 }
