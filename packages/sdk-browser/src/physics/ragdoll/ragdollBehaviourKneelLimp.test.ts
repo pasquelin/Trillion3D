@@ -13,6 +13,7 @@ import { kneeling } from './ragdollBehaviourKneel.fixture.ts'
 import {
   apart,
   asTwins,
+  curledOn,
   LET_GO,
   spentOn,
   tipsFalling,
@@ -55,10 +56,8 @@ test("its time on its knees up, its wound's hand lets go with its muscles", asyn
 })
 
 /** Seconds it is left lying past its fall on (`spentOn`) — its writhe's whole time at the defaults
- *  (`writhe.time` · `reflexes.writhe`, 1.5 s), then its rest —, and the seconds it is then given
- *  to curl, asked anew. */
+ *  (`writhe.time` · `reflexes.writhe`, 1.5 s), then its rest — before it is asked to curl. */
 const LAIN = 3
-const CURLED = 1
 
 test('its time on its knees up, it lies limp till the page asks it an act anew', async () => {
   const [spent, slack] = [(await spentOn(false)).body, (await spentOn(true)).body]
@@ -68,11 +67,7 @@ test('its time on its knees up, it lies limp till the page asks it an act anew',
     lain <= LET_GO,
     `lain ${LAIN} s, a forearm's tip ${n(lain, 4)} m from its twin's with no muscle`,
   )
-  for (const body of [spent, slack]) {
-    body.ragdoll.act('curl')
-    after(body, Math.round(CURLED / STEP))
-  }
-  const curled = twinsApart(spent, slack)
+  const curled = curledOn(spent, slack)
   assert.ok(
     curled > LET_GO,
     `asked to curl, a forearm's tip ${n(curled, 4)} m from its twin's with no muscle`,

@@ -732,9 +732,10 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   stream, its weight, the water, a belt): knocked out, till it comes round; limp after a shot,
   till the page asks an act of its muscles at some weight, as it did not a moment before — its
   get-up's `act('rise')` too; not one that only weighs on what it does (`health`, `fatigue`,
-  `injuredArm`, `injuredLeg`, `avoid`, `friction`) nor one done to it —, which takes it at once,
-  tipping over on its knees still or not; till it is shot again once off its knees — shot on them,
-  it kneels on limp —; or till the page takes it back (`recover`).
+  `injuredArm`, `injuredLeg`, `avoid`, `friction`), one done to it, nor `act('carried')` at a
+  `value` of 0, borne limp —, which takes it at once, tipping over on its knees still or not; till
+  it is shot again once off its knees — shot on them, it kneels on limp —; or till the page takes
+  it back (`recover`).
   _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
   so that `getUpClips`' clip of its side lies where its body does — down on
   the ground it lies on: fallen off a ledge, it rises where it landed —, blended in
