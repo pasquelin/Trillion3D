@@ -6,10 +6,11 @@ import type { CookedKind, SharedShape, SharedShapes } from '../sharedShapes.ts'
 import { cookedHref, type Model } from '../tiles/tilePlace.ts'
 
 /** What every factory of a model's cooked bodies makes them with: the command writer, the body
- *  slots it claims and releases, the shared shapes, the redraw asked and the refusal told. */
+ *  slots it claims and releases and its kinematic ones' moves, the shared shapes, the redraw
+ *  asked and the refusal told. */
 export type CookedParts = {
   writer: CommandWriter
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'claim' | 'release'>
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'claim' | 'release' | 'kinematic'>
   shapes: SharedShapes
   invalidate: () => void
   failed: (error: EngineError) => void

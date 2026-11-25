@@ -167,11 +167,11 @@ struct World {
    *  speed, m/s, below which a contact does not bounce: that threshold times the fixed step. */
   float restitutionThreshold = 0, restitutionSpeed = 0;
   bool stepping = false;
-  /** The fixed steps of the page's frame this run's kinematic moves reach their node over
+  /** The fixed steps of the page's frame this run's kinematic moves reach their pose over
    *  (`jolt_step`): at least 1, the next step for a run without one. */
   uint32_t frameSteps = 1;
   /** The kinematic bodies a MOVE_KINEMATIC drives, each listed once however often it is moved, its
-   *  slot counting the steps its last move still runs (`Slot::moveLeft`): stopped at its node once
+   *  slot counting the steps its last move still runs (`Slot::moveLeft`): stopped at its pose once
    *  none is left (`stopKinematic`). A body not moved is never listed. */
   std::vector<KinematicMove> moving;
   float elapsed() const { return stepping ? fixedStep : 0.0f; }
@@ -194,9 +194,9 @@ inline uint32_t slotIndexOf(JPH::BodyID id) { return world().engineOf[id.GetInde
 
 /// Executes `words` command words; returns false (with `world().error` set) on the first failure.
 bool runCommands(const uint32_t *words, uint32_t count);
-/// After a step: each kinematic move counts it, and a body whose move it ended stops where its
-/// node stands — its speed was that move's alone (`World::moving`). Nothing for a world that moved
-/// none.
+/// After a step: each kinematic move counts it, and a body whose move it ended stops at the pose
+/// it was sent — its speed was that move's alone (`World::moving`). Nothing for a world that
+/// moved none.
 void stopKinematic();
 /// The page's leave for every pair a body being removed was in; its later removal is ignored.
 void leaveAll(uint32_t engine);

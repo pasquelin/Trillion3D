@@ -384,8 +384,8 @@ export function startJolt(
     /** The fixed step it was started at, s. */
     fixedStep: step,
     /** Copies `count` of `words` into the command buffer, runs them, steps `dt` seconds; returns
-     *  the pose count. A kinematic move among them reaches its node over `frameSteps` fixed steps,
-     *  the page's frame's (`jolt_step`), and stops there. */
+     *  the pose count. A kinematic move among them reaches the pose it was sent over `frameSteps`
+     *  fixed steps, the page's frame's (`jolt_step`), and stops there. */
     step(words: Uint32Array | null, dt: number, count = words?.length ?? 0, frameSteps = 1) {
       if (count > commandWords) {
         commands = jolt.jolt_buffer(0, count)

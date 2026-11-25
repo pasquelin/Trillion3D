@@ -145,8 +145,8 @@ function createCookedLifecycle(parts: CookedParts, held: HeldOpenings) {
 }
 
 /** How `model`'s bodies follow it (`followModel`) — a carried one driven where its node is, any
- *  other kinematic one where its model puts it —: made once an opening, its first move, so a model
- *  moved every frame makes no closure. */
+ *  other kinematic one after where its model puts it (`bodies.kinematic`) —: made once an
+ *  opening, its first move, so a model moved every frame makes no closure. */
 function cookedFollowing(
   parts: CookedParts,
   opening: Opening,
@@ -169,7 +169,7 @@ function cookedFollowing(
     place(one, { position, quaternion }) {
       const slot = one.id & BODY_INDEX
       if (one.carried) driveCarried(writer, one.carried, slot)
-      else if (!one.moves) writer.moveKinematic(slot, position, quaternion)
+      else if (!one.moves) bodies.kinematic.move(slot, position, quaternion)
     },
   } satisfies ModelFollowing<CookedMadeBody, Refused>
 }

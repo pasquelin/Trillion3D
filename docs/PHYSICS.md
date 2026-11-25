@@ -160,8 +160,11 @@ rubber?, print? }`, at most 254, a value left out the body's) by its rank in `qu
   ([terrain](sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
   `PHYSICS_FAILED` (mesh named).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
-  drives kinematic there over the frame's fixed steps, pushing what it meets, and stops it there: a
-  node that stops moving leaves its body still (`cookedMove.test.ts`).
+  drives kinematic after it over the frame's fixed steps, pushing what it meets: to where it stood
+  at the simulation's time, which trails the frame's by the time the clock keeps short of a step,
+  so a node at a steady speed moves its body at that speed at every step, whatever the frames'
+  lengths (`kinematicFrames.test.ts`); a node that stops brings its body onto it with the next
+  frame and leaves it still (`cookedMove.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
 'metal' | 'rubber' | 'ice' | 'stone' | 'glass' | 'asphalt' | 'sand' | 'snow' | 'grass' | 'mud'`
   (each preset also the `rubber` a tyre leaves and the `print` it presses, the tyre marks'), own

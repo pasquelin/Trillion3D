@@ -91,7 +91,7 @@ export function events(jolt: Module) {
 
 /** The query of a ray from `origin` along `travel`, as far as it reaches, on the sight
  *  channel. */
-function rayQuery(origin: readonly number[], travel: readonly number[]) {
+export function rayQuery(origin: readonly number[], travel: readonly number[]) {
   const query = new Uint32Array(CAST_WORDS)
   query[CAST_AT.kind] = CAST.ray
   query[CAST_AT.ignored] = NO_INDEX

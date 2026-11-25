@@ -236,7 +236,8 @@ uint32_t *jolt_buffer(uint32_t which, uint32_t words) {
 
 /// Runs `commandWords` words of commands, then, when `dt` is above 0, advances by one fixed step
 /// (`jolt_init`'s, the only one the page steps by) in one collision step; the commands' kinematic
-/// moves reach their node over `frameSteps` steps, the page's frame's (`World::frameSteps`).
+/// moves reach the pose they were sent over `frameSteps` steps, the page's frame's
+/// (`World::frameSteps`).
 /// Returns the pose count, or 0xFFFFFFFF on failure (`jolt_error`).
 uint32_t jolt_step(uint32_t commandWords, float dt, uint32_t frameSteps) {
   trillion::World &w = world();

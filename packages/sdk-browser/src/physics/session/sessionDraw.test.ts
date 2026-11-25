@@ -27,7 +27,7 @@ function countedParts(drawn: { step: number; owed: number }, draws: string[]) {
     ragdolls: null,
     pushes: { write() {} },
     character: { flush() {} },
-    bodies: { left: [] },
+    bodies: { left: [], kinematic: { settle() {} } },
     // No page hook held: the frame sends its steps at once and the page reads the newest tick.
     ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
     ...{

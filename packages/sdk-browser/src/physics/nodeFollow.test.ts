@@ -25,7 +25,7 @@ import {
  *  walked by their entries. */
 function followNodeBefore(
   node: Object3D,
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested'>,
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested' | 'kinematic'>,
   writer: CommandWriter,
   tiles: { moved(node: Object3D): void },
   follow: (node: Object3D) => void,

@@ -43,6 +43,12 @@ export function createStepClock(step: number) {
     /** The simulated seconds the last frame moved the clock by, the time dropped not counted: what
      *  a force the page applied acts over (`../session/sessionPushes.ts`). */
     advanced: 0,
+    /** The share of the last frame's time its steps fell short of: the time they left owed over
+     *  the time it moved the clock by (`advanced`); none for a frame owing no step — its writes
+     *  wait for the next that owes one —, nor for a paused clock's. What a node the page poses in
+     *  the frame stands ahead of the simulation by, in its move since the frame before
+     *  (`createKinematicMoves`, `../bodies/bodies.ts`). */
+    behind: 0,
     /** Steps asked of the paused clock (`step`) its frames have not taken yet. */
     get asked() {
       return asked
@@ -59,7 +65,7 @@ export function createStepClock(step: number) {
       const step = pace.fixedStep
       drawn.step = steps - 1
       drawn.owed = owed
-      clock.advanced = 0
+      clock.advanced = clock.behind = 0
       if (clock.paused) return takeAsked(limit)
       asked = 0
       if (!(seconds > 0) || steps >= limit) return 0
@@ -70,6 +76,8 @@ export function createStepClock(step: number) {
       if (steps + taken >= limit) [taken, owed] = [limit - steps, 0]
       steps += taken
       clock.advanced = taken * step + owed - before
+      // A step taken, it moved the clock by more than the time it left owed: a share under 1.
+      if (taken > 0) clock.behind = owed / clock.advanced
       return taken
     },
   }
