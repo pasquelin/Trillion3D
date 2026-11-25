@@ -6,21 +6,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../math/src/constants.ts'
-import { mulberry32 } from '../../../math/src/sequence/random.ts'
 import { HIT_AT } from '../../../sdk-core/src/physics/layout.ts'
 import { GRAVITY_PRESETS, PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { pushRig } from './bodyPushes.fixture.ts'
+import { FRAME_JITTER, FRAME_MEANS, pushRig, unevenFrames } from './bodyPushes.fixture.ts'
 import { rayQuery, type Module } from './module.fixture.ts'
 
-/** The frames' mean lengths, s — a page drawn 60 and 120 times a second —, how far each strays
- *  from it either way at most, as a share of it — a browser's frames under load —, and the seed
- *  their lengths are drawn from: the same frames at every run. */
-const MEANS = [1 / 60, 1 / 120]
-const JITTER = 0.3
-const SEED = 1527
 /** The slab: its side and its depth, m, its top at 0; the crate on it a unit cube. */
 const SIDE = 8
 const DEPTH = 0.5
@@ -43,12 +36,6 @@ const SPEED_SHARE = 0.01
 const SLID = 0.005
 const ON_NODE = 1e-5
 
-/** Frame lengths about `mean`, `JITTER` of it either way at most, drawn from `SEED`. */
-function frameLengths(mean: number) {
-  const random = mulberry32(SEED)
-  return () => mean * (1 + JITTER * (2 * random() - 1))
-}
-
 /** Where along x a ray along +x at height `y` first meets a body of `jolt`, m. */
 function hitX(jolt: Module, y: number) {
   const hit = jolt.cast(rayQuery([FROM, y, 0], [REACH, 0, 0]))
@@ -59,7 +46,7 @@ function hitX(jolt: Module, y: number) {
 /**
  * A kinematic slab with a crate on it, its node moved each frame as a page moves one — gathering
  * `GATHER` to `SPEED`, holding it `HOLD` s, then left still at once —, on frames of lengths about
- * `mean` (`frameLengths`), the slab and the crate read by rays after every fixed step: the most
+ * `mean` (`unevenFrames`), the slab and the crate read by rays after every fixed step: the most
  * the slab's body's speed at a step strayed from `SPEED` once its node had held it a step's time
  * (a step before then reaches back into its gathering), the most the crate slid on it while it
  * moved, how far from its node the slab's body stood once it stood still, and how far it moved
@@ -77,7 +64,7 @@ async function ridden(mean: number) {
   const read = () => [hitX(rig.jolt, -DEPTH / 2), hitX(rig.jolt, 0.5)]
   let [x, crate] = read()
   const place = crate - x
-  const next = frameLengths(mean)
+  const next = unevenFrames(mean)
   let [speed, node, held, strayed, slid] = [0, 0, 0, 0, 0]
   /** The frame's length, and whether its node had held its speed a step's time as it began. */
   let seconds = 0,
@@ -109,10 +96,10 @@ async function ridden(mean: number) {
 }
 
 test('on uneven frames a slab keeps its node’s speed, carries its crate, stops on it', async () => {
-  for (const mean of MEANS) {
+  for (const mean of FRAME_MEANS) {
     const { strayed, slid, off, moved } = await ridden(mean)
     const said =
-      `frames of ${(mean * 1000).toFixed(3)} ms ± ${JITTER * 100} %: its speed ` +
+      `frames of ${(mean * 1000).toFixed(3)} ms ± ${FRAME_JITTER * 100} %: its speed ` +
       `${(strayed * 100).toFixed(2)} % off at worst, the crate slid ${slid.toFixed(4)} m; ` +
       `stopped ${off.toExponential(1)} m off its node, then moved ${moved.toExponential(1)} m`
     assert.ok(strayed < SPEED_SHARE, `at its node's speed at every step: ${said}`)

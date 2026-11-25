@@ -11,12 +11,11 @@ import { createMoveFollower } from './nodePose.ts'
  * The page moved or hid a node: THE ONE WALK every body under it follows by. A page's body follows
  * by the one rescale rule (`followBody`): placed where the page put it — a kinematic one driven
  * after it (`bodies.kinematic`), any other teleported, a soft one with its vertices and its
- * simulation kept
- * —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made again at the new one (`bodies.remake`,
- * a refusal handed to `failed`). A compiled model met on the way carries its tiles and declared
- * bodies (`tiles.moved`, `followModel`), and each compiled node a body moves is put where it now
- * stands (`createMoveFollower`). Made once a session, the walk and what it hands `followBody` with it: a
- * node posed every frame makes no closure.
+ * simulation kept —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made
+ * again at the new one (`bodies.remake`, a refusal handed to `failed`). A compiled model met on
+ * the way carries its tiles and declared bodies (`tiles.moved`, `followModel`), and each compiled
+ * node a body moves is put where it now stands (`createMoveFollower`). Made once a session, the
+ * walk and what it hands `followBody` with it: a node posed every frame makes no closure.
  */
 export function createNodeFollower(
   bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested' | 'kinematic'>,
