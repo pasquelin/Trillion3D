@@ -884,6 +884,11 @@ struct Reflexes {
   /// (`mapMoments`): its trunk bent about the hips, and both arms circling about the shoulders; and
   /// what each leg turns about its hip, left then right (`legInertia`: none for a leg lost).
   float trunkInertia = 0, armsInertia = 0, legsInertia[2] = {0, 0};
+  /// The cosine of the most each knee's joint lets it bend from straight, left then right
+  /// (`mapKnee`, a leg with its calf alone): what the lowest its hip comes over its ankle is read
+  /// from (`ragdollActsWall.cpp` slideLeg). Kept here, as what a slope reads is (`laid`): a `Leg`
+  /// fills its three cache lines.
+  float kneeFolds[2] = {-1, -1};
   /// How far the animation holds its soles over the ground it stands on, metres: the least seen
   /// as a standing foot was planted (0 before one). A step lands its foot as far over the ground.
   float clear = 0;

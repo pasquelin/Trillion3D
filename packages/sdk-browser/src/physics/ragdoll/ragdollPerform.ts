@@ -254,6 +254,13 @@ export const partCentre = (ragdoll: RagdollHandle, k: number) =>
     .applyQuaternion(ragdoll.parts[k].quaternion)
     .add(ragdoll.parts[k].position)
 
+/** Part `k`'s capsule's half line in the world now, at its root's scale: from its middle
+ *  (`partCentre`) to one of its ends, the other that middle less it. */
+export const halfLineOf = (ragdoll: RagdollHandle, k: number) =>
+  new Vector3(0, ragdoll.asset.parts[k].halfHeight * ragdoll._scale, 0)
+    .applyQuaternion(new Quaternion().fromArray(ragdoll.asset.parts[k].rotation))
+    .applyQuaternion(ragdoll.parts[k].quaternion)
+
 /** The body's mass, kilograms, and its centre of mass now, in the world at its root's scale: its
  *  parts' capsules' centres (`partCentre`) weighed by `masses` — by default as the module runs
  *  them (`partMasses`): the centre the simulation carries — but those torn off, which weigh
@@ -320,12 +327,8 @@ function tipOf(
   const { centre, mass } = massOf(ragdoll)
   let [front, low] = [-Infinity, Infinity]
   ragdoll.asset.parts.forEach((part, k) => {
-    const { quaternion, torn } = ragdoll.parts[k]
-    if (torn || part.role !== sole) return
-    const middle = partCentre(ragdoll, k)
-    const line = new Vector3(0, part.halfHeight * scale, 0)
-      .applyQuaternion(new Quaternion(...part.rotation))
-      .applyQuaternion(quaternion)
+    if (ragdoll.parts[k].torn || part.role !== sole) return
+    const [middle, line] = [partCentre(ragdoll, k), halfLineOf(ragdoll, k)]
     for (const end of [middle.clone().add(line), middle.clone().sub(line)]) {
       front = Math.max(front, end.dot(way) + part.radius * scale)
       low = Math.min(low, end.y - part.radius * scale)

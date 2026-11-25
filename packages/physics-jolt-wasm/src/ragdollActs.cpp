@@ -220,7 +220,7 @@ void bendTrunk(Rig &rig, Vec3 axis, float angle, float muscle) {
 void holdTrunk(Rig &rig, float muscle) {
   foldTrunk(rig, 0, muscle);
   for (RagdollPartState &part : rig.parts) {
-    if (part.parent < 0 || (part.role != ROLE_NECK && part.role != ROLE_HEAD)) continue;
+    if (!neckJoint(part)) continue;
     rebase(rig, part);
     tone(part, muscle);
   }
