@@ -727,9 +727,14 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   stirred for good — moved fast, or for as long as it took to rest, by more than its own weight
   gives it as it sinks: a tap leaves it at rest, and so does a limb coming down after it, the side
   it lies on told afresh. Gone limp on its knees after a shot (`knees`), or knocked out
-  (`act('giveWay')`), nothing poses it — no writhe, no tone, no act asked before —: knocked out,
-  till it comes round; limp after a shot, till the page asks it an act anew (its get-up's
-  `act('rise')` too), shoots it again or takes it back (`recover`).
+  (`act('giveWay')`), nothing poses it — no writhe, no tone, no act asked before, none keeping it
+  from rest or awake —, what is done to it acting on it all the same (a force, a pull, a blast, a
+  stream, its weight, the water, a belt): knocked out, till it comes round; limp after a shot,
+  till the page asks an act of its muscles at some weight, as it did not a moment before — its
+  get-up's `act('rise')` too; not one that only weighs on what it does (`health`, `fatigue`,
+  `injuredArm`, `injuredLeg`, `avoid`, `friction`) nor one done to it —, which takes it at once,
+  tipping over on its knees still or not; till it is shot again once off its knees — shot on them,
+  it kneels on limp —; or till the page takes it back (`recover`).
   _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
   so that `getUpClips`' clip of its side lies where its body does — down on
   the ground it lies on: fallen off a ledge, it rises where it landed —, blended in

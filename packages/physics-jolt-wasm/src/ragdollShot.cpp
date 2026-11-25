@@ -700,7 +700,8 @@ bool kneel(Rig &rig, float dt) {
   float late = rig.tuned[TUNE_SHOT_KNEEL_LATE];
   bool over = shot.held < 0 ? shot.kneel > folding + late : shot.held > stay + late;
   if (over || trunk.Dot(up) < rig.tuned[TUNE_SHOT_KNEEL_TILT]) return (endKneel(r), false);
-  // Its time on its knees up, it goes limp there and tips over.
+  // Its time on its knees up, it goes limp there and tips over — till an act of its own muscles
+  // asked of it ends its kneel (`endLimp`).
   if (shot.held > stay) {
     for (RagdollPartState &part : rig.parts) part.driveMuscle = 0;
     shot.limp = true;
@@ -731,6 +732,14 @@ bool kneel(Rig &rig, float dt) {
     r.bits |= RAGDOLL_STATUS_KNEELING;
   }
   return true;
+}
+
+void endLimp(Reflexes &r) {
+  if (!r.shot.limp) return;
+  r.shot.limp = false;
+  // Tipping over limp on its knees, nothing held it there: its kneel ends — which would make it
+  // limp anew (`kneel`) — and it falls on from where it is.
+  endKneel(r);
 }
 
 }  // namespace trillion

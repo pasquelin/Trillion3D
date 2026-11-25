@@ -921,7 +921,7 @@ void fall(Rig &rig, float dt) {
   // gone limp there, nothing poses it — from the very step its time there runs out, which `kneel`
   // tells (`Shot::limp`): what the page asks of its head and hands lets go with its muscles.
   if (kneel(rig, dt)) {
-    if (!limp && !r.shot.limp) poseFalling(rig, dt);
+    if (!unposed(r)) poseFalling(rig, dt);
     return;
   }
   // Limp, nothing poses its arms, but a hand that feels its load (`grip.load`) feels its grip all
