@@ -91,7 +91,7 @@ export function events(jolt: Module) {
 
 /** The query of a ray from `origin` along `travel`, as far as it reaches, on the sight
  *  channel. */
-export function rayQuery(origin: readonly number[], travel: readonly number[]) {
+function rayQuery(origin: readonly number[], travel: readonly number[]) {
   const query = new Uint32Array(CAST_WORDS)
   query[CAST_AT.kind] = CAST.ray
   query[CAST_AT.ignored] = NO_INDEX
@@ -106,11 +106,21 @@ export const rayDown = (x: number) => rayQuery([x, 5, 0], [0, -10, 0])
 /** A ray down at `x` through the module, straight (`rayDown`): its hit words. */
 export const castDown = (jolt: Module, x: number) => jolt.cast(rayDown(x))
 
-/** The height at which a ray from `origin` along `travel` (`rayQuery`) meets `jolt`'s bodies; NaN
- *  where it meets none. */
-export function hitHeight(jolt: Module, origin: readonly number[], travel: readonly number[]) {
+/** The coordinate on `axis` — 0 to 2, x to z: its height unless told — of the point where a ray
+ *  from `origin` along `travel` (`rayQuery`) meets `jolt`'s bodies; NaN where it meets none. */
+export function hitCoordinate(
+  jolt: Module,
+  origin: readonly number[],
+  travel: readonly number[],
+  axis = 1,
+) {
   const hit = jolt.cast(rayQuery(origin, travel))
-  return hit[HIT_AT.body] === NO_INDEX ? NaN : new Float32Array(hit.buffer)[HIT_AT.point + 1]
+  return hit[HIT_AT.body] === NO_INDEX ? NaN : new Float32Array(hit.buffer)[HIT_AT.point + axis]
+}
+
+/** Throws what it is handed: a refusal or a failure a fixture is told of fails the test. */
+export const thrown = (error: unknown) => {
+  throw error
 }
 
 /** `world.raycast(ray, options)` asked of `jolt`, its bodies those of `bodies`: the hit named. */

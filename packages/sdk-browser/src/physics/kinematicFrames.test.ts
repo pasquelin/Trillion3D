@@ -2,20 +2,18 @@
 // lengths stray as a browser's do, its node written before the frame's commands go — as an
 // animation writes one — or after the frame's steps — as a page's frame functions do (`onFrame`):
 // driven where its node's move carries it by the time the frame's steps reach
-// (`createKinematicMoves`, `bodies/bodies.ts`), it moves at its node's speed at every fixed step,
-// a crate on it keeps its place on it, its node set metres ahead in one frame it goes there
-// without passing it, and its node stopped, it stops on it. Stepped on the committed module as
-// the worker steps it: each frame's kinematic moves over all its steps.
+// (`createKinematicMoves`, `bodies/kinematicMoves.ts`), it moves at its node's speed at every
+// fixed step, a crate on it keeps its place on it, its node set metres ahead in one frame it goes
+// there without passing it, and its node stopped, it stops on it. Stepped on the committed module
+// as the worker steps it: each frame's kinematic moves over all its steps.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_INDEX } from '../../../math/src/constants.ts'
-import { HIT_AT } from '../../../sdk-core/src/physics/layout.ts'
 import { GRAVITY_PRESETS, PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { FRAME_JITTER, FRAME_MEANS, pushRig, unevenFrames } from './bodyPushes.fixture.ts'
-import { rayQuery, type Module } from './module.fixture.ts'
+import { hitCoordinate, type Module } from './module.fixture.ts'
 
 /** The slab: its side and its depth, m, its top at 0; the crate on it a unit cube. */
 const SIDE = 8
@@ -48,12 +46,9 @@ const PAST = SPEED * PHYSICS_STEP + ON_NODE
 
 type Rig = Awaited<ReturnType<typeof pushRig>>
 
-/** Where along x a ray along +x at height `y` first meets a body of `jolt`, m. */
-function hitX(jolt: Module, y: number) {
-  const hit = jolt.cast(rayQuery([FROM, y, 0], [REACH, 0, 0]))
-  assert.notEqual(hit[HIT_AT.body], NO_INDEX, `a body met ${y} m up`)
-  return new Float32Array(hit.buffer)[HIT_AT.point]
-}
+/** Where along x a ray along +x at height `y` first meets a body of `jolt`, m; NaN where it meets
+ *  none (`hitCoordinate`). */
+const hitX = (jolt: Module, y: number) => hitCoordinate(jolt, [FROM, y, 0], [REACH, 0, 0], 0)
 
 /** A rig under earth's gravity with the kinematic slab in it, still at 0, and that slab. */
 async function slabbed() {

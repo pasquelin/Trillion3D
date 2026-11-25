@@ -2,8 +2,8 @@
 // on frames whose lengths stray as a browser's do (`pacedFrame`), its scene moving the floor's node
 // as each frame begins, or after the frame's steps as a page's frame functions do (`pageOrder`):
 // the floor's body moves at its node's speed at every step (`createKinematicMoves`,
-// `../bodies/bodies.ts`), so it rides it on its feet until the floor has stopped, as on frames of
-// one fixed step. On a person's feet (`shod`).
+// `../bodies/kinematicMoves.ts`), so it rides it on its feet until the floor has stopped, as on
+// frames of one fixed step. On a person's feet (`shod`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'

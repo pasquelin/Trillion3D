@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
 import { MOTION, SHAPE } from '../../../sdk-core/src/physics/layout.ts'
 import { fieldModule, fieldOf } from './heightField.fixture.ts'
-import { hitHeight, startModule } from './module.fixture.ts'
+import { hitCoordinate, startModule } from './module.fixture.ts'
 import { body, id } from './records.fixture.ts'
 
 /** A floor 4 m a side at y 1, its two triangles of one winding. */
@@ -36,7 +36,7 @@ test('a ray meets a static triangle floor from above and from below', async () =
     indices: FLOOR_TRIANGLES,
   })
   jolt.step(writer.take(), 0)
-  hitBothWays((origin, travel) => hitHeight(jolt, origin, travel), 0.5, 0.25, 1)
+  hitBothWays((origin, travel) => hitCoordinate(jolt, origin, travel), 0.5, 0.25, 1)
 })
 
 test('a ray meets a height field from above and from below', async () => {
@@ -45,5 +45,5 @@ test('a ray meets a height field from above and from below', async () => {
     [-4, 0, -4],
   )
   ground.run(1)
-  hitBothWays((origin, travel) => hitHeight(ground.jolt, origin, travel), 0.3, 0.6, 1.5)
+  hitBothWays((origin, travel) => hitCoordinate(ground.jolt, origin, travel), 0.3, 0.6, 1.5)
 })

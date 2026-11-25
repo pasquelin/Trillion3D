@@ -16,8 +16,9 @@ import type { RagdollHandle } from './ragdoll.ts'
 import { centreOf, made, withPerson } from './ragdollBehaviour.fixture.ts'
 import { n, reader } from './ragdollBehaviourBody.fixture.ts'
 import { partMasses } from './ragdollMeasures.ts'
-import { staged, stageWorld, stagingOf } from './ragdollBehaviourStand.fixture.ts'
+import { staged, stagingOf } from './ragdollBehaviourStand.fixture.ts'
 import { stageBehaviour } from './ragdollStage.ts'
+import { stageWorld } from './ragdollStageWorld.fixture.ts'
 
 test("a drop's run and spin are pushes of no point — the parts' own momentum at their centres of mass —, never hits", async () => {
   const world = await ragdollWorld()

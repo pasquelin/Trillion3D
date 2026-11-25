@@ -15,7 +15,7 @@ import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createPhysicsJoints } from './joints.ts'
-import { moduleRaycast, startModule } from '../module.fixture.ts'
+import { moduleRaycast, startModule, thrown } from '../module.fixture.ts'
 import { physicsLink } from '../physicsLink.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { createPhysicsVehicles } from '../vehicle/vehicles.ts'
@@ -66,9 +66,7 @@ export async function jointRig(
      *  each step's state; `live`: the page then waits for the next tick, as a live worker's does,
      *  and the wheels stay on their way (`../step/twoSteps.ts`). */
     run(steps: number, live = false) {
-      bodies.reconcile(new Set(), (error) => {
-        throw error
-      })
+      bodies.reconcile(new Set(), thrown)
       joints.reconcile(wanted)
       vehicles.reconcile(driven)
       vehicles.flush()

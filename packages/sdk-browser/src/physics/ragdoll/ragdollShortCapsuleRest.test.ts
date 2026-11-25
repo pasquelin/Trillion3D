@@ -24,7 +24,7 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { pushRig } from '../bodyPushes.fixture.ts'
-import { hitHeight } from '../module.fixture.ts'
+import { hitCoordinate } from '../module.fixture.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, lowestOf, type World } from './ragdollBehaviour.fixture.ts'
 import { frames, reader } from './ragdollBehaviourBody.fixture.ts'
@@ -191,7 +191,7 @@ test('a capsule body long enough for its side keeps its length: a ray down its a
   all.forEach((round, i) => capsuleBody(world, round, [2 + i, 1, 0], [0, 0, 0, 1]))
   world.run(1)
   all.forEach(({ radius, halfHeight }, i) => {
-    const top = hitHeight(world.jolt, [2 + i, 5, 0], [0, -10, 0])
+    const top = hitCoordinate(world.jolt, [2 + i, 5, 0], [0, -10, 0])
     const keeps = i < kept.length
     const reach = radius + (keeps ? halfHeight : 0)
     assert.ok(

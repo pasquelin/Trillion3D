@@ -21,8 +21,8 @@ import {
   FROM_FRONT,
   standingBody,
 } from './ragdollBehaviourShot.fixture.ts'
-import { stageWorld } from './ragdollBehaviourStand.fixture.ts'
 import { massCentre, partMasses } from './ragdollReflexes.fixture.ts'
+import { stageWorld } from './ragdollStageWorld.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Frames on its knees before it is knocked up; how it is sent, m/s: aside and up, as one body. */

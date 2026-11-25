@@ -9,6 +9,7 @@ import type { CookedBody } from '../../../../sdk-core/src/physics/cooked.ts'
 import type { PhysicsHost } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
+import { thrown } from '../module.fixture.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { SharedShapes } from '../sharedShapes.ts'
 import { createTileStreamer } from './tiles.ts'
@@ -43,9 +44,7 @@ export const sharedShapes = (
   new SharedShapes({
     writer,
     ledger: bodies.ledger,
-    failed: (error) => {
-      throw error
-    },
+    failed: thrown,
   })
 
 /** Lets the fetches in flight land: `streamedModel`'s fetch answers in microtasks alone, so the

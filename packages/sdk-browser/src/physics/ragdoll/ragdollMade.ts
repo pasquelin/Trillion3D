@@ -296,6 +296,9 @@ function copyStates(made: Made) {
 const clipGround = (made: Made, rising: boolean) =>
   rising ? resolveCameraWorld(made.ragdoll.model).matrixWorld.elements[13] : RAGDOLL_NO_GROUND
 
+/** Whether the module follows the animation in `mode`: an animated or active ragdoll. */
+const follows = (mode: number) => mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
+
 /** The frame's targets, in `mode`: sent while the module follows the animation (an animated or
  *  active ragdoll) and they moved, or it starts following them, reached over the frame's `steps`,
  *  with the ground their clip was made on (`clipGround`).
@@ -323,11 +326,10 @@ function writeTargets(
     rising && blending > 0
       ? made.pose.blendTargets(blending, made.ragdoll._torn)
       : (moved || rising || made.grounded) && made.pose.target()
-  const following = (m: number) => m === RAGDOLL_MODE.animated || m === RAGDOLL_MODE.active
   // Let go limp, it is sent the frame's targets once more — but from its get-up's ground, where
   // they are its clip's, not where its bodies go.
-  const letGo = mode === RAGDOLL_MODE.limp && following(made.mode) && !made.grounded
-  if ((following(mode) && (changed || mode !== made.mode)) || letGo)
+  const letGo = mode === RAGDOLL_MODE.limp && follows(made.mode) && !made.grounded
+  if ((follows(mode) && (changed || mode !== made.mode)) || letGo)
     writeRagdollPose(writer, made.id, steps, made.pose.targets, clipGround(made, rising))
 }
 

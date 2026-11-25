@@ -10,7 +10,7 @@ import {
   SHAPE,
 } from '../../../sdk-core/src/physics/layout.ts'
 import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
-import { events, hitHeight, startModule, type Module } from './module.fixture.ts'
+import { events, hitCoordinate, startModule, type Module } from './module.fixture.ts'
 import { body } from './records.fixture.ts'
 
 const id = (slot: number, generation: number) => slot | (generation << GENERATION_SHIFT)
@@ -44,7 +44,7 @@ test('a body removed for good wakes what rested on it asleep: a box asleep on a 
   const jolt = await startModule()
   pile(jolt, 2)
   // The top of the pile, from above: both boxes at rest on the floor, asleep once no pose is told.
-  const top = () => hitHeight(jolt, [0, 5, 0], [0, -10, 0])
+  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   let awake = 1
   for (let s = 0; s < 600 && awake; s++) awake = step(jolt)
   assert.equal(awake, 0, 'the pile sleeps')
@@ -61,7 +61,7 @@ test('a body removed for good wakes what rested on it asleep: a box asleep on a 
 test('a body that only leaves the simulation wakes nothing: a box asleep on a floor streamed out stays where it was, asleep, and rests on it once it is back', async () => {
   const jolt = await startModule()
   pile(jolt, 1)
-  const top = () => hitHeight(jolt, [0, 5, 0], [0, -10, 0])
+  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   let awake = 1
   for (let s = 0; s < 600 && awake; s++) awake = step(jolt)
   assert.equal(awake, 0, 'the box sleeps')
