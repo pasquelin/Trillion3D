@@ -52,8 +52,8 @@ constexpr ActBits HOLD_BODY{ACT_CARRY, ACT_PUSH_PULL, ACT_CATCH_OBJECT, ACT_HOLD
                             ACT_RIDE, ACT_BELT};
 /// The acts done to the body rather than by its muscles — what pushes, pulls or bears it, its
 /// weight, the water it is in, its straps, its muscles taken —: a body nothing poses (`unposed`)
-/// is moved and kept from rest by them alone (`actsBegin`, `actsMove`), and none of them takes it
-/// back (`byMuscles`).
+/// is moved and kept from rest by them alone (`actsMove`) — but while an act's level changes
+/// (`Acts::easing`) —, and none of them takes it back (`byMuscles`).
 constexpr ActBits UPON{ACT_FORCE_LEAN, ACT_FORCE, ACT_YANK, ACT_DRAG, ACT_LIFT, ACT_BLAST,
                        ACT_STREAM, ACT_WEIGHTLESS, ACT_AFLOAT, ACT_BELT, ACT_GIVE_WAY};
 
@@ -1103,10 +1103,10 @@ void actsBegin(Rig &rig, float dt) {
     if (STAND.test(kind)) continue;
     bool eased = a.easing;
     ask(rig, kind, act, up, dt);
-    // Nothing posing it, what one of its own acts moves on — its tiring, a climb, a lift — keeps
-    // it from rest no more (`Acts::easing`): what is done to it does (`UPON`), and so does an
-    // act's level as it changes.
-    if (limp && !UPON.test(kind)) a.easing = eased;
+    // Nothing posing it, what an act moves on as it is asked — its tiring, a climb, a carry's
+    // lift, its muscles going — keeps it from rest no more (`Acts::easing`): an act's level as it
+    // changes, above, still does.
+    if (limp) a.easing = eased;
     act.time += dt;
   }
   if ((a.live & STAND).any()) askFeet(rig, up, dt);

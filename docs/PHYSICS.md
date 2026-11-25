@@ -728,8 +728,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   gives it as it sinks: a tap leaves it at rest, and so does a limb coming down after it, the side
   it lies on told afresh. Gone limp on its knees after a shot (`knees`), or knocked out
   (`act('giveWay')`), nothing poses it — no writhe, no tone, no act asked before, none keeping it
-  from rest or awake —, what is done to it acting on it all the same (a force, a pull, a blast, a
-  stream, its weight, the water, a belt): knocked out, till it comes round; limp after a shot,
+  from rest or awake but while its level changes (`tuning.body.ease`) —, what is done to it acting
+  on it all the same (a force, a pull, a blast, a stream, its weight, the water, a belt): knocked
+  out, till it comes round; limp after a shot,
   till the page asks an act of its muscles at some weight, as it did not a moment before — its
   get-up's `act('rise')` too; not one that only weighs on what it does (`health`, `fatigue`,
   `injuredArm`, `injuredLeg`, `avoid`, `friction`), one done to it, nor `act('carried')` at a
