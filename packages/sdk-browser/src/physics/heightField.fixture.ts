@@ -7,7 +7,7 @@ import { ASLEEP_BIT, BODY_INDEX, MOTION, POSE_WORDS } from '../../../sdk-core/sr
 import { PHYSICS_STEP, type PhysicsHeightField } from '../../../sdk-core/src/physics/options.ts'
 import { resolveShape, type ResolvedShape } from '../../../sdk-core/src/physics/shape.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
-import { hitHeight, startModule } from './module.fixture.ts'
+import { hitCoordinate, startModule } from './module.fixture.ts'
 import { body, id } from './records.fixture.ts'
 
 /** A height field of `count` samples a side, 1 m apart, each of `height(i, j)`; each quad of the
@@ -90,6 +90,6 @@ export async function fieldModule(
       writer.heightFieldWrite(0, what, region, source, side)
     },
     /** The height of the ground a ray straight down meets at `x, z`; NaN for none. */
-    down: (x: number, z: number) => hitHeight(jolt, [x, 500, z], [0, -1000, 0]),
+    down: (x: number, z: number) => hitCoordinate(jolt, [x, 500, z], [0, -1000, 0]),
   }
 }

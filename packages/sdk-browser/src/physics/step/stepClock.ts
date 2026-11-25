@@ -42,7 +42,7 @@ export function createStepClock(step: number) {
     drawn: drawn as DrawnTime,
     /** The simulated seconds the last frame moved the clock by, the time dropped not counted: what
      *  a force the page applied acts over (`../session/sessionPushes.ts`), and what a node the page
-     *  posed in it moved over (`createKinematicMoves`, `../bodies/bodies.ts`). */
+     *  posed in it moved over (`createKinematicMoves`, `../bodies/kinematicMoves.ts`). */
     advanced: 0,
     /** The simulated seconds its steps leave owed: what the simulation, the steps owed so far
      *  taken, trails the last frame's time by (`createKinematicMoves`). */

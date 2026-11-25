@@ -21,7 +21,7 @@ import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.t
 import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createNodeFollower } from '../followNode.ts'
 import { createPhysicsJoints } from '../joint/joints.ts'
-import { startModule } from '../module.fixture.ts'
+import { startModule, thrown } from '../module.fixture.ts'
 import { physicsLink } from '../physicsLink.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import type { createStepClock } from '../step/stepClock.ts'
@@ -38,9 +38,7 @@ import type { Ragdoll } from './ragdollTypes.ts'
  *  thrown, or told to `failed`. */
 export function ragdollPage(
   budget: { ragdolls?: number; bodies?: number } = {},
-  failed: (error: unknown) => void = (error) => {
-    throw error
-  },
+  failed: (error: unknown) => void = thrown,
 ) {
   const scene = new Group()
   let dirty = true

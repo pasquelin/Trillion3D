@@ -10,7 +10,7 @@ import {
 } from '../../../../sdk-core/src/physics/layout.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { hitHeight, startModule } from '../module.fixture.ts'
+import { hitCoordinate, startModule } from '../module.fixture.ts'
 import { body } from '../records.fixture.ts'
 import { createCookedBodies } from './cookedBodies.ts'
 import { createNodeFollower } from '../followNode.ts'
@@ -154,7 +154,7 @@ test('a kinematic body driven to its node reaches it over its frame’s fixed st
   // A kinematic box of 1 m in slot 0, its top 0.5 m up; a ray down on it reads its top.
   writer.add(body(1 << GENERATION_SHIFT, MOTION.kinematic, 0, 0.5))
   jolt.step(writer.take(), 0)
-  const top = () => hitHeight(jolt, [0, 5, 0], [0, -10, 0])
+  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   const frame = (y: number, steps: number) => {
     writer.moveKinematic(0, [0, y, 0], [0, 0, 0, 1])
     const words = writer.take()
@@ -182,7 +182,7 @@ test('a kinematic body moved in a frame of no step, then again in a frame of two
   const writer = new CommandWriter()
   writer.add(body(1 << GENERATION_SHIFT, MOTION.kinematic, 0, 0.5))
   jolt.step(writer.take(), 0)
-  const top = () => hitHeight(jolt, [0, 5, 0], [0, -10, 0])
+  const top = () => hitCoordinate(jolt, [0, 5, 0], [0, -10, 0])
   const move = (y: number, dt: number, steps: number) => {
     writer.moveKinematic(0, [0, y, 0], [0, 0, 0, 1])
     const words = writer.take()
