@@ -96,6 +96,7 @@ void mapLimbs(Rig &rig) {
     if (leg.calf >= 0) {
       leg.upper = (rig.parts[leg.thigh].tip - rig.parts[leg.thigh].joint).Length();
       leg.lower = (rig.parts[leg.calf].tip - rig.parts[leg.calf].joint).Length();
+      mapKnee(rig, s);
     }
     if (leg.foot >= 0) limitsOf(rig.parts[leg.foot], rig.footLimits[s]);
     Arm &arm = r.arms[s];
@@ -175,7 +176,7 @@ void countLimbs(Rig &rig) {
   rig.passive = r.legs[0].calf >= 0 && r.legs[1].calf >= 0 ? 0u : uint32_t(RAGDOLL_STATUS_PASSIVE);
   r.trunkJoints = int(std::count_if(rig.parts.begin(), rig.parts.end(), trunkJoint));
   r.neckJoints = int(std::count_if(rig.parts.begin(), rig.parts.end(), [](const RagdollPartState &part) {
-    return part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD) && !part.torn;
+    return neckJoint(part) && !part.torn;
   }));
 }
 

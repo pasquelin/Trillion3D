@@ -16,11 +16,11 @@ import {
   type RagdollStimulus,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { angleOf, centreOf, HUMANOID, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import { angleOf, centreOf, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
 import { faceOf, frames, n, rankOf, stepCasts, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { WALL_PROOFS } from './ragdollBehaviourProofsFallsWall.fixture.ts'
-import { needOf, staged, uprightOf } from './ragdollBehaviourStand.fixture.ts'
+import { needOf, staged, uprightOf, wallFace } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 prove(WALL_PROOFS)
@@ -64,7 +64,7 @@ async function byWall(
   const own = needOf(row, 'wall')
   const wall: Wall = { ...own, ahead: ahead ?? own.ahead }
   const { world, ragdoll } = await staged({ ...row, needs: [{ kind: 'floor' }, wall] })
-  const [face, side] = [-wall.ahead * HUMANOID.leg, Math.sign(wall.ahead)]
+  const { face, side } = wallFace(world)
   const toWall = new Vector3(0, 0, -side)
   const ranks = PARTS.map((role) => rankOf(ragdoll, role, 1))
   const hand = rankOf(ragdoll, 'hand', 1)

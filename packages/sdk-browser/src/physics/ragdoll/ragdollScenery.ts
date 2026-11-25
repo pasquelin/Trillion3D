@@ -37,7 +37,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { RagdollHandle } from './ragdoll.ts'
-import { bodyWay, frameOf, partCentre, pointOf } from './ragdollPerform.ts'
+import { bodyWay, frameOf, halfLineOf, partCentre, pointOf } from './ragdollPerform.ts'
 import type { RagdollStageWorld } from './ragdollTypes.ts'
 
 /** A kind of need, and its need. */
@@ -160,10 +160,7 @@ export function readReach(s: Scenery, ragdoll: RagdollHandle) {
   ragdoll.asset.parts.forEach((part, k) => {
     if (ragdoll.parts[k].torn) return
     const middle = partCentre(ragdoll, k).dot(front) - from
-    const line = new Vector3(0, part.halfHeight * scale, 0)
-      .applyQuaternion(new Quaternion().fromArray(part.rotation))
-      .applyQuaternion(ragdoll.parts[k].quaternion)
-    const out = Math.abs(line.dot(front)) + part.radius * scale + gap
+    const out = Math.abs(halfLineOf(ragdoll, k).dot(front)) + part.radius * scale + gap
     ahead = Math.max(ahead, middle + out)
     behind = Math.max(behind, out - middle)
   })

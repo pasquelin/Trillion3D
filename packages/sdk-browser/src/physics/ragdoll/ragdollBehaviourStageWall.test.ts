@@ -1,40 +1,30 @@
 // A row's wall staged about a body (`ragdollScenery.ts` thingOf, `Scenery.reach`): its near face
 // `ahead` legs from the body's place, but never nearer that place than the body itself reaches
 // that way, past its touch gap (`tuning.body.touchGap`). The test humanoid given a head as big for
-// its leg as the site's hero's — 0.281 m about a centre over its place on a 0.782 m leg, deeper
-// behind it than the slide's wall, 0.35 legs — stands staged clear of that wall, no part of it on
-// it; the plain test humanoid's walls stand where their rows put them. Lengths in metres; its
-// front -z, its back +z.
+// its leg as the site's hero's (`heroHead`, `HEAD`) — 0.281 m about a centre over its place on a
+// 0.782 m leg, deeper behind it than the slide's wall, 0.35 legs — stands staged clear of that
+// wall, no part of it on it; the plain test humanoid's walls stand where their rows put them.
+// Lengths in metres; its front -z, its back +z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   RAGDOLL_BEHAVIOURS,
   ragdollBehaviour,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { centreOf, HUMANOID, lineOf, withPerson } from './ragdollBehaviour.fixture.ts'
+import { centreOf, HUMANOID, lineOf } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
+import { HERO, heroHead } from './ragdollBehaviourHeroHead.fixture.ts'
 import { needOf, staged, stagingOf, wallFace } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
-/** The hero's leg and its head's radius, m: its head's centre over its place, its head reaches
- *  that far behind it. */
-const HERO = { leg: 0.782, head: 0.281 }
-/** The test humanoid's head given the hero's, for its leg: a ball of this radius, m. */
+/** The test humanoid's head given the hero's, for its leg: a ball of this radius, m — 0.323 m on
+ *  its 0.9 m leg, its head's centre over its place, its head reaching that far behind it. */
 const HEAD = (HERO.head / HERO.leg) * HUMANOID.leg
 /** Within this, a wall stands where its row puts it, m: a nanometre. */
 const SAME = 1e-9
 /** The catalogue's rows whose scene holds a wall. */
 const WALLED = RAGDOLL_BEHAVIOURS.filter((row) => row.needs.some((need) => need.kind === 'wall'))
-
-/** `asset` with a person's joints and a head as big for its leg as the hero's (`HEAD`). */
-function heroHead(asset: RagdollAsset): RagdollAsset {
-  const parts = asset.parts.map((part) =>
-    part.role === 'head' ? { ...part, radius: HEAD, halfHeight: 0 } : part,
-  )
-  return withPerson({ ...asset, parts })
-}
 
 /** How far part `k`'s capsule stands off a wall's face at `face` along z, on `side` of the body
  *  (`wallFace`): from the face to its nearest point. */
@@ -48,7 +38,7 @@ test("a body whose head reaches past its row's wall is staged clear of it: no pa
   const row = ragdollBehaviour('wallSlide')
   const behind = -needOf(row, 'wall').ahead * HUMANOID.leg
   assert.ok(HEAD > behind, `its head ${n(HEAD)} m behind its place, its row's wall ${n(behind)} m`)
-  const { world, ragdoll } = await staged(row, heroHead)
+  const { world, ragdoll } = await staged(row, (asset) => heroHead(asset, HEAD))
   const { face, side } = wallFace(world)
   const offs = ragdoll.asset.parts.map((_, k) => offOf(ragdoll, k, face, side))
   const nearest = minOf(offs)
