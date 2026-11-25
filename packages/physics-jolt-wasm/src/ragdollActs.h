@@ -49,13 +49,14 @@
 //     thrown, no farther than its feet hold it. On the feet it was thrown off — no step of its
 //     stumble taken since the act began (`Acts::stepped`) —, that point is read along its way
 //     against their ends, not their rounding, which bears nothing past them (`ragdollBalance.cpp`
-//     thrownRuns). Past them by no more
-//     than its throw alone carries it — v·(T / 2 + 1 / ω) on from where it stood as the act began,
-//     its push giving it v over T (`Acts::thrownReach`, `Acts::thrownFrom`) —, the step of its foot
-//     on that side catches it a reaction after the act began: it knew where it went as it asked it
-//     (`Acts::thrownFor`). A catch past that, or not along its way — a shove, a hit —, is none its
-//     throw asks: it waits its reaction as any. It stands where it came to; let go of, it stands
-//     over its feet — those it stepped onto, or those it never left —, as a lean let go of does.
+//     thrownRuns). Past them, that point carried no farther than its throw alone carries it —
+//     v·(T / 2 + 1 / ω) on from where it stood over its planted ankles as the act began, which its
+//     pose never moves, its push giving it v over T (`Acts::thrownReach`, `Acts::thrownFrom`) —,
+//     the step of its foot on that side catches it a reaction after the act began: it knew where it
+//     went as it asked it (`Acts::thrownFor`). A catch past that, or not along its way — a shove, a
+//     hit —, is none its throw asks: it waits its reaction as any. It stands where it came to; let
+//     go of, it stands over its feet — those it stepped onto, or those it never left —, as a lean
+//     let go of does.
 //     STRIKE: its free hands — one, with a side asked — thrown at a point, or as far as the arm
 //     reaches along a way, the arm's muscle `strike.tone`, its weight `strike.lean` behind the
 //     blow, out and back within `strike.time`.
@@ -608,6 +609,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
 
 namespace trillion {
 
@@ -993,21 +995,23 @@ struct Acts {
   /// (`Reflexes::reacting`) — its reaction to the catch that throw asks (`Pendulum::thrown`) has
   /// run since then (`ragdollBalance.cpp` reactedFor). How far along that way its throw alone
   /// carries its capture point, metres, read at this step: its push giving it v over T —
-  /// `dodge.speed` over `dodge.push`, for whole steps: a step past it at most —, v·(T / 2 + 1 / ω)
-  /// (`throwAway`).
+  /// `dodge.speed` times the act's weight, over `dodge.push` for whole steps: a step past it at
+  /// most —, v·(T / 2 + 1 / ω) (`throwAway`).
   JPH::Vec3 goes = JPH::Vec3::sZero();
   bool throws = false;
   float thrownFor = 0, thrownReach = 0;
   /// Whether it stands no more on the feet the act that throws it threw it off: a step of its
   /// stumble taken since that act began (`startStep`). Kept between steps — standing steady counts
-  /// its stumble's steps anew (`Reflexes::steps`), not this, none as a throw begins (`throwAway`).
-  /// And how far past the farthest those feet reach along its way
-  /// its capture point stood as that act began, metres — short of it, less than none —, read at
-  /// that act's first step (`ragdollBalance.cpp` thrownRuns): its throw alone carries it past them
-  /// no farther than this and `thrownReach`. None read as it began — no sole down then —:
-  /// infinite (`throwAway`), any catch along its way read as that throw's.
+  /// its stumble's steps anew (`Reflexes::steps`), not this —, none as a throw begins
+  /// (`throwAway`). And how far along its way its capture point stood past the farthest of those
+  /// feet's planted ankles as that act began, metres — short of it, less than none —, read at that
+  /// act's first step (`ragdollBalance.cpp` thrownRuns, plantedReach): read from them again, its
+  /// throw alone carries it no farther than this and `thrownReach`. None read at that step — no
+  /// sole down, a stumble under way or a step in the air (`Reflexes::steps`, `swing`), or a body
+  /// not balancing on its feet (`ragdollBalance.cpp` stand, readCapture) —: infinite, as it is made
+  /// and as a throw begins (`throwAway`), any catch along its way read as that throw's.
   bool stepped = false;
-  float thrownFrom = 0;
+  float thrownFrom = std::numeric_limits<float>::infinity();
   /// The share of its muscles and holds left, and each arm's and each leg's own (left, right);
   /// how many times slower it reacts; how far a reaching hand keeps out of its body, metres (0:
   /// not at all); the share of gravity that weighs on it.
