@@ -420,7 +420,7 @@ void raiseOnGround(Rig &rig, float dt, Vec3 &raised, Vec3 &put) {
 /// Moves kinematic `part` of `rig`, its body `id`, over a step of `dt`: aimed, with the reflexes'
 /// pose; else with the animation's, while it moves — raised onto its ground (`raised`), set on it:
 /// put up first by what it rose (`put`), awake to meet what it is put into (`raiseOnGround`).
-void driveKinematic(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, BodyID id, Vec3 raised, Vec3 put, float dt) {
+void moveKinematic(const Rig &rig, const RagdollPartState &part, BodyInterface &bodies, BodyID id, Vec3 raised, Vec3 put, float dt) {
   if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
   else if (rig.moving) {
     if (put != Vec3::sZero()) bodies.SetPosition(id, bodies.GetPosition(id) + put, EActivation::Activate);
@@ -493,7 +493,7 @@ void applyDrive(Rig &rig, float dt) {
     BodyID id = rig.ragdoll->GetBodyID(int(i));
     setMotion(rig, part, bodies, id, dt);
     if (part.driveKinematic) {
-      driveKinematic(rig, part, bodies, id, raised, put, dt);
+      moveKinematic(rig, part, bodies, id, raised, put, dt);
       continue;
     }
     // A target or an aim on its way wakes a driven part; one standing still lets it sleep.
