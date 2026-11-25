@@ -56,6 +56,8 @@ async function stagedOnItsDeck(next: () => number) {
     lowest = Math.min(lowest, solesHeight(ragdoll))
   }
   assert.ok(!staging.error, String(staging.error))
+  // Read 'active' at least once: its staging let it go on its deck.
+  assert.ok(Number.isFinite(highest), "its staging let it go 'active' on its deck")
   const put = ground + staging.scenery.stand
   return { over: highest - put, under: put - lowest, told }
 }

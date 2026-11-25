@@ -163,14 +163,22 @@ rubber?, print? }`, at most 254, a value left out the body's) by its rank in `qu
   drives kinematic after it over the frame's fixed steps, pushing what it meets, decided as the
   frame's commands go: to where the node's move carries it by the time those steps reach — the
   frame's time less what the clock keeps short of a step; a position set after a frame (`onFrame`)
-  stands at that frame's time —, less the lead it had as it set off, so a node at a steady speed
-  moves its body at that speed at every step, whatever the frames' lengths and whether the page
-  sets it before the frame's commands or after its steps (`kinematicFrames.test.ts`). Out of what
-  the node's last move covered, the body goes only as fast as the node went before it, gaining as
-  it gained: a node set metres away in one frame (put back, recycled, teleported) brings its body
-  onto it, never past it. Its first move goes onto the node, its second no further than the node's
-  two poses; a node left unset a frame brings its body onto it with the next and leaves it still
-  (`cookedMove.test.ts`).
+  stands at that frame's time —, less the lead it had as it set off, never one ahead of the
+  simulation, so a node at a steady speed moves its body at that speed at every step, whatever the
+  frames' lengths and whether the page sets it before the frame's commands or after its steps
+  (`kinematicFrames.test.ts`). Set before the commands (an animation, the controller), the body is
+  never past its node: it stands at the node's place at the simulation's time, between its last
+  two, whether the node stops, turns back or leaps. Set after a frame's steps, the next frame's
+  steps run up to a frame past it, and the body is carried on along the node's last move: a node
+  stopped or turned back at once is passed by at most what that move covers over the simulation's
+  lead on it — the frame's simulated seconds less what its steps leave owed —, and met again the
+  frame after (`kinematicStops.test.ts`); a page that wants a stop met exactly moves its node in
+  `onStep`, whose moves land on their step. Out of what the node's last move covered, the body goes
+  only as fast as the node went before it, gaining as it gained, a speed counted once two moves
+  running held it: a node set metres away in one frame or two running (put back, recycled,
+  teleported, two long frames the catch-up cut short) brings its body onto it no faster. Its first
+  move goes onto the node, its next two no further than the node's two poses; a node left unset a
+  frame brings its body onto it with the next and leaves it still (`cookedMove.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
 'metal' | 'rubber' | 'ice' | 'stone' | 'glass' | 'asphalt' | 'sand' | 'snow' | 'grass' | 'mud'`
   (each preset also the `rubber` a tyre leaves and the `print` it presses, the tyre marks'), own

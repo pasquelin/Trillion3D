@@ -3,77 +3,43 @@
 // animation writes one — or after the frame's steps — as a page's frame functions do (`onFrame`):
 // driven where its node's move carries it by the time the frame's steps reach
 // (`createKinematicMoves`, `bodies/kinematicMoves.ts`), it moves at its node's speed at every
-// fixed step, a crate on it keeps its place on it, its node set metres ahead in one frame it goes
-// there without passing it, and its node stopped, it stops on it. Stepped on the committed module
-// as the worker steps it: each frame's kinematic moves over all its steps.
+// fixed step, a crate on it keeps its place on it, its node set metres ahead in one frame or in
+// two running it goes there never thrown past it — carried past its last pose by no more than the
+// simulation runs past a pose written after the frame's steps, not at all past one written before
+// its commands —, and its node stopped, it stops on it. Stepped on the committed module as the
+// worker steps it: each frame's kinematic moves over all its steps (`kinematicSlab.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GRAVITY_PRESETS, PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
-import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { FRAME_JITTER, FRAME_MEANS, pushRig, unevenFrames } from './bodyPushes.fixture.ts'
-import { hitCoordinate, type Module } from './module.fixture.ts'
+import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
+import { FRAME_JITTER, FRAME_MEANS, unevenFrames } from './bodyPushes.fixture.ts'
+import {
+  DEPTH,
+  EVENTS,
+  EVERY,
+  FIRST,
+  framesSaid,
+  hitX,
+  ON_NODE,
+  pageSlab,
+  slabbed,
+  SPEED,
+  SPEED_SHARE,
+  stillOn,
+} from './kinematicSlab.fixture.ts'
 
-/** The slab: its side and its depth, m, its top at 0; the crate on it a unit cube. */
-const SIDE = 8
-const DEPTH = 0.5
-/** The slab's steady speed along x, m/s; the rate it gathers it at, m/s², well under the 7 m/s²
- *  the crate's friction holds it by (0.7 g); how long it holds it, s. */
-const SPEED = 1.5
+/** The rate the slab gathers its speed at, m/s², well under the 7 m/s² the crate's friction holds
+ *  it by (0.7 g); how long it holds it, s. */
 const GATHER = 1
 const HOLD = 2
-/** How long the crate is left to settle on the slab first, s — short of a body's time to fall
- *  asleep —, and the frames the slab is read after once its node stands still, then again. */
+/** How long the crate, a unit cube, is left to settle on the slab first, s — short of a body's
+ *  time to fall asleep. */
 const SETTLE = 0.25
-const STILL = 10
-/** Where the rays that read the slab and the crate start along x, m, and how far they reach: past
- *  the slab even carried metres beyond its node. */
-const FROM = -10
-const REACH = 40
-/** How far the slab's body's speed at a step may stray from its node's, as a share of it; how
- *  far the crate may slide on it while it moves, m; how far from its node the stopped body may
- *  stand, and move once stopped, m: a float's rounding. */
-const SPEED_SHARE = 0.01
+/** How far the crate may slide on the slab while it moves, m. */
 const SLID = 0.005
-const ON_NODE = 1e-5
-/** How far the slab's node is set ahead once, m; how far its body may stand past its node, or go
- *  back on itself, m: what its node covers in a step — the body runs ahead of its node's time by
- *  less than a step, what the frames' steps leave owed staying within one —, and a float's
- *  rounding. */
+/** How far the slab's node is set ahead, m; how far its body may go back on itself, m: what its
+ *  node covers in a step, and a float's rounding. */
 const LEAP = 3
 const PAST = SPEED * PHYSICS_STEP + ON_NODE
-
-type Rig = Awaited<ReturnType<typeof pushRig>>
-
-/** Where along x a ray along +x at height `y` first meets a body of `jolt`, m; NaN where it meets
- *  none (`hitCoordinate`). */
-const hitX = (jolt: Module, y: number) => hitCoordinate(jolt, [FROM, y, 0], [REACH, 0, 0], 0)
-
-/** A rig under earth's gravity with the kinematic slab in it, still at 0, and that slab. */
-async function slabbed() {
-  const rig = await pushRig(GRAVITY_PRESETS.earth)
-  const slab = new Mesh(box(SIDE, DEPTH, SIDE), new Material('meshStandard'))
-  slab.position.set(0, -DEPTH / 2, 0)
-  slab.physics = { type: 'kinematic' }
-  rig.scene.add(slab)
-  return { rig, slab }
-}
-
-/** `rig`'s slab's node left still `node` m along x, on frames from `next`: how far from it the
- *  slab's body stood `STILL` frames later, and how far it moved over as many more. */
-function stillOn(rig: Rig, next: () => number, node: number) {
-  for (let f = 0; f < STILL; f++) rig.frame(next())
-  const stopped = hitX(rig.jolt, -DEPTH / 2)
-  for (let f = 0; f < STILL; f++) rig.frame(next())
-  const after = hitX(rig.jolt, -DEPTH / 2)
-  return { off: Math.abs(stopped + SIDE / 2 - node), moved: Math.abs(after - stopped) }
-}
-
-/** Frames about `mean`, a node moved in each after its steps when `late`, as a message says it. */
-const framesSaid = (mean: number, late: boolean) =>
-  `frames of ${(mean * 1000).toFixed(3)} ms ± ${FRAME_JITTER * 100} %, moved ` +
-  (late ? "after each frame's steps" : "before each frame's commands")
 
 /**
  * A kinematic slab with a crate on it, its node moved each frame as a page moves one — gathering
@@ -152,8 +118,9 @@ test('its node moved after each frame’s steps, a slab keeps its speed, carries
  * place —, the frame after that one a step and one and a half of the longest frames long, a
  * page's hitch: its steps carry a pose written after the frame before's steps on by more than
  * half the seconds that frame's move took, the leap's too. The slab read by a ray after every
- * fixed step: the most its body stood past its node once each frame's moves were made, the most
- * it went back on itself, and how still on its node it stood once its node stopped (`stillOn`).
+ * fixed step: the most its body stood past the pose its steps were driven after beyond what may
+ * carry it there (`pageSlab`), the most it went back on itself, and how still on its node it
+ * stood once its node stopped (`stillOn`).
  */
 async function leaped(mean: number, late: boolean) {
   const { rig, slab } = await slabbed()
@@ -161,45 +128,72 @@ async function leaped(mean: number, late: boolean) {
   rig.frame(PHYSICS_STEP)
   const next = unevenFrames(mean)
   const hitch = PHYSICS_STEP + 1.5 * mean * (1 + FRAME_JITTER)
-  let [node, leap, seconds, past, back] = [0, 0, 0, 0, 0]
-  let [reached, furthest] = [-Infinity, -Infinity]
+  const paged = pageSlab(rig, slab, late)
+  let [seconds, leap, furthest, back] = [0, 0, -Infinity, 0]
   let leapt = false
   // The page's move of its node in the frame: at its speed, and the leap once.
-  const move = () => {
-    node += SPEED * seconds + leap
-    leap = 0
-    slab.position.set(node, -DEPTH / 2, 0)
-  }
+  const place = (node: number) => node + SPEED * seconds + leap
   // Its middle, along the ray through its side.
-  const stepped = () => {
-    const x = hitX(rig.jolt, -DEPTH / 2) + SIDE / 2
-    reached = Math.max(reached, x)
+  const stepped = (x: number) => {
     furthest = Math.max(furthest, x)
     back = Math.max(back, furthest - x)
   }
-  const [beforeSend, afterSteps] = late ? [undefined, move] : [move, undefined]
   for (let time = 0, leaping = false; time < HOLD; time += seconds) {
     seconds = leaping ? hitch : next()
     leaping = !leapt && time >= HOLD / 2
-    if (leaping) [leap, leapt] = [LEAP, true]
-    reached = -Infinity
-    rig.frame(seconds, beforeSend, stepped, afterSteps)
-    past = Math.max(past, reached - node)
+    if (leaping) leapt = true
+    leap = leaping ? LEAP : 0
+    paged.frame(seconds, place, stepped)
   }
-  return { past, back, ...stillOn(rig, next, node) }
+  return { past: paged.past, back, ...stillOn(rig, next, paged.node) }
 }
 
-test('a slab whose node is set metres ahead in one frame goes onto it, never past it', async () => {
+test('a slab whose node is set metres ahead once goes onto it, never thrown past it', async () => {
   for (const late of [false, true]) {
     for (const mean of FRAME_MEANS) {
       const { past, back, off, moved } = await leaped(mean, late)
       const said =
         `${framesSaid(mean, late)}, set ${LEAP} m ahead once: ${past.toFixed(4)} m past its ` +
-        `node and ${back.toFixed(4)} m back at most; stopped ${off.toExponential(1)} m off its ` +
-        `node, then moved ${moved.toExponential(1)} m`
-      assert.ok(past < PAST, `never past its node by more than a step's move: ${said}`)
+        `node beyond what carries it there and ${back.toFixed(4)} m back at most; stopped ` +
+        `${off.toExponential(1)} m off its node, then moved ${moved.toExponential(1)} m`
+      assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
       assert.ok(back < PAST, `never back on itself by more than a step's move: ${said}`)
       assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
+    }
+  }
+})
+
+/**
+ * A kinematic slab alone, its node moved each frame at `SPEED` along x from the first, before the
+ * frame's commands go or after its steps (`late`), on frames about `mean` (`unevenFrames`), and
+ * set `LEAP` m further in two frames running at each of `EVENTS` frames (`FIRST`, `EVERY`) — as a
+ * page puts a thing back in two writes, or the clock's catch-up cuts two long frames short —: the
+ * most its body stood past the pose its steps were driven after beyond what may carry it there
+ * (`pageSlab`).
+ */
+async function leapedTwice(mean: number, late: boolean) {
+  const { rig, slab } = await slabbed()
+  rig.frame(PHYSICS_STEP)
+  const next = unevenFrames(mean)
+  const paged = pageSlab(rig, slab, late)
+  let [seconds, leap] = [0, 0]
+  const place = (node: number) => node + SPEED * seconds + leap
+  for (let frame = 0; frame < FIRST + EVERY * EVENTS; frame++) {
+    seconds = next()
+    leap = frame >= FIRST && (frame - FIRST) % EVERY < 2 ? LEAP : 0
+    paged.frame(seconds, place)
+  }
+  return paged.past
+}
+
+test('a slab whose node leaps two frames running is never thrown past it', async () => {
+  for (const late of [false, true]) {
+    for (const mean of FRAME_MEANS) {
+      const past = await leapedTwice(mean, late)
+      const said =
+        `${framesSaid(mean, late)}, set ${LEAP} m ahead twice running ${EVENTS} times: ` +
+        `${past.toFixed(4)} m past its node beyond what carries it there at most`
+      assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
     }
   }
 })
