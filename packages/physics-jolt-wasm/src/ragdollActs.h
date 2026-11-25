@@ -825,14 +825,17 @@ struct Drive {
   float at = 0;
 };
 
-/// What a catch keeps (law 12): whether it read what comes at the last step, the velocity its path
-/// asks of it at this one — off it, it is not flying free —, and the act's time up to which its path
-/// is known to come nowhere within reach (`meetOf`, read on change); whether it has found where it
-/// meets what comes, that point, and how far it reaches from its middle across the body; whether it
-/// caught it, the seconds since, and each wrist before its trunk as it closed, kept once read.
+/// What a catch keeps (law 12): whether it read what comes at a step before, the velocity its path
+/// asks of it at this one — off it, it is not flying free —, whether it strayed off that path
+/// within reach — met where it is, read so at each step while it stands there (`readPath`) —, and
+/// the act's time up to which its path is known to come nowhere within reach (`meetOf`, read on
+/// change); whether it has found where it meets what comes, that point, and how far it reaches from
+/// its middle across the body; whether it caught it, the seconds since, and each wrist before its
+/// trunk as it closed, kept once read.
 struct Catching {
   bool read = false;
   JPH::Vec3 expect = JPH::Vec3::sZero();
+  bool strayed = false;
   float checked = 0;
   bool found = false;
   JPH::Vec3 meet = JPH::Vec3::sZero();
