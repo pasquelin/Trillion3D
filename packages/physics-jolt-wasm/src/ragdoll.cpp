@@ -587,8 +587,9 @@ bool drive(Rig &rig, const uint32_t *w) {
   // What it grips is paused with it, and taken up again as it wakes.
   pauseGrips(rig, rig.mode == RAGDOLL_ASLEEP);
   pauseTies(rig, rig.mode == RAGDOLL_ASLEEP);
-  // Let go by the animation, its parts are simulated from this command on: what pushes or hits
-  // them in the same commands — a drop's run, a hit — moves them.
+  // Let go by the animation, its parts are simulated from this command on, each at the speed its
+  // animation goes on moving it at (`freeParts`): what pushes or hits them in the same commands — a
+  // drop's run, a hit — moves them.
   if (rig.mode == RAGDOLL_ACTIVE || rig.mode == RAGDOLL_LIMP) freeParts(rig, false);
   bool wakes = !lay && (was == RAGDOLL_ASLEEP || rig.mode != RAGDOLL_ANIMATED);
   if (rig.mode == RAGDOLL_ASLEEP) bodies.DeactivateBodies(ids.data(), int(ids.size()));

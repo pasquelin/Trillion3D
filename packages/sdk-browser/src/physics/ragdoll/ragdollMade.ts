@@ -306,9 +306,10 @@ const clipGround = (made: Made, rising: boolean) =>
  *  set, a recovery asked: set on its ground till now (`Made.grounded`, as its last drive left it)
  *  and rising no more —, they are the animation's at once, moved or not: no pose of its blend is
  *  left for the module to put its bodies on, nor for its muscles to reach for. A limp one keeps
- *  the last: where the animation would hold it, what its fall is measured against. Before the
- *  drive: a ragdoll the animation takes back is put on these — set on its ground, it goes on toward
- *  them from where its bodies stand. */
+ *  the last — sent those of the frame it goes limp at from the plain animation or the simulation:
+ *  how far its parts go on moving, the speed they keep (`freeParts`) —: where the animation would
+ *  hold it, what its fall is measured against. Before the drive: a ragdoll the animation takes
+ *  back is put on these — set on its ground, it goes on toward them from where its bodies stand. */
 function writeTargets(
   made: Made,
   writer: CommandWriter,
@@ -322,8 +323,11 @@ function writeTargets(
     rising && blending > 0
       ? made.pose.blendTargets(blending, made.ragdoll._torn)
       : (moved || rising || made.grounded) && made.pose.target()
-  const following = mode === RAGDOLL_MODE.animated || mode === RAGDOLL_MODE.active
-  if (following && (changed || mode !== made.mode))
+  const following = (m: number) => m === RAGDOLL_MODE.animated || m === RAGDOLL_MODE.active
+  // Let go limp, it is sent the frame's targets once more — but from its get-up's ground, where
+  // they are its clip's, not where its bodies go.
+  const letGo = mode === RAGDOLL_MODE.limp && following(made.mode) && !made.grounded
+  if ((following(mode) && (changed || mode !== made.mode)) || letGo)
     writeRagdollPose(writer, made.id, steps, made.pose.targets, clipGround(made, rising))
 }
 
