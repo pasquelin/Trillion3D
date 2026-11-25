@@ -918,9 +918,10 @@ void fall(Rig &rig, float dt) {
   bool first = r.time <= 0;
   beginFallStep(rig, tone, first);
   // On its knees it neither lands nor braces: it holds there, then falls on (`ragdollShot.cpp`);
-  // gone limp there, nothing poses it.
+  // gone limp there, nothing poses it — from the very step its time there runs out, which `kneel`
+  // tells (`Shot::limp`): what the page asks of its head and hands lets go with its muscles.
   if (kneel(rig, dt)) {
-    if (!limp) poseFalling(rig, dt);
+    if (!limp && !r.shot.limp) poseFalling(rig, dt);
     return;
   }
   // Limp, nothing poses its arms, but a hand that feels its load (`grip.load`) feels its grip all
