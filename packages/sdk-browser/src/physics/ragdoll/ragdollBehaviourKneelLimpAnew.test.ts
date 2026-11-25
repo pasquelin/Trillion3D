@@ -2,43 +2,42 @@
 // kneel and endLimp, `ragdollActs.cpp` setAct and byMuscles), then asked anew by the page, read
 // against its twin with no muscle (`ragdollBehaviourKneelLimp.fixture.ts`): an act of its own
 // muscles takes it back at once, tipping over on its knees still; what moves none of it by its
-// muscles — its parts' friction, its health, an act at no weight, a force on it — leaves it limp,
-// the force pushing it all the same. Realism: a body gone limp is moved again by its own muscles
-// alone; a setting of its matter stirs no corpse, and a push moves one as it moves any body.
+// muscles — its parts' friction, its health, an act at no weight, a force on it, being carried
+// limp — leaves it limp, the force pushing it all the same. Realism: a body gone limp is moved
+// again by its own muscles alone; a setting of its matter stirs no corpse, nor does bearing it
+// limp, and a push moves one as it moves any body.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { STEP, UP } from './ragdollBehaviour.fixture.ts'
+import { UP } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
 import { DOWN_BY } from './ragdollBehaviourKneel.fixture.ts'
-import { asTwins, LET_GO, spentOn, twinsApart } from './ragdollBehaviourKneelLimp.fixture.ts'
+import {
+  apart,
+  asTwins,
+  curledOn,
+  LET_GO,
+  spentOn,
+  twinsApart,
+} from './ragdollBehaviourKneelLimp.fixture.ts'
 import { after, type StandingBody } from './ragdollBehaviourShot.fixture.ts'
 
-/** Seconds past its time on its knees that it is asked to curl, on them still, tipping over limp
- *  (`shot.kneelLate`, 0.8 s at the defaults, the latest they let it fall on); and the seconds it
- *  is then left, asked again. */
-const TIPPING = 0.2
-const CURLED = 1
+/** Frames past its time on its knees that it is asked to curl, on them still, tipping over limp:
+ *  two — `spentOn` runs that time to the nearest frame, and it goes limp at the first step past
+ *  it —, its trunk then barely begun to tip, far from `shot.kneelTilt`. */
+const TIPPING = 2
 
 /** A body spent on its knees (`spentOn`). */
 type Spent = Awaited<ReturnType<typeof spentOn>>
 
-/** Runs `body` on `TIPPING` s past its time on its knees, on them still, then asks it to curl. */
+/** Runs `body` on `TIPPING` frames past its time on its knees, on them still, then asks it to
+ *  curl: taken back, its kneel is over by the next frame (`endLimp`). */
 function curlsTipping(body: StandingBody) {
-  after(body, Math.round(TIPPING / STEP))
-  assert.ok(body.run.has(S.kneeling), `off its knees ${TIPPING} s past its time there`)
+  after(body, TIPPING)
+  assert.ok(body.run.has(S.kneeling), `off its knees ${TIPPING} frames past its time there`)
   body.ragdoll.act('curl')
-}
-
-/** Asks `spent` and its twin `slack` to curl — again, as a page asking at each frame does, or
- *  weighed — and runs them on `CURLED` s: how far a forearm's tip of `spent` then stands from its
- *  twin's, metres. */
-function curledOn(spent: Spent, slack: Spent) {
-  for (const { body } of [spent, slack]) {
-    body.ragdoll.act('curl')
-    after(body, Math.round(CURLED / STEP))
-  }
-  return twinsApart(spent.body, slack.body)
+  after(body, 1)
+  assert.ok(!body.run.has(S.kneeling), 'asked to curl, on its knees still a frame after')
 }
 
 test('gone limp tipping over on its knees, asked to curl, it curls at once', async () => {
@@ -48,7 +47,7 @@ test('gone limp tipping over on its knees, asked to curl, it curls at once', asy
   ]
   const curling = twinsApart(spent.body, slack.body)
   assert.ok(curling > LET_GO, `curling, a forearm's tip ${n(curling, 4)} m from its twin's`)
-  const curled = curledOn(spent, slack)
+  const curled = curledOn(spent.body, slack.body)
   assert.ok(curled > LET_GO, `asked again, a forearm's tip ${n(curled, 4)} m from its twin's`)
 })
 
@@ -84,7 +83,7 @@ test('gone limp, asked friction, health and a curl at no weight: limp till it we
     await spentOn(true, {}, undefined, offKnees(settings)),
   ]
   limpAsTwins(spent, slack)
-  const curled = curledOn(spent, slack)
+  const curled = curledOn(spent.body, slack.body)
   assert.ok(curled > LET_GO, `the curl weighed, a forearm's tip ${n(curled, 4)} m from its twin's`)
 })
 
@@ -98,4 +97,19 @@ test('gone limp, pushed up at its chest by a force asked anew: moved, limp still
   limpAsTwins(spent, slack)
   const moved = twinsApart(spent.body, left.body)
   assert.ok(moved > LET_GO, `pushed, a forearm's tip ${n(moved, 4)} m from the body left alone`)
+})
+
+/** Carried as awake as `value` — limp at 0 (law 15) —, asked of it off its knees (`offKnees`). */
+const carriedAs = (value: number) => offKnees(({ ragdoll }) => ragdoll.act('carried', { value }))
+
+test('gone limp, carried limp: limp still, as its twin; carried awake: taken back', async () => {
+  const [spent, slack, awake] = [
+    await spentOn(false, {}, undefined, carriedAs(0)),
+    await spentOn(true, {}, undefined, carriedAs(0)),
+    await spentOn(false, {}, undefined, carriedAs(1)),
+  ]
+  limpAsTwins(spent, slack)
+  // The same body asked the same but its wakefulness: apart only as that takes it back.
+  const { most } = apart(awake.tips, spent.tips)
+  assert.ok(most > LET_GO, `carried awake, a forearm's tip ${n(most, 4)} m from the limp one's`)
 })

@@ -23,6 +23,8 @@ const FALL_ON = 1.5
  *  it, so taking its muscles moves nothing: the same body under the same forces, stepped alike to
  *  the bit —; a hand its muscles still held would stay as its twin's slides off the wound. */
 export const LET_GO = 0.001
+/** Seconds a body and its twin are run on once asked to curl (`curledOn`). */
+const CURLED = 1
 
 /** The forearms' tips of `ragdoll` now, left then right. */
 export const tipsOf = (ragdoll: Ragdoll) =>
@@ -55,6 +57,17 @@ export function apart(a: Vector3[][], b: Vector3[][]) {
 /** The most a forearm's tip of `a` stands from the same one of its twin `b`'s now, metres. */
 export const twinsApart = (a: StandingBody, b: StandingBody) =>
   apart([tipsOf(a.ragdoll)], [tipsOf(b.ragdoll)]).most
+
+/** Asks `spent` and its twin `slack` to curl — anew, or again as a page asking at each frame
+ *  does — and runs them on `CURLED` s: how far a forearm's tip of `spent` then stands from its
+ *  twin's, metres. */
+export function curledOn(spent: StandingBody, slack: StandingBody) {
+  for (const body of [spent, slack]) {
+    body.ragdoll.act('curl')
+    after(body, Math.round(CURLED / STEP))
+  }
+  return twinsApart(spent, slack)
+}
 
 /** Shot to its knees as `kneeling(options)` drops it, `before(body)` run `PRESSED_BEFORE` s before
  *  its time there is up; as it runs out, every muscle of it taken by the page (`strength` 0) when
