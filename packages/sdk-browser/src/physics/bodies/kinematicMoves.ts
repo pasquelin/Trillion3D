@@ -85,10 +85,11 @@ function carried(u: number, held: number, moved: number) {
 const heldOver = (rate: number, gain: number, span: number) =>
   Math.max(rate, rate + gain * span) * span
 
-/** What of a move covering `covered` its node is taken to have held: no more than it held before
- *  over the move's seconds (`held`), nor than the move before covered over them at its own pace
- *  (`before`). A move faster than both — a node set metres away, a frame the clock's catch-up cut
- *  short — is no speed its body is carried on at; a speed held over two moves running is. */
+/** What of a move covering `covered` its node is taken to have held: no more than the faster of
+ *  what it held before over the move's seconds (`held`) and what the move before covered over them
+ *  at its own pace (`before`). A move faster than both — a node set metres away, a frame the
+ *  clock's catch-up cut short — is no speed its body is carried on at; a speed held over two moves
+ *  running is. Written `clamp(before, held, covered)`: the ceiling wins where `held` passes it. */
 const heldOf = (covered: number, held: number, before: number) => clamp(before, held, covered)
 
 /** `node`'s body driven where its node's move carries it `lead` simulated seconds past its last
@@ -96,9 +97,11 @@ const heldOf = (covered: number, held: number, before: number) => clamp(before, 
  *  the arc through its two turns, short of the last or past it, out of the move only as fast as
  *  its node is taken to have gone before (`carried`) — a node set far brings its body onto it no
  *  faster. A move of no known seconds — its first, or one over a frame that simulated none — goes
- *  onto its node, its lead the lag but never one ahead of the simulation: a body whose node is
- *  written before the commands go — `lead` 0 or less, its first move's too — stands at its node's
- *  pose at the simulation's time, between its node's last two, at every step. */
+ *  onto its node's last pose, its lead the lag but never one ahead of the simulation. A node
+ *  written before the commands go has `lead` 0 or less and `lag` 0: as each frame's steps end, its
+ *  body stands at its pose at the simulation's time, between its last two, and it goes straight
+ *  there over them, cutting a turn short — but for its first move, which ends on its node's last
+ *  pose, ahead of that time by what the clock owes, the move after it covering as much less. */
 function driveAlong(
   writer: Pick<CommandWriter, 'moveKinematic'>,
   node: FollowedNode,
@@ -209,20 +212,26 @@ function settleNode(
  * carries it by that lead, less the one it was set on its node at as its move began, never one
  * ahead of the simulation (`driveAlong`): it never catches up, and a node moving at a steady rate
  * moves its body at that rate at every step, whatever the frames' lengths and the moment the page
- * writes it; a frame of no step leaves it where it was. A node written before the commands go, its
- * first move too, is never passed: its body stands at its pose at the simulation's time, between
- * its last two, whatever it does — stops, turns back, leaps. One written after them is, the
- * simulation running up to a frame past it: its body is carried on along its node's last move,
- * past it by what that move covers over the simulation's lead on it at most, and back on it by the
- * next frame's commands; a node a page stops exactly is moved in a per-step hook, whose moves go
- * at once. Out of what its node's last move covered, its body goes only as fast as its node is
- * taken to have gone before (`carried`, `heldOf`): a node set far in one frame, or in two running,
- * brings its body onto it no faster than it went. A move with no pose of the frame before — its
- * first, one after a frame that did not write its node — or of no simulated seconds goes onto its
- * node, the two after it no further than its node's two poses. A body whose node a frame left
- * unwritten is driven onto it once and let go: a node that stops leaves its body still on it, and
- * a body at rest costs nothing. Until a frame tells them its time, and while the page's per-step
- * hooks are held, moves go onto their nodes as written, each on its step (`frame`).
+ * writes it; a frame of no step leaves it where it was. A node written before the commands go is
+ * never passed: as each frame's steps end its body stands at its pose at the simulation's time,
+ * between its last two, whatever it does — stops, turns back, leaps —, and goes straight there
+ * over them, cutting a turn short; only its first move ends on its last, ahead of that time by
+ * what the clock owes, the move after it covering as much less, once a departure. One written
+ * after them is, the simulation running up to a frame past it: its body is carried on along its
+ * node's last move, past it by what that move covers over the simulation's lead on it at most —
+ * past the place it turned back at too, a frame later where its body trailed its node —, each
+ * pass met again by the next frame's commands; a node a page stops exactly is moved in a per-step
+ * hook, whose moves go at once. Out of what its node's last move covered, its body goes only as
+ * fast as its node is taken to have gone before (`carried`, `heldOf`): a node set far in one
+ * frame, or in two running, brings its body onto it no faster than it went. A move with no pose
+ * of the frame before — its first, one after a frame that did not write its node — or of no
+ * simulated seconds goes onto its node, the two after it no further than its node's two poses, the
+ * third in full; out of its move, a node gone faster at once carries its body at its speed before
+ * over that move and the next, at its own from the third. Before the commands go, a frame's steps
+ * end within its node's last move, where none of this holds its body back. A body whose node a
+ * frame left unwritten is driven onto it once and let go: a node that stops leaves its body still
+ * on it, and a body at rest costs nothing. Until a frame tells them its time, and while the page's
+ * per-step hooks are held, moves go onto their nodes as written, each on its step (`frame`).
  */
 export function createKinematicMoves(
   writer: Pick<CommandWriter, 'moveKinematic'>,

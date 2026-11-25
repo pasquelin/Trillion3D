@@ -1,15 +1,16 @@
 /**
  * The kinematic slab whose body the tests of a page's node on a browser's uneven frames read
- * (`kinematicFrames.test.ts`, `kinematicStops.test.ts`): made in a rig stepped on the committed
- * module (`pushRig`), its node moved frame by frame as a page moves one — before each frame's
- * commands go, as an animation writes one, or after its steps, as a page's frame functions do —,
- * its body read by a ray after every fixed step.
+ * (`kinematicFrames.test.ts`, `kinematicStops.test.ts`, `kinematicPace.test.ts`): made in a rig
+ * stepped on the committed module (`pushRig`), its node moved frame by frame as a page moves one —
+ * before each frame's commands go, as an animation writes one, or after its steps, as a page's
+ * frame functions do —, its body read by a ray after every fixed step.
  */
+import assert from 'node:assert/strict'
 import { GRAVITY_PRESETS } from '../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import { FRAME_JITTER, pushRig } from './bodyPushes.fixture.ts'
+import { FRAME_JITTER, FRAME_MEANS, pushRig } from './bodyPushes.fixture.ts'
 import { hitCoordinate, type Module } from './module.fixture.ts'
 
 /** The slab: its side and its depth, m, its top at 0. */
@@ -28,7 +29,7 @@ export const FIRST = 30
 export const EVERY = 13
 export const EVENTS = 6
 /** Where the rays that read the slab start along x, m, and how far they reach: past the slab at
- *  the end of its longest run — set metres ahead a dozen times —, even carried beyond its node. */
+ *  the end of its longest run, even carried beyond its node. */
 const FROM = -10
 const REACH = 100
 /** The frames the slab is read after once its node stands still, then again. */
@@ -37,9 +38,13 @@ const STILL = 10
 /** A rig the slab is made in (`pushRig`). */
 type Rig = Awaited<ReturnType<typeof pushRig>>
 
-/** Where along x a ray along +x at height `y` first meets a body of `jolt`, m; NaN where it meets
- *  none (`hitCoordinate`). */
-export const hitX = (jolt: Module, y: number) => hitCoordinate(jolt, [FROM, y, 0], [REACH, 0, 0], 0)
+/** Where along x a ray along +x at height `y` first meets a body of `jolt`, m (`hitCoordinate`):
+ *  a ray that meets none fails the test, saying so. */
+export function hitX(jolt: Module, y: number) {
+  const x = hitCoordinate(jolt, [FROM, y, 0], [REACH, 0, 0], 0)
+  assert.ok(!Number.isNaN(x), `a body met ${y} m up`)
+  return x
+}
 
 /** A rig under earth's gravity with the kinematic slab in it, still at 0, and that slab. */
 export async function slabbed() {
@@ -62,9 +67,21 @@ export function stillOn(rig: Rig, next: () => number, node: number) {
 }
 
 /** Frames about `mean`, a node moved in each after its steps when `late`, as a message says it. */
-export const framesSaid = (mean: number, late: boolean) =>
+const framesSaid = (mean: number, late: boolean) =>
   `frames of ${(mean * 1000).toFixed(3)} ms ± ${FRAME_JITTER * 100} %, moved ` +
   (late ? "after each frame's steps" : "before each frame's commands")
+
+/** `run` on frames about each of `FRAME_MEANS`, its node moved after each frame's steps when
+ *  `late`, for each of `orders` — before the commands, then after the steps, unless told —: what
+ *  it measured handed to `check` with those frames, said (`framesSaid`). */
+export async function onFrames<T>(
+  run: (mean: number, late: boolean) => Promise<T>,
+  check: (measured: T, frames: string) => void,
+  orders = [false, true],
+) {
+  for (const late of orders)
+    for (const mean of FRAME_MEANS) check(await run(mean, late), framesSaid(mean, late))
+}
 
 /** How far beyond `carried` a body read at `xs` along x stood past `to`, the way the move from
  *  `from` to it went; -Infinity for no reading or no move. */
@@ -79,15 +96,23 @@ function pastBy(xs: readonly number[], from: number, to: number, carried: number
  * `slab`'s node in `rig` moved frame by frame as a page moves one (`frame`): written before each
  * frame's commands go, or after its steps when `late`, its body's middle read after every fixed
  * step. `node` is where it was put last; `past`, the most its body stood past the pose its steps
- * were driven after, the way that pose's move went, beyond what may carry it there: nothing for a
- * pose written before the commands; what its node covers at `SPEED` over the simulation's lead on
- * one written after the steps of the frame before — the frame's simulated seconds less what its
- * steps leave owed (`advanced`, `left`): the most the simulation runs past it.
+ * were driven after, the way that pose's move went, or past the place its node last turned back
+ * at, the way it went there, beyond what may carry it there: nothing for a pose written before the
+ * commands; what its node covers at `SPEED` over the simulation's lead on one written after the
+ * steps of a frame before — the seconds simulated since it stood (`advanced`, one frame for the
+ * pose driven after) less what the frame's steps leave owed (`left`): the most the simulation runs
+ * past it.
  */
 export function pageSlab(rig: Rig, slab: Mesh, late: boolean) {
-  /** Its node's last three places, the newest first. */
-  let [node, was, before] = [0, 0, 0]
+  /** Its node's last three places, the newest first, and the way it went last (0 not yet). */
+  let [node, was, before, way] = [0, 0, 0, 0]
+  /** The place its node last turned back at, the way it went there (0 for none), and the seconds
+   *  simulated since it stood there. */
+  let turn = { place: 0, way: 0, since: 0 }
   let past = -Infinity
+  /** What its node covers at `SPEED` over the simulation's lead on a pose written after the steps
+   *  of a frame before, `since` seconds back; nothing on one written before the commands. */
+  const carried = (since: number) => (late ? SPEED * (since - rig.clock.left) : 0)
   return {
     get node() {
       return node
@@ -101,6 +126,9 @@ export function pageSlab(rig: Rig, slab: Mesh, late: boolean) {
       const xs: number[] = []
       const move = () => {
         ;[before, was, node] = [was, node, place(node)]
+        const going = Math.sign(node - was)
+        if (going * way < 0) turn = { place: was, way, since: rig.clock.advanced }
+        if (going !== 0) way = going
         slab.position.set(node, -DEPTH / 2, 0)
       }
       const read = () => {
@@ -108,13 +136,20 @@ export function pageSlab(rig: Rig, slab: Mesh, late: boolean) {
         xs.push(x)
         stepped(x)
       }
+      const kept = turn
       if (late) rig.frame(seconds, undefined, read, move)
       else rig.frame(seconds, move, read)
+      kept.since += rig.clock.advanced
       // The pose its steps were driven after and the one before it: the frame's, written before
-      // its commands; else the frame before's, written after that frame's steps.
+      // its commands; else the frame before's, written after that frame's steps — and a turn back
+      // written after them is read from the next frame on.
       const [from, to] = late ? [before, was] : [was, node]
-      const carried = late ? SPEED * (rig.clock.advanced - rig.clock.left) : 0
-      past = Math.max(past, pastBy(xs, from, to, carried))
+      const turned = late ? kept : turn
+      past = Math.max(
+        past,
+        pastBy(xs, from, to, carried(rig.clock.advanced)),
+        pastBy(xs, turned.place - turned.way, turned.place, carried(turned.since)),
+      )
     },
   }
 }
