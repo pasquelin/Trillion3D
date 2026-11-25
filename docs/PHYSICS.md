@@ -1031,8 +1031,8 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   rise by `lag` —, it strains `strain` seconds and lets go; let go of, it drops it. `act('pushPull', { object,
 value })`: its hands on the object's near face — at its chest's height to push, at its top to
   pull —, come down to them as to a carry, stepped on in while either is out of its hand's reach
-  (a face low enough, its arms reach down to it no further from where a carry's walk stops) as
-  near as that walk stops and never back, it walks it along at `value` legs a second — away from
+  (a face low enough, its arms reach down to it no further from `carry.walk` off it) as near as
+  `carry.near` of that and never back, it walks it along at `value` legs a second — away from
   itself, or back toward itself below 0 —, its capture point led less far as what its grips bear
   nears `tuning.pushPull.strength` of its weight: a heavier or rougher crate is leaned into
   further, in shorter steps, and one it cannot move is strained on, its feet sliding only past

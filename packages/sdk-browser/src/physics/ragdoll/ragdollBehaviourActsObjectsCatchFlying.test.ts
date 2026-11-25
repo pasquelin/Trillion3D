@@ -97,7 +97,7 @@ test('catchObject asked as a crate already flies across within its reach: a hand
     where.distanceTo(shoulderOf(ragdoll, 1)),
   )
   // In a hand, the crate's middle stands no further from its shoulder than the arm — the shoulder
-  // to the hand's tip — and the crate's half-diagonal, 0.16 m: within an arm and a side.
+  // to the hand's tip — and its half-diagonal, 0.16 m: asked within an arm and its side, 0.18 m.
   const held = ragdoll.measures.arm + SIDE
   const [gripping, standing] = [ragdoll.is('gripping'), ragdoll.is('standing')]
   const told = `held ${gripping}, the crate ${n(off)} m off a shoulder, ${n(held)} at most`
