@@ -340,18 +340,20 @@
 //     asked down as its seat is from where it stands, never higher than it stands — its legs give
 //     from where they are and never straighten under it, never push it back up the wall — nor
 //     lower than its leg reaches folded to its knee's stop (its joint's, `Reflexes::kneeFolds`)
-//     with its ankle where it stands; its knee bent and its hip folded as that chain asks, its
-//     pelvis upright over its thigh, so that its hip comes down with its knee. Nothing holds its
-//     soles where they stand: as its knees fold, its shins may draw them back toward the wall. Its
-//     soles too near the wall for a seat, it stays as low as its knees' stop lets it, its legs
-//     struts on its soles: past their friction they slide out and it comes on down; where they
-//     hold, it stays crouched against the wall — no seat is promised where its soles cannot come
-//     out. Sat — its seat within `body.touchGap` of its ground —, its hips fold no further than
-//     `wallSlide.hips` and its knees than `wallSlide.knees`; tilted past `balance.upright` — laid
-//     down, the slide still asked —, no chain closes and its legs fold toward those over
-//     `wallSlide.time`. At the muscle that carries `wallSlide.give` of its weight on each leg
-//     (`bearOn`) they give under it, and what holds it is its back on the wall and its feet on the
-//     ground as far as their friction does. Fallen there, it lies so while it is asked — sat,
+//     with its ankle where it stands; its knee bent and its hip folded by what that chain asks,
+//     its pelvis upright over its thigh, so that its hip comes down with its knee — those folds
+//     added to the animation's pose of the leg on its pelvis as it stands (`foldLeg`): where the
+//     animation bends its leg or its pelvis tilts, its leg is asked further than the chain
+//     closes. Nothing holds its soles where they stand: as its knees fold, its shins may draw them
+//     back toward the wall. Its soles too near the wall for a seat, it stays as low as its knees'
+//     stop lets it, its legs struts on its soles: past their friction they slide out and it comes
+//     on down; where they hold, it stays crouched against the wall — no seat is promised where its
+//     soles cannot come out. Sat — its seat within `body.touchGap` of its ground —, its hips fold
+//     no further than `wallSlide.hips` and its knees than `wallSlide.knees`; tilted past
+//     `balance.upright` — laid down, the slide still asked —, no chain closes and its legs fold
+//     toward those over `wallSlide.time`. At the muscle that carries `wallSlide.give` of its weight
+//     on each leg (`bearOn`) they give under it, and what holds it is its back on the wall and its
+//     feet on the ground as far as their friction does. Fallen there, it lies so while asked — sat,
 //     crouched on its legs against the wall, or tipped off it: no seat is promised. PUSH, driven
 //     ahead, its wall within `wallPush.reach` arms: a reaction after (`body.reaction`), each free
 //     hand reached its whole arm's length from its shoulder toward the wall, its elbow down and out,

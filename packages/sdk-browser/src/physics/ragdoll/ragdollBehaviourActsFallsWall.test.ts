@@ -25,8 +25,6 @@ import type { Ragdoll } from './ragdollTypes.ts'
 
 prove(WALL_PROOFS)
 
-/** Nearer the wall's face than this, a part's surface touches it, m. */
-const TOUCH = 0.03
 /** Seated on the ground, its pelvis's centre stands under this, m: a third of its standing height. */
 const SEATED = 0.35
 /** Its back on the wall: its chest's surface no farther off it than this, m. */
@@ -66,6 +64,7 @@ async function byWall(
   const { world, ragdoll } = await staged({ ...row, needs: [{ kind: 'floor' }, wall] })
   const { face, side } = wallFace(world)
   const toWall = new Vector3(0, 0, -side)
+  const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   const ranks = PARTS.map((role) => rankOf(ragdoll, role, 1))
   const hand = rankOf(ragdoll, 'hand', 1)
   const offOf = (z: number) => (z - face) * side
@@ -86,21 +85,23 @@ async function byWall(
     })
     was = now
   }
-  return { world, ragdoll, log }
+  return { world, ragdoll, log, touch }
 }
+/** A run by the wall (`byWall`): its world, body and frames, and its touch gap, m. */
+type Run = Awaited<ReturnType<typeof byWall>>
 
 /** The first frame `part` touches the wall; -1 for none. */
-const touches = (log: readonly Frame[], part: Read) => log.findIndex((f) => f.off[part] < TOUCH)
+const touches = ({ log, touch }: Run, part: Read) => log.findIndex((f) => f.off[part] < touch)
 /** The speed `part` comes into the wall at as it first touches it: 0 if it never does. */
-function meets(log: readonly Frame[], part: Read) {
-  const at = touches(log, part)
-  return at < 0 ? 0 : Math.max(0, log[at].into[part])
+function meets(run: Run, part: Read) {
+  const at = touches(run, part)
+  return at < 0 ? 0 : Math.max(0, run.log[at].into[part])
 }
 
 test('shoved back against a wall, it slides down it to sit: its back on the wall, its head kept off it', async () => {
-  const { ragdoll, log } = await byWall('wallSlide', 1)
+  const { ragdoll, log, touch } = await byWall('wallSlide', 1)
   const end = log[log.length - 1]
-  const hit = log.reduce((most, f) => (f.off.head < TOUCH ? Math.max(most, f.into.head) : most), 0)
+  const hit = log.reduce((most, f) => (f.off.head < touch ? Math.max(most, f.into.head) : most), 0)
   const told = `its pelvis ends ${n(end.pelvis)} m up, its chest ${n(end.off.chest)} m off the wall, its head into it at ${n(hit)} m/s at most`
   assert.ok(ragdoll.is('fallen') && end.pelvis < SEATED, `it sat down (${told})`)
   assert.ok(end.off.chest < BACK_ON, `its back on the wall (${told})`)
@@ -146,19 +147,20 @@ for (const [scene, ahead, stimulus] of [
       await byWall('wallPush', 1, ahead, stimulus),
       await byWall('wallPush', 0, ahead, stimulus),
     ]
-    const [hand, chest] = [asked.log.findIndex((f) => f.hand < TOUCH), touches(asked.log, 'chest')]
+    const hand = asked.log.findIndex((f) => f.hand < asked.touch)
+    const chest = touches(asked, 'chest')
     const speeds = (s: typeof asked) =>
-      `chest ${n(meets(s.log, 'chest'))}, head ${n(meets(s.log, 'head'))} m/s`
+      `chest ${n(meets(s, 'chest'))}, head ${n(meets(s, 'head'))} m/s`
     const told = `hand on the wall at frame ${hand}, chest at ${chest}; met at ${speeds(asked)} where the body asked nothing meets it at ${speeds(plain)}`
     assert.ok(hand >= 0 && (chest < 0 || hand < chest), `its hands first (${told})`)
     assert.ok(asked.ragdoll.is('standing'), `on its feet (${told})`)
     for (const part of ['chest', 'head'] as const)
       assert.ok(
-        meets(asked.log, part) < meets(plain.log, part) || meets(plain.log, part) === 0,
+        meets(asked, part) < meets(plain, part) || meets(plain, part) === 0,
         `its ${part} met it slower (${told})`,
       )
     assert.ok(
-      touches(plain.log, 'chest') >= 0 || touches(plain.log, 'head') >= 0,
+      touches(plain, 'chest') >= 0 || touches(plain, 'head') >= 0,
       `the body asked nothing meets the wall with its trunk or face (${told})`,
     )
   })
@@ -167,9 +169,9 @@ for (const [scene, ahead, stimulus] of [
 const HARD: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 2.6 }
 
 test('thrown into a wall faster than its arms take, its forearm meets the wall before its head, its face turned away', async () => {
-  const { log } = await byWall('wallPush', 1, undefined, HARD)
-  const [forearm, head] = [touches(log, 'lowerArm'), touches(log, 'head')]
-  const turned = forearm >= 0 ? log[forearm].turned : 0
+  const run = await byWall('wallPush', 1, undefined, HARD)
+  const [forearm, head] = [touches(run, 'lowerArm'), touches(run, 'head')]
+  const turned = forearm >= 0 ? run.log[forearm].turned : 0
   const told = `forearm on the wall at frame ${forearm}, head at ${head}; its face turned ${n(turned)} rad from the wall then`
   assert.ok(forearm >= 0 && (head < 0 || forearm < head), `its forearm first (${told})`)
   assert.ok(turned > TURNED, `its face turned away (${told})`)

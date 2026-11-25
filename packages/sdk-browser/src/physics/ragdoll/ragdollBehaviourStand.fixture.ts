@@ -165,13 +165,14 @@ export function uprightOf(ragdoll: Ragdoll) {
   return trunk.dot(UP) / trunk.length()
 }
 
-/** Its hips' and knees' bends now, rad, left then right: each thigh's line off its pelvis's, each
- *  calf's off its thigh's (`lineOf`). */
+/** Its hips' and knees' folds now, rad, left then right, 0 straight: each thigh's line off
+ *  straight down its pelvis's — its pelvis's line up, a thigh's down —, each calf's off its
+ *  thigh's (`lineOf`). */
 export function legBends(ragdoll: Ragdoll) {
   const line = (role: 'pelvis' | 'thigh' | 'calf', side?: -1 | 1) =>
     lineOf(ragdoll, rankOf(ragdoll, role, side))
   return ([-1, 1] as const).flatMap((s) => [
-    angleOf(line('pelvis'), line('thigh', s)),
+    Math.PI - angleOf(line('pelvis'), line('thigh', s)),
     angleOf(line('thigh', s), line('calf', s)),
   ])
 }

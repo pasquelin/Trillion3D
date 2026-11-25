@@ -1120,7 +1120,9 @@ value })`: its hands on the object's near face — at its chest's height to push
   the act has come to as it meets the wall — its legs give from where they stand: never
   straightened under it nor pushing it back up, its hip no lower than its leg reaches at its
   knee's stop with its ankle where it stands, its pelvis upright over its thigh so that its hip
-  comes down with its knee, its soles not held where they stand: as its knees fold, its shins may
+  comes down with its knee, those folds added to its animation's pose of the leg on its pelvis as
+  it stands: where the animation bends its leg or its pelvis tilts, its leg is asked further than
+  the chain closes; its soles not held where they stand: as its knees fold, its shins may
   draw them back toward the wall; its soles too near the wall for a seat, its knees go to their
   stop and its legs, struts, slide its soles out as far as their friction lets: where they slide
   it comes on down, where they hold it stays crouched against the wall, no seat promised where its
