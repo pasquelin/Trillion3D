@@ -60,7 +60,8 @@ export type SceneryBody = Pick<RagdollBodyMeasures, 'height' | 'leg' | 'toe'> & 
  *  ground the body stands, the object the row is about, the middle of a platform's edge, its car
  *  and the speed it is driven to; what it is drawn with by need — the page's looks, and the one
  *  material each kind of its things is drawn with —, and how long its row's showing lasts once it
- *  sets off, s. */
+ *  sets off, s; how far the body reaches from its place along its front, ahead and behind, past its
+ *  touch gap (`readReach`) — what a wall is kept clear of —, m: none until its place is read. */
 export interface Scenery {
   readonly root: Object3D
   readonly at: Vector3
@@ -78,6 +79,7 @@ export interface Scenery {
   laid: boolean
   waterWas?: WaterSpec | null
   stand: number
+  readonly reach: { ahead: number; behind: number }
   object?: Mesh
   edge?: Vector3
   car?: { readonly vehicle: Vehicle; readonly speed: number }
@@ -98,7 +100,15 @@ export function sceneryAt(
   world: RagdollStageWorld,
   { look = {}, within = Infinity }: { readonly look?: SceneryLook; readonly within?: number } = {},
 ): Scenery {
-  const built = { nodes: new Map(), added: [], hooks: [], begins: [], laid: false, stand: 0 }
+  const built = {
+    nodes: new Map(),
+    added: [],
+    hooks: [],
+    begins: [],
+    laid: false,
+    stand: 0,
+    reach: { ahead: 0, behind: 0 },
+  }
   return { root, at, turn, body, values, world, look, looks: new Map(), within, ...built }
 }
 
@@ -135,6 +145,31 @@ export const wayOf = (s: Scenery, toward: RagdollWay) =>
 /** The world's point `p`, in the body's own frame. */
 const localOf = (s: Scenery, p: Vector3) =>
   p.clone().sub(s.at).applyQuaternion(s.turn.clone().invert())
+
+/** Reads into `s` how far `ragdoll` reaches from its place along its front, ahead and behind
+ *  (`Scenery.reach`), as its parts stand — framed on the animation it is put on, its place read
+ *  there —: its capsules' farthest points each way, at its root's scale — a part torn off the
+ *  body's no more —, and its touch gap past them (`tuning.body.touchGap`: how near a part comes
+ *  to what it leans on and still touches it). */
+export function readReach(s: Scenery, ragdoll: RagdollHandle) {
+  const front = wayOf(s, 'front'),
+    from = s.at.dot(front),
+    scale = ragdoll._scale
+  const gap = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
+  let [ahead, behind] = [0, 0]
+  ragdoll.asset.parts.forEach((part, k) => {
+    if (ragdoll.parts[k].torn) return
+    const middle = partCentre(ragdoll, k).dot(front) - from
+    const line = new Vector3(0, part.halfHeight * scale, 0)
+      .applyQuaternion(new Quaternion().fromArray(part.rotation))
+      .applyQuaternion(ragdoll.parts[k].quaternion)
+    const out = Math.abs(line.dot(front)) + part.radius * scale + gap
+    ahead = Math.max(ahead, middle + out)
+    behind = Math.max(behind, out - middle)
+  })
+  s.reach.ahead = ahead
+  s.reach.behind = behind
+}
 
 /** `node` kept under the need `kind` that asked it, added to the scene once laid. */
 function keep<T extends Object3D>(s: Scenery, kind: Kind, node: T): T {
@@ -369,9 +404,14 @@ function thingOf(s: Scenery, need: RagdollNeed) {
     boxOf(s, 'beam', [need.width * leg, top, g.landing * leg], [0, top / 2, 0])
     standAt(s, top)
   } else if (need.kind === 'wall') {
-    // Its near face toward the body: ahead of it along its front, or behind it.
-    const [top, near, thick] = [need.height * height, -need.ahead * leg, g.wallThick * leg]
-    const at = [0, top / 2, near - (Math.sign(need.ahead || 1) * thick) / 2]
+    // Its near face toward the body: ahead of it along its front, or behind it — never nearer its
+    // place than the body reaches that way (`Scenery.reach`): no wall is set in the body it is
+    // staged for, nor on it.
+    const side = Math.sign(need.ahead || 1)
+    const clear = side > 0 ? s.reach.ahead : s.reach.behind
+    const [top, thick] = [need.height * height, g.wallThick * leg]
+    const near = -side * Math.max(side * need.ahead * leg, clear)
+    const at = [0, top / 2, near - (side * thick) / 2]
     boxOf(s, 'wall', [g.wallWide * leg, top, thick], at)
   } else return false
   return true

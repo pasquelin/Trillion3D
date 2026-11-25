@@ -324,14 +324,32 @@
 //     ground as by a wall; a wall found and not touched is forgotten once it is driven toward it no
 //     more. A part within `body.touchGap` of the face touches it, as a sole the ground. No push of its
 //     own: its muscles against the wall and the ground. SLIDE, driven back: its wall behind it
-//     within `wallSlide.reach`; once its chest or its pelvis touches it, it gives its balance up to
-//     it (`loseBalance`) — its fall's reflexes its own —, and off its feet, leaning, its trunk is
-//     held along the wall as the animation holds it on its pelvis (`holdTrunk`) and its head bowed
-//     `wallSlide.chin` off it, at `wallSlide.tone`, its hips and knees folded toward its seat —
-//     `wallSlide.hips`, `wallSlide.knees` — over `wallSlide.time` at the muscle that carries
-//     `wallSlide.give` of its weight on each leg (`bearOn`): they give under it, and what holds it is
-//     its back on the wall and its feet on the ground as far as their friction does — where its
-//     soles slip, its legs go out. Seated, it lies there (fallen) while it is asked. PUSH, driven
+//     within `wallSlide.reach` — its chin tucked `wallSlide.chin` and its neck borne as it comes,
+//     so that its head stops with its trunk —; once its chest or its pelvis touches it, it gives
+//     its balance up to it (`loseBalance`) — its fall's reflexes its own —, and off its feet,
+//     leaning, its trunk is held along the wall as the animation holds it on its pelvis
+//     (`holdTrunk`), each of its joints bearing what hangs from it (`bearTrunk`) — at its muscle's
+//     own rate alone a joint of the trunk is softer than the weight above it on its lever, and
+//     folds it forward off the wall —, and its head bowed `wallSlide.chin` off it, at
+//     `wallSlide.tone`. Its trunk within `balance.upright` of up, its seat — its pelvis, or its
+//     thighs where they reach lower — is brought down from where it met the wall to its soles'
+//     ground over `wallSlide.time`, by the act's share of that way, by the folds of the chain its
+//     back upright on the wall and each sole on the ground close (`slideLeg`, in the plane of the
+//     wall's way out), whole, whatever share the act has come to as it meets the wall: its hip
+//     asked down as its seat is from where it stands, never higher than it stands — its legs give
+//     from where they are and never straighten under it, never push it back up the wall — nor
+//     lower than its leg reaches folded to its knee's stop (its joint's, `kneeStop`) with its
+//     ankle where it stands; its knee bent and its hip folded as that chain asks, its pelvis
+//     upright over its thigh, so that its hip comes down with its knee. Its soles too near the
+//     wall for a seat, it stays as low as its knees' stop lets it, its legs struts on its soles:
+//     past their friction they slide out and it comes on down; where they hold, it stays crouched
+//     against the wall — no seat is promised where its soles cannot come out. Sat — its seat
+//     within `body.touchGap` of its ground —, its hips fold no further than `wallSlide.hips` and
+//     its knees than `wallSlide.knees`; tilted past `balance.upright` — laid down, the slide still
+//     asked —, no chain closes and its legs fold toward those over `wallSlide.time`. At the muscle
+//     that carries `wallSlide.give` of its weight on each leg (`bearOn`) they give under it, and
+//     what holds it is its back on the wall and its feet on the ground as far as their friction
+//     does. Seated, it lies there (fallen) while it is asked. PUSH, driven
 //     ahead, its wall within `wallPush.reach` arms: a reaction after (`body.reaction`), each free
 //     hand reached its whole arm's length from its shoulder toward the wall, its elbow down and out,
 //     each joint of the arm no stronger than `wallPush.strength` of its weight on its bone's length:

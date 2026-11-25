@@ -1108,12 +1108,25 @@ value })`: its hands on the object's near face — at its chest's height to push
   found by the over-wall reflex's own cast, along its centre's velocity from its chest, only while
   it is asked and driven across the ground faster than `tuning.wallSlide.driven` — once as it is driven,
   again once it has gone its reach on: a stagger casts once or twice, a body standing still none.
-  `act('wallSlide')`: driven back, a wall within `tuning.wallSlide.reach` behind it; once its back
-  touches it, it gives its balance up to the wall and, off its feet, holds its trunk along it
-  (`tone`), its head bowed `chin` off it, while its hips and knees fold toward a seat (`hips`,
-  `knees`) over `time` at the muscle that carries `give` of its weight on each leg: they give, and
-  it slides down as far as the friction of its back on the wall and its soles on the ground lets
-  it — sat knees up, or its legs out where its feet slip —, fallen there while it is asked.
+  `act('wallSlide')`: driven back, a wall within `tuning.wallSlide.reach` behind it — its chin
+  tucked `chin` and its neck borne as it comes, so that its head stops with its trunk —; once its
+  back touches it, it gives its balance up to the wall and, off its feet, holds its trunk along it
+  (`tone`), each joint of it bearing the weight above it — held at its muscle's own rate alone, a
+  spine is softer than that weight on its lever and folds forward off the wall —, its head bowed
+  `chin` off it, while its seat (its pelvis, or its thighs where they reach lower) comes down the
+  wall from where it met it to its soles' ground over `time`, each leg folded whole as the chain
+  its upright back on the wall and its sole on the ground close asks, whatever share the act has
+  come to as it meets the wall — its legs give from where they stand: never straightened under it
+  nor pushing it back up, its hip no lower than its leg reaches at its knee's stop with its ankle
+  where it stands, its pelvis upright over its thigh so that its hip comes down with its knee; its
+  soles too near the wall for a seat, its knees go to their stop and its legs, struts, slide its
+  soles out as far as their friction lets: where they slide it comes on down, where they hold it
+  stays crouched against the wall, no seat promised where its soles cannot come out —, at the
+  muscle that carries `give` of its weight on each leg: they give, and it slides down as far as
+  the friction of its back on the wall and its soles on the ground lets it — sat, its hips folded
+  no further than `hips` and its knees than `knees`: knees up, or its legs out where its feet
+  slip; laid down off the wall, its trunk tilted past `tuning.balance.upright`, its legs fold
+  toward those —, fallen there while it is asked.
   `act('wallPush')`: driven toward a wall within `tuning.wallPush.reach` arms ahead, a reaction
   later (`tuning.body.reaction`) each free hand reaches its whole arm toward it, each joint no
   stronger than `strength` of its weight on its bone: short of the wall its arms reach out; on it,
@@ -1124,7 +1137,10 @@ value })`: its hands on the object's near face — at its chest's height to push
   `give` (v² > 2·a·`give`, a its arms' `strength` of g each), it takes the wall on its forearms, its
   guard up and its head turned `turn` away: the rows `wallSlide` (a wall a third of a leg behind
   it, a shove back) and `wallPush` (three quarters of a leg ahead, a shove forward). A scene's
-  wall (`needs` `'wall'`) stands behind the body for a negative `ahead`.
+  wall (`needs` `'wall'`) stands behind the body for a negative `ahead`, and never nearer the
+  body's place than its capsules reach that way as it is staged, past `tuning.body.touchGap`: no
+  wall is set in the body it is staged for, nor on it — a head deeper behind its place than its
+  row's wall, the wall stands that much farther.
 - **On the ground** (`ragdollRise.cpp`, `ragdollCrawl.cpp`, law 14 of `ragdollActs.h`; acts of a
   person's body lying, a reaction after its fall landed, through its joints' motors alone — each
   no stronger than its share of the body's weight on its bone's length — and what its hands, knees

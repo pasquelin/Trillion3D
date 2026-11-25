@@ -48,6 +48,7 @@ import {
   hangStand,
   holdsOf,
   layScenery,
+  readReach,
   sceneryAt,
   SOLES,
   wayOf,
@@ -350,13 +351,15 @@ export class RowStaging implements RagdollStaged {
   }
   /** Where its scene is built (`Scenery.at`, `turn`): the point at the body's soles under its root
    *  part (`pointOf`) and its hips' heading about up (`frameOf`), as its animation holds it — its
-   *  parts framed there: by the frame given back to it when made, else read anew. */
+   *  parts framed there: by the frame given back to it when made, else read anew —, and how far
+   *  its body reaches from there (`readReach`), which its wall is kept clear of. */
   #readPlace() {
     const { ragdoll, scenery: s } = this
     if (!isMade(ragdoll)) frameOnAnimation(ragdoll)
     const frame = frameOf(ragdoll)
     s.turn.setFromAxisAngle(UP, Math.atan2(-frame.front.x, -frame.front.z))
     s.at.copy(pointOf(ragdoll, frame, ragdoll.measures, SOLES))
+    readReach(s, ragdoll)
   }
 
   /** Each other body placed — the first `ahead` legs before the body's place and `aside` to its

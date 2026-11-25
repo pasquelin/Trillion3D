@@ -25,9 +25,11 @@ import {
   lowestOf,
   made,
   STEP,
+  UP,
   withPerson,
   type World,
 } from './ragdollBehaviour.fixture.ts'
+import { trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
@@ -144,6 +146,23 @@ export { massOf }
 const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()
 /** What `world`'s row was staged with: its scene's nodes by need, its other bodies. */
 export const stagingOf = (world: World) => stagings.get(world)
+
+/** The wall `world`'s row was staged with (`ragdollScenery.ts` thingOf), along z — the humanoid's
+ *  front -z —: its near face's z and its side, -1 behind the body's place and 1 ahead of it; a
+ *  part's centre at z stands (z - face) * side off it, less the part's reach that way. */
+export function wallFace(world: World) {
+  const s = stagingOf(world)!.scenery
+  const [wall] = s.nodes.get('wall')!
+  const side = Math.sign(s.at.z - wall.position.z)
+  return { face: wall.position.z + (side * s.values.ground.wallThick * s.body.leg) / 2, side }
+}
+
+/** How upright its trunk stands now (`trunkOf`): the cosine of its tilt from up, which the
+ *  engine's `uprightOf` reads and `tuning.balance.upright` bounds. */
+export function uprightOf(ragdoll: Ragdoll) {
+  const trunk = trunkOf(ragdoll)
+  return trunk.dot(UP) / trunk.length()
+}
 
 /**
  * The humanoid — of `asset` (`made`'s), a quadruped in its place for a row of a creature — made at
