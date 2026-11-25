@@ -106,11 +106,12 @@ export async function aimBody() {
 }
 export type AimBody = Awaited<ReturnType<typeof aimBody>>
 
-/** Puts `gun` in the hand on `side` of `body` as that hand's weapon, jointed fixed to it, their
+/** Puts `gun` in the hand on `side` of `body` — on its forearm, `holder`, for an arm with no hand,
+ *  placed in the forearm's frame as in a hand's — as that hand's weapon, jointed fixed to it, their
  *  contacts off, and steps a frame; its rank among the reader's poses. */
-export function armed(body: AimBody, side: -1 | 1, gun: Gun) {
+export function armed(body: AimBody, side: -1 | 1, gun: Gun, holder: 'hand' | 'lowerArm' = 'hand') {
   const { world, ragdoll, meshes } = body
-  const hand = rankOf(ragdoll, 'hand', side)
+  const hand = rankOf(ragdoll, holder, side)
   const mesh = block(world, gun.size, pointOf(ragdoll, hand, gun.at).toArray(), gun.mass)
   mesh.quaternion.copy(ragdoll.parts[hand].quaternion).multiply(gun.turn)
   world.wanted.add(joint.fixed(ragdoll.part(hand), mesh, { collide: false }))

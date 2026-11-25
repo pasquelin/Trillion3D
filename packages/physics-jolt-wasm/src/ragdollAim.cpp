@@ -4,10 +4,12 @@
 // one body with the hand and its weight borne as the arm's own (`holdWeapons`); a weapon the other
 // hand supports shouldered, held level from the shoulder under the eyes, that hand's tip on its
 // support. The elbow bends to the side its joint bends it to, swung about the line from the
-// shoulder to the wrist as far as keeps the upper arm's twist within its shoulder's range; the arm
-// and what it holds sweep as one about the shoulder from where its wrist is, coming up to the arm's
-// speed and slowing from it. A shoulder points its arm no further round than across the chest, up,
-// down and out past its side, never behind the back; a point nearer than the hand draws it in.
+// shoulder to the wrist — a weapon the forearm holds, about its aim — as far as keeps the upper
+// arm's twist within its shoulder's range, onto the end of it the twist as it stands meets on its
+// way there; the arm and what it holds sweep as one about the shoulder from where its wrist is,
+// coming up to the arm's speed and slowing from it. A shoulder points its arm no further round
+// than across the chest, up, down and out past its side, never behind the back; a point nearer
+// than the hand draws it in.
 #include "ragdollArms.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
@@ -53,7 +55,9 @@ struct Hold {
 /// it holds is `shouldered` — its stock at the shoulder, under the eyes — or that line passes
 /// further than `out` from the shoulder: then along `way` from the shoulder. With no hand to turn,
 /// the forearm itself points along the aim, its tip as near the line of sight as the upper arm
-/// brings it — the elbow raised toward the eyes.
+/// brings it — the elbow raised toward the eyes; its shoulder's twist swings it about the aim when
+/// it holds a weapon, the line of fire kept, else about the line to its tip, the tip kept
+/// (`withinShoulder`).
 Hold aimedWrist(const Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 way, Vec3 target, float out, bool shouldered,
                 Pose pose) {
   const Reflexes &r = rig.reflexes;
@@ -124,24 +128,26 @@ Quat levelled(Quat turn, const Line &line, Vec3 up) {
   return (Quat::sRotation(fire, std::atan2(fire.Dot(under.Cross(down)), under.Dot(down))) * turn).Normalized();
 }
 
-/// Swings `arm`, as `poseArm` posed it for `pose` from `shoulder` to `wrist`, about the line
-/// between them — the one turn that leaves its wrist where it is, its elbow swung about that line —
-/// the least that brings its upper arm's twist on its parent within its shoulder's range, onto the
-/// end the lesser swing reaches: a hold its shoulder can take, which no turn of the trunk under the
-/// arm sends to the other end of that range. None within the range, nor once that joint is gone.
-void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 wrist, Pose pose) {
+/// Swings `arm`, as `poseArm` posed it for `pose` from `shoulder`, about the line from there along
+/// `along` — the line to its wrist, which leaves the wrist where it is; for a weapon its forearm
+/// holds, its aim, which leaves its forearm's way and the line of fire with it — as far as brings
+/// its upper arm's twist on its parent within its shoulder's range: onto the end of that range its
+/// twist as it stands (`twistNow`) meets on its shorter way to the posed one. The joint holds that
+/// twist within its range and it moves only as the joint turns: a hold keeps the end it took — no
+/// turn of the trunk under the arm sends it to the other end till the posed twist stands a half
+/// turn from where the arm's does. None within the range, nor once that joint is gone.
+void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 along, Pose pose) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
-  Vec3 line = (wrist - shoulder).NormalizedOr(Vec3::sZero());
+  Vec3 line = along.NormalizedOr(Vec3::sZero());
   if (!upper.constraint || line.IsNearZero()) return;
   Quat parentTurn = turnAs(rig.parts[upper.parent], pose);
   Quat turn = pose == Pose::Aimed ? upper.aimTurn : (parentTurn * upper.local).Normalized();
-  Quat from = (parentTurn * upper.constraint->GetConstraintToBody1()).Conjugated();
-  Quat joint = from * turn * upper.constraint->GetConstraintToBody2();
+  Quat from = intoJoint(upper, parentTurn), joint = asJoint(upper, from, turn);
   float turned = twistOf(joint);
   if (turned >= upper.twistMin && turned <= upper.twistMax) return;
-  Vec3 axis = from * line;
-  float least = swivelTo(joint, axis, upper.twistMin), most = swivelTo(joint, axis, upper.twistMax);
-  Quat about = Quat::sRotation(line, std::abs(least) <= std::abs(most) ? least : most);
+  float onward = std::remainder(turned - twistNow(rig, upper), 2 * JPH_PI);
+  float end = onward < 0 ? upper.twistMin : upper.twistMax;
+  Quat about = Quat::sRotation(line, swivelTo(joint, from * line, end));
   if (pose == Pose::Loose) {
     // Its motors' targets: the upper arm's on its parent, the forearm's on the upper arm as it
     // stands (`poseArm`).
@@ -164,8 +170,7 @@ void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 wrist, Pose po
 Quat withinTwist(const RagdollPartState &part, Quat parentTurn, Quat turn, Quat over) {
   if (!part.constraint) return over;
   Quat toPart = part.constraint->GetConstraintToBody2();
-  Quat joint = (parentTurn * part.constraint->GetConstraintToBody1()).Conjugated() * over * turn * toPart;
-  float turned = twistOf(joint);
+  float turned = twistOf(asJoint(part, intoJoint(part, parentTurn) * over, turn));
   float past = turned - Clamp(turned, part.twistMin, part.twistMax);
   if (past == 0) return over;
   return (Quat::sRotation((over * turn * toPart * Vec3::sAxisX()).Normalized(), -past) * over).Normalized();
@@ -278,12 +283,13 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   }
   Vec3 pole = arm.hand < 0 ? swept * hold.pole : elbowSide(rig, arm, t.aimWay[s], -front, up);
   Vec3 wrist = wristFrom(rig, arm, shoulder, shoulder + swept * reach, pole, pose, straight);
-  // Its elbow swung about the line to its wrist as far as its shoulder twists its upper arm.
-  withinShoulder(rig, arm, shoulder, wrist, pose);
-  toneArm(rig, arm, rig.tuned[TUNE_AIM_ARM], rig.tuned[TUNE_AIM_ELBOW]);
   Vec3 held = Vec3::sZero();
   Quat heldTurn = Quat::sIdentity();
   bool armed = weaponFrame(weapon, held, heldTurn);
+  // Its elbow swung as far as its shoulder twists its upper arm: about the line to its wrist; a
+  // weapon its forearm holds, about its aim.
+  withinShoulder(rig, arm, shoulder, armed && arm.hand < 0 ? swept * way : wrist - shoulder, pose);
+  toneArm(rig, arm, rig.tuned[TUNE_AIM_ARM], rig.tuned[TUNE_AIM_ELBOW]);
   // What the hand holds points through the point turned with the arm: through it once there.
   Vec3 sight = shoulder + swept * (target - shoulder);
   if (arm.hand >= 0) turnHand(rig, arm, wrist, lineOf(rig, arm, weapon, armed, held, heldTurn), sight, up, pose);
