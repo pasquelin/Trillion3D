@@ -20,8 +20,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mean } from '../../../../math/src/scalar/quantile.ts'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { block, pointOf } from './ragdollBehaviour.fixture.ts'
-import { frames, n, rankOf, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
+import { block } from './ragdollBehaviour.fixture.ts'
+import { frames, jointOf, n, rankOf, reader, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
 import { flatGap, massOf, needOf, staged } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -49,7 +49,7 @@ function geometryOf(ragdoll: Ragdoll) {
   const centre = massCentre(ragdoll)
   const sides = ([-1, 1] as const).map((side) => {
     const [shoulder, elbow, wrist] = (['upperArm', 'lowerArm', 'hand'] as const).map((role) =>
-      pointOf(ragdoll, rankOf(ragdoll, role, side), [0, 0, 0]),
+      jointOf(ragdoll, rankOf(ragdoll, role, side)),
     )
     return { shoulder, long: shoulder.distanceTo(elbow) + elbow.distanceTo(wrist) }
   })
@@ -81,7 +81,7 @@ async function pushedShort() {
   world.touch()
   const run = reader(world, id, [crate])
   run.run(1)
-  const from = run.poses[0].position.clone()
+  const start = run.poses[0].position.clone()
   ragdoll.act('pushPull', { object: crate, value: SPEED })
   let [closed, nearest] = [-1, Infinity]
   run.run(frames(row.within), (f) => {
@@ -89,7 +89,7 @@ async function pushedShort() {
     nearest = Math.min(nearest, flatGap(massCentre(ragdoll), run.poses[0].position) - edge / 2)
     if (ragdoll.is('gripLeft') && ragdoll.is('gripRight')) closed = f
   })
-  const went = run.poses[0].position.distanceTo(from)
+  const went = run.poses[0].position.distanceTo(start)
   return { ...geometry, share, closed, nearest, went, standing: ragdoll.is('standing') }
 }
 
