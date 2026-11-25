@@ -10,6 +10,8 @@ import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts
 import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
+import { normalizeQuaternion, slerpQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
+import { lerp } from '../../../../math/src/scalar/reals.ts'
 import { reachOf, worldPoseOf } from './bodyFrame.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
@@ -311,13 +313,140 @@ function createBodyReconcile(
   ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused)
 }
 
+/** Numbers of a pose: a place's three, then a turn's four. */
+const POSE = 7
+
+/** What the kinematic moves keep of the node of the body in slot `slot` (`createKinematicMoves`):
+ *  its pose as the frame of its last move began (`was`, `wasTurn`) and since (`now`, `turn`),
+ *  views of one array (`poses`); the frame that last moved it, the first one its body was moved
+ *  in, and that body's generation; whether its last move left it short of its node, and whether
+ *  it is listed so. */
+type FollowedNode = {
+  slot: number
+  poses: Float64Array
+  was: Float64Array
+  wasTurn: Float64Array
+  now: Float64Array
+  turn: Float64Array
+  moved: number
+  since: number
+  generation: number
+  short: boolean
+  listed: boolean
+}
+
+/** Slot `slot`'s `FollowedNode`, made the first time a kinematic body in it moves. */
+function followedNode(slot: number): FollowedNode {
+  const poses = new Float64Array(2 * POSE)
+  return {
+    slot,
+    poses,
+    was: poses.subarray(0, 3),
+    wasTurn: poses.subarray(3, POSE),
+    now: poses.subarray(POSE, POSE + 3),
+    turn: poses.subarray(POSE + 3),
+    ...{ moved: -1, since: -1, generation: -1, short: false, listed: false },
+  }
+}
+
+/** Where a move short of its node sends its body, its place then its turn: scratch every world
+ *  shares, written and sent at once. */
+const shortPlace = new Float64Array(3),
+  shortTurn = new Float64Array(4)
+
+/** `node`'s body driven where its node stood `behind` of its move since the frame before back from
+ *  where it stands now: on the line between its two places, on the shorter arc between its two
+ *  turns. */
+function driveBehind(
+  writer: Pick<CommandWriter, 'moveKinematic'>,
+  node: FollowedNode,
+  behind: number,
+) {
+  const along = 1 - behind
+  for (let k = 0; k < 3; k++) shortPlace[k] = lerp(node.was[k], node.now[k], along)
+  slerpQuaternion(shortTurn, node.wasTurn, 0, node.turn, 0, along)
+  normalizeQuaternion(shortTurn)
+  writer.moveKinematic(node.slot, shortPlace, shortTurn)
+}
+
+/**
+ * THE ONE RULE A KINEMATIC BODY FOLLOWS ITS NODE BY. A node the page poses in a frame stands at
+ * the frame's time, the simulation short of it by what the frame's steps leave owed: `behind` of
+ * the frame's time (`../step/stepClock.ts`). Its body is driven over the frame's steps
+ * (`moveKinematic`) to where its node stood at the simulation's time: back from where it stands
+ * now along its move since the frame before by that share (`driveBehind`). A node moving at a
+ * steady rate then moves its body at that rate at every step, whatever the frames' lengths. A
+ * body's first move, and a move of a frame with none behind — one owing no step: the next that
+ * owes one moves it on —, go onto the node. A body left short, its node not moved again, is driven
+ * onto it with the next frame's commands (`settle`): a node that stops leaves its body still on
+ * it. Nothing is kept for a body no frame moves; a move copies its node's pose and, short, blends.
+ */
+function createKinematicMoves(
+  writer: Pick<CommandWriter, 'moveKinematic'>,
+  generation: Uint8Array,
+) {
+  /** By slot, the node of each kinematic body a frame moved, made once a slot (`followedNode`). */
+  const followed: (FollowedNode | undefined)[] = []
+  /** The nodes whose body a move left short of them, each listed once. */
+  const short: FollowedNode[] = []
+  /** The frames begun (`frame`), and this one's share behind. */
+  let frames = 0,
+    behind = 0
+  return {
+    /** A frame begins, `share` of its time ahead of the simulation (`behind` of the clock): none
+     *  while each step's writes land on that step (the page's per-step hooks held). */
+    frame(share: number) {
+      frames++
+      behind = share
+    },
+    /** The kinematic body in slot `index`, its node now at `position` turned `quaternion`, driven
+     *  where that node stood at the simulation's time (the rule above). */
+    move(index: number, position: ArrayLike<number>, quaternion: ArrayLike<number>) {
+      const node = (followed[index] ??= followedNode(index))
+      if (node.generation !== generation[index]) {
+        node.generation = generation[index]
+        node.since = frames
+      }
+      // Its first move of the frame: where it stood as the frame began is where it stood last.
+      if (node.moved !== frames) node.poses.copyWithin(0, POSE)
+      node.moved = frames
+      for (let k = 0; k < 3; k++) node.now[k] = position[k]
+      for (let k = 0; k < 4; k++) node.turn[k] = quaternion[k]
+      node.short = behind > 0 && node.since !== frames
+      if (!node.short) writer.moveKinematic(index, position, quaternion)
+      else {
+        driveBehind(writer, node, behind)
+        if (!node.listed) short.push(node)
+        node.listed = true
+      }
+    },
+    /** The frame's moves written, before its commands go: each body an earlier frame left short
+     *  of its node and this one did not move driven onto it; those this one left short kept. */
+    settle() {
+      let kept = 0
+      for (let i = 0; i < short.length; i++) {
+        const node = short[i]
+        if (node.moved === frames && node.short) short[kept++] = node
+        else {
+          node.listed = false
+          // A body taken out since — its slot emptied or another's — is moved no more.
+          if (node.moved !== frames && node.generation === generation[node.slot])
+            writer.moveKinematic(node.slot, node.now, node.turn)
+        }
+      }
+      short.length = kept
+    },
+  }
+}
+
 /**
  * The bodies of a world, by slot: which mesh holds each, and what they count against the budget,
  * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it
  * is. `retired` holds the bodies taken out — asleep decorative or refused ones, their mesh left
  * where it came to rest — until their `physics` is set again: the world's, kept by the session
  * opened after. Adding and removing write commands; nothing reaches the worker before the frame's
- * flush. `capsule` is the character's, whose contacts name the eye it carries (none by default).
+ * flush. `capsule` is the character's, whose contacts name the eye it carries (none by default). A
+ * kinematic body is driven after its node by the one rule (`createKinematicMoves`).
  */
 export function createPhysicsBodies(
   writer: CommandWriter,
@@ -340,8 +469,8 @@ export function createPhysicsBodies(
   const edit = { removeAt, add }
   return {
     meshes: slots.meshes,
-    /** By slot: the compiled nodes bodies move (`createBodySlots`), their last step (`state`). */
-    ...{ nested: slots.nested, state },
+    /** By slot: compiled nodes moved (`createBodySlots`), last steps (`state`), kinematic moves. */
+    ...{ nested: slots.nested, state, kinematic: createKinematicMoves(writer, slots.generation) },
     generation: slots.generation,
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,

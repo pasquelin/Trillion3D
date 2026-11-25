@@ -226,10 +226,10 @@ function layWater(
 
 /**
  * Sets the kinematic `deck` off along its need's way as a page moves one: each frame its node
- * moved the way the frame's seconds carry it — the simulation moving its body there over the
- * step, what stands on it carried, and the deck drawn where it is —, gathering at `accel` to
- * `speed`, in the body's legs a second; its row's showing over (`within` seconds on), slowing as
- * it gathered, at rest, and moved no more.
+ * moved the way the frame's seconds carry it — the simulation moving its body after it at its
+ * speed (`createKinematicMoves`), what stands on it carried, and the deck drawn where it is —,
+ * gathering at `accel` to `speed`, in the body's legs a second; its row's showing over (`within`
+ * seconds on), slowing as it gathered, at rest, and moved no more.
  */
 function setOff(s: Scenery, deck: Mesh, { toward, accel, speed }: Need<'mover'>) {
   const way = wayOf(s, toward),

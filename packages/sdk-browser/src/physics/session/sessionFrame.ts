@@ -107,20 +107,23 @@ export function createSessionFrame(c: SessionParts) {
   let pushed = 0
   return {
     /** The frame's time, `seconds` after the last (`FrameInfo.delta`), set at its start: all it
-     *  draws reads it, the character the controller moves first included (`frames/frames.ts`). */
+     *  draws reads it, the character the controller moves first included (`frames/frames.ts`), as
+     *  the kinematic moves do — none behind while the page's hooks are held (`kinematic.frame`). */
     time(seconds: number) {
       // Waiting on the worker, the clock leads its newest state by the steps a frame can draw
       // past it at most (`along`): a slower worker shows slow motion, never a growing backlog.
       s.owed += clock.frame(seconds, s.live ? s.reached + MAX_CATCH_UP_STEPS + 1 : Infinity)
       pushed += clock.advanced
+      c.bodies.kinematic.frame(c.hooks.size > 0 ? 0 : clock.behind)
     },
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
-     *  commands sent — the forces applied since the last frame among them —, then the steps it
-     *  owes, one at a time while the page's hooks are held (`stepEach`). The tiles stream around
-     *  the view target's `eyes` where the controls give them — the avatar in hand, drawn at this
-     *  frame's time —, else around the camera. Whether a body is
-     *  still on its way, the worker steps on or a hook waits for the steps to come (and asks for
-     *  the next frame). The leaves of the bodies let go of are told last (`tellLeft`). */
+     *  commands sent — the forces applied since the last frame among them, the kinematic bodies
+     *  an earlier frame left short of their nodes driven onto them (`kinematic.settle`) —, then
+     *  the steps it owes, one at a time while the page's hooks are held (`stepEach`). The tiles
+     *  stream around the view target's `eyes` where the controls give them — the avatar in hand,
+     *  drawn at this frame's time —, else around the camera. Whether a body is still on its way,
+     *  the worker steps on or a hook waits for the steps to come (and asks for the next frame).
+     *  The leaves of the bodies let go of are told last (`tellLeft`). */
     frame(
       camera: Camera,
       range: number | null,
@@ -143,6 +146,7 @@ export function createSessionFrame(c: SessionParts) {
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false
+      c.bodies.kinematic.settle()
       sendFrame(c, hooked, pushed)
       pushed = s.owed = 0
       // The leaves of the bodies let go of — by its reconcile, a rescale, a tick — told once its

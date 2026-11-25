@@ -25,6 +25,7 @@ import { startModule } from '../module.fixture.ts'
 import { physicsLink } from '../physicsLink.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { createPhysicsVehicles } from '../vehicle/vehicles.ts'
+import type { createStepClock } from '../step/stepClock.ts'
 import { createWaterStep } from '../water/water.ts'
 import { makeRagdoll } from './ragdollCode.ts'
 import { humanoid } from './ragdollHumanoid.fixture.ts'
@@ -44,7 +45,7 @@ export function ragdollPage(
   const scene = new Group()
   let dirty = true
   // A node the page moved: its body follows as the session's does (`createNodeFollower`) — a
-  // kinematic one driven there over a step, any other placed there.
+  // kinematic one driven after it (`createKinematicMoves`), any other placed there.
   let follow: ((node: Object3D) => void) | null = null
   scene._link = physicsLink(null, {
     pose: (node) => follow?.(node),
@@ -154,7 +155,8 @@ export function ragdollPage(
 export const GROUND = [40, 1, 40] as const
 
 /** A world of ground and ragdolls, as a session keeps them, stepped on the committed module in
- *  place of the worker: a frame, then one fixed step, then its tick. */
+ *  place of the worker: a frame, then one fixed step, then its tick; frames of any length on a
+ *  session's clock by `pacedFrame`. */
 export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number } = {}) {
   const page = ragdollPage(budget)
   const { scene, writer, ragdolls, joints, vehicles, driven } = page
@@ -174,11 +176,13 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     /** Its water (`world.physics.water`), stepped as the worker steps it: none until `water.set`. */
     water,
     /** One fixed step of the module, the frame's commands first — its water's buoyancy before
-     *  them, as the worker runs it —, the joints it broke told the page then, as the worker tells
-     *  them after each step (`../step/tickResults.ts` reportStep): the module forgets them at the
-     *  next. Its count of poses. */
-    step() {
-      const count = water.step(jolt, writer.length ? writer.take() : null, PHYSICS_STEP, stepped++)
+     *  them, as the worker runs it; their kinematic moves over the `frameSteps` steps of their
+     *  frame still owed —, the joints it broke told the page then, as the worker tells them after
+     *  each step (`../step/tickResults.ts` reportStep): the module forgets them at the next. Its
+     *  count of poses. */
+    step(frameSteps = 1) {
+      const words = writer.length ? writer.take() : null
+      const count = water.step(jolt, words, PHYSICS_STEP, stepped++, frameSteps)
       const broken = jolt.broken()
       if (broken.length) joints.broke(broken)
       return count
@@ -213,6 +217,27 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     /** The ragdolls made, with their parts' engine ids (`SessionRagdolls.made`). */
     made: () => ragdolls.made(),
   }
+}
+
+/**
+ * A frame of `world` `seconds` after the last on `clock`, a session's (`../step/stepClock.ts`), as
+ * a page whose frames last as long as they come plays it: the kinematic moves told the share of it
+ * its steps fall short of, its hooks and its page side (`frame`), the bodies left short of their
+ * nodes driven on (`createKinematicMoves`), then the steps it owes as the worker takes them — the
+ * frame's commands with the first, their kinematic moves over them all —, and their tick. A frame
+ * owing none sends its commands with the next that does.
+ */
+export function pacedFrame(
+  world: Pick<Awaited<ReturnType<typeof ragdollWorld>>, 'bodies' | 'frame' | 'step' | 'receive'>,
+  clock: ReturnType<typeof createStepClock>,
+  seconds: number,
+) {
+  const steps = clock.frame(seconds)
+  world.bodies.kinematic.frame(clock.behind)
+  world.frame(seconds, Math.max(1, steps))
+  world.bodies.kinematic.settle()
+  for (let owing = steps; owing > 0; owing--) world.step(owing)
+  if (steps > 0) world.receive(steps)
 }
 
 /** The local place and turn of `node`, as numbers. */

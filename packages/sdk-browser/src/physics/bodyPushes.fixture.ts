@@ -10,6 +10,7 @@ import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { joinedWords } from '../../../math/src/sequence/joined.ts'
 import { createPhysicsBodies } from './bodies/bodies.ts'
+import { createNodeFollower } from './followNode.ts'
 import { startModule } from './module.fixture.ts'
 import { physicsLink } from './physicsLink.ts'
 import { createPhysicsPoses } from './poses.ts'
@@ -25,17 +26,23 @@ export const rounded = (v: { x: number; y: number; z: number }, digits = 3) =>
 export const CUBE_MASS = 1000
 export const CUBE_INERTIA = (CUBE_MASS * 2) / 12
 
+/** Throws what it is handed: a refusal fails the test. */
+const thrown = (error: unknown) => {
+  throw error
+}
+
 /**
  * A world of `gravity` m/s² downward, none by default, whose bodies the page writes as a session's
- * do (`sessionHost.ts`): its
- * forces kept until a frame sends them (`sessionPushes.ts`), the frames on the session's clock
+ * do (`sessionHost.ts`): its forces kept until a frame sends them (`sessionPushes.ts`), a node it
+ * moves followed by its body (`createNodeFollower`), the frames on the session's clock
  * (`stepClock.ts`), stepped on the committed module in place of the worker — a frame owing no
- * step sends its commands with the next that owes one, as the worker queues them —, and each step's
- * poses read back, so `physics.velocity` and `angularVelocity` read the last step.
+ * step sends its commands with the next that owes one, as the worker queues them, their
+ * kinematic moves over all that frame's steps —, and each step's poses read back, so
+ * `physics.velocity` and `angularVelocity` read the last step.
  */
 export async function pushRig(gravity = 0) {
   const scene = new Group()
-  scene._link = physicsLink(null, { pose() {}, structure() {}, content() {} })
+  scene._link = physicsLink(null, { pose: (node) => follow(node), structure() {}, content() {} })
   const writer = new CommandWriter()
   const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 16 }
   const poses = createPhysicsPoses(budget.bodies, scene)
@@ -51,6 +58,7 @@ export async function pushRig(gravity = 0) {
   const bodies = createPhysicsBodies(writer, budget, host, scene, poses.state, {
     fixedStep: PHYSICS_STEP,
   })
+  const follow = createNodeFollower(bodies, writer, { moved() {} }, poses.follow, thrown)
   const jolt = await startModule(budget)
   const clock = createStepClock(PHYSICS_STEP)
   const queued: Uint32Array[] = []
@@ -59,6 +67,8 @@ export async function pushRig(gravity = 0) {
     clock,
     /** The bodies, for a test that makes one again as the session does (`remake`, `removeAt`). */
     bodies,
+    /** Its scene and its module, for a test that adds a body of its own and reads it. */
+    ...{ scene, jolt },
     /** A dynamic unit cube of `CUBE_MASS` at `x, y, z`, losing no speed nor spin by itself, made
      *  with `options` over that. */
     cube(x = 0, y = 0, z = 0, options: PhysicsBodyOptions = {}) {
@@ -69,19 +79,25 @@ export async function pushRig(gravity = 0) {
       scene.add(mesh)
       return mesh
     },
-    /** A frame `seconds` after the last: the bodies reconciled, the forces applied since the last
-     *  frame sent over the time it moved the clock by, then the steps it owes. */
-    frame(seconds: number) {
+    /** A frame `seconds` after the last: its time told the kinematic moves, what the page does in
+     *  it (`page`), the bodies reconciled, those an earlier frame left short of their nodes driven
+     *  on (`createKinematicMoves`), the forces applied since the last frame sent over the time it
+     *  moved the clock by, then the steps it owes as the worker takes them, `stepped` after
+     *  each. */
+    frame(seconds: number, page = () => {}, stepped = () => {}) {
       const steps = clock.frame(seconds)
-      bodies.reconcile(new Set(), (error) => {
-        throw error
-      })
+      bodies.kinematic.frame(clock.behind)
+      page()
+      bodies.reconcile(new Set(), thrown)
+      bodies.kinematic.settle()
       pushes.write(writer, clock.advanced)
       if (writer.length) queued.push(writer.take())
       for (let s = 0; s < steps; s++) {
         const words = queued.length ? joinedWords(queued.splice(0)) : null
-        const count = jolt.step(words, PHYSICS_STEP)
+        // Its kinematic moves over the steps of their frame still owed (`owing`, the worker's).
+        const count = jolt.step(words, PHYSICS_STEP, words?.length ?? 0, steps - s)
         poses.receive(jolt.poses(count), count, bodies, 1)
+        stepped()
       }
     },
     /** Frames of `seconds` for `duration` seconds, `each` run before each. */

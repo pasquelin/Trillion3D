@@ -22,7 +22,7 @@ function idleParts(streamed: number[][]) {
     pushes: { write() {} },
     character: { flush() {} },
     vehicles: { flush() {} },
-    bodies: { left: [] },
+    bodies: { left: [], kinematic: { settle() {} } },
     // No page hook held: the frame sends its steps at once and the page reads the newest tick.
     ...{ hooks: createStepHooks(), reads: { follow() {}, reach() {} } },
   } as unknown as SessionParts
