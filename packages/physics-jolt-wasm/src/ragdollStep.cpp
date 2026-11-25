@@ -1139,6 +1139,7 @@ bool startStep(Rig &rig, Vec3 xi, Vec3 runs, const Pendulum &at, float out, Step
   r.lead = r.steps > 0 && !r.acts.drawn && r.closing < 0 ? std::min(r.lead, out) : out;
   r.ungained = r.acts.drawn ? 0 : run;
   ++r.steps;
+  r.acts.stepped = true;
   r.bits |= RAGDOLL_STATUS_STUMBLING;
   // A catch opens its stance again: it closes once this one is caught (`closeStance`).
   r.closing = -1;

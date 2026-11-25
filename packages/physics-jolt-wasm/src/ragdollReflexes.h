@@ -65,14 +65,14 @@
 //    bearing it all the way up; a crouch a reaction or an act asks on top, let up as it asks —; the
 //    hip strategy bends the trunk toward the fall by the share of the trunk's momentum spent, its
 //    hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood outside the padded polygon — a
-//    body an act throws, on the feet it was thrown off, along that way outside the polygon itself:
-//    a sole's rounding bears nothing past its ends (`ragdollBalance.cpp` thrownRuns) — by
-//    more than that momentum left brings back — the trunk stopped again within the stance, the
-//    flywheel's capture — for the body's reaction time (`body.reaction` — from the first step of
-//    the act that throws it, for a throw of its own: it knew where it went (`Acts::thrownFor`) —;
-//    the next steps of a row at once, in the very step the last comes down, read against the
-//    soles it came down on), a sole
-//    down, the leg in the air of a body on one foot, a walk's legs in turn, its stance open the
+//    body an act throws, on the feet it was thrown off (no step of its stumble since that act
+//    began, `Acts::stepped`), along that way outside the polygon itself: a sole's rounding bears
+//    nothing past its ends (`ragdollBalance.cpp` thrownRuns) — by more than that momentum left
+//    brings back — the trunk stopped again within the stance, the flywheel's capture — for the
+//    body's reaction time (`body.reaction` — for the catch its own throw asks, from that act's
+//    first step: it knew where it went, `Acts::thrownFor` —; the next steps of a row at once, in
+//    the very step the last comes down, read against the soles it came down on), a sole down, the
+//    leg in the air of a body on one foot, a walk's legs in turn, its stance open the
 //    foot named to close it — never the foot that caught the body again, the other waiting behind,
 //    unless ξ stands past that foot on its own side by more than `balance.leanWithin` of the named
 //    sole's rounding: the named foot could not reach past it —, else the leg on ξ's side (else the

@@ -27,11 +27,14 @@ float outside(const Polygon &poly, JPH::Vec3 p, JPH::Vec3 up, JPH::Vec3 &nearest
 /// What a step reads: the centre of mass and the animation's, across up; the pendulum's rate, and
 /// the pull of gravity on the body, m/s² — the share its acts leave it (`Acts::weigh`); what pushes
 /// it steadily, carrying its capture point on as a centre that much further along (`balance`: an
-/// act's push, a floor's acceleration felt), metres.
+/// act's push, a floor's acceleration felt), metres; and whether that point is read along the way
+/// an act throws it, past the ends of the soles it was thrown off (`ragdollBalance.cpp`
+/// thrownRuns): the catch that throw asks, its reaction run since its ask (`Acts::thrownFor`).
 struct Pendulum {
   JPH::Vec3 up, centre, clipCentre;
   float omega, pull;
   JPH::Vec3 pushed = JPH::Vec3::sZero();
+  bool thrown = false;
 };
 
 /// A step of a leg to catch the capture point as it would leave now (`startStep`, `planStep`):
@@ -272,7 +275,8 @@ JPH::Vec3 landsAt(JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float left);
 /// none is taken:
 /// one in place (`stepsInPlace`), which holds that point where it stands. `with`, the leg that steps
 /// (-1: the one `stepLeg` chooses), its step read from `plans`. Taken, it opens its stance to a
-/// closing step anew (`closeStance`).
+/// closing step anew (`closeStance`), and stands no more on the feet an act threw it off
+/// (`Acts::stepped`).
 bool startStep(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, float out, StepPlans &plans, int with = -1);
 /// Whether the step `startStep` would take to catch `xi`, running from `runs` while both soles
 /// stand, is one in place: its leg planted, no act asking its own steps of its feet (`FeetAsk`), and

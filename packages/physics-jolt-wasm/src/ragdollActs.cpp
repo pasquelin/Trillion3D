@@ -588,9 +588,10 @@ Vec3 streamOn(Rig &rig, const Act &act, float w, float dt) {
 /// `dt`: its way kept while its legs push it there, over `dodge.push` (`actsEnd`), none after; its
 /// stance going that way with it for as long as it dodges (`Acts::goes`), pushing nothing against
 /// it while its legs push (`Acts::throws`); known since its first step, this one counted
-/// (`Acts::thrownFor`).
+/// (`Acts::thrownFor`); at that first step, on the feet it is thrown off (`Acts::stepped`).
 void throwAway(Rig &rig, Act &act, Vec3 away, float w, bool on, float dt) {
   Acts &a = rig.reflexes.acts;
+  if (act.time == 0) a.stepped = false;
   act.kept = on && act.time < std::max(rig.tuned[TUNE_DODGE_PUSH], dt) ? away : Vec3::sZero();
   a.goes += away * w;
   a.throws = a.throws || !act.kept.IsNearZero();
