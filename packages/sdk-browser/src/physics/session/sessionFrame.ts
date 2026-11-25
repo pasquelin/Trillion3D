@@ -107,18 +107,19 @@ export function createSessionFrame(c: SessionParts) {
   let pushed = 0
   return {
     /** The frame's time, `seconds` after the last (`FrameInfo.delta`), set at its start: all it
-     *  draws reads it, the character the controller moves first included (`frames/frames.ts`), as
-     *  the kinematic moves do — none behind while the page's hooks are held (`kinematic.frame`). */
+     *  draws reads it, the character the controller moves first included (`frames/frames.ts`); the
+     *  kinematic moves are told what it simulates and what its steps leave owed, their moves
+     *  written at once while the page's per-step hooks are held (`kinematic.frame`). */
     time(seconds: number) {
       // Waiting on the worker, the clock leads its newest state by the steps a frame can draw
       // past it at most (`along`): a slower worker shows slow motion, never a growing backlog.
       s.owed += clock.frame(seconds, s.live ? s.reached + MAX_CATCH_UP_STEPS + 1 : Infinity)
       pushed += clock.advanced
-      c.bodies.kinematic.frame(c.hooks.size > 0 ? 0 : clock.behind)
+      c.bodies.kinematic.frame(clock.advanced, clock.left, c.hooks.size > 0)
     },
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
      *  commands sent — the forces applied since the last frame among them, the kinematic bodies
-     *  an earlier frame left short of their nodes driven onto them (`kinematic.settle`) —, then
+     *  driven after the poses their nodes were written at (`kinematic.settle`) —, then
      *  the steps it owes, one at a time while the page's hooks are held (`stepEach`). The tiles
      *  stream around the view target's `eyes` where the controls give them — the avatar in hand,
      *  drawn at this frame's time —, else around the camera. Whether a body is still on its way,

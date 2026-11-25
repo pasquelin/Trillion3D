@@ -6,15 +6,12 @@
  * (`staged`, `stageBehaviour`), and that showing frame by frame (`seen`).
  * Lengths in metres, a frame one fixed step.
  */
-import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
-import type { Joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   ragdollBehaviour,
   type RagdollBehaviourId,
   type RagdollNeed,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
-import { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
@@ -38,7 +35,8 @@ import { quadruped } from './ragdollCreature.fixture.ts'
 import { partMasses } from './ragdollMeasures.ts'
 import { heard, massCentre } from './ragdollReflexes.fixture.ts'
 import { stageBehaviour } from './ragdollStage.ts'
-import type { Ragdoll, RagdollPerformParams, RagdollStageWorld } from './ragdollTypes.ts'
+import { stageWorld } from './ragdollStageWorld.fixture.ts'
+import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The least height over the ground a capture point's pendulum is read at, metres. */
@@ -140,50 +138,7 @@ export const tiltOf = (ragdoll: Ragdoll, k: number) =>
 /** The distance between `a` and `b` across up, metres. */
 export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
 
-export { massOf }
-
-/** Each test world as a staging reads it (`stageWorld`), made once. */
-const staging = new WeakMap<World, RagdollStageWorld>()
-
-/**
- * The test world as a row's staging reads it (`RagdollStageWorld`): its physics' joints and
- * vehicles (`wanted`, `driven`), its gravity and its water (`water.set`); its frames — each hook run
- * as a frame begins, told its seconds, before what that frame writes, as a page's hooks run after
- * the frame before, the steps it owes passed on; a frame of no time runs none.
- */
-export function stageWorld(world: World): RagdollStageWorld {
-  const known = staging.get(world)
-  if (known) return known
-  const hooks = new Set<(frame: { readonly delta: number }) => void>()
-  const frame = world.frame
-  world.frame = (seconds = STEP, steps = 1) => {
-    if (seconds > 0) for (const hook of hooks) hook({ delta: seconds })
-    frame(seconds, steps)
-  }
-  const listOf = (item: Joint | Vehicle) =>
-    (item instanceof Vehicle ? world.driven : world.wanted) as Set<Joint | Vehicle>
-  let water: WaterSpec | null = null
-  const physics = {
-    add: (item: Joint | Vehicle) => void (listOf(item).add(item), world.touch()),
-    remove: (item: Joint | Vehicle) => void (listOf(item).delete(item), world.touch()),
-    gravity: { x: 0, y: -G, z: 0 },
-    get water() {
-      return water
-    },
-    set water(spec: WaterSpec | null) {
-      water = spec
-      world.water.set(spec, 0)
-    },
-  }
-  const onFrame = (hook: (frame: { readonly delta: number }) => void) => {
-    hooks.add(hook)
-    return () => void hooks.delete(hook)
-  }
-  // A test world runs its frames itself.
-  const read = { physics, onFrame, invalidate() {} }
-  staging.set(world, read)
-  return read
-}
+export { massOf, stageWorld }
 
 /** Each test world's staging, the last (`staged`). */
 const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()
