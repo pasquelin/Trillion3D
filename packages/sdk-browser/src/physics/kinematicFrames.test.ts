@@ -11,15 +11,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
-import { FRAME_JITTER, FRAME_MEANS, unevenFrames } from './bodyPushes.fixture.ts'
+import { FRAME_JITTER, unevenFrames } from './bodyPushes.fixture.ts'
 import {
   DEPTH,
   EVENTS,
   EVERY,
   FIRST,
-  framesSaid,
   hitX,
   ON_NODE,
+  onFrames,
   pageSlab,
   slabbed,
   SPEED,
@@ -92,17 +92,20 @@ async function ridden(mean: number, late: boolean) {
 
 /** `ridden` on frames about each of `FRAME_MEANS`, its node moved after each frame's steps when
  *  `late`: at its node's speed at every step, its crate riding it, stopped on its node. */
-async function ridesItsNode(late: boolean) {
-  for (const mean of FRAME_MEANS) {
-    const { strayed, slid, off, moved } = await ridden(mean, late)
-    const said =
-      `${framesSaid(mean, late)}: its speed ${(strayed * 100).toFixed(2)} % off at worst, the ` +
-      `crate slid ${slid.toFixed(4)} m; stopped ${off.toExponential(1)} m off its node, then ` +
-      `moved ${moved.toExponential(1)} m`
-    assert.ok(strayed < SPEED_SHARE, `at its node's speed at every step: ${said}`)
-    assert.ok(slid < SLID, `its crate rides it: ${said}`)
-    assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
-  }
+function ridesItsNode(late: boolean) {
+  return onFrames(
+    ridden,
+    ({ strayed, slid, off, moved }, frames) => {
+      const said =
+        `${frames}: its speed ${(strayed * 100).toFixed(2)} % off at worst, the crate slid ` +
+        `${slid.toFixed(4)} m; stopped ${off.toExponential(1)} m off its node, then moved ` +
+        `${moved.toExponential(1)} m`
+      assert.ok(strayed < SPEED_SHARE, `at its node's speed at every step: ${said}`)
+      assert.ok(slid < SLID, `its crate rides it: ${said}`)
+      assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
+    },
+    [late],
+  )
 }
 
 test('on uneven frames a slab keeps its node’s speed, carries its crate, stops on it', () =>
@@ -148,27 +151,25 @@ async function leaped(mean: number, late: boolean) {
   return { past: paged.past, back, ...stillOn(rig, next, paged.node) }
 }
 
-test('a slab whose node is set metres ahead once goes onto it, never thrown past it', async () => {
-  for (const late of [false, true]) {
-    for (const mean of FRAME_MEANS) {
-      const { past, back, off, moved } = await leaped(mean, late)
-      const said =
-        `${framesSaid(mean, late)}, set ${LEAP} m ahead once: ${past.toFixed(4)} m past its ` +
-        `node beyond what carries it there and ${back.toFixed(4)} m back at most; stopped ` +
-        `${off.toExponential(1)} m off its node, then moved ${moved.toExponential(1)} m`
-      assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
-      assert.ok(back < PAST, `never back on itself by more than a step's move: ${said}`)
-      assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
-    }
-  }
-})
+test('a slab whose node is set metres ahead once goes onto it, never thrown past it', () =>
+  onFrames(leaped, ({ past, back, off, moved }, frames) => {
+    const said =
+      `${frames}, set ${LEAP} m ahead once: ${past.toFixed(4)} m past its node beyond what ` +
+      `carries it there and ${back.toFixed(4)} m back at most; stopped ` +
+      `${off.toExponential(1)} m off its node, then moved ${moved.toExponential(1)} m`
+    assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
+    assert.ok(back < PAST, `never back on itself by more than a step's move: ${said}`)
+    assert.ok(off < ON_NODE && moved < ON_NODE, `stopped on its node: ${said}`)
+  }))
 
 /**
  * A kinematic slab alone, its node moved each frame at `SPEED` along x from the first, before the
  * frame's commands go or after its steps (`late`), on frames about `mean` (`unevenFrames`), and
  * set `LEAP` m further in two frames running at each of `EVENTS` frames (`FIRST`, `EVERY`) — as a
- * page puts a thing back in two writes, or the clock's catch-up cuts two long frames short —: the
- * most its body stood past the pose its steps were driven after beyond what may carry it there
+ * page puts a thing back in two writes, or the clock's catch-up cuts two long frames short —,
+ * ahead then back the way it came at every other, so it stays within metres of where it began,
+ * where a float's rounding is a small share of `ON_NODE`: the most its body stood past the pose its
+ * steps were driven after, or the place its node turned back at, beyond what may carry it there
  * (`pageSlab`).
  */
 async function leapedTwice(mean: number, late: boolean) {
@@ -180,20 +181,17 @@ async function leapedTwice(mean: number, late: boolean) {
   const place = (node: number) => node + SPEED * seconds + leap
   for (let frame = 0; frame < FIRST + EVERY * EVENTS; frame++) {
     seconds = next()
-    leap = frame >= FIRST && (frame - FIRST) % EVERY < 2 ? LEAP : 0
+    const at = frame - FIRST
+    leap = at >= 0 && at % EVERY < 2 ? LEAP * (-1) ** Math.floor(at / EVERY) : 0
     paged.frame(seconds, place)
   }
   return paged.past
 }
 
-test('a slab whose node leaps two frames running is never thrown past it', async () => {
-  for (const late of [false, true]) {
-    for (const mean of FRAME_MEANS) {
-      const past = await leapedTwice(mean, late)
-      const said =
-        `${framesSaid(mean, late)}, set ${LEAP} m ahead twice running ${EVENTS} times: ` +
-        `${past.toFixed(4)} m past its node beyond what carries it there at most`
-      assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
-    }
-  }
-})
+test('a slab whose node leaps two frames running is never thrown past it', () =>
+  onFrames(leapedTwice, (past, frames) => {
+    const said =
+      `${frames}, set ${LEAP} m ahead or back twice running ${EVENTS} times: ` +
+      `${past.toExponential(1)} m past its node beyond what carries it there at most`
+    assert.ok(past < ON_NODE, `never past its node but as far as it is carried: ${said}`)
+  }))
