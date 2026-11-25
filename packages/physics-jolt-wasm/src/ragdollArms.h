@@ -252,6 +252,18 @@ inline const JPH::SwingTwistConstraintSettings &elbowOf(const Rig &rig, const Ar
   return static_cast<const JPH::SwingTwistConstraintSettings &>(*rig.settings->mParts[arm.lower].mToParent);
 }
 
+/// The most `lower` bends from straight along `upper` about `hinge` (a unit axis in `upper`'s
+/// frame), radians, as `joint` — the one between them as built, its limits `lower`'s as they now
+/// stand — lets it: the turn from that straight to its cone's middle (its twist axis on `upper`),
+/// then as far on as its cone lets `lower` swing about `hinge` (`swingMost`). Its hard limit.
+inline float foldMost(const JPH::SwingTwistConstraintSettings &joint, const RagdollPartState &upper,
+                      const RagdollPartState &lower, JPH::Vec3 hinge) {
+  JPH::Vec3 straight = (upper.tip - upper.joint).NormalizedOr(JPH::Vec3::sAxisY());
+  JPH::Vec3 middle = joint.mTwistAxis1, normal = joint.mPlaneAxis1.Cross(middle);
+  float half = swingMost(lower, hinge.Dot(normal), hinge.Dot(joint.mPlaneAxis1));
+  return std::atan2(straight.Cross(middle).Length(), straight.Dot(middle)) + half;
+}
+
 /// Fixes `arm`'s fold (`Arm::fold`, its forearm found) from its elbow's joint as built: the turn
 /// from straight along its upper arm to its cone's middle — its joint's twist axis on the upper arm
 /// —, then the most that cone lets it swing on about the same hinge (`swingMost`), a hinge's free
@@ -263,13 +275,27 @@ inline const JPH::SwingTwistConstraintSettings &elbowOf(const Rig &rig, const Ar
 inline void mapFold(const Rig &rig, Arm &arm) {
   arm.fold = -1;
   if (!arm.oneWay) return;
-  const JPH::SwingTwistConstraintSettings &elbow = elbowOf(rig, arm);
-  const RagdollPartState &upper = rig.parts[arm.upper];
-  JPH::Vec3 straight = (upper.tip - upper.joint).NormalizedOr(JPH::Vec3::sAxisY()), middle = elbow.mTwistAxis1;
-  JPH::Vec3 way = arm.hinge.Normalized(), normal = elbow.mPlaneAxis1.Cross(middle);
-  float half = swingMost(rig.parts[arm.lower], way.Dot(normal), way.Dot(elbow.mPlaneAxis1));
-  float most = std::atan2(straight.Cross(middle).Length(), straight.Dot(middle)) + half;
+  const RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
+  float most = foldMost(elbowOf(rig, arm), upper, lower, arm.hinge.Normalized());
   if (most < JPH::JPH_PI) arm.fold = std::cos(most);
+}
+
+/// Fixes the stop of `rig`'s knee on side `s` (its calf found) from its joint as built, as
+/// `mapFold` an elbow's fold (`foldMost`): the cosine of the most it bends from straight along its
+/// thigh about the hinge from that straight toward its cone's middle — its joint's plane axis where
+/// that middle is straight (`HINGE_SET`) —, a half turn at most (`Reflexes::kneeFolds`). Its
+/// joint's hard limit: no knee folds past it. Read at the make and as its knee's limits are set
+/// anew (`RAGDOLL_LIMITS`).
+inline void mapKnee(Rig &rig, int s) {
+  const Leg &leg = rig.reflexes.legs[s];
+  const JPH::TwoBodyConstraintSettings &joint = *rig.settings->mParts[leg.calf].mToParent;
+  const auto &knee = static_cast<const JPH::SwingTwistConstraintSettings &>(joint);
+  const RagdollPartState &thigh = rig.parts[leg.thigh];
+  JPH::Vec3 straight = (thigh.tip - thigh.joint).NormalizedOr(JPH::Vec3::sAxisY());
+  JPH::Vec3 bent = straight.Cross(knee.mTwistAxis1);
+  JPH::Vec3 hinge = bent.Length() > HINGE_SET ? bent.Normalized() : knee.mPlaneAxis1;
+  float most = std::min(foldMost(knee, thigh, rig.parts[leg.calf], hinge), JPH::JPH_PI);
+  rig.reflexes.kneeFolds[s] = std::cos(most);
 }
 
 /// Fixes at the make what the arm's poses read of `arm` (its forearm found): its hand's length and
@@ -513,13 +539,10 @@ inline void bearArm(Rig &rig, const Arm &arm, float share, float w) {
 /// alone a joint of the trunk is a spring on its own part's and its parent's inertia, softer than
 /// the weight above it on its lever: the trunk cannot stand upright on it, and so held, the test
 /// humanoid sliding down its wall folded its spine 0.94 rad forward off it in a second, its pelvis
-/// upright (`ragdollActsWall.cpp`); turning over from its back, its chest and its pelvis rolled
-/// apart, each on what its own limb pressed (`ragdollRise.cpp` turnOver).
+/// upright (`ragdollActsWall.cpp`).
 inline void bearTrunk(Rig &rig, float w) {
-  for (RagdollPartState &part : rig.parts) {
-    bool head = part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD);
-    if (trunkJoint(part) || head) part.bearing = std::max(part.bearing, w);
-  }
+  for (RagdollPartState &part : rig.parts)
+    if (trunkJoint(part) || neckJoint(part)) part.bearing = std::max(part.bearing, w);
 }
 
 }  // namespace trillion

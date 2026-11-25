@@ -18,6 +18,7 @@ import { ragdollWorld } from './ragdoll.fixture.ts'
 import { humanoid } from './ragdollHumanoid.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import {
+  angleOf,
   block,
   centreOf,
   G,
@@ -29,7 +30,7 @@ import {
   withPerson,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { trunkOf } from './ragdollBehaviourBody.fixture.ts'
+import { rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
@@ -162,6 +163,17 @@ export function wallFace(world: World) {
 export function uprightOf(ragdoll: Ragdoll) {
   const trunk = trunkOf(ragdoll)
   return trunk.dot(UP) / trunk.length()
+}
+
+/** Its hips' and knees' bends now, rad, left then right: each thigh's line off its pelvis's, each
+ *  calf's off its thigh's (`lineOf`). */
+export function legBends(ragdoll: Ragdoll) {
+  const line = (role: 'pelvis' | 'thigh' | 'calf', side?: -1 | 1) =>
+    lineOf(ragdoll, rankOf(ragdoll, role, side))
+  return ([-1, 1] as const).flatMap((s) => [
+    angleOf(line('pelvis'), line('thigh', s)),
+    angleOf(line('thigh', s), line('calf', s)),
+  ])
 }
 
 /**

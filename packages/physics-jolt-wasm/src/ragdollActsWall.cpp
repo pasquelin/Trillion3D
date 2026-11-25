@@ -109,23 +109,6 @@ void askSlide(Rig &rig, Act &act, float w, Vec3 up) {
 /// thigh pointing so off a pelvis held upright.
 float pitchOf(Vec3 way, Vec3 front, Vec3 up) { return std::atan2(way.Dot(front), -way.Dot(up)); }
 
-/// The most `leg`'s knee bends from straight, radians, its calf found — read as `mapFold` reads an
-/// elbow's, from its joint as it now stands: the turn from its thigh's line to its cone's middle
-/// (its twist axis on the thigh), then as far on as that cone lets its shin swing about the same
-/// hinge (`swingMost`) — that turn's own hinge, else its joint's plane axis where its middle is
-/// straight (`HINGE_SET`, the tolerance an elbow's cone is read within) —; a half turn at most.
-/// Its joint's hard limit: no knee folds past it.
-float kneeStop(const Rig &rig, const Leg &leg) {
-  const auto &knee =
-      static_cast<const SwingTwistConstraintSettings &>(*rig.settings->mParts[leg.calf].mToParent);
-  const RagdollPartState &thigh = rig.parts[leg.thigh];
-  Vec3 straight = (thigh.tip - thigh.joint).NormalizedOr(Vec3::sAxisY()), middle = knee.mTwistAxis1;
-  Vec3 bent = straight.Cross(middle), normal = knee.mPlaneAxis1.Cross(middle);
-  Vec3 hinge = bent.Length() > HINGE_SET ? bent.Normalized() : knee.mPlaneAxis1;
-  float half = swingMost(rig.parts[leg.calf], hinge.Dot(normal), hinge.Dot(knee.mPlaneAxis1));
-  return std::min(std::atan2(bent.Length(), straight.Dot(middle)) + half, JPH_PI);
-}
-
 /// Where a slide down its wall stands at a step (`poseSlide`): how much lower its seat's lowest
 /// point (`seatLowest`) is asked to be than it stands, metres — where it met the wall
 /// (`Act::kept`'s z) brought down to its soles' ground over `wallSlide.time`, that point's height
@@ -138,23 +121,25 @@ struct Lowering {
 /// Folds `leg` as its pelvis comes down its wall as `at` says, by `w` of its way, its back upright
 /// on it and its ankle where it stands, `front` its wall's way out: its hip asked down by `w` of
 /// what its seat is (`Lowering::drop`) from where it stands, no lower than its leg reaches folded
-/// to its knee's stop (`kneeStop`) with its ankle where it stands, and never higher than it stands
-/// — met, its legs give from where they are, and gone down faster than asked, they hold it there:
-/// they never straighten under it, which pushes it up the wall, swings its soles back toward it
-/// and, its centre ahead of them, tips it forward off it —; its knee bent toward `front` and its
-/// hip folded as that chain, closed by the wall and the ground, asks (`middleJoint`) — its pelvis
-/// upright over its thigh where the chain puts it, so that its hip comes down with its knee, never
-/// held back while its knee folds its shin back under it —, whole, whatever share the slide has
-/// come to: blended with the animation's standing legs, a slide met before it had come on whole
-/// asked them straighter than they stood. Its soles too near the wall for its seat, it stays as
-/// low as its knee's stop lets it, its leg a strut on its sole: past its friction its sole slides
-/// out under it, and it comes on down. Sat (`Lowering::sat`), its hip folds no further than
-/// `wallSlide.hips` and its knee than `wallSlide.knees`: bearing nothing, its legs stretch out.
+/// to its knee's stop (`Reflexes::kneeFolds`) with its ankle where it stands, and never higher
+/// than it stands — met, its legs give from where they are, and gone down faster than asked, they
+/// hold it there: they never straighten under it, which pushes it up the wall and, its centre
+/// ahead of its soles, tips it forward off it —; its knee bent toward `front` and its hip folded
+/// as that chain, closed by the wall and the ground, asks (`middleJoint`) — its pelvis upright
+/// over its thigh where the chain puts it, so that its hip comes down with its knee, never held
+/// back while its knee folds its shin back under it —, whole, whatever share the slide has come
+/// to: blended with the animation's standing legs, a slide met before it had come on whole asked
+/// them straighter than they stood. The chain's folds are added to the animation's pose of the
+/// leg (`foldLeg`). Its soles too near the wall for its seat, it stays as low as its knee's stop
+/// lets it, its leg a strut on its sole: past its friction its sole slides out under it, and it
+/// comes on down. Nothing holds its sole where it stands: as its knee folds, its shin may draw it
+/// back toward the wall. Sat (`Lowering::sat`), its hip folds no further than `wallSlide.hips` and
+/// its knee than `wallSlide.knees`: bearing nothing, its legs stretch out.
 void slideLeg(Rig &rig, const Leg &leg, const Lowering &at, float w, Vec3 front, Vec3 up) {
   const RagdollPartState &thigh = rig.parts[leg.thigh];
   Vec3 hip = nowAt(thigh, thigh.joint), ankle = ankleNow(rig, leg);
   float a = leg.upper, b = leg.lower, out = (ankle - hip).Dot(front), now = (hip - ankle).Dot(up);
-  float folded = a * a + b * b + 2 * a * b * std::cos(kneeStop(rig, leg));
+  float folded = a * a + b * b + 2 * a * b * rig.reflexes.kneeFolds[legSide(rig.reflexes, leg)];
   float least = std::sqrt(std::max(folded - Square(out), 0.0f));
   float high = std::min(std::max(now - at.drop * w, least), now);
   Vec3 to = hip + up * (high - now);
@@ -169,15 +154,14 @@ void slideLeg(Rig &rig, const Leg &leg, const Lowering &at, float w, Vec3 front,
 
 /// Has `rig`'s neck and head bear what hangs from them by `w` (`RagdollPartState::bearing`).
 void bearNeck(Rig &rig, float w) {
-  for (RagdollPartState &part : rig.parts) {
-    bool head = part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD);
-    if (head) part.bearing = std::max(part.bearing, w);
-  }
+  for (RagdollPartState &part : rig.parts)
+    if (neckJoint(part)) part.bearing = std::max(part.bearing, w);
 }
 
 /// SLIDE's guard by `w`, on its feet and driven back toward the wall it found behind it: its chin
 /// tucked `wallSlide.chin` and its neck bearing its head at `wallSlide.tone` before its back meets
-/// the wall — as its trunk stops on it its head stops with it, never thrown back against it.
+/// the wall, its head held on its neck — a head that reaches further behind it than its back still
+/// meets the wall first, at the speed the body comes at it.
 void tuckChin(Rig &rig, float w) {
   bearNeck(rig, w);
   bowHead(rig, rig.tuned[TUNE_WALL_SLIDE_CHIN] * w, rig.tuned[TUNE_WALL_SLIDE_TONE] * w);

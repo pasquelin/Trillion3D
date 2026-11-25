@@ -816,9 +816,10 @@ bool limit(Rig &rig, const uint32_t *w) {
     if (same && was[2] == part.twistMin && was[3] == part.twistMax) continue;
     setLimits(part, part.broken ? rig.tuned[TUNE_FRACTURE_GIVE] : 0.0f);
     // Its pose, and a foot laid on a slope, are held within its limits as they now stand, and an
-    // elbow's fold is read from them (`mapFold`).
+    // elbow's fold and a knee's stop are read from them (`mapFold`, `mapKnee`).
     if (!rig.poses.empty()) limitsOf(part, rig.poses[i].limits);
     if (part.leg >= 0 && int(i) == rig.reflexes.legs[part.leg].foot) limitsOf(part, rig.footLimits[part.leg]);
+    if (part.leg >= 0 && int(i) == rig.reflexes.legs[part.leg].calf) mapKnee(rig, part.leg);
     for (Arm &arm : rig.reflexes.arms)
       if (int(i) == arm.lower) mapFold(rig, arm);
   }

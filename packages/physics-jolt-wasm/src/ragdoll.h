@@ -122,8 +122,8 @@ constexpr float LOCKED_ANGLE = JPH::DegreesToRadians(0.5f);
 /// `sinePlane`); a hinge — one cone locked (`LOCKED_ANGLE`) — about its free axis alone, by the same
 /// law on that axis: the swing's half sine times the way's share of that axis within the free
 /// cone's half sine, a half turn at most — its half cone itself for a whole share —; none with both
-/// locked. The one reading of a cone: its soft limit (`ragdollPassive.cpp`), an elbow's fold
-/// (`ragdollArms.h` mapFold), a knee's stop (`ragdollActsWall.cpp` kneeStop).
+/// locked. The one reading of a cone: its soft limit (`ragdollPassive.cpp`), an elbow's fold and a
+/// knee's stop (`ragdollArms.h` foldMost).
 inline float swingMost(const RagdollPartState &part, float y, float z) {
   bool lockedY = part.aboutNormal < LOCKED_ANGLE, lockedZ = part.aboutPlane < LOCKED_ANGLE;
   if (lockedY && lockedZ) return 0;

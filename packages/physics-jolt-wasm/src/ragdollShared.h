@@ -31,6 +31,12 @@ inline bool trunkJoint(const RagdollPartState &part) {
   return part.parent >= 0 && (part.role == ROLE_SPINE || part.role == ROLE_CHEST) && !part.torn;
 }
 
+/// Whether `part` is one of the neck's joints: a neck or its head, under a parent, torn off or
+/// not — those not torn off share a bend of the neck (`Reflexes::neckJoints`).
+inline bool neckJoint(const RagdollPartState &part) {
+  return part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD);
+}
+
 /// Whether `part` is a trunk's: the pelvis, a spine's, the chest.
 inline bool ofTrunk(const RagdollPartState &part) {
   return part.role == ROLE_PELVIS || part.role == ROLE_SPINE || part.role == ROLE_CHEST;

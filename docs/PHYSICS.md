@@ -1109,24 +1109,27 @@ value })`: its hands on the object's near face — at its chest's height to push
   it is asked and driven across the ground faster than `tuning.wallSlide.driven` — once as it is driven,
   again once it has gone its reach on: a stagger casts once or twice, a body standing still none.
   `act('wallSlide')`: driven back, a wall within `tuning.wallSlide.reach` behind it — its chin
-  tucked `chin` and its neck borne as it comes, so that its head stops with its trunk —; once its
-  back touches it, it gives its balance up to the wall and, off its feet, holds its trunk along it
-  (`tone`), each joint of it bearing the weight above it — held at its muscle's own rate alone, a
-  spine is softer than that weight on its lever and folds forward off the wall —, its head bowed
-  `chin` off it, while its seat (its pelvis, or its thighs where they reach lower) comes down the
-  wall from where it met it to its soles' ground over `time`, each leg folded whole as the chain
-  its upright back on the wall and its sole on the ground close asks, whatever share the act has
-  come to as it meets the wall — its legs give from where they stand: never straightened under it
-  nor pushing it back up, its hip no lower than its leg reaches at its knee's stop with its ankle
-  where it stands, its pelvis upright over its thigh so that its hip comes down with its knee; its
-  soles too near the wall for a seat, its knees go to their stop and its legs, struts, slide its
-  soles out as far as their friction lets: where they slide it comes on down, where they hold it
-  stays crouched against the wall, no seat promised where its soles cannot come out —, at the
-  muscle that carries `give` of its weight on each leg: they give, and it slides down as far as
-  the friction of its back on the wall and its soles on the ground lets it — sat, its hips folded
-  no further than `hips` and its knees than `knees`: knees up, or its legs out where its feet
-  slip; laid down off the wall, its trunk tilted past `tuning.balance.upright`, its legs fold
-  toward those —, fallen there while it is asked.
+  tucked `chin` and its neck borne as it comes, its head held on its neck: a head that reaches
+  further behind it than its back meets the wall first, at the speed the body comes at it —; once
+  its back touches it, it gives its balance up to the wall and, off its feet, holds its trunk
+  along it (`tone`), each joint of it bearing the weight above it — held at its muscle's own rate
+  alone, a spine is softer than that weight on its lever and folds forward off the wall —, its
+  head bowed `chin` off it, while its seat (its pelvis, or its thighs where they reach lower)
+  comes down the wall from where it met it to its soles' ground over `time`, each leg folded whole
+  as the chain its upright back on the wall and its sole on the ground close asks, whatever share
+  the act has come to as it meets the wall — its legs give from where they stand: never
+  straightened under it nor pushing it back up, its hip no lower than its leg reaches at its
+  knee's stop with its ankle where it stands, its pelvis upright over its thigh so that its hip
+  comes down with its knee, its soles not held where they stand: as its knees fold, its shins may
+  draw them back toward the wall; its soles too near the wall for a seat, its knees go to their
+  stop and its legs, struts, slide its soles out as far as their friction lets: where they slide
+  it comes on down, where they hold it stays crouched against the wall, no seat promised where its
+  soles cannot come out —, at the muscle that carries `give` of its weight on each leg: they give,
+  and it slides down as far as the friction of its back on the wall and its soles on the ground
+  lets it — sat, its hips folded no further than `hips` and its knees than `knees`; laid down off
+  the wall, its trunk tilted past `tuning.balance.upright`, its legs fold toward those —, fallen
+  there while it is asked: sat, crouched on its legs against the wall, or tipped off it, no seat
+  promised.
   `act('wallPush')`: driven toward a wall within `tuning.wallPush.reach` arms ahead, a reaction
   later (`tuning.body.reaction`) each free hand reaches its whole arm toward it, each joint no
   stronger than `strength` of its weight on its bone: short of the wall its arms reach out; on it,
