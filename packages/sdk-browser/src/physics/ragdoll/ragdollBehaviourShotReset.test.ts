@@ -4,22 +4,19 @@
 // animation's heading, its shot over — no turn left from it, which no shot would ever give back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { centreOf, FRONT, shoot, STEP, tune } from './ragdollBehaviour.fixture.ts'
+import { centreOf, shoot, STEP, tune } from './ragdollBehaviour.fixture.ts'
 import { n, rankOf, wrap, yawOf } from './ragdollBehaviourBody.fixture.ts'
 import { after, BULLET, shotBody } from './ragdollBehaviourShot.fixture.ts'
+import { AHEAD, SPIN, TURN_LEAST } from './ragdollBehaviourShotStance.fixture.ts'
 
-const AHEAD = new Vector3(FRONT[0], FRONT[1], FRONT[2])
-/** The spin's tuning of `ragdollBehaviourShotStance.test.ts` — a turn of some 0.3 to 0.6 rad, given
- *  over 2 s, turned back after —; the seconds it spins before the animation takes it back, nearly
- *  all of that turn given; the frames it stays on the animation; the seconds it stands active again. */
-const SPIN = { spinGain: 3, spinTime: 0.5 }
+/** With the stance's spin (`SPIN`), turned back after: the seconds it spins before the animation
+ *  takes it back, nearly all of that turn given; the frames it stays on the animation; the seconds
+ *  it stands active again. */
 const SPUN = 1.5
 const HELD = 10
 const STOOD = 2
-/** The least turn the spin must give past the unspun twin for the read to mean anything, rad; how
- *  far it may still stand turned past the twin once let go again, rad. */
-const TURN_LEAST = 0.15
+/** How far it may still stand turned past the twin once let go again, rad; the spin's least turn
+ *  past the unspun twin for the read to mean anything is the stance's (`TURN_LEAST`). */
 const TURNED_BACK = 0.05
 
 /** Standing, shot from in front on its left upper arm with `spin`, `SPUN` s on taken back by the
