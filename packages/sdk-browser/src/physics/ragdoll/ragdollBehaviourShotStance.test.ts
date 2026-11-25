@@ -14,7 +14,6 @@ import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import {
   angleOf,
   centreOf,
-  FRONT,
   minus,
   pointOf,
   STEP,
@@ -43,6 +42,7 @@ import {
   shotBody,
 } from './ragdollBehaviourShot.fixture.ts'
 import {
+  AHEAD,
   aimedShot,
   SPIN,
   type StanceFrame,
@@ -50,7 +50,6 @@ import {
 } from './ragdollBehaviourShotStance.fixture.ts'
 
 const REACTION = tuned('body.reaction')
-const AHEAD = new Vector3(FRONT[0], FRONT[1], FRONT[2])
 
 /** Seconds a felled body lies before it is shot, and those it is watched after; how far its pelvis
  *  may stand turned from the unspun twin's, rad: off its feet nothing lends it a turn. */

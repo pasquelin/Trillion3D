@@ -5,9 +5,9 @@
 // hand supports shouldered, held level from the shoulder under the eyes, that hand's tip on its
 // support. The elbow bends to the side its joint bends it to, swung about the line from the
 // shoulder to the wrist — a weapon the forearm holds, about its aim — as far as keeps the upper
-// arm's twist within its shoulder's range, onto the end of it the twist as it stands meets on its
-// way there; the arm and what it holds sweep as one about the shoulder from where its wrist is,
-// coming up to the arm's speed and slowing from it. A shoulder points its arm no further round
+// arm's twist within its shoulder's range, onto the end of it the twist as it stands turns toward
+// on its way there; the arm and what it holds sweep as one about the shoulder from where its wrist
+// is, coming up to the arm's speed and slowing from it. A shoulder points its arm no further round
 // than across the chest, up, down and out past its side, never behind the back; a point nearer
 // than the hand draws it in.
 #include "ragdollArms.h"
@@ -130,16 +130,18 @@ Quat levelled(Quat turn, const Line &line, Vec3 up) {
 
 /// Swings `arm`, as `poseArm` posed it for `pose` from `shoulder`, about the line from there along
 /// `along` — the line to its wrist, which leaves the wrist where it is; for a weapon its forearm
-/// holds, its aim, which leaves its forearm's way and the line of fire with it — as far as brings
-/// its upper arm's twist on its parent within its shoulder's range: onto the end of that range its
-/// twist as it stands (`twistNow`) meets on its shorter way to the posed one. The joint holds that
-/// twist within its range and it moves only as the joint turns: a hold keeps the end it took — no
+/// holds, its aim as swept, a recoil's climb with it, which keeps the angles its forearm and the
+/// line of fire stand at to that aim, the forearm along it but while a recoil draws the wrist in —
+/// as far as brings its upper arm's twist on its parent within its shoulder's range: onto the
+/// upper end for a twist as it stands (`twistNow`) its shorter way up to the posed one, the lower
+/// for a way down — within the range, the end that way meets. A hold keeps the end it took: no
 /// turn of the trunk under the arm sends it to the other end till the posed twist stands a half
-/// turn from where the arm's does. None within the range, nor once that joint is gone.
+/// turn from where the arm's does; an arm a blow, its weight or a placing holds past an end, its
+/// posed twist between that end and its own, is swung onto the other. None within the range.
 void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 along, Pose pose) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
   Vec3 line = along.NormalizedOr(Vec3::sZero());
-  if (!upper.constraint || line.IsNearZero()) return;
+  if (line.IsNearZero()) return;
   Quat parentTurn = turnAs(rig.parts[upper.parent], pose);
   Quat turn = pose == Pose::Aimed ? upper.aimTurn : (parentTurn * upper.local).Normalized();
   Quat from = intoJoint(upper, parentTurn), joint = asJoint(upper, from, turn);
@@ -168,7 +170,6 @@ void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 along, Pose po
 /// lets it turn from its parent turned `parentTurn`: a forearm turns the hand over no further than
 /// it turns, its hold never pushing it against that limit.
 Quat withinTwist(const RagdollPartState &part, Quat parentTurn, Quat turn, Quat over) {
-  if (!part.constraint) return over;
   Quat toPart = part.constraint->GetConstraintToBody2();
   float turned = twistOf(asJoint(part, intoJoint(part, parentTurn) * over, turn));
   float past = turned - Clamp(turned, part.twistMin, part.twistMax);

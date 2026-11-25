@@ -139,15 +139,15 @@ float intoTwist(Quat joint, Vec3 axis, float least, float most) {
 /// its joint `knee` on the thigh as aimed, its calf `calf` held — twists within its range, or as
 /// far past it as aimed: the thigh turned, the knee twists the other way about the thigh's line,
 /// one way all round (`twistRate`), and the thigh's turn its own way that brings the knee to the
-/// end it twists toward bounds `by` — a whole turn on from the nearer one when that one stands the
-/// other way, so a knee free to twist all round is bounded by nothing near. A knee the thigh's turn
-/// twists nowhere bounds nothing.
+/// end it twists toward bounds `by` — none when that turn stands the other way, the end then past a
+/// half turn of `by`'s own, so a knee free to twist all round is bounded by nothing near. A knee
+/// the thigh's turn twists nowhere bounds nothing.
 float withinKnee(const RagdollPartState &calf, const AimedJoint &knee, float by) {
   float bent = twistOf(knee.turn), rate = twistRate(knee.turn, -knee.line);
   if (rate == 0) return by;
   float end = by * rate > 0 ? std::max(calf.twistMax, bent) : std::min(calf.twistMin, bent);
   float stop = end == bent ? 0.0f : swivelTo(knee.turn, -knee.line, end);
-  if (stop * by < 0) stop += by > 0 ? 2 * JPH_PI : -2 * JPH_PI;
+  if (stop * by < 0) return by;
   return by > 0 ? std::min(by, stop) : std::max(by, stop);
 }
 

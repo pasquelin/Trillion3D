@@ -25,7 +25,7 @@ import { after, BULLET, shotBody } from './ragdollBehaviourShot.fixture.ts'
 import { solesOf } from './ragdollBehaviourStand.fixture.ts'
 
 /** Its front, the way it aims. */
-const AHEAD = new Vector3(FRONT[0], FRONT[1], FRONT[2])
+export const AHEAD = new Vector3(FRONT[0], FRONT[1], FRONT[2])
 /** How far ahead of its eyes the point it aims at stands, m, and the seconds it aims first. */
 const FAR = 5
 const AIMED = 1.5
@@ -33,8 +33,10 @@ const AIMED = 1.5
  *  —, and the seconds the shot body is followed: its turn back over by then. */
 export const SPIN = { spinGain: 3, spinTime: 0.5 }
 export const WATCHED = 3
-/** The least turn the spin must give past the unspun twin for the reads to mean anything, rad. */
+/** The least turn past the unturned twin — a spin's, its trunk's — for the reads to mean anything,
+ *  rad; how much further off the point its aim may stand than the twin's, rad. */
 export const TURN_LEAST = 0.15
+export const AIM_KEPT = 0.05
 
 /** How a body is stood and shot (`aimedShot`). */
 export interface Stance {

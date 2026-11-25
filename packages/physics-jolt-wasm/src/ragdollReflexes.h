@@ -336,9 +336,9 @@
 //    turned no further round than a shoulder points, never behind the back —, its elbow swung
 //    about the line from its shoulder to its wrist, the wrist kept where it is — an arm with no
 //    hand holding a weapon, about its aim, its line of fire kept —, as far as brings its upper
-//    arm's twist within its shoulder's range, onto the end its twist as it stands meets on its way
-//    to the one asked: the end it took kept as its trunk turns under it, till the twist asked
-//    stands a half turn from its own; its hand turned so
+//    arm's twist within its shoulder's range, onto the end its twist as it stands turns toward on
+//    its shorter way to the one asked: the end it took kept as its trunk turns under it, till the
+//    twist asked stands a half turn from its own; its hand turned so
 //    its weapon's line of fire — else its own axis — passes through it, the weapon held as one
 //    body with that hand, the other hand on its support, asked the same point or none;
 //    a hand reaching for a point within `grab.reach` of its arm — a point of the world, or of a
