@@ -246,6 +246,8 @@
 //    rest — its parts' kinetic energy past that weight times that fall —, it lies anew from the
 //    pose it was moved from; moved by its own weight alone, it rests on in the pose it sinks into,
 //    its joints' targets that pose at each step, the side it lies on told afresh (`restOn`).
+//    Nothing posing it (`unposed`: gone limp after a shot, or its muscles gone), it neither
+//    writhes nor holds a tone.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies — its model moved there, and down onto the ground it lies on —,
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it
@@ -408,8 +410,10 @@
 //    and
 //    by `shot.foldSeen` of a gut shot's fold, its muscles firm, for `shot.kneelTime`·knees,
 //    sagging;
-//    then it goes limp — nothing poses it — and falls on; a leg torn off under it, it falls on at
-//    once —; LOOK — from the body's reaction, the page's look kept till then, the head to the wound
+//    then it goes limp — nothing poses it (`unposed`), falling or lying, nor do its acts, till it
+//    is asked an act anew, shot again or reset (`resetReflexes`) — and falls on; a leg torn off
+//    under it, it falls on at once —; LOOK — from the body's reaction, the page's look kept till
+//    then, the head to the wound
 //    for `shot.lookWound`, then to where the bullet came from, that share of the way (`look`) from
 //    the page's look where it has one, else from the animation's —; and the ARMS, from the body's
 //    reaction for `shot.holdWound`, coming in over `shot.armsIn` and
@@ -1041,8 +1045,13 @@ struct Reflexes {
   Acts acts;
 };
 
+/// Whether nothing poses the body of `r` — no reflex, act nor muscle of its own: gone limp after a
+/// shot (`Shot::limp`), till it is asked an act anew (`setAct`), shot again or reset
+/// (`resetReflexes`), or its muscles gone (`Acts::out`). What poses it off its feet reads it.
+inline bool unposed(const Reflexes &r) { return r.shot.limp || r.acts.out; }
 /// Whether a ragdoll in `mode` (`RagdollMode`) runs its reflexes: an active one any, a limp one its
-/// fall's (brace, protect the head, writhe, windmill, over a wall), a grab and a shot's.
+/// fall's (brace, protect the head, writhe, windmill, over a wall), a grab and a shot's; and a body
+/// nothing poses (`unposed`), which the pose follower would pose.
 bool reflexesRun(const Reflexes &r, uint32_t mode);
 /// Sets `rig`'s controller for what its reflexes, its targets and its shot ask now.
 void chooseController(Rig &rig);
