@@ -9,6 +9,7 @@ import { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { joinedWords } from '../../../math/src/sequence/joined.ts'
+import { mulberry32 } from '../../../math/src/sequence/random.ts'
 import { createPhysicsBodies } from './bodies/bodies.ts'
 import { createNodeFollower } from './followNode.ts'
 import { startModule } from './module.fixture.ts'
@@ -25,6 +26,19 @@ export const rounded = (v: { x: number; y: number; z: number }, digits = 3) =>
 /** A unit cube's mass, kg, and its inertia about any axis through its centre, kg·m². */
 export const CUBE_MASS = 1000
 export const CUBE_INERTIA = (CUBE_MASS * 2) / 12
+
+/** A browser's frames: their mean lengths, s — a page drawn 60 and 120 times a second —, how far
+ *  each strays from it either way at most, as a share of it — frames under load —, and the seed
+ *  their lengths are drawn from: the same frames at every run (`unevenFrames`). */
+export const FRAME_MEANS = [1 / 60, 1 / 120]
+export const FRAME_JITTER = 0.3
+const FRAME_SEED = 1527
+
+/** Frame lengths about `mean`, `FRAME_JITTER` of it either way at most, drawn from `FRAME_SEED`. */
+export function unevenFrames(mean: number) {
+  const random = mulberry32(FRAME_SEED)
+  return () => mean * (1 + FRAME_JITTER * (2 * random() - 1))
+}
 
 /** Throws what it is handed: a refusal fails the test. */
 const thrown = (error: unknown) => {
