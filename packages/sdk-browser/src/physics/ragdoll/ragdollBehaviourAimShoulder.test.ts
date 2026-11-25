@@ -46,7 +46,7 @@ const TURN_LEAST = 0.15
 const AIM_KEPT = 0.05
 
 /**
- * Part `k`'s twist on its parent as its joint reads it (`ragdollAim.cpp` twistOf), rad: its turn
+ * Part `k`'s twist on its parent as its joint reads it (`ragdollShared.h` twistOf), rad: its turn
  * on its parent from the middle of its swing cone — the part at rest turned by
  * `R(planeAxis, planeCentre) · R(n, normalCentre)`, `n = twistAxis × planeAxis` (`RagdollJoint`) —
  * split into a swing off that middle and a turn about its twist axis: that turn, within a half

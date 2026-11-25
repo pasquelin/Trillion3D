@@ -124,26 +124,6 @@ Quat levelled(Quat turn, const Line &line, Vec3 up) {
   return (Quat::sRotation(fire, std::atan2(fire.Dot(under.Cross(down)), under.Dot(down))) * turn).Normalized();
 }
 
-/// The twist of `joint` — a part's turn on its parent as its joint's constraint reads it, from the
-/// joint's frame on the parent to its frame on the part — about the joint's twist axis, radians,
-/// within a half turn either way.
-float twistOf(Quat joint) {
-  Quat swing, twist;
-  joint.Normalized().GetSwingTwist(swing, twist);
-  return std::remainder(2 * std::atan2(twist.GetX(), twist.GetW()), 2 * JPH_PI);
-}
-
-/// The turn about `axis` (a unit vector in the joint's frame on the parent) that brings `joint`
-/// (`twistOf`) to twist `end` radians, within a half turn either way. Turned ψ about that axis, the
-/// joint's x and w are each c·(their value at none) + s·(their rate), c and s the cosine and sine
-/// of ψ/2: its twist, 2·atan2(x, w), is `end` where x·cos(end/2) = w·sin(end/2) — one turn.
-float swivelTo(Quat joint, Vec3 axis, float end) {
-  Vec3 v = joint.GetXYZ();
-  float x = joint.GetX(), w = joint.GetW(), c = std::cos(0.5f * end), s = std::sin(0.5f * end);
-  float xRate = w * axis.GetX() + axis.Cross(v).GetX(), wRate = -axis.Dot(v);
-  return std::remainder(2 * std::atan2(s * w - c * x, c * xRate - s * wRate), 2 * JPH_PI);
-}
-
 /// Swings `arm`, as `poseArm` posed it for `pose` from `shoulder` to `wrist`, about the line
 /// between them — the one turn that leaves its wrist where it is, its elbow swung about that line —
 /// the least that brings its upper arm's twist on its parent within its shoulder's range, onto the
