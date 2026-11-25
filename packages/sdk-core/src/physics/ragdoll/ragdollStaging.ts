@@ -17,9 +17,9 @@ const seconds = spec('seconds'),
 
 /** Every value of a staging by group, then by name: `default, minimum, maximum` in its unit. */
 export const RAGDOLL_STAGING = {
-  /** The waits of a staging, each to the frame nearest it. */
+  /** The waits of a staging, each to the frame nearest it — a frame at least, unless 0. */
   wait: {
-    /** Put on its scene, on its animation, before it goes `'active'`: its bodies there and still. */
+    /** Put on its scene, on its animation, before it goes `'active'`: its bodies there. */
     place: seconds(0.03, 0, 1),
     /** `'active'` on its feet before its row starts — but one let go in the air (`'falling'`) —;
      *  the other bodies of a row stand as long. */

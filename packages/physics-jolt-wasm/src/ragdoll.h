@@ -327,8 +327,11 @@ void followPose(Rig &rig, float dt);
 void applyDrive(Rig &rig, float dt);
 /// Makes simulated at once the parts of `rig` its drive lets go of — every one limp, those the
 /// animation does not move active —, as the next step would (`applyDrive`): a hit, a push or a
-/// bullet sent with the drive moves them, where a kinematic body takes none. Each is woken; with
-/// `all`, every part is — a shot's reactions drive the whole body from this step on.
+/// bullet sent with the drive moves them, where a kinematic body takes none. Each keeps the speed
+/// its last kinematic step gave it only as far as its animation goes on moving it: no faster than
+/// its targets' next step, none where they stand still; all of it, sent no targets since that
+/// step (`ragdollDrive.cpp` keepAnimationSpeed). Each is woken; with `all`, every part is — a
+/// shot's reactions drive the whole body from this step on.
 void freeParts(Rig &rig, bool all);
 /// Sets the limits of `part`'s joint on its live constraint: its own, each opened `give` radians,
 /// its frames and its cone's middle kept.

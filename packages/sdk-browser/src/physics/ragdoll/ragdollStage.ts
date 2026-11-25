@@ -177,9 +177,7 @@ export class RowStaging implements RagdollStaged {
     if (this.over) return
     // Frames kept coming while it goes on: a world at rest draws none of itself. Its first frame's
     // delta passed before it was staged — that frame's step is the first to take what it began as
-    // it was made —: none of it is waited. Else its model put on its scene is let go 'active' after
-    // a single step, its bodies still rising there at the height they rose by over that step: the
-    // module stops a part the animation moved only at the next (`wait.place`).
+    // it was made —: none of it is waited, as none of the frame a step begins in (`#done`).
     const { world } = scenery
     let first = true
     this.#stop = world.onFrame(({ delta }) => {
@@ -271,12 +269,16 @@ export class RowStaging implements RagdollStaged {
     this.#refuse(this.error)
   }
   /** Whether `step` is done after a frame of `seconds`: its `until` holds, or its time is up — to
-   *  the frame nearest it —, a `RangeError` for an `until` that did not hold within it. */
+   *  the frame nearest it, a time above none never at the frame it began in: a page's frame
+   *  functions run once that frame's steps are taken, and what it began there — its model put on
+   *  its scene — is taken by the steps of the frames after (`wait.place`) —, a `RangeError` for an
+   *  `until` that did not hold within it. */
   #done(step: Step, seconds: number) {
     if (step.until?.()) return true
+    const wait = step.seconds ?? 0
     const due =
       step.frames === undefined
-        ? this.#waited + seconds / 2 >= (step.seconds ?? 0)
+        ? (wait === 0 || this.#frames > 0) && this.#waited + seconds / 2 >= wait
         : this.#frames >= step.frames
     if (due && step.until)
       throw new RangeError(`'${this.row.id}': it did not ${step.fails} within ${step.seconds} s.`)
