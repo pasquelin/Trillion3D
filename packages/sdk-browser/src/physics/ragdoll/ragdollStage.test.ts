@@ -14,8 +14,9 @@ import { humanoid } from './ragdollHumanoid.fixture.ts'
 import type { RagdollHandle } from './ragdoll.ts'
 import { made, waitUntil, withPerson } from './ragdollBehaviour.fixture.ts'
 import { n } from './ragdollBehaviourBody.fixture.ts'
-import { motionOf, staged, stageWorld, stagingOf } from './ragdollBehaviourStand.fixture.ts'
+import { motionOf, staged, stagingOf } from './ragdollBehaviourStand.fixture.ts'
 import { stageBehaviour } from './ragdollStage.ts'
+import { stageWorld } from './ragdollStageWorld.fixture.ts'
 import type { RagdollStaged } from './ragdollTypes.ts'
 
 test('a lying start: staged at rest after a fall of its own, with no get-up', async () => {

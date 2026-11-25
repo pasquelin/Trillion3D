@@ -11,11 +11,12 @@ import type { RagdollStageWorld } from './ragdollTypes.ts'
 /** What a staging runs after each frame, told its seconds (`RagdollStageWorld.onFrame`). */
 type FrameHook = (frame: { readonly delta: number }) => void
 
-/** Each test world as a staging reads it (`stageWorld`), made once, and the hooks it runs. */
-const staging = new WeakMap<World, RagdollStageWorld>()
-const frameHooks = new WeakMap<World, Set<FrameHook>>()
-/** The test worlds whose hooks run after each frame's steps (`pageOrder`). */
-const afterSteps = new WeakSet<World>()
+/** A test world as a staging reads it (`read`), the hooks it runs, and whether they run after each
+ *  frame's steps (`pageOrder`). */
+type Staged = { read: RagdollStageWorld; hooks: Set<FrameHook>; afterSteps: boolean }
+
+/** Each test world's staging, made once (`stageWorld`). */
+const staging = new WeakMap<World, Staged>()
 
 /** `hooks` told a frame of `seconds`; a frame of no time, none. */
 function tell(hooks: ReadonlySet<FrameHook>, seconds: number) {
@@ -31,13 +32,8 @@ function tell(hooks: ReadonlySet<FrameHook>, seconds: number) {
  */
 export function stageWorld(world: World): RagdollStageWorld {
   const known = staging.get(world)
-  if (known) return known
+  if (known) return known.read
   const hooks = new Set<FrameHook>()
-  const frame = world.frame
-  world.frame = (seconds = STEP, steps = 1) => {
-    if (!afterSteps.has(world)) tell(hooks, seconds)
-    frame(seconds, steps)
-  }
   const listOf = (item: Joint | Vehicle) =>
     (item instanceof Vehicle ? world.driven : world.wanted) as Set<Joint | Vehicle>
   let water: WaterSpec | null = null
@@ -59,8 +55,13 @@ export function stageWorld(world: World): RagdollStageWorld {
   }
   // A test world runs its frames itself.
   const read = { physics, onFrame, invalidate() {} }
-  staging.set(world, read)
-  frameHooks.set(world, hooks)
+  const staged: Staged = { read, hooks, afterSteps: false }
+  staging.set(world, staged)
+  const frame = world.frame
+  world.frame = (seconds = STEP, steps = 1) => {
+    if (!staged.afterSteps) tell(hooks, seconds)
+    frame(seconds, steps)
+  }
   return read
 }
 
@@ -71,8 +72,8 @@ export function stageWorld(world: World): RagdollStageWorld {
  * (`stageWorld`). A world not staged throws.
  */
 export function pageOrder(world: World) {
-  const hooks = frameHooks.get(world)
-  if (!hooks) throw new Error('a world not staged (`stageWorld`) runs no hook')
-  afterSteps.add(world)
-  return (seconds: number) => tell(hooks, seconds)
+  const staged = staging.get(world)
+  if (!staged) throw new Error('a world not staged (`stageWorld`) runs no hook')
+  staged.afterSteps = true
+  return (seconds: number) => tell(staged.hooks, seconds)
 }

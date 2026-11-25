@@ -11,8 +11,8 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { HUMANOID, type World } from './ragdollBehaviour.fixture.ts'
 import { BODY_MASS } from './ragdollBehaviourObjects.fixture.ts'
-import { stageWorld } from './ragdollBehaviourStand.fixture.ts'
 import { buildNeed, layScenery, sceneryAt } from './ragdollScenery.ts'
+import { stageWorld } from './ragdollStageWorld.fixture.ts'
 
 /** The test humanoid as a scenery is sized by: its measures, its soles' front (`toe`: its calves'
  *  ends, as round as they are), its mass. */

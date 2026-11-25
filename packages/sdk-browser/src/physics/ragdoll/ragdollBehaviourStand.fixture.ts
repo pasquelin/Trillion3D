@@ -138,7 +138,7 @@ export const tiltOf = (ragdoll: Ragdoll, k: number) =>
 /** The distance between `a` and `b` across up, metres. */
 export const flatGap = (a: XYZLike, b: XYZLike) => Math.hypot(a.x - b.x, a.z - b.z)
 
-export { massOf, stageWorld }
+export { massOf }
 
 /** Each test world's staging, the last (`staged`). */
 const stagings = new WeakMap<World, ReturnType<typeof stageBehaviour>>()

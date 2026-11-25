@@ -12,7 +12,7 @@ import { joinedWords } from '../../../math/src/sequence/joined.ts'
 import { mulberry32 } from '../../../math/src/sequence/random.ts'
 import { createPhysicsBodies } from './bodies/bodies.ts'
 import { createNodeFollower } from './followNode.ts'
-import { startModule } from './module.fixture.ts'
+import { startModule, thrown } from './module.fixture.ts'
 import { physicsLink } from './physicsLink.ts'
 import { createPhysicsPoses } from './poses.ts'
 import { createSessionHost } from './session/sessionHost.ts'
@@ -38,11 +38,6 @@ const FRAME_SEED = 1527
 export function unevenFrames(mean: number) {
   const random = mulberry32(FRAME_SEED)
   return () => mean * (1 + FRAME_JITTER * (2 * random() - 1))
-}
-
-/** Throws what it is handed: a refusal fails the test. */
-const thrown = (error: unknown) => {
-  throw error
 }
 
 /**
