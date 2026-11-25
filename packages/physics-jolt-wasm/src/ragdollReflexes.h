@@ -333,7 +333,9 @@
 //    turn, up or down `look.pitch` of that; an arm reaching `aim.reach` of its length toward its
 //    own point — drawn
 //    in for a point nearer than its hand, and
-//    turned no further round than a shoulder points, never behind the back —, its hand turned so
+//    turned no further round than a shoulder points, never behind the back —, its elbow swung
+//    about the line from its shoulder to its wrist the least that brings its upper arm's twist
+//    within its shoulder's range, the wrist kept where it is, its hand turned so
 //    its weapon's line of fire — else its own axis — passes through it, the weapon held as one
 //    body with that hand, the other hand on its support, asked the same point or none;
 //    a hand reaching for a point within `grab.reach` of its arm — a point of the world, or of a
