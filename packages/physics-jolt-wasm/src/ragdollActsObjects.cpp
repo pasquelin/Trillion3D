@@ -630,25 +630,28 @@ bool meetOf(const Rig &rig, const Object &o, float from, float wait, Vec3 &meet,
 /// what would carry it its hand's radius off over `catching.ahead` — the meeting found stands, and a
 /// path known to come nowhere within reach is read on only over the time it has not been; else — in
 /// a hand, struck, landed — it is met where it is while it stands where its hands meet it
-/// (`meets`), read so again at the next step, and none is found elsewhere till it flies free.
+/// (`meets`), read so again at each step (`Catching::strayed`), and none is found elsewhere till it
+/// flies free. Read the first time, it strayed off no path: its own is read at the next step,
+/// wherever it flies. Met there where it stood, what already flew within reach as the catch was
+/// asked was swept to where it stood at every step it stayed there, never where its path came.
 void readPath(const Rig &rig, Catching &c, const Object &o, float time, float dt, Vec3 up) {
   float hand = rig.parts[endOf(rig.reflexes.arms[0])].radius, ahead = rig.tuned[TUNE_CATCHING_AHEAD];
-  bool free = c.read && (o.velocity - c.expect).Length() * ahead <= hand;
+  bool free = c.read && !c.strayed && (o.velocity - c.expect).Length() * ahead <= hand;
   c.expect = o.velocity + o.gravity * dt;
-  c.read = true;
   if (!free) {
     // What struck its chest its hands go to where it is, and close on as they touch it: met
     // nowhere till it flew free again, a 21 kg crate at 7.8 m/s, on its chest 0.03 s past its
     // reaction, was swept to only at the steps it flew free, its hands left 0.33 m off it, and it
     // knocked the body over unheld.
-    c.found = meets(rig, o.centre, shouldersOf(rig, Pose::Loose), frontOf(rig, up));
+    c.found = c.read && meets(rig, o.centre, shouldersOf(rig, Pose::Loose), frontOf(rig, up));
     c.meet = o.centre;
-    c.read = !c.found;
+    c.strayed = c.found;
     c.checked = time;
   } else if (!c.found && time + ahead > c.checked) {
     c.found = meetOf(rig, o, std::max(0.0f, c.checked - time), std::max(0.0f, reactionOf(rig) - time), c.meet, up);
     if (!c.found) c.checked = time + ahead;
   }
+  c.read = true;
 }
 
 /// CATCH's ask (law 12), the object asked: caught, the seconds since — and each hand still free
