@@ -399,7 +399,9 @@
 //    foot on it — standing, its balance on or off, its stance turned so about its pelvis (a pelvis
 //    the animation moves kept to it), its head and arms posed within it, its planted feet where
 //    they
-//    stand, its holds carrying it, then turned back to the animation's
+//    stand — what its hips cannot twist taken by its thighs, turned with it as far as its knees
+//    twist, its soles kept as planted, its legs' joints driven at its pace (`ragdollDrive.cpp`
+//    ledTarget) —, its holds carrying it, then turned back to the animation's
 //    heading once given (`SPIN_OVER` spin times) at `shot.turnBack` rad/s at most —: off its feet —
 //    falling, kneeling, lying, in the air — the bullet's own push alone turns it —; GUTS — struck
 //    in the pelvis or the spine from in front

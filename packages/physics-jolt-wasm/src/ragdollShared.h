@@ -1,5 +1,6 @@
 // What the reflexes' phases share (`ragdollReflexes.h`): the world's up, the part of a vector
-// across it, a two-bone limb's middle joint, and a part aimed or turned along a way.
+// across it, a two-bone limb's middle joint, a part aimed or turned along a way, and a joint's
+// twist and the turn about an axis that brings it to a given one.
 #pragma once
 
 #include "ragdoll.h"
@@ -69,6 +70,26 @@ inline JPH::Quat pointed(const RagdollPartState &part, JPH::Quat turn, JPH::Vec3
   JPH::Vec3 axis = turn * (part.tip - part.joint);
   if (axis.IsNearZero(1e-10f) || way.IsNearZero(1e-10f)) return turn;
   return (JPH::Quat::sFromTo(axis.Normalized(), way.Normalized()) * turn).Normalized();
+}
+
+/// The twist of `joint` — a part's turn on its parent as its joint's constraint reads it, from the
+/// joint's frame on the parent to its frame on the part — about the joint's twist axis, radians,
+/// within a half turn either way.
+inline float twistOf(JPH::Quat joint) {
+  JPH::Quat swing, twist;
+  joint.Normalized().GetSwingTwist(swing, twist);
+  return std::remainder(2 * std::atan2(twist.GetX(), twist.GetW()), 2 * JPH::JPH_PI);
+}
+
+/// The turn about `axis` (a unit vector in the joint's frame on the parent) that brings `joint`
+/// (`twistOf`) to twist `end` radians, within a half turn either way. Turned ψ about that axis, the
+/// joint's x and w are each c·(their value at none) + s·(their rate), c and s the cosine and sine
+/// of ψ/2: its twist, 2·atan2(x, w), is `end` where x·cos(end/2) = w·sin(end/2) — one turn.
+inline float swivelTo(JPH::Quat joint, JPH::Vec3 axis, float end) {
+  JPH::Vec3 v = joint.GetXYZ();
+  float x = joint.GetX(), w = joint.GetW(), c = std::cos(0.5f * end), s = std::sin(0.5f * end);
+  float xRate = w * axis.GetX() + axis.Cross(v).GetX(), wRate = -axis.Dot(v);
+  return std::remainder(2 * std::atan2(s * w - c * x, c * xRate - s * wRate), 2 * JPH::JPH_PI);
 }
 
 /// Aims `part` turned `turn` with its joint at `joint`.

@@ -38,13 +38,42 @@ float bearingHz(const Rig &rig, const RagdollPartState &part, float torque, floa
   return turned > 0 ? std::sqrt(stiffness / turned) / (2 * JPH_PI) : 0.0f;
 }
 
+/// The turn the motor of `part`'s joint is driven toward over a step of `dt`, a spring of `hertz`
+/// and damping ratio `damping` (`driveJoint`): its target (`RagdollPartState::local`). A planted
+/// leg's, while a shot's spin turns its stance over its feet (`Shot::turned`), its rig aimed, led
+/// along the turn its aims asked of its joint over the step before, at that pace, by
+/// 2·damping/(2π·hertz) + dt of it: how far a spring stands behind a target moving at a pace — its
+/// damping pulls the joint's turn toward rest, not toward that pace, over a step solved implicitly.
+/// Led so, a joint turning with its aims is given nothing: a pelvis turned over planted legs turns
+/// their hips and knees at its pace, and a motor braking that turn drags a leg round with it, its
+/// sole turning on the ground.
+Quat ledTarget(const Rig &rig, const RagdollPartState &part, float hertz, float damping, float dt) {
+  const Reflexes &r = rig.reflexes;
+  bool asked = rig.aimed && r.shot.turned != 0 && part.leg >= 0 && r.legs[size_t(part.leg)].planted;
+  if (!asked || hertz <= 0 || dt <= 0) return part.local;
+  const RagdollPartState &parent = rig.parts[size_t(part.parent)];
+  Quat aimed = (parent.aimTurn.Conjugated() * part.aimTurn).Normalized();
+  Quat before = (parent.aimBeforeTurn.Conjugated() * part.aimBeforeTurn).Normalized();
+  // That turn the shorter way — a quaternion and its opposite turn alike —, none when its aims
+  // stood still.
+  Quat step = (aimed * before.Conjugated()).Normalized();
+  float w = step.GetW();
+  Vec3 half = w < 0 ? -step.GetXYZ() : step.GetXYZ();
+  if (half.IsNearZero()) return part.local;
+  float sine = half.Length(), angle = 2 * std::atan2(sine, std::abs(w));
+  // The lag in steps: the one solved, and its spring's damping over its stiffness.
+  float ahead = 1 + damping / (JPH_PI * hertz * dt);
+  return (Quat::sRotation(half / sine, angle * ahead) * part.local).Normalized();
+}
+
 /// Turns the motors of the joint of `part` (the constraint `joint`) of `rig` toward its drive: a
 /// muscle of strength 1 a spring of `muscle.frequency`, its damping ratio `muscle.damping` — one
 /// that bears a load (`RagdollPartState::bearing`) stiffer, by that share, till it gives its whole
 /// torque within `muscle.give` of its target (`bearingHz`): the rate of a spring is that of the
 /// inertia it turns, and the light parts a limb pressing on the ground turns give the load it
 /// bears long before its torque —, no stiffer than a step resolves (`stiffestHz`), its torque at
-/// most `muscle.loads` of its load; slack — no muscle, or moved by the animation —, off
+/// most `muscle.loads` of its load, its target `local` — a planted leg's led along a stance a
+/// shot's spin turns (`ledTarget`); slack — no muscle, or moved by the animation —, off
 /// (`RagdollPartState::motors`).
 void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &rig, float dt) {
   part.motors = part.driveMuscle > 0 && !part.driveKinematic;
@@ -64,7 +93,7 @@ void driveJoint(SwingTwistConstraint &joint, RagdollPartState &part, const Rig &
   }
   joint.SetSwingMotorState(EMotorState::Position);
   joint.SetTwistMotorState(EMotorState::Position);
-  joint.SetTargetOrientationBS(part.local);
+  joint.SetTargetOrientationBS(ledTarget(rig, part, hertz, damping, dt));
 }
 
 /// The change of a velocity `v` over a step of `dt` that a spring of `omega` rad/s, critically

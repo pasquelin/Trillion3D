@@ -114,8 +114,57 @@ void readKnee(const Rig &rig, Leg &leg) {
   leg.kneeBent = leg.kneeWay.Length() > 0.01f * legOf(leg);
 }
 
+/// `part`'s joint, its parent turned `parentTurn` and the part as aimed: its turn from its frame on
+/// the parent to its frame on the part, as its constraint reads it (`twistOf`); and the line of
+/// `along` — the part or its parent —, aimed, from its joint to its tip, in that frame on the
+/// parent: a turn of `along` about its own line turns the joint about that line (`swivelTo`), the
+/// other way when `along` is the parent.
+struct AimedJoint {
+  Quat turn;
+  Vec3 line;
+};
+AimedJoint aimedJoint(const RagdollPartState &part, Quat parentTurn, const RagdollPartState &along) {
+  Quat from = (parentTurn * part.constraint->GetConstraintToBody1()).Conjugated();
+  Vec3 line = (along.aimTurn * (along.tip - along.joint)).NormalizedOr(Vec3::sZero());
+  return {from * part.aimTurn * part.constraint->GetConstraintToBody2(), from * line};
+}
+
+/// The least turn about `axis` (a unit vector in `joint`'s frame on its parent) that brings
+/// `joint`'s twist (`twistOf`) within `least` to `most` (`swivelTo`): none within.
+float intoTwist(Quat joint, Vec3 axis, float least, float most) {
+  float twist = twistOf(joint);
+  if (twist < least) return swivelTo(joint, axis, least);
+  return twist > most ? swivelTo(joint, axis, most) : 0.0f;
+}
+
+/// Takes down planted `leg` what its pelvis's aim is turned past its hip's twist, its sole aimed
+/// as planted: its thigh turned about its own line — its knee where it is aimed — the least that
+/// brings its hip's twist within its range — or as far past it as with its parent as the
+/// animation turns it —, no further than its knee twists within its own — or as far past it as
+/// aimed —, its calf held; what its knee cannot take is left to its hip. None while its pelvis is
+/// aimed as the animation turns it — a stance no shot's spin turns (`stanceTurn`) —, nor once its
+/// hip or its knee is gone.
+void twistDown(Rig &rig, const Leg &leg) {
+  RagdollPartState &thigh = rig.parts[leg.thigh];
+  const RagdollPartState &calf = rig.parts[leg.calf], &hips = rig.parts[thigh.parent];
+  Vec3 line = (thigh.aimTurn * (thigh.tip - thigh.joint)).NormalizedOr(Vec3::sZero());
+  if (hips.aimTurn == hips.atTurn || !thigh.constraint || !calf.constraint || line.IsNearZero()) return;
+  float held = twistOf(aimedJoint(thigh, hips.atTurn, thigh).turn);
+  AimedJoint hip = aimedJoint(thigh, hips.aimTurn, thigh);
+  float by = intoTwist(hip.turn, hip.line, std::min(thigh.twistMin, held), std::max(thigh.twistMax, held));
+  if (by == 0) return;
+  // Its thigh turned, its knee turns the other way about the thigh's line: the thigh's turns that
+  // bring its knee to the ends of its range, its calf held, bound it.
+  AimedJoint knee = aimedJoint(calf, thigh.aimTurn, thigh);
+  float bent = twistOf(knee.turn), least = std::min(calf.twistMin, bent), most = std::max(calf.twistMax, bent);
+  float stops[2] = {swivelTo(knee.turn, -knee.line, least), swivelTo(knee.turn, -knee.line, most)};
+  by = Clamp(by, std::min(stops[0], stops[1]), std::max(stops[0], stops[1]));
+  aimAt(thigh, aimedAt(thigh, thigh.joint), (Quat::sRotation(line, by) * thigh.aimTurn).Normalized());
+}
+
 /// Aims `leg` from its hip, aimed with its parent, to `goal`, its knee bending as the animation's
-/// (`readKnee`; toward `front` when the animation's leg is straight); its foot turned `footTurn`.
+/// (`readKnee`; toward `front` when the animation's leg is straight); its foot turned `footTurn`;
+/// planted, what its pelvis is turned past its hip's twist taken down it (`twistDown`).
 void aimLeg(Rig &rig, const Leg &leg, Vec3 goal, Quat footTurn, Vec3 front) {
   RagdollPartState &thigh = rig.parts[leg.thigh], &calf = rig.parts[leg.calf];
   Vec3 hip = aimedAt(rig.parts[thigh.parent], thigh.onParent);
@@ -123,6 +172,7 @@ void aimLeg(Rig &rig, const Leg &leg, Vec3 goal, Quat footTurn, Vec3 front) {
   aimAt(thigh, hip, pointed(thigh, thigh.atTurn, knee - hip));
   aimAt(calf, knee, pointed(calf, calf.atTurn, goal - knee));
   if (leg.foot >= 0) aimAt(rig.parts[leg.foot], goal, footTurn);
+  if (leg.planted) twistDown(rig, leg);
 }
 
 /// Where the foot named to close the stance (`Reflexes::closing`) is aimed, rolled on its toes
