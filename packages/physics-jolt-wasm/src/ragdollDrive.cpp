@@ -428,15 +428,45 @@ void moveKinematic(const Rig &rig, const RagdollPartState &part, BodyInterface &
   }
 }
 
+/// The shorter of velocities `a` and `b`.
+Vec3 slower(Vec3 a, Vec3 b) { return a.LengthSq() <= b.LengthSq() ? a : b; }
+
+/// Leaves kinematic part `i` of `rig`, its body `id`, as its drive lets it go, the speed its last
+/// step gave it only as far as its animation goes on moving it: no faster, along nor about, than
+/// its targets' next step from where it stands would move it (`stepTargets`, `moveKinematic`) —
+/// none once they stand still. A part carried onto its targets keeps that step's speed until the
+/// next stops it there (`Rig::moving`): let go before it, a model put up a kerb in a frame would
+/// throw its body up; nor is a target cut onto another pose as it is let go a speed it had. Sent
+/// no targets since that step (`Rig::left`), nothing says its animation stopped: it keeps it.
+void keepAnimationSpeed(const Rig &rig, size_t i, BodyID id) {
+  if (!rig.left) return;
+  BodyLockWrite lock(world().system->GetBodyLockInterfaceNoLock(), id);
+  if (!lock.Succeeded()) return;
+  Body &body = lock.GetBody();
+  const Vec3 moved = body.GetLinearVelocity(), spun = body.GetAngularVelocity();
+  const RagdollPartState &part = rig.parts[i];
+  const float share = 1.0f / float(rig.left);
+  const Quat next = part.atTurn.SLERP(part.toTurn, share).Normalized();
+  const RVec3 ahead = body.GetPosition() + RVec3((part.to - part.at) * share);
+  const Quat turned = next * part.atTurn.Conjugated() * body.GetRotation();
+  body.MoveKinematic(ahead, turned, world().fixedStep);
+  body.SetLinearVelocity(slower(moved, body.GetLinearVelocity()));
+  body.SetAngularVelocity(slower(spun, body.GetAngularVelocity()));
+}
+
 }  // namespace
 
 void freeParts(Rig &rig, bool all) {
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
   const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
   EActivation wake = all ? EActivation::DontActivate : EActivation::Activate;
-  for (size_t i = 0; i < rig.parts.size(); ++i)
-    if ((rig.mode == RAGDOLL_LIMP || !rig.parts[i].kinematic) && rig.parts[i].motion != EMotionType::Dynamic)
-      bodies.SetMotionType(ids[i], rig.parts[i].motion = EMotionType::Dynamic, wake);
+  for (size_t i = 0; i < rig.parts.size(); ++i) {
+    RagdollPartState &part = rig.parts[i];
+    bool freed = rig.mode == RAGDOLL_LIMP || !part.kinematic;
+    if (!freed || part.motion == EMotionType::Dynamic) continue;
+    keepAnimationSpeed(rig, i, ids[i]);
+    bodies.SetMotionType(ids[i], part.motion = EMotionType::Dynamic, wake);
+  }
   if (all) bodies.ActivateBodies(ids.data(), int(ids.size()));
 }
 

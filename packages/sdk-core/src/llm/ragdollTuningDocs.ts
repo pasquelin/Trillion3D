@@ -996,9 +996,8 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
 /** The documentation of each group of `RAGDOLL_STAGING` and of each of its values, by
  *  `group` and `group.name`: what `RAGDOLL_SCHEMA.staging` publishes as their meaning. */
 export const RAGDOLL_STAGING_DOCS: Readonly<Record<string, string>> = {
-  wait: 'The waits of a staging, each to the frame nearest it.',
-  'wait.place':
-    "Put on its scene, on its animation, before it goes `'active'`: its bodies there and still.",
+  wait: 'The waits of a staging, each to the frame nearest it — a frame at least, unless 0.',
+  'wait.place': "Put on its scene, on its animation, before it goes `'active'`: its bodies there.",
   'wait.settle':
     "`'active'` on its feet before its row starts — but one let go in the air (`'falling'`) —; the other bodies of a row stand as long.",
   'wait.weapon': 'A weapon jointed to its right hand before its row starts.',
