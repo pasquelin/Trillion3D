@@ -13,7 +13,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { FRONT, made, withPerson } from './ragdollBehaviour.fixture.ts'
+import { FRONT, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
 import {
   at,
   frames,
@@ -40,6 +40,9 @@ const LEAD = 2
 /** How long after the catch is asked the body is read, s: past `graspWithin`, the crate — had no
  *  hand closed on it — long flown out of its reach and falling away on its left. */
 const READ = 0.55
+/** The least share of `ACROSS` the crate still flies across at over the frame before a hand closes
+ *  on it: caught in flight — not stopped first by an arm or its trunk, then taken. */
+const IN_FLIGHT = 0.5
 
 const FORE = new Vector3(FRONT[0], FRONT[1], FRONT[2])
 const RIGHT = new Vector3(1, 0, 0)
@@ -75,7 +78,15 @@ test('catchObject asked as a crate already flies across within its reach: a hand
   world.touch()
   // Its pose as the module steps it, read after each step (`poses[0]`), not where it was made.
   const run = reader(world, id, [crate])
-  run.run(LEAD)
+  // Its speed across to the left over the step each of the reader's frames ends, m/s: from where
+  // it stood the frame before.
+  const across: number[] = []
+  let was = run.poses[0].position.x
+  const flies = (frame: number) => {
+    across[frame] = (was - run.poses[0].position.x) / STEP
+    was = run.poses[0].position.x
+  }
+  run.run(LEAD, flies)
   const reach = tuned('catching.reach') * ragdoll.measures.arm
   const asked = run.poses[0].position.clone().sub(shouldersOf(ragdoll))
   assert.ok(
@@ -83,7 +94,7 @@ test('catchObject asked as a crate already flies across within its reach: a hand
     `the crate ${n(asked.length())} m from its shoulders as it is asked, its reach ${n(reach)}`,
   )
   ragdoll.act('catchObject', { object: crate })
-  run.run(frames(READ))
+  run.run(frames(READ), flies)
   const rose = run.rose.get(S.gripping)
   const gripped = rose === undefined ? undefined : rose - LEAD
   const within = graspWithin(reach)
@@ -103,4 +114,11 @@ test('catchObject asked as a crate already flies across within its reach: a hand
   const told = `held ${gripping}, the crate ${n(off)} m off a shoulder, ${n(held)} at most`
   assert.ok(gripping && off <= held, `it still holds it near at the end: ${told}`)
   assert.ok(standing, `it stays on its feet: ${told}`)
+  // In flight as a hand closed: across at the frame before its grip rose (the reader's count).
+  const flew = across[gripped + LEAD - 1]
+  const least = IN_FLIGHT * ACROSS
+  assert.ok(
+    flew >= least,
+    `across at ${n(flew)} m/s the frame before a hand closed on it, ${n(least)} at least`,
+  )
 })
