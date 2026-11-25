@@ -45,7 +45,8 @@ struct RagdollPartState {
   /// evened the same: what tears it (`tear.strength`).
   float strain = 0, density = 0, tension = 0;
   /// This step's drive, the controller's: the motor's target turn of the part in its parent part's
-  /// frame, its strength, the hold, and whether the part is moved by the animation.
+  /// frame (a planted leg's led along a stance a shot's spin turns: `ragdollDrive.cpp` ledTarget),
+  /// its strength, the hold, and whether the part is moved by the animation.
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
