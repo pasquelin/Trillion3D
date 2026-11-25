@@ -245,7 +245,10 @@ export const RAGDOLL_TRIGGERS = [
  * platform it stands on whose edge is `ahead` legs in front of its soles' front — its toes, its
  * shins' ends with no feet —, the ground `height` heights below; a wall `height` heights tall,
  * its near face `ahead` legs in front of the body's own place — where its model stands, between
- * its ankles, not its soles' front —, behind it for a negative `ahead`; a fixed point to take
+ * its ankles, not its soles' front —, behind it for a negative `ahead`, never nearer that place
+ * than the body itself reaches that way as it is staged, past its touch gap
+ * (`tuning.body.touchGap`): no wall stands in the body it is staged for, nor on it; a fixed
+ * point to take
  * hold of (the row's param `at`); a simulated object within reach; a weapon — a simulated object jointed to its right hand, which, jointed with `collide: false`, passes through the whole body; a drop —
  * nothing under its soles for `height` heights, where a row that starts `'falling'` is let go:
  * upright and still unless the drop says how — its top tilted `tilt` radians toward `toward` (its

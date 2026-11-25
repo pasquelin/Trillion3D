@@ -1,7 +1,8 @@
 // The acts by a wall (`ragdollActs.h` law 13, `ragdollActsWall.cpp`), measured as a person's on the
 // test humanoid beside the same body shoved the same way, the act asked at no weight: shoved back
-// against a wall behind it, it slides down to sit there, its back on the wall and its head kept off
-// it — a calf torn off there, it sits on by the leg it has —; staggering into a wall ahead — an arm off, or a step and an arm —, its hands take it before
+// against a wall behind it, it slides down to sit there, its trunk up, its back on the wall and its
+// head kept off it — a calf torn off there, it sits on by the leg it has —; staggering into a wall
+// ahead — an arm off, or a step and an arm —, its hands take it before
 // its chest, its head and chest meet it slower than the body asked nothing does, and it stays on
 // its feet; met faster than its arms take, its forearm meets the wall before its head, its face
 // turned away; asked both, a body standing still casts nothing, and a stagger on plain ground looks
@@ -16,10 +17,10 @@ import {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { angleOf, centreOf, HUMANOID, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
-import { faceOf, frames, n, rankOf, stepCasts } from './ragdollBehaviourBody.fixture.ts'
+import { faceOf, frames, n, rankOf, stepCasts, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { WALL_PROOFS } from './ragdollBehaviourProofsFallsWall.fixture.ts'
-import { needOf, staged } from './ragdollBehaviourStand.fixture.ts'
+import { needOf, staged, uprightOf } from './ragdollBehaviourStand.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 prove(WALL_PROOFS)
@@ -104,6 +105,11 @@ test('shoved back against a wall, it slides down it to sit: its back on the wall
   assert.ok(ragdoll.is('fallen') && end.pelvis < SEATED, `it sat down (${told})`)
   assert.ok(end.off.chest < BACK_ON, `its back on the wall (${told})`)
   assert.ok(hit < HEAD_SOFT, `its head never thrown into the wall (${told})`)
+  const upright = uprightOf(ragdoll)
+  assert.ok(
+    upright >= tuned('balance.upright'),
+    `its trunk up, its cosine to up ${n(upright)} (${told})`,
+  )
 })
 
 /** A kick across its right shin, N·s, and the flesh it is asked to stand, MPa: its knee tears

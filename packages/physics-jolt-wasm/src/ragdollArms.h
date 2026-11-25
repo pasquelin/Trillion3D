@@ -507,4 +507,19 @@ inline void bearArm(Rig &rig, const Arm &arm, float share, float w) {
   bearLimb(rig, arm.upper, arm.lower, arm.upperLength, arm.lowerLength, weightOf(rig) * share, w);
 }
 
+/// Has each joint `holdTrunk` holds in `rig` — its spine's and its chest's, its neck's and its
+/// head's — bear what hangs from it by `w` (`RagdollPartState::bearing`): its motor gives its whole
+/// torque within `muscle.give` of its target, as stiff as a step resolves. At its muscle's own rate
+/// alone a joint of the trunk is a spring on its own part's and its parent's inertia, softer than
+/// the weight above it on its lever: the trunk cannot stand upright on it, and so held, the test
+/// humanoid sliding down its wall folded its spine 0.94 rad forward off it in a second, its pelvis
+/// upright (`ragdollActsWall.cpp`); turning over from its back, its chest and its pelvis rolled
+/// apart, each on what its own limb pressed (`ragdollRise.cpp` turnOver).
+inline void bearTrunk(Rig &rig, float w) {
+  for (RagdollPartState &part : rig.parts) {
+    bool head = part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD);
+    if (trunkJoint(part) || head) part.bearing = std::max(part.bearing, w);
+  }
+}
+
 }  // namespace trillion

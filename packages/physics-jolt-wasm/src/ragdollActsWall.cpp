@@ -18,8 +18,9 @@ namespace {
 /// The wall each act by a wall keeps (`Acts::walls`): a slide's, behind it; a push's, ahead.
 enum Which : int { SLIDE, PUSH };
 /// The stages of an act by a wall (`stageOf`): looking for its wall; met — a slide leaning on it off
-/// its feet, a push's wall found (`Act::kept`'s z the speed it came at it, m/s), its hands bearing
-/// on it once one touches it (`Faced::bearing`).
+/// its feet (`Act::kept`'s z how high its seat's lowest point, `seatLowest`, stood over its soles'
+/// ground as its back met the wall, m), a push's wall found (`Act::kept`'s z the speed it came at
+/// it, m/s), its hands bearing on it once one touches it (`Faced::bearing`).
 enum Stage : int { LOOKING, MET };
 
 /// How far `part` stands off `faced`'s wall: from its face to its capsule's nearest point, metres.
@@ -56,10 +57,23 @@ bool findWall(const Rig &rig, Faced &faced, float reach, float slowest, bool beh
   return true;
 }
 
+/// The lowest point of `rig`'s seat across `up`: its pelvis's lowest point, or its thighs' under
+/// its hips where they reach lower — what comes to sit on the ground, a leg torn off left out.
+float seatLowest(const Rig &rig, Vec3 up) {
+  float seat = lowestNow(rig.parts[rig.reflexes.pelvis], up);
+  for (const Leg &leg : rig.reflexes.legs) {
+    if (leg.calf < 0) continue;
+    const RagdollPartState &thigh = rig.parts[leg.thigh];
+    seat = std::min(seat, nowAt(thigh, thigh.joint).Dot(up) - thigh.radius);
+  }
+  return seat;
+}
+
 /// SLIDE's ask: on its feet, its wall behind it found as it is driven back (`findWall`), and once its
 /// back — its chest or its pelvis — touches it, it gives its balance up to it (`loseBalance`): what
-/// holds it up then is the wall, its feet on the ground and its legs giving. Stopped short of the
-/// wall, it forgets it. Leaning on it, it slides: not at rest while it falls.
+/// holds it up then is the wall, its feet on the ground and its legs giving, its seat brought
+/// down from where it met the wall (`Act::kept`'s z). Stopped short of the wall, it forgets it.
+/// Leaning on it, it slides: not at rest while it falls.
 void askSlide(Rig &rig, Act &act, float w, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Faced &faced = r.acts.walls[SLIDE];
@@ -87,25 +101,118 @@ void askSlide(Rig &rig, Act &act, float w, Vec3 up) {
     return;
   }
   toStage(act, MET);
+  act.kept.SetZ(seatLowest(rig, up) - feetHeight(rig, up));
   loseBalance(rig);
 }
 
+/// How far `way` is pitched from straight down toward `front` across `up`, radians: the fold of a
+/// thigh pointing so off a pelvis held upright.
+float pitchOf(Vec3 way, Vec3 front, Vec3 up) { return std::atan2(way.Dot(front), -way.Dot(up)); }
+
+/// The most `leg`'s knee bends from straight, radians, its calf found — read as `mapFold` reads an
+/// elbow's, from its joint as it now stands: the turn from its thigh's line to its cone's middle
+/// (its twist axis on the thigh), then as far on as that cone lets its shin swing about the same
+/// hinge (`swingMost`) — that turn's own hinge, else its joint's plane axis where its middle is
+/// straight (`HINGE_SET`, the tolerance an elbow's cone is read within) —; a half turn at most.
+/// Its joint's hard limit: no knee folds past it.
+float kneeStop(const Rig &rig, const Leg &leg) {
+  const auto &knee =
+      static_cast<const SwingTwistConstraintSettings &>(*rig.settings->mParts[leg.calf].mToParent);
+  const RagdollPartState &thigh = rig.parts[leg.thigh];
+  Vec3 straight = (thigh.tip - thigh.joint).NormalizedOr(Vec3::sAxisY()), middle = knee.mTwistAxis1;
+  Vec3 bent = straight.Cross(middle), normal = knee.mPlaneAxis1.Cross(middle);
+  Vec3 hinge = bent.Length() > HINGE_SET ? bent.Normalized() : knee.mPlaneAxis1;
+  float half = swingMost(rig.parts[leg.calf], hinge.Dot(normal), hinge.Dot(knee.mPlaneAxis1));
+  return std::min(std::atan2(bent.Length(), straight.Dot(middle)) + half, JPH_PI);
+}
+
+/// Where a slide down its wall stands at a step (`poseSlide`): how much lower its seat's lowest
+/// point (`seatLowest`) is asked to be than it stands, metres — where it met the wall
+/// (`Act::kept`'s z) brought down to its soles' ground over `wallSlide.time`, that point's height
+/// on the way less its height now —; how far it is sat, 0 to 1 — that point within
+/// `body.touchGap` of its soles' ground (`feetHeight`), sat whole.
+struct Lowering {
+  float drop = 0, sat = 0;
+};
+
+/// Folds `leg` as its pelvis comes down its wall as `at` says, by `w` of its way, its back upright
+/// on it and its ankle where it stands, `front` its wall's way out: its hip asked down by `w` of
+/// what its seat is (`Lowering::drop`) from where it stands, no lower than its leg reaches folded
+/// to its knee's stop (`kneeStop`) with its ankle where it stands, and never higher than it stands
+/// — met, its legs give from where they are, and gone down faster than asked, they hold it there:
+/// they never straighten under it, which pushes it up the wall, swings its soles back toward it
+/// and, its centre ahead of them, tips it forward off it —; its knee bent toward `front` and its
+/// hip folded as that chain, closed by the wall and the ground, asks (`middleJoint`) — its pelvis
+/// upright over its thigh where the chain puts it, so that its hip comes down with its knee, never
+/// held back while its knee folds its shin back under it —, whole, whatever share the slide has
+/// come to: blended with the animation's standing legs, a slide met before it had come on whole
+/// asked them straighter than they stood. Its soles too near the wall for its seat, it stays as
+/// low as its knee's stop lets it, its leg a strut on its sole: past its friction its sole slides
+/// out under it, and it comes on down. Sat (`Lowering::sat`), its hip folds no further than
+/// `wallSlide.hips` and its knee than `wallSlide.knees`: bearing nothing, its legs stretch out.
+void slideLeg(Rig &rig, const Leg &leg, const Lowering &at, float w, Vec3 front, Vec3 up) {
+  const RagdollPartState &thigh = rig.parts[leg.thigh];
+  Vec3 hip = nowAt(thigh, thigh.joint), ankle = ankleNow(rig, leg);
+  float a = leg.upper, b = leg.lower, out = (ankle - hip).Dot(front), now = (hip - ankle).Dot(up);
+  float folded = a * a + b * b + 2 * a * b * std::cos(kneeStop(rig, leg));
+  float least = std::sqrt(std::max(folded - Square(out), 0.0f));
+  float high = std::min(std::max(now - at.drop * w, least), now);
+  Vec3 to = hip + up * (high - now);
+  float span = (ankle - to).Length();
+  float kneeFold = std::acos(std::clamp((span * span - a * a - b * b) / (2 * a * b), -1.0f, 1.0f));
+  Vec3 knee = middleJoint(to, ankle, a, b, front);
+  float hipFold = pitchOf(knee - to, front, up);
+  hipFold -= at.sat * std::max(hipFold - rig.tuned[TUNE_WALL_SLIDE_HIPS], 0.0f);
+  kneeFold -= at.sat * std::max(kneeFold - rig.tuned[TUNE_WALL_SLIDE_KNEES], 0.0f);
+  foldLeg(rig, leg, hipFold, kneeFold);
+}
+
+/// Has `rig`'s neck and head bear what hangs from them by `w` (`RagdollPartState::bearing`).
+void bearNeck(Rig &rig, float w) {
+  for (RagdollPartState &part : rig.parts) {
+    bool head = part.parent >= 0 && (part.role == ROLE_NECK || part.role == ROLE_HEAD);
+    if (head) part.bearing = std::max(part.bearing, w);
+  }
+}
+
+/// SLIDE's guard by `w`, on its feet and driven back toward the wall it found behind it: its chin
+/// tucked `wallSlide.chin` and its neck bearing its head at `wallSlide.tone` before its back meets
+/// the wall — as its trunk stops on it its head stops with it, never thrown back against it.
+void tuckChin(Rig &rig, float w) {
+  bearNeck(rig, w);
+  bowHead(rig, rig.tuned[TUNE_WALL_SLIDE_CHIN] * w, rig.tuned[TUNE_WALL_SLIDE_TONE] * w);
+}
+
 /// SLIDE's pose, leaning on its wall off its feet, by `w`: its trunk kept along the wall as the
-/// animation holds it on its pelvis and its head bowed `wallSlide.chin` off it, at `wallSlide.tone`;
-/// its hips and knees folding to its seat over `wallSlide.time` — `wallSlide.hips` and
-/// `wallSlide.knees` — at the muscle that carries `wallSlide.give` of its weight on each leg: they
-/// give under it, and its back on the wall and its feet on the ground hold what they bear as far as
-/// their friction does — where its feet slip, its legs go out. A leg torn off, the one left keeps
-/// its seat.
-void poseSlide(Rig &rig, const Act &act, float w) {
+/// animation holds it on its pelvis, each of its joints bearing what hangs from it (`bearTrunk`),
+/// and its head bowed `wallSlide.chin` off it, at `wallSlide.tone`; its trunk within
+/// `balance.upright` of up (`uprightOf`), its seat's lowest point (`seatLowest`) brought down from
+/// where it met the wall (`Act::kept`'s z) to its soles' ground over `wallSlide.time`, by `w` of
+/// that way, by its legs' folds that keep its back upright on it (`slideLeg`) — its front its
+/// wall's way out, level —; tilted further — lying, the slide still asked —, no chain closes on
+/// the wall and its legs fold toward its seat's, `wallSlide.hips` and `wallSlide.knees`, over that
+/// time. At the muscle that carries `wallSlide.give` of its weight on each leg: they give under it,
+/// and its back on the wall and its feet on the ground hold what they bear as far as their friction
+/// does — where its feet slip, its legs go out. A leg torn off, the one left keeps its seat.
+void poseSlide(Rig &rig, const Act &act, float w, Vec3 up) {
   Reflexes &r = rig.reflexes;
-  float seat = w * smooth(sinceStage(act) / rig.tuned[TUNE_WALL_SLIDE_TIME]);
+  float seat = smooth(sinceStage(act) / rig.tuned[TUNE_WALL_SLIDE_TIME]);
   float tone = rig.tuned[TUNE_WALL_SLIDE_TONE] * w;
   holdTrunk(rig, tone);
   bowHead(rig, rig.tuned[TUNE_WALL_SLIDE_CHIN] * w, tone);
+  bearTrunk(rig, w);
+  Vec3 front = r.acts.walls[SLIDE].normal;
+  bool upright = uprightOf(rig, up) >= rig.tuned[TUNE_BALANCE_UPRIGHT];
+  float low = seatLowest(rig, up) - feetHeight(rig, up);
+  Lowering at;
+  at.drop = low - act.kept.GetZ() * (1 - seat);
+  at.sat = 1 - std::clamp(low / rig.tuned[TUNE_BODY_TOUCH_GAP], 0.0f, 1.0f);
+  float hips = rig.tuned[TUNE_WALL_SLIDE_HIPS] * seat * w;
+  float knees = rig.tuned[TUNE_WALL_SLIDE_KNEES] * seat * w;
   for (const Leg &leg : r.legs) {
     if (leg.calf < 0) continue;
-    foldLeg(rig, leg, rig.tuned[TUNE_WALL_SLIDE_HIPS] * seat, rig.tuned[TUNE_WALL_SLIDE_KNEES] * seat);
+    if (upright) slideLeg(rig, leg, at, w, front, up);
+    else foldLeg(rig, leg, hips, knees);
     bearOn(rig, leg, rig.tuned[TUNE_WALL_SLIDE_GIVE], w);
   }
 }
@@ -220,7 +327,13 @@ void poseWall(Rig &rig, Pose pose, Vec3 up) {
   const Acts &a = rig.reflexes.acts;
   if (float w = shareOf(a, ACT_WALL_PUSH); w > 0 && pose == Pose::Aimed) posePush(rig, a.all[ACT_WALL_PUSH], w, up);
   const Act &slide = a.all[ACT_WALL_SLIDE];
-  if (float w = shareOf(a, ACT_WALL_SLIDE); w > 0 && pose == Pose::Loose && stageOf(slide) == MET) poseSlide(rig, slide, w);
+  float share = shareOf(a, ACT_WALL_SLIDE);
+  if (share <= 0) return;
+  if (pose == Pose::Loose && stageOf(slide) == MET) poseSlide(rig, slide, share, up);
+  // Driven back on its feet toward the wall it found behind it, its chin tucked before its back
+  // meets the wall.
+  bool coming = stageOf(slide) == LOOKING && a.walls[SLIDE].found;
+  if (pose == Pose::Aimed && coming) tuckChin(rig, share);
 }
 
 bool handsOnWall(const Rig &rig) {
