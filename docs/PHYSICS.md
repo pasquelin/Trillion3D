@@ -697,7 +697,9 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   beside it as the pose stands them apart; its foot carried round the other leg, never through it —,
   on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no
-  longer hold it, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
+  longer hold it — thrown by an act of its own, on the feet it was thrown off, they hold it along
+  that way as far as their soles' ends, not their rounding, and its reaction to that catch runs
+  from the act's ask —, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
   way or not: no step in the air, no push from a ground it is off) for longer than its flight
   lasts, up at the speed it left the ground at and down from its top by `tuning.fall.land` —
   from less it lands on its feet, its legs giving, and stands on the ground it landed on, however

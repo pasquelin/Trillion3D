@@ -43,17 +43,17 @@
 //  5. FLINCH: the head's guard raised toward what comes (`ragdollBrace.cpp`'s guard), the trunk
 //     bent away, ducked, for `flinch.time`. DODGE: its legs push it off the ground the way asked
 //     (`pushOffGround`, as strong as every act of the step leaves them, no harder than its soles
-//     grip) toward `dodge.speed` over `dodge.push`, bent that way and ducked, its stance going
-//     with it (`Acts::goes`): pushing nothing against that way while its legs push, and along it
-//     its reference never behind its capture point for the act's time — it comes to rest where
-//     it is thrown, no farther than its feet hold it; thrown past what its soles bear that way —
-//     their ends, not their rounding, which bears nothing past them, read so on the feet it was
-//     thrown off (`ragdollBalance.cpp` thrownRuns) —, the step of its foot on that side catches
-//     it — leaving once a reaction has run since the act began, not since it was thrown past
-//     them: it knew where it went as it asked it (`Acts::thrownFor`) — and it stands where it
-//     came to —;
-//     let go of, it stands over its feet — those it stepped onto, or those it never left —, as a
-//     lean let go of does.
+//     grip) toward `dodge.speed` over `dodge.push`, bent that way and ducked. Its stance goes with
+//     it (`Acts::goes`): it pushes nothing against that way while its legs push, and along it its
+//     reference is never behind its capture point for the act's time — it comes to rest where it is
+//     thrown, no farther than its feet hold it. On the feet it was thrown off — no step of its
+//     stumble taken since the act began (`Acts::stepped`) —, that point is read along its way
+//     against their ends, not their rounding, which bears nothing past them (`ragdollBalance.cpp`
+//     thrownRuns). Past them, the step of its foot on that side catches it a reaction after the
+//     act began: it knew where it went as it asked it (`Acts::thrownFor`). A catch its throw does
+//     not ask — a shove, a hit — waits its reaction as any. It stands where it came to; let go of,
+//     it stands over its feet — those it stepped onto, or those it never left —, as a lean let go
+//     of does.
 //     STRIKE: its free hands — one, with a side asked — thrown at a point, or as far as the arm
 //     reaches along a way, the arm's muscle `strike.tone`, its weight `strike.lean` behind the
 //     blow, out and back within `strike.time`.
@@ -988,11 +988,15 @@ struct Acts {
   /// on the feet it was thrown off, that point is read along that way against their ends, not
   /// their rounding (`ragdollBalance.cpp` thrownRuns). How long it has known that way, seconds:
   /// the act that throws it, from its first step, this one counted as a reaction counts it
-  /// (`Reflexes::reacting`) — its reaction to the catch that throw asks has run since then
-  /// (`ragdollBalance.cpp` answerCatch).
+  /// (`Reflexes::reacting`) — its reaction to the catch that throw asks (`Pendulum::thrown`) has
+  /// run since then (`ragdollBalance.cpp` reactedFor).
   JPH::Vec3 goes = JPH::Vec3::sZero();
   bool throws = false;
   float thrownFor = 0;
+  /// Whether a step of its stumble was taken since the act that throws it began (`startStep`): it
+  /// stands no more on the feet it was thrown off. Kept between steps — standing steady counts its
+  /// stumble's steps anew (`Reflexes::steps`), not this —, none as a throw begins (`throwAway`).
+  bool stepped = false;
   /// The share of its muscles and holds left, and each arm's and each leg's own (left, right);
   /// how many times slower it reacts; how far a reaching hand keeps out of its body, metres (0:
   /// not at all); the share of gravity that weighs on it.
