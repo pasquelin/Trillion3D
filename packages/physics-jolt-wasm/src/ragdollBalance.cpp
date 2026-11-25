@@ -1054,10 +1054,17 @@ Vec3 onSoles(Rig &rig, Vec3 pressure, Vec3 up) {
 /// (`Reflexes::holds`) by what it feels of it (`slip.felt`), none sliding nor wary (`afoot`), it
 /// gives the push as asked: no sole is looked at. Its hands on a wall (`wallSupport`), what its
 /// stance asks past its soles toward them is its arms' to give against the wall: the ground's
-/// force passes within its soles (`onSoles`).
+/// force passes within its soles (`onSoles`). While an act's legs throw it (`Acts::throws`), it
+/// pushes nothing against the way they throw it (`Acts::goes`): their push that way is the
+/// throw's, which its stance would take back as a shove.
 void pushStance(Rig &rig, const Pendulum &at, Vec3 pressure, uint8_t afoot, float pull, float dt) {
   if (handsOnWall(rig)) pressure = onSoles(rig, pressure, at.up);
   Vec3 accel = (at.centre - pressure) * (at.omega * at.omega);
+  const Acts &a = rig.reflexes.acts;
+  if (float thrown = a.throws && a.live.any() ? a.goes.Length() : 0.0f; thrown > 0) {
+    Vec3 way = a.goes / thrown;
+    accel -= way * std::min(accel.Dot(way), 0.0f);
+  }
   float felt = rig.tuned[TUNE_SLIP_FELT];
   bool holds = !(afoot & (AFOOT_RIDES | AFOOT_WARY)) && accel.LengthSq() * (felt * felt) <= Square(rig.reflexes.holds * pull);
   pushOffGround(rig, holds ? accel : gripGround(rig, accel, pressure, at, dt), pressure, at.up, pull, Pusher::Stance);
@@ -1103,8 +1110,37 @@ Vec3 reachLean(const Rig &rig, Vec3 goal, const Pendulum &at) {
   return lean;
 }
 
+/// Where its capture point `xi` runs from as `support` stands, and in `out` how far past its soles
+/// it stands (`runsFrom`), its pendulum `at`, `touching` whether a sole is down; thrown its way by
+/// an act (`Acts::goes`) and still on the feet it was thrown off — no step of its stumble taken
+/// nor on its way (`Reflexes::steps`, `swing`) —, read along that way against the farthest its
+/// soles' hull reaches, not their rounding: a sole's capsule meets the ground under its axis
+/// alone, between its ends that stand on it (`footprint`), and its rounding bears nothing past
+/// them. Past that reach it is a catch to answer, running from it, what pushes it steadily
+/// carrying it on (`Pendulum::pushed`). Read against their rounding, a cooked body 0.78 m in the
+/// leg on feet whose capsules are 0.116 m thick, thrown aside at 0.79 m/s, stood its capture point
+/// up to 0.105 m past its feet's reach and short of their rounding through its 0.7 s act — no
+/// step asked —: its centre went on past the ankle of the foot on that side at 0.19 m/s and
+/// tipped over it as over an edge; its first step, its far foot closing 1.07 s on, came too late.
+/// Once a step is taken, its stumble reads its soles as any (`chooseLeg`, `closeStance`): with the
+/// rounding its stance presses them to (`pressureOf`) and its steps run from (`runsWithout`).
+Vec3 thrownRuns(const Rig &rig, const Polygon &support, Vec3 xi, const Pendulum &at, bool touching,
+                float &out) {
+  Vec3 runs = runsFrom(support, xi, at, touching, out);
+  const Reflexes &r = rig.reflexes;
+  float thrown = r.acts.live.any() ? r.acts.goes.Length() : 0.0f;
+  if (thrown <= 0 || !touching || r.steps > 0 || r.swing >= 0 || support.n == 0) return runs;
+  Vec3 way = r.acts.goes / thrown;
+  float reach = support.at[0].Dot(way);
+  for (int k = 1; k < support.n; ++k) reach = std::max(reach, support.at[k].Dot(way));
+  float lead = xi.Dot(way) - reach;
+  if (lead <= out) return runs;
+  out = lead;
+  return xi - way * lead + at.pushed;
+}
+
 /// A step on its way moves on first (`swingStep`), its capture point running from where its soles
-/// stand now (`runsFrom`); come down at this step, the foot it came down on stands in its support
+/// stand now (`thrownRuns`); come down at this step, the foot it came down on stands in its support
 /// from this step (`landedOn`): the catch it answers, the stance it closes, the foot it leaves
 /// behind and the ground's push all read it there. Read against the sole it had left, a point that
 /// foot caught still stood a stride past its soles, the stride the foot it left behind, its knees
@@ -1113,13 +1149,13 @@ Vec3 reachLean(const Rig &rig, Vec3 goal, const Pendulum &at) {
 /// `xi` runs from, `out` past its soles, `touching` whether a sole is down.
 Vec3 swingOn(Rig &rig, Vec3 xi, const Pendulum &at, Polygon &support, bool &touching, float &out, bool feet, float dt) {
   Reflexes &r = rig.reflexes;
-  Vec3 runs = runsFrom(support, xi, at, touching, out);
+  Vec3 runs = thrownRuns(rig, support, xi, at, touching, out);
   if (int swung = r.swing; swung >= 0) {
     swingStep(rig, xi, runs, at, dt);
     if (r.swing < 0 && r.legs[swung].planted && landedOn(rig, r.legs[swung], at.up, support, feet)) {
       touching = true;
       r.unsupported = 0;
-      runs = runsFrom(support, xi, at, touching, out);
+      runs = thrownRuns(rig, support, xi, at, touching, out);
     }
   }
   return runs;
@@ -1128,8 +1164,9 @@ Vec3 swingOn(Rig &rig, Vec3 xi, const Pendulum &at, Polygon &support, bool &touc
 /// Its stance's reference, where it drives its capture point `xi` (`balance`), from the animation's
 /// centre carried to where its feet stand, `stance` (`pendulumOf`): leant away from an edge that
 /// holds it back (`teeterLean`), as an act leans it, `acting` whether one is live (`Acts::lean`),
-/// and toward what its hands reach for (`reachLean`); `feet` whether an act asks anything of them,
-/// `touching` whether a sole is down.
+/// toward what its hands reach for (`reachLean`), and along the way an act throws it as far as
+/// its capture point (`Acts::goes`); `feet` whether an act asks anything of them, `touching`
+/// whether a sole is down.
 Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, const Pendulum &at, bool touching, bool acting, bool feet, float dt) {
   const Reflexes &r = rig.reflexes;
   // Closing its stance (`closeStance`), its weight is brought onto the sole that stays and held
@@ -1140,6 +1177,13 @@ Vec3 stanceReference(Rig &rig, const Polygon &support, Vec3 stance, Vec3 xi, con
   // On its feet, what its hands reach for past their arms leans it — an act on its feet brings it
   // where that act asks.
   if (touching && !feet) reference += reachLean(rig, reference, at);
+  // Thrown its way, it means to go where it is thrown: along that way its reference is never
+  // behind its capture point, by the throw's share — it comes to rest where that point stands,
+  // and is not brought back over the feet it threw itself off.
+  if (float thrown = acting ? r.acts.goes.Length() : 0.0f; thrown > 0) {
+    Vec3 way = r.acts.goes / thrown;
+    reference += way * (std::max((xi - reference).Dot(way), 0.0f) * std::min(thrown, 1.0f));
+  }
   // Its weight is asked no further than its feet hold it: leant past them it would never stand
   // steady, and a teeter never end.
   float leant = rig.tuned[TUNE_BALANCE_LEAN_WITHIN] * support.pad;
@@ -1242,6 +1286,20 @@ Vec3 pressureOf(Rig &rig, const Pendulum &at, const Polygon &support, Vec3 xi, V
   return !touching || beyond <= support.pad ? anklesPress(rig, support, xi, want, at, touching, dt) : nearest + way * (support.pad + spent);
 }
 
+/// How long its reaction to a catch has run at a step of `dt`, `reacts` whether it reacts to one
+/// at this step: a step more of it, none off it. A body its own act throws (`Acts::goes`) knew
+/// where it went as it asked it: its reaction to the catch of that throw has run since that act's
+/// first step (`Acts::thrownFor`), not since its capture point left its soles. Counted from there,
+/// a cooked body 0.78 m in the leg thrown aside at 0.79 m/s stood that point past its feet's ends
+/// 0.15 s on and lifted its far foot 0.1 s later, its reaction still running: its catch was then
+/// read as that foot's step, held on its own side of the other, one in place (`toAnswer`) —
+/// none to react to —, no foot stepped, and it tipped over the foot on its way and fell 1.1 s on.
+float reactedFor(const Reflexes &r, bool reacts, float dt) {
+  if (!reacts) return 0;
+  float known = r.acts.live.any() ? r.acts.thrownFor : 0.0f;
+  return std::max(r.reacting + dt, known);
+}
+
 /// Answers `rig`'s capture point `xi` at a step of `dt` (`balance`), running from `runs` (`out`
 /// past its soles, `touching` whether a sole is down): a step it takes, begins or keeps on, else
 /// held back at an edge, else lost — false —; `back` what its trunk and arms bring back of that
@@ -1253,7 +1311,8 @@ bool answerCatch(Rig &rig, const Pendulum &at, Vec3 xi, Vec3 runs, float out, bo
   Reflexes &r = rig.reflexes;
   float slack = rig.tuned[TUNE_STEP_SLACK];
   // Its capture point past what its feet and that momentum bring back, it steps a reaction later
-  // (`body.reaction`) — at once when it already stumbles —, from a foot on the ground: the reaction
+  // (`body.reaction`) — at once when it already stumbles; a reaction after the act that throws it
+  // began, for a throw of its own (`reactedFor`) —, from a foot on the ground: the reaction
   // runs on while a foot hops. With no step to take it is lost — at once when no steps would catch
   // it (`canStep`), its reaction is to what it can answer; once its steps no longer gain on that
   // point (`startStep`) —, unless an edge holds it back and its weight is not yet over it. The step
@@ -1286,7 +1345,7 @@ bool answerCatch(Rig &rig, const Pendulum &at, Vec3 xi, Vec3 runs, float out, bo
   // flight takes it, both feet together. Counted through it, its 0.25 s flight answered its first
   // sole down with a step at once, the other leg swung up as it landed and the body sank on one.
   bool flies = feet && !touching && (r.acts.feet.keep[0] || r.acts.feet.keep[1]);
-  r.reacting = past && !flies ? r.reacting + dt : 0;
+  r.reacting = reactedFor(r, past && !flies, dt);
   bool steps = past && touching && (r.steps > 0 || r.reacting > reactionOf(rig));
   // A step begun at this step — at the one the last came down at, in a row — moves on at once.
   bool began = steps && startStep(rig, xi, runs, at, out, plans);
