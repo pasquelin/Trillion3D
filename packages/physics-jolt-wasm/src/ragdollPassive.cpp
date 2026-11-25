@@ -55,9 +55,7 @@ void turnBack(Body &parent, Body &child, const RagdollPartState &part, Vec3 axis
 /// joint's own axis as the part carries it; none for a twist held locked.
 void softTwist(Body &parent, Body &child, const RagdollPartState &part, Quat twist, float dt) {
   if (0.5f * (part.twistMax - part.twistMin) < LOCKED_ANGLE) return;
-  float turned = 2 * std::atan2(twist.GetX(), twist.GetW());
-  if (turned > JPH_PI) turned -= 2 * JPH_PI;
-  else if (turned < -JPH_PI) turned += 2 * JPH_PI;
+  float turned = twistAngle(twist);
   // The joint's own axis in the world, read once it is within its margin.
   auto along = [&] { return child.GetRotation() * part.constraint->GetConstraintToBody2() * Vec3::sAxisX(); };
   if (float over = turned - (part.twistMax - part.softMargin); over > 0) turnBack(parent, child, part, along(), over, dt);

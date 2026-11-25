@@ -334,8 +334,11 @@
 //    own point — drawn
 //    in for a point nearer than its hand, and
 //    turned no further round than a shoulder points, never behind the back —, its elbow swung
-//    about the line from its shoulder to its wrist the least that brings its upper arm's twist
-//    within its shoulder's range, the wrist kept where it is, its hand turned so
+//    about the line from its shoulder to its wrist, the wrist kept where it is — an arm with no
+//    hand holding a weapon, about its aim, its line of fire kept —, as far as brings its upper
+//    arm's twist within its shoulder's range, onto the end its twist as it stands meets on its way
+//    to the one asked: the end it took kept as its trunk turns under it, till the twist asked
+//    stands a half turn from its own; its hand turned so
 //    its weapon's line of fire — else its own axis — passes through it, the weapon held as one
 //    body with that hand, the other hand on its support, asked the same point or none;
 //    a hand reaching for a point within `grab.reach` of its arm — a point of the world, or of a
@@ -394,15 +397,14 @@
 //    `shot.snapTone` more at the peak: falling, by their muscles, no momentum added;
 //    standing, by the aims its holds reach —; SPIN — the body turned whole about up, as one piece
 //    of its parts' masses and their own inertia, by `shot.spinFooted` of `shot.spinGain`·spin of
-//    the
-//    bullet's moment about its centre, at most `shot.spinMost` rad/s, lent by the ground through a
-//    foot on it — standing, its balance on or off, its stance turned so about its pelvis (a pelvis
-//    the animation moves kept to it), its head and arms posed within it, its planted feet where
-//    they
-//    stand — what its hips cannot twist taken by its thighs, turned with it as far as its knees
-//    twist, its soles kept as planted, its legs' joints driven at its pace (`ragdollDrive.cpp`
-//    ledTarget) —, its holds carrying it, then turned back to the animation's
-//    heading once given (`SPIN_OVER` spin times) at `shot.turnBack` rad/s at most —: off its feet —
+//    the bullet's moment about its centre, at most `shot.spinMost` rad/s, lent by the ground
+//    through a foot on it — standing, its balance on or off, its stance turned so about its pelvis
+//    (a pelvis the animation moves kept to it), its head and arms posed within it, its planted
+//    feet where they stand — what its hips cannot twist taken by its thighs, turned with it as far
+//    as its knees twist, its soles kept as planted that far — past what its hips and knees twist,
+//    its hips turn its soles with it —, its legs' joints driven at its pace (`ragdollDrive.cpp`
+//    ledTarget) —, its holds carrying it, then turned back to the animation's heading once given
+//    (`SPIN_OVER` spin times) at `shot.turnBack` rad/s at most —: off its feet —
 //    falling, kneeling, lying, in the air — the bullet's own push alone turns it —; GUTS — struck
 //    in the pelvis or the spine from in front
 //    (`shot.frontShot`), the trunk bent `shot.gutsBend` and the pelvis lowered `shot.gutsSink` for

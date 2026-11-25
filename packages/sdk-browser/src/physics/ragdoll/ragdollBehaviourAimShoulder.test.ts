@@ -1,14 +1,18 @@
 // The aim within the shoulder (`ragdollAim.cpp` aimArm, withinShoulder; `ragdollReflexes.h` law
 // 10): an arm with no hand points its forearm along its aim, its tip on the line from the eyes to
-// the point, its elbow swung about the line from its shoulder to its wrist as far as its shoulder
-// twists its upper arm — a hold its shoulder can take, which no turn of the trunk under the arm
-// sends to the other end of its twist. Realism: a person pointing holds the end of the forearm on
-// the line of sight; turning the torso as they aim, the arm keeps the aim, the elbow on its side —
-// never rolled over to the other side by the shoulder.
+// the point, its elbow swung about the line from its shoulder to its wrist — a weapon its forearm
+// holds, about its aim — as far as its shoulder twists its upper arm, onto the end of that twist
+// the arm's own meets on its way there: a hold its shoulder can take, which no turn of the trunk
+// under the arm sends to the other end of its twist. Realism: a person pointing holds the end of
+// the forearm on the line of sight, a weapon strapped to the forearm on its target; turning the
+// torso as they aim, the arm keeps the aim, the elbow on its side — never rolled over to the other
+// side by the shoulder.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
@@ -19,6 +23,7 @@ import {
   FRONT,
   minus,
   once,
+  personJoints,
   STEP,
   tipOf,
   turnAbout,
@@ -26,17 +31,20 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { DEG, deg, frames, jointOf, n, rankOf, wrap } from './ragdollBehaviourBody.fixture.ts'
-import { FAR, settledAfter } from './ragdollBehaviourAim.fixture.ts'
+import { armed, FAR, muzzleOff, PISTOL, settledAfter, xyz } from './ragdollBehaviourAim.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
-const AHEAD = new Vector3(FRONT[0], FRONT[1], FRONT[2])
+/** Its front, the way it aims. */
+const AHEAD = xyz(FRONT)
 /** How far off the point the line from its eyes through its forearm's tip may stand once the arm
- *  is there, rad: a bare hand's (`ragdollBehaviourAim.test.ts`). */
+ *  is there, rad: a bare hand's (`ragdollBehaviourAim.test.ts`); a weapon's line of fire too. */
 const ON_AIM = 3 * DEG
 /** How far its clip turns its trunk about up, to its left, rad — half at its spine, half at its
- *  chest, each within its joint's twist —; the seconds it takes to, and those it holds it there. */
+ *  chest, each within its joint's twist —, and as far as those twists let it — 0.35 of the 0.4
+ *  each takes —; the seconds it takes to, and those it holds it there. */
 const TURN = 0.4
+const TURN_FAR = 0.7
 const TURNING = 1
 const HELD = 1
 /** The least turn of its chest past the unturned twin's for the reads to mean anything, rad; how
@@ -44,6 +52,15 @@ const HELD = 1
  *  (`ragdollBehaviourShotStance.test.ts`). */
 const TURN_LEAST = 0.15
 const AIM_KEPT = 0.05
+/** How far the far shoulder's twist range is turned past a person's, rad: the middle of the arc
+ *  past its ends half a turn from its own (−2.22 rad), between the twist its arm is posed at aimed
+ *  ahead (some −2.12) and its trunk turned `TURN_FAR` (past −2.26, read at 0.4 on a trace): an
+ *  end read from the posed twist alone goes over to the other as the trunk turns. */
+const SHIFT = 0.62
+/** How far from its eyes the point a weapon its forearm holds aims at stands, m: its line of fire,
+ *  along its forearm a hand's breadth beside the way from its shoulder (`aimedWrist`), passes it
+ *  within a degree. */
+const ARMED_FAR = 20
 
 /**
  * Part `k`'s twist on its parent as its joint reads it (`ragdollShared.h` twistOf), rad: its turn
@@ -67,6 +84,15 @@ function twistOf(ragdoll: Ragdoll, k: number) {
   return wrap(2 * Math.atan2(dot(turn, axis), turn.w))
 }
 
+/** `asset` with a person's joints, its right shoulder's twist range turned `SHIFT` further. */
+const farShoulder = (asset: RagdollAsset): RagdollAsset => ({
+  parts: personJoints(asset).parts.map((part) => {
+    if (part.role !== 'upperArm' || part.side < 0) return part
+    const [twistMin, twistMax] = [part.joint.twistMin + SHIFT, part.joint.twistMax + SHIFT]
+    return { ...part, joint: { ...part.joint, twistMin, twistMax } }
+  }),
+})
+
 /** `ragdoll`'s trunk turned about up by `turn`, rad, its spine and its chest each a share of it,
  *  written on `model`'s bones as a clip writes them (`armsForward`): from the reader's frame
  *  `from` over `TURNING` s, held there after. */
@@ -89,19 +115,21 @@ interface Read {
 }
 
 /**
- * The humanoid with a person's joints and no hands standing on its balance (`standingBody`), its
- * right arm aiming at a point `FAR` ahead of its eyes; once the arm is there (`settledAfter` its
- * sweep), its trunk turned `turn` by its clip over `TURNING` s and held so `HELD` s: frame by
- * frame from then, its reads (`Read`); its shoulder's twist range, rad. One run a process each.
+ * The humanoid with a person's joints — its right shoulder's twist range turned for `'far'`
+ * (`farShoulder`) — and no hands standing on its balance (`standingBody`), its right arm aiming at
+ * a point `FAR` ahead of its eyes; once the arm is there (`settledAfter` its sweep), its trunk
+ * turned `turn` by its clip over `TURNING` s and held so `HELD` s: frame by frame from then, its
+ * reads (`Read`); its shoulder's twist range, rad. One run a process each.
  */
-const aimedTwisting = once(async (turn: number) => {
-  const { ragdoll, model, run } = await standingBody()
+const aimedTwisting = once(async (turn: number, shoulder: 'person' | 'far') => {
+  const asset = shoulder === 'far' ? farShoulder : personJoints
+  const { ragdoll, model, run } = await standingBody({ asset })
   const [head, chest] = [rankOf(ragdoll, 'head'), rankOf(ragdoll, 'chest')]
   const [upper, lower] = [rankOf(ragdoll, 'upperArm', 1), rankOf(ragdoll, 'lowerArm', 1)]
   const point = centreOf(ragdoll, head).addScaledVector(AHEAD, FAR)
-  const shoulder = jointOf(ragdoll, upper)
+  const shoulderAt = jointOf(ragdoll, upper)
   const there = settledAfter(
-    angleOf(minus(tipOf(ragdoll, lower), shoulder), minus(point, shoulder)),
+    angleOf(minus(tipOf(ragdoll, lower), shoulderAt), minus(point, shoulderAt)),
   )
   const clip = twisting(model, ragdoll, turn, run.frame + there)
   ragdoll.aim(point, 1)
@@ -120,8 +148,40 @@ const aimedTwisting = once(async (turn: number) => {
   return { reads, range: twistMax - twistMin }
 })
 
+/** A turned run's reads past its unturned twin's: its chest's most turn, its eye line's most
+ *  further off the point, its shoulder's most twist from the twin's — rolled over to its range's
+ *  other end, it twists past half its range from where the twin holds it —, that half, all told. */
+async function pastTwin(turn: number, shoulder: 'person' | 'far') {
+  const [turned, still] = [await aimedTwisting(turn, shoulder), await aimedTwisting(0, shoulder)]
+  const twin = still.reads
+  const trunk = maxOf(turned.reads.map((r, f) => wrap(r.trunk - twin[f].trunk)))
+  const aim = maxOf(turned.reads.map((r, f) => r.eye - twin[f].eye))
+  const twist = maxOf(turned.reads.map((r, f) => Math.abs(wrap(r.twist - twin[f].twist))))
+  const half = turned.range / 2
+  const told = `(chest ${n(trunk)}, eye line ${n(aim)}, shoulder ${n(twist)} rad past the twin's)`
+  return { trunk, aim, twist, half, told }
+}
+
+/** Asserts `past`: its chest turned `TURN_LEAST` past the twin's at least, its eye line no further
+ *  off than `AIM_KEPT` past the twin's, its shoulder twisted from the twin's half its range at
+ *  most. */
+function keptOver({ trunk, aim, twist, half, told }: Awaited<ReturnType<typeof pastTwin>>) {
+  assert.ok(
+    trunk >= TURN_LEAST,
+    `its clip turned its chest ${n(trunk)} rad past the twin's ${told}`,
+  )
+  assert.ok(
+    aim <= AIM_KEPT,
+    `its eye line ${n(aim)} rad further off the point than the twin's ${told}`,
+  )
+  assert.ok(
+    twist <= half,
+    `its shoulder twisted ${n(twist)} rad from the twin's, ${n(half)} at most ${told}`,
+  )
+}
+
 test('aimed with no hand: the tip of its forearm on its eye line within 3°', async () => {
-  const { reads } = await aimedTwisting(0)
+  const { reads } = await aimedTwisting(0, 'person')
   const off = maxOf(reads.map((r) => r.eye))
   assert.ok(
     off <= ON_AIM,
@@ -130,21 +190,26 @@ test('aimed with no hand: the tip of its forearm on its eye line within 3°', as
 })
 
 test('turning its trunk as it aims: the aim kept, its shoulder never twisted over', async () => {
-  const [turned, still] = [await aimedTwisting(TURN), await aimedTwisting(0)]
-  const twin = still.reads
-  const trunk = maxOf(turned.reads.map((r, f) => wrap(r.trunk - twin[f].trunk)))
-  assert.ok(trunk >= TURN_LEAST, `its clip turned its chest ${n(trunk)} rad past the twin's`)
-  const told = `(its chest turned ${n(trunk)} rad at most)`
-  const aim = maxOf(turned.reads.map((r, f) => r.eye - twin[f].eye))
-  assert.ok(
-    aim <= AIM_KEPT,
-    `its eye line ${n(aim)} rad further off the point than the twin's ${told}`,
-  )
-  // Rolled over to its range's other end: twisted past its middle from where the twin holds it.
-  const half = turned.range / 2
-  const twist = maxOf(turned.reads.map((r, f) => Math.abs(wrap(r.twist - twin[f].twist))))
-  assert.ok(
-    twist <= half,
-    `its shoulder twisted ${n(twist)} rad from the twin's, ${n(half)} at most ${told}`,
-  )
+  keptOver(await pastTwin(TURN, 'person'))
+})
+
+// Its trunk turned, the twist its arm is posed at passes the middle of the arc beyond the far
+// shoulder's range: the end its shoulder holds is still the one it took.
+test("turning its trunk as far as it twists as it aims, its posed twist past the middle beyond its shoulder's range: the aim kept, its shoulder never twisted over", async () => {
+  keptOver(await pastTwin(TURN_FAR, 'far'))
+})
+
+test('aimed with no hand, a pistol its forearm holds: its line of fire within 3° of the point', async () => {
+  const meshes: Mesh[] = []
+  const { world, ragdoll, run } = await standingBody({ meshes })
+  const held = armed({ world, ragdoll, run, meshes }, 1, PISTOL, 'lowerArm')
+  const [upper, lower] = [rankOf(ragdoll, 'upperArm', 1), rankOf(ragdoll, 'lowerArm', 1)]
+  const point = centreOf(ragdoll, rankOf(ragdoll, 'head')).addScaledVector(AHEAD, ARMED_FAR)
+  const shoulder = jointOf(ragdoll, upper)
+  ragdoll.aim(point, 1)
+  run.run(settledAfter(angleOf(minus(tipOf(ragdoll, lower), shoulder), minus(point, shoulder))))
+  const offs: number[] = []
+  run.run(frames(HELD), () => offs.push(muzzleOff(run.poses[held], PISTOL, point)))
+  const off = maxOf(offs)
+  assert.ok(off <= ON_AIM, `its line of fire ${deg(off)} off the point, ${deg(ON_AIM)} at most`)
 })
