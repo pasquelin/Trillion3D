@@ -14,6 +14,7 @@ import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { once, personJoints, STEP } from './ragdollBehaviour.fixture.ts'
 import { n, rankOf, tuned, wrap } from './ragdollBehaviourBody.fixture.ts'
 import {
+  AIM_KEPT,
   aimedShot,
   type Stance,
   type StanceFrame,
@@ -23,12 +24,10 @@ import {
 import type { Ragdoll } from './ragdollTypes.ts'
 
 const REACTION = tuned('body.reaction')
-/** From when past body.reaction its aim is read, s; how much further off the point its eye line
- *  may stand than the twin's, rad; how far a sole may turn about up past the twin's, rad; the
- *  fastest its pelvis turns, rad/s (a person turns on the spot at some 1.5); how far it may still
- *  be turned past the twin at the end, rad. */
+/** From when past body.reaction its aim is read, s; how far a sole may turn about up past the
+ *  twin's, rad; the fastest its pelvis turns, rad/s (a person turns on the spot at some 1.5); how
+ *  far it may still be turned past the twin at the end, rad. */
 const AIM_FROM = 0.3
-const AIM_KEPT = 0.05
 const SOLE_KEPT = 0.05
 const TURN_MOST = 2
 const TURNED_BACK = 0.05
@@ -73,8 +72,10 @@ function parted(
   of: (frame: StanceFrame) => number[],
   kept: (f: number) => boolean = () => true,
 ) {
-  const apart = (frame: StanceFrame, f: number) =>
-    of(frame).map((yaw, s) => Math.abs(wrap(yaw - of(still[f])[s])))
+  const apart = (frame: StanceFrame, f: number) => {
+    const twin = of(still[f])
+    return of(frame).map((yaw, s) => Math.abs(wrap(yaw - twin[s])))
+  }
   return maxOf(spun.flatMap((frame, f) => (kept(f) ? apart(frame, f) : [])))
 }
 
@@ -135,9 +136,10 @@ test('standing, turned back from a spin past what its hips twist: its planted so
 })
 
 // Its knees free to twist, the turn its thighs take bounded by no end of their range: struck on
-// either arm, each knee is turned once the way its twist rises and once the way it falls.
+// either arm, each knee is turned once the way its twist rises and once the way it falls. Each
+// read is its most over the frames: its thighs' most turn past the twin's against its pelvis's.
 for (const run of ['left', 'right'] as const)
-  test(`standing on knees free to twist, shot on its ${run} arm past what its hips twist: its planted soles keep their heading, its thighs turn no further than its pelvis`, async () => {
+  test(`standing on knees free to twist, shot on its ${run} arm past what its hips twist: its planted soles keep their heading, its thighs' most turn past the twin's within its pelvis's`, async () => {
     const [spun, still] = [await shot(1, run), await shot(0, run)]
     const apart = (of: (frame: StanceFrame) => number[]) => parted(spun.frames, still.frames, of)
     const [turn, hips] = [apart((frame) => [frame.yaw]), hipsTwist(spun.ragdoll)]

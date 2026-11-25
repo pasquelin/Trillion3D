@@ -75,7 +75,10 @@ inline JPH::Quat pointed(const RagdollPartState &part, JPH::Quat turn, JPH::Vec3
 /// The angle of `twist`, a turn about a joint's twist axis (`GetSwingTwist`'s), radians, within a
 /// half turn either way.
 inline float twistAngle(JPH::Quat twist) {
-  return std::remainder(2 * std::atan2(twist.GetX(), twist.GetW()), 2 * JPH::JPH_PI);
+  float turned = 2 * std::atan2(twist.GetX(), twist.GetW());
+  if (turned > JPH::JPH_PI) turned -= 2 * JPH::JPH_PI;
+  else if (turned < -JPH::JPH_PI) turned += 2 * JPH::JPH_PI;
+  return turned;
 }
 
 /// The twist of `joint` — a part's turn on its parent as its joint's constraint reads it, from the
