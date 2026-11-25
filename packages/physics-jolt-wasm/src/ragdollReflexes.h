@@ -12,7 +12,8 @@
 //
 // 1. BALANCE (`ragdollBalance.cpp`), standing on simulated legs. The linear inverted pendulum and
 //    its capture point (Pratt, Hof): ξ = flat(c) + flat(v) / ω. The ankles put the centre of
-//    pressure at p = ξ + (ξ − r), r the animation's centre where the feet stand, held within the
+//    pressure at p = ξ + (ξ − r), r the animation's centre where the feet stand — carried along
+//    the way an act throws it as far as ξ (`Acts::goes`) —, held within the
 //    support polygon of the planted feet (their footprints' hull, padded by their radius); past
 //    it, the line of the ground's force goes on by d — the flywheel of Pratt et al. 2006 — while
 //    the angular momentum about c that the trunk's bend about the hips (at `balance.hipSpeed`·
@@ -23,7 +24,8 @@
 //    arms' as they come up to speed (`windmill.accel`) give over M·|g|; ξ back within the feet — no
 //    catch on its way: through the step that closes its stance too —, it is given back at
 //    `balance.straighten` of the lever it is spent at along the way it was taken, as far as the
-//    soles can press it; the ground then pushes the centre by a = ω²·(flat(c) − p − d), through a
+//    soles can press it; the ground then pushes the centre by a = ω²·(flat(c) − p − d) — none of
+//    it against the way an act's legs throw it (`Acts::throws`) —, through a
 //    planted sole alone (`pushOffGround`), a force on each part it moves by its mass, no harder
 //    than its legs push together (`legsMost`: `roll.brake` times its weight, as its strength and
 //    its weaker planted leg leave it, its weight held within it) — one budget a step, the stance's
@@ -62,10 +64,14 @@
 //    pendulum's rate, the rise still to come shrinking as e^(−ω·t) — slowing under g, its soles
 //    bearing it all the way up; a crouch a reaction or an act asks on top, let up as it asks —; the
 //    hip strategy bends the trunk toward the fall by the share of the trunk's momentum spent, its
-//    hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood outside the padded polygon by
+//    hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood outside the padded polygon — a
+//    body an act throws, on the feet it was thrown off, along that way outside the polygon itself:
+//    a sole's rounding bears nothing past its ends (`ragdollBalance.cpp` thrownRuns) — by
 //    more than that momentum left brings back — the trunk stopped again within the stance, the
-//    flywheel's capture — for the body's reaction time (`body.reaction`; the next steps of a row at
-//    once, in the very step the last comes down, read against the soles it came down on), a sole
+//    flywheel's capture — for the body's reaction time (`body.reaction` — from the first step of
+//    the act that throws it, for a throw of its own: it knew where it went (`Acts::thrownFor`) —;
+//    the next steps of a row at once, in the very step the last comes down, read against the
+//    soles it came down on), a sole
 //    down, the leg in the air of a body on one foot, a walk's legs in turn, its stance open the
 //    foot named to close it — never the foot that caught the body again, the other waiting behind,
 //    unless ξ stands past that foot on its own side by more than `balance.leanWithin` of the named
