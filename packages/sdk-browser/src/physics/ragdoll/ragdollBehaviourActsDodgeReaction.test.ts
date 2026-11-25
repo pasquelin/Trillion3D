@@ -5,11 +5,9 @@
 // step; its front -z, its right +x.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
 import { RAGDOLL_TUNING } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { centreOf } from './ragdollBehaviour.fixture.ts'
 import { frames, n } from './ragdollBehaviourBody.fixture.ts'
-import { solesHeight, staged, stepsOf } from './ragdollBehaviourStand.fixture.ts'
+import { ASIDE, dodging, nearSole } from './ragdollBehaviourActsDodge.fixture.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
 
 /** How long it is watched from its dodge on, s. At its own speed — 1.1 legs a second, 0.99 m/s
@@ -19,20 +17,21 @@ import { massCentre } from './ragdollReflexes.fixture.ts'
  *  Counted from there, its reaction (`body.reaction`, 0.15 s) has run its length at frame 14;
  *  counted from its ask, by frame 9 — the reaction's own nine frames. */
 const WATCHED = 3
+/** The frames its first step may leave at either side of a reaction's, counted from its ask. Its
+ *  count passes `body.reaction` (0.15 s) at its tenth frame — nine frames of 1/60 s sum to it in
+ *  floats, not past it —: its step at frame 9, a reaction's frames; a frame either side of them
+ *  still tells a reaction from its ask from one where its capture point left its soles — frame
+ *  14 — and from none — frame 5. */
+const LATITUDE = 1
 
 test('a dodge of its own steps its foot that way a reaction after it is asked', async () => {
-  const { world, ragdoll } = await staged(ragdollBehaviour('dodge'))
-  world.run(frames(0.5))
+  const { world, ragdoll, from, steps } = await dodging()
   const time = RAGDOLL_TUNING.dodge.time.default
   const reaction = RAGDOLL_TUNING.body.reaction.default
-  const from = massCentre(ragdoll)
-  const steps = stepsOf(ragdoll, solesHeight(ragdoll))
   // The sole on its way's side, and how far its way it stands from its centre.
-  const [a, b] = steps.soles
-  const near = centreOf(ragdoll, a).x > centreOf(ragdoll, b).x ? a : b
-  const stood = centreOf(ragdoll, near).x - from.x
+  const { near, stood } = nearSole(ragdoll, steps.soles, from)
   const calm = !ragdoll.is('stumbling')
-  ragdoll.act('dodge', { toward: { x: 1, y: 0, z: 0 } })
+  ragdoll.act('dodge', { toward: ASIDE })
   let stumbled = -1
   for (let f = 0; f < frames(WATCHED); f++) {
     world.run(1)
@@ -49,7 +48,8 @@ test('a dodge of its own steps its foot that way a reaction after it is asked', 
     `foot up ${up}; its centre ${n(end)} m aside ${WATCHED} s on, that foot ${n(stood)} m ` +
     `aside as it began`
   assert.ok(calm, `it stood steady as the dodge was asked: ${told}`)
-  const known = stumbled >= 0 && stumbled <= frames(reaction)
+  const [soonest, latest] = [frames(reaction) - LATITUDE, frames(reaction) + LATITUDE]
+  const known = stumbled >= soonest && stumbled <= latest
   assert.ok(known, `its first step left a reaction after the dodge was asked: ${told}`)
   const onItsSide = first !== undefined && first.sole === near && first.up < frames(time)
   assert.ok(onItsSide, `that step was its foot on that side's, within the act: ${told}`)
