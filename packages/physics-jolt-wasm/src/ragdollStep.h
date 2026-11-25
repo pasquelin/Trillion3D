@@ -28,9 +28,9 @@ float outside(const Polygon &poly, JPH::Vec3 p, JPH::Vec3 up, JPH::Vec3 &nearest
 /// the pull of gravity on the body, m/s² — the share its acts leave it (`Acts::weigh`); what pushes
 /// it steadily, carrying its capture point on as a centre that much further along (`balance`: an
 /// act's push, a floor's acceleration felt), metres; and whether that point is read along the way
-/// an act throws it, past the ends of the soles it was thrown off by no more than that throw
-/// alone carries it (`ragdollBalance.cpp` thrownRuns): the catch that throw asks, its reaction
-/// run since its ask (`Acts::thrownFor`).
+/// an act throws it, past the ends of the soles it was thrown off, carried no farther than that
+/// throw alone carries it from where it stood, read from their planted ankles (`ragdollBalance.cpp`
+/// thrownRuns): the catch that throw asks, its reaction run since its ask (`Acts::thrownFor`).
 struct Pendulum {
   JPH::Vec3 up, centre, clipCentre;
   float omega, pull;

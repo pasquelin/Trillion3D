@@ -1118,27 +1118,43 @@ Vec3 reachLean(const Rig &rig, Vec3 goal, const Pendulum &at) {
   return lean;
 }
 
+/// How far along `way` the farthest of `r`'s planted ankles stands (`Leg::ankle`: where each was
+/// planted, carried on by what it stands on and by its own slide alone, `rideGround`): what its
+/// pose does moves its soles' ends under it (`footprint`), never these. With none planted, less
+/// than any: every point stands infinitely past it.
+float plantedReach(const Reflexes &r, Vec3 way) {
+  float most = -UNREACHED;
+  for (const Leg &leg : r.legs)
+    if (leg.planted) most = std::max(most, leg.ankle.Dot(way));
+  return most;
+}
+
 /// Where its capture point `xi` runs from as `support` stands, and in `out` how far past its soles
 /// it stands (`runsFrom`), its pendulum `at`, `touching` whether a sole is down, at a step of `dt`;
-/// thrown its way by an act (`Acts::goes`) and still on the feet it was thrown off — no step of
-/// its stumble taken since that act began (`Acts::stepped`), none on its way
-/// (`Reflexes::steps`, `swing`) —, read along that way against the farthest its soles' hull
-/// reaches, not their rounding: a sole's capsule meets the ground under its axis alone, between
-/// its ends that stand on it (`footprint`), and its rounding bears nothing past them. Past that
-/// reach it runs from it, what pushes it steadily carrying it on (`Pendulum::pushed`): the catch
-/// that throw asks (`Pendulum::thrown`) while no farther past it than the throw alone carries it —
-/// from how far past it that point stood at the act's first step (`Acts::thrownFrom`, read then),
-/// on by `Acts::thrownReach` —; farther, a shove's or a hit's. Read against their rounding, a
-/// cooked body 0.78 m in the leg on feet whose capsules are 0.116 m thick, thrown aside at
-/// 0.79 m/s, stood its capture point up to 0.105 m past its feet's reach and short of their
-/// rounding through its 0.7 s act — no step asked —: its centre went on past the ankle of the foot
-/// on that side at 0.19 m/s and tipped over it as over an edge; its first step, its far foot
-/// closing 1.07 s on, came too late. Once a step is taken, its
-/// stumble reads its soles as any (`chooseLeg`, `closeStance`): with the rounding its stance
-/// presses them to (`pressureOf`) and its steps run from (`runsWithout`) — still once that stumble
-/// has steadied (`steadied` counts its steps anew) while the act lasts on: read against their ends
-/// again, a point come to rest within their rounding past them would be a catch at once
-/// (`reactedFor`), a step more.
+/// thrown its way by an act (`Acts::goes`) and still on the feet it was thrown off — no step of its
+/// stumble taken since that act began (`Acts::stepped`), none on its way (`Reflexes::steps`,
+/// `swing`) —, read along that way against the farthest its soles' hull reaches, not their
+/// rounding: a sole's capsule meets the ground under its axis alone, between its ends that stand on
+/// it (`footprint`), and its rounding bears nothing past them. Past that reach it runs from it,
+/// what pushes it steadily carrying it on (`Pendulum::pushed`): the catch that throw asks
+/// (`Pendulum::thrown`) while that point stands no farther along that way than the throw alone
+/// carries it from where it stood at the act's first step — both read from the farthest of its
+/// planted ankles (`plantedReach`): how far past them it stood then (`Acts::thrownFrom`, read
+/// then), on by `Acts::thrownReach` —; farther, a shove's or a hit's. Read from its soles' ends —
+/// which drew back under it as its legs pushed, 0.016 m, much as far at a fifth, a third and 1.1
+/// legs a second: its pose's doing, not its throw's —, the test humanoid thrown aside at a third of
+/// a leg a second stood its capture point past them by up to 4 mm more than its throw alone carried
+/// it, though that point went 0.126 m, 0.01 m short of that throw's reach: its catch was read as a
+/// shove's, and its step left 10 frames after that point passed its calf's end, a reaction's time.
+/// Read against their rounding, a cooked body 0.78 m in the leg on feet whose capsules are 0.116 m
+/// thick, thrown aside at 0.79 m/s, stood its capture point up to 0.105 m past its feet's reach and
+/// short of their rounding through its 0.7 s act — no step asked —: its centre went on past the
+/// ankle of the foot on that side at 0.19 m/s and tipped over it as over an edge; its first step,
+/// its far foot closing 1.07 s on, came too late. Once a step is taken, its stumble reads its soles
+/// as any (`chooseLeg`, `closeStance`): with the rounding its stance presses them to (`pressureOf`)
+/// and its steps run from (`runsWithout`) — still once that stumble has steadied (`steadied` counts
+/// its steps anew) while the act lasts on: read against their ends again, a point come to rest
+/// within their rounding past them would be a catch at once (`reactedFor`), a step more.
 Vec3 thrownRuns(Rig &rig, const Polygon &support, Vec3 xi, Pendulum &at, bool touching, float &out,
                 float dt) {
   Vec3 runs = runsFrom(support, xi, at, touching, out);
@@ -1152,12 +1168,13 @@ Vec3 thrownRuns(Rig &rig, const Polygon &support, Vec3 xi, Pendulum &at, bool to
   for (int k = 1; k < support.n; ++k) reach = std::max(reach, support.at[k].Dot(way));
   // Within that reach, its soles hold it as they do any (`runsFrom`): none of it is a catch.
   float lead = xi.Dot(way) - reach;
-  // How far past it that point stands as the throw begins, before its legs push: where its throw
-  // alone carries it from.
-  if (r.acts.thrownFor <= dt) r.acts.thrownFrom = lead;
+  // How far past its planted ankles that point stands (`plantedReach`) — as the throw begins,
+  // before its legs push: where its throw alone carries it from.
+  float ahead = xi.Dot(way) - plantedReach(r, way);
+  if (r.acts.thrownFor <= dt) r.acts.thrownFrom = ahead;
   if (lead <= std::max(out, 0.0f)) return runs;
   out = lead;
-  at.thrown = lead <= r.acts.thrownFrom + r.acts.thrownReach;
+  at.thrown = ahead <= r.acts.thrownFrom + r.acts.thrownReach;
   return xi - way * lead + at.pushed;
 }
 
@@ -1310,18 +1327,18 @@ Vec3 pressureOf(Rig &rig, const Pendulum &at, const Polygon &support, Vec3 xi, V
   return !touching || beyond <= support.pad ? anklesPress(rig, support, xi, want, at, touching, dt) : nearest + way * (support.pad + spent);
 }
 
-/// How long its reaction to a catch has run at a step of `dt`, `reacts` whether it reacts to one
-/// at this step, `thrown` whether that catch is the one an act of its own asks by throwing it
+/// How long its reaction to a catch has run at a step of `dt`, `reacts` whether it reacts to one at
+/// this step, `thrown` whether that catch is the one an act of its own asks by throwing it
 /// (`Pendulum::thrown`: its capture point read along that way past the ends of the soles it was
-/// thrown off, no farther than that throw alone carries it, `thrownRuns`): a step more of it, none
-/// off it. A body its own act throws knew where it went as it asked it: its reaction to that catch
-/// has run since that act's first step (`Acts::thrownFor`), not since its capture point left its
-/// soles. To a catch the throw does not ask — a shove, a hit, while the act lasts —, it reacts as
-/// to any. Counted from where that point left its soles, a cooked body 0.78 m in the leg thrown
-/// aside at 0.79 m/s stood it past its feet's ends 0.15 s on and lifted its far foot 0.1 s later,
-/// its reaction still running: its catch was then read as that foot's step, held on its own side
-/// of the other, one in place (`toAnswer`) — none to react to —, no foot stepped, and it tipped
-/// over the foot on its way and fell 1.1 s on.
+/// thrown off, carried no farther than that throw alone carries it from where it stood, read from
+/// their planted ankles, `thrownRuns`): a step more of it, none off it. A body its own act throws
+/// knew where it went as it asked it: its reaction to that catch has run since that act's first
+/// step (`Acts::thrownFor`), not since its capture point left its soles. To a catch the throw does
+/// not ask — a shove, a hit, while the act lasts —, it reacts as to any. Counted from where that
+/// point left its soles, a cooked body 0.78 m in the leg thrown aside at 0.79 m/s stood it past its
+/// feet's ends 0.15 s on and lifted its far foot 0.1 s later, its reaction still running: its catch
+/// was then read as that foot's step, held on its own side of the other, one in place (`toAnswer`)
+/// — none to react to —, no foot stepped, and it tipped over the foot on its way and fell 1.1 s on.
 float reactedFor(const Reflexes &r, bool reacts, bool thrown, float dt) {
   if (!reacts) return 0;
   float known = thrown ? r.acts.thrownFor : 0.0f;

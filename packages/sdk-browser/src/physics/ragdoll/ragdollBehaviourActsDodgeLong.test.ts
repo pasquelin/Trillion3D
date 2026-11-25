@@ -6,10 +6,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_TUNING } from '../../../../sdk-core/src/physics/ragdoll/ragdollTuning.ts'
-import { WAYS, type World } from './ragdollBehaviour.fixture.ts'
+import { WAYS } from './ragdollBehaviour.fixture.ts'
 import { frames } from './ragdollBehaviourBody.fixture.ts'
 import { ASIDE, dodging, reactedTo, shovedStep } from './ragdollBehaviourActsDodge.fixture.ts'
-import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How long into its dodge it is shoved its way, s: its stumble steadied by some 1.8 s — its
  *  foot down by 0.5 s, its far foot closed beside it by 0.9 s, its centre slower than
@@ -17,25 +16,21 @@ import type { Ragdoll } from './ragdollTypes.ts'
  *  (`dodge.time` at its most, 3 s) running on past a reaction after the shove. */
 const SHOVED = 2.5
 
-/** `ragdoll` asked to dodge and run `SHOVED` into it, then shoved its way (`shovedStep`): each
- *  catch its stumble began with before that (`stumbling` rising, steadied before another),
- *  whether it still stumbled as shoved, and the frames its first step waited. */
-function shovedOnceSteadied(world: World, ragdoll: Ragdoll) {
+test('a dodge at its longest takes one step, and a shove its way once it steadied waits a reaction', async () => {
+  const time = RAGDOLL_TUNING.dodge.time.maximum
+  const reaction = RAGDOLL_TUNING.body.reaction.default
+  const { world, ragdoll } = await dodging({ dodge: { time } })
   ragdoll.act('dodge', { toward: ASIDE })
+  // Each catch its stumble began with before the shove (`stumbling` rising, steadied before
+  // another), and whether it still stumbled as shoved.
   let [catches, stumbling] = [0, false]
   for (let f = 0; f < frames(SHOVED); f++) {
     world.run(1)
     if (ragdoll.is('stumbling') && !stumbling) catches++
     stumbling = ragdoll.is('stumbling')
   }
-  return { catches, stumbling, stepped: shovedStep(world, ragdoll, WAYS.right) }
-}
-
-test('a dodge at its longest takes one step, and a shove its way once it steadied waits a reaction', async () => {
-  const time = RAGDOLL_TUNING.dodge.time.maximum
-  const reaction = RAGDOLL_TUNING.body.reaction.default
-  const { world, ragdoll } = await dodging({ dodge: { time } })
-  const { catches, stumbling, stepped } = shovedOnceSteadied(world, ragdoll)
+  // Shoved its way, the frames its first step waited (`shovedStep`).
+  const stepped = shovedStep(world, ragdoll, WAYS.right)
   const told =
     `${catches} catches before the shove, stumbling as shoved: ${stumbling}; its first step ` +
     `${stepped} frames after the shove, ${frames(reaction)} a reaction`

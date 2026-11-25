@@ -21,7 +21,9 @@ const WATCHED = 3
  *  count passes `body.reaction` (0.15 s) at its tenth frame — nine frames of 1/60 s sum to it in
  *  floats, not past it —: its step at frame 9, a reaction's frames; a frame either side of them
  *  still tells a reaction from its ask from one where its capture point left its soles — frame
- *  14 — and from none — frame 5. */
+ *  14 — and from none — frame 5. A window counted from the dodge's ask; a shove's first step is
+ *  held to its own, a frame and a half either side, counted from the shove
+ *  (`ragdollBehaviourActsDodge.fixture.ts` reactedTo, LEEWAY). */
 const LATITUDE = 1
 
 test('a dodge of its own steps its foot that way a reaction after it is asked', async () => {

@@ -589,10 +589,11 @@ Vec3 streamOn(Rig &rig, const Act &act, float w, float dt) {
 /// stance going that way with it for as long as it dodges (`Acts::goes`), pushing nothing against
 /// it while its legs push (`Acts::throws`); known since its first step, this one counted
 /// (`Acts::thrownFor`); at that first step, on the feet it is thrown off (`Acts::stepped`), how far
-/// its capture point stands past them not read yet (`Acts::thrownFrom`). Its legs push it toward
-/// `dodge.speed` over `dodge.push` for whole steps, a step past it at most: the speed v they give
-/// it over that time T carries its centre v·T / 2 while they push, and its capture point v / ω
-/// further (`omegaNow`) — as far as its throw alone carries that point (`Acts::thrownReach`).
+/// its capture point stands past their planted ankles not read yet (`Acts::thrownFrom`). Its legs
+/// push it toward `dodge.speed` over `dodge.push` for whole steps, a step past it at most: the
+/// speed v they give it over that time T carries its centre v·T / 2 while they push, and its
+/// capture point v / ω further (`omegaNow`) — as far as its throw alone carries that point
+/// (`Acts::thrownReach`).
 void throwAway(Rig &rig, Act &act, Vec3 away, Vec3 up, float w, bool on, float dt) {
   Acts &a = rig.reflexes.acts;
   if (act.time == 0) {
@@ -605,7 +606,7 @@ void throwAway(Rig &rig, Act &act, Vec3 away, Vec3 up, float w, bool on, float d
   a.throws = a.throws || !act.kept.IsNearZero();
   a.thrownFor = std::max(a.thrownFor, act.time + dt);
   float gives = rig.tuned[TUNE_DODGE_SPEED] * act.weight * lasts / push;
-  a.thrownReach = std::max(a.thrownReach, gives * (lasts / 2 + 1 / omegaNow(rig, up)));
+  a.thrownReach = gives * (lasts / 2 + 1 / omegaNow(rig, up));
 }
 
 /// What act `kind` asks of this step (`Acts`' asks, `Reflexes::crouch` and `fold`), and what it

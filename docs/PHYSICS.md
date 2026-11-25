@@ -687,31 +687,31 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   the world) — what its lean into a push grows by as it comes to feel it taken back with the rest
   —, as far as its soles reach, and that goal leant toward what a hand reaches for within its reach, or
   holds on to by a point, past the reach its posed arm keeps (`tuning.aim.farthest`), as far as
-  brings it within that reach and its soles let it — and, while an act of its own throws it (a
-  dodge), carried along that way up to its capture point for the act's time, at an edge too: it
-  comes to rest where it is thrown —; the pose held about the
-  centre of mass by holds that give the body no momentum of their own — nor does the grip that
-  holds a planted sole where it stands, whatever it passes up its leg: the ground gives the body
-  its push alone —, a part asleep woken once its aim moves on past how far the world lets a body
-  drift and still sleep (a tiring body's sinking pelvis follows its stance down), the legs on their
+  brings it within that reach and its soles let it — and, while an act of its own throws it
+  (a dodge), carried along that way up to its capture point for the act's time, at an edge
+  too: it comes to rest where it is thrown —; the pose held about the centre of mass by holds
+  that give the body no momentum of their own — nor does the grip that holds a planted sole
+  where it stands, whatever it passes up its leg: the ground gives the body its push alone
+  —, a part asleep woken once its aim moves on past how far the world lets a body drift and
+  still sleep (a tiring body's sinking pelvis follows its stance down), the legs on their
   ankles by two-bone IK; a _step_ lands an ankle at the capture point — on its own side of the other
   planted ankle and, wherever the stance its soles then make holds that point, under its own hip
   beside it as the pose stands them apart; its foot carried round the other leg, never through it —,
   on the ground found there (down a kerb, up one), from a foot on the ground — the leg in
   the air of a body on one foot —, a reaction time (`tuning.body.reaction`) after its feet no
   longer hold it — thrown by an act of its own, on the feet it was thrown off, they hold it along
-  that way as far as their soles' ends, not their rounding, and its reaction to the catch that
-  throw asks (its capture point no farther past them than the throw alone carries it) runs
-  from the act's ask —, the next steps of a row at once; past a step's reach, four steps, no foot down (a step on its
-  way or not: no step in the air, no push from a ground it is off) for longer than its flight
-  lasts, up at the speed it left the ground at and down from its top by `tuning.fall.land` —
-  from less it lands on its feet, its legs giving, and stands on the ground it landed on, however
-  far under its model: a step down, a kerb, a low wall jumped off, a hop; thrown up past
-  `fall.land` over where it left, it waits for no landing; legs that push no more than its weight
-  give way under the landing; and in the
-  air its holds keep its shape and push its centre nowhere —, a trunk tilted 60° or a pelvis
-  dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
-  or on legs the animation moves, its fall begins all the same, and its reflexes after. _Brace_: the chest's ballistic path is
+  that way as far as their soles' ends, not their rounding, and its reaction to the catch that throw
+  asks (its capture point carried no farther than the throw alone carries it from where it stood,
+  read from its planted ankles) runs from the act's ask —, the next steps of a row at once; past a
+  step's reach, four steps, no foot down (a step on its way or not: no step in the air, no push from
+  a ground it is off) for longer than its flight lasts, up at the speed it left the ground at and
+  down from its top by `tuning.fall.land` — from less it lands on its feet, its legs giving, and
+  stands on the ground it landed on, however far under its model: a step down, a kerb, a low wall
+  jumped off, a hop; thrown up past `fall.land` over where it left, it waits for no landing; legs
+  that push no more than its weight give way under the landing; and in the air its holds keep its
+  shape and push its centre nowhere —, a trunk tilted 60° or a pelvis dropped a third of a leg, the
+  holds let go: `'lostBalance'`, a fall. Fallen with its balance off or on legs the animation moves,
+  its fall begins all the same, and its reflexes after. _Brace_: the chest's ballistic path is
   cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it
   comes; once one touches, each is pressed onto the ground where it stands, never reaching on for an
   impact re-predicted ahead of the chest, its shoulders giving with its elbows: down when the chest

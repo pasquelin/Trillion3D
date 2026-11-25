@@ -58,6 +58,7 @@ test('a dodge toward a drop no step can take leans back from the edge while it l
     `teetering from frame ${teetered}, its capture point past that sole from frame ${out}, ` +
     `within it from frame ${back}; its centre ${n(end)} m aside at the act's end, that sole ` +
     `${n(stood)} m`
+  assert.ok(out >= 0, `thrown toward the drop, its capture point passed that sole: ${told}`)
   assert.ok(teetered >= 0, `its step drawn back before the edge, it teetered: ${told}`)
   assert.ok(back >= 0, `teetering, its capture point came back within its soles: ${told}`)
   assert.ok(end < stood, `it ends the act on its feet's side of that sole: ${told}`)

@@ -101,7 +101,9 @@ export function shovedStep(
 /** How far a shove's first step may leave from a reaction after it, frames, either side: the frame
  *  and a half short of it a shove's first step is held to as the frames of its count add up
  *  (`ragdollBehaviourReaction.test.ts`), and as far past it — the shove read in its own frame or
- *  the next. */
+ *  the next. A window counted from the shove (`shovedStep`); the step a dodge's own throw asks is
+ *  held to its own, a frame either side, counted from the dodge's ask
+ *  (`ragdollBehaviourActsDodgeReaction.test.ts` LATITUDE). */
 const LEEWAY = 1.5
 
 /** Whether the first step a shove asks, `stepped` frames after it (`shovedStep`), left a reaction
