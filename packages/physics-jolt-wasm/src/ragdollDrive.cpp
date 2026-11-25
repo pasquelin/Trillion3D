@@ -41,7 +41,7 @@ float bearingHz(const Rig &rig, const RagdollPartState &part, float torque, floa
 /// The turn the motor of `part`'s joint is driven toward over a step of `dt`, a spring of `hertz`
 /// and damping ratio `damping` (`driveJoint`): its target (`RagdollPartState::local`). A planted
 /// leg's, while a shot's spin turns its stance over its feet (`Shot::turned`), its rig aimed, led
-/// along the turn its aims asked of its joint over the step before, at that pace, by
+/// along the turn its aims asked of its joint since the step before, at that pace, by
 /// 2·damping/(2π·hertz) + dt of it: how far a spring stands behind a target moving at a pace — its
 /// damping pulls the joint's turn toward rest, not toward that pace, over a step solved implicitly.
 /// Led so, a joint turning with its aims is given nothing: a pelvis turned over planted legs turns
