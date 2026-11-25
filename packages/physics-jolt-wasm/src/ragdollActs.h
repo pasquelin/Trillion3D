@@ -375,7 +375,8 @@
 //     `roll.rise`, as out of a roll. Its trunk comes up before its foot comes forward: leaning on
 //     its hands, a hip that folds as far as a person's never brings that foot ahead of it. A stage not
 //     through within `rise.give` of moving — its clock waits while nothing moves it: at no weight,
-//     limp, just landed — lies it back (lain), relaxed, while it lies — it comes to rest, and
+//     limp or nothing posing it (`unposed`), just landed — lies it back (lain), relaxed, while it
+//     lies — it comes to rest, and
 //     the get-up asks again after `getUp.wait`, doubled for each try lain back in a row, or once
 //     something stirs it. Weakened, its muscles weaker (`Acts::strength`),
 //     it rises slower, or not. On a slope its poses are about the world's up as on level ground,
@@ -550,7 +551,11 @@
 //
 // A limp body takes the acts' poses as it takes its fall's reflexes — curled up where it lies,
 // trembling, afloat —; one nothing poses (`unposed`: its muscles gone, `Acts::out`, or gone limp
-// after a shot till an act is asked of it anew) takes none.
+// after a shot till an act of its own muscles is asked to move it, `endLimp`) takes none, and its
+// own acts neither move it, guard it nor keep it from rest or awake: what is done to it alone acts
+// on it — a force, a pull, a blast, a stream, its weight, the water, a belt (`UPON`, `actsMove`).
+// None of those, nor one that only weighs on what it does (`QUIET`), nor one at no weight, moves
+// it by its muscles (`byMuscles`): asked, none takes it back.
 #pragma once
 
 #include "layout.h"
@@ -998,7 +1003,8 @@ struct Acts {
 };
 
 /// Takes the RAGDOLL_ACT at `w` for `rig`: asked, asked anew, or let go of; false for an act the
-/// table lacks or a part the ragdoll lacks.
+/// table lacks or a part the ragdoll lacks. One asked now to move the body by its own muscles, as
+/// it did not before, takes it back gone limp after a shot (`endLimp`).
 bool setAct(Rig &rig, const uint32_t *w);
 /// Asks act `kind` of `rig` as `asked` gives it — its flags, body, part, point, weight and value —:
 /// a page's act (`setAct`), or one a reaction starts (a bullet's startle, `bullet.flinch`). One that
@@ -1006,7 +1012,8 @@ bool setAct(Rig &rig, const uint32_t *w);
 /// another while it lasts lets go of the old one and starts anew; a pull asked again of the same
 /// part and body keeps what its rope reeled in.
 void startAct(Rig &rig, uint32_t kind, const Act &asked);
-/// Whether an act keeps `rig` moving: its reflexes are not at rest.
+/// Whether an act keeps `rig` moving: its reflexes are not at rest. Nothing posing it (`unposed`),
+/// only one done to it does (`UPON`).
 bool actsMove(const Rig &rig);
 /// Moves each act of `rig` on by a step of `dt` and sets what they ask of this step.
 void actsBegin(Rig &rig, float dt);
@@ -1278,8 +1285,8 @@ void askCrawl(Rig &rig, Act &act, float w, JPH::Vec3 up);
 /// Poses a crawl's stroke, off its feet, by `w` — turned onto its front first.
 void poseCrawl(Rig &rig, const Act &act, float w, JPH::Vec3 up);
 /// Whether `act` — a rise, a crawl — moves `rig` on the ground at this step: asked, an active body's
-/// — a limp one's muscles are the page's to give —, with two legs and two arms, off its feet, its
-/// fall landed a reaction ago (`body.reaction`).
+/// — a limp one's muscles are the page's to give, and nothing poses one gone limp (`unposed`) —,
+/// with two legs and two arms, off its feet, its fall landed a reaction ago (`body.reaction`).
 bool movesLying(const Rig &rig, const Act &act);
 /// Moving on the ground by its muscles at this step, `rig` is not at rest (`Acts::stirs`), its
 /// bodies awake.

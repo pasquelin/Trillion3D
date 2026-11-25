@@ -183,7 +183,9 @@ Vec3 handOnGround(const Rig &rig, int s, Vec3 point, Vec3 up) {
 bool movesLying(const Rig &rig, const Act &act) {
   const Reflexes &r = rig.reflexes;
   bool down = (r.phase == Phase::Lying || r.phase == Phase::Rested) && r.time > reactionOf(rig);
-  return down && (act.flags & ACT_FLAG_ON) && rig.mode == RAGDOLL_ACTIVE && twoLegs(rig) && twoArms(rig);
+  // Nothing posing it (`unposed`), its muscles move it not: it neither stirs nor keeps awake.
+  return down && (act.flags & ACT_FLAG_ON) && rig.mode == RAGDOLL_ACTIVE && !unposed(r) &&
+         twoLegs(rig) && twoArms(rig);
 }
 
 void stirLying(Rig &rig) {
@@ -249,8 +251,8 @@ void askRise(Rig &rig, Act &act, float w, float dt, Vec3 up) {
     return;
   }
   if (w <= 0 || !rises(rig, act)) {
-    // Kept from moving — at no weight, limp, or just landed —, its stage's clock waits: `rise.give`
-    // counts as it rises.
+    // Kept from moving — at no weight, limp or nothing posing it (`unposed`), or just landed —, its
+    // stage's clock waits: `rise.give` counts as it rises.
     if (stageOf(act) != LAIN) toStage(act, stageOf(act));
     return;
   }

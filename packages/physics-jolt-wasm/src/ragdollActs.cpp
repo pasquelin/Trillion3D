@@ -50,6 +50,17 @@ constexpr ActBits RIDES{ACT_RIDE, ACT_BELT};
 /// straps (law 17): asked about another, they let go of the one they held (`startAct`).
 constexpr ActBits HOLD_BODY{ACT_CARRY, ACT_PUSH_PULL, ACT_CATCH_OBJECT, ACT_HOLD_HANDS, ACT_CARRY_BODY, ACT_GRAB_AND_THROW,
                             ACT_RIDE, ACT_BELT};
+/// The acts done to the body rather than by its muscles — what pushes, pulls or bears it, its
+/// weight, the water it is in, its straps, its muscles taken —: a body nothing poses (`unposed`)
+/// is moved by them alone (`actsMove`), and none of them takes it back (`byMuscles`).
+constexpr ActBits UPON{ACT_FORCE_LEAN, ACT_FORCE, ACT_YANK, ACT_DRAG, ACT_LIFT, ACT_BLAST,
+                       ACT_STREAM, ACT_WEIGHTLESS, ACT_AFLOAT, ACT_BELT, ACT_GIVE_WAY};
+
+/// Whether act `kind` asked at `weight` moves the body by its own muscles: at some weight, neither
+/// one that only weighs on what the body does (`QUIET`) nor one done to it (`UPON`).
+bool byMuscles(uint32_t kind, float weight) {
+  return weight > 0 && !QUIET.test(kind) && !UPON.test(kind);
+}
 
 /// A family of acts, each in its own file: its acts — the one list of them —; what one asks of a
 /// step, at `w`; the poses they ask, as a pose reads them (each gates its own pose); what one let
@@ -628,8 +639,8 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
     case ACT_GUARD:
     case ACT_DODGE:
     case ACT_BLAST: {
-      // Its guard goes up toward what comes; it bends away from it and ducks — a guard held bends
-      // and ducks none. A dodge's way is where it goes.
+      // Its guard goes up toward what comes — none on a body nothing poses (`unposed`) —; it bends
+      // away from it and ducks — a guard held bends and ducks none. A dodge's way is where it goes.
       bool dodge = kind == ACT_DODGE;
       Vec3 from = toward(act, r.head >= 0 ? rig.parts[r.head].nowCentre : chest.nowCentre);
       Vec3 away = flat(from, up).NormalizedOr(Vec3::sZero()) * (dodge ? 1.0f : -1.0f);
@@ -637,7 +648,7 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
         if (starts) blastParts(rig, act, up);
         a.strength *= 1 - rig.tuned[TUNE_BLAST_WEAK] * act.weight * act.level;
       }
-      if (!dodge) guardFrom(rig, from, w, dt);
+      if (!dodge && !unposed(r)) guardFrom(rig, from, w, dt);
       if (kind == ACT_BLAST || kind == ACT_GUARD) break;
       a.bend += up.Cross(away) * (rig.tuned[dodge ? TUNE_DODGE_BEND : TUNE_FLINCH_BEND] * w);
       r.crouch += rig.tuned[dodge ? TUNE_DODGE_DUCK : TUNE_FLINCH_DUCK] * w;
@@ -1018,6 +1029,8 @@ bool setAct(Rig &rig, const uint32_t *w) {
   if (!on && !was) return true;
   if (!on) act.flags &= ~uint32_t(ACT_FLAG_ON);
   else {
+    // Whether it moved the body by its muscles before this ask, at some weight (`byMuscles`).
+    bool posed = was && byMuscles(kind, act.weight);
     Act asked;
     // A body gone since the page wrote this: the act is about none.
     if (!bodyOf(w[4], asked.body)) asked.body = BodyID();
@@ -1027,9 +1040,11 @@ bool setAct(Rig &rig, const uint32_t *w) {
     asked.weight = f32(w + 9);
     asked.value = std::isfinite(f32(w + 10)) ? f32(w + 10) : 0.0f;
     startAct(rig, kind, asked);
-    // Asked anew, an act takes back a body gone limp after a shot (`Shot::limp`): its muscles are
-    // the page's to pose again.
-    if (!was) rig.reflexes.shot.limp = false;
+    // Asked now to move the body by its muscles, as it did not before, an act takes it back gone
+    // limp after a shot (`endLimp`): its muscles are the page's to pose again. One that moves none
+    // of it so — one that only weighs on what it does, one done to it, one at no weight — leaves
+    // it limp.
+    if (!posed && byMuscles(kind, act.weight)) endLimp(rig.reflexes);
   }
   // Asked or let go of at rest, it answers in this very step.
   rouseRig(rig);
@@ -1039,9 +1054,11 @@ bool setAct(Rig &rig, const uint32_t *w) {
 bool actsMove(const Rig &rig) {
   const Acts &a = rig.reflexes.acts;
   if (!a.live.any()) return false;
-  if ((a.live & MOVING).any() || a.easing) return true;
+  // Nothing posing it (`unposed`), its own acts move it not: what is done to it alone (`UPON`).
+  const ActBits acting = unposed(rig.reflexes) ? a.live & UPON : a.live;
+  if ((acting & MOVING).any() || a.easing) return true;
   for (uint32_t kind : {uint32_t(ACT_LEAN), uint32_t(ACT_HIPS_LEAN)})
-    if (a.live.test(kind) && (a.all[kind].flags & ACT_FLAG_RANDOM)) return true;
+    if (acting.test(kind) && (a.all[kind].flags & ACT_FLAG_RANDOM)) return true;
   return false;
 }
 
@@ -1135,10 +1152,10 @@ void actsEnd(Rig &rig, float dt) {
       case ACT_FORCE_LEAN: pushTrunk(rig, forcedPush(rig, act, w) * r.mass); break;
       case ACT_FLAIL:
         // On its feet its legs drive it about, pushing off the ground (`pushOffGround`); lying, its
-        // trunk rocks (`rockTrunk`).
+        // trunk rocks (`rockTrunk`); it keeps it awake, but one nothing poses (`unposed`).
         if (!down && r.loaded > 0)
           pushOffGround(rig, act.kept * (rig.tuned[TUNE_FLAIL_RUN] * w * weight / r.loaded), r.centre, up, pullOn(rig));
-        stayAwake(rig);
+        if (!unposed(r)) stayAwake(rig);
         break;
       case ACT_DODGE:
         // Its legs push it off the ground its way (`pushOffGround`) toward `dodge.speed` over
