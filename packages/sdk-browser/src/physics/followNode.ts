@@ -10,7 +10,8 @@ import { createMoveFollower } from './nodePose.ts'
 /**
  * The page moved or hid a node: THE ONE WALK every body under it follows by. A page's body follows
  * by the one rescale rule (`followBody`): placed where the page put it — a kinematic one driven
- * there over a step, any other teleported, a soft one with its vertices and its simulation kept
+ * after it (`bodies.kinematic`), any other teleported, a soft one with its vertices and its
+ * simulation kept
  * —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made again at the new one (`bodies.remake`,
  * a refusal handed to `failed`). A compiled model met on the way carries its tiles and declared
  * bodies (`tiles.moved`, `followModel`), and each compiled node a body moves is put where it now
@@ -18,7 +19,7 @@ import { createMoveFollower } from './nodePose.ts'
  * node posed every frame makes no closure.
  */
 export function createNodeFollower(
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested'>,
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested' | 'kinematic'>,
   writer: CommandWriter,
   tiles: { moved(node: Object3D): void },
   follow: (node: Object3D) => void,
@@ -40,10 +41,11 @@ export function createNodeFollower(
 }
 
 /** What a page's body hands `followBody`: the scale it was made at, made again at a new one
- *  (`bodies.remake`, a refusal handed to `failed`), placed — a kinematic one driven, any other
- *  teleported — and its flags sent again (`flagsOf`). @internal exported for its tests. */
+ *  (`bodies.remake`, a refusal handed to `failed`), placed — a kinematic one driven after it
+ *  (`bodies.kinematic`), any other teleported — and its flags sent again (`flagsOf`). @internal
+ *  exported for its tests. */
 export function pageFollowing(
-  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake'>,
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'kinematic'>,
   writer: CommandWriter,
   failed: (error: EngineError) => void,
 ): Following<Bodied> {
@@ -62,11 +64,8 @@ export function pageFollowing(
     },
     place(mesh, { position, quaternion }) {
       const { physics } = mesh
-      writer[physics.type === 'kinematic' ? 'moveKinematic' : 'teleport'](
-        physics._index,
-        position,
-        quaternion,
-      )
+      if (physics.type === 'kinematic') bodies.kinematic.move(physics._index, position, quaternion)
+      else writer.teleport(physics._index, position, quaternion)
       writer.flags(physics._index, flagsOf(mesh))
     },
   }

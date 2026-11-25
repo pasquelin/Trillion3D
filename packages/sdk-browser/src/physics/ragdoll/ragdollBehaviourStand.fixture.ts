@@ -148,17 +148,17 @@ const staging = new WeakMap<World, RagdollStageWorld>()
 /**
  * The test world as a row's staging reads it (`RagdollStageWorld`): its physics' joints and
  * vehicles (`wanted`, `driven`), its gravity and its water (`water.set`); its frames — each hook run
- * as a frame of a step begins, before what that frame writes, as a page's hooks run after the frame
- * before; a frame of no step runs none.
+ * as a frame begins, told its seconds, before what that frame writes, as a page's hooks run after
+ * the frame before, the steps it owes passed on; a frame of no time runs none.
  */
 export function stageWorld(world: World): RagdollStageWorld {
   const known = staging.get(world)
   if (known) return known
   const hooks = new Set<(frame: { readonly delta: number }) => void>()
   const frame = world.frame
-  world.frame = (seconds = STEP) => {
+  world.frame = (seconds = STEP, steps = 1) => {
     if (seconds > 0) for (const hook of hooks) hook({ delta: seconds })
-    frame(seconds)
+    frame(seconds, steps)
   }
   const listOf = (item: Joint | Vehicle) =>
     (item instanceof Vehicle ? world.driven : world.wanted) as Set<Joint | Vehicle>

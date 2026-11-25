@@ -88,8 +88,9 @@ const live = () => active > 0 || leaves || queued.length > 0 || character.moving
 /** Runs the queued commands and one step from the page's step `at`, timed (`step/stepTimes.ts`); each
  *  fixed step's time steers the threads the next ones split over (`createThreadTuner`). The page's
  *  commands run at the first step of the advance they came before: a kinematic move among them
- *  reaches its node over the steps still `owing` then, the frame's, and stops there. Its events
- *  are told at the page's step it leaves the world at: the next, or `at` for a run of no step. */
+ *  reaches its pose — where its node stood at the simulation's time (`createKinematicMoves`) —
+ *  over the steps still `owing` then, the frame's, and stops there. Its events are told at the
+ *  page's step it leaves the world at: the next, or `at` for a run of no step. */
 function run(dt: number) {
   const move = dt > 0 ? character.command(dt, jolt!.active() > 0) : null
   if (move) queued.push(move)
