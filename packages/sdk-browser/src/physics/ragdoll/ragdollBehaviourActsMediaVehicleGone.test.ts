@@ -11,7 +11,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollWorld } from './ragdoll.fixture.ts'
-import { block, centreOf, CONTACTS, made, STEP, withPerson } from './ragdollBehaviour.fixture.ts'
+import {
+  block,
+  centreOf,
+  CONTACTS,
+  lineOf,
+  made,
+  STEP,
+  withPerson,
+} from './ragdollBehaviour.fixture.ts'
 import { at, frames, n, seconds } from './ragdollBehaviourBody.fixture.ts'
 import { above } from './ragdollBehaviourVehicle.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -41,9 +49,13 @@ const THROWN = 0.1
 /** How far past the wall's far face part `k` of `ragdoll` stands now, m (under 0: before it). */
 const pastWall = (ragdoll: Ragdoll, k: number) => centreOf(ragdoll, k).x - (OFF + THIN / 2)
 /** How far past the wall's near face the near side of part `k` of `ragdoll` comes now, m (0 or
- *  more: touching it, or through it; under 0: before it). */
+ *  more: touching it, or through it; under 0: before it) — its capsule's end along the way to the
+ *  wall counted. */
 const atWall = (ragdoll: Ragdoll, k: number) =>
-  centreOf(ragdoll, k).x + ragdoll.asset.parts[k].radius - (OFF - THIN / 2)
+  centreOf(ragdoll, k).x +
+  Math.abs(lineOf(ragdoll, k).x) * ragdoll.asset.parts[k].halfHeight +
+  ragdoll.asset.parts[k].radius -
+  (OFF - THIN / 2)
 /** Whether `ragdoll` is out of its ride as a page reads it: neither hanging — as it does while it
  *  lets itself down toward its seat (`RAGDOLL_STATUS_HANGING`) — nor seated. */
 const outOfRide = (ragdoll: Ragdoll) => !ragdoll.is('hanging') && !ragdoll.is('seated')
@@ -91,8 +103,7 @@ test('ride: its seat taken out of the world while it lets itself down toward it,
       ragdoll.hit(centreOf(ragdoll, k), { x: push, y: 0, z: 0 }, k)
     })
   // Whether a part of each body reached the wall: its near side within `CONTACTS.ahead` of the
-  // near face — as far ahead as a part's contacts are found —, or past it; cast along its
-  // motion, a part may be stopped that far short of the face.
+  // near face — as far ahead as a part's contacts are found —, or past it.
   const met = bodies.map(() => false)
   const past = bodies.map(() => ({ by: -Infinity, at: 'none' }))
   for (let f = 0; f < frames(WATCH); f++) {
