@@ -726,7 +726,11 @@ guard.tuning = { teeter: { drop: 0.6 } } // a ledge is 0.6 of its own leg
   where its weight takes it, its swing damped; at rest it is `settled`, face up or down, until it is
   stirred for good — moved fast, or for as long as it took to rest, by more than its own weight
   gives it as it sinks: a tap leaves it at rest, and so does a limb coming down after it, the side
-  it lies on told afresh. _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
+  it lies on told afresh. Gone limp on its knees after a shot (`knees`), or knocked out
+  (`act('giveWay')`), nothing poses it — no writhe, no tone, no act asked before —: knocked out,
+  till it comes round; limp after a shot, till the page asks it an act anew (its get-up's
+  `act('rise')` too), shoots it again or takes it back (`recover`).
+  _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
   so that `getUpClips`' clip of its side lies where its body does — down on
   the ground it lies on: fallen off a ledge, it rises where it landed —, blended in
   as `recover` does — a bone the clip turns and the model's animation does not blends back to the

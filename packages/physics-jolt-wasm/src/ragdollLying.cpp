@@ -23,11 +23,11 @@ bool resting(const Rig &rig, float times = 1) {
 }
 
 /// What is left of `rig`'s writhe, from 1 as it lies down to 0 once it has faded; none of one
-/// knocked out.
+/// nothing poses (`unposed`): knocked out, or gone limp after a shot.
 float writhing(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
-  // Its muscles gone (`Acts::out`), it writhes not; as strongly as it reacts (`fall.reactions`).
-  float span = r.acts.out ? 0.0f : rig.tuned[TUNE_WRITHE_TIME] * r.inFall.writhe;
+  // Nothing posing it, it writhes not; else as strongly as it reacts (`fall.reactions`).
+  float span = unposed(r) ? 0.0f : rig.tuned[TUNE_WRITHE_TIME] * r.inFall.writhe;
   return span > 0 ? std::max(0.0f, 1 - r.time / span) : 0.0f;
 }
 
@@ -221,8 +221,8 @@ void lie(Rig &rig, float dt, bool asleep) {
   // reflex held out is let down by its weight, its swing damped, never pulled back up.
   if (r.phase == Phase::Lying && envelope <= 0) measureLie(rig);
   // Its muscle fades with the writhe down to the relaxed one (`writhe.relax`): a limb it raised is
-  // let down.
-  float relax = rig.tuned[TUNE_WRITHE_RELAX];
+  // let down. Nothing posing it (`unposed`), no muscle holds it: no writhe, no relaxed tone.
+  float relax = unposed(r) ? 0.0f : rig.tuned[TUNE_WRITHE_RELAX];
   float tone = relax + std::max(0.0f, rig.tuned[TUNE_WRITHE_TONE] * r.inFall.writhe - relax) * envelope;
   bool grips = r.targets.grip[0] || r.targets.grip[1];
   writheTargets(rig, rig.tuned[TUNE_WRITHE_ANGLE] * envelope, grips);

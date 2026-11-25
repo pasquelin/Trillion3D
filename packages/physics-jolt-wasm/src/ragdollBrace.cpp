@@ -909,9 +909,9 @@ void aimHead(Rig &rig, Quat turn, float muscle) {
 
 void fall(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
-  // Gone limp on its knees after a shot (`ragdollShot.cpp`), or its muscles gone (`Acts::out`),
+  // Gone limp on its knees after a shot (`ragdollShot.cpp`), or its muscles gone (`unposed`),
   // nothing holds nor poses it as it falls on, what the page asks of its head and hands included.
-  bool limp = r.shot.limp || r.acts.out;
+  bool limp = unposed(r);
   // Its muscle as strongly as it reacts (`FallReflexes::tone`): slack in a dead fall.
   float tone = rig.mode == RAGDOLL_ACTIVE && !limp ? r.inFall.tone : 0.0f;
   Vec3 up = upward();

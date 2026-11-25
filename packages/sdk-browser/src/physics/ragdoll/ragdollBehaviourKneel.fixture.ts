@@ -34,6 +34,11 @@ export function kneeHeight(ragdoll: Ragdoll, side: -1 | 1) {
   return tipOf(ragdoll, thigh).y - ragdoll.asset.parts[thigh].radius
 }
 
+/** Its pelvis's height, a share of its standing one, below which it is down off its knees — the
+ *  kneel holds it at 0.35 to 0.65 —, and the seconds it is given to get there once limp. */
+export const DOWN = 0.35
+export const DOWN_BY = 2
+
 /**
  * The humanoid of `shotBody` (`asset` over a person's joints when given), `reflexes` set and stood
  * on them `SHOT_SETTLE` frames when given, `tuning` over the defaults when given; shot in the chest

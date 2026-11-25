@@ -937,11 +937,12 @@ namespace {
 
 /// The joints' tremble: a shiver's and a spasm's, each joint k — but a part torn off — at its own
 /// rate, `spread`·(k mod 3, or 4 seized) more, and its own phase, `phase`·k, about its bending axis,
-/// its muscle raised; seized, its back arches (`shareTrunk`).
+/// its muscle raised; seized, its back arches (`shareTrunk`). None of a body nothing poses
+/// (`unposed`).
 void tremble(Rig &rig) {
   Acts &a = rig.reflexes.acts;
   float shiver = shareOf(a, ACT_SHIVER), spasm = shareOf(a, ACT_SPASM);
-  if ((shiver <= 0 && spasm <= 0) || a.out) return;
+  if ((shiver <= 0 && spasm <= 0) || unposed(rig.reflexes)) return;
   float cold = a.all[ACT_SHIVER].time * rig.tuned[TUNE_SHIVER_RATE], seized = a.all[ACT_SPASM].time * rig.tuned[TUNE_SPASM_RATE];
   float muscle = std::max(shiver * rig.tuned[TUNE_SHIVER_TONE], spasm * rig.tuned[TUNE_SPASM_TONE]);
   float chill = shiver * rig.tuned[TUNE_SHIVER_ANGLE], jerk = spasm * rig.tuned[TUNE_SPASM_ANGLE];
@@ -1026,6 +1027,9 @@ bool setAct(Rig &rig, const uint32_t *w) {
     asked.weight = f32(w + 9);
     asked.value = std::isfinite(f32(w + 10)) ? f32(w + 10) : 0.0f;
     startAct(rig, kind, asked);
+    // Asked anew, an act takes back a body gone limp after a shot (`Shot::limp`): its muscles are
+    // the page's to pose again.
+    if (!was) rig.reflexes.shot.limp = false;
   }
   // Asked or let go of at rest, it answers in this very step.
   rouseRig(rig);
@@ -1084,9 +1088,9 @@ void actsBegin(Rig &rig, float dt) {
 void poseActs(Rig &rig, Pose pose, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
-  // Poses are its muscles' own — a limp body's too, as its fall's reflexes are —: one whose
-  // muscles are gone takes none.
-  if (!a.live.any() || a.out) return;
+  // Poses are its muscles' own — a limp body's too, as its fall's reflexes are —: one nothing
+  // poses (`unposed`: its muscles gone, or gone limp after a shot) takes none.
+  if (!a.live.any() || unposed(r)) return;
   bool loose = pose == Pose::Loose;
   // Against gravity — given, or read once a step by the first pose that needs it.
   auto upNow = [&] { return up.IsNearZero() ? (up = upward()) : up; };
@@ -1190,7 +1194,8 @@ void floatBody(Rig &rig) {
   // Lying, it lies no more: it falls again, and lands again, once it weighs.
   fallAgain(rig);
   float w = std::max(shareOf(r.acts, ACT_WEIGHTLESS), shareOf(r.acts, ACT_AFLOAT));
-  float muscle = r.acts.out ? 0.0f : rig.tuned[TUNE_WEIGHTLESS_TONE];
+  // Nothing posing it (`unposed`), it floats slack.
+  float muscle = unposed(r) ? 0.0f : rig.tuned[TUNE_WEIGHTLESS_TONE];
   for (RagdollPartState &part : rig.parts) {
     part.driveMuscle = part.muscle * muscle;
     part.driveHold = 0;

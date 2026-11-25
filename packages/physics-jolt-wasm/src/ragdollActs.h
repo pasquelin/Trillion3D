@@ -549,7 +549,8 @@
 //     seat, they are let go of and buckled again where it now sits.
 //
 // A limp body takes the acts' poses as it takes its fall's reflexes — curled up where it lies,
-// trembling, afloat —; one whose muscles are gone (`Acts::out`) takes none.
+// trembling, afloat —; one nothing poses (`unposed`: its muscles gone, `Acts::out`, or gone limp
+// after a shot till an act is asked of it anew) takes none.
 #pragma once
 
 #include "layout.h"

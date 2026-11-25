@@ -251,7 +251,9 @@ Vec3 bodySpin(Rig &rig) {
 
 bool reflexesRun(const Reflexes &r, uint32_t mode) {
   bool falls = r.brace > 0 || r.protectHead > 0 || r.writhe > 0 || r.windmill > 0 || r.overWall > 0;
-  bool asked = r.targets.grabs != 0 || r.shot.time >= 0 || r.acts.live.any();
+  // Nothing posing it (`unposed`), it stays the reflexes' till that ends: the pose follower would
+  // drive it back toward its animation.
+  bool asked = r.targets.grabs != 0 || r.shot.time >= 0 || unposed(r) || r.acts.live.any();
   if (mode == RAGDOLL_LIMP) return falls || asked;
   // A head still turned from a look let go of turns back first, at its speed; a wound's give and
   // its wear run on their own clock (`yieldHits`) once the shot's reactions are over.
