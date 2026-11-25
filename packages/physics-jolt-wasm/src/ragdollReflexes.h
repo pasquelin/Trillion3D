@@ -248,7 +248,8 @@
 //    its joints' targets that pose at each step, the side it lies on told afresh (`restOn`).
 //    Nothing posing it (`unposed`: gone limp after a shot, or its muscles gone), it neither
 //    writhes nor holds a tone, nor is it kept from rest or awake by an act of its own: a crawl, a
-//    rise, a flail, a shiver, a guard (`movesLying`, `actsMove`).
+//    rise, a flail, a shiver, a guard — asked, or a crowd's —, its tiring (`movesLying`,
+//    `actsMove`, `actsBegin`, `guardFrom`).
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies — its model moved there, and down onto the ground it lies on —,
 //    through `recover`; with no clip for that side, it is asked to rise by its own muscles where it

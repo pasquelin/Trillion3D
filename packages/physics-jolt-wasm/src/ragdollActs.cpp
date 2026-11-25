@@ -52,14 +52,17 @@ constexpr ActBits HOLD_BODY{ACT_CARRY, ACT_PUSH_PULL, ACT_CATCH_OBJECT, ACT_HOLD
                             ACT_RIDE, ACT_BELT};
 /// The acts done to the body rather than by its muscles — what pushes, pulls or bears it, its
 /// weight, the water it is in, its straps, its muscles taken —: a body nothing poses (`unposed`)
-/// is moved by them alone (`actsMove`), and none of them takes it back (`byMuscles`).
+/// is moved and kept from rest by them alone (`actsBegin`, `actsMove`), and none of them takes it
+/// back (`byMuscles`).
 constexpr ActBits UPON{ACT_FORCE_LEAN, ACT_FORCE, ACT_YANK, ACT_DRAG, ACT_LIFT, ACT_BLAST,
                        ACT_STREAM, ACT_WEIGHTLESS, ACT_AFLOAT, ACT_BELT, ACT_GIVE_WAY};
 
-/// Whether act `kind` asked at `weight` moves the body by its own muscles: at some weight, neither
-/// one that only weighs on what the body does (`QUIET`) nor one done to it (`UPON`).
-bool byMuscles(uint32_t kind, float weight) {
-  return weight > 0 && !QUIET.test(kind) && !UPON.test(kind);
+/// Whether `act`, of kind `kind`, moves the body by its own muscles as asked: at some weight,
+/// neither one that only weighs on what the body does (`QUIET`) nor one done to it (`UPON`), nor
+/// carried as awake as none (law 15: borne limp).
+bool byMuscles(uint32_t kind, const Act &act) {
+  bool awake = kind != ACT_CARRIED || act.value > 0;
+  return act.weight > 0 && !QUIET.test(kind) && !UPON.test(kind) && awake;
 }
 
 /// A family of acts, each in its own file: its acts — the one list of them —; what one asks of a
@@ -648,7 +651,7 @@ void ask(Rig &rig, uint32_t kind, Act &act, Vec3 up, float dt) {
         if (starts) blastParts(rig, act, up);
         a.strength *= 1 - rig.tuned[TUNE_BLAST_WEAK] * act.weight * act.level;
       }
-      if (!dodge && !unposed(r)) guardFrom(rig, from, w, dt);
+      if (!dodge) guardFrom(rig, from, w, dt);
       if (kind == ACT_BLAST || kind == ACT_GUARD) break;
       a.bend += up.Cross(away) * (rig.tuned[dodge ? TUNE_DODGE_BEND : TUNE_FLINCH_BEND] * w);
       r.crouch += rig.tuned[dodge ? TUNE_DODGE_DUCK : TUNE_FLINCH_DUCK] * w;
@@ -766,6 +769,7 @@ void handTo(Rig &rig, int s, Vec3 goal, Vec3 pole, float share, Pose pose, float
 
 void guardFrom(Rig &rig, Vec3 from, float w, float dt) {
   Reflexes &r = rig.reflexes;
+  if (unposed(r)) return;
   r.acts.guard = std::max(r.acts.guard, w);
   r.hitFrom = from;
   if (r.headHit <= rig.tuned[TUNE_FALL_HEAD_GUARD]) r.headHit = std::max(r.headHit, 2 * dt);
@@ -1029,8 +1033,8 @@ bool setAct(Rig &rig, const uint32_t *w) {
   if (!on && !was) return true;
   if (!on) act.flags &= ~uint32_t(ACT_FLAG_ON);
   else {
-    // Whether it moved the body by its muscles before this ask, at some weight (`byMuscles`).
-    bool posed = was && byMuscles(kind, act.weight);
+    // Whether it moved the body by its muscles before this ask, as it was asked then (`byMuscles`).
+    bool posed = was && byMuscles(kind, act);
     Act asked;
     // A body gone since the page wrote this: the act is about none.
     if (!bodyOf(w[4], asked.body)) asked.body = BodyID();
@@ -1042,9 +1046,9 @@ bool setAct(Rig &rig, const uint32_t *w) {
     startAct(rig, kind, asked);
     // Asked now to move the body by its muscles, as it did not before, an act takes it back gone
     // limp after a shot (`endLimp`): its muscles are the page's to pose again. One that moves none
-    // of it so — one that only weighs on what it does, one done to it, one at no weight — leaves
-    // it limp.
-    if (!posed && byMuscles(kind, act.weight)) endLimp(rig.reflexes);
+    // of it so — one that only weighs on what it does, one done to it, one at no weight, carried
+    // limp — leaves it limp.
+    if (!posed && byMuscles(kind, act)) endLimp(rig.reflexes);
   }
   // Asked or let go of at rest, it answers in this very step.
   rouseRig(rig);
@@ -1065,6 +1069,9 @@ bool actsMove(const Rig &rig) {
 void actsBegin(Rig &rig, float dt) {
   Reflexes &r = rig.reflexes;
   Acts &a = r.acts;
+  // Whether nothing poses it as the step begins (`unposed`): gone limp after a shot, or its
+  // muscles gone at the last step — read before `Acts::out` is asked anew below.
+  const bool limp = unposed(r);
   a.lean = a.bend = a.yields = Vec3::sZero();
   a.guard = a.avoid = a.kick[0] = a.kick[1] = 0;
   a.strength = a.slow = a.weigh = a.arm[0] = a.arm[1] = a.leg[0] = a.leg[1] = 1;
@@ -1094,7 +1101,12 @@ void actsBegin(Rig &rig, float dt) {
     }
     // The acts on its feet are asked after every other one.
     if (STAND.test(kind)) continue;
+    bool eased = a.easing;
     ask(rig, kind, act, up, dt);
+    // Nothing posing it, what one of its own acts moves on — its tiring, a climb, a lift — keeps
+    // it from rest no more (`Acts::easing`): what is done to it does (`UPON`), and so does an
+    // act's level as it changes.
+    if (limp && !UPON.test(kind)) a.easing = eased;
     act.time += dt;
   }
   if ((a.live & STAND).any()) askFeet(rig, up, dt);

@@ -554,8 +554,9 @@
 // after a shot till an act of its own muscles is asked to move it, `endLimp`) takes none, and its
 // own acts neither move it, guard it nor keep it from rest or awake: what is done to it alone acts
 // on it — a force, a pull, a blast, a stream, its weight, the water, a belt (`UPON`, `actsMove`).
-// None of those, nor one that only weighs on what it does (`QUIET`), nor one at no weight, moves
-// it by its muscles (`byMuscles`): asked, none takes it back.
+// None of those, nor one that only weighs on what it does (`QUIET`), nor one at no weight, nor
+// carried as awake as none (law 15: borne limp), moves it by its muscles (`byMuscles`): asked,
+// none takes it back.
 #pragma once
 
 #include "layout.h"
@@ -937,7 +938,9 @@ struct Acts {
   Act all[ACT_COUNT];
   /// The acts asked or still easing out; none: nothing runs.
   ActBits live;
-  /// Whether an act's level changed at this step: it is not at rest.
+  /// Whether an act's level changed at this step, or an act moves the body on — its tiring, a
+  /// climb, a lift, a rise —: it is not at rest. Nothing posing it (`unposed`), only one done to
+  /// it (`UPON`) moves it on so (`actsBegin`).
   bool easing = false;
   /// What they ask of the stance: how far its weight leans across up, metres; its trunk's bend,
   /// its axis times its angle in the world; how much of a guard it raises, from 0 to 1.
@@ -1095,7 +1098,8 @@ bool armFree(const Rig &rig, int s);
 /// muscles raised to `share` of `arm` and `elbow`.
 void handTo(Rig &rig, int s, JPH::Vec3 goal, JPH::Vec3 pole, float share, Pose pose, float arm, float elbow, float most);
 /// Puts `rig`'s guard up at `w` toward what comes from `from` (a way) — its forearms between its
-/// head and it (`Acts::guard`) —, as a blow to its head would, over `dt`.
+/// head and it (`Acts::guard`) —, as a blow to its head would, over `dt`; none on a body nothing
+/// poses (`unposed`).
 void guardFrom(Rig &rig, JPH::Vec3 from, float w, float dt);
 /// Spreads the free arms out to the sides, `angle` up from hanging, by `share` of the way from where
 /// the stance holds them — posed as `pose`: loose, wholly, its muscles by `share` —, their muscles
@@ -1285,8 +1289,9 @@ void askCrawl(Rig &rig, Act &act, float w, JPH::Vec3 up);
 /// Poses a crawl's stroke, off its feet, by `w` — turned onto its front first.
 void poseCrawl(Rig &rig, const Act &act, float w, JPH::Vec3 up);
 /// Whether `act` — a rise, a crawl — moves `rig` on the ground at this step: asked, an active body's
-/// — a limp one's muscles are the page's to give, and nothing poses one gone limp (`unposed`) —,
-/// with two legs and two arms, off its feet, its fall landed a reaction ago (`body.reaction`).
+/// — a limp one's muscles are the page's to give —, not one nothing poses (`unposed`: gone limp
+/// after a shot, or its muscles gone), with two legs and two arms, off its feet, its fall landed a
+/// reaction ago (`body.reaction`).
 bool movesLying(const Rig &rig, const Act &act);
 /// Moving on the ground by its muscles at this step, `rig` is not at rest (`Acts::stirs`), its
 /// bodies awake.
