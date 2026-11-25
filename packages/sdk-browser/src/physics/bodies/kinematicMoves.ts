@@ -5,7 +5,7 @@ import {
   slerpOnArc,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { distanceVector3 } from '../../../../math/src/vector/vector.ts'
-import { lerp } from '../../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../../math/src/scalar/reals.ts'
 
 /** Numbers of a pose: a place's three, then a turn's four. */
 const POSE = 7
@@ -15,11 +15,14 @@ const POSE = 7
  *  array (`poses`); the frame whose time that pose stands at (`moved`), and whether it was written
  *  after that frame's commands went (`late`); the simulated seconds from the pose before to it
  *  (`span`, 0 unknown), and the lead its body was set on its node at as its move began (`lag`,
- *  `driveAlong`); what that move covered, m, and the arc of its turn, rad (`slerpArc`), measured
- *  as its body was driven along it (`covered`, `swept`, NaN till then); the speed of the move
- *  before it and the rate of that one's arc (`speed`, m/s, `spin`, rad/s, 0 over no known
- *  seconds), and what each gained per second of it on the move before (`speedGain`, `spinGain`,
- *  `passMove`); that body's generation, and whether the frames' commands drive it (`listed`). */
+ *  `driveAlong`); what that move covered, m, and the arc of its turn — the angle between its two
+ *  quaternions (`slerpArc`), half the angle it turned, rad —, measured as its body was driven along
+ *  it (`covered`, `swept`, NaN till then), and what of each its node is taken to have held over it
+ *  (`held`, `turnHeld`, `heldOver`); what of the move before it its node is taken to have held, its
+ *  speed and its arc's rate (`speed`, m/s, `spin`, rad/s, 0 over no known seconds), what each
+ *  gained per second of it on the move before, and the speed and arc's rate it went at as measured
+ *  (`speedGain`, `spinGain`, `pace`, `turnPace`, `passMove`); that body's generation, and whether
+ *  the frames' commands drive it (`listed`). */
 type FollowedNode = {
   slot: number
   poses: Float64Array
@@ -33,10 +36,14 @@ type FollowedNode = {
   lag: number
   covered: number
   swept: number
+  held: number
+  turnHeld: number
   speed: number
   spin: number
   speedGain: number
   spinGain: number
+  pace: number
+  turnPace: number
   generation: number
   listed: boolean
 }
@@ -53,6 +60,7 @@ function followedNode(slot: number): FollowedNode {
     turn: poses.subarray(POSE + 3),
     ...{ moved: -1, late: false, span: 0, lag: 0, generation: -1, listed: false },
     ...{ covered: NaN, swept: NaN, speed: 0, spin: 0, speedGain: 0, spinGain: 0 },
+    ...{ held: 0, turnHeld: 0, pace: 0, turnPace: 0 },
   }
 }
 
@@ -64,40 +72,52 @@ const alongPlace = new Float64Array(3),
 
 /** The share of its node's last move a body is driven along, `u` of that move past its last pose
  *  (below 0, short of it): `1 + u` between the move's two poses; out of them, `u` scaled by the
- *  share of that move's speed its node held before it — `held`, what that speed covers over the
- *  move, of `moved`, what the move covered —, all of it unless the move went faster. */
+ *  share of that move its node is taken to have held — `held`, what it held over the move, of
+ *  `moved`, what the move covered —, all of it unless the move went faster. */
 function carried(u: number, held: number, moved: number) {
   if (u <= 0 && u >= -1) return 1 + u
   const k = moved > held ? held / moved : 1
   return u > 0 ? 1 + u * k : (1 + u) * k
 }
 
-/** What `span` seconds cover at `rate`, the rate of a node's move before its last, gaining on as
- *  that move gained (`gain` per second), never less. */
+/** What `span` seconds cover at `rate`, the rate of a node's move before its last as it is taken
+ *  to have held it, gaining on as that move gained (`gain` per second), never less. */
 const heldOver = (rate: number, gain: number, span: number) =>
   Math.max(rate, rate + gain * span) * span
+
+/** What of a move covering `covered` its node is taken to have held: no more than it held before
+ *  over the move's seconds (`held`), nor than the move before covered over them at its own pace
+ *  (`before`). A move faster than both — a node set metres away, a frame the clock's catch-up cut
+ *  short — is no speed its body is carried on at; a speed held over two moves running is. */
+const heldOf = (covered: number, held: number, before: number) => clamp(before, held, covered)
 
 /** `node`'s body driven where its node's move carries it `lead` simulated seconds past its last
  *  pose, less the lead it was set on its node at (`lag`): on the line through its two places, on
  *  the arc through its two turns, short of the last or past it, out of the move only as fast as
- *  its node went before (`carried`) — a node set far in one frame brings its body onto it, never
- *  past it. A move of no known seconds — its first, or one over a frame that simulated none —
- *  goes onto its node, its lead the lag. */
+ *  its node is taken to have gone before (`carried`) — a node set far brings its body onto it no
+ *  faster. A move of no known seconds — its first, or one over a frame that simulated none — goes
+ *  onto its node, its lead the lag but never one ahead of the simulation: a body whose node is
+ *  written before the commands go — `lead` 0 or less, its first move's too — stands at its node's
+ *  pose at the simulation's time, between its node's last two, at every step. */
 function driveAlong(
   writer: Pick<CommandWriter, 'moveKinematic'>,
   node: FollowedNode,
   lead: number,
 ) {
   const span = node.span
-  if (!(span > 0)) node.lag = lead
+  if (!(span > 0)) {
+    node.lag = Math.max(lead, 0)
+    writer.moveKinematic(node.slot, node.now, node.turn)
+    return
+  }
   const ahead = lead - node.lag
   if (ahead === 0) writer.moveKinematic(node.slot, node.now, node.turn)
   else {
     const u = ahead / span
     node.covered = distanceVector3(node.now, node.was)
     node.swept = slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
-    const along = carried(u, heldOver(node.speed, node.speedGain, span), node.covered),
-      turning = carried(u, heldOver(node.spin, node.spinGain, span), node.swept)
+    const along = carried(u, node.held, node.covered),
+      turning = carried(u, node.turnHeld, node.swept)
     for (let k = 0; k < 3; k++) alongPlace[k] = lerp(node.was[k], node.now[k], along)
     slerpOnArc(alongTurn, 0, node.wasTurn, 0, node.turn, 0, turning, alongArc, 0)
     normalizeQuaternion(alongTurn)
@@ -105,9 +125,10 @@ function driveAlong(
   }
 }
 
-/** `node`'s last move made the move before its next (`framePose`): its speed and its arc's rate
- *  over its seconds (0 over none known), as measured when its body was driven along it or else
- *  now, and what each gained per second of it on the move before. */
+/** `node`'s last move made the move before its next (`framePose`): what of its speed and its arc's
+ *  rate over its seconds its node is taken to have held (`heldOf`; 0 over none known), measured as
+ *  its body was driven along it or else now, what each gained per second of it on the move before,
+ *  and the speed and the rate it went at. */
 function passMove(node: FollowedNode) {
   const span = node.span
   if (!(span > 0)) {
@@ -115,26 +136,35 @@ function passMove(node: FollowedNode) {
     node.spin = 0
     node.speedGain = 0
     node.spinGain = 0
+    node.pace = 0
+    node.turnPace = 0
     return
   }
   const covered = node.covered >= 0 ? node.covered : distanceVector3(node.now, node.was)
   const swept =
     node.swept >= 0 ? node.swept : slerpArc(alongArc, 0, node.wasTurn, 0, node.turn, 0)[1]
-  node.speedGain = (covered / span - node.speed) / span
-  node.spinGain = (swept / span - node.spin) / span
-  node.speed = covered / span
-  node.spin = swept / span
+  const along = heldOf(covered, node.held, node.pace * span),
+    turned = heldOf(swept, node.turnHeld, node.turnPace * span)
+  node.speedGain = (along / span - node.speed) / span
+  node.spinGain = (turned / span - node.spin) / span
+  node.speed = along / span
+  node.spin = turned / span
+  node.pace = covered / span
+  node.turnPace = swept / span
 }
 
 /** `node` written for the body of generation `body` in its slot, in frame `frame` simulating
  *  `seconds`: its first pose of the frame makes its last the one before (`passMove`), `seconds`
  *  back when the frame before wrote it for that body, still driven — else at no known time
- *  (`span`, 0). */
+ *  (`span`, 0) —, and what its node is taken to hold over that move, as it held the one before
+ *  (`held`, `turnHeld`). */
 function framePose(node: FollowedNode, body: number, frame: number, seconds: number) {
   const renewed = node.generation !== body
   if (!renewed && node.moved === frame) return
   passMove(node)
   node.span = !renewed && node.listed && node.moved === frame - 1 ? seconds : 0
+  node.held = heldOver(node.speed, node.speedGain, node.span)
+  node.turnHeld = heldOver(node.spin, node.spinGain, node.span)
   node.poses.copyWithin(0, POSE)
   node.generation = body
   node.moved = frame
@@ -176,17 +206,23 @@ function settleNode(
  * the frame's time by what they leave owed (`left`): it stands that far short of a pose written
  * before the commands go, the frame's seconds less that past one written after the frame
  * before's went. Its body is driven over the frame's steps (`moveKinematic`) where its node's move
- * carries it by that lead, less the one it was set on its node at as its move began
- * (`driveAlong`): it never catches up, and a node moving at a steady rate moves its body at that
- * rate at every step, whatever the frames' lengths and the moment the page writes it; a frame of
- * no step leaves it where it was. Out of what its node's last move covered, its body goes only as
- * fast as its node went before (`carried`): a node set far in one frame brings its body onto it,
- * never past it. A move with no pose of the frame before — its first, one after a frame that did
- * not write its node — or of no simulated seconds goes onto its node, the move after it no further
- * than its node's two poses. A body whose node a frame left unwritten is driven onto it once and
- * let go: a node that stops leaves its body still on it, and a body at rest costs nothing. Until a
- * frame tells them its time, and while the page's per-step hooks are held, moves go onto their
- * nodes as written, each on its step (`frame`).
+ * carries it by that lead, less the one it was set on its node at as its move began, never one
+ * ahead of the simulation (`driveAlong`): it never catches up, and a node moving at a steady rate
+ * moves its body at that rate at every step, whatever the frames' lengths and the moment the page
+ * writes it; a frame of no step leaves it where it was. A node written before the commands go, its
+ * first move too, is never passed: its body stands at its pose at the simulation's time, between
+ * its last two, whatever it does — stops, turns back, leaps. One written after them is, the
+ * simulation running up to a frame past it: its body is carried on along its node's last move,
+ * past it by what that move covers over the simulation's lead on it at most, and back on it by the
+ * next frame's commands; a node a page stops exactly is moved in a per-step hook, whose moves go
+ * at once. Out of what its node's last move covered, its body goes only as fast as its node is
+ * taken to have gone before (`carried`, `heldOf`): a node set far in one frame, or in two running,
+ * brings its body onto it no faster than it went. A move with no pose of the frame before — its
+ * first, one after a frame that did not write its node — or of no simulated seconds goes onto its
+ * node, the two after it no further than its node's two poses. A body whose node a frame left
+ * unwritten is driven onto it once and let go: a node that stops leaves its body still on it, and
+ * a body at rest costs nothing. Until a frame tells them its time, and while the page's per-step
+ * hooks are held, moves go onto their nodes as written, each on its step (`frame`).
  */
 export function createKinematicMoves(
   writer: Pick<CommandWriter, 'moveKinematic'>,
