@@ -133,11 +133,12 @@ Quat levelled(Quat turn, const Line &line, Vec3 up) {
 /// holds, its aim as swept, a recoil's climb with it, which keeps the angles its forearm and the
 /// line of fire stand at to that aim, the forearm along it but while a recoil draws the wrist in —
 /// as far as brings its upper arm's twist on its parent within its shoulder's range: onto the
-/// upper end for a twist as it stands (`twistNow`) its shorter way up to the posed one, the lower
-/// for a way down — within the range, the end that way meets. A hold keeps the end it took: no
-/// turn of the trunk under the arm sends it to the other end till the posed twist stands a half
-/// turn from where the arm's does; an arm a blow, its weight or a placing holds past an end, its
-/// posed twist between that end and its own, is swung onto the other. None within the range.
+/// upper end for a twist as it stands (`twistNow`), read within the range, its shorter way up to
+/// the posed one, the lower for a way down — the end that way meets. An arm held past an end — a
+/// hair, as its joint holds it there, or further by a blow, its weight or a placing — reads at
+/// that end: a posed twist between the two takes it. A hold keeps the end it took: no turn of the
+/// trunk under the arm sends it to the other end till the posed twist stands a half turn from
+/// where the arm's does. None within the range.
 void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 along, Pose pose) {
   RagdollPartState &upper = rig.parts[arm.upper], &lower = rig.parts[arm.lower];
   Vec3 line = along.NormalizedOr(Vec3::sZero());
@@ -147,7 +148,8 @@ void withinShoulder(Rig &rig, const Arm &arm, Vec3 shoulder, Vec3 along, Pose po
   Quat from = intoJoint(upper, parentTurn), joint = asJoint(upper, from, turn);
   float turned = twistOf(joint);
   if (turned >= upper.twistMin && turned <= upper.twistMax) return;
-  float onward = std::remainder(turned - twistNow(rig, upper), 2 * JPH_PI);
+  float now = Clamp(twistNow(rig, upper), upper.twistMin, upper.twistMax);
+  float onward = std::remainder(turned - now, 2 * JPH_PI);
   float end = onward < 0 ? upper.twistMin : upper.twistMax;
   Quat about = Quat::sRotation(line, swivelTo(joint, from * line, end));
   if (pose == Pose::Loose) {

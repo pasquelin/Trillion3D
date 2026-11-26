@@ -12,6 +12,7 @@ import {
   angleOf,
   block,
   centreOf,
+  dot,
   minus,
   pointOf,
   STEP,
@@ -27,12 +28,14 @@ import {
   rankOf,
   tuned,
   turnBetween,
+  wrap,
   type BodyPose,
 } from './ragdollBehaviourBody.fixture.ts'
 import { SETTLE } from './ragdollBehaviourBodies.fixture.ts'
 import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { massCentre } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
 
 /** How far the points are from the eyes, m; seconds it aims. */
 export const FAR = 5
@@ -96,6 +99,28 @@ export const most = (frames: readonly Record<string, number>[], key: string) =>
 
 /** The frame from which an arm swept `sweep` radians has had time to get there and settle. */
 export const settledAfter = (sweep: number) => Math.round((sweep / SPEED + RISE + SETTLED) / STEP)
+
+/**
+ * Part `k`'s twist on its parent as its joint reads it (`ragdollShared.h` twistOf), rad: its turn
+ * on its parent from the middle of its swing cone — the part at rest turned by
+ * `R(planeAxis, planeCentre) · R(n, normalCentre)`, `n = twistAxis × planeAxis` (`RagdollJoint`) —
+ * split into a swing off that middle and a turn about its twist axis: that turn, within a half
+ * turn either way. The T-posed humanoid's bones stand unturned at rest.
+ */
+export function twistOf(ragdoll: Ragdoll, k: number) {
+  const { joint, parent } = ragdoll.asset.parts[k]
+  const axis = new Vector3().fromArray(joint.twistAxis),
+    plane = new Vector3().fromArray(joint.planeAxis)
+  const normal = axis.clone().cross(plane)
+  const middle = new Quaternion()
+    .setFromAxisAngle(plane, joint.planeCentre ?? 0)
+    .multiply(new Quaternion().setFromAxisAngle(normal, joint.normalCentre ?? 0))
+  const turn = middle
+    .invert()
+    .multiply(ragdoll.parts[parent].quaternion.clone().invert())
+    .multiply(ragdoll.parts[k].quaternion)
+  return wrap(2 * Math.atan2(dot(turn, axis), turn.w))
+}
 
 /** The humanoid with a person's joints and hands standing on its balance `SETTLE` frames: its
  *  world, ragdoll and reader, and the meshes the reader follows. */
