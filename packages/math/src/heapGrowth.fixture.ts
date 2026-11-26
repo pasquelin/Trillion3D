@@ -16,13 +16,13 @@ import { maxOf, minOf } from './sequence/lists.ts'
 // What the code creates, not what the optimiser may remove: escape analysis off, so an object
 // made and dropped within a step is still made. The code the engine settles on, the optimiser's:
 // the middle tier (Maglev), which hot code passes through, boxes numbers its own way, and a step
-// it still runs while measured counts its boxes, not the code's; and the optimiser compiles on
-// the test's own thread — its optimised code, its loops replaced while they run (OSR) and its
-// baseline code alike —, so no compile a loaded machine finished late lands in a measure. Set
-// before any step is compiled; each test file runs in its own process.
+// it still runs while measured counts its boxes, not the code's. Loops replaced while they run
+// (OSR) and baseline code are asked of the test's own thread; where the optimiser compiles, the
+// engine chooses at its start alone — in the background —, and the measure's warm-up yields to
+// the background after each of its runs (`installCompiles`). Set before any step is compiled;
+// each test file runs in its own process.
 v8.setFlagsFromString('--no-turbo-escape')
 v8.setFlagsFromString('--no-maglev')
-v8.setFlagsFromString('--no-concurrent-recompilation')
 v8.setFlagsFromString('--no-concurrent-osr')
 v8.setFlagsFromString('--no-concurrent-sparkplug')
 v8.setFlagsFromString('--allow-natives-syntax')
@@ -37,6 +37,14 @@ const prepare = new Function(
   'f',
   '%PrepareFunctionForOptimization(f); %OptimizeFunctionOnNextCall(f);',
 ) as (f: unknown) => void
+/** Waits for the compiles the optimiser runs in the background, then installs the code they made.
+ *  The background holds few at once: a compile asked for while its queue is full is refused, and
+ *  asked for again later; till then its function goes on in a lower tier, which boxes what the
+ *  optimiser's code does not. The warm-up calls this after each of its runs, so the next starts
+ *  on an empty queue. */
+const installCompiles = new Function(
+  '%WaitForBackgroundOptimization(); %FinalizeOptimization();',
+) as () => void
 
 /** Runs a measure counts: enough that the heap's own accounting — read at the granularity of its
  *  allocation buffers, a few kilobytes either way on a loaded machine — weighs under a byte a run,
@@ -47,8 +55,8 @@ export const SAMPLES = 10_000
 const WARM = 30_000
 
 /** Rounds a measure takes, and the middle one: a round may also hold what a lower tier boxes,
- *  which only adds, or a collection, which only takes away; the median is neither. A loaded
- *  machine may leave the code in a lower tier for the first rounds: the rounds go on until the
+ *  which only adds, or a collection, which only takes away; the median is neither. A compile
+ *  asked for while a round runs may leave its code in a lower tier: the rounds go on until the
  *  last `SETTLED` read alike — within `SETTLE_BYTES` of one another, the heap's own accounting
  *  noise —, `MOST_ROUNDS` at most, and the last `ROUNDS` are read, once. The stop reads the
  *  rounds' stability alone, never the bound the test asserts: a measure is never taken again
@@ -71,7 +79,8 @@ export function settled(bytes: readonly number[]) {
 /** Bytes the heap grew by over `SAMPLES` runs of `run`, less an empty run's, each compiled by the
  *  optimiser after a collection — a collection after it would drop code that holds objects the
  *  warm-up left —, with `hot`, the functions it calls, as an engine that ran for a while has
- *  them. `pick`: what the rounds give, their median by default. */
+ *  them, and the background's compiles waited for and installed after each warm-up run
+ *  (`installCompiles`). `pick`: what the rounds give, their median by default. */
 export function grown(
   run: (i: number) => void,
   hot: ((...args: never[]) => unknown)[] = [],
@@ -80,7 +89,10 @@ export function grown(
   const measure = (body: (i: number) => void) => {
     const bytes: number[] = []
     while (bytes.length < MOST_ROUNDS && !settled(bytes)) {
-      for (let i = 0; i < WARM; i++) body(i)
+      for (let i = 0; i < WARM; i++) {
+        body(i)
+        installCompiles()
+      }
       gc()
       for (const f of hot) prepare(f)
       optimize(body)
