@@ -421,7 +421,10 @@ export const RAGDOLL_NEEDS = [
  * `up` heights over the body's soles — its chest by default (`RAGDOLL_STAGING.start.throwAt`, the
  * staging's own when staged) —, `speed` across the ground. `speed` is the push, or the throw, in
  * the body's legs a second. A tip and a throw are sized for the gravity of the world a staged
- * showing is given, else the engine's (`GRAVITY_PRESETS.earth`).
+ * showing is given, else the engine's (`GRAVITY_PRESETS.earth`). The rows the catalogue shows by
+ * `STEP`, shoves on the trunk that promise a step on level ground that holds its soles, say theirs
+ * by the body's measure, a tip: a shove of so many legs a second carries a body on short soles past
+ * them and leaves one on long soles within them, held by its ankles with no step.
  */
 export type RagdollStimulus =
   | { readonly kind: 'none' }
@@ -508,8 +511,22 @@ const PLAIN = Object.fromEntries(Object.keys(RAGDOLL_REFLEXES).map((key) => [key
   RagdollReflexName,
   number
 >
-/** A shove that makes a person step, and one that throws them down. */
-const STEP: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 0.65 }
+/** How far past its soles' front a tip that steps the body carries its capture point, legs
+ *  (`RagdollStimulus` 'tip'): a lean one step catches, the same on any body whatever its feet —
+ *  the push `SHOVE` gives a body standing on its calves' ends, a step where `SHOVE` leaves a
+ *  body on long feet within its soles. */
+const STEP_PAST = 0.166
+/** A tip that makes a person step, on short feet or long (`STEP_PAST`): what a row shows that
+ *  shoves the trunk for a step on level ground that holds its soles. */
+const STEP: RagdollStimulus = { kind: 'tip', toward: 'front', past: STEP_PAST }
+/** A shove of a set speed, legs a second: on ground that holds its soles, one that steps a body
+ *  standing on its calves' ends, and none on long feet. Kept by a row that promises no step — a
+ *  body held to its animation —, by a step on ice and by a step up a slope, where tipped as
+ *  `STEP` a body standing on its calves' ends falls, and a set speed steps no body on long feet
+ *  up the slope. `stepUp` at its kerb keeps a set speed of its own, which steps no body on long
+ *  feet; tipped, a body on long feet falls there. */
+const SHOVE: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 0.65 }
+/** A shove that throws a person down. */
 const FELL: RagdollStimulus = { kind: 'shove', toward: 'front', speed: 2.9 }
 
 /** An act's share among what the body does, a way across the ground, a point by the body, and the
@@ -728,7 +745,12 @@ export const RAGDOLL_BEHAVIOURS = [
     'balance',
     'Holds every part at the animation’s place in the world: pushed, it is drawn back to where it stood.',
     { kind: 'setting', path: 'hold' },
-    { params: { hold: number(RAGDOLL_CONTROLS.hold) }, reflexes: PLAIN, stimulus: STEP, within: 3 },
+    {
+      params: { hold: number(RAGDOLL_CONTROLS.hold) },
+      reflexes: PLAIN,
+      stimulus: SHOVE,
+      within: 3,
+    },
   ),
   row(
     'damping',
@@ -1977,7 +1999,8 @@ export const RAGDOLL_BEHAVIOURS = [
       params: retuned('slip', { felt: 1 }),
       tuning: ['step', 'balance', 'body'],
       needs: [{ kind: 'ice', friction: 0.03 }],
-      stimulus: STEP,
+      // A shove of a set speed: tipped as `STEP`, a body on its calves' ends falls here.
+      stimulus: SHOVE,
       events: ['stumbled'],
       within: 4,
     },
@@ -1991,6 +2014,7 @@ export const RAGDOLL_BEHAVIOURS = [
       params: retuned('trip', { felt: 1 }),
       tuning: ['step', 'balance', 'body'],
       needs: [{ kind: 'step', rise: 0.055, run: 0.03, ahead: 0.03 }],
+      // Tipped as `STEP`, a body standing on its calves' ends falls here.
       stimulus: STEP,
       events: ['stumbled'],
       within: 4,
@@ -2018,7 +2042,9 @@ export const RAGDOLL_BEHAVIOURS = [
       params: { ...weight('balance'), ...retuned('slip', { felt: 1, slope: 1 }) },
       tuning: ['slip', 'balance', 'step'],
       needs: [{ kind: 'slope', angle: 0.26 }],
-      stimulus: STEP,
+      // Short of what the row says: a shove of a set speed steps no body on long feet up the
+      // slope, and tipped as `STEP`, a body on its calves' ends falls.
+      stimulus: SHOVE,
       events: ['stumbled'],
       within: 4,
     },
