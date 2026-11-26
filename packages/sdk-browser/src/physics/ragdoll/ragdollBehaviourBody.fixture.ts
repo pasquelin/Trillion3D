@@ -157,6 +157,9 @@ export interface BodyPose {
   quaternion: Quaternion
 }
 
+/** Every bit a ragdoll's status has (`RAGDOLL_STATUS`), each read for its rise and its fall. */
+const STATUS_BITS: readonly number[] = Object.values(RAGDOLL_STATUS)
+
 /**
  * Runs `world` a frame at a time as `world.run(1)` does, reading after each step where `meshes`'
  * bodies stand (`poses`, the last reported kept while one sleeps; `meshes` may grow) and ragdoll
@@ -201,7 +204,7 @@ export function reader(world: World, id: number, meshes: readonly Mesh[] = []) {
         world.frame(0)
         frame++
         const now = statusOf(world, id) ?? status
-        for (let bit = 1; bit <= RAGDOLL_STATUS.kneeling; bit <<= 1) {
+        for (const bit of STATUS_BITS) {
           if (now & bit && !(status & bit) && !rose.has(bit)) rose.set(bit, frame)
           if (!(now & bit) && status & bit && !fell.has(bit)) fell.set(bit, frame)
         }
