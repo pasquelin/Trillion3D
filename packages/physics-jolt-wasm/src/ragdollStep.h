@@ -186,9 +186,10 @@ inline void letGo(Leg &leg, JPH::Vec3 from, JPH::Vec3 own) {
 /// when less than it held. With no `gap` asked, a planted sole's end on ground proved under it
 /// (`Leg::proved`) stands there with no cast; on a floor that moves (`Met::moves`), one still where
 /// it was cast for in that floor's own frame stands as it was found, however the floor goes, and
-/// one moved on it is cast for. What the last end a cast met stands on is what the sole stands on
-/// (`meetGround`) — with `gap` asked, or as a planted sole's end was looked for anew: moved on, or
-/// what stands still changed.
+/// one moved on it is cast for. What its ends met anew — proved, or cast for with `gap` asked or
+/// as a planted sole's end was looked for anew: moved on, or what stands still changed — is what
+/// the sole stands on, each under its own end, one piece under both met once: of that and what it
+/// stood on, under its ends not met anew, what holds it best, whatever the order (`meetGround`).
 uint32_t standsOn(const Rig &rig, const Leg &leg, JPH::Vec3 up, float *gap = nullptr);
 /// Whether ground stands under `leg`'s sole (its shin found): the lower end of its foot, else of its
 /// shin, its lowest point under `under` along `up` (none: wherever it is), and what the ragdoll
@@ -401,10 +402,15 @@ bool closeBehind(Rig &rig, JPH::Vec3 xi, JPH::Vec3 runs, const Pendulum &at, flo
 JPH::Vec3 onGround(const Rig &rig, const Leg &leg, JPH::Vec3 ankle, JPH::Vec3 up, bool &found, Met *ground = nullptr);
 
 // What stands under its feet (`ragdollGround.cpp`, `ragdollReflexes.h` law 14).
-/// What `leg`'s sole stands on from now: `ground` (`Leg::ground`), and its grip on it
-/// (`Leg::grip`) — its sole's friction as its body has it and the ground's, met as the world meets
-/// two bodies; read anew for a piece other than the one it stood on — and the lean it holds there
-/// across `up` (`Reflexes::soleHolds`).
+/// What `leg`'s sole stands on from now: `ground` (`Leg::ground`), met under the ends of it
+/// `Met::ends` names — on a face not level across `up`, its normal the way out of that body where
+/// the sole's whole shape coming down first meets it, the
+/// slope the sole rests on: a sweep more —, its grip on it (`Leg::grip`) — its sole's friction as
+/// its body has it and the ground's, met as the world meets two bodies; read anew for a piece other
+/// than the one it stood on — and the lean it holds there across `up` (`Reflexes::soleHolds`); but
+/// where what it stood on, under another of its ends still — those its caller did not read anew
+/// (`standsOn`) —, holds it better (`holdsBetter`), that, under those ends alone: a sole set on two
+/// faces holds by the better.
 void meetGround(const Rig &rig, const Leg &leg, const Met &ground, JPH::Vec3 up);
 /// Reads anew what `rig`'s planted soles grip by (`Leg::grip`): a friction changed — the page's on
 /// the bodies `changed` (`World::frictionChanged`: a sole on one of them, or a sole one of them),
@@ -422,13 +428,16 @@ void forgetGround(Reflexes &r);
 /// moves: on still ground that holds its soles, nothing.
 void rideGround(Rig &rig, JPH::Vec3 up, float dt);
 /// The ground's push `accel` (m/s², across up) on `rig`'s centre, its pressure at `pressure`, as
-/// what its planted soles stand on gives it: itself while the ground's force leans off each
-/// sole's ground's normal — `slip.felt` of what it asks along the ground (none as made: itself
-/// always) — no further than its grip holds (`Leg::grip`) — whatever share of it the
-/// sole bears, that share leans as the whole —; past it, or sliding still, that sole slides, its
-/// share of the force by where the pressure stands between two planted ankles — the ground giving
-/// the body that friction alone, the leg's push past it throwing the foot (`Leg::slide`) — and the
-/// body grows wary of its footing (`Reflexes::wary`), calm again over `slip.calm` once none does.
+/// what its planted soles stand on gives it: itself while the ground's force on the body — its
+/// weight held up and that push — leans off each gripping sole's ground's normal no further than
+/// its grip holds (`Leg::grip`), whole or as it is felt — its weight whole, `slip.felt` of the
+/// push (none as made) —, whatever share of it the sole bears, that share leaning as the whole;
+/// past it both ways, or sliding still, that sole slides, its share of the whole force by where
+/// the pressure stands between two planted ankles — the ground giving the body that friction
+/// alone: setting off, less than that force asks along the ground, the leg's push past it
+/// throwing the foot the way it pushes; sliding, against its slide until it stops it
+/// (`Leg::slide`) — and the body grows wary of its footing (`Reflexes::wary`), calm again over
+/// `slip.calm` once none does.
 JPH::Vec3 gripGround(Rig &rig, JPH::Vec3 accel, JPH::Vec3 pressure, const Pendulum &at, float dt);
 /// A push `rig` gives itself off what it bears on (law 14), over one step: each part it moves given
 /// an acceleration of its centre and of its turn as the force and the torque the world integrates

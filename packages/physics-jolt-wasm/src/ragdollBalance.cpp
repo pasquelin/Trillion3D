@@ -1058,12 +1058,13 @@ Vec3 onSoles(Rig &rig, Vec3 pressure, Vec3 up) {
 /// The ground pushes through the soles on it alone (`pushOffGround`), at the `pressure` the stance
 /// asks of them for its pendulum `at`, under `pull`, as far as their grip on it holds
 /// (`gripGround`): past it they slide. Leaning less than every sole that grips holds
-/// (`Reflexes::holds`) by what it feels of it (`slip.felt`), none sliding nor wary (`afoot`), it
-/// gives the push as asked: no sole is looked at. Its hands on a wall (`wallSupport`), what its
-/// stance asks past its soles toward them is its arms' to give against the wall: the ground's
-/// force passes within its soles (`onSoles`). While an act's legs throw it (`Acts::throws`), it
-/// pushes nothing against the way they throw it (`Acts::goes`): their push that way is the
-/// throw's, which its stance would take back as a shove.
+/// (`Reflexes::holds`) by what it feels of it (`slip.felt`), none sliding nor wary (`afoot`) and
+/// none on ground leaning past its grip — `Reflexes::holds` none: there its weight is weighed
+/// against its grip whatever is felt (`gripGround`) —, it gives the push as asked: no sole is
+/// looked at. Its hands on a wall (`wallSupport`), what its stance asks past its soles toward them
+/// is its arms' to give against the wall: the ground's force passes within its soles (`onSoles`).
+/// While an act's legs throw it (`Acts::throws`), it pushes nothing against the way they throw it
+/// (`Acts::goes`): their push that way is the throw's, which its stance would take back as a shove.
 void pushStance(Rig &rig, const Pendulum &at, Vec3 pressure, uint8_t afoot, float pull, float dt) {
   if (handsOnWall(rig)) pressure = onSoles(rig, pressure, at.up);
   Vec3 accel = (at.centre - pressure) * (at.omega * at.omega);
@@ -1073,8 +1074,9 @@ void pushStance(Rig &rig, const Pendulum &at, Vec3 pressure, uint8_t afoot, floa
     Vec3 way = thrownWay(a, thrown);
     if (thrown > 0) accel -= way * std::min(accel.Dot(way), 0.0f);
   }
-  float felt = rig.tuned[TUNE_SLIP_FELT];
-  bool holds = !(afoot & (AFOOT_RIDES | AFOOT_WARY)) && accel.LengthSq() * (felt * felt) <= Square(rig.reflexes.holds * pull);
+  float felt = rig.tuned[TUNE_SLIP_FELT], held = rig.reflexes.holds;
+  bool still = !(afoot & (AFOOT_RIDES | AFOOT_WARY)) && held > 0;
+  bool holds = still && accel.LengthSq() * (felt * felt) <= Square(held * pull);
   pushOffGround(rig, holds ? accel : gripGround(rig, accel, pressure, at, dt), pressure, at.up, pull, Pusher::Stance);
 }
 

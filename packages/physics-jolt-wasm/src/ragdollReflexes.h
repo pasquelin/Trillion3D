@@ -489,17 +489,24 @@
 //    knows what it stands on as the cast that planted it, or the last that looked for its ground —
 //    as the sole moved on, what stands still changed, or on a floor that moves and is awake —, or
 //    the proof of its ground, met it (`Met`, `meetGround`): the body, its friction and normal
-//    there,
-//    whether it moves and gives, whether it is level. GRIP, as far as it is felt (`slip.felt`; none
-//    as made: its soles hold whatever is asked): the ground's force on the body — its weight held
-//    up and its push, ω²·(c − p − d) — leans off each planted sole's ground's normal no further
-//    than
-//    their contact's friction holds (`Leg::grip`) — whatever share of it the sole bears, that share
-//    leans as the whole —, μ the sole's friction as its body has it (`act('friction')` sets it
-//    there) and the ground's, met as the world meets two bodies (`combinedFriction`), read anew as
-//    either changes (`World::frictionChanged`, `regrip`: the soles on or of a body changed alone);
-//    past it, or sliding already, that sole
-//    slides, bearing its share of the force as the pressure stands between two planted ankles (the
+//    there — on a face not level, the way out of that body where the sole's whole shape coming
+//    down first meets it (`restingSlope`): a
+//    sole across a rail rests on it where it would touch it, not on the flank its cast met —,
+//    whether it moves and gives, whether it is level. A sole set on two faces — its heel on a
+//    kerb, its toes on a steep ramp before it — holds by the better: of what it stood on, under
+//    its ends not read anew, and the ground read anew under each end, the one that holds it best
+//    (`holdsBetter`), whatever the order they are read in — at a tie, the one read last —, is the
+//    ground it presses and rides. GRIP: a planted sole slips where the ground's force on the body
+//    — its weight held up and its push, ω²·(c − p − d) — leans off its ground's normal further
+//    than their contact's friction holds (`Leg::grip`), both whole and as it is felt — its weight
+//    whole, its push as far as it is felt (`slip.felt`; none as made: then no push slips a sole
+//    its weight alone does not, and on ground leaning past its grip none slips while its push down
+//    that slope — leaning into a pull up it — brings the whole force within its grip) —, whatever
+//    share of it the sole bears, that share leaning as the whole; μ the sole's friction as its
+//    body has it (`act('friction')` sets it there) and the ground's, met as the world meets two
+//    bodies (`combinedFriction`), read anew as either changes (`World::frictionChanged`, `regrip`:
+//    the soles on or of a body changed alone); slipping, or sliding already, that sole slides,
+//    bearing its share of the whole force as the pressure stands between two planted ankles (the
 //    lever's rule): the ground gives the body that friction alone, against the slide, and the leg's
 //    push past it throws the foot over the ground, the body's mass over its leg's — a foot shot out
 //    on ice, a sole carried down a slope too steep for it —, until friction stops it. Once a sole
@@ -625,6 +632,10 @@ struct Rig;
 /// protect the head), lying (writhe) and at rest (relaxed: it may get up).
 enum class Phase : uint8_t { Standing, Falling, Lying, Rested };
 
+/// A sole's ends as `standsOn` reads them, a bit each — its capsule's end A's
+/// (`RagdollPartState::endA`, bit 0) and its end B's (`endB`, bit 1) —, and both.
+constexpr uint8_t END_A = 1, END_B = 2, BOTH_ENDS = uint8_t(END_A | END_B);
+
 /// What a sole was found standing on (law 14, `metBy`): the surface's normal there, the body a cast
 /// met (none: never read) and the piece of its shape, its own friction there — its quad's
 /// material's on a height field, else its own (`frictionAt`).
@@ -638,7 +649,26 @@ struct Met {
   /// gives under what stands on it — a dynamic body, which the soles press (`pushOffGround`), a bed
   /// a body bounces on: no static or kinematic one.
   bool moves = false, level = true, gives = false;
+  /// The ends of a sole it stands under (`standsOn`'s bits): those it was met under, less those
+  /// that left it or were read anew since — both, as made, for ground met under neither alone: a
+  /// step's landing.
+  uint8_t ends = BOTH_ENDS;
 };
+
+/// Whether ground a sole holds by — the lean it holds there, `held` (`Reflexes::soleHolds`), and
+/// its grip, `grip` (`Leg::grip`) — holds it better than other ground, `thanHeld` and `thanGrip`
+/// its own: a greater lean, or one as great and a greater grip (`meetGround`).
+inline bool holdsBetter(float held, float grip, float thanHeld, float thanGrip) {
+  return held > thanHeld || (held == thanHeld && grip > thanGrip);
+}
+
+/// Whether two meetings name one piece of ground: the same body, `body` and `other`, and the same
+/// piece of its shape, `sub` and `otherSub` — read by `provedGround`, `meetEnds` and `standsOn`
+/// (`ragdollStep.cpp`) and by `meetGround` (`ragdollGround.cpp`).
+inline bool onePiece(JPH::BodyID body, const JPH::SubShapeID &sub, JPH::BodyID other,
+                     const JPH::SubShapeID &otherSub) {
+  return body == other && sub == otherSub;
+}
 
 /// How a step swings its leg (law 14): a step; a foot caught on its way, lowered where it was
 /// stopped; the step that answers a catch, its foot lifted high early; the step that closes its
