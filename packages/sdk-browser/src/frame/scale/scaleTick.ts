@@ -58,11 +58,11 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false
-  if (refresh.settled) paceDrawn(p, now, period, withheld)
+  if (refresh.settled) paceDrawn(p, now, withheld)
   cap.drawnAt = now
 }
 
-/** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
+/** A frame drawn at `now` on the display's refresh, one of the pace's where the pace is the
  *  loop's to set: an automatic scale that can still go down and aims at the cap's interval is
  *  fitted to it by the dynamic resolution, the pace at every refresh meanwhile (`unpaced`); one
  *  that aims at a slower cadence holds the pace to it while it can go down (`boundOf`): a frame
@@ -70,13 +70,14 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean, withheld: 
  *  image is `withheld` while the view loads (`../loop/firstImage.ts`) one of the pace's: the page
  *  sees no cadence of it, and its images — streaming, compiling, filling caches — are the
  *  opening's, not the cost of the play the pace is for; the load runs unpaced, the window starts at
- *  its end. */
-function paceDrawn(p: ScaleParts, now: number, period: number, withheld: boolean) {
+ *  its end. The refresh interval is read of the field it sits in (`refresh.display`), not passed:
+ *  a call that is not inlined boxes a fractional number it is passed. */
+function paceDrawn(p: ScaleParts, now: number, withheld: boolean) {
   const { w, cap, refresh } = p,
     s = Math.min(w.s, w.max)
   cap.pace.bound = boundOf(w.aim, w.bounds, s, cap.floor)
   if (withheld || unpaced(w.aim, w.bounds, s, cap.floor)) resetCadence(cap)
-  else paceFrame(cap.pace, now, refresh.gap, period, spans(cap), w.cpuMs)
+  else paceFrame(cap.pace, now, refresh.gap, refresh.display, spans(cap), w.cpuMs)
 }
 
 /**
