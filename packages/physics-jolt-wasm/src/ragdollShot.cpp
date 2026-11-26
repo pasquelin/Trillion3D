@@ -365,31 +365,138 @@ Vec3 trunkWay(const Rig &rig) {
   return r.chest == r.pelvis ? own : (rig.parts[r.chest].nowCentre - pelvis.nowCentre).NormalizedOr(own);
 }
 
-/// Folds a kneeling body's legs `fold` of the way from standing to on its knees: its shins turned
-/// back to the ground about its feet — a quarter turn —, its thighs swung `shot.kneelAhead` ahead
-/// at the fold's middle as its knees go forward, then over its knees, leaned back
-/// `shot.kneelSit`. Each joint's target is set from the turn its parent is wanted at — a hip's
-/// from its parent turned by `upright`, a knee's from its thigh's —, so its hips and knees hold its
-/// trunk up against its thighs, its shins and the ground under them, at `tone` of the page's
-/// muscle. Returns how far behind its knees its hips then stand.
-float foldLegs(Rig &rig, float fold, Quat upright, Vec3 front, Vec3 up, float tone) {
+/// How a kneeling leg comes down on its knee (`legDown`): how far on past flat its shin turns,
+/// radians — none for a leg that comes down on its ankle —; what of it stays on the ground — the
+/// end of its foot, as it stands on its shin, that meets the ground as its shin turns on past flat,
+/// else its ankle —, where that stands now, and how far ahead of it the leg's knee lands, metres;
+/// its foot (-1: none) and that foot's turn on its shin, laid.
+struct LegDown {
+  float lift = 0;
+  Vec3 base = Vec3::sZero();
+  float reach = 0;
+  int foot = -1;
+  Quat laid = Quat::sIdentity();
+};
+
+/// How leg `s` of a kneeling `rig` comes down: its shin turned on past flat, its foot held on it as
+/// it stands there now, till that foot reaches the ground with its knee down — every end of the
+/// foot's capsule its radius over the ground under a knee its calf's radius over it, as a knee
+/// bears (`bears`), read in the shin's own frame. The end that asks the most turn stays on the
+/// ground, that turn the shin's, the knee as far ahead of it as the shin so turned reaches: a foot
+/// on its toes holds them near under its ankle and its shin far past flat, a foot laid back along
+/// its shin sets them farther behind its knee and lets its shin down nearer flat. Its foot's
+/// laid pose: laid back along its shin as far as its ankle turns — from its pose on its shin at
+/// this step (`local`: the animation's, as the pose follower set it), held within its joint's own
+/// limits (`withinLimits`). A leg with no foot comes down as a shin does: on its ankle, its knee a
+/// shin's length ahead; so does one whose foot stays clear of the ground under a flat shin.
+LegDown legDown(const Rig &rig, int s) {
+  const Leg &leg = rig.reflexes.legs[s];
+  LegDown down{0.0f, ankleNow(rig, leg), leg.lower};
+  if (leg.foot < 0) return down;
+  const RagdollPartState &calf = rig.parts[leg.calf], &foot = rig.parts[leg.foot];
+  Vec3 along = (calf.tip - calf.joint).NormalizedOr(-Vec3::sAxisY());
+  down.foot = leg.foot;
+  down.laid = withinLimits(foot, rig.footLimits[s], pointed(foot, foot.local, along));
+  // Each end from the knee in the shin's frame, its foot turned on it as it stands: `x` along the
+  // shin, `y` toward the side its foot lies on; the shin turned on past flat by β, it stands
+  // x·sin β − y·cos β over the knee.
+  Quat stands = (calf.nowTurn.Conjugated() * foot.nowTurn).Normalized();
+  Vec3 toes = stands * (foot.tip - foot.joint);
+  Vec3 aside = (toes - along * toes.Dot(along)).NormalizedOr(Vec3::sZero());
+  float clear = foot.radius - calf.radius, lift = 0, a = 0, b = 0;
+  Vec3 end = foot.endA;
+  for (Vec3 at : {foot.endA, foot.endB}) {
+    Vec3 to = foot.onParent - calf.joint + stands * (at - foot.joint);
+    float x = to.Dot(along), y = to.Dot(aside), span = std::sqrt(x * x + y * y);
+    // An end on the knee itself asks no turn.
+    if (span <= 0) continue;
+    float turn = std::atan2(y, x) + std::asin(Clamp(clear / span, -1.0f, 1.0f));
+    if (turn <= lift) continue;
+    lift = turn;
+    a = x;
+    b = y;
+    end = at;
+  }
+  if (lift <= 0) return down;
+  down.lift = lift;
+  down.base = nowAt(foot, end);
+  down.reach = a * std::cos(lift) + b * std::sin(lift);
+  return down;
+}
+
+/// The most `leg`'s knee folds from straight, radians: from its thigh's line to its calf's as its
+/// joint holds them at its cone's middle (its frames, as `withinLimits` reads them), then that
+/// cone's half angle on about its plane axis (`aboutPlane`) — its hard limit, as an elbow's fold is
+/// read (`ragdollArms.h` mapFold).
+float kneeMost(const Rig &rig, const Leg &leg) {
+  const RagdollPartState &thigh = rig.parts[leg.thigh], &calf = rig.parts[leg.calf];
+  const SwingTwistConstraint &knee = *calf.constraint;
+  Quat middle = knee.GetConstraintToBody1() * knee.GetConstraintToBody2().Conjugated();
+  Vec3 straight = thigh.tip - thigh.joint, bent = middle * (calf.tip - calf.joint);
+  return std::atan2(straight.Cross(bent).Length(), straight.Dot(bent)) + calf.aboutPlane;
+}
+
+/// Folds a kneeling body's legs `fold` of the way from standing to on its knees, its thighs swung
+/// `shot.kneelAhead` ahead at the fold's middle as its knees go forward, then over its knees,
+/// leaned back `shot.kneelSit`. A leg that comes down on the end of its foot (`legDown`: its shin
+/// turned on past flat about it), till the body is on its knees (`onKnees`), turns what each of its
+/// joints holds up toward its way in the world on what it stands on, where that stands, its target
+/// read anew at each step — as a falling body's hips turn its trunk on the legs that bear it
+/// (`ragdollBrace.cpp` aimFallingLeg) —: its knee its thigh on its shin, its hip its pelvis by
+/// `upright` on its thigh; its trunk so keeps its lean whatever its pelvis leans, and its shin,
+/// which nothing turns, goes down about its foot onto its knee as its weight and the ground's push
+/// take its hips over it. Any other leg — one with no foot, or whose foot stays clear of the ground
+/// under a flat shin, which comes down on its ankle —, and every leg once the body is on its knees,
+/// is held as it is wanted: each joint's target set from the turn the part above it is wanted at —
+/// a hip's from its parent turned by `upright`, a knee's from its thigh's —, its shin turned back
+/// to the ground about its end over the fold, a quarter turn and on past flat as far as its foot,
+/// as it stands on its shin, asks (`legDown`), its thighs leaned back no further than such a knee
+/// folds (`kneeMost`); so its hips and knees hold its trunk up against its thighs, its shins and
+/// the ground under them, and the body above its shins is one piece. A leg told on its knees stands
+/// where that asks it: its knee bears with its foot's end down, its shin that far past flat, and a
+/// knee folded to its limit holds its thigh as upright as that bound. Its hips and knees at `tone`
+/// of the page's muscle. Each foot's motor is turned `fold` of the way from the animation's pose
+/// toward its laid pose, its muscle kept; `legDown` reads it as it stands on its shin, so how far
+/// past flat its shin goes follows it as it is laid. How each leg comes down, in `downs`; returns
+/// how far behind its knees its hips stand once its thighs lean back as asked, whatever its knees
+/// fold: the ground's push brings them there (`pushHips`) as its shins come down.
+float foldLegs(Rig &rig, float fold, bool onKnees, Quat upright, Vec3 front, Vec3 up, float tone,
+               LegDown (&downs)[2]) {
   Reflexes &r = rig.reflexes;
-  float shin = fold * 0.5f * JPH_PI, thigh = std::sin(JPH_PI * fold) * rig.tuned[TUNE_SHOT_KNEEL_AHEAD] + fold * rig.tuned[TUNE_SHOT_KNEEL_SIT];
-  Vec3 shinWay = -up * std::cos(shin) - front * std::sin(shin), thighWay = -up * std::cos(thigh) + front * std::sin(thigh);
-  for (const Leg &leg : r.legs) {
+  float ahead = rig.tuned[TUNE_SHOT_KNEEL_AHEAD], sit = rig.tuned[TUNE_SHOT_KNEEL_SIT];
+  float asked = std::sin(JPH_PI * fold) * ahead + fold * sit, thigh = asked, shins[2];
+  bool pivots[2];
+  for (int s = 0; s < 2; ++s) {
+    downs[s] = legDown(rig, s);
+    pivots[s] = downs[s].lift > 0 && !onKnees;
+    shins[s] = fold * (0.5f * JPH_PI + downs[s].lift);
+    if (!pivots[s]) thigh = std::min(thigh, kneeMost(rig, r.legs[s]) - shins[s]);
+  }
+  Vec3 thighWay = -up * std::cos(thigh) + front * std::sin(thigh);
+  for (int s = 0; s < 2; ++s) {
+    const Leg &leg = r.legs[s];
     RagdollPartState &upper = rig.parts[leg.thigh], &lower = rig.parts[leg.calf];
     const RagdollPartState &parent = rig.parts[upper.parent];
     Quat hip = (upright * parent.nowTurn).Normalized();
     // From the animation's pose of each bone on the one it hangs from as that one is wanted, not
     // from where it stands: a twist a twitch gave it is not kept.
     Quat thighTurn = pointed(upper, (hip * parent.atTurn.Conjugated() * upper.atTurn).Normalized(), thighWay);
-    Quat shinTurn = pointed(lower, (thighTurn * upper.atTurn.Conjugated() * lower.atTurn).Normalized(), shinWay);
-    upper.local = (hip.Conjugated() * thighTurn).Normalized();
+    // Coming down on its foot's end, its hip and knee read the part under them where it stands.
+    Quat shinTurn = lower.nowTurn;
+    if (!pivots[s]) {
+      Vec3 shinWay = -up * std::cos(shins[s]) - front * std::sin(shins[s]);
+      Quat wanted = (thighTurn * upper.atTurn.Conjugated() * lower.atTurn).Normalized();
+      shinTurn = pointed(lower, wanted, shinWay);
+    }
+    upper.local = (hip.Conjugated() * (pivots[s] ? upper.nowTurn : thighTurn)).Normalized();
     lower.local = (thighTurn.Conjugated() * shinTurn).Normalized();
     upper.driveMuscle = upper.muscle * tone;
     lower.driveMuscle = lower.muscle * tone;
+    if (downs[s].foot < 0) continue;
+    RagdollPartState &foot = rig.parts[downs[s].foot];
+    foot.local = foot.local.SLERP(downs[s].laid, fold).Normalized();
   }
-  return r.legs[0].upper * std::sin(thigh);
+  return r.legs[0].upper * std::sin(asked);
 }
 
 /// Whether a kneeling body bears on the ground at height `ground`: a sole, or a knee, within
@@ -405,22 +512,30 @@ bool bears(const Rig &rig, float ground, Vec3 up) {
 }
 
 /// The ground's push on a kneeling body, through its feet then its knees: its hips sped toward
-/// where they stand `back` behind its knees along `front` once down — its shins flat back from its
-/// knees to where their lower ends stand, the knees a shin's length ahead of them —, by a spring of
-/// `shot.kneelPushHz` critically damped, no more than `shot.kneelPush` of its weight — every part
-/// above its thighs moved with them, each thigh turned about its knee, its shins and feet given
-/// none, nor the parts torn off it. Its weight comes forward as its knees do, from the fold's
+/// where they stand `back` behind its knees along `front` once down — its knees as far ahead of
+/// what of each leg stays on the ground as its legs come down (`legDown`, in `downs`): a shin's
+/// length ahead of its ankle, or ahead of the end its foot, as it stands on its shin, sets down, a
+/// long foot's toes, over which it goes as it drops onto its knees, never held up on them —, by a
+/// spring of `shot.kneelPushHz` critically damped on its pelvis's speed, no more than
+/// `shot.kneelPush` of its weight — every part above its thighs moved with them, each thigh turned
+/// about its knee, its shins and feet given none, nor the parts torn off it. Its thighs and trunk
+/// held on their way in the world as it comes down on its feet's ends, and as one piece on its
+/// knees (`foldLegs`), its pelvis moves as all above its thighs does, and its knees, once down,
+/// hold its thighs over them; on its toes, its knees at their limit, the push draws its hips back
+/// toward where its thighs leaned back as asked would hold them, and has them there as its feet
+/// are laid and its shins come down. Its weight comes forward as its knees do, from the fold's
 /// start — what its feet push with moves it no faster —, and stays there as its knees lift off the
 /// ground. Hips on thighs turning about their knees move across the thighs alone: what goes along
 /// them would drive the knees over the ground. A force through what it kneels on (`PushOff`), no
-/// speed written: that ground — one that gives (`Shot::under`) — pushed back as hard under its knees.
-void pushHips(Rig &rig, float back, Vec3 front, Vec3 up) {
+/// speed written: that ground — one that gives (`Shot::under`) — pushed back as hard under its
+/// knees.
+void pushHips(Rig &rig, const LegDown (&downs)[2], float back, Vec3 front, Vec3 up) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &left = rig.parts[r.legs[0].thigh], &right = rig.parts[r.legs[1].thigh];
   Vec3 kneeL = nowAt(left, left.tip), kneeR = nowAt(right, right.tip);
   Vec3 hipL = nowAt(left, left.joint), hipR = nowAt(right, right.joint);
-  Vec3 ankles = (ankleNow(rig, r.legs[0]) + ankleNow(rig, r.legs[1])) * 0.5f, hips = (hipL + hipR) * 0.5f;
-  Vec3 down = ankles + front * (0.5f * (r.legs[0].lower + r.legs[1].lower) - back);
+  Vec3 footing = (downs[0].base + downs[1].base) * 0.5f, hips = (hipL + hipR) * 0.5f;
+  Vec3 down = footing + front * (0.5f * (downs[0].reach + downs[1].reach) - back);
   float omega = 2 * JPH_PI * rig.tuned[TUNE_SHOT_KNEEL_PUSH_HZ], most = rig.tuned[TUNE_SHOT_KNEEL_PUSH] * pullOn(rig);
   Vec3 accel = flat(down - hips, up) * (omega * omega) - flat(rig.parts[r.pelvis].speed, up) * (2 * omega);
   if (float asked = accel.Length(); asked > most) accel *= most / asked;
@@ -717,11 +832,14 @@ bool kneel(Rig &rig, float dt) {
   stoop += (std::max(2 * stoop, rig.tuned[TUNE_SHOT_KNEEL_SAG]) - stoop) * spent + rig.tuned[TUNE_SHOT_FOLD_SEEN] * r.fold;
   Vec3 lean = up * std::cos(stoop) + front * std::sin(stoop);
   float firm = rig.tuned[TUNE_SHOT_KNEEL_TONE] / world().fixedStep;
-  float back = foldLegs(rig, smooth(shot.kneel / folding), Quat::sFromTo(trunk, lean), front, up, firm);
+  LegDown downs[2];
+  Quat upright = Quat::sFromTo(trunk, lean);
+  float back = foldLegs(rig, smooth(shot.kneel / folding), shot.held >= 0, upright, front, up,
+                        firm, downs);
   for (RagdollPartState &part : rig.parts)
     if (part.role <= ROLE_HEAD) tone(part, firm);
   // The ground pushes through what bears on it.
-  if (bears(rig, shot.ground, up)) pushHips(rig, back, front, up);
+  if (bears(rig, shot.ground, up)) pushHips(rig, downs, back, front, up);
   // Landed: both knees down — within `shot.kneelKnee` shin radii of the ground —, its pelvis
   // slower than `shot.kneelLanded` along up: its drop over.
   const RagdollPartState &left = rig.parts[r.legs[0].thigh], &right = rig.parts[r.legs[1].thigh];
