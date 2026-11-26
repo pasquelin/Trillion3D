@@ -417,15 +417,30 @@
 //    (`shot.frontShot`), the trunk bent `shot.gutsBend` and the pelvis lowered `shot.gutsSink` for
 //    `shot.gutsTime` —; KNEES —
 //    `shot.kneesAfter` on, or as its balance is lost with a foot on the ground, active, on two
-//    legs,
-//    its shins fold back to the ground about its feet over `shot.kneelFold`, its thighs come over
-//    its
-//    knees leaned back `shot.kneelSit`, the ground's push through its feet and knees bringing its
-//    hips
-//    there, its hips and knees holding its trunk up against the ground, stooped `shot.kneelStoop`
-//    and
-//    by `shot.foldSeen` of a gut shot's fold, its muscles firm, for `shot.kneelTime`·knees,
-//    sagging;
+//    legs, its thighs swung ahead then come over its knees, leaned back `shot.kneelSit`, over
+//    `shot.kneelFold` (`foldLegs`): a leg that comes down on the end of its foot (`legDown`), till
+//    the body is on its knees, turns what each of its joints holds up toward its way in the world
+//    on what it stands on, where that stands, read anew at each step, as a falling body's hips
+//    turn its trunk on the legs that bear it — its knee its thigh on its shin, its hip its pelvis
+//    on its thigh, its trunk so keeping its lean whatever its pelvis leans, its shin, turned by
+//    nothing, going down about its foot onto its knee —; a leg with no foot, or whose foot stays
+//    clear of the ground under a flat shin, on its way down, and every leg once the body is on its
+//    knees, is held as it is wanted, each joint against the part above it as that one is wanted:
+//    its shin folded back to the ground about its end, a quarter turn and on past flat as far as
+//    its foot, as it stands on its shin, asks to set its end on the ground under a knee down, its
+//    thigh leaned back no further than its knee folds (`kneeMost`) — so the body is held where
+//    its legs stand as its knees land, one piece above its shins, rocked by a light push and
+//    brought back, gone over by a hard one —; its feet laid back along its shins over the fold,
+//    from the animation's pose, which lets its shins down nearer flat as they are laid; the
+//    ground's push through its feet and knees brings its hips over where its knees come down, as
+//    far ahead of what of each leg stays on the ground as its foot, as it stands on its shin, lets
+//    its knee down — on long feet it goes over its toes as it drops, never held up on them —,
+//    behind them as far as its thighs, leaned back as asked, hold them — its pelvis never ahead
+//    of its knees, its centre of mass, as it lands, may pass their line by a little —; on its
+//    knees once both are within `shot.kneelKnee` shin radii of the ground and its pelvis slower
+//    along up than `shot.kneelLanded`, its hips and knees holding its trunk up against the ground,
+//    stooped `shot.kneelStoop` and by `shot.foldSeen` of a gut shot's fold, its muscles firm, for
+//    `shot.kneelTime`·knees, sagging;
 //    then it goes limp — nothing poses it (`unposed`), falling or lying, nor do its own acts, which
 //    neither move it nor keep it from rest or awake — but while their level changes (law 4) —,
 //    what is done to it acting on it alone; till
