@@ -157,9 +157,8 @@ RShapeCast castOf(const Shape *shape, Quat turn, RVec3 start, Vec3 way) {
   return RShapeCast::sFromWorldTransform(shape, Vec3::sOne(), RMat44::sRotationTranslation(turn, start), way);
 }
 
-/// How much the face `hit` met looks up toward the part along `up`: the way from the part into what
-/// it met, the axis a cast gives moving what was met out.
-float facingUp(const ShapeCastResult &hit, Vec3 up) { return -hit.mPenetrationAxis.NormalizedOr(Vec3::sZero()).Dot(up); }
+/// How much the face `hit` met looks up toward the part along `up`: its way out (`wayOut`).
+float facingUp(const ShapeCastResult &hit, Vec3 up) { return wayOut(hit).Dot(up); }
 
 /// The first face a part's capsule cast up meets (`Rising`), each triangle or piece of a shape judged
 /// alone, but a side's: one it starts in whose way out looks across (`LOOKS_UP`) — a wall it leans

@@ -71,6 +71,17 @@ inline uint32_t sceneCasts = 0;
 /// The cosine of the tilt under which ground is level: half a degree. A foot lies on it as planted.
 constexpr float LEVEL_COSINE = 0.99996192f;
 
+/// Whether a face whose normal is `normal` is level across `up` (`LEVEL_COSINE`).
+inline bool isLevel(JPH::Vec3 normal, JPH::Vec3 up) { return normal.Dot(up) >= LEVEL_COSINE; }
+
+/// How far down a sole's cast for the ground under one of its ends reaches, in the sole's radii
+/// (`ragdollStep.cpp` standsOn): from a radius over that end to three under it, two under the
+/// sole's lowest point — as thick as the sole again. Its rims' casts reach as far
+/// (`rimFootprint`), a proof's as far shortened at each end (`provedGround`), and the sweep of its
+/// shape for the slope it rests on as far, the shape's lowest point setting off a radius under
+/// where that cast does (`ragdollGround.cpp` restingSlope).
+constexpr float SOLE_CAST_RADII = 4;
+
 /// The normal of the face `hit` met at `at`, a cast along `way` — `lock` its body's, against the
 /// cast for a body gone since.
 inline JPH::Vec3 faceNormal(const JPH::BodyLockRead &lock, const JPH::RayCastResult &hit, JPH::Vec3 at, JPH::Vec3 way) {
@@ -93,7 +104,7 @@ inline Met metBy(const JPH::RayCastResult &hit, JPH::Vec3 at, JPH::Vec3 way, JPH
   met.friction = frictionAt(body, hit.mSubShapeID2);
   met.moves = !body.IsStatic();
   met.gives = body.IsDynamic();
-  met.level = met.normal.Dot(up) >= LEVEL_COSINE;
+  met.level = isLevel(met.normal, up);
   return met;
 }
 

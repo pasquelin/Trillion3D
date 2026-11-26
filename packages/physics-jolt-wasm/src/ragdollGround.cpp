@@ -1,8 +1,13 @@
 // What stands under a standing body's feet (`ragdollReflexes.h` law 14): what its planted soles
-// stand on and the friction they hold by, their slide past it, a floor that moves under them and
-// carries them, the slope a foot lies on, and a step's foot caught by what stands in its way — each
-// through the balance's own stance and steps (`ragdollBalance.cpp`, `ragdollStep.cpp`). On still,
-// level ground that holds its soles, none of it changes the stance by a bit, and none of it casts.
+// stand on — on a face not level, the slope they rest on; on two faces, the one that holds them
+// better — and the friction they hold by, their slide past it, a floor that moves under them and
+// carries them, the slope a foot lies on, and a step's foot caught by what stands in its way —
+// each through the balance's own stance and steps (`ragdollBalance.cpp`, `ragdollStep.cpp`). On
+// still, level ground that holds its soles, none of it casts, and on one flat piece of it under a
+// sole none of it changes the stance by a bit; on two pieces, a sole stands on the one that holds
+// it best of what it stood on, under its ends not read anew, and the ground read anew under each
+// end — the greater lean its grip holds there, then the greater grip —, its stance's bounds read
+// from that one.
 #include "ragdollScene.h"
 #include "ragdollStep.h"
 
@@ -47,15 +52,15 @@ float coneOf(const Leg &leg, Vec3 force, Vec3 &along) {
   return leg.grip * std::max(pressed, 0.0f);
 }
 
-/// Whether the ground's force on the body, `force` per kilogram, leans off `leg`'s ground's normal
-/// further than its grip holds (`coneOf`), `felt` of what it must give along the ground felt
-/// against it (`slip.felt`; 1 for a blow's sweep): whatever share of it the sole bears, that share
-/// leans as the whole — it scales both what the ground must give along it and what its friction
-/// holds.
-bool slips(const Leg &leg, Vec3 force, float felt) {
+/// Whether a force on the body, `force` per kilogram — the ground's, whole or as its soles feel it
+/// (`gripGround`), or what the ground must hold a swept sole against (`sweepSole`) — leans off
+/// `leg`'s ground's normal further than its grip holds (`coneOf`): whatever share of it the sole
+/// bears, that share leans as the whole — it scales both what the ground must give along it and
+/// what its friction holds.
+bool slips(const Leg &leg, Vec3 force) {
   Vec3 along;
   float most = coneOf(leg, force, along);
-  return along.LengthSq() * (felt * felt) > most * most;
+  return along.LengthSq() > most * most;
 }
 
 /// Wary of its footing a reaction after a sole `slid`; calm again over `slip.calm` once none does,
@@ -71,7 +76,9 @@ void calm(Rig &rig, bool slid, float dt) {
 /// ground's force (per kilogram of the body it holds up and pushes, `loaded` kg): what the ground
 /// cannot hold of it along its ground — past its contact's friction — is the leg's push on the
 /// foot, which throws it at the body's mass over the leg's, the ground's friction against its
-/// slide, until that stops it. Returns what the body then misses of the ground's push, per
+/// slide, until that stops it. A sole sets off only where `force` leans past its grip (`slips`):
+/// its friction then gives less than `force` asks along the ground, and the sole goes the way its
+/// leg pushes it, never the other. Returns what the body then misses of the ground's push, per
 /// kilogram.
 Vec3 slideSole(const Rig &rig, Leg &leg, Vec3 force, float loaded, float dt) {
   Vec3 along;
@@ -101,19 +108,83 @@ void readGrip(const Rig &rig, const Leg &leg, Vec3 up) {
   leanHeld(rig, leg, up);
 }
 
+/// The first face of `body` a sole's whole shape coming down meets (`restingSlope`): its way out
+/// there (`wayOut`) — none of a face it starts in, a side it leans on or ground it stands sunk in
+/// past its lift, nor of a height field's hole, which nothing meets (`isHole`).
+class ComesDownOn final : public CastShapeCollector {
+public:
+  explicit ComesDownOn(const Body &body) : body(body) {}
+  void AddHit(const ShapeCastResult &hit) override {
+    const float early = hit.GetEarlyOutFraction();
+    if (early >= GetEarlyOutFraction() || hit.mFraction <= 0) return;
+    if (isHole(body, hit.mSubShapeID2)) return;
+    UpdateEarlyOutFraction(early);
+    out = wayOut(hit);
+  }
+  Vec3 out = Vec3::sZero();
+
+private:
+  const Body &body;
+};
+
+/// Lays `leg`'s ground (`Leg::ground`), its face met not level across `up`, on the slope its sole
+/// rests on: the way out of that body where the sole's whole shape, as its body stands, first comes
+/// down on it, and whether that is level; met none, the face
+/// its cast met. The shape is swept from its body's centre-of-mass frame, the one a cast takes
+/// (`RShapeCast`), lifted its radius — its lowest point where its lower end's middle stands — and
+/// down as far as its ground's cast reaches (`SOLE_CAST_RADII` of its radii, `standsOn`): its
+/// lowest point down to three radii under where it stands, a radius past where that cast looks. On
+/// a plane, the plane's; on a round piece — a pipe, a rail, a log, another body's limb —, where the
+/// sole would touch it: a calf's 5 cm round end across a 3 cm rail, 1.8 cm behind its crown, rests
+/// on it 13° off up where the rail's flank under its cast leans 37°. A cast (`sceneCasts`).
+void restingSlope(const Rig &rig, const Leg &leg, Vec3 up) {
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  BodyLockRead sole(locks, rig.ragdoll->GetBodyID(soleOf(leg)));
+  BodyLockRead under(locks, leg.ground.body);
+  if (!sole.Succeeded() || !under.Succeeded()) return;
+  const Body &part = sole.GetBody(), &onto = under.GetBody();
+  const RagdollPartState &state = rig.parts[soleOf(leg)];
+  float radius = state.radius;
+  RMat44 from = part.GetCenterOfMassTransform();
+  RVec3 start = from.GetTranslation() + up * radius;
+  from.SetTranslation(start);
+  RShapeCast cast(part.GetShape(), Vec3::sOne(), from, up * (-SOLE_CAST_RADII * radius));
+  ComesDownOn down(onto);
+  ++sceneCasts;
+  onto.GetTransformedShape().CastShape(cast, ShapeCastSettings(), start, down);
+  if (!down.out.IsNearZero()) leg.ground.normal = down.out;
+  leg.ground.level = isLevel(leg.ground.normal, up);
+}
+
 }  // namespace
 
 void meetGround(const Rig &rig, const Leg &leg, const Met &ground, Vec3 up) {
-  // A floor that moves and ground that stays keep nothing of the other's found (`Leg::proved`), nor
-  // does a floor that moves keep another's: what was found on it stood in its own frame.
-  if (ground.moves != leg.ground.moves || (ground.moves && ground.body != leg.ground.body))
-    leg.provedEpoch[0] = leg.provedEpoch[1] = 0;
+  float &holds = rig.reflexes.soleHolds[legSide(rig.reflexes, leg)];
+  // What it stood on, how well that held it, and its ends that stand on it still but this one's.
+  const Met stood = leg.ground;
+  const float stoodHeld = holds, stoodGrip = leg.grip;
+  const uint8_t others = uint8_t(stood.ends & ~ground.ends);
   // The same piece of the same body met again: its grip as read — a friction changed is read anew
-  // (`regrip`) —, its normal alone anew.
-  bool same = ground.body == leg.ground.body && ground.sub == leg.ground.sub && !ground.body.IsInvalid();
+  // (`regrip`) —, its normal alone anew: on a face not level, the slope its sole rests on.
+  bool same = onePiece(ground.body, ground.sub, stood.body, stood.sub) &&
+              !ground.body.IsInvalid();
   leg.ground = ground;
+  if (!ground.level) restingSlope(rig, leg, up);
   if (same) leanHeld(rig, leg, up);
   else readGrip(rig, leg, up);
+  // A sole set on two faces holds by the better — the ground it presses and rides: what it stood
+  // on, under another of its ends still, is kept where that holds it better (`holdsBetter`).
+  if (others && !stood.body.IsInvalid() && holdsBetter(stoodHeld, stoodGrip, holds, leg.grip)) {
+    leg.ground = stood;
+    leg.ground.ends = others;
+    leg.grip = stoodGrip;
+    holds = stoodHeld;
+  }
+  // A floor that moves and ground that stays keep nothing of the other's found (`Leg::proved`), nor
+  // does a floor that moves keep another's: what was found on it stood in its own frame.
+  const Met &now = leg.ground;
+  if (now.moves != stood.moves || (now.moves && now.body != stood.body))
+    leg.provedEpoch[0] = leg.provedEpoch[1] = 0;
 }
 
 void regrip(Rig &rig, const std::vector<BodyID> *changed) {
@@ -198,7 +269,7 @@ void rideGround(Rig &rig, Vec3 up, float dt) {
       // sole stays where it stands on the floor (`standsOn`) —, and the lean its grip holds there.
       leg.footTurn = (turn * leg.footTurn).Normalized();
       leg.ground.normal = (turn * leg.ground.normal).Normalized();
-      leg.ground.level = leg.ground.normal.Dot(up) >= LEVEL_COSINE;
+      leg.ground.level = isLevel(leg.ground.normal, up);
       leanHeld(rig, leg, up);
     }
     floor += velocity * share[s];
@@ -231,11 +302,19 @@ void rideGround(Rig &rig, Vec3 up, float dt) {
 
 Vec3 gripGround(Rig &rig, Vec3 accel, Vec3 pressure, const Pendulum &at, float dt) {
   Reflexes &r = rig.reflexes;
-  // The ground's force on the body, per kilogram: its weight held up, and its push — as far as it
-  // is felt against its soles' grip (`slip.felt`; none as made: they hold whatever it asks).
-  Vec3 force = at.up * at.pull + accel;
-  float felt = rig.tuned[TUNE_SLIP_FELT];
-  bool slip[2] = {gripping(r.legs[0]) && slips(r.legs[0], force, felt), gripping(r.legs[1]) && slips(r.legs[1], force, felt)};
+  // The ground's force on the body, per kilogram: its weight held up and its push (`force`); as its
+  // soles feel it (`asked`), that weight whole and its push as far as it is felt (`slip.felt`; none
+  // as made: then no push slips a sole its weight alone does not). A gripping sole slips where both
+  // lean off its ground's normal past its grip, and slides by its share of the whole force: where
+  // the whole force leans within its grip — a body leaning down a slope too steep for its weight
+  // alone, into a push up it —, its friction holds the sole where it stands; where it slips, its
+  // friction gives less than the whole force asks along the ground, and the sole goes the way its
+  // leg pushes it (`slideSole`).
+  Vec3 weight = at.up * at.pull, force = weight + accel;
+  Vec3 asked = weight + accel * rig.tuned[TUNE_SLIP_FELT];
+  bool slip[2] = {};
+  for (int s = 0; s < 2; ++s)
+    slip[s] = gripping(r.legs[s]) && slips(r.legs[s], asked) && slips(r.legs[s], force);
   // Soles that hold, none sliding, leave the push as it is, to the bit; it calms over `slip.calm`.
   if (!r.sliding && !slip[0] && !slip[1]) {
     calm(rig, false, dt);
@@ -460,7 +539,7 @@ void sweepSole(Rig &rig, int struck, Vec3 impulse) {
   // slides as a slipping one does (`slideSole`), its leg's mass thrown, its friction against it.
   float loaded = std::max(r.loaded, 1e-3f);
   Vec3 force = up * (pullOn(rig) * share[part.leg]) - impulse * (sweep / (dt * loaded));
-  if (leg.slide == Vec3::sZero() && !slips(leg, force, 1.0f)) return;
+  if (leg.slide == Vec3::sZero() && !slips(leg, force)) return;
   // What the body misses of the ground is read by the stance's next step (`gripGround`), the sole
   // sliding then.
   (void)slideSole(rig, leg, force, loaded, dt);
