@@ -186,11 +186,14 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
       return count
     },
     /** The tick of a frame's last step, as the worker hands it — the frame having taken `steps`,
-     *  one by default —: its ragdolls', and its vehicles' while one is held (their speed, engine
-     *  and gear). */
+     *  one by default —: its ragdolls', and its vehicles' while one is held, their poses and then
+     *  their speed, engine and gear read from the same records, as a session does. */
     receive(steps = 1) {
       ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, steps, page.s.wakes)
-      if (driven.size) vehicles.receive({ words: jolt.vehicles().slice(), befores: null }, steps)
+      if (!driven.size) return
+      const records = jolt.vehicles().slice()
+      vehicles.receive({ words: records, befores: null }, steps)
+      vehicles.note(records, new Float32Array(records.buffer), records.length)
     },
     /** `frames` frames of one fixed step each (`frame`, `step`, `receive`); `animate(frame)` writes
      *  the animation first, as a clip does. */
