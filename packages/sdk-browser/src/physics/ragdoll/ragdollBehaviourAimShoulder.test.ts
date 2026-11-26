@@ -10,8 +10,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -19,7 +17,6 @@ import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import {
   angleOf,
   centreOf,
-  dot,
   FRONT,
   minus,
   once,
@@ -31,7 +28,14 @@ import {
   wayOf,
 } from './ragdollBehaviour.fixture.ts'
 import { DEG, deg, frames, jointOf, n, rankOf, wrap } from './ragdollBehaviourBody.fixture.ts'
-import { armed, FAR, muzzleOff, PISTOL, settledAfter } from './ragdollBehaviourAim.fixture.ts'
+import {
+  armed,
+  FAR,
+  muzzleOff,
+  PISTOL,
+  settledAfter,
+  twistOf,
+} from './ragdollBehaviourAim.fixture.ts'
 import { standingBody } from './ragdollBehaviourShot.fixture.ts'
 import { AHEAD, AIM_KEPT, TURN_LEAST } from './ragdollBehaviourShotStance.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -60,28 +64,6 @@ const ARMED_FAR = 20
  *  forearm holds. */
 type Shoulder = 'person' | 'far'
 type Holds = 'nothing' | 'pistol'
-
-/**
- * Part `k`'s twist on its parent as its joint reads it (`ragdollShared.h` twistOf), rad: its turn
- * on its parent from the middle of its swing cone — the part at rest turned by
- * `R(planeAxis, planeCentre) · R(n, normalCentre)`, `n = twistAxis × planeAxis` (`RagdollJoint`) —
- * split into a swing off that middle and a turn about its twist axis: that turn, within a half
- * turn either way. The T-posed humanoid's bones stand unturned at rest.
- */
-function twistOf(ragdoll: Ragdoll, k: number) {
-  const { joint, parent } = ragdoll.asset.parts[k]
-  const axis = new Vector3().fromArray(joint.twistAxis),
-    plane = new Vector3().fromArray(joint.planeAxis)
-  const normal = axis.clone().cross(plane)
-  const middle = new Quaternion()
-    .setFromAxisAngle(plane, joint.planeCentre ?? 0)
-    .multiply(new Quaternion().setFromAxisAngle(normal, joint.normalCentre ?? 0))
-  const turn = middle
-    .invert()
-    .multiply(ragdoll.parts[parent].quaternion.clone().invert())
-    .multiply(ragdoll.parts[k].quaternion)
-  return wrap(2 * Math.atan2(dot(turn, axis), turn.w))
-}
 
 /** `asset` with a person's joints, its right shoulder's twist range turned `SHIFT` further. */
 const farShoulder = (asset: RagdollAsset): RagdollAsset => ({
