@@ -549,13 +549,14 @@ constexpr int PROOF_CORNERS = 4;
 bool provedGround(const Rig &rig, Vec3 end, Vec3 up, float radius, float reach, Met &ground) {
   if (2 * radius <= reach) return false;
   Vec3 a = up.GetNormalizedPerpendicular() * reach, b = up.Cross(a);
-  Vec3 from = end + up * (radius - reach), way = up * -(4 * radius - 2 * reach);
+  Vec3 from = end + up * (radius - reach), way = up * -(SOLE_CAST_RADII * radius - 2 * reach);
   RayCastResult first;
   for (int k = 0; k < PROOF_CORNERS; ++k) {
     RayCastResult hit;
     if (!castStatic(rig, from + (k & 1 ? a : -a) + (k & 2 ? b : -b), way, hit)) return false;
     if (k == 0) first = hit;
-    else if (hit.mBodyID != first.mBodyID || hit.mSubShapeID2 != first.mSubShapeID2) return false;
+    else if (!onePiece(hit.mBodyID, hit.mSubShapeID2, first.mBodyID, first.mSubShapeID2))
+      return false;
   }
   ground = metBy(first, from - a - b + way * first.mFraction, way, up);
   return true;
@@ -615,17 +616,19 @@ int proofSpans(const Rig &rig, const Leg &leg, Vec3 end, float radius) {
 
 /// Whether end `e` of `leg`'s sole, at `end`, stands on ground proved under it (`Leg::proved`):
 /// still within half the square it was proved over (`stillAt`); else proved anew where it stands,
-/// `anew` then set, over as many spans as its way asks (`proofSpans`), the piece proved what it
-/// stands on (`meetGround`) — once: a proof that failed is tried again when the end has left half
-/// the square it was tried over, when what stands still has moved on, or when the end asks a
-/// narrower one, whose casts reach farther along up (`provedGround`); meanwhile, past one wider
-/// than a span, the end is looked for as one no proof pays for —; where none pays, an end moving on
-/// faster is looked for by its sole's one cast (`standsOn`), its ground met anew, and seen there
-/// unproved (`Leg::provedEpoch` 0: never), to be asked again at the next step. Held until it left
-/// half the square that failed, a planted sole's end whose proof six spans wide failed at its first
-/// corner, its casts there 1.7 cm long where one span's are 12, was cast for at each of the 123
-/// frames left of its stumble, its body standing still.
-bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float radius, bool &anew) {
+/// `anew` then set, over as many spans as its way asks (`proofSpans`), the piece proved given in
+/// `ground` and `e`'s bit set in `fresh`, for what the sole stands on (`meetEnds`) — once: a proof
+/// that failed is tried again when the end has left half the square it was tried over, when what
+/// stands still has moved on, or when the end asks a narrower one, whose casts reach farther along
+/// up (`provedGround`); meanwhile, past one wider than a span, the end is looked for as one no
+/// proof pays for —; where none pays, an end moving on faster is looked for by its sole's one cast
+/// (`standsOn`), its ground met anew, and seen there unproved (`Leg::provedEpoch` 0: never), to be
+/// asked again at the next step. Held until it left half the square that failed, a planted sole's
+/// end whose proof six spans wide failed at its first corner, its casts there 1.7 cm long where one
+/// span's are 12, was cast for at each of the 123 frames left of its stumble, its body standing
+/// still.
+bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float radius, bool &anew,
+              Met &ground, uint32_t &fresh) {
   int8_t &proof = leg.proved[e];
   // Proved, it stands on it while it stays within half its square: its way is read only past that.
   if (proof > 0 && stillAt(end, leg.provedAt[e], leg.provedEpoch[e], up, halfSpan(rig) * float(proof))) return true;
@@ -638,11 +641,31 @@ bool onProved(const Rig &rig, const Leg &leg, int e, Vec3 end, Vec3 up, float ra
   anew = true;
   leg.provedAt[e] = end;
   leg.provedEpoch[e] = asked ? world().staticEpoch : 0;
-  Met ground;
   bool proved = asked && provedGround(rig, end, up, radius, rig.tuned[TUNE_STEP_GROUND_SPAN] * float(asked), ground);
   proof = int8_t(proved ? asked : asked > 1 ? -asked : 0);
-  if (proved) meetGround(rig, leg, ground, up);
+  if (proved) fresh |= 1u << e;
   return proved;
+}
+
+/// What `leg`'s sole stands on as its ends were read (`standsOn`), `on` those that stand, as
+/// `planted`: of what it stood on, under those of its ends that stand and were not read anew —
+/// none for a sole coming down —, and the ground under each end of `fresh` read anew, met in turn
+/// with `found`, each under its own end (`meetGround`), the one that holds it best, whatever order
+/// they are met in — at a tie, the one met last —: a sole set on two faces holds by the better.
+/// Two ends on one piece are met as one, under both, as the second's: one sweep reads the slope
+/// the sole rests on there (`ragdollGround.cpp` restingSlope).
+void meetEnds(const Rig &rig, const Leg &leg, Met (&found)[2], uint32_t fresh, uint32_t on,
+              bool planted, Vec3 up) {
+  leg.ground.ends = uint8_t(planted ? leg.ground.ends & on & ~fresh : 0);
+  if (fresh == BOTH_ENDS && onePiece(found[0].body, found[0].sub, found[1].body, found[1].sub)) {
+    found[1].ends = BOTH_ENDS;
+    return meetGround(rig, leg, found[1], up);
+  }
+  for (int e = 0; e < 2; ++e) {
+    if (!(fresh & (1u << e))) continue;
+    found[e].ends = uint8_t(1u << e);
+    meetGround(rig, leg, found[e], up);
+  }
 }
 
 }  // namespace
@@ -714,7 +737,8 @@ void rimFootprint(Rig &rig, const Leg &leg, uint32_t on, Vec3 up, Polygon &poly)
     if (movedOn(rims.at[s][e], rims.epoch[s][e], ends[e], up, halfSpan(rig)) || !stays) {
       found = 0;
       for (int k = 0; k < ways; ++k) {
-        Vec3 from = ends[e] + out[k] + up * sole.radius, way = up * (-4 * sole.radius);
+        Vec3 from = ends[e] + out[k] + up * sole.radius;
+        Vec3 way = up * (-SOLE_CAST_RADII * sole.radius);
         RayCastResult hit;
         if (leg.ground.moves ? castHit(rig, from, way, hit) : castStatic(rig, from, way, hit)) found |= 1u << k;
       }
@@ -734,10 +758,10 @@ uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
   float stood = leg.planted ? leg.plantLow : lowest(sole, sole.at, sole.atTurn, up) + rig.reflexes.level;
   // Its capsule's ends now: the lower one, less its radius, is its lowest point.
   Vec3 ends[] = {nowAt(sole, sole.endA), nowAt(sole, sole.endB)};
-  float low = std::min(ends[0].Dot(up), ends[1].Dot(up)), reach = 4 * sole.radius;
+  float low = std::min(ends[0].Dot(up), ends[1].Dot(up)), reach = SOLE_CAST_RADII * sole.radius;
   if (low - sole.radius - stood >= rig.tuned[TUNE_BODY_TOUCH_GAP]) return 0;
   // A planted sole asks only whether ground stands under it; coming down — `gap` asked —, or a
-  // planted end looked for anew, what the last end its cast met stands on is what it stands on.
+  // planted end looked for anew, what its ends' casts met is what it stands on (`meetEnds`).
   bool planted = !gap && leg.planted, anew = gap != nullptr, moves = planted && leg.ground.moves;
   // On a floor that moves — the static ground under it no ground of its —, its ends are read in
   // that floor's own frame: one still where it was cast for on it stands as it was found, however
@@ -745,13 +769,14 @@ uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
   RMat44 toFloor;
   bool held = moves && floorFrame(leg.ground.body, toFloor);
   Vec3 floorUp = held ? toFloor.Multiply3x3(up) : up;
-  uint32_t on = 0;
-  RayCastResult met;
-  int last = -1;
+  bool proofs = planted && !moves;
+  uint32_t on = 0, fresh = 0, cast = 0;
+  Met found[2];
+  RayCastResult rays[2];
   for (int e = 0; e < 2; ++e) {
     if (ends[e].Dot(up) - low > sole.radius) continue;
     // On ground proved there, no cast.
-    if (planted && !moves && onProved(rig, leg, e, ends[e], up, sole.radius, anew)) {
+    if (proofs && onProved(rig, leg, e, ends[e], up, sole.radius, anew, found[e], fresh)) {
       on |= 1u << e;
       continue;
     }
@@ -759,17 +784,26 @@ uint32_t standsOn(const Rig &rig, const Leg &leg, Vec3 up, float *gap) {
       if (leg.proved[e]) on |= 1u << e;
       continue;
     }
-    RayCastResult hit;
-    bool hits = castHit(rig, ends[e] + up * sole.radius, up * -reach, hit);
+    bool hits = castHit(rig, ends[e] + up * sole.radius, up * -reach, rays[e]);
     if (moves) leg.proved[e] = hits;
     anew = anew || moves;
     if (!hits) continue;
     on |= 1u << e;
-    met = hit;
-    last = e;
-    if (gap) *gap = std::min(*gap, hit.mFraction * reach - 2 * sole.radius);
+    cast |= 1u << e;
+    if (gap) *gap = std::min(*gap, rays[e].mFraction * reach - 2 * sole.radius);
   }
-  if (last >= 0 && anew) meetGround(rig, leg, metBy(met, ends[last] + up * (sole.radius - reach * met.mFraction), up * -reach, up), up);
+  // What each end's cast met, as it was looked for anew: one piece under both read once.
+  for (int e = 1; anew && e >= 0; --e) {
+    if (!(cast & (1u << e))) continue;
+    fresh |= 1u << e;
+    const RayCastResult &ray = rays[e], &other = rays[1];
+    bool bothCast = e == 0 && (cast & END_B);
+    if (bothCast && onePiece(ray.mBodyID, ray.mSubShapeID2, other.mBodyID, other.mSubShapeID2))
+      found[0] = found[1];
+    else
+      found[e] = metBy(ray, ends[e] + up * (sole.radius - reach * ray.mFraction), up * -reach, up);
+  }
+  meetEnds(rig, leg, found, fresh, on, planted, up);
   return on;
 }
 

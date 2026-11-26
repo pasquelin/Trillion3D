@@ -63,7 +63,7 @@ void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   if (!closest.HadHit()) return;
   const ShapeCastResult &hit = closest.mHit;
   writeHit(out, hit.mBodyID2, hit.mFraction, origin + hit.mContactPointOn2,
-           [&](const Body &) { return -hit.mPenetrationAxis.NormalizedOr(Vec3::sZero()); });
+           [&](const Body &) { return wayOut(hit); });
 }
 
 /// Answers the query `q` into `out`: through its one body, or every body of the ignore set it

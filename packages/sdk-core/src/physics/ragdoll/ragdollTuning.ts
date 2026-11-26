@@ -1041,11 +1041,14 @@ export const RAGDOLL_TUNING = {
      *  along its ground: 0 none, its leg takes it all; 1 all of it, the sole thrown off its plant past
      *  what its friction holds, as a kick sweeps a leg. */
     sweep: ratio(0, 0, 1),
-    /** How much of what its balance asks of its planted soles along the ground it feels against
-     *  their grip: 0, the default, none — they hold whatever is asked, sliding only when swept
-     *  (`sweep`); 1 all of it, no more than the friction the world meets them with: past it they
-     *  slide, and it grows wary. An act's push off the ground (a dodge, a run) is held to their grip
-     *  whatever this is. */
+    /** How much of its balance's push off the ground it feels against its planted soles' grip,
+     *  beside its weight, felt whole: a sole slips where its weight with that share of the push
+     *  and its weight with the whole of it both lean past its grip. 0, the default, none — no push
+     *  slips a sole its weight alone does not, and on ground leaning past their grip none slips
+     *  while the push down that slope — leaning into a pull up it — brings the whole within their
+     *  grip; 1 all of it, no more than the friction the world meets them with. Past it they slide,
+     *  as a swept sole does (`sweep`), and it grows wary. An act's push off the ground (a dodge, a
+     *  run) is held to their grip whatever this is. */
     felt: ratio(0, 0, 1),
     /** How far a planted foot lies on a slope under it, turned from up onto the ground's normal
      *  within its ankle's limits: 0, the default, none — it keeps the turn it was planted at, on

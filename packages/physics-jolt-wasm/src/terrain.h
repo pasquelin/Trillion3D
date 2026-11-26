@@ -12,6 +12,7 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 
 #include "words.h"
@@ -57,6 +58,15 @@ inline float combinedFriction(float a, float b) { return 0.5f * (a + b); }
 bool castRayPastHoles(const JPH::NarrowPhaseQuery &query, const JPH::RRayCast &ray,
                       JPH::RayCastResult &hit, const JPH::ObjectLayerFilter &blocks,
                       const JPH::BodyFilter &ignored);
+
+/// The way out of what a shape's cast met at `hit`, toward the shape — the face's own way out
+/// there —: against the axis the cast gives to move what it met out of the shape
+/// (`ShapeCastResult::mPenetrationAxis`), of unit length; none for no axis. What a sweep the page
+/// asks gives as the normal of what it met (`restore.cpp`), and what a ragdoll's sweeps read
+/// (`ragdollGrounded.cpp` facingUp, `ragdollGround.cpp` restingSlope).
+inline JPH::Vec3 wayOut(const JPH::ShapeCastResult &hit) {
+  return -hit.mPenetrationAxis.NormalizedOr(JPH::Vec3::sZero());
+}
 
 /// A region a HEIGHT_FIELD_WRITE names and its values, `width` × `depth` row by row along x: the
 /// page's heights before the body's scale, or quads' material ranks.
