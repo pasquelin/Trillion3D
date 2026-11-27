@@ -1,14 +1,19 @@
 // The acts on the ground (`ragdollActs.h` law 14, `ragdollRise.cpp`, `ragdollCrawl.cpp`), measured
 // as a person's on the test humanoid: knocked down onto its face or its back, it gets up by its own
-// muscles in 2 to 4 s once its fall has landed, its knees never bent backward; weakened past what
-// lifts it, it tries, lies back and comes to rest; the get-up with no clip asks it, and once up —
-// or lain back — lets it go, asking again after a wait doubled for each try lain back in a row;
-// wounded, it crawls a few tenths of a metre a second with its trunk low, a spared arm dragging.
+// muscles in 2 to 4 s once its fall has landed and stays up, on the ground, its knees never bent
+// backward — on a person's feet (`withFeet`), its hands the row's own (`withPerson`), its head
+// guarded as the row guards it: a leg with no foot has no sole to be stood up on from all fours
+// (`ragdollBehaviourActsRise.test.ts`) —; weakened past what lifts it, it tries, lies back and
+// comes to rest; the get-up with no clip asks it, and once up — or lain back — lets it go, asking
+// again after a wait doubled for each try lain back in a row; wounded, it crawls a few tenths of a
+// metre a second with its trunk low, a spared arm dragging. The catalogue's proof of `riseUnaided`
+// shows its row on the row's own humanoid, which has no feet.
 // Lengths in metres, a frame one fixed step; its front -z, its right +x.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { OP } from '../../../../sdk-core/src/physics/layout.ts'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   ragdollBehaviour,
   type RagdollBehaviourId,
@@ -20,11 +25,20 @@ import {
   RAGDOLL_STATUS as S,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { ragdollPage } from './ragdoll.fixture.ts'
-import { centreOf, cross, minus, STEP, tipOf } from './ragdollBehaviour.fixture.ts'
+import {
+  centreOf,
+  cross,
+  lowestOf,
+  minus,
+  STEP,
+  tipOf,
+  withPerson,
+} from './ragdollBehaviour.fixture.ts'
 import { acrossOf, frames, n, rankOf, seconds, tuned } from './ragdollBehaviourBody.fixture.ts'
 import { prove } from './ragdollBehaviourProof.fixture.ts'
 import { GROUND_PROOFS } from './ragdollBehaviourProofsFallsGround.fixture.ts'
 import { flatGap, staged, type Hook } from './ragdollBehaviourStand.fixture.ts'
+import { withFeet } from './ragdollFeet.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
 import { ofOp, taken } from './ragdollWords.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -55,20 +69,31 @@ function backward(ragdoll: Ragdoll) {
   )
 }
 
-/** Row `id` staged and shown — `stimulus` in place of its own when given —, run for its time: the
- *  frames it had fallen at and stood again at (-1: never), and its knees' worst bend backward. */
+/** The row's humanoid, its hands and a person's joints (`withPerson`), on a person's feet. */
+const footed = (asset: RagdollAsset) => withFeet(withPerson(asset))
+
+/** Row `id` staged on the footed humanoid and shown — `stimulus` in place of its own when given —,
+ *  run for its time: the frames it had fallen at and stood again at for good — the first of the
+ *  frames it stands on through the end of its time, once fallen; -1: never, or down again at the
+ *  end —, its knees' worst bend backward, and how far its lowest support stands at the end over
+ *  the ground it stood on: the lower of its soles. */
 async function shown(id: RagdollBehaviourId, stimulus?: RagdollStimulus) {
   const row = ragdollBehaviour(id)
-  const { world, ragdoll } = await staged(row)
+  const { world, ragdoll } = await staged(row, footed)
   ragdoll.show(id, {}, stimulus)
-  let [fell, rose, knees] = [-1, -1, 0]
+  const soles = [rankOf(ragdoll, 'foot', -1), rankOf(ragdoll, 'foot', 1)]
+  const lowest = (ks: readonly number[]) => minOf(ks.map((k) => lowestOf(ragdoll, k)))
+  let [fell, rose, knees, floor] = [-1, -1, 0, 0]
   for (let f = 0; f < frames(row.within); f++) {
     world.run(1)
+    if (f === 0) floor = lowest(ragdoll.parts.map((_, k) => k))
     if (fell < 0 && ragdoll.is('fallen')) fell = f
-    if (fell >= 0 && rose < 0 && ragdoll.is('standing')) rose = f
+    // Up for good: a frame down after it stood again is a fall it was not up from.
+    if (fell < 0 || !ragdoll.is('standing')) rose = -1
+    else if (rose < 0) rose = f
     knees = Math.max(knees, backward(ragdoll))
   }
-  return { ragdoll, world, fell, rose, knees }
+  return { ragdoll, world, fell, rose, knees, aloft: lowest(soles) - floor }
 }
 
 for (const [side, toward] of [
@@ -76,10 +101,15 @@ for (const [side, toward] of [
   ['its back', 'back'],
 ] as const)
   test(`knocked down onto ${side}, it gets up by its own muscles in 2 to 4 s, its knees never bent backward`, async () => {
-    const { fell, rose, knees } = await shown('riseUnaided', { kind: 'shove', toward, speed: 2.9 })
+    const stimulus: RagdollStimulus = { kind: 'shove', toward, speed: 2.9 }
+    const { ragdoll, fell, rose, knees, aloft } = await shown('riseUnaided', stimulus)
     const took = seconds(rose - fell)
     const told = `fallen at ${n(seconds(fell))} s, up ${n(took)} s after; its knees bent backward ${n(knees)} at worst`
-    assert.ok(fell >= 0 && rose > fell, `it got up (${told})`)
+    assert.ok(fell >= 0 && rose > fell, `it got up and was still up at the end (${told})`)
+    // Up on what it stands on: never told standing while it hangs over the ground.
+    const touch = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
+    const ground = `its lowest support ${n(aloft)} m over the ground, ${n(touch)} at most`
+    assert.ok(aloft <= touch, `on the ground at the end (${ground}; ${told})`)
     assert.ok(
       took >= RISE[0] && took <= RISE[1] + 1,
       `in a person's time, its fall's landing counted (${told})`,

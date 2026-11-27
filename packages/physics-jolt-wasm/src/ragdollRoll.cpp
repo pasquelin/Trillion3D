@@ -129,18 +129,52 @@ bool rolling(Rig &rig, bool near, float dt, Vec3 up) {
   return false;
 }
 
+/// The turn that brings the animation's trunk — from its pelvis's centre to its chest's — onto
+/// `rig`'s as it stands now, its axis times its angle in the world: none with no chest apart.
+Vec3 leanFromClip(const Rig &rig) {
+  const Reflexes &r = rig.reflexes;
+  const RagdollPartState &pelvis = rig.parts[r.pelvis], &chest = rig.parts[r.chest];
+  Vec3 now = nowAt(chest, chest.centre) - nowAt(pelvis, pelvis.centre);
+  Vec3 clip = clipAt(chest, chest.centre) - clipAt(pelvis, pelvis.centre);
+  if (now.IsNearZero(1e-8f) || clip.IsNearZero(1e-8f)) return Vec3::sZero();
+  Vec3 from = clip.Normalized(), to = now.Normalized(), axis = from.Cross(to);
+  return axis.NormalizedOr(Vec3::sZero()) * std::atan2(axis.Length(), from.Dot(to));
+}
+
+/// How long `rig`'s stance takes to rise out of a crouch `depth` deep, its legs' push past its
+/// weight `push` m/s²: no faster than that push lifts it — the smooth rise's steepest pull,
+/// 6·depth / T², within it —, over `roll.rise` at least, as out of a roll; stood up from its pose
+/// (`Landing::posed`), over `rise.pace` at least, one move of a rise. None lifting it, its crouch
+/// never rises.
+float riseTime(const Rig &rig, float depth, float push) {
+  float least = rig.reflexes.landing.posed ? rig.tuned[TUNE_RISE_PACE] : rig.tuned[TUNE_ROLL_RISE];
+  return std::max(least, std::sqrt(6 * depth / push));
+}
+
 }  // namespace
 
-void standUp(Rig &rig, float dt, Vec3 up) {
+void standUp(Rig &rig, float dt, Vec3 up, bool posed) {
   Reflexes &r = rig.reflexes;
   // Read before it is put on its feet anew: where its soles stand over the animation's, how far its
-  // pelvis stands under its stance, and how fast it comes down.
+  // pelvis stands under its stance, and how fast it comes down; stood up from its pose, how its
+  // trunk leans and which of its hands stand on the ground, how they lie.
   float level = feetHeight(rig, up) - clipFeetHeight(rig, up), low = underStance(rig, up);
   float speed = std::max(0.0f, -r.velocity.Dot(up));
+  Vec3 lean = posed ? leanFromClip(rig) : Vec3::sZero(), hand[2] = {Vec3::sZero(), Vec3::sZero()};
+  Quat lies[2] = {Quat::sIdentity(), Quat::sIdentity()};
+  uint8_t hands = posed ? handsOnGround(rig, up, hand, lies) : uint8_t(0);
   resetReflexes(rig);
   r.level = level;
   followPose(rig, dt);
   beginLanding(r, speed, low);
+  Landing &l = r.landing;
+  l.posed = posed;
+  l.lean = lean;
+  l.hands = hands;
+  for (int s = 0; s < 2; ++s) {
+    l.hand[s] = hand[s];
+    l.handTurn[s] = lies[s];
+  }
 }
 
 float legsMost(const Rig &rig, float leg) {
@@ -160,16 +194,25 @@ float landingCrouch(Rig &rig, float push, float dt) {
   Landing &l = r.landing;
   float stop = l.speed / push, t = l.risen;
   l.risen += dt;
-  // Coming down at the speed it landed at, braked at its legs' strongest push: v·t − a·t²/2.
+  // Coming down at the speed it landed at, braked at its legs' strongest push: v·t − a·t²/2 — none
+  // of it risen yet.
+  l.left = 1;
   if (t < stop) return l.low + l.speed * t * (1 - 0.5f * t / stop);
-  // Then up from as deep as it came, over `roll.rise` — no faster than that push lifts it: the
-  // smooth rise's steepest pull, 6·depth / T², within it.
-  float depth = l.low + 0.5f * l.speed * stop, rise = std::max(rig.tuned[TUNE_ROLL_RISE], std::sqrt(6 * depth / push));
-  if (t >= stop + rise) {
+  float depth = l.low + 0.5f * l.speed * stop;
+  // Stood up on hands that still bear with its soles (`handsBear`), it holds its pose — as deep, as
+  // leant — while they bear: its rise's clock waits, and starts at the step none bears.
+  if (l.hands) {
+    l.held = l.risen - stop;
+    return depth;
+  }
+  // Then up from as deep as it came, over its rise's time (`riseTime`).
+  float from = stop + l.held, rise = riseTime(rig, depth, push);
+  if (t >= from + rise) {
     l.risen = -1;
     r.afoot &= uint8_t(~AFOOT_RISEN);
   }
-  return depth * (1 - smooth((t - stop) / rise));
+  l.left = 1 - smooth((t - from) / rise);
+  return depth * l.left;
 }
 
 bool landTrained(Rig &rig, float dt, Vec3 up) {
