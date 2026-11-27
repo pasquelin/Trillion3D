@@ -147,9 +147,9 @@ export interface StatsInstrumentsReport extends StatsKeptWindows {
   readonly missing: readonly string[]
   readonly asked: Readonly<StatsCollector['ask']>
   readonly timed: ReturnType<StatsCollector['timed']>
-  /** The preset, each group's level, what the hardware benchmark found, the resolution asked and
-   *  the last image's size and scale of the world read, as they stand when the report is made;
-   *  `null` for a world with no quality. */
+  /** The preset, each group's level, the bounds of each group the page bounds (`bounds`), what the
+   *  hardware benchmark found, the resolution asked and the last image's size and scale of the
+   *  world read, as they stand when the report is made; `null` for a world with no quality. */
   readonly quality: DrawnQuality | null
 }
 
