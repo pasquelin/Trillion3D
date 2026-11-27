@@ -401,16 +401,19 @@
 //     it up and the higher one's lets its own down, carrying its hand from behind that shoulder
 //     over the ground, never along it, where an arm stretched back would lever that shoulder up
 //     and roll the body on onto its lower side (`broughtOver`): its trunk square across the
-//     ground —, till its shoulders stand `rise.arms` over the ground; KNEES, its hips and knees
-//     folded `rise.kneel` under it, till its pelvis stands `rise.hips` up and its hips over its
-//     knees — a knee on the ground holds up no weight ahead of it (`kneesUnder`) —; UP, its hips
-//     straight on its knees, its hands pressing till they hang off the ground, till its trunk
-//     stands within `rise.upright` of upright; FOOT, its hands off the ground, the leading leg's hip
-//     and knee drawn up `rise.lunge` over a pace, then set down at `rise.kneel` — its shin upright
-//     under its knee —, the other knee down, till that sole is down `rise.foot` ahead of its hip, its
-//     trunk upright: then it stands (`standUp`), its stance coming up from where its pelvis is over
-//     `roll.rise`, as out of a roll. Its trunk comes up before its foot comes forward: leaning on
-//     its hands, a hip that folds as far as a person's never brings that foot ahead of it. A stage not
+//     ground —, till its shoulders stand `rise.arms` over the ground; KNEES, its knees folded
+//     `rise.kneel` under it, each thigh hung plumb from its hip whatever its pelvis's tilt, its
+//     trunk a bridge between its hands and its knees whose joints bear what hangs from them
+//     (`bearTrunk`), till its pelvis stands `rise.hips` up, its hips over its knees — a knee on the
+//     ground holds up no weight ahead of it (`kneesUnder`) — and both its soles on the ground under
+//     them, whatever its height (`solesDown`) — a leg with no foot has none: on such a leg it is
+//     never stood up, and holds on all fours till its stage lays it back —: then, on all fours, its
+//     knees down or not, it stands (`standUp`), its balance taking it from the pose it
+//     is in — its trunk leaning as it leans, its hands held as they lie, bearing with
+//     its soles —, holding that pose while they bear, its weight brought back toward its
+//     soles, then bringing its trunk up with its pelvis, over `rise.pace` at least and no
+//     faster than its legs' whole push lifts it (`ragdollReflexes.h` law 1): no leg of it
+//     straightened by the rise, nor its trunk brought up, nor a foot set forward. A stage not
 //     through within `rise.give` of moving — its clock waits while nothing moves it: at no weight,
 //     limp or nothing posing it (`unposed`), just landed — lies it back (lain), relaxed, while it
 //     lies — it comes to rest, and
