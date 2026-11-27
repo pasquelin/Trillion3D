@@ -18,27 +18,22 @@ import { stageWorld } from './ragdollStageWorld.fixture.ts'
  *  ends, as round as they are), its mass. */
 const BODY = { ...HUMANOID, toe: 0.05, mass: BODY_MASS }
 
-/** `needs` built at the origin of `world` and laid: how high a body stands on them (`stand`), and
- *  what each built (`nodes`). */
-export function sceneOf(world: World, needs: readonly RagdollNeed[]) {
-  const s = sceneryAt(
-    world.scene,
-    new Vector3(),
-    new Quaternion(),
-    BODY,
-    stagingValues(),
-    stageWorld(world),
-  )
+/** `needs` built at the origin of `world` and laid, about a place heading as `turn` about up — the
+ *  body's own, its front -z, by default —: how high a body stands on them (`stand`), and what each
+ *  built (`nodes`). */
+export function sceneOf(world: World, needs: readonly RagdollNeed[], turn = new Quaternion()) {
+  const s = sceneryAt(world.scene, new Vector3(), turn, BODY, stagingValues(), stageWorld(world))
   for (const need of needs) buildNeed(s, need)
   layScenery(s)
   world.touch()
   return s
 }
 
-/** A slope under the origin rising `angle` radians toward its front (`sceneOf`), of `friction` —
- *  the ground's own, 0.7, by default. Returns how high its top stands at the origin, m. */
-export function slope(world: World, angle: number, friction?: number) {
-  const s = sceneOf(world, [{ kind: 'slope', angle }])
+/** A slope under the origin rising `angle` radians toward its front (`sceneOf`) — that front
+ *  turned `turn` about up —, of `friction` — the ground's own, 0.7, by default. Returns how high
+ *  its top stands at the origin, m. */
+export function slope(world: World, angle: number, friction?: number, turn?: Quaternion) {
+  const s = sceneOf(world, [{ kind: 'slope', angle }], turn)
   const [slab] = s.nodes.get('slope')! as Mesh[]
   if (friction !== undefined) slab.physics = { type: 'static', friction }
   return s.stand

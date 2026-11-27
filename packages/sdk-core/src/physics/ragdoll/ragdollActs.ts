@@ -400,7 +400,7 @@ export const RAGDOLL_ACTS = {
   /** Lying, gets up with no clip by its own muscles against the ground, then stands. */
   rise: {
     summary:
-      'Lying, gets up with no clip by its own muscles against the ground — over onto its front, up on its arms, its knees under it, its trunk up on them, then a foot, the side named, else the right —, and stands, as `getUp` does with no clip for the side it lies on; too weak for it, it lies back, and tries no more while it lies.',
+      'Lying, gets up with no clip by its own muscles against the ground — over onto its front, toward the side named, else the side it lies lower on, up on its arms, its knees under it, then up off all fours by its balance, its trunk coming up with its hips — on feet: with none it stays on all fours till it lies back —, and stands, as `getUp` does with no clip for the side it lies on; too weak for it, it lies back, and tries no more while it lies.',
     lasts: 'held',
     takes: ['side'],
   },

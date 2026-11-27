@@ -275,12 +275,18 @@ void aimLegs(Rig &rig, const OnToes &toes) {
   }
 }
 
+/// Whether hand `s` of `r` is one a stance stood up from its pose on (`standUp`) and still bears
+/// with its soles (`Landing::hands`, `handsBear`): its arm reaches where it stands on the ground,
+/// as a held hand's reaches its point (`centreStance`).
+bool bearsDown(const Reflexes &r, int s) { return (r.landing.hands & (1u << s)) != 0; }
+
 /// Moves the aims so that their centre of mass is the body's own, across up, within `CENTRED` —
 /// the pose held where the body stands, its legs reaching their planted ankles from its own hips;
 /// a part held by none counted where it stands —: every part but the legs that reach their ankles'
 /// aims, which reach them anew from the hips as
 /// moved, lowered as far as that reach then asks, never raised; the arms whose hands are held at a
-/// point reach it anew from the shoulders as moved. A leg or an arm reaching anew carries its own
+/// point, or bear on the ground (`bearsDown`), reach it anew from the shoulders as moved. A leg or
+/// an arm reaching anew carries its own
 /// centre some way as far as its hip or shoulder: the first move reckons it half
 /// (`PLANTED_FOLLOWS`), each after by the share of the move before that the pose's centre followed
 /// along it — no less than the parts moved whole carry, no more than all of it —, till it is
@@ -293,7 +299,7 @@ void aimLegs(Rig &rig, const OnToes &toes) {
 float centreStance(Rig &rig, Vec3 up, float dropped, float room, const OnToes &toes) {
   Reflexes &r = rig.reflexes;
   std::vector<RagdollPartState> &parts = rig.parts;
-  bool held[2] = {handHeld(rig, 0), handHeld(rig, 1)};
+  bool held[2] = {handHeld(rig, 0) || bearsDown(r, 0), handHeld(rig, 1) || bearsDown(r, 1)};
   // A part no hold draws to its aim — an arm hanging from its grip (`holdGrip`), a part the page
   // holds by none — is moved by none: it counts where it stands, and goes with no aim. Counted where
   // it is aimed, the others would be held as far off where the body stands as it stands from it.
@@ -338,9 +344,10 @@ float centreStance(Rig &rig, Vec3 up, float dropped, float room, const OnToes &t
   return lowered;
 }
 
-/// Aims every part but the legs' as the animation holds it, moved across up by `shift`, turned
-/// about up by `turn` (a shot's spin, `Shot::turned`) and the trunk bent by `bend`, about the
-/// pelvis — no leg's part —; a pelvis the animation moves keeps to it, what hangs from it turning.
+/// Aims every part but the legs' as the animation holds it, moved across up by `shift`, turned by
+/// `turn` — a shot's spin about up (`Shot::turned`), after the lean a stance stood up from its pose
+/// keeps (`stanceLean`): its pelvis with its trunk — and the trunk bent by `bend`, about the pelvis
+/// — no leg's part —; a pelvis the animation moves keeps to it, what hangs from it turning.
 void aimTrunk(Rig &rig, Vec3 shift, Quat turn, Quat bend) {
   const Reflexes &r = rig.reflexes;
   std::vector<RagdollPartState> &parts = rig.parts;
@@ -410,14 +417,46 @@ float roomUnder(const Rig &rig, Vec3 up, float pull, float dt) {
   return (k * (sag - stands) - was - pelvis.speed.Dot(up) * dt) / (1 + k);
 }
 
+/// Reaches each hand a stance stood up from its pose on and still bears on (`bearsDown`) for how
+/// it lay on the ground then (`Landing::hand`, `Landing::handTurn`), from its shoulder as aimed,
+/// its elbow out and back: its hand held as it lay — where it lay, turned as it lay, its wrist
+/// reached there —; a forearm with no hand, its tip laid on the ground where it stood (`wristFor`).
+/// What bears with its soles stays on the ground where it bears (`handsBear`): an arm that comes
+/// short of it (`aim.farthest`) reaches as far as it comes, its hand held where it lies — what it
+/// stands on — till it leaves the ground and bears no more.
+void reachDown(Rig &rig, Vec3 up) {
+  const Reflexes &r = rig.reflexes;
+  Vec3 right = flat(rightAs(rig, Pose::Aimed), up).NormalizedOr(Vec3::sZero());
+  Vec3 back = right.Cross(up);
+  float farthest = rig.tuned[TUNE_AIM_FARTHEST];
+  for (int s = 0; s < 2; ++s) {
+    if (!bearsDown(r, s)) continue;
+    const Arm &arm = r.arms[s];
+    RagdollPartState &end = rig.parts[endOf(arm)];
+    Vec3 at = r.landing.hand[s], shoulder = shoulderOf(rig, arm, Pose::Aimed);
+    Vec3 pole = right * signOf(s) + back;
+    Quat lies = r.landing.handTurn[s];
+    if (arm.hand < 0) {
+      armFrom(rig, arm, shoulder, wristFor(arm, shoulder, at + lies * end.tip, pole, 0, up), pole,
+              Pose::Aimed, farthest);
+      continue;
+    }
+    Vec3 wrist = at + lies * end.joint;
+    armFrom(rig, arm, shoulder, wrist, pole, Pose::Aimed, farthest);
+    aimAt(end, wrist, lies);
+  }
+}
+
 /// The stance's aims: the animated pose held about the centre of mass — moved across up by
-/// `shift`, turned about up by `turn` (a shot's spin, `Shot::turned`) and the trunk bent by `bend`
-/// about the pelvis (`aimTrunk`), lowered to the legs' reach, rising from the drop `was` that reach
-/// aimed it at a step of `dt` before at its pendulum's rate (`riseFrom`), a crouch on
-/// top — on its feet (`touching`), no faster than its weight brings it down (`roomUnder`) —, the
-/// legs reaching their ankles' aims (`Leg::ankle`) from the hips so turned, the others hanging;
-/// then centred on the body's centre of mass (`centreStance`). Returns the drop its planted legs ask
-/// of the pelvis (`borneDrop`): past what its knees hold (`balance.dropLost`), its balance is lost.
+/// `shift`, turned by `turn` (a shot's spin about up, after the lean of a stance stood up from its
+/// pose: `stanceLean`) and the trunk bent by `bend` about the pelvis (`aimTrunk`), lowered to the
+/// legs' reach, rising from the drop `was` that reach aimed it at a step of `dt` before at its
+/// pendulum's rate (`riseFrom`), a crouch on top — on its feet (`touching`), no faster than its
+/// weight brings it down (`roomUnder`) —, the hands it stood up on reaching where they bear
+/// (`reachDown`), the legs reaching their ankles' aims (`Leg::ankle`) from the hips so turned, the
+/// others hanging; then centred on the body's centre of mass (`centreStance`). Returns the drop
+/// its planted legs ask of the pelvis (`borneDrop`): past what its knees hold (`balance.dropLost`),
+/// its balance is lost.
 float aimStance(Rig &rig, const Pendulum &at, Vec3 shift, Quat turn, Quat bend, float was, float dt, bool touching) {
   Reflexes &r = rig.reflexes;
   Vec3 up = at.up;
@@ -434,6 +473,8 @@ float aimStance(Rig &rig, const Pendulum &at, Vec3 shift, Quat turn, Quat bend, 
   if (drop != 0)
     for (size_t i = 0; i < parts.size(); ++i)
       if (parts[i].leg < 0) parts[i].aim -= up * drop;
+  // The hands it stood up on reach where they bear from its shoulders as now aimed (`reachDown`).
+  if (r.landing.hands) reachDown(rig, up);
   // The foot named to close, rolled on its toes, aimed once for all its moves (`namedOnToes`).
   OnToes toes = namedOnToes(rig);
   aimLegs(rig, toes);
@@ -453,9 +494,72 @@ bool legsSimulated(const Rig &rig) {
   return true;
 }
 
-/// Plants the legs whose soles touch the ground, where their ankles stand — `feet` whether an act
-/// asks anything of them (`FeetAsk`) —, and reads what the ground they stand on asks of the step
-/// (`Reflexes::afoot`, `holds`); whether one touches.
+/// Whether ground stands under the end of `rig`'s free arm `s` (`armFree`): what the ragdoll
+/// collides with within `body.touchGap` under the lower end of the part that ends the arm, as a
+/// sole's ground is read under it (`groundUnder`) — on a slope, a step or a crate as on the floor
+/// its soles stand on, whatever their height.
+bool groundUnderHand(const Rig &rig, int s, Vec3 up) {
+  if (!armFree(rig, s)) return false;
+  const RagdollPartState &end = rig.parts[endOf(rig.reflexes.arms[s])];
+  Vec3 a = nowAt(end, end.endA), b = nowAt(end, end.endB), low = a.Dot(up) < b.Dot(up) ? a : b;
+  return castScene(rig, low, up * -(end.radius + rig.tuned[TUNE_BODY_TOUCH_GAP])) >= 0;
+}
+
+/// Adds to `support`, across `up`, where each hand a stance stood up from its pose on still bears
+/// (`bearsDown`): its tip where it stands, while ground stands under it (`groundUnderHand`), a
+/// sole stands on the ground (`support` as its soles make it) and the body's weight stands past
+/// the rounding of what they cover, no longer than a move of its rise strains (`rise.give`,
+/// `Landing::held`). A hand off the ground — an arm too short to keep it there as its weight comes
+/// back —, that weight over its soles, that strain spent, or no sole down — thrown, its feet
+/// lifted: a hand bears with its soles —, bears no more and is never planted again: it hangs.
+/// Between its soles and the hands that bear, its capture point meets no catch, and the ground's
+/// force passes there as under its soles: a hand on the ground bears its share of the weight, not
+/// a push across as one on a wall (`wallSupport`, `onSoles`).
+void handsBear(Rig &rig, Vec3 up, Polygon &support) {
+  Reflexes &r = rig.reflexes;
+  Polygon soles = support;
+  hullOf(soles, up);
+  Vec3 nearest;
+  bool done = soles.n == 0 || outside(soles, flat(r.centre, up), up, nearest) <= soles.pad ||
+              r.landing.held > rig.tuned[TUNE_RISE_GIVE];
+  for (int s = 0; s < 2; ++s) {
+    if (!bearsDown(r, s)) continue;
+    bool down = !done && groundUnderHand(rig, s, up);
+    if (!down || support.n >= Polygon::MOST) r.landing.hands &= uint8_t(~(1u << s));
+    else support.at[support.n++] = flat(handTip(rig, r.arms[s]), up);
+  }
+}
+
+/// Whether `r`'s balance takes it up from the pose it stood up in (`standUp`, `Landing::posed`),
+/// its crouch still rising (`AFOOT_RISEN`).
+bool risesFromPose(const Reflexes &r) { return r.landing.posed && (r.afoot & AFOOT_RISEN); }
+
+/// Plants `leg` coming down from the air where its sole touches the ground, at its ends `on`
+/// (`standsOn`'s bits), `hangs` over it as `plantFeet` reads it: as it lies — its ankle where it
+/// stands, its foot turned as it is —. But on a body its balance takes up from the pose it stood
+/// up in (`risesFromPose`), a foot down at one end alone — its toes, or its heel — stands flat on
+/// the ground that end touches, as a step sets a foot down (`swingStep`): its sole's lowest point
+/// there, its ankle over where it stands as high as the animation holds it over its sole
+/// (`ankleOver`), its foot turned as the animation holds it. Planted as it lies there, a foot on
+/// its toes stood its stance that much higher (`Reflexes::level`), its ankle up over its toes. A
+/// shin with no foot stands where its end does.
+void plantDown(const Rig &rig, Leg &leg, uint32_t on, float hangs, Vec3 up) {
+  Vec3 ankle = ankleNow(rig, leg) - up * hangs;
+  bool lies = leg.foot < 0 || on == BOTH_ENDS || !risesFromPose(rig.reflexes);
+  if (!lies) {
+    float sole = lowestNow(rig.parts[leg.foot], up) - hangs;
+    ankle = flat(ankle, up) + up * (sole + ankleOver(rig, leg, up));
+  }
+  plant(rig, leg, ankle, up);
+  if (leg.foot < 0) return;
+  const RagdollPartState &foot = rig.parts[leg.foot];
+  leg.footTurn = lies ? foot.nowTurn : foot.atTurn;
+}
+
+/// Plants the legs whose soles touch the ground, where they touch (`plantDown`) — `feet` whether an
+/// act asks anything of them (`FeetAsk`) —, and reads what the ground they stand on asks of the
+/// step (`Reflexes::afoot`, `holds`); the hands a stance stood up from its pose on bear with them
+/// while they do (`handsBear`); whether one touches.
 bool plantFeet(Rig &rig, Vec3 up, Polygon &support, bool feet) {
   Reflexes &r = rig.reflexes;
   bool any = false;
@@ -478,8 +582,7 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support, bool feet) {
       // wraps, its model set a little low — is planted on it: the ground holds it there, however
       // far under it its animation does, and lifts it out.
       float hangs = gap < 0 ? gap : r.unsupported > 0 ? std::max(gap - r.clear, 0.0f) : 0.0f;
-      plant(rig, leg, ankleNow(rig, leg) - up * hangs, up);
-      if (leg.foot >= 0) leg.footTurn = rig.parts[leg.foot].nowTurn;
+      plantDown(rig, leg, on, hangs, up);
       least = std::min(least, gap);
     }
     footprint(rig, leg, on, up, support, feet);
@@ -503,6 +606,7 @@ bool plantFeet(Rig &rig, Vec3 up, Polygon &support, bool feet) {
   }
   r.afoot = (r.afoot & (AFOOT_WARY | AFOOT_RISEN)) | afoot;
   if (std::isfinite(under)) r.level = under - clipFeetHeight(rig, up);
+  if (r.landing.hands) handsBear(rig, up, support);
   wallSupport(rig, up, support);
   hullOf(support, up);
   return any;
@@ -558,15 +662,35 @@ bool feetDown(Rig &rig, Vec3 up, Polygon &support, bool feet, float pull, float 
   return touching;
 }
 
+/// The lean a stance stood up from its pose (`standUp`) still asks of its trunk at this step, its
+/// axis times its angle in the world: its trunk's lean from the animation's then (`Landing::lean`)
+/// by the share of its crouch still to rise (`Landing::left`) while it rises (`AFOOT_RISEN`) — its
+/// trunk comes up with its pelvis —; none else.
+Vec3 leanLeft(const Reflexes &r) {
+  return (r.afoot & AFOOT_RISEN) ? r.landing.lean * r.landing.left : Vec3::sZero();
+}
+
+/// That lean as a turn, in `turn` (`leanLeft`); false with none, `turn` as it was. Under a turn of
+/// 1e-6 rad — a float's rounding of its axis —, it leans none.
+bool stanceLean(const Reflexes &r, Quat &turn) {
+  Vec3 lean = leanLeft(r);
+  float angle = lean.Length();
+  if (angle <= 1e-6f) return false;
+  turn = Quat::sRotation(lean / angle, angle);
+  return true;
+}
+
 /// The trunk's tilt from where it is asked to stand — the stance's own aims of the step before,
-/// the animation's with none —, as the cosine between their pelvis-to-chest axes (1 when no chest
-/// stands apart): a trunk the stance itself bends has not fallen by it.
+/// the animation's with none, leant as a stance stood up from its pose leans it (`stanceLean`) —,
+/// as the cosine between their pelvis-to-chest axes (1 when no chest stands apart): a trunk the
+/// stance itself bends has not fallen by it.
 float trunkTilt(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
   const RagdollPartState &pelvis = rig.parts[r.pelvis], &chest = rig.parts[r.chest];
   Vec3 now = nowAt(chest, chest.centre) - nowAt(pelvis, pelvis.centre);
   Vec3 asked = r.aimedLast ? aimedBefore(chest, chest.centre) - pelvis.aimBefore - pelvis.aimBeforeTurn * pelvis.centre
                            : clipAt(chest, chest.centre) - clipAt(pelvis, pelvis.centre);
+  if (Quat lean = Quat::sIdentity(); !r.aimedLast && stanceLean(r, lean)) asked = lean * asked;
   if (now.IsNearZero(1e-8f) || asked.IsNearZero(1e-8f)) return 1;
   return now.Normalized().Dot(asked.Normalized());
 }
@@ -1434,14 +1558,18 @@ bool balance(Rig &rig, float dt) {
   // What its ground asks of the step, as a step come down at this one left it (`swingStep`).
   uint8_t afoot = r.afoot;
   if (!readFooting(rig, afoot, at.up, pull, dt)) return false;
+  // Stood up from its pose, its stance leans its pelvis and its trunk as they leant, coming up with
+  // its crouch (`stanceLean`), then turns them as its heading asks.
+  Quat lean = Quat::sIdentity(), posed = stanceLean(r, lean) ? (lean * turn).Normalized() : turn;
   // Its stance rises from where the step before aimed its pelvis (`riseFrom`), aimed anew or not.
   Vec3 stood = touching ? flat(shift, at.up) + at.up * r.level : shift;
   float was = r.lowered, most = rig.tuned[TUNE_BALANCE_DROP_LOST] * legLength(r);
-  float drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
+  float drop = aimStance(rig, at, stood, posed, bend, was, dt, touching);
   // Its legs asking the pelvis lower than they hold it, the foot it left behind closes on the other
   // (`closeBehind`), its stance aimed anew; still past it, or none closing, its knees give way
   // (`kneesHold`) unless a foot left down stands where its step puts it, the other's drop held.
-  if (drop > most && closeBehind(rig, xi, runs, at, out, moving, turn, plans)) drop = aimStance(rig, at, stood, turn, bend, was, dt, touching);
+  if (drop > most && closeBehind(rig, xi, runs, at, out, moving, turn, plans))
+    drop = aimStance(rig, at, stood, posed, bend, was, dt, touching);
   if (!kneesHold(rig, xi, runs, at, moving, touching, drop, most, plans)) return false;
   float swingHold = rig.tuned[TUNE_STEP_HOLD];
   for (size_t i = 0; i < rig.parts.size(); ++i) {
@@ -1508,6 +1636,8 @@ void unbalanced(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.hips = r.taken = Vec3::sZero();
   r.lowered = 0;
+  // Nor do the hands a stance stood up from its pose on bear with its soles (`handsBear`).
+  r.landing.hands = 0;
   if (r.afoot || r.tripped) forgetGround(r);
   if (!(r.swing >= 0 || (r.bits & (RAGDOLL_STATUS_STUMBLING | RAGDOLL_STATUS_TEETERING)) || r.legs[0].planted || r.legs[1].planted))
     return;
@@ -1582,6 +1712,18 @@ void mapMoments(Rig &rig) {
   // higher than they were.
   const RagdollPartState &chest = rig.parts[size_t(r.chest)];
   r.chestHeight = (chest.restAt + chest.restTurn * chest.centre).GetY() - rig.low;
+}
+
+uint8_t handsOnGround(const Rig &rig, Vec3 up, Vec3 (&at)[2], Quat (&turn)[2]) {
+  uint8_t down = 0;
+  for (int s = 0; s < 2; ++s) {
+    if (!groundUnderHand(rig, s, up)) continue;
+    const RagdollPartState &end = rig.parts[endOf(rig.reflexes.arms[s])];
+    at[s] = end.now;
+    turn[s] = end.nowTurn;
+    down |= uint8_t(handBit(s));
+  }
+  return down;
 }
 
 void loseBalance(Rig &rig) {

@@ -160,6 +160,25 @@
 //    and arms, a leg off the ground —, and a leg that carries the body yields its pose to its
 //    plant: its ankle stays where its sole stands, its hip and knee reaching it, its knee bending
 //    the way the posed leg bends — how far, its plant decides —, its foot lying on the ground.
+//    STOOD UP FROM THE POSE IT IS IN — a body its rise hands to its balance on all fours
+//    (`ragdollActs.h` law 14, `standUp`) —, its stance leans its pelvis and its trunk as its trunk
+//    leans then from the animation's, its trunk's tilt read against that lean, and holds each hand
+//    it stands on — ground under it within `body.touchGap`, as under a sole (`handsOnGround`) — as
+//    it lies: where it lies, turned as it lies, its arm reaching its wrist there as far as it
+//    comes. Those hands bear with its soles — in its support, its capture point between them and
+//    its soles no catch, the ground's force there as under its soles —, and its stance holds its
+//    pose — as deep, as leant — while they bear, its weight brought back toward its soles as its
+//    capture point is: a hand bears till that weight stands within its soles' rounding, till it
+//    leaves the ground — an arm too short to keep it where it lies as that weight comes back —,
+//    till no sole stands on the ground, or till a move of its rise strains no longer
+//    (`rise.give`): then it hangs, never planted again. None bearing, its crouch rises from there,
+//    its trunk upright again with it, over `rise.pace` at least and no faster than its legs' whole
+//    push lifts it (`landingCrouch`). While it rises so, a sole come down from the air at one end
+//    alone — its toes, or its heel — stands flat on the ground that end touches, its ankle as high
+//    over it as the animation holds it, turned as the animation holds it, as a step sets a foot
+//    down (`plantDown`): planted as it lay, a foot on its toes stood the stance up over them. Stood
+//    up otherwise — out of a roll, landed on its feet, up on a ledge or off a ladder, set down —,
+//    its stance and its plants are as above, bit for bit.
 // 2. BRACE (`ragdollBrace.cpp`), falling: the impact is predicted from the chest's ballistic path,
 //    c(t) = c + v·t + g·t²/2 over `PREDICT_TIME`, cast through the scene in `PREDICT_CHORDS` chords
 //    against what the ragdoll collides with; each hand reaches beside its shoulder for where its
@@ -692,8 +711,23 @@ struct Landing {
   JPH::Vec3 way = JPH::Vec3::sZero();
   /// On its feet again — stood up (`standUp`), or a hop landed —: the seconds since (-1: not), the
   /// speed it came down at, m/s, and how far under its stance its pelvis stood then, metres: its
-  /// stance comes down from there at that speed, then rises (`landingCrouch`).
-  float risen = -1, speed = 0, low = 0;
+  /// stance comes down from there at that speed, then rises (`landingCrouch`); and the share of
+  /// that crouch still to rise at this step, from 1 to none.
+  float risen = -1, speed = 0, low = 0, left = 0;
+  /// Stood up from the pose it was in (`standUp`): its trunk's lean from the animation's then, its
+  /// axis times its angle in the world, which its stance keeps by the share of its crouch still to
+  /// rise (`ragdollBalance.cpp` leanLeft); how each hand lay on the ground then — its end's frame,
+  /// where it stood and how it was turned (`RagdollPartState::now`, `nowTurn`) —, and which of
+  /// them still bear there with its soles, a bit each — the left 1, the right 2 (`handsBear`); and
+  /// whether it was so stood up: its crouch then rises at a rise's pace (`landingCrouch`).
+  JPH::Vec3 lean = JPH::Vec3::sZero();
+  JPH::Vec3 hand[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
+  JPH::Quat handTurn[2] = {JPH::Quat::sIdentity(), JPH::Quat::sIdentity()};
+  uint8_t hands = 0;
+  bool posed = false;
+  /// How long its stance held its crouch for the hands it bears on, seconds — its rise's clock
+  /// waiting meanwhile (`landingCrouch`) —: none but stood up on them.
+  float held = 0;
 };
 
 /// The fall's reflexes as strongly as it reacts (law 15, `fall.reactions`), read as a strength, its
@@ -1294,11 +1328,17 @@ inline bool feetFirst(const Reflexes &r) {
 }
 /// On its feet at `speed` m/s down, its pelvis `low` metres under its stance — stood up, a hop
 /// landed —: its landing begins (`Landing::risen`, `AFOOT_RISEN`), its legs giving then rising
-/// (`landingCrouch`).
+/// (`landingCrouch`), its trunk leaning none and no hand bearing — stood up from its pose,
+/// `standUp` sets them.
 inline void beginLanding(Reflexes &r, float speed, float low) {
   r.landing.risen = 0;
   r.landing.speed = speed;
   r.landing.low = low;
+  r.landing.left = 1;
+  r.landing.lean = JPH::Vec3::sZero();
+  r.landing.hands = 0;
+  r.landing.posed = false;
+  r.landing.held = 0;
   r.afoot |= AFOOT_RISEN;
 }
 /// The strongest `rig`'s legs push together, per kilogram of what they bear (`Reflexes::loaded`),
@@ -1313,17 +1353,32 @@ float legsPush(const Rig &rig, float pull);
 /// How far `rig`'s stance is lowered at this step, metres, on its feet again from a landing
 /// (`Landing::risen`, `AFOOT_RISEN`), its legs' push past its weight `push` m/s² (`legsPush`, over
 /// 0): coming down at the speed it landed at, braked at that push, then rising over `roll.rise`, no
-/// faster than that push lifts it; moved on by `dt`. None once risen.
+/// faster than that push lifts it — stood up from its pose (`Landing::posed`), over `rise.pace` at
+/// least, held as deep and as leant while a hand still bears with its soles (`Landing::hands`): its
+/// rise's clock starts at the step none does (`Landing::held`) —; moved on by `dt`, the share of it
+/// still to rise kept (`Landing::left`). None once risen.
 float landingCrouch(Rig &rig, float push, float dt);
 /// The cosine of `rig`'s trunk's tilt from `up` now: from its pelvis's centre to its chest's.
 float uprightOf(const Rig &rig, JPH::Vec3 up);
-/// The one way onto its feet — landed on them, up out of a roll, from a crouch it rose to by its
-/// own muscles (`ragdollRise.cpp`), up on a ledge or off a ladder (`ragdollActsHang.cpp`) —:
-/// standing again where it is (`resetReflexes`), its stance's level where its soles stand over the
-/// animation's, its drive the standing one from this very step (over `dt`), its holds carrying
-/// each part on as it moves (`stand`), its stance coming from where its pelvis stands under it at
-/// the speed it comes down (`landingCrouch`).
-void standUp(Rig &rig, float dt, JPH::Vec3 up);
+/// The one way onto its feet — landed on them, up out of a roll, off all fours it rose to by its
+/// own muscles (`ragdollRise.cpp`), up on a ledge or off a ladder (`ragdollActsHang.cpp`), set
+/// down (`ragdollActsBodies.cpp`) —: standing again where it is (`resetReflexes`), its stance's
+/// level where its soles stand over the animation's, its drive the standing one from this very
+/// step (over `dt`), its holds carrying each part on as it moves (`stand`), its stance coming from
+/// where its pelvis stands under it at the speed it comes down (`landingCrouch`). `posed`, stood
+/// up from the pose it is in — a body its rise hands to its balance on all fours —: its stance's
+/// pelvis and trunk leant from the animation's as its trunk leans now (`Landing::lean`), the hands
+/// on the ground under them held as they lie, bearing with its soles (`handsOnGround`,
+/// `Landing::hands`), its pose held so while they bear, then upright again as its crouch rises
+/// (`Landing::held`). Else its stance stands as the animation's.
+void standUp(Rig &rig, float dt, JPH::Vec3 up, bool posed = false);
+/// Which of `rig`'s free hands (`armFree`) stand on the ground under them — what the ragdoll
+/// collides with within `body.touchGap` under the lower end of the part that ends the arm, as a
+/// sole's ground is read under it (`groundUnder`) —, a bit each (`handBit`), and how each of those
+/// lies: its end's frame, where it stands in `at` and how it is turned in `turn`
+/// (`RagdollPartState::now`, `nowTurn`). The hands a stance stood up from its pose bears on
+/// (`standUp`, `ragdollBalance.cpp` handsBear).
+uint8_t handsOnGround(const Rig &rig, JPH::Vec3 up, JPH::Vec3 (&at)[2], JPH::Quat (&turn)[2]);
 
 // The targets (`ragdollLook.cpp`, `ragdollAim.cpp`, `ragdollGrab.cpp`, `ragdollTargets.cpp`).
 /// Takes a RAGDOLL_TARGET or a RAGDOLL_WEAPON at `w` for `rig`; a side with no arm takes no aim

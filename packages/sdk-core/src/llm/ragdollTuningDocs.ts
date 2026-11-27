@@ -715,7 +715,8 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'roll.twist':
     'How far its trunk turns about its length as it rolls, the shoulder of its side forward: the roll goes over that shoulder and across its back, never over its head.',
   'roll.time': 'The longest a roll lasts: past it, or slowed before it is round, it lies.',
-  'roll.rise': 'How long it takes to rise from its crouch once on its feet again.',
+  'roll.rise':
+    'How long it takes at least to rise from its crouch once on its feet again — landed, out of a roll, up on a ledge or off a ladder, set down from a carry —; up off all fours by its own muscles, `rise.pace` instead.',
   'roll.way':
     'Slower than this along the ground — 0.2 m/s on `RAGDOLL_REFERENCE_BODY` —, a roll goes along its front: no way of its own.',
   wallSlide: "`act('wallSlide')`: driven back against a wall, slid down it to sit.",
@@ -744,21 +745,22 @@ export const RAGDOLL_TUNING_DOCS: Readonly<Record<string, string>> = {
   'rise.strength':
     "The share of its weight each arm lifts, and each leg, each joint no stronger than that share on its bone's own length: a person pushes up from the ground at some 0.6 to 0.8 of their weight on two limbs; less, it is slower, and past what lifts it, it lies back.",
   'rise.pace':
-    "How long each move takes to come — over onto its front, up on its arms, its knees under it, its trunk up on them, its foot forward —: a person's whole rise, 2 to 4 s.",
+    "How long each move takes to come — over onto its front, up on its arms, its knees under it —, and up off all fours onto its feet at the least: a person's whole rise, 2 to 4 s.",
   'rise.give': 'How long it strains on a move before it lies back, too weak for it.',
   'rise.twist': 'How far its trunk turns about its length as it rolls over onto its front.',
   'rise.kneel':
-    "How far its hips and knees fold on its hands and knees, and its leading leg's as its foot comes forward, drawn up, before it is set down at the first: some 90° and 110°.",
+    'How far its knees fold on its hands and knees, each thigh hanging plumb from its hip, and the knee it draws up to turn over: some 90°.',
   'rise.lunge':
-    "How far its hips and knees fold on its hands and knees, and its leading leg's as its foot comes forward, drawn up, before it is set down at the first: some 90° and 110°.",
+    'Read by nothing: its rise draws no foot up to set it forward; on all fours, its balance takes it up, and a foot forward from there is a step of that balance.',
   'rise.prone':
     "How far from facing straight down its pelvis's front may stand for it to lie on its front: past it, it turns over first — the crawl's too.",
   'rise.arms': 'How high its shoulders come up on its arms before its knees come under it.',
-  'rise.hips': 'How high its pelvis comes up on its knees before its trunk comes up on them.',
+  'rise.hips':
+    'How high its pelvis comes up on its knees, both its soles down, before its balance takes it up off all fours.',
   'rise.foot':
-    'How far ahead of its hip its leading foot comes down, its trunk up, for its balance to take it up.',
+    'Read by nothing: its rise sets no foot down ahead of its hip; on all fours, both its soles down, its balance takes it up, and a foot forward from there is a step of that balance.',
   'rise.upright':
-    'How far from upright its trunk may lean on its knees for its foot to come forward, and with that foot down for its balance to take it up: well within the 60° past which a balance is lost.',
+    'Read by nothing: its trunk is not brought up on its knees; its balance brings it up with its pelvis.',
   'rise.hand': 'How far ahead of its shoulder a hand is planted to push up on.',
   crawl: "`act('crawl')`: on its front along the ground.",
   'crawl.reach':

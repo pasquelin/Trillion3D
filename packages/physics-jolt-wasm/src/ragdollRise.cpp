@@ -1,17 +1,17 @@
 // Up from lying by its own muscles (`ragdollActs.h`, law 14): `act('rise')` — what the get-up does
 // with no clip for the side it lies on (`ragdollGetUp.ts`) —, stage by stage: over onto its front,
-// up on its arms, its knees under it, its trunk up on them, its leading foot forward; then its
-// balance takes it the rest of the way up, as out of a roll (`standUp`, `ragdollRoll.cpp`). Its
-// trunk comes up before its foot comes forward: on its hands, its trunk some 20° up at most, a hip
-// that folds 115° at most cannot bring that foot down ahead of it — a person's neither: from all
-// fours they kneel up, then step a foot forward. Each stage is its
-// joints' motors turned toward the stage's pose, eased there over `rise.pace` from where they
-// stand, each no stronger than its share of the body's weight on its bone's own length
-// (`rise.strength`): what lifts it is what its hands, knees and feet press on the ground — no hold,
-// no push of its own. A body too weak for a stage, not through it within `rise.give`, lies back.
-// Shared with the crawl (`ragdollCrawl.cpp`): when a body moves lying, kept from rest as it does,
-// the turn onto its front and the side it lies lower on, the ground under it. Word layouts:
-// `packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts`.
+// up on its arms, its knees under it, both its soles on the ground under them; then, on all fours,
+// its balance takes it from the pose it is in — its trunk leaning as it leans, the hands it stands
+// on bearing with its soles — and brings it up, its trunk with its pelvis (`standUp`,
+// `ragdollRoll.cpp`): no leg of it is straightened by the rise, nor its trunk brought up, nor a
+// foot set forward. A leg with no foot has no sole: a body on one stays on all fours till its stage
+// lays it back. Each stage is its joints' motors turned toward the stage's pose, eased there over
+// `rise.pace` from where they stand, each no stronger than its share of the body's weight on its
+// bone's own length (`rise.strength`): what lifts it is what its hands, knees and feet press on the
+// ground — no hold, no push of its own. A body too weak for a stage, not through it within
+// `rise.give`, lies back. Shared with the crawl (`ragdollCrawl.cpp`): when a body moves lying, kept
+// from rest as it does, the turn onto its front and the side it lies lower on, the ground under it.
+// Word layouts: `packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts`.
 #include "ragdollArms.h"
 #include "ragdollStep.h"
 
@@ -23,21 +23,9 @@ namespace trillion {
 
 namespace {
 
-/// A rise's stages (`stageOf`): over onto its front, up on its arms, its knees under it, its trunk
-/// up on them, its leading foot forward; lain back, too weak for it.
-enum Stage : int { TURN, PUSH, KNEES, UP, FOOT, LAIN };
-
-/// How far `leg`'s ankle stands ahead of its hip along the way it rises (`headWay`), across `up`.
-float footAhead(const Rig &rig, const Leg &leg, Vec3 up) {
-  const RagdollPartState &thigh = rig.parts[leg.thigh];
-  return flat(ankleNow(rig, leg) - nowAt(thigh, thigh.joint), up).Dot(headWay(rig, up));
-}
-
-/// Whether `leg`'s sole stands on the ground at `ground`, `rise.foot` ahead of its hip.
-bool footDown(const Rig &rig, const Leg &leg, float ground, Vec3 up) {
-  const RagdollPartState &sole = rig.parts[soleOf(leg)];
-  return lowestNow(sole, up) - ground < rig.tuned[TUNE_BODY_TOUCH_GAP] && footAhead(rig, leg, up) > rig.tuned[TUNE_RISE_FOOT];
-}
+/// A rise's stages (`stageOf`): over onto its front, up on its arms, its knees under it; lain back,
+/// too weak for it.
+enum Stage : int { TURN, PUSH, KNEES, LAIN };
 
 /// Whether `rig`'s knees stand under its hips along the way it rises (`headWay`): neither hip ahead
 /// of its knee by more than the knee's own round (its shin's radius), where the weight its thigh
@@ -57,20 +45,31 @@ bool kneesUnder(const Rig &rig, Vec3 up) {
   return true;
 }
 
-/// Whether `rig` is through `stage`, its leading leg `lead`: on its front; its shoulders `rise.arms`
-/// over the ground it lies on (`groundLain`, read past the turn alone); its pelvis `rise.hips` over
-/// it, its hips over its knees (`kneesUnder`); its trunk within `rise.upright` of upright; that,
-/// its leading foot down ahead of its hip.
-bool through(const Rig &rig, int stage, const Leg &lead, Vec3 up) {
+/// Whether both of `rig`'s soles stand on the ground under them (`groundUnder`): what the body
+/// collides with within `body.touchGap` under each sole's lowest point, whatever its height — down
+/// a slope or across one, its hands below a kerb its soles stand on, as on the floor —: on all
+/// fours, its knees down or not, what its balance stands it up on. A leg with no foot has no sole
+/// — its shin lies along the ground on all fours, its end no sole to stand on —: a body on such a
+/// leg is never handed to its balance from all fours. It holds there, its stage not through, till
+/// `rise.give` lays it back (`askRise`), and never leaves the ground.
+bool solesDown(const Rig &rig, Vec3 up) {
+  for (const Leg &leg : rig.reflexes.legs)
+    if (leg.foot < 0 || !groundUnder(rig, leg, up)) return false;
+  return true;
+}
+
+/// Whether `rig` is through `stage`: on its front; its shoulders `rise.arms` over the ground it
+/// lies on (`groundLain`, read past the turn alone); its pelvis `rise.hips` over it, its hips over
+/// its knees (`kneesUnder`) and both its soles on the ground under them (`solesDown`) — on all
+/// fours, where its balance takes it from the pose it is in (`standUp`).
+bool through(const Rig &rig, int stage, Vec3 up) {
   if (stage == TURN) return prone(rig, up);
   const Reflexes &r = rig.reflexes;
-  float ground = groundLain(rig, up), upright = std::cos(rig.tuned[TUNE_RISE_UPRIGHT]);
-  switch (stage) {
-    case PUSH: return shouldersOf(rig, Pose::Loose).Dot(up) >= ground + rig.tuned[TUNE_RISE_ARMS];
-    case KNEES: return rig.parts[r.pelvis].nowCentre.Dot(up) - ground >= rig.tuned[TUNE_RISE_HIPS] && kneesUnder(rig, up);
-    case UP: return uprightOf(rig, up) >= upright;
-    default: return uprightOf(rig, up) >= upright && footDown(rig, lead, ground, up);
-  }
+  float ground = groundLain(rig, up);
+  if (stage == PUSH)
+    return shouldersOf(rig, Pose::Loose).Dot(up) >= ground + rig.tuned[TUNE_RISE_ARMS];
+  bool high = rig.parts[r.pelvis].nowCentre.Dot(up) - ground >= rig.tuned[TUNE_RISE_HIPS];
+  return high && kneesUnder(rig, up) && solesDown(rig, up);
 }
 
 /// Whether `rig` rises at this step for `act`: it moves on the ground (`movesLying`), not lain back.
@@ -146,26 +145,27 @@ void armsDown(Rig &rig, float lift, float share, float press, float w, Vec3 up) 
   }
 }
 
-/// Leg `s`'s pose in `stage` — the leading one's, or the other's —, folded about the body's right
-/// from the animation's standing pose of it (`fold`), eased in by `w` from where it stands over the
-/// stage's `paces`, its joints at `w` of what carries `lift` of its weight on their bones
-/// (`bearOn`): straight, up on its arms; on its knees, hip and knee folded `rise.kneel`; its trunk up
-/// on them, its hips straight, its knees `rise.kneel` — its shins along the ground behind —; its
-/// leading foot forward, that hip and knee drawn up `rise.lunge` over a pace — its foot up off the
-/// ground ahead of its knee —, then set down at `rise.kneel` over the next — its shin upright under
-/// its knee, its foot ahead of its hip —, the other leg kneeling on.
-void legAt(Rig &rig, int s, int stage, bool leading, float lift, float paces, float w) {
+/// `thigh`'s motor target (`RagdollPartState::local`, in its parent's frame as that parent stands
+/// now) turned the least that hangs it plumb from its hip, down along `up`: its knee asked under
+/// its hip whatever the tilt of the pelvis it hangs from — asked past its hip's range, its joint's
+/// limit stops it short (Jolt's): no bound of its own.
+void hangPlumb(Rig &rig, RagdollPartState &thigh, Vec3 up) {
+  Quat parent = rig.parts[thigh.parent].nowTurn, asked = parent * thigh.local;
+  thigh.local = (parent.Conjugated() * pointed(thigh, asked, -up)).Normalized();
+}
+
+/// Leg `s`'s pose in `stage`, folded about the body's right from the animation's standing pose of
+/// it (`foldLeg`), `share` of the way there from what drives it, its joints at `w` of what carries
+/// `lift` of its weight on their bones (`bearOn`): straight, up on its arms; on its knees, its hip
+/// and knee folded `rise.kneel`, its thigh hung plumb from its hip (`hangPlumb`): a hip folded from
+/// a pelvis its trunk tips off level leaves its thigh off plumb by that tilt.
+void legAt(Rig &rig, int s, int stage, float lift, float share, float w, Vec3 up) {
   const Leg &leg = rig.reflexes.legs[s];
   RagdollPartState &thigh = rig.parts[leg.thigh], &calf = rig.parts[leg.calf];
-  float kneel = rig.tuned[TUNE_RISE_KNEEL], hip = 0, knee = 0;
-  if (stage == KNEES) hip = knee = kneel;
-  else if (stage == UP || (stage == FOOT && !leading)) knee = kneel;
-  else if (stage == FOOT && paces < 1) hip = knee = rig.tuned[TUNE_RISE_LUNGE];
-  // Drawn up, it is set down from there over the next pace.
-  else if (stage == FOOT) hip = knee = kneel, paces -= 1;
-  float share = w * smooth(paces);
+  float fold = stage == KNEES ? rig.tuned[TUNE_RISE_KNEEL] : 0.0f;
   Quat thighWas = thigh.local, calfWas = calf.local;
-  foldLeg(rig, leg, hip, knee);
+  foldLeg(rig, leg, fold, fold);
+  if (stage == KNEES) hangPlumb(rig, thigh, up);
   thigh.local = thighWas.SLERP(thigh.local, share).Normalized();
   calf.local = calfWas.SLERP(calf.local, share).Normalized();
   bearOn(rig, leg, lift, w);
@@ -242,7 +242,7 @@ void turnOver(Rig &rig, int s, float w, Vec3 up) {
 namespace {
 
 /// What a rise (`act('rise')`) asks of this step, at `w`: its stage moved on as its body comes up,
-/// standing at last, or lying back.
+/// stood up on all fours at last, or lying back.
 void askRise(Rig &rig, Act &act, float w, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   // On its feet — never down, or risen —, or falling still, it begins anew once it lies.
@@ -263,9 +263,11 @@ void askRise(Rig &rig, Act &act, float w, float dt, Vec3 up) {
   }
   stirLying(rig);
   int stage = stageOf(act);
-  if (!through(rig, stage, r.legs[namedSide(act, 1)], up)) return;
-  if (stage == FOOT) {
-    standUp(rig, dt, up);
+  if (!through(rig, stage, up)) return;
+  if (stage == KNEES) {
+    // On all fours, both its soles down, its balance takes it from the pose it is in — its trunk
+    // leaning, its hands down bearing with its soles — and brings it up (`standUp`).
+    standUp(rig, dt, up, true);
     // On its feet, it has fallen no more: its balance holds it from this very step (`reflexControl`).
     rig.status &= ~uint32_t(RAGDOLL_STATUS_FALLEN);
     return;
@@ -274,20 +276,23 @@ void askRise(Rig &rig, Act &act, float w, float dt, Vec3 up) {
 }
 
 /// Poses a rise's stage, off its feet, by `w`: its turn toward the side named, else toward the side
-/// it lies lower on (`lowerSide`); its leading leg the side named, else its right.
+/// it lies lower on (`lowerSide`).
 void poseRise(Rig &rig, const Act &act, float w, Vec3 up) {
   if (!rises(rig, act)) return;
   float paces = sinceStage(act) / rig.tuned[TUNE_RISE_PACE], share = w * smooth(paces);
-  int lead = namedSide(act, 1), stage = stageOf(act);
+  int stage = stageOf(act);
   if (stage == TURN) return turnOver(rig, namedSide(act, lowerSide(rig, up)), share, up);
   // Each limb's share of its weight — each joint's motor no stronger.
   float lift = rig.tuned[TUNE_RISE_STRENGTH];
   holdTrunk(rig, w);
+  // On its knees, its trunk is a bridge between its hands and its knees: its joints bear what hangs
+  // from them (`bearTrunk`). At their plain rate they bend under it — its trunk arched between its
+  // shoulders, propped on its arms, and its hips —, its pelvis tipped off level.
+  if (stage == KNEES) bearTrunk(rig, w);
   // Up on its arms, its hands come onto the ground over a pace, then press over another; on its
-  // hands already, they press — its trunk coming up on its knees, till they hang off the ground
-  // under its shoulders. Its foot coming forward, they are off the ground.
-  if (stage != FOOT) armsDown(rig, lift, share, stage == PUSH ? smooth(paces - 1) : 1.0f, w, up);
-  for (int s = 0; s < 2; ++s) legAt(rig, s, stage, s == lead, lift, paces, w);
+  // hands already, they press as its knees come under it.
+  armsDown(rig, lift, share, stage == PUSH ? smooth(paces - 1) : 1.0f, w, up);
+  for (int s = 0; s < 2; ++s) legAt(rig, s, stage, lift, share, w, up);
 }
 
 }  // namespace

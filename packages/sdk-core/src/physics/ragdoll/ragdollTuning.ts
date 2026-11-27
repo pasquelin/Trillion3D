@@ -1208,7 +1208,9 @@ export const RAGDOLL_TUNING = {
     twist: radians(0.4, 0, 1),
     /** The longest a roll lasts: past it, or slowed before it is round, it lies. */
     time: seconds(1.5, 0.3, 5),
-    /** How long it takes to rise from its crouch once on its feet again. */
+    /** How long it takes at least to rise from its crouch once on its feet again — landed, out of
+     *  a roll, up on a ledge or off a ladder, set down from a carry —; up off all fours by its own
+     *  muscles, `rise.pace` instead. */
     rise: seconds(0.5, 0.1, 3),
     /** Slower than this along the ground — 0.2 m/s on `RAGDOLL_REFERENCE_BODY` —, a roll goes
      *  along its front: no way of its own. */
@@ -1259,29 +1261,31 @@ export const RAGDOLL_TUNING = {
      *  their weight on two limbs; less, it is slower, and past what lifts it, it lies back. */
     strength: ratio(0.4, 0, 1.5),
     /** How long each move takes to come — over onto its front, up on its arms, its knees under
-     *  it, its trunk up on them, its foot forward —: a person's whole rise, 2 to 4 s. */
+     *  it —, and up off all fours onto its feet at the least: a person's whole rise, 2 to 4 s. */
     pace: seconds(0.5, 0.15, 3),
     /** How long it strains on a move before it lies back, too weak for it. */
     give: seconds(1.5, 0.3, 10),
     /** How far its trunk turns about its length as it rolls over onto its front. */
     twist: radians(0.6, 0, 1.2),
-    /** How far its hips and knees fold on its hands and knees, and its leading leg's as its foot
-     *  comes forward, drawn up, before it is set down at the first: some 90° and 110°. */
+    /** How far its knees fold on its hands and knees, each thigh hanging plumb from its hip, and
+     *  the knee it draws up to turn over: some 90°. */
     kneel: radians(1.6, 0.8, 2.2),
+    /** Read by nothing: its rise draws no foot up to set it forward; on all fours, its balance
+     *  takes it up, and a foot forward from there is a step of that balance. */
     lunge: radians(1.9, 1, 2.4),
     /** How far from facing straight down its pelvis's front may stand for it to lie on its front:
      *  past it, it turns over first — the crawl's too. */
     prone: radians(1.05, 0.3, 1.5),
     /** How high its shoulders come up on its arms before its knees come under it. */
     arms: arms(0.6, 0.3, 1),
-    /** How high its pelvis comes up on its knees before its trunk comes up on them. */
+    /** How high its pelvis comes up on its knees, both its soles down, before its balance takes it
+     *  up off all fours. */
     hips: legs(0.35, 0.15, 0.7),
-    /** How far ahead of its hip its leading foot comes down, its trunk up, for its balance to take
-     *  it up. */
+    /** Read by nothing: its rise sets no foot down ahead of its hip; on all fours, both its soles
+     *  down, its balance takes it up, and a foot forward from there is a step of that balance. */
     foot: legs(0.12, 0, 0.4),
-    /** How far from upright its trunk may lean on its knees for its foot to come forward, and with
-     *  that foot down for its balance to take it up: well within the 60° past which a balance is
-     *  lost. */
+    /** Read by nothing: its trunk is not brought up on its knees; its balance brings it up with
+     *  its pelvis. */
     upright: radians(0.6, 0.2, 1),
     /** How far ahead of its shoulder a hand is planted to push up on. */
     hand: arms(0.15, 0, 0.5),

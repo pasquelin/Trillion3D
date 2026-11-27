@@ -1155,8 +1155,8 @@ value })`: its hands on the object's near face — at its chest's height to push
   person's body lying, a reaction after its fall landed, through its joints' motors alone — each
   no stronger than its share of the body's weight on its bone's length — and what its hands, knees
   and feet press on the ground: no hold, no lift, no push of its own; not at rest while it moves).
-  `act('rise', { side })`, an `'active'` body's: over onto its front toward `side` (the right with
-  none) — its trunk turned `tuning.rise.twist`, the other knee drawn up across with its hip
+  `act('rise', { side })`, an `'active'` body's: over onto its front toward `side` (none named, its
+  lower side) — its trunk turned `tuning.rise.twist`, the other knee drawn up across with its hip
   straight, its heel pressed into the ground lifting that side, the other hand laid on the ground
   past its far shoulder: what turns it over is what its limbs press on the ground —, till its front
   is within `prone` of straight down; up on its arms, its hands `hand` ahead of its shoulders,
@@ -1164,18 +1164,22 @@ value })`: its hands on the object's near face — at its chest's height to push
   higher one's lets its own down, its hand brought from behind that shoulder over the ground, never
   swept along it, where an arm stretched back would lever that shoulder up and roll the body on onto
   its lower side: its trunk comes up square across the ground —, till they stand `arms` up; its
-  knees under it (`kneel`) till its pelvis stands `hips` up and its hips over its knees — a knee on
-  the ground holds up no weight ahead of it —; its trunk up on its knees till it stands within
-  `upright` of upright; its leading foot drawn up (`lunge`) and set down (`kneel`) till it is down
-  `foot` ahead of its hip — on its hands, a hip that folds as far as a person's never brings it
-  ahead —: then its balance takes it the rest of the way up, as out
-  of a trained landing's roll (`tuning.roll.rise`). Each move eases in over `pace` — a whole rise
-  some 2 to 4 s —, each limb's joints bearing `strength` of its weight; a move not through within
-  `give` lays it back, too weak — weakened (`'health'`, `'fatigue'`), it rises slower, or not. Face down it skips
-  the turn. On a slope its moves are about the world's up, its hands and knees holding what their
-  friction holds; against a wall, a limb the wall stops comes no further and it lies back. It is
-  what `getUp` does with no clip for the side it lies on — and asked by the page, what it does
-  whatever the clips. `act('crawl', { toward })`, an `'active'` body's, as a rise is: turned onto its front first, then
+  knees under it (`kneel`), each thigh hung plumb from its hip, till its pelvis stands `hips` up,
+  its hips over its knees — a knee on the ground holds up no weight ahead of it — and both its soles
+  on the ground under them: then, on all fours, its balance takes it from the pose it is in — its
+  trunk leaning as it leans, the hands it stands on bearing with its soles while they stay on the
+  ground, till its weight stands over them — and brings its trunk up with its pelvis, over `pace` at
+  least and no faster than its legs' whole push lifts it. A leg with no foot has no sole: a body on
+  one holds on all fours till `give` lays it back, and never leaves the ground. Each move eases in
+  over `pace` — a whole rise some 2 to 4 s —, each limb's joints bearing `strength` of its weight; a
+  move not through within `give` lays it back, too weak — weakened (`'health'`, `'fatigue'`), it
+  rises slower, or not. Face down it skips the turn. On a slope its moves are about the world's up,
+  its hands and knees holding what their friction holds, each sole read on the ground under it,
+  whatever its height: face down, its head unguarded, down a slope or across one, its balance takes
+  it off all fours, and may lose it from there, at that very step or on the steps that follow;
+  against a wall, a limb the wall stops comes no further and it lies back. It is what `getUp` does
+  with no clip for the side it lies on — and asked by the page, what it does whatever the clips.
+  `act('crawl', { toward })`, an `'active'` body's, as a rise is: turned onto its front first, then
   stroke after stroke of `tuning.crawl.cadence`, each side in turn: for `reaching` of it an arm
   reaches `reach` of its length from its shoulder — between where its head lies and its way, so it
   turns toward a way aside as it goes — while the other side's knee is drawn up `knee` and out
