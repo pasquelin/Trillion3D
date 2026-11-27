@@ -16,6 +16,7 @@ import {
   RESOLUTION_MODE_NAMES,
   STANDARD_RESOLUTION,
 } from '../../../../sdk-core/src/runtime/qualityNames.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { RULE_FIELDS, type WorldSettings } from './settings.ts'
@@ -59,8 +60,18 @@ export interface WorldQualityOptions {
    *  every group stays at `max`; a run the page asks is `world.quality.benchmark()`.
    *  @defaultValue "auto" */
   preset?: QualityPreset | 'auto'
-  /** Groups the page sets to a level of their own, over the preset. */
-  groups?: Partial<Record<QualityGroup, QualityLevel>>
+  /** Groups the page sets over the preset: each to a level of its own, which no preset changes, or
+   *  to bounds, `{ min, max }` (either left out, not both), within which it draws the preset's
+   *  level — the benchmark's under `'auto'` — as it changes, the levels in the presets' order,
+   *  `smooth` the coarsest (`world.quality.set`). */
+  groups?: Partial<
+    Record<
+      QualityGroup,
+      | QualityLevel
+      | { min: QualityLevel; max?: QualityLevel }
+      | { min?: QualityLevel; max: QualityLevel }
+    >
+  >
   /** The resolution; `WorldOptions.renderScale`, when given, wins. The engine's own by default:
    *  the display's default fraction, held while it shows 30 images a second (`renderScaleBounds`).
    *  @defaultValue {"mode": "native", "standard": true} */
@@ -107,21 +118,75 @@ const checked = <T extends string>(value: T, among: readonly string[], what: str
   return value
 }
 
+/** The bounds a page gives a group's level (`WorldQualityOptions.groups`, `set`): `min`, `max` or
+ *  both. */
+type Bounds = { min: QualityLevel; max?: QualityLevel } | { min?: QualityLevel; max: QualityLevel }
+
+/** Whether `level`, what a page asks of a group, comes as bounds: an object, never `null` — those
+ *  of another shape than `{ min, max }` refused (`checkBounds`). */
+const isBounds = (level: QualityLevel | 'preset' | Bounds): level is Bounds =>
+  typeof level === 'object' && level !== null
+
+/** A level's place in the presets' order (`QUALITY_PRESETS`), the coarsest first. */
+const rank = (level: QualityLevel) => QUALITY_PRESETS.indexOf(level)
+
+/** `bounds` as a group keeps and gives them: a copy of the ends the page gave, nothing else, so
+ *  neither the page's object nor the one `asked` gives moves the group as it changes. */
+const boundsOf = (bounds: Bounds): Bounds =>
+  bounds.min === undefined
+    ? { max: bounds.max }
+    : { min: bounds.min, ...(bounds.max && { max: bounds.max }) }
+
+/** `level` brought within `bounds` in the presets' order: their `min` where it is coarser, their
+ *  `max` where it is finer; itself without bounds. Allocates nothing: the particles read a group's
+ *  level at every frame (`ParticlePool.effects`). */
+function within(level: QualityLevel, bounds: Bounds | undefined): QualityLevel {
+  if (!bounds) return level
+  const least = bounds.min ? rank(bounds.min) : 0
+  const most = bounds.max ? rank(bounds.max) : QUALITY_PRESETS.length - 1
+  return QUALITY_PRESETS[clamp(rank(level), least, most)]
+}
+
 /** `preset` as a world takes it: a preset's name or `'auto'`, any other refused by name
  *  (`QUALITY_PRESET`). */
 const presetOf = (preset: QualityPreset | 'auto') =>
   checked(preset, [...QUALITY_PRESETS, 'auto'], 'PRESET')
 
-/** `level` of `group` as a world takes it, or `'preset'`, which gives the group back: an unknown
- *  group or level refused by name (`QUALITY_GROUP`, `QUALITY_LEVEL`). */
-function checkGroup(group: QualityGroup, level: QualityLevel | 'preset') {
-  checked(group, QUALITY_GROUPS, 'GROUP')
-  if (level !== 'preset') checked(level, QUALITY_PRESETS, 'LEVEL')
+/** `asked` named by its keys alone, in their order: `{min,step}`, a list's in brackets (`[0]`); no
+ *  value of it is read. */
+const keysOf = (asked: object) => {
+  const keys = Object.keys(asked).join(',')
+  return Array.isArray(asked) ? `[${keys}]` : `{${keys}}`
 }
 
-/** The quality a page gives `createWorld` (`WorldQualityOptions`), checked as its setters check it —
- *  its preset, each group and its level — before anything of the world is made (`openWorld`): a
- *  world it refuses asks no device and runs no benchmark. */
+/** `bounds` as a group takes them: an object, never a list, that holds `min`, `max` or both and
+ *  nothing else, each a level, `min` not finer than `max`; any other refused as an unknown level
+ *  is (`QUALITY_LEVEL`), named as written: another shape by its keys (`keysOf`), an end that is no
+ *  level by its value, ends out of order by both. Bounds of neither end (`{}`) are no bounds:
+ *  `'preset'` alone gives a group back unbounded. */
+function checkBounds(bounds: Bounds) {
+  const { min, max } = bounds
+  const shapeless =
+    Array.isArray(bounds) ||
+    (min === undefined && max === undefined) ||
+    Object.keys(bounds).some((key) => key !== 'min' && key !== 'max')
+  if (shapeless) throw new Error(`QUALITY_LEVEL: no level ${keysOf(bounds)}`)
+  for (const end of [min, max]) if (end !== undefined) checked(end, QUALITY_PRESETS, 'LEVEL')
+  if (min && max && rank(min) > rank(max))
+    throw new Error(`QUALITY_LEVEL: no level from ${min} to ${max}`)
+}
+
+/** `level` of `group` as a world takes it, bounds (`checkBounds`), or `'preset'`, which gives the
+ *  group back: an unknown group or level refused by name (`QUALITY_GROUP`, `QUALITY_LEVEL`). */
+function checkGroup(group: QualityGroup, level: QualityLevel | 'preset' | Bounds) {
+  checked(group, QUALITY_GROUPS, 'GROUP')
+  if (isBounds(level)) checkBounds(level)
+  else if (level !== 'preset') checked(level, QUALITY_PRESETS, 'LEVEL')
+}
+
+/** The quality a page gives `createWorld` (`WorldQualityOptions`), checked as its setters check
+ *  it — its preset, each group and its level or bounds — before anything of the world is made
+ *  (`openWorld`): a world it refuses asks no device and runs no benchmark. */
 export function checkQualityOptions({ preset = 'auto', groups = {} }: WorldQualityOptions = {}) {
   presetOf(preset)
   for (const [group, level] of Object.entries(groups)) checkGroup(group as QualityGroup, level)
@@ -144,6 +209,8 @@ function qualityWriter(settings: WorldSettings, levels: QualityLevels) {
       return [group, names.filter(own)] as const
     }),
   )
+  /** The level each group's `quality` layer holds, the last written there. */
+  const held = new Map<QualityGroup, QualityLevel>()
   return {
     /** What `level` of `group` writes into `source`: its values, the defaults where it has none —
      *  a preset leaves those to the defaults, a page writes them over the preset. */
@@ -154,7 +221,10 @@ function qualityWriter(settings: WorldSettings, levels: QualityLevels) {
         if (source === 'quality' && value === undefined) settings.clear(name, source)
         else settings.set(name, (value ?? table[name].default) as never, source)
       }
+      if (source === 'quality') held.set(group, level)
     },
+    /** Whether `group`'s `quality` layer holds `level`. */
+    holds: (group: QualityGroup, level: QualityLevel) => held.get(group) === level,
     /** Gives `group`'s settings back from the page. */
     release(group: QualityGroup) {
       for (const name of groupNames.get(group)!) settings.clear(name, 'page')
@@ -215,36 +285,100 @@ function viewAccessors(scale: QualityScale, writer: QualityWriter) {
   }
 }
 
-/** The preset and the groups: `state` the preset and the page's own levels, `levelOf` the level the
- *  preset gives a group, `writePreset` writes the preset through. */
-function presetAccessors(
-  state: { preset: QualityPreset | 'auto'; page: Map<QualityGroup, QualityLevel> },
+/** The preset and what the page asks of each group: a level of its own (`page`), or bounds
+ *  (`bounds`), a group in one of them at most. */
+type QualityState = {
+  preset: QualityPreset | 'auto'
+  page: Map<QualityGroup, QualityLevel>
+  bounds: Map<QualityGroup, Bounds>
+}
+
+/** Each group's levels: the preset's (`preset`), the one it is drawn at (`drawn`) — the page's own,
+ *  else the preset's within the page's bounds —, and `settle`, which writes the latter into the
+ *  `quality` layer: `always`, else only where that layer holds another, so a level that stands
+ *  writes nothing. */
+function groupLevels(
+  state: QualityState,
   writer: QualityWriter,
-  levelOf: (group: QualityGroup) => QualityLevel,
-  writePreset: () => void,
+  preset: (group: QualityGroup) => QualityLevel,
 ) {
+  const bounded = (group: QualityGroup) => within(preset(group), state.bounds.get(group))
   return {
-    /** The preset every group follows, `'custom'` once a group the page set differs from it.
-     *  Written, the groups the page has not set take the preset's level. */
+    preset,
+    drawn: (group: QualityGroup) => state.page.get(group) ?? bounded(group),
+    settle(group: QualityGroup, always = false) {
+      const level = bounded(group)
+      if (always || !writer.holds(group, level)) writer.write(group, level, 'quality')
+    },
+  }
+}
+type GroupLevels = ReturnType<typeof groupLevels>
+
+/** The preset and each group's level drawn: `state` the preset, `groups` each group's levels,
+ *  `writePreset` writes the preset through. */
+function presetAccessors(state: QualityState, groups: GroupLevels, writePreset: () => void) {
+  return {
+    /** The preset every group follows, `'custom'` once a group the page set or bounded is drawn at
+     *  another level. Written, the groups the page has not set take the preset's level, within
+     *  their bounds. */
     get preset(): QualityPreset | 'auto' | 'custom' {
-      for (const [group, level] of state.page) if (level !== levelOf(group)) return 'custom'
+      for (const group of QUALITY_GROUPS)
+        if (groups.drawn(group) !== groups.preset(group)) return 'custom'
       return state.preset
     },
     set preset(next: QualityPreset | 'auto') {
       state.preset = presetOf(next)
       writePreset()
     },
-    /** The level `group` is drawn at: the page's, else the preset's. */
+    /** The level `group` is drawn at: the page's, else the preset's within the page's bounds. */
     get: (group: QualityGroup): QualityLevel =>
-      state.page.get(checked(group, QUALITY_GROUPS, 'GROUP')) ?? levelOf(group),
-    /** Sets `group` to `level` over the preset, which no later preset changes; `'preset'` gives
-     *  the group back to the preset. */
-    set(group: QualityGroup, level: QualityLevel | 'preset') {
+      groups.drawn(checked(group, QUALITY_GROUPS, 'GROUP')),
+  }
+}
+
+/** What the page asks of each group, read and set: `state` what it asks, `writer` the writer of
+ *  the levels, `groups` each group's levels. */
+function groupAccessors(state: QualityState, writer: QualityWriter, groups: GroupLevels) {
+  /** `group` given to the preset, within `level` where it is bounds: its level written into the
+   *  `quality` layer where it moves, then the page's values of its settings released where it was
+   *  `forced` or `level` is `'preset'`. */
+  const follow = (group: QualityGroup, level: Bounds | 'preset', forced: boolean) => {
+    if (level !== 'preset') state.bounds.set(group, boundsOf(level))
+    groups.settle(group)
+    if (forced || level === 'preset') writer.release(group)
+  }
+  return {
+    /** What the page asks of `group`, as `set` takes it: a level of its own, a copy of its bounds,
+     *  else `'preset'`. */
+    asked(
+      group: QualityGroup,
+    ):
+      | QualityLevel
+      | 'preset'
+      | { min: QualityLevel; max?: QualityLevel }
+      | { min?: QualityLevel; max: QualityLevel } {
+      const bounds = state.bounds.get(checked(group, QUALITY_GROUPS, 'GROUP'))
+      return state.page.get(group) ?? (bounds ? boundsOf(bounds) : 'preset')
+    },
+    /** Sets what the page asks of `group`: a level, which the group keeps whatever the preset;
+     *  bounds, `{ min, max }` (either left out, not both), within which the group follows the
+     *  preset's level as it changes; or `'preset'`, which gives the group back to the preset,
+     *  unbounded. A level replaces the values the page gave by hand to the group's settings;
+     *  `'preset'`, and bounds given to a group that held a level, clear them.
+     *  `set(group, asked(group))` leaves a bounded group as it is, and replaces or clears those
+     *  values of any other. */
+    set(
+      group: QualityGroup,
+      level:
+        | QualityLevel
+        | 'preset'
+        | { min: QualityLevel; max?: QualityLevel }
+        | { min?: QualityLevel; max: QualityLevel },
+    ) {
       checkGroup(group, level)
-      if (level === 'preset') {
-        state.page.delete(group)
-        return writer.release(group)
-      }
+      const forced = state.page.delete(group)
+      state.bounds.delete(group)
+      if (level === 'preset' || isBounds(level)) return follow(group, level, forced)
       state.page.set(group, level)
       writer.write(group, level, 'page')
     },
@@ -254,11 +388,12 @@ function presetAccessors(
 /**
  * `world.quality`: the presets and levels over the world's settings registry, and the resolution
  * over its render scale. A preset writes the registry's `quality` layer, a group the page sets its
- * `page` layer, which no preset overwrites. `scale` reads and writes the render scale the page asks,
- * and gives the last frame's metrics, which hold the size it was drawn at. Under `'auto'` the groups
- * take the levels of the hardware benchmark's result (`qualityHardware.ts`); the resolution stays the
- * page's or the display's default; with none kept, one run is made beside the frames, the groups at
- * a safe level until it lands.
+ * `page` layer, which no preset overwrites; a group the page bounds takes the preset's level within
+ * its bounds, written into the `quality` layer once it moves. `scale` reads and writes the render
+ * scale the page asks, and gives the last frame's metrics, which hold the size it was drawn at.
+ * Under `'auto'` the groups take the levels of the hardware benchmark's result
+ * (`qualityHardware.ts`); the resolution stays the page's or the display's default; with none
+ * kept, one run is made beside the frames, the groups at a safe level until it lands.
  */
 export function createWorldQuality(
   settings: WorldSettings,
@@ -269,15 +404,20 @@ export function createWorldQuality(
 ) {
   const writer = qualityWriter(settings, levels)
   // Checked as the world was made (`checkQualityOptions`).
-  const state = { preset: options.preset ?? 'auto', page: new Map<QualityGroup, QualityLevel>() }
+  const state: QualityState = {
+    preset: options.preset ?? 'auto',
+    page: new Map(),
+    bounds: new Map(),
+  }
   const auto = () => state.preset === 'auto'
   const hardware = qualityHardware(benchmark, () => auto() && writePreset())
   const levelOf = (group: QualityGroup): QualityLevel =>
     auto() ? hardware.level(group) : (state.preset as QualityLevel)
-  /** Writes the preset's level of every group, looking for the hardware's levels the first time
-   *  under `'auto'`. */
+  const groups = groupLevels(state, writer, levelOf)
+  /** Writes the preset's level of every group — a bounded group's within its bounds, once it
+   *  moves —, looking for the hardware's levels the first time under `'auto'`. */
   const writePreset = () => {
-    for (const group of QUALITY_GROUPS) writer.write(group, levelOf(group), 'quality')
+    for (const group of QUALITY_GROUPS) groups.settle(group, !state.bounds.has(group))
     if (auto()) hardware.look()
   }
   const chosen = () => {
@@ -285,7 +425,8 @@ export function createWorldQuality(
     writePreset()
   }
   const quality = joined(
-    presetAccessors(state, writer, levelOf, writePreset),
+    presetAccessors(state, groups, writePreset),
+    groupAccessors(state, writer, groups),
     viewAccessors(scale, writer),
     hardware.accessors(chosen),
   )

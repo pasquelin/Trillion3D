@@ -76,6 +76,25 @@ test('auto: the run’s answer, once it lands, is drawn as a quality change, not
   assert.equal(source.runs, 1)
 })
 
+test('auto: a bounded group draws the measuring level, then the run’s answer, within its bounds', async () => {
+  const groups = {
+    viewDistance: { max: 'balanced' },
+    textures: { min: 'balanced' },
+    effects: { min: 'max' },
+  } as const
+  const source = benchmark(null, result(60), true)
+  const { settings, quality: q, decided } = quality({ groups }, undefined, source)
+  const bounded = () => [q.get('viewDistance'), q.get('textures'), q.get('effects')]
+  await decided()
+  assert.deepEqual(bounded(), ['balanced', 'balanced', 'max'], 'the measuring level, within them')
+  source.answer()
+  await settle()
+  assert.deepEqual(bounded(), ['balanced', 'fine', 'max'], 'the answer, within them')
+  assert.equal(settings.get('textureMaxAnisotropy'), 4, 'into the settings the frames read')
+  assert.equal(settings.get('pixelError'), 4, 'the view distance’s balanced, its most')
+  assert.equal(q.get('foliage'), 'fine', 'a group left free: the answer')
+})
+
 test('auto with a result kept for the adapter opens at its levels: nothing measured', async () => {
   const kept = benchmark(result(60))
   const { quality: q, decided } = quality(undefined, undefined, kept)
