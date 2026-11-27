@@ -96,7 +96,8 @@ export type PlacementRows = {
    *  cleared where a row is parked. */
   drawDistance?: Float32Array
   /** Per row, 1 when a view's primed depth draws it (`CellNode.farField`): a column of its own,
-   *  absent until a cell places an object that sets it; kept by a growth. */
+   *  absent until a cell places an object that sets it; kept by a growth. The primed draw's set
+   *  (`../../frame/render/primeFarField.ts`) reads the flag from this column, never from a copy. */
   farField?: Uint8Array
   /** Per row, five floats — the error and the ball of the group that replaces its root, when its
    *  node is an instance of an assembly (`CellNode.rootParents`, the entry of this row's primitive),
@@ -320,7 +321,3 @@ export function seatFarField(rows: PlacementRows, row: number, farField: boolean
   held[row] = farField ? 1 : 0
   farFieldMoves++
 }
-
-/** Whether `placement`'s row is a far-field row. */
-export const rowFarField = (placement: PlacementOf | undefined) =>
-  !!placement && placement.rows.farField?.[placement.index] === 1
