@@ -406,7 +406,13 @@
 //    paused, asleep, or one put elsewhere
 //    at once — opened and reached for again rather than closed with a yank; a hand held
 //    at a point reaches it anew from where the stance moves its shoulder, one stretched toward a
-//    point out of its reach goes with the body. A side with no arm takes no aim nor grab.
+//    point out of its reach goes with the body — but for a grab an act took to bear what it
+//    closes on whose way there would come onto that body elsewhere than at its point, its end's
+//    cap, swept from the shoulder along that way, first touching the body farther from the point
+//    than the point stands within it — under the face that way leaves the body by — by more than
+//    its radius: that arm keeps its stance's at each step its way would come onto the body so;
+//    within reach, it sweeps to the point from where it hangs (`ragdollGrab.cpp` meetsElsewhere).
+//    A side with no arm takes no aim nor grab.
 //    Standing, no act asking its feet, a hand reaching for a point within its reach, or holding on
 //    to it by a point — the page's grab, a hang's; not what an act took to bear, which walks and
 //    comes down to it — leans its stance's goal toward that point across up, as far as brings it
@@ -848,9 +854,11 @@ struct Targets {
   /// at a point of the world —, the pull on that grip — held fast, its twist
   /// too —, newtons, felt over the body's reaction time (`holdGrip`), its wrist as it gripped, from
   /// its shoulder in its trunk's frame: where the arm holds a body that moves with it; and whether
-  /// its point stood beyond its reach at the last step: its arm, stretched toward it, goes with the
-  /// body, held at no point (`handHeld`); and how far off the surface it reaches for its end is held
-  /// on its way there, metres (`grabStep`).
+  /// its point stood beyond its reach at the last step: its arm goes with the body, held at no
+  /// point (`handHeld`) — stretched toward it, or, for a grab an act took to bear what it closes on
+  /// whose way there would come onto that body elsewhere (`meetsElsewhere`), as its stance holds
+  /// it —; and how far off the surface it reaches for its end is held on its way there, metres
+  /// (`grabStep`).
   uint32_t grabs = 0;
   JPH::BodyID grabBody[2];
   JPH::Vec3 grab[2] = {JPH::Vec3::sZero(), JPH::Vec3::sZero()};
