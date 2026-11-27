@@ -14,6 +14,9 @@
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/Constraints/PointConstraint.h>
 
@@ -221,6 +224,20 @@ bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3
   return true;
 }
 
+/// Body `id`'s shape as it stands, whatever its layer, in `met`; false for a body gone.
+bool shapeAt(BodyID id, TransformedShape &met) {
+  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), id);
+  if (lock.Succeeded()) met = lock.GetBody().GetTransformedShape();
+  return lock.Succeeded();
+}
+
+/// Casts `ray` at `met`, one body's shape as it stands (`shapeAt`), alone (`sceneCasts`): whether
+/// it meets it past its start — where, in `hit`.
+bool castBody(const TransformedShape &met, const RRayCast &ray, RayCastResult &hit) {
+  ++sceneCasts;
+  return met.CastRay(ray, hit) && hit.mFraction > 0;
+}
+
 /// Where hand `s`, reaching from `shoulder` for `point`, lays its end, of radius `radius`: its cap's
 /// centre `radius` off the surface its way to the point first meets of what it grabs — the body
 /// named, whatever its layer; else the static scenery its parts meet (`castStatic`), the one it
@@ -230,20 +247,56 @@ bool touched(const Rig &rig, int h, BodyID named, Vec3 point, float within, Vec3
 /// critically damped, rests the cap there, pressing nothing in.
 bool laidAt(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius, Vec3 &centre, Vec3 &off) {
   BodyID body = rig.reflexes.targets.grabBody[s];
-  bool named = !body.IsInvalid();
   Vec3 out = point - shoulder, way = out + out.NormalizedOr(Vec3::sZero()) * radius;
   RRayCast ray(RVec3(shoulder), way);
   RayCastResult hit;
-  if (named) ++sceneCasts;
-  else if (!castStatic(rig, shoulder, way, hit)) return false;
-  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), named ? body : hit.mBodyID);
-  if (!lock.Succeeded()) return false;
-  TransformedShape met = lock.GetBody().GetTransformedShape();
-  if ((named && !met.CastRay(ray, hit)) || hit.mFraction <= 0) return false;
+  TransformedShape met;
+  bool named = !body.IsInvalid();
+  if (!named && !castStatic(rig, shoulder, way, hit)) return false;
+  if (!shapeAt(named ? body : hit.mBodyID, met)) return false;
+  if (named ? !castBody(met, ray, hit) : hit.mFraction <= 0) return false;
   RVec3 at = ray.GetPointOnRay(hit.mFraction);
   off = met.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, at);
   centre = Vec3(at) + off * radius;
   return true;
+}
+
+/// The cap a hand's end is swept along its way as (`meetsElsewhere`): a sphere of unit radius, its
+/// scale that end's radius; made once.
+const Shape &capShape() {
+  static const RefConst<Shape> cap = new SphereShape(1.0f);
+  return *cap;
+}
+
+/// Whether hand `s`, its end of radius `radius`, reaching from `shoulder` for `point` on the body
+/// it grabs, would come onto that body elsewhere than at its point: its end's cap, swept from the
+/// shoulder along its way there, first touches the body farther from the point than the point
+/// stands within it, by more than that radius — how deep it stands read under the face its way
+/// leaves the body by, a cast back along that way from past the body's bounds; none for a point on
+/// that face, out of it, or off a way that passes the body by. A cap that touches the body nowhere
+/// on its way, at its point, or on the surface over a point deeper in it — over another's belt —,
+/// comes onto nothing else; nor does one reaching for a point of the world.
+bool meetsElsewhere(const Rig &rig, int s, Vec3 shoulder, Vec3 point, float radius) {
+  BodyID body = rig.reflexes.targets.grabBody[s];
+  TransformedShape met;
+  if (body.IsInvalid() || !shapeAt(body, met)) return false;
+  Vec3 out = point - shoulder, way = out.NormalizedOr(Vec3::sZero());
+  RMat44 from = RMat44::sTranslation(RVec3(shoulder));
+  RShapeCast sweep(&capShape(), Vec3::sReplicate(radius), from, out);
+  ClosestHitCollisionCollector<CastShapeCollector> first;
+  ++sceneCasts;
+  met.CastShape(sweep, ShapeCastSettings(), RVec3::sZero(), first);
+  if (!first.HadHit() || first.mHit.mFraction <= 0) return false;
+  float off = (Vec3(first.mHit.mContactPointOn2) - point).Length(), deep = 0;
+  if (off <= radius) return false;
+  float past = met.GetWorldSpaceBounds().GetSize().Length() + radius;
+  RRayCast back(RVec3(point + way * past), way * -(past + out.Length()));
+  RayCastResult hit;
+  if (castBody(met, back, hit)) {
+    RVec3 leaves = back.GetPointOnRay(hit.mFraction);
+    deep = (Vec3(leaves) - point).Dot(met.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, leaves));
+  }
+  return off > std::max(deep, 0.0f) + radius;
 }
 
 /// Poses `arm` from `shoulder` so its hand's tip reaches `point` — `back` short of it along its
@@ -555,8 +608,8 @@ bool handHeld(const Rig &rig, int s) {
 bool reachingFor(const Rig &rig, int s, Vec3 &point) {
   const Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
-  // An act that bears what it closes on brings its body there itself: it walks to it and comes
-  // down to it (`ragdollActs.h` law 12).
+  // An act that bears what it closes on leans not toward it: a carry or a push walks and comes
+  // down toward it (`ragdollActs.h` law 12), a hand held out to another's (`holdHands`) waits.
   if (arm.lower < 0 || !(t.grabs & handBit(s)) || t.far[s] || (t.carries & handBit(s))) return false;
   // Closed on it, what it holds on to by a point still asks its reach — what it holds fast moves
   // with its hand (`hangsBy`): let go of as it closes, the lean that brought it there would go,
@@ -803,15 +856,22 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     }
     Vec3 point, moving;
     if (!grabPoint(t, s, point, moving)) continue;
-    // A point out of reach is reached for along its way, never gripped nor reached on past
-    // (`reachOn`): the arm stretched toward it goes with the body (`handHeld`). Within reach, the
-    // end is laid on what it grabs (`laidAt`).
+    // Out of reach, a point is never gripped nor reached on past (`reachOn`): the arm stretched
+    // toward it along its way goes with the body (`handHeld`) — but one of an act that bears what
+    // it closes on keeps its stance's while that way would come onto what it grabs elsewhere
+    // (`meetsElsewhere`), till its place comes within reach: a carry or a push walks and comes
+    // down toward it, a hand held out to another's (`holdHands`) waits. Within reach, the end is
+    // swept from where it hangs and laid on what it grabs (`laidAt`).
     Vec3 out = point - shoulder, goal = point, off = Vec3::sZero();
     bool within = out.Length() <= reach;
     t.far[s] = !within;
     if (within) t.reachedAt = world().step;
     else t.beyond[s] = Vec3::sZero();
     float radius = rig.parts[endOf(arm)].radius;
+    if (!within && (t.carries & handBit(s)) && meetsElsewhere(rig, s, shoulder, point, radius)) {
+      t.aiming[s] = false;
+      continue;
+    }
     bool laid = within && laidAt(rig, s, shoulder, point, radius, goal, off);
     // The arm sweeps there about its shoulder at its own speed (`sweepArm`) — put there at once, its
     // hold threw its end at what it grabs and knocked it away —, and its end comes onto a surface
