@@ -1,10 +1,14 @@
-// A reader of the frame's time that draws a still view (`TimeOptions.drawStill`): while one is open,
-// every session of its world draws each image its views would hold still, after the hold's own
-// decision (`holdWebgpuFrame`, reason `forced`), timed; an image the hold draws keeps its reason;
-// closed, the view is held again. With none, every frame decision is the hold's, as with no reader. On the red quad, prepared on a device that
-// times its passes, at a fixed render scale, no channel listened: nothing but a reader samples, and the frame pace
-// once a frame came late (`framePace.ts` `wantsCosts`), which the wall clock decides — a loaded machine's.
-import test from 'node:test'
+// A reader of the frame's time that draws a still view (`TimeOptions.drawStill`): while one is
+// open, every session of its world draws each image its views would hold still, after the hold's
+// own decision (`holdWebgpuFrame`, reason `forced`), timed; an image the hold draws keeps its
+// reason; closed, the view is held again. With none, every frame decision is the hold's, as with
+// no reader.
+// On the red quad, prepared on a device that times its passes, at a fixed render scale, no channel
+// listened: nothing but a reader samples, and the frame pace once a frame came late or the loop
+// drew at every refresh for its sample time (`framePace.ts` `wantsCosts`). The frames' timestamps
+// (`frameStart`) are the machine's clock where no display gives them — a loaded machine's frames
+// come late —, a refresh apart where a test holds the display's timeline (`holdDisplay`).
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { camera } from '../../frame/backend/testScenes.fixture.ts'
@@ -17,6 +21,8 @@ import { openTime } from './window.ts'
 import { NEVER } from './gpu/cadence.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'
+import { SECOND_MS } from '../../frame/scale/scaleTargets.ts'
 
 const TIMED: FakeDeviceOptions = { ...BACKEND, features: ['timestamp-query'] }
 
@@ -25,11 +31,37 @@ const TIMED: FakeDeviceOptions = { ...BACKEND, features: ['timestamp-query'] }
 const quad = async (time: TimeRecord) =>
   (await drawnQuad({ time, renderScale: 1, onDiagnostic: undefined }, undefined, TIMED)).rt
 
-/** `count` frames of `rt`'s main view seen by `seen`, each drawn or held and flushed: their
- *  verdicts and why they were drawn (`FrameMetrics.frameVerdict`, `drawnBecause`). */
+/** The display's timeline the frames' timestamps are read on (`frameStart`) while a test holds it
+ *  (`holdDisplay`): each frame begins a refresh after the last (`frames`), whatever the machine's
+ *  load. None where no test holds one. */
+let display: { currentTime: number } | undefined
+
+/** The display's timeline held for the length of `t`, as a browser's document holds it, once the
+ *  session is prepared: it makes its own canvas where there is a document (`preparePresenter`).
+ *  It begins a second past the machine's time: the frames drawn as the session was prepared, on
+ *  the machine's clock, are a pause before its first (`PAUSE_MS`) and past the refresh's window
+ *  (`refreshClock.ts`), no interval of theirs measured beside the display's. On that timeline the
+ *  pace wants no cost while the images drawn since it is held span less than its sample window
+ *  (`SAMPLE_MS`, `framePaceWindow.ts`), hence the short period `HZ120`. */
+function holdDisplay(t: TestContext) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document'),
+    timeline = { currentTime: performance.now() + SECOND_MS }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { timeline } })
+  display = timeline
+  t.after(() => {
+    display = undefined
+    if (previous) Object.defineProperty(globalThis, 'document', previous)
+    else Reflect.deleteProperty(globalThis, 'document')
+  })
+}
+
+/** `count` frames of `rt`'s main view seen by `seen`, each drawn or held and flushed, a refresh of
+ *  the display after the last where a test holds it (`holdDisplay`): their verdicts and why they
+ *  were drawn (`FrameMetrics.frameVerdict`, `drawnBecause`). */
 async function frames(rt: WebgpuPagesRuntime, count: number, seen = camera()) {
   const decided: [string, string | null][] = []
   for (let i = 0; i < count; i++) {
+    if (display) display.currentTime += HZ120
     renderWebgpuPages(rt, seen)
     await flushWebgpuPages(rt)
     decided.push([rt.run.frameVerdict, rt.run.drawnBecause])
@@ -56,9 +88,11 @@ async function framesUntil(
 }
 
 /** The quad's session, its view held still (its temporal history whole, the noise's final image
- *  drawn). */
-async function stillQuad(time = createTimeRecord()) {
+ *  drawn), on the display's timeline held for the length of `t` where one is given
+ *  (`holdDisplay`). */
+async function stillQuad(time = createTimeRecord(), t?: TestContext) {
   const rt = await quad(time)
+  if (t) holdDisplay(t)
   await framesUntil(rt, STILL)
   return rt
 }
@@ -79,8 +113,10 @@ async function settlesOnFinal(rt: WebgpuPagesRuntime, seen = camera()) {
   assert.deepEqual(await frames(rt, 2, seen), [STILL, STILL])
 }
 
-test('a reader that draws a still view draws each image the view would hold, timed; closed, held again from the next frame', async () => {
-  const rt = await stillQuad(),
+test('a reader that draws a still view draws each image the view would hold, timed; closed, held again from the next frame', async (t) => {
+  // On the display's timeline no frame comes late, whatever the machine's load, and the frame
+  // pace wants no cost: nothing but the reader samples.
+  const rt = await stillQuad(createTimeRecord(), t),
     time = rt.context.time!
   assert.deepEqual(await frames(rt, 2), [STILL, STILL])
   const reader = openTime(time, { drawStill: true }),
@@ -92,6 +128,24 @@ test('a reader that draws a still view draws each image the view would hold, tim
   await settlesOnFinal(rt)
   assert.equal(sampled(rt), held, 'closed, nothing sampled')
   assert.equal(rt.timing.forced.every, NEVER)
+})
+
+test('a reader that draws a still view closed as the machine lags: nothing sampled', async (t) => {
+  // The machine's clock (`performance.now`), which times the frames where no display does: still
+  // as the session is prepared, then the display's time and what the machine ran late by.
+  const at = performance.now()
+  let late = 0
+  t.mock.method(performance, 'now', () => (display?.currentTime ?? at) + late)
+  const rt = await stillQuad(createTimeRecord(), t),
+    reader = openTime(rt.context.time!, { drawStill: true })
+  assert.deepEqual(await frames(rt, 3), [FORCED, FORCED, FORCED])
+  reader.close()
+  const held = sampled(rt)
+  // The frame after it closed begins three refreshes late on the machine's clock, a late frame of
+  // the pace's were its timestamps the machine's: on the display's, it is on time.
+  late = 3 * HZ120
+  await settlesOnFinal(rt)
+  assert.equal(sampled(rt), held, 'closed, nothing sampled')
 })
 
 test('a reader that draws a still view forces only what the hold would hold: a moved camera draws for `view`, kept, then the view settles to forced images', async () => {
