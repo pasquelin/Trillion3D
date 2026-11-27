@@ -1,9 +1,12 @@
 import { nodeWrites } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { rootSource } from '../../placement/hidden.ts'
-import { rowFarField, rowFarFieldMoves } from '../../placement/rows/rows.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
+import type { ClusterRoot } from '../../geometry/selection/types.ts'
+import { pagesNode, rowSourceAt, rowSources } from '../../placement/hidden.ts'
+import { rowFarFieldMoves, type PlacementRows } from '../../placement/rows/rows.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 
 /** The far-field objects of a runtime's cut as its filter holds them (`farFieldOf`). */
 export type FarField = {
@@ -17,7 +20,8 @@ export type FarField = {
 
 /** What a set was read under: the roots held and the roots their ranks name (`ranksEpoch`, which
  *  a compaction of the ranks moves), the node fields written, the scene's revision, the rows' flags
- *  moved. */
+ *  moved; written in place at each read that walks the roots. And the words it is read into, held
+ *  from read to read: a set read again is a new array only where it changed. */
 type Read = {
   roots: number
   epoch: number
@@ -25,16 +29,30 @@ type Read = {
   revision: number
   rows: number
   held: FarField
+  words: Uint32Array
 }
 
 const reads = new WeakMap<object, Read>()
+
+/** What `rt` read last, a read that matches no key before its first. */
+function readOf(rt: WebgpuPagesRuntime) {
+  let read = reads.get(rt)
+  if (!read) {
+    const held: FarField = { bits: undefined, count: 0 },
+      words = new Uint32Array(1)
+    reads.set(rt, (read = { roots: -1, epoch: 0, writes: 0, revision: 0, rows: 0, held, words }))
+  }
+  return read
+}
 
 /**
  * THE PLACEMENTS OF THE PRIMED DRAW: those whose node sets `farField` (`Object3D.farField`), as the
  * filter bits the cut leaves the others out by — a placed row of a streamed cell by its own flag
  * (`PlacementRows.farField`). Read again only when the roots, a node field, a row's flag or the
  * scene moved; a set that did not change is the array it was, so the cut in hand stands and the GPU
- * holds its bits already (`../../geometry/dag/viewFilterRegion.ts`).
+ * holds its bits already (`../../geometry/dag/viewFilterRegion.ts`): read again, a set that stands
+ * allocates nothing, a set that changes makes one copy of its words and one record, and the held
+ * words grow (`resized`) as the roots do.
  */
 export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
   const roots = rt.layout.selectionRoots,
@@ -42,9 +60,8 @@ export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
     writes = nodeWrites(),
     revision = rt.run.gate.revisions.scene,
     rows = rowFarFieldMoves()
-  const read = reads.get(rt)
+  const read = readOf(rt)
   if (
-    read &&
     read.roots === roots.length &&
     read.epoch === epoch &&
     read.writes === writes &&
@@ -52,24 +69,75 @@ export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
     read.rows === rows
   )
     return read.held
-  const words = Math.max(1, ceilDiv(roots.length, 32)),
-    bits = new Uint32Array(words).fill(0xffffffff)
-  // Past the last root a bit names no placement: left clear.
-  const used = roots.length - 32 * (words - 1)
-  if (used < 32) bits[words - 1] = used > 0 ? (1 << used) - 1 : 0
-  let count = 0
-  for (let rank = 0; rank < roots.length; rank++) {
-    if (!rootSource(roots[rank])?.farField && !rowFarField(roots[rank].placement)) continue
-    bits[rank >> 5] &= ~(1 << (rank & 31))
-    count++
-  }
-  const before = read?.held
-  const same =
-    before && before.count === count && sameBits(before.bits, count > 0 ? bits : undefined)
-  const held: FarField = same ? before : { bits: count > 0 ? bits : undefined, count }
-  reads.set(rt, { roots: roots.length, epoch, writes, revision, rows, held })
-  return held
+  const size = Math.max(1, ceilDiv(roots.length, 32)),
+    words = allSet(read.words, size, roots.length),
+    count = readFarField(roots, words),
+    before = read.held
+  read.words = words
+  if (before.count !== count || (count > 0 && !sameWords(before.bits, words, size)))
+    read.held = { bits: count > 0 ? words.slice(0, size) : undefined, count }
+  read.roots = roots.length
+  read.epoch = epoch
+  read.writes = writes
+  read.revision = revision
+  read.rows = rows
+  return read.held
 }
 
-const sameBits = (a: Uint32Array | undefined, b: Uint32Array | undefined) =>
-  a === b || (!!a && !!b && sameValues(a, b))
+/** Whether `bits` holds the first `size` of `words`. */
+const sameWords = (bits: Uint32Array | undefined, words: Uint32Array, size: number) =>
+  !!bits && bits.length === size && sameRange(bits, words, size)
+
+/** `words`, made `size` long at least, its first `size` a bit set for each of `length` roots. */
+function allSet(held: Uint32Array, size: number, length: number) {
+  const words = resized(held, size)
+  words.fill(0xffffffff, 0, size)
+  // Past the last root a bit names no placement: left clear.
+  const used = length - 32 * (size - 1)
+  if (used < 32) words[size - 1] = used > 0 ? (1 << used) - 1 : 0
+  return words
+}
+
+/**
+ * The far-field set of `roots` cleared from `words` (`FarField.bits`), and how many it holds: a
+ * root is far-field when its node or its row (`PlacementRows.farField`) says so, its node read by
+ * the parts `rootSource` (`../../placement/hidden.ts`) is written with, assembled in its order,
+ * each at its grain. Consecutive roots on one table of rows read its sources (`rowSources`) and its
+ * column once, on one page list its node (`pagesNode`) once, and on one source its flag once; each
+ * root reads its own mesh in the sources held (`rowSourceAt`).
+ */
+function readFarField<T extends { drawSource?: { node?: Object3D } }>(
+  roots: readonly ClusterRoot<T>[],
+  words: Uint32Array,
+) {
+  let count = 0,
+    rows: PlacementRows | null = null,
+    sources: PlacementRows['sources'],
+    column: Uint8Array | undefined,
+    pages: readonly T[] | null = null,
+    node: Object3D | undefined,
+    source: Object3D | undefined,
+    far = false
+  for (let rank = 0; rank < roots.length; rank++) {
+    const root = roots[rank],
+      placement = root.placement
+    if (placement && placement.rows !== rows) {
+      rows = placement.rows
+      sources = rowSources(rows)
+      column = rows.farField
+    }
+    if (root.pages !== pages) {
+      pages = root.pages
+      node = pagesNode(pages)
+    }
+    const drawn = node ?? (placement && rowSourceAt(sources, placement.index))
+    if (drawn !== source) {
+      source = drawn
+      far = !!drawn?.farField
+    }
+    if (!far && !(placement && column?.[placement.index] === 1)) continue
+    words[rank >> 5] &= ~(1 << (rank & 31))
+    count++
+  }
+  return count
+}

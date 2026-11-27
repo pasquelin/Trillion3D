@@ -1,6 +1,6 @@
 import type { ClusterRoot } from '../geometry/selection/types.ts'
 import { rootWritten } from '../geometry/selection/rootsRevision.ts'
-import { rowParked, type PlacementOf } from './rows/rows.ts'
+import { rowParked, type PlacementOf, type PlacementRows } from './rows/rows.ts'
 import {
   HIDDEN_SHADOW_ROOT,
   markCasting,
@@ -27,16 +27,31 @@ export type SeeThrough = {
 export const notDrawn = (entry: SeeThrough) =>
   !!entry.retired || !!entry.hidden || rowParked(entry.placement)
 
-/** The scene node a root draws, the one resolver of it: its first page's mesh, or, for a root an
- *  instance row places — a world's batch, a loaded model's mesh —, the mesh that row belongs to
- *  (`PlacementRows.sources`). The readers the row itself follows — its pose, its flag, its shadow
+/** The node a page list draws, the first part of `rootSource`: its first page's mesh. */
+export const pagesNode = <T extends { drawSource?: { node?: Object3D } }>(pages: readonly T[]) =>
+  pages[0]?.drawSource?.node
+
+/** The meshes the rows of `rows` belong to, the second part of `rootSource`: one read of them
+ *  serves every row of the table (`rowSourceAt`). */
+export const rowSources = (rows: PlacementRows) => rows.sources
+
+/** The mesh row `index` belongs to among `sources` (`rowSources`), the third part of `rootSource`:
+ *  a row past them or of no mesh belongs to none. */
+export const rowSourceAt = (sources: PlacementRows['sources'], index: number) =>
+  sources?.[index] ?? undefined
+
+/** The scene node a root draws: its first page's mesh (`pagesNode`), or, for a root an instance
+ *  row places — a world's batch, a loaded model's mesh —, the mesh that row belongs to
+ *  (`rowSourceAt` in `rowSources`). The three parts are written only here; this function and the
+ *  far-field walk (`readFarField`, `../frame/render/primeFarField.ts`) each assemble them, in the
+ *  same order: the walk reads a page list's node and a table's sources once a run of roots on them,
+ *  a row's mesh at each root. The readers the row itself follows — its pose, its flag, its shadow
  *  bit, written by its owner (`followPlacementRows`) — pass row roots by (`root.placement`). */
 export const rootSource = <T extends { drawSource?: { node?: Object3D } }>(
   root: ClusterRoot<T>,
 ): Object3D | undefined =>
-  root.pages[0]?.drawSource?.node ??
-  root.placement?.rows.sources?.[root.placement.index] ??
-  undefined
+  pagesNode(root.pages) ??
+  (root.placement && rowSourceAt(rowSources(root.placement.rows), root.placement.index))
 
 /** Whether a root hidden by its source still casts its shadow: its object says so (`castHiddenShadow`)
  *  and casts at all. The views do not draw it (`hiddenFromViews`); the shadow maps do. */
