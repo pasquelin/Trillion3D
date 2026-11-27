@@ -1,7 +1,6 @@
 import { length2, normalizeVector2, normalizeVector3 } from '../../../math/src/vector/vector.ts'
 import { HALF_PI, TAU } from '../../../math/src/constants.ts'
 import { sum } from '../../../math/src/scalar/quantile.ts'
-import { wrap } from '../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { GRAVITY_PRESETS } from '../physics/engine.ts'
 
@@ -29,11 +28,24 @@ export interface WaveSpec {
 }
 
 /**
- * The least and greatest of the cosine, then of the sine, over the angles `[a, b]`, into `out`:
- * their ends', or −1 and 1 where the span holds a trough or a crest — the quarter turns `jπ/2` it
- * holds, the cosine's crest at `j ≡ 0 (mod 4)` and trough at 2, the sine's at 1 and 3.
+ * The least and greatest of the cosine, then of the sine, over the angles `[a, b]` — `angles[0]`
+ * and `angles[1]`, read in place so that a call per wave and page passes no number to box —, into
+ * `out`: their ends', or −1 and 1 where the span holds a trough or a crest — the quarter turns
+ * `jπ/2` it holds, the cosine's crest at `j ≡ 0 (mod 4)` and trough at 2, the sine's at 1 and 3. A
+ * span of four quarter turns holds all four: its ends are not read.
  */
-function trigSpan(a: number, b: number, out: Float64Array) {
+function trigSpan(angles: Float64Array, out: Float64Array) {
+  const a = angles[0],
+    b = angles[1],
+    first = ceilDiv(a, HALF_PI),
+    last = Math.min(Math.floor(b / HALF_PI), first + 3)
+  if (last === first + 3) {
+    out[0] = -1
+    out[1] = 1
+    out[2] = -1
+    out[3] = 1
+    return
+  }
   const ca = Math.cos(a),
     cb = Math.cos(b),
     sa = Math.sin(a),
@@ -42,18 +54,63 @@ function trigSpan(a: number, b: number, out: Float64Array) {
   out[1] = Math.max(ca, cb)
   out[2] = Math.min(sa, sb)
   out[3] = Math.max(sa, sb)
-  const first = ceilDiv(a, HALF_PI),
-    last = Math.min(Math.floor(b / HALF_PI), first + 3)
   for (let j = first; j <= last; j++) {
-    const turn = wrap(j, 4)
+    // `j` modulo 4 of either sign, as `wrap(j, 4)`, read from its low bits with no division: its
+    // 32-bit truncation moves the integer `j` by a multiple of 2³², which keeps them.
+    const turn = j & 3
     if (turn === 0) out[1] = 1
     else if (turn === 1) out[3] = 1
     else if (turn === 2) out[0] = -1
     else out[2] = -1
   }
 }
-/** A cosine's least and greatest then a sine's, rewritten by each wave of `displacementBox`. */
-const spans = new Float64Array(4)
+/** A wave's phases at a rectangle's two ends along it, then a cosine's least and greatest and a
+ *  sine's over them: rewritten by each wave of `boxDisplacement`. */
+const angles = new Float64Array(2),
+  spans = new Float64Array(4)
+
+/**
+ * `Waves.displacementBox` of the first `count` of `waves`, over the rectangle of a box's x and z
+ * bounds — `box[at]` to `box[at + 3]` by `box[at + 2]` to `box[at + 5]` —, into `out`: the bounds
+ * read from the box, and each wave's phases handed `trigSpan` in place (`angles`), so that no call
+ * per page and image passes a number to box.
+ */
+export function boxDisplacement(
+  waves: Waves,
+  box: ArrayLike<number>,
+  at: number,
+  out: Float64Array | number[],
+  count: number,
+) {
+  const x0 = box[at],
+    z0 = box[at + 2],
+    x1 = box[at + 3],
+    z1 = box[at + 5]
+  out.fill(0, 0, 6)
+  for (let i = 0; i < Math.min(count, waves.count); i++) {
+    const dx = waves.dirX[i],
+      dz = waves.dirZ[i],
+      k = waves.k[i],
+      lateral = waves.lateral[i]
+    const near = Math.min(dx * x0, dx * x1) + Math.min(dz * z0, dz * z1),
+      far = Math.max(dx * x0, dx * x1) + Math.max(dz * z0, dz * z1)
+    angles[0] = k * near - waves.phase[i]
+    angles[1] = k * far - waves.phase[i]
+    trigSpan(angles, spans)
+    const across = lateral * dx,
+      along = lateral * dz,
+      up = waves.amplitude[i]
+    out[0] += Math.min(across * spans[0], across * spans[1])
+    out[3] += Math.max(across * spans[0], across * spans[1])
+    out[2] += Math.min(along * spans[0], along * spans[1])
+    out[5] += Math.max(along * spans[0], along * spans[1])
+    out[1] += up * spans[2]
+    out[4] += up * spans[3]
+  }
+  return out
+}
+/** The rectangle `Waves.displacementBox` hands `boxDisplacement`, as a box's x and z bounds. */
+const rectangle = new Float64Array(6)
 
 /** The arrays of one wave, in the order the module's planes read its doubles (`jolt_wave_buffer`,
  *  `waterPlanes.cpp`): direction x, z, wave number, amplitude, lateral amplitude, phase at the
@@ -209,7 +266,8 @@ export class Waves {
    * least corner then its greatest, into `out`: per wave, its phase spans the rectangle's reach
    * along its direction, over which its sine and cosine keep within the least and greatest of their
    * ends and of the crests and troughs the span holds; the sum of the waves' boxes holds the sum.
-   * `count` waves are summed, the first ones: what a record sized for fewer draws.
+   * `count` waves are summed, the first ones: what a record sized for fewer draws. A box's own
+   * bounds take `boxDisplacement`, which reads them in place.
    */
   displacementBox(
     x0: number,
@@ -219,26 +277,11 @@ export class Waves {
     out: Float64Array | number[],
     count = this.count,
   ) {
-    out.fill(0, 0, 6)
-    for (let i = 0; i < Math.min(count, this.count); i++) {
-      const dx = this.dirX[i],
-        dz = this.dirZ[i],
-        k = this.k[i],
-        lateral = this.lateral[i]
-      const near = Math.min(dx * x0, dx * x1) + Math.min(dz * z0, dz * z1),
-        far = Math.max(dx * x0, dx * x1) + Math.max(dz * z0, dz * z1)
-      trigSpan(k * near - this.phase[i], k * far - this.phase[i], spans)
-      const across = lateral * dx,
-        along = lateral * dz,
-        up = this.amplitude[i]
-      out[0] += Math.min(across * spans[0], across * spans[1])
-      out[3] += Math.max(across * spans[0], across * spans[1])
-      out[2] += Math.min(along * spans[0], along * spans[1])
-      out[5] += Math.max(along * spans[0], along * spans[1])
-      out[1] += up * spans[2]
-      out[4] += up * spans[3]
-    }
-    return out
+    rectangle[0] = x0
+    rectangle[2] = z0
+    rectangle[3] = x1
+    rectangle[5] = z1
+    return boxDisplacement(this, rectangle, 0, out, count)
   }
 
   /** Unit normal `[x, y, z]` of the surface at the rest point `(x, z)`, into `out`. */

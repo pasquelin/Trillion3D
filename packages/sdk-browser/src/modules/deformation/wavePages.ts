@@ -1,7 +1,8 @@
 import { BOX_VALUES, boxUnionBox } from '../../../../math/src/geometry/box.ts'
 import { encloseTransform, ROUND, widenBox } from '../../../../math/src/geometry/boxEnclosure.ts'
+import { sameMatrixBits } from '../../../../math/src/matrix/matrixElements.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
-import type { Waves } from '../../../../sdk-core/src/fluids/waves.ts'
+import { boxDisplacement, type Waves } from '../../../../sdk-core/src/fluids/waves.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { holdPageBoxes, releasePageBoxes } from '../../frame/render/movedGeometry.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -32,40 +33,95 @@ function waveSlack(model: Waves, count: number, box: Float64Array) {
   return slack
 }
 
-/** Writes into `local` the box of page `rec` of a placement at `e` (`inverse` its inverse), in its
- *  frame, where the first `count` of `model`'s waves carry its vertices — its own box with none:
- *  its rest box carried to the world with the GPU's float32 error (`encloseTransform`), grown by
- *  the displacement box of its rectangle (`Waves.displacementBox`), by the float32 waves' error
- *  and the sum's rounding (`widenBox`), then carried back the same way. False when a transform
- *  bounds nothing (a singular or non-finite pose). */
-function pageBox(
-  rec: PageRec,
-  e: ArrayLike<number>,
-  inverse: ArrayLike<number>,
-  model: Waves | null,
-  count: number,
-) {
-  rest.set(rec.min, 0)
-  rest.set(rec.max, 3)
-  if (!model) return (local.set(rest), true)
-  if (!encloseTransform(world, rest, e, error)) return false
-  model.displacementBox(world[0], world[2], world[3], world[5], shift, count)
-  for (let c = 0; c < 6; c++) world[c] += shift[c]
-  widenBox(world, waveSlack(model, count, world))
-  return encloseTransform(local, world, inverse, error)
-}
+/** What a group holds from its first write (`writeGroup`): its pages' boxes, page `k`'s at
+ *  `k · BOX_VALUES` of `boxes`, and its placements' rest boxes in the world (`carry`), page `k` of
+ *  placement `n` at `(n · pages + k) · BOX_VALUES` of `rested`, the pose that carried them at `16n`
+ *  of `poses`, the pages it carried in `carried[n]` (-1 before any). */
+type Held = { boxes: Float64Array; rested: Float64Array; poses: Float64Array; carried: Int32Array }
+
+/** What a group of `placements` placements of `pages` pages holds before any is carried. */
+const heldFor = (placements: number, pages: number): Held => ({
+  boxes: new Float64Array(pages * BOX_VALUES),
+  rested: new Float64Array(placements * pages * BOX_VALUES),
+  poses: new Float64Array(placements * 16),
+  carried: new Int32Array(placements).fill(-1),
+})
+/** What a group holds before its first write: room for no placement. */
+const NONE = heldFor(0, 0)
 
 /** One record set the waves alone bound: its pages, every placement drawing them, their records (a
- *  root's never changes once it joined), and their boxes. */
+ *  root's never changes once it joined), and what it holds (`held`): made at its first write and
+ *  again where more placements draw it than it has room for, handed on as it is to the group of the
+ *  same pages a plan finds again (`heldOf`). */
 type Group = {
   pages: readonly PageRec[]
   ranks: number[]
   entries: Int32Array
-  boxes: Float64Array
+  held: Held
 }
+
+/** Placement `n` of `group`'s rest boxes carried to the world by its pose `e` with the GPU's
+ *  float32 error (`encloseTransform`), page after page up to the first it bounds nothing for: again
+ *  only when a number of the pose its slot held moved, a zero's sign included (`sameMatrixBits`) —
+ *  the pages' rest boxes are the cooked records', and what a group holds its pages' (`heldOf`). */
+function carry(group: Group, n: number, e: ArrayLike<number>) {
+  const { pages } = group,
+    { rested, poses, carried } = group.held
+  if (carried[n] >= 0 && sameMatrixBits(poses, e, n * 16)) return
+  poses.set(e, n * 16)
+  let k = 0
+  for (; k < pages.length; k++) {
+    rest.set(pages[k].min, 0)
+    rest.set(pages[k].max, 3)
+    if (!encloseTransform(world, rest, e, error)) break
+    rested.set(world, (n * pages.length + k) * BOX_VALUES)
+  }
+  carried[n] = k
+}
+
+/** Writes into `local` the box of page `k` of placement `n` of `group` (`inverse` its pose's
+ *  inverse), in its frame, where the first `count` of `model`'s waves carry its vertices — its own
+ *  box with none: its rest box carried to the world (`carry`), grown by the displacement box of its
+ *  rectangle (`boxDisplacement`), by the float32 waves' error and the sum's rounding (`widenBox`),
+ *  then carried back the same way. False when a transform bounds nothing (a singular or non-finite
+ *  pose). */
+function pageBox(
+  group: Group,
+  n: number,
+  k: number,
+  inverse: ArrayLike<number>,
+  model: Waves | null,
+  count: number,
+) {
+  const { pages } = group
+  if (!model) {
+    rest.set(pages[k].min, 0)
+    rest.set(pages[k].max, 3)
+    return (local.set(rest), true)
+  }
+  const { rested, carried } = group.held
+  if (k >= carried[n]) return false
+  const at = (n * pages.length + k) * BOX_VALUES
+  boxDisplacement(model, rested, at, shift, count)
+  for (let c = 0; c < 6; c++) world[c] = rested[at + c] + shift[c]
+  widenBox(world, waveSlack(model, count, world))
+  return encloseTransform(local, world, inverse, error)
+}
+
 /** The groups of a session's deformation (`frame`), found once for its roots: their count and
  *  which roots they were (`ranksEpoch`, which a compaction of their ranks moves). */
 const plans = new WeakMap<SessionDeformation, { roots: number; epoch: number; groups: Group[] }>()
+
+/** What the group of `pages` of the plan before (`before`) held, its carried rest boxes with it —
+ *  the same pages' carried by the poses its slots hold —, or nothing (`NONE`). Sought from `at`,
+ *  where it stands while both plans list the groups in their roots' order. */
+function heldOf(before: readonly Group[], at: number, pages: readonly PageRec[]) {
+  for (let g = 0; g < before.length; g++) {
+    const was = before[(at + g) % before.length]
+    if (was.pages === pages) return was.held
+  }
+  return NONE
+}
 
 /** A page `PageRec.moved` may bound: a leaf — no coarser form stands for it, it stands for none,
  *  so no level of a cut reads another's bounds —, of a geometry no rewrite bounds. */
@@ -116,7 +172,7 @@ function groupsOf(rt: WebgpuPagesRuntime, deformation: SessionDeformation) {
         pages,
         ranks,
         entries: Int32Array.from(ranks, deformation.entryOf),
-        boxes: new Float64Array(pages.length * BOX_VALUES),
+        held: plan ? heldOf(plan.groups, groups.length, pages) : NONE,
       })
   if (plan) releaseDropped(rt, plan.groups, groups, byPages)
   plans.set(deformation, { roots: roots.length, epoch, groups })
@@ -129,23 +185,26 @@ function written({ entries }: Group, dirty: Uint8Array) {
   return false
 }
 
-/** Writes `group`'s boxes, the union over its placements; false when a pose bounds nothing. */
+/** Writes `group`'s boxes, the union over its placements — the pages they share, the group's —,
+ *  into what it holds, made where it holds room for fewer; false when a pose bounds nothing. */
 function writeGroup(
   group: Group,
   deformation: SessionDeformation,
-  roots: { world: { elements: ArrayLike<number> }; pages: readonly PageRec[] }[],
+  roots: { world: { elements: ArrayLike<number> } }[],
 ) {
-  const { ranks, boxes } = group
+  const { ranks, pages } = group
+  if (group.held.carried.length < ranks.length) group.held = heldFor(ranks.length, pages.length)
+  const { boxes } = group.held
   for (let n = 0; n < ranks.length; n++) {
-    const { world: placed, pages } = roots[ranks[n]],
-      e = placed.elements,
+    const e = roots[ranks[n]].world.elements,
       { frame } = deformation,
       entry = deformation.entryOf(ranks[n]),
       model = frame.wavesAlone(entry) ?? null,
       count = frame.drawnWaves(entry),
       inverse = model ? frame.waveInverse(entry, e) : e
+    if (model) carry(group, n, e)
     for (let k = 0, at = 0; k < pages.length; k++, at += BOX_VALUES) {
-      if (!pageBox(pages[k], e, inverse, model, count)) return false
+      if (!pageBox(group, n, k, inverse, model, count)) return false
       if (n) boxUnionBox(boxes, at, local)
       else boxes.set(local, at)
     }
@@ -165,7 +224,9 @@ function writeGroup(
  * found first even then, as the records it sees are those of the frame the roots changed. Any other
  * record set — a joint, a target or a soft source among its sources, a page of a coarser level or of
  * a rewritten geometry — keeps its rest box grown by its reach, and so does one a pose bounds nothing
- * for.
+ * for. A placement's rest boxes are carried to the world again only where the slot it takes in
+ * what its group holds held another pose — its own moved, or a plan found again gave it another's
+ * slot — or its group outgrew the room it held (`carry`).
  */
 export function updateWavePages(
   rt: WebgpuPagesRuntime,
@@ -178,7 +239,7 @@ export function updateWavePages(
   const { dirty } = deformation.frame
   for (const group of groups) {
     if (!written(group, dirty)) continue
-    if (writeGroup(group, deformation, roots)) holdPageBoxes(rt, group.ranks, group.boxes)
+    if (writeGroup(group, deformation, roots)) holdPageBoxes(rt, group.ranks, group.held.boxes)
     else releasePageBoxes(rt, group.ranks)
   }
 }
