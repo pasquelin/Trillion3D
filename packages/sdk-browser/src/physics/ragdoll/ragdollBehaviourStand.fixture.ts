@@ -12,6 +12,7 @@ import {
   type RagdollBehaviourId,
   type RagdollNeed,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { RAGDOLL_STAGING } from '../../../../sdk-core/src/physics/ragdoll/ragdollStaging.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
@@ -30,7 +31,7 @@ import {
   withPerson,
   type World,
 } from './ragdollBehaviour.fixture.ts'
-import { rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
+import { frames, rankOf, trunkOf } from './ragdollBehaviourBody.fixture.ts'
 import { massOf } from './ragdollBehaviourObjects.fixture.ts'
 import { centresOf, linesOf, noteOthers } from './ragdollBehaviourBodies.fixture.ts'
 import { contactsOf, tellContacts } from './ragdollContacts.fixture.ts'
@@ -179,15 +180,24 @@ export function legBends(ragdoll: Ragdoll) {
 
 /**
  * The humanoid — of `asset` (`made`'s), a quadruped in its place for a row of a creature — made at
- * the origin of a test world, its front -z, then staged by the engine (`stageBehaviour`): its row's
- * scene built about it (`needs`), it in the state the row starts from (`from`), the other bodies
- * made on new humanoids; its engine id, to read its status and its scene's bodies by (`reader`).
- * A staging refused throws its `RangeError`.
+ * the origin of a test world, its front -z — turned `turn` rad about up, when asked, on its
+ * animation, the staging's place wait run after the turn, then staged by the engine
+ * (`stageBehaviour`): its row's scene built about it (`needs`), it in the state the row starts from
+ * (`from`), the other bodies made on new humanoids; its engine id, to read its status and its
+ * scene's bodies by (`reader`). A staging refused throws its `RangeError`.
  */
-export async function staged(row: Parameters<typeof stageBehaviour>[1], asset = withPerson) {
+export async function staged(
+  row: Parameters<typeof stageBehaviour>[1],
+  asset = withPerson,
+  turn = 0,
+) {
   const world = await ragdollWorld()
   const creature = row.needs.some((need) => need.kind === 'creature')
-  const { ragdoll, id } = made(world, [0, 0, 0], creature ? { of: quadruped() } : { asset })
+  const { ragdoll, model, id } = made(world, [0, 0, 0], creature ? { of: quadruped() } : { asset })
+  if (turn) {
+    model.quaternion.setFromAxisAngle(UP, turn)
+    world.run(frames(RAGDOLL_STAGING.wait.place.default))
+  }
   const another = () => humanoid().model
   const done = stageBehaviour(ragdoll as RagdollHandle, row, stageWorld(world), { another })
   while (!done.over) world.run(1)
