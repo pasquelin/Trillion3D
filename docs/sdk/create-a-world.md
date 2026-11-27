@@ -260,7 +260,8 @@ world read (`world`: its place among the page's), the readers' state, a fault, t
 build lacks (`missing`), what was asked, and what the world read draws at (`quality`, `null` for a
 world with none, read as the report is made: no frame reads it): its `preset` as
 `world.quality.preset` says it (a preset's name, `auto`, or `custom` once a group the page set
-departs from it), each group's level (`groups`, every group in the engine's order), what the
+departs from it), each group's level (`groups`, every group in the engine's order), the bounds of
+each group the page bounds (`bounds`, same order: `min` and `max`, `null` on an open side), what the
 hardware benchmark found (`hardware`, `null` while none is known: a named preset reads none), the
 resolution asked (`resolution`: `mode`, `scale` `null` where the mode's own, `dynamic`, `standard`
 for the engine's own) and the last image's `render` size and scale (`null` before one; a dynamic

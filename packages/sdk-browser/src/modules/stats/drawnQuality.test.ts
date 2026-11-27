@@ -1,7 +1,8 @@
 // What the instruments' report says an image was drawn at (`drawnQuality`): the preset as the world
-// says it, each group's level in the engine's order, what the hardware benchmark found, the
-// resolution asked with every field written out, the last image's size and scale; read from the
-// engine's own `world.quality` when the report is made, never at a tick.
+// says it, each group's level in the engine's order, the bounds of each group the page bounds,
+// what the hardware benchmark found, the resolution asked with every field written out, the last
+// image's size and scale; read from the engine's own `world.quality` when the report is made,
+// never at a tick.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
@@ -91,12 +92,32 @@ test('a named preset reads no benchmark; a group the page set makes it custom, r
   assert.deepEqual(after.resolution, { mode: 'fast', scale: null, dynamic: true, standard: false })
 })
 
+test('the report says each group the page bounds with its bounds, every field written out, as they stand', () => {
+  // Given in another order than the engine's (`QUALITY_GROUPS`: the shadows before the foliage).
+  const groups = {
+    foliage: { min: 'balanced' },
+    effects: 'smooth',
+    shadows: { max: 'fine' },
+  } as const
+  const { quality: q } = quality({ preset: 'cinematic', groups })
+  const drawn = drawnQuality({ quality: q })!
+  const foliage = { min: 'balanced', max: null }
+  assert.deepEqual(drawn.bounds, { shadows: { min: null, max: 'fine' }, foliage })
+  assert.deepEqual(Object.keys(drawn.bounds!), ['shadows', 'foliage'], "the engine's order")
+  assert.equal(drawn.groups!.shadows, 'fine', 'the level drawn, within them')
+  assert.equal(drawn.groups!.effects, 'smooth', 'a level of its own is no bounds')
+  assert.deepEqual(JSON.parse(JSON.stringify(drawn)), drawn, 'a JSON file holds every field')
+  q.set('shadows', 'preset')
+  assert.deepEqual(drawnQuality({ quality: q })!.bounds, { foliage }, 'given back: unbounded')
+})
+
 test('a world with no quality says none; a stand-in quality says what it holds, null for the rest', () => {
   assert.equal(drawnQuality({}), null)
   const drawn = drawnQuality({ quality: { preset: 'max', resolution: { mode: 'native' } } })
   assert.deepEqual(drawn, {
     preset: 'max',
     groups: null,
+    bounds: null,
     hardware: null,
     resolution: { mode: 'native', scale: null, dynamic: false, standard: false },
     render: null,

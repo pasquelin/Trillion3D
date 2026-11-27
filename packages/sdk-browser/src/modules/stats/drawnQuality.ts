@@ -18,6 +18,7 @@ interface DrawnWorld {
     readonly preset: QualityPreset | 'auto' | 'custom'
     readonly resolution: QualityResolution
     get?(group: QualityGroup): QualityLevel
+    asked?(group: QualityGroup): string | { min?: QualityLevel; max?: QualityLevel }
     readonly hardware?: QualityHardware | null
     readonly renderSize?: { width: number; height: number } | null
   }
@@ -32,6 +33,18 @@ export interface DrawnQuality {
   /** Each group's level the world draws at (`world.quality.get`), in the engine's order of its
    *  groups (`QUALITY_GROUPS`); `null` where the world reads none. */
   readonly groups: Readonly<Record<QualityGroup, QualityLevel>> | null
+  /** Each group the page bounds (`world.quality.asked`) with its bounds, each a level, `null` where
+   *  the page gave none, in the engine's order of its groups: it draws the preset's level brought
+   *  within them (`groups`); `{}` where no group is bounded, `null` where the world reads none.
+   *  The report of an engine before them has none. */
+  readonly bounds?:
+    | {
+        readonly [G in QualityGroup]?: {
+          readonly min: QualityLevel | null
+          readonly max: QualityLevel | null
+        }
+      }
+    | null
   /** What the hardware benchmark found (`world.quality.hardware`): its indices and each group's
    *  level they give; `null` while none is known — a named preset reads none and runs none. */
   readonly hardware: QualityHardware | null
@@ -63,12 +76,25 @@ function levelsOf(quality: ReadQuality) {
   return levels
 }
 
+/** Each group `quality` bounds with its bounds, every field written out; `null` where it reads
+ *  none. */
+function boundsOf(quality: ReadQuality) {
+  if (!quality.asked) return null
+  const bounds: Record<string, NonNullable<DrawnQuality['bounds']>[QualityGroup]> = {}
+  for (const group of QUALITY_GROUPS) {
+    const ask = quality.asked(group)
+    if (typeof ask === 'object') bounds[group] = { min: ask.min ?? null, max: ask.max ?? null }
+  }
+  return bounds
+}
+
 /**
  * The quality `world` draws at as the instruments' report holds it (`DrawnQuality`): the preset,
- * each group's level, what the hardware benchmark found, the resolution asked and the last image's
- * size and scale; `null` for a world with no quality. Each member is read from the engine as the
- * call is made — `world.quality` keeps its members on its prototype, which a copy would not see —,
- * so a report says the levels as they stand; no frame reads anything for it.
+ * each group's level and the bounds of those the page bounds, what the hardware benchmark found,
+ * the resolution asked and the last image's size and scale; `null` for a world with no quality.
+ * Each member is read from the engine as the call is made — `world.quality` keeps its members on
+ * its prototype, which a copy would not see —, so a report says the levels as they stand; no frame
+ * reads anything for it.
  */
 export function drawnQuality(world: DrawnWorld): DrawnQuality | null {
   const { quality } = world
@@ -78,6 +104,7 @@ export function drawnQuality(world: DrawnWorld): DrawnQuality | null {
   return {
     preset: quality.preset,
     groups: levelsOf(quality),
+    bounds: boundsOf(quality),
     hardware: quality.hardware ?? null,
     resolution: {
       mode,
