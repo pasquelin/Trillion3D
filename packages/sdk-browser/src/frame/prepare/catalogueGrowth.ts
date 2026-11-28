@@ -151,6 +151,12 @@ export function forgetCatalogueUnits(rt: WebgpuPagesRuntime, records: Iterable<P
   followShape(rt, NO_WIDTHS)
 }
 
+/** How many times records left the catalogue (`leaveCatalogue`): each names no source after it, so
+ *  a page list it opens draws no node (`pagesNode`) — what the primed draw's set is read again by
+ *  (`../render/primeFarField.ts`). */
+let leaves = 0
+export const catalogueLeaves = () => leaves
+
 /** `pages`, which the catalogue took (`growCatalogue`), leave the session for good
  *  (`PageRec.left`) — their join refused once it took them, or their source or generation let go
  *  (`../../placement/append/classMoveParked.ts`) —: the census counts out the surfaces they wore
@@ -177,6 +183,7 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
     rec.attributes = NO_ATTRIBUTES
     rec.drawSource = undefined
   }
+  leaves++
 }
 
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it

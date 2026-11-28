@@ -1,18 +1,19 @@
 // The primed draw's far-field set read as the walk of every root reads it — that read is the
 // oracle, copied with the resolver it calls in `primeFarField.fixture.ts` — on scenes drawn from
 // fixed seeds and on their changes, image after image: a node moved, hidden, shown or flagged, a
-// row flagged, a row's source changed, a page list's node changed in place, roots added, removed,
-// permuted, padded and cut back under a word, or reloaded. Each read holds the oracle's set and
-// count, and is the record and the array read before exactly where the oracle's is; each root names
-// the node the copied resolver names. The scenes hold two tables on one page list, a root of no row
-// inside a table's run and a run that ends on its table grown; each sort of case is counted, and
-// none is left unplayed.
+// row flagged, a row's source written by its one writer (`seatRowSources`), a page list let go by
+// the catalogue (`leaveCatalogue`), roots added, removed, permuted, padded and cut back under a
+// word, or reloaded. Each read holds the oracle's set and count, and is the record and the array
+// read before exactly where the oracle's is; each root names the node the copied resolver names.
+// The scenes hold two tables on one page list, a root of no row inside a table's run and a run that
+// ends on its table grown; each sort of case is counted, and none is left unplayed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { seatFarField } from '../../placement/rows/rows.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { seatFarField, seatRowSources } from '../../placement/rows/rows.ts'
+import { leaveCatalogue } from '../prepare/catalogueGrowth.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { farFieldOf, type FarField } from './primeFarField.ts'
 import {
   nodeOf,
@@ -29,7 +30,7 @@ import {
   type Scene,
 } from './primeFarField.fixture.ts'
 
-type Page = { drawSource: { node?: Object3D } }
+type Page = { drawSource?: { node?: Object3D } }
 
 /** The changes an image plays, by name. */
 const CHANGES: Record<string, (scene: Scene) => void> = {
@@ -51,24 +52,21 @@ const CHANGES: Record<string, (scene: Scene) => void> = {
     const rows = pick(random, tables)
     seatFarField(rows, Math.floor(random() * rows.capacity), random() < 0.5)
   },
+  // A row of a table that holds its sources draws another node, written in place by its writer: a
+  // table grown on the same sources reads it too.
   source: (scene) => {
-    const rows = pick(scene.random, scene.tables),
-      sources = (rows.sources ?? []).slice()
-    sources[Math.floor(scene.random() * rows.capacity)] = nodeOf(scene) as Mesh
-    rows.sources = sources
-    scene.rt.run.gate.revisions.scene++
+    const rows = pick(scene.random, scene.tables)
+    if (!rows.sources) return
+    const row = Math.floor(scene.random() * rows.capacity)
+    seatRowSources(rows, rows.sources, row, row + 1, nodeOf(scene) as Mesh)
   },
-  // The node a root's page list draws changed on that very list.
-  repointed: ({ rt, random, nodes, pads, seen }) => {
+  // The records of a root's page list let go: the node they drew is none from then on.
+  left: ({ rt, random, pads, seen }) => {
     const roots = rt.layout.selectionRoots,
       pages = roots.length > 0 ? pick(random, roots).pages : pads
     if (pages === pads || pages.length === 0) return
-    const source = (pages as unknown as Page[])[0].drawSource,
-      node = random() < 0.2 ? undefined : pick(random, nodes)
-    if (source.node === node) return
-    source.node = node
-    seen.nodeInPlace++
-    rt.run.gate.revisions.scene++
+    if ((pages as unknown as Page[])[0].drawSource?.node) seen.nodeInPlace++
+    leaveCatalogue(rt, pages)
   },
   added: (scene) => {
     const roots = scene.rt.layout.selectionRoots,

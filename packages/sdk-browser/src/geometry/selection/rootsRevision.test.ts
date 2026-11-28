@@ -2,12 +2,13 @@
 // home below is driven and must move it; a write of those fields anywhere but in a home fails the scan.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
 import { MOBILITY_OFTEN_MOVING } from '../../lighting/shadows/mobilityBits.ts'
 import { followHostVisibility, settleRoot } from '../../placement/hidden.ts'
+import { engineSources, PACKAGES } from '../../placement/rows/engineSources.fixture.ts'
 import { markCasting, SHADOWLESS_ROOT } from '../../visibility/shader/castingMark.ts'
 import type { ClusterRoot } from './types.ts'
 import { worldMoved } from './rootWorld.ts'
@@ -134,17 +135,6 @@ test('each change of whether a placement moves moves it', () => {
   assert.equal(mobility.moves(3), false)
 })
 
-/** The sources of the engine under `dir`, the tests' and fixtures' left out: those write fields of rigs. */
-function* sources(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) yield* sources(path)
-    else if (/\.ts$/.test(entry.name) && !/\.(test|fixture)\.ts$/.test(entry.name)) yield path
-  }
-}
-
-const PACKAGES = new URL('../../../../', import.meta.url).pathname
-
 /** Every write of a field a root's readers read, by the file and what it writes: the first group
  *  are the homes, which move the revision beside their write (the tests above), the others name
  *  no root: a view, a camera, a DOM element, a placement of the table. A new write of these names
@@ -219,7 +209,7 @@ test('every write of a field the roots’ readers read is a home’s, or names n
     /([\w$.[\]]*\.(?:worldAt|parked|hidden|mark|moving|retired)(?:\[\w+\])?)\s*(?:=(?![=>])|\+\+|--|[-+*/|&^]=|\|\|=|&&=|\?\?=)/g
   const found: string[] = []
   for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of sources(join(PACKAGES, top))) {
+    for (const path of engineSources(join(PACKAGES, top))) {
       const code = readFileSync(path, 'utf8')
       for (const [, target] of code.matchAll(field))
         found.push(`${relative(PACKAGES, path)} ${target}`)
@@ -232,7 +222,7 @@ test('a write by a typed array’s own methods is a home’s, or names no root',
     /([\w$.]*\.(?:worldAt|parked|hidden|mark|moving|retired))\.(?:fill|set|copyWithin|sort|reverse)\(/g
   const found: string[] = []
   for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of sources(join(PACKAGES, top)))
+    for (const path of engineSources(join(PACKAGES, top)))
       for (const [, target] of readFileSync(path, 'utf8').matchAll(method))
         found.push(`${relative(PACKAGES, path)} ${target}`)
   assert.deepEqual(found.sort(), [
@@ -250,7 +240,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
   const call = /(?<!function )\b(?:rootWritten|worldMoved|markCasting)\((?:[^()]|\([^()]*\))*\)/g
   const found: string[] = []
   for (const top of ['sdk-browser/src', 'sdk-core/src', 'math/src'])
-    for (const path of sources(join(PACKAGES, top)))
+    for (const path of engineSources(join(PACKAGES, top)))
       for (const [text] of readFileSync(path, 'utf8').matchAll(call))
         found.push(`${relative(PACKAGES, path)} ${text}`)
   assert.deepEqual(found.sort(), [
@@ -284,7 +274,7 @@ test('no root is written at a rank of the list the readers walk: it only grows, 
   const list =
     /selectionRoots(?:\[[^\]]*\]\s*=(?![=>])|\.(?:push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\(|\.length\s*=(?!=))/g
   const found: string[] = []
-  for (const path of sources(join(PACKAGES, 'sdk-browser/src')))
+  for (const path of engineSources(join(PACKAGES, 'sdk-browser/src')))
     for (const [text] of readFileSync(path, 'utf8').matchAll(list))
       found.push(`${relative(PACKAGES, path)} ${text}`)
   assert.deepEqual(found, ['sdk-browser/src/placement/webgpuGrownCut.ts selectionRoots.push('])

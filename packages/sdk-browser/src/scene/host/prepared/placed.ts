@@ -23,7 +23,7 @@ import type { AnimationBanks } from '../../../../../sdk-core/src/scene/core/anim
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { appendTo } from '../../../../../math/src/sequence/counts.ts'
-import { createPlacementRows } from '../../../placement/rows/rows.ts'
+import { createPlacementRows, seatSourceColumn } from '../../../placement/rows/rows.ts'
 import {
   placedMesh,
   type PlacedMesh,
@@ -51,8 +51,7 @@ type Inputs = {
 function parkStreamed(streamed: StreamedMeshes, ranks: Map<Object3D, RowLink>) {
   for (const drawn of streamed.values())
     for (const part of drawn) {
-      const placements = createPlacementRows(1)
-      placements.sources = [null]
+      const placements = createPlacementRows(1, [null])
       ranks.set(part, { ...ranks.get(part), placements })
     }
 }
@@ -87,16 +86,20 @@ export function placedMeshes({ tables, scene, ranks, parts, banks, streamed }: I
       ...(ranks.get(part)?.twoSided ? { twoSided: true } : {}),
     }))
     nodes.forEach((mesh, at) => ranks.set(mesh, links[at]))
-    // Its rows' sources, one column a primitive, when a streamed node draws it.
+    // Its rows' sources, one column a primitive, when a streamed node draws it: each read-only but
+    // to its one writer (`seatRowSources`).
     const drawers = sourcesOf.get(rank)
-    const fed = drawers && { drawers, sources: built.map((): (Mesh<object> | null)[] => []) }
+    const fed = drawers && {
+      drawers,
+      sources: built.map((): readonly (Mesh<object> | null)[] => []),
+    }
     placed.set(rank, placedMesh(links, nodes, fed?.sources))
     links.forEach((link, at) => {
       const rows = link.placements!
       rows.local = true
       if (banks) rows.banks = banks
       if (!fed) return
-      rows.sources = fed.sources[at]
+      seatSourceColumn(rows, fed.sources[at])
       rows.sourceModels = new Set(fed.drawers.map((drawn) => drawn[at]))
     })
   }
