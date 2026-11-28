@@ -1,4 +1,4 @@
-import { nodeWrites } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
+import { farFieldEdits } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
@@ -6,6 +6,7 @@ import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 import type { ClusterRoot } from '../../geometry/selection/types.ts'
 import { pagesNode, rowSourceAt, rowSources } from '../../placement/hidden.ts'
 import { rowFarFieldMoves, type PlacementRows } from '../../placement/rows/rows.ts'
+import { catalogueLeaves } from '../prepare/catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The far-field objects of a runtime's cut as its filter holds them (`farFieldOf`). */
@@ -18,16 +19,18 @@ export type FarField = {
   count: number
 }
 
-/** What a set was read under: the roots held and the roots their ranks name (`ranksEpoch`, which
- *  a compaction of the ranks moves), the node fields written, the scene's revision, the rows' flags
- *  moved; written in place at each read that walks the roots. And the words it is read into, held
+/** What a set was read under, each count moved by the one writer of what it reads: the roots held
+ *  and the roots their ranks name (`ranksEpoch`, which a compaction of the ranks moves), the
+ *  records the catalogue let go (`catalogueLeaves`: a page list's node), the rows' flags and
+ *  sources moved (`rowFarFieldMoves`), the nodes' flags changed (`farFieldEdits`) — none of them a
+ *  pose —; written in place at each read that walks the roots. And the words it is read into, held
  *  from read to read: a set read again is a new array only where it changed. */
 type Read = {
   roots: number
   epoch: number
-  writes: number
-  revision: number
+  left: number
   rows: number
+  flags: number
   held: FarField
   words: Uint32Array
 }
@@ -40,7 +43,7 @@ function readOf(rt: WebgpuPagesRuntime) {
   if (!read) {
     const held: FarField = { bits: undefined, count: 0 },
       words = new Uint32Array(1)
-    reads.set(rt, (read = { roots: -1, epoch: 0, writes: 0, revision: 0, rows: 0, held, words }))
+    reads.set(rt, (read = { roots: -1, epoch: 0, left: 0, rows: 0, flags: 0, held, words }))
   }
   return read
 }
@@ -48,8 +51,9 @@ function readOf(rt: WebgpuPagesRuntime) {
 /**
  * THE PLACEMENTS OF THE PRIMED DRAW: those whose node sets `farField` (`Object3D.farField`), as the
  * filter bits the cut leaves the others out by — a placed row of a streamed cell by its own flag
- * (`PlacementRows.farField`). Read again only when the roots, a node field, a row's flag or the
- * scene moved; a set that did not change is the array it was, so the cut in hand stands and the GPU
+ * (`PlacementRows.farField`). Read again only when what it reads moved, as its one writer says
+ * (`Read`): the roots, a record let go, a row's flag or source, a node's flag — a pose moves none
+ * of them —; a set that did not change is the array it was, so the cut in hand stands and the GPU
  * holds its bits already (`../../geometry/dag/viewFilterRegion.ts`): read again, a set that stands
  * allocates nothing, a set that changes makes one copy of its words and one record, and the held
  * words grow (`resized`) as the roots do.
@@ -57,16 +61,16 @@ function readOf(rt: WebgpuPagesRuntime) {
 export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
   const roots = rt.layout.selectionRoots,
     epoch = rt.layout.ranksEpoch,
-    writes = nodeWrites(),
-    revision = rt.run.gate.revisions.scene,
-    rows = rowFarFieldMoves()
+    left = catalogueLeaves(),
+    rows = rowFarFieldMoves(),
+    flags = farFieldEdits()
   const read = readOf(rt)
   if (
     read.roots === roots.length &&
     read.epoch === epoch &&
-    read.writes === writes &&
-    read.revision === revision &&
-    read.rows === rows
+    read.left === left &&
+    read.rows === rows &&
+    read.flags === flags
   )
     return read.held
   const size = Math.max(1, ceilDiv(roots.length, 32)),
@@ -78,9 +82,9 @@ export function farFieldOf(rt: WebgpuPagesRuntime): FarField {
     read.held = { bits: count > 0 ? words.slice(0, size) : undefined, count }
   read.roots = roots.length
   read.epoch = epoch
-  read.writes = writes
-  read.revision = revision
+  read.left = left
   read.rows = rows
+  read.flags = flags
   return read.held
 }
 

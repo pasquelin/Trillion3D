@@ -48,8 +48,7 @@ test('page-authored placement uploads its own morph weights and resets history o
   a.morphTargetInfluences![0] = 0.25
   b.morphTargetInfluences![0] = 0.75
   const owners = [a],
-    rows = createPlacementRows(1)
-  rows.sources = owners
+    rows = createPlacementRows(1, owners)
   rows.sourceModels = new Set([a, b])
   // This row exercises morph only, one target whose largest displacement is 3: its mirrored host
   // intentionally has no source properties.

@@ -83,9 +83,8 @@ export function unitRoot(world: Matrix4, rec: PageRec) {
 /** `count` roots on rows of their own, the root of each rank `weightOf` gives a weight morphed by
  *  one target at that weight; the others take no record. */
 export function morphedRoots(count: number, weightOf: (rank: number) => number | undefined) {
-  const rows = createPlacementRows(count)
   const owners = Array.from({ length: count }, () => new Mesh())
-  rows.sources = owners
+  const rows = createPlacementRows(count, owners)
   rows.sourceModels = new Set(owners)
   return owners.map((mesh, index) => {
     const weight = weightOf(index)

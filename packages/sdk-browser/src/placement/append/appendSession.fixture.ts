@@ -3,7 +3,7 @@
 // written to the device counted.
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { MANIFEST_IDENTITY, dagRoots } from '../../session/engine/pagesEngine.fixture.ts'
 import { QUAD_MANIFEST, triangleGeometry } from '../../session/engine/pagesEngineScenes.fixture.ts'
 import { manifestCulling } from '../../geometry/dag/culling.fixture.ts'
@@ -101,12 +101,20 @@ export async function session(
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0
   /** `count` placements of a new mesh joined, of the primitive `brings` (the held one by default),
-   *  of the session's geometry or, `own`, of a geometry of its own, wearing `wears` where given. */
-  const join = async (count: number, brings?: Primitive, own = false, wears?: PageSurface) => {
+   *  of the session's geometry or, `own`, of a geometry of its own, wearing `wears` where given;
+   *  `before` is handed the new mesh before it joins. */
+  const join = async (
+    count: number,
+    brings?: Primitive,
+    own = false,
+    wears?: PageSurface,
+    before?: (mesh: Object3D) => void,
+  ) => {
     const added = G.mesh(
       own ? triangleGeometry() : geometry,
       wears ?? G.basicSurface({ color: 0x00ff00 + ++made, side: G.DOUBLE_SIDE }),
     )
+    before?.(added)
     const rows = rowsOf(count)
     const ranks = { meshes: brings?.mesh ?? 7, primitives: 0, placements: rows }
     gpu.writes.length = 0
