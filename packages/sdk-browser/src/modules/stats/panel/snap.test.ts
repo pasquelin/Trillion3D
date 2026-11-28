@@ -1,6 +1,7 @@
 // A snap: the picture of the next image the view presents, at the definition chosen, and its
-// record — its stamp, metrics, why and time — in one zip named by the image and its time. The
-// canvas and its bitmaps are stand-ins: Node draws none.
+// record — its stamp, metrics, why and time — in one zip named by the image and its time; a paced
+// image's picture taken at its slot, however far apart the world draws its images. The canvas and
+// its bitmaps are stand-ins: Node draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
@@ -8,7 +9,7 @@ import type { TimeImage } from '../../../../../sdk-core/src/diagnostic/frameTime
 import type { StatsSource } from '../collect.ts'
 import { whyImage } from '../stats.fixture.ts'
 import { pictureOfCanvas } from './capture.ts'
-import { pictureStandIns } from './capture.fixture.ts'
+import { drawnWorld, pictureStandIns, settle, shownCanvas, shownIn } from './capture.fixture.ts'
 import { snap } from './snap.ts'
 
 test('a picture keeps the view’s aspect at its height, never past the canvas', () => {
@@ -27,7 +28,8 @@ test('a picture keeps the view’s aspect at its height, never past the canvas',
 })
 
 /** A world whose canvas is 3531 × 2338: asked a frame (`invalidate`), it files `frames` in turn
- *  (a still one held, then the one drawn), and its readers hold `records` once read. */
+ *  (a still one held, then the one drawn, put on the canvas with its frame), and its readers hold
+ *  `records` once read. */
 function snappedWorld(
   frames: Partial<FrameMetrics>[],
   records: { time: unknown[]; why: unknown[] },
@@ -35,9 +37,10 @@ function snappedWorld(
   const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
   const opened: unknown[] = [],
     closed: string[] = []
+  const shown = shownCanvas(3531, 2338)
   let asked = 0
   const world = {
-    canvas: { width: 3531, height: 2338 },
+    canvas: shown.canvas,
     onFrame(hook: (frame: { metrics: FrameMetrics }) => void) {
       hooks.add(hook)
       return () => void hooks.delete(hook)
@@ -46,8 +49,11 @@ function snappedWorld(
       asked++
       // The engine writes its metrics in place: one object, rewritten frame after frame.
       const metrics = {} as FrameMetrics
-      for (const frame of frames)
+      for (const frame of frames) {
+        if (!frame.frameHeld) shown.put(frame.image!)
         for (const hook of [...hooks]) hook({ metrics: Object.assign(metrics, frame) })
+        shown.ended()
+      }
     },
     diagnostic: {
       time: {
@@ -68,6 +74,7 @@ function snappedWorld(
       },
     },
   }
+  shown.drawnBy(world)
   return { world: world as unknown as StatsSource, asked: () => asked, hooks, opened, closed }
 }
 
@@ -104,4 +111,37 @@ test('a snap takes the next image drawn at its definition, with its record, in o
   const names = new TextDecoder().decode(new Uint8Array(await taken.zip.arrayBuffer()))
   assert.ok(names.includes('trillion3d-42-01-01-234-720p.png'))
   assert.ok(names.includes('trillion3d-42-01-01-234.json'))
+  assert.deepEqual(await shownIn(taken.zip, [record]), ['#42'], 'the image drawn, with its frame')
+})
+
+test("a snap's picture is the image its record names, taken where that image goes on the canvas — a paced image at its slot", async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld({ width: 3531, height: 2338, paced: true })
+  const taken = snap(world, 720, () => null)
+  await settle()
+  // Image 42 goes on the canvas at the tick of the next frame, in a task of its own.
+  draw(42, 1016)
+  draw(43, 1033)
+  const { record, zip } = await taken
+  assert.equal(record.image, 42, 'the next image drawn')
+  assert.deepEqual(await shownIn(zip, [record]), ['#42'], 'that image, not a blank picture')
+})
+
+test('a snap of a world drawing three images a second takes its picture at that image’s slot, a third of a second on', async (t) => {
+  pictureStandIns(t)
+  const { world, draw } = drawnWorld({ paced: true, intervalMs: 333 })
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const turn = async () => {
+    for (let k = 0; k < 10; k++) await new Promise((done) => setImmediate(done))
+  }
+  const taken = snap(world, 720, () => null)
+  await turn()
+  draw(42, 0)
+  await turn()
+  // The next image, at whose tick image 42 goes on the canvas.
+  t.mock.timers.tick(333)
+  draw(43, 333)
+  const { record, zip } = await taken
+  assert.equal(record.shown, 'on the canvas')
+  assert.deepEqual(await shownIn(zip, [record]), ['#42'], 'its picture, never refused as not shown')
 })

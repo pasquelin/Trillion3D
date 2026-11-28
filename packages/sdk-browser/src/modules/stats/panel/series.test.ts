@@ -1,17 +1,38 @@
 // A series of snaps: a picture at its cadence on the world's clock, for its length, each with its
 // record, then one zip of the PNGs and index.json, the records in time order; stopped early, the
-// zip holds what it took; cut short by a stall, it says so; every image is a record. The canvas
-// and its bitmaps are stand-ins: Node draws none.
+// zip holds what it took; cut short by a stall, it says so; every image is a record; each picture
+// is the image its record names, taken where it goes on the canvas. The canvas and its bitmaps are
+// stand-ins: Node draws none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   drawnWorld,
   pictureStandIns,
   settle,
+  shownIn,
   videoStandIns,
   type WithViews,
 } from './capture.fixture.ts'
 import { series } from './series.ts'
+
+test("a series' picture is the image its record names, taken where that image goes on the canvas — a paced image at its slot", async (t) => {
+  pictureStandIns(t)
+  // Each image on the canvas at the next tick, in a task of its own: its frame's holds none.
+  const { world, draw } = drawnWorld({ paced: true })
+  const running = series(world, { definition: 720, everyMs: 50, forMs: 1000 }, () => null)
+  await settle()
+  for (let k = 0; k <= 20; k++) {
+    draw(200 + k, k * 50)
+    await settle()
+  }
+  const { index, zip } = await running
+  assert.equal(index.count, 20, 'every 50 ms for 1 s')
+  assert.deepEqual(
+    await shownIn(zip, index.images),
+    index.images.map((one) => `#${one.image}`),
+    'each picture its record’s image, none blank, none the image before it',
+  )
+})
 
 test('a series takes a picture at its cadence for its length, then one zip of PNGs and index.json', async (t) => {
   pictureStandIns(t)

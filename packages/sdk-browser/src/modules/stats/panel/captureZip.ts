@@ -11,7 +11,7 @@ import { zip } from './zip.ts'
  */
 
 /** The picture of `canvas` at `definition`: its `size` as the canvas stands, and its PNG (`png`),
- *  read now (the frame's own task), handed to an encoder whole (no copy) — `null` when it could
+ *  read now (the task showing it), handed to an encoder whole (no copy) — `null` when it could
  *  not be made (the canvas lost meanwhile: why in `error`), what the capture holds of it left
  *  whole. The image presented, not `capture.surface`'s: that one draws the view again offscreen,
  *  a new image. */
@@ -30,9 +30,21 @@ export function pictureOf(canvas: HTMLCanvasElement, definition: Definition) {
 }
 
 /** The refusal of a capture whose picture `of` (the image's, or the series') could not be made,
- *  with the browser's own reason (`error`). */
+ *  with the browser's own reason (`error`), or what its record says of the canvas (`shownOf`). */
 export const noPicture = (of: string, error: unknown) =>
   new Error(`CAPTURE_NO_PICTURE: no picture of ${of} could be made (${error})`, { cause: error })
+
+/** What the record of an image a capture kept says of the canvas: on it, its picture taken there;
+ *  never on it — replaced before its slot: an image numbered after it went there first
+ *  (`KeptImage.passed`) —; or not on it while the capture ran — still due as the capture ended,
+ *  its view closed —, neither of the last two with a picture (`KeptImage.made`). */
+const ON_CANVAS = 'on the canvas',
+  NEVER_SHOWN = 'never on the canvas',
+  NOT_SHOWN = 'not on the canvas while the capture ran'
+
+/** What the record of `kept` says of the canvas (`ON_CANVAS`, `NEVER_SHOWN`, `NOT_SHOWN`). */
+export const shownOf = ({ made, passed }: KeptImage<unknown>) =>
+  made !== null ? ON_CANVAS : passed ? NEVER_SHOWN : NOT_SHOWN
 
 /** The name an image's files take: `trillion3d-<kind>-<image>-<mm-ss-mmm>` (no kind for a snap);
  *  an image the world does not number (no `ImageClock`) by its rank in the capture (`rank`). */
@@ -69,18 +81,20 @@ export const pictured = (
 export const stampOf = (metrics: FrameMetrics) =>
   clockText(metrics.image ?? null, metrics.imageAtMs ?? null)
 
-/** An image's record: its stamp (its number, time and clock), the canvas's size at it, its
- *  metrics, its time and why, and its picture (`null`: none saved). */
+/** An image's record: its stamp (its number, time and clock), the canvas's size at it, whether it
+ *  went on the canvas (`shown`: `shownOf`), its metrics, its time and why, and its picture (`null`:
+ *  none saved). */
 export const imageRecord = (
-  { metrics, canvas }: KeptImage<unknown>,
+  kept: KeptImage<unknown>,
   records: { time: TimeImage | null; why: WhyImage[] },
   picture: Pictured | null = null,
 ) => ({
-  image: metrics.image ?? null,
-  atMs: metrics.imageAtMs ?? null,
-  clock: stampOf(metrics),
-  canvas,
-  metrics,
+  image: kept.metrics.image ?? null,
+  atMs: kept.metrics.imageAtMs ?? null,
+  clock: stampOf(kept.metrics),
+  canvas: kept.canvas,
+  shown: shownOf(kept),
+  metrics: kept.metrics,
   ...records,
   picture: picture && { file: picture.file, width: picture.width, height: picture.height },
 })
