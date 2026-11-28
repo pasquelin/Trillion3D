@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { createPlacementRows } from '../../placement/rows/rows.ts'
+import { createPlacementRows, seatSourceColumn } from '../../placement/rows/rows.ts'
 import { followPlacementRows } from '../../placement/update.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { createViewHidden } from './viewHidden.ts'
@@ -15,7 +15,7 @@ test('a row re-seated on another mesh is named by the new one, never the old', (
   const [first, second] = [new Object3D(), new Object3D()]
   const rows = createPlacementRows(1),
     owners: (Object3D | null)[] = [first]
-  rows.sources = owners as never
+  seatSourceColumn(rows, owners as never)
   rows.live[0] = 1
   const roots = [
     { pages: [], placement: { rows, index: 0 }, world: { elements: new Float64Array(16) } },

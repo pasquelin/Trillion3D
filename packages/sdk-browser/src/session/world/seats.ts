@@ -9,7 +9,7 @@
  * A page that rebuilds a mesh every frame thus draws, at worst, the one the session joined last.
  */
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { clearRootParents, type PlacementRows } from '../../placement/rows/rows.ts'
+import { clearRootParents, seatRowSources, type PlacementRows } from '../../placement/rows/rows.ts'
 import type { EngineSceneUpdates, PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
@@ -41,7 +41,9 @@ export type Batch = DrawSource & {
    *  drawn in among the others of its depth. */
   readonly order: number
   rows: PlacementRows | null
-  readonly owners: (Mesh | null)[]
+  /** The mesh each row is drawn from, `null` for none: its rows' sources (`PlacementRows.sources`),
+   *  read-only but to their one writer (`seatRowSources`). */
+  readonly owners: readonly (Mesh | null)[]
   readonly free: number[]
   /** Meshes that wear this resource now: those drawn from a row of it, and those waiting for one
    *  or moving to one. */
@@ -114,15 +116,15 @@ export function takeRows(batch: Batch, mesh: Mesh) {
 }
 
 /** `mesh` holds the rows of `seat`. */
-export function own(mesh: Mesh, seat: Seat) {
-  seat.batch.owners.fill(mesh, seat.row, seat.row + rowsOf(mesh))
+export function own(mesh: Mesh, { batch, row }: Seat) {
+  if (batch.rows) seatRowSources(batch.rows, batch.owners, row, row + rowsOf(mesh), mesh)
 }
 
 /** Parks the rows of `mesh`'s seat: they keep their place in the session, their flag down. */
 function park(state: BatchState, mesh: Mesh, { batch, row: first }: Seat) {
   if (first < 0 || !batch.rows) return
   const end = first + rowsOf(mesh)
-  batch.owners.fill(null, first, end)
+  seatRowSources(batch.rows, batch.owners, first, end, null)
   batch.rows.live.fill(0, first, end)
   // A row taken again names no group above its root: the mesh that takes it says its own.
   clearRootParents(batch.rows, first, end)

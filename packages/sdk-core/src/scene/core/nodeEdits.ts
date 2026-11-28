@@ -37,6 +37,16 @@ export const nodeWrites = () => journalCount
 /** A field no pose hook hears was written on `node`: its slot noted, no reference to it held. */
 export const noteNodeWrite = (node: { readonly index: number }) => noteSlotWrite(node.index)
 
+/** How many times a node's far-field flag changed since the page loaded (`Object3D.farField`),
+ *  apart from the other fields a write notes: what the primed draw's set is read again by. */
+let farFields = 0
+
+/** The far-field flags' count: compare it with the one a set was read under. */
+export const farFieldEdits = () => farFields
+
+/** A node's far-field flag changed. */
+export const noteFarFieldEdit = () => void farFields++
+
 /** Whether a reader is taking in a write it already read (`unnoted`): nothing is noted then. */
 let muted = false
 

@@ -1,8 +1,8 @@
-// What the far-field test reads its scenes and its oracle from: the former walk of every root, kept
-// whole with the resolver it calls; the scenes drawn from fixed seeds, runs of roots on tables of
-// rows (shared page lists, roots of no row inside a run, tables grown) and on nodes of their own;
-// the count of each sort of case a scene plays; and the comparisons of a read against the oracle's.
-import { nodeWrites } from '../../../../sdk-core/src/scene/core/nodeEdits.ts'
+// What the far-field test reads its scenes and its oracle from: the walk of every root, kept whole
+// with the resolver it calls and run at every read; a runtime of roots alone; the scenes drawn from
+// fixed seeds, runs of roots on tables of rows (shared page lists, roots of no row inside a run,
+// tables grown) and on nodes of their own; the count of each sort of case a scene plays; and the
+// comparisons of a read against the oracle's.
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { mulberry32, type Random } from '../../../../math/src/sequence/random.ts'
@@ -13,8 +13,8 @@ import {
   createPlacementRows,
   growPlacementRows,
   rowColumn,
-  rowFarFieldMoves,
   seatFarField,
+  seatSourceColumn,
   type PlacementOf,
   type PlacementRows,
 } from '../../placement/rows/rows.ts'
@@ -22,9 +22,8 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { FarField } from './primeFarField.ts'
 
-/** The former resolver, kept whole as the oracle's text. The engine's (`engineSource`, the
- *  `rootSource` of `../../placement/hidden.ts`), written with its parts, names the nodes this
- *  names. */
+/** The resolver, kept whole as the oracle's text. The engine's (`engineSource`, the `rootSource`
+ *  of `../../placement/hidden.ts`), written with its parts, names the nodes this names. */
 const oracleSource = <T extends { drawSource?: { node?: Object3D } }>(
   root: ClusterRoot<T>,
 ): Object3D | undefined =>
@@ -32,37 +31,17 @@ const oracleSource = <T extends { drawSource?: { node?: Object3D } }>(
   root.placement?.rows.sources?.[root.placement.index] ??
   undefined
 
-type OracleRead = {
-  roots: number
-  epoch: number
-  writes: number
-  revision: number
-  rows: number
-  held: FarField
-}
-const oracleReads = new WeakMap<object, OracleRead>()
+/** The set each runtime's oracle read last. */
+const oracleReads = new WeakMap<object, FarField>()
 const rowFarField = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.farField?.[placement.index] === 1
 const sameBits = (a: Uint32Array | undefined, b: Uint32Array | undefined) =>
   a === b || (!!a && !!b && sameValues(a, b))
 
-/** The oracle: every root read through `oracleSource` and its row, new words at each read. */
+/** The oracle: every root read through `oracleSource` and its row at every read, whatever moved,
+ *  new words each time; the record it read before where the set is the same. */
 export function oracle(rt: WebgpuPagesRuntime): FarField {
-  const roots = rt.layout.selectionRoots,
-    epoch = rt.layout.ranksEpoch,
-    writes = nodeWrites(),
-    revision = rt.run.gate.revisions.scene,
-    rows = rowFarFieldMoves()
-  const read = oracleReads.get(rt)
-  if (
-    read &&
-    read.roots === roots.length &&
-    read.epoch === epoch &&
-    read.writes === writes &&
-    read.revision === revision &&
-    read.rows === rows
-  )
-    return read.held
+  const roots = rt.layout.selectionRoots
   const words = Math.max(1, ceilDiv(roots.length, 32)),
     bits = new Uint32Array(words).fill(0xffffffff)
   const used = roots.length - 32 * (words - 1)
@@ -73,11 +52,11 @@ export function oracle(rt: WebgpuPagesRuntime): FarField {
     bits[rank >> 5] &= ~(1 << (rank & 31))
     count++
   }
-  const before = read?.held
+  const before = oracleReads.get(rt)
   const same =
     before && before.count === count && sameBits(before.bits, count > 0 ? bits : undefined)
   const held: FarField = same ? before : { bits: count > 0 ? bits : undefined, count }
-  oracleReads.set(rt, { roots: roots.length, epoch, writes, revision, rows, held })
+  oracleReads.set(rt, held)
   return held
 }
 
@@ -128,6 +107,16 @@ export const rootOf = (pages: PageRec[], placement?: PlacementOf) =>
   ({ world: { elements: [] }, pages, boxes: true, placement }) as unknown as Root
 export const pagesOf = (node?: Object3D) => [{ drawSource: { node } }] as unknown as PageRec[]
 
+/** A runtime of `roots` alone, as the set reads one: its cut's roots, their ranks' epoch, its
+ *  scene's revision, and the census the catalogue counts a record let go out of (`vis`,
+ *  `leaveCatalogue`), none here. */
+export const runtimeOf = (roots: Root[] = []) =>
+  ({
+    layout: { selectionRoots: roots, ranksEpoch: 0 },
+    run: { gate: { revisions: { scene: 0 } } },
+    vis: {},
+  }) as unknown as WebgpuPagesRuntime
+
 /** A new node of `scene`, flagged one time in five. */
 export function nodeOf(scene: Scene) {
   const node = scene.random() < 0.5 ? new Mesh() : new Object3D()
@@ -166,7 +155,10 @@ function runOf(scene: Scene, into: Root[]) {
     capacity = 1 + Math.floor(random() * 40),
     rows = createPlacementRows(capacity),
     shared = nodeOf(scene) as Mesh
-  if (random() < 0.9) rows.sources = Array.from({ length: capacity }, () => sourceOf(scene, shared))
+  if (random() < 0.9) {
+    const column = Array.from({ length: capacity }, () => sourceOf(scene, shared))
+    seatSourceColumn(rows, column)
+  }
   if (random() < 0.3) rowColumn(rows, 'drawDistance')
   if (random() < 0.4) for (let i = 0; i < capacity; i++) seatFarField(rows, i, random() < 0.3)
   scene.tables.push(rows)
@@ -194,10 +186,7 @@ export function rootsOf(scene: Scene, runs: number) {
 
 /** A scene of `runs` runs, a node and a table of rows aside that its changes may pick too. */
 export function sceneOf(seed: number, runs: number, seen = unseen()): Scene {
-  const rt = {
-    layout: { selectionRoots: [], ranksEpoch: 0 },
-    run: { gate: { revisions: { scene: 0 } } },
-  } as unknown as WebgpuPagesRuntime
+  const rt = runtimeOf()
   const tables = [createPlacementRows(1)],
     pads = pagesOf(new Object3D()),
     scene: Scene = { rt, random: mulberry32(seed), nodes: [], tables, pads, seen }

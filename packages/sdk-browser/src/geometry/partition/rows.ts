@@ -47,9 +47,9 @@ export type PlacedMesh = {
   readonly casting: number[]
   /** Per link, each row's animation source — the streamed core node's host mesh of that
    *  primitive a row is drawn from, `null` or unset for any other row —: the very column its rows'
-   *  `sources` is (`PlacementRows.sources`), kept by a growth. Absent for a mesh no streamed node
-   *  draws. */
-  readonly sources?: readonly (Mesh<object> | null)[][]
+   *  `sources` is (`PlacementRows.sources`), kept by a growth, read-only but to its one writer
+   *  (`seatRowSources`). Absent for a mesh no streamed node draws. */
+  readonly sources?: readonly (readonly (Mesh<object> | null)[])[]
   /** The rows that rest: placed, their place kept, drawing nothing — their cell only loaded and
    *  no HLOD 0 actor of it drawn (`placements.ts`, `activate`) —; made by the first that rests. */
   resting?: Set<number>
@@ -60,7 +60,7 @@ export type PlacedMesh = {
 export function placedMesh(
   links: readonly RowLink[],
   nodes: readonly Object3D[] = [],
-  sources?: readonly (Mesh<object> | null)[][],
+  sources?: PlacedMesh['sources'],
 ): PlacedMesh {
   // The cells column made with them: the tree knows a partition's rows by it, parked or not
   // (`../dag/placement/placementOrder.ts`, `partitionRow`).

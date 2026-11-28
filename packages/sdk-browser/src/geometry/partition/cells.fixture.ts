@@ -6,7 +6,7 @@ import { createPartitionCells, type PartitionCells } from './cells.ts'
 import type { CellPrimeIo } from './cellsPrime.ts'
 import { paged, type CellRecord } from './paged.fixture.ts'
 import { placedMesh, type RowLink, type StreamedMeshes } from './rows.ts'
-import type { PlacementRows } from '../../placement/rows/rows.ts'
+import { seatSourceColumn, type PlacementRows } from '../../placement/rows/rows.ts'
 import type { StreamPage } from '../streaming/types.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
@@ -76,7 +76,8 @@ export function world(
   ]
   const placed = placedMesh(links, drawn, streamed && [[], []])
   // Its rows read their sources where its columns lie, as a prepared scene's (`placed.ts`).
-  links.forEach((link, at) => placed.sources && (link.placements!.sources = placed.sources[at]))
+  const columns = placed.sources
+  if (columns) links.forEach((link, at) => seatSourceColumn(link.placements!, columns[at]))
   const cells = createPartitionCells({
     partition,
     base: BASE,

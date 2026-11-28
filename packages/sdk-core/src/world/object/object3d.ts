@@ -3,7 +3,7 @@ import { collectSlot, reserveSlot, uncollectSlot } from './objectSpace.ts'
 import { copyObject, findByName } from './objectCopy.ts'
 import { bindPose, readPose, releasePose } from './objectPose.ts'
 import { lookAtNode } from '../transform/lookAt.ts'
-import { noteNodeWrite } from '../../scene/core/nodeEdits.ts'
+import { noteFarFieldEdit, noteNodeWrite } from '../../scene/core/nodeEdits.ts'
 import * as read from '../transform/read.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Euler } from '../math/euler.ts'
@@ -161,6 +161,7 @@ export class Object3D extends TransformNode {
   private holdFarField(value: boolean) {
     if (value === this._farField) return
     noteNodeWrite(this)
+    noteFarFieldEdit()
     this._farField = value
   }
   /** Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.

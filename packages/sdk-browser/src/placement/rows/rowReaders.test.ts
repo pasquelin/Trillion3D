@@ -7,9 +7,10 @@
 // cells); a new module that does must be one of them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, relative } from 'node:path'
+import { engineSources } from './engineSources.fixture.ts'
 
 const SOURCE = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -20,20 +21,10 @@ const TOUCHING = [
   'session/world/models/modelMeshSource.ts',
 ]
 
-/** Each engine module, tests and fixtures left out, with its text. */
-function* engineModules(dir: string): Generator<[string, string]> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) yield* engineModules(path)
-    else if (/\.ts$/.test(entry.name) && !/\.(test|fixture)\.ts$/.test(entry.name))
-      yield [relative(SOURCE, path), readFileSync(path, 'utf8')]
-  }
-}
-
 test("the rows' buffer is touched by their writers and their views alone", () => {
-  const touching = [...engineModules(SOURCE)]
-    .filter(([, text]) => /\.matrices\b/.test(text))
-    .map(([path]) => path.split('\\').join('/'))
+  const touching = Array.from(engineSources(SOURCE))
+    .filter((path) => /\.matrices\b/.test(readFileSync(path, 'utf8')))
+    .map((path) => relative(SOURCE, path).split('\\').join('/'))
     .sort()
   assert.deepEqual(touching, TOUCHING)
 })

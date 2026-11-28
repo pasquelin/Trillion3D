@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { createPlacementRows } from '../../placement/rows/rows.ts'
+import { createPlacementRows, seatSourceColumn } from '../../placement/rows/rows.ts'
 import { createSessionDeformation } from './session.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { renumberingOf } from '../../placement/ranks/rankMap.ts'
@@ -20,7 +20,7 @@ test('a static batch reads its source capacities once and does not rescan them a
     })
     return mesh
   })
-  rows.sources = owners
+  seatSourceColumn(rows, owners)
   rows.sourceModels = new Set(owners)
   const roots = owners.map((mesh, index) => ({
     pages: [{ drawSource: { node: mesh } }],
@@ -40,7 +40,7 @@ function rootOnRowsOfItsOwn() {
   const rows = createPlacementRows(1)
   const mesh = new Mesh()
   ;(mesh as unknown as { morphTargetInfluences: number[] }).morphTargetInfluences = [0.5]
-  rows.sources = [mesh]
+  seatSourceColumn(rows, [mesh])
   rows.sourceModels = new Set([mesh])
   return {
     pages: [{ drawSource: { node: mesh } }],

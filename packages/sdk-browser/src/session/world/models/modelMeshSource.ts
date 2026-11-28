@@ -9,6 +9,8 @@ import {
   createPlacementRows,
   growPlacementRows,
   seatMaxDrawDistance,
+  seatRowSources,
+  seatSourceColumn,
   writePlacementRow,
   type PlacementRows,
 } from '../../../placement/rows/rows.ts'
@@ -72,7 +74,8 @@ export class ModelMeshSource implements DrawSource {
     this.slot = base ? base.slot : tableRankOf(drawn.material as PageSurface)
     this.rows = createPlacementRows(base?.rows.capacity ?? 1)
     this.rows.local = true
-    this.rows.sources = Array.from({ length: this.rows.capacity }, () => drawn)
+    const column = Array.from({ length: this.rows.capacity }, () => drawn)
+    seatSourceColumn(this.rows, column)
     this.rows.sourceModels = new Set([drawn])
   }
   /** The variant of it that wears `surface`, kept under `key` — made the first time, every row
@@ -145,19 +148,20 @@ export class ModelMeshSource implements DrawSource {
   grown(capacity: number) {
     const before = this.rows.sources,
       rows = growPlacementRows(this.rows, capacity)
-    rows.sources = Array.from({ length: rows.capacity }, (_, k) => before?.[k] ?? this.drawn)
+    const column = Array.from({ length: rows.capacity }, (_, k) => before?.[k] ?? this.drawn)
+    seatSourceColumn(rows, column)
     return rows
   }
   /** Row `row` draws `object` (`placedRowOf`), the file's mesh when none is given. */
   draw(row: number, object: PlacedRow | Mesh<object> = this.drawn) {
-    const sources = this.rows.sources as (Mesh<object> | PlacedRow | null)[]
-    if (sources[row] !== object) sources[row] = object
+    const sources = this.rows.sources as readonly (Mesh<object> | PlacedRow | null)[]
+    seatRowSources(this.rows, sources, row, row + 1, object)
   }
   /** Rows `from` to `to` (excluded) parked, each drawing the file's mesh again: their placement
    *  is gone. */
   forget(from: number, to: number) {
     this.rows.live.fill(0, from, to)
-    ;(this.rows.sources as (Mesh<object> | null)[]).fill(this.drawn, from, to)
+    seatRowSources(this.rows, this.rows.sources!, from, to, this.drawn)
   }
   /** Writes row `row` from the mesh as `placed`'s placement poses it: its `world` times the
    *  mesh's own (`localOf`) — unless the session composes it (`matrices` false) —, the object it

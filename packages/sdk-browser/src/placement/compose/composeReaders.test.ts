@@ -5,7 +5,7 @@ import { NO_INDEX } from '../../../../math/src/constants.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { adoptRootedReaders, composeItems, composeWebgpuPlacements } from './gpuCompose.ts'
-import { createPlacementRows, placementWorld } from '../rows/rows.ts'
+import { createPlacementRows, placementWorld, seatSourceColumn } from '../rows/rows.ts'
 import { forgetRowRoots } from '../update.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { session, turn } from './composeSession.fixture.ts'
@@ -18,7 +18,8 @@ const product = (parent: number[], child: number[]) =>
 
 test('a row deformed by waves, a soft body or a skeleton is linked: the root it is read through composes', () => {
   const { rt, rows } = session()
-  rows.sources = [{ waves: {} }, { softSource: {}, skeleton: {} }] as unknown as typeof rows.sources
+  const sources = [{ waves: {} }, { softSource: {}, skeleton: {} }]
+  seatSourceColumn(rows, sources as unknown as typeof rows.sources)
   const links = [0, 1].map((index) => ({ rows, index, local: turn(0) }))
   composeWebgpuPlacements(rt, {}, turn(0.2), links, true)
   assert.deepEqual([...rt.compose!.parentOf], [0, 0])

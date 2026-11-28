@@ -10,7 +10,7 @@
  */
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { growPlacementRows } from '../../placement/rows/rows.ts'
+import { growPlacementRows, seatRowSources, seatSourceColumn } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
 import {
@@ -209,7 +209,7 @@ class WorldBatch implements Batch {
   surface: PageSurface
   readonly order: number
   rows: Batch['rows'] = null
-  readonly owners: (Mesh | null)[] = []
+  readonly owners: Batch['owners'] = []
   readonly free: number[] = []
   readonly wearers = new Set<Mesh>()
   // Casts as a shadow caster casts by default; each row's owner writes its own (`rows.casting`).
@@ -277,9 +277,9 @@ function size(state: BatchState, batch: Batch, grow?: PlacementGrowth) {
   const rows = growPlacementRows(before, needed)
   const { capacity } = rows
   for (let row = capacity - 1; row >= held; row--) batch.free.push(row)
-  batch.owners.length = capacity
-  batch.owners.fill(null, held)
-  rows.sources = batch.owners
+  // Its owners as long as its rows, each new one drawing none.
+  seatRowSources(rows, batch.owners, held, capacity, null)
+  seatSourceColumn(rows, batch.owners)
   rows.sourceModels = batch.wearers
   batch.rows = rows
   if (before && grow) grow.growPlacements(before, rows)

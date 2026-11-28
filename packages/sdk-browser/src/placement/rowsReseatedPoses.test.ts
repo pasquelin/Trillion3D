@@ -7,6 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { seatSourceColumn } from './rows/rows.ts'
 import { twoRows } from './rows/twoRows.fixture.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 
@@ -31,11 +32,11 @@ function placedRows() {
 test('a row seated on another mesh is new there: the cut hears its placement a newcomer', () => {
   const { rows, rt, told, moveRow } = placedRows()
   const [car, bus, van] = [new Object3D(), new Object3D(), new Object3D()] as never[]
-  rows.sources = [car, bus]
+  seatSourceColumn(rows, [car, bus])
   updateWebgpuPlacements(rt, rows, 0, 1)
   assert.deepEqual(told, [], 'the first follow seats the rows: no arrival')
   // The van takes the bus's row and stands elsewhere; the car's row is written again where it is.
-  rows.sources = [car, van]
+  seatSourceColumn(rows, [car, van])
   moveRow(30)
   updateWebgpuPlacements(rt, rows, 0, 1)
   assert.deepEqual(told, [[1, -1, false]], 'the van is new to its row')

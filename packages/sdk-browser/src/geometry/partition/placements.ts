@@ -25,6 +25,7 @@ import {
   seatDrawDistance,
   seatFarField,
   seatRootParent,
+  seatRowSources,
 } from '../../placement/rows/rows.ts'
 import { drawDistanceAt } from '../dag/drawDistance.ts'
 import type { DrawDistance, RootParent } from '../selection/types.ts'
@@ -70,7 +71,9 @@ export function seatRow(
     seatRootParent(rows, row, parents?.get(link.primitives ?? at))
     const column = mesh.sources?.[at],
       source = drawn?.[at]
-    if (column) column[row] = source ? (objects?.object(source) ?? source) : null
+    if (!column) return
+    const object = source ? (objects?.object(source) ?? source) : null
+    seatRowSources(rows, column, row, row + 1, object)
   })
 }
 

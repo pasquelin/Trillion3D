@@ -12,6 +12,7 @@ import {
   placementWorld,
   seatDrawDistance,
   seatRootParent,
+  seatSourceColumn,
 } from './rows/rows.ts'
 import { followPlacementRows } from './update.ts'
 import { worldVersion } from '../geometry/selection/rootWorld.ts'
@@ -105,12 +106,12 @@ test('a row seated on another mesh is another primitive: the follower hears it, 
     mobility.carryArrivals()
     mobility.clearArrivals()
   }
-  rows.sources = [first, second, first]
+  seatSourceColumn(rows, [first, second, first])
   follows()
   assert.deepEqual(heard, [], 'the first follow seats the rows: no arrival')
   settle()
   assert.equal(mobility.hasArrivals(), false)
-  rows.sources = [first, other, first]
+  seatSourceColumn(rows, [first, other, first])
   follows()
   assert.deepEqual(heard, [1], 'the row that is another mesh now')
   mobility.writeRoots(() => {}, { castFlags: () => 0 })

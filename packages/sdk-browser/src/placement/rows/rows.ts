@@ -30,7 +30,7 @@ import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 /** The placement rows of mirrored meshes, one row per placed copy. */
 export type PlacementRows = {
   /** Original owners of mirrored rows; their animation sources stay live when rows are reused. */
-  sources?: readonly (Mesh<object> | null)[]
+  readonly sources?: readonly (Mesh<object> | null)[]
   /** Meshes sharing this resource, including those waiting for a placement row. */
   sourceModels?: ReadonlySet<Mesh<object>>
   /** Sixteen column-major floats per row, written by the owner. */
@@ -156,9 +156,14 @@ export function rowColumn<K extends RowColumnName>(rows: PlacementRows, name: K)
   return made as NonNullable<PlacementRows[K]>
 }
 
-export function createPlacementRows(capacity: number): PlacementRows {
+/** A table of `capacity` rows, each parked, its rows drawn from `sources` when given. */
+export function createPlacementRows(
+  capacity: number,
+  sources?: PlacementRows['sources'],
+): PlacementRows {
   const rows = Math.max(1, capacity)
   return {
+    ...(sources && { sources }),
     matrices: new Float64Array(rows * MATRIX_VALUES),
     live: new Uint8Array(rows),
     casting: new Uint16Array(rows),
@@ -166,12 +171,11 @@ export function createPlacementRows(capacity: number): PlacementRows {
   }
 }
 
-/** A larger buffer for `needed` rows (`grownLength`): `before`'s rows copied first, the new
- *  ones parked. */
+/** A larger buffer for `needed` rows (`grownLength`): `before`'s rows copied first, drawn from its
+ *  very column of sources, the new ones parked. */
 export function growPlacementRows(before: PlacementRows | null, needed: number) {
-  const rows = createPlacementRows(grownLength(before?.capacity ?? 0, needed))
+  const rows = createPlacementRows(grownLength(before?.capacity ?? 0, needed), before?.sources)
   if (before) {
-    rows.sources = before.sources
     rows.sourceModels = before.sourceModels
     if (before.local) rows.local = true
     if (before.blended) rows.blended = true
@@ -308,8 +312,9 @@ export function seatRootParent(rows: PlacementRows, row: number, parent: RootPar
   for (let k = 0; k < 4; k++) column[at + 1 + k] = parent?.sphere[k] ?? 0
 }
 
-/** How many times a row's far-field flag changed: what the primed draw's set is read again by
- *  (`../../frame/render/primeFarField.ts`). */
+/** How many times a row's far-field flag (`seatFarField`), the object it draws (`seatRowSources`)
+ *  or the column a table's rows are drawn from (`seatSourceColumn`) changed: what the primed draw's
+ *  set is read again by (`../../frame/render/primeFarField.ts`). */
 let farFieldMoves = 0
 export const rowFarFieldMoves = () => farFieldMoves
 
@@ -320,4 +325,39 @@ export function seatFarField(rows: PlacementRows, row: number, farField: boolean
   if (!held || held[row] === (farField ? 1 : 0)) return
   held[row] = farField ? 1 : 0
   farFieldMoves++
+}
+
+/**
+ * Rows `from` up to `to`, excluded, of `rows` draw `source`, written in `sources`, the column their
+ * sources are — the table's own (`PlacementRows.sources`), a world's batch's owners, a partition
+ * mesh's column (`PlacedMesh.sources`) —; a row out of the table, before its first or past its
+ * capacity, is none of them, never written. The one writer of a row's source: every column is
+ * read-only to every other module, cast writable here alone. The count its readers follow
+ * (`rowFarFieldMoves`) moves once a call where a row's changed, compared by identity.
+ */
+export function seatRowSources<T>(
+  rows: PlacementRows,
+  sources: readonly T[],
+  from: number,
+  to: number,
+  source: T,
+) {
+  const column = sources as T[],
+    end = Math.min(to, rows.capacity)
+  let moved = false
+  for (let row = Math.max(from, 0); row < end; row++)
+    if (column[row] !== source) {
+      column[row] = source
+      moved = true
+    }
+  if (moved) farFieldMoves++
+}
+
+/** The rows of `rows` are drawn from the column `sources` from now on (`PlacementRows.sources`):
+ *  the one writer of a table's column past the one it was made with (`createPlacementRows`), the
+ *  field read-only to every other module. Its readers read it again (`rowFarFieldMoves`) where it
+ *  is another column than the one the table held. */
+export function seatSourceColumn(rows: PlacementRows, sources: PlacementRows['sources']) {
+  if (rows.sources !== sources) farFieldMoves++
+  ;(rows as { sources?: PlacementRows['sources'] }).sources = sources
 }
