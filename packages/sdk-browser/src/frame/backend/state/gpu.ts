@@ -1,6 +1,7 @@
 import type { ScreenReflection } from '../../../lighting/reflections/gpu.ts'
 import type { GpuPageCache } from '../../../geometry/pages/pool/pages.ts'
 import type { createGpuPresenter } from '../../../gpu/core/presentation.ts'
+import { NO_IMAGE } from '../../../gpu/core/canvasRecord.ts'
 import type {
   createDeferredLighting,
   KeptComposition,
@@ -115,6 +116,11 @@ export interface WebgpuGpuState {
    *  `canvasOnly`), nothing once it is dropped (`abandonFrameEncoder`). */
   composingDisplay: GPUTexture | undefined
   composingCanvas: CanvasOnly | undefined
+  /** The world's number of the image the display's state names, and of the one composed for it
+   *  (`NO_IMAGE`: none), written with that state (`displaySubmitted`): what a present tells
+   *  (`presenter.submitted`). */
+  displayImage: number
+  composingImage: number
   /** The display the targets before held, kept while those in place hold no image: the one the
    *  canvas shows, read in their place until a frame that composed into them is submitted
    *  (`../../io/displayRead.ts`, `keepShownDisplay`). The view's own; none at another display size. */
@@ -285,6 +291,8 @@ export function createWebgpuGpuState(viewport: readonly [number, number]): Webgp
     composedDisplay: undefined,
     composingDisplay: undefined,
     composingCanvas: undefined,
+    displayImage: NO_IMAGE,
+    composingImage: NO_IMAGE,
     shownDisplay: undefined,
     images: createImageScratch(),
     feedbackTexture: undefined,

@@ -230,7 +230,8 @@ export function placedOver({ active, main, persistent }: WebgpuPagesRuntime['vie
 export function displaySubmitted(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'capture'>) {
   const { gpu } = rt,
     display = gpu.composingDisplay
-  gpu.presenter?.submitted(display)
+  if (display) gpu.displayImage = gpu.composingImage
+  gpu.presenter?.submitted(display, gpu.displayImage)
   if (!display) return
   gpu.composedDisplay = display
   gpu.canvasOnly = gpu.composingCanvas
@@ -257,5 +258,5 @@ export function keepCanvasImage(rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'vi
   const encoder = device.createCommandEncoder({ label: 'Trillion3D kept canvas image' })
   if (!presenter.present(encoder, image, width!, height!, active.rect, owns, active.frame)) return
   device.queue.submit([encoder.finish()])
-  presenter.submitted()
+  presenter.submitted(undefined, gpu.displayImage)
 }

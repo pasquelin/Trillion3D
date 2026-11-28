@@ -42,7 +42,7 @@ const shows = ({ run, gpu }: WebgpuPagesRuntime, awaited: boolean) =>
 /** A present's commands submitted: what it drew is what the canvas holds (`canvasRecord`). */
 function submitPresent(rt: WebgpuPagesRuntime, device: GPUDevice, encoder: GPUCommandEncoder) {
   device.queue.submit([encoder.finish()])
-  rt.gpu.presenter!.submitted()
+  rt.gpu.presenter!.submitted(undefined, rt.gpu.displayImage)
   rt.run.imageRevision++
 }
 

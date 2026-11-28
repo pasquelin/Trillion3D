@@ -7,7 +7,7 @@ import {
   type CaptureOptions,
   type CaptureRun,
 } from './capture.ts'
-import { captureZip, pictured, pictureOf, stampOf } from './captureZip.ts'
+import { captureZip, noPicture, pictured, pictureOf, shownOf, stampOf } from './captureZip.ts'
 
 /** The video a record is encoded to, the first the browser offers (WebM; MP4 where it has no
  *  WebM), and its bit rate: high, so a frame of it is a picture to look at. */
@@ -136,8 +136,9 @@ const evenSize = ({ width, height }: { width: number; height: number }) => ({
  * image's stamp (`#image · mm:ss.mmm`) in its top-left corner, the key to its record, since an
  * encoder that falls behind may drop one —, with its record (`capture.ts`); the first image also
  * as a PNG; run as `run` says (`CaptureRun`), cut short (`cut`) at `RECORD_MOST` images or by a
- * stall. Each image is copied into the video in its frame's own task: the frame's time holds that
- * copy (`video.copiedInFrame`). One zip (`captureZip`): the video (`record.webm`, `record.mp4`
+ * stall. Each image is copied into the video in the task that puts it on the canvas — its frame's,
+ * or its slot's tick where it is paced: the loop's either way, whose time holds that copy
+ * (`video.copiedWhereShown`). One zip (`captureZip`): the video (`record.webm`, `record.mp4`
  * where the browser encodes no WebM), the PNG and `index.json` — the options, where it was cut, the
  * video's file, type, frames asked and the encoder's failure, and every image's record in time
  * order (its `clock` the stamp its frame shows).
@@ -149,31 +150,35 @@ export async function record(
   run: CaptureRun = {},
 ) {
   let video: ReturnType<typeof videoOf> | undefined
-  let picture: ReturnType<typeof pictureOf> | undefined
+  let first: { rank: number; picture: ReturnType<typeof pictureOf> } | undefined
   const pick = cadence({ everyMs: 0, forMs: options.forMs, most: RECORD_MOST })
   // The video ends with the images, whatever ended them (`done` stops it once).
   const captured = await capture(
     world,
     pick,
-    (metrics, shown) => {
+    (metrics, shown, rank) => {
       video ??= videoOf(evenSize(pictureOfCanvas(options.definition, shown)))
       video.frame(shown, metrics)
-      picture ??= pictureOf(shown, options.definition)
+      first ??= { rank, picture: pictureOf(shown, options.definition) }
     },
     { ...run, ended: () => (void video?.done(), run.ended?.()) },
   )
-  const encoded = await video!.done(),
-    first = captured.taken[0].metrics
+  if (!video || !first) throw noPicture('the record', shownOf(captured.taken[0]))
+  const encoded = await video.done(),
+    { rank, picture } = first
   const file = videoFile(encoded.blob.type)
   const made = {
     file,
     type: encoded.blob.type,
     frames: captured.taken.length,
     stamp: 'top-left',
-    copiedInFrame: true,
+    copiedWhereShown: true,
     error: encoded.error,
   }
-  const pictures = [pictured([first, 0], options.definition, picture!.size, await picture!.png)]
+  const png = await picture.png,
+    pictures = captured.taken.map(({ metrics }, k) =>
+      k === rank ? pictured([metrics, k], options.definition, picture.size, png) : null,
+    )
   return captureZip('record', captured, { options, report, extra: { video: made } }, pictures, [
     [file, encoded.blob],
   ])

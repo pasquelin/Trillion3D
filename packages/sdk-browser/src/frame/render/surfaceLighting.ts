@@ -3,6 +3,7 @@ import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.t
 import { directTiles } from './directTiles.ts'
 import { encodeDirectLights } from './encodeLights.ts'
 import { imagePart, waitsForSlot } from './encoder.ts'
+import { composedImageNumber } from '../loop/imageNumber.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { viewUniformCopy } from '../../lighting/deferred/viewCopy.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
@@ -397,6 +398,7 @@ function composeImage(
     : viewUniformCopy(gpu, device)
   // The display's state once this image is submitted (`displaySubmitted`); dropped, it is not.
   gpu.composingDisplay = gpu.displayTexture
+  gpu.composingImage = composedImageNumber(rt)
   // The linear image the materials in the place of the tone mapper read.
   noteToneSource(rt, composed?.color ?? gpu.hdrView!, !!accumulated)
   // Composed onto the canvas alone at its slot, the image is kept for it, composed nothing now.

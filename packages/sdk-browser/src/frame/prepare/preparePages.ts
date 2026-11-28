@@ -129,11 +129,13 @@ async function preparePrograms(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, ste
   for (const program of programs) if (program.status === 'rejected') throw program.reason
 }
 
-/** The host canvas, or else one of the engine's own, published as `presentedSurface`. */
+/** The host canvas, or else one of the engine's own, published as `presentedSurface`. Each image
+ *  put on it is told with the clock of images of the session's world (`timing.clock`), which every
+ *  session of that world shares (`followCanvasImages`). */
 function preparePresenter(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
   const { gpu, context, diag, capabilities } = rt
   const surface = context.gpuCanvas ?? globalThis.document?.createElement('canvas')
-  gpu.presenter = surface && createGpuPresenter(gpuDevice, surface)
+  gpu.presenter = surface && createGpuPresenter(gpuDevice, surface, rt.timing.clock)
   // A view placed on this canvas that takes its texture first in a task puts this image back first.
   gpu.presenter?.keepWith((into) => mainCanvasImage(rt, into))
   if (gpu.presenter) grantCapability(capabilities, 'direct WebGPU present')

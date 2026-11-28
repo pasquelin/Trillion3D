@@ -52,15 +52,38 @@ function showsImage(
   )
 }
 
+/** The number an image put on a canvas is told by where its world counts it nowhere (`ImageClock`):
+ *  one drawn outside the loop's frames once the image before it was counted, a submit that names
+ *  none. Below every image's number: it pairs with none, and passes none (`followCanvasImages`). */
+export const NO_IMAGE = -1
+
+/** What hears each image put on a canvas: its number in its world (`NO_IMAGE`: none) and the
+ *  clock of images that counts it, its presenter's world's (`canvasRecord`). */
+type HearImage = (image: number, numbering: object | undefined) => void
+
+/** What follows the images put on each canvas (`followCanvasImages`): empty while no capture
+ *  runs, a submit then asking its size alone. */
+const following = new Map<HTMLCanvasElement, Set<HearImage>>()
+
+/** `hear` told of each image put on `canvas` from now on (`HearImage`), in the task that puts it
+ *  there — the one a read of the canvas finds it in —, right after its submit; its remover. */
+export function followCanvasImages(canvas: HTMLCanvasElement, hear: HearImage) {
+  const hearing = following.get(canvas) ?? new Set<HearImage>()
+  following.set(canvas, hearing.add(hear))
+  return () => void (hearing.delete(hear) && !hearing.size && following.delete(canvas))
+}
+
 /**
  * The image a canvas holds (`holds`), written at the submit that carries an image to it alone
  * (`submitted`): what the image being encoded draws there (`composed`, `drawnOver`) is the
  * canvas's once it is submitted, and nothing once it is dropped (`dropped`), which hands back the
  * canvas texture it took (`taken`) and never wrote — shown blank at the end of the task unless an
  * image is drawn into it. Taking a texture replaces what the canvas shows (WebGPU): from then on it
- * holds no image known.
+ * holds no image known. Each image put there is told, with `numbering` — the clock of images of
+ * the world whose presenter keeps this record, none for one made without —, to what follows the
+ * canvas (`followCanvasImages`).
  */
-export function canvasRecord(canvas: HTMLCanvasElement) {
+export function canvasRecord(canvas: HTMLCanvasElement, numbering?: object) {
   const held = canvasImage(),
     drawn = canvasImage()
   let over = false,
@@ -87,8 +110,10 @@ export function canvasRecord(canvas: HTMLCanvasElement) {
     /** An image was submitted: what it drew on the canvas is what the canvas holds; one that drew
      *  nothing there but wrote the display it showed (`written`) leaves it holding no image known.
      *  The texture it took is written, whatever it drew there — a texture is taken only to be drawn
-     *  into: the frame-difference and atlas views draw their own picture —, never handed back. */
-    submitted(written?: GPUTexture) {
+     *  into: the frame-difference and atlas views draw their own picture —, never handed back: a
+     *  new image there, told by its number (`image`, `NO_IMAGE` where none is given) to what
+     *  follows it (`followCanvasImages`). */
+    submitted(written?: GPUTexture, image = NO_IMAGE) {
       const rewritten = !drawn.image && !!written && written === held.image
       if (drawn.image) {
         held.image = drawn.image
@@ -98,6 +123,8 @@ export function canvasRecord(canvas: HTMLCanvasElement) {
         Object.assign(held.rect, drawn.rect)
       }
       if (over || rewritten) held.image = undefined
+      if (unwritten && following.size)
+        following.get(canvas)?.forEach((hear) => hear(image, numbering))
       unwritten = undefined
       undrawn()
     },

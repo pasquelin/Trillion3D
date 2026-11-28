@@ -34,11 +34,15 @@ because the canvas cannot serve them (§ 21.2 and § 21.4 of the WebGPU specific
   texture of the task holds, the one a submit wrote since the task took it; a task that took none
   reads a blank picture in the browser measured. A paced image goes on the canvas at its slot, a
   tick or more after its frame (`frame/loop/slot.ts`): its frame's task holds no texture of it —
-  none, or the image before it, put there first at that tick. So the loop tells a reader of the
-  canvas the number of the image it holds for its slot, in that image's frame, and of each one it
-  puts there, right after that submit, in that task (`frame/loop/imageShown.ts`); the stats panel's
-  snap, series and record read each image then, one put on the canvas with its frame in its frame's
-  task (`modules/stats/panel/capture.ts`).
+  none, or the image before it, put there first at that tick. So the canvas's record tells a reader
+  that follows it the number of each image put there and the clock of images of the world whose
+  presenter put it, right after the submit that puts it there, in that task
+  (`gpu/core/canvasRecord.ts` `followCanvasImages`), the number carried with the display's state to
+  the slot (`gpu.displayImage`); an image drawn outside the loop's frames, an explicit render, is
+  told by none once the image before it was counted (`NO_IMAGE`), else by the number the frame held
+  empty before it left, which it takes (`frame/loop/imageNumber.ts` `composedImageNumber`). The
+  stats panel's snap, series and record read each image of their world then, one put on the canvas
+  with its frame at the end of its frame's task (`modules/stats/panel/capture.ts`).
 - A view placed at a rectangle redraws its part each frame for the same reason (the buffer is
   replaced at each new texture).
 - Adding `COPY_SRC` to the canvas's `usage` (§ 21.4, the default is `RENDER_ATTACHMENT` alone) changes

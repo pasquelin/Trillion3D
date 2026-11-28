@@ -6,6 +6,7 @@ import {
   noPicture,
   pictured,
   pictureOf,
+  shownOf,
   takenOn,
   zipOf,
 } from './captureZip.ts'
@@ -15,7 +16,8 @@ import {
  * its stamp (`#image · mm:ss.mmm`), its metrics, its time and why as the world's own readers file
  * them, open only while the snap is taken — beside the report shown (`report`), in one zip named by
  * the image and its time: `trillion3d-<image>-<mm-ss-mmm>.zip`, holding the PNG and the JSON.
- * Refused when the picture could not be made (`CAPTURE_NO_PICTURE`).
+ * Refused when the picture could not be made (`CAPTURE_NO_PICTURE`), the image not put on the
+ * canvas while the snap ran included, said as its record says it (`shownOf`).
  */
 export async function snap(world: StatsSource, definition: Definition, report: () => unknown) {
   const {
@@ -26,8 +28,9 @@ export async function snap(world: StatsSource, definition: Definition, report: (
     () => 'last',
     (_, canvas) => pictureOf(canvas, definition),
   )
-  const picture = pictured([one.metrics, 0], definition, one.made.size, await one.made.png)
-  if (!picture) throw noPicture('the image', one.made.error)
+  const { made } = one,
+    picture = made && pictured([one.metrics, 0], definition, made.size, await made.png)
+  if (!picture) throw noPicture('the image', made ? made.error : shownOf(one))
   const name = imageName(one.metrics),
     shown = imageRecord(one, records, picture)
   const record = {

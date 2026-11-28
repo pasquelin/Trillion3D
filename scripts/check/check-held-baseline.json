@@ -29,6 +29,7 @@
   "packages/sdk-browser/src/geometry/streaming/served.ts:held": "Bytes served from memory at addresses of their own, each set let go with its owner: a run-time cut's or assembly's at its release, a manifest's voxel levels once the manifest is collected (`releaseWith`).",
   "packages/sdk-browser/src/geometry/streaming/served.ts:turn": "The main thread's one slice clock for held reads (`createServedTurns`): a budget and the promise of the next slice, no session object.",
   "packages/sdk-browser/src/gpu/bind/bindLayout.ts:visSlots": "The visibility uniform's slot layout for a count and a device stride: numbers and offsets.",
+  "packages/sdk-browser/src/gpu/core/canvasRecord.ts:following": "What follows the images put on a canvas while a capture of the stats panel runs: each follower is taken off by its remover at every end of its capture (`capture.ts` `finish`), a canvas's entry with its last one; empty while none runs.",
   "packages/sdk-browser/src/gpu/core/gpuCaps.ts:gpuFeaturesOff": "The answer to the page address's flag (`addressFlag`): read again when the address changes, a set of feature names.",
   "packages/sdk-browser/src/gpu/core/readbackRing.ts:watched": "A reference capture's watch over the rings, let go at the capture's release, which `referenceCapture` runs in its `finally`.",
   "packages/sdk-browser/src/gpu/noise/blueNoiseSource.ts:pending": "The one read of the engine's shipped blue-noise file for the page, asked again only after a failure.",

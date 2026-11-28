@@ -1,11 +1,29 @@
 // A record: every image the view draws for its length, each a frame of one video showing its
 // image's stamp, fitted to the video when the canvas is resized, each with its record in
-// index.json, the first also a PNG. The canvas, its stream, the encoder and the bitmaps are
-// stand-ins: Node has none.
+// index.json, the first also a PNG; each image copied where it goes on the canvas, a paced one at
+// its slot. The canvas, its stream, the encoder and the bitmaps are stand-ins: Node has none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnWorld, settle, videoStandIns } from './capture.fixture.ts'
+import { drawnWorld, settle, shownIn, videoStandIns } from './capture.fixture.ts'
 import { record } from './record.ts'
+
+test("a record's frames are the images their records name, copied where each goes on the canvas — a paced image at its slot", async (t) => {
+  const video = videoStandIns(t)
+  // Each image on the canvas at the next tick, in a task of its own: its frame's holds none.
+  const { world, draw } = drawnWorld({ width: 1920, height: 1080, timed: false, paced: true })
+  const running = record(world, { definition: 720, forMs: 100 }, () => null)
+  await settle()
+  for (let k = 0; k < 8; k++) draw(60 + k, k * 16)
+  const { index, zip } = await running
+  assert.equal(index.count, 7, 'the images within 100 ms of the first')
+  const images = index.images.map((one) => one.image),
+    stamps = index.images.map((one) => one.clock)
+  assert.deepEqual(video.held, images, 'each frame copied from the canvas holding its image')
+  assert.deepEqual(video.stamps, stamps, 'each its own stamp')
+  const [first, ...after] = await shownIn(zip, index.images)
+  assert.equal(first, '#60', 'the first image’s PNG, of that image')
+  assert.deepEqual(after, [null, null, null, null, null, null], 'one PNG only')
+})
 
 test('a record takes every image drawn for its length, each a frame of its video, with its record', async (t) => {
   const video = videoStandIns(t)
@@ -51,7 +69,7 @@ test('a record takes every image drawn for its length, each a frame of its video
     type: 'video/webm;codecs=vp8',
     frames: 7,
     stamp: 'top-left',
-    copiedInFrame: true,
+    copiedWhereShown: true,
     error: null,
   })
   assert.equal(index.cut, null)
@@ -88,6 +106,27 @@ test('a record whose frame cannot be copied is refused, its hook taken off the w
   draw(1, 0)
   await assert.rejects(running, /InvalidStateError/)
   assert.equal(hooks.size, 0)
+})
+
+test('a paced record whose frame cannot be copied at its slot is refused with that error, the submit that put it there gone to its end', async (t) => {
+  let copies = 0
+  videoStandIns(t, {
+    copy() {
+      copies++
+      throw new Error('InvalidStateError: the canvas is lost')
+    },
+  })
+  const { world, draw, tick, hooks } = drawnWorld({ timed: false, paced: true })
+  const running = record(world, { definition: 720, forMs: null }, () => null)
+  await settle()
+  draw(1, 0)
+  // Its tick puts image 1 on the canvas, whose copy throws in that submit: none of it leaves there.
+  assert.doesNotThrow(() => draw(2, 16))
+  await assert.rejects(running, /InvalidStateError/)
+  assert.equal(hooks.size, 0, 'its hook taken off the world')
+  // Image 2 goes on the canvas: nothing of the record hears it.
+  tick()
+  assert.equal(copies, 1)
 })
 
 test('a record in a browser that records no video is refused, said so', async (t) => {
