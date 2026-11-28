@@ -8,6 +8,7 @@ import { abandonFrameEncoder, submitColorCopy } from '../render/encoder.ts'
 import { readsAfterHeld } from '../io/displayRead.ts'
 import type { CanvasOnly } from '../backend/state/gpu.ts'
 import type { SizedTexture } from '../../gpu/core/sizedTexture.ts'
+import { NO_IMAGE } from '../../gpu/core/canvasRecord.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
 import { flightSent } from '../framePaceFlight.ts'
 import { presentHeld, presentTexture } from './present.ts'
@@ -21,6 +22,9 @@ export type OwedImage = {
   due: number
   /** When its frame's world was stepped, ms on the CPU clock (`imageDelay.ts`). */
   step: number
+  /** Its number in the world (`NO_IMAGE`: none), which its present tells
+   *  (`WebgpuGpuState.displayImage`). */
+  image: number
   /** What it was composed into: the canvas alone (`canvasOnly`) or the display colour; or, where
    *  the frame held behind it was sent before its slot, the texture kept while frames hold their
    *  submits, drawn into aside (`drawnAside`, `owedAside.ts`). */
@@ -58,6 +62,7 @@ const owedOf = (run: WebgpuPagesRuntime['run']) =>
   (run.owed ??= {
     due: NaN,
     step: NaN,
+    image: NO_IMAGE,
     kept: undefined,
     display: undefined,
     aside: undefined,
@@ -101,6 +106,7 @@ export function presentAtSlot(
       const owing = owedOf(run)
       owing.due = run.presentDue
       owing.step = run.delay.waiting
+      owing.image = gpu.displayImage
       owing.kept = gpu.canvasOnly
       owing.display = gpu.composedDisplay
     } else if (gpu.device && !run.lost && presentHeld(rt, gpu.device, frameTargetsAwaited(rt))) {
@@ -180,8 +186,10 @@ function presentAllWaiting(rt: WebgpuPagesRuntime) {
 function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
   const { gpu, run } = rt
   if (run.lost || !gpu.device) return (dropOwed(rt), false)
-  const { kept, display, drawnAside, part, selection, then, step } = owed
+  const { kept, display, drawnAside, part, selection, then, step, image } = owed,
+    shown = gpu.displayImage
   clearOwed(owed)
+  gpu.displayImage = image
   try {
     // The owed image drawn aside goes on the canvas from there, as the display colour would.
     const put = drawnAside
@@ -190,6 +198,7 @@ function release(rt: WebgpuPagesRuntime, owed: OwedImage) {
     if (put) stepPut(run.delay, step)
     return put
   } finally {
+    gpu.displayImage = shown
     if (part) sendPart(rt, part, selection, owed, then)
   }
 }

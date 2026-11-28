@@ -41,18 +41,20 @@ function countPresenting(canvas: HTMLCanvasElement, by: 1 | -1) {
 
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
  *  present for a canvas that keeps a closed session's image —, the image the canvas holds
- *  (`canvasRecord`) — nothing once anything else may have reached it —, and the canvas texture that
- *  image was last drawn into: a view is placed on it alone. */
+ *  (`canvasRecord`, each image put there told with `numbering`) — nothing once anything else may
+ *  have reached it —, and the canvas texture that image was last drawn into: a view is placed on it
+ *  alone. */
 function canvasHold(
   device: GPUDevice,
   canvas: HTMLCanvasElement,
   context: GPUCanvasContext,
   format: GPUTextureFormat,
+  numbering: object | undefined,
 ) {
   let configured = false,
     shown: GPUTexture | undefined,
     keeper: CanvasKeeper | undefined
-  const record = canvasRecord(canvas),
+  const record = canvasRecord(canvas, numbering),
     kept = canvasImage()
   const configure = () => {
     if (configured) return
@@ -130,12 +132,18 @@ function withdraw(canvas: HTMLCanvasElement, context: GPUCanvasContext) {
  *  The canvas keeps the image last presented into it: WebGPU replaces its drawing buffer only when
  *  a new texture is taken (`getCurrentTexture`), when it is configured or when it is sized. So the
  *  presenter knows which display image, at which size and where, the canvas holds (`holds`), and a
- *  held frame that would copy that same image again encodes nothing. */
-export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement) {
+ *  held frame that would copy that same image again encodes nothing. Each image it puts there is
+ *  told, with `numbering` — the clock of images of its world (`ImageClock`) —, to what follows the
+ *  canvas (`followCanvasImages`): a reader of it tells its world's images from another's. */
+export function createGpuPresenter(
+  device: GPUDevice,
+  canvas: HTMLCanvasElement,
+  numbering?: object,
+) {
   const context = canvas.getContext('webgpu')
   if (!context) throw new Error('WEBGPU_CANVAS_UNAVAILABLE')
   const format = CANVAS_FORMAT
-  const hold = canvasHold(device, canvas, context, format)
+  const hold = canvasHold(device, canvas, context, format, numbering)
   try {
     return presenterOf(device, canvas, context, format, hold)
   } catch (error) {
