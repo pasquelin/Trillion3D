@@ -193,7 +193,7 @@ const WRITES = [
   'sdk-browser/src/placement/compose/gpuComposeFrame.ts state.moving',
   // The coplanar detector's own words by rank — the flush that last looked at a placement, its flags —, no root's casting mark.
   'sdk-browser/src/placement/coplanar/coplanarLayers.ts ranks.mark',
-  'sdk-browser/src/placement/coplanar/coplanarLayers.ts ranks.mark[at]',
+  'sdk-browser/src/placement/coplanar/coplanarHeap.ts ranks.mark[at]',
   'sdk-browser/src/modules/avatar/avatarHands.ts hold.parked',
   'sdk-browser/src/modules/avatar/avatarHands.ts hold.parked',
   'sdk-browser/src/modules/avatar/avatarHands.ts hold.parked',

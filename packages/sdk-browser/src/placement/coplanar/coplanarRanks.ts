@@ -7,7 +7,8 @@
  * keeps its serial, its order, its layer, its faces and its marks, moved down to its new rank in
  * place; the faces' owners, the placements waiting to be looked at and those drawn over the faces
  * follow it: no layer moves for the compaction but those laid over a placement let go, and no
- * placement that stays is looked at again for it. The queue is empty between two flushes.
+ * placement that stays is looked at again for it. The queue is empty between two flushes. A serial
+ * a placement takes when next looked at (`RankWords.nextSerial`) follows it as the others do.
  * O(placements + faces), once a compaction.
  */
 import { compactHeld, keptBefore, renumberRanks, type Renumbering } from '../ranks/rankMap.ts'
@@ -38,6 +39,7 @@ export function renumberCoplanar(layers: CoplanarLayers, r: Renumbering) {
     held = Math.min(r.before, ranks.serial.length)
   for (let old = 0; old < held; old++) if (r.of(old) < 0 && ranks.serial[old]) leave(s, old)
   compactHeld(ranks.serial, r, held)
+  compactHeld(ranks.nextSerial, r, held)
   compactHeld(ranks.order, r, held)
   compactHeld(ranks.layer, r, held)
   compactHeld(ranks.over, r, held)

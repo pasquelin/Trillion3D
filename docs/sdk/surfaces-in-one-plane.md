@@ -45,11 +45,17 @@ When an object is placed, moved, shown, hidden or given another `renderOrder` �
 order an animation plays orders the see-through things at every image; the winner of a plane takes
 it when the object is next looked at (moved, shown, or an order or a switch written). A
 still world pays nothing; an image with no such pair is drawn bit for bit as without the feature.
-A flush spends some 0.4 ms at most an image (`FLUSH_COST`): the objects that kept their pose since
+An image looks at the objects marked until it has spent two budgets (`FLUSH_COST`): cells and
+entries of its plane maps visited, and faces placed and walked. It looks at as many objects as
+their faces alone allow, and more where they visit little: the objects that kept their pose since
 the image before first, then those still moving, each kind marked first first. A move is decided
 the image it comes in; a crowd moving at once (ten thousand falling crates) is decided some hundred
 objects an image, a pile come to rest before the bodies still in flight, the view drawing on
-(`coplanarPending` among the reasons of `world.diagnostic.why`) until the last is. An object whose
+(`coplanarPending` among the reasons of `world.diagnostic.why`) until the last is. The budgets
+bound how many objects an image looks at, not what their changes do to the objects lying over
+them: those steps are found again in the same image, whatever it costs, for a step left over a
+changed one would put two surfaces at one depth, and they would fight. A ground under ten
+thousand tiles given a greater `renderOrder` steps every tile again in that image. An object whose
 faces lie in planes no other object's face lies in — a crate tumbling — costs one probe a face.
 
 Cost: one placement or move among ten thousand objects lying in one plane takes about 3 µs of the

@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flatFaces } from './flatFaces.ts'
-import { boxTriangles, placedWorld, quad, type Placed } from './coplanar.fixture.ts'
+import { boxTriangles, placedWorld, quad, stackedQuads, type Placed } from './coplanar.fixture.ts'
 import { DEEPEST_PLACED_LAYER } from './coplanarLayers.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -81,13 +81,7 @@ test('renderOrder decides before the serial, and a change of it orders the pair 
 })
 
 test('a move away releases the layer, a move back takes it again, hiding one brings those above it down', () => {
-  const placed: Placed[] = [
-    { faces: quad(0, 0, 2, 1) },
-    { faces: quad(0.5, -0.5, 1.5, 1.5) },
-    { faces: quad(1, 0, 1.4, 0.4) },
-  ]
-  const w = placedWorld(placed)
-  placed.forEach((_, r) => w.layers.place(r))
+  const { placed, w } = stackedQuads()
   assert.deepEqual(w.flush(), [0, 1, 2])
   placed[1].at = [5, 0, 0]
   w.layers.move(1)
@@ -103,6 +97,19 @@ test('a move away releases the layer, a move back takes it again, hiding one bri
   assert.equal(w.layers.pending, false)
   w.flush()
   assert.deepEqual(w.changes, [])
+})
+
+test('a poster seated anew rises over the one that lay over it, which comes down onto the wall alone', () => {
+  const placed: Placed[] = [
+    { faces: quad(0, 0, 4, 4) },
+    { faces: quad(1, 1, 3, 3) },
+    { faces: quad(1.5, 1.5, 3.5, 3.5) },
+  ]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  assert.deepEqual(w.flush(), [0, 1, 2])
+  w.layers.place(1)
+  assert.deepEqual(w.flush(), [0, 2, 1])
 })
 
 test('a wall holding posters that do not overlap lifts each one layer; posters stacked go up one a poster', () => {

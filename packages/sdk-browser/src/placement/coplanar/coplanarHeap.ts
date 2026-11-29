@@ -12,22 +12,46 @@ export function grownWords<T extends Words>(list: T, count: number, fill = 0): T
   return next
 }
 
-/** Marks a placement holds (`RankWords.mark`): looked at again this flush, queued this flush, met by the neighbour walk
- *  `stamp`, waiting to be looked at again (1, 0 once looked at), the flush it was last marked before (it moved since the
- *  flush before when it is the coming one), and whether a placement was found above it since it was last looked at. */
+/** Marks a placement holds (`RankWords.mark`): the stamp of the look that found it above the
+ *  placement looked at, where that one stood (`settle`, `nextLook`), queued this flush, met by the
+ *  neighbour walk of that stamp (`nextWalk`), waiting to be looked at again (1, 0 once looked at),
+ *  the flush it was last marked before (it moved since the flush before when it is the coming
+ *  one), and whether a placement was found above it since it was last looked at. */
 export const MARK_WORDS = 6
 
-/** What the coplanar detector holds by placement rank: its serial (0, not placed), its order, its layer, whether it is drawn
- *  over the faces it lies on (1, `CoplanarSource.drawnOver`), its first placed face, and its marks (`MARK_WORDS`). */
+/** What the coplanar detector holds by placement rank: its serial as last looked at (0, not
+ *  yet), the serial a placement or a seat gave it since, which it takes when next looked at (0,
+ *  none), its order, its layer, whether it is drawn over the faces it lies on (1,
+ *  `CoplanarSource.drawnOver`), its first placed face, its marks (`MARK_WORDS`), and the last
+ *  stamps of a look and of a walk (`nextLook`, `nextWalk`). */
 export type RankWords = {
   serial: Float64Array
+  nextSerial: Float64Array
   order: Float64Array
   layer: Uint8Array
   over: Uint8Array
   head: Int32Array
   mark: Uint32Array
-  stamp: number
+  look: number
+  walk: number
 }
+
+/** The stamp after `last` of the marks' word `word`, counted within the range of the words, never
+ *  0: once the count runs round, that word of every mark is cleared, so that none holds a stamp of
+ *  the round before. Each word has a count of its own: a walk's count running round within a look
+ *  clears none of the stamps that look wrote. */
+function stampAfter(ranks: RankWords, word: number, last: number) {
+  const next = (last + 1) >>> 0
+  if (next) return next
+  for (let at = word; at < ranks.mark.length; at += MARK_WORDS) ranks.mark[at] = 0
+  return 1
+}
+
+/** The next stamp of a look (`settle`): the marks' first word. */
+export const nextLook = (ranks: RankWords) => (ranks.look = stampAfter(ranks, 0, ranks.look))
+
+/** The next stamp of a walk (`neighbours`): the marks' third word. */
+export const nextWalk = (ranks: RankWords) => (ranks.walk = stampAfter(ranks, 2, ranks.walk))
 
 /** Whether placement `a` comes under `b`: a lower order, else an earlier serial. */
 export const under = (ranks: RankWords, a: number, b: number) =>
