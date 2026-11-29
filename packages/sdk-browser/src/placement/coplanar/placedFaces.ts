@@ -32,6 +32,11 @@ import { grownWords } from './coplanarHeap.ts'
  * lies in the loose cell of that grid its centre falls in (`home`); a face meeting it is looked for, level by level, in the
  * cells its box reaches (`reach`): a few cells at its own level and the coarser ones. `planeKeys` gives the plane part of the
  * numbers of the buckets an entry lies in or near, `bucketOf` a bucket's number.
+ *
+ * The entries of one plane at one grid level are listed whole too, a tier (`tierOf`, its number):
+ * a face walks a tier's list where it holds fewer entries than the cells the face reaches at that
+ * level, and a tier its plane holds none in costs one probe — the fine grids a curved surface's
+ * facets fill are never probed cell by cell for a face whose plane holds nothing there.
  */
 
 /** Numbers an entry takes: origin (3), side0 (3), side1 (3), normal (3), offset, inverse Gram (3), its box's low and high
@@ -365,7 +370,8 @@ function planeKeys(f: Float64Array, at: number, out: Uint32Array) {
     const q = value / cell + 0.5
     cells[a] = Math.floor(q)
     const frac = q - Math.floor(q)
-    near[a] = frac < reach / cell ? -1 : frac > 1 - reach / cell ? 1 : 0
+    // A value on an edge lies in the cell above it: one a reach under that edge is near it too.
+    near[a] = frac < reach / cell ? -1 : frac >= 1 - reach / cell ? 1 : 0
   }
   let count = 0
   for (let pick = 0; pick < 16; pick++) {
@@ -393,3 +399,7 @@ const keyOf = (a: number, b: number, c: number, d: number) =>
  *  two buckets sharing one are told apart by what is met in them (`coplanar`, `overlap`). */
 export const bucketOf = (plane: number, level: number, x: number, y: number, z: number) =>
   mixWord(mixWord(mixWord(mixWord(plane ^ level) ^ x) ^ y) ^ z) & HASH_BITS
+
+/** The number of the tier of plane `plane` (`planeKeys`) and grid `level`: a hash, a non-negative
+ *  word; two tiers sharing one are told apart by what is met in them (`coplanar`, `overlap`). */
+export const tierOf = (plane: number, level: number) => mixWord(mixWord(plane) ^ level) & HASH_BITS
