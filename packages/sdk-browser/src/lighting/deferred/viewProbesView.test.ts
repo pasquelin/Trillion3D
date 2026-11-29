@@ -8,8 +8,12 @@ import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import { blueNoiseTextures } from '../../gpu/noise/blueNoiseTextures.ts'
 import { pipelinesCompiling, pipelinesSettled } from './compileLedger.ts'
 import { encodeProbeImage, probesRuntime, viewProbeWords } from './viewProbesRuntime.fixture.ts'
-import { closureTilesOf, encodeClosureTiles } from '../../visibility/closureTiles/closureTiles.ts'
-import { placeViewProbes, traceViewProbes } from '../../modules/bounce/kit.fixture.ts'
+import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
+import {
+  placeViewProbes,
+  threeClosures,
+  traceViewProbes,
+} from '../../modules/bounce/kit.fixture.ts'
 
 /** The words the lighting is told are 32-bit floats: the setting's default foliage strength, as one holds it. */
 const FOLIAGE_STRENGTH = Math.fround(0.7)
@@ -27,6 +31,12 @@ test('one image of view probes encodes its passes in order, hands the lighting i
     'adaptiveWrite',
     'probeArgs',
     'screenData',
+    // The near occlusion and the classification of the tiles, in a pass of their own before
+    // the trace: they read nothing it writes.
+    'occlusion',
+    'tileInit',
+    'tileClassify',
+    'tileFinish',
     'genRays',
     'traceScreen',
     'traceScene',
@@ -36,10 +46,6 @@ test('one image of view probes encodes its passes in order, hands the lighting i
     'spatialFilter',
     'convert',
     'fixup',
-    'occlusion',
-    'tileInit',
-    'tileClassify',
-    'tileFinish',
     'integrateSimple',
     'integrateSampled',
     'integrateComplete',
@@ -48,10 +54,10 @@ test('one image of view probes encodes its passes in order, hands the lighting i
     'youngFilter',
     'youngCopy',
   ])
-  assert.equal(
-    h.passDescriptors.at(-1)?.label,
-    VIEW_PROBE_PASS,
-    'one pass, timed as the engine names it',
+  assert.deepEqual(
+    h.passDescriptors.slice(-4).map((pass) => pass?.label),
+    [VIEW_PROBE_PASS, VIEW_PROBE_PASS, VIEW_PROBE_PASS, VIEW_PROBE_PASS],
+    'the placement, the occlusion, the trace and the pixels, each timed as the engine names it',
   )
   const metrics = rt.bounce.screen!.metrics!
   assert.deepEqual(
@@ -62,53 +68,29 @@ test('one image of view probes encodes its passes in order, hands the lighting i
 })
 
 test('a view whose pixels hold several closures runs the pixel passes again for each closure past the first over the overflow tiles of the closure, over its own history, and tells the lighting they were gathered', async () => {
-  const { h, rt, encode } = await probesRuntime()
-  const views = rt.gpu.surfaces!.views()
-  rt.gpu.surfaces = {
-    views: () => views,
-    closures: 3,
-    closureNormals: [h.view(), h.view()],
-    width: 64,
-    height: 64,
-    words: h.device.createTexture({ size: [64, 64, 4], format: 'r32uint', usage: 4 }),
-  } as unknown as typeof rt.gpu.surfaces
-  // The closure tiles of the view are listed after the resolve, ahead of the probes (`encodeClosureTiles`): the record holds several closures.
-  Object.assign((rt.vis.closures ??= {} as NonNullable<typeof rt.vis.closures>), {
-    census: -1,
-    shapes: 0,
-    compiler: false,
-    summed: { frame: -1, revision: -1, shapes: 0 },
-    applied: undefined,
-    limit: 4,
-    countFromMaterial: true,
-    most: 3,
-    max: 3,
-  })
-  for (let waited = 0; waited < 100 && !closureTilesOf(rt); waited++) {
-    encodeClosureTiles(rt, h.encoder)
-    await new Promise((done) => setImmediate(done))
-  }
+  const made = await probesRuntime()
+  const { h, rt, encode } = made
+  // Three closures, the view's overflow tiles listed ahead of the probes as after the resolve.
+  await threeClosures(made)
   assert.ok(closureTilesOf(rt), 'the overflow tiles are listed')
   await encode()
   const entries = dispatchedEntries(h.dispatches)
-  const pixels = [
-    'occlusion',
-    'tileInit',
-    'tileClassify',
-    'tileFinish',
-    'integrateSimple',
-    'integrateSampled',
-    'integrateComplete',
-    'temporal',
-    'youngFilter',
-    'youngCopy',
-  ]
+  const classified = ['tileInit', 'tileClassify', 'tileFinish']
+  const integrated = ['integrateSimple', 'integrateSampled', 'integrateComplete']
+  const pixels = [...integrated, 'temporal', 'youngFilter', 'youngCopy']
   // Each closure's words set aside are laid back over its history before the placement.
   const placed = entries.indexOf('placeUniform')
   assert.deepEqual(entries.slice(placed - 3, placed), ['youngCopy', 'youngCopy', 'youngCopy'])
+  // Before the trace, each closure's occlusion — the first's over the view, the others' over their
+  // overflow tiles — and the first closure's classification. After it, the first closure's pixel
+  // passes, then the second's and the third's, each its own, its classification first.
   const from = entries.indexOf('occlusion')
-  // The first closure's pixel passes over the view, then the same kernels for the second and the third over the overflow tiles, each its own.
-  assert.deepEqual(entries.slice(from), [...pixels, ...pixels, ...pixels])
+  const occluded = ['occlusion', 'occlusion', 'occlusion', ...classified, 'genRays']
+  assert.deepEqual(entries.slice(from, from + 7), occluded)
+  const after = entries.indexOf('integrateSimple')
+  assert.equal(entries[after - 1], 'fixup', 'after the trace')
+  const rest = [...pixels, ...classified, ...pixels, ...classified, ...pixels]
+  assert.deepEqual(entries.slice(after), rest)
   const view = rt.gpu.viewProbes!
   assert.equal(view.closures, 3)
   assert.ok(view.indirectClosures, 'the lighting reads the history of every closure')
@@ -140,7 +122,7 @@ test('the placement is a pass of its own that asks the probes of their pixels an
     'the records of the turn it placed',
   )
   traceViewProbes(rt, h.encoder, placed)
-  assert.equal(h.passDescriptors.length, passes + 2, 'the trace in another')
+  assert.equal(h.passDescriptors.length, passes + 4, 'the occlusion, the trace and the pixels')
   const traced = dispatchedEntries(h.dispatches.slice(before))
   assert.deepEqual(traced.slice(-3), ['temporal', 'youngFilter', 'youngCopy'])
   assert.equal(
@@ -161,15 +143,16 @@ test('the view probes leave out the passes their settings leave out, and cast no
   assert.deepEqual(dispatchedEntries(lean.h.dispatches).slice(6), [
     'probeArgs',
     'screenData',
+    // No occlusion searched: the classification of the tiles alone before the trace.
+    'tileInit',
+    'tileClassify',
+    'tileFinish',
     'traceScreen',
     'traceScene',
     'composite',
     'spatialFilter',
     'convert',
     'fixup',
-    'tileInit',
-    'tileClassify',
-    'tileFinish',
     'integrateSimple',
     'integrateSampled',
     'integrateComplete',
