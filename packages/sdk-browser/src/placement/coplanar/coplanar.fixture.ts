@@ -1,4 +1,5 @@
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { xorshiftRandom } from '../../../../math/src/sequence/random.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
 import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
 
@@ -28,7 +29,7 @@ export function placedWorld(placed: Placed[]) {
     drawnOver: (r) => placed[r].over === true,
   })
   const changes: number[] = []
-  let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0 }
+  let last: CoplanarFlush = { deepest: 0, clamped: 0, walked: 0, laid: 0, visited: 0 }
   const flush = (compiled = 0) => {
     last = layers.flush((r) => changes.push(r), compiled)
     return placed.map((_, r) => layers.layerOf(r))
@@ -36,14 +37,39 @@ export function placedWorld(placed: Placed[]) {
   return { layers, flush, changes, last: () => last }
 }
 
+/** Three quads of one plane placed, by rank: a quad, one crossing it, a small one on both. */
+export function stackedQuads() {
+  const placed: Placed[] = [
+    { faces: quad(0, 0, 2, 1) },
+    { faces: quad(0.5, -0.5, 1.5, 1.5) },
+    { faces: quad(1, 0, 1.4, 0.4) },
+  ]
+  const w = placedWorld(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  return { placed, w }
+}
+
 /** Tiles of a metre laid on one ground, a hundred a row: ten thousand faces in one plane, shown one way. */
 export const TILES = 10_000
 const ROW = 100
 
+/** The worlds of placements standing at `at`, three numbers a rank: translations, each written
+ *  into one matrix, read before the next. */
+function translations(at: ArrayLike<number>) {
+  const matrix = new Float64Array(16)
+  return (r: number) => {
+    matrix.fill(0)
+    matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1
+    for (let i = 0; i < 3; i++) matrix[12 + i] = at[3 * r + i]
+    return matrix
+  }
+}
+
 /**
  * A ground, `tiles` tiles on it `spacing` metres apart — one apart, each shares its edges with its neighbours — and a sheet laid
  * last over the first rows, placed and their layers found: by rank, the ground (0), the tiles, the sheet. Each placement's world
- * is a translation, which a move changes.
+ * is a translation, which a move changes. The ground's `renderOrder` is 0 until `orderGround`
+ * sets another.
  */
 export function tiledGround(tiles: number, spacing = 2) {
   const ground = quad(0, 0, ROW * spacing, ROW * spacing),
@@ -55,17 +81,12 @@ export function tiledGround(tiles: number, spacing = 2) {
     at[3 * (k + 1)] = (k % ROW) * spacing
     at[3 * (k + 1) + 2] = Math.floor(k / ROW) * spacing
   }
-  const matrix = new Float64Array(16)
+  let groundOrder = 0
   const layers = createCoplanarLayers({
     faces: (r) => (r === 0 ? ground : r === sheetRank ? sheet : tile),
     shown: () => 1,
-    world(r) {
-      matrix.fill(0)
-      matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1
-      for (let i = 0; i < 3; i++) matrix[12 + i] = at[3 * r + i]
-      return matrix
-    },
-    order: () => 0,
+    world: translations(at),
+    order: (r) => (r === 0 ? groundOrder : 0),
     drawnOver: () => false,
   })
   const none = () => {}
@@ -98,6 +119,19 @@ export function tiledGround(tiles: number, spacing = 2) {
     place() {
       layers.place(mover)
       layers.flush(none)
+    },
+    /** The first tile, under the sheet, slid by a centimetre, back and forth, and the layers found
+     *  again. */
+    cover() {
+      at[3] = at[3] ? 0 : 0.01
+      layers.move(1)
+      layers.flush(none)
+    },
+    /** The ground's `renderOrder` set to `order`, and one flush: what it did. */
+    orderGround(order: number) {
+      groundOrder = order
+      layers.move(0)
+      return layers.flush(none)
     },
   }
 }
@@ -134,4 +168,90 @@ export function boxTriangles(side = 2) {
       )
     }
   return { points, index }
+}
+
+/** The flat faces of a sphere of `radius`, `segments` quads round: its largest facets, each in a
+ *  plane of its own. */
+function sphereFaces(radius: number, segments = 24) {
+  const points: number[] = [],
+    index: number[] = []
+  const rings = segments / 2
+  for (let i = 0; i <= rings; i++)
+    for (let j = 0; j <= segments; j++) {
+      const t = (i / rings) * Math.PI,
+        p = (j / segments) * 2 * Math.PI
+      appendAll(points, [Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)])
+    }
+  for (let i = 0; i < rings; i++)
+    for (let j = 0; j < segments; j++) {
+      const a = i * (segments + 1) + j,
+        b = a + segments + 1
+      appendAll(index, [a, b, a + 1, a + 1, b, b + 1])
+    }
+  return flatFaces(
+    points.map((v) => v * radius),
+    index,
+  )
+}
+
+/** What a floor holds: tiles, crates and curved bodies, and whether its ground shows both sides. */
+export type Floor = { tiles: number; crates: number; spheres: number; double?: boolean }
+
+/**
+ * A floor the coplanar layers are counted on, placed and laid out: by rank, a ground 120 metres
+ * wide (0, two-sided when `double`), tiles of a metre on it three apart, crates a metre wide
+ * standing on it six apart — their tops in one plane, their bottoms in another, their sides in the
+ * planes of their rows —, a sheet over the first tiles (`sheetRank`), and spheres from a few
+ * centimetres to half a metre above it, whose facets fill the fine grids, each in a plane of its
+ * own. Each placement's world is a translation, which `slide` moves.
+ */
+export function clutteredFloor(floor: Floor) {
+  const random = xorshiftRandom(7)
+  const box = boxTriangles(1)
+  const crate = flatFaces(box.points, box.index),
+    tile = quad(0, 0, 1, 1),
+    balls = [0.06, 0.1, 0.17, 0.3, 0.5].map((r) => sphereFaces(r))
+  const faces: FlatFaces[] = [quad(-60, -60, 60, 60)],
+    at: number[] = [0, 0, 0]
+  for (let k = 0; k < floor.tiles; k++) {
+    faces.push(tile)
+    appendAll(at, [-58 + (k % 38) * 3, 0, -58 + Math.floor(k / 38) * 3])
+  }
+  for (let k = 0; k < floor.crates; k++) {
+    faces.push(crate)
+    appendAll(at, [-56.5 + (k % 19) * 6, 0, -56.5 + Math.floor(k / 19) * 6])
+  }
+  const sheetRank = faces.length
+  faces.push(quad(-58.5, -58.5, -50, -50))
+  appendAll(at, [0, 0, 0])
+  for (let k = 0; k < floor.spheres; k++) {
+    faces.push(balls[k % balls.length])
+    appendAll(at, [random() * 110 - 55, 0.5 + random() * 3, random() * 110 - 55])
+  }
+  const layers = createCoplanarLayers({
+    faces: (r) => faces[r],
+    shown: (r) => (r === 0 && floor.double ? 0 : 1),
+    world: translations(at),
+    order: () => 0,
+    drawnOver: () => false,
+  })
+  const none = () => {}
+  for (let r = 0; r < faces.length; r++) layers.place(r)
+  while (layers.pending) layers.flush(none)
+  const ranks = (from: number, count: number) => Array.from({ length: count }, (_, k) => from + k)
+  return {
+    layers,
+    sheetRank,
+    tiles: ranks(1, floor.tiles),
+    crates: ranks(1 + floor.tiles, floor.crates),
+    /** Placements `moved` slid by `dx` along the ground and marked moved. */
+    slide(moved: readonly number[], dx: number) {
+      for (const r of moved) {
+        at[3 * r] += dx
+        layers.move(r)
+      }
+    },
+    /** One flush: what it did. */
+    flush: () => layers.flush(none),
+  }
 }
