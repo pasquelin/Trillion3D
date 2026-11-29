@@ -1,5 +1,4 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import type { ViewProbeGroups } from './groups.ts'
 import type { ViewProbeResources } from './resources.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
@@ -11,18 +10,28 @@ import {
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { closureArgsAt } from '../../../visibility/closureTiles/closureTilesWgsl.ts'
 import { OCCLUSION_TRIANGLES_SCENE } from './occlusionTrianglesWgsl.ts'
-import { type CastRun, type ViewProbeRun, PASS, dispatch, dispatchOver } from './encodeRun.ts'
+import { type CastRun, type ViewProbeRun, beginPass, dispatch, dispatchOver } from './encodeRun.ts'
+
+/** The group the closure `closure`'s tiles are classified over this image: none where they are not
+ *  classified, nor past the first closure where its region of the closure tiles is not there. */
+const tileGroupOf = (run: ViewProbeRun, tile: PixelGroups['tile'], closure: number) =>
+  tile && (!closure || run.closureTiles) ? tile : undefined
 
 /** The integration of the probes the pixels read: where the tiles are classified, the tiles of cells (pixels, or one in each two by two block where the integration is downsampled) classified
  *  by the most complete mode their pixels need (a tile with no lit pixel cleared), then the integration of the tiles of each mode, dispatched over the workgroups the classification counted;
  *  else one integration over every cell. For the closure `closure` past the first the tiles classified are its overflow tiles, the dispatch of the classification the closure tiles' own;
- *  where its region is not there, none. */
+ *  where its region is not there, none. `part` is what of it is encoded: the classification of the
+ *  tiles alone (the first closure's, in the occlusion's pass before the trace), the integration
+ *  alone (the first closure's, after the trace), or both in turn (a closure past the first: its
+ *  classification writes the lists of the tiles, `ViewProbeResources.tileList`, once the closure
+ *  before it integrated over them). */
 function integratePixels(
   pass: GPUComputePassEncoder,
   run: ViewProbeRun,
   cast: CastRun,
-  { tile, integrate }: PixelGroups,
-  closure = 0,
+  { tile: tileGroup, integrate }: PixelGroups,
+  closure: number,
+  part: 'classify' | 'integrate' | 'both',
 ) {
   const { geometry: g, tileArgs } = run.resources
   if (!integrate) return
@@ -34,18 +43,22 @@ function integratePixels(
     cellsY = ceilDiv(ceilDiv(g.height, reduction), INTEGRATE_TILE_SIDE)
   if (classify && modes) {
     // A closure past the first whose overflow region is not bound yet (`regionBinding`) integrates none this image.
-    if (!tile || (closure && !run.closureTiles)) return
-    dispatch(pass, classify.pipelines.tileInit, tile, 1, 1)
-    if (closure) {
-      dispatchOver(
-        pass,
-        classify.pipelines.tileClassify,
-        tile,
-        run.closureTiles!.args,
-        closureArgsAt(closure),
-      )
-    } else dispatch(pass, classify.pipelines.tileClassify, tile, cellsX, cellsY)
-    dispatch(pass, classify.pipelines.tileFinish, tile, 1, 1)
+    const tile = tileGroupOf(run, tileGroup, closure)
+    if (!tile) return
+    if (part !== 'integrate') {
+      dispatch(pass, classify.pipelines.tileInit, tile, 1, 1)
+      if (closure) {
+        dispatchOver(
+          pass,
+          classify.pipelines.tileClassify,
+          tile,
+          run.closureTiles!.args,
+          closureArgsAt(closure),
+        )
+      } else dispatch(pass, classify.pipelines.tileClassify, tile, cellsX, cellsY)
+      dispatch(pass, classify.pipelines.tileFinish, tile, 1, 1)
+    }
+    if (part === 'classify') return
     for (let mode = 0; mode < CLASSIFIED_POINTS.length; mode++)
       dispatchOver(
         pass,
@@ -54,7 +67,7 @@ function integratePixels(
         tileArgs,
         integrateArgsAt(mode),
       )
-  } else if (integrateEvery) {
+  } else if (integrateEvery && part !== 'classify') {
     dispatch(pass, integrateEvery.pipelines.integrateEvery, integrate, cellsX, cellsY)
   }
 }
@@ -85,8 +98,7 @@ export function encodeOcclusionOnly(
   g: Pick<ViewProbeGeometry, 'width' | 'height'>,
   downsample: number,
 ) {
-  const pass = encoder.beginComputePass(PASS)
-  pass.setBindGroup(REFLECTION_GROUP, reflection)
+  const pass = beginPass(encoder, reflection)
   dispatchOcclusion(pass, pipeline, group, g, downsample)
   pass.end()
 }
@@ -160,7 +172,27 @@ function searchOcclusion(
     )
 }
 
-/** The pixels of the closure `closure` (0 the first): the near occlusion is searched, the probes they read integrated, the texel each reads of that integration picked where it is downsampled, the temporal pass blends
+/**
+ * THE NEAR OCCLUSION OF THE VIEW PROBES' PIXELS, in a compute pass of its own encoded before the
+ * trace's, begun as the diffuse grid's (`encodeOcclusionOnly`): each closure's occlusion
+ * (`searchOcclusion`), then the classification of the first closure's tiles, which its integration
+ * is dispatched over after the trace. None of it reads what the trace writes or writes what it
+ * reads. The classification of a closure past the first follows the integration of the closure
+ * before it, in the pixels' pass (`integratePixels`). Where none of it runs, no pass is opened.
+ */
+export function encodeProbeOcclusion(encoder: GPUCommandEncoder, run: ViewProbeRun, cast: CastRun) {
+  if (!run.settings.occlusion && !tileGroupOf(run, run.groups.tile, 0)) return
+  const pass = beginPass(encoder, run.reflection)
+  searchOcclusion(pass, run, cast, run.groups, 0)
+  for (let closure = 1; closure < run.closures; closure++)
+    searchOcclusion(pass, run, cast, run.groups.closures[closure - 1]!, closure)
+  integratePixels(pass, run, cast, run.groups, 0, 'classify')
+  pass.end()
+}
+
+/** The pixels of the closure `closure` (0 the first), their near occlusion searched
+ *  (`encodeProbeOcclusion`): the probes they read integrated, the texel each reads of that
+ *  integration picked where it is downsampled, the temporal pass blends
  *  the light with its history, writing what the lighting reads, and the young history's filter writes over it where the history is young, over the tiles the temporal pass listed.
  *  A closure past the first is the overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
  *  the overflow tiles of the closure tiles, and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
@@ -177,8 +209,7 @@ export function shadePixels(
   const groups: PixelGroups = closure ? run.groups.closures[closure - 1]! : run.groups
   const imageX = ceilDiv(g.width, PIXEL_TILE_SIDE),
     imageY = ceilDiv(g.height, PIXEL_TILE_SIDE)
-  searchOcclusion(pass, run, cast, groups, closure)
-  integratePixels(pass, run, cast, groups, closure)
+  integratePixels(pass, run, cast, groups, closure, closure ? 'both' : 'integrate')
   if (cast.kernels.stochastic && groups.stochastic)
     dispatch(
       pass,

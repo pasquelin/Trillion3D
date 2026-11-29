@@ -153,6 +153,7 @@ export {
   SP_OCCLUSION_CELLS,
 } from './viewProbes/occlusionWgsl.ts'
 export { createViewProbeParams } from './viewProbes/params.ts'
+export { threeClosures } from './viewProbes/passSplit.fixture.ts'
 export { placeShader } from './viewProbes/placeWgsl.ts'
 export { PROBE_TILE_SIDE } from './viewProbes/probeTileWgsl.ts'
 export { spProbeRecords, spProbeWord, spSurface, spWeights } from './viewProbes/probesWgsl.ts'

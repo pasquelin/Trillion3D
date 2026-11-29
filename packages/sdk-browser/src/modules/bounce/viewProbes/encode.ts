@@ -14,13 +14,13 @@ import { encodeMoverList } from '../../../lighting/movers/moverList.ts'
 import {
   type CastRun,
   type ViewProbeRun,
-  PASS,
   PROBES_AT,
   TEXELS_AT,
+  beginPass,
   dispatch,
   dispatchOver,
 } from './encodeRun.ts'
-import { resetYoungTiles, shadePixels } from './encodePixels.ts'
+import { encodeProbeOcclusion, resetYoungTiles, shadePixels } from './encodePixels.ts'
 
 /** The placement: the uniform probes, then the adaptive ones — the samples a tile's uniform probes do not
  *  cover marked, each kept unless a sample of a lower rank covers it, then numbered in the order of the tiles and of the ranks (`placeWgsl.ts`) —, then the arguments of the kernels over the
@@ -155,13 +155,6 @@ function traceAndFilter(pass: GPUComputePassEncoder, run: CastRun) {
   gatherLevels(pass, run)
 }
 
-/** The compute pass of the view probes, its reflection group set: the group is group 1 of every kernel, set once a pass. */
-function beginPass(encoder: GPUCommandEncoder, run: ViewProbeRun) {
-  const pass = encoder.beginComputePass(PASS)
-  pass.setBindGroup(REFLECTION_GROUP, run.reflection)
-  return pass
-}
-
 /** The run over the probes of each run (`castOf`), written over at each placement. */
 const casts = new WeakMap<ViewProbeRun, CastRun>()
 
@@ -205,7 +198,7 @@ export function encodeProbePlacement(encoder: GPUCommandEncoder, run: ViewProbeR
   const cast = castOf(run)
   resetRayLists(encoder, run.resources)
   if (run.hitShaded) resetProbeHitShading(encoder, run.hitShaded)
-  const pass = beginPass(encoder, run)
+  const pass = beginPass(encoder, run.reflection)
   restoreSetAside(pass, run)
   placeProbes(pass, cast)
   pass.end()
@@ -224,7 +217,12 @@ function restoreSetAside(pass: GPUComputePassEncoder, run: ViewProbeRun) {
 }
 
 /**
- * THE SECOND HALF OF AN IMAGE OF THE VIEW PROBES, in a compute pass of its own: the choice of the rays, the trace, the filter, the near occlusion, the integration of the probes the pixels read (over the tiles it lists) and the temporal pass, which blends it. The reflection group — the depth
+ * THE SECOND HALF OF AN IMAGE OF THE VIEW PROBES, in two compute passes, a third before them when
+ * the near occlusion or the classification of the first closure's tiles is on
+ * (`encodeProbeOcclusion`), which read nothing the trace writes and write nothing it reads: the
+ * choice of the rays, the trace and the filter; then
+ * the integration of the probes the pixels read (over the tiles classified) and the temporal pass,
+ * which blends it. The reflection group — the depth
  * pyramid, the last lit image, the lighting's view — is group 1 of every kernel. The kernels over the probes are dispatched over the
  * atlas's rows that hold one (`probeArgs`), the scene's over the rays listed. The result is the history of this image's turn
  * (`ViewProbeResources.history`), which the lighting reads, the young history's filtered words laid over it where the temporal pass set
@@ -232,11 +230,14 @@ function restoreSetAside(pass: GPUComputePassEncoder, run: ViewProbeRun) {
  */
 export function encodeProbeTrace(encoder: GPUCommandEncoder, run: ViewProbeRun, cast: CastRun) {
   resetYoungTiles(encoder, run.resources)
-  const pass = beginPass(encoder, run)
+  encodeProbeOcclusion(encoder, run, cast)
+  const pass = beginPass(encoder, run.reflection)
   chooseRays(pass, cast)
   traceAndFilter(pass, cast)
   addedStage(pass, run, cast)
-  shadePixels(pass, run, cast)
-  for (let closure = 1; closure < run.closures; closure++) shadePixels(pass, run, cast, closure)
   pass.end()
+  const pixels = beginPass(encoder, run.reflection)
+  shadePixels(pixels, run, cast)
+  for (let closure = 1; closure < run.closures; closure++) shadePixels(pixels, run, cast, closure)
+  pixels.end()
 }
