@@ -5,6 +5,7 @@ import type { CastKernels, ViewProbeKernels } from './kernels.ts'
 import type { ViewProbeResources } from './resources.ts'
 import { VIEW_PROBE_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { VIEW_PROBE_ARGS } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import type { MeshStageRun } from '../../../lighting/bounce/screen/meshStage.ts'
 import type { ClosureTiles } from '../../../visibility/closureTiles/closureTiles.ts'
 import type { TracedSceneGroups } from './traceGroups.ts'
@@ -51,7 +52,15 @@ export type CastRun = Omit<ViewProbeRun, 'kernels' | 'groups'> & {
 }
 
 /** The descriptor of the view probes' compute passes: one, never one an image. */
-export const PASS: GPUComputePassDescriptor = { label: VIEW_PROBE_PASS }
+const PASS: GPUComputePassDescriptor = { label: VIEW_PROBE_PASS }
+
+/** A compute pass of the view probes, the reflection group `reflection` set: the group is group 1
+ *  of every kernel, set once a pass. */
+export function beginPass(encoder: GPUCommandEncoder, reflection: GPUBindGroup) {
+  const pass = encoder.beginComputePass(PASS)
+  pass.setBindGroup(REFLECTION_GROUP, reflection)
+  return pass
+}
 
 /** The bytes at which the arguments of the kernels over the probes in use and over their texels start. */
 export const PROBES_AT = VIEW_PROBE_ARGS.probes * 4
