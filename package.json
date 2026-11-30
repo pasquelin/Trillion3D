@@ -81,6 +81,7 @@
     "test:chrome": "node bench/dawn/proofs.ts --chrome",
     "check:changed": "node scripts/check/check-changed.ts",
     "test:native": "node scripts/native/native.ts test",
+    "test:unfinished": "node scripts/check/test-unfinished.ts",
     "golden:write": "node scripts/native/native.ts golden",
     "lint": "pnpm run lint:js && pnpm run lint:native",
     "lint:js": "eslint .",
