@@ -9,6 +9,7 @@
  */
 import type * as Engine from '../../../packages/sdk-browser/src/index.ts'
 import type { ControlSpec, Value } from '../controls.ts'
+import type { serveFiles } from '../servedFiles.ts'
 
 /** A point, an offset or a size of the world, in metres. */
 export type Vec3 = readonly [number, number, number]
@@ -21,16 +22,20 @@ export type ChartWorld = Engine.World
  *  what a page has and a headless world may lack, each used only where it is handed (a hard chart,
  *  `hard.ts`, says what it shows without it): vertex lists built by hand (`geometry.createBuffer`
  *  takes them), pictures made by code, the model compiler run in the page, which gives a world made
- *  by code its levels of detail and its HLOD. */
+ *  by code its levels of detail and its HLOD, and the page's answer to the reads of a folder held
+ *  in memory (`../servedFiles.ts`), by which a model compiled so is loaded — `world.scene.load`
+ *  reads an address. The materials are the core's makers: the calls a page adds on its graphs
+ *  (`GraphCalls`) are a page's alone. */
 export interface ChartEngine {
   readonly geometry: typeof Engine.geometry
   readonly light: typeof Engine.light
-  readonly material: typeof Engine.material
+  readonly material: Omit<typeof Engine.material, keyof Engine.GraphCalls>
   readonly math: typeof Engine.math
   readonly object: typeof Engine.object
   readonly buffer?: typeof Engine.buffer
   readonly texture?: typeof Engine.texture
   readonly prepareInBrowser?: typeof Engine.prepareInBrowser
+  readonly serveFiles?: typeof serveFiles
 }
 /** A node a chart makes in its world. */
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
