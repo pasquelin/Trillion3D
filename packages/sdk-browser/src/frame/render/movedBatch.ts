@@ -78,8 +78,8 @@ function passMoves(rt: WebgpuPagesRuntime, announce: boolean) {
     // A row root moves with its row, which its owner writes (`followPlacementRows`).
     if (root.placement) continue
     moveRootRows(rt, root, i)
-    // It may lie in one plane with others now, or no longer: looked at again by the coplanar layers,
-    // whose flush spends a bounded cost an image (`../../placement/coplanar/`), as a row's move is.
+    // It may lie in one plane with others, or cease to: looked at again by the coplanar layers,
+    // whose flush looks at a bounded number of placements an image (`../../placement/coplanar/`).
     rt.vis.coplanar?.looked(i)
     // A node moved: each root under it moved, at the pose it now reads; its first move takes it
     // out of the static slice (`../../lighting/shadows/casters/mobility.ts`), which its rows' change then stales.

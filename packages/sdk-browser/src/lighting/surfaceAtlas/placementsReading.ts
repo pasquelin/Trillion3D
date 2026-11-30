@@ -53,9 +53,10 @@ export function createReading() {
         return POLL_ALL
       return seen.roots !== polled.roots ? POLL_WRITTEN : POLL_NONE
     },
-    /** The poll `due` asked for is done, at `channels`: read only then, so a poll that throws is taken again. */
+    /** The poll `due` asked for is done, at `channels`: read only then, so a poll that throws is
+     *  taken again. An empty journal is left as it is: emptying a set makes it a new table. */
     polled(channels: number) {
-      written?.clear()
+      if (written?.size) written.clear()
       polled.roots = seen.roots
       polled.channels = channels
       polled.hardware = seen.hardware

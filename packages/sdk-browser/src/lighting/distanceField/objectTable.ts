@@ -68,12 +68,10 @@ export interface TrackedObject {
   mark: number
   drawDistance: TrackedRoot['drawDistance']
   /** The world box, centimetres, and the world matrix, as the records last took them: the entry's
-   *  own, written over in place, so read and never kept past a call. */
+   *  own, written over in place, so read and never kept past a call. A whole read of the roots
+   *  finds the placement it stands for at that world (`placedIndex.ts`). */
   readonly box: Float64Array
   readonly world: Float64Array
-  /** What it is told apart by at that world (`keyAt`), spelled when it is asked: only a whole read
-   *  of the roots asks, and a placement that moves is taken each frame. */
-  readonly key: string
 }
 
 /** The two kinds of cache the global field keeps: the mostly static meshes', then the full one. */
@@ -88,19 +86,6 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  was named; past them, the last region grows to hold the rest: a frame that moves 96,000 copies
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
-
-/** What a key tells apart: a compiled mesh's field (one of its tiles) or imprints, or an HLOD cell's. */
-type Placed = Pick<MeshField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
-
-/** Everything a placement is told apart by: what it places — a compiled mesh's field (one of its tiles) or
- *  imprints, or, in an instance of the world DAG, an HLOD cell's — and the world `m` it stands at. */
-export const keyAt = (placed: Placed, root: TrackedRoot, m: ArrayLike<number>) => {
-  const owner = placed.hlodCell ? `h${root.instance ?? 0}:` : ''
-  return `${owner}${placed.mesh}.${placed.tile ?? 0}:${Array.from({ length: 16 }, (_, k) => m[k]).join(',')}`
-}
-
-/** The key of `placed` at the world `root` has now (`keyAt`). */
-export const keyOf = (placed: Placed, root: TrackedRoot) => keyAt(placed, root, root.world.elements)
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
@@ -218,9 +203,6 @@ export function addObject(
     rank,
     instance: instanceOf(root, rank),
     field,
-    get key() {
-      return keyAt(this.field, this.root, this.world)
-    },
     box,
     moving,
     asset: table.atlas.reference(field),

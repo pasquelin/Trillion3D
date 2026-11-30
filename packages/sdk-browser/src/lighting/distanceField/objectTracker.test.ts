@@ -140,7 +140,11 @@ test('a mesh of two tiles is placed as two objects, each with its own field, and
   const roots: Root[] = [{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }]
   tracker.sync(roots, () => false, 0, 1e9)
   assert.equal(tracker.objects.length, 2)
-  assert.equal(new Set(tracker.objects.map((entry) => entry.key)).size, 2, 'distinct keys')
+  assert.deepEqual(
+    tracker.objects.map((entry) => entry.root),
+    [roots[0], roots[0]],
+    'both of the one root',
+  )
   assert.deepEqual(
     tracker.objects.map((entry) => entry.field),
     tiles,
@@ -157,9 +161,10 @@ test('a mesh of two tiles is placed as two objects, each with its own field, and
   assert.deepEqual([...held.values()], [0, 0], 'their assets let go')
 })
 
-test('a mesh of one record is placed as one object, whose key names tile 0', () => {
-  const tracker = createObjectTracker(new Map([[0, [field]]]), atlas)
+test('a mesh of a record of no tile and one of tile 0 is placed as one object, the first', () => {
+  const tileZero = { ...field, tile: 0 } as MeshField
+  const tracker = createObjectTracker(new Map([[0, [field, tileZero]]]), atlas)
   tracker.sync([{ mesh: 0, world: { elements: new Float64Array(IDENTITY) } }], () => false, 0, 1e9)
-  assert.equal(tracker.objects.length, 1)
-  assert.equal(tracker.objects[0].key, `0.0:${IDENTITY.join(',')}`)
+  assert.equal(tracker.objects.length, 1, 'a record of no tile and one of tile 0: one placement')
+  assert.equal(tracker.objects[0].field, field, 'the first of them')
 })
