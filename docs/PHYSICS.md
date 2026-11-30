@@ -1466,6 +1466,9 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   within `simulationRange`; the others are `demoted`: `'active'` ones follow the clip kinematically,
   `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex:
   paused, their fall's reflexes go on where they were, told once.
+  An `'active'` one off its feet — stepping to catch itself, off its balance, braced, down — keeps
+  its place within `simulationRange` whoever stands nearer: let go of, its clip would stand it up
+  again. One standing on its clip is ranked by where its animation stands, not by its body's sway.
   An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
   kinematic moves.
 - **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`, a ragdoll
