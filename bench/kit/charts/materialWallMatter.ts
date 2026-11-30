@@ -24,7 +24,7 @@ const leaf = (kit: MaterialWallKit) =>
 /** A leaf's cell: what it lets through grows across, its roughness up. */
 function paintLeaf(node: ChartNode, { u, v }: MaterialWallCell) {
   const m = paintOf(node)
-  m.subsurfaceColor = materialWallMix(0x000000, 0xb8e44c, u)
+  m.subsurfaceColor.set(materialWallMix(0x000000, 0xb8e44c, u))
   m.roughness = 0.3 + 0.6 * v
 }
 
@@ -72,7 +72,7 @@ const glow: MaterialWallBay = {
     }),
   paint(node, { u, k, side }) {
     const m = paintOf(node)
-    m.emissive = materialWallHue(u, 0.85, 1)
+    m.emissive.set(materialWallHue(u, 0.85, 1))
     m.emissiveIntensity = 10 ** (-1 + (4 * k) / Math.max(1, side * side - 1))
   },
 }
