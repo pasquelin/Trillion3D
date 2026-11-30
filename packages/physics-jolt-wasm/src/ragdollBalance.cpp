@@ -378,7 +378,7 @@ void aimTrunk(Rig &rig, Vec3 shift, Quat turn, Quat bend) {
 /// out of its lunge in 0.3 s, both its soles left the ground at its top, and its steps ran on from
 /// where they came down. Lowered, it is as low as they ask, as fast as its weight brings it down
 /// (`roomUnder`). A crouch (`Reflexes::crouch`) is no reach: what a reaction or an act lowers it by
-/// is let up as it asks — a hop's legs straighten at their own push. Held to its weight's pace too,
+/// rises at its legs' pace (`paceCrouch`), a hop's as its legs push. Held to its weight's pace too,
 /// a hop's crouch came up slower than its legs pushed, its holds held it down, and it rose 6 cm of
 /// the 22 its legs give; on the Moon, a sixth as fast, 7 mm.
 float riseFrom(float was, float asked, float omega, float dt) {
@@ -465,7 +465,7 @@ float aimStance(Rig &rig, const Pendulum &at, Vec3 shift, Quat turn, Quat bend, 
   float reach = dropToReach(rig, up, Vec3::sZero(), 0);
   if (std::isinf(reach)) return reach;
   // From where its legs' reach aimed it, it rises at its pendulum's rate (`riseFrom`); what a
-  // reaction or an act lowers the pelvis by comes on top, as it asks (`Reflexes::crouch`) — on its
+  // reaction or an act lowers the pelvis by comes on top at its legs' pace (`paceCrouch`) — on its
   // feet, as far as its weight brings it down at this step at most (`roomUnder`); off them its
   // holds move its centre none (`applyDrive`).
   reach = riseFrom(was, reach, at.omega, dt);
@@ -1138,7 +1138,8 @@ bool wallBars(Rig &rig, Vec3 xi, float back, float slack, Vec3 up) {
 /// Reads what its ground asks of its stance at this step, `afoot` as a step come down at this one
 /// left it (`swingStep`): each leg's knee as the animation bends it (`readKnee`), a planted foot on
 /// a slope laid on the ground under it (`fitFoot`), read once a step; wary of its footing, it
-/// stands lower on its bent knees (`slip.crouch`); on its feet again from a landing, its legs give,
+/// stands lower on its bent knees (`slip.crouch`); what its acts and reactions give back of their
+/// crouch rises at its legs' pace (`paceCrouch`); on its feet again from a landing, its legs give,
 /// then rise (`ragdollRoll.cpp`), under `pull` over `dt`. False where its legs push no more than
 /// its weight: they give way.
 bool readFooting(Rig &rig, uint8_t afoot, Vec3 up, float pull, float dt) {
@@ -1149,6 +1150,7 @@ bool readFooting(Rig &rig, uint8_t afoot, Vec3 up, float pull, float dt) {
     if ((afoot & AFOOT_SLOPE) && leg.planted && !leg.ground.level && leg.foot >= 0) r.laid[s] = fitFoot(rig, leg, up);
   }
   if (afoot & AFOOT_WARY) r.crouch += rig.tuned[TUNE_SLIP_CROUCH] * r.wary;
+  r.crouch = paceCrouch(rig, r.crouch, pull, up, dt);
   if (!(afoot & AFOOT_RISEN)) return true;
   float push = legsPush(rig, pull);
   if (push <= 0) return false;
@@ -1635,7 +1637,7 @@ float turnedInertia(const Rig &rig, In in, Vec3 pivot, Vec3 axis) {
 void unbalanced(Rig &rig) {
   Reflexes &r = rig.reflexes;
   r.hips = r.taken = Vec3::sZero();
-  r.lowered = 0;
+  r.lowered = r.crouched = 0;
   // Nor do the hands a stance stood up from its pose on bear with its soles (`handsBear`).
   r.landing.hands = 0;
   if (r.afoot || r.tripped) forgetGround(r);
@@ -1742,8 +1744,9 @@ void forgetStance(Rig &rig) {
   r.closed = false;
   for (Leg &leg : r.legs) leg.planted = false;
   // The level its feet stood at is not the one it stands up at: its model is put where it rises;
-  // nor does its next stance rise from the drop its pelvis was aimed at (`riseFrom`).
-  r.level = r.lowered = 0;
+  // nor does its next stance rise from the drop its pelvis was aimed at (`riseFrom`), nor from
+  // the crouch it took (`paceCrouch`).
+  r.level = r.lowered = r.crouched = 0;
   r.hips = r.taken = Vec3::sZero();
   r.unbraced = r.guard = r.reacting = r.circle = 0;
   rig.aimed = false;

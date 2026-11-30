@@ -62,7 +62,8 @@
 //    (knees bending as the animation's) within `balance.legReach` of their length — a ready
 //    stance's knees, some 23° bent —, the pelvis lowered when they cannot, and rising at its
 //    pendulum's rate, the rise still to come shrinking as e^(−ω·t) — slowing under g, its soles
-//    bearing it all the way up; a crouch a reaction or an act asks on top, let up as it asks —; the
+//    bearing it all the way up; a crouch a reaction or an act asks on top, let up at its legs' pace
+//    (`paceCrouch`) —; the
 //    hip strategy bends the trunk toward the fall by the share of the trunk's momentum spent, its
 //    hips going back. A STEP (`ragdollStep.cpp`): when ξ has stood outside the padded polygon — a
 //    body an act throws, on the feet it was thrown off (no step of its stumble since that act
@@ -1113,6 +1114,9 @@ struct Reflexes {
   /// (`centreStance`), and what the stance rises from at the next (`riseFrom`) — none once its
   /// stance is forgotten.
   float lowered = 0;
+  /// The crouch its stance took at the step before, its landing's aside, metres: what one its acts
+  /// and reactions give back rises from (`paceCrouch`) — none once its stance is forgotten.
+  float crouched = 0;
   /// The trunk's bend by the hips now, its axis times its angle in the world (`balance`); the
   /// angular momentum its trunk's bend and its arms' circling have taken about its centre, N·m·s,
   /// along the way it carried the ground's force past its soles (`balance`); whether a head or an
@@ -1366,6 +1370,15 @@ float legsPush(const Rig &rig, float pull);
 /// rise's clock starts at the step none does (`Landing::held`) —; moved on by `dt`, the share of it
 /// still to rise kept (`Landing::left`). None once risen.
 float landingCrouch(Rig &rig, float push, float dt);
+/// The crouch `rig`'s stance takes at this step of `dt`, its acts and reactions asking `asked`
+/// metres (`Reflexes::crouch`) under a pull of `pull`: as asked, but what they give back of it
+/// rises from where it stands no faster than its legs' joints follow it with its soles on the
+/// ground (`muscle.frequency`, `body.touchGap`), and slowed no harder than its weight stops it
+/// where it is asked — however weak its legs, it rises; an ask rising within those bounds is
+/// followed as it is. While its legs push it up (`Reflexes::pushed`: a hop's push off), as asked.
+/// Its holds follow their aims' speed: a crouch let up faster — in a step, or over an act's ease
+/// alone — throws the body off its soles.
+float paceCrouch(Rig &rig, float asked, float pull, JPH::Vec3 up, float dt);
 /// The cosine of `rig`'s trunk's tilt from `up` now: from its pelvis's centre to its chest's.
 float uprightOf(const Rig &rig, JPH::Vec3 up);
 /// The one way onto its feet — landed on them, up out of a roll, off all fours it rose to by its

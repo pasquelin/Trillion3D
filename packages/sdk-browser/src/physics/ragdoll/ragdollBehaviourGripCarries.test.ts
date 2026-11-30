@@ -7,9 +7,9 @@
 // crate elsewhere — a crate wider than its shoulders, taken at its sides under its top, square
 // with it or turned. Realism: a person gripping a heavy crate on a ledge hangs from it; a hurt or
 // knocked-out body hanging by grips that hold its weight goes on hanging; a box drawn to the chest
-// rests against it, never in it; stopped before its hands close, a person keeps them open; one
-// coming down to a wide crate's sides, out of its reach, never presses its hands on its top.
-// Lengths in metres, a frame one fixed step; its front -z.
+// rests against it, never in it; stopped before its hands close, a person keeps them open and
+// stands back up on its soles; one coming down to a wide crate's sides, out of its reach, never
+// presses its hands on its top. Lengths in metres, a frame one fixed step; its front -z.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ragdollBehaviour } from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
@@ -112,20 +112,31 @@ test('a 2 kg box between its hands drawn in at pull 1, its stand gone: it rests 
 })
 
 // An act's grab ends with it: a hand still reaching for what the act was about opens with it, as
-// one that had closed on it does.
-test('asked to carry its crate and stopped as its hands reach for it: once the act is over, no hand grips it', async () => {
+// one that had closed on it does. The bow it came down in is given back at its legs' pace
+// (`ragdollReflexes.h` paceCrouch): it stands back up on its soles. Let up at once as its act
+// ended, it was thrown up off its feet and fell.
+test('asked to carry its crate and stopped as its hands reach for it: once the act is over, no hand grips it, and it stands back up, never thrown up off its feet nor losing its balance', async () => {
   const { world, ragdoll, object, id } = await staged(ragdollBehaviour('carryTwoHands'))
   assert.ok(object, 'its scene holds a crate')
   const run = reader(world, id)
+  // Where its pelvis stood, and its touch gap over it: as far as a sole stands and still touches.
+  const stood = ragdoll.parts[0].position.y
+  const over = ragdoll.tuning.body.touchGap * ragdoll.measures.leg
   ragdoll.act('carry', { object })
   run.until(() => run.has(S.reaching), 3)
   assert.ok(run.has(S.reaching) && !run.has(S.gripping), 'its hands never reached for the crate')
   ragdoll.act('carry', null)
-  run.run(frames(HANG))
+  let rose = -Infinity
+  const each = () => (rose = Math.max(rose, ragdoll.parts[0].position.y - stood))
+  run.run(frames(HANG), each)
   assert.ok(
     !run.has(S.gripping),
     `stopped, it grips the crate from ${at(run.rose.get(S.gripping))}`,
   )
+  assert.ok(rose <= over, `stopped, its pelvis rose ${n(rose)} m over where it stood`)
+  const under = stood - ragdoll.parts[0].position.y
+  assert.ok(under <= over, `stopped, its pelvis ends ${n(under)} m under where it stood`)
+  assert.ok(!run.rose.has(S.lost), `stopped, it lost its balance at ${at(run.rose.get(S.lost))}`)
 })
 
 /** How far over the top of a crate a hand's lowest point still rests on it, m: the contacts' own
