@@ -41,21 +41,22 @@ const onItsClip = (made: Made) =>
 /** What the module tells of a body down and at rest after its fall. */
 const AT_REST = RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.rested
 
-/** Whether `made` lies at rest with nothing to get it up (`keptDown`): simulated or not, it lies
- *  as it lay. */
-const downForGood = ({ ragdoll }: Made) =>
+/** Whether `made` lies at rest, kept down (`keptDown`): its get-up off, an act that keeps it down
+ *  held (a curl, a knock-out), or a body with nothing to stand on. It lies for as long as the page
+ *  leaves it so, and no step of the simulation is to move it meanwhile. */
+const keptDownAtRest = ({ ragdoll }: Made) =>
   (ragdoll._status & AT_REST) === AT_REST && keptDown(ragdoll)
 
 /** Whether `made` keeps its place whoever stands nearer the eye, within its reach: `'active'`,
  *  simulated at the last frame, off its clip. Let go of, the animation would stand it up again,
  *  and a ragdoll shoved moves away from the eye, behind the next one. A `'limp'` one let go of
- *  sleeps where it lies: it keeps none; nor does one down for good (`downForGood`), which would
- *  hold its place from every one nearer for as long as it lies. */
+ *  sleeps where it lies: it keeps none; nor does one kept down at rest (`keptDownAtRest`), which
+ *  would hold its place from every one nearer for as long as it lies. */
 const keeps = (made: Made) =>
   !made.demoted &&
   made.ragdoll.mode === 'active' &&
   (made.ragdoll._status & OFF_ITS_CLIP) !== 0 &&
-  !downForGood(made)
+  !keptDownAtRest(made)
 
 /** Sets which of `list` are let go of, for an eye at `eye` seeing as far as `reach`. */
 export function demote(

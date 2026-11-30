@@ -63,10 +63,14 @@ test('an active ragdoll off its balance keeps its place in the budget though ano
 
 /** What the level of detail reads of an active ragdoll (`demote`): what the module told of it,
  *  how far along z its animation stands and — `sway` farther — its body, whether it was simulated
- *  at the last frame, and whether its get-up is on. */
-function read(z: number, status: number, { sway = 0, simulated = true, getUp = 1 } = {}) {
+ *  at the last frame, whether its get-up is on, and whether an act that keeps it down is held. */
+function read(
+  z: number,
+  status: number,
+  { sway = 0, simulated = true, getUp = 1, down = false } = {},
+) {
   return {
-    ragdoll: { mode: 'active', _status: status, reflexes: { getUp }, _acts: {} },
+    ragdoll: { mode: 'active', _status: status, reflexes: { getUp }, _acts: { down } },
     mode: simulated ? RAGDOLL_MODE.active : RAGDOLL_MODE.animated,
     grounded: false,
     demoted: !simulated,
@@ -91,23 +95,23 @@ test('carried, hanging or seated, a ragdoll keeps its place as one that falls do
     assert.deepEqual(letGo(read(8, RAGDOLL_STATUS[state]), letGoAt(5)), [false, true], state)
 })
 
-test('down for good — at rest, its get-up off or its body with nothing to stand on — a ragdoll keeps no place: the nearer one takes it', () => {
+test('kept down at rest — its get-up off, an act that keeps it down held, its body with nothing to stand on — a ragdoll keeps no place: the nearer one takes it', () => {
   const { fallen, rested, passive } = RAGDOLL_STATUS
-  assert.deepEqual(
-    letGo(read(8, fallen | rested, { getUp: 0 }), letGoAt(5)),
-    [true, false],
-    'its get-up off',
-  )
-  assert.deepEqual(letGo(read(8, fallen | rested | passive), letGoAt(5)), [true, false], 'passive')
-  assert.deepEqual(letGo(read(8, fallen | rested), letGoAt(5)), [false, true], 'its get-up to come')
+  const lying = fallen | rested
+  assert.deepEqual(letGo(read(8, lying, { getUp: 0 }), letGoAt(5)), [true, false], 'its get-up off')
+  assert.deepEqual(letGo(read(8, lying, { down: true }), letGoAt(5)), [true, false], 'held down')
+  assert.deepEqual(letGo(read(8, lying | passive), letGoAt(5)), [true, false], 'passive')
+  assert.deepEqual(letGo(read(8, lying), letGoAt(5)), [false, true], 'its get-up to come')
   assert.deepEqual(letGo(read(8, fallen, { getUp: 0 }), letGoAt(5)), [false, true], 'falling still')
 })
 
 test('standing with a part torn off, a ragdoll is measured where its animation stands as any on its clip: its body shoved past the next one, it is not let go of', () => {
   assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.torn, { sway: 0.3 }), letGoAt(5.1)), [false, true])
-  // Off its balance it is measured at its body, and keeps its place there.
+})
+
+test('off its balance a ragdoll is measured at its body and keeps its place there; let go of, where its animation stands', () => {
   assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.lost, { sway: 0.3 }), letGoAt(5.1)), [false, true])
-  // Let go of, it is measured where its animation stands: the nearer, it is taken back.
+  // Let go of, its animation nearer than the one simulated: it is taken back.
   assert.deepEqual(letGo(read(5, 0, { sway: 0.3, simulated: false }), read(5.1, 0)), [false, true])
 })
 
