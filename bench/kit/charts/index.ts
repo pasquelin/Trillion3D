@@ -4,6 +4,7 @@
  * chart with the engine's families and only a page can do (`serveFiles`, `ChartEngine`).
  */
 import type { Chart } from './chart.ts'
+import { bounceRooms } from './bounce-rooms.ts'
 import { cadence } from './cadence.ts'
 import { car } from './car.ts'
 import { colourBounceCar } from './colour-bounce-car.ts'
@@ -12,10 +13,17 @@ import { colourBounceRoom } from './colour-bounce-room.ts'
 import { colourBounceSunlitPanel } from './colour-bounce-sunlit-panel.ts'
 import { contactShadow } from './contact-shadow.ts'
 import { cube } from './cube.ts'
+import { fineDetail } from './fine-detail.ts'
+import { fogShafts } from './fog-shafts.ts'
+import { glassStack } from './glass-stack.ts'
 import { indirectLight } from './indirect-light.ts'
+import { manyLights } from './many-lights.ts'
+import { materialWall } from './material-wall.ts'
 import { mirrorReflection } from './mirror-reflection.ts'
+import { reflectionHall } from './reflection-hall.ts'
 import { roughReflection } from './rough-reflection.ts'
 import { shadowCache } from './shadow-cache.ts'
+import { shadowYard } from './shadow-yard.ts'
 import { temporalResolve } from './temporal-resolve.ts'
 
 export { serveFiles } from '../servedFiles.ts'
@@ -34,4 +42,12 @@ export const CHARTS: readonly Chart[] = [
   shadowCache,
   mirrorReflection,
   roughReflection,
+  reflectionHall,
+  shadowYard,
+  manyLights,
+  bounceRooms,
+  fineDetail,
+  materialWall,
+  glassStack,
+  fogShafts,
 ]
