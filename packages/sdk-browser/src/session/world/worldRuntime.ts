@@ -62,6 +62,8 @@ type RuntimeNeeds = {
   headless: HeadlessParts | undefined
   /** What its sessions read of its streaming sources (`world.partition()`). */
   partition: PartitionFeed
+  /** Hears each step its sessions' openings note: its loading (`world.loading`). */
+  noted: NonNullable<MeasuredWorldOptions['onOpeningStep']>
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -201,6 +203,8 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         time: parts.diagnostic.time,
         drawViews: views.draw,
         partition: parts.partition,
+        // What a person waits for as the session opens: the world's loading says it.
+        onOpeningStep: parts.noted,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),
     opened: (explorer, given) => openedIn(parts, explorer, given),

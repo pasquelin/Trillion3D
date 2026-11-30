@@ -22,12 +22,15 @@ export function benchWorld(make: MakeWorld, args: readonly unknown[], env: NodeJ
   // lives that step a frame, and what it waits on and draws by its own clock reads its frames,
   // never the wall clock (`WorldOptions.fixedTimeStep`); a page's own step holds over it.
   const fixed = env.BENCH_FIXED_STEP_MS ? { fixedTimeStep: Number(env.BENCH_FIXED_STEP_MS) } : {}
+  // No person waits on the bench's canvas, which a document of its own holds under Node: the
+  // engine's loading indicator is off (`WorldOptions.loadingIndicator`), its state kept all the same.
   const asked = Object.assign(
     {},
     fixed,
     qualityOptions(options, env),
     ...Object.values(groups),
     reference,
+    { loadingIndicator: false },
   )
   const world = make(target, asked, ...rest) as Record<string, unknown>
   // The page's own settings of a group set over the preset hold over its level, as in a browser.

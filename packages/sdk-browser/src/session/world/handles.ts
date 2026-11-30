@@ -41,6 +41,8 @@ export function worldDiagnostic(
   /** What the world draws now: its loaded models, which an HLOD cell's objects are named under,
    *  and the chain of HLOD cells its session draws (`runtimeParts.ts`, `worldChain`). */
   world: () => DiagnosedWorld = () => NO_WORLD,
+  /** Who hears a failed opening (`failed`): the world's loading (`loading/state.ts`). */
+  failedTo: (error: EngineError) => void = () => {},
 ) {
   if (debug) setDebugMode(true) // `WorldOptions.debug`
   const state = newDiagnosticState(explorer, invalidate, world)
@@ -92,6 +94,7 @@ export function worldDiagnostic(
         'SESSION_OPEN_FAILED',
         "The world's session failed to open",
       )
+      failedTo(state.error)
       console.error('World session failed', cause)
     },
     report: reportOf(state),
