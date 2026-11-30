@@ -136,7 +136,7 @@ import {
   casterDecode,
   ensureCasterFeed,
 } from '../../../../lighting/shadows/casters/casterFeed.ts'
-import { pagedShadowCasterRoom } from '../../../../lighting/shadows/casters/casterRoom.ts'
+import { followPagedShadowCasterRoom } from '../../../../lighting/shadows/casters/casterRoom.ts'
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import {
@@ -239,9 +239,10 @@ function heldCasters({ rt, device, pagedShadow, plan }: PagedShadowFrame) {
     pagedShadow.renderedStamp = plan.frameStamp
     return undefined
   }
-  // The clusters that may cast, within the cut's cap of candidate clusters and one binding of the
-  // device for each list the room sizes; the plan funds the same room (`pagedShadowCasterRoom`).
-  const room = pagedShadowCasterRoom(rt, device)
+  // The room follows the casters the frames found, within the clusters that may cast, the cut's cap
+  // of candidate clusters, one binding of the device for each list it sizes and what the ledger admits.
+  const missed = followPagedShadowCasterRoom(rt, device)
+  const room = sceneLights.casterPeak.room
   const feed = ensureCasterFeed(rt, device, room, room)
   const pageGroup = shadowPageGroup(rt, device)
   // The decode of the casters compiling, or a table missing: the pages wait, none is kept as cached.
@@ -256,6 +257,7 @@ function heldCasters({ rt, device, pagedShadow, plan }: PagedShadowFrame) {
   casters.rows = rows
   casters.candidates = candidates
   casters.room = room
+  casters.missed = missed
   casters.pageLayout = pageLayout
   casters.pageGroup = pageGroup
   return casters
@@ -311,6 +313,8 @@ export function encodePagedShadowRaster(
   // The descent asked past its budget: its pages drawn again, a mark past the caps said.
   const { peak } = held
   followPagedShadowDescentPeak(pagedShadow.res, casters.tables.descent.caps, peak.redraw, peak.say)
+  // The casters' room grew to hold casters the frames before dropped: their pages drawn again.
+  if (casters.missed) peak.redraw()
   // No list within the budget's room: no page drawn, none kept as cached.
   if (stats?.passes === 0 && !stats.empty) pagedShadow.renderedStamp = 0
 }

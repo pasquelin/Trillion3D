@@ -98,8 +98,13 @@ export const PAGED_SHADOW_COUNT_CLEARED_UNCACHED = 7
  *  (`PAGED_SHADOW_OVERFLOW_*`), written whatever the counters say and read back every frame. A shader names
  *  that word `PAGED_SHADOW_OVERFLOW_FLAGS` (`overflowWgsl.ts`). */
 export const PAGED_SHADOW_COUNTERS = 8
-/** Words of the stats buffer: the counters and the overflow flags. */
-export const PAGED_SHADOW_STATS_WORDS = PAGED_SHADOW_COUNTERS + 1
+/** The word after the overflow flags: the most casters one view pass's casters kernel found this
+ *  frame, counted past the casters' room (`renderCandidatesWgsl.ts`), read back with the flags
+ *  (`feedbackReadback.ts`): what the room follows (`../casters/casterRoom.ts`). A shader names it
+ *  `PAGED_SHADOW_CASTERS_FOUND` (`overflowWgsl.ts`). */
+export const PAGED_SHADOW_CASTERS_FOUND = PAGED_SHADOW_COUNTERS + 1
+/** Words of the stats buffer: the counters, the overflow flags and the casters found. */
+export const PAGED_SHADOW_STATS_WORDS = PAGED_SHADOW_CASTERS_FOUND + 1
 /** The overflow flags, one bit each: the one-pass projection's lights past its mask, the page pool,
  *  the casters' list past its room and the raster's records list past its room. */
 export const PAGED_SHADOW_OVERFLOW_ONE_PASS_MAX_LIGHTS = 1 << 0

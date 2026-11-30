@@ -33,11 +33,14 @@ export interface PagedShadowRasterCasters {
   rootWords: GPUBuffer
   rootBoxes: GPUBuffer
   /** The packed pages, the clusters that may cast among them, the casters the frame holds room for
-   *  (the cut's cap of candidate clusters) and the records a view pass holds room for. */
+   *  (`../../../../lighting/shadows/casters/casterRoom.ts`) and the records a view pass holds room for. */
   rows: number
   candidates: number
   room: number
   records: number
+  /** The room grew to hold casters the frames before found past theirs: the pages they drew miss
+   *  them, and are drawn again (`followCasterRoom`). */
+  missed: boolean
   pageLayout: GPUBindGroupLayout
   pageGroup: GPUBindGroup
   /** The software half's page rows (`PagedShadowRenderScene.pageCompute`), absent where not made. */
