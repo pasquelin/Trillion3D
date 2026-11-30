@@ -1,9 +1,10 @@
 // A wait for the world's image (`runtime.drawable`, which `world.awaitPages` and a capture go
-// through) waits for the coarser levels of a mesh still being cut (`cuts.ts`, `refine`): drawn on
-// its one level until they land, the mesh is not the image the world will draw. A page's first world
-// — its page workers cold — was read so, where a later world of the same scene was read on the
-// coarser levels. The refinement is held at the cut store it reads first (`cutStore.ts`), on the
-// engine's own session over the mock device (`engineWorld`).
+// through) waits for a mesh made in code still being cut: its one cut, with its coarser levels
+// (`cuts.ts`), is the image the world will draw, and nothing is drawn of it before. The cut is held
+// at the cut store it reads first (`cutStore.ts`), on the engine's own session over the mock device
+// (`engineWorld`). Where a mesh was cut first on one level, then again with its levels, a page's
+// first world — its page workers cold — was read on the one level (#1339); its cut is now one
+// (#1606).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -13,6 +14,7 @@ import type { CutStore } from '../../geometry/runtime/cutStore.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { awaitViewPages } from './session.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 
 /** A display frame's span, and the most frames a step of the proof is led over. */
 const FRAME_MS = 16,
@@ -20,18 +22,16 @@ const FRAME_MS = 16,
 
 const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
-/** A store in memory whose reads of a cut past the first wait for `release`: a mesh's first cut
- *  reads it once, its coarser levels next — `asked` settles then. */
+/** A store in memory whose read of a cut waits for `release`; `asked` settles at the first. */
 function holdingStore() {
   const store = memoryCutStore()
-  let cuts = 0,
-    heard: (value: void) => void = () => {},
+  let heard: (value: void) => void = () => {},
     release: (value: void) => void = () => {}
   const asked = new Promise<void>((settle) => (heard = settle)),
     released = new Promise<void>((settle) => (release = settle))
   const holding: CutStore = {
     async get(key) {
-      if (key.includes('/cut/') && ++cuts > 1) {
+      if (key.includes('/cut/')) {
         heard()
         await released
       }
@@ -42,7 +42,11 @@ function holdingStore() {
   return { store: holding, asked, release }
 }
 
-test('a wait for the world’s image waits for a mesh’s coarser levels still being cut', async (t) => {
+/** Whether `world` draws `mesh` from its one cut, with its coarser levels. */
+const fromLevels = (world: ReturnType<typeof engineWorld>, mesh: Mesh) =>
+  (world.seatOf(mesh)?.batch.cut.runtime.primitive.structure?.groups.length ?? 0) > 0
+
+test('a wait for the world’s image waits for a mesh still being cut with its levels', async (t) => {
   const { store, asked, release } = holdingStore()
   await withCutStore(store, async () => {
     try {
@@ -59,26 +63,22 @@ test('a wait for the world’s image waits for a mesh’s coarser levels still b
         }
       }
       await asked
-      await lead(() => world.draws(mesh))
-      assert.ok(world.draws(mesh), `the mesh draws on its one level: ${world.said.failed}`)
-      await lead(() => ended)
-      assert.equal(ended, false, 'the wait ended on a mesh whose coarser levels are on their way')
+      await lead(() => ended || world.draws(mesh))
+      assert.equal(ended, false, 'the wait ended on a mesh still being cut')
+      assert.equal(world.draws(mesh), false, 'nothing of it drawn before its cut')
       release()
-      const refined = () => !!world.seatOf(mesh)?.batch.cut.key.endsWith('/levels')
-      await lead(() => ended && refined() && world.draws(mesh))
-      assert.ok(ended, 'the wait ends once its coarser levels landed')
-      assert.ok(refined() && world.draws(mesh), 'and the mesh draws on them')
+      await lead(() => ended && world.draws(mesh))
+      assert.ok(ended, `the wait ends once its cut landed: ${world.said.failed}`)
+      assert.ok(fromLevels(world, mesh) && world.draws(mesh), 'and the mesh draws its levels')
     } finally {
       release()
     }
   })
 })
 
-// `world.awaitPages` ends on the mesh drawn from its coarser levels, not on them joined hidden while
-// the mesh still draws its one level: its hand-over waits on the new row's pages (`seats.ts`), which
-// the wait's own passes step (`handingOf`). Read at once as the wait ends, no frame led at all: a
-// world its page leads draws none while its page awaits.
-test('world.awaitPages ends with the mesh handed over to its coarser levels, no frame led', async (t) => {
+// `world.awaitPages` ends on the mesh drawn from its cut, its row shown: read at once as the wait
+// ends, no frame led at all — a world its page leads draws none while its page awaits.
+test('world.awaitPages ends with the mesh drawn from its levels, no frame led', async (t) => {
   const { store, asked, release } = holdingStore()
   await withCutStore(store, async () => {
     try {
@@ -89,12 +89,9 @@ test('world.awaitPages ends with the mesh handed over to its coarser levels, no 
       const waited = awaitViewPages(world.runtime, () => world.runtime.explorer)
       release()
       await waited
-      const seat = world.seatOf(mesh)
-      assert.ok(
-        seat?.batch.cut.key.endsWith('/levels'),
-        `drawn from its levels: ${world.said.failed}`,
-      )
-      assert.equal(seat!.batch.rows?.live[seat!.row], 1, 'its row shown')
+      assert.ok(fromLevels(world, mesh), `drawn from its levels: ${world.said.failed}`)
+      const seat = world.seatOf(mesh)!
+      assert.equal(seat.batch.rows?.live[seat.row], 1, 'its row shown')
     } finally {
       release()
     }

@@ -10,9 +10,7 @@ type Reopens = Parameters<typeof settledOf>[1]
 /** A world's runtime parts holding `session`, a model joining it, the join cleared once through as
  *  `contents.ts` clears it; `join()` ends it. */
 function joining(session: object) {
-  // Its cuts refine nothing: no mesh's coarser levels on their way (`cuts.ts`, `through`).
-  const cuts = { asked: 0, through: () => undefined }
-  const contents: { joining?: Promise<void>; cuts: typeof cuts } = { cuts }
+  const contents: { joining?: Promise<void> } = {}
   let join!: () => void
   contents.joining = new Promise<void>((resolve) => (join = resolve)).finally(
     () => void (contents.joining = undefined),

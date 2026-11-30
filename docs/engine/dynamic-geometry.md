@@ -14,8 +14,13 @@ it draws from the frame its roots join the cut — the frame after its cut lands
 after. A mesh given another material over the same dynamic resource joins as another source of
 its pages, whose bytes the session holds: its records take them at the join
 (`frame/io/catalogue.ts`, `takeHeldBytes`), as the pages' arrival handed them to every record of
-theirs, and it wears its new material at the next frame. A static geometry written is cut again
-and keeps drawing its old pages until the new ones are resident (`session/world/seats.ts`,
+theirs, and it wears its new material at the next frame. A static mesh a page makes is cut once,
+with its coarser levels, as a compiled scene's pages are: its coarse roots join, its finer pages
+stream under the geometry budget, its tree for the rays and the triangles its roots draw made with
+them (`session/world/cuts.ts`, `refinable`); a blended, line, skinned, morphed or wave-carried one
+is cut once on one level. There is no first cut on one level swapped for a second: a dense content
+made by code never fills the root region with full-detail pages nor joins twice. A static geometry
+written is cut again and keeps drawing its old pages until the new ones are resident (`session/world/seats.ts`,
 `handOver`), the old resource then let go, its pages too (`releasePlacements`).
 
 `maxBounds` decides what a rewrite costs, not what is culled: a rewrite whose vertices stay within
@@ -39,8 +44,8 @@ static path once unchanged for the world's quiet window, half a second on its cl
 (`session/world/quietWindow.ts`, the assemblies' too) seen at two steps of its timer, so half a
 second to a second after its last change, every rewrite read and uploaded
 (`session/world/dynamic/dynamicSettle.ts`): its holders are told it changed, its version the same,
-and its meshes are read again and cut static once, then with their coarser levels
-(`session/world/cuts.ts`, `refine`), each drawing its dynamic pages until the static ones are
+and its meshes are read again and cut static once, with their coarser levels
+(`session/world/cuts.ts`, `refinable`), each drawing its dynamic pages until the static ones are
 resident (`session/world/contents.ts`, `handOver`) — the same triangles, no image without them. The
 dynamic path had no coarser level, no tree for the rays (so no distance field nor traced
 triangles), no run-time assembly, and its rows' `FLAG_DYNAMIC` made the temporal antialiasing read

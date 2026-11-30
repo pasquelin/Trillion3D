@@ -2,7 +2,8 @@
 // primitive a scene adds is in the GPU scene and drawn by the next frame (
 // its root pages uploaded with its resource): whatever the world held — a mesh, or nothing —,
 // whether it joins a batch the session holds, brings a new geometry or a dynamic one, alone or with
-// others in one frame; and in every image after, its refinement included. Its resource lands
+// others in one frame; and in every image after. Its resource — cut once, with its coarser levels
+// where it has some (`cuts.ts`) — lands
 // between two frames, it is seated there (`runtimeParts.ts`, `seatLanded`), its join loads its
 // cover (`../../placement/append/webgpuAppend.ts`), its roots take the room the session's cut kept
 // (`../../geometry/dag/pack/packCapacity.ts`, `openCapacity`; the cut an empty session keeps beside
@@ -25,7 +26,7 @@ import { engineWorld } from './engineWorld.fixture.ts'
 
 /** A display frame's span. */
 const FRAME_MS = 16
-/** Frames each join is led over: past its refinement and the hand-over to its refined row. */
+/** Frames each join is led over: its every image after the join is checked. */
 const FRAMES = 10
 /** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
 const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])

@@ -16,9 +16,9 @@ import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { drawableOf, handingOf, type ImageWait } from './readiness.ts'
+import { handingOf, type ImageWait } from './readiness.ts'
 import { LIVE_MS } from './residentWait.ts'
-import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
+import type { WorldRuntimeParts } from './runtimeParts.ts'
 
 const fail = (error: unknown) => assert.fail(String(error))
 
@@ -90,10 +90,10 @@ test('world.awaitPages hands the session the camera and the scene as they stand'
   runtime.dispose()
 })
 
-// A mesh made in code joins on its one level, then on its coarser levels once cut (`cuts.ts`,
-// `refine`): the wait reads the image the world will draw, the second batch joined and the mesh
-// handed over to it, then the pages, once.
-test('world.awaitPages waits for a mesh’s coarser levels to join, then reads the pages once', async () => {
+// A mesh made in code is cut once, with its coarser levels (`cuts.ts`), and joins once: the wait
+// reads the image the world will draw, its batch joined, then the pages, once. Where it joined on
+// one level then again on its levels, the wait read two joins (#1606).
+test('world.awaitPages waits for a mesh cut with its levels to join once, then reads the pages once', async () => {
   const { open, steps } = steppedSession()
   const scene = new Scene()
   const runtime = runtimeOf(scene, Promise.resolve(), fail, open)
@@ -101,7 +101,7 @@ test('world.awaitPages waits for a mesh’s coarser levels to join, then reads t
   await runtime.settled()
   scene.add(object.mesh(geometry.sphere()))
   await awaitViewPages(runtime, viewOf(runtime))
-  assert.deepEqual(steps, ['open on 1', 'joined', 'joined', 'pages at 0,0,0'])
+  assert.deepEqual(steps, ['open on 1', 'joined', 'pages at 0,0,0'])
   runtime.dispose()
 })
 
@@ -133,31 +133,4 @@ test('a wait for the image waits on the hand-overs it first saw, LIVE_MS at most
   assert.equal(handingOf(parts, long), false, 'never past LIVE_MS of its own time')
   state.disposed = true
   assert.equal(handingOf(parts, {}), false, 'nor once its world is gone')
-})
-
-// A wait for the world's image waits for the coarser levels asked once its scene's resolution and
-// joins were first through (`onItsWay`): a page that keeps adding meshes faster than they refine —
-// here each refinement, as it ends, followed by another — ends its wait once those are over.
-test('a wait for the image waits for the refinements asked as it first looked, not those asked since', async () => {
-  const refinements = { asked: 1, over: 0 }
-  let looks = 0
-  const cuts = {
-    get asked() {
-      return refinements.asked
-    },
-    through: (asked: number) => {
-      if (refinements.over >= asked || ++looks > 10) return undefined
-      return Promise.resolve().then(() => void (refinements.over++, refinements.asked++))
-    },
-  }
-  const session = { frameWaits: async () => {} }
-  const parts = {
-    state: { disposed: false, explorer: session },
-    contents: { joining: undefined, cuts },
-    inputs: {},
-    resolves: { running: null },
-  } as unknown as WorldRuntimeParts
-  const reopens = { running: null } as unknown as WorldReopens
-  assert.equal(await drawableOf(parts, reopens, () => {}), session)
-  assert.equal(looks, 1, 'the one asked as it looked waited for, none asked since')
 })

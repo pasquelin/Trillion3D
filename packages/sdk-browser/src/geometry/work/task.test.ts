@@ -59,6 +59,20 @@ test("a cut's answer carries the tree of its rays, its buffers transferred with 
   assert.deepEqual(transfer, [...buffers, tree.nodes.buffer, tree.triangles.buffer])
 })
 
+// A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,
+// where it was left to a first cut on one level that no longer comes (#1606). Mutant: the tree
+// skipped for a cut with levels — the mesh never met by a ray.
+test('a cut with its levels carries the tree of its rays', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+  const { answer, transfer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(drawn, false, true) }),
+  )
+  const cut = answer.ok ? answer.cut : undefined
+  assert.ok(cut?.groups.length, 'cut with its levels')
+  assert.ok(cut.rayTracing, 'its tree')
+  assert.ok(transfer.includes(cut.rayTracing.nodes.buffer as ArrayBuffer))
+})
+
 test('a distance field is built in two worker tasks with the device between them, and is the field the one thread builds', async () => {
   const { prepareDistanceField, finishDistanceField } =
     await import('../../../../sdk-core/src/lighting/distanceFieldBuild.ts')

@@ -55,8 +55,6 @@ export async function terrain(count: number, letGo: (source: Batch) => void = ()
     return chunk
   })
   const contents = createWorldContents(scene, createWorldNotices())
-  // A refined cut reads its meshes again, as the runtime asks (`runtime.ts`).
-  contents.cuts.reread = (mesh) => contents.stale(mesh)
   contents.changed(scene)
   await contents.resolve()
   contents.seat()

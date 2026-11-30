@@ -129,8 +129,8 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  */
 export async function awaitViewPages(
   runtime: {
-    /** The world's readiness for `wait`, kept across the wait's passes (`readiness.ts`). */
-    drawable(wait: ImageWait): Promise<unknown>
+    /** The world's readiness (`readiness.ts`, `drawableOf`). */
+    drawable(): Promise<unknown>
     /** Whether the wait still waits on a mesh's hand-over (`readiness.ts`, `handingOf`). */
     handing(wait: ImageWait): boolean
     /** Settles once `waited` has, or `session` closed (`reopen.ts`, `untilEnded`). */
@@ -145,7 +145,7 @@ export async function awaitViewPages(
   onProgress?.({ phase: 'session', completed: 0, total: 1, message: 'The view opens' })
   const wait: ImageWait = {}
   for (;;) {
-    await runtime.drawable(wait)
+    await runtime.drawable()
     const current = session()
     if (!current) return
     const pages = current.awaitPages({ image: false, onProgress })

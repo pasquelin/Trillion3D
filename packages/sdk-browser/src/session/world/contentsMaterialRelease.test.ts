@@ -16,11 +16,10 @@ test('a mesh given another material lets its old batch of the same resource go, 
   try {
     const world = await terrain(1)
     const [chunk] = world.chunks
-    // Settled first: every row resident, the resource refined into its levels.
+    // Settled first: every row resident, the resource cut with its levels.
     for (let frame = 0; frame < 8; frame++) {
       await world.frame()
       for (const batch of world.batches) if (batch.rows) world.resident.add(batch.rows)
-      if (frame === 3) await world.contents.cuts.refined()
     }
     const old = world.contents.seats.get(chunk)!.batch
     const released = world.released.size
