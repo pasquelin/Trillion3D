@@ -1,6 +1,5 @@
 // What the paged shadow maps ask of the GPU budget before the frame makes them: their mask with
 // the frame targets, the set the first lit frame draws, reserved before the pools grant themselves.
-import { shadowCasterCount } from '../../../../geometry/cluster/clusterState.ts'
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   castingCount,
@@ -25,6 +24,7 @@ import { deviceWaiting, refusalNow } from '../../../../gpu/core/refusal.ts'
 import { pagedShadowSetBytes } from './pagedShadowBeside.ts'
 import { shadowHeldBytes } from './pagedShadowStats.ts'
 import { shadowRowBytes } from '../../casters/rowBuffers.ts'
+import { pagedShadowCasterRoom } from '../../casters/casterRoom.ts'
 import { castingLights, frameLights, sunSourceRadius } from './pagedShadowCastingLights.ts'
 
 /** Lights the frame shadows (`castingCount`), seen from the last image (`frameLights`): what its
@@ -117,7 +117,7 @@ export function pagedShadowReserveBytes(rt: WebgpuPagesRuntime) {
   const { layout } = rt
   const casters = rt.lights.rootWords
     ? 0
-    : shadowRowBytes(layout.selectionRoots.length, shadowCasterCount(layout.clusters))
+    : shadowRowBytes(layout.selectionRoots.length, pagedShadowCasterRoom(rt, device))
   return Math.max(0, pagedShadowSetBytes(rt, device, list) - shadowHeldBytes(rt)) + casters
 }
 

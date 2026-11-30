@@ -29,7 +29,7 @@ import {
   pagedShadowRenderParamSlots,
   pagedShadowViewsLaid,
 } from '../bytes/renderBytes.ts'
-import { shadowCasterCount } from '../../../../geometry/cluster/clusterState.ts'
+import { pagedShadowCasterRoom } from '../../casters/casterRoom.ts'
 import { INITIAL_VISIBLE } from '../../../../geometry/dag/visible/layout.ts'
 import { pagedShadowViewsPerPass } from '../render/renderViewPasses.ts'
 import { readShadowSetting } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
@@ -45,8 +45,8 @@ export const heldListBytes = (pagedShadow: EnginePagedShadow | undefined) =>
  * Bytes the frame makes beside a set: the maps' own buffers beside the set
  * (`enginePagedShadowSideBytes`) and the passes' own state; the projection's masks at the targets' size, a
  * layer a sun and a texel a pixel for the local lights; the raster's draw context as large as the replaced set's, and
- * never under its lists for every caster and the records' first room (`pagedShadowRenderFloorBytes`,
- * `INITIAL_VISIBLE`). The lists grow past these only within the room (`encodePagedShadowRender`).
+ * never under its lists for the casters' room (`pagedShadowCasterRoom`) and the records' first room
+ * (`pagedShadowRenderFloorBytes`, `INITIAL_VISIBLE`). The lists grow past these only within the room (`encodePagedShadowRender`).
  * Without `mask`, all but the masks, which a frame's own size sets (`pagedShadowAskedBytes`).
  */
 export function bytesBeside(
@@ -68,7 +68,7 @@ export function bytesBeside(
     views.mostMaps,
     views.mostMips,
     lightCount,
-    shadowCasterCount(rt.layout.clusters),
+    pagedShadowCasterRoom(rt, device),
     INITIAL_VISIBLE,
     pagedShadowViewsLaid(device),
   )
