@@ -104,7 +104,7 @@ const BITS = {
   torn: RAGDOLL_STATUS.torn,
 } as const satisfies Record<Exclude<RagdollState, 'standing' | 'animated'>, number>
 /** What a body on its feet is not: carried, seated or hanging, it is borne off them. */
-const DOWN =
+export const OFF_ITS_FEET =
   RAGDOLL_STATUS.fallen |
   RAGDOLL_STATUS.lost |
   RAGDOLL_STATUS.kneeling |
@@ -122,7 +122,7 @@ export function ragdollIs(
   state: RagdollState,
   recovering = false,
 ) {
-  if (state === 'standing') return mode !== 'limp' && (status & DOWN) === 0
+  if (state === 'standing') return mode !== 'limp' && (status & OFF_ITS_FEET) === 0
   if (state === 'animated') return mode === 'animated' && !recovering
   if (!Object.hasOwn(BITS, state))
     throw new RangeError(`A ragdoll is in no state '${String(state)}'.`)

@@ -65,27 +65,22 @@ test('an active ragdoll off its balance keeps its place in the budget though ano
  *  how far along z its animation stands and — `sway` farther — its body, whether it was simulated
  *  at the last frame, and whether its get-up is on. */
 function read(z: number, status: number, { sway = 0, simulated = true, getUp = 1 } = {}) {
-  const p = (bodies: boolean) => [0, 0, bodies ? z + sway : z]
   return {
-    ragdoll: {
-      mode: 'active',
-      _status: status,
-      _demoted: !simulated,
-      reflexes: { getUp },
-      _acts: {},
-    },
+    ragdoll: { mode: 'active', _status: status, reflexes: { getUp }, _acts: {} },
     mode: simulated ? RAGDOLL_MODE.active : RAGDOLL_MODE.animated,
     grounded: false,
     demoted: !simulated,
-    pose: { part: (_part: number, bodies: boolean) => ({ p: p(bodies) }) },
+    pose: { part: (_part: number, bodies: boolean) => ({ p: [0, 0, bodies ? z + sway : z] }) },
   } as unknown as Made
 }
+/** A ragdoll standing on its clip `z` along, let go of at the last frame. */
+const letGoAt = (z: number) => read(z, 0, { simulated: false })
 /** Which of `list` a pass of the level of detail lets go of, for an eye at the origin that sees
  *  10 m and a budget of one. */
-const letGo = (...list: Made[]) => (
-  demote(list, [0, 0, 0], 10, 1),
-  list.map((made) => made.demoted)
-)
+function letGo(...list: Made[]) {
+  demote(list, [0, 0, 0], 10, 1)
+  return list.map((made) => made.demoted)
+}
 
 test("past the eye's reach a ragdoll off its feet holds no place: one within it takes the budget's in that very pass", () => {
   assert.deepEqual(letGo(read(30, RAGDOLL_STATUS.fallen), read(5, 0)), [true, false])
@@ -93,31 +88,25 @@ test("past the eye's reach a ragdoll off its feet holds no place: one within it 
 
 test('carried, hanging or seated, a ragdoll keeps its place as one that falls does, though another stands nearer the eye', () => {
   for (const state of ['fallen', 'carried', 'hanging', 'seated'] as const)
-    assert.deepEqual(
-      letGo(read(8, RAGDOLL_STATUS[state]), read(5, 0, { simulated: false })),
-      [false, true],
-      state,
-    )
+    assert.deepEqual(letGo(read(8, RAGDOLL_STATUS[state]), letGoAt(5)), [false, true], state)
 })
 
 test('down for good — at rest, its get-up off or its body with nothing to stand on — a ragdoll keeps no place: the nearer one takes it', () => {
   const { fallen, rested, passive } = RAGDOLL_STATUS
-  const nearer = () => read(5, 0, { simulated: false })
   assert.deepEqual(
-    letGo(read(8, fallen | rested, { getUp: 0 }), nearer()),
+    letGo(read(8, fallen | rested, { getUp: 0 }), letGoAt(5)),
     [true, false],
     'its get-up off',
   )
-  assert.deepEqual(letGo(read(8, fallen | rested | passive), nearer()), [true, false], 'passive')
-  assert.deepEqual(letGo(read(8, fallen | rested), nearer()), [false, true], 'its get-up to come')
-  assert.deepEqual(letGo(read(8, fallen, { getUp: 0 }), nearer()), [false, true], 'falling still')
+  assert.deepEqual(letGo(read(8, fallen | rested | passive), letGoAt(5)), [true, false], 'passive')
+  assert.deepEqual(letGo(read(8, fallen | rested), letGoAt(5)), [false, true], 'its get-up to come')
+  assert.deepEqual(letGo(read(8, fallen, { getUp: 0 }), letGoAt(5)), [false, true], 'falling still')
 })
 
 test('standing with a part torn off, a ragdoll is measured where its animation stands as any on its clip: its body shoved past the next one, it is not let go of', () => {
-  const next = () => read(5.1, 0, { simulated: false })
-  assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.torn, { sway: 0.3 }), next()), [false, true])
+  assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.torn, { sway: 0.3 }), letGoAt(5.1)), [false, true])
   // Off its balance it is measured at its body, and keeps its place there.
-  assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.lost, { sway: 0.3 }), next()), [false, true])
+  assert.deepEqual(letGo(read(5, RAGDOLL_STATUS.lost, { sway: 0.3 }), letGoAt(5.1)), [false, true])
   // Let go of, it is measured where its animation stands: the nearer, it is taken back.
   assert.deepEqual(letGo(read(5, 0, { sway: 0.3, simulated: false }), read(5.1, 0)), [false, true])
 })

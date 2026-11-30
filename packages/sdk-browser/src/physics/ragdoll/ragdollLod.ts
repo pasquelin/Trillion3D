@@ -10,6 +10,7 @@ import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdoll
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { showsBodies, type Made } from './ragdollMade.ts'
 import { keptDown } from './ragdollGetUp.ts'
+import { OFF_ITS_FEET } from './ragdollPerform.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The ragdolls asked to simulate, in order, and each one's key: its distance to the eye, below
@@ -18,20 +19,15 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 const order: (Made | null)[] = frameRecord([])
 let keys = new Float64Array(16)
 
-/** What the module tells of a body that is not where its animation holds it: stepping to catch
- *  itself, off its balance, its hands out for the ground, down; held back at an edge, going over a
- *  wall, on its knees; hanging, carried, seated, afloat. */
+/** What the module tells of a body that is not where its animation holds it: off its feet
+ *  (`OFF_ITS_FEET`), stepping to catch itself, its hands out for the ground, held back at an
+ *  edge, going over a wall, afloat. */
 const OFF_ITS_CLIP =
+  OFF_ITS_FEET |
   RAGDOLL_STATUS.stumbling |
-  RAGDOLL_STATUS.lost |
   RAGDOLL_STATUS.braced |
-  RAGDOLL_STATUS.fallen |
   RAGDOLL_STATUS.teetering |
   RAGDOLL_STATUS.overWall |
-  RAGDOLL_STATUS.kneeling |
-  RAGDOLL_STATUS.hanging |
-  RAGDOLL_STATUS.carried |
-  RAGDOLL_STATUS.seated |
   RAGDOLL_STATUS.floating
 
 /** Whether `made` stands on its clip: `'active'`, not set on its ground by its get-up
@@ -42,12 +38,13 @@ const OFF_ITS_CLIP =
 const onItsClip = (made: Made) =>
   made.ragdoll.mode === 'active' && !made.grounded && (made.ragdoll._status & OFF_ITS_CLIP) === 0
 
+/** What the module tells of a body down and at rest after its fall. */
+const AT_REST = RAGDOLL_STATUS.fallen | RAGDOLL_STATUS.rested
+
 /** Whether `made` lies at rest with nothing to get it up (`keptDown`): simulated or not, it lies
  *  as it lay. */
 const downForGood = ({ ragdoll }: Made) =>
-  (ragdoll._status & RAGDOLL_STATUS.fallen) !== 0 &&
-  (ragdoll._status & RAGDOLL_STATUS.rested) !== 0 &&
-  keptDown(ragdoll)
+  (ragdoll._status & AT_REST) === AT_REST && keptDown(ragdoll)
 
 /** Whether `made` keeps its place whoever stands nearer the eye, within its reach: `'active'`,
  *  simulated at the last frame, off its clip. Let go of, the animation would stand it up again,
