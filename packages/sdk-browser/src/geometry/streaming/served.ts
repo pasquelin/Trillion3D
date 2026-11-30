@@ -58,6 +58,10 @@ export const served = {
   },
   /** Whether `url` is an address served from memory, released or not. */
   holds: (url: string) => url.startsWith(SCHEME),
+  /** Resolves once a slice of the main thread admits one more piece of work on bytes already in
+   *  memory (`createServedTurns`, `MAIN_THREAD_FRAME_MS`): a read below, or a world's fresh read of
+   *  a mesh's triangles (`../../session/world/cutContent.ts`), on the same clock. */
+  turn: () => turn(),
   /**
    * The bytes held at `url` — a fragment names a place in them, not other bytes —, handed out in
    * a slice of the main thread (`createServedTurns`, `MAIN_THREAD_FRAME_MS`), so a cut of

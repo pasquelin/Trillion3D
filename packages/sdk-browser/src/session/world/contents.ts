@@ -433,9 +433,10 @@ async function resolve(state: ContentsState, landed?: () => void) {
     state.unseated.add(mesh)
     landed?.()
   }
-  // Every resource is read at once: one whose read fails lands refused (`createWorldCuts.of`),
-  // nothing to draw, what waits on it waiting no more. Anything else that throws leaves the meshes
-  // not landed yet to the next resolution.
+  // Every resource is asked at once, its fresh read run at its turn of the main thread
+  // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
+  // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
+  // Anything else that throws leaves the meshes not landed yet to the next resolution.
   await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh)))).catch((error) => {
     waiting.forEach((mesh) => stale.add(mesh))
     throw error
