@@ -84,7 +84,7 @@ the bounce off, never asks it. The shadows' family is asked only by a session wh
 whose worlds switch them off, or whose lights take no shadow, never asks it. The avatar's family is asked
 only by controls of the character or an avatar while its module runs: a page whose worlds drive
 neither, or switch it off, never asks it. The sky's family and its two cloud tables are asked only by a world whose sky runs with a part its code draws (a sky light, clouds, a backdrop). The families of the stats' panel,
-the physics, the terrain (and its grass), the particles and the benchmark are asked only while their module runs. The hair
+the physics, the terrain (and its grass), the particles and the benchmark are asked only while their module runs. The loading indicator's family is no module's: every world on a canvas of a document asks it while a person waits on that canvas, unless its page writes `loadingIndicator: false` ([Create a world](create-a-world.md#what-a-person-waits-for)), so a host keeps it. The hair
 strands' family is asked only by an image of a scene that carries strands while its module runs and `hairStrands` is on. The
 fog's family is asked only by an image of a scene whose height fog builds a volume or that holds a fog sphere. The translucent light volume's family
 is asked only by an image whose blended surfaces are lit from it, or by blended layers lit from it as they join. The cube captures'

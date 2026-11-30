@@ -63,7 +63,9 @@ numbers. A byte of 128 is 0.22 of light on a dome and behind the surfaces alike.
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.
 
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
-`listener` (its ears: [Sound](sound.md)), `onFrame`, `render`, `invalidate` and `dispose`. The
+`listener` (its ears: [Sound](sound.md)), `loading` and `onLoading` (what a person waits for:
+[Create a world](create-a-world.md#what-a-person-waits-for)), `onFrame`, `render`, `invalidate` and
+`dispose`. The
 `object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
 `object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes: `object.planarReflection(settings)`, `object.cubeCapture(settings)`
 and `object.fogSphere(settings)` ([reflections](canvas-camera-and-teardown/ambient-cubemap-and-cube-captures.md),
