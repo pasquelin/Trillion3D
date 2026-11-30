@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { CHARTS } from './index.ts'
-import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
+import { dressed, freshPanels, headlessWorld, STEP_MS } from './charts.fixture.ts'
 import { hardControls, hardDressed, tourAt, type Station } from './hard.ts'
 
 /** Three stations: the first stood at 4 s then left on a 2 s glide, the second cut away from, the
@@ -67,6 +67,35 @@ test('a hard chart’s settings place its camera, lay its load and stand what mo
     [undefined, 'tour', 'station', 'pause', 'load'],
     'the chart hears every setting, its own among them',
   )
+})
+
+// Mutants: the tour read at the world's time whatever the speed, red on the eye of the fast tour;
+// the tour's time set to the world's times the speed at a change (`walked = time * factor`), red on
+// the jump.
+test('the tour is walked at the speed chosen, a new speed going on from where it stands', async (t) => {
+  freshPanels(t)
+  const world = await headlessWorld(t)
+  const chart = hardDressed(world, STATIONS, { lights: [], lay: () => {} })
+  controls(hardControls(STATIONS.length, [1, 8, 3]), chart.onChange)
+  const eye = world.camera.position
+  const at = () => [eye.x, eye.y, eye.z]
+  /** The eye of the tour `seconds` into it. */
+  const tourEye = (seconds: number) => [...tourAt(STATIONS, seconds).eye]
+  const near = (seconds: number, what: string) =>
+    assert.ok(Math.hypot(...at().map((x, k) => x - tourEye(seconds)[k]!)) < 1e-9, what)
+  const step = STEP_MS / 1000
+  // The first tick lives no time; three more at the normal speed are three steps of the tour.
+  for (let tick = 0; tick < 4; tick++) world.render()
+  near(3 * step, 'the normal speed walks the world’s time')
+  pressControl('speed', 'veryFast')
+  world.render()
+  near(
+    3 * step + 16 * step,
+    'very fast, a step of the world is sixteen of the tour, from where it stood',
+  )
+  pressControl('speed', 'slow')
+  world.render()
+  near(3 * step + 16 * step + step / 4, 'slow, a quarter of a step')
 })
 
 test('every hard chart dresses a headless world and lays its least load and its most', async (t) => {
