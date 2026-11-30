@@ -93,9 +93,9 @@ export const shadowYard = hardChart({
   id: 'shadow-yard',
   title: 'Shadows: a yard of thin, far and moving casters',
   shows:
-    'A yard under a low sun holds what breaks shadows: wires and leaves, pebbles by a colonnade a kilometre long, grazing slopes, a thin shed, glass and casters that move. Under a roof an area light and many moving lamps cast on a cluttered floor, and the load adds lamps and moving blocks.',
+    'A yard under a low sun holds what breaks shadows: wires and leaves, pebbles by a colonnade a kilometre long, grazing slopes, a thin shed, glass, and casters that move. Under a roof, an area light and many lamps cast on a cluttered floor.',
   right:
-    'Every wire, rod and leaf casts an unbroken shadow, the far columns cast theirs, no slab is striped, no shadow lifts off its foot and the shed stays dark inside. Shadows widen away from their caster under the area light, glass casts a grey shadow as dark as it is opaque, and nothing that moves leaves a shadow behind.',
+    'Every wire and leaf casts an unbroken shadow, the far columns cast theirs, no slope is striped and the shed stays dark inside. Shadows widen away from their caster under the area light, and nothing that moves leaves a shadow behind.',
   stations: STATIONS,
   load: [1, 12, 3],
   build(world, engine) {
