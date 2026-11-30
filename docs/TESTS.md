@@ -24,15 +24,16 @@ Benchmarks live under `bench/`: `bench/core/` (measure, report, diff, baseline),
 
 ## 2. The Commands
 
-| Command                  | What it runs                                                        |
-| ------------------------ | ------------------------------------------------------------------- |
-| `pnpm test`              | every `*.test.ts` under `packages/`, `tests/`, `bench/`, `scripts/` |
-| `pnpm run check:changed` | `validate`'s gates and the unit tests the changed files reach       |
-| `pnpm run validate`      | every gate, as CI runs it                                           |
-| `pnpm run test:gpu`      | the GPU proofs on Dawn                                              |
-| `pnpm run test:chrome`   | the Chrome proofs                                                   |
-| `pnpm run test:mutation` | mutation measurement of `packages/sdk-core/src`                     |
-| `pnpm run perf:all`      | every benchmark of `bench/perf/`, then the aggregated report        |
+| Command                    | What it runs                                                           |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `pnpm test`                | every `*.test.ts` under `packages/`, `tests/`, `bench/`, `scripts/`    |
+| `pnpm run test:unfinished` | the tests of behaviours not finished yet, which `pnpm test` leaves out |
+| `pnpm run check:changed`   | `validate`'s gates and the unit tests the changed files reach          |
+| `pnpm run validate`        | every gate, as CI runs it                                              |
+| `pnpm run test:gpu`        | the GPU proofs on Dawn                                                 |
+| `pnpm run test:chrome`     | the Chrome proofs                                                      |
+| `pnpm run test:mutation`   | mutation measurement of `packages/sdk-core/src`                        |
+| `pnpm run perf:all`        | every benchmark of `bench/perf/`, then the aggregated report           |
 
 `check:changed` (`scripts/check/check-changed.ts`) compares with `develop` (`TRILLION3D_BASE_REF`
 overrides) and runs the affected unit tests (`scripts/check/affected-tests.ts`); a documentation-only
@@ -40,6 +41,14 @@ change runs the gates only. It type-checks (`tsc --noEmit`) every `tsconfig*.jso
 changed TypeScript file (`scripts/check/ts-projects.ts`); a changed file no project reaches fails,
 unless a `noEmit` project's `include` covers it and its `exclude` takes it back. A project reading
 `trillion3d` from `dist/` needs `pnpm run build` first.
+
+The tests of behaviours not finished yet are named in `scripts/check/unfinished-tests.ts`, by the
+file that runs each. `pnpm test` and `check:changed` leave them out, each by its exact name;
+`pnpm run test:unfinished` (`scripts/check/test-unfinished.ts`), a step of `validate` after the
+suite, runs them alone, prints what each still fails by, and fails when one of them passes or is
+run by no file any more: a behaviour finished takes its tests off the list in the commit that
+finishes it. Nothing is added to the list but on the boss's word; a file run by itself
+(`node --test <file>`) runs every test of it.
 
 CI ([`quality.yml`](../.github/workflows/quality.yml)) runs `validate` as one parallel job per group
 of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_TEST_SHARD=i/n`, passed to `node --test --test-shard`). Required check
