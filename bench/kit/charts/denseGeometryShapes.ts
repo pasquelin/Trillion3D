@@ -1,7 +1,6 @@
 /**
- * The solid dense contents of the dense geometry (`dense-geometry.ts`), each up to 150 000
- * triangles made by code — the avenue's finer variants about 260 000 —, a pure function of its
- * variant: the avenue's four kinds — a sphere pushed
+ * The solid dense contents of the dense geometry (`dense-geometry.ts`), each a few hundred thousand
+ * triangles made by code, a pure function of its variant: the avenue's four kinds — a sphere pushed
  * in and out by noise, a torus knot cut fine, a lathe of many rings, a wall of sharp ridges —, the
  * cracks' wavy sheet and great sphere, the seams' two-material sphere and faceted box, the
  * kilometre wall and the ground of fine relief. A size in metres, real.
@@ -52,7 +51,7 @@ export function denseGeometrySphere(
 }
 
 /** The avenue's noise sphere of variant `v`: a metre's radius, its surface a tenth of it in and
- *  out. */
+ *  out — about 260 000 triangles. */
 export const avenuePush = (v: number): DensePush => ({
   seed: 11 + v,
   radius: 1,
@@ -70,21 +69,18 @@ const WINDINGS = [
   [4, 7],
 ] as const
 
-/** The knot of variant `v`: a tube of 2 dm wound along a curve 3.4 m across, 2048 slices along it
- *  and 30 around — about 123 000 triangles —, twice as fine each way past the first variant. */
+/** The knot of variant `v`: a tube of 2 dm wound along a curve 3.4 m across, 4096 slices along it
+ *  and 40 around — about 330 000 triangles. */
 function knot({ geometry }: ChartEngine, v: number) {
   const [p, q] = WINDINGS[v % WINDINGS.length]!
-  return v
-    ? geometry.torusKnot(0.9, 0.2, 4096, 32, p, q)
-    : geometry.torusKnot(0.9, 0.2, 2048, 30, p, q)
+  return geometry.torusKnot(0.9, 0.2, 4096, 40, p, q)
 }
 
-/** The lathe of variant `v`: a vase 2.4 m high turned from a profile of 700 points, 88 slices round
- *  — about 123 000 triangles; 1200 by 110 past the first variant —, its sides cut by sharp rings,
- *  more of them each variant. */
+/** The lathe of variant `v`: a vase 2.4 m high turned from a profile of 1200 points, 144 slices
+ *  round — about 345 000 triangles —, its sides cut by sharp rings, more of them each variant. */
 function lathe({ geometry }: ChartEngine, v: number) {
   const height = 2.4,
-    points = v ? 1200 : 700,
+    points = 1200,
     rings = 14 + 5 * v
   const profile: [number, number][] = [[0, 0]]
   for (let k = 0; k <= points; k++) {
@@ -93,17 +89,17 @@ function lathe({ geometry }: ChartEngine, v: number) {
     profile.push([body + 0.03 * Math.abs(Math.sin(Math.PI * rings * y)), y])
   }
   profile.push([0, height])
-  return geometry.lathe(profile, v ? 110 : 88)
+  return geometry.lathe(profile, 144)
 }
 
-/** The relief wall of variant `v`: 3 by 2.4 m of sharp ridges up to 12 cm deep, 280 by 220 cuts —
- *  about 123 000 triangles; 400 by 320 past the first variant —, on a slab that closes its back. */
+/** The relief wall of variant `v`: 3 by 2.4 m of sharp ridges up to 12 cm deep, 420 by 336 cuts —
+ *  about 280 000 triangles —, on a slab that closes its back. */
 function reliefWall(engine: ChartEngine, v: number) {
   const ridges = denseGeometryRidges(31 + v, 5)
   const face = denseGeometryRelief(
     engine,
     [3, 2.4],
-    v ? [400, 320] : [280, 220],
+    [420, 336],
     (x, y) => 0.12 * ridges(x * 1.3 + 5, y * 1.3 + 5, v),
   )
   const back = engine.geometry.box(3, 2.4, 0.06).translate(0, 0, -0.03)
@@ -113,29 +109,25 @@ function reliefWall(engine: ChartEngine, v: number) {
 /** The avenue's kinds, a row each. */
 export type AvenueKind = 'sphere' | 'knot' | 'lathe' | 'relief'
 
-/** The avenue's content of `kind` and variant `v`: about 123 000 triangles for the first, 260 000
- *  for each finer one. */
+/** The avenue's content of `kind` and variant `v`. */
 export function denseGeometryAvenueShape(engine: ChartEngine, kind: AvenueKind, v: number) {
-  if (kind === 'sphere') {
-    const [around, bands] = v ? [512, 256] : [384, 160]
-    return denseGeometrySphere(engine, avenuePush(v), around, bands)
-  }
+  if (kind === 'sphere') return denseGeometrySphere(engine, avenuePush(v), 512, 256)
   if (kind === 'knot') return knot(engine, v)
   if (kind === 'lathe') return lathe(engine, v)
   return reliefWall(engine, v)
 }
 
-/** The cracks' great sphere: 6 m of radius, 256 by 128 — about 65 000 triangles. */
+/** The cracks' great sphere: 6 m of radius, 640 by 320 — about 410 000 triangles. */
 export const CRACK_PUSH: DensePush = { seed: 77, radius: 6, amplitude: 0.08, frequency: 2.2 }
 
-/** The cracks' wavy sheet: 30 m square, swells of 1.8 m and a rougher noise over them, 180 by 180
- *  cuts — 65 000 triangles —, laid on the ground. */
+/** The cracks' wavy sheet: 30 m square, swells of 1.8 m and a rougher noise over them, 400 by 400
+ *  cuts — 320 000 triangles —, laid on the ground. */
 export function denseGeometrySheet(engine: ChartEngine) {
-  const rough = denseGeometryFbm(51, 3)
+  const rough = denseGeometryFbm(51, 5)
   const sheet = denseGeometryRelief(
     engine,
     [30, 30],
-    [180, 180],
+    [400, 400],
     (x, y) =>
       0.9 * Math.sin(0.45 * x) * Math.cos(0.37 * y) + 0.9 + 0.5 * rough(x * 0.25, y * 0.25, 1),
   )
@@ -143,25 +135,25 @@ export function denseGeometrySheet(engine: ChartEngine) {
 }
 
 /** The seams' sphere: a metre's radius pushed by noise, its −x half wearing one material and its
- *  +x half another — about 37 000 triangles. */
+ *  +x half another — about 150 000 triangles. */
 export const denseGeometrySeamSphere = (engine: ChartEngine) =>
   denseGeometryHalves(
-    denseGeometrySphere(engine, { seed: 91, radius: 1, amplitude: 0.1, frequency: 2 }, 192, 96),
+    denseGeometrySphere(engine, { seed: 91, radius: 1, amplitude: 0.1, frequency: 2 }, 384, 192),
   )
 
-/** The seams' faceted box: 1.6 m, each face cut 64 by 64 — about 49 000 triangles —, its edges
+/** The seams' faceted box: 1.6 m, each face cut 110 by 110 — about 145 000 triangles —, its edges
  *  hard: each face's vertices its own. */
 export const denseGeometryFacetedBox = ({ geometry }: ChartEngine) =>
-  geometry.box(1.6, 1.6, 1.6, 64, 64, 64)
+  geometry.box(1.6, 1.6, 1.6, 110, 110, 110)
 
-/** The kilometre wall: 1000 m long and 12 m high, ridges up to 40 cm deep, 1000 by 24 cuts, its
+/** The kilometre wall: 1000 m long and 12 m high, ridges up to 40 cm deep, 2000 by 24 cuts, its
  *  face +z, on a slab that closes its back. */
 export function denseGeometryLongWall(engine: ChartEngine) {
   const ridges = denseGeometryRidges(61, 4)
   const face = denseGeometryRelief(
     engine,
     [1000, 12],
-    [1000, 24],
+    [2000, 24],
     (x, y) => 0.4 * ridges(x * 0.05, y * 0.05, 3),
   )
   const back = engine.geometry.box(1000, 12, 0.5).translate(0, 0, -0.25)
@@ -176,10 +168,10 @@ const groundRoll = denseGeometryFbm(72, 3)
 export const denseGeometryGroundAt = (x: number, z: number) =>
   0.06 * groundRidges(x * 0.6 + 3, -z * 0.6 + 3, 0) + 0.03 * groundRoll(x * 0.2, -z * 0.2, 2) + 0.03
 
-/** The ground of fine relief: 40 m square, 180 by 180 cuts — about 65 000 triangles —, laid
+/** The ground of fine relief: 40 m square, 320 by 320 cuts — about 205 000 triangles —, laid
  *  down: its height at each place `denseGeometryGroundAt`. */
 export function denseGeometryGround(engine: ChartEngine): DenseShape {
-  const ground = denseGeometryRelief(engine, [40, 40], [180, 180], (x, y) =>
+  const ground = denseGeometryRelief(engine, [40, 40], [320, 320], (x, y) =>
     denseGeometryGroundAt(x, -y),
   )
   return ground.rotateX(-Math.PI / 2)

@@ -51,7 +51,7 @@ function bay(world: ChartWorld, kit: DenseKit, name: string) {
 function cracks(world: ChartWorld, kit: DenseKit) {
   const group = bay(world, kit, 'cracks')
   kit.put(group, denseGeometrySheet(kit.engine), kit.paint('#7d8f6a', 0.8), SHEET_AT)
-  const sphere = denseGeometrySphere(kit.engine, CRACK_PUSH, 256, 128)
+  const sphere = denseGeometrySphere(kit.engine, CRACK_PUSH, 640, 320)
   kit.put(group, sphere, kit.paint('#a8927a', 0.6), CRACK_SPHERE_AT)
 }
 
@@ -125,8 +125,8 @@ function layers(world: ChartWorld, kit: DenseKit) {
 }
 
 /** The very large beside the very small: the kilometre wall facing the avenue 150 m east of it, the
- *  ground of fine relief, and on its near corner 300 pebbles of 1 to 4 cm, four contents
- *  instanced, and 200 bolts of a centimetre lying on their sides, one content instanced. */
+ *  ground of fine relief, and on its near corner 300 pebbles of 1 to 4 cm, each its own content,
+ *  and 200 bolts of a centimetre lying on their sides. */
 function largeAndSmall(world: ChartWorld, kit: DenseKit) {
   const group = bay(world, kit, 'scales')
   const { engine, paint, put } = kit
@@ -139,28 +139,26 @@ function largeAndSmall(world: ChartWorld, kit: DenseKit) {
   )
   const groundAt: Vec3 = [115, 0, -30]
   put(group, denseGeometryGround(engine), paint('#86775f', 0.9), groundAt)
+  const pebble = paint('#8c8680', 0.6)
   // A small thing `k` of `seed` on the ground's near corner, its own place on its relief.
   const onGround = (seed: number, k: number, lift: number): Vec3 => {
     const x = -18 + 10 * denseGeometryHash(seed, 2 * k),
       z = 8 + 10 * denseGeometryHash(seed, 2 * k + 1)
     return [groundAt[0] + x, denseGeometryGroundAt(x, z) + lift, groundAt[2] + z]
   }
-  const pebble = paint('#8c8680', 0.6)
-  for (let j = 0; j < 4; j++) {
-    // A pebble of a centimetre, laid 75 times at 1 to 4 cm.
-    const push = { seed: 2000 + j, radius: 0.01, amplitude: 0.3, frequency: 1.5 }
-    kit.many(group, denseGeometrySphere(engine, push, 12, 8), pebble, 75, (k) => {
-      const size = 0.5 + 1.5 * denseGeometryHash(606 + j, k)
-      const turn: Vec3 = [0, 6.283 * denseGeometryHash(610 + j, k), 0]
-      return { at: onGround(607 + j, k, 0.005 * size), turn, size }
-    })
+  for (let k = 0; k < 300; k++) {
+    const radius = 0.005 + 0.015 * denseGeometryHash(606, k)
+    const push = { seed: 2000 + k, radius, amplitude: 0.3, frequency: 1.5 }
+    put(group, denseGeometrySphere(engine, push, 12, 8), pebble, onGround(607, k, radius * 0.5))
   }
+  const bolt = denseGeometryBolt(engine)
   const steel = paint('#b8bcc2', 0.3, 1)
-  kit.many(group, denseGeometryBolt(engine), steel, 200, (k) => ({
-    at: onGround(608, k, 0.008),
-    turn: [0, 6.283 * denseGeometryHash(609, k), Math.PI / 2],
-    size: 1,
-  }))
+  for (let k = 0; k < 200; k++)
+    put(group, bolt, steel, onGround(608, k, 0.008), [
+      0,
+      6.283 * denseGeometryHash(609, k),
+      Math.PI / 2,
+    ])
 }
 
 /** Every fixed bay, laid in `world`: the node that turns, which `animate` turns. */

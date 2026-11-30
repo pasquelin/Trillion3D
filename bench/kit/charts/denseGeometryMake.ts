@@ -136,13 +136,6 @@ export function denseGeometryHalves(shape: DenseShape) {
   return shape
 }
 
-/** A placement of an instanced mesh: where, its turn in radians about x, y and z, its scale. */
-export interface DensePlacement {
-  readonly at: Vec3
-  readonly turn: Vec3
-  readonly size: number
-}
-
 /** The makers each bay places with over `engine`: a paint per colour, a mesh put under a parent at
  *  a place, a turn and a scale. */
 export function denseGeometryKit(engine: ChartEngine) {
@@ -175,34 +168,7 @@ export function denseGeometryKit(engine: ChartEngine) {
     parent.add(node)
     return node
   }
-  const { math } = engine
-  const matrix = math.matrix4(),
-    turned = math.quaternion(),
-    angles = math.euler(),
-    where = math.vector3(),
-    scale = math.vector3()
-  /** One instanced mesh of `shape` in `look` under `parent`, of `capacity` placements, placement
-   *  `k` where `placed(k)` says: few contents, many placements. */
-  const many = (
-    parent: DenseNode,
-    shape: DenseShape,
-    look: DensePaint,
-    capacity: number,
-    placed: (k: number) => DensePlacement,
-  ) => {
-    const node = engine.object.instanced(shape, look, capacity)
-    const matrices = new Float32Array(capacity * 16)
-    for (let k = 0; k < capacity; k++) {
-      const { at, turn, size } = placed(k)
-      turned.setFromEuler(angles.set(...turn))
-      matrix.compose(where.set(...at), turned, scale.set(size, size, size))
-      matrices.set(matrix.elements, k * 16)
-    }
-    node.setMatrices(matrices)
-    parent.add(node)
-    return node
-  }
-  return { engine, paint, put, many }
+  return { engine, paint, put }
 }
 
 /** The makers of `denseGeometryKit`. */

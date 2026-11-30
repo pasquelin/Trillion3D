@@ -14,7 +14,7 @@ import { controls, pressControl } from '../controls.ts'
 import type { ChartEngine, ChartWorld } from './chart.ts'
 import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
 import { denseGeometry } from './dense-geometry.ts'
-import { avenueVariants, CROWD, MOST_LOAD, rockMeshes } from './denseGeometryAvenue.ts'
+import { BOULDERS_A_LOAD, MOST_LOAD, ROCKS_A_LOAD } from './denseGeometryAvenue.ts'
 import { denseGeometryBuilt, type DenseShape } from './denseGeometryMake.ts'
 import { denseGeometryFbm, denseGeometrySphereLattice } from './denseGeometryNoise.ts'
 import { denseGeometrySphere } from './denseGeometryShapes.ts'
@@ -23,103 +23,62 @@ import { denseGeometrySphere } from './denseGeometryShapes.ts'
 const BARE: ChartEngine = { geometry, light, material, math, object }
 const WITH_LISTS: ChartEngine = { ...BARE, buffer }
 
-/** What the load laid in `world`: the avenue's distinct contents and its meshes, the crowd's
- *  placements, the small rocks in the scene. */
+/** What the load laid in `world`: the avenue's distinct contents, its meshes, the boulders drawn,
+ *  the small rocks in the scene. */
 function laid(world: ChartWorld) {
   const named = (name: string) => world.scene.children.filter((node) => node.name === name)
   const avenue = named('avenue') as unknown as { geometry: DenseShape }[]
-  const [crowd] = named('boulders') as unknown as { count: number }[]
+  const [boulders] = named('boulders') as unknown as { count: number }[]
   return {
     contents: new Set(avenue.map(({ geometry: shape }) => shape)).size,
     meshes: avenue.length,
-    crowd: crowd!.count,
+    boulders: boulders!.count,
     rocks: named('rock'),
   }
 }
 
-/** What `world` weighs, by the walk of the mission's weigh script: every node holding a geometry,
- *  its triangles its index's count over three; the distinct geometries, their triangles in all
- *  and the most of one; the triangles placed, each node's times its instances. */
-function weigh(world: ChartWorld) {
-  const seen = new Map<unknown, number>()
-  let placed = 0
-  world.scene.traverse((node) => {
-    const { geometry: shape, count } = node as unknown as { geometry?: DenseShape; count?: number }
-    if (!shape) return
-    const triangles = (shape.getIndex()?.count ?? shape.getAttribute('position')!.count) / 3
-    seen.set(shape, triangles)
-    placed += triangles * (count ?? 1)
-  })
-  const each = [...seen.values()]
-  const sum = each.reduce((a, b) => a + b, 0)
-  return { geometries: seen.size, triangles: sum, largest: Math.max(...each), placed }
-}
-
-/** A headless world dressed by the chart, its settings declared — laid at its least load, which
- *  the page opens at —, and the milliseconds that first lay took. */
+/** A headless world dressed by the chart, its settings declared, laid at its least load. */
 async function dressedAtLeast(t: TestContext) {
   freshPanels(t)
   const { world, dressed: chart } = await dressed(t, denseGeometry)
-  const start = performance.now()
   controls(denseGeometry.controls!, chart.onChange)
-  return { world, ms: performance.now() - start }
+  pressControl('load', 1)
+  return world
 }
 
-const M = 1e6
-
-// Mutants: a finer variant at the least load, red on its largest content; the crowd's count left
-// at its capacity, red on the placed triangles; every rock its own content, red on the geometries.
-test('the least load, which the page opens at, is light', async (t) => {
-  assert.equal((denseGeometry.controls!.load as readonly number[])[2], 1, 'opens at the least')
-  const { world, ms } = await dressedAtLeast(t)
-  const { rocks, ...avenue } = laid(world)
-  assert.deepEqual(avenue, { contents: 2, meshes: 2 * 31, crowd: CROWD[0] })
-  assert.equal(rocks.length, rockMeshes(1))
-  const { geometries, triangles, largest, placed } = weigh(world)
-  assert.ok(ms < 400, `laid in ${ms | 0} ms`)
-  assert.ok(geometries <= 40, `${geometries} geometries`)
-  assert.ok(triangles <= 1.2 * M, `${triangles} distinct triangles`)
-  assert.ok(largest <= 150_000, `a content of ${largest} triangles`)
-  assert.ok(placed <= 80 * M, `${placed} triangles placed`)
-})
-
-// Mutants: the crowd grown by a placement a step, red on the doubling; the rows all there from the
-// least, red on the growth of the contents; a rock made again at each lay, red on the rock kept.
-test('each step about doubles what is placed, up to more than a frame and less than a tab', async (t) => {
-  const { world } = await dressedAtLeast(t)
-  const steps = [weigh(world)]
-  const firstRock = laid(world).rocks[0]
-  for (let load = 2; load <= MOST_LOAD; load++) {
-    const start = performance.now()
-    pressControl('load', load)
-    assert.ok(performance.now() - start < 4000, `load ${load} laid under 4 s`)
-    const step = weigh(world),
-      before = steps[steps.length - 1]!
-    steps.push(step)
-    const grown = step.placed / before.placed
-    assert.ok(grown > 1.5 && grown < 2.8, `load ${load}: placed ×${grown.toFixed(2)}`)
-    assert.ok(step.geometries > before.geometries, `load ${load}: more contents`)
-  }
-  const most = steps[steps.length - 1]!
-  assert.ok(most.geometries <= 160, `${most.geometries} geometries at the most`)
-  assert.ok(most.triangles <= 6 * M, `${most.triangles} distinct triangles at the most`)
-  assert.ok(most.placed <= 3000 * M, `${most.placed} placed at the most`)
-  const { rocks, ...avenue } = laid(world)
-  assert.deepEqual(avenue, {
-    contents: 4 * avenueVariants(MOST_LOAD),
-    meshes: 4 * 31,
-    crowd: CROWD[MOST_LOAD - 1],
-  })
-  assert.equal(rocks.length, rockMeshes(MOST_LOAD))
+// Mutants: the variant a stop wears taken modulo the most load, red on the contents at the least;
+// the boulders' count left at the capacity, red on the least; a rock made again at each lay, red on
+// the first rock kept.
+test('each load lays four distinct contents, 8000 boulders and 256 rocks a load, up then down', async (t) => {
+  const world = await dressedAtLeast(t)
+  const least = laid(world)
+  assert.deepEqual(
+    { ...least, rocks: least.rocks.length },
+    { contents: 4, meshes: 4 * 31, boulders: BOULDERS_A_LOAD, rocks: ROCKS_A_LOAD },
+  )
+  pressControl('load', MOST_LOAD)
+  const most = laid(world)
+  assert.deepEqual(
+    { ...most, rocks: most.rocks.length },
+    {
+      contents: 4 * MOST_LOAD,
+      meshes: 4 * 31,
+      boulders: BOULDERS_A_LOAD * MOST_LOAD,
+      rocks: ROCKS_A_LOAD * MOST_LOAD,
+    },
+  )
   pressControl('load', 1)
-  assert.deepEqual(weigh(world).placed, steps[0]!.placed, 'down again: the least load')
-  assert.equal(laid(world).rocks[0], firstRock, 'a rock is made once, shown again')
+  const again = laid(world)
+  assert.equal(again.contents, 4, 'down again: the least load’s variants')
+  assert.equal(again.boulders, BOULDERS_A_LOAD)
+  assert.equal(again.rocks.length, ROCKS_A_LOAD)
+  assert.equal(again.rocks[0], least.rocks[0], 'a rock is made once, shown again')
 })
 
 // Mutants: `animate` not writing the turn, red on the moved turn; the turn read off a clock that
 // runs paused, red on the paused frames.
 test('the turntable turns on the world’s clock and stands on a paused one', async (t) => {
-  const { world } = await dressedAtLeast(t)
+  const world = await dressedAtLeast(t)
   const popping = world.scene.children.find(({ name }) => name === 'popping')!
   const knot = popping.children[0]!
   world.render()
@@ -199,6 +158,7 @@ test('it dresses at its least load with no vertex lists, pictures nor compiler h
   const world = await headlessWorld(t)
   const chart = denseGeometry.dress(world, BARE)
   controls(denseGeometry.controls!, chart.onChange)
+  pressControl('load', 1)
   world.render()
-  assert.equal(laid(world).contents, 2)
+  assert.equal(laid(world).contents, 4)
 })
