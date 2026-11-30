@@ -23,6 +23,9 @@ let running: ReturnType<typeof runCompilerHost> | null = null
 const stopped = (trap: string) =>
   scope.postMessage({ type: 'end', end: { exit: TRAPPED, files: new Map(), trap } })
 
+// The run a job starts is returned, a promise settled once its end is told, handed over or not: a
+// browser ignores it; the bench's worker answers its rest ask once it settled
+// (`bench/kit/workerBoot.ts`), so no frame begins while a compilation the page waits on runs.
 scope.onmessage = ({ data }) => {
   if (data.type === 'input') {
     running?.input(data.line)
@@ -43,13 +46,13 @@ scope.onmessage = ({ data }) => {
       if (text) scope.postMessage({ type: 'output', fd, text })
     },
   })
-  void running.done
+  // An end that cannot be handed over is told as a stop, never left unsaid.
+  return running.done
     .then((end) => {
       const files = trimmed(end.files)
       const moved = new Set([...files.values()].map((bytes) => bytes.buffer as ArrayBuffer))
       scope.postMessage({ type: 'end', end: { ...end, files } }, [...moved])
     })
-    // An end that cannot be handed over is told as a stop, never left unsaid.
     .catch((error: unknown) => stopped(`the host could not hand the end over: ${String(error)}`))
 }
 scope.onmessageerror = () => stopped("the compilation's job could not be read")

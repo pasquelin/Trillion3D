@@ -98,11 +98,28 @@ export async function workerInThread(
   return (data: ToPhysics) => (scope.onmessage as (event: { data: ToPhysics }) => void)({ data })
 }
 
+/** The physics worker's start on an 8-body budget (over `limits`) for `threads` threads, its module
+ *  at `wasm`. */
+export function physicsStart(wasm: string, threads = 1, limits: Partial<PhysicsBudget> = {}) {
+  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 8, memoryBytes: 64 << 20, ...limits }
+  return {
+    type: 'start',
+    protocol: PHYSICS_LAYOUT_VERSION,
+    wasm,
+    budget,
+    threads,
+    step: PHYSICS_STEP,
+    restitutionThreshold: DEFAULT_RESTITUTION_THRESHOLD,
+    penetrationSlop: DEFAULT_PENETRATION_SLOP,
+    buffers: [0, 1].map(() => new ArrayBuffer(resultWords(budget) * 4)),
+  } satisfies ToPhysics
+}
+
 /**
  * The physics worker's own code run in this thread on `clock` (what it times its steps by), sent
- * its start on an 8-body budget (over `limits`) for `threads` threads, its module fetched as
- * `answer` has it; `ready` resolves when it says so. Its messages are kept in `sent`, each buffer
- * copied as it was sent. The globals it replaces stay replaced.
+ * its start (`physicsStart`) for `threads` threads, its module fetched as `answer` has it; `ready`
+ * resolves when it says so. Its messages are kept in `sent`, each buffer copied as it was sent.
+ * The globals it replaces stay replaced.
  */
 export async function launchedWorker(
   clock: () => number,
@@ -124,21 +141,9 @@ export async function launchedWorker(
     threads > 1 ? './joltPhysicsThreads.wasm' : './joltPhysics.wasm',
     answer,
   )
-  const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 8, memoryBytes: 64 << 20, ...limits }
-  const buffers = [0, 1].map(() => new ArrayBuffer(resultWords(budget) * 4))
-  const step = PHYSICS_STEP
-  receive({
-    type: 'start',
-    protocol: PHYSICS_LAYOUT_VERSION,
-    wasm: 'x',
-    budget,
-    threads,
-    step,
-    restitutionThreshold: DEFAULT_RESTITUTION_THRESHOLD,
-    penetrationSlop: DEFAULT_PENETRATION_SLOP,
-    buffers,
-  })
-  return { sent, receive, budget, ready }
+  const start = physicsStart('x', threads, limits)
+  receive(start)
+  return { sent, receive, budget: start.budget, ready }
 }
 
 /** `launchedWorker` on one thread over `limits`, once ready. */
