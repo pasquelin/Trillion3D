@@ -162,7 +162,8 @@ export async function finishPreparation(
     },
   ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
-  await gpu.deferred?.litReady
+  // Named as a step, as is all the wait below, the opening's longest: the first image's programs.
+  await step('programs of the first image', async () => gpu.deferred?.litReady)
   // What the first frame binds of the lit program once it landed — the compositions that finish its
   // image —, asked as a frame entry asks it.
   askFramePipelines(rt, true)

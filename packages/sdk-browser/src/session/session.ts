@@ -77,9 +77,9 @@ export function createExplorerSession(options: MeasuredWorldOptions, label: stri
       /* Diagnostic observers cannot interrupt rendering. */
     }
   }
-  const opening = watchOpening(label)
+  const opening = watchOpening(label, undefined, options.onOpeningStep)
   const diagnose = (phase: string, message: string, context: Record<string, unknown> = {}) => {
-    opening.note(phase, message)
+    opening.note(phase, message, context)
     diagnosticChannel.emit({ phase, message, context })
   }
   const preparationStart = cpuNow()
