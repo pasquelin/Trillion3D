@@ -1,0 +1,84 @@
+/**
+ * The steps a person waits through while a world opens and loads, each by a stable id and its
+ * English words (`LOADING_WORDS`): what `world.loading` says, and what the engine's indicator
+ * shows in the page's words where it gives them. The opening's steps are those its session notes
+ * (`../../openWatch.ts`): the preparation's phases, then each named step of the GPU preparation
+ * (`frame/prepare/preparePages.ts`, `preparePhases.ts`, `cut.ts`), read here into their ids.
+ */
+export const LOADING_WORDS = {
+  device: 'Asking for the graphics device',
+  models: 'Loading the models',
+  opening: 'Opening the view',
+  cache: 'Reading the cache',
+  scene: 'Reading the scene',
+  pages: 'Loading the pages of the view',
+  textures: 'Preparing the textures',
+  blendResources: 'Preparing the see-through surfaces',
+  visibilityPrograms: 'Compiling the visibility programs',
+  transparentCompaction: 'Preparing the see-through layers',
+  lightingPrograms: 'Compiling the lighting programs',
+  directLights: 'Preparing the lights',
+  shadowPipelines: 'Compiling the shadow programs',
+  globalPasses: 'Compiling the light passes',
+  gpuCut: 'Cutting the geometry for the view',
+  coverageBootstrap: 'Preparing the first cut',
+  firstImagePrograms: 'Compiling the programs of the first image',
+  image: 'Drawing the first image',
+} as const
+
+/** A step a person waits through (`LOADING_WORDS`). */
+export type WorldLoadingStep = keyof typeof LOADING_WORDS
+
+/** The named steps of the GPU preparation, by the name the engine notes each under. */
+const PREPARATION_STEPS: Readonly<Record<string, WorldLoadingStep>> = {
+  textures: 'textures',
+  'blend resources': 'blendResources',
+  'visibility programs': 'visibilityPrograms',
+  'transparent compaction': 'transparentCompaction',
+  'lighting and antialiasing programs': 'lightingPrograms',
+  'direct lights': 'directLights',
+  'shadow pipelines': 'shadowPipelines',
+  'global passes': 'globalPasses',
+  'GPU cut': 'gpuCut',
+  'coverage bootstrap': 'coverageBootstrap',
+  'programs of the first image': 'firstImagePrograms',
+}
+
+/** The preparation's phases (`session.ts`, `progress`), by the phase each is noted under. */
+const PREPARATION_PHASES: Readonly<Record<string, WorldLoadingStep>> = {
+  manifest: 'cache',
+  scene: 'scene',
+  resources: 'scene',
+  pages: 'pages',
+  ready: 'image',
+}
+
+/** A step as the opening noted it: its id and its count, where it has one. */
+export type NotedStep = {
+  step: WorldLoadingStep
+  completed: number | null
+  total: number | null
+}
+
+const count = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+
+/**
+ * The step a note of the opening (`phase`, `message`, `context`, as `diagnose` says it) names:
+ * a phase of the preparation with its count, or a named step of the GPU preparation — a cut's
+ * sub-step (`GPU cut: pack`) is its cut's; any other step of it is the view opening. `null` for a
+ * note that names no step (a capability granted, the configuration, a disposal).
+ */
+export function stepOfNote(
+  phase: string,
+  message: string,
+  context: Readonly<Record<string, unknown>> = {},
+): NotedStep | null {
+  if (phase === 'preparation') {
+    const step = PREPARATION_PHASES[String(context.phase)] ?? 'opening'
+    return { step, completed: count(context.completed), total: count(context.total) }
+  }
+  if (phase !== 'engine-preparation-step') return null
+  const named = PREPARATION_STEPS[message] ?? PREPARATION_STEPS[message.split(':')[0]]
+  return { step: named ?? 'opening', completed: null, total: null }
+}
