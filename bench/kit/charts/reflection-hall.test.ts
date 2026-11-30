@@ -1,0 +1,75 @@
+// The reflection hall's own facts (`reflection-hall.ts`): what each load lays, up then down, in a
+// headless world dressed without the pictures made by code or the compiler run in a page; what
+// moves moves on the world's clock and stands on a paused one.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { controls, pressControl } from '../controls.ts'
+import { dressed, freshPanels } from './charts.fixture.ts'
+import { reflectionHall } from './reflection-hall.ts'
+import { REFLECTION_HALL_LOAD, reflectionHallCounts } from './reflectionHallKit.ts'
+
+const [LEAST, MOST, START] = REFLECTION_HALL_LOAD
+/** The nodes a unit of load adds: three chrome spheres, a hovering block's three parts four
+ *  times, an orbiter and a racer. */
+const NODES_A_LOAD = 3 + 3 * 4 + 2
+
+/** The hall dressed in a headless world, its panel told, at the load a page opens at. */
+async function hall(t: TestContext) {
+  freshPanels(t)
+  const { world, dressed: chart } = await dressed(t, reflectionHall)
+  controls(reflectionHall.controls!, chart.onChange)
+  return world
+}
+
+type Child = {
+  position: { x: number; y: number; z: number }
+  instanceMatrix?: { count: number }
+  count?: number
+}
+
+/** The counts of the beads' three kinds: the nodes of many copies whose capacity is the most's. */
+const beadsOf = (children: readonly Child[]) =>
+  children
+    .filter(({ instanceMatrix }) => instanceMatrix?.count === reflectionHallCounts(MOST).beads)
+    .map(({ count }) => count)
+
+// Mutants: a part of the hovering blocks shown at another count, red on the nodes; the beads' count
+// left at the load a page opens at, red on the beads.
+test('each load lays its spheres, blocks, beads and movers, up then down, the bays staying', async (t) => {
+  const world = await hall(t)
+  const children = () => world.scene.children as unknown as Child[]
+  const atStart = children().length
+  assert.deepEqual(beadsOf(children()), [50 * START, 50 * START, 50 * START])
+  const laid: Record<number, number> = {}
+  for (const load of [LEAST, MOST, LEAST, START]) {
+    pressControl('load', load)
+    world.render()
+    laid[load] ??= children().length
+    assert.equal(children().length, laid[load], `load ${load} lays the same nodes each time`)
+    assert.equal(children().length - atStart, NODES_A_LOAD * (load - START), `load ${load}`)
+    assert.deepEqual(beadsOf(children()), Array(3).fill(reflectionHallCounts(load).beads))
+  }
+})
+
+/** Each child's place, as a key. */
+const places = (children: readonly Child[]) =>
+  children.map(({ position: { x, y, z } }) => `${x},${y},${z}`)
+
+// Mutants: the animation written from a time carried over frames, or the lamp left unwritten, red on
+// the count moved; the pause not standing the clock, red on the paused frames.
+test('the orbiters, the racers and the swinging lamp move on the clock and stand on a paused one', async (t) => {
+  const world = await hall(t)
+  pressControl('load', 2)
+  for (let tick = 0; tick < 3; tick++) world.render()
+  const children = () => world.scene.children as unknown as Child[]
+  const before = places(children())
+  for (let tick = 0; tick < 3; tick++) world.render()
+  const moved = places(children()).filter((place, k) => place !== before[k]).length
+  // Two orbiters, two racers, the lamp and its bulb.
+  assert.equal(moved, 2 * 2 + 2)
+  pressControl('pause', true)
+  world.render()
+  const paused = places(children())
+  for (let tick = 0; tick < 3; tick++) world.render()
+  assert.deepEqual(places(children()), paused, 'a paused clock moves nothing')
+})
