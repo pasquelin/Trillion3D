@@ -215,6 +215,22 @@ float landingCrouch(Rig &rig, float push, float dt) {
   return depth * l.left;
 }
 
+float paceCrouch(Rig &rig, float asked, float pull, Vec3 up, float dt) {
+  Reflexes &r = rig.reflexes;
+  float left = r.crouched - asked;
+  // As deep or deeper, or let up by its legs' own push (a hop's push off): as asked.
+  if (left <= 0 || r.pushed.Dot(up) > 0) return r.crouched = asked;
+  // Given back: up from where it stands no faster than its legs follow it on the ground — their
+  // joints, springs of `muscle.frequency` damped `muscle.damping` of the critical, lag a rise of v
+  // by 2·damping·v / ω, which stands its soles that far over the ground: within `body.touchGap`
+  // they still touch it —, and slowed no harder than its weight stops it where it is asked,
+  // √(2·pull·left): its soles bear it all the way up. There, it stands as asked.
+  float lag = 2 * rig.tuned[TUNE_MUSCLE_DAMPING] / (2 * JPH_PI * rig.tuned[TUNE_MUSCLE_FREQUENCY]);
+  float follow = rig.tuned[TUNE_BODY_TOUCH_GAP] / lag, atOnce = left / dt;
+  float speed = std::min({follow, std::sqrt(2 * pull * left), atOnce});
+  return r.crouched = speed < atOnce ? r.crouched - speed * dt : asked;
+}
+
 bool landTrained(Rig &rig, float dt, Vec3 up) {
   Reflexes &r = rig.reflexes;
   Landing &l = r.landing;
