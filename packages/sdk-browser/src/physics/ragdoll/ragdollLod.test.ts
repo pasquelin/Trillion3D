@@ -1,13 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joint } from '../../../../sdk-core/src/physics/joint/joint.ts'
-import { RAGDOLL_HAND } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import {
+  RAGDOLL_HAND,
+  RAGDOLL_STATUS,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { gap, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
 import { block, centreOf, made, personJoints, target, tipOf } from './ragdollBehaviour.fixture.ts'
 import { rankOf } from './ragdollBehaviourBody.fixture.ts'
-import { heard, standing } from './ragdollReflexes.fixture.ts'
+import { FELLS, heard, shove, standing } from './ragdollReflexes.fixture.ts'
+import { demote } from './ragdollLod.ts'
+import type { Made } from './ragdollMade.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -31,6 +36,65 @@ test('past its budget, the level of detail lets the farthest ragdoll go, and tak
   world.view.reach = 3
   world.run(5)
   assert.ok(near.demoted && far.demoted, 'beyond the simulation range, every one is let go')
+})
+
+test('an active ragdoll off its balance keeps its place in the budget though another stands nearer the eye: let go of, the animation would undo its fall', async () => {
+  const world = await ragdollWorld({ ragdolls: 1 })
+  const near = world.place(0, 0).ragdoll,
+    far = world.place(0, -30).ragdoll
+  near.mode = far.mode = 'active'
+  const told = heard(near)
+  world.run(30)
+  assert.deepEqual([near.demoted, far.demoted], [false, true], 'one simulated: the nearer')
+  shove(near, [0, 0, 1], FELLS)
+  for (let frames = 0; frames < 60 && !told.includes('lostBalance'); frames++) world.run(1)
+  assert.ok(told.includes('lostBalance'), `shoved, it lost its balance (${told})`)
+  // The eye goes over to the other one, nearer now: the budget's one place would be its own.
+  world.view.eye = [0, 1.5, -36]
+  world.run(240)
+  assert.ok(near.fallen, `it fell where it was shoved (${told})`)
+  assert.deepEqual([near.demoted, far.demoted], [false, true], 'down, it keeps its place')
+  // Past the simulation range it is let go of as any other: the one within it takes the place.
+  world.view.reach = 10
+  world.run(5)
+  assert.deepEqual([near.demoted, far.demoted], [true, false], 'past the range, the other')
+})
+
+test("past the eye's reach a ragdoll off its feet holds no place: one within it takes the budget's in that very pass", () => {
+  /** What the level of detail reads of an active ragdoll simulated at the last frame: what the
+   *  module told of it and how far along z its root stands. */
+  const one = (z: number, status: number) =>
+    ({
+      ragdoll: { mode: 'active', _status: status, _demoted: false },
+      mode: 'active',
+      grounded: false,
+      demoted: false,
+      pose: { part: () => ({ p: [0, 0, z] }) },
+    }) as unknown as Made
+  const down = one(30, RAGDOLL_STATUS.fallen),
+    standing = one(5, 0)
+  demote([down, standing], [0, 0, 0], 10, 1)
+  assert.deepEqual([down.demoted, standing.demoted], [true, false])
+})
+
+test('shoved, an active ragdoll two centimetres nearer the eye than the next one is not let go of before its balance is told lost: on its feet it is measured where its animation stands', async () => {
+  const world = await ragdollWorld({ ragdolls: 1 })
+  const near = world.place(-1, 0).ragdoll,
+    next = world.place(1.1, 0).ragdoll
+  near.mode = next.mode = 'active'
+  const told = heard(near)
+  world.run(30)
+  assert.deepEqual([near.demoted, next.demoted], [false, true], 'one simulated: the nearer')
+  // Away from the eye: the shove takes its body past the next one's distance within a frame, and
+  // the module tells its balance lost some frames later.
+  shove(near, [0, 0, -1], FELLS)
+  let letGo = 0
+  for (let frames = 0; frames < 240; frames++) {
+    world.run(1)
+    if (near.demoted) letGo++
+  }
+  assert.equal(letGo, 0, `never let go of (${told})`)
+  assert.ok(near.fallen, `it fell (${told})`)
 })
 
 type World = Awaited<ReturnType<typeof ragdollWorld>>
