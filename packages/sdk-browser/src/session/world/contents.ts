@@ -338,16 +338,7 @@ function newContentsState(
     ...{ leavings: [], hidden, came: new Set(), went: new Set(), destroyed: new Set(), lit: false },
   }
   watch.bind(state)
-  followRooted(state)
   return state
-}
-
-/** A resource that took its roots once its meshes were seated: they join their assemblies. */
-function followRooted(state: ContentsState) {
-  state.cuts.rooted = (mesh) => {
-    const seat = state.batches.seats.get(mesh)
-    if (seat) state.assemblies.seated(mesh, seat.batch)
-  }
 }
 
 /** `node` moved, hid, showed or changed how it casts: its rows are written again before the next

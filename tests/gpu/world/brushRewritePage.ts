@@ -99,7 +99,7 @@ async function opened(shape: Shape, dynamic: boolean) {
 /** How the chunk joins and is stroked: drawn before the stroke or not (`before`), what is done to
  *  it once the world holds an image (`then`), the frames a dab is made at (`dabs`), whether a
  *  fresh world draws it as a dynamic geometry (`dynamic`), and the frame past which the play waits
- *  for its last cut's refined levels to draw it (`refinedAfter`). */
+ *  for its last cut, with its levels, to draw it (`refinedAfter`). */
 type Stroke = {
   before: boolean
   then: (world: World, shape: Shape | undefined) => Shape
@@ -121,13 +121,16 @@ const seatOf = (world: World, mesh: Mesh) => world.scene._link?.seat?.(mesh) ?? 
 type SeatRead = ReturnType<typeof seatOf>
 const sameSeat = (a: SeatRead, b: SeatRead) => a?.batch === b?.batch && a?.row === b?.row
 
-/** Whether `world` draws `mesh` from its geometry's refined levels: a resource cut again with its
- *  coarser levels, keyed as its first cut's and `/levels` (`session/world/cuts.ts`, `swapIn`). */
-const onLevels = (world: World, mesh: Mesh) =>
-  !!(drawnFromIn(world, mesh) as { key?: string } | undefined)?.key?.endsWith('/levels')
+/** What a resource holds of its cut: the groups its coarser levels replace their pages with. */
+type Leveled = { runtime?: { primitive?: { structure?: { groups: readonly unknown[] } } } }
+
+/** Whether `world` draws `mesh` from a resource cut with its coarser levels: a static mesh made in
+ *  code is cut once so (`session/world/cutContent.ts`, `refinable`). */
+export const onLevels = (world: object, mesh: Mesh) =>
+  !!(drawnFromIn(world, mesh) as Leveled | undefined)?.runtime?.primitive?.structure?.groups.length
 
 /** The frames at which each of `meshes` was handed over to another row — the row it drew from left
- *  for a new one —, those at which that row was its geometry's refined levels, and whether each is
+ *  for a new one —, those at which that row was cut with its geometry's levels, and whether each is
  *  drawn from the row it held as the play ended (`ended`). */
 function handOversOf(world: World, meshes: readonly Mesh[]) {
   const seats = meshes.map(() => null as SeatRead),
@@ -149,7 +152,7 @@ function handOversOf(world: World, meshes: readonly Mesh[]) {
 /** Frames drawn as they come, the camera still, `step` run before each: `least` of them at least,
  *  and, where `done` waits on hand-overs, until it holds and `PLAY_AFTER` more were drawn past the
  *  last. Each frame's red pixels, the frames each of `meshes` was handed over at and those it was
- *  handed to its refined levels at, and what tells, once the world settled, whether each is drawn
+ *  handed to a row cut with its levels at, and what tells, once the world settled, whether each is drawn
  *  from the row it ended the play on. */
 export async function play(
   world: World,
@@ -169,12 +172,12 @@ export async function play(
   return { reds, handOvers: seats.at, refinedAt: seats.refinedAt, ended: seats.ended }
 }
 
-/** Whether the hand-overs each mesh of a play had, frame by frame, and those to its refined levels,
+/** Whether the hand-overs each mesh of a play had, frame by frame, and those to a row cut with its levels,
  *  are those it waits on. */
 type Done = (handOvers: number[][], refinedAt: number[][]) => boolean
 
 /** The red pixels of each frame of the stroke and of the frames that wait on its hand-overs, the
- *  frames the chunk was handed over at and those it was handed to its refined levels at, whether
+ *  frames the chunk was handed over at and those it was handed to a row cut with its levels at, whether
  *  the settled world draws it from the row it ended the play on, the sessions opened, and how far
  *  the settled image lies from a fresh open's. */
 async function stroke({ before, then, dabs, dynamic, refinedAfter }: Stroke) {
@@ -192,7 +195,7 @@ async function stroke({ before, then, dabs, dynamic, refinedAfter }: Stroke) {
         const step = at < STROKE ? dabs(at) : undefined
         if (step !== undefined) dab(shape, step)
       },
-      // Its last cut's refined levels draw it: handed over to them past the last dab.
+      // Its last cut, with its levels, draws it: handed over to it past the last dab.
       done:
         refinedAfter === undefined
           ? undefined
@@ -228,8 +231,8 @@ export const runBecomes = () =>
 const RECUT_LAST = 21
 
 /** Left static and cut again at every third frame's dab, the last at frame 21; then played until
- *  its last cut's refined levels draw it — handed over on its one level first, or straight to them
- *  where both drew at one step, the newest row that draws taken (`seats.ts`, `handOver`). */
+ *  its last cut, with its levels, draws it — the newest row that draws taken (`seats.ts`,
+ *  `handOver`). */
 export const runRecut = () =>
   stroke({
     ...{ before: true, then: (_: World, shape: Shape | undefined) => shape! },

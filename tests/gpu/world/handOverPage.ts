@@ -1,9 +1,9 @@
 // Page of the hand-over proof (`hand-over.gpu.ts`): code-made balls a running world joins — eight
-// added in one frame to a world holding its floor, or one drawn and given another geometry, static
-// or dynamic, the camera still or nudged by a hair at each frame —, each cut on its one level, then
-// on its refined levels, joined hidden and handed over
+// added in one frame to a world holding its floor, each cut once with its levels and joined once, or
+// one drawn and given another geometry, static or dynamic, the camera still or nudged by a hair at
+// each frame, its new row joined hidden and handed over
 // (`packages/sdk-browser/src/session/world/seats.ts`). Each frame drawn as it comes until every mesh
-// was handed over to the row the case ends it on, inside the play; then the settled image's red
+// draws from the row the case ends it on, inside the play; then the settled image's red
 // pixels, whether the settled world draws each mesh from the row the play ended on, and the pages the
 // streaming was asked for whole sources (`prefetched`). The balls are painted unlit: a frame's red
 // pixels are what it drew of them, never their light. A generated scene.
@@ -12,7 +12,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { changed, frame, imageOf, open, type World } from './appendProof.ts'
-import { floor, play, PLAY_AFTER, redOf } from './brushRewritePage.ts'
+import { floor, onLevels, play, PLAY_AFTER, redOf } from './brushRewritePage.ts'
 import { handedToLevels } from './handOverJudge.ts'
 
 /** The engine runtime of the world opened last: its residency's counters. */
@@ -28,7 +28,8 @@ const prefetched = () => runtime()?.services.residency.counters.prefetched ?? -1
  *  what a frame drew must not read. */
 const FLAT = material.meshBasic({ color: 0xd02020 })
 
-/** A ball half a metre across, of about a thousand triangles: more than one cluster, refined. */
+/** A ball half a metre across, of about a thousand triangles: more than one cluster, cut with its
+ *  levels. */
 const ball = (segments = 32) => geometry.sphere(0.5, segments, segments / 2)
 
 /** The red pixels of `world`'s image once the change made since `before` settled. */
@@ -37,8 +38,8 @@ async function settledRed(world: World, before: string) {
   return redOf(await imageOf(world))
 }
 
-/** Eight red balls added in one frame to a world holding its floor, two rows of four: each handed
- *  over to its refined levels inside the play. */
+/** Eight red balls added in one frame to a world holding its floor, two rows of four: each cut once
+ *  with its levels and drawn from them inside the play, never handed over (`levels`, per ball). */
 export async function runBurst() {
   const { world, close } = open()
   try {
@@ -58,13 +59,11 @@ export async function runBurst() {
         const [a, b, c, d, e, f, g, h] = balls
         world.scene.add(a, b, c, d, e, f, g, h)
       },
-      done: (handOvers, refinedAt) =>
-        handOvers.every((frames, k) =>
-          handedToLevels({ handOvers: frames, refinedAt: refinedAt[k] }),
-        ),
+      done: () => balls.every((mesh) => onLevels(world, mesh)),
     })
     const settled = await settledRed(world, digest)
-    return { ...played, ended: ended(), settled, meshes: balls.length }
+    const levels = balls.map((mesh) => onLevels(world, mesh))
+    return { ...played, ended: ended(), levels, settled, meshes: balls.length }
   } finally {
     close()
   }
@@ -72,7 +71,7 @@ export async function runBurst() {
 
 /** A red ball drawn, then given another — finer — ball, static then `dynamic`, the camera still;
  *  then static, finer still, with the camera nudged by a hair at each frame (`turning`): a static
- *  one cut on its one level and on its refined levels, handed over to them; a dynamic one to its
+ *  one cut once with its levels, handed over to them; a dynamic one to its
  *  rewritten row. Under a still camera a row waits on the pages the camera asks of it, none
  *  prefetched; under one that left the view its last readback was cut for, on every page of its
  *  source, the missing ones prefetched (`webgpuSourceAsked` 'moved', `pagesOf`). */

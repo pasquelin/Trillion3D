@@ -10,7 +10,7 @@
  * one a window later), every rewrite of it read and uploaded and every resource of it landed
  * (`waitOf`), it leaves that path (`step`): its holders are told it changed, its version the same
  * (`Geometry._listeners`), and the meshes drawing it are read again and cut static once, with
- * their coarser levels (`../cuts.ts`, `refinable`), each drawing its dynamic resource until the static
+ * their coarser levels (`../cutContent.ts`, `refinable`), each drawing its dynamic resource until the static
  * one draws with every page resident (`../contents.ts`, `handOver`) — the same triangles, no image
  * without them —; one no mesh draws any more simply leaves it. Its next rewrite turns it dynamic
  * again at once, said again: its stroke goes on. An edited landscape is drawn its static way again once its edits

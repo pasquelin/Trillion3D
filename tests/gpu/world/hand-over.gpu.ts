@@ -1,9 +1,9 @@
-// A code-made mesh a running world joins is cut on its one level, drawn, cut on its refined levels,
-// joined hidden and handed over to them once the pages its view asks have landed
-// (`packages/sdk-browser/src/session/world/seats.ts`, `webgpuSourceAsked`): on the device, no image
-// through it loses the mesh, draws part of it, nor draws a row coarser at its swap than once its
-// pages land — eight balls added in one frame, a ball given another geometry, static or dynamic
-// (`handOverPage.ts`). The balls are painted unlit, so each frame's red pixels are what it drew of
+// A code-made mesh a running world joins is cut once, with its levels, and joined once; a mesh given
+// another geometry has its new row joined hidden and handed over to it once the pages its view asks
+// have landed (`packages/sdk-browser/src/session/world/seats.ts`, `webgpuSourceAsked`): on the
+// device, no image through it loses the mesh, draws part of it, nor draws a row coarser at its swap
+// than once its pages land — eight balls added in one frame, a ball given another geometry, static
+// or dynamic (`handOverPage.ts`). The balls are painted unlit, so each frame's red pixels are what it drew of
 // them; they are printed with the frames of the hand-overs and judged by `handOverJudge.ts`: every
 // frame between two hand-overs draws what the last of them draws, the rows drawn last the settled
 // image, and each mesh ends the play on the row the settled world draws it from.
@@ -17,10 +17,11 @@ import {
   runPageProof,
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
-import { brokenRule, endedAwry, firstWhole, type Played } from './handOverJudge.ts'
+import { brokenRule, endedAwry, firstWhole, lostAfterWhole, type Played } from './handOverJudge.ts'
 
-/** What the page gives of a play (`handOverPage.ts`). */
-type Page = Played & { refinedAt: number[][]; ended: boolean[] }
+/** What the page gives of a play (`handOverPage.ts`); a burst's, whether each mesh draws from its
+ *  levels as it ends (`levels`). */
+type Page = Played & { refinedAt: number[][]; ended: boolean[]; levels?: boolean[] }
 
 /** Runs `method` of the page. */
 const run = async (method: string) => {
@@ -42,12 +43,12 @@ const NUDGED = 2
 /**
  * `played` holds the hand-over's rule (`brokenRule`) — `slack` the pixels its camera's nudges may
  * move —, and each mesh was handed over inside the play to the row the settled world draws it from:
- * its refined levels where `levels` (`endedAwry`). Returns the first frame that draws them whole.
+ * a row cut with its levels where `levels` (`endedAwry`). Returns the first frame that draws them whole.
  */
 function assertPlayed(t: TestContext, played: Page, name: string, slack: number, levels: boolean) {
   const { settled, handOvers, refinedAt, reds } = played
   t.diagnostic(
-    `${name}: settled ${settled}, hand-overs ${JSON.stringify(handOvers)}, to refined levels ${JSON.stringify(refinedAt)}, reds ${reds}`,
+    `${name}: settled ${settled}, hand-overs ${JSON.stringify(handOvers)}, to levels ${JSON.stringify(refinedAt)}, reds ${reds}`,
   )
   const broken = brokenRule(played, slack)
   assert.equal(broken, undefined, `${name}: ${broken}`)
@@ -62,8 +63,25 @@ function assertPlayed(t: TestContext, played: Page, name: string, slack: number,
   return firstWhole(played)
 }
 
-test('eight balls added in one frame are drawn in every frame through their hand-overs', async (t) => {
-  assertPlayed(t, await run('runBurst'), 'a burst of eight', 0, true)
+// Each ball is cut once with its levels and joins once: no hand-over, and no frame loses a ball once
+// they are drawn whole (`lostAfterWhole`). Where each was cut on one level first, it was handed over
+// to its refined levels (#1606).
+test('eight balls added in one frame are drawn in every frame, each joined once on its levels', async (t) => {
+  const played = await run('runBurst')
+  t.diagnostic(`a burst of eight: settled ${played.settled}, reds ${played.reds}`)
+  const lost = lostAfterWhole(played)
+  assert.equal(lost, undefined, `a burst of eight: ${lost}`)
+  assert.deepEqual(
+    played.handOvers,
+    played.handOvers.map(() => []),
+    'joined once: no hand-over',
+  )
+  assert.deepEqual(
+    played.levels,
+    played.handOvers.map(() => true),
+    'each drawn from its levels',
+  )
+  assert.ok(played.ended.every(Boolean), 'the settled world draws each from the row it ended on')
 })
 
 /**

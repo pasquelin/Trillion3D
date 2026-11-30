@@ -78,7 +78,7 @@ Simplified cooks differ from earlier ones in coarse pages (`objects/*.bin`, `wor
   `browser/geometry/cut/rule.ts:drawsCluster`.
 - Writes `geometry-rust/src/dag.rs` (the compiler's, and the browser's for a mesh a page makes:
   `geometry-rust/src/runtime.rs`, a static surface cut once with its levels,
-  `browser/session/world/cuts.ts:refinable` — a surface the waves carry never, its error blind to them —,
+  `browser/session/world/cutContent.ts:refinable` — a surface the waves carry never, its error blind to them —,
   and the levels above a cell of placements it merges,
   `geometry-rust/src/runtime/assembly.rs`), `rust/compiler/pages/bundles.rs:assign_pages`,
   `rust/compiler/pages/dependencies.rs`; culling tree `codec/culling.rs:build_culling_bvh` (primitive's,
