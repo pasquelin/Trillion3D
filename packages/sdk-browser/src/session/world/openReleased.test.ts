@@ -82,7 +82,7 @@ async function undrawn(scene: Scene) {
   return missing
 }
 
-/** How many primitives the world served pages for: one a cut, first or refined. */
+/** How many primitives the world served pages for: one a cut. */
 function servedPrimitives() {
   const page = mock.method(served, 'page')
   return {
@@ -125,8 +125,8 @@ function sevenMeshes(scene: Scene) {
   return meshes
 }
 
-/** A world of seven meshes opened while the page remakes them at `stage` (`remake`), once the
- *  levels of every resource landed — a mesh read again then wears its refinement. */
+/** A world of seven meshes opened while the page remakes them at `stage` (`remake`), once every
+ *  resource landed, each cut once with its levels (`cuts.ts`). */
 async function openWhileRemaking(stage: Stage) {
   const failures: unknown[] = []
   const acted = createDeferred<void>()
@@ -134,7 +134,7 @@ async function openWhileRemaking(stage: Stage) {
   const primitives = servedPrimitives()
   let meshes: Mesh[] = []
   const act = async () => {
-    while (primitives.count() < 2 * meshes.length) await new Promise((r) => setTimeout(r, 2))
+    while (primitives.count() < meshes.length) await new Promise((r) => setTimeout(r, 2))
     remake(scene, meshes)
     acted.resolve()
   }

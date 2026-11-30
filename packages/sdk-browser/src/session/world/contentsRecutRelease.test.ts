@@ -9,12 +9,11 @@ import assert from 'node:assert/strict'
 import { drawnRows, heldPages, keysOf, raise, terrain } from './contentsRecut.fixture.ts'
 import type { Batch } from './batches.ts'
 
-/** Frames until every joined row is resident and every mesh handed over, the cut's levels too. */
+/** Frames until every joined row is resident and every mesh handed over. */
 async function settle(world: Awaited<ReturnType<typeof terrain>>) {
   for (let frame = 0; frame < 8; frame++) {
     await world.frame()
     for (const batch of world.batches) if (batch.rows) world.resident.add(batch.rows)
-    if (frame === 3) await world.contents.cuts.refined()
   }
 }
 
@@ -29,7 +28,8 @@ test('a chunk cut again many times holds one resource: bytes and sources constan
       world.contents.stale(chunk)
       await settle(world)
       const { cut } = world.contents.seats.get(chunk)!.batch
-      assert.match(cut.key, /\/levels$/, `recut ${recut}: drawn from its levels' cut`)
+      const levels = cut.runtime.primitive.structure!.groups.length
+      assert.ok(levels > 0, `recut ${recut}: drawn from its one cut, with its levels (#1606)`)
       // The pages of the resource it is drawn from, and none other.
       assert.equal(pages.bytes(), pages.of(cut.runtime.urls), `recut ${recut}: its resource alone`)
       readings.push({ bytes: pages.bytes(), sources: world.batches.size - world.released.size })

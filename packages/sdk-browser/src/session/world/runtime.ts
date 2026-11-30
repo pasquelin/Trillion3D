@@ -82,11 +82,6 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const schedule = () => parts.resolves.request()
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
-  // A mesh whose resource was refined is read again, and seated on the refined pages.
-  contents.cuts.reread = (mesh) => {
-    contents.stale(mesh)
-    schedule()
-  }
   const frame = worldFrame(parts, apply)
   const unwatch = watchDrawn(inputs, state)
   scene._link = createWorldLink({
@@ -226,7 +221,7 @@ function runtimeHandle(
     opened: () => openedOf(parts, reopens),
     /** The session once it reflects every change made so far, one opened if need be; null when
      *  none can open (`drawableOf`). What every wait for the world's image goes through. */
-    drawable: (wait?: ImageWait) => drawableOf(parts, reopens, () => beforeFrame(), wait),
+    drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
     /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
     handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */

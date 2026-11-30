@@ -5,11 +5,10 @@ import { pageHidden } from './pageLeave.ts'
 import { LIVE_MS } from './residentWait.ts'
 import type { WorldReopens, WorldRuntimeParts } from './runtimeParts.ts'
 
-/** What one wait for the world's image (`world.awaitPages`) keeps across its passes: the last of
- *  the refinements it waits for — those asked once its scene's resolution and joins were first
- *  through (`onItsWay`) —, the meshes whose hand-over it waits for — those waiting on one at its
- *  first look (`handingOf`) —, and when it first found one waiting. */
-export type ImageWait = { asked?: number; moving?: Mesh[]; since?: number }
+/** What one wait for the world's image (`world.awaitPages`) keeps across its passes: the meshes
+ *  whose hand-over it waits for — those waiting on one at its first look (`handingOf`) —, and when
+ *  it first found one waiting. */
+export type ImageWait = { moving?: Mesh[]; since?: number }
 
 /** What is on its way to the session first: an opening, else a pass of the scene's resolution,
  *  else what `then` names — none when nothing is. Every wait of the world reads it, each naming
@@ -67,26 +66,17 @@ export function firstOpening({ state }: WorldRuntimeParts, reopens: WorldReopens
   return reopens.running
 }
 
-/** What the world's scene still has on its way to its session for `wait`: an opening, a pass of
- *  its resolution, a model joining it, a mesh's coarser levels being cut (`cuts.ts`, `through`) —
- *  drawn on its one level until they land, it is not the image the world will draw —, a model
- *  loading; none when nothing is. The refinements waited for are those asked by the time the
- *  resolution and joins were first through, which read every mesh the scene held as the wait began:
- *  a page that keeps adding meshes faster than they refine ends its wait all the same. */
-const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens, wait: ImageWait) =>
-  ahead(parts, reopens, () => {
-    const { contents, inputs } = parts
-    const { cuts } = contents
-    return contents.joining ?? cuts.through((wait.asked ??= cuts.asked)) ?? inputs.flying?.()
-  })
+/** What the world's scene still has on its way to its session: an opening, a pass of its
+ *  resolution — a mesh's cut among it, with its levels where it has some (`cuts.ts`) —, a model
+ *  joining it, a model loading; none when nothing is. */
+const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
+  ahead(parts, reopens, () => parts.contents.joining ?? parts.inputs.flying?.())
 
 /**
  * THE WORLD'S READINESS, which every wait for its image goes through (`world.awaitPages`, and
  * `capture` by it): settles on the session once it reflects every change made so far; null when
  * none can open — the world disposed, its opening failed. What is on its way is waited for first —
- * the opening, the scene's resolution, the joins, the coarser levels of a mesh being cut (those
- * asked by the time `wait` — one wait's, kept across its passes — first found the joins through:
- * `onItsWay`), every model load in flight —, again while one starts another. A world left with no session then is asked one, once a wait: a scene that holds
+ * the opening, the scene's resolution, the joins, every model load in flight (`onItsWay`) —, again while one starts another. A world left with no session then is asked one, once a wait: a scene that holds
  * nothing opens on its emptiness and draws its background and sky; an opening that fails is said
  * (`diagnostic.failed`) and ends the wait. Then what its frame waits for arrives — the families it
  * draws with, another wait drawing its images —, and `apply` — the frame's prologue, nothing
@@ -98,13 +88,12 @@ export async function drawableOf(
   parts: WorldRuntimeParts,
   reopens: WorldReopens,
   apply: () => void,
-  wait: ImageWait = {},
 ): Promise<MeasuredWorld | null> {
   const { state } = parts
   let asked = false
   for (;;) {
     if (state.disposed) return null
-    const under = onItsWay(parts, reopens, wait)
+    const under = onItsWay(parts, reopens)
     if (under) {
       await under.catch(() => {})
       continue
@@ -120,7 +109,7 @@ export async function drawableOf(
     if (state.explorer !== session) continue
     apply()
     // What the change list started — a model joining, a resource read again — is waited for too.
-    if (!onItsWay(parts, reopens, wait)) return session
+    if (!onItsWay(parts, reopens)) return session
   }
 }
 

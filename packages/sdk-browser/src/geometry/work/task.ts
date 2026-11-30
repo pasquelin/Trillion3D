@@ -86,12 +86,10 @@ async function cutOf(source: ArrayBuffer) {
   const { cutDrawnTriangles } = await cutting
   const { drawn, faces, blended, levels } = unpackDrawn(source)
   const cut = await cutDrawnTriangles(drawn, faces, blended, levels)
-  // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform.
-  // A cut with levels refines one already made, which made the tree (`session/world/cuts.ts`).
+  // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
+  // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
-    faces && !drawn.deformation && !levels
-      ? rayTracingTreeOf(drawn.positions, drawn.indices)
-      : undefined
+    faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
   if (tree) cut.rayTracing = tree
   return cut
 }
