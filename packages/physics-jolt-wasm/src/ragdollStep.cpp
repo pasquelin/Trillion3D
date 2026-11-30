@@ -869,25 +869,25 @@ Vec3 walkLead(const Rig &rig, Vec3 up) {
   return share > 0 ? flat(feet.over / share - rig.reflexes.centre, up) * std::min(share, 1.0f) : Vec3::sZero();
 }
 
-/// How far behind where its capture point stands as its foot comes down a walk's step of `leg`
-/// (`walking`) sets its ankle, across up, the step `whole` seconds from leaving to landing, T: what
-/// keeps its walk at the pace its lead asks — l ahead of its centre (`walkLead`), its speed ω·l —,
-/// the pendulum's own gait: that point stands b past where the ground's force passes as each foot
+/// How far behind where its capture point stands as its foot comes down a walk's step (`walking`)
+/// sets its ankle, across up, the step `whole` seconds from leaving to landing, T: what keeps its
+/// walk at the pace its lead asks — l ahead of its centre (`walkLead`), its speed ω·l —, the
+/// pendulum's own gait: that point stands b past where the ground's force passes as each foot
 /// lands, runs to b·e^(ω·T) by the next, which lands b behind it again, a stride of ω·l·T, so
-/// b = l·ω·T / (e^(ω·T) − 1) — l for quick steps; plus how far its sole presses ahead of its ankle
-/// that way (`soleReach`): the force passes at its front rim. Set where that point stood as its foot
+/// b = l·ω·T / (e^(ω·T) − 1) — l for quick steps. That force passes under its ankle, the joint its
+/// weight comes down through — a calf's rounded end stands centred under it —, a foot's sole left
+/// whole about it to press on ahead as behind. Set its sole's reach farther back — the force at
+/// its toes —, a long foot's ankle would land a sole short of where its walk asks it, none of its
+/// sole ahead to take the body coming over it. Set where that point stood as its foot
 /// left — behind where it comes to by what it runs through the swing —, each step left it
 /// e^(0.6·ω·T)·(e^(0.4·ω·T) − 1) times as far past the foot as the last, its target following
 /// that point over 60 % of its time (`step.retarget`): under 1 for steps quicker than some 1.06 / ω,
 /// past it for slower ones — 2.3 for a worn-out walker's 0.48 s steps, ω·T 1.6. Read, that walker's
 /// capture point stood 0.1 m out of its soles as its first foot left, 0.15 as its second, 0.5 once
 /// that one was up, and it fell in that step.
-Vec3 walkBehind(const Rig &rig, const Leg &leg, const Pendulum &at, float whole) {
-  Vec3 lead = walkLead(rig, at.up);
-  float far = lead.Length(), grows = at.omega * std::max(whole, 0.0f);
-  if (far <= 0) return Vec3::sZero();
-  Vec3 ahead = lead / far;
-  return ahead * (far * (grows > 0 ? grows / std::expm1(grows) : 1.0f) + soleReach(rig, leg, ahead, at.up));
+Vec3 walkBehind(const Rig &rig, const Pendulum &at, float whole) {
+  float grows = at.omega * std::max(whole, 0.0f);
+  return walkLead(rig, at.up) * (grows > 0 ? grows / std::expm1(grows) : 1.0f);
 }
 
 /// Where a step of `leg` is aimed to catch `xi`, `left` seconds before its foot comes down — of
@@ -902,7 +902,7 @@ Vec3 walkBehind(const Rig &rig, const Leg &leg, const Pendulum &at, float whole)
 Vec3 aimedFor(const Rig &rig, const Leg &leg, Vec3 xi, Vec3 runs, const Pendulum &at, float left, float whole, Vec3 &way) {
   Vec3 lands = landsAt(xi, runs, at, left);
   way = flat(lands - runs, at.up).NormalizedOr(Vec3::sZero());
-  if (walking(rig.reflexes)) return lands - walkBehind(rig, leg, at, whole);
+  if (walking(rig.reflexes)) return lands - walkBehind(rig, at, whole);
   return lands + way * rig.parts[soleOf(leg)].radius;
 }
 
