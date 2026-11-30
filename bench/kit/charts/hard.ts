@@ -5,7 +5,11 @@
  * and no isolation — the family is judged in the whole engine, each pass keeping its switch. Its
  * camera walks a tour of stations, each a view that provokes some of those cases — what leaves the
  * screen, a grazing angle, the far end —, standing at each then gliding to the next, a pure function
- * of the world's time; the tour off, it stands at the station chosen. Its `load` multiplies what
+ * of the world's time; the tour off, it stands at the station chosen. A family is judged in three
+ * cases, for what an image holds and what it costs both change with them: the view still (the tour
+ * off), the view moving (the tour at its normal speed), the view moving very fast (the tour's time
+ * run sixteen times as fast, `speed`: what leaves the screen, what a history must let go of, what
+ * the streaming must bring, all at once). Its `load` multiplies what
  * the family has to do, from the least to more than a frame holds. What moves in it moves on the
  * world's clock: the pause stands it, the freeze its drawing too (`stand`). Its proof, a budget of
  * each pass's work against what the image shows as the cube's is, is owed till the charts are
@@ -21,7 +25,7 @@ import {
   type Dressed,
   type Vec3,
 } from './chart.ts'
-import { stand } from './ghost.ts'
+import { SPEEDS, stand, type Speed } from './ghost.ts'
 import { switchPasses } from './room.ts'
 
 /** A view of the tour: where the eye stands and what it looks at, its vertical field in degrees
@@ -81,12 +85,17 @@ export function tourAt(stations: readonly Station[], time: number): View {
 /** The least load, the most, the load a page opens at. */
 export type LoadRange = readonly [least: number, most: number, start: number]
 
-/** The settings of a hard chart of `stations` stations and a load of `load`: the tour and the
- *  station stood at with it off, the load, the pause and the freeze, and a switch for each pass the
- *  room's table names (`switchPasses`), all on. */
+/** The speeds the tour is walked at (`SPEEDS`, the ghost charts' own), the normal one first: the
+ *  one a page opens at. */
+const TOUR_SPEEDS = ['normal', 'slow', 'fast', 'veryFast'] as const satisfies readonly Speed[]
+
+/** The settings of a hard chart of `stations` stations and a load of `load`: the tour, the speed it
+ *  is walked at and the station stood at with it off, the load, the pause and the freeze, and a
+ *  switch for each pass the room's table names (`switchPasses`), all on. */
 export function hardControls(stations: number, [least, most, start]: LoadRange) {
   return {
     tour: true,
+    speed: TOUR_SPEEDS,
     station: [1, stations, 1, 1],
     load: [least, most, start, 1],
     pause: false,
@@ -112,8 +121,10 @@ export interface Built {
 
 /** The page's side of a hard chart's settings (`hardControls`), told as `Dressed.onChange`: the
  *  camera placed ahead of each frame on the tour, or at the station chosen; the world laid for the
- *  load; the clock and the drawing stood (`stand`); each pass switched (`switchPasses`). The frame
- *  hook is added at the first call. */
+ *  load; the clock and the drawing stood (`stand`); each pass switched (`switchPasses`). The tour
+ *  is walked on a time of its own, the world's run at the speed chosen: one speed from the start
+ *  is a pure function of the world's time, and a new speed goes on from where the tour stands,
+ *  with no jump. The frame hook is added at the first call. */
 export function hardDressed(
   world: ChartWorld,
   stations: readonly Station[],
@@ -122,7 +133,10 @@ export function hardDressed(
   let touring = true,
     stood = 0,
     hooked = false,
-    movedAt = NaN
+    movedAt = NaN,
+    factor: number = SPEEDS.normal,
+    walked = 0,
+    walkedAt = NaN
   const { camera } = world
   const place = ({ eye, target, fov }: View) => {
     camera.fov = fov
@@ -133,6 +147,7 @@ export function hardDressed(
   return {
     onChange(values, key) {
       if (turned(key, 'tour')) touring = values.tour !== false
+      if (turned(key, 'speed')) factor = SPEEDS[values.speed as Speed] ?? SPEEDS.normal
       if (turned(key, 'station'))
         stood = clamp(Math.round(Number(values.station)) - 1, 0, stations.length - 1)
       if (turned(key, 'load')) {
@@ -146,7 +161,9 @@ export function hardDressed(
       if (hooked) return
       hooked = true
       world.beforeFrame(({ time }) => {
-        place(touring ? tourAt(stations, time) : viewOf(stations[stood]!))
+        if (!Number.isNaN(walkedAt)) walked += (time - walkedAt) * factor
+        walkedAt = time
+        place(touring ? tourAt(stations, walked) : viewOf(stations[stood]!))
         if (time === movedAt) return
         movedAt = time
         animate?.(time)
