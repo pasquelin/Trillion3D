@@ -20,7 +20,11 @@ import { FURNACE_GROUPS, MATERIAL_WALL_MATTER } from './materialWallMatter.ts'
 /** A node a section holds — a mesh, a lamp, a group —, and what holds it: the scene or a group. */
 type Group = ReturnType<ChartEngine['object']['group']>
 export type MaterialWallObject = Parameters<Group['add']>[0]
-type Parent = Pick<Group, 'add' | 'remove'>
+/** What holds a bay's nodes: a group, or the scene. */
+interface Parent {
+  add(node: MaterialWallObject): unknown
+  remove(node: MaterialWallObject): unknown
+}
 
 /** Every bay, in the wall's order: the lobes on the lower tier, matter on the upper. */
 export const MATERIAL_WALL_BAYS: readonly MaterialWallBay[] = [
