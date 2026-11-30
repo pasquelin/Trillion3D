@@ -226,12 +226,18 @@ async function start(message: Extract<ToPhysics, { type: 'start' }>) {
   pump()
 }
 
+// The work a message leaves that the page's next frames wait on is returned, a promise settled
+// once it is done or failed: the start once `ready` is posted, its pool's threads loaded with it
+// (`pool.ready`). A browser ignores it; the bench's worker answers its rest ask once it settled
+// (`bench/kit/workerBoot.ts`). A pool thread returns nothing: its load, or its failure, is told to
+// the worker that steps, whose start waits on it; once loaded, it holds its own worker's loop as
+// long as the world lives, and no rest is asked of it.
 scope.onmessage = ({ data: message }) => {
-  if (message.type === 'start') start(message).catch(fail)
-  else if (message.type === 'thread')
-    runJoltThread(message, () => scope.postMessage(JOLT_THREAD_LOADED)).catch(fail)
-  else if (failed) return
-  else if (message.type === 'buffer') {
+  if (message.type === 'start') return start(message).catch(fail)
+  if (message.type === 'thread')
+    return void runJoltThread(message, () => scope.postMessage(JOLT_THREAD_LOADED)).catch(fail)
+  if (failed) return
+  if (message.type === 'buffer') {
     buffers.push(message.buffer)
     // Results held back for a buffer go; steps held back for room in them resume.
     post()
