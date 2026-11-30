@@ -17,7 +17,7 @@ test('a chart’s page dresses the chart of its id with the runtime’s engine a
   assert.match(html, /engine\.createWorld\('view'\);/)
   assert.match(
     html,
-    /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, engine\)\.onChange\)/,
+    /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, \{ \.\.\.engine, serveFiles \}\)\.onChange\)/,
   )
 })
 

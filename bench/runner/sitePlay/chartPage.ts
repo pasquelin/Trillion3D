@@ -34,11 +34,12 @@ export function chartPageHtml(id: string) {
     <script type="module">
       import * as engine from '../runtime/engine.js';
       import { controls } from '../runtime/kit.js';
-      import { CHARTS } from './${BUNDLE}.js';
+      import { CHARTS, serveFiles } from './${BUNDLE}.js';
       const chart = CHARTS.find((each) => each.id === ${JSON.stringify(id)});
       document.title = chart.title;
       const world = engine.createWorld('view');
-      controls(chart.controls ?? {}, chart.dress(world, engine).onChange);
+      // The engine's families, and the page's answer to the reads of a folder held in memory.
+      controls(chart.controls ?? {}, chart.dress(world, { ...engine, serveFiles }).onChange);
     </script>
   </body>
 </html>
