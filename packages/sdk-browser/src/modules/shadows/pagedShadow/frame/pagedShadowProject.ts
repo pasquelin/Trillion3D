@@ -136,6 +136,7 @@ import {
   casterDecode,
   ensureCasterFeed,
 } from '../../../../lighting/shadows/casters/casterFeed.ts'
+import { pagedShadowCasterRoom } from '../../../../lighting/shadows/casters/casterRoom.ts'
 import { cutListCaps, limitedCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
 import { storageBufferCap } from '../../../../session/memory/pools.ts'
 import {
@@ -238,9 +239,10 @@ function heldCasters({ rt, device, pagedShadow, plan }: PagedShadowFrame) {
     pagedShadow.renderedStamp = plan.frameStamp
     return undefined
   }
-  // The clusters that may cast, within the cut's cap of candidate clusters.
-  const room = Math.min(candidates, cutListCaps(rt.context).candidates)
-  const feed = ensureCasterFeed(rt, device, room)
+  // The clusters that may cast, within the cut's cap of candidate clusters and one binding of the
+  // device for each list the room sizes; the plan funds the same room (`pagedShadowCasterRoom`).
+  const room = pagedShadowCasterRoom(rt, device)
+  const feed = ensureCasterFeed(rt, device, room, room)
   const pageGroup = shadowPageGroup(rt, device)
   // The decode of the casters compiling, or a table missing: the pages wait, none is kept as cached.
   if (!pageGroup || !casterDecode(device).ready || !bindCasterInputs(rt, feed)) return undefined

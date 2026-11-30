@@ -264,6 +264,11 @@ export const LIST_FLOOR = 256
 export const pagedShadowSortedExtraRecords = (maps: number, laid: boolean) =>
   1 + (laid ? PAGED_SHADOW_RENDER_SOFTWARE_VIEW_RECORDS * maps : 0)
 
+/** Bytes of the candidates' list for `casters` casters: the widest list the casters' room sizes
+ *  (`../../casters/casterRoom.ts`). */
+export const pagedShadowCandidateBytes = (casters: number) =>
+  casters * PAGED_SHADOW_RENDER_CANDIDATE_BYTES
+
 /** The sizes of the lists of a frame of `passes` view passes, of at most `mostMaps` maps and `mostMips`
  *  mip views each, for
  *  `lights` lights, `casters` candidates and `records` records a pass, the parameters' slots
@@ -286,7 +291,7 @@ export function pagedShadowListSizes(
   // A group a map and a view a map and a mip, four words each.
   into.views = 4 * (mostMaps + mostMips) * 4
   into.lights = lights * PAGED_SHADOW_RENDER_LIGHT_BYTES
-  into.candidates = casters * PAGED_SHADOW_RENDER_CANDIDATE_BYTES
+  into.candidates = pagedShadowCandidateBytes(casters)
   into.counts = pagedShadowCountWords(feedbackWords) * 4
   into.records = records * PAGED_SHADOW_RENDER_RECORD_BYTES
   into.sorted =

@@ -13,6 +13,7 @@
  * the pose of the last image that drew it.
  */
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
+import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { RASTER_PASS_MAIN, type RasterPass } from '../../../visibility/raster/contract.ts'
@@ -74,18 +75,28 @@ export function letCasterWorldsGo(feed: CasterFeed) {
 
 /**
  * The casters held for `need` candidates at least: made at the first frame that casts, and again,
- * larger by the engine's one growth, when the clusters that may cast outgrow them — what they held is
- * rewritten every frame, nothing is copied. The ones replaced are retired, their bytes given back
+ * larger by the engine's one growth, when the clusters that may cast outgrow them, never past
+ * `limit`, the most a frame holds room for (`pagedShadowCasterLimit`: one binding of the device, the
+ * cut's cap), which `need` never passes — what they held is rewritten every frame, nothing is copied. The ones replaced are retired, their bytes given back
  * to the budget at once (`GpuDeviceLedger.retiring`): the image encoded may still bind them, so
  * they go after its submit — at once where their device was replaced. A device that refuses the
  * allocation throws, as any shadow allocation does (`constructGpuResources`, `pagedShadowGrant.ts`).
  */
-export function ensureCasterFeed(rt: WebgpuPagesRuntime, device: GPUDevice, need: number) {
+export function ensureCasterFeed(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  need: number,
+  limit = Infinity,
+) {
   const { lights } = rt
   const held = lights.casters
   if (held && held.device === device && held.cap >= need) return held
   const same = held?.device === device
-  const cap = grownLength(same && held ? held.cap : 0, Math.max(FLOOR, need))
+  const cap = clampLowWins(
+    grownLength(same && held ? held.cap : 0, Math.max(FLOOR, need)),
+    need,
+    limit,
+  )
   if (held)
     for (const buffer of [held.list, held.pages, held.work, held.args])
       retire(held.device, buffer, !same)
