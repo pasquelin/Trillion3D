@@ -48,6 +48,8 @@ import { createSlotLife } from './slotLife.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
+import type { WorldLoadingState } from './loading/state.ts'
+import { worldLoadingOf } from './loading/follow.ts'
 import {
   createVehicleSoundsLife,
   createWorldVehicleSounds,
@@ -97,7 +99,8 @@ export interface HeadlessParts {
   steps: boolean
 }
 
-/** The world's diagnostic (`worldDiagnostic`), on what its `runtime` draws now. A headless world's
+/** The world's diagnostic (`worldDiagnostic`), on what its `runtime` draws now, a failed opening
+ *  told to its `loading`. A headless world's
  *  refuses an inspection at once (`HeadlessParts.refusal`): no session will ever draw the image it
  *  reads. */
 function diagnosticOf(
@@ -105,8 +108,15 @@ function diagnosticOf(
   invalidate: () => void,
   runtime: () => WorldParts['runtime'],
   headless: HeadlessParts | undefined,
+  loading: () => WorldLoadingState,
 ) {
-  const diagnostic = worldDiagnostic(() => runtime().explorer, options.debug, invalidate, runtime)
+  const diagnostic = worldDiagnostic(
+    () => runtime().explorer,
+    options.debug,
+    invalidate,
+    runtime,
+    (error) => loading().failed(error),
+  )
   if (headless) {
     const inspect = () => Promise.reject(headless.refusal())
     diagnostic.handle = joined(diagnostic.handle, { inspect })
@@ -138,9 +148,15 @@ function worldDrawing(
  *  the world what it reads: a model's manifest naming its scene's temporal anti-aliasing level, the
  *  `scene` setting — the first such model deciding —, and a manifest read while a session runs,
  *  what the model will draw with asked of the session now; its models deform as the deformation
- *  module's word says (`deformationGate`), no code of it fetched ahead while it is off. */
+ *  module's word says (`deformationGate`), no code of it fetched ahead while it is off; each load
+ *  told to the world's `loading`. */
 function worldLoaderOf(
-  { device, options, pools }: Pick<WorldParts, 'device' | 'pools'> & { options: WorldOptions },
+  {
+    device,
+    options,
+    pools,
+    loading,
+  }: Pick<WorldParts, 'device' | 'pools' | 'loading'> & { options: WorldOptions },
   runtime: () => WorldParts['runtime'],
   switches: () => WorldSwitches,
 ) {
@@ -156,6 +172,7 @@ function worldLoaderOf(
       },
       foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
       deforms: () => switches().held.deformationGate.drawn,
+      started: () => loading.started(),
     },
   )
 }
@@ -461,7 +478,7 @@ function builtParts(
   // The runtime and the modules as they stand when read: what is made before them reads them late.
   const lateRuntime = () => runtime
   const lateModules = () => modules
-  const diagnostic = diagnosticOf(options, invalidate, lateRuntime, headless)
+  const diagnostic = diagnosticOf(options, invalidate, lateRuntime, headless, () => loading)
   taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
   // Steps cause images (`world.diagnostic.why`); the world's time starts at its first step.
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
@@ -469,7 +486,8 @@ function builtParts(
   const state = startingState()
   const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, lateModules)
   taken.push(device)
-  const loader = worldLoaderOf({ device, options, pools }, lateRuntime, () => switches)
+  const loading = worldLoadingOf({ canvas, frames, device }, options, headless)
+  const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
@@ -482,9 +500,7 @@ function builtParts(
   )
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
-    views,
-    modules,
-    partition,
+    ...{ views, modules, partition, noted: loading.noted },
     loading: loader.loading,
     flying: loader.flying,
     step: () => ahead(controls),
@@ -508,7 +524,7 @@ function builtParts(
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    ...{ partition, particles, listener },
+    ...{ partition, particles, listener, loading },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -539,4 +555,6 @@ export interface WorldParts {
   particles: ReturnType<typeof createParticleSet>
   /** Its ears (`world.listener`), whose life the audio module starts and stops. */
   listener: WorldListener
+  /** What a person in front of it waits for (`world.loading`, `loading/state.ts`). */
+  loading: WorldLoadingState
 }

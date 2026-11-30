@@ -7,6 +7,7 @@ import { loadModelOfAnyFormat } from './models/modelFormat.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
 import { createDeferred, settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
+import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 
 /** Who hears the models a world reads. */
 type Hears = {
@@ -18,6 +19,9 @@ type Hears = {
   /** Whether the world's models deform now, the deformation module's word: a manifest read while
    *  it is off starts none of the deformation's code (`ModelReading.deforms`). */
   deforms?: () => boolean
+  /** Each load as it begins: what hears its progress, and its end once its model is in the scene
+   *  or its load failed — the world's loading (`loading/state.ts`). */
+  started?: () => { progress(event: JobProgress): void; ended(): void }
 }
 
 /** The scope a model is asked at, and the key the world reads it once by: that scope and its
@@ -44,10 +48,10 @@ function loadFlights() {
   return {
     /** `loading` flies until its model is in the scene; a session not yet opened waits for it
      *  when `waits`. */
-    fly(loading: Promise<LoadedModel>, waits: boolean) {
+    fly(loading: Promise<LoadedModel>, waits: boolean, ended?: () => void) {
       const { promise, resolve: settle } = createDeferred<void>()
       const landed: Promise<void> = promise.then(
-        () => void (waited.delete(landed), flying.delete(landed)),
+        () => void (waited.delete(landed), flying.delete(landed), ended?.()),
       )
       flying.add(landed)
       if (waits) waited.add(landed)
@@ -112,8 +116,10 @@ export function worldModelLoader(
   }
   const load = async (url: string, options: LoadOptions) => {
     const waits = !held()
-    const loading = modelAt(url, options)
-    flights.fly(loading, waits)
+    const heard = hears.started?.()
+    const onProgress = (event: JobProgress) => (heard?.progress(event), options.onProgress?.(event))
+    const loading = modelAt(url, heard ? { ...options, onProgress } : options)
+    flights.fly(loading, waits, heard?.ended)
     return loading
   }
   return Object.assign(load, {

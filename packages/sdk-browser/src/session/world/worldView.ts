@@ -7,12 +7,23 @@ import {
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import type { ViewOptions, ViewRect } from './views.ts'
 import type { WorldParts } from './worldParts.ts'
+import type { WorldLoading } from './loading/state.ts'
 
 /** What a world shows of its view: its canvas, device, scene, controls, camera, curve, exposure,
  *  sharpening. */
 export function worldView(parts: WorldParts) {
-  const { canvas, device, scene, controls, state, adopt, invalidate, runtime } = parts
+  const { canvas, device, scene, controls, state, adopt, invalidate, runtime, loading } = parts
   return {
+    /** What a person in front of the world waits for now (`WorldLoading`), a snapshot a change
+     *  replaces: the step under way — its id, its English words, its count —, whether a person
+     *  waits, whether the first image is still to come, the fault that stopped the opening. What
+     *  the engine's indicator shows, and what a page that draws its own reads. */
+    get loading() {
+      return loading.read()
+    },
+    /** Runs `hook` with `world.loading` at each change of it; returns its remover.
+     *  @example world.onLoading(({ words, fault }) => (screen.textContent = fault?.message ?? words)) */
+    onLoading: (hook: (state: WorldLoading) => void) => loading.listen(hook),
     /** The canvas the world draws into. */ canvas,
     /** A promise that settles once the world holds its WebGPU device. */ ready: device.ready,
     /** The scene: everything added to it is drawn. */ scene,
