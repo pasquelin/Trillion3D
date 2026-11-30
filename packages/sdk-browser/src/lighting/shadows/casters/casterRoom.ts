@@ -2,16 +2,27 @@
  * THE ROOM OF THE SHADOW RASTER'S CASTERS: the candidates one frame's casters kernel writes at most
  * (`../../../modules/shadows/pagedShadow/render/renderCandidatesWgsl.ts`, `casterCap`), past which it
  * counts them, writes none and raises the casters' overflow (`PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES`).
- * Every list sized by it — the raster's candidates, the casters' list, their decoded clusters, the
- * decode's work — is a storage buffer bound whole, so the room is held to what the widest of them
- * holds within one binding of the device (`storageBufferCap`), as the cut's own lists are
- * (`limitedCaps`): the room asks no buffer the device refuses, and the memory plan funds the same
- * number the frame asks (`pagedShadowRenderFloorBytes`, `shadowRowBytes`).
+ *
+ * The room FOLLOWS WHAT THE FRAMES FOUND, as the cut's list of visible clusters does
+ * (`../../../geometry/dag/visible/visibleGrowth.ts`): the casters kernel keeps the most it found, counted
+ * past the room (`PAGED_SHADOW_CASTERS_FOUND`), read back with the overflow flags
+ * (`../pagedShadow/feedbackReadback.ts`); the room is a quarter past that mark, a power of two, at least
+ * the first room (`visibleCapFor`), and only grows. Its limit is the clusters that may cast, within
+ * the cut's cap of candidate clusters and within what one binding of the device holds of every list
+ * the room sizes — the raster's candidates, 256 bytes each, the casters' list, their decoded clusters,
+ * the decode's work, each a storage buffer bound whole (`storageBufferCap`, as `limitedCaps` holds the
+ * cut's) —, and the room grows only where the device's ledger admits its growth: it asks no buffer the
+ * device refuses nor bytes the memory plan did not grant, and the plan funds the room the frame asks
+ * (`pagedShadowRenderFloorBytes`, `shadowRowBytes`). A frame found past the room it was drawn with
+ * dropped casters from the pages it drew: they are drawn again once the room holds them
+ * (`followCasterRoom`). Past the limit the overflow is said (`landPoolFeedback`); a room that grows
+ * to what was found is no overflow.
  */
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { shadowCasterCount } from '../../../geometry/cluster/clusterState.ts'
 import { cutListCaps, type CutListCaps } from '../../../geometry/dag/lists/cutListCaps.ts'
-import { visibleBytes } from '../../../geometry/dag/visible/layout.ts'
+import { visibleBytes, visibleCapFor } from '../../../geometry/dag/visible/layout.ts'
+import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import { pagedShadowCandidateBytes } from '../pagedShadow/bytes/renderBytes.ts'
@@ -49,9 +60,56 @@ export function pagedShadowCasterLimit(
   return limit
 }
 
-/** The casters' room of `rt`'s frame on `device` (`pagedShadowCasterLimit`): what the frame's lists
- *  are sized for, and what the memory plan funds beside a shadow set. */
-export const pagedShadowCasterRoom = (
+/** The most casters a frame found, and the room and limit the last frame was drawn with: one a
+ *  session (`WebgpuLightState.casterPeak`), kept whatever shadow set draws. */
+export interface PagedShadowCasterPeak {
+  /** The most casters one view pass found, counted past the room: a high-water mark. */
+  found: number
+  /** The room the last frame was drawn with (`followCasterRoom`). */
+  room: number
+  /** The most it could grow to then: past it, a count found is an overflow. */
+  limit: number
+}
+
+export const createCasterPeak = (): PagedShadowCasterPeak => ({ found: 0, room: 0, limit: 0 })
+
+/** A frame's count of casters `found` raises the mark of `peak`: true where the room grows to hold
+ *  it — no overflow said —, false where it is past the limit. */
+export function noteCastersFound(peak: PagedShadowCasterPeak, found: number) {
+  peak.found = Math.max(peak.found, found)
+  return found <= peak.limit
+}
+
+/** Bytes the lists the room sizes take at `room` casters. */
+const roomBytes = (room: number) => {
+  let bytes = 0
+  for (let k = 0; k < SIZED_BY_ROOM.length; k++) bytes += SIZED_BY_ROOM[k]!(room)
+  return bytes
+}
+
+/**
+ * The room of a frame whose casters may grow to `limit` (`pagedShadowCasterLimit`), on a ledger
+ * that admits `admits` bytes more: a quarter past the mark of `peak`, a power of two, the first
+ * room at least (`visibleCapFor`); never under the room drawn before, never past it where the
+ * ledger does not admit the growth — the room drawn before is then its limit; the first room is the
+ * plan's own (`pagedShadowCasterRoom`). Written into `peak`.
+ * True where the frames drawn before found casters past their room and this one holds more: the
+ * pages they drew miss casters, to be drawn again.
+ */
+export function followCasterRoom(peak: PagedShadowCasterPeak, limit: number, admits: number) {
+  const before = peak.room
+  let room = limit <= 0 ? 0 : Math.max(before, visibleCapFor(peak.found, limit))
+  if (before > 0 && room > before && roomBytes(room) - roomBytes(before) > admits) {
+    room = before
+    limit = before
+  }
+  peak.room = room
+  peak.limit = limit
+  return before > 0 && peak.found > before && room > before
+}
+
+/** The casters' limit of `rt`'s frame on `device` (`pagedShadowCasterLimit`). */
+export const pagedShadowCasterLimitOf = (
   rt: Pick<WebgpuPagesRuntime, 'layout' | 'context'>,
   device: Pick<GPUDevice, 'limits'>,
 ) =>
@@ -60,3 +118,23 @@ export const pagedShadowCasterRoom = (
     cutListCaps(rt.context),
     device.limits,
   )
+
+/** The casters' room `rt`'s frame on `device` asks (`followCasterRoom`), noted on its session's
+ *  mark: true where the pages drawn before miss casters. */
+export const followPagedShadowCasterRoom = (
+  rt: Pick<WebgpuPagesRuntime, 'layout' | 'context' | 'lights'>,
+  device: GPUDevice,
+) =>
+  followCasterRoom(rt.lights.casterPeak, pagedShadowCasterLimitOf(rt, device), ledgerRoom(device))
+
+/** The casters' room the memory plan funds beside a shadow set: the room the frames ask, the first
+ *  room before any (`visibleCapFor`), within the limit. */
+export function pagedShadowCasterRoom(
+  rt: Pick<WebgpuPagesRuntime, 'layout' | 'context' | 'lights'>,
+  device: Pick<GPUDevice, 'limits'>,
+) {
+  const limit = pagedShadowCasterLimitOf(rt, device)
+  if (limit <= 0) return 0
+  const { found, room } = rt.lights.casterPeak
+  return Math.min(limit, Math.max(room, visibleCapFor(found, limit)))
+}
