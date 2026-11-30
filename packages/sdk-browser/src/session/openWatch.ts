@@ -8,13 +8,27 @@ import { later } from '../frame/scheduling.ts'
  */
 const OPENING_REPORT_MS = 10_000
 
+/** Who hears each step an opening notes, as `diagnose` says it: its world's loading
+ *  (`world/loading/state.ts`), what a person in front of the canvas is told. */
+export type OpeningHeard = (
+  phase: string,
+  message: string,
+  context?: Record<string, unknown>,
+) => void
+
 /**
- * Watches one session's opening: `note` records each step it reports, and if `done` has not been
- * called after `delayMs`, the console is told once, with the step the opening is waiting in. An
- * opening that never settles — a promise nothing resolves — is then named rather than silent.
+ * Watches one session's opening: `note` records each step it reports, told to `heard` until
+ * `done`, and if `done` has not been called after `delayMs`, the console is told once, with the
+ * step the opening is waiting in. An opening that never settles — a promise nothing resolves — is
+ * then named rather than silent.
  */
-export function watchOpening(manifestUrl: string, delayMs = OPENING_REPORT_MS) {
-  let step = 'start'
+export function watchOpening(
+  manifestUrl: string,
+  delayMs = OPENING_REPORT_MS,
+  heard?: OpeningHeard,
+) {
+  let step = 'start',
+    open = true
   const timer = later(
     () =>
       console.warn(
@@ -24,10 +38,12 @@ export function watchOpening(manifestUrl: string, delayMs = OPENING_REPORT_MS) {
     delayMs,
   )
   return {
-    note(phase: string, message: string) {
+    note(phase: string, message: string, context?: Record<string, unknown>) {
       step = `${phase} (${message})`
+      if (open) heard?.(phase, message, context)
     },
     done() {
+      open = false
       clearTimeout(timer)
     },
   }

@@ -86,6 +86,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   pageFetchWorkers?: number
   maxPageTransferBytes?: number
   onPreparation?: (event: PreparationProgress) => void
+  /** @internal Each step the session's opening notes (`openWatch.ts`), until it opened: set by
+   *  the world, whose loading says it (`world.loading`). */
+  onOpeningStep?: import('./openWatch.ts').OpeningHeard
   /** Measurement seam (`../measurement/measurement.ts`), never a host's: the engine's own
    *  factory (`webgpuPagesEngine`) or a test's stand-in, handed in so a bench page builds it
    *  without loading the renderer family. Absent, the session loads that family. */
