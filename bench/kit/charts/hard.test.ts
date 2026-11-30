@@ -36,11 +36,13 @@ test('a hard chart’s settings place its camera, lay its load and stand what mo
   freshPanels(t)
   const world = await headlessWorld(t)
   const laid: number[] = [],
-    moved: number[] = []
+    moved: number[] = [],
+    told: (string | undefined)[] = []
   const chart = hardDressed(world, STATIONS, {
     lights: [],
     lay: (load) => laid.push(load),
     animate: (time) => moved.push(time),
+    told: (_, key) => told.push(key),
   })
   controls(hardControls(STATIONS.length, [1, 8, 3]), chart.onChange)
   assert.deepEqual(laid, [3], 'the load a page opens at')
@@ -60,6 +62,11 @@ test('a hard chart’s settings place its camera, lay its load and stand what mo
   world.render()
   assert.deepEqual(laid, [3, 8])
   assert.equal(moved.length, paused + 1, 'what a new load adds is moved once, paused or not')
+  assert.deepEqual(
+    told,
+    [undefined, 'tour', 'station', 'pause', 'load'],
+    'the chart hears every setting, its own among them',
+  )
 })
 
 test('every hard chart dresses a headless world and lays its least load and its most', async (t) => {

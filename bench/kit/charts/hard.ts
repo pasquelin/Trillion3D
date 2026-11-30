@@ -12,7 +12,7 @@
  * accepted by eye.
  */
 import { clamp, lerp, saturate, smoothstep } from '../../../packages/math/src/scalar/reals.ts'
-import type { ControlSpec } from '../controls.ts'
+import type { ControlSpec, Value } from '../controls.ts'
 import {
   turned,
   type Chart,
@@ -101,11 +101,13 @@ export function hardControls(stations: number, [least, most, start]: LoadRange) 
 
 /** What a hard chart builds: the lights whose shadows the `shadows` switch turns; how its world is
  *  laid for a load, told at the start and at each change of it; what moves in it, written for the
- *  world's `time` in seconds ahead of each frame whose time changed — none on a paused clock. */
+ *  world's `time` in seconds ahead of each frame whose time changed — none on a paused clock; and
+ *  the listener of the settings of its own (`Hard.settings`), told as `Dressed.onChange` is. */
 export interface Built {
   readonly lights: readonly { castShadow: boolean }[]
   lay(load: number): void
   animate?(time: number): void
+  told?(values: Readonly<Record<string, Value>>, key?: string): void
 }
 
 /** The page's side of a hard chart's settings (`hardControls`), told as `Dressed.onChange`: the
@@ -115,7 +117,7 @@ export interface Built {
 export function hardDressed(
   world: ChartWorld,
   stations: readonly Station[],
-  { lights, lay, animate }: Built,
+  { lights, lay, animate, told }: Built,
 ): Dressed {
   let touring = true,
     stood = 0,
@@ -140,6 +142,7 @@ export function hardDressed(
       }
       if (turned(key, 'pause', 'freeze')) stand(world, values)
       switchPasses(world, lights, values, key)
+      told?.(values, key)
       if (hooked) return
       hooked = true
       world.beforeFrame(({ time }) => {
@@ -152,22 +155,24 @@ export function hardDressed(
   }
 }
 
-/** What tells one hard chart from another: its words, its stations, its load, and what it builds in
- *  a world with the families handed (`Built`). */
+/** What tells one hard chart from another: its words, its stations, its load, the settings of its
+ *  own beside the shared ones — a view of the engine at work, a threshold of its family —, and what
+ *  it builds in a world with the families handed (`Built`). */
 interface Hard extends Pick<Chart, 'id' | 'title' | 'shows' | 'right'> {
   readonly stations: readonly Station[]
   readonly load: LoadRange
+  readonly settings?: Readonly<Record<string, ControlSpec>>
   build(world: ChartWorld, engine: ChartEngine): Built
 }
 
 /** The hard chart of `hard`: its settings (`hardControls`), the stats panel open with the page, its
  *  budget proof named and owed (`tests/gpu/cost/<id>-budget.gpu.ts`). */
-export function hardChart({ stations, load, build, ...words }: Hard): Chart {
+export function hardChart({ stations, load, settings, build, ...words }: Hard): Chart {
   return {
     ...words,
     proof: `tests/gpu/cost/${words.id}-budget.gpu.ts`,
     owed: 'the lot of #1604: the budget of each pass arrives once the chart is accepted by eye',
-    controls: hardControls(stations.length, load),
+    controls: { ...hardControls(stations.length, load), ...settings },
     stats: true,
     dress: (world, engine) => hardDressed(world, stations, build(world, engine)),
   }
