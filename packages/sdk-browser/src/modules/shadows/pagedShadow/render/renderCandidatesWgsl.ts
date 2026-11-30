@@ -589,7 +589,8 @@ export const PAGED_SHADOW_RENDER_CASTERS_POST_DONE_ENTRY = 'pagedShadowRenderCan
 /** The casters' closing kernels (`PAGED_SHADOW_RENDER_CASTERS_DONE_ENTRY`, `_POST_DONE_ENTRY`), over a group
  *  0 of their own: 0 params (uniform, dynamic), 1 the list of casters, 2 the counters (rw atomic), 3
  *  the stats, where a count found past the room sets the visible instances' overflow flag
- *  (`PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES`). */
+ *  (`PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES`) and the most found is kept (`PAGED_SHADOW_CASTERS_FOUND`):
+ *  the room follows it (`../../../../lighting/shadows/casters/casterRoom.ts`). */
 export const pagedShadowRenderCastersDoneWgsl = () =>
   wgslProgram(
     `
@@ -597,9 +598,10 @@ export const pagedShadowRenderCastersDoneWgsl = () =>
 @group(0) @binding(1) var<storage,read_write> casters:array<u32>;
 @group(0) @binding(2) var<storage,read_write> counts:array<atomic<u32>>;
 @group(0) @binding(3) var<storage,read_write> pagedShadowStats:array<atomic<u32>>;
-/** The count of casters held to the room. */
+/** The count of casters held to the room, the count found noted for the room to follow. */
 fn pagedShadowRenderCastersHeld()->u32{
  let found=atomicLoad(&counts[0]);
+ atomicMax(&pagedShadowStats[PAGED_SHADOW_CASTERS_FOUND],found);
  if(found>params.casterCap){atomicOr(&pagedShadowStats[PAGED_SHADOW_OVERFLOW_FLAGS],PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES);}
  let total=min(found,params.casterCap);
  atomicStore(&counts[0],total);

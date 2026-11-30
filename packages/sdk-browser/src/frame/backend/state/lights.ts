@@ -25,6 +25,10 @@ import {
 } from '../../../lighting/shadows/casters/mobility.ts'
 import type { RootWordsSource } from '../../../lighting/shadows/casters/rootWords.ts'
 import type { CasterFeed } from '../../../lighting/shadows/casters/casterFeed.ts'
+import {
+  createCasterPeak,
+  type PagedShadowCasterPeak,
+} from '../../../lighting/shadows/casters/casterRoom.ts'
 import type { CastChanges } from '../../../lighting/shadows/casters/castChanges.ts'
 import {
   createShadowMemory,
@@ -72,6 +76,9 @@ export interface WebgpuLightState {
   /** The clusters that cast, listed and decoded for the raster each frame
    *  (`../../../lighting/shadows/casters/casterFeed.ts`). */
   casters: CasterFeed | undefined
+  /** The most casters a frame found and the room they are listed in, followed for the session
+   *  (`../../../lighting/shadows/casters/casterRoom.ts`), whatever shadow set draws. */
+  casterPeak: PagedShadowCasterPeak
   uploadedEpoch: number // store revision already pushed: an image with no change writes nothing
   /** The simple lights' epoch already pushed (`SimpleLights.epoch`). */
   uploadedSimple: number
@@ -108,6 +115,7 @@ export function createWebgpuLightState(store?: SceneLightStore): WebgpuLightStat
     rootWords: undefined,
     casts: undefined,
     casters: undefined,
+    casterPeak: createCasterPeak(),
     uploadedEpoch: 0,
     uploadedSimple: -1,
     drawn: createDrawnLights(),

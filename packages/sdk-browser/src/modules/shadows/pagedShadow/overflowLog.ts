@@ -22,7 +22,7 @@ function overflowMessage(flag: number, pagesShort: number) {
     case PAGED_SHADOW_OVERFLOW_PAGE_POOL:
       return `[PAGED_SHADOW] The page pool overflowed (${pagesShort} page requests were not served): the shadow is missing where they fell. Raise the page pool or reduce the resolution bias.`
     case PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES:
-      return "[paged shadow map] The casters' list overflowed: the shadow is missing for the casters past its room."
+      return "[paged shadow map] The casters' list overflowed past the most it may hold — the clusters past cutMaxCandidateClusters, one storage binding of the device or the GPU budget: the shadow is missing for the casters past it. Raise cutMaxCandidateClusters or the GPU budget."
     case PAGED_SHADOW_OVERFLOW_MAP_SLOTS:
       return '[paged shadow map] More shadow maps than the set has slots for: the farthest lights cast no shadow this frame while the slots grow.'
     case PAGED_SHADOW_OVERFLOW_RECORDS:

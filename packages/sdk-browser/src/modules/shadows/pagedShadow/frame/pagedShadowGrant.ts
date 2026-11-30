@@ -253,7 +253,13 @@ export function madeSet(
   const pages = options.poolPages ?? asked
   const made = deviceMadeNow(
     device,
-    () => createEnginePagedShadow(device, options, () => settleKeyOf(rt.views.active)),
+    () =>
+      createEnginePagedShadow(
+        device,
+        options,
+        () => settleKeyOf(rt.views.active),
+        rt.lights.casterPeak,
+      ),
     (pagedShadow) => {
       const { lights } = rt
       if (lights.pagedShadow !== pagedShadow) return

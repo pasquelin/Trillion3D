@@ -30,6 +30,7 @@ import { createPagedShadowFrameState, type PagedShadowFrameState } from '../fram
 import type { PagedShadowFramePlan } from '../frameSetup.ts'
 import { createPagedShadowProjectionHold } from './pagedShadowProjectionHold.ts'
 import { PagedShadowFeedbackReadback } from '../../../../lighting/shadows/pagedShadow/feedbackReadback.ts'
+import type { PagedShadowCasterPeak } from '../../../../lighting/shadows/casters/casterRoom.ts'
 import { PagedShadowOverflowLog } from '../overflowLog.ts'
 import { createPagedShadowMarking, type PagedShadowMarking } from '../markingPass.ts'
 import {
@@ -167,12 +168,14 @@ export const lightIdsBuffer = (device: GPUDevice, size: number) =>
 export const pagedShadowCountersOn = pagedShadowNinthStorage
 
 /** The engine's maps of `options` (`enginePagedShadowOptions`, at the pages `pagedShadowPoolWithin` drew), their
- *  settle kept for each view, the one drawn now named by `viewOf`: made whole, or nothing left made
+ *  settle kept for each view, the one drawn now named by `viewOf`, the casters each frame finds
+ *  noted on the session's mark `casters` (`PagedShadowFeedbackReadback`): made whole, or nothing left made
  *  (`constructGpuResources`). */
 export function createEnginePagedShadow(
   device: GPUDevice,
   options: PagedShadowResourceOptions,
   viewOf: () => string,
+  casters?: PagedShadowCasterPeak,
 ): EnginePagedShadow {
   return constructGpuResources(device, () => {
     const res = createPagedShadowResources(device, options)
@@ -192,7 +195,7 @@ export function createEnginePagedShadow(
       sunMaps: sunMapsOf(options),
       state,
       marking: createPagedShadowMarking(device, res),
-      feedback: new PagedShadowFeedbackReadback(device, state.cache, overflow, settles),
+      feedback: new PagedShadowFeedbackReadback(device, state.cache, overflow, settles, casters),
       overflow,
       lightIds,
       lightIdsData: new Uint32Array(LIGHT_SLOTS),
