@@ -9,39 +9,31 @@
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { showsBodies, type Made } from './ragdollMade.ts'
+import { SETTLED } from './ragdollPerform.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
-/** The ragdolls asked to simulate, nearest first, and each one's distance to the eye: kept from
- *  frame to frame, never shrunk, so a frame grows nothing; each slot let go of once read, so it
- *  keeps no ragdoll past the frame. */
+/** The ragdolls asked to simulate, in order, and each one's key: its distance to the eye, below
+ *  zero for one that keeps its place (`keeps`). Kept from frame to frame, never shrunk, so a
+ *  frame grows nothing; each slot let go of once read, so it keeps no ragdoll past the frame. */
 const order: (Made | null)[] = frameRecord([])
-let distances = new Float64Array(16)
-/** Whether each one of `order` keeps its place (`keeps`), 1 or 0. */
-let kept = new Uint8Array(16)
+let keys = new Float64Array(16)
 
 /** What the module tells of a body its feet no longer hold up: stepping to catch itself, off its
  *  balance, its hands out for the ground, down. */
 const OFF_ITS_FEET =
   RAGDOLL_STATUS.stumbling | RAGDOLL_STATUS.lost | RAGDOLL_STATUS.braced | RAGDOLL_STATUS.fallen
 
-/** What the module may tell of a body that stands where its animation holds it: its rest. */
-const AT_REST = RAGDOLL_STATUS.asleep | RAGDOLL_STATUS.rested
-
-/** Whether `made` stands on its clip: an `'active'` ragdoll the module tells nothing of but its
- *  rest — not one its get-up set on its ground (`Made.grounded`), whose bodies lie under where its
- *  animation stands. Its body sways round where its animation stands, and a shove moves it for
- *  some frames before the module tells its balance lost: measured at its body, either put it
- *  behind a neighbour as near the eye, which took its place for a frame — and the animation,
- *  moving it again, undid its fall. It is measured where its animation stands. */
+/** Whether `made` stands on its clip: `'active'`, not set on its ground by its get-up
+ *  (`Made.grounded`), told nothing but its rest (`SETTLED`). Its body sways, and a shove moves it
+ *  frames before its balance is told lost: measured at its body, it would fall behind a neighbour
+ *  as near, be let go of, and stand again. So it is measured where its animation stands. */
 const onItsClip = (made: Made) =>
-  made.ragdoll.mode === 'active' && !made.grounded && (made.ragdoll._status & ~AT_REST) === 0
+  made.ragdoll.mode === 'active' && !made.grounded && (made.ragdoll._status & ~SETTLED) === 0
 
-/** Whether `made` keeps its place in the budget whoever stands nearer the eye, while the eye's
- *  reach holds it: an `'active'` ragdoll simulated at the last frame and off its feet. Let go of,
- *  it is moved by the animation from the next frame — back on its clip, standing, its fall undone
- *  —, and a ragdoll shoved moves away from the eye that shoved it, behind the next one: without
- *  this a crowd knocked down stood again one frame later. A `'limp'` one let go of sleeps where it
- *  lies: it keeps none. */
+/** Whether `made` keeps its place whoever stands nearer the eye, within its reach: `'active'`,
+ *  simulated at the last frame, off its feet. Let go of, the animation would stand it up again,
+ *  and a ragdoll shoved moves away from the eye, behind the next one. A `'limp'` one let go of
+ *  sleeps where it lies: it keeps none. */
 const keeps = (made: Made) =>
   !made.demoted && made.ragdoll.mode === 'active' && (made.ragdoll._status & OFF_ITS_FEET) !== 0
 
@@ -53,10 +45,7 @@ export function demote(
   budget: number,
 ) {
   let count = 0
-  if (distances.length < list.length) {
-    distances = new Float64Array(list.length * 2)
-    kept = new Uint8Array(list.length * 2)
-  }
+  if (keys.length < list.length) keys = new Float64Array(list.length * 2)
   for (const made of list) {
     if (made.ragdoll.mode === 'animated') {
       made.demoted = made.ragdoll._demoted = false
@@ -68,27 +57,23 @@ export function demote(
     const bodies = showsBodies(made.mode, made.grounded) && !onItsClip(made)
     const root = made.pose.part(0, bodies).p
     const distance = length3(root[0] - eye[0], root[1] - eye[1], root[2] - eye[2])
-    // Insertion into the sorted order — those that keep their place first, each nearest first —:
-    // a few dozen at most.
     // Past the eye's reach it is let go of whatever it does: it holds no place a nearer one takes.
-    const keep = distance <= reach && keeps(made) ? 1 : 0
+    // One that keeps its place sorts by a key below zero, nearest lowest: before all others, and
+    // within the reach the last pass reads.
+    const key = distance <= reach && keeps(made) ? -1 / (1 + distance) : distance
+    // Insertion into the sorted order: a few dozen at most.
     let at = count++
-    while (
-      at > 0 &&
-      (kept[at - 1] < keep || (kept[at - 1] === keep && distances[at - 1] > distance))
-    ) {
+    while (at > 0 && keys[at - 1] > key) {
       order[at] = order[at - 1]
-      distances[at] = distances[at - 1]
-      kept[at] = kept[at - 1]
+      keys[at] = keys[at - 1]
       at--
     }
     order[at] = made
-    distances[at] = distance
-    kept[at] = keep
+    keys[at] = key
   }
   for (let i = 0; i < count; i++) {
     const made = order[i]!
-    made.demoted = made.ragdoll._demoted = i >= budget || distances[i] > reach
+    made.demoted = made.ragdoll._demoted = i >= budget || keys[i] > reach
     order[i] = null
   }
 }
