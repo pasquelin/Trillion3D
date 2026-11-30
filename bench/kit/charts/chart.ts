@@ -16,15 +16,21 @@ export type Vec3 = readonly [number, number, number]
 /** The world a chart dresses. */
 export type ChartWorld = Engine.World
 
-/** What a chart builds its world with, the makers it calls of each family a page imports, and no
- *  more: a page hands its families, a proof the core's, which make the same nodes. A chart that
- *  needs another maker names it here. */
+/** What a chart builds its world with: the five families a page imports that describe a scene,
+ *  whole — a page hands its own, a proof the core's, which make the same nodes —; and, beside them,
+ *  what a page has and a headless world may lack, each used only where it is handed (a hard chart,
+ *  `hard.ts`, says what it shows without it): vertex lists built by hand (`geometry.createBuffer`
+ *  takes them), pictures made by code, the model compiler run in the page, which gives a world made
+ *  by code its levels of detail and its HLOD. */
 export interface ChartEngine {
-  readonly geometry: Pick<typeof Engine.geometry, 'box' | 'plane' | 'sphere'>
-  readonly light: Pick<typeof Engine.light, 'directional' | 'hemisphere' | 'spot'>
-  readonly material: Pick<typeof Engine.material, 'meshStandard'>
-  readonly math: Pick<typeof Engine.math, 'color'>
-  readonly object: Pick<typeof Engine.object, 'mesh'>
+  readonly geometry: typeof Engine.geometry
+  readonly light: typeof Engine.light
+  readonly material: typeof Engine.material
+  readonly math: typeof Engine.math
+  readonly object: typeof Engine.object
+  readonly buffer?: typeof Engine.buffer
+  readonly texture?: typeof Engine.texture
+  readonly prepareInBrowser?: typeof Engine.prepareInBrowser
 }
 /** A node a chart makes in its world. */
 export type ChartNode = ReturnType<ChartEngine['object']['mesh']>
