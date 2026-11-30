@@ -1468,9 +1468,9 @@ rifle, { collide: false })` puts an object in a hand, handcuffs are a `distance`
   paused, their fall's reflexes go on where they were, told once.
   An `'active'` one off its clip — stepping to catch itself, falling, down, hanging, carried,
   seated, afloat — keeps its place within `simulationRange` whoever stands nearer: let go of, its
-  clip would stand it up again. One down for good — at rest with its get-up off, knocked out, or
-  with nothing to stand on — keeps none. One standing on its clip is ranked by where its animation
-  stands, not by its body's sway.
+  clip would stand it up again. One kept down at rest — its get-up off, a curl or a knock-out
+  held, or with nothing to stand on — keeps none. One standing on its clip is ranked by where its
+  animation stands, not by its body's sway.
   An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
   kinematic moves.
 - **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`, a ragdoll
