@@ -13,6 +13,8 @@ import { colourBounceRoom } from './colour-bounce-room.ts'
 import { colourBounceSunlitPanel } from './colour-bounce-sunlit-panel.ts'
 import { contactShadow } from './contact-shadow.ts'
 import { cube } from './cube.ts'
+import { denseGeometry } from './dense-geometry.ts'
+import { farDistrict } from './far-district.ts'
 import { fineDetail } from './fine-detail.ts'
 import { fogShafts } from './fog-shafts.ts'
 import { glassStack } from './glass-stack.ts'
@@ -45,6 +47,8 @@ export const CHARTS: readonly Chart[] = [
   reflectionHall,
   shadowYard,
   manyLights,
+  denseGeometry,
+  farDistrict,
   bounceRooms,
   fineDetail,
   materialWall,
