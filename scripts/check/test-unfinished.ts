@@ -7,7 +7,7 @@
 // on its first shard alone: the list is one, whatever share of the suite a job runs.
 import { run } from 'node:test'
 import { heavyStep } from '../native/heavy-lock.ts'
-import { localTestProcesses } from './unit-tests.ts'
+import { TEST_TIMEOUT_MS, testConcurrency } from './unit-tests.ts'
 import { namedExactly, UNFINISHED_TESTS } from './unfinished-tests.ts'
 
 /** The first line of what a test failed by: its own error's, under the runner's. */
@@ -16,33 +16,40 @@ function whyOf(error: Error): string {
   return own.message.split('\n')[0]
 }
 
-/** Runs the unfinished tests of `files`, named `names`, alone: the names that passed — a skipped
- *  test among them, as the runner tells it — and, by name, what each that failed failed by. */
-async function ranUnfinished(files: readonly string[], names: readonly string[]) {
+/** Runs the unfinished tests, named `names`, alone, under the suite's concurrency and time limit:
+ *  the names that passed — a skipped test among them, as the runner tells it —; by name, what each
+ *  that failed failed by; and what failed that is none of them — a file that did not load, or
+ *  stopped before its end —, each with what it failed by. */
+async function ranUnfinished(names: ReadonlySet<string>) {
   const passed = new Set<string>()
   const failed = new Map<string, string>()
+  const broken: string[] = []
   const events = run({
-    files: [...files],
-    testNamePatterns: names.map((name) => new RegExp(namedExactly(name))),
-    concurrency: process.env.CI ? true : Number(localTestProcesses(process.env)),
-    timeout: 300_000,
+    files: Object.keys(UNFINISHED_TESTS),
+    testNamePatterns: [...names].map((name) => new RegExp(namedExactly(name))),
+    concurrency: testConcurrency(process.env),
+    timeout: TEST_TIMEOUT_MS,
   })
   for await (const event of events) {
     if (event.type === 'test:pass') passed.add(event.data.name)
-    else if (event.type === 'test:fail')
-      failed.set(event.data.name, whyOf(event.data.details.error))
+    else if (event.type === 'test:fail') {
+      const { name, details } = event.data
+      if (names.has(name)) failed.set(name, whyOf(details.error))
+      else broken.push(`did not run to its end: ${name} (${whyOf(details.error)})`)
+    }
   }
-  return { passed, failed }
+  return { passed, failed, broken }
 }
 
+const names = Object.values(UNFINISHED_TESTS).flat()
 const shard = process.env.TRILLION3D_TEST_SHARD
-if (shard && !shard.startsWith('1/')) {
+if (!names.length) {
+  console.log('No unfinished test: the list is empty.')
+} else if (shard && !shard.startsWith('1/')) {
   console.log(`Unfinished tests: held true by the first shard, not by ${shard}.`)
 } else {
-  const files = Object.keys(UNFINISHED_TESTS)
-  const names = Object.values(UNFINISHED_TESTS).flat()
-  const { passed, failed } = await heavyStep('test', () => ranUnfinished(files, names))
-  const wrong: string[] = []
+  const { passed, failed, broken } = await heavyStep('test', () => ranUnfinished(new Set(names)))
+  const wrong = [...broken]
   for (const [file, tests] of Object.entries(UNFINISHED_TESTS)) {
     console.log(file)
     for (const name of tests) {
@@ -51,11 +58,13 @@ if (shard && !shard.startsWith('1/')) {
       else console.log(`  ✖ ${name}\n      ${failed.get(name)}`)
     }
   }
+  // The exit code is set, the process left to end: an exit at once may cut what a pipe has not
+  // read yet.
   if (wrong.length) {
     console.error(
       `The list of unfinished tests (scripts/check/unfinished-tests.ts) is not true:\n${wrong.join('\n')}`,
     )
-    process.exit(1)
-  }
-  console.log(`${names.length} unfinished tests, each still run by its file and still failing.`)
+    process.exitCode = 1
+  } else
+    console.log(`${names.length} unfinished tests, each still run by its file and still failing.`)
 }

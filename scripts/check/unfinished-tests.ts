@@ -1,11 +1,11 @@
 /**
  * The tests of behaviours not finished yet, by the unit test file that runs each: red since they
  * were written, their behaviour still to do. `pnpm test` and `check:changed` leave them out
- * (`unfinishedSkipFlags`, `unit-tests.ts`); `pnpm run test:unfinished` runs them alone and holds
- * this list true (`test-unfinished.ts`): a test named here that passes, or that its file runs no
- * more, fails it. A behaviour finished takes its tests off the list in the commit that finishes
- * it, and they are the suite's again. Nothing is added here but on the boss's word — his of
- * 2026-11-30 for the ragdoll's behaviours of #520, these —: a test that goes red is fixed, never
+ * (`unfinishedSkipFlags`, read by `unit-tests.ts`); `pnpm run test:unfinished` runs them alone and
+ * holds this list true (`test-unfinished.ts`): a test named here that passes, or that its file
+ * runs no more, fails it. A behaviour finished takes its tests off the list in the commit that
+ * finishes it, and they are the suite's again. Nothing is added here but on the boss's word — his
+ * of 2026-11-30 for the ragdoll's behaviours of #520, these —: a test that goes red is fixed, never
  * listed. A file run by itself (`node --test <file>`) runs every test of it, these among them.
  */
 export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
@@ -172,7 +172,12 @@ export const UNFINISHED_TESTS: Readonly<Record<string, readonly string[]>> = {
 export const namedExactly = (name: string): string =>
   `^${name.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}$`
 
-/** The unfinished tests the unit test files `files` run, each once. */
-export const unfinishedOf = (files: readonly string[]): string[] => [
-  ...new Set(files.flatMap((file) => UNFINISHED_TESTS[file] ?? [])),
-]
+/** The `node --test` flags that leave out of a run of `files` the unfinished tests those files
+ *  run — `list`'s, the list's own by default —, each by its exact name. */
+export const unfinishedSkipFlags = (
+  files: readonly string[],
+  list: Readonly<Record<string, readonly string[]>> = UNFINISHED_TESTS,
+): string[] =>
+  files
+    .flatMap((file) => list[file] ?? [])
+    .map((name) => `--test-skip-pattern=${namedExactly(name)}`)
