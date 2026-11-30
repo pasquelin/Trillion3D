@@ -4,7 +4,6 @@ import {
   addObject,
   createObjectTable,
   flagsLevel,
-  keyOf,
   measure,
   removeObject,
   updateObject,
@@ -12,6 +11,15 @@ import {
   type TrackedRoot,
 } from './objectTable.ts'
 import { frameTakes } from './objectTakes.ts'
+import {
+  beginRead,
+  createPlacedIndex,
+  endRead,
+  firstRank,
+  listPlaced,
+  placedAt,
+  type PlacedIndex,
+} from './placedIndex.ts'
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
@@ -40,54 +48,68 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
 /** The field a root cut at run time has, none while it is being built or where it gets none (`runtime/runtimeFields.ts`). */
 export type RuntimeField = (root: TrackedRoot) => MeshField | undefined
 
-/** What the tracker places a root as: the fields of its mesh, its tiles in the file's order, or the one it stands in for; for a root cut at run
- *  time, the one built for it; none where it has none. */
-const wantedOf = (
+/** Where `ask` hands a root's fields: nowhere, the asking alone starts a build. */
+const NOWHERE = () => undefined
+
+/** Hands `place` each field the tracker places `root`, at rank `rank`, as: the fields of its mesh,
+ *  its tiles in the file's order, or the one it stands in for; for a root cut at run time, the one
+ *  built for it; none where it has none. */
+function wantedOf(
   fields: ReadonlyMap<number, readonly MeshField[]>,
   runtime: RuntimeField | undefined,
   root: TrackedRoot,
-): readonly MeshField[] => {
-  if (root.field) return [root.field]
-  if (root.runtime) {
+  rank: number,
+  place: (rank: number, field: MeshField) => void,
+) {
+  if (root.field) place(rank, root.field)
+  else if (root.runtime) {
     const built = runtime?.(root)
-    return built ? [built] : []
+    if (built) place(rank, built)
+  } else {
+    const tiles = root.mesh === undefined ? undefined : fields.get(root.mesh)
+    if (tiles) for (let tile = 0; tile < tiles.length; tile++) place(rank, tiles[tile])
   }
-  return (root.mesh === undefined ? undefined : fields.get(root.mesh)) ?? []
 }
 
-/** Reads the roots again as a whole: the placements gone removed, the new ones added. */
+/** Reads the roots again as a whole, `listRoot` listing in `index` the fields each is placed as:
+ *  the placements gone removed, the new ones added. */
 function resync(
   table: ObjectTable,
-  wantedOfRoot: (root: TrackedRoot) => readonly MeshField[],
+  index: PlacedIndex<MeshField, TrackedRoot>,
+  listRoot: (root: TrackedRoot, rank: number) => void,
   roots: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
   maxRadius: number,
 ) {
-  const wanted = new Map<string, { rank: number; root: TrackedRoot; field: MeshField }>()
-  roots.forEach((root, rank) => {
-    // A generation a class move replaced stands at its live one's key: the live one places it.
-    if (root.retired) return
-    for (const field of wantedOfRoot(root)) {
-      const key = keyOf(field, root)
-      if (!wanted.has(key)) wanted.set(key, { rank, root, field })
+  beginRead(index, roots)
+  try {
+    for (let rank = 0; rank < roots.length; rank++) {
+      const root = roots[rank]
+      // A generation a class move replaced: its live one, at the same world, places it.
+      if (!root.retired) listRoot(root, rank)
     }
-  })
-  const { objects } = table
-  for (let at = objects.length - 1; at >= 0; at--) {
-    const entry = objects[at]
-    const { key } = entry
-    const same = wanted.get(key)
-    if (!same || same.field !== entry.field) removeObject(table, at)
-    else {
-      entry.root = same.root
-      wanted.delete(key)
-      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius))
-        removeObject(table, at)
+    const { objects } = table
+    for (let at = objects.length - 1; at >= 0; at--) {
+      const entry = objects[at]
+      const same = placedAt(index, entry.field, entry.root, entry.world)
+      if (same < 0 || index.placed[same] !== entry.field) removeObject(table, at)
+      else {
+        const rank = firstRank(index, same)
+        entry.root = roots[rank]
+        index.claimed[same] = 1
+        if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) removeObject(table, at)
+      }
     }
-  }
-  for (const { rank, root, field } of wanted.values()) {
-    const box = measure(root, field, maxRadius)
-    if (box) addObject(table, rank, root, field, box, moving(rank))
+    for (let listed = 0; listed < index.count; listed++) {
+      if (index.claimed[listed]) continue
+      const rank = firstRank(index, listed)
+      const root = roots[rank]
+      const field = index.placed[listed]!
+      const box = measure(root, field, maxRadius)
+      if (box) addObject(table, rank, root, field, box, moving(rank))
+    }
+  } finally {
+    endRead(index)
   }
 }
 
@@ -140,6 +162,56 @@ function pollListed(
   return true
 }
 
+/** @internal The tracker's `sync` of the placements of `table`, `readWhole` reading the roots again
+ *  as a whole where a poll cannot bring them level. */
+export function createSync(
+  table: ObjectTable,
+  readWhole: (
+    roots: readonly TrackedRoot[],
+    moving: (rank: number) => boolean,
+    maxRadius: number,
+  ) => void,
+) {
+  const { objects } = table
+  let lastRoots: readonly TrackedRoot[] | undefined
+  let lastCount = -1
+  let lastEpoch = NaN
+  let lastRevision = NaN
+  const written = createWrittenItems()
+  // Each placement reads its root, a stand-in that of the world root it stands for (`standsFor`).
+  const owners = (visit: (item: number, owner: number) => void) => {
+    for (let at = 0; at < objects.length; at++)
+      visit(at, objects[at].root.standsFor ?? objects[at].rank)
+  }
+  return (
+    roots: readonly TrackedRoot[],
+    moving: (rank: number) => boolean,
+    epoch: number,
+    maxRadius: number,
+    revision = NaN,
+    writtenRank?: (write: number) => number,
+  ) => {
+    const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
+    if (!shaped && revision === lastRevision) return
+    const from = lastRevision
+    // A sync that throws half way leaves placements behind: the next one polls.
+    lastRevision = NaN
+    const level =
+      !shaped &&
+      (written.take(objects.length, owners, from, revision, writtenRank)
+        ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
+        : poll(table, roots, moving, maxRadius))
+    if (!level) {
+      lastRoots = roots
+      lastCount = roots.length
+      lastEpoch = epoch
+      written.forget()
+      readWhole(roots, moving, maxRadius)
+    }
+    lastRevision = revision
+  }
+}
+
 /** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the field of a root cut at run time. */
 export function createObjectTracker(
   fields: ReadonlyMap<number, readonly MeshField[]>,
@@ -148,20 +220,15 @@ export function createObjectTracker(
 ) {
   const table = createObjectTable(atlas)
   const { objects } = table
-  let lastRoots: readonly TrackedRoot[] | undefined
-  let lastCount = -1
-  let lastEpoch = NaN
-  let lastRevision = NaN
   // The roots `ask` last walked: walked again where `sync` would read them again as a whole.
   let askedRoots: readonly TrackedRoot[] | undefined
   let askedCount = -1
   let askedEpoch = NaN
-  const written = createWrittenItems()
-  // Each placement reads its root, a stand-in that of the world root it stands for (`standsFor`).
-  const owners = (visit: (item: number, owner: number) => void) => {
-    for (let at = 0; at < objects.length; at++)
-      visit(at, objects[at].root.standsFor ?? objects[at].rank)
-  }
+  // What a whole read lists, and the steps that list each root's fields, made once.
+  const index = createPlacedIndex<MeshField, TrackedRoot>()
+  const listed = (rank: number, field: MeshField) => listPlaced(index, rank, field)
+  const listRoot = (root: TrackedRoot, rank: number) =>
+    wantedOf(fields, runtime, root, rank, listed)
   return {
     objects,
     /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
@@ -169,33 +236,9 @@ export function createObjectTracker(
      *  same one, no placement is polled, each being level with its root since the last sync. Where
      *  `writtenRank` (`rootsRevision.ts`) says what each of its moves named, only the placements
      *  those name are, as long as each named a rank and they are few enough for that to pay. */
-    sync(
-      roots: readonly TrackedRoot[],
-      moving: (rank: number) => boolean,
-      epoch: number,
-      maxRadius: number,
-      revision = NaN,
-      writtenRank?: (write: number) => number,
-    ) {
-      const shaped = roots !== lastRoots || roots.length !== lastCount || epoch !== lastEpoch
-      if (!shaped && revision === lastRevision) return
-      const from = lastRevision
-      // A sync that throws half way leaves placements behind: the next one polls.
-      lastRevision = NaN
-      const level =
-        !shaped &&
-        (written.take(objects.length, owners, from, revision, writtenRank)
-          ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
-          : poll(table, roots, moving, maxRadius))
-      if (!level) {
-        lastRoots = roots
-        lastCount = roots.length
-        lastEpoch = epoch
-        written.forget()
-        resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius)
-      }
-      lastRevision = revision
-    },
+    sync: createSync(table, (roots, moving, maxRadius) =>
+      resync(table, index, listRoot, roots, moving, maxRadius),
+    ),
     /** Asks what `sync` would ask of `roots` — the field of each root cut at run time, its build
      *  started the first time (`RuntimeField`) — and places nothing: what an image does while the
      *  global field cannot place a field yet (`scene.ts`), so a build runs while its passes
@@ -208,7 +251,7 @@ export function createObjectTracker(
       askedCount = roots.length
       askedEpoch = epoch
       for (let rank = 0; rank < roots.length; rank++)
-        if (!roots[rank].retired) wantedOf(fields, runtime, roots[rank])
+        if (!roots[rank].retired) wantedOf(fields, runtime, roots[rank], rank, NOWHERE)
     },
     ...frameTakes(table),
   }
