@@ -87,7 +87,7 @@ export const bounceRooms = hardChart({
   id: 'bounce-rooms',
   title: 'Indirect light: rooms lit by what bounces',
   shows:
-    'A building of rooms under a sun and a sky: a door ajar, a coloured box, walls a few centimetres thin, a bead, a glowing panel, a hole in a ceiling, an S corridor, a swinging door and a travelling lamp, a large white wall, a table. The load repeats the building along a street, its colours and openings varied.',
+    'A building of rooms under a sun and a sky: a door ajar, a coloured box, walls a few centimetres thin, a glowing bead, a hole in a ceiling, an S corridor, a swinging door and a travelling lamp. The load repeats the building along a street.',
   right:
     'Each room is lit only by what it lets in, softly and with no blotch: the whites take the coloured walls’ hue, the thin-walled room stays black, the far end of the S is dim but never black. What moves is followed at once and leaves no glow behind.',
   stations: BOUNCE_ROOMS_STATIONS,

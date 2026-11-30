@@ -58,9 +58,9 @@ export const manyLights = hardChart({
   id: 'many-lights',
   title: 'Lights: a hall of many lamps',
   shows:
-    'A dark hall lit by a crowd of lamps over a cluttered floor, and bays of ranges, tiny and huge sources, tilted plates, panels, glowing matter, shaped and coloured spots and moving lamps. The load doubles the crowd at each step and the share of it that casts shadows.',
+    'A dark hall lit by a crowd of lamps over a cluttered floor, with tiny and huge sources, tilted plates, panels, glowing matter, shaped and coloured spots, and lamps that move. The load doubles the crowd at each step.',
   right:
-    'Each lamp lights its pool and no cell of the screen drops one, each highlight keeps its source’s round or rectangular shape without sparkle, and the glowing room is lit with no lamp in it. The blind and the batwing print sharp on the wall, and the three colours meet in white.',
+    'Each lamp lights its pool and no part of the screen drops one. Each highlight keeps its source’s shape without sparkle, the glowing room is lit with no lamp in it, and the three colours meet in white.',
   stations: STATIONS,
   load: [1, 10, 5],
   build(world, engine) {
