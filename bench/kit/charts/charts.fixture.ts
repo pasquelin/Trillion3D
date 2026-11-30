@@ -5,6 +5,7 @@
 import type { TestContext } from 'node:test'
 import { headless } from '../../../packages/sdk-browser/src/api/headlessFamily.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
+import { buffer } from '../../../packages/sdk-core/src/world/buffer/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -13,7 +14,9 @@ import { dotVector3Xyz } from '../../../packages/math/src/vector/vector.ts'
 import type { Chart, ChartEngine, ChartMover, ChartPaint, Dressed, Vec3 } from './chart.ts'
 import { CHARTS } from './index.ts'
 
-const ENGINE: ChartEngine = { geometry, light, material, math, object }
+/** The families a headless world has: a page's five, and the vertex lists built by hand. Neither the
+ *  pictures made by code nor the compiler run in a page (`ChartEngine`). */
+const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
 /** The colour bounce's charts (`bounceChart.ts`), a situation each, in the index's order. */
 export const COLOUR_BOUNCES = CHARTS.filter(({ id }) => id.startsWith('colour-bounce-'))
 /** The step a headless world ticks by, ms: 12 images a second. */
