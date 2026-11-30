@@ -6,6 +6,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { createWorldCuts } from './cuts.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
+import type { CutStore } from '../../geometry/runtime/cutStore.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
@@ -42,70 +43,85 @@ test('a blended wearer is cut apart from an opaque one of the same geometry', as
   cuts.dispose()
 })
 
-// A static surface draws at once from pages of one level, then from the same triangles with their
-// coarser levels: the refined resource takes the content and its wearers are told, so the world
-// seats them on it; the first, worn by no one any more, is let go. Its rays keep the first's tree.
-test('a static mesh draws first on one level, then on its coarser levels, its wearers read again', async () => {
-  const cuts = createWorldCuts()
-  const { link, heard } = countingLink()
-  const reread: unknown[] = []
-  cuts.reread = (each) => reread.push(each)
-  const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
-  mesh._link = link
-  const first = (await cuts.of(mesh))!
-  assert.equal(first.runtime.primitive.structure!.groups.length, 0)
-  await cuts.refined()
-  assert.deepEqual(reread, [mesh], 'the contents read it again')
-  assert.equal(cuts.asked, 1, 'refined once, asked as the mesh wears it')
-  assert.deepEqual(heard, [], 'its scene link — its physics — hears no change: no triangle changed')
-  const refined = (await cuts.of(mesh))!
-  assert.notEqual(refined, first)
-  // Filed under the same content, its pages under a key of their own: seated apart from the first.
-  assert.equal(refined.content, first.key)
-  assert.notEqual(refined.key, first.key)
-  assert.equal(refined.runtime.primitive.rayTracing, first.runtime.primitive.rayTracing)
-  assert.ok(refined.runtime.primitive.structure!.groups.length > 0)
-  assert.ok(refined.users.has(mesh) && !first.users.size)
-  // The first, let go with no session holding it, takes nothing with it: the refinement its last
-  // mesh moved to keeps its pages served and its content's key.
-  assert.ok(refined.runtime.urls.length)
-  await assert.doesNotReject(served.read(refined.runtime.urls[0]), 'its pages still served')
-  const twin = object.mesh(mesh.geometry, mesh.material)
-  assert.equal(await cuts.of(twin), refined, 'a mesh of the same content wears it')
-  assert.equal(cuts.counts.cuts, 1)
-  cuts.dispose()
+/** A store in memory that counts the cuts asked of it, a read each (`keptOrMade`). */
+function countingStore() {
+  const store = memoryCutStore()
+  let asked = 0
+  const counting: CutStore = {
+    get: (key) => (key.includes('/cut/') && asked++, store.get(key)),
+    put: (key, kept) => store.put(key, kept),
+  }
+  return { store: counting, asked: () => asked }
+}
+
+/** Turns of the event loop: room for any cut a resource asks after it landed. */
+const turns = async (count = 40) => {
+  for (let turn = 0; turn < count; turn++) await new Promise((done) => setImmediate(done))
+}
+
+// A static surface is cut once, with its coarser levels, as a compiled scene's pages are: coarse
+// roots, finer pages streamed under the budget, its tree for the rays and the triangles its roots
+// draw (what a run-time assembly climbs from) made with them (#1606). Where it was cut first on one
+// level — every cluster a root at full detail, drawn so for every placement — then again with its
+// levels and swapped in, a world of dense meshes made by code filled the root region no budget
+// pays for and joined each content twice. Mutant: the flat first cut and its refinement back
+// (`refine`) — two cuts asked, the first resource without levels, tree or roots.
+test('a static mesh is cut once, with its levels, its tree and its roots: no second cut', () => {
+  const { store, asked } = countingStore()
+  return withCutStore(store, async () => {
+    const cuts = createWorldCuts()
+    const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+    const cut = (await cuts.of(mesh))!
+    const { primitive, roots } = cut.runtime
+    assert.ok(primitive.structure!.groups.length > 0, 'cut with its coarser levels')
+    assert.ok(primitive.pages.some((page) => (page.level ?? 0) > 0))
+    assert.ok(primitive.rayTracing, 'its tree for the rays')
+    assert.ok(roots, 'the triangles its roots draw')
+    await turns()
+    assert.equal(asked(), 1, 'one cut asked, never a second')
+    assert.equal(await cuts.of(mesh), cut, 'worn again: the same resource')
+    const twin = object.mesh(mesh.geometry, mesh.material)
+    assert.equal(await cuts.of(twin), cut, 'a mesh of the same content wears it')
+    assert.equal(cuts.counts.cuts, 1)
+    cuts.dispose()
+  })
 })
 
-// A blended surface keeps its paint order, which a level would reorder: it is cut once.
-test('a blended mesh is cut once, on one level', async () => {
-  const cuts = createWorldCuts()
-  const { link, heard } = countingLink()
-  const mesh = object.mesh(
-    geometry.sphere(1, 32, 16),
-    material.meshStandard({ transparent: true, opacity: 0.5 }),
-  )
-  mesh._link = link
-  const first = await cuts.of(mesh)
-  await cuts.refined()
-  assert.deepEqual(heard, [])
-  assert.equal(await cuts.of(mesh), first)
-  cuts.dispose()
+// A cube is one cluster: its cut with levels builds no coarser one and is its one page, a root, as
+// the flat cut's was — and takes its roots at once, where it took them from a second cut.
+test('a cube is cut once: one page, its roots with it', () => {
+  const { store, asked } = countingStore()
+  return withCutStore(store, async () => {
+    const cuts = createWorldCuts()
+    const cut = (await cuts.of(object.mesh(geometry.box(), material.meshStandard())))!
+    assert.equal(cut.runtime.primitive.pages.length, 1)
+    assert.equal(cut.runtime.primitive.structure!.groups.length, 0)
+    assert.ok(cut.runtime.roots, 'its roots with its one cut')
+    await turns()
+    assert.equal(asked(), 1, 'one cut asked')
+    cuts.dispose()
+  })
 })
 
-test('a resource no mesh draws by its refinement’s turn, a session holding it, is refined once worn again', async () => {
-  const cuts = createWorldCuts()
-  const reread: unknown[] = []
-  cuts.reread = (each) => reread.push(each)
-  const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
-  const first = (await cuts.of(mesh))!
-  cuts.hold(first, true)
-  cuts.leave(mesh)
-  await cuts.refined()
-  assert.deepEqual(reread, [], 'no mesh to read again')
-  assert.equal(await cuts.of(mesh), first, 'the one-level resource, still held')
-  await cuts.refined()
-  assert.deepEqual(reread, [mesh], 'refined once worn again')
-  cuts.dispose()
+// A blended surface keeps its paint order, which a level would reorder: it is cut once, flat.
+test('a blended mesh is cut once, on one level', () => {
+  const { store, asked } = countingStore()
+  return withCutStore(store, async () => {
+    const cuts = createWorldCuts()
+    const { link, heard } = countingLink()
+    const mesh = object.mesh(
+      geometry.sphere(1, 32, 16),
+      material.meshStandard({ transparent: true, opacity: 0.5 }),
+    )
+    mesh._link = link
+    const first = (await cuts.of(mesh))!
+    assert.equal(first.runtime.primitive.structure!.groups.length, 0, 'no coarser level')
+    await turns()
+    assert.equal(asked(), 1, 'one cut asked')
+    assert.deepEqual(heard, [])
+    assert.equal(await cuts.of(mesh), first)
+    cuts.dispose()
+  })
 })
 
 // Three meshes pass their geometries round in one burst, each taking one already read: whatever the
@@ -117,7 +133,6 @@ test('a read that awaited a resource its last mesh left meanwhile wears a resour
   const paint = material.meshStandard()
   const meshes = [1, 2, 3].map((size) => object.mesh(geometry.box(size, size, size), paint))
   for (const mesh of meshes) await cuts.of(mesh)
-  await cuts.refined()
   const [a, b, c] = meshes
   ;[a.geometry, b.geometry, c.geometry] = [b.geometry, c.geometry, a.geometry]
   const worn = await Promise.all(meshes.map((mesh) => cuts.of(mesh)))
@@ -129,54 +144,28 @@ test('a read that awaited a resource its last mesh left meanwhile wears a resour
   cuts.dispose()
 })
 
-// A resource is let go once: by its last mesh, then again by the first it refined, which a session
-// held, it would take from the table the key of a newer resource of its content — cut anew meanwhile
-// —, and the next mesh of that content would cut it once more.
-test('a refinement let go with its last mesh is not let go again with its first: the newer resource of its content keeps its key', async () => {
-  const cuts = createWorldCuts()
-  const paint = material.meshStandard()
-  const shape = geometry.sphere(1, 32, 16)
-  const mesh = object.mesh(shape, paint)
-  const first = (await cuts.of(mesh))!
-  cuts.hold(first, true) // a session reads it
-  await cuts.refined()
-  const refined = (await cuts.of(mesh))!
-  cuts.leave(mesh)
-  assert.equal(refined.released, true, 'let go with its last mesh')
-  const again = (await cuts.of(object.mesh(shape, paint)))!
-  assert.notEqual(again, refined, 'the content cut anew')
-  await cuts.refined()
-  cuts.hold(first, false) // the session closes
-  const cut = cuts.counts.cuts
-  await cuts.of(object.mesh(shape, paint))
-  assert.equal(cuts.counts.cuts, cut, 'the next mesh of that content folds onto the newer one')
-  cuts.dispose()
-})
-
 // A world opened again on triangles that did not change — a terrain reopened — reads the pages its
-// last opening cut, its one level and its coarser levels, from the store that kept them.
+// last opening cut, with its coarser levels, from the store that kept them.
 test('an unchanged mesh opened again takes its pages from the store, not from a cut', () => {
   const store = memoryCutStore()
   return withCutStore(store, async () => {
     const opening = async () => {
       const cuts = createWorldCuts()
       const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
-      const first = await cuts.of(mesh)
-      await cuts.refined()
-      const refined = await cuts.of(mesh)
+      const cut = await cuts.of(mesh)
       cuts.dispose()
-      return [first, refined].map((cut) => cut!.runtime.primitive.pages.map((page) => page.sha256))
+      return cut!.runtime.primitive.pages.map((page) => page.sha256)
     }
     const first = await opening()
-    assert.equal(store.size, 2, 'its one level and its levels, each kept')
+    assert.equal(store.size, 1, 'its one cut, kept')
     assert.deepEqual(await opening(), first)
-    assert.equal(store.gets, 2, 'both read back')
-    assert.equal(store.size, 2)
+    assert.equal(store.gets, 1, 'read back')
+    assert.equal(store.size, 1)
   })
 })
 
 // A world disposed while a read of its table awaits, at whatever turn of that read, a session holding
-// the resource or not: no page the world cut outlives it, its levels with it, and nothing is cut after
+// the resource or not: no page the world cut outlives it, and nothing is cut after
 // it (#1286). Where the read cut anew the content the world let go, or wore what it awaited: a
 // resource no world releases, its pages served for ever.
 test('a read awaiting when its world is disposed cuts nothing and wears nothing: no page outlives it', async (t) => {
@@ -192,7 +181,6 @@ test('a read awaiting when its world is disposed cuts nothing and wears nothing:
       for (let turn = 0; turn < turns; turn++) await Promise.resolve()
       cuts.dispose()
       await late
-      await cuts.refined()
       cuts.hold(first, false) // the session closes
       assert.equal(cuts.counts.cuts, 1, 'nothing cut after the world')
     }
@@ -241,6 +229,5 @@ test('a read that fails wears nothing, said once for the meshes that share it: a
   assert.equal(first.users.size, 0, 'the mesh rewritten left what it drew')
   digest.mock.restore()
   assert.ok((await cuts.of(drew)) !== null, 'the read failed is forgotten: the next asks again')
-  await cuts.refined()
   cuts.dispose()
 })

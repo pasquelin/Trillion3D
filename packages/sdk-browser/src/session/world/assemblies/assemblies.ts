@@ -272,7 +272,7 @@ export function createWorldAssemblies(parts: Parts) {
     owns: (mesh: Mesh) => !!state.owners.get(mesh)?.live,
     /** `mesh` is seated in `batch`: it joins its group, or leaves the one it was in. */
     seated(mesh: Mesh, batch: Batch) {
-      // A resolve or a refinement still in flight once the world is gone joins nothing.
+      // A resolve still in flight once the world is gone joins nothing.
       if (state.disposed) return
       state.bySlot.set(mesh.index, mesh)
       // A placement that may join one, once what keeps it out is lifted, makes moves and switch
