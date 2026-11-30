@@ -3,31 +3,34 @@
  * A wide open landscape under a sun, real sizes, every content made by code: each is cut flat, then
  * again with its coarser levels in a page worker and swapped in (`refine`,
  * `packages/sdk-browser/src/session/world/cuts.ts`) — an opaque surface of faces, no skin, morph nor
- * wave; each a few hundred thousand triangles, under the million a refinement holds alone
- * (`REFINING_TRIANGLES`). The cut follows `world.pixelError`, so detail must change everywhere at
+ * wave; each at most 150 000 triangles at the least load, 260 000 past it, well under the million
+ * a refinement holds alone (`REFINING_TRIANGLES`): many placements of few contents, since each
+ * distinct content is a cut and a refinement of its own. The cut follows `world.pixelError`, so detail must change everywhere at
  * once, continuously, as the camera moves. The bays, each a case known to break it:
  *
- * - The avenue, down −z from the origin: four rows — a sphere pushed in and out by noise, a torus
- *   knot cut fine, a lathe of many sharp rings, a relief wall of sharp ridges — repeated at 31 stops
- *   from 2 m to 5 km, so one content is seen at every size at once; its far end is the triangles
+ * - The avenue, down −z from the origin: up to four rows — a sphere pushed in and out by noise, a
+ *   torus knot cut fine, a lathe of many sharp rings, a relief wall of sharp ridges — repeated at 31
+ *   stops from 2 m to 5 km, one content a row, so one cut is seen at every size at once; its far end is the triangles
  *   under a pixel (`denseGeometryAvenue.ts`).
- * - Cracks, west: a 30 m wavy sheet and a great noise sphere of 6 m that fill the screen as the
+ * - Cracks, west: a 30 m wavy sheet and a great noise sphere of 6 m, 65 000 triangles each, that fill the screen as the
  *   camera glides low across their detail thresholds: no hole between two patches, no shimmer on
  *   their borders.
  * - Popping: a knot turning slowly where the camera dollies toward it and away: detail must arrive
  *   without a visible step.
  * - Seams, by the avenue's head: a sphere whose halves wear two materials, a box of hard edges, at
  *   6, 40 and 160 m: the edges must stay where they are as detail falls.
- * - Thin and disconnected, east: a tree of 8000 separate leaves, a bush of 4 mm twigs — tubes, since
- *   lines get no levels —, grass of blades: what thins or vanishes when simplified, near and far.
+ * - Thin and disconnected, east: a tree of 8000 separate leaves in one content, a bush of 4 mm twigs — tubes, since
+ *   lines get no levels —, grass of 12 000 blades in one content placed nine times: what thins or vanishes when simplified, near and far.
  * - Thin walls and stacked layers, east: a hollow box and a bowl of 1 cm walls from 6 to 300 m, which
  *   must keep their volume; a hundred sheets 4 mm apart and twelve nested shells, whose hidden
  *   layers must not be paid for.
- * - Huge counts: the avenue's first sphere laid 8000 times a load by `object.instanced`, each
- *   placement culled and its detail chosen on its own, west; 256 distinct small rocks a load, under
- *   a thousand triangles each, which the run-time assemblies may merge cell by cell, east.
+ * - Huge counts: a noise sphere of 40 000 triangles laid by `object.instanced`, each placement culled
+ *   and its detail chosen on its own, west; small rocks of 400 triangles as plain meshes over a
+ *   handful of contents, which the run-time assemblies may merge cell by cell, east — they leave
+ *   instanced meshes out.
  * - Very large and very small: a kilometre wall 150 m east, a ground of fine relief beside it with
- *   pebbles of 1 to 4 cm and bolts of a centimetre on it (`denseGeometryBays.ts`).
+ *   300 pebbles of 1 to 4 cm, four contents instanced, and 200 bolts of a centimetre,
+ *   one content instanced (`denseGeometryBays.ts`).
  *
  * The stations: the whole landscape from a height; a hand's width from the great sphere, then a
  * glide low across the wavy sheet; the slow dolly toward the turning knot, and slowly away from it to
@@ -35,8 +38,18 @@
  * fast long travel 2.4 km down it, detail arriving on time; a cut to its far end looking back, and a
  * cut back to the height.
  *
- * The load is the count of variants of each avenue kind — 4 distinct dense contents a load —, the
- * boulders laid, 8000 a load, and the small distinct rocks, 256 a load. Its own settings: `view`, the
+ * The load runs from 1, which the page opens at, to 6; measured headless, by the distinct geometries,
+ * their triangles and the triangles placed, each mesh's times its instances:
+ *
+ * - 1: two avenue rows of one 123 000-triangle content each, the crowd at 300, 48 rocks over 8
+ *   contents, every fixed bay — 31 geometries, 0.82 M triangles, 21 M placed, laid in 0.25 s.
+ * - 2: the lathe row, the crowd at 700, 96 rocks over 12 — 36, 0.95 M, 41 M.
+ * - 3: the relief row, the crowd at 1600, 192 rocks over 18 — 43, 1.07 M, 80 M.
+ * - 4 to 6: one finer variant of 260 000 triangles more a row, alternating along its stops; the
+ *   crowd at 3600, 8000, 18 000; the rocks doubled, their contents half as many again — at 6, 97
+ *   geometries, 4.2 M triangles, 743 M placed, more than a frame holds, laid in under a second.
+ *
+ * Its own settings: `view`, the
  * image as drawn or a view of the cut at work (`world.diagnostic.mode`: the level, the cluster, the
  * screen error, the x-ray of what the cut submitted, the triangles, the wireframe, the HLOD); the
  * cut's `pixelError`, written only once moved, the preset's till then; `freezeCut`, the cut held at
@@ -103,7 +116,7 @@ export const denseGeometry = hardChart({
   right:
     'Detail arrives without a step, a hole or a shimmer, and leaves, thin walls and seams keep their shape far away. Frozen, the cut chosen far shows coarse up close.',
   stations: STATIONS,
-  load: [1, MOST_LOAD, 2],
+  load: [1, MOST_LOAD, 1],
   settings: {
     view: Object.keys(VIEWS),
     pixelError: [0, 8, 1, 0.25],

@@ -105,10 +105,10 @@ function outward(seed: number, k: number, from: readonly number[], reach: number
   ]
 }
 
-/** A bush 1.6 m across: 240 twigs of 4 mm, each a tube of eight slices and four sides bent from
+/** A bush 1.6 m across: 160 twigs of 4 mm, each a tube of eight slices and four sides bent from
  *  its foot out and up — thinner than a pixel past a few metres. */
 export function denseGeometryTwigs(engine: ChartEngine) {
-  const parts = Array.from({ length: 240 }, (_, k) => {
+  const parts = Array.from({ length: 160 }, (_, k) => {
     const foot: [number, number, number] = [0, 0.02, 0]
     const knee = outward(303, k, foot, 0.25, 0.35)
     const tip = outward(304, k, knee, 0.5, 0.45)
@@ -133,11 +133,11 @@ export function denseGeometryWood(engine: ChartEngine) {
   return denseGeometryMerge(engine, parts)
 }
 
-/** A box 1 m on a side, open at the top, its five walls 1 cm thick, each cut 48 by 48. */
+/** A box 1 m on a side, open at the top, its five walls 1 cm thick, each cut 32 by 32. */
 export function denseGeometryHollowBox(engine: ChartEngine) {
   const { geometry } = engine
   const wall = 0.01,
-    cuts = 48
+    cuts = 32
   const parts: DensePart[] = [
     { shape: geometry.box(1, wall, 1, cuts, 1, cuts).translate(0, wall / 2, 0) },
   ]
@@ -164,24 +164,26 @@ export function denseGeometryBowl(engine: ChartEngine) {
   ])
 }
 
-/** A hundred sheets 2 m square, 4 mm apart, each cut 24 by 24: one seen, ninety-nine under it. */
+/** A hundred sheets 2 m square, 4 mm apart, each cut 16 by 16 — 51 000 triangles —: one seen,
+ *  ninety-nine under it. */
 export const denseGeometrySheets = (engine: ChartEngine) =>
   denseGeometryMerge(
     engine,
     Array.from({ length: 100 }, (_, k) => ({
       shape: engine.geometry
-        .plane(2, 2, 24, 24)
+        .plane(2, 2, 16, 16)
         .rotateX(-Math.PI / 2)
         .translate(0, 0.004 * k, 0),
     })),
   )
 
-/** Twelve spheres nested 6 mm apart, the outermost of 60 cm: eleven hidden in the first. */
+/** Twelve spheres nested 6 mm apart, the outermost of 60 cm, each 64 by 32 — 48 000 triangles —:
+ *  eleven hidden in the first. */
 export const denseGeometryShells = (engine: ChartEngine) =>
   denseGeometryMerge(
     engine,
     Array.from({ length: 12 }, (_, k) => ({
-      shape: engine.geometry.sphere(0.6 - 0.006 * k, 96, 48),
+      shape: engine.geometry.sphere(0.6 - 0.006 * k, 64, 32),
     })),
   )
 
