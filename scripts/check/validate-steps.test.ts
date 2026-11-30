@@ -40,6 +40,10 @@ test('the unit suite runs where the compiled compiler and dist both exist', () =
     unit.indexOf('build:native') < unit.indexOf('test'),
     'a suite run without the binary would skip the compiler tests in silence',
   )
+  assert.ok(
+    unit.indexOf('test') < unit.indexOf('test:unfinished'),
+    'the tests the suite leaves out are held true once it has passed without them',
+  )
   for (const [group, gates] of Object.entries(VALIDATE_GROUPS))
     assert.equal(
       (gates as readonly string[]).includes('test'),
@@ -59,7 +63,11 @@ test('an unknown group stops the run instead of silently checking nothing', () =
 })
 
 test('restored binaries drop the Rust gates, and keep the suite that drives them', () => {
-  assert.deepEqual(stepsToRun({ TRILLION3D_SKIP_NATIVE: '1' }, 'unit'), ['build', 'test'])
+  assert.deepEqual(stepsToRun({ TRILLION3D_SKIP_NATIVE: '1' }, 'unit'), [
+    'build',
+    'test',
+    'test:unfinished',
+  ])
   assert.deepEqual(
     stepsToRun({ TRILLION3D_SKIP_NATIVE: '1' }, 'quick'),
     VALIDATE_GROUPS.quick,

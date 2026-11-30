@@ -27,6 +27,10 @@
 //              repeated here rather than making the job wait on another one; `test` cooks the
 //              scene caches itself (`scripts/check/unit.ts`). The CI splits the suite by
 //              `TRILLION3D_TEST_SHARD` (`scripts/check/unit-tests.ts`).
+//              `test:unfinished` comes after it: the tests of behaviours not finished yet, which
+//              the suite leaves out, each still run by its file and still failing
+//              (`scripts/check/unfinished-tests.ts`) — one that passes fails it until it is the
+//              suite's again.
 //
 // The CI skips the `*:native` gates when it has restored the binaries built from these exact
 // sources by an earlier green run — a decision Cargo cannot make on a fresh clone, where every
@@ -75,7 +79,7 @@ export const VALIDATE_GROUPS = {
     'check:material-reads',
   ],
   native: ['lint:native', 'check:shared-rules', 'build:native', 'compile:caches', 'test:native'],
-  unit: ['build:native', 'build', 'test'],
+  unit: ['build:native', 'build', 'test', 'test:unfinished'],
 } as const satisfies Record<string, readonly string[]>
 
 type ValidateGroup = keyof typeof VALIDATE_GROUPS
