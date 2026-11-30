@@ -2,8 +2,9 @@
 // mesh whole — another geometry before its hand-over, its one level, the level its view asks lie
 // within a ring of pixels of one another, never a mesh lost — and every frame between two hand-overs
 // draws what the last of them draws, the rows drawn last the settled image; a mesh ends the play on
-// the row the settled world draws it from, its refined levels where its geometry is refined, on its
-// one level first or straight to them. Sequences shaped as the device printed them at f6a21ef420.
+// the row the settled world draws it from, one cut with its levels where its geometry has some.
+// Sequences shaped as the device printed them at f6a21ef420, when a static mesh was cut on one level
+// first, then refined (before #1606).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { brokenRule, endedAwry, firstWhole, handedToLevels, type Played } from './handOverJudge.ts'
@@ -92,14 +93,15 @@ test('a chunk handed over past its last dab to its refined levels, on its one le
   const twice = [...handOvers, 33]
   assert.equal(endedAwry({ handOvers: twice, refinedAt: [33], ended: true }, 21, true), undefined)
   assert.equal(handedToLevels({ handOvers: twice, refinedAt: [33] }), true)
-  // The refined levels of an earlier cut, then its last cut's one level.
+  // The levels of an earlier cut, then a last row without them — the judge's words say a row without
+  // levels since a static mesh is cut once, with them (#1606).
   assert.equal(
     endedAwry(
       { handOvers: [...handOvers.slice(0, 7), 22, 28], refinedAt: [22], ended: true },
       21,
       true,
     ),
-    'handed over at [1,4,6,9,13,17,19,22,28], to its refined levels at [22]: the play ended on its one level',
+    'handed over at [1,4,6,9,13,17,19,22,28], to its levels at [22]: the play ended on a row without them',
   )
   assert.equal(
     endedAwry({ handOvers: handOvers.slice(0, 8), refinedAt: [21], ended: true }, 21, true),

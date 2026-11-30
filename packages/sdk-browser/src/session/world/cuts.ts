@@ -55,8 +55,9 @@ export type Cut = {
  * version and way of reading, keyed by their content, and cut into pages only when no resource of
  * that key exists (`cutRuntimePrimitive`): two geometry objects of the same content share one set
  * of pages. A static surface is cut once, with its coarser levels, as a compiled scene's pages are:
- * its coarse roots, its finer pages streamed under the budget (`refinable`). `counts.duplicates` says how often the table folded one onto another, `counts.cuts` how
- * many cuts it made. A dynamic geometry is read by `dynamic` instead, and never hashed; one its
+ * its coarse roots, its finer pages streamed under the budget (`cutContent.ts`, `refinable`).
+ * `counts.duplicates` says how often the table folded one onto another, `counts.cuts` how many cuts
+ * it made. A dynamic geometry is read by `dynamic` instead, and never hashed; one its
  * rewrites turned dynamic is read here again once it rests on `clock` (`dynamic/dynamicSettle.ts`).
  */
 export function createWorldCuts(notices?: WorldNotices, clock?: Float64Array) {

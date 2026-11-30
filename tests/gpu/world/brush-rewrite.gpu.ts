@@ -51,16 +51,15 @@ for (const [name, method] of [
     assertStroke(await run(method), name)
   })
 
-test('a chunk left static and cut again is drawn in every frame of a stroke, its last cut drawn from its refined levels inside the play', async (t) => {
+test('a chunk left static and cut again is drawn in every frame of a stroke, its last cut drawn from its levels inside the play', async (t) => {
   const stroked = (await run('runRecut')) as Stroked & MeshPlay & { refinedAfter: number }
   t.diagnostic(
-    `hand-overs at ${stroked.handOvers}, to refined levels at ${stroked.refinedAt}, reds ${stroked.reds}`,
+    `hand-overs at ${stroked.handOvers}, to its levels at ${stroked.refinedAt}, reds ${stroked.reds}`,
   )
   assertStroke(stroked, 'left static and cut again')
-  // The play draws on past the last dab until its last cut's refined levels draw it — on its one
-  // level first, or straight where both drew at one step (`seats.ts`, `handOver`: the newest row
-  // that draws) — and as many frames again: none of them may lose the chunk, and the settled world
-  // draws it from that row.
+  // The play draws on past the last dab until its last cut, with its levels, draws it (`seats.ts`,
+  // `handOver`: the newest row that draws) — and as many frames again: none of them may lose the
+  // chunk, and the settled world draws it from that row.
   const awry = endedAwry(stroked, stroked.refinedAfter, true)
   assert.equal(awry, undefined, `left static and cut again: ${awry}`)
 })
