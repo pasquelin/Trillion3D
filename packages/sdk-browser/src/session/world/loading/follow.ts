@@ -1,0 +1,77 @@
+import { families } from '../../host/families.ts'
+import { engineErrorOf } from '../../../../../sdk-core/src/contracts/errorCodes.ts'
+import type { LoadingIndicator } from './indicator.ts'
+import type { WorldOptions } from '../options.ts'
+import type { WorldDevice } from '../sharedDevice.ts'
+import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import {
+  createWorldLoading,
+  type LoadingIndicatorOptions,
+  type WorldLoading,
+  type WorldLoadingState,
+} from './state.ts'
+
+/**
+ * Shows the engine's loading indicator over `canvas`, a canvas of a document, as its world's
+ * `loading` changes, unless the page said no (`option` false): a page that draws its own reads
+ * `world.loading`. Its code is a family of its own (`indicator.ts`), fetched the first time
+ * something is to be shown — a world that turns it off downloads none of it —, beside the
+ * world's own work, which it never delays. Where no document holds the canvas — a headless world,
+ * a worker, a bench under Node that turns it off — nothing is made. `since`, ms, is when the
+ * world began, which its seconds waited count from.
+ */
+export function followLoading(
+  canvas: HTMLCanvasElement,
+  loading: WorldLoadingState,
+  option: LoadingIndicatorOptions | undefined,
+  since = performance.now(),
+) {
+  if (option === false || !canvas.ownerDocument?.defaultView) return
+  const words = typeof option === 'object' ? option.words : undefined
+  let shown: LoadingIndicator | null = null,
+    asked = false
+  const seen = (state: WorldLoading) => {
+    if (shown) return shown.show(state)
+    if (asked || (!state.waiting && !state.fault)) return
+    asked = true
+    families.loadingIndicator.load().then(
+      ({ mountLoading }) => {
+        if (loading.closed) return
+        shown = mountLoading(canvas, words, since)
+        shown.show(loading.read())
+      },
+      // Not come, said as a notice (`aside`): the next change asks it again.
+      () => void (asked = false),
+    )
+  }
+  loading.listen(seen)
+  seen(loading.read())
+}
+
+/** A world's loading (`state.ts`), on what draws it: its `device` granted heard — a grant
+ *  refused said as a failed opening —, its `frames` until its first image, and the engine's
+ *  indicator over its `canvas`, unless the page said no (`WorldOptions.loadingIndicator`). A
+ *  headless world draws nothing, and waits for nothing but its loads. */
+export function worldLoadingOf(
+  {
+    canvas,
+    frames,
+    device,
+  }: {
+    canvas: HTMLCanvasElement
+    frames: { add(hook: (frame: { metrics: FrameMetrics }) => void): () => void }
+    device: Pick<WorldDevice, 'ready'>
+  },
+  options: Pick<WorldOptions, 'loadingIndicator'>,
+  headless: unknown,
+) {
+  const loading = createWorldLoading({ draws: !headless, onFrame: frames.add })
+  if (headless) return loading
+  device.ready.then(
+    () => loading.granted(),
+    (cause: unknown) =>
+      loading.failed(engineErrorOf(cause, 'SESSION_OPEN_FAILED', 'No graphics device was granted')),
+  )
+  followLoading(canvas, loading, options.loadingIndicator)
+  return loading
+}

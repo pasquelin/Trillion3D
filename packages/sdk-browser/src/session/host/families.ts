@@ -86,6 +86,14 @@ export const families = {
   /** The stats module's panel (its words and its drawing) and the report it shows, built from the
    *  frames the module filed (`collectStats`), loaded only once a world asks for a panel. */
   statsPanel: family('stats panel', () => import('../../modules/stats/panel/panel.ts')),
+  /** The engine's loading indicator over a world's canvas (`../world/loading/follow.ts`), fetched
+   *  the first time a world on a canvas of a document has something to say; the image is the same
+   *  without it, so a refusal is a notice. */
+  loadingIndicator: family(
+    'loading indicator',
+    () => import('../world/loading/indicator.ts'),
+    true,
+  ),
   /** The prepared scene's load (`../../scene/drive/scene.ts`): its tables, build, partition cells
    *  and replication, run once a scene is loaded (`../../scene/drive/loadScene.ts`). */
   sceneDrive: family('scene load', () => import('../../scene/drive/scene.ts')),
