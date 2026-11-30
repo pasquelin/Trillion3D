@@ -71,6 +71,15 @@ none stages, amends, stashes, resets, switches or rebases.
     the unproven said in one line. Push, pull requests and releases wait for his word; a pull
     request is then auto-merge on, assigned to `pasquelin`, merged within the hour (a release
     excepted), never closed unmerged.
+12. **A need is met in the engine, never in a page.** We build an engine, not examples: an
+    example, a chart, the site only show it. What a person in front of a canvas must get — a load
+    that says what it waits for, a fault said in words, a default that works — every user of the
+    API gets from the engine, by default, with no line of theirs. A lack seen on a page is first
+    the question "what must the engine do here by default?", and is cured there: its default
+    behaviour, its public API, its guide. A cure written in a page, in the pages' kit or in the
+    site for what every user of the API needs is a defect, as a mask over a symptom is (rule 7):
+    nobody will patch every site built on the engine. A session that catches itself thinking
+    "this example" stops and thinks "the engine".
 
 Rule numbers are cited from other files: a rule keeps its number. Before you stop, nothing of
 yours is left: the worktree, merged branches, your processes, logs and measurement outputs go;
