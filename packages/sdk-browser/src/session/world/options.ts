@@ -97,17 +97,27 @@ export interface WorldOptions extends SettingOptions, SessionOptionsGiven {
    *  sequence of frames live one sequence of times. A finite number above zero
    *  (`INVALID_FIXED_TIME_STEP` else). Left out, the wall clock. */
   fixedTimeStep?: number
+  /** The engine's loading indicator over the canvas, while a person waits on it: from the world's
+   *  creation to its first image shown, a veil with the step under way in plain words, a bar where
+   *  it counts, and the seconds waited; for a load begun after, a line on the canvas' lower edge;
+   *  a fault that stops the opening, its words and its code, left standing. Only over a canvas a
+   *  document holds; it never moves the page's layout. `false` turns it off — a page that draws its
+   *  own reads `world.loading` and hears `world.onLoading` —; `{ words }` gives its words in the
+   *  page's language, by step id (`LOADING_WORDS`), and `seconds` and `fault`, English for a word
+   *  left out. @defaultValue true */
+  loadingIndicator?: import('./loading/state.ts').LoadingIndicatorOptions
 }
 
 /** The world's options no session types, which the world acts on itself: the camera's controller,
- *  the device (a session is handed the world's as `gpuDevice`), the physics, the quality and the
- *  debug mode. */
+ *  the device (a session is handed the world's as `gpuDevice`), the physics, the quality, the
+ *  debug mode and the loading indicator. */
 const WORLD_OWN = [
   'controls',
   'device',
   'physics',
   'quality',
   'debug',
+  'loadingIndicator',
 ] as const satisfies readonly Exclude<keyof WorldOptions, keyof MeasuredWorldOptions>[]
 
 /** The page's options a session is not handed as the page gave them: the explorer's own

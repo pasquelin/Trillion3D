@@ -1,0 +1,131 @@
+// The engine's loading indicator over a world's canvas (`indicator.ts`, `follow.ts`), in the
+// stats panel's document under Node: the veil and its one timer while the first image is to come,
+// the compact line of a later load, a fault said, the page's words, nothing made off or without a
+// document, and nothing left once nothing is waited for. Each test names the mutant that turns it
+// red.
+import test, { type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { FakeElement, findAll, installDocument } from '../../../modules/stats/panel/kit.fixture.ts'
+import { families } from '../../host/families.ts'
+import { mountLoading } from './indicator.ts'
+import { followLoading } from './follow.ts'
+import { createWorldLoading, type WorldLoading } from './state.ts'
+import { LOADING_WORDS } from './steps.ts'
+
+/** The page: its body, a canvas in it laid out at 10, 20, 640 × 360, and the timers running. */
+function page(t: TestContext) {
+  const doc = installDocument()
+  t.after(doc.restore)
+  const canvas = Object.assign(new FakeElement('canvas'), {
+    ...{ offsetLeft: 10, offsetTop: 20, offsetWidth: 640, offsetHeight: 360 },
+    ownerDocument: { defaultView: {} },
+  })
+  Object.defineProperty(canvas, 'parentElement', { get: () => canvas.parent })
+  doc.body.append(canvas)
+  const timers = new Set<number>()
+  let next = 0
+  t.mock.method(globalThis, 'setInterval', () => (timers.add(++next), next))
+  t.mock.method(globalThis, 'clearInterval', (id: number) => void timers.delete(id))
+  const boxes = () => findAll(doc.body, (element) => element.className === 't3l')
+  return {
+    canvas: canvas as unknown as HTMLCanvasElement & FakeElement,
+    body: doc.body,
+    timers,
+    boxes,
+  }
+}
+
+/** A state of a world's loading: a step of the opening by default. */
+const state = (over: Partial<WorldLoading> = {}): WorldLoading => ({
+  ...{
+    step: 'shadowPipelines',
+    words: LOADING_WORDS.shadowPipelines,
+    completed: null,
+    total: null,
+  },
+  ...{ waiting: true, opening: true, fault: null, ...over },
+})
+const IDLE = state({ step: null, words: '', waiting: false, opening: false })
+const textOf = (box: FakeElement, className: string) =>
+  findAll(box, (element) => element.className === className)[0]?.textContent
+
+test('the veil over the canvas says the step, slides with no count, counts the seconds, and is gone with its timer once nothing is waited for', (t) => {
+  // Mutant: `show` keeps the elements and the timer when nothing is waited for.
+  const { canvas, timers, boxes } = page(t)
+  const shown = mountLoading(canvas, undefined, performance.now())
+  shown.show(state())
+  const [box] = boxes()
+  assert.equal(box.getAttribute('data-mode'), 'veil')
+  assert.deepEqual([box.getAttribute('role'), box.getAttribute('aria-live')], ['status', 'polite'])
+  assert.equal(textOf(box, 't3l-words'), 'Compiling the shadow programs')
+  assert.equal(textOf(box, 't3l-time'), '0 s')
+  assert.deepEqual(
+    [box.style.left, box.style.top, box.style.width, box.style.height],
+    ['10px', '20px', '640px', '360px'],
+  )
+  const bar = findAll(box, (element) => element.className === 't3l-bar')[0]
+  assert.ok(bar.hasAttribute('data-indeterminate'))
+  shown.show(state({ step: 'pages', words: LOADING_WORDS.pages, completed: 3, total: 12 }))
+  assert.ok(!bar.hasAttribute('data-indeterminate'))
+  assert.equal(bar.children[0].style.width, '25.0%')
+  assert.equal(timers.size, 1, 'one timer, the seconds')
+  shown.show(IDLE)
+  assert.deepEqual([boxes().length, timers.size], [0, 0])
+})
+
+test('a later load is a line on the canvas’ lower edge, no veil and no timer; a fault stands with its words and code', (t) => {
+  // Mutant: `modeOf` reads no `opening` — a later load raises the veil and its timer.
+  const { canvas, timers, boxes } = page(t)
+  const shown = mountLoading(canvas, undefined, performance.now())
+  shown.show(state({ step: 'models', words: LOADING_WORDS.models, opening: false }))
+  assert.equal(boxes()[0].getAttribute('data-mode'), 'line')
+  assert.equal(timers.size, 0)
+  shown.show({ ...IDLE, fault: { code: 'WEBGPU_LOST', message: 'The device was lost' } })
+  assert.equal(boxes()[0].getAttribute('data-mode'), 'fault')
+  assert.equal(textOf(boxes()[0], 't3l-words'), 'The device was lost (WEBGPU_LOST)')
+  assert.equal(timers.size, 0)
+})
+
+test('the page’s words stand for the steps, the seconds and the fault it names, English for the rest', (t) => {
+  // Mutant: `show` reads the state's English words alone.
+  const { canvas, boxes } = page(t)
+  const words = { shadowPipelines: 'Compilation des ombres', seconds: '{seconds} s écoulées' }
+  const shown = mountLoading(canvas, words, performance.now())
+  shown.show(state())
+  assert.equal(textOf(boxes()[0], 't3l-words'), 'Compilation des ombres')
+  assert.equal(textOf(boxes()[0], 't3l-time'), '0 s écoulées')
+  shown.show(state({ step: 'textures', words: LOADING_WORDS.textures }))
+  assert.equal(textOf(boxes()[0], 't3l-words'), 'Preparing the textures')
+})
+
+test('the world’s indicator is fetched and shown while it waits, and leaves nothing once closed', async (t) => {
+  // Mutant: `followLoading` hears no change after its first — the closed world's veil stays.
+  const { canvas, timers, boxes } = page(t)
+  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
+  const loading = createWorldLoading({ draws: true, onFrame: () => () => {} })
+  followLoading(canvas, loading, undefined)
+  await new Promise((done) => setImmediate(done))
+  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
+  loading.granted()
+  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.opening)
+  loading.close()
+  assert.deepEqual([boxes().length, timers.size], [0, 0])
+})
+
+test('off by its option, or on a canvas no document holds, nothing is fetched nor made', (t) => {
+  // Mutant: `followLoading` reads neither the option nor the canvas' document.
+  const { canvas, boxes } = page(t)
+  const load = t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
+  followLoading(canvas, createWorldLoading({ draws: true }), false)
+  const away = Object.assign(new FakeElement('canvas'), { ownerDocument: undefined })
+  followLoading(away as unknown as HTMLCanvasElement, createWorldLoading({ draws: true }), {})
+  assert.deepEqual([load.mock.callCount(), boxes().length], [0, 0])
+})
+
+test('a canvas in no parent shows nothing', (t) => {
+  // Mutant: `show` reads no parent — an element made with nowhere to stand.
+  const { canvas, boxes, timers } = page(t)
+  canvas.remove()
+  mountLoading(canvas, undefined, performance.now()).show(state())
+  assert.deepEqual([boxes().length, timers.size], [0, 0])
+})

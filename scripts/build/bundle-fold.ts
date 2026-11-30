@@ -32,6 +32,7 @@ export const FAMILY_MODULES = {
   benchmark: ['sdk-browser/src/modules/benchmark/hardwareBenchmark.js'],
   worldStream: ['sdk-browser/src/geometry/hlod/worldRootPages.js'],
   statsPanel: ['sdk-browser/src/modules/stats/panel/panel.js'],
+  loadingIndicator: ['sdk-browser/src/session/world/loading/indicator.js'],
   sceneDrive: ['sdk-browser/src/scene/drive/scene.js'],
   pageWork: ['sdk-browser/src/geometry/work/workCode.js'],
   pageCodec: ['sdk-browser/src/geometry/codec/geometryPage.js'],
