@@ -1,15 +1,15 @@
 // How the hand-over proofs judge a play (`hand-over.gpu.ts`, `brush-rewrite.gpu.ts`), apart from the
 // device: each frame's red pixels — the meshes painted unlit where a proof reads what a frame drew
 // (`handOverPage.ts`) —, the frames each mesh was handed over at, those at which the row it moved to
-// was its geometry's refined levels, and whether the play ended on the row the settled world draws
+// was cut with its geometry's levels, and whether the play ended on the row the settled world draws
 // it from (`play`, `brushRewritePage.ts`).
 
 /** A play: each frame's red pixels, the frames each mesh was handed over at, the settled image's red
  *  pixels and the meshes painted. */
 export type Played = { reds: number[]; handOvers: number[][]; settled: number; meshes: number }
 
-/** One mesh's play: the frames it was handed over at, those at which the row it moved to was its
- *  geometry's refined levels, and whether the settled world draws it from the row it ended on. */
+/** One mesh's play: the frames it was handed over at, those at which the row it moved to was cut
+ *  with its geometry's levels, and whether the settled world draws it from the row it ended on. */
 export type MeshPlay = { handOvers: number[]; refinedAt: number[]; ended: boolean }
 
 /** The pixels of a one-pixel ring about each mesh's outline in the settled image, each taken as a
@@ -24,6 +24,19 @@ const ringOf = (settled: number, meshes: number) =>
 export const firstWhole = ({ reds, settled, meshes }: Played) =>
   reds.findIndex((red) => red >= settled - ringOf(settled, meshes))
 
+/** Why `played` loses a mesh once drawn whole — never drawn whole, or a frame from its first whole
+ *  one (`firstWhole`) a ring under the settled image —, none where no frame does: the rule of a
+ *  mesh that joins, on its one cut, as of one handed over (`brokenRule`). */
+export function lostAfterWhole(played: Played) {
+  const { reds, settled, meshes } = played
+  const first = firstWhole(played),
+    floor = settled - ringOf(settled, meshes)
+  if (!(settled > 0) || first < 0) return `never drawn whole (${reds}; settled ${settled})`
+  for (let at = first; at < reds.length; at++)
+    if (reds[at] < floor) return `frame ${at} drew ${reds[at]} of ${settled}: a mesh lost`
+  return undefined
+}
+
 /**
  * Why `played` breaks the rule of a hand-over — every frame draws each mesh whole, from the row it
  * leaves until the row it moves to draws at the level its view asks, from that row after —, none
@@ -35,12 +48,10 @@ export const firstWhole = ({ reds, settled, meshes }: Played) =>
  * frame, inside the play.
  */
 export function brokenRule(played: Played, slack: number) {
-  const { reds, handOvers, settled, meshes } = played
-  const first = firstWhole(played),
-    floor = settled - ringOf(settled, meshes)
-  if (!(settled > 0) || first < 0) return `never drawn whole (${reds}; settled ${settled})`
-  for (let at = first; at < reds.length; at++)
-    if (reds[at] < floor) return `frame ${at} drew ${reds[at]} of ${settled}: a mesh lost`
+  const { reds, handOvers, settled } = played
+  const lost = lostAfterWhole(played)
+  if (lost) return lost
+  const first = firstWhole(played)
   const late = handOvers.findIndex((frames) => !(frames[0] > first))
   if (late >= 0)
     return `mesh ${late} handed over at [${handOvers[late]}], drawn whole from ${first}: the play proves nothing`
@@ -60,14 +71,15 @@ export function brokenRule(played: Played, slack: number) {
   return undefined
 }
 
-/** Whether a mesh was last handed over to its geometry's refined levels: what a play waits on. */
+/** Whether a mesh was last handed over to a row cut with its geometry's levels: what a play waits
+ *  on. */
 export const handedToLevels = ({ handOvers, refinedAt }: Omit<MeshPlay, 'ended'>) =>
   handOvers.length > 0 && refinedAt.at(-1) === handOvers.at(-1)
 
 /**
  * Why a mesh's play did not end where the rule ends it, none where it did: handed over past frame
- * `after` — to its refined levels where its geometry is refined (`levels`), on its one level first
- * or straight to them where both drew at one step, the newest row that draws taken
+ * `after` — to a row cut with its levels where its geometry has some (`levels`), the newest row that
+ * draws taken
  * (`packages/sdk-browser/src/session/world/seats.ts`, `handOver`) —, inside the play: the settled
  * world draws it from that row.
  */
@@ -80,7 +92,7 @@ export function endedAwry(
   if (last === undefined || last <= after)
     return `never handed over past frame ${after} (at [${handOvers}])`
   if (levels && !handedToLevels({ handOvers, refinedAt }))
-    return `handed over at [${handOvers}], to its refined levels at [${refinedAt}]: the play ended on its one level`
+    return `handed over at [${handOvers}], to its levels at [${refinedAt}]: the play ended on a row without them`
   if (!ended)
     return `handed over at [${handOvers}]: the settled world draws it from another row, handed over after the play`
   return undefined

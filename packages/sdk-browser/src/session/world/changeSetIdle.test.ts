@@ -86,7 +86,7 @@ const SETTLE_FRAMES = 3
 const NO_SET = { leave: 0, settle: 0, holdCopies: 0, letLeaversGo: 0 }
 
 /** A mesh of `shape`: opaque, cut with its coarser levels, or blended, whose cut builds no level
- *  (`cuts.ts`, `refinable`). */
+ *  (`cutContent.ts`, `refinable`). */
 const meshOf = (shape: Geometry, opaque: boolean) =>
   object.mesh(shape, material.meshStandard(opaque ? {} : { transparent: true, opacity: 0.5 }))
 

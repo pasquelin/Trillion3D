@@ -107,7 +107,7 @@ export async function readContent(
  */
 export function createReadTurns() {
   let last: Promise<unknown> = Promise.resolve()
-  return <T>(work: () => T): Promise<Awaited<T>> => {
+  return <T>(work: () => T | PromiseLike<T>): Promise<T> => {
     // Boxed: the chain waits for the work, not for what it settles to.
     const done = last.then(served.turn).then(() => ({ out: work() }))
     last = done.catch(() => {})

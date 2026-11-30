@@ -1,10 +1,10 @@
 /**
  * DENSE GEOMETRY (#1604): the level of detail of dense meshes, from a hand's width to the horizon.
- * A wide open landscape under a sun, real sizes, every content made by code: each is cut flat, then
- * again with its coarser levels in a page worker and swapped in (`refine`,
- * `packages/sdk-browser/src/session/world/cuts.ts`) — an opaque surface of faces, no skin, morph nor
- * wave; each a few hundred thousand triangles, under the million a refinement holds alone
- * (`REFINING_TRIANGLES`). The cut follows `world.pixelError`, so detail must change everywhere at
+ * A wide open landscape under a sun, real sizes, every content made by code: each is cut once, with
+ * its coarser levels, in a page worker (`refinable`,
+ * `packages/sdk-browser/src/session/world/cutContent.ts`) — an opaque surface of faces, no skin, morph nor wave; each a few hundred thousand triangles —,
+ * its coarse roots joining and its finer pages streamed under the geometry budget, as a compiled
+ * scene's are. The cut follows `world.pixelError`, so detail must change everywhere at
  * once, continuously, as the camera moves. The bays, each a case known to break it:
  *
  * - The avenue, down −z from the origin: four rows — a sphere pushed in and out by noise, a torus
