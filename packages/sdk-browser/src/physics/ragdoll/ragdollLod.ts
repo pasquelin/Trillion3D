@@ -3,13 +3,13 @@
  * ragdolls the page asks to simulate (`'active'`, `'limp'`), the nearest `budget` to the eye
  * within `reach` are simulated; the others are let go (`Ragdoll.demoted`) — an `'active'` one moved
  * by the animation, a `'limp'` one asleep where it lies (`ragdollMade.ts` `sentMode`) — until they
- * are among them again. An `'active'` one off its feet keeps the place it has before any that
+ * are among them again. An `'active'` one off its clip keeps the place it has before any that
  * stands nearer (`keeps`). One pass a frame, sorted in place: nothing allocates.
  */
 import { RAGDOLL_STATUS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { showsBodies, type Made } from './ragdollMade.ts'
-import { SETTLED } from './ragdollPerform.ts'
+import { keptDown } from './ragdollGetUp.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
 /** The ragdolls asked to simulate, in order, and each one's key: its distance to the eye, below
@@ -18,24 +18,47 @@ import { frameRecord } from '../../frame/frameRecord.ts'
 const order: (Made | null)[] = frameRecord([])
 let keys = new Float64Array(16)
 
-/** What the module tells of a body its feet no longer hold up: stepping to catch itself, off its
- *  balance, its hands out for the ground, down. */
-const OFF_ITS_FEET =
-  RAGDOLL_STATUS.stumbling | RAGDOLL_STATUS.lost | RAGDOLL_STATUS.braced | RAGDOLL_STATUS.fallen
+/** What the module tells of a body that is not where its animation holds it: stepping to catch
+ *  itself, off its balance, its hands out for the ground, down; held back at an edge, going over a
+ *  wall, on its knees; hanging, carried, seated, afloat. */
+const OFF_ITS_CLIP =
+  RAGDOLL_STATUS.stumbling |
+  RAGDOLL_STATUS.lost |
+  RAGDOLL_STATUS.braced |
+  RAGDOLL_STATUS.fallen |
+  RAGDOLL_STATUS.teetering |
+  RAGDOLL_STATUS.overWall |
+  RAGDOLL_STATUS.kneeling |
+  RAGDOLL_STATUS.hanging |
+  RAGDOLL_STATUS.carried |
+  RAGDOLL_STATUS.seated |
+  RAGDOLL_STATUS.floating
 
 /** Whether `made` stands on its clip: `'active'`, not set on its ground by its get-up
- *  (`Made.grounded`), told nothing but its rest (`SETTLED`). Its body sways, and a shove moves it
- *  frames before its balance is told lost: measured at its body, it would fall behind a neighbour
- *  as near, be let go of, and stand again. So it is measured where its animation stands. */
+ *  (`Made.grounded`), told nothing that takes it off it (`OFF_ITS_CLIP`). Its body sways, and a
+ *  shove moves it frames before its balance is told lost: measured at its body, it would fall
+ *  behind a neighbour as near, be let go of, and stand again. So it is measured where its
+ *  animation stands. */
 const onItsClip = (made: Made) =>
-  made.ragdoll.mode === 'active' && !made.grounded && (made.ragdoll._status & ~SETTLED) === 0
+  made.ragdoll.mode === 'active' && !made.grounded && (made.ragdoll._status & OFF_ITS_CLIP) === 0
+
+/** Whether `made` lies at rest with nothing to get it up (`keptDown`): simulated or not, it lies
+ *  as it lay. */
+const downForGood = ({ ragdoll }: Made) =>
+  (ragdoll._status & RAGDOLL_STATUS.fallen) !== 0 &&
+  (ragdoll._status & RAGDOLL_STATUS.rested) !== 0 &&
+  keptDown(ragdoll)
 
 /** Whether `made` keeps its place whoever stands nearer the eye, within its reach: `'active'`,
- *  simulated at the last frame, off its feet. Let go of, the animation would stand it up again,
+ *  simulated at the last frame, off its clip. Let go of, the animation would stand it up again,
  *  and a ragdoll shoved moves away from the eye, behind the next one. A `'limp'` one let go of
- *  sleeps where it lies: it keeps none. */
+ *  sleeps where it lies: it keeps none; nor does one down for good (`downForGood`), which would
+ *  hold its place from every one nearer for as long as it lies. */
 const keeps = (made: Made) =>
-  !made.demoted && made.ragdoll.mode === 'active' && (made.ragdoll._status & OFF_ITS_FEET) !== 0
+  !made.demoted &&
+  made.ragdoll.mode === 'active' &&
+  (made.ragdoll._status & OFF_ITS_CLIP) !== 0 &&
+  !downForGood(made)
 
 /** Sets which of `list` are let go of, for an eye at `eye` seeing as far as `reach`. */
 export function demote(

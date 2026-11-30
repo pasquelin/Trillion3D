@@ -323,6 +323,14 @@ function waitOf(ragdoll: Made['ragdoll']) {
   return wait * (failed > 0 ? retry ** (failed - 1) : 1 - ragdoll.reflexes.getUp)
 }
 
+/** Whether nothing gets `ragdoll` up from its rest: its get-up off, an act that keeps it down held
+ *  (a curl, a knock-out) — it waits for it to be let go of —, or a body with nothing to stand on,
+ *  which never gets up (`RAGDOLL_STATUS.passive`). */
+export const keptDown = (ragdoll: Made['ragdoll']) =>
+  ragdoll.reflexes.getUp <= 0 ||
+  ragdoll._acts.down ||
+  (ragdoll._status & RAGDOLL_STATUS.passive) !== 0
+
 /** `made`'s get-up this frame, `seconds` on: the rest it waits, its rise, its end; whether it waits
  *  or rises. A body on its feet reads its rest alone. */
 export function getUpFrame(made: Made, seconds: number) {
@@ -338,15 +346,7 @@ export function getUpFrame(made: Made, seconds: number) {
     getUp.failed = 0
     return false
   }
-  // An act that keeps it down (a curl, a knock-out) held, it waits for it to be let go of; a body
-  // with nothing to stand on never gets up (`RAGDOLL_STATUS.passive`).
-  const held =
-    ragdoll.reflexes.getUp <= 0 ||
-    ragdoll.mode !== 'active' ||
-    made.demoted ||
-    ragdoll._acts.down ||
-    (ragdoll._status & RAGDOLL_STATUS.passive) !== 0
-  if (held) {
+  if (keptDown(ragdoll) || ragdoll.mode !== 'active' || made.demoted) {
     getUp.rested = 0
     return false
   }
