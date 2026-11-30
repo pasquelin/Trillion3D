@@ -138,6 +138,51 @@ const x = geometry.attributes.position.getX(0)
 `assertCacheRoot(root, scope)` run `scene.load`'s first checks with no page downloaded, raising
 `INVALID_POINTER`, `CACHE_NOT_READY`, `SCOPE_MISMATCH`, `UNSUPPORTED_FORMAT` or `INVALID_CACHE`.
 
+## What a person waits for
+
+A world on a canvas of a page says what it waits for, with no line of the page's. From its
+creation to its first image shown, a veil over the canvas' box says the step under way in plain
+words — the graphics device, the models loading, the cache, the scene, each step of the GPU
+preparation by name (the textures, the visibility, lighting and shadow programs, the cut, the
+programs of the first image…), the first view's pages, the first image —, a bar where the step
+counts its work (a model's bytes, the pages), sliding where it counts none, and the seconds waited.
+It goes once nothing is waited for: no model loading, the first view's pages there, an image shown
+since. A load begun after (`scene.load`) is a line on the canvas' lower edge, the image left
+visible, gone when the model is in the scene. A fault that stops the opening is said there by its
+words and its code, left standing, instead of a blank canvas. It stands in the canvas' parent,
+laid over the canvas' box out of the page's flow, so the page's layout never moves; it takes no
+pointer, a screen reader hears it (`role="status"`, `aria-live="polite"`), and it does not move
+under `prefers-reduced-motion`. Its code is fetched the first time something is to be shown; it
+writes its elements at each change of step, the seconds by one timer a second while the veil
+stands, and nothing once nothing is waited for. Where no document holds the canvas — a headless
+world, a worker — nothing is made; a capture reads the canvas, never the page's elements.
+
+`loadingIndicator: false` turns it off, for a page that draws its own screen; `{ words }` gives
+its words in the page's language, by step id (`LOADING_WORDS`), `seconds` and `fault` too,
+English for a word left out:
+
+```js
+const world = createWorld('viewer', {
+  loadingIndicator: { words: { models: 'Chargement des modèles', seconds: '{seconds} s' } },
+})
+```
+
+`world.loading` is what the indicator reads, a frozen snapshot a change replaces:
+`{ step, words, completed, total, waiting, opening, fault }` — the step's stable id (`null` when
+nothing is waited for) and its English words, its count where it has one, whether a person waits
+(the opening, or a load begun after it), whether the first image is still to come, and the fault
+(`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook` with it at each change and
+returns its remover. A game draws its own screen from it:
+
+```js
+const world = createWorld('viewer', { loadingIndicator: false })
+const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
+  screen.hidden = !waiting && !fault
+  screen.textContent = fault ? `${fault.message} (${fault.code})` : words
+  bar.value = total ? completed / total : NaN
+})
+```
+
 ## Files over HTTP
 
 Every model file read over HTTP (manifest, tables, binary, images, lights, pages, cooked physics,
