@@ -180,7 +180,8 @@ test('a body that fails before its first byte every time is refused by name, its
   const bytes = await settled(run, checked('http://zero/a.bin'))
   assert.match(String(bytes.error), /ERR_CONTENT_DECODING_FAILED/)
   assert.equal(transientError(bytes.error), true, 'a cause that may pass: its owner waits it out')
-  assert.deepEqual([sent.length, probes, link.ready('http://zero')], [6, [], undefined])
+  // Its sixth cut judged: its origin's probe answers — the body is at fault, its gate left open.
+  assert.deepEqual([sent.length, probes.length, link.ready('http://zero')], [6, 1, undefined])
 })
 
 test('an encoded body cut on its way is not taken up by a Range: refused by name', async (t) => {
@@ -202,4 +203,22 @@ test('a body cancelled while its rest is asked lets that request go', async (t) 
   await run(10, () => restSignal !== undefined)
   await reader.cancel()
   assert.equal(restSignal?.aborted, true)
+})
+
+test('a body reset past its last announced byte is whole: nothing more asked', async (t) => {
+  const whole = () =>
+    new Response(
+      new ReadableStream({
+        start(body) {
+          body.enqueue(new Uint8Array([1, 2]))
+        },
+        pull(body) {
+          body.error(new TypeError('stream reset'))
+        },
+      }),
+      { status: 206, headers: { etag: ETAG, 'content-range': 'bytes 0-1/2' } },
+    )
+  const { sent, run } = server(t, [whole], 0)
+  const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-1' } })
+  assert.deepEqual([(await settled(run, read)).value, sent.length], [[1, 2], 1])
 })

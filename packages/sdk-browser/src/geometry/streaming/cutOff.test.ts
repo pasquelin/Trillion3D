@@ -12,7 +12,7 @@ test('a page whose address is cut off is refused at once, by name: never waited 
   t.mock.method(Math, 'random', () => 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
-    if (init.method === 'HEAD') return new Response(null) // its server answers a probe
+    if (init.cache === 'no-store') return new Response(null) // its server answers a probe
     throw new TypeError('Failed to fetch')
   })
   const said: string[] = []

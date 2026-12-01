@@ -62,3 +62,11 @@ test('a signal that is no AbortSignal is refused by name, before any request', a
   await assert.rejects(read, { code: 'INVALID_OPTIONS', message: /signal is no AbortSignal/ })
   assert.equal(sent.length, 0)
 })
+
+test('an address no request can be made of, or a bad option, is refused at once: no network answers it', async (t) => {
+  const { sent } = server(t, [200], 0)
+  await assert.rejects(checked('http://[not an address'), { code: 'INVALID_OPTIONS' })
+  const bad = { headers: { 'not a header name': 'x' } }
+  await assert.rejects(checked('http://cache/a.bin', undefined, bad), { code: 'INVALID_OPTIONS' })
+  assert.equal(sent.length, 0)
+})
