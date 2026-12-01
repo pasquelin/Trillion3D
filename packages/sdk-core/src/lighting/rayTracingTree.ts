@@ -42,6 +42,10 @@ export interface RayTracingTree {
   readonly low: readonly [number, number, number]
   /** The high corner, in metres, of the box that holds every triangle of the mesh. */
   readonly high: readonly [number, number, number]
+  /** The SHA-256 of `triangles`, taken in the worker that cut the mesh at run time (`geometry/work/task.ts`): what the mesh's distance
+   *  field is built from, so the key the page keeps the field under (`distanceField/runtime/fieldCache.ts`). None for a compiled
+   *  tree, a transient cut's, or where the thread takes no digest. */
+  readonly digest?: string
 }
 
 /** A box as six floats, its low corner then its high corner. */
