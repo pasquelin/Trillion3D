@@ -11,6 +11,14 @@ import { checked } from './checked.ts'
 import { link } from './connectivity.ts'
 import { outcome, platform, server } from './checked.fixture.ts'
 
+/** The address a probe asked, its own query (`t3d-probe`) set apart. */
+const asked = (url: string | URL | Request) => {
+  const address = new URL(String(url instanceof Request ? url.url : url))
+  const own = address.searchParams.get('t3d-probe')
+  address.searchParams.delete('t3d-probe')
+  return { address: address.href, own }
+}
+
 /** Three different addresses of `origin` failed by the network at once: a burst. */
 const burst = (origin: string) =>
   ['a', 'b', 'c'].forEach((name) => link.failed(origin, `${origin}/${name}.bin`))
@@ -74,8 +82,9 @@ test('a gate’s probe is a GET of the first byte in cors, past every cache, to 
   // A single Range is safelisted: no preflight. Redirects followed: the Fetch standard's main fetch
   // fails a cross-origin no-cors request of another redirect mode — the HEAD after it would.
   const range = new Headers(init?.headers).get('range')
-  const sent = [url, init?.method, init?.mode, init?.cache, range, init?.redirect]
+  const sent = [asked(url).address, init?.method, init?.mode, init?.cache, range, init?.redirect]
   assert.deepEqual(sent, ['http://probe/a.bin', 'GET', 'cors', 'no-store', 'bytes=0-0', undefined])
+  assert.match(asked(url).own ?? '', /^\d+$/, 'an address of its own: no cache holds it')
 })
 
 test('one address failing again and again is no burst: its origin’s gate stays open', async (t) => {
@@ -105,7 +114,7 @@ test('an ordinary answer opens no gate — a cache may have given it —: its pr
   await run(400, () => read.done)
   assert.deepEqual([probes, read.value?.ok], [[375], true], 'opened by its probe')
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.cache === 'no-store')!
-  assert.equal(probe.arguments[0], `${origin}/x.bin`, 'the last address that answered: neutral')
+  assert.equal(asked(probe.arguments[0]).address, `${origin}/x.bin`, 'the last that answered')
   assert.equal(probe.arguments[1]?.mode, 'cors', 'a CORS read reached it: a HEAD asks no preflight')
 })
 
@@ -175,7 +184,8 @@ test('a gate closed by reads let go during their quick waits is let go once its 
 
 test('one blocked address leaves its origin open: a good address goes on, the blocked one is cut off by name', async (t) => {
   const answer = (url: string) => {
-    if (url.endsWith('banner.bin')) throw new TypeError('Failed to fetch') // GET and HEAD alike
+    // GET and HEAD alike, whatever the query: a blocker blocks by path.
+    if (new URL(url).pathname.endsWith('banner.bin')) throw new TypeError('Failed to fetch')
     return new Response('ok')
   }
   const { run } = server(t, [answer], 0)
@@ -195,7 +205,7 @@ test('the address an origin answered before any failure is its gate’s neutral 
   const read = outcome(checked('http://known/a.bin'))
   await run(400, () => read.done)
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.cache === 'no-store')!
-  assert.equal(probe.arguments[0], 'http://known/x.bin')
+  assert.equal(asked(probe.arguments[0]).address, 'http://known/x.bin')
 })
 
 /** The probes of a gate a burst closed on `origin`, its probes answered by `answer`: whether a
@@ -241,4 +251,11 @@ test('a probe both requests fail leaves the gate closed', async (t) => {
     [went, modes.slice(0, 2), link.waits() !== undefined],
     [false, ['cors', 'no-cors'], true],
   )
+})
+
+test('reads that ask their origin’s probe at once share one', async (t) => {
+  const { probes } = server(t, [200], 0)
+  link.failed('http://shared', 'http://shared/a.bin')
+  const answers = await Promise.all([link.probe('http://shared'), link.probe('http://shared')])
+  assert.deepEqual([answers, probes.length], [[true, true], 1])
 })

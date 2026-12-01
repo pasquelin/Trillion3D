@@ -44,9 +44,11 @@ test('an http address on an https page is refused at once, by name: the browser 
   await run(10, () => read.done)
   assert.match(String(read.error), /blocked: an http address on an https page \(mixed content\)/)
   assert.deepEqual([sent.length, transientError(read.error)], [0, false])
-  const local = outcome(checked('http://localhost:8080/a.bin'))
-  await run(10, () => local.done)
-  assert.equal(local.value?.ok, true, 'a local server is read')
+  for (const host of ['localhost:8080', 'app.localhost', '127.0.0.2']) {
+    const local = outcome(checked(`http://${host}/a.bin`))
+    await run(10, () => local.done)
+    assert.equal(local.value?.ok, true, `${host}: a local server is read`)
+  }
 })
 
 test('a suspected read is judged again before it is cut off: offline, or both probes failing, it waits', async (t) => {

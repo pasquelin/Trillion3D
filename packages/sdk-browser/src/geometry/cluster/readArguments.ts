@@ -4,8 +4,12 @@
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 
-/** Hosts an https page may still read over http. */
-const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
+/** Whether an https page may still read `hostname` over http: a local host. */
+const local = (hostname: string) =>
+  hostname === 'localhost' ||
+  hostname.endsWith('.localhost') ||
+  /^127\./.test(hostname) ||
+  hostname === '[::1]'
 
 /** The refusal of a read of `url` that no request can be made of — a `signal` that is no
  *  `AbortSignal`, no address, a bad option in `request` —; none for one that can be sent. */
@@ -31,5 +35,5 @@ export function unsendable(url: string, signal: unknown, request: RequestInit) {
 export function mixedContent(url: string) {
   if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return false
   const { protocol, hostname } = new URL(url, location.href)
-  return protocol === 'http:' && !LOCAL.has(hostname)
+  return protocol === 'http:' && !local(hostname)
 }
