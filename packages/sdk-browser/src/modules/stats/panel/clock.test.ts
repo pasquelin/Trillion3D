@@ -29,6 +29,7 @@ test('a tick pushes one point whatever a reread read between two ticks: none los
     state,
     read: () => built,
     render: () => {},
+    image: () => {},
     spark: { push: (cpuMs: number | null) => void pushed.push(cpuMs) } as unknown as Spark,
     strip: { push: () => void slots++ } as unknown as ImageStrip,
     place: () => {},

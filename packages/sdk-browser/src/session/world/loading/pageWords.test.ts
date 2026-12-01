@@ -23,9 +23,9 @@ async function world(t: TestContext, option?: LoadingIndicatorOptions) {
 test('the page’s words alone stand for every world’s, English for the rest', async (t) => {
   // Mutant: `followLoading` reads the world's own words alone — the page's never reach it.
   t.after(() => setLoadingWords())
-  setLoadingWords({ device: 'Demande de la carte graphique' })
+  setLoadingWords({ device: 'Page device' })
   const { loading, said } = await world(t)
-  assert.equal(said(), 'Demande de la carte graphique')
+  assert.equal(said(), 'Page device')
   loading.granted()
   assert.equal(said(), LOADING_WORDS.opening)
 })
@@ -45,9 +45,9 @@ test('words given after the indicator stands are taken at its next change; nothi
   t.after(() => setLoadingWords())
   const { loading, said } = await world(t)
   assert.equal(said(), LOADING_WORDS.device)
-  setLoadingWords({ opening: 'Ouverture de la vue' })
+  setLoadingWords({ opening: 'Page opening' })
   loading.granted()
-  assert.equal(said(), 'Ouverture de la vue')
+  assert.equal(said(), 'Page opening')
   setLoadingWords()
   loading.noted('preparation', 'Reading the cache', { phase: 'manifest' })
   loading.noted('opening', 'Opening the view')
