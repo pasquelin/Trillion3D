@@ -175,6 +175,10 @@ const lightFogAndShadowProperties = (): Record<string, JsonSchemaProperty> => ({
     description:
       "Whether this light shines through the subsurface-profile surfaces it shadows (the light that crosses their thickness: ears, fingers, wax). It takes effect only for a light that casts shadows and is not 'static'.",
   },
+})
+
+/** The hair deep shadow of a light and the biases of its classic shadow. */
+const lightShadowDetailProperties = (): Record<string, JsonSchemaProperty> => ({
   castHairDeepShadow: {
     type: 'boolean',
     default: false,
@@ -643,6 +647,7 @@ const MEDIUM_SETTING_TOOLS: Trillion3dTool[] = [
 const lightToolProperties = (): Record<string, JsonSchemaProperty> => ({
   ...lightBasicProperties(),
   ...lightFogAndShadowProperties(),
+  ...lightShadowDetailProperties(),
   ...lightColourProperties(),
   ...lightShaftProperties(),
   ...lightDirectionalProperties(),

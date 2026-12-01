@@ -25,8 +25,10 @@ import {
   PAGED_SHADOW_FEEDBACK_POOL,
   PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES,
 } from '../pagedShadow/constants.ts'
-import { PagedShadowCacheManager } from '../../../modules/shadows/pagedShadow/cacheManager.ts'
-import { PagedShadowOverflowLog } from '../../../modules/shadows/pagedShadow/overflowLog.ts'
+import {
+  PagedShadowCacheManager,
+  PagedShadowOverflowLog,
+} from '../../../modules/shadows/kit.fixture.ts'
 import { createPagedShadowViewSettles } from '../../../frame/backend/state/pagedShadowSettle.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 

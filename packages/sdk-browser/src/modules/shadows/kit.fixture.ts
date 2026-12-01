@@ -69,6 +69,7 @@ export {
   pagedShadowBuildPyramidWgsl,
   pagedShadowSelectPyramidWgsl,
 } from './pagedShadow/occlusion/occlusionWgsl.ts'
+export { PagedShadowOverflowLog } from './pagedShadow/overflowLog.ts'
 export { pagedShadowPageManagementKernels } from './pagedShadow/pageManagementWgsl.ts'
 export { pagedShadowPoolPageKernels } from './pagedShadow/poolPagesWgsl.ts'
 export { pagedShadowPerLightProjectionWgsl } from './pagedShadow/projection/perLightProjectionWgsl.ts'
