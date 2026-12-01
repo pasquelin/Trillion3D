@@ -98,7 +98,7 @@ test('a read the network fails waits for it, no failure kept: the digest and the
   t.mock.method(Math, 'random', () => 0) // the connectivity gate's shortest waits
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
     // Its gate's first probe finds the network down; it is back for the next.
-    if (init.method === 'HEAD') return down ? ((down = false), network()) : new Response(null)
+    if (init.cache === 'no-store') return down ? ((down = false), network()) : new Response(null)
     reads++
     return down ? network() : new Response(MODULE)
   })

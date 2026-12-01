@@ -34,7 +34,8 @@ test('a server that answers nothing is given up after each wait, as the network 
   const time = activityWaits(t)
   t.mock.method(Math, 'random', () => 0) // no quick wait between the tries
   const fetched = t.mock.method(globalThis, 'fetch', silentFetch)
-  const reads = () => fetched.mock.calls.filter(({ arguments: [, init] }) => !init?.method).length
+  const reads = () =>
+    fetched.mock.calls.filter(({ arguments: [, init] }) => init?.cache !== 'no-store').length
   const leave = new AbortController()
   t.after(() => leave.abort()) // a read waiting on the network for good: let go as the test ends
   const read = watched(checked(URL_, leave.signal))

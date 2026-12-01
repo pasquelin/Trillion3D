@@ -67,7 +67,7 @@ test('a suspected read is judged again before it is cut off: offline, or both pr
 
 test('a read let go while its probes are out leaves its origin’s gate open', async (t) => {
   const answer = (url: string, init: RequestInit) => {
-    if (init.method === 'HEAD')
+    if (init.cache === 'no-store')
       return new Promise<never>((_, fail) =>
         init.signal?.addEventListener('abort', () => fail(init.signal!.reason)),
       ) as unknown as Response
