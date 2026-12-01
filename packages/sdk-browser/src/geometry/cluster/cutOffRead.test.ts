@@ -6,7 +6,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, transientError } from './checked.ts'
-import { outcome, server } from './checked.fixture.ts'
+import { link } from './connectivity.ts'
+import { bytesOf, outcome, platform, server } from './checked.fixture.ts'
 
 test('a read whose server answers a probe of its address but whose requests fail is refused by name', async (t) => {
   const { sent, run, reachable } = server(t, ['network'], 0)
@@ -46,4 +47,65 @@ test('an http address on an https page is refused at once, by name: the browser 
   const local = outcome(checked('http://localhost:8080/a.bin'))
   await run(10, () => local.done)
   assert.equal(local.value?.ok, true, 'a local server is read')
+})
+
+test('a suspected read is judged again before it is cut off: offline, or both probes failing, it waits', async (t) => {
+  for (const outage of [false, true]) {
+    t.mock.restoreAll()
+    const { state } = platform(t)
+    const { sent, run, reachable } = server(t, ['network'], 0)
+    reachable.now = true
+    const read = outcome(checked(`http://judged${outage ? 2 : 1}/a.bin`))
+    // Six tries, its gate's, six more, its own probe: suspected; its first confirming failure.
+    while (sent.length < 13) await run(50)
+    if (outage) reachable.now = false
+    else state.online = false
+    await run(30_000)
+    assert.deepEqual([read.done, read.error], [false, undefined], outage ? 'an outage' : 'offline')
+  }
+})
+
+test('a read let go while its probes are out leaves its origin’s gate open', async (t) => {
+  const answer = (url: string, init: RequestInit) => {
+    if (init.method === 'HEAD')
+      return new Promise<never>((_, fail) =>
+        init.signal?.addEventListener('abort', () => fail(init.signal!.reason)),
+      ) as unknown as Response
+    if (url.endsWith('a.bin')) throw new TypeError('Failed to fetch')
+    return new Response('ok')
+  }
+  const { run, probes } = server(t, [answer], 0)
+  const leave = new AbortController()
+  const read = outcome(checked('http://left/a.bin', leave.signal))
+  await run(1)
+  await checked('http://left/b.bin') // its origin answers: the read will be judged alone
+  while (!probes.length) await run(10)
+  leave.abort() // while its own probe is out
+  await run(100, () => read.done)
+  assert.equal(String(read.error), 'AbortError: This operation was aborted')
+  assert.equal(link.ready('http://left'), undefined, 'its gate open: a healthy origin')
+})
+
+test('a body’s first byte is progress: failures before its answer never pile on a cut of it', async (t) => {
+  let given = false
+  const cutAfterOne = () =>
+    new Response(
+      new ReadableStream({
+        pull(body) {
+          if (given) return body.error(new TypeError('network error'))
+          given = true
+          body.enqueue(new Uint8Array([1]))
+        },
+      }),
+      { headers: { etag: '"v1"' } },
+    )
+  const rest = () =>
+    new Response(new Uint8Array([2]), {
+      status: 206,
+      headers: { etag: '"v1"', 'content-range': 'bytes 1-1/2' },
+    })
+  const { probes, run } = server(t, [503, 503, 503, 503, 503, cutAfterOne, rest], 0)
+  const bytes = outcome(bytesOf(checked('http://first/a.bin')))
+  await run(5_000, () => bytes.done)
+  assert.deepEqual([bytes.value, probes], [[1, 2], []], 'taken up at once, no gate closed')
 })

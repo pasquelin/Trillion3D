@@ -59,8 +59,10 @@ test('a gate’s probe is a HEAD past every cache, no-cors, to its origin’s ro
   await run(400, () => reads.every((read) => read.done))
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
   const [url, init] = probe.arguments
+  // Its redirects followed: the Fetch standard's main fetch fails a cross-origin no-cors request of
+  // another redirect mode (`manual`, `error`) with a network error — every probe of a CDN would.
   const sent = [url, init?.mode, init?.cache, init?.redirect]
-  assert.deepEqual(sent, ['http://probe/', 'no-cors', 'no-store', 'manual'])
+  assert.deepEqual(sent, ['http://probe/', 'no-cors', 'no-store', undefined])
 })
 
 test('one address failing again and again is no burst: its origin’s gate stays open', async (t) => {
