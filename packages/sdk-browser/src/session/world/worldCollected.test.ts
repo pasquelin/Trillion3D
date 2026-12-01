@@ -116,3 +116,20 @@ test("a world refused for its 'avatar' controls, none in hand before it exists, 
   assert.deepEqual(asked, { reads: 0, adapters: 0 }, 'refused before its device is asked')
   assert.equal(physics.mock.callCount(), 0, 'and before its physics starts')
 })
+
+test('a world refused once its loading exists gives it back: no indicator is mounted (no veil, so no timer)', async (t) => {
+  // Mutant: the loading left out of what a refused world gives back (`taken`) — its indicator
+  // arrives, a veil "Asking for the graphics device" over the page's canvas, its timer for ever.
+  countedGpu(t)
+  const mounted: unknown[] = []
+  t.mock.method(families.loadingIndicator, 'load', async () => ({
+    mountLoading: (...args: unknown[]) => (mounted.push(args), { show() {} }),
+  }))
+  const shown = Object.assign(canvas(), {
+    ownerDocument: Object.assign(new EventTarget(), { defaultView: {} }),
+  })
+  const made = { interactive: false, quality: { preset: 'fine' }, physics: { step: 0 } } as const
+  assert.throws(() => createWorld(shown, made), /physics\.step/)
+  await turns()
+  assert.equal(mounted.length, 0, 'no indicator mounted')
+})

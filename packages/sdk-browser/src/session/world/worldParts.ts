@@ -444,7 +444,8 @@ function modulesWithLives(
  *  page writes, and its page ticks it (`render`). This engine's render scene is a session on a WebGPU device, so a
  *  world with none opens none. A world an option refuses once its device was asked — a physics
  *  option, a setting — gives back what it took meanwhile: its share of the device, its timers, its
- *  hearing of the families' refusals, the canvas it made. */
+ *  hearing of the families' refusals, its loading and the indicator it would show, the canvas it
+ *  made. */
 export function worldParts(
   target: WorldTarget,
   options: WorldOptions,
@@ -489,6 +490,8 @@ function builtParts(
   // The fields its first image waits for, read through the session open when its frames are heard.
   const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? 0
   const loading = worldLoadingOf({ canvas, frames, device, fields }, options, headless)
+  // Its indicator, its frames' hook and its hearing of the device end with it.
+  taken.push({ dispose: () => loading.close() })
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides

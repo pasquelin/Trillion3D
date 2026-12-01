@@ -27,7 +27,8 @@ export function followLoading(
 ) {
   const since = performance.now()
   if (option === false || !canvas.ownerDocument?.defaultView) return
-  const words = typeof option === 'object' ? option.words : undefined
+  // `null`, from a page in JavaScript, reads as an option not given.
+  const words = typeof option === 'object' && option !== null ? option.words : undefined
   let shown: LoadingIndicator | null = null,
     asked = false
   const seen = (state: WorldLoading) => {
