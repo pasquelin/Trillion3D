@@ -61,8 +61,9 @@ export function createWorldContents(
     get seatEpoch() {
       return state.seatEpoch
     },
-    /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat. */
-    resolve: (landed?: () => void) => resolve(state, landed),
+    /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
+     *  meshes read and landed. */
+    resolve: (landed?: () => void, counted?: Counted) => resolve(state, landed, counted),
     seat: (session?: ModelSession) => seat(state, session),
     handOver: (session?: ModelSession) => handOver(state, session),
     /** A mesh's geometry or material was written: it is read again on the next resolve, its
@@ -204,6 +205,9 @@ type ContentsState = {
   went: Set<Object3D>
   /** Whether a take since the last resolve found a light entered or left (`take`). */
   lit: boolean
+  /** The meshes its resolves read (`total`) and those that landed (`completed`), over the world's
+   *  life: each only moves forward (`resolve`). */
+  read: { completed: number; total: number }
   /** The models destroyed that the world still draws: let go with the change set that takes them
    *  away (`letModelGo`) — at once, or once what it brought draws. */
   destroyed: Set<LoadedModel>
@@ -336,6 +340,7 @@ function newContentsState(
     clock,
     handed: undefined,
     ...{ leavings: [], hidden, came: new Set(), went: new Set(), destroyed: new Set(), lit: false },
+    read: { completed: 0, total: 0 },
   }
   watch.bind(state)
   return state
@@ -395,11 +400,18 @@ function take(state: ContentsState) {
   state.lit ||= lights
 }
 
+/** What hears the meshes a world's resolves read and landed (`resolve`): what a person waits for
+ *  before its first session opens (`runtime.ts`, `worldResolution`). */
+export type Counted = (completed: number, total: number) => void
+
 /** Resolves the meshes that entered the scene, moved between parents or were written (`take`).
  *  Each mesh is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once
- *  never waits for the slowest cut of its burst. True when a light entered or left with them. */
-async function resolve(state: ContentsState, landed?: () => void) {
-  const { members, stale, cuts, materials } = state
+ *  never waits for the slowest cut of its burst. `counted` hears the meshes read as a pass that
+ *  reads any starts, and each as it lands, over the world's life (`read`): both counts only move
+ *  forward, and the landed reach the read once the pass is through — those a throw leaves to the
+ *  next pass counted out. True when a light entered or left with them. */
+async function resolve(state: ContentsState, landed?: () => void, counted?: Counted) {
+  const { members, stale, cuts, materials, read } = state
   take(state)
   const lights = state.lit
   state.lit = false
@@ -409,8 +421,10 @@ async function resolve(state: ContentsState, landed?: () => void) {
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
   reading.forEach((mesh) => state.unseated.delete(mesh))
   const waiting = new Set(reading)
+  read.total += reading.length
+  if (reading.length) counted?.(read.completed, read.total)
   const land = (mesh: Mesh, cut: Cut | null) => {
-    waiting.delete(mesh)
+    if (waiting.delete(mesh)) counted?.(++read.completed, read.total)
     // One the scene lost meanwhile is seated no more; one its change set keeps drawn — a take of
     // the frame's prologue came between this read and its landing — is let go by that set alone.
     if (!members.meshes.has(mesh)) {
@@ -430,6 +444,8 @@ async function resolve(state: ContentsState, landed?: () => void) {
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
   await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh)))).catch((error) => {
     waiting.forEach((mesh) => stale.add(mesh))
+    read.total -= waiting.size
+    waiting.clear()
     throw error
   })
   // What the tables folded is said once, with the count of the burst that folded it.

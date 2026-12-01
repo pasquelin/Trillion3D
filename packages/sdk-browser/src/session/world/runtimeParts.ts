@@ -106,6 +106,8 @@ function closeForPlan(parts: WorldRuntimeParts) {
   decals.reset()
   state.lightsChanged = true
   inputs.diagnostic.opening()
+  // What it waits for from now on is its session's code, then what the session notes.
+  inputs.noted?.('opening', 'Opening the view')
   return built
 }
 

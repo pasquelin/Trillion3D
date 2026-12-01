@@ -215,6 +215,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     display: () => worldDisplay(state, modules),
     modules,
     diagnostic,
+    noted: parts.noted,
     headless: parts.headless,
   })
   return runtime

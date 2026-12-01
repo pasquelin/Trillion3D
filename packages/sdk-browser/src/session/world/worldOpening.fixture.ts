@@ -8,6 +8,7 @@ import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
+import type { OpeningHeard } from '../openWatch.ts'
 import { sessionStandIn } from './runtime.fixture.ts'
 import { Scene } from './scene.ts'
 import type { WorldDevice } from './sharedDevice.ts'
@@ -62,13 +63,20 @@ type Lives = Pick<
 /** The runtime of a world of nothing on `device`, the models it waits for given by `loading`, and
  *  the device each session it opens is handed, and its options. `switched`: the world's own
  *  switches (`worldSwitches`), what its page writes read by each opening; `failed` hears an
- *  opening that failed; `lives`, the lives its modules switch. */
+ *  opening that failed; `lives`, the lives its modules switch; `noted`, each step its openings
+ *  note (`world.loading`). Its `scene` is the test's to fill. */
 export function worldOn(
   device: WorldDevice,
   loading: () => Promise<unknown> | undefined,
-  { switched = false, failed = assert.fail as (error: unknown) => void, lives = {} as Lives } = {},
+  {
+    switched = false,
+    failed = assert.fail as (error: unknown) => void,
+    lives = {} as Lives,
+    noted = (() => {}) as OpeningHeard,
+  } = {},
 ) {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
+  const scene = new Scene()
   const handed: unknown[] = [],
     given: MeasuredWorldOptions[] = []
   // Every setter a session has that the stand-in lacks does nothing: the switches write some.
@@ -88,7 +96,7 @@ export function worldOn(
       }
   const modules = createWorldModules({ canvas, changed: () => {}, lives })
   const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
-    ...{ canvas, device, scene: new Scene(), options: {}, invalidate() {}, step() {} },
+    ...{ canvas, device, scene, options: {}, invalidate() {}, step() {}, noted },
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
     frames: FRAMES,
     switches,
@@ -98,7 +106,7 @@ export function worldOn(
     modules,
     ...{ loading, flying: () => undefined },
   } as never)
-  return { runtime, switches, modules, handed, given, openMeasuredWorld }
+  return { runtime, switches, modules, handed, given, openMeasuredWorld, scene }
 }
 
 /** A world (`worldOn`) whose modules switch `lives`, its sessions' opening held: each reads its
