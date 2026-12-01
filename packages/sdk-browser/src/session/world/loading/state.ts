@@ -28,7 +28,8 @@ export interface WorldLoading {
   readonly completed: number | null
   /** Work in all of the step, where it counts any; else `null`. */
   readonly total: number | null
-  /** Something is under way a person waits for: the opening, or a load begun after it. */
+  /** Something is under way a person waits for: the opening, a load begun after it, or a session
+   *  opening again after the first image (a device lost, an option that reopens it). */
   readonly waiting: boolean
   /** The world's first image is still to come: its device, its models, its session's opening,
    *  the pages of its first view, that image itself. */
@@ -37,8 +38,10 @@ export interface WorldLoading {
   readonly fault: WorldLoadingFault | null
 }
 
-/** The verdicts of a main image put on the canvas, or held there still. A frame with none is an
- *  engine's that does not hold its frames: every image it draws is shown. */
+/** The verdicts of a main image put on the canvas, or held there still — the engine's own first
+ *  image (`frame/loop/firstImage.ts`, `followFirstImage`) is the first main image neither withheld
+ *  nor held empty, whatever is still streaming. A frame with none is an engine's that does not
+ *  hold its frames: every image it draws is shown. */
 const shown = (verdict: FrameVerdict | null | undefined) =>
   !verdict || (verdict !== 'withheld' && !HELD_EMPTY_VERDICTS.has(verdict))
 
@@ -57,11 +60,20 @@ type Held = {
   framed: boolean
   pages: { completed: number; total: number } | null
   fields: FieldsHeld
+  /** The world's first image was shown. */
   shown: boolean
+  /** A session's image is awaited: the world's first, or that of a session opening again. */
+  awaited: boolean
   fault: WorldLoadingFault | null
   closed: boolean
+  /** The model loads in flight, each with its bytes as last told. */
   loads: Set<{ completed: number; total: number }>
+  /** The bytes of the loads since one began with none in flight: those of a load ended stay
+   *  counted, whole, so both only move forward until the last ends. */
+  models: { completed: number; total: number }
 }
+
+const fieldsUnread = (): FieldsHeld => ({ completed: 0, total: 0, told: false, at: -Infinity })
 
 const IDLE: WorldLoading = Object.freeze({
   step: null,
@@ -73,11 +85,9 @@ const IDLE: WorldLoading = Object.freeze({
   fault: null,
 })
 
-/** The models in flight as one step: their counts summed, none while any has none. */
-function modelsStep(loads: Held['loads']): NotedStep {
-  let completed = 0,
-    total = 0
-  for (const load of loads) ((completed += load.completed), (total += load.total))
+/** The models in flight as one step: the bytes of every load since the first of them began,
+ *  those ended counted whole (`Held.models`); no count until one says its bytes. */
+function modelsStep({ models: { completed, total } }: Held): NotedStep {
   return total > 0
     ? { step: 'models', completed, total }
     : { step: 'models', completed: null, total: null }
@@ -88,7 +98,7 @@ function modelsStep(loads: Held['loads']): NotedStep {
  *  image waits for, the first image. */
 function openingStep(held: Held): NotedStep {
   if (!held.device) return { step: 'device', completed: null, total: null }
-  if (held.loads.size) return modelsStep(held.loads)
+  if (held.loads.size) return modelsStep(held)
   if (!held.framed) return held.noted ?? { step: 'opening', completed: null, total: null }
   if (held.pages) return { step: 'pages', ...held.pages }
   const { fields } = held
@@ -116,9 +126,9 @@ function readFields(fields: FieldsHeld, waits: () => number, at: number) {
 function standing(held: Held): WorldLoading {
   if (held.closed) return IDLE
   if (held.fault) return { ...IDLE, fault: held.fault }
+  if (!held.awaited && !held.loads.size) return IDLE
+  const { step, completed, total } = held.awaited ? openingStep(held) : modelsStep(held)
   const opening = !held.shown
-  if (!opening && !held.loads.size) return IDLE
-  const { step, completed, total } = opening ? openingStep(held) : modelsStep(held.loads)
   return { step, words: LOADING_WORDS[step], completed, total, waiting: true, opening, fault: null }
 }
 
@@ -149,10 +159,12 @@ type LoadingInputs = {
  * A world's loading: one truth of what a person waits for, kept from what the engine already
  * knows — its device granted, each model load and its progress (`loader.ts`), each step its
  * world's and its session's opening notes (`../../openWatch.ts`), each frame's verdict and pages in
- * flight until the first image shown, the run-time fields that image waits for, read from those
- * frames at a person's pace (`readFields`), a failed opening (`handles.ts`) —, told to its listeners at each change
- * (`world.onLoading`). Its frames are heard only until the first image is shown; closed with its
- * world, it tells it stands idle and holds nothing more.
+ * flight until the image awaited is shown, the run-time fields that image waits for, read from
+ * those frames at a person's pace (`readFields`), a failed opening (`handles.ts`) —, told to its
+ * listeners at each change (`world.onLoading`). Its frames are heard only while an image is awaited
+ * — the first, or that of a session opening again (`noted`, `opening`) — or while a fault stands,
+ * which a frame drawn takes away: none once the image is shown, so a frame then costs nothing.
+ * Closed with its world, it tells it stands idle and holds nothing more.
  */
 export function createWorldLoading({
   draws,
@@ -161,34 +173,57 @@ export function createWorldLoading({
   now: clock = () => performance.now(),
 }: LoadingInputs) {
   const held: Held = {
-    ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws },
-    ...{ fault: null, closed: false, loads: new Set() },
-    fields: { completed: 0, total: 0, told: false, at: -Infinity },
+    ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws, awaited: draws },
+    ...{ fault: null, closed: false, loads: new Set(), models: { completed: 0, total: 0 } },
+    fields: fieldsUnread(),
   }
   const listeners = createListeners<[state: WorldLoading]>()
-  let now = standing(held)
+  let now = Object.freeze(standing(held))
   const changed = () => {
     const next = standing(held)
     if (same(next, now)) return
     now = Object.freeze(next)
     listeners.tell(sayListenerThrew, now)
   }
-  let unhear = () => {}
+  let unhear: (() => void) | null = null
+  const hear = () => {
+    if (!unhear && draws && onFrame) unhear = onFrame(framed)
+  }
+  const deaf = () => {
+    unhear?.()
+    unhear = null
+  }
+  // A frame drawn: its session opened, so no fault stands; the image awaited shown at the engine's
+  // own first image, whatever still streams.
   const framed = ({ metrics }: { metrics: FrameMetrics }) => {
-    held.framed = true
     held.fault = null
-    const flying = metrics.pagesLoading ?? 0
-    held.pages =
-      flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
-    // Read past the pages alone, which the image waits for first.
-    if (fields && !held.pages) readFields(held.fields, fields, clock())
-    if (!held.loads.size && !held.pages && shown(metrics.frameVerdict)) {
-      held.shown = true
-      unhear()
+    if (held.awaited) {
+      held.framed = true
+      const verdict = metrics.frameVerdict
+      if (shown(verdict)) {
+        held.shown = true
+        held.awaited = false
+        held.pages = null
+      } else {
+        const flying = verdict === 'withheld' ? (metrics.pagesLoading ?? 0) : 0
+        held.pages =
+          flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
+        // Read past the pages alone, which the image waits for first.
+        if (fields && !held.pages) readFields(held.fields, fields, clock())
+      }
     }
+    if (!held.awaited) deaf()
     changed()
   }
-  if (draws && onFrame) unhear = onFrame(framed)
+  /** A session opens again after the world's image: its image awaited, its frames heard till then. */
+  const reopened = () => {
+    held.awaited = true
+    held.framed = false
+    held.pages = null
+    held.fields = fieldsUnread()
+    hear()
+  }
+  if (draws) hear()
   return {
     /** Where the world stands now (`WorldLoading`). */
     read: () => now,
@@ -201,38 +236,61 @@ export function createWorldLoading({
     },
     /** A model load begins: what hears its progress, and its end. */
     started() {
-      const load = { completed: 0, total: 0 }
+      const load = { completed: 0, total: 0 },
+        { models } = held
       held.loads.add(load)
       changed()
       return {
         progress({ phase, completed, total }: JobProgress) {
           if (phase !== 'bytes' || completed === undefined || total === undefined) return
-          ;[load.completed, load.total] = [completed, total]
+          if (!held.loads.has(load)) return
+          const done = Math.max(load.completed, completed),
+            all = Math.max(load.total, total, done)
+          models.completed += done - load.completed
+          models.total += all - load.total
+          ;[load.completed, load.total] = [done, all]
           changed()
         },
         ended() {
-          held.loads.delete(load)
+          if (!held.loads.delete(load)) return
+          // Ended, its bytes are all done; the counts start again once none is in flight.
+          held.models.completed += load.total - load.completed
+          if (!held.loads.size) held.models = { completed: 0, total: 0 }
           changed()
         },
       }
     },
-    /** A step the session's opening notes (`openWatch.ts`); a new opening takes the fault away. */
+    /**
+     * A step the world's or its session's opening notes (`openWatch.ts`): a step said never goes
+     * back to the meshes once a later one was; a new opening takes the fault away, but for one of
+     * the device, which only its grant ends. After the image, a session opening again (`opening`)
+     * is a wait of its own, its steps said till its image is shown; any other note is past.
+     */
     noted(phase: string, message: string, context?: Record<string, unknown>) {
       const step = stepOfNote(phase, message, context)
-      if (!step || held.shown) return
+      if (!step || held.closed) return
+      if (step.step === 'opening') {
+        if (!held.awaited) reopened()
+        held.framed = false
+        held.pages = null
+      } else if (!held.awaited) return
+      if (step.step === 'meshes' && held.noted && held.noted.step !== 'meshes') return
       held.noted = step
-      held.fault = null
+      if (held.device) held.fault = null
       changed()
     },
-    /** The world's opening failed (`handles.ts`, `failed`): said by its code and words. */
+    /** The world's opening failed (`handles.ts`, `failed`): said by its code and words, till a new
+     *  opening or a frame drawn takes it away — its frames heard meanwhile. */
     failed(error: Pick<EngineError, 'code' | 'message'>) {
+      if (held.closed) return
       held.fault = Object.freeze({ code: String(error.code), message: error.message })
+      hear()
       changed()
     },
     /** The world is disposed: its listeners told it stands idle, then let go, its frames unheard. */
     close() {
       held.closed = true
-      unhear()
+      deaf()
       changed()
       listeners.clear()
     },
