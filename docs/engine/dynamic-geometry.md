@@ -15,8 +15,11 @@ after. A mesh given another material over the same dynamic resource joins as ano
 its pages, whose bytes the session holds: its records take them at the join
 (`frame/io/catalogue.ts`, `takeHeldBytes`), as the pages' arrival handed them to every record of
 theirs, and it wears its new material at the next frame. A static mesh a page makes is cut once,
-with its coarser levels, as a compiled scene's pages are: its coarse roots join, its finer pages
-stream under the geometry budget, its tree for the rays and the triangles its roots draw made with
+with its coarser levels, as a compiled scene's pages are: its cover holds what a compiled mesh's
+root page holds — its roots, then whole groups, coarsest first, up to 32 KiB and 64 clusters
+(`frame/prepare/rootCover.ts`, `runtimeRootPages`) —, so a small mesh is whole in the image of its
+join and a mesh it replaces or a look it takes draws at the next frame, its finer pages stream
+under the geometry budget, its tree for the rays and the triangles its roots draw made with
 them (`session/world/cutContent.ts`, `refinable`); a blended, line, skinned, morphed or wave-carried one
 is cut once on one level. There is no first cut on one level swapped for a second: a dense content
 made by code never fills the root region with full-detail pages nor joins twice. A static geometry
