@@ -81,9 +81,9 @@ export function glassStackKinds(kit: GlassStackKit, x: number): GlassStackPart {
 }
 
 /** The ball's radius and how far it rolls either way, metres; the slide's reach. */
-const BALL = 0.25,
-  ROLL = 1.5,
-  SLIDE = 0.55
+const BALL = 0.25
+export const GLASS_STACK_ROLL = 1.5,
+  GLASS_STACK_SLIDE = 0.55
 
 /** Bay 8, what moves: a clear pane sliding before a board of bars a centimetre apart, which must
  *  neither shimmer nor smear; a solid glass ball rolling to and fro on the floor, its refraction
@@ -121,8 +121,8 @@ export function glassStackMoving(kit: GlassStackKit, x: number): GlassStackPart 
   )
   return {
     animate(time) {
-      slider.position.x = x - 0.9 + SLIDE * Math.sin(time * 0.5)
-      const along = ROLL * Math.sin(time * 0.45)
+      slider.position.x = x - 0.9 + GLASS_STACK_SLIDE * Math.sin(time * 0.5)
+      const along = GLASS_STACK_ROLL * Math.sin(time * 0.45)
       ball.position.x = x + along
       // Rolling without sliding: the turn is the way gone over the radius.
       ball.rotation.z = -along / BALL
