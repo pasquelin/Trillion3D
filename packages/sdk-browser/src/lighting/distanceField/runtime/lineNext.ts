@@ -9,17 +9,12 @@ const reached = (order: LineOrder, { root, tree, twins }: Build) =>
   order.reaches(root, tree) || !!twins?.some((twin) => order.reaches(twin.root, twin.tree))
 
 /** The builds of the line the device takes next, `count` at most, in that order: while the first image is not shown, those whose meshes
- *  its view's traces reach first (`LineOrder`), then the others; among each, those no other session builds the triangles of first — one
- *  that does goes when nothing else would, its field likely to come from there (`FieldBuilder.racing`) —, each in the order asked. */
+ *  its view's traces reach first (`LineOrder`), then the others, each in the order asked. */
 export function upNext({ line, order }: Fields, count: number) {
-  const loading = !!order?.loading()
-  const ranks = line.map(
-    (build) => (loading && !reached(order!, build) ? 2 : 0) + (build.builder?.racing() ? 1 : 0),
-  )
-  const next: Build[] = []
-  for (let rank = 0; rank < 4 && next.length < count; rank++)
-    for (let at = 0; at < line.length && next.length < count; at++)
-      if (ranks[at] === rank) next.push(line[at])
+  if (!order?.loading()) return line.slice(0, count)
+  const next = line.filter((build) => reached(order, build)).slice(0, count)
+  for (let at = 0; at < line.length && next.length < count; at++)
+    if (!next.includes(line[at])) next.push(line[at])
   return next
 }
 

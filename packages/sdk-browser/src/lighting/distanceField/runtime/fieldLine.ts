@@ -11,7 +11,7 @@ import {
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import type { TrackedRoot } from '../objectTable.ts'
 import type { BuildClock, FieldBuildRecord } from './buildClock.ts'
-import type { FieldBuilder, FieldCache } from './fieldCache.ts'
+import type { FieldCache, FieldOffer } from './fieldCache.ts'
 import type { KernelProgram } from './voxelKernel.ts'
 import type { KernelLine } from './voxelLine.ts'
 
@@ -68,7 +68,7 @@ export interface Build {
   closed?: boolean
   readonly end: () => void
   key?: string
-  builder?: FieldBuilder
+  offer?: FieldOffer
   twins?: Build[]
 }
 
@@ -170,14 +170,14 @@ export function readTo(fields: Fields, read: number) {
   fields.closedFrom += gone
 }
 
-/** `build` ended with `field`, or none — once: its measures withdrawn, the page offered its field (`Build.builder`), none once the
+/** `build` ended with `field`, or none — once: its measures withdrawn, the page offered its field (`Build.offer`), none once the
  *  fields are let go, its record told, and its twins ended with it (`landKept`). */
 export function close(fields: Fields, build: Build, field?: MeshField) {
   if (build.closed) return
   build.closed = true
   build.into.ended = true
   build.withdraw?.abort()
-  build.builder?.offer(fields.abort.signal.aborted ? undefined : field)
+  build.offer?.(fields.abort.signal.aborted ? undefined : field)
   if (build.key && fields.byKey.get(build.key) === build) fields.byKey.delete(build.key)
   try {
     if (fields.abort.signal.aborted) return
@@ -191,8 +191,8 @@ export function close(fields: Fields, build: Build, field?: MeshField) {
   } finally {
     fields.queued--
     build.end()
+    for (const twin of build.twins ?? []) landKept(fields, twin, field)
   }
-  for (const twin of build.twins ?? []) landKept(fields, twin, field)
 }
 
 /** `build` ended with `kept`, the field the page kept or built for its triangles — or the session's build of them gave —, numbered for

@@ -28,7 +28,8 @@ export function keptOrInLine(fields: Fields, build: Build) {
   if (first) return void (first.twins ??= []).push(build)
   fields.byKey.set(key, build)
   build.key = key
-  const builder = (build.builder = fields.cache.join(key, fields.abort.signal))
-  void builder.landed?.then((field) => field && landKept(fields, build, field))
+  build.offer = fields.cache.join(key, fields.abort.signal, (field) =>
+    landKept(fields, build, field),
+  )
   inLine(fields, build)
 }
