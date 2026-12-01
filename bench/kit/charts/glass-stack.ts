@@ -24,7 +24,8 @@
  * 8. What moves: a pane sliding before bars a centimetre apart, a glass ball rolling, panes turning
  *    on their axes till they are seen edge on.
  * 9. Glass and mirrors: a mirror on the wall behind a ball, a pane and a bottle of glass, and one
- *    standing aside turned toward them.
+ *    standing aside turned toward them; seen faced, the glass and its image in the mirror, then
+ *    from the bay's left along the wall, the mirror at a grazing angle.
  * 10. Glow behind glass: emissive bars half covered by a blended, a transmissive and a frosted pane,
  *    their glow passing tinted and blooming; a bright lamp in a glass globe behind a clear pane.
  *
@@ -42,8 +43,8 @@
  * The stations: the whole gallery; square through the stack, the most layers over one pixel; close
  * on the crossing planes, at a slant; close on the frosted panes; a cut to above the coloured
  * shadows, gliding on from them; behind the sliding pane, the fine bars through it and the ball
- * rolling the whole of its way below it; the mirror bay from its left, at a grazing angle to the
- * wall's mirror.
+ * rolling the whole of its way below it; the mirror bay faced, the glass and its image in the
+ * wall's mirror; then from its left, along the wall, at a grazing angle to the mirror.
  */
 import { hardChart, type Station } from './hard.ts'
 import { glassStackBayX, glassStackGallery, type GlassStackPart } from './glassStackGallery.ts'
@@ -70,8 +71,13 @@ export const GLASS_STACK_STATIONS: readonly Station[] = [
   // Back and up from the sliding pane, so that the ball's whole roll, 3.5 m along the floor before
   // it, stays in the frame under the pane, which holds its middle.
   { eye: [X[7]! - 0.5, 1.6, 5.5], target: [X[7]! - 0.5, 0.62, 0], fov: 45 },
-  // Close to the wall on the bay's left, aimed along it at the wall's mirror: 74° from its normal.
-  { eye: [X[8]! - 2.6, 1.4, -1.7], target: [X[8]! + 1.6, 1.15, GLASS_STACK_MIRROR_Z], fov: 42 },
+  // The mirror bay faced, 24° from the mirror's normal: the ball, the pane and the bottle seen
+  // directly and each in the wall's mirror behind them.
+  { eye: [X[8]! - 2, 1.5, 3.8], target: [X[8]! + 0.3, 1.1, -1.5], fov: 42 },
+  // Then close to the wall on the bay's left, aimed along it at the mirror: 75.5° from its normal.
+  // The eye stands 2.3 m up, so that the glides to it and on from it pass over bay 8's turning
+  // panes, the top one sweeping up to 1.9 m, half a metre clear.
+  { eye: [X[8]! - 2.6, 2.3, -1.8], target: [X[8]! + 1.6, 1.15, GLASS_STACK_MIRROR_Z], fov: 42 },
 ]
 
 export const glassStack = hardChart({
