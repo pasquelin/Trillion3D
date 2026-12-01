@@ -232,8 +232,12 @@ never as the main image's: `gpu.views` names them `pageView 0`, `planarReflectio
   too. A window left out is left out of everything: the minute's windows kept, the report, the
   history (the why reader decides for its windows, `whyReader`; the collector follows), so none
   presents a pause or two sessions as one second. Its reads stay off the
-  frame: the time once a second, the why four times a second while the panel is open; its own time
-  (each tick's, and the reads and draws a viewer's pointer or clicks ask between ticks, `timed`) is
+  frame: the time once a second, the why four times a second while the panel is open. The header
+  and the summary's values are no window's: each frame files the last image shown, drawn and timed
+  on the GPU in place (`shownImage.ts` `fileImage`: a few writes, nothing made), and the panel
+  writes the image shown as it lands (`createRenderer`'s `image`). Its own time
+  (each tick's, each image's write, and the reads and draws a viewer's pointer or clicks ask
+  between ticks, `timed`) is
   kept and shown beside `cpu.diagnostic` and the `diagnostic` stage, ± one CPU clock step per span
   timed. On a page of several worlds its world control reads another (`watchAt`): that world's
   frames are filed from then on, every reader opened anew on it.
