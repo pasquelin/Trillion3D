@@ -18,6 +18,7 @@
 import { clamp, lerp, saturate, smoothstep } from '../../../packages/math/src/scalar/reals.ts'
 import type { ControlSpec, Value } from '../controls.ts'
 import {
+  between,
   turned,
   type Chart,
   type ChartEngine,
@@ -48,12 +49,6 @@ export const GLIDE_SECONDS = 3
 type View = Required<Pick<Station, 'eye' | 'target' | 'fov'>>
 
 const viewOf = ({ eye, target, fov = FOV }: Station): View => ({ eye, target, fov })
-
-const between = (a: Vec3, b: Vec3, u: number): Vec3 => [
-  lerp(a[0], b[0], u),
-  lerp(a[1], b[1], u),
-  lerp(a[2], b[2], u),
-]
 
 /** The view of the tour of `stations` at `time` seconds, a pure function of it: each station stood
  *  at, then left for the next on an eased glide of the eye, the aim and the field, the last gliding

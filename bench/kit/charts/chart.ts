@@ -9,9 +9,17 @@
  */
 import type * as Engine from '../../../packages/sdk-browser/src/index.ts'
 import type { ControlSpec, Value } from '../controls.ts'
+import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 
 /** A point, an offset or a size of the world, in metres. */
 export type Vec3 = readonly [number, number, number]
+
+/** The point the share `u` of the way from `a` to `b`: `a` at 0, `b` at 1. */
+export const between = (a: Vec3, b: Vec3, u: number): Vec3 => [
+  lerp(a[0], b[0], u),
+  lerp(a[1], b[1], u),
+  lerp(a[2], b[2], u),
+]
 
 /** The world a chart dresses. */
 export type ChartWorld = Engine.World
