@@ -178,6 +178,9 @@ export const SLOWLY = { frames: 60, between: () => pause(4) }
 const SLOW_MS = 25,
   HELD_FRAMES = 12
 
+/** The tasks a slow read's turn comes in at most (`slowRead`): far past a few reads' turns. */
+const READ_TASKS = 50
+
 /** From now on, the pages of each source `sources` gains that `held` picks — every one by default
  *  — land no sooner than `HELD_FRAMES` frames after the frame that finds it joining, as pages
  *  streamed while the frames go on (`sourceResident`, `sourcePages`): between two frames, never
@@ -228,7 +231,9 @@ export function joinedIn(sources: readonly DrawSource[], model: LoadedModel) {
 /** From now on, the read of `mesh`'s content — the key of its resource hashed (`cuts.ts`), the
  *  first word of its packed bytes the count of its positions (`packDrawn`) — ends `frames` frames
  *  after `until` first holds once it began: the resolution that reads it reads on while they draw.
- *  Returns whether it was held. */
+ *  Returns whether it was held (`held`), and the tasks led till it is, `READ_TASKS` at most
+ *  (`begun`): a fresh read runs at its turn of the main thread, the reads before it first
+ *  (`createReadTurns`), a task or more after its resolution asked it. */
 export function slowRead(
   t: TestContext,
   world: World,
@@ -255,5 +260,10 @@ export function slowRead(
     }
     return digest(...asked)
   })
-  return () => left >= 0
+  const held = () => left >= 0
+  const begun = async () => {
+    for (let tasks = 0; !held() && tasks < READ_TASKS; tasks++) await task()
+    return held()
+  }
+  return { held, begun }
 }
