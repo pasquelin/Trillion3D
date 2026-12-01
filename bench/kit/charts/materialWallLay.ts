@@ -19,7 +19,7 @@ import { FURNACE_GROUPS, MATERIAL_WALL_MATTER } from './materialWallMatter.ts'
 
 /** A node a section holds — a mesh, a lamp, a group —, and what holds it: the scene or a group. */
 type Group = ReturnType<ChartEngine['object']['group']>
-export type MaterialWallObject = Parameters<Group['add']>[0]
+type MaterialWallObject = Parameters<Group['add']>[0]
 /** What holds a bay's nodes: a group, or the scene. */
 interface Parent {
   add(node: MaterialWallObject): unknown
@@ -38,7 +38,7 @@ const GRID = 2.4
 const BAY_STEP = 2.8
 const A_TIER = 6
 const TIER_Y = [1.7, 4.5]
-export const SECTION_STEP = 18
+const SECTION_STEP = 18
 
 /** The middle of bay `b`'s grid in the first section, its cells' middles at z = 0. */
 export const materialWallBayAt = (b: number): Vec3 => [
@@ -49,16 +49,13 @@ export const materialWallBayAt = (b: number): Vec3 => [
 
 /** The grid's side at `load`: 3 at the least, one more a step, 9 at most — as many spheres as a
  *  shelf holds —; the sections of the wall: one, then one more a step past the grid's most. */
-export const materialWallSide = (load: number) => Math.min(2 + Math.round(load), 9)
-export const materialWallSectionCount = (load: number) => Math.max(1, Math.round(load) - 6)
+const materialWallSide = (load: number) => Math.min(2 + Math.round(load), 9)
+const materialWallSectionCount = (load: number) => Math.max(1, Math.round(load) - 6)
 
 /** The nodes `make` makes, the first `count` of which stand in `parent`: each made the first time a
  *  count asks for it, taken out when a lower count leaves it — `shownNodes` of `room.ts` for any
  *  parent, a group's too. */
-export function materialWallShown<T extends MaterialWallObject>(
-  parent: Parent,
-  make: (k: number) => T,
-) {
+function materialWallShown<T extends MaterialWallObject>(parent: Parent, make: (k: number) => T) {
   const nodes: T[] = []
   const shown = {
     nodes: nodes as readonly T[],

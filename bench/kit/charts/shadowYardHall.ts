@@ -17,7 +17,7 @@ import type { Vec3 } from './chart.ts'
 import { shadowYardShown, type Bay, type YardKit, type YardLight } from './shadowYardKit.ts'
 
 /** The hall's west wall, x, and its east side; its north and south walls, z; its roof's height. */
-export const HALL_WEST = 24
+const HALL_WEST = 24
 const HALL_EAST = 48,
   HALL_NORTH = -8,
   HALL_SOUTH = 20,
@@ -33,9 +33,9 @@ const GRID_X = 8
 const CIRCLE = 0.8,
   CIRCLING = 0.9
 /** The clutter on the many lights' floor. */
-export const CLUTTER = 50
+const CLUTTER = 50
 /** Where the rectangle light hangs, over the middle of its white floor. */
-export const RECT_AT: Vec3 = [33, ROOF - 0.2, 13.5]
+const RECT_AT: Vec3 = [33, ROOF - 0.2, 13.5]
 
 /** The hall's walls and roof. */
 function walls(kit: YardKit) {

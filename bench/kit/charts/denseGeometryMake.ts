@@ -5,7 +5,7 @@
  * vertex, a shape parted in two halves for two materials, and the makers each bay places with.
  */
 import type { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
-import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import { madeOnce, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
 
 /** A shape the chart makes. */
 export type DenseShape = ReturnType<ChartEngine['geometry']['box']>
@@ -78,8 +78,8 @@ export function denseGeometryMerge(engine: ChartEngine, parts: readonly DensePar
   for (const part of lists) {
     const base = v / 3
     positions.set(part.positions, v)
-    for (let k = 0; k < part.normals.length; k++)
-      normals[v + k] = part.flip ? -part.normals[k]! : part.normals[k]!
+    if (part.flip) for (let k = 0; k < part.normals.length; k++) normals[v + k] = -part.normals[k]!
+    else normals.set(part.normals, v)
     // Turned inside out, each triangle is wound the other way.
     const [b, d] = part.flip ? [2, 1] : [1, 2]
     for (let k = 0; k < part.index.length; k += 3) {
@@ -129,7 +129,10 @@ export function denseGeometryHalves(shape: DenseShape) {
       positions[index[k]! * 3]! + positions[index[k + 1]! * 3]! + positions[index[k + 2]! * 3]!
     sides[x < 0 ? 0 : 1]!.push(index[k]!, index[k + 1]!, index[k + 2]!)
   }
-  shape.setIndex(Uint32Array.from([...sides[0]!, ...sides[1]!]))
+  const order = new Uint32Array(sides[0]!.length + sides[1]!.length)
+  order.set(sides[0]!)
+  order.set(sides[1]!, sides[0]!.length)
+  shape.setIndex(order)
   shape.clearGroups()
   shape.addGroup(0, sides[0]!.length, 0)
   shape.addGroup(sides[0]!.length, sides[1]!.length, 1)
@@ -140,17 +143,18 @@ export function denseGeometryHalves(shape: DenseShape) {
  *  a place, a turn and a scale. */
 export function denseGeometryKit(engine: ChartEngine) {
   const { material, object } = engine
-  const paints = new Map<string, DensePaint>()
+  const paints = madeOnce<DensePaint>()
   /** The paint of `colour`, one per colour, roughness, metalness and side: both sides where
    *  `double`, a leaf's or a blade's, which the eye sees from under as from over. */
-  const paint = (colour: string, roughness = 0.7, metalness = 0, double = false) => {
-    const key = `${colour}/${roughness}/${metalness}/${double}`
-    const side = double ? 'double' : 'front'
-    let made = paints.get(key)
-    if (!made)
-      paints.set(key, (made = material.meshStandard({ color: colour, roughness, metalness, side })))
-    return made
-  }
+  const paint = (colour: string, roughness = 0.7, metalness = 0, double = false) =>
+    paints(`${colour}/${roughness}/${metalness}/${double}`, () =>
+      material.meshStandard({
+        color: colour,
+        roughness,
+        metalness,
+        side: double ? 'double' : 'front',
+      }),
+    )
   /** A mesh of `shape` in `look` under `parent`, at `at`, turned by `turn` (radians about x, y,
    *  z), scaled by `size`. */
   const put = (
@@ -173,13 +177,3 @@ export function denseGeometryKit(engine: ChartEngine) {
 
 /** The makers of `denseGeometryKit`. */
 export type DenseKit = ReturnType<typeof denseGeometryKit>
-
-/** What `make` makes, once a key: the contents, made the first time a lay asks them. */
-export function denseGeometryOnce<T>() {
-  const made = new Map<string, T>()
-  return (key: string, make: () => T) => {
-    let held = made.get(key)
-    if (held === undefined) made.set(key, (held = make()))
-    return held
-  }
-}

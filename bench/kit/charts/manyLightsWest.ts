@@ -43,7 +43,7 @@ export function manyLightsGlowRoom(kit: ManyLightsKit) {
   for (let k = 0; k < 6; k++)
     kit.put(things[k % 3]!, kit.paint(k % 2 ? '#e8e8e8' : '#c9c4ba', k === 3 ? 0.15 : 0.8), [
       -15 + 2 * k,
-      k % 3 === 2 ? 0.8 : k % 3 === 1 ? 0.4 : 0.5,
+      [0.5, 0.4, 0.8][k % 3]!,
       -5 - (k % 2) * 2,
     ])
 }

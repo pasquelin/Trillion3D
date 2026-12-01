@@ -6,8 +6,8 @@
  * rocks, 256 distinct meshes of under a thousand triangles a load, quiet and static, which the
  * run-time assemblies may merge cell by cell.
  */
-import type { ChartNode, ChartWorld } from './chart.ts'
-import { denseGeometryOnce, type DenseKit, type DenseShape } from './denseGeometryMake.ts'
+import { madeOnce, type ChartNode, type ChartWorld } from './chart.ts'
+import type { DenseKit, DenseShape } from './denseGeometryMake.ts'
 import { denseGeometryHash } from './denseGeometryNoise.ts'
 import {
   denseGeometryAvenueShape,
@@ -35,7 +35,7 @@ export const MOST_LOAD = 6
 export const ROCKS_A_LOAD = 256
 
 /** The avenue's contents, made once a kind and a variant, which the bays share. */
-export type Shapes = ReturnType<typeof denseGeometryOnce<DenseShape>>
+export type Shapes = ReturnType<typeof madeOnce<DenseShape>>
 
 /** The avenue's content of `kind` and variant `v`, made the first time it is asked. */
 export const avenueShape = (kit: DenseKit, shapes: Shapes, kind: AvenueKind, v: number) =>
