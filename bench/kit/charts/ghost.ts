@@ -9,6 +9,7 @@
  * once, on the world's fixed time step.
  */
 import {
+  between,
   turned,
   type ChartBox,
   type ChartEngine,
@@ -22,7 +23,7 @@ import {
   type Vec3,
 } from './chart.ts'
 import type { Value } from '../controls.ts'
-import { lerp, saturate } from '../../../packages/math/src/scalar/reals.ts'
+import { saturate } from '../../../packages/math/src/scalar/reals.ts'
 import { addVector3 } from '../../../packages/math/src/vector/vector.ts'
 
 /** The motions a ghost chart offers, by the name its `motion` control gives. */
@@ -84,12 +85,6 @@ const HOLD_SECONDS = 2.5
 /** The walk most ghost charts share where theirs leaves it out (`GhostWalk`): the camera strafed
  *  from 2.2 m to the left of its rest, a motion of 1.5 s at the normal speed, a field of 40°. */
 const WALK = { strafe: [-2.2, 0, 0] as Vec3, seconds: 1.5, fov: 40 }
-
-const between = (a: Vec3, b: Vec3, u: number): Vec3 => [
-  lerp(a[0], b[0], u),
-  lerp(a[1], b[1], u),
-  lerp(a[2], b[2], u),
-]
 
 /**
  * The three ghost motions over `seconds`, each ending on `rest`: `object`, the mover from `from`
