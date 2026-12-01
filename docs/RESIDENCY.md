@@ -150,11 +150,15 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - Started pages install in start order once their bytes are in, at most
   `streamingMaxInstallsPerFrame` (128, never above pending) per frame; one whose object turned
   invalid meanwhile is dropped on arrival.
-- A failed read (network error, 5xx, 404, a request that brought nothing for 30 s) is requeued at
-  once, up to `streamingRetryCount` times (3 default; negative = endless). First failure (warning)
-  and give-up (the failure) are said once;
-  after give-up the page's object is invalid and none of its pages are read. Only wait: server's
-  `Retry-After` (10 s at most). Baked texture levels: same (`geometry/streaming/failures.ts`).
+- A read has first the loader's quick tries (`geometry/cluster/checked.ts`: 6 requests, full-jitter
+  waits from 250 ms to 8 s, behind the connectivity gate). What still fails by a cause that may pass
+  (network error, 408, 425, 429, 5xx, a request that brought nothing for 30 s) is never given up: it
+  waits 30 s, 60 s, at most 2 min, spread, woken early by `online` or the page shown again, its part
+  drawn by what is resident. A cause that would fail again (404, 403, bytes not those announced) is
+  requeued at once, up to `streamingRetryCount` times (3 default; negative = endless). First
+  failure (warning) and give-up (the failure) are said once; after give-up the page's object is
+  invalid and none of its pages are read. A server's `Retry-After` (10 s at most) is the floor of
+  every wait. Baked texture levels: same (`geometry/streaming/failures.ts`).
 
   ```ts
   const world = createWorld(canvas, { streamingRetryCount: 5 }) // pages and texture levels
@@ -277,7 +281,8 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 - `pagesDetached` = cut churn; `cacheEvictions` = pressure signal. `uncoveredTriangles` is `null`.
 - `residencyRequestsWalked` = requests the streaming's last update walked for priorities (0 on a
   converged view); `residencyUnitsWalked` = streaming pages it walked (0 when no request moved).
-- A failed URL is retried at most 3 times a session, then given up, `degraded`, never `fatal`. A
+- A URL failed by a cause that would fail again is retried at most 3 times a session, then given
+  up, `degraded`, never `fatal`; one failed by a cause that may pass waits and is asked again. A
   cover page prepare cannot read or load leaves the cover (`frame/loop/bootstrap.ts`,
   `leaveRootCover`): no longer awaited nor pinned, never streamed again, its geometry said as
   `content-refused`; prepare goes on and the session draws the rest. Only a stop — the session
