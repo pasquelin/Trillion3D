@@ -16,8 +16,10 @@ import type { ChartEngine } from './chart.ts'
 import { dressed, freshPanels } from './charts.fixture.ts'
 import { bounceRooms } from './bounce-rooms.ts'
 import { bounceRoomsPieces, type Hole } from './bounceRoomsShell.ts'
+import { AJAR } from './bounceRoomsSealed.ts'
 import {
   BAYS,
+  bayAt,
   bounceRoomsBuilding,
   bounceRoomsVariant,
   FIRST,
@@ -156,4 +158,104 @@ test('a building laid with the shadows off casts none', async (t) => {
     lamps.every(({ castShadow }) => castShadow === true),
     'all cast again',
   )
+})
+
+/** A point of the ground plane, x and z. */
+type Flat = readonly [x: number, z: number]
+
+/** The corners of `mesh`'s box seen from above, in the building's frame. */
+function footprint(mesh: {
+  geometry: {
+    computeBoundingBox(): { min: { x: number; z: number }; max: { x: number; z: number } }
+  }
+  matrixWorld: Parameters<ReturnType<typeof math.vector3>['applyMatrix4']>[0]
+}): Flat[] {
+  const { min, max } = mesh.geometry.computeBoundingBox()
+  return [
+    [min.x, min.z],
+    [max.x, min.z],
+    [max.x, max.z],
+    [min.x, max.z],
+  ].map(([x, z]) => {
+    const at = math.vector3(x, 0, z).applyMatrix4(mesh.matrixWorld)
+    return [at.x, at.z] as const
+  })
+}
+
+/** How far the point `p` stands from the segment `a`–`b`. */
+function toSegment([px, pz]: Flat, [ax, az]: Flat, [bx, bz]: Flat) {
+  const [dx, dz] = [bx - ax, bz - az]
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)))
+  return Math.hypot(px - ax - t * dx, pz - az - t * dz)
+}
+
+/** Whether `p` stands inside the convex polygon `poly`, its corners in turn. */
+const inside = (p: Flat, poly: readonly Flat[]) => {
+  const sides = poly.map((a, k) => {
+    const b = poly[(k + 1) % poly.length]!
+    return Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+  })
+  return sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
+}
+
+/** The narrowest gap between two convex footprints, 0 where they meet. */
+function gapBetween(a: readonly Flat[], b: readonly Flat[]) {
+  if (a.some((p) => inside(p, b)) || b.some((p) => inside(p, a))) return 0
+  let gap = Infinity
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ] as const)
+    for (const p of from)
+      for (const [k, q] of to.entries())
+        gap = Math.min(gap, toSegment(p, q, to[(k + 1) % to.length]!))
+  return gap
+}
+
+/** The clear opening the door left ajar leaves, metres: the narrowest gap between its leaf and the
+ *  jamb it leaves, read from the meshes the building lays. */
+function ajarOpening(variant: Parameters<typeof bounceRoomsBuilding>[1]) {
+  const kit = bounceRoomsBuilding(ENGINE, variant, () => true)
+  kit.group.updateMatrixWorld(true)
+  const { x0, width } = bayAt('ajar')
+  const meshes: Parameters<typeof footprint>[0][] = []
+  const leaves: Parameters<typeof footprint>[0][] = []
+  kit.group.traverse((node) => {
+    if (!(node as { isMesh?: boolean }).isMesh) return
+    const mesh = node as unknown as Parameters<typeof footprint>[0]
+    const xs = footprint(mesh).map(([x]) => x)
+    if (Math.min(...xs) < x0 - 1e-9 || Math.max(...xs) > x0 + width + 1e-9) return
+    ;(node.parent === (kit.group as unknown) ? meshes : leaves).push(mesh)
+  })
+  assert.equal(leaves.length, 1, 'one hinged leaf in the bay')
+  const jamb = meshes.filter((mesh) => {
+    const box = mesh.geometry.computeBoundingBox()
+    const [x, z] = footprint(mesh).reduce(([mx, mz], [px, pz]) => [
+      Math.min(mx, px),
+      Math.min(mz, pz),
+    ])
+    return (
+      Math.abs(x - (x0 + AJAR.from + AJAR.width)) < 1e-9 &&
+      Math.abs(z - AJAR.partition) < 1e-9 &&
+      box.max.x - box.min.x < width
+    )
+  })
+  assert.equal(jamb.length, 1, 'the partition’s piece beside the doorway')
+  return gapBetween(footprint(leaves[0]!), footprint(jamb[0]!))
+}
+
+/** The slit the door ajar's head promises, metres: three to sixteen centimetres. */
+const SLIT = { min: 0.03, max: 0.16 }
+
+// Mutant: the leaf hinged on the partition's centre line, inside the wall's thickness, red on the
+// opening of a few millimetres it leaves.
+test('the door ajar leaves a slit of a few centimetres, at every building', () => {
+  const variants = [FIRST, ...Array.from({ length: 11 }, (_, k) => bounceRoomsVariant(k))]
+  for (const [k, variant] of variants.entries()) {
+    const opening = ajarOpening(variant)
+    assert.ok(
+      opening >= SLIT.min && opening <= SLIT.max,
+      `building ${k}: a slit of ${(opening * 100).toFixed(2)} cm`,
+    )
+  }
 })

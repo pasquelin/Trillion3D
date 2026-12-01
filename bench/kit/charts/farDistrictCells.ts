@@ -57,9 +57,10 @@ const FLOORS = [5, 8, 12, 16] as const
 const TOWERS = new Set(['0,4', '-1,5', '0,6'])
 const BRIGHT = '0,9'
 
-/** The colour of cell `i`, `j`: a step of five across and seven along out of twelve, so that no two
- *  neighbours, side by side or corner to corner, share one. */
-export const colourOf = (i: number, j: number) => COLOURS[wrap(i * 5 + j * 7, 12)]!
+/** The colour of cell `i`, `j`: a step of five across and two along out of twelve, whose sum and
+ *  difference are no multiple of twelve either, so that no two neighbours, side by side or corner
+ *  to corner, share one. */
+export const colourOf = (i: number, j: number) => COLOURS[wrap(i * 5 + j * 2, 12)]!
 
 /** A cell made: its group, and its nodes of relief, each with the parent it stands in. */
 interface Cell {
