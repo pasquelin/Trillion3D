@@ -8,6 +8,7 @@ import * as G from '../scene/host/graph/graph.fixture.ts'
 import { createExplorerLifecycle } from './lifecycle.ts'
 import { createPageBarrier } from './pageBarrier.ts'
 import { activityWaits, silentFetch } from '../geometry/cluster/activityWatch.fixture.ts'
+import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import type { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 
 type Session = Parameters<typeof createExplorerLifecycle>[0]
@@ -180,25 +181,37 @@ test('awaitPages counts a held page once when a backend reads it again after the
   streamer.dispose()
 })
 
-// A page that cannot arrive: its server answers nothing — a cache cut short behind a server that
-// keeps the request open. Each request is given up after the loader's wait, the streamer asks it
-// again its tries over, and the wait ends refused, the page named.
-test('awaitPages ends refused, the page named, when its server never answers', async (t) => {
+// A page whose server answers nothing — a cache behind a server that keeps the request open — is a
+// cause that may pass: each request is given up after the loader's wait and asked again, its quick
+// tries spent the page waits and is asked again later, and the wait goes on: never refused for it.
+test('awaitPages keeps waiting while its server never answers: the network never refuses it', async (t) => {
   const { lifecycle, streamer } = await lackingPages(['b.bin'])
   t.after(() => streamer.dispose())
   const time = activityWaits(t)
-  t.mock.method(globalThis, 'fetch', silentFetch)
+  t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
+  const fetched = t.mock.method(globalThis, 'fetch', silentFetch)
   let error: unknown
-  const waited = lifecycle.awaitPages({ image: false }).catch((failed) => (error = failed))
-  for (let request = 0; request < 4 && !error; request++) {
-    await new Promise((wake) => setImmediate(wake))
+  void lifecycle.awaitPages({ image: false }).catch((failed) => (error = failed))
+  for (let request = 0; request < QUICK_TRIES + 2; request++) {
+    await new Promise((wake) => setTimeout(wake, 5))
     await time.elapse()
   }
-  await waited
+  assert.equal(fetched.mock.callCount(), QUICK_TRIES, 'its quick tries, then it waits its turn')
+  assert.deepEqual(
+    [error, streamer.failed('b.bin'), streamer.loading('b.bin')],
+    [undefined, false, true],
+  )
+})
+
+test('awaitPages ends refused, the page named, when its server does not hold it (404)', async (t) => {
+  const { lifecycle, streamer } = await lackingPages(['b.bin'])
+  t.after(() => streamer.dispose())
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const error = await lifecycle.awaitPages({ image: false }).catch((failed: unknown) => failed)
   const { code, message, details } = error as EngineError
   assert.equal(code, 'PAGE_STREAM_FAILED')
   assert.deepEqual(details, { key: 'b.bin', attempts: 4 }, 'its first try and its three again')
-  assert.match(message, /b\.bin after 4 attempts: .*TimeoutError: No byte came for 30 s/)
+  assert.match(message, /b\.bin after 4 attempts: .*HTTP 404/)
 })
 
 test('a disposed session stops its page reads with a reason, never "aborted without reason"', () => {

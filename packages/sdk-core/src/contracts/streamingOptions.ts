@@ -30,7 +30,8 @@ export const DEFAULT_STREAMING_QUALITY_MIN_POOL_PERCENT = 70
 export const DEFAULT_STREAMING_QUALITY_MAX_POOL_PERCENT = 85
 /** The lowest scale's default: 0.3. */
 export const DEFAULT_STREAMING_QUALITY_MIN_SCALE = 0.3
-/** The tries again of a failed read of a streaming page: 3 by default. */
+/** The tries again of a read of a streaming page failed by a cause that would fail again: 3 by
+ *  default. */
 export const DEFAULT_STREAMING_RETRY_COUNT = 3
 /** The least requests the readout holds: 65 536 by default. */
 export const DEFAULT_STREAMING_MIN_REQUESTS = 65_536
