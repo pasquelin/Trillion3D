@@ -402,7 +402,7 @@ function take(state: ContentsState) {
 
 /** What hears the meshes a world's resolves read and landed (`resolve`): what a person waits for
  *  before its first session opens (`runtime.ts`, `worldResolution`). */
-export type Counted = (completed: number, total: number) => void
+type Counted = (completed: number, total: number) => void
 
 /** Resolves the meshes that entered the scene, moved between parents or were written (`take`).
  *  Each mesh is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once

@@ -72,11 +72,14 @@ function writeBar({ bar, fillBar }: Parts, { completed, total }: WorldLoading) {
 export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: number) {
   let parts: Parts | null = null,
     timer: ReturnType<typeof setInterval> | undefined
+  const count = ({ time }: Parts) => {
+    const seconds = Math.floor((performance.now() - since) / 1000)
+    put(time, fill(words?.seconds ?? ENGLISH.seconds, { seconds }))
+  }
   const tick = () => {
     if (!parts) return
     place(parts.root, canvas)
-    const seconds = Math.floor((performance.now() - since) / 1000)
-    put(parts.time, fill(words?.seconds ?? ENGLISH.seconds, { seconds }))
+    count(parts)
   }
   const stop = () => {
     if (timer !== undefined) clearInterval(timer)
@@ -93,6 +96,8 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: num
         return
       }
       parts ??= build(parent)
+      // The canvas' box read before this change's writes: one layout, never forced between them.
+      place(parts.root, canvas)
       setAttr(parts.root, 'data-mode', mode)
       const { fault, step } = state
       const said = fault
@@ -102,7 +107,7 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: num
       writeBar(parts, state)
       if (mode !== 'veil') stop()
       else timer ??= setInterval(tick, TICK_MS)
-      tick()
+      count(parts)
     },
   }
 }
