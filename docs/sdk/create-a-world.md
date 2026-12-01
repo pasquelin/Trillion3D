@@ -212,9 +212,24 @@ no timer, and writes nothing once nothing is waited for: once the image is shown
 nothing. Where no document holds the canvas — a headless world, a worker —
 nothing is made; a capture reads the canvas, never the page's elements.
 
-`loadingIndicator: false` turns it off, for a page that draws its own screen; `{ words }` gives
-its words in the page's language, by step id, and `fault` too, English for a word left out;
-`true`, or `null` or nothing, is the engine's indicator in English:
+A page gives the indicator its words in its own language once, for every world it makes,
+before or after they are made — an indicator standing takes them at its next change —, by step id
+and `fault` (`{message} ({code})`), English for a word it leaves out; `setLoadingWords()`, given
+nothing, takes them back:
+
+```js
+import { setLoadingWords } from 'trillion3d'
+
+setLoadingWords({
+  device: 'Demande de la carte graphique',
+  fields: 'Construction des champs de distance des maillages',
+  fault: '{message} ({code})',
+})
+```
+
+`loadingIndicator: false` turns a world's indicator off, for a page that draws its own screen;
+`{ words }` gives that world's words, which win over the page's key by key; `true`, or `null` or
+nothing, is the engine's indicator in the page's words, English for the rest:
 
 ```js
 const world = createWorld('viewer', {

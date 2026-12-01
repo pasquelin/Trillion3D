@@ -343,12 +343,16 @@ export function createWorldLoading({
 /** A world's loading (`createWorldLoading`). */
 export type WorldLoadingState = ReturnType<typeof createWorldLoading>
 
+/** The words of the engine's loading indicator in a page's language: by step id
+ *  (`LOADING_WORDS`), and `fault` (`{message} ({code})`); English for a word left out. */
+export type LoadingWords = Partial<Record<WorldLoadingStep | 'fault', string>>
+
 /** The engine's loading indicator over the world's canvas, as a page asks it at its creation:
- *  `false` none — a page that draws its own from `world.loading` —, else its words in the page's
- *  language by step id (`LOADING_WORDS`), and `fault` (`{message} ({code})`), English for a word
- *  left out. */
+ *  `false` none — a page that draws its own from `world.loading` —, else its words
+ *  (`LoadingWords`), which win key by key over those the page gave every world
+ *  (`setLoadingWords`), English for a word neither gives. */
 export type LoadingIndicatorOptions =
   | boolean
   | {
-      words?: Partial<Record<WorldLoadingStep | 'fault', string>>
+      words?: LoadingWords
     }

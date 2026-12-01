@@ -4,65 +4,18 @@
 // page's words, nothing made off or without a document, and nothing left once nothing is waited
 // for. Each test names the mutant that turns it
 // red.
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FakeElement, findAll, installDocument } from '../../../modules/stats/panel/kit.fixture.ts'
+import { FakeElement, findAll } from '../../../modules/stats/panel/kit.fixture.ts'
 import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
-import { worldLoadingOf } from './follow.ts'
-import type { LoadingIndicatorOptions, WorldLoading } from './state.ts'
 import { LOADING_WORDS } from './steps.ts'
-
-/** The page: its body, a canvas in it laid out at 10, 20, 640 × 360, and the intervals running —
- *  none, ever: the indicator counts no time of its own. */
-function page(t: TestContext) {
-  const doc = installDocument()
-  t.after(doc.restore)
-  const canvas = Object.assign(new FakeElement('canvas'), {
-    ...{ offsetLeft: 10, offsetTop: 20, offsetWidth: 640, offsetHeight: 360 },
-    ownerDocument: { defaultView: {} },
-  })
-  Object.defineProperty(canvas, 'parentElement', { get: () => canvas.parent })
-  doc.body.append(canvas)
-  const timers = new Set<number>()
-  let next = 0
-  t.mock.method(globalThis, 'setInterval', () => (timers.add(++next), next))
-  t.mock.method(globalThis, 'clearInterval', (id: number) => void timers.delete(id))
-  const boxes = () => findAll(doc.body, (element) => element.className === 't3l')
-  return {
-    canvas: canvas as unknown as HTMLCanvasElement & FakeElement,
-    body: doc.body,
-    timers,
-    boxes,
-  }
-}
-
-/** A state of a world's loading: a step of the opening by default. */
-const state = (over: Partial<WorldLoading> = {}): WorldLoading => ({
-  ...{
-    step: 'shadowPipelines',
-    words: LOADING_WORDS.shadowPipelines,
-    completed: null,
-    total: null,
-  },
-  ...{ waiting: true, opening: true, fault: null, ...over },
-})
-const IDLE = state({ step: null, words: '', waiting: false, opening: false })
-/** A world's loading on `canvas`, as its world makes it (`worldLoadingOf`), the indicator `option`
- *  asked: no frame drawn, its device asked and never granted. */
-const followed = (canvas: HTMLCanvasElement, option?: LoadingIndicatorOptions) =>
-  worldLoadingOf(
-    { canvas, frames: { add: () => () => {} }, device: { ready: new Promise(() => {}) } },
-    { loadingIndicator: option },
-    undefined,
-  )
-const textOf = (box: FakeElement, className: string) =>
-  findAll(box, (element) => element.className === className)[0]?.textContent
+import { IDLE, followed, page, state, textOf, wordsOf } from './indicator.fixture.ts'
 
 test('the veil over the canvas says the step, slides with no count, fills to its count said in figures, holds no timer, and is gone once nothing is waited for', (t) => {
   // Mutants: `show` keeps the elements when nothing is waited for; a timer of seconds waited.
   const { canvas, timers, boxes } = page(t)
-  const shown = mountLoading(canvas, undefined)
+  const shown = mountLoading(canvas, wordsOf())
   shown.show(state())
   const [box] = boxes()
   assert.equal(box.getAttribute('data-mode'), 'veil')
@@ -87,7 +40,7 @@ test('the veil over the canvas says the step, slides with no count, fills to its
 test('a later load is a line on the canvas’ lower edge, no veil and no timer; a fault stands with its words and code', (t) => {
   // Mutant: `modeOf` reads no `opening` — a later load raises the veil and its timer.
   const { canvas, timers, boxes } = page(t)
-  const shown = mountLoading(canvas, undefined)
+  const shown = mountLoading(canvas, wordsOf())
   shown.show(state({ step: 'models', words: LOADING_WORDS.models, opening: false }))
   assert.equal(boxes()[0].getAttribute('data-mode'), 'line')
   assert.equal(timers.size, 0)
@@ -101,7 +54,7 @@ test('the page’s words stand for the steps and the fault it names, English for
   // Mutant: `show` reads the state's English words alone.
   const { canvas, boxes } = page(t)
   const words = { shadowPipelines: 'Page words: shadows', fault: 'Page words: {code}' }
-  const shown = mountLoading(canvas, words)
+  const shown = mountLoading(canvas, wordsOf(words))
   shown.show(state({ completed: 2, total: 9 }))
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: shadows')
   assert.equal(textOf(boxes()[0], 't3l-count'), '2 / 9')
@@ -138,14 +91,14 @@ test('a canvas in no parent shows nothing', (t) => {
   // Mutant: `show` reads no parent — an element made with nowhere to stand.
   const { canvas, boxes, timers } = page(t)
   canvas.remove()
-  mountLoading(canvas, undefined).show(state())
+  mountLoading(canvas, wordsOf()).show(state())
   assert.deepEqual([boxes().length, timers.size], [0, 0])
 })
 
 test('the count is hidden from a screen reader: it hears the steps, not each mesh', (t) => {
   // Mutant: the count left in the `aria-live` box — "1 / 420, 2 / 420…" said over the steps.
   const { canvas, boxes } = page(t)
-  mountLoading(canvas, undefined).show(state())
+  mountLoading(canvas, wordsOf()).show(state())
   const [count] = findAll(boxes()[0], (element) => element.className === 't3l-count')
   assert.equal(count.getAttribute('aria-hidden'), 'true')
 })
@@ -153,7 +106,7 @@ test('the count is hidden from a screen reader: it hears the steps, not each mes
 test('a step’s count is said in figures as soon as its total is known, a model’s bytes in megabytes', (t) => {
   // Mutant: the figures never written (the bar alone, as the dense chart showed).
   const { canvas, boxes } = page(t)
-  const shown = mountLoading(canvas, undefined)
+  const shown = mountLoading(canvas, wordsOf())
   const count = () => textOf(boxes()[0], 't3l-count')
   const meshes = { step: 'meshes', words: LOADING_WORDS.meshes } as const
   shown.show(state({ ...meshes, completed: 0, total: 420 }))
@@ -188,7 +141,7 @@ test('it follows the canvas’ size while it stands, in every mode, and lets the
       ? Object.defineProperty(globalThis, 'ResizeObserver', had)
       : Reflect.deleteProperty(globalThis, 'ResizeObserver'),
   )
-  const shown = mountLoading(canvas, undefined)
+  const shown = mountLoading(canvas, wordsOf())
   shown.show(state({ step: 'models', words: LOADING_WORDS.models, opening: false }))
   assert.equal(observers.length, 1)
   assert.deepEqual(observers[0].on, [canvas])

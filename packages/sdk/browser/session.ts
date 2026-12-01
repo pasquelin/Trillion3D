@@ -39,6 +39,7 @@ export { LOADING_WORDS } from '../../sdk-browser/src/session/world/loading/steps
 export type { WorldLoadingStep } from '../../sdk-browser/src/session/world/loading/steps.ts'
 export type {
   LoadingIndicatorOptions,
+  LoadingWords,
   WorldLoading,
   WorldLoadingFault,
 } from '../../sdk-browser/src/session/world/loading/state.ts'
@@ -67,6 +68,7 @@ export type {
   SavedTerrain,
   SavedWaterBody,
 } from '../../sdk-browser/src/session/saved/format.ts'
+export { setLoadingWords } from '../../sdk-browser/src/session/world/loading/pageWords.ts'
 export type {
   SettingField,
   SettingFieldOption,
