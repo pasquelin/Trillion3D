@@ -35,7 +35,9 @@ import {
  * side by side in the workers, the meshes the view's traces reach first. That image waits for those fields (`fieldsHoldFirstImage`): it
  * shows them, none popping in after it. Once it is shown, a build goes at an image's share, as a mesh added to a running world does. On
  * the mirror chart the five fields were asked with the first drawn image, 1.5 s after the navigation, and landed 1.0 to 1.6 s after the
- * first image, the traces missing whole objects till then (#1599).
+ * first image, the traces missing whole objects till then (#1599). The fields end with the session; those it built stay the page's
+ * (`fieldCache.ts`): a session after it on the page — a game started from its editor, a scene opened again, a device lost — gets them
+ * for the same triangles a turn after it asks, its first image waiting for no build of them, where it built every one again (#1605).
  */
 
 /** A session's run-time fields and the pace of their builds, made the first time one is asked (`runtimeFieldsOf`). */

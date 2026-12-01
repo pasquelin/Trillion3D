@@ -109,13 +109,19 @@ centimetres.
     only where its single-precision steps are certain to give the CPU's byte, and the CPU measures
     every other voxel again in double precision. A session on the world's clock always measures on
     the GPU, so its fields land in the same frames run after run.
+  - A field built stays the page's, kept by its mesh's triangles and its material's two-sidedness,
+    up to 256 MiB, the least recently used leaving first: a world opened after it on the same page —
+    a game started from its editor, a scene opened again, a session made again after its device was
+    lost — gets the field of the same triangles a moment after it asks, with no build, and its first
+    image waits for none of them. The fields kept are CPU data: no device holds them.
   - Each build tells where its time went, once it ends, as the engine diagnostic
     `runtime-distance-field-build`: when it was asked (page time), its triangles and voxels, the
     workers' queued tasks when its plan was asked, its plan's time and the worker's own share of
     it, the wait for the meshes ahead of it, the wait for the GPU program, the time to its first
     chunk and to its last (the chunk count, the smallest and largest chunk, and `loadChunks`, those
     landed before the first image, at the load's pace), its assembly's time and the worker's own
-    share, whether the workers measured it whole, and its whole time. A mesh the world opens on is
+    share, whether the workers measured it whole, whether its field was one the page kept
+    (`cached`: none of it ran), and its whole time. A mesh the world opens on is
     asked as the preparation starts; one that comes after, once the scene of fields first reads
     it.
   - Deforming meshes, meshes without ray-tracing tree, and meshes too deep for the program get none.
