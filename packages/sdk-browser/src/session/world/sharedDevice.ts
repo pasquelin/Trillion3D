@@ -4,18 +4,29 @@ import { later } from '../../frame/scheduling.ts'
 import { holdWorldDevice } from './device.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { holdDeviceTenure } from '../../gpu/core/deviceTenure.ts'
+import { LINGER_MS } from '../../gpu/core/pipelineCache.ts'
+import { pageHidden } from './pageLeave.ts'
 
 /** What a world draws with: the device granted (`gpuDevice`, `undefined` while another is asked),
  *  the first grant (`ready`) and the one asked last (`pending`), a session opened on it (`opened`),
  *  and the world's release of it (`dispose`). */
-export type WorldDevice = ReturnType<typeof holdWorldDevice>
+export type WorldDevice = Omit<HeldWorldDevice, 'rest' | 'resume'>
+type HeldWorldDevice = ReturnType<typeof holdWorldDevice>
+
+/** @internal How long the engine keeps its device once the last world drawing on it is disposed,
+ *  ms, as long as a pipeline no module holds lingers (`LINGER_MS`): an editor that disposes its
+ *  world and makes the next one — a scene changed — finds the device and every pipeline compiled on
+ *  it, its first image drawn with no program compiled again. Its page hidden, no wait. */
+export const DEVICE_REST_MS = LINGER_MS
 
 /** The engine's device and the worlds drawing on it, each told of a loss; `refused` once the grant
- *  asked last was refused, for good: the next world asks a device anew. */
+ *  asked last was refused, for good: the next world asks a device anew; `wake` while no world
+ *  draws on it, which ends its rest (`restDevice`). */
 type SharedDevice = {
-  held: WorldDevice
+  held: HeldWorldDevice
   worlds: Set<{ regranted: (lostAt: number) => void }>
   refused: boolean
+  wake: (() => void) | undefined
 }
 
 /** The device the engine hands out: none before the first world, none once the last is gone. */
@@ -26,12 +37,16 @@ const watchGrant = (shared: SharedDevice, asked: Promise<void>) =>
   void asked.catch(() => void (shared.refused = true))
 
 /** The device the engine hands out now, asked anew where none is or the last was refused. */
-function sharedDevice(hold: (told: (lostAt: number) => void) => WorldDevice) {
-  if (current && !current.refused) return current
+function sharedDevice(hold: (told: (lostAt: number) => void) => HeldWorldDevice) {
+  if (current && !current.refused) {
+    if (current.wake) wakeDevice(current)
+    return current
+  }
   const worlds: SharedDevice['worlds'] = new Set()
   const shared: SharedDevice = {
     worlds,
     refused: false,
+    wake: undefined,
     // A loss reaches every world on the device, once the grant it asks next is in place.
     held: hold((lostAt) => {
       watchGrant(shared, shared.held.pending)
@@ -42,18 +57,50 @@ function sharedDevice(hold: (told: (lostAt: number) => void) => WorldDevice) {
   return (current = shared)
 }
 
+/** `shared` given back: its device destroyed, the next world asks one anew. */
+function letGo(shared: SharedDevice) {
+  shared.wake?.()
+  shared.held.dispose()
+  if (current === shared) current = undefined
+}
+
+/** `shared`, which no world draws on any more, rests (`rest`): its tenure ends now, the device and
+ *  its pipelines are kept `DEVICE_REST_MS` for the next world, given back at its end, as the page
+ *  hides, or as the device is lost. */
+function restDevice(shared: SharedDevice) {
+  const doc = globalThis.document
+  const hidden = () => pageHidden() && letGo(shared)
+  const timer = later(() => letGo(shared), DEVICE_REST_MS)
+  doc?.addEventListener('visibilitychange', hidden)
+  shared.wake = () => {
+    shared.wake = undefined
+    clearTimeout(timer)
+    doc?.removeEventListener('visibilitychange', hidden)
+  }
+  shared.held.rest(() => letGo(shared))
+}
+
+/** A world made while `shared` rests draws on its device: kept, its tenure held anew. */
+function wakeDevice(shared: SharedDevice) {
+  shared.wake?.()
+  shared.held.resume()
+}
+
 /** @internal
  * THE ENGINE'S ONE DEVICE FOR EVERY WORLD THAT NAMES NONE: the first world asks it
  * (`holdWorldDevice`), every later one draws on it — each with its own sessions, scene, sky, exposure, display curve and controls,
  * each session's allocations its own (`../../gpu/core/sessionHandle.ts`), given back with it —,
- * and the last one disposed gives it back. A loss reaches every world on it: each reopens on the
+ * and the last one disposed ends its tenure — every buffer and texture made in it destroyed — and
+ * gives the device back `DEVICE_REST_MS` later, or as its page hides: a world made meanwhile draws
+ * on it, every pipeline compiled on it found made (`restDevice`); a device granted to no world
+ * yet is given back at once. A loss reaches every world on it: each reopens on the
  * next device granted, after the one wait (`REGRANT_WAITS_MS`). A device refused for good
  * (`WEBGPU_UNAVAILABLE`, `webgpuLost`) is handed to no later world, which asks one anew. `hold`
  * stands for the engine's holder.
  */
 export function shareWorldDevice(
   regranted: (lostAt: number) => void,
-  hold: (told: (lostAt: number) => void) => WorldDevice = holdWorldDevice,
+  hold: (told: (lostAt: number) => void) => HeldWorldDevice = holdWorldDevice,
 ): WorldDevice {
   const shared = sharedDevice(hold),
     { held } = shared,
@@ -70,8 +117,8 @@ export function shareWorldDevice(
     opened: () => held.opened(),
     dispose() {
       if (!shared.worlds.delete(world) || shared.worlds.size > 0) return
-      held.dispose()
-      if (current === shared) current = undefined
+      if (held.gpuDevice && !pageHidden() && current === shared) restDevice(shared)
+      else letGo(shared)
     },
   }
 }

@@ -6,8 +6,14 @@ beyond `WorldOptions` serve the bench and the proofs, and a published world runs
 ## One device for every world
 
 Every world that names no device draws on the engine's one WebGPU device (`session/world/sharedDevice.ts`, `shareWorldDevice`):
-the first world asks it (`holdWorldDevice`, `session/world/device.ts`), every later one draws on it,
-and the last one disposed gives it back. Each world keeps its own sessions, scene, sky, exposure,
+the first world asks it (`holdWorldDevice`, `session/world/device.ts`), every later one draws on it.
+The last one disposed ends the device's tenure — every buffer and texture made in it destroyed
+(`gpu/core/deviceTenure.ts`) — and leaves the device resting `DEVICE_REST_MS` (10 s, as long as a
+pipeline no module holds lingers, `LINGER_MS`): a world made meanwhile draws on it, every pipeline
+the device keeps (`gpu/core/pipelineCache.ts`) found made, so a scene changed compiles none of them
+again. The device is given back once its rest runs out, as the page hides, or as it is lost — the
+next world then asks one anew, with no wait; one disposed before its device was granted, or on a
+hidden page, gives it back at once. Each world keeps its own sessions, scene, sky, exposure,
 display curve, controls, pools and page cache; each session creates through its own handle, whose
 tag names it in every label, and its ledger counts what it made beside the device's shared caches
 (`gpu/core/sessionHandle.ts`, `gpu/core/deviceLedger.ts`). A session closing destroys what its

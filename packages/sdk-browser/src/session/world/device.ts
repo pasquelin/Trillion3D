@@ -60,6 +60,8 @@ type HeldDevice = {
   /** The world holds the granted device's tenure across its sessions (`deviceTenure.ts`). */
   tenure: (() => void) | undefined
   pending: Promise<void>
+  /** No world draws on the device (`rest`): what a loss meanwhile tells, instead of asking another. */
+  resting: (() => void) | undefined
 }
 
 /** Whether the world that holds `h` was disposed. */
@@ -75,6 +77,7 @@ function grant(h: HeldDevice): Promise<void> {
     h.since = h.clock.now()
     void granted.lost.then((info) => {
       if (disposed(h) || info.reason === 'destroyed' || h.gpuDevice !== granted) return
+      if (h.resting) return h.resting()
       lost(h, granted, info.message)
     })
   })
@@ -99,7 +102,8 @@ function lost(h: HeldDevice, granted: GPUDevice, message: string) {
 
 /**
  * The engine's WebGPU device, held while a world draws on it (`shareWorldDevice`, every world of
- * the page sharing it): every session of those worlds draws on it. A device
+ * the page sharing it), and a while after the last (`rest`, `resume`): every session of those
+ * worlds draws on it. A device
  * lost for any reason but its own `destroy` — a driver reset, a GPU process restarted, the GPU's
  * memory spent — is destroyed at once, so its memory comes back before anything is asked again;
  * `regranted` is told when, once the sessions heard the loss themselves (`claimWebgpuDevice`, which
@@ -127,6 +131,7 @@ export function holdWorldDevice(
     since: 0,
     tenure: undefined,
     pending: undefined as unknown as Promise<void>,
+    resting: undefined,
   }
   h.pending = grant(h)
   // A refusal is the world's `ready` to report, never an unhandled rejection.
@@ -144,6 +149,19 @@ export function holdWorldDevice(
     /** A session opened on the device: a loss within `STEADY_MS` of it counts in a row. */
     opened() {
       h.since = clock.now()
+    },
+    /** No world draws on the device any more: its tenure ends — every buffer and texture made in
+     *  it destroyed —, the device and the pipelines it keeps (`pipelineCache.ts`) stay for the next
+     *  world (`resume`). A loss meanwhile asks no other device: `lostMeanwhile` is told. */
+    rest(lostMeanwhile: () => void) {
+      h.resting = lostMeanwhile
+      h.tenure?.()
+      h.tenure = undefined
+    },
+    /** A world draws on the device again: it holds a tenure anew. */
+    resume() {
+      h.resting = undefined
+      if (h.gpuDevice) h.tenure ??= holdDeviceTenure(h.gpuDevice)
     },
     /** Gives the device back and stops a wait for the next; a grant pending, once it arrives. */
     dispose() {

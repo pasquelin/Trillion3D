@@ -1,11 +1,13 @@
 // Every world that names no device draws on the engine's one device:
-// asked once, kept while a world draws on it, given back with the last; a loss
+// asked once, kept while a world draws on it and `DEVICE_REST_MS` after the last — a world made
+// meanwhile draws on it —, given back then, as the page hides or as it is lost; a loss
 // reaches each world, which reopens on the next device; a device refused for good is handed to no
 // later world. A page's own device is shared by the worlds given it and destroyed by none of them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { holdWorldDevice, REGRANT_WAITS_MS, STEADY_MS, type DeviceClock } from './device.ts'
-import { pageWorldDevice, shareWorldDevice } from './sharedDevice.ts'
+import { DEVICE_REST_MS, pageWorldDevice, shareWorldDevice } from './sharedDevice.ts'
+import { fakePage } from './fakePage.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
@@ -31,7 +33,12 @@ async function settle(until: () => boolean) {
   for (let turn = 0; turn < 50 && !until(); turn++) await new Promise((r) => setTimeout(r, 1))
 }
 
-test('two worlds draw on one device, asked once, given back with the last world', async () => {
+/** Whether the `index`-th device of `devices` was given back. */
+const givenBack = (devices: ReturnType<typeof engineDevices>['devices'], index: number) =>
+  devices[index].destroyed.includes(devices[index].device)
+
+test('two worlds draw on one device, asked once, given back as the page hides once none draws', async (t) => {
+  const page = fakePage(t)
   const { devices, asked, hold } = engineDevices(2)
   const first = shareWorldDevice(() => {}, hold)
   const second = shareWorldDevice(() => {}, hold)
@@ -44,15 +51,63 @@ test('two worlds draw on one device, asked once, given back with the last world'
   assert.ok(!devices[0].destroyed.includes(devices[0].device), 'kept while a world draws on it')
   assert.equal(second.gpuDevice, devices[0].device)
   second.dispose()
-  assert.ok(devices[0].destroyed.includes(devices[0].device), 'given back with the last world')
+  assert.ok(!givenBack(devices, 0), 'kept a while after the last world')
+  page.show('hidden')
+  assert.ok(givenBack(devices, 0), 'given back as the page hides')
+  page.show('visible')
   const third = shareWorldDevice(() => {}, hold)
   await third.ready
-  assert.equal(third.gpuDevice, devices[1].device, 'a world after the last asks a device anew')
+  assert.equal(third.gpuDevice, devices[1].device, 'a world after it asks a device anew')
+  page.show('hidden')
   third.dispose()
+  assert.ok(givenBack(devices, 1), 'a world disposed on a hidden page gives it back at once')
+})
+
+test('the last world disposed: the device kept DEVICE_REST_MS for the next world, given back after', async (t) => {
+  const { devices, asked, hold } = engineDevices(2)
+  const first = shareWorldDevice(() => {}, hold)
+  await first.ready
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  first.dispose()
+  t.mock.timers.tick(DEVICE_REST_MS - 1)
+  assert.ok(!givenBack(devices, 0), 'kept a while')
+  const second = shareWorldDevice(() => {}, hold)
+  await second.ready
+  assert.equal(second.gpuDevice, devices[0].device, 'the next world draws on it')
+  assert.equal(asked.count, 1, 'none asked anew')
+  t.mock.timers.tick(DEVICE_REST_MS)
+  assert.ok(!givenBack(devices, 0), 'its rest ended by the world made')
+  second.dispose()
+  t.mock.timers.tick(DEVICE_REST_MS)
+  assert.ok(givenBack(devices, 0), 'given back once no world was made for DEVICE_REST_MS')
+  const third = shareWorldDevice(() => {}, hold)
+  await third.ready
+  assert.equal(third.gpuDevice, devices[1].device, 'the next world asks a device anew')
+  third.dispose()
+  t.mock.timers.tick(DEVICE_REST_MS)
+})
+
+test('a device lost while it rests is given back: the next world asks another, with no wait', async (t) => {
+  const page = fakePage(t)
+  const { devices, asked, waits, hold } = engineDevices(2)
+  const first = shareWorldDevice(() => {}, hold)
+  await first.ready
+  first.dispose()
+  devices[0].lose({ reason: 'unknown', message: 'driver reset' })
+  await settle(() => givenBack(devices, 0))
+  assert.ok(givenBack(devices, 0), 'given back as it is lost')
+  const second = shareWorldDevice(() => {}, hold)
+  await second.ready
+  assert.equal(second.gpuDevice, devices[1].device, 'the next world draws on another')
+  assert.equal(asked.count, 2)
+  assert.deepEqual(waits, [], 'asked as a first device is, no wait')
+  page.show('hidden')
+  second.dispose()
 })
 
 test('a loss reaches every world on the device, and each draws on the next one', async (t) => {
   t.mock.method(console, 'warn', () => {})
+  const page = fakePage(t)
   const { devices, asked, at, waits, hold } = engineDevices(2)
   const told: string[] = []
   const first = shareWorldDevice(() => told.push('first'), hold)
@@ -67,6 +122,7 @@ test('a loss reaches every world on the device, and each draws on the next one',
   assert.equal(asked.count, 2, 'one device asked again for both')
   assert.equal(first.gpuDevice, devices[1].device)
   assert.equal(second.gpuDevice, devices[1].device)
+  page.show('hidden')
   first.dispose()
   second.dispose()
 })
