@@ -71,7 +71,9 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
     if (versionOf(again) !== version) return CHANGED
     if (again.status !== 206) return NOT_RESUMED
     if (!rest) return UNEXPOSED
-    return rest.from === from && (size === undefined || rest.size === size) ? undefined : CHANGED
+    // Sizes compared where both are numbers: a size unknown (`*`) proves nothing.
+    const sized = /^\d+$/.test(size ?? '') && /^\d+$/.test(rest.size)
+    return rest.from === from && (!sized || rest.size === size) ? undefined : CHANGED
   }
   return { headers, wrong }
 }
