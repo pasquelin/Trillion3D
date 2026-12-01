@@ -16,7 +16,8 @@ import { probe } from './probe.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
-import { failsAgain, mixedContent, resolved, unsendable } from './readArguments.ts'
+import { mixedContent, originOf, resolved, unserved, unsendable } from './readArguments.ts'
+import { policyRefusal } from './pagePolicy.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -84,10 +85,6 @@ type Watch = ReturnType<typeof watchActivity>
 type Asked =
   { response: Response; watch: Watch } | { response?: undefined; cause: unknown; network: boolean }
 
-/** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */
-const originOf = (url: string) =>
-  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).origin : ''
-
 /** `read`'s refusal: the answer it got, or the cause it failed by, with no status — `cutOff` when
  *  its address is cut off. */
 function refusal(read: Read, response?: Response, cause?: unknown, cutOff = false) {
@@ -109,12 +106,15 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
 }
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
- *  its answer told to the gate; an aborted signal rejects with its reason. */
+ *  its answer told to the gate; an aborted signal rejects with its reason, an address the page's
+ *  Content-Security-Policy refused (`pagePolicy.ts`) is refused by name. */
 async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
   const { url, origin, signal, request } = read
   signal?.throwIfAborted()
   const held = heldFolders.answer(url, headers)
   if (held) return { response: held, watch: watchActivity(signal) }
+  const refused = policyRefusal(url)
+  if (refused) throw refusal(read, undefined, refused, true)
   const gate = link.ready(origin, signal)
   if (gate) await gate
   signal?.throwIfAborted()
@@ -183,7 +183,7 @@ async function answered(read: Read, headers?: HeadersInit) {
   for (;;) {
     const asked = await requested(read, headers)
     if (!asked.response) {
-      const why = failsAgain(read.url, read.origin)
+      const why = unserved(read.url)
       if (why) throw refusal(read, undefined, `${why} (${String(asked.cause)})`, true)
       if (read.suspect && asked.network) await confirmed(read, asked.cause)
       else {
@@ -248,8 +248,8 @@ const resumerOf = (read: Read): Resumer => ({
  * the read waits at its gate, holding its place, as long as the network is down — but where its
  * origin answered meanwhile: its address alone is suspected, probed, and still failing by the
  * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
- * http address on an https page is refused at once (mixed content), as is the failure of an address
- * no network serves (`file:`) or one the page's Content-Security-Policy refuses. A refusal another request
+ * http address on an https page is refused at once (mixed content), as are an address the page's
+ * Content-Security-Policy refused and the failure of one no network serves. A refusal another request
  * would meet again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError`
  * naming the address; a caller that keeps a read alive longer — the page streamer
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason

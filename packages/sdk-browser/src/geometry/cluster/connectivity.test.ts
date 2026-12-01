@@ -261,7 +261,7 @@ test('reads that ask their origin’s probe at once share one', async (t) => {
   assert.deepEqual([answers, probes.length], [[true, true], 1])
 })
 
-test('a signed address its probe’s own query breaks is asked once more as it is, in cors', async (t) => {
+test('on a page isolated cross-origin, a signed address its probe’s own query breaks is asked once more as it is, in cors', async (t) => {
   // The extra query breaks the signature: a 403 with no CORS fails the cors GET, and COEP
   // require-corp the no-cors HEAD; the address as it is answers its 403 with CORS.
   const signed = 'http://signed/a.bin?X-Amz-Signature=f00'
@@ -271,6 +271,10 @@ test('a signed address its probe’s own query breaks is asked once more as it i
   }
   const { fetched } = server(t, [reply], 0)
   link.failed('http://signed', signed)
+  assert.equal(await link.probe('http://signed'), false, 'not isolated: no third try')
+  assert.ok(fetched.mock.calls.every(({ arguments: [url] }) => asked(url).own))
+  Object.defineProperty(globalThis, 'crossOriginIsolated', { configurable: true, value: true })
+  t.after(() => Reflect.deleteProperty(globalThis, 'crossOriginIsolated'))
   assert.equal(await link.probe('http://signed'), true)
   const last = fetched.mock.calls.at(-1)!.arguments
   assert.deepEqual([last[0], last[1]?.mode], [signed, 'cors'], 'the address as it is')

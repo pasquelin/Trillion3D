@@ -8,9 +8,9 @@
  * one (`ladder`) growing while the link stays dead — `OFFLINE_LOOK_MS` while offline —, the gate
  * sends its own probe, never a read (`probe`), to the last address of its origin that answered,
  * else the first that failed and its root. Any answer opens the gate; a failure closes it again.
- * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew kept. The platform saying
- * the network may be back (`online`, the page shown again) opens every gate. An origin the page's
- * Content-Security-Policy refuses (`pagePolicy.ts`) keeps no read waiting.
+ * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody
+ * waits on is let go, what it knew kept. The platform saying the network may be back (`online`,
+ * the page shown again) opens every gate.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
@@ -18,7 +18,6 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { probe } from './probe.ts'
-import { hearPolicy, policyRefuses } from './pagePolicy.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -98,12 +97,6 @@ function wakeAll(gate: Gate) {
   const { wake } = gate
   gate.wake = createDeferred()
   wake.resolve()
-}
-
-/** The reads waiting on `origin`'s gate, if it has one, look again. */
-const wakeOrigin = (origin: string) => {
-  const gate = gates.get(origin)
-  if (gate) wakeAll(gate)
 }
 
 /** A timer wakes `gate`'s reads by `at`, unless one still to run wakes them sooner; one it
@@ -191,7 +184,7 @@ async function probed(gate: Gate) {
 async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
   if (!gate.waiting++) sayChange()
   try {
-    while (gate.closedUntil && !policyRefuses(gate.origin)) {
+    while (gate.closedUntil) {
       if (cpuNow() >= gate.closedUntil) void probed(gate)
       else wakeBy(gate, gate.closedUntil) // a timer that ran a little early: again at its end
       await waited(gate.wake.promise, signal)
@@ -228,7 +221,6 @@ export const link = {
       now = cpuNow(),
       { failedAt } = gate
     gate.failedUrl ??= url
-    hearPolicy(wakeOrigin)
     if (gate.closedUntil) return
     failedAt.set(url, now)
     for (const [address, at] of failedAt) if (now - at > BURST_WINDOW_MS) failedAt.delete(address)
@@ -255,5 +247,3 @@ export const link = {
    *  remover. */
   listen: (hook: () => void) => changes.subscribe(hook),
 }
-
-hearPolicy(wakeOrigin)
