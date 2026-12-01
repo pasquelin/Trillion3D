@@ -79,6 +79,9 @@ interface Asked {
 
 const unsent = (asked: Asked) => asked.sent < asked.job.count
 
+/** What a wait raced against the oldest chunk's results answers once a job was asked first. */
+const arrived = () => true
+
 /** Held once the results of `sent` came, rejected with `signal`'s reason once that aborts: what the line waits for at the load's pace
  *  when no chunk may go. */
 function cameOf({ mapped }: Sent, signal?: AbortSignal) {
@@ -114,6 +117,7 @@ export function createVoxelLine(
 ) {
   const jobs: Asked[] = []
   const sending = sharedWait()
+  const arriving = sharedWait()
   let running = false
   const run = async () => {
     running = true
@@ -143,12 +147,16 @@ export function createVoxelLine(
         const head = jobs.find(unsent)
         const started = head && start(head)
         // The load's pace waits for no image: on at once where a chunk may fly — its resources held, room in flight, a share known —,
-        // else once the oldest's results came. Either way the oldest lands here if its results came, one a pass, the passes waiting
-        // for nothing while results are there.
+        // else once the oldest's results came, or, every voxel asked being sent, once a job is asked (`arriving`): the line of builds
+        // asks the next one as the last one is sent, and it goes while chunks fly, where it waited for the oldest's round trip. Either
+        // way the oldest lands here if its results came, one a pass, the passes waiting for nothing while results are there.
         if (!pace.loading()) await pace.turn(signal)
         else if (started && flight.length < depth && pace.shareMs() !== undefined)
           signal?.throwIfAborted()
-        else await cameOf(flight[0], signal)
+        else if (head) await cameOf(flight[0], signal)
+        else if (await Promise.race([cameOf(flight[0], signal), arriving.wait().then(arrived)]))
+          // A job asked once the first image is shown waits for an image's turn, as every chunk then does.
+          if (!pace.loading()) continue
         if (flight[0]?.came) landOldest(flight, sizing, signal)
         const share = pace.shareMs()
         const asked = jobs.find(unsent)
@@ -199,6 +207,7 @@ export function createVoxelLine(
         },
       })
       if (!running) void run()
+      else arriving.tell()
     })
   return { measure, sent: () => (jobs.some(unsent) ? sending.wait() : AT_ONCE) }
 }
