@@ -340,10 +340,10 @@ export type WorldLoadingState = ReturnType<typeof createWorldLoading>
 
 /** The engine's loading indicator over the world's canvas, as a page asks it at its creation:
  *  `false` none — a page that draws its own from `world.loading` —, else its words in the page's
- *  language by step id (`LOADING_WORDS`), and `seconds` (`{seconds} s`) and `fault`
- *  (`{message} ({code})`), English for a word left out. */
+ *  language by step id (`LOADING_WORDS`), and `fault` (`{message} ({code})`), English for a word
+ *  left out. */
 export type LoadingIndicatorOptions =
   | boolean
   | {
-      words?: Partial<Record<WorldLoadingStep | 'seconds' | 'fault', string>>
+      words?: Partial<Record<WorldLoadingStep | 'fault', string>>
     }
