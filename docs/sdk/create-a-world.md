@@ -46,6 +46,18 @@ the same fields.
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 
+**A model compiled in the page.** `scene.load(compiled)` takes what `prepareInBrowser` returns
+([compiling in a browser](compiling-in-a-browser.md)) — any `{ files, scope }`, the compiled folder
+file by file — and reads the model from those bytes: no server, no request, `fetch` never asked.
+The world holds the folder at an address of its own (`held://<n>/`), read by the engine's one HTTP
+loader as a server would serve it — a `Range` answered by its bytes alone, a file the folder lacks
+refused as a 404 (`RESOURCE_HTTP_ERROR`) —, never one compilation's reads answered by another's. A
+second `scene.load` of the same answer is another placement of its model. The folder is let go once
+the last model of it is destroyed (`model.destroy()`; a model removed may be added back, so its
+bytes stay), once its load failed, or once the world is disposed; a later load of the same answer
+reads it again from its files. The bytes are the page's own, never copied: the world holds them
+while a model of them stands, and the page lets its own `compiled` go once it is loaded.
+
 **Several worlds, one device.** Every world draws on the engine's one WebGPU device: a page of
 several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a
 world. Each world keeps its own scene, camera, sky, exposure, display curve, controls and
