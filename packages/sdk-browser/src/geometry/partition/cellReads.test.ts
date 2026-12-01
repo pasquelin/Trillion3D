@@ -163,11 +163,9 @@ test('the actors always loaded open at the first frame of the initial load, what
   assert.equal(world.cells.stats().held, 0)
 })
 
-test('a reader that refuses a cell’s read is asked again at once, with no wait, a failure read within its tries never said', async (t) => {
-  const clock = 0
-  t.mock.method(performance, 'now', () => clock)
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  const asked = new Map<number, number[]>(),
+test('a reader that refuses a cell’s read (503) has it asked again by the loader’s quick tries: no failure recorded, none said', async (t) => {
+  t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
+  const asked = new Map<number, number>(),
     said: string[] = []
   const world = await gridWorld(
     t,
@@ -175,9 +173,9 @@ test('a reader that refuses a cell’s read is asked again at once, with no wait
     K,
     async (from, to, respond) => {
       const first = cellAt(from, PAGE)
-      for (const cell of cellsIn(from, to)) asked.set(cell, [...(asked.get(cell) ?? []), clock])
-      // As a browser past its pending requests: the first two asks of a run are refused.
-      if (asked.get(first)!.length <= 2) throw new TypeError('Failed to fetch')
+      for (const cell of cellsIn(from, to)) asked.set(cell, (asked.get(cell) ?? 0) + 1)
+      // As a busy server: the first two asks of a run are refused.
+      if (asked.get(first)! <= 2) return new Response('', { status: 503 })
       await turn()
       return respond()
     },
@@ -185,11 +183,10 @@ test('a reader that refuses a cell’s read is asked again at once, with no wait
   )
   await opened(world.cells, world.bytes, false)
   await frame(world)
-  assert.equal(heldBy(world.roots).length, 2 * CELLS, 'every cell held, asked again at once')
-  const gaps = [...asked.values()].flatMap((times) => times.slice(1).map((at, i) => at - times[i]))
-  assert.ok(gaps.length > 0 && gaps.every((gap) => gap === 0), 'no wait between its asks')
-  // A failure asked again may pass, and is no news (`../streaming/failures.ts`): each read here
-  // passes at its third ask, within the session's tries (`DEFAULT_STREAMING_RETRY_COUNT`), and none
-  // is given up.
-  assert.deepEqual(said, [], 'no failure said')
+  assert.equal(heldBy(world.roots).length, 2 * CELLS, 'every cell held')
+  assert.ok(
+    [...asked.values()].some((times) => times === 3),
+    'a run asked three times',
+  )
+  assert.deepEqual([said, world.streamer.stats().failed], [[], 0], 'no failure: the loader’s own')
 })
