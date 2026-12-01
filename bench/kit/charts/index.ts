@@ -1,7 +1,6 @@
 /**
  * The charts (`chart.ts`), in the order the site's Debug section shows them: the site reads this
- * array, never the folder. A chart added is listed here. Beside them, what a chart's page hands its
- * chart with the engine's families and only a page can do (`serveFiles`, `ChartEngine`).
+ * array, never the folder. A chart added is listed here.
  */
 import type { Chart } from './chart.ts'
 import { bounceRooms } from './bounce-rooms.ts'
@@ -27,8 +26,6 @@ import { roughReflection } from './rough-reflection.ts'
 import { shadowCache } from './shadow-cache.ts'
 import { shadowYard } from './shadow-yard.ts'
 import { temporalResolve } from './temporal-resolve.ts'
-
-export { serveFiles } from '../servedFiles.ts'
 
 export const CHARTS: readonly Chart[] = [
   car,
