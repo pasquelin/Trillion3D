@@ -8,6 +8,18 @@ import { createDagStages } from './stages.ts'
 import { dagArmGroup, dagArmLayout } from './arm.ts'
 import { cutOcclusionLayout } from './occlusion.ts'
 
+/** What the cut's stages are made of on `device`: its layout, its arming kernel's and its module,
+ *  of one text but for the project switch `clipPlane` and the copies' variant `copies` — the one
+ *  recipe of the cut's making (`createDagPipeline`) and of its stages asked ahead
+ *  (`dagStagesAhead`), so the stages asked ahead are always those the making finds. */
+function dagCutRecipe(device: GPUDevice, clipPlane: boolean, copies: boolean) {
+  return {
+    layout: device.createBindGroupLayout({ entries: dagBindEntries(copies) }),
+    armLayout: dagArmLayout(device),
+    module: device.createShaderModule({ code: dagSelectionShader(clipPlane, copies) }),
+  }
+}
+
 /** The selection stages and the arming kernel, the cut's bind group over `frames` and the arming
  *  group over `arm.work` from its first frame counter, word `arm.base` (`dagWorkLayout`), and
  *  `arm.args`, under one validation scope, or why the device refused them; the stages that read
@@ -28,15 +40,11 @@ export function createDagPipeline(
 ) {
   return validatedOrWhy(device, async () => {
     // Everything the scope must judge is made before the first `await`.
-    const layout = device.createBindGroupLayout({ entries: dagBindEntries(copies) })
-    const armLayout = dagArmLayout(device)
+    const { layout, armLayout, module: made } = dagCutRecipe(device, clipPlane, copies)
     const bindGroup = frames.bindGroup(layout, buffers)
     const armGroup = dagArmGroup(device, armLayout, arm.work, arm.args, arm.base)
     steps?.begin('shader module')
-    const module = await checkShaderModule(
-      device.createShaderModule({ code: dagSelectionShader(clipPlane, copies) }),
-      'camera cut selection',
-    )
+    const module = await checkShaderModule(made, 'camera cut selection')
     steps?.begin('pipelines')
     const stages = await createDagStages(device, layout, occlusion, module, armLayout, steps)
     return {
@@ -58,13 +66,8 @@ export function createDagPipeline(
  *  compiled or compiling on the device (`../../gpu/core/pipelineCache.ts`): nothing awaits them, a
  *  refusal is the making's to say. */
 export function dagStagesAhead(device: GPUDevice, clipPlane: boolean) {
-  validated(device, () =>
-    createDagStages(
-      device,
-      device.createBindGroupLayout({ entries: dagBindEntries(false) }),
-      cutOcclusionLayout(device),
-      device.createShaderModule({ code: dagSelectionShader(clipPlane, false) }),
-      dagArmLayout(device),
-    ),
-  ).catch(() => undefined)
+  validated(device, () => {
+    const { layout, armLayout, module } = dagCutRecipe(device, clipPlane, false)
+    return createDagStages(device, layout, cutOcclusionLayout(device), module, armLayout)
+  }).catch(() => undefined)
 }
