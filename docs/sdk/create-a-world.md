@@ -276,10 +276,10 @@ each after a random wait under a bound that doubles from 250 ms to 8 s, above th
 or not at all. A file that changed meanwhile (« the file changed while it was read »), a server
 that answers the rest whole (« the server does not resume a body »), or a version or range the
 page may not read (« cannot resume: headers not exposed ») fail the read rather than splice two
-files: a cache on another origin lets the page read `Content-Range`, `ETag`, `Last-Modified` and
-`Content-Encoding` (`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified,
-Content-Encoding`); an encoded body (a visible `Content-Encoding`) is not taken up (« cannot
-resume an encoded body »). A cut counts toward its gate's burst, as any failure by the network.
+files: a cache on another origin lets the page read `Content-Range`, the ETag, `Last-Modified` and
+`Content-Encoding`, the headers it names in
+`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified, Content-Encoding`; an encoded
+body (a visible `Content-Encoding`) is not taken up (« cannot resume an encoded body »). A cut counts toward its gate's burst, as any failure by the network.
 Six cuts with no byte between are judged: the origin answering its probe, the body is at fault —
 one the browser cannot decode, a stream reset, a silence after its headers — and the read fails by
 a cause that may pass (a streamed page so failing is said `degraded` once and asked again every
