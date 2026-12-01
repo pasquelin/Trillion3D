@@ -201,9 +201,10 @@ the distance fields built of those the first image waits for. The models' count 
 in flight together, only moves forward, and starts again once the last one ends; the meshes' and
 the fields' counts only move forward too; the pages' total is those loaded and those still on
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
-while a read the engine needs waits for the network — the browser offline, or a burst of failed
+while a read the engine needs waits for the network — a connectivity gate closed by failed
 requests (« Files over HTTP ») — the step said is `network`, with no count, and the step under way
-comes back once the link answers.
+comes back once the link answers. An origin cut off alone, while others answer, is no wait on the
+network: its reads fail by name instead.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
@@ -267,19 +268,31 @@ const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
 Every model file read over HTTP (manifest, tables, binary, images, lights, pages, cooked physics,
 WebAssembly modules) goes through one loader and one policy. A failure that may pass — the network,
 a request that brings nothing for 30 s (no answer, then no byte of its body: `TimeoutError`), 408,
-425, 429, 5xx, a body cut on its way or short of its range — is asked again, the request with its
-body (bytes come whole or not at all), six requests in all, each after a random wait under a bound
-that doubles from 250 ms to 8 s, never sooner than the server's `Retry-After` (ten seconds at most);
-a slow body that keeps coming is never cut. A refusal another request would meet again (another
-4xx) is asked once. One connectivity gate holds every request while the browser says it is offline,
-or once three requests failed by the network within a second: one probe at a time then, in waits
-that grow to 8 s, all the reads going again once it is answered or the browser says `online`. What
-still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
+425, 429, 5xx, a body cut on its way or short of its range — is asked again, six requests in all,
+each after a random wait under a bound that doubles from 250 ms to 8 s, above the server's
+`Retry-After` (ten seconds at most). A body cut on its way is taken up where it stopped, by a
+`Range` from that byte and an `If-Range` on its version (ETag, else Last-Modified): bytes come
+whole or not at all, and a file that changed meanwhile, or that has no version to show it the same,
+fails the read (« the file changed while it was read ») rather than splice two files. A slow body
+that keeps coming is never cut. A refusal another request would meet again (another 4xx) is asked
+once. Each origin has a connectivity gate: three requests to it failed by the network within a
+second — one while the browser says it is offline — close it, and its reads wait instead of
+sending, one probe at a time, in waits that grow to 8 s (8 s while offline); an answer opens it,
+and so does `online` or the page shown again. A probe's failure is no try of its read: a read
+waits as long as the network is down. A gate opened by an answer forgets its closings only once it
+stayed open 8 s, so a cached answer does not make it flap. Offline, requests still go: a local
+server or a service worker may answer. An origin whose gate is closed while another origin answers
+is cut off alone (a dead server, CORS): its reads fail at once, `cannot reach <origin>: network
+or CORS`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
+the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A cause that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min, spread, and
-at once when the browser says `online` or the page is shown again; meanwhile its part is drawn by
-what is resident and a `degraded` notice says it once. A cause that would fail again (a 404, a 403,
+at once when a gate opens, the browser says `online` or the page is shown again; meanwhile its part
+is drawn by what is resident and a `degraded` notice says it once. A page that failed so three
+times in a row while the network was up (its origin cut off alone) is said again, `cannot reach
+<origin>: network or CORS`, and its waiters — `world.awaitPages` among them — are refused with
+`PAGE_STREAM_FAILED` in those words; it is still asked again for the next. A cause that would fail again (a 404, a 403,
 bytes not those announced) is asked again `streamingRetryCount` times (3 by default, negative:
 without end), at once, with no wait but the server's `Retry-After`; past its last try the page fails
 for good, its object invalid. Baked texture levels follow the same rule, asked again by each frame
