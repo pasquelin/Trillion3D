@@ -13,6 +13,7 @@ import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.
 import { KEPT } from './benchmark.fixture.ts'
 import { ADAPTER, OFF, settle, worldOf, type Made } from './benchmarkModule.fixture.ts'
 import { createPageStore } from './benchmarkSource.ts'
+import { fakePage } from '../../session/world/fakePage.fixture.ts'
 
 test('the benchmark module is on by default and has no parts', () => {
   assert.deepEqual(
@@ -48,6 +49,20 @@ test("auto with nothing kept: its first image drawn at 'balanced', the run start
   await settle()
   assert.deepEqual([asked.loads, asked.workers], [1, 1], 'measured once it is shown')
   assert.ok(q.hardware?.cpuIndex, 'what it found is drawn')
+})
+
+test('auto with nothing kept: a page hidden as its first image is shown measures once it is shown again', async (t) => {
+  const page = fakePage(t)
+  const shown = createDeferred<void>()
+  const { decided, asked } = worldOf(t, 'auto', { shown: shown.promise })
+  await decided()
+  page.show('hidden')
+  shown.resolve()
+  await settle()
+  assert.deepEqual([asked.loads, asked.workers], [0, 0], 'nothing fetched nor run while hidden')
+  page.show('visible')
+  await settle()
+  assert.deepEqual([asked.loads, asked.workers], [1, 1], 'measured once shown')
 })
 
 test('a world that never asks: its start and its stop fetch nothing', async (t) => {
