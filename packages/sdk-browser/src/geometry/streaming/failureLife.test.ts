@@ -8,7 +8,7 @@ import { createPageCache } from './pageCache.ts'
 import { createReadFailures } from './failures.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { eventually } from './eventually.fixture.ts'
-import { idle, refusing } from './failures.fixture.ts'
+import { refusing } from './failures.fixture.ts'
 import { QUICK_TRIES } from '../cluster/readBackoff.ts'
 
 test('a failure outlives its page while its wait runs, then leaves; one for good leaves with it', async (t) => {
