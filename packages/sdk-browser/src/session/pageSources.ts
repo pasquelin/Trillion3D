@@ -50,7 +50,8 @@ async function preloaded(
 /** The session's page sources: its queue at once (`streamer`), which its scene loads through, and
  *  the rest once the pages it preloads have landed (`sources`), among them the page cache the queue
  *  reads through (`pageCache`) and the index pages preloaded (`indices`). A read that fails is told
- *  to `stalled` once: when it is given up (`givenUp`), or, tried without end, at its first failure. */
+ *  to `stalled` once: when it is given up (`givenUp`), or, waiting on a cause that may pass or tried
+ *  without end, at its first failure. */
 export function openExplorerPageSources(
   metadata: ClusterManifest,
   options: MeasuredWorldOptions,
@@ -61,8 +62,9 @@ export function openExplorerPageSources(
   diagnosticChannel: ReturnType<typeof createDiagnosticChannel>,
   progress: Progress,
   stalled: Stalled = () => {},
-  /** How many times a read that failed is tried again before its page is given up, read at each
-   *  failure (`streamingRetryCount`): the session's setting, written in place. */
+  /** How many times a read that failed by a cause that would fail again is tried again before its
+   *  page is given up, read at each failure (`streamingRetryCount`): the session's setting, written
+   *  in place. A cause that may pass never gives a page up. */
   numRetries?: () => number,
 ) {
   const { pages, geometryPages, pageIdByUrl } = indexManifestPages(metadata)

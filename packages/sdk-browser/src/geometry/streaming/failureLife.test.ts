@@ -1,6 +1,6 @@
-// How long a failure is kept: while the wait its server asked runs, past its page; a key given up
-// leaves with its page; a failure is remembered, its tries counting on, till its key passes or its
-// owner lets it go.
+// How long a failure is kept: while its wait runs, past its page; a key given up leaves with its
+// page; a failure is remembered, its tries counting on, till its key passes or its owner lets it go;
+// a cause that may pass never gives a key up, nor its object.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPageStreamer } from './pageStreamer.ts'
@@ -9,9 +9,10 @@ import { createReadFailures } from './failures.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { eventually } from './eventually.fixture.ts'
 import { idle, refusing } from './failures.fixture.ts'
+import { QUICK_TRIES } from '../cluster/readBackoff.ts'
 
-test('a failure outlives its page while the wait its server asked runs, then leaves; one for good leaves with it', async (t) => {
-  const { streamer, sent, until, clock, settle } = refusing(t, 503, ['a.bin'], {
+test('a failure outlives its page while its wait runs, then leaves; one for good leaves with it', async (t) => {
+  const { streamer, sent, until, clock, settle } = refusing(t, 404, ['a.bin'], {
     'retry-after': '1',
   })
   const page = { url: 'a.bin', bytes: 4, sha256: '' }
@@ -42,6 +43,7 @@ test('a key given up leaves with its page: nothing asks it any more', async (t) 
 test('a page forgotten while its read transfers ends with it, failed or not: never asked again', async (t) => {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0) // no wait between `checked`'s quick tries
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let release = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
@@ -59,12 +61,16 @@ test('a page forgotten while its read transfers ends with it, failed or not: nev
   await eventually(() => sent === 1) // under way
   streamer.forget(['a.bin']) // its cell's page closed while the read is under way
   release()
-  await idle(streamer)
-  for (clock.now = 250; clock.now <= 2_000; clock.now += 250) {
+  for (clock.now = 0; clock.now <= 60_000; clock.now += 250) {
     t.mock.timers.tick(250)
-    await idle(streamer)
+    // Its quick waits of 0 run out as its reads settle.
+    await eventually(() => (t.mock.timers.tick(0), streamer.stats().loading === 0))
   }
-  assert.deepEqual([sent, streamer.loading('a.bin'), streamer.stats().failed], [1, false, 0])
+  // Its quick tries are its read's own; the failure that ends them, nothing waits on.
+  assert.deepEqual(
+    [sent, streamer.loading('a.bin'), streamer.stats().failed],
+    [QUICK_TRIES, false, 0],
+  )
 })
 
 test('a failure is remembered, its tries counting on, till its key passes or its owner lets it go', (t) => {
@@ -78,8 +84,8 @@ test('a failure is remembered, its tries counting on, till its key passes or its
     clock.now += ms
     t.mock.timers.tick(ms)
   }
-  const asked = new EngineError('RESOURCE_HTTP_ERROR', 'busy', {
-    ...{ url: 'a', status: 503, retryAfter: 500 },
+  const asked = new EngineError('RESOURCE_HTTP_ERROR', 'gone', {
+    ...{ url: 'a', status: 404, retryAfter: 500 },
   })
   assert.match(failures.record('a', 'busy').error.message, /after one attempt/)
   assert.deepEqual(
@@ -100,7 +106,7 @@ test('a failure is remembered, its tries counting on, till its key passes or its
   assert.match(failures.record('a', 'busy').error.message, /after one attempt/, 'let go: over')
 })
 
-test('a key is given up past its tries, and its object with it, whatever the failure', (t) => {
+test('a key is given up past its tries, and its object with it, whatever the cause that would fail again', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const failures = createReadFailures({ retries: () => 1, objectOf: () => 7 })
   t.after(() => failures.clear())
@@ -110,4 +116,32 @@ test('a key is given up past its tries, and its object with it, whatever the fai
   )
   assert.equal(failures.blocked('b')?.state, 'refused', 'another key of its object is refused too')
   assert.equal(createReadFailures({}).record('a', 'busy').again, true, 'no count: the default')
+})
+
+test('a cause that may pass never gives a key up, nor its object: it waits, longer each time', (t) => {
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const failures = createReadFailures({ retries: () => 0, objectOf: () => 7 })
+  t.after(() => failures.clear())
+  const down = new EngineError('RESOURCE_HTTP_ERROR', 'down', { url: 'a', status: null })
+  const waits: number[] = []
+  for (let failure = 0; failure < 5; failure++) {
+    const { again, waits: held } = failures.record('a', down)
+    assert.deepEqual([again, held, failures.blocked('a')?.state], [true, true, 'waiting'])
+    let waited = 0
+    while (failures.blocked('a')) {
+      clock.now += 500
+      waited += 500
+      t.mock.timers.tick(500)
+    }
+    waits.push(waited)
+  }
+  assert.deepEqual(
+    waits,
+    [22_500, 45_000, 90_000, 90_000, 90_000],
+    '30 s doubling, spread under 2 min',
+  )
+  assert.equal(failures.blocked('b'), undefined, 'its object stays: another key is read')
 })

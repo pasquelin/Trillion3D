@@ -48,9 +48,10 @@ test("a scene read catalogues its partitions' pages and binds its world roots", 
   )
 })
 
-test('a page read that keeps failing reaches the host once, when it is given up, never once a try', async (t) => {
+test('a page read that keeps failing by a cause that may pass reaches the host once, at its first failure, never given up nor once a try', async (t) => {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0) // no wait between the loader's quick tries
   t.mock.timers.enable({ apis: ['setTimeout'] })
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }))
   const page = { url: 'a.bin', id: 0, bytes: 4, sha256: '' }
@@ -69,15 +70,19 @@ test('a page read that keeps failing reaches the host once, when it is given up,
   const { streamer } = await opening.sources
   t.after(() => streamer.dispose())
   void streamer.request(['a.bin'], { signal: streamer.signal }).catch(() => {})
-  // Each step's read settled before the clock moves on: failed and waiting, however slow the machine.
-  const idle = () => streamer.stats().loading === 0 && streamer.stats().queued === 0
+  // Each step's read settled before the clock moves on — its quick waits of 0 run out —: failed and
+  // waiting, however slow the machine.
+  const idle = () => (
+    t.mock.timers.tick(0),
+    streamer.stats().loading === 0 && streamer.stats().queued === 0
+  )
   for (await eventually(idle); clock.now <= 2_000; clock.now += 250) {
     t.mock.timers.tick(250)
     await eventually(idle)
   }
-  assert.equal(told.length, 1, 'said once, when given up: not at its first failure, nor once a try')
+  assert.equal(told.length, 1, 'said once, at its first failure, not once a try')
   assert.match(told[0][0], /a\.bin: .*HTTP 503/)
-  assert.deepEqual(told[0].slice(1), [1, true], 'one page stalled: given up')
+  assert.deepEqual(told[0].slice(1), [1, false], 'one page stalled, waiting: never given up')
 })
 
 // Load at best: a page given up leaves its geometry out — a root page dropped from what the opening

@@ -88,12 +88,11 @@ test('a bundle the server refuses (404) is asked again at once, its tries, then 
   assert.deepEqual(heldBy(roots), [], 'let go: refused at once while the session reads')
 })
 
-test('a bundle whose server asked a wait keeps its hold waiting; let go, it is dropped', async (t) => {
+test('a bundle whose server fails (503) keeps its hold waiting, never refused; let go, it is dropped', async (t) => {
+  t.mock.method(Math, 'random', () => 0) // no wait between the loader's quick tries
   const world = served(t, {
     answer: async (from, _to, respond) =>
-      from === world.table.bundles[1].offset
-        ? new Response('', { status: 503, headers: { 'retry-after': '60' } })
-        : respond(),
+      from === world.table.bundles[1].offset ? new Response('', { status: 503 }) : respond(),
   })
   const { roots, queue } = await opened(t, world.manifest)
   const bundle = bundleOf(world.table, 1)

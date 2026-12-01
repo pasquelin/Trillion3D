@@ -11,10 +11,12 @@ export const idle = (streamer: PageStreaming) =>
   eventually(() => streamer.stats().loading === 0 && streamer.stats().queued === 0)
 
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
- *  the test's hands: the requests sent, when, and the failures said. It tries a failed read again
- *  `retries` times — its owner's default when none is given; a negative count tries without end,
- *  which only a server asking a wait (`Retry-After`) lets a test settle on: an answer at once is
- *  asked again at once, in a loop of microtasks the clock never leaves. */
+ *  the test's hands, `Math.random` at 0 — no quick wait between `checked`'s tries, each long wait
+ *  three quarters of its step (`ladder`: 22.5 s, 45 s, 90 s, 120 s) —: the requests sent, when, and
+ *  the failures said. It tries a read that failed by a cause that would fail again `retries` times
+ *  — its owner's default when none is given; a negative count tries without end, which only a
+ *  server asking a wait (`Retry-After`) lets a test settle on: an answer at once is asked again at
+ *  once, in a loop of microtasks the clock never leaves. */
 export function refusing(
   t: TestContext,
   status: number,
@@ -24,6 +26,7 @@ export function refusing(
 ) {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const sent: number[] = [],
     said: string[] = []
@@ -38,8 +41,12 @@ export function refusing(
     numRetries: retries === undefined ? undefined : () => retries,
   })
   t.after(() => streamer.dispose())
-  /** Its reads settled: landed, failed, or waiting their turn. */
-  const settle = () => idle(streamer)
+  /** Its reads settled: landed, failed, or waiting their turn, the quick waits of 0 run out. */
+  const settle = () =>
+    eventually(() => {
+      t.mock.timers.tick(0)
+      return streamer.stats().loading === 0 && streamer.stats().queued === 0
+    })
   /** The clock moved to `end` in steps of 250 ms, the timers with it, each step's reads settled
    *  before the next. */
   const until = async (end: number) => {

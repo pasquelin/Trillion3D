@@ -4,9 +4,10 @@
  * (`world`, `../hlod/worldRoots.ts`), counted once per cell, until it is released. They are read
  * through the session's queue at the priority the cell is held with, and a cell that leaves while
  * its hold reads lets its reads go at once: those still queued are never fetched. A read that fails
- * is asked again at once by the queue, the hold still on its way (`../streaming/failures.ts`), and
+ * is asked again by the queue, the hold still on its way (`../streaming/failures.ts`): after a long
+ * wait for a cause that may pass — never given up for one —, at once for one that would fail again;
  * one whose session closed reads in the next one (`worldBundles.ts`); a hold given up, its tries
- * spent, stays failed till its cell leaves.
+ * spent on a cause that would fail again, stays failed till its cell leaves.
  */
 import type { WorldRootsHold } from '../hlod/worldRoots.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'

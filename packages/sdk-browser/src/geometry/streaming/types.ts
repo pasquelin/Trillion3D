@@ -96,13 +96,13 @@ export interface PageStreamerOptions {
   maxTransferBytes?: number
   /** Hears each step of every read. */
   onDiagnostic?: (diagnostic: EngineDiagnostic) => void
-  /** Hears a read that fails, by its page's url, once: when it is given up (`givenUp`), or, tried
-   *  without end, at its first failure in a row; a read that landed is heard again at its next
-   *  failure (`./failures.ts`). */
+  /** Hears a read that fails, by its page's url, once: when it is given up (`givenUp`), or, waiting
+   *  on a cause that may pass or tried without end, at its first failure in a row; a read that
+   *  landed is heard again at its next failure (`./failures.ts`). */
   onStalled?: (failure: { key: string; cause: unknown; givenUp: boolean }) => void
-  /** How many times a read that failed is tried again before its page is given up, read at each
-   *  failure (`streamingRetryCount`); negative, without end. `DEFAULT_STREAMING_RETRY_COUNT` by
-   *  default. */
+  /** How many times a read that failed by a cause that would fail again is tried again before its
+   *  page is given up, read at each failure (`streamingRetryCount`); negative, without end.
+   *  `DEFAULT_STREAMING_RETRY_COUNT` by default. A cause that may pass never gives a page up. */
   numRetries?: () => number
   /** The object a page's url belongs to, when it belongs to one: a page given up makes its object
    *  invalid, and no page of it is read again (`failures.ts`). */
