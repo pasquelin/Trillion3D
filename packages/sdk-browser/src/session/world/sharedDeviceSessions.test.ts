@@ -88,12 +88,8 @@ test("a world made while the last one's device rests finds the pipelines it keep
   await after.backend.prepare()
   await draw(after.backend, 3)
   assert.equal(gpu.computePipelines.length, computes, 'every compute pipeline found made')
-  // But the visibility raster's, its session's own, let go as it closes (`releasePipelines`).
-  assert.deepEqual(
-    gpu.renderPipelines.slice(renders).filter((made) => made.vertex.entryPoint !== 'vis_vs'),
-    [],
-    'every render pipeline found made',
-  )
+  // The visibility raster's too, its session's own, kept a while as it closes (`lingerPipelines`).
+  assert.equal(gpu.renderPipelines.length, renders, 'every render pipeline found made')
   await after.backend.dispose()
   after.fixture.geometry.dispose()
   t.mock.timers.enable({ apis: ['setTimeout'] })
