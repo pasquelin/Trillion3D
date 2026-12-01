@@ -75,6 +75,46 @@ function loadFlights() {
   }
 }
 
+/** The reads of a world's models, each manifest read once by its address and scope (`askOf`), on
+ *  the world's device once `ready`, through its page cache: `modelAt` the model `url` names —
+ *  another placement of it where it was read already —, `forget` the models read under `base`. */
+function readsOnce(
+  ready: Promise<unknown>,
+  signal: AbortSignal | undefined,
+  pageCache: PageCache,
+  hears: Hears,
+) {
+  /** The load of each manifest the world read, by its address: a manifest asked again is placed
+   *  again (`placeModel`), never read again. */
+  const read = new Map<string, Promise<LoadedModel>>()
+  return {
+    /** The model `url` names at `scope`: read once per world, placed again for every later ask. */
+    modelAt(url: string, options: LoadOptions) {
+      const { scope, key } = askOf(url, options)
+      const first = read.get(key)
+      if (first) return first.then(placeModel)
+      const reading = {
+        scope,
+        signal: options.signal ?? signal,
+        onProgress: options.onProgress,
+        pageCache,
+        onManifest: hears.foreseen,
+        deforms: hears.deforms,
+      } as const
+      const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: readModel }))
+      read.set(key, loading)
+      // A read that failed is asked again by the next load.
+      loading.catch(() => read.get(key) === loading && read.delete(key))
+      return loading
+    },
+    /** The models read under `base` forgotten: a load of one again reads it again. */
+    forget(base: string) {
+      for (const key of read.keys())
+        if (key.slice(key.indexOf(' ') + 1).startsWith(base)) read.delete(key)
+    },
+  }
+}
+
 /**
  * The one door for every model a world's scene loads: its format is read from its content, then
  * its loader — today the compiled manifest's alone — reads it (`models/modelFormat.ts`), once the world
@@ -100,34 +140,13 @@ export function worldModelLoader(
 ) {
   // Every model a page holds was read by a loader: `object.instances` of one is answered.
   answerModelInstances()
-  /** The load of each manifest the world read, by its address: a manifest asked again is placed
-   *  again (`placeModel`), never read again. */
-  const read = new Map<string, Promise<LoadedModel>>()
+  const reads = readsOnce(ready, signal, pageCache, hears)
   const flights = loadFlights()
-  /** The model `url` names at `scope`: read once per world, placed again for every later ask. */
-  const modelAt = (url: string, options: LoadOptions) => {
-    const { scope, key } = askOf(url, options)
-    const first = read.get(key)
-    if (first) return first.then(placeModel)
-    const reading = {
-      scope,
-      signal: options.signal ?? signal,
-      onProgress: options.onProgress,
-      pageCache,
-      onManifest: hears.foreseen,
-      deforms: hears.deforms,
-    } as const
-    const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: readModel }))
-    read.set(key, loading)
-    // A read that failed is asked again by the next load.
-    loading.catch(() => read.get(key) === loading && read.delete(key))
-    return loading
-  }
   const loadAt = async (url: string, options: LoadOptions) => {
     const waits = !held()
     const heard = hears.started?.()
     const onProgress = (event: JobProgress) => (heard?.progress(event), options.onProgress?.(event))
-    const loading = modelAt(url, heard ? { ...options, onProgress } : options)
+    const loading = reads.modelAt(url, heard ? { ...options, onProgress } : options)
     flights.fly(loading, waits, heard?.ended)
     return loading
   }
@@ -136,11 +155,8 @@ export function worldModelLoader(
     refuseHeld(url)
     return loadAt(url, options)
   }
-  const inPage = heldModels(loadAt, (base) => {
-    // The models read from it are forgotten: a load of it again reads its bytes again.
-    for (const key of read.keys())
-      if (key.slice(key.indexOf(' ') + 1).startsWith(base)) read.delete(key)
-  })
+  // The models read from a folder let go are forgotten: a load of it again reads its bytes again.
+  const inPage = heldModels(loadAt, reads.forget)
   return Object.assign(load, {
     /** The model compiled in the page `compiled` loaded, its folder held while a model of it
      *  stands (`heldModels`). */
