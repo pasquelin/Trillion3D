@@ -61,9 +61,9 @@ function hardwareView(
  * what is kept once `auto` is asked (`look`) or found by a run the page asks, or by the one run
  * `look` starts where nothing is kept for the adapter; `found` is told each time the levels it
  * gives change. The world's opening waits for the read of what is kept (`settled`), never for a
- * run: the first image is drawn at the kept result's levels, else at `MEASURING_LEVEL` while the
- * run measures beside the frames, its answer then drawn as any quality change is, the image never
- * held for it.
+ * run: the first image is drawn at the kept result's levels, else at `MEASURING_LEVEL`, the run
+ * measuring once that image is shown (`worldBenchmark`), never beside the opening's compiles and
+ * fills; its answer then drawn as any quality change is, the image never held for it.
  */
 export function qualityHardware(benchmark: QualityBenchmark, found: () => void) {
   let result: HardwareBenchmarkResult | null = null,
@@ -75,9 +75,10 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   const levels = () => (result ? levelsOf(result) : null)
   /** What a reader is handed (`hardwareView`). */
   const view = () => hardwareView(result, levels)
-  /** The run `'auto'` makes where nothing is kept, beside the frames: never on a hidden page, whose
-   *  throttled frames would skew what is kept for the adapter; one refused as it is asked (the
-   *  module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its start until
+  /** The run `'auto'` makes where nothing is kept, asked now so a refusal is known before the
+   *  first image, measuring once that image is shown (`worldBenchmark`): never on a hidden page,
+   *  whose throttled frames would skew what is kept for the adapter; one refused as it is asked
+   *  (the module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its ask until
    *  a result is known — a run stopped or failed leaves it —, the result's levels once it lands.
    *  Answers whether a run measures. */
   const measure = async () => {

@@ -26,9 +26,10 @@ export interface HardwareBenchmarkOptions {
 
 /** Where the world's quality finds the benchmark: the result kept for the world's adapter, and a
  *  run, which keeps what it finds — or, asked with `found` (the run `'auto'` makes), takes what the
- *  measure of the adapter it waited for just found on another device, measuring nothing. A run
- *  that cannot start (the module off, the world disposed) throws as it is asked: `'auto'` knows
- *  then that none measures, before the world's first image. */
+ *  measure of the adapter it waited for just found on another device, measuring nothing, and
+ *  measures only once the world's first image is shown. A run that cannot start (the module off,
+ *  the world disposed) throws as it is asked: `'auto'` knows then that none measures, before the
+ *  world's first image. */
 export type QualityBenchmark = {
   saved(): Promise<HardwareBenchmarkResult | null>
   run(options?: HardwareBenchmarkOptions, found?: boolean): Promise<HardwareBenchmarkResult>
@@ -206,12 +207,15 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * kept for the device's adapter, the module on or off; `run`, refused as it is asked while the
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
- * measure goes on while another world waits on it, and is stopped once none does.
+ * measure goes on while another world waits on it, and is stopped once none does. The run
+ * `'auto'` makes (`found`) waits for the world's first image (`shown`) first: its processor tests
+ * and its graphics rounds never share the machine with the opening's compiles and fills.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
   signal: AbortSignal,
   life: BenchmarkRuns,
+  shown: () => Promise<void>,
   store: () => ResultStore | null = pageStore,
   load = loadRun,
 ): QualityBenchmark {
@@ -236,6 +240,7 @@ function pageBenchmark(
       const stopped = AbortSignal.any([signal, life.signal()])
       return (async () => {
         const drawing = await waited(device(), stopped)
+        if (found) await waited(shown(), stopped)
         // One measure at a time for an adapter, whichever world asks: a second world on the same
         // device waits on the first one's, the last to leave it stopping it; one on another device
         // measures on its own after it — or takes what that one found, where its run takes it and
@@ -250,12 +255,14 @@ function pageBenchmark(
 }
 
 /** The benchmark of a world drawing on the device `device` holds (`device.ts`), its runs held by
- *  its module's life `life` (`benchmarkLife`): it reads that device's adapter once the grant asked
- *  last settles; `store` and `load` stand for the page's. */
+ *  its module's life `life` (`benchmarkLife`), the run `'auto'` makes started once its first image
+ *  is `shown`: it reads that device's adapter once the grant asked last settles; `store` and `load`
+ *  stand for the page's. */
 export const worldBenchmark =
   (
     device: { readonly pending: Promise<unknown>; readonly gpuDevice: GPUDevice | undefined },
     life: BenchmarkRuns,
+    shown: () => Promise<void>,
     store = pageStore,
     load = loadRun,
   ) =>
@@ -268,6 +275,7 @@ export const worldBenchmark =
         ),
       signal,
       life,
+      shown,
       store,
       load,
     )

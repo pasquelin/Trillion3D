@@ -42,9 +42,11 @@ const familyOf =
 
 /** How a world of a test is made: its preset, the page's store, the device it draws on (one of
  *  its own on the same adapter by default), its grant and the end of its work, the family's code
- *  (the counted run by default) and its arrival, whether its worker holds its first test. */
+ *  (the counted run by default) and its arrival, whether its worker holds its first test, and its
+ *  first image shown (at once by default). */
 export type Made = {
   store?: ReturnType<typeof createPageStore>
+  shown?: Promise<void>
   device?: object
   granted?: Promise<void>
   flushed?: Promise<void>
@@ -79,6 +81,7 @@ export function worldOf(t: TestContext, preset: 'auto' | 'max', made: Made = {})
   const source = worldBenchmark(
     { pending: granted, gpuDevice: drawing as unknown as GPUDevice },
     life,
+    () => made.shown ?? Promise.resolve(),
     store,
     load,
   )(disposal.signal)
