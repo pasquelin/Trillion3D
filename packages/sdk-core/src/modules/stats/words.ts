@@ -68,27 +68,27 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
 
   'summary.frame': word(
     'Frame',
-    'The last image shown: its time from the image shown before it, the inverse of the rate — never a mean; while every image is withheld, the last one drawn. Rises when either processor takes longer than a refresh.',
+    'Mean time between two displayed images over the last second, the inverse of the rate; rises when either processor takes longer than a refresh.',
   ),
   'summary.gpu': word(
     'GPU',
-    'GPU time of the last image the timer measured — the image shown when it was measured, else an earlier one, marked last; rises with pixels, lights and geometry drawn.',
+    'Mean GPU time of an image over the last second; rises with pixels, lights and geometry drawn.',
   ),
   'summary.cpu': word(
     'CPU',
-    'Main-thread time of the last image shown; rises with the work sent to the GPU.',
+    'Mean main-thread time of a frame over the last second; rises with the work sent to the GPU.',
   ),
   'summary.wait': word(
     'Beyond',
-    "The last image's time less the busier processor's, the two processors running side by side: a difference, never a measured wait — it holds the wait for the next refresh and any device work between images.",
+    "The mean frame less the busier processor's mean, the two processors running side by side: a difference, never a measured wait — it holds the wait for the next refresh and any device work between images.",
   ),
   'summary.toNext': word(
     'One refresh sooner',
-    'The time the processor that held the last image must give up for it to land one refresh sooner, and the rate it would then reach.',
+    'The time the processor that holds the frame must give up for its images to land one refresh sooner, and the rate they would then reach.',
   ),
   'summary.bound': word(
     'Limited by',
-    "What held the last image shown: the processor whose time set how many refreshes it came after the image before, or the display's pacing when neither did.",
+    "What held the frame over the last second: the processor whose time set how many refreshes a typical image stayed on screen, or the display's pacing when neither did.",
   ),
   'summary.screen': word(
     'Screen {hz} Hz',
@@ -96,7 +96,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.screenValue': word(
     '1 image / {n} refreshes',
-    'The refreshes the last image shown came after the image before it.',
+    'The refreshes a typical image of the last second stayed on screen.',
   ),
   'summary.screenShare': word(
     '{share} % of images in {n} refreshes',
@@ -108,7 +108,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.gpuIdle': word(
     'GPU idle',
-    'Time the GPU sat idle before the last image it measured, at most: the work timed between the images left out, work nobody timed counted in; rises when the CPU feeds it late.',
+    'Mean time the GPU sat idle before an image over the last second, at most: the work timed between the images left out, work nobody timed counted in; rises when the CPU feeds it late.',
   ),
   'summary.mainView': word('main view', "The first world the page made, the page's main view."),
   'summary.world': word('world', 'A world of the page other than the main view.'),
@@ -118,7 +118,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'panel.label': word('Statistics', 'The profiler overlay.'),
   'panel.hint': word('Click: compact · drag: move · key ` / ²', 'The header line gestures.'),
-  'unit.fps': word('fps', 'Images shown a second, at the last image shown: 1000 over its time.'),
+  'unit.fps': word(
+    'fps',
+    'Images shown a second, at the last image shown: 1000 over its time from the image shown before it, never a mean.',
+  ),
   'summary.cpuShort': word('CPU', 'The main thread time of a frame.'),
   'summary.gpuShort': word('GPU', 'The graphics processor time of an image.'),
   'summary.clock': word(
@@ -136,7 +139,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'summary.last': word(
     'last',
-    "The GPU time shown is an earlier image's: the timer measures one image in a few, and its answer comes a few images late.",
+    "The GPU time shown is an earlier image's: the device has not sampled a newer one yet.",
   ),
   'summary.still': word(
     'Still view',

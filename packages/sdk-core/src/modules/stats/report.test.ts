@@ -160,7 +160,7 @@ test('a window of withheld images alone: no rate shown, the costs kept, nothing 
     { ...window, time: { ...window.time!, frame } },
     statsParts(undefined),
   )
-  assert.deepEqual([summary.fps, summary.withheld], [null, true])
+  assert.deepEqual([summary.fps, summary.shownMs, summary.withheld], [null, null, true])
   assert.deepEqual([summary.frameMs, summary.cpuMs], [16.7, 2], 'what computing an image costs')
   assert.deepEqual(
     [summary.refreshesPerImage, summary.cadence, summary.details.bound],

@@ -6,7 +6,6 @@ export type { StatsSource } from './collect.ts'
 export type { StatsCorner } from './panel/layout.ts'
 export type { StatsInstruments, StatsInstrumentsReport } from './panel/panel.ts'
 export type { DrawnQuality } from './drawnQuality.ts'
-export type { ImageFigures } from '../../../../sdk-core/src/modules/stats/shownImage.ts'
 export type {
   CaptureCut,
   CaptureOptions,
