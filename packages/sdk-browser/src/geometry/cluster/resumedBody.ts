@@ -14,11 +14,13 @@ type Answered = { response: Response; watch: Watch }
 
 /** What a body asks of its read to be taken up: what its requests carry, whether its server is the
  *  page's own (a cross-origin `If-Range` would ask a preflight), its cut counted and waited out
- *  (`cut`), a request with other headers answered (`again`), and its refusal (`refuse`). */
+ *  (`cut`), a byte landed after it (`progressed`), a request with other headers answered
+ *  (`again`), and its refusal (`refuse`). */
 export type Resumer = {
   headers: HeadersInit | undefined
   sameOrigin: boolean
   cut(cause: unknown): Promise<void>
+  progressed(): void
   again(headers: HeadersInit | undefined): Promise<Answered>
   refuse(response?: Response, cause?: string): EngineError
 }
@@ -78,6 +80,29 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
   return { headers, wrong }
 }
 
+/** `first`'s read taken up once `given` of its bytes were given, `cause` having cut it: the reader
+ *  of its rest, none once it is `cancelled` meanwhile; an answer that is no rest of it, refused. */
+async function takenUp(
+  first: Response,
+  given: number,
+  cause: unknown,
+  resumer: Resumer,
+  cancelled: () => boolean,
+) {
+  await resumer.cut(cause)
+  if (cancelled()) return undefined
+  const rest = resumeOf(first, given, resumer)
+  const again = await resumer.again(rest.headers)
+  const wrong = again.response.ok ? rest.wrong(again.response) : 'refused'
+  if (cancelled() || wrong) {
+    void again.response.body?.cancel().catch(() => {})
+    again.watch.end()
+  }
+  if (cancelled()) return undefined
+  if (wrong) throw resumer.refuse(wrong === 'refused' ? again.response : undefined, wrong)
+  return again.watch.body(again.response).body?.getReader()
+}
+
 /**
  * `first`'s body as one stream that outlives a cut (`resumeOf`): taken up after its wait, its tries
  * shared with its requests'. Its caller's abort fails it with its reason; its cancel lets the read
@@ -90,20 +115,13 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
   let reader = watch.body(first).body?.getReader()
   if (!reader) return first
   let given = 0,
-    cancelled = false
+    cancelled = false,
+    resumed = false
   const resume = async (cause: unknown) => {
-    await resumer.cut(cause)
-    if (cancelled) return
-    const rest = resumeOf(first, given, resumer)
-    const again = await resumer.again(rest.headers)
-    const wrong = again.response.ok ? rest.wrong(again.response) : 'refused'
-    if (cancelled || wrong) {
-      void again.response.body?.cancel().catch(() => {})
-      again.watch.end()
-    }
-    if (cancelled) return
-    if (wrong) throw resumer.refuse(wrong === 'refused' ? again.response : undefined, wrong)
-    reader = again.watch.body(again.response).body?.getReader()
+    const rest = await takenUp(first, given, cause, resumer, () => cancelled)
+    if (!rest) return
+    reader = rest
+    resumed = true
   }
   const next = async (): Promise<Uint8Array | undefined> => {
     while (!cancelled)
@@ -112,6 +130,8 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
         if (cancelled || (done && given >= announced)) return undefined
         if (done) throw new TypeError(`the body ended at byte ${given} of ${announced}`)
         given += value.byteLength
+        if (resumed) resumer.progressed()
+        resumed = false
         return value
       } catch (cause) {
         if (!cancelled) await resume(cause)

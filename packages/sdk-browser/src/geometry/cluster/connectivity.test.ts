@@ -59,7 +59,8 @@ test('a gate’s probe is a HEAD past every cache, no-cors, to its origin’s ro
   await run(400, () => reads.every((read) => read.done))
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
   const [url, init] = probe.arguments
-  assert.deepEqual([url, init?.mode, init?.cache], ['http://probe/', 'no-cors', 'no-store'])
+  const sent = [url, init?.mode, init?.cache, init?.redirect]
+  assert.deepEqual(sent, ['http://probe/', 'no-cors', 'no-store', 'manual'])
 })
 
 test('one address failing again and again is no burst: its origin’s gate stays open', async (t) => {
@@ -167,4 +168,14 @@ test('one blocked address leaves its origin open: a good address goes on, the bl
   assert.equal(good.value?.ok, true, 'never stuck behind it')
   assert.match(String(banner.error), /cannot read http:\/\/cdn\/banner\.bin: blocked or refused/)
   assert.equal(link.waits(), undefined)
+})
+
+test('the address an origin answered before any failure is its gate’s neutral probe', async (t) => {
+  const { run, fetched } = server(t, [200], 0)
+  await checked('http://known/x.bin') // answered before its first failure
+  burst('http://known')
+  const read = outcome(checked('http://known/a.bin'))
+  await run(400, () => read.done)
+  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
+  assert.equal(probe.arguments[0], 'http://known/x.bin')
 })

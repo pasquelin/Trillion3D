@@ -11,7 +11,7 @@ import { RETRY_AFTER_CAP_MS } from './retryCap.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
-import { link, probe } from './connectivity.ts'
+import { link, offline, probe } from './connectivity.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
 
@@ -135,16 +135,20 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
 
 /**
  * The quick tries of `read` spent on the network. Its origin reached since it began failing — a
- * read answered, its gate's probe —, the network is up there: its address alone is suspected, its
- * own probe saying why — answered, CORS or a refusal; failed, a block —, and confirmed by
- * `CONFIRMS` more tries (`confirmed`). Else its origin's gate closes and the read waits there, as
- * long as it takes.
+ * read answered, its gate's probe —, the platform online: its address alone may be at fault, its
+ * own probe and its origin's saying which — its own answered, CORS or a refusal; its own failed but
+ * its origin's answered, a block —, suspected then, and confirmed by `CONFIRMS` more tries
+ * (`confirmed`). Else — the network down after all — its origin's gate closes and the read waits
+ * there, as long as it takes.
  */
 async function spent(read: Read) {
+  const { origin, url, signal } = read
   read.failures = 0
-  if (link.reached(read.origin) === read.reachedAt) return link.close(read.origin)
-  const why = (await probe(read.url, read.signal)) ? 'CORS or refused' : 'blocked or refused'
-  read.suspect = { left: CONFIRMS, why }
+  if (offline() || !(link.reached(origin) > read.reachedAt)) return link.close(origin)
+  if (await probe(url, signal)) read.suspect = { left: CONFIRMS, why: 'CORS or refused' }
+  else if (await link.probe(origin, signal))
+    read.suspect = { left: CONFIRMS, why: 'blocked or refused' }
+  else link.close(origin)
 }
 
 /** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
@@ -201,7 +205,8 @@ function mixedContent(url: string) {
 }
 
 /** What a body of `read` asks to be taken up where it was cut (`resumable`): a cut is the
- *  network's, its answer came — no CORS, no refusal. */
+ *  network's, its answer came — no CORS, no refusal —; a byte landed after it is progress, the
+ *  read's failures in a row over. */
 const resumerOf = (read: Read): Resumer => ({
   headers: read.request.headers,
   sameOrigin: !globalThis.location || read.origin === globalThis.location.origin,
@@ -209,6 +214,11 @@ const resumerOf = (read: Read): Resumer => ({
     read.signal?.throwIfAborted()
     link.failed(read.origin, read.url)
     await failedOnce(read)
+  },
+  progressed() {
+    read.failures = 0
+    read.suspect = undefined
+    read.reachedAt = -1
   },
   again: (headers) => answered(read, headers),
   refuse: (response, cause) => refusal(read, response, cause),
@@ -246,6 +256,14 @@ export async function checked(
     reachedAt: -1,
     suspect: undefined,
   }
+  if (signal !== undefined && !(signal instanceof AbortSignal))
+    throw new EngineError(
+      'INVALID_OPTIONS',
+      `${url}: signal is no AbortSignal: ${String(signal)}`,
+      {
+        url,
+      },
+    )
   if (mixedContent(url))
     throw refusal(
       read,
