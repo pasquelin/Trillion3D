@@ -105,6 +105,38 @@ test('a device lost while it rests is given back: the next world asks another, w
   second.dispose()
 })
 
+test('a world that wakes a resting device keeps it as the page hides: its rest is over', async (t) => {
+  const page = fakePage(t)
+  const { devices, hold } = engineDevices(1)
+  const first = shareWorldDevice(() => {}, hold)
+  await first.ready
+  first.dispose()
+  const second = shareWorldDevice(() => {}, hold)
+  page.show('hidden')
+  assert.ok(!givenBack(devices, 0), 'the world drawing on it keeps it')
+  assert.equal(second.gpuDevice, devices[0].device)
+  second.dispose()
+  assert.ok(givenBack(devices, 0), 'given back as its last world goes on a hidden page')
+})
+
+test('a world that wakes a resting device counts its losses afresh', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const page = fakePage(t)
+  const { devices, waits, hold } = engineDevices(3)
+  const first = shareWorldDevice(() => {}, hold)
+  await first.ready
+  devices[0].lose({ reason: 'unknown', message: 'driver reset' })
+  await settle(() => first.gpuDevice === devices[1].device)
+  first.dispose()
+  const second = shareWorldDevice(() => {}, hold)
+  assert.equal(second.gpuDevice, devices[1].device, 'it draws on the resting device')
+  devices[1].lose({ reason: 'unknown', message: 'driver reset' })
+  await settle(() => second.gpuDevice === devices[2].device)
+  assert.deepEqual(waits, [REGRANT_WAITS_MS[0], REGRANT_WAITS_MS[0]], 'a first loss, each time')
+  page.show('hidden')
+  second.dispose()
+})
+
 test('a loss reaches every world on the device, and each draws on the next one', async (t) => {
   t.mock.method(console, 'warn', () => {})
   const page = fakePage(t)
