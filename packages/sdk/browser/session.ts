@@ -16,6 +16,8 @@ export type {
   WorldRaycast,
 } from '../../sdk-browser/src/session/world/raycast.ts'
 export type { CharacterSettings } from '../../sdk-browser/src/session/world/characterAccessors.ts'
+export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
+export type { CompiledInPage, LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
 export type { ControlSettings } from '../../sdk-browser/src/session/world/controls/controlsAccessors.ts'
 export { createWorld } from '../../sdk-browser/src/session/world/world.ts'
 export type { World } from '../../sdk-browser/src/session/world/world.ts'
@@ -40,8 +42,6 @@ export type {
   WorldLoading,
   WorldLoadingFault,
 } from '../../sdk-browser/src/session/world/loading/state.ts'
-export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
-export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
 export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'
 export type {
   ModelBone,
