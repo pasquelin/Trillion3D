@@ -10,6 +10,7 @@ import { waitShared, waited, type SharedRead } from '../../../../sdk-core/src/ru
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { families } from '../../session/host/families.ts'
 import type { BenchmarkLife } from '../../session/world/worldModules.ts'
+import { pageShown } from '../../session/world/pageLeave.ts'
 
 /** What a run of the hardware benchmark asks: its work, a whole number from 1 to 1000 (10 by
  *  default: ten runs of each processor test, and graphics passes at ten times their base work), and
@@ -208,8 +209,9 @@ export function benchmarkLife(state: () => ModuleState, disposed: () => boolean)
  * module is off, waits on the measure of its device (`measureOf`, one at a time on an adapter whichever world
  * asks) under the world's own stop, which refuses it at once wherever the measure stands; the
  * measure goes on while another world waits on it, and is stopped once none does. The run
- * `'auto'` makes (`found`) waits for the world's first image (`shown`) first: its processor tests
- * and its graphics rounds never share the machine with the opening's compiles and fills.
+ * `'auto'` makes (`found`) waits for the world's first image (`shown`), then for its page shown,
+ * first: its processor tests and its graphics rounds never share the machine with the opening's
+ * compiles and fills.
  */
 function pageBenchmark(
   device: () => Promise<GPUDevice | undefined>,
@@ -240,7 +242,11 @@ function pageBenchmark(
       const stopped = AbortSignal.any([signal, life.signal()])
       return (async () => {
         const drawing = await waited(device(), stopped)
-        if (found) await waited(shown(), stopped)
+        if (found) {
+          await waited(shown(), stopped)
+          // Nor on a page hidden meanwhile, whose throttled frames would skew what is kept.
+          await pageShown(stopped)
+        }
         // One measure at a time for an adapter, whichever world asks: a second world on the same
         // device waits on the first one's, the last to leave it stopping it; one on another device
         // measures on its own after it — or takes what that one found, where its run takes it and
