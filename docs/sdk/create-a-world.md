@@ -69,8 +69,10 @@ had it.
 **Several worlds, one device.** Every world draws on the engine's one WebGPU device: a page of
 several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a
 world. Each world keeps its own scene, camera, sky, exposure, display curve, controls and
-`world.budget`; disposing one gives back what it allocated and nothing of the others', and the
-device goes with the last world. A material or texture worn in several worlds is resident once on
+`world.budget`; disposing one gives back what it allocated and nothing of the others'. The last
+world disposed gives back every buffer and texture made on the device, and keeps the device itself
+and its compiled pipelines ten seconds, or until the page is hidden: a world made meanwhile — an
+editor that changes its scene — draws its first image without compiling them again. A material or texture worn in several worlds is resident once on
 the device: its picture sent once, its pages, its compiled program and its pipelines one for all
 of them, each world keeping its own records and bindings; a world letting it go keeps it for the
 others, and `texture.dispose()` gives it back in every world, which then draws the material without
