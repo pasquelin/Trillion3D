@@ -4,7 +4,7 @@ import type { LandingGate } from '../deferred/compileLedger.ts'
 import { createGlobalField, type GlobalFieldFrame } from './globalField.ts'
 import { globalPipelinesOf } from './globalPipelines.ts'
 import { createMeshFieldScene, type MeshFieldFrame } from './meshFieldScene.ts'
-import type { RuntimeField } from './objectTracker.ts'
+import type { EndedFields, RuntimeField } from './objectTracker.ts'
 import { createNoGlobalField, globalReadLayoutEntries } from './view.ts'
 
 /**
@@ -33,17 +33,18 @@ export type DistanceFieldFrame = MeshFieldFrame &
  *  default for the farthest an occlusion reaches, in centimetres. */
 export const DEFAULT_OCCLUSION_DISTANCE = 600
 
-/** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time; `gate`
- *  is told when the passes an image was drawn without land. */
+/** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time, each
+ *  placed as its build ends (`ended`); `gate` is told when the passes an image was drawn without land. */
 export function createDistanceFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
   gate: LandingGate,
   runtime?: RuntimeField,
+  ended?: EndedFields,
 ) {
   // The device's, made ahead where the session will need them (`startDistanceFieldPrograms`).
   const pipelines = globalPipelinesOf(device)
-  const meshes = createMeshFieldScene(device, fields, pipelines.layouts.scene, runtime)
+  const meshes = createMeshFieldScene(device, fields, pipelines.layouts.scene, runtime, ended)
   const field = createGlobalField(device, pipelines)
   const none = createNoGlobalField(device)
   let occlusionDistance = DEFAULT_OCCLUSION_DISTANCE
