@@ -245,7 +245,9 @@ function refused(state: CutsState, error: unknown) {
 
 /** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`); where its
  *  corners are read, an index naming a vertex the geometry does not hold is told
- *  (`noticeMissingVertices`). A fresh read runs at its turn of the main thread (`reads`). */
+ *  (`noticeMissingVertices`). A fresh read runs at its turn of the main thread (`reads`): it reads
+ *  the geometry asked as it stands then, filed under the version it read, and a mesh asking it
+ *  before that turn shares it, whatever version it asks at. */
 async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   const { dynamic, readings, notices } = state
   const asked = readingOf(mesh),
@@ -254,16 +256,19 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
   const ways = readings.get(mesh.geometry) ?? new Map<string, Reading>()
   readings.set(mesh.geometry, ways)
   let reading = ways.get(way)
-  const fresh = !reading || reading.version !== mesh.geometry.version
+  const fresh = !reading || (!reading.waiting && reading.version !== mesh.geometry.version)
   if (fresh) {
     const { geometry, primitive } = mesh
+    const turn = { version: geometry.version, waiting: true }
     // One read for the meshes of the burst that share it: one that fails (no digest on this origin)
     // is said once, nothing to draw, and forgotten — the next asks again. None once the world is
     // gone by its turn.
     const read: Promise<Content | null> = state
       .reads(() => {
+        turn.version = geometry.version
+        turn.waiting = false
         if (state.disposed) return null
-        if (notices) noticeMissingVertices(notices, mesh)
+        if (notices) noticeMissingVertices(notices, mesh, geometry)
         const drawn = drawnTriangles(geometry, primitive, options)
         return drawn && readContent(drawn, asked)
       })
@@ -271,7 +276,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
         if (ways.get(way)?.read === read) ways.delete(way)
         return refused(state, error)
       })
-    reading = { version: geometry.version, read }
+    reading = Object.assign(turn, { read })
     ways.set(way, reading)
   }
   const content = await reading!.read

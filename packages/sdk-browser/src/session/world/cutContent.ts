@@ -63,8 +63,9 @@ export type Content = {
   packed: ArrayBuffer | null
 }
 
-/** A read of a geometry's content at its `version`, shared by the meshes that read it so. */
-export type Reading = { version: number; read: Promise<Content | null> }
+/** A read of a geometry's content, shared by the meshes that read it: at its `version` once read,
+ *  at its turn (`createReadTurns`); `waiting` till then, when it reads whatever version stands. */
+export type Reading = { version: number; waiting: boolean; read: Promise<Content | null> }
 
 /** Whether the run-time cut builds coarser levels of a resource: opaque faces that do not deform
  *  (`geometry-rust/src/runtime.rs`, `cut`) and that no wave carries (`readingOf`). */
