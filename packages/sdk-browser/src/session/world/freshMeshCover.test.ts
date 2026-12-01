@@ -9,19 +9,11 @@
 // in 15 root pages, where one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { webgpuPagesEngine } from '../../frame/backend/pages.ts'
-import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { pause } from '../../geometry/cluster/checked.ts'
-import { engineWorld } from './engineWorld.fixture.ts'
-
-/** A display frame's span, and the most frames a wait gives what it waits for. */
-const FRAME_MS = 16
-const MOST_FRAMES = 300
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { freshMeshSession } from './freshMesh.fixture.ts'
 
 /** What the session holds of root pages: its cover and root addresses, the streaming pages its
  *  census counts, the root region it asks, and the grains its pool lays out. */
@@ -38,32 +30,7 @@ function rootsHeld(rt: WebgpuPagesRuntime) {
 }
 
 test('a mesh made by code joined with its cover in root pages and let go leaves the root region and its counts as they stood', async (t) => {
-  const camera = new Camera('perspective')
-  camera.position.set(0, 0.5, 4)
-  camera.lookAt(0, 0, 0)
-  const kept: { rt?: WebgpuPagesRuntime } = {}
-  const world = engineWorld(t, undefined, BACKEND, {
-    camera,
-    given: {
-      engine: (context) =>
-        webgpuPagesEngine(context, (kept.rt = createWebgpuPagesRuntime(context))),
-    },
-  })
-  const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard({ color: '#8a8f99' }))
-  floor.position.y = -0.3
-  world.scene.add(floor)
-  assert.ok(await world.runtime.drawable(), 'a session runs')
-  const frame = async () => {
-    world.runtime.invalidate()
-    world.runtime.render()
-    await pause(FRAME_MS)
-  }
-  const until = async (done: () => boolean, what: string) => {
-    for (let k = 0; k < MOST_FRAMES && !done(); k++) await frame()
-    assert.ok(done(), `${what}, within ${MOST_FRAMES} frames`)
-  }
-  await until(() => world.draws(floor), 'the floor draws')
-  const rt = kept.rt!
+  const { world, rt, until } = await freshMeshSession(t)
   // A sphere whose cover is a root page of its coarsest levels, and one cut on one level, every
   // cluster a root, filling several.
   const shapes = [
