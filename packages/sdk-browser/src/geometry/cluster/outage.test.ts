@@ -135,3 +135,18 @@ test('six cuts with the origin gone silent are no fault of the body: the read wa
   await run(9_000, () => bytes.done)
   assert.deepEqual(bytes.value, [1, 2])
 })
+
+test('a service worker answering one address it holds never turns an outage into a block: the read waits', async (t) => {
+  // Online, the origin down; a cache-first service worker answers the one address it holds, and
+  // nothing else — a probe's address of its own never among them.
+  const answer: Answer = (url) => {
+    if (url === 'http://held/kept.bin') return new Response('kept')
+    throw new TypeError('Failed to fetch')
+  }
+  const { run } = server(t, [answer], 0)
+  const read = outcome(checked('http://held/a.bin'))
+  await run(1) // its first failure
+  await checked('http://held/kept.bin') // the service worker answers: its origin seems reached
+  await run(60_000)
+  assert.deepEqual([read.done, read.error], [false, undefined], 'never cut off')
+})
