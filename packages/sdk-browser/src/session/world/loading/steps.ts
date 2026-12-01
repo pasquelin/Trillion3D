@@ -1,17 +1,22 @@
 /**
  * The steps a person waits through while a world opens and loads, each by a stable id and its
  * English words (`LOADING_WORDS`): what `world.loading` says, and what the engine's indicator
- * shows in the page's words where it gives them. The opening's steps are those its session notes
- * (`../../openWatch.ts`): the preparation's phases, then each named step of the GPU preparation
- * (`frame/prepare/preparePages.ts`, `preparePhases.ts`, `cut.ts`), read here into their ids.
+ * shows in the page's words where it gives them. The opening's steps are those its world and its
+ * session note (`../../openWatch.ts`): the meshes made by code read and cut before the session
+ * opens (`../runtime.ts`, `worldResolution`), the session about to open (`../runtimeParts.ts`), the
+ * preparation's phases, then each named step of the GPU preparation (`frame/prepare/preparePages.ts`,
+ * `preparePhases.ts`, `cut.ts`), read here into their ids. Its frames then say the first view's
+ * pages and the run-time fields its first image waits for (`state.ts`).
  */
 export const LOADING_WORDS = {
   device: 'Asking for the graphics device',
   models: 'Loading the models',
+  meshes: 'Preparing the meshes',
   opening: 'Opening the view',
   cache: 'Reading the cache',
   scene: 'Reading the scene',
   pages: 'Loading the pages of the view',
+  fields: 'Building the distance fields of the meshes',
   textures: 'Preparing the textures',
   blendResources: 'Preparing the see-through surfaces',
   visibilityPrograms: 'Compiling the visibility programs',
@@ -65,15 +70,19 @@ const count = (value: unknown) =>
 
 /**
  * The step a note of the opening (`phase`, `message`, `context`, as `diagnose` says it) names:
- * a phase of the preparation with its count, or a named step of the GPU preparation — a cut's
- * sub-step (`GPU cut: pack`) is its cut's; any other step of it is the view opening. `null` for a
- * note that names no step (a capability granted, the configuration, a disposal).
+ * the world's meshes read and cut with their count (`contents`), its session about to open
+ * (`opening`), a phase of the preparation with its count, or a named step of the GPU preparation
+ * — a cut's sub-step (`GPU cut: pack`) is its cut's; any other step of it is the view opening.
+ * `null` for a note that names no step (a capability granted, the configuration, a disposal).
  */
 export function stepOfNote(
   phase: string,
   message: string,
   context: Readonly<Record<string, unknown>> = {},
 ): NotedStep | null {
+  if (phase === 'contents')
+    return { step: 'meshes', completed: count(context.completed), total: count(context.total) }
+  if (phase === 'opening') return { step: 'opening', completed: null, total: null }
   if (phase === 'preparation') {
     const step = PREPARATION_PHASES[String(context.phase)] ?? 'opening'
     return { step, completed: count(context.completed), total: count(context.total) }
