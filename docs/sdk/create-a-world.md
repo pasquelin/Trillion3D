@@ -142,10 +142,12 @@ const x = geometry.attributes.position.getX(0)
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its
 creation to its first image shown, a veil over the canvas' box says the step under way in plain
-words — the graphics device, the models loading, the cache, the scene, each step of the GPU
-preparation by name (the textures, the visibility, lighting and shadow programs, the cut, the
-programs of the first image…), the first view's pages, the first image —, a bar where the step
-counts its work (a model's bytes, the pages), sliding where it counts none, and the seconds waited.
+words — the graphics device, the models loading, the meshes made by code read and cut, the cache,
+the scene, each step of the GPU preparation by name (the textures, the visibility, lighting and
+shadow programs, the cut, the programs of the first image…), the first view's pages, the distance
+fields of the meshes made by code that the first image's light reaches, the first image —, a bar
+where the step counts its work (a model's bytes, the meshes, the pages, the fields built of those
+waited for), sliding where it counts none, and the seconds waited. Each count only moves forward.
 It goes once nothing is waited for: no model loading, the first view's pages there, an image shown
 since. A load begun after (`scene.load`) is a line on the canvas' lower edge, the image left
 visible, gone when the model is in the scene. A fault that stops the opening is said there by its
