@@ -8,11 +8,11 @@ import type { ChartEngine, ChartMover, ChartWorld, Vec3 } from './chart.ts'
 /** A light the yard makes. */
 export type YardLight = ReturnType<ChartEngine['light']['spot']>
 /** A shape the yard makes. */
-export type YardShape = ReturnType<ChartEngine['geometry']['box']>
+type YardShape = ReturnType<ChartEngine['geometry']['box']>
 /** A node the yard places: a mesh, a group, a light. */
 export type YardNode = Parameters<ChartWorld['scene']['add']>[0]
 /** A paint the yard makes. */
-export type YardPaint = ReturnType<ChartEngine['material']['meshStandard']>
+type YardPaint = ReturnType<ChartEngine['material']['meshStandard']>
 
 /** One copy of a crowd: where it stands, its turn in radians about x, y then z, its scale. */
 export interface Placement {
@@ -78,7 +78,6 @@ export function shadowYardKit(world: ChartWorld, engine: ChartEngine) {
       matrices.set(matrix.elements, k * 16)
     }
     many.setMatrices(matrices)
-    many.count = placements.length
     world.scene.add(many)
     return many
   }

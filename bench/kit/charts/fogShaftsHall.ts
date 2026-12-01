@@ -4,8 +4,9 @@
  * two rooms parted by a thin wall in its east corner, and the towers that run kilometres away past
  * its open side. Nothing here moves. Metres, y up, the open side at −z.
  */
-import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import { span, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
 import { fogShaftsHash } from './fogShaftsLamps.ts'
+import { boxOfHalf } from './room.ts'
 
 /** The hall: its half width along x, its half depth along z, its height; the west wall's
  *  thickness. */
@@ -28,7 +29,7 @@ export const FOG_SHAFTS_OPENINGS = {
 
 /** The rooms of the thin wall: the bright one from `z0` to the wall, the dark one from it to the
  *  back wall, both from `x0` to the east wall, `height` tall; the thin wall's thickness. */
-export const FOG_SHAFTS_ROOMS = { x0: 22, z0: 2, wallZ: 8.5, height: 4, thin: 0.03 } as const
+const FOG_SHAFTS_ROOMS = { x0: 22, z0: 2, wallZ: 8.5, height: 4, thin: 0.03 } as const
 
 /** What a part of the hall is painted: a node's material, made once. */
 type Paint = ReturnType<ChartEngine['material']['meshStandard']>
@@ -41,15 +42,9 @@ export function fogShaftsSlab(
   from: Vec3,
   to: Vec3,
 ): ChartNode {
-  const node = object.mesh(
-    geometry.box(
-      Math.max(to[0] - from[0], 0.001),
-      Math.max(to[1] - from[1], 0.001),
-      Math.max(to[2] - from[2], 0.001),
-    ),
-    paint,
-  )
-  node.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2)
+  const { centre, half } = span(from[0], to[0], from[1], to[1], from[2], to[2])
+  const node = object.mesh(boxOfHalf(geometry, half), paint)
+  node.position.set(...centre)
   world.scene.add(node)
   return node
 }

@@ -7,7 +7,7 @@
  * engine's, never a seam of the model. The interior's back is −z, its front face at z = 0, the
  * walls standing on the yard's ground at y = 0.
  */
-import type { ChartEngine, ChartNode, ChartWorld, Vec3 } from './chart.ts'
+import { madeOnce, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
 
 /** Real walls, metres: their thickness, a room's inner height and depth. */
 export const WALL = 0.2
@@ -70,12 +70,9 @@ export function bounceRoomsKit(engine: ChartEngine, casting: () => boolean): Bou
   const group = object.group()
   const spanOf = (min: Vec3, max: Vec3) =>
     geometry.box(max[0] - min[0], max[1] - min[1], max[2] - min[2])
-  const paints = new Map<string, Paint>()
-  const paint = (colour: string) => {
-    const made = paints.get(colour) ?? material.meshStandard({ color: colour, roughness: 0.9 })
-    paints.set(colour, made)
-    return made
-  }
+  const paints = madeOnce<Paint>()
+  const paint = (colour: string) =>
+    paints(colour, () => material.meshStandard({ color: colour, roughness: 0.9 }))
   const stood = (node: ChartNode, at: Vec3, parent: Group = group) => {
     node.position.set(...at)
     parent.add(node)

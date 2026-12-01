@@ -31,7 +31,7 @@ function batwing(vertical: number, horizontal: number) {
 
 /** The batwing as a profile the engine reads, held while a lamp wears it: a page reads a file
  *  into the same texture (`loader.lightProfile`), which a chart has none of. */
-export function manyLightsProfile(): LightProfile {
+function manyLightsProfile(): LightProfile {
   const texels = new Uint16Array(PROFILE_SIDE * PROFILE_SIDE)
   for (let row = 0; row < PROFILE_SIDE; row++)
     for (let column = 0; column < PROFILE_SIDE; column++)

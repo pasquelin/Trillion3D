@@ -15,7 +15,7 @@ export const FOG_SHAFTS_SUN: Vec3 = [-100, 28, 15]
 
 /** The middle of the shaft through `opening` at depth `x`, along the sun's light from the middle
  *  of the opening. */
-export function fogShaftsAlong(opening: keyof typeof FOG_SHAFTS_OPENINGS, x: number): Vec3 {
+function fogShaftsAlong(opening: keyof typeof FOG_SHAFTS_OPENINGS, x: number): Vec3 {
   const { z0, z1, y0, y1 } = FOG_SHAFTS_OPENINGS[opening]
   const run = (x + FOG_SHAFTS_HALL.halfX) / -FOG_SHAFTS_SUN[0]
   return [x, (y0 + y1) / 2 - run * FOG_SHAFTS_SUN[1], (z0 + z1) / 2 - run * FOG_SHAFTS_SUN[2]]

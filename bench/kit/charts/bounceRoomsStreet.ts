@@ -124,9 +124,7 @@ export function bounceRoomsBuilding(
  *  building — the turn mirrors x, so the row is shifted by its length —, the odd ones along the
  *  first's row. Its place along x and z, and its turn about y. */
 export function streetPlace(k: number) {
-  const across = k % 2 === 0
-  const slot = across ? k / 2 : (k + 1) / 2
-  return across
-    ? { x: slot * PITCH + LENGTH, z: YARD, turn: Math.PI }
-    : { x: slot * PITCH, z: 0, turn: 0 }
+  return k % 2 === 0
+    ? { x: (k / 2) * PITCH + LENGTH, z: YARD, turn: Math.PI }
+    : { x: ((k + 1) / 2) * PITCH, z: 0, turn: 0 }
 }

@@ -4,6 +4,7 @@
  * sharp ridges —, and the welded sphere a noise pushes out. Each a pure function of its indices and
  * coordinates: a content built twice is the same content, one resource.
  */
+import { lerp, smoothstep } from '../../../packages/math/src/scalar/reals.ts'
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
 
 /** The hash of the lattice point `k` under `seed`, in `[0, 1)`: a seeded draw, no state kept. */
@@ -13,45 +14,41 @@ export const denseGeometryHash = (seed: number, k: number) =>
 /** The lattice's side: the noise repeats every `SIDE` units, past any content's reach. */
 const SIDE = 32
 const MASK = SIDE - 1
-const lattices = new Map<number, Float32Array>()
 
-/** The hashes of `seed`'s lattice, made once a seed. */
+/** The hash of `seed`'s lattice point `k`, each hashed at its first read and kept in a table the
+ *  noise alone holds: a small content reads a few hundred points of the 32³, and the table goes
+ *  with the noise once the content is built. */
 function latticeOf(seed: number) {
-  let table = lattices.get(seed)
-  if (table) return table
-  table = new Float32Array(SIDE * SIDE * SIDE)
-  for (let k = 0; k < table.length; k++) table[k] = denseGeometryHash(seed, k)
-  lattices.set(seed, table)
-  return table
+  const table = new Float32Array(SIDE * SIDE * SIDE).fill(NaN)
+  return (k: number) => {
+    const kept = table[k]!
+    return kept === kept ? kept : (table[k] = Math.fround(denseGeometryHash(seed, k)))
+  }
 }
-
-/** The smooth step a lattice cell is crossed by: no crease at its faces. */
-const fade = (t: number) => t * t * (3 - 2 * t)
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** Value noise of `seed` in `[0, 1)`: the lattice's hashes blended across each cell. */
 export function denseGeometryNoise(seed: number) {
-  const table = latticeOf(seed)
+  const lattice = latticeOf(seed)
   const at = (i: number, j: number, k: number) =>
-    table[(((i & MASK) * SIDE + (j & MASK)) * SIDE + (k & MASK)) | 0]!
+    lattice((((i & MASK) * SIDE + (j & MASK)) * SIDE + (k & MASK)) | 0)
   return (x: number, y: number, z: number) => {
     const i = Math.floor(x),
       j = Math.floor(y),
       k = Math.floor(z)
-    const u = fade(x - i),
-      v = fade(y - j),
-      w = fade(z - k)
-    const near = mix(
-      mix(at(i, j, k), at(i + 1, j, k), u),
-      mix(at(i, j + 1, k), at(i + 1, j + 1, k), u),
+    const u = smoothstep(x - i),
+      v = smoothstep(y - j),
+      w = smoothstep(z - k)
+    const near = lerp(
+      lerp(at(i, j, k), at(i + 1, j, k), u),
+      lerp(at(i, j + 1, k), at(i + 1, j + 1, k), u),
       v,
     )
-    const far = mix(
-      mix(at(i, j, k + 1), at(i + 1, j, k + 1), u),
-      mix(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), u),
+    const far = lerp(
+      lerp(at(i, j, k + 1), at(i + 1, j, k + 1), u),
+      lerp(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), u),
       v,
     )
-    return mix(near, far, w)
+    return lerp(near, far, w)
   }
 }
 
@@ -109,34 +106,39 @@ export function denseGeometrySphereLattice(around: number, bands: number) {
   positions.set([0, -1, 0], south * 3)
   for (let j = 1; j <= rings; j++) {
     const theta = (Math.PI * j) / bands
+    const s = Math.sin(theta),
+      y = Math.cos(theta)
     for (let i = 0; i < around; i++) {
       const phi = (2 * Math.PI * i) / around
-      const s = Math.sin(theta)
-      positions.set(
-        [s * Math.sin(phi), Math.cos(theta), s * Math.cos(phi)],
-        (1 + (j - 1) * around + i) * 3,
-      )
+      const o = (1 + (j - 1) * around + i) * 3
+      positions[o] = s * Math.sin(phi)
+      positions[o + 1] = y
+      positions[o + 2] = s * Math.cos(phi)
     }
   }
   const ring = (j: number, i: number) => 1 + (j - 1) * around + (i % around)
   const index = new Uint32Array(around * 6 * (rings - 1) + around * 6)
   let n = 0
   for (let i = 0; i < around; i++) {
-    index.set([0, ring(1, i), ring(1, i + 1)], n)
-    index.set([south, ring(rings, i + 1), ring(rings, i)], n + 3)
+    index[n] = 0
+    index[n + 1] = ring(1, i)
+    index[n + 2] = ring(1, i + 1)
+    index[n + 3] = south
+    index[n + 4] = ring(rings, i + 1)
+    index[n + 5] = ring(rings, i)
     n += 6
-    for (let j = 1; j < rings; j++, n += 6)
-      index.set(
-        [
-          ring(j, i),
-          ring(j + 1, i),
-          ring(j + 1, i + 1),
-          ring(j, i),
-          ring(j + 1, i + 1),
-          ring(j, i + 1),
-        ],
-        n,
-      )
+    for (let j = 1; j < rings; j++, n += 6) {
+      const a = ring(j, i),
+        b = ring(j + 1, i),
+        c = ring(j + 1, i + 1),
+        d = ring(j, i + 1)
+      index[n] = a
+      index[n + 1] = b
+      index[n + 2] = c
+      index[n + 3] = a
+      index[n + 4] = c
+      index[n + 5] = d
+    }
   }
   return { positions, index }
 }

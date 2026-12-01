@@ -21,11 +21,11 @@ import type { Vec3 } from './chart.ts'
 import { SUN_ELEVATION, type Placement, type YardKit } from './shadowYardKit.ts'
 
 /** The spheres' segments round. */
-export const SPHERE_SEGMENTS = [8, 12, 24] as const
+const SPHERE_SEGMENTS = [8, 12, 24] as const
 /** The slabs' angles to the sun's light, degrees. */
-export const SLAB_GRAZING = [1, 3, 8, 20, 45] as const
+const SLAB_GRAZING = [1, 3, 8, 20, 45] as const
 /** The panes' opacities and colours, and whether each asks its shadow. */
-export const PANES = [
+const PANES = [
   { opacity: 0.25, colour: '#d23c3c', asks: true },
   { opacity: 0.5, colour: '#3cb44b', asks: true },
   { opacity: 0.75, colour: '#3c64d2', asks: true },

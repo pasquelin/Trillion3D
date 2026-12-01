@@ -23,10 +23,10 @@ const served = new Map<string, ReadonlyMap<string, Uint8Array>>()
 /** The `fetch` that stood before the first folder was served: every other read is its own. */
 let before: typeof fetch | null = null
 
-/** The answer to a read of `url` under `base`, from the folder served there. */
-function answered(base: string, url: string) {
+/** The answer to a read of `url` under `base`, from `folder`, the one served there. */
+function answered(base: string, folder: ReadonlyMap<string, Uint8Array>, url: string) {
   const path = decodeURIComponent(url.slice(base.length).split(/[?#]/)[0]!)
-  const bytes = served.get(base)!.get(path)
+  const bytes = folder.get(path)
   if (!bytes) return new Response(null, { status: 404 })
   const type = TYPES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()]
   return new Response(bytes as Uint8Array<ArrayBuffer>, {
@@ -45,8 +45,8 @@ function stand() {
   globalThis.fetch = (input, init) => {
     const asked = input instanceof Request ? input.url : String(input)
     const url = new URL(asked, globalThis.location?.href).href
-    for (const base of served.keys())
-      if (url.startsWith(base)) return Promise.resolve(answered(base, url))
+    for (const [base, folder] of served)
+      if (url.startsWith(base)) return Promise.resolve(answered(base, folder, url))
     return passOn(input, init)
   }
 }

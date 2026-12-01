@@ -15,7 +15,7 @@ import type { Bay, YardKit, YardNode } from './shadowYardKit.ts'
 /** The blocks a load adds to the ring. */
 export const BLOCKS_PER_LOAD = 6
 /** The middle of the ring, on the ground. */
-export const RING_CENTRE: Vec3 = [13, 0, 4]
+const RING_CENTRE: Vec3 = [13, 0, 4]
 /** The blocks of one ring; the first ring's radius and how much wider each next one is, metres; how
  *  fast the rings walk round, radians a second. */
 const PER_RING = 24,
@@ -23,9 +23,9 @@ const PER_RING = 24,
   WIDER = 1.3,
   WALK = 0.35
 /** Where the fan's hub, the gate's hinge and the bobbing block stand. */
-export const FAN_AT: Vec3 = [3, 2.4, 10.5]
-export const HINGE_AT: Vec3 = [3, 0, -3]
-export const BOB_AT: Vec3 = [3, 0.9, 3.5]
+const FAN_AT: Vec3 = [3, 2.4, 10.5]
+const HINGE_AT: Vec3 = [3, 0, -3]
+const BOB_AT: Vec3 = [3, 0.9, 3.5]
 
 /** Where block `k` of the ring stands at `time` seconds: its place on its ring, turned to face its
  *  way. */

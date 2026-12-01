@@ -85,9 +85,9 @@ function travellingLamp(kit: BounceRoomsKit, z: number, along: (time: number) =>
   )
   const bulb = kit.glow([0, 0, 0], LAMP.radius, '#ffe2b8', 20)
   kit.movers.push((time) => {
-    const at: Vec3 = [along(time), LAMP.y, z]
-    lamp.position.set(...at)
-    bulb.position.set(...at)
+    const x = along(time)
+    lamp.position.set(x, LAMP.y, z)
+    bulb.position.set(x, LAMP.y, z)
   })
 }
 
@@ -113,19 +113,19 @@ export function movingSuite(kit: BounceRoomsKit, x0: number, variant: BounceRoom
   ])
   // Hinged on the doorway's left jamb, turning inward, −z, as `rotation.y` grows.
   const door = kit.hinged([x0 + 1.2, 0.01, WALL / 2], [1, 2.09, 0.04], '#6f5a44')
-  const swing = (time: number) =>
-    (Math.PI / 2) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (time + phase)) / DOOR_PERIOD))
+  /** The turn at `time` of a cycle of `period` seconds, shifted by the building's phase. */
+  const angle = (time: number, period: number) => (2 * Math.PI * (time + phase)) / period
   const middle = x0 + SUITE / 2
   travellingLamp(
     kit,
     -DEPTH + 2.6,
-    (time) => middle + LAMP.reach * Math.sin((2 * Math.PI * (time + phase)) / LAMP.period),
+    (time) => middle + LAMP.reach * Math.sin(angle(time, LAMP.period)),
   )
   const slider = kit.box([-0.5, 0.6, -DEPTH], [0.5, 2, -DEPTH + 0.05], variant.panel)
   const rest = x0 + ROOM + WALL + ROOM / 2
   kit.movers.push((time) => {
-    door.rotation.y = swing(time)
-    slider.position.x = rest + PANEL.reach * Math.sin((2 * Math.PI * (time + phase)) / PANEL.period)
+    door.rotation.y = (Math.PI / 2) * (0.5 - 0.5 * Math.cos(angle(time, DOOR_PERIOD)))
+    slider.position.x = rest + PANEL.reach * Math.sin(angle(time, PANEL.period))
   })
 }
 

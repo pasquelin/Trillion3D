@@ -3,12 +3,13 @@
 // material of its own. A bay makes one node a cell (`make`), at the size of a unit cell, and writes
 // its cell's two parameters into that node's material (`paint`) each time the wall is laid: a
 // denser grid repaints the nodes it keeps, so the nodes are made once.
+import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 import type { ChartEngine, ChartNode } from './chart.ts'
 import type { MaterialWallMaps } from './materialWallShapes.ts'
 
 type Geometry = ReturnType<ChartEngine['geometry']['plane']>
 /** The material a node wears, written by name. */
-export type MaterialWallPaint = ReturnType<ChartEngine['material']['meshPhysical']>
+type MaterialWallPaint = ReturnType<ChartEngine['material']['meshPhysical']>
 
 /** What a bay makes its nodes of: the families, the shapes made once, the pictures made by code
  *  where the page hands `texture`. */
@@ -43,7 +44,7 @@ export interface MaterialWallCell {
 
 /** What stands behind a bay's grid: a dark board, a white card striped black that a refraction
  *  bends, nothing and a lamp behind (`open`), or the furnace's closed white box. */
-export type MaterialWallBack = 'board' | 'card' | 'open' | 'furnace'
+type MaterialWallBack = 'board' | 'card' | 'open' | 'furnace'
 
 /** One bay of the wall. */
 export interface MaterialWallBay {
@@ -76,7 +77,7 @@ export function materialWallMix(a: number, b: number, t: number) {
   for (const shift of [16, 8, 0]) {
     const from = (a >> shift) & 255,
       to = (b >> shift) & 255
-    mixed |= Math.round(from + (to - from) * t) << shift
+    mixed |= Math.round(lerp(from, to, t)) << shift
   }
   return mixed
 }

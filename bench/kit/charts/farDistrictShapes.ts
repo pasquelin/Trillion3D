@@ -6,7 +6,9 @@
  * cell; and the memo that makes each shape once, the first time a cell asks it. Without the vertex
  * lists a part is the plain box of its bounds: the district stands, its relief lost.
  */
-import type { ChartEngine, ChartNode, Vec3 } from './chart.ts'
+import { WORD_RANGE } from '../../../packages/math/src/constants.ts'
+import { FNV1A_BASIS, fnv1aStep } from '../../../packages/math/src/scalar/textHash.ts'
+import { madeOnce, type ChartEngine, type ChartNode, type Vec3 } from './chart.ts'
 
 /** A box of a merged shape: its centre, its sizes, and a turn about z in radians, a spoke's. */
 export interface FarDistrictBox {
@@ -34,6 +36,8 @@ const CORNERS: readonly (readonly [number, number])[] = [
   [1, 1],
   [-1, 1],
 ]
+/** The corners in the other turn: counter-clockwise seen from outside on the − side. */
+const CORNERS_BACK = [...CORNERS].reverse()
 
 /** Writes the 24 corners of `box` from vertex `at` into `positions` and `normals`, and its 36
  *  corner indices from `first` into `indices`. */
@@ -49,24 +53,31 @@ function writeBox(
   for (const [face, [axis, sign]] of FACES.entries()) {
     const u = (axis + 1) % 3,
       w = (axis + 2) % 3
-    const order = sign > 0 ? CORNERS : [...CORNERS].reverse()
+    const order = sign > 0 ? CORNERS : CORNERS_BACK
+    const n = [0, 0, 0]
+    n[axis] = sign
+    const p = [0, 0, 0]
+    p[axis] = (sign * s[axis]!) / 2
     for (const [cu, cw] of order) {
-      const p = [0, 0, 0],
-        n = [0, 0, 0]
-      p[axis] = (sign * s[axis]!) / 2
       p[u] = (cu * s[u]!) / 2
       p[w] = (cw * s[w]!) / 2
-      n[axis] = sign
-      out.positions.set(
-        [c[0] + p[0]! * cos - p[1]! * sin, c[1] + p[0]! * sin + p[1]! * cos, c[2] + p[2]!],
-        v * 3,
-      )
-      out.normals.set([n[0]! * cos - n[1]! * sin, n[0]! * sin + n[1]! * cos, n[2]!], v * 3)
+      const o = v * 3
+      out.positions[o] = c[0] + p[0]! * cos - p[1]! * sin
+      out.positions[o + 1] = c[1] + p[0]! * sin + p[1]! * cos
+      out.positions[o + 2] = c[2] + p[2]!
+      out.normals[o] = n[0]! * cos - n[1]! * sin
+      out.normals[o + 1] = n[0]! * sin + n[1]! * cos
+      out.normals[o + 2] = n[2]!
       v++
     }
     const base = at + face * 4,
       k = first + face * 6
-    out.indices.set([base, base + 1, base + 2, base, base + 2, base + 3], k)
+    out.indices[k] = base
+    out.indices[k + 1] = base + 1
+    out.indices[k + 2] = base + 2
+    out.indices[k + 3] = base
+    out.indices[k + 4] = base + 2
+    out.indices[k + 5] = base + 3
   }
 }
 
@@ -135,11 +146,7 @@ export type FarDistrictPaint = keyof typeof PAINTS
 
 /** The district's materials, each made once at its first ask; a cell's strong colour by its hex. */
 export function farDistrictPaints({ material }: Pick<ChartEngine, 'material'>) {
-  const made = new Map<string, ReturnType<typeof material.meshStandard>>()
-  const once = (key: string, make: () => ReturnType<typeof material.meshStandard>) => {
-    if (!made.has(key)) made.set(key, make())
-    return made.get(key)!
-  }
+  const once = madeOnce<ReturnType<typeof material.meshStandard>>()
   return {
     of: (paint: FarDistrictPaint) => once(paint, () => material.meshStandard({ ...PAINTS[paint] })),
     colour: (hex: string) =>
@@ -152,11 +159,9 @@ export type FarDistrictPaints = ReturnType<typeof farDistrictPaints>
 
 /** Each shape made once, by its key, the first time a part asks it. */
 export function farDistrictShapes(engine: Pick<ChartEngine, 'geometry' | 'buffer'>) {
-  const made = new Map<string, FarDistrictShape>()
-  return (key: string, boxes: () => readonly FarDistrictBox[]) => {
-    if (!made.has(key)) made.set(key, farDistrictMerge(engine, boxes()))
-    return made.get(key)!
-  }
+  const once = madeOnce<FarDistrictShape>()
+  return (key: string, boxes: () => readonly FarDistrictBox[]) =>
+    once(key, () => farDistrictMerge(engine, boxes()))
 }
 
 /** The district's shapes (`farDistrictShapes`). */
@@ -164,16 +169,11 @@ export type FarDistrictShapes = ReturnType<typeof farDistrictShapes>
 
 /** A whole number from `seed`, the same at every call: the district's scatter, never random. */
 export function farDistrictHash(...seed: number[]) {
-  let h = 2166136261
-  for (const n of seed) {
-    h ^= n & 0xffff
-    h = Math.imul(h, 16777619)
-    h ^= n >>> 16
-    h = Math.imul(h, 16777619)
-  }
+  let h = FNV1A_BASIS
+  for (const n of seed) h = fnv1aStep(fnv1aStep(h, n & 0xffff), n >>> 16)
   h ^= h >>> 13
   return (Math.imul(h, 0x5bd1e995) ^ (h >>> 15)) >>> 0
 }
 
 /** A number in [0, 1) from `seed` (`farDistrictHash`). */
-export const farDistrictUnit = (...seed: number[]) => farDistrictHash(...seed) / 4294967296
+export const farDistrictUnit = (...seed: number[]) => farDistrictHash(...seed) / WORD_RANGE

@@ -8,6 +8,7 @@
  * orange block. A cell is made the first time a load shows it, then shown or hidden; its relief by
  * tiers likewise.
  */
+import { wrap } from '../../../packages/math/src/scalar/reals.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { ChartEngine } from './chart.ts'
 import {
@@ -58,7 +59,7 @@ const BRIGHT = '0,9'
 
 /** The colour of cell `i`, `j`: a step of five across and seven along out of twelve, so that no two
  *  neighbours, side by side or corner to corner, share one. */
-export const colourOf = (i: number, j: number) => COLOURS[(((i * 5 + j * 7) % 12) + 12) % 12]!
+export const colourOf = (i: number, j: number) => COLOURS[wrap(i * 5 + j * 7, 12)]!
 
 /** A cell made: its group, and its nodes of relief, each with the parent it stands in. */
 interface Cell {
@@ -113,8 +114,9 @@ export function farDistrictCells(
     const floors = FLOORS[farDistrictHash(i, j) % FLOORS.length]!
     const street = i === 0 || i === -1
     wear(group, farDistrictGround(street, (i + j) % 2 !== 0), colour)
-    if (TOWERS.has(`${i},${j}`)) wear(group, farDistrictTower(), colour)
-    if (`${i},${j}` === BRIGHT) wear(group, farDistrictBright(), colour)
+    const key = `${i},${j}`
+    if (TOWERS.has(key)) wear(group, farDistrictTower(), colour)
+    if (key === BRIGHT) wear(group, farDistrictBright(), colour)
     const tiered = [
       ...building(group, farDistrictFlats(floors), colour, [20 + FLATS.depth / 2, 32]),
       ...building(group, farDistrictRooms(), colour, [20 + ROOMS.depth / 2, -32]),
@@ -129,9 +131,11 @@ export function farDistrictCells(
           for (const i of [r, -1 - r]) {
             const key = `${i},${j}`
             const shown = r < rows
-            if (!shown && !made.has(key)) continue
-            if (!made.has(key)) made.set(key, make(i, j))
-            const cell = made.get(key)!
+            let cell = made.get(key)
+            if (!cell) {
+              if (!shown) continue
+              made.set(key, (cell = make(i, j)))
+            }
             farDistrictPut(root, cell.group, shown)
             for (const { parent, node, tier } of cell.tiered)
               farDistrictPut(parent, node, tier < tiers)

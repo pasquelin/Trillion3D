@@ -90,7 +90,6 @@ export function fogShaftsLamps(
     return node
   })
   return {
-    crowd,
     lay: (load: number) => crowd.show(load * FOG_SHAFTS_LAMPS_A_STEP),
     /** Sways lamp `k` of one in three about its rest, at its own pace, a pure function of `time`. */
     animate(time: number) {

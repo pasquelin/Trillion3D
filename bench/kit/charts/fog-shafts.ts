@@ -69,7 +69,7 @@ const FOG_COLOUR = [0.4, 0.5, 0.62] as const
 /** The air: the sky's background, the height fog — thickest at the ground, halving every 16 m up,
  *  so the hall's ten metres of it are nearly even and the far towers fade from their feet — held as
  *  a volume, scattering a little forward; the volume's level where the preset draws none. */
-export function fogShaftsAir(world: ChartWorld, { math }: Pick<ChartEngine, 'math'>) {
+function fogShaftsAir(world: ChartWorld, { math }: Pick<ChartEngine, 'math'>) {
   stage(world, math, SKY)
   world.scene.sky = {
     atmosphere: false,

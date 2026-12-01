@@ -5,11 +5,10 @@
  * sheets 4 mm apart, shells nested 6 mm apart, a bolt of a centimetre. Each placed by a seeded
  * hash, a pure function of its indices; a size in metres, real.
  */
+import { TAU } from '../../../packages/math/src/constants.ts'
 import type { ChartEngine } from './chart.ts'
 import { denseGeometryBuilt, denseGeometryMerge, type DensePart } from './denseGeometryMake.ts'
 import { denseGeometryHash } from './denseGeometryNoise.ts'
-
-const TAU = 2 * Math.PI
 
 /** Quads by their corners, four a quad (`corners(k)` writes the twelve numbers of quad `k`): one
  *  content of separate pieces, none sharing a vertex. */

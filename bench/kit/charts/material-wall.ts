@@ -36,6 +36,7 @@
  * spheres as a shelf holds, each with its own material —, then the sections of the wall repeated
  * along it, one more a step, six at the most: from 108 materials to near six thousand.
  */
+import { TAU } from '../../../packages/math/src/constants.ts'
 import type { ChartEngine, ChartWorld, Vec3 } from './chart.ts'
 import { hardChart, type Station } from './hard.ts'
 import { stage } from './room.ts'
@@ -51,7 +52,7 @@ const SWING = 0.9
 /** Where the key light stands at `time`: on a circle 14 m round the wall's middle, 10 m up,
  *  swinging from the left to the right and back. */
 export function materialWallKeyAt(time: number): Vec3 {
-  const angle = SWING * Math.sin((2 * Math.PI * time) / SWEEP_SECONDS)
+  const angle = SWING * Math.sin((TAU * time) / SWEEP_SECONDS)
   return [MIDDLE[0] + 14 * Math.sin(angle), 10, 14 * Math.cos(angle)]
 }
 
@@ -60,7 +61,7 @@ const before = (b: number, out: number, aside = 0, up = 0): Vec3 => {
   const [x, y] = materialWallBayAt(b)
   return [x + aside, y + up, out]
 }
-const at = (b: number) => materialWallBayAt(b)
+const at = materialWallBayAt
 
 const STATIONS: readonly Station[] = [
   { eye: [0, 3.1, 15], target: MIDDLE, fov: 42 },

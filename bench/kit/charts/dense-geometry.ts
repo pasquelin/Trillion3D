@@ -44,15 +44,13 @@
  * (`world.diagnostic.freeze`). No quality setting is set: the sky is the scene's, its air, light and
  * height fog for the horizon, its sun this chart's own light so the `shadows` switch reaches it.
  */
-import type { Vec3 } from './chart.ts'
-import { turned } from './chart.ts'
+import { madeOnce, turned, type ChartNode, type Vec3 } from './chart.ts'
 import { avenueDepth, denseGeometryLoaded, MOST_LOAD } from './denseGeometryAvenue.ts'
 import { CRACK_SPHERE_AT, denseGeometryBays, TREE_AT, TURNTABLE_AT } from './denseGeometryBays.ts'
-import { denseGeometryKit, denseGeometryOnce, type DenseShape } from './denseGeometryMake.ts'
+import { denseGeometryKit, type DenseShape } from './denseGeometryMake.ts'
 import { denseGeometryPushed } from './denseGeometryNoise.ts'
 import { CRACK_PUSH } from './denseGeometryShapes.ts'
 import { hardChart, type Station } from './hard.ts'
-import type { ChartNode } from './chart.ts'
 
 /** The views of the `view` setting, by option: the image as drawn, then the cut at work. */
 const VIEWS: Readonly<Record<string, string>> = {
@@ -120,7 +118,7 @@ export const denseGeometry = hardChart({
     world.scene.add(sun)
     const ground = engine.geometry.plane(14_000, 14_000)
     kit.put(world.scene, ground, kit.paint('#6d7656', 0.95), [0, 0, -2000], [-Math.PI / 2, 0, 0])
-    const shapes = denseGeometryOnce<DenseShape>()
+    const shapes = madeOnce<DenseShape>()
     let loaded: ((load: number) => void) | undefined
     let turntable: ChartNode | undefined
     return {

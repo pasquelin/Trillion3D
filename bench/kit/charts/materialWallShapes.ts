@@ -49,9 +49,9 @@ function reliefPlane(
 
 /** Bumps across a plate, one every two quads: a hundred sharp pyramids a side, each a third as high
  *  as it is wide. Seen from afar, many fall in a pixel: their highlight must widen, never sparkle. */
-export const BUMPS_A_SIDE = 100
+const BUMPS_A_SIDE = 100
 /** Grooves across a plate, one every two quads: two hundred V cuts along y. */
-export const GROOVES = 200
+const GROOVES = 200
 
 /** A unit plate of `BUMPS_A_SIDE` bumps a side, facing +z. */
 export const materialWallBumps = (geometry: ChartEngine['geometry']) => {

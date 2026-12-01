@@ -85,6 +85,17 @@ export function span(
   }
 }
 
+/** What `make` makes, once a key: a chart's paint, shape or content, made the first time it is
+ *  asked and the same one at every ask after. */
+export function madeOnce<T>() {
+  const made = new Map<string, T>()
+  return (key: string, make: () => T) => {
+    let held = made.get(key)
+    if (held === undefined) made.set(key, (held = make()))
+    return held
+  }
+}
+
 /** What a chart's `dress` hands back: the listener of its controls. */
 export interface Dressed {
   /** Told the controls' values, and the key that changed (none at the start: every value). */

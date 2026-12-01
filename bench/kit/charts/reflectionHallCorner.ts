@@ -7,16 +7,13 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import { shownNodes } from './room.ts'
 import {
-  REFLECTION_HALL_LOAD,
+  REFLECTION_HALL_MOST as MOST,
   reflectionHallCopies,
-  reflectionHallCounts,
   reflectionHallHash,
   type ReflectionHallKit,
   type ReflectionHallPlacement,
 } from './reflectionHallKit.ts'
 
-/** The most of what a load lays (`reflectionHallCounts`). */
-const MOST = reflectionHallCounts(REFLECTION_HALL_LOAD[1])
 /** Where the three big chrome spheres stand on the checker, x and z, and the knot. */
 const BIG = [
   [8.4, -11],

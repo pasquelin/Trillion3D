@@ -12,11 +12,11 @@ import type { Vec3 } from './chart.ts'
 import { shadowYardDiamonds, type Placement, type YardKit } from './shadowYardKit.ts'
 
 /** The line the thin casters stand on, facing the sun: its x, metres. */
-export const THIN_X = -34
+const THIN_X = -34
 /** The rods' diameters, metres: two centimetres down to two millimetres. */
-export const ROD_DIAMETERS = [0.02, 0.012, 0.008, 0.005, 0.003, 0.002] as const
+const ROD_DIAMETERS = [0.02, 0.012, 0.008, 0.005, 0.003, 0.002] as const
 /** The leaves of the cloud. */
-export const LEAVES = 1200
+const LEAVES = 1200
 
 const STEEL = '#8a8f94',
   WOOD = '#b9a58a',

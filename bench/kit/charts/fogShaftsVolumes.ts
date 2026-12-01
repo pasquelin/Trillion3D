@@ -67,5 +67,5 @@ export function fogShaftsVolumes(world: ChartWorld, engine: ChartEngine) {
     node.position.set(ROWS.x + column * ROWS.apart, 1.2 + 0.5 * (row % 2), ROWS.z + row * ROWS.back)
     return node
   })
-  return { small, lay: (load: number) => small.show(load * FOG_SHAFTS_VOLUMES_A_STEP) }
+  return { lay: (load: number) => small.show(load * FOG_SHAFTS_VOLUMES_A_STEP) }
 }

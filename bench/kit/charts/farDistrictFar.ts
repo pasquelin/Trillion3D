@@ -6,6 +6,7 @@
  * read what the far level keeps. The movers are cars of blocks driving the street both ways: they
  * belong to no cell and to no proxy, and are never compiled.
  */
+import { wrap } from '../../../packages/math/src/scalar/reals.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import { blockCar } from './blockCar.ts'
 import type { ChartEngine } from './chart.ts'
@@ -139,7 +140,7 @@ export function farDistrictCars(engine: ChartEngine, parent: Object3D) {
   })
   return (time: number) => {
     for (const { car, speed, offset, toLake } of cars) {
-      const gone = (((Math.abs(speed) * time + offset) % ROUTE) + ROUTE) % ROUTE
+      const gone = wrap(Math.abs(speed) * time + offset, ROUTE)
       car.drive(toLake ? gone : gone - ROUTE)
     }
   }

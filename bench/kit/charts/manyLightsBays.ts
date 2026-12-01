@@ -71,7 +71,7 @@ function tinyAndHuge(kit: ManyLightsKit) {
   ]
   for (let k = 0; k < 6; k++) {
     const shape = things[k % 3]!
-    const tall = k % 3 === 2 ? 0.7 : k % 3 === 1 ? 0.25 : 0.3
+    const tall = [0.3, 0.25, 0.7][k % 3]!
     kit.put(shape, kit.paint(k % 2 ? '#d8d4cc' : '#1c1c1f', k % 2 ? 0.8 : 0.1), [
       12 + 1.1 * k,
       tall,
@@ -111,12 +111,12 @@ function fourPlates(kit: ManyLightsKit) {
   const { geometry } = kit.engine
   const [ex, ey, ez] = MANY_LIGHTS_PLATES_EYE
   const plate = geometry.box(14, 0.04, 1.1)
+  const unit = (v: number[]) => v.map((c) => c / Math.hypot(v[0]!, v[1]!))
   for (const [k, roughness] of [0.02, 0.08, 0.2, 0.45].entries()) {
     const y = 0.5 + 0.35 * k,
       z = 7.6 - 1.4 * k
     const toEye = [ey - y, ez - z],
       toBalls = [BALLS.y - y, BALLS.z - z]
-    const unit = (v: number[]) => v.map((c) => c / Math.hypot(v[0]!, v[1]!))
     const [a, b] = unit(toEye),
       [c, d] = unit(toBalls)
     const node = kit.put(plate, kit.paint('#a7a9ae', roughness, 1), [ex, y, z])
