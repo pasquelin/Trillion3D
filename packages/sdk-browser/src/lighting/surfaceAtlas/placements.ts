@@ -98,7 +98,7 @@ interface Held {
 /** The matrix of `root`, by column. */
 const worldOf = (root: ImprintRoot) => root.world.elements
 
-/** @internal What the placements of a scene keep between two syncs. */
+/** What the placements of a scene keep between two syncs. */
 export interface PlacementState {
   /** The placements the last sync polled. */
   polled: number

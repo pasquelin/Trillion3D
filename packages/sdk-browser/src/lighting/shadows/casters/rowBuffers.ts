@@ -49,7 +49,7 @@ export const shadowRootBytes = (roots: number) =>
  *  deformation's list and dispatch); a decoded cluster takes a page-table row (`PAGE_INFO_STRIDE`). */
 export const workBytes = (cap: number) => 4 * (DEFORM.at + DEFORM.list + cap)
 
-/** @internal Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
+/** Bytes the casters hold for `cap` candidates: their list, their decoded clusters, the decode's
  *  work buffer and arguments. */
 export const casterFeedBytes = (cap: number) =>
   visibleBytes(cap) + cap * PAGE_INFO_STRIDE + workBytes(cap) + DECODE_ARGS_BYTES

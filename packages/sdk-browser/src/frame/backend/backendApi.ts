@@ -236,10 +236,43 @@ async function addHostView(rt: WebgpuPagesRuntime, options: Parameters<Engine['a
   }
 }
 
+/** What the host reads and asks of the engine's pages: rays, what is shown and drawn, the pages
+ *  asked, taken and dropped, metrics. */
+function hostPagesApi(rt: WebgpuPagesRuntime) {
+  const { run } = rt
+  const heldMetrics: PublishedMetrics[] = []
+  return {
+    castRay: (ray, filter, bounds) => castWebgpuRay(rt, ray, filter, bounds),
+    selectedPageIds: () => run.shown.map((rec) => rec.url),
+    selectedClusterIds: () => run.shown.map((rec) => rec.clusterId),
+    drawnCamera: () => drawnCamera(rt),
+    refreshMs: () => rt.views.main.scale.refreshMs,
+    rasterView: () => rasterView(rt),
+    pendingUrls: () => pendingUrls(rt),
+    retainedRanks() {
+      return retainedRanks(rt)
+    },
+    pageSpecs: createArrivalSpecs(
+      rt.setup.byUrl,
+      rt.layout.clusters.pageIndexOf,
+      () => rt.setup.requestsRevision,
+    ),
+    acceptPage(url, array, plan) {
+      acceptPage(rt, url, array, plan, rt.services.affectsImage)
+    },
+    hostTableBytes: () => hostTableBytesOf(rt),
+    dropPage(url) {
+      dropPage(rt, url)
+    },
+    metrics() {
+      return metricsOf(rt, heldMetrics)
+    },
+  } satisfies Partial<Engine>
+}
+
 /** What the host reads and asks of the engine: frames, captures, views, pages, metrics. */
 export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera) => void) {
   const { run } = rt
-  const heldMetrics: PublishedMetrics[] = []
   return {
     syncResident: () => syncResident(rt),
     // The feedback A/B measurements, diagnostic views on demand (`../../session/host/families.ts`).
@@ -273,31 +306,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
       return captureImage(rt, draw)
     },
     standReference: () => standReference(rt),
-    castRay: (ray, filter, bounds) => castWebgpuRay(rt, ray, filter, bounds),
-    selectedPageIds: () => run.shown.map((rec) => rec.url),
-    selectedClusterIds: () => run.shown.map((rec) => rec.clusterId),
-    drawnCamera: () => drawnCamera(rt),
-    refreshMs: () => rt.views.main.scale.refreshMs,
-    rasterView: () => rasterView(rt),
-    pendingUrls: () => pendingUrls(rt),
-    retainedRanks() {
-      return retainedRanks(rt)
-    },
-    pageSpecs: createArrivalSpecs(
-      rt.setup.byUrl,
-      rt.layout.clusters.pageIndexOf,
-      () => rt.setup.requestsRevision,
-    ),
-    acceptPage(url, array, plan) {
-      acceptPage(rt, url, array, plan, rt.services.affectsImage)
-    },
-    hostTableBytes: () => hostTableBytesOf(rt),
-    dropPage(url) {
-      dropPage(rt, url)
-    },
-    metrics() {
-      return metricsOf(rt, heldMetrics)
-    },
+    ...hostPagesApi(rt),
   } satisfies Partial<Engine>
 }
 

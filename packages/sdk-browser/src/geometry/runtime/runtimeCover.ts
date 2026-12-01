@@ -13,9 +13,10 @@ import { hasPage, pageAddress, paddedPageBytes } from '../rows/page/pageSlots.ts
 
 /** What a compiled mesh's ROOT PAGE holds at most — `ROOT_PAGE_BYTES` of pages resident and
  *  `ROOT_PAGE_CLUSTERS` clusters (`compiler/pages/bundles.rs`) —, which it keeps whatever the view
- *  by default (`alwaysResidentKib` 0: one root page). */
-export const ROOT_PAGE_BYTES = 32 * 1024,
-  ROOT_PAGE_CLUSTERS = 64
+ *  by default (`alwaysResidentKib` 0: one root page).
+ *  @internal Read by rootCover.test.ts. */
+export const ROOT_PAGE_BYTES = 32 * 1024
+const ROOT_PAGE_CLUSTERS = 64
 
 /**
  * The pages of `pages` a run-time cut keeps whatever the view: its roots, whatever they weigh, then
@@ -23,6 +24,7 @@ export const ROOT_PAGE_BYTES = 32 * 1024,
  * them —, coarsest first, while they fit one root page with the roots (`ROOT_PAGE_BYTES`,
  * `ROOT_PAGE_CLUSTERS`). The first group that does not fit ends the walk, so every group held
  * refines clusters held: the coarser groups all came before it.
+ * @internal Read by rootCover.test.ts.
  */
 export function runtimeRootPages(pages: readonly PageRec[]) {
   const held: PageRec[] = []

@@ -100,6 +100,7 @@ const askedRoom = ({ found, room }: PagedShadowCasterPeak, limit: number) =>
  * plan's own (`pagedShadowCasterRoom`). Written into `peak`.
  * True where the frames drawn before found casters past their room and this one holds more: the
  * pages they drew miss casters, to be drawn again.
+ * @internal Read by casterRoom.test.ts.
  */
 export function followCasterRoom(peak: PagedShadowCasterPeak, limit: number, admits: number) {
   const before = peak.room
@@ -113,7 +114,8 @@ export function followCasterRoom(peak: PagedShadowCasterPeak, limit: number, adm
   return before > 0 && peak.found > before && room > before
 }
 
-/** The casters' limit of `rt`'s frame on `device` (`pagedShadowCasterLimit`). */
+/** The casters' limit of `rt`'s frame on `device` (`pagedShadowCasterLimit`).
+ *  @internal Read by casterRoom.test.ts. */
 export const pagedShadowCasterLimitOf = (
   rt: Pick<WebgpuPagesRuntime, 'layout' | 'context'>,
   device: Pick<GPUDevice, 'limits'>,
