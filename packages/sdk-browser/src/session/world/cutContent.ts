@@ -11,7 +11,7 @@ import type { Material } from '../../../../sdk-core/src/world/material/material.
 
 /** The fields of `material` that change the triangles a mesh draws of its geometry
  *  (`drawnTriangles`): a point's size, a face's wireframe or flat normals, a dashed line's kind. */
-const drawnOptionsOf = (material: Material) => ({
+export const drawnOptionsOf = (material: Material) => ({
   size: material.size as number | undefined,
   wireframe: material.wireframe === true,
   flat: material.flatShading === true,

@@ -19,7 +19,7 @@ import type { Primitive } from '../../../packages/sdk-core/src/world/object/mesh
 import { physicsMatterOf } from '../../../packages/sdk-core/src/physics/generators.ts'
 import { blendableOf } from '../../../packages/sdk-core/src/world/material/postProcessMaterial.ts'
 import { createWorldMaterials } from '../../../packages/sdk-browser/src/session/world/materials/materials.ts'
-import { drawnOptionsOf } from '../../../packages/sdk-browser/src/session/world/cuts.ts'
+import { drawnOptionsOf } from '../../../packages/sdk-browser/src/session/world/cutContent.ts'
 import { drawnBlending } from '../../../packages/sdk-browser/src/materials/surface/materialBlending.ts'
 import { decalFields } from '../../../packages/sdk-browser/src/session/world/decals.ts'
 import { lightPatternTextures } from '../../../packages/sdk-browser/src/lighting/lightPattern/graphSlot.ts'
