@@ -12,10 +12,15 @@ import {
 } from './glassStackGallery.ts'
 import { glassStackBottle } from './glassStackVessels.ts'
 
+/** A mirror's thickness, metres; the face of the wall's mirror along z, its slab's centre 5 cm off
+ *  the wall. */
+const MIRROR = 0.04
+export const GLASS_STACK_MIRROR_Z = GLASS_STACK_WALL_Z + 0.05 + MIRROR / 2
+
 /** A mirror of `width` by `height` metres: a polished metal slab. */
 const mirrorOf = ({ engine }: GlassStackKit, width: number, height: number) =>
   engine.object.mesh(
-    engine.geometry.box(width, height, 0.04),
+    engine.geometry.box(width, height, MIRROR),
     engine.material.meshStandard({ color: '#f4f4f4', metalness: 1, roughness: 0.02 }),
   )
 
@@ -26,7 +31,8 @@ const mirrorOf = ({ engine }: GlassStackKit, width: number, height: number) =>
 export function glassStackMirrors(kit: GlassStackKit, x: number) {
   const { geometry, material, object } = kit.engine
   const { scene } = kit.world
-  glassStackPut(scene, mirrorOf(kit, 3.4, 2.4), [x, 1.4, GLASS_STACK_WALL_Z + 0.05])
+  const wall = glassStackPut(scene, mirrorOf(kit, 3.4, 2.4), [x, 1.4, GLASS_STACK_WALL_Z + 0.05])
+  wall.name = 'glassStack.mirror'
   glassStackPut(scene, mirrorOf(kit, 1.2, 1.8), [x + 1.9, 0.95, 0.9], [0, -0.75, 0])
   glassStackPlinth(kit, x - 0.9, 0)
   const ball = glassStackTransmissive(material, { thickness: 0.5, inside: '#cfe8ff', reach: 1 })

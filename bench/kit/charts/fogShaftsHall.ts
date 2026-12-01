@@ -145,7 +145,8 @@ export function fogShaftsRooms(world: ChartWorld, engine: ChartEngine) {
     intensityUnits: 'candelas',
     distance: 12,
     castShadow: true,
-    position: [(x0 + halfX) / 2, 2.4, wallZ - 0.6],
+    // A hand's breadth, 10 cm, before the thin wall's face on the bright side.
+    position: [(x0 + halfX) / 2, 2.4, wallZ - thin - 0.1],
   })
   lamp.shadowsFog = true
   world.scene.add(lamp)

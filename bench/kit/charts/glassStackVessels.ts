@@ -102,21 +102,23 @@ const glassesOf = (material: ChartEngine['material']) =>
     glassStackTransmissive(material, { tint: hue, thickness: 0.02, inside: hue, reach: 0.05 }),
   ])
 
-/** Bay 6, coloured shadows: a row of upright coloured panes, blended and transmissive in turn,
- *  and before them the bottles the load lays in rows, on the white floor in the sun. Each shadow
- *  must take its glass's colour, a dark core where a bottle's walls are crossed twice. */
+/** Bay 6, coloured shadows: a row of upright coloured panes, blended and transmissive in turn, each
+ *  hue twice side by side, once in each glass; and before them the bottles the load lays in rows,
+ *  on the white floor in the sun. Each shadow must take its glass's colour, a dark core where a
+ *  bottle's walls are crossed twice, and a hue's two shadows tell its two glasses apart. */
 export function glassStackShadows(kit: GlassStackKit, x: number): GlassStackPart {
   const { geometry, material, object } = kit.engine
   const glasses = glassesOf(material)
   const pane = geometry.box(0.55, 0.8, 0.01)
-  for (let k = 0; k < 6; k++) {
-    const node = object.mesh(pane, glasses[k % HUES.length]![k % 2]!)
+  for (let k = 0; k < 2 * HUES.length; k++) {
+    const node = object.mesh(pane, glasses[k >> 1]![k % 2]!)
+    node.name = 'glassStack.shadowPane'
     node.castShadow = true
     glassStackPut(
       kit.world.scene,
       node,
-      [x + (k - 2.5) * 0.68, 0.42, -0.4],
-      [0, 0.25 * (k - 2.5), 0],
+      [x + (k - 3.5) * 0.55, 0.42, -0.4],
+      [0, 0.25 * (k - 3.5), 0],
     )
   }
   const shape = glassStackBottle(geometry, 1)
