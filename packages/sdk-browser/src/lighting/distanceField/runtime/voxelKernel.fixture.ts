@@ -46,23 +46,42 @@ export interface FakeDevice {
   map?: () => Promise<void>
 }
 
+/** The two words the fake device writes for a voxel whose point's first float is `x`, over a scene whose first word is `scene`: that
+ *  word, and the float's bits — what a chunk's results hold, its scene and its points as the queue holds them when it runs. */
+export function fakeValue(scene: number, x: number) {
+  return [scene, new Uint32Array(Float32Array.of(x).buffer)[0]] as const
+}
+
+/** The values a chunk of `count` voxels holds, its points from `first` of `points`, over a scene whose first word is `scene`
+ *  (`fakeValue`). */
+function fakeValues(scene: number, points: Float32Array, first: number, count: number) {
+  const values = new Uint32Array(2 * count)
+  for (let k = 0; k < count; k++) values.set(fakeValue(scene, points[first + 4 * k]), 2 * k)
+  return values.buffer
+}
+
 /** A device that runs no shader, counting the chunks submitted and what it made that was freed, and keeping the points written to it —
- *  the array, the first float and the floats — and every write: its data and the chunks submitted before it. */
+ *  the array, the first float and the floats — and every write: its data and the chunks submitted before it. A chunk's results, copied
+ *  into its read-back, are its voxels' `fakeValue` over the scene and the points last written as the queue holds them at its copy. */
 export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
   const seen = {
     ...{ submits: 0, destroyed: 0, points: [] as [Float32Array, number, number][] },
     writes: [] as [ArrayBufferView, number][],
   }
   let voxels = 0
+  let scene = 0
+  let points: [Float32Array, number] = [new Float32Array(0), 0]
   const pass = {
     setPipeline() {},
     setBindGroup() {},
     dispatchWorkgroups: (groups: number) => void (voxels = groups * WORKGROUP),
     end() {},
   }
-  const createBuffer = () => {
+  const createBuffer = ({ label }: GPUBufferDescriptor) => {
     let refuse: ((error: Error) => void) | undefined
     return {
+      label,
+      values: undefined as ArrayBuffer | undefined,
       destroy() {
         seen.destroyed++
         refuse?.(new Error('destroyed'))
@@ -74,9 +93,8 @@ export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
           void (map ?? (async () => {}))().then(done)
         }),
       getMappedRange(at: number, size: number) {
-        return stamps && at === 0
-          ? BigUint64Array.from(stamps(voxels)).buffer
-          : new ArrayBuffer(size)
+        if (stamps && at === 0) return BigUint64Array.from(stamps(voxels)).buffer
+        return this.values?.byteLength === size ? this.values : new ArrayBuffer(size)
       },
       unmap() {},
     }
@@ -92,12 +110,31 @@ export function device({ read = () => {}, stamps, map }: FakeDevice = {}) {
     createCommandEncoder: () => ({
       beginComputePass: () => pass,
       resolveQuerySet() {},
-      copyBufferToBuffer() {},
+      copyBufferToBuffer(
+        _: unknown,
+        __: number,
+        to: { values?: ArrayBuffer },
+        at: number,
+        size: number,
+      ) {
+        // The chunk's values after its two timestamps (`sendChunk`).
+        if (at === 16) to.values = fakeValues(scene, points[0], points[1], size / 8)
+      },
       finish: () => ({}),
     }),
     queue: {
-      writeBuffer(_: unknown, __: number, data: ArrayBufferView, first: number, size: number) {
-        if (data instanceof Float32Array) seen.points.push([data, first, size])
+      writeBuffer(
+        to: { label?: string },
+        __: number,
+        data: ArrayBufferView,
+        first: number,
+        size: number,
+      ) {
+        if (to.label === 'distance field scene') scene = (data as Uint32Array)[0]
+        if (data instanceof Float32Array) {
+          seen.points.push([data, first, size])
+          points = [data, first]
+        }
         seen.writes.push([data, seen.submits])
       },
       submit: () => void seen.submits++,
