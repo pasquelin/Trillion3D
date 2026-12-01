@@ -203,8 +203,8 @@ the fields' counts only move forward too; the pages' total is those loaded and t
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
 while a read the engine needs waits for the network — a connectivity gate closed by failed
 requests (« Files over HTTP ») — the step said is `network`, with no count, and the step under way
-comes back once the link answers. An origin cut off alone, while others answer, is no wait on the
-network: its reads fail by name instead.
+comes back once the link answers. An origin cut off (CORS, a refusal) is no wait on the network:
+its reads fail by name instead.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
@@ -271,28 +271,35 @@ a request that brings nothing for 30 s (no answer, then no byte of its body: `Ti
 425, 429, 5xx, a body cut on its way or short of its range — is asked again, six requests in all,
 each after a random wait under a bound that doubles from 250 ms to 8 s, above the server's
 `Retry-After` (ten seconds at most). A body cut on its way is taken up where it stopped, by a
-`Range` from that byte and an `If-Range` on its version (ETag, else Last-Modified): bytes come
-whole or not at all, and a file that changed meanwhile, or that has no version to show it the same,
-fails the read (« the file changed while it was read ») rather than splice two files. A slow body
-that keeps coming is never cut. A refusal another request would meet again (another 4xx) is asked
-once. Each origin has a connectivity gate: three requests to it failed by the network within a
-second — one while the browser says it is offline — close it, and its reads wait instead of
-sending, one probe at a time, in waits that grow to 8 s (8 s while offline); an answer opens it,
-and so does `online` or the page shown again. A probe's failure is no try of its read: a read
-waits as long as the network is down. A gate opened by an answer forgets its closings only once it
-stayed open 8 s, so a cached answer does not make it flap. Offline, requests still go: a local
-server or a service worker may answer. An origin whose gate is closed while another origin answers
-is cut off alone (a dead server, CORS): its reads fail at once, `cannot reach <origin>: network
-or CORS`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
-the network).
+`Range` from that byte, the same version of the file (its strong ETag, else its Last-Modified; an
+`If-Range` too on the page's own origin — on another it would ask a preflight): bytes come whole
+or not at all. A file that changed meanwhile (« the file changed while it was read »), a server
+that answers the rest whole (« the server does not resume a body »), or a version or range the
+page may not read (« cannot resume: headers not exposed ») fail the read rather than splice two
+files: a cache on another origin lets the page read `Content-Range`, `ETag` and `Last-Modified`
+(`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified`). A slow body that keeps
+coming is never cut. A refusal another request would meet again (another 4xx) is asked once.
+
+Each origin has a connectivity gate. Three requests to it failed by the network within a second,
+one while the browser says it is offline, or a read's six tries spent on the network close it: its
+reads wait instead of sending, as long as the network is down, never failed for it. At the end of
+each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
+a `HEAD` to the address that failed, `no-cors`, past every cache. Any answer opens the gate; a
+failure closes it again. An ordinary answer, maybe the HTTP cache's or a service worker's, opens
+none, and a gate forgets its closings only once it stayed open 8 s. `online` or the page shown
+again opens every gate. Offline, requests still go: a local server or a service worker may answer.
+A read that fails by the network once a probe reached its server meets CORS or a refusal: it fails
+at once, `cannot read <origin>: CORS or refused` (`details.cutOff`). What still fails is
+`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A cause that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min, spread, and
 at once when a gate opens, the browser says `online` or the page is shown again; meanwhile its part
-is drawn by what is resident and a `degraded` notice says it once. A page that failed so three
-times in a row while the network was up (its origin cut off alone) is said again, `cannot reach
-<origin>: network or CORS`, and its waiters — `world.awaitPages` among them — are refused with
-`PAGE_STREAM_FAILED` in those words; it is still asked again for the next. A cause that would fail again (a 404, a 403,
+is drawn by what is resident and a `degraded` notice says it once. A page whose origin is cut off
+three times in a row, no probe finding the network down between, is said again, `cannot read
+<origin>: CORS or refused`, and its waiters — `world.awaitPages` among them — are refused with
+`PAGE_STREAM_FAILED` in those words, and so is every later one at the page's next failure; it is
+still asked again. A cause that would fail again (a 404, a 403,
 bytes not those announced) is asked again `streamingRetryCount` times (3 by default, negative:
 without end), at once, with no wait but the server's `Retry-After`; past its last try the page fails
 for good, its object invalid. Baked texture levels follow the same rule, asked again by each frame
