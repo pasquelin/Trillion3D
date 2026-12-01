@@ -38,6 +38,8 @@ export function createPageRecords(
       max: page.max,
       // A dynamic page's box this frame, set by its rewrites: one record shape for all.
       moved: undefined,
+      // A run-time cut's cover page, its root page once packed (`packRuntimeCover`): one shape.
+      rootUnit: undefined,
       role: page.role,
       level: cut.level,
       lodError: cut.lodError,
