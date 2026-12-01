@@ -15,14 +15,16 @@ export const denseGeometryHash = (seed: number, k: number) =>
 const SIDE = 32
 const MASK = SIDE - 1
 
-/** The hash of `seed`'s lattice point `k`, each hashed at its first read and kept in a table the
- *  noise alone holds: a small content reads a few hundred points of the 32³, and the table goes
- *  with the noise once the content is built. */
+/** The hash of `seed`'s lattice point `k`, each hashed at its first read and kept, rounded to a
+ *  float, in a map the noise alone holds: a small content reads a few hundred points of the 32³ and
+ *  keeps those alone — no table of the whole lattice made and filled ahead —, a large one reads
+ *  each of its points from the map; the map goes with the noise once the content is built. */
 function latticeOf(seed: number) {
-  const table = new Float32Array(SIDE * SIDE * SIDE).fill(NaN)
+  const kept = new Map<number, number>()
   return (k: number) => {
-    const kept = table[k]!
-    return kept === kept ? kept : (table[k] = Math.fround(denseGeometryHash(seed, k)))
+    let value = kept.get(k)
+    if (value === undefined) kept.set(k, (value = Math.fround(denseGeometryHash(seed, k))))
+    return value
   }
 }
 

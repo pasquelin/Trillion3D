@@ -13,7 +13,7 @@ import {
   CRACK_PUSH,
   denseGeometryFacetedBox,
   denseGeometryGround,
-  denseGeometryGroundAt,
+  denseGeometryGroundHeight,
   denseGeometryLongWall,
   denseGeometrySeamSphere,
   denseGeometrySheet,
@@ -138,13 +138,14 @@ function largeAndSmall(world: ChartWorld, kit: DenseKit) {
     [0, -Math.PI / 2, 0],
   )
   const groundAt: Vec3 = [115, 0, -30]
-  put(group, denseGeometryGround(engine), paint('#86775f', 0.9), groundAt)
+  const groundHeight = denseGeometryGroundHeight()
+  put(group, denseGeometryGround(engine, groundHeight), paint('#86775f', 0.9), groundAt)
   const pebble = paint('#8c8680', 0.6)
   // A small thing `k` of `seed` on the ground's near corner, its own place on its relief.
   const onGround = (seed: number, k: number, lift: number): Vec3 => {
     const x = -18 + 10 * denseGeometryHash(seed, 2 * k),
       z = 8 + 10 * denseGeometryHash(seed, 2 * k + 1)
-    return [groundAt[0] + x, denseGeometryGroundAt(x, z) + lift, groundAt[2] + z]
+    return [groundAt[0] + x, groundHeight(x, z) + lift, groundAt[2] + z]
   }
   for (let k = 0; k < 300; k++) {
     const radius = 0.005 + 0.015 * denseGeometryHash(606, k)
