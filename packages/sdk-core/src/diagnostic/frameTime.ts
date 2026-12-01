@@ -50,7 +50,7 @@ export interface FrameExplained {
 }
 
 /** What `explainFrame` reads of an image, ms, `null` unmeasured. */
-interface FrameTimes {
+export interface FrameTimes {
   readonly intervalMs: number | null
   readonly refreshMs: number | null
   readonly cpuMs: number | null
@@ -83,27 +83,31 @@ function boundOver(cpu: number | null, gpu: number | null, floorMs: number): Fra
   return cpu !== null && gpu !== null ? 'pacing' : null
 }
 
-/** What held `refreshes` refreshes of `refreshMs` (`boundOver`) and what it must give up for one
- *  fewer. With the refreshes unknown (no interval measured yet), the floor is one refresh, the
- *  budget: a processor past it bounds the frame all the same, and the saving is unknown. */
-function boundOf(
+/** `FrameExplained` as `explainFrameInto` writes it. */
+export type FrameExplainedInto = { -readonly [K in keyof FrameExplained]: FrameExplained[K] }
+
+/** Writes into `into` what held `refreshes` refreshes of `refreshMs` (`boundOver`) and what it
+ *  must give up for one fewer. With the refreshes unknown (no interval measured yet), the floor is
+ *  one refresh, the budget: a processor past it bounds the frame all the same, and the saving is
+ *  unknown. */
+function boundInto(
+  into: FrameExplainedInto,
   refreshes: number | null,
   refreshMs: number | null,
   cpuMs: number | null,
   gpuMs: number | null,
 ) {
   const refresh = finiteOrNull(refreshMs)
-  if (refresh === null) return { bound: null, toNextRefreshMs: null }
-  if (refreshes === 1) return { bound: 'pacing' as const, toNextRefreshMs: null }
+  into.toNextRefreshMs = null
+  if (refresh === null) return void (into.bound = null)
+  if (refreshes === 1) return void (into.bound = 'pacing')
   const floorMs = refreshes === null ? refresh : (refreshes - 1) * refresh,
     cpu = finiteOrNull(cpuMs),
     gpu = finiteOrNull(gpuMs)
   const bound = boundOver(cpu, gpu, floorMs)
   const busy = bound === 'gpu' ? gpu : bound === 'cpu' ? cpu : null
-  return {
-    bound,
-    toNextRefreshMs: busy === null || refreshes === null ? null : busy - floorMs,
-  }
+  into.bound = bound
+  if (busy !== null && refreshes !== null) into.toNextRefreshMs = busy - floorMs
 }
 
 /**
@@ -112,18 +116,24 @@ function boundOf(
  * the refreshes before its last (`bound`), and `toNextRefreshMs` is what it must give up for one
  * fewer; `waitMs` is the interval it leaves. A GPU of 16.93 ms on a 8.33 ms refresh takes 3
  * refreshes (25 ms, 40 i/s): 0.26 ms less lands it in 2 (60 i/s). An image not drawn (`held`) is
- * bound by nothing.
+ * bound by nothing. Written into `into`, which it returns: nothing made, for a caller that
+ * explains an image per frame (`../modules/stats/shownImage.ts`).
  */
-export function explainFrame(times: FrameTimes): FrameExplained {
+export function explainFrameInto<T extends FrameExplainedInto>(into: T, times: FrameTimes): T {
   const { intervalMs, refreshMs, cpuMs, gpuMs } = times
-  const refreshes = refreshesOf(intervalMs, refreshMs)
-  if (times.held) return { refreshes, bound: null, waitMs: null, toNextRefreshMs: null }
-  return {
-    refreshes,
-    waitMs: waitOf(intervalMs, cpuMs, gpuMs),
-    ...boundOf(refreshes, refreshMs, cpuMs, gpuMs),
+  into.refreshes = refreshesOf(intervalMs, refreshMs)
+  if (times.held) {
+    into.bound = into.waitMs = into.toNextRefreshMs = null
+    return into
   }
+  into.waitMs = waitOf(intervalMs, cpuMs, gpuMs)
+  boundInto(into, into.refreshes, refreshMs, cpuMs, gpuMs)
+  return into
 }
+
+/** An image's interval decomposed (`explainFrameInto`), in a new object. */
+export const explainFrame = (times: FrameTimes): FrameExplained =>
+  explainFrameInto({ refreshes: null, bound: null, waitMs: null, toNextRefreshMs: null }, times)
 
 /** The window of images, the frame's interval explained (`TimeWindow.frame`). */
 export interface FrameWindow extends FrameExplained {

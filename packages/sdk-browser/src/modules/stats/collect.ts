@@ -8,6 +8,10 @@ import {
   type StatsStripImage,
   type StatsWindow,
 } from '../../../../sdk-core/src/modules/stats/report.ts'
+import {
+  imageFigures,
+  type ImageFigures,
+} from '../../../../sdk-core/src/modules/stats/shownImage.ts'
 import type { WhyViewRole, WhyWindow } from '../../diagnostic/why/types.ts'
 import { READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
 import { lazyReader, type ReaderState } from './lazyReader.ts'
@@ -125,6 +129,12 @@ export interface StatsCollector {
   report(full?: boolean, tab?: StatsTab): StatsReport | null
   /** What the viewer asked (`StatsAsk`), which the panel's controls write. */
   readonly ask: StatsAsk
+  /** The figures of the last image shown of the world read (`ImageFigures`, one object rewritten
+   *  in place: never a mean), read now; while the display is paused, those it froze on. */
+  image(): ImageFigures
+  /** `listener` called as each image of the world read is shown (`StatsFiled.onShown`), whichever
+   *  world the viewer chooses; `null` takes it off. */
+  onShown(listener: (() => void) | null): void
   /** Builds the next report anew, after the viewer changed what is asked; the time reader is
    *  opened again at it only when the options it reads with changed (`timeOptions`), its last
    *  window standing till the new one reads. */
@@ -367,9 +377,12 @@ export function collectStats(
 ): StatsCollector {
   let c = collected(filed, parts, worlds, ask)
   let reports = cachedReports(c, parts)
+  const figures = imageFigures(WINDOW_MS)
+  let shownListener: (() => void) | null = null
   const pageWorlds = () => worlds?.() ?? [filed.world]
   // The readers closed, and the frames of a world chosen let go: the module's own are its owner's.
   const letGo = () => {
+    c.filed.onShown = null
     c.cpu.stop()
     c.time.stop()
     c.why.stop()
@@ -378,6 +391,7 @@ export function collectStats(
   const watch = (world: StatsSource) => {
     letGo()
     c = collected(world === filed.world ? filed : fileStats(world, parts), parts, worlds, ask)
+    c.filed.onShown = shownListener
     reports = cachedReports(c, parts)
   }
   return {
@@ -387,6 +401,15 @@ export function collectStats(
       return reports.report(full, tab)
     },
     ask,
+    image() {
+      // Paused, the figures stay those the display froze on.
+      if (ask.paused) return figures.figures
+      const { filed: f } = c
+      return figures.read(f.lastImages, performance.now(), f.series.idle())
+    },
+    onShown(listener) {
+      shownListener = c.filed.onShown = listener
+    },
     refresh() {
       c.time.follow()
       reports.anew()

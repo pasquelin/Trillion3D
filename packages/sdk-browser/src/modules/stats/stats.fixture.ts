@@ -166,10 +166,17 @@ export function instrumentedWorld() {
   }
   // The engine writes its metrics in one object, frame after frame: so does this world.
   const metrics = {} as Record<string, unknown>
-  /** One frame drawn, or held still, with `more` of its metrics (its image's stamp, …). */
+  /** One frame drawn, or held still, with `more` of its metrics (its image's stamp, …): by
+   *  default an image a refresh of a 60 Hz display after the one before, as the time window's. */
   const frame = (held = false, more: Partial<FrameMetrics> = {}) => {
     for (const key of Object.keys(metrics)) delete metrics[key]
-    Object.assign(metrics, { cpuFrameMs: 1, frameHeld: held, ...more })
+    Object.assign(metrics, {
+      cpuFrameMs: 1,
+      frameHeld: held,
+      rafIntervalMs: 16.7,
+      displayRefreshMs: 1000 / 60,
+      ...more,
+    })
     for (const hook of hooks) hook({ metrics: metrics as unknown as FrameMetrics })
   }
   return { world, opened, counted, windows, frame, view }

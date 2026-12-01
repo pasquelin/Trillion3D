@@ -14,6 +14,8 @@ export interface ClockContext {
   /** The report as the panel shows it now (full unless folded with the details window closed). */
   read: () => StatsReport | null
   render: (report: StatsReport) => void
+  /** Writes the figures of the image just shown (`createRenderer`'s `image`). */
+  image: () => void
   spark: ReturnType<typeof sparkline>
   /** The image strip, pushed with the sparkline: one slot a point. */
   strip: ImageStrip
@@ -103,8 +105,10 @@ function faultKeeper(state: PanelState) {
  * The panel's timer: a tick reads the latest report, pushes one point of it to the sparkline and the
  * strip (one a tick, never one a report: a reread between two ticks takes no point) and draws it,
  * only while the panel is on a visible page; folded, a tick writes the header alone; paused, it
- * reads (its readers stay open) and draws nothing. The panel's own time is kept (`StatsAsk.panel`): each tick's, and what the
- * panel reads and draws between ticks for its viewer, each such handler wrapped by `meter.timed`;
+ * reads (its readers stay open) and draws nothing. Between ticks, `shown` writes each image shown
+ * as it lands (`ClockContext.image`). The panel's own time is kept (`StatsAsk.panel`): each tick's,
+ * and what the panel reads and draws between ticks — each image's write, and for its viewer —,
+ * each such handler wrapped by `meter.timed`;
  * a fault of either is kept alike (`noteFault`, `guarded`), never thrown to the page. `sync` starts
  * or stops the timer by the page's visibility; `stop` clears it.
  */
@@ -112,6 +116,7 @@ export function startClock(context: ClockContext) {
   const { parts, state, read, render, spark, strip, place, ask, meter } = context
   const { area, panel } = parts
   const guarded = faultKeeper(state)
+  const image = meter.timed(guarded(context.image))
   let pushed: StatsReport | null = null
   const draw = guarded(() => {
     const report = read()
@@ -131,10 +136,11 @@ export function startClock(context: ClockContext) {
     render(report)
     if (first) place()
   })
+  // The frame is out of the page or under a closed ancestor: nothing to read or draw. The panel
+  // itself starts empty (not displayed), so only its frame says whether the page shows it.
+  const unseen = () => !area.isConnected || state.frameWidth <= 0 || state.frameHeight <= 0
   const tick = () => {
-    // The frame is out of the page or under a closed ancestor: nothing to read or draw. The panel
-    // itself starts empty (not displayed), so only its frame says whether the page shows it.
-    if (!area.isConnected || state.frameWidth <= 0 || state.frameHeight <= 0) return
+    if (unseen()) return
     const begun = cpuNow()
     draw()
     const now = cpuNow()
@@ -155,6 +161,13 @@ export function startClock(context: ClockContext) {
   globalThis.document?.addEventListener('visibilitychange', sync)
   return {
     sync,
+    /** An image of the world read was shown: its figures written at once (`ClockContext.image`),
+     *  their time the panel's own, while the clock runs on a page that shows the panel, once it
+     *  drew a report, the display not paused; else nothing but these tests. */
+    shown() {
+      if (timer === undefined || ask.paused || !state.latest || unseen()) return
+      image()
+    },
     /** `work`, its fault kept as a tick's (`faultKeeper`): a read or draw the viewer asks between
      *  ticks throws to no handler. */
     guarded,
