@@ -116,7 +116,7 @@ centimetres.
     session made again after its device was lost — gets the field of the same triangles a moment
     after it asks, with no build, and its first image waits for none of them. Meshes of one world
     made of the same triangles are built once, the others waiting for that build. A mesh asked while
-    another world builds the same triangles builds on in its own world, after its other meshes, and
+    another world builds the same triangles builds on in its own world, in its own order, and
     whichever ends first gives the field to both — the other's GPU measure stopped —, so neither
     waits for a world that is no longer drawn. The fields kept are CPU data: no device holds them.
   - Each build tells where its time went, once it ends, as the engine diagnostic

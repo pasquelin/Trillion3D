@@ -73,6 +73,22 @@ test('the twins of a build that fails end with it, none built nor waited for', a
   fields.dispose()
 })
 
+// Mutant, red: the twins ended after the build's end where a session let go returns first (the loop of `close` out of its `finally`): the
+// twins of a build of a session let go stay under way, the session building for good.
+test('a session let go ends its builds and their twins', async () => {
+  const one = session(createFieldCache())
+  const [first, twin] = await Promise.all([1, 1].map(digested))
+  const placed = [root(first), root(twin)]
+  for (const each of placed) one.fields.fieldOf(each)
+  one.fields.dispose()
+  await settle()
+  assert.equal(one.fields.building, false)
+  assert.deepEqual(
+    placed.map((each) => one.fields.awaits(each)),
+    [false, false],
+  )
+})
+
 // Mutant, red: a field taken landed whatever became of the session (`close` without its `fields.abort.signal.aborted` return): the
 // version moves, the field is told built and its record told, in a session let go.
 test('a session let go between the ask of a kept field and its landing ends its build with nothing told nor kept', async () => {

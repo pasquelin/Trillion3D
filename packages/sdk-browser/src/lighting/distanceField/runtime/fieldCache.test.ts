@@ -118,7 +118,7 @@ const fieldOf = (bytes: number) =>
 test('the kept fields stay within their bytes, the least recently used leaving first', () => {
   const cache = createFieldCache(3000)
   const { signal } = new AbortController()
-  const keep = (key: string, field: MeshField) => cache.join(key, signal).offer(field)
+  const keep = (key: string, field: MeshField) => cache.join(key, signal)(field)
   const [a, b, c] = [1000, 1000, 1500].map(fieldOf)
   keep('a', a)
   keep('b', b)

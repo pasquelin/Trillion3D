@@ -23,23 +23,16 @@ import { createCacheEntries } from '../../../geometry/streaming/cacheEntries.ts'
  *  a room's, thousands of props. */
 const FIELD_CACHE_BYTES = 64 * MIB
 
-/** A session's build of a key among the page's (`FieldCache.join`). */
-export interface FieldBuilder {
-  /** The field the first builder of the key to end with one gives — none once every one ended without —; none for a session that
-   *  takes no field of the page (`sessionFieldCache`). */
-  readonly landed?: Promise<MeshField | undefined>
-  /** Whether another builder of the key is under way. */
-  racing(): boolean
-  /** This builder ended, with `field` — kept, and given to the others — or none; once. */
-  offer(field?: MeshField): void
-}
+/** A session's build of a key among the page's (`FieldCache.join`) ended, with `field` — kept, and given to the others — or none; once. */
+export type FieldOffer = (field?: MeshField) => void
 
 /** The fields kept, by `fieldKeyOf`, and the builds of them under way. */
 export interface FieldCache {
   /** The field kept for `key`, marked used last; none where none is. */
   take(key: string): MeshField | undefined
-  /** A build of `key` under way among the page's, ended with none where `signal` aborts first. */
-  join(key: string, signal: AbortSignal): FieldBuilder
+  /** A build of `key` under way among the page's, ended with none where `signal` aborts first: `landed` told, a turn later, the field
+   *  another build of `key` ends with first — none for a session that takes no field of the page (`sessionFieldCache`). */
+  join(key: string, signal: AbortSignal, landed?: (field: MeshField) => void): FieldOffer
 }
 
 /** The bytes `field` holds: its mips' tables and bricks. */
@@ -49,58 +42,56 @@ const bytesOf = ({ mips }: MeshField) => {
   return bytes
 }
 
-/** The builds of a key under way: their field once one ends with it, and how many are under way. */
+/** The builds of a key under way: how many, and what each of those still under way is told of the field one ends with — each holds
+ *  its session, so it leaves as its build ends. */
 interface UnderWay {
-  readonly landed: Promise<MeshField | undefined>
-  readonly settle: (field?: MeshField) => void
   live: number
+  readonly lands: Set<(field: MeshField) => void>
 }
-
-/** A builder of nothing: one joined once its session was let go. */
-const NO_BUILDER: FieldBuilder = { racing: () => false, offer() {} }
 
 /** Fields kept within `bound` bytes, the least recently used leaving first (`createCacheEntries`), and the builds under way.
  *  @internal Read by the tests (`fieldCache.fixture.ts`); the page holds one (`pageFieldCache`). */
-export function createFieldCache(bound = FIELD_CACHE_BYTES): FieldCache {
+export function createFieldCache(bound = FIELD_CACHE_BYTES) {
   const entries = createCacheEntries<MeshField>()
   const underWay = new Map<string, UnderWay>()
-  /** The builds of `key` under way, made at the first. */
-  const wayOf = (key: string) => {
-    let way = underWay.get(key)
-    if (!way) {
-      let settle!: UnderWay['settle']
-      const landed = new Promise<MeshField | undefined>((done) => (settle = done))
-      underWay.set(key, (way = { landed, settle, live: 0 }))
-    }
-    return way
-  }
-  /** A builder of `way` ended with `field` or none: the field kept and given, else the way gone with its last builder. */
+  /** A builder of `way` ended with `field` or none: the field kept and told the others a turn later, else the way gone with its last
+   *  builder. */
   const ended = (key: string, way: UnderWay, field?: MeshField) => {
     if (underWay.get(key) !== way) return
     if (!field && --way.live > 0) return
     underWay.delete(key)
-    if (field) entries.set(key, field, bytesOf(field))
+    if (!field) return
+    entries.set(key, field, bytesOf(field))
     entries.evict(() => entries.bytes > bound)
-    way.settle(field)
+    const lands = [...way.lands]
+    way.lands.clear()
+    queueMicrotask(() => lands.forEach((land) => land(field)))
   }
-  return {
+  const cache: FieldCache = {
     take: (key) => entries.touch(key),
-    join(key, signal) {
-      if (signal.aborted) return NO_BUILDER
-      const way = wayOf(key)
+    join(key, signal, landed) {
+      if (signal.aborted) return () => {}
+      let way = underWay.get(key)
+      if (!way) underWay.set(key, (way = { live: 0, lands: new Set() }))
       way.live++
+      if (landed) way.lands.add(landed)
       let over = false
-      const offer = (field?: MeshField) => {
+      const offer: FieldOffer = (field) => {
         if (over) return
         over = true
         signal.removeEventListener('abort', gone)
+        if (landed) way.lands.delete(landed)
         ended(key, way, field)
       }
       const gone = () => offer()
       signal.addEventListener('abort', gone, { once: true })
-      return { landed: way.landed, racing: () => way.live > 1 && underWay.get(key) === way, offer }
+      return offer
     },
   }
+  return Object.assign(cache, {
+    /** @internal Read by fieldCacheShare.test.ts: the builds of `key` under way told of its field. */
+    landing: (key: string) => underWay.get(key)?.lands.size ?? 0,
+  })
 }
 
 /** The page's: every session's run-time fields read and fill it. */
