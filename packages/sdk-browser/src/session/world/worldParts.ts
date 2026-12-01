@@ -127,6 +127,21 @@ function diagnosticOf(
   return diagnostic
 }
 
+/** The world's loading (`worldLoadingOf`) on its `canvas`, `frames` and `device`: the fields its
+ *  first image waits for, read through the session its `runtime` opened when its frames are heard,
+ *  and whether it draws (`world.drawing`), read from its `switches` once that session is open —
+ *  both made after it, so read late. */
+function loadingOf(
+  { canvas, frames, device }: Pick<WorldParts, 'canvas' | 'frames' | 'device'>,
+  late: { runtime: () => WorldParts['runtime']; switches: () => WorldSwitches },
+  options: WorldOptions,
+  headless: HeadlessParts | undefined,
+) {
+  const fields = () => late.runtime().explorer?.engine.firstImageFields() ?? NO_FIELDS
+  const drawing = () => late.switches().held.drawing
+  return worldLoadingOf({ canvas, frames, device, fields, drawing }, options, headless)
+}
+
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
  *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
  *  life its module (`modules`) stops and whose runs read its state — a world being disposed
@@ -499,11 +514,8 @@ function builtParts(
   const state = startingState()
   const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, () => modules)
   taken.push(device)
-  // The fields its first image waits for, read through the session open when its frames are heard.
-  const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? NO_FIELDS
-  // Whether it draws, read once its session is open: its switches are made after it.
-  const drawing = () => switches.held.drawing
-  const loading = worldLoadingOf({ canvas, frames, device, fields, drawing }, options, headless)
+  const late = { runtime: lateRuntime, switches: () => switches }
+  const loading = loadingOf({ canvas, frames, device }, late, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
