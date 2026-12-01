@@ -1,6 +1,6 @@
 // The hardware benchmark is a module, on by default: a world that says nothing of it measures as it
-// always did — under 'auto' with nothing kept for its adapter, one run beside its frames, its code
-// asked once and its worker started once —; off, the machine is never measured: no code asked, no
+// always did — under 'auto' with nothing kept for its adapter, one run once its first image is
+// shown, that image drawn at 'balanced', its code asked once and its worker started once —; off, the machine is never measured: no code asked, no
 // worker started, 'auto' reading the result kept for the adapter, else every group at max, and a
 // run asked refused (MODULE_OFF) before anything is fetched. Its stop refuses a run under way at
 // once, wherever it stands, its worker terminated and nothing kept; its start starts none. How the
@@ -21,7 +21,7 @@ test('the benchmark module is on by default and has no parts', () => {
   )
 })
 
-test('no word: auto with nothing kept measures once, beside its frames', async (t) => {
+test('no word: auto with nothing kept measures once, after its first image', async (t) => {
   const { modules, quality: q, decided, asked, worker, source } = worldOf(t, 'auto')
   assert.deepEqual(modules.page.state('benchmark'), { enabled: true, by: 'default', parts: {} })
   await decided() // its first image's levels written, the run under way
@@ -34,6 +34,20 @@ test('no word: auto with nothing kept measures once, beside its frames', async (
   const found = q.hardware
   assert.ok(found?.cpuIndex, 'what it found is drawn')
   assert.equal((await source.saved())?.cpuIndex, found.cpuIndex, 'kept for the adapter')
+})
+
+test("auto with nothing kept: its first image drawn at 'balanced', the run started only once that image is shown", async (t) => {
+  const shown = createDeferred<void>()
+  const { quality: q, decided, asked } = worldOf(t, 'auto', { shown: shown.promise })
+  await decided()
+  await settle()
+  const levels = () => new Set(QUALITY_GROUPS.map((group) => q.get(group)))
+  assert.deepEqual(levels(), new Set(['balanced']), 'its first image at the measuring level')
+  assert.deepEqual([asked.loads, asked.workers], [0, 0], 'nothing fetched nor run before it')
+  shown.resolve()
+  await settle()
+  assert.deepEqual([asked.loads, asked.workers], [1, 1], 'measured once it is shown')
+  assert.ok(q.hardware?.cpuIndex, 'what it found is drawn')
 })
 
 test('a world that never asks: its start and its stop fetch nothing', async (t) => {

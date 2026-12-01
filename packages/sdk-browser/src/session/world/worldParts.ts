@@ -49,7 +49,7 @@ import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import type { WorldLoadingState } from './loading/state.ts'
-import { worldLoadingOf } from './loading/follow.ts'
+import { firstImageShown, worldLoadingOf } from './loading/follow.ts'
 import {
   createVehicleSoundsLife,
   createWorldVehicleSounds,
@@ -145,13 +145,22 @@ function loadingOf(
 /** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
  *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it, with the
  *  life its module (`modules`) stops and whose runs read its state — a world being disposed
- *  (`state`) ends them with its own end; for a headless world, its own and none. */
+ *  (`state`) ends them with its own end —, the run `'auto'` makes started once its `loading` says
+ *  its first image shown; for a headless world, its own and none. Each part made after it is read
+ *  late. */
 function worldDrawing(
   options: WorldOptions,
   headless: HeadlessParts | undefined,
   state: WorldParts['state'],
-  runtime: () => WorldParts['runtime'],
-  modules: () => WorldParts['modules'],
+  {
+    runtime,
+    modules,
+    loading,
+  }: {
+    runtime: () => WorldParts['runtime']
+    modules: () => WorldParts['modules']
+    loading: () => WorldLoadingState
+  },
 ) {
   if (headless) return { device: headless.device, benchmark: undefined }
   const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
@@ -159,7 +168,8 @@ function worldDrawing(
     () => modules().page.state('benchmark'),
     () => state.disposed,
   )
-  return { device, benchmark: { life, quality: benchmarkOf(device, life) } }
+  const shown = () => firstImageShown(loading())
+  return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 
 /** The world's model loader (`loader.ts`), on its device, its signal and its page cache, telling
@@ -512,7 +522,8 @@ function builtParts(
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, () => modules)
+  const drawn = { runtime: lateRuntime, modules: () => modules, loading: () => loading }
+  const { device, benchmark } = worldDrawing(options, headless, state, drawn)
   taken.push(device)
   const late = { runtime: lateRuntime, switches: () => switches }
   const loading = loadingOf({ canvas, frames, device }, late, options, headless)
