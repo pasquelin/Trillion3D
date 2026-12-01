@@ -321,16 +321,17 @@ the read waits at its gate —; failing twice more by the network, a second apar
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
-(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A read of an address the page's
-Content-Security-Policy refuses (`connect-src`, an enforced policy, not a report-only one) is
-refused by name once the browser reports the violation, at its next request at the latest
-(« blocked by the page's Content-Security-Policy (connect-src) »): list the origin. Each address is
-refused as its own violation is reported, never another of its origin the policy allows. A failed
-read of an address no network serves (`file:`, `data:`, `blob:`, an extension's) is refused at
-once; an app's own scheme (`app:`, `capacitor:`) goes by the policy above. A relative address is
-resolved against the page once, its probes and its gate named so: `details.url` and the messages
-give that absolute address. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
-`details.status`, `null` for the network).
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A request whose failure met the page's
+Content-Security-Policy (`connect-src`, an enforced policy, not a report-only one) — the browser
+reporting a violation as it failed, whatever address it names: a redirect's target, or only its
+origin — is refused by name, cut off (« blocked by the page's Content-Security-Policy
+(connect-src) »): list the origin. A probe that meets the policy is no verdict on the network: its
+gate opens, its reads each meet their own. A fetch failing with no network error (no `TypeError`)
+is refused as it came. A failed read of an address no network serves (`file:`, `data:`, `blob:`,
+an extension's) is refused at once; an app's own scheme (`app:`, `capacitor:`) goes by the policy
+above. A relative address is resolved against the page once, for its requests, its probes and its
+gate; `details.url` and the messages give it as the caller wrote it. What still fails is
+`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
