@@ -7,9 +7,13 @@
  * scene as the compiled one joins it — the engine keeps the leaving one drawn till the new one
  * draws, never both (docs/sdk/create-a-world.md). The compiled world is the district at the load
  * the export read: another load puts the district made by code back, and that load again the
- * compiled one. Anything refused on the way — the export's module off, the compile refused or out
- * of memory, a load that fails — leaves the district made by code standing, told once on the
- * console with its code: never a throw, never an empty world.
+ * compiled one, each change a hand-over of the engine's — the one leaving taken out of the scene in
+ * the frame the other joins it, a model taken out keeping its files to be added back. Anything
+ * refused on the way — the export's module off, the compile refused or out of memory, a load that
+ * fails — leaves the district made by code standing, told once on the console with its code: never
+ * a throw. A model loaded whose content the session then refuses is the engine's to tell (its
+ * `content-refused` notice) and ends the hand-over by the engine's own rule
+ * (docs/sdk/create-a-world.md): no page hears of it for one model.
  */
 import type { HlodExpert } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import type { PartitionGridSettings } from '../../../packages/sdk-core/src/contracts/partitionGridOptions.ts'
@@ -56,22 +60,23 @@ const codeOf = (error: unknown) =>
 /** The compiler the page hands. */
 type Compile = NonNullable<ChartEngine['prepareInBrowser']>
 
-/** The swap's state: the load laid now and how many were laid, the compiled world once loaded and
- *  the load its export read. */
+/** The swap's state: the load laid now and how many times it changed, the compiled world once
+ *  loaded and the load its export read. */
 interface Swap {
   load: number
-  lays: number
+  changes: number
   compiledAt: number
   model: Object3D | null
 }
 
-/** `root` written out at a load no lay changed while it was written — written again where one did,
- *  the bytes of a district laid twice belonging to neither —, and that load. */
+/** `root` written out at a load that stood the whole time it was written, and that load: written
+ *  again only where the load changed meanwhile — the bytes of a district laid twice belong to
+ *  neither —, a lay of the same load keeping what was written. */
 async function exported(world: ChartWorld, root: Object3D, swap: Swap) {
   for (;;) {
-    const { lays, load } = swap
+    const { changes, load } = swap
     const { glb } = await world.scene.exportGlb(root)
-    if (swap.lays === lays) return { glb, at: load }
+    if (swap.changes === changes) return { glb, at: load }
   }
 }
 
@@ -100,16 +105,17 @@ async function compiledDistrict(world: ChartWorld, root: Object3D, compile: Comp
  */
 export function farDistrictCompile(world: ChartWorld, engine: ChartEngine, root: Object3D) {
   const { prepareInBrowser } = engine
-  const swap: Swap = { load: NaN, lays: 0, compiledAt: NaN, model: null }
+  const swap: Swap = { load: NaN, changes: 0, compiledAt: NaN, model: null }
   let started = false
   /** The compiled world where the load is the one its export read, the district made by code
-   *  everywhere else: the one leaving in the same frame as the other joins. */
+   *  everywhere else: the one leaving taken out of the scene as the other is added, in one call —
+   *  the engine's hand-over, which keeps the leaving one drawn till the joining one draws. */
   const show = () => {
-    if (!swap.model) return
-    const compiled = swap.load === swap.compiledAt
-    swap.model.visible = compiled
-    if (compiled && root.parent === world.scene) world.scene.remove(root)
-    if (!compiled && root.parent !== world.scene) world.scene.add(root)
+    const { model } = swap
+    if (!model) return
+    const [shown, leaving] = swap.load === swap.compiledAt ? [model, root] : [root, model]
+    if (shown.parent !== world.scene) world.scene.add(shown)
+    if (leaving.parent === world.scene) world.scene.remove(leaving)
   }
   const run = async (compile: Compile) => {
     try {
@@ -129,8 +135,8 @@ export function farDistrictCompile(world: ChartWorld, engine: ChartEngine, root:
   return {
     /** The load laid now: the compile started at the first, where the page hands the compiler. */
     laid(load: number) {
+      if (load !== swap.load) swap.changes++
       swap.load = load
-      swap.lays++
       if (!started && prepareInBrowser) {
         started = true
         void run(prepareInBrowser)
