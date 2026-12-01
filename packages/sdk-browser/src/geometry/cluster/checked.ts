@@ -133,31 +133,38 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   }
 }
 
-/**
- * The quick tries of `read` spent on the network. Its origin reached since it began failing — a
- * read answered, its gate's probe —, the platform online: its address alone may be at fault, its
- * own probe and its origin's saying which — its own answered, CORS or a refusal; its own failed but
- * its origin's answered, a block —, suspected then, and confirmed by `CONFIRMS` more tries
- * (`confirmed`). Else — the network down after all — its origin's gate closes and the read waits
- * there, as long as it takes.
- */
+/** The quick tries of `read` spent on the network: its origin reached since it began failing — a
+ *  read answered, its gate's probe —, its address alone may be at fault (`blamed`), suspected then
+ *  and confirmed by `CONFIRMS` more tries (`confirmed`); else its gate closes, the read waits. */
 async function spent(read: Read) {
-  const { origin, url, signal } = read
   read.failures = 0
-  if (offline() || !(link.reached(origin) > read.reachedAt)) return link.close(origin)
-  if (await probe(url, signal)) read.suspect = { left: CONFIRMS, why: 'CORS or refused' }
-  else if (await link.probe(origin, signal))
-    read.suspect = { left: CONFIRMS, why: 'blocked or refused' }
-  else link.close(origin)
+  if (!(link.reached(read.origin) > read.reachedAt)) return link.close(read.origin)
+  const why = await blamed(read)
+  if (why) read.suspect = { left: CONFIRMS, why }
+}
+
+/** Why `read`'s address alone fails, its origin reached: its own probe answered, CORS or a
+ *  refusal; failed, but its origin's answered, a block. None — offline, or both probes failed: the
+ *  network down after all —, its origin's gate closed, where the read waits. */
+async function blamed(read: Read) {
+  const { origin, url, signal } = read
+  if (!offline()) {
+    if (await probe(url, signal)) return 'CORS or refused'
+    if (await link.probe(origin, signal)) return 'blocked or refused'
+  }
+  link.close(origin)
+  return undefined
 }
 
 /** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
- *  it, after a short wait; none left, it is cut off, refused by name. */
+ *  it, after a short wait; none left, it is judged again (`blamed`) — cut off, refused by name, or,
+ *  offline or an outage begun meanwhile, suspected no more, waiting at its gate. */
 async function confirmed(read: Read, cause: unknown) {
-  const suspect = read.suspect!
-  if (--suspect.left > 0) return pause(CONFIRM_WAIT_MS, read.signal)
-  const cut = `cannot read ${read.url}: ${suspect.why} (${String(cause)})`
-  throw refusal(read, undefined, cut, true)
+  if (--read.suspect!.left > 0) return pause(CONFIRM_WAIT_MS, read.signal)
+  const why = await blamed(read)
+  read.suspect = undefined
+  if (why)
+    throw refusal(read, undefined, `cannot read ${read.url}: ${why} (${String(cause)})`, true)
 }
 
 /** The failure of `read` that may pass, counted and waited out (`quickWait`, above the server's
@@ -256,21 +263,12 @@ export async function checked(
     reachedAt: -1,
     suspect: undefined,
   }
-  if (signal !== undefined && !(signal instanceof AbortSignal))
-    throw new EngineError(
-      'INVALID_OPTIONS',
-      `${url}: signal is no AbortSignal: ${String(signal)}`,
-      {
-        url,
-      },
-    )
-  if (mixedContent(url))
-    throw refusal(
-      read,
-      undefined,
-      'blocked: an http address on an https page (mixed content)',
-      true,
-    )
+  if (signal !== undefined && !(signal instanceof AbortSignal)) {
+    const said = `${url}: signal is no AbortSignal: ${String(signal)}`
+    throw new EngineError('INVALID_OPTIONS', said, { url })
+  }
+  const mixed = 'blocked: an http address on an https page (mixed content)'
+  if (mixedContent(url)) throw refusal(read, undefined, mixed, true)
   const { response, watch } = await answered(read)
   if (response.ok) return resumable(response, watch, resumerOf(read))
   letGo(response)
