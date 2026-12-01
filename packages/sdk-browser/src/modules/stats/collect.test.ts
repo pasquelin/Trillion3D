@@ -26,6 +26,8 @@ const WINDOW: TimeWindow = {
   frame: {
     intervalMs: stat(22.2, 24.56),
     rate: 45,
+    shown: 45,
+    shownRate: 45,
     cpuMs: stat(2.45),
     held: 0,
     refreshes: 3,
