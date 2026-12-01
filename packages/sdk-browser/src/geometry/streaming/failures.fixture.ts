@@ -10,6 +10,16 @@ import { eventually } from './eventually.fixture.ts'
 export const idle = (streamer: PageStreaming) =>
   eventually(() => streamer.stats().loading === 0 && streamer.stats().queued === 0)
 
+/** The clock and its `setTimeout` timers in the test's hands, `Math.random` at 0: each long wait of
+ *  the failure policy three quarters of its step. */
+export function handClock(t: TestContext) {
+  const clock = { now: 0 }
+  t.mock.method(performance, 'now', () => clock.now)
+  t.mock.method(Math, 'random', () => 0)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  return clock
+}
+
 /** A streamer of the pages `urls` the server answers with `status`, the clock and its timers in
  *  the test's hands, `Math.random` at 0 — no quick wait between `checked`'s tries, each long wait
  *  three quarters of its step (`ladder`: 22.5 s, 45 s, 90 s, 120 s) —: the requests sent, when, and
@@ -24,10 +34,7 @@ export function refusing(
   headers?: HeadersInit,
   retries?: number,
 ) {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0)
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t)
   const sent: number[] = [],
     said: string[] = []
   t.mock.method(globalThis, 'fetch', async () => {
