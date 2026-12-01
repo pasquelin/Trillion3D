@@ -122,8 +122,8 @@ export interface SceneLight
    *  directional light does and a point, spot or rect does not. */
   shadowsFog?: boolean
   /** Whether the light shines through the subsurface-profile surfaces it shadows (their transmission:
-   *  the light that crosses the thickness behind the lit side); absent, off. It acts on a `movable`
-   *  light that casts a shadow alone (`transmitsOf`). */
+   *  the light that crosses the thickness behind the lit side); absent, off. It acts on a light that
+   *  casts a shadow and is not `static` alone (`transmitsOf`). */
   transmission?: boolean
   /** Whether the light draws a deep shadow of the hair strands it reaches (an extra cost for the light);
    *  absent, off. */

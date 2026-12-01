@@ -31,16 +31,24 @@ test('a rectangle’s sides are held to 1 cm where the lighting reads them, the 
   )
 })
 
-test('a light transmits through the profile surfaces only when it asks, casts and is movable', () => {
+// Mutant: the transmission held to a movable light (`=== 'movable'`), red on the stationary one,
+// whose shadow is drawn in the same maps; a static light let through, red on the baked one.
+test('a light transmits through the profile surfaces when it asks and casts a dynamic shadow, still or moving', () => {
   const store = createSceneLightStore()
   const word = (id: string) => rankAndFlags(kindWord(store, id))
   store.add({ ...LIGHT, id: 'asks', transmission: true, mobility: 'movable' })
   store.add({ ...LIGHT, id: 'still', transmission: true })
+  store.add({ ...LIGHT, id: 'baked', transmission: true, mobility: 'static' })
   store.add({ ...LIGHT, id: 'dark', transmission: true, mobility: 'movable', castsShadow: false })
   store.add({ ...LIGHT, id: 'plain', mobility: 'movable' })
   const cast = LIGHT_KIND.point + LIGHT_FLAG.castsShadow
   assert.equal(word('asks'), cast + LIGHT_FLAG.transmission)
-  assert.equal(word('still'), cast, 'a stationary light has its shadow baked')
+  assert.equal(
+    word('still'),
+    cast + LIGHT_FLAG.transmission,
+    'a stationary light: its shadow is drawn in the maps, thickness and all',
+  )
+  assert.equal(word('baked'), cast, 'a static light is baked, no dynamic shadow to read')
   assert.equal(word('dark'), LIGHT_KIND.point, 'no shadow, no transmission')
   assert.equal(word('plain'), cast, 'off by default')
   assert.throws(() => store.add({ ...LIGHT, id: 'bad', transmission: 1 as never }), /transmission/)
