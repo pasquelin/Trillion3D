@@ -64,6 +64,12 @@ export type PageRec = {
    *  `alwaysResidentKib` asks): the session's root cover holds it whatever the view
    *  (`../../frame/prepare/rootCover.ts`). */
   pinned?: true
+  /** On a page of a primitive cut at run time that its root cover holds: the ROOT PAGE it is packed
+   *  in — its name and the page's offset there —, 32 KiB at most of its cover's pages, as a compiled
+   *  mesh's root page holds its roots and its coarsest groups (`../runtime/runtimeCover.ts`). What
+   *  the pool and the residency read as its streaming page (`../rows/page/pageSlots.ts`,
+   *  `pageUnit`), never its request key: each page is still asked by its own address. */
+  rootUnit?: { readonly unit: string; readonly offset: number }
   /** One record of each bundle its bundle is installed after, closed up to the root cover — a world
    *  page's up to its HLOD cell's root pages —, in the cook's order (`./bundleDependencies.ts`): a
    *  request for this record brings the missing ones with it. */

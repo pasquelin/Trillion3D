@@ -4,6 +4,7 @@ import type { PageRec } from './types.ts'
 import type { DrawSource } from './drawSource.ts'
 import type { PageSurface } from '../pages/surface.ts'
 import { castsFrosted, showsInImprints } from '../../materials/surface/transparentShadow.ts'
+import { packRuntimeCover } from '../runtime/runtimeCover.ts'
 
 /**
  * ONE record per primitive page, shared by every placement of the primitive — its rows, its
@@ -20,7 +21,7 @@ export function createPageRecords(
   order: number,
   distanceField: boolean,
 ): PageRec[] {
-  return primitive.pages.map((page, pageIndex) => {
+  const records = primitive.pages.map((page, pageIndex): PageRec => {
     const entry = template.pages[pageIndex],
       cut = entry.cut,
       streamed = entry.placed
@@ -62,4 +63,7 @@ export function createPageRecords(
       renderOrder: order,
     }
   })
+  // A run-time cut's cover packed in root pages, as a compiled mesh's is (`PageRec.rootUnit`).
+  if (primitive.runtime) packRuntimeCover(records)
+  return records
 }
