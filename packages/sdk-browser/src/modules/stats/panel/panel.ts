@@ -1,7 +1,6 @@
 import type { StatsParts, StatsReport } from '../../../../../sdk-core/src/modules/stats/report.ts'
 import type { StatsTab } from '../../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { StatsWords } from '../../../../../sdk-core/src/modules/stats/words.ts'
-import type { ImageFigures } from '../../../../../sdk-core/src/modules/stats/shownImage.ts'
 import {
   collectStats,
   type StatsCollector,
@@ -53,9 +52,9 @@ import {
  * starts folded on a phone; a click on the header, or the key left of 1, folds it to that line; a
  * drag on the header moves it to another corner. Fold, corner, the details window's tab and the
  * stages unfolded are kept per viewer and per view size (`localStorage`); a tab the page asks for a
- * mount (`PanelOptions.tab`, `show`) opens the window on it, never kept. The header and the
- * summary's values say the last image shown, written as each image is shown (`createRenderer`);
- * the rest changes four times a second; all only while it is visible; folded with the window
+ * mount (`PanelOptions.tab`, `show`) opens the window on it, never kept. The header's rate is the
+ * last image shown's, written as each image is shown (`createRenderer`); its other numbers are the
+ * window's and change four times a second; all only while it is visible; folded with the window
  * closed, only its header line.
  */
 
@@ -139,7 +138,7 @@ function observeFrame(
  *  them, each time window with the options its reader was opened with (`StatsKeptWindows`). A
  *  frame's `bound` is the frame time's (`FrameBound`): `pacing` for whatever neither processor
  *  held. Schema 3: `quality` says what the world read draws at (`DrawnQuality`), where 1 and 2
- *  said nothing of it; `image`, added within it, the figures the header shows. */
+ *  said nothing of it. */
 export interface StatsInstrumentsReport extends StatsKeptWindows {
   readonly schema: 'trillion3d-stats/3'
   readonly url: string | null
@@ -154,9 +153,6 @@ export interface StatsInstrumentsReport extends StatsKeptWindows {
    *  hardware benchmark found, the resolution asked and the last image's size and scale of the
    *  world read, as they stand when the report is made; `null` for a world with no quality. */
   readonly quality: DrawnQuality | null
-  /** The figures the header and summary show as the report is made: the last image shown, never a
-   *  mean (`StatsCollector.image`). */
-  readonly image: ImageFigures
 }
 
 /** A panel mounted: what stops it, what opens a tab for this mount (never kept), and its
@@ -198,7 +194,6 @@ function reportOf(collector: StatsCollector, fault: string | null): StatsInstrum
     asked: { ...collector.ask, panel: collector.ask.panel && { ...collector.ask.panel } },
     timed: collector.timed(),
     quality: drawnQuality(collector.watched()),
-    image: { ...collector.image() },
     ...collector.kept(),
   }
 }
@@ -395,7 +390,7 @@ function mountPanel(
     meter,
   })
   undo.push(clock.stop)
-  // Each image shown is written as it lands (`createRenderer`'s `image`), never a mean.
+  // The header's rate is the image just shown's, written as it lands (`createRenderer`'s `image`).
   collector.onShown(clock.shown)
   undo.push(() => collector.onShown(null))
   const instruments = instrumentsOf(collector, state)

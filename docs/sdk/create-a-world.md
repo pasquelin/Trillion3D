@@ -297,17 +297,12 @@ times, each other world's too, and a step window for its `?profile` rows alone; 
 only while reports ask for it, closed three seconds after the last (a hidden panel). With a panel it
 files the world's frames from its start; the report made of them arrives with the panel's code (the
 stats panel family, the diagnostics family fetched beside it), and a module with no panel downloads
-neither and files nothing. The header (the rate and its ms, CPU · GPU) and the summary's values
-are never a mean: they say the last image shown, written as each image is shown, not at the
-panel's tick — its ms the real time from the image shown before it (`rafIntervalMs` summed over the
-images drawn since, a withheld one included: the time instrument's own `intervalMs`), the rate
-1000 over it, its CPU time, its refreshes, what bound it and its saving; the GPU and its idle the
-timer's last sample (`gpuFrameMs`, `gpuIdleMs`), marked `last` in the header and on their lines
-when it is an earlier image's — the timer measures one image in a few, and answers a few images
-late. While no image was drawn in the last second the header says `held`; while images were drawn
-and none shown (`withheld`, a world opening) it shows no rate and says `withheld`, its lines the
-last image drawn, the screen and a display bound none. The window's statistics stay in the hints,
-the details window and the download under their names: the summary lines' hints
+neither and files nothing. The header's rate (`fps`) is never a mean: it is the last image shown's,
+1000 over its real interval from the image shown before it (`rafIntervalMs`, the time
+instrument's own `intervalMs`, summed over the images drawn since, a withheld one included),
+written as each image is shown; none (`—`) while the window shows no image (`held`, `withheld`,
+said by its tag). Every other figure — the header's ms and CPU · GPU, every summary line — is the
+time window's, written four times a second. The panel is the one box of the instruments: the summary lines' hints
 give each time's `n`, median, 95th percentile and ± bound, the median interval on the display's grid
 (`p50 24.56 ms = 3 × 8.33 ms`), the frames held, the stutters, what bound the frame, the GPU samples
 taken and given up and the two clocks' steps; a still view (no image drawn in the last second) says
@@ -370,8 +365,7 @@ greyed with fewer than two roles read, each in the words `role.<role>`), unsettl
 record of one image (why, then its time: interval, refreshes, bound, CPU, GPU, outside, wait, one
 refresh sooner) and what the instruments cost (the panel's own ms a second, `cpu.diagnostic`, the
 GPU's `diagnostic` stage). The header, open, tags what was asked (`still measured`, `GPU timed 1 in 3`,
-`paused`); folded, it holds the dot, the rate, the image's time and CPU · GPU alone, each image
-shown written as it lands; nothing is asked until the viewer clicks, and nothing asked is kept across pages.
+`paused`); folded, it holds the dot, the rate, the image's time and CPU · GPU alone; nothing is asked until the viewer clicks, and nothing asked is kept across pages.
 A page dresses the folded panel as its own toolbars through custom properties set on a parent of the
 canvas — `--t3s-folded-surface`, `-border`, `-shadow`, `-radius`, `-text`, `-text-shadow`, `-rule`,
 `-ok`, `-warn`, `-bad` and `-blur` (a `backdrop-filter`, none by default) —, each the panel's own where
@@ -392,9 +386,7 @@ hardware benchmark found (`hardware`, `null` while none is known: a named preset
 resolution asked (`resolution`: `mode`, `scale` `null` where the mode's own, `dynamic`, `standard`
 for the engine's own) and the last image's `render` size and scale (`null` before one; a dynamic
 resolution moves them from image to image) — `schema: 'trillion3d-stats/3'`, where `/1` and `/2`
-held no `quality` —, and the figures the header and summary show (`image`: the last image shown,
-its `fps`, `shownMs`, `frameMs`, `cpuMs`, `gpuMs` with `gpuLast`, `waitMs`, `refreshes`, `bound`, …;
-`held`, `withheld`), which the download saves. A reset or another world chosen empties the windows.
+held no `quality` —, which the download saves. A reset or another world chosen empties the windows.
 
 **Why each image.** `const why = await world.diagnostic.why.open()` loads its reader with the
 diagnostics family, then records every image of every view, across the sessions the world opens,
