@@ -120,11 +120,13 @@ async function takenUp(
  * its waits and its request too, asking nothing more.
  */
 export function resumable(first: Response, watch: Watch, resumer: Resumer) {
+  const watched = watch.body(first)
+  // No body, or no headers to take it up by (a stand-in's answer): given as it is, never resumed.
+  if (!watched.body || !(first.headers instanceof Headers)) return watched
   const { status, statusText, headers } = first,
     span = spanOf(first),
     announced = status === 206 && span ? span.to - span.from + 1 : 0
-  let reader = watch.body(first).body?.getReader()
-  if (!reader) return first
+  let reader = watched.body.getReader()
   const stop = new AbortController()
   let given = 0,
     // A body's first byte is progress too: what failed before its answer is over.

@@ -17,7 +17,7 @@ import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
 import { mixedContent, originOf, resolved, unserved, unsendable } from './readArguments.ts'
-import { policyRefusal } from './pagePolicy.ts'
+import { metPolicy, policySeen } from './pagePolicy.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -62,12 +62,13 @@ export const letGo = (response: Response) => void response.body?.cancel().catch(
 /** What an optional file's absence answers: a 404, or the 403 of a store that hides what it lacks. */
 const ABSENT = new Set([403, 404])
 
-/** One read: its address and origin, its caller's signal, what goes with every request, its
- *  failures in a row, its body's cuts with no byte between (`cuts`), when its origin was last reached
- *  as it first failed since its last answer (`link.reached`, −1 none), and its address suspected
- *  cut off (`spent`): the tries left to confirm it, and why. */
+/** One read: its address resolved (`url`) and as its caller named it, its refusal's (`named`), its
+ *  origin, its caller's signal, what goes with every request, its failures in a row, its body's
+ *  cuts with no byte between, when its origin was last reached as it first failed since its last
+ *  answer (`link.reached`, −1 none), its address suspected cut off (`spent`): tries left, and why. */
 type Read = {
   url: string
+  named: string
   origin: string
   signal: AbortSignal | undefined
   request: Pick<RequestInit, 'headers' | 'priority'>
@@ -76,9 +77,11 @@ type Read = {
   reachedAt: number
   suspect: { left: number; why: string } | undefined
 }
-/** The tries that confirm an address cut off — refused for the session —, and their wait, ms. */
+/** The tries that confirm an address cut off — refused for the session —, and their wait, ms; why
+ *  a failure that met the page's policy is refused. */
 const CONFIRMS = 2,
-  CONFIRM_WAIT_MS = 1_000
+  CONFIRM_WAIT_MS = 1_000,
+  POLICY = "blocked by the page's Content-Security-Policy (connect-src)"
 type Watch = ReturnType<typeof watchActivity>
 /** One request of a read: its answer and the watch on it, or what it failed by and whether by the
  *  network — not the activity watch's silence. */
@@ -88,7 +91,7 @@ type Asked =
 /** `read`'s refusal: the answer it got, or the cause it failed by, with no status — `cutOff` when
  *  its address is cut off. */
 function refusal(read: Read, response?: Response, cause?: unknown, cutOff = false) {
-  const { url, failures } = read
+  const { named: url, failures } = read
   if (!response) {
     const tries = !failures ? '' : failures === 1 ? ' (one request)' : ` (${failures} requests)`
     return new EngineError('RESOURCE_HTTP_ERROR', `${url}: ${String(cause)}${tries}`, {
@@ -106,19 +109,19 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
 }
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
- *  its answer told to the gate; an aborted signal rejects with its reason, an address the page's
- *  Content-Security-Policy refused (`pagePolicy.ts`) is refused by name. */
+ *  its answer told to the gate; an aborted signal rejects with its reason. A failure that met the
+ *  page's Content-Security-Policy (`pagePolicy.ts`) is refused by name, cut off; one that is no
+ *  network error (a `TypeError`) nor the activity watch's silence, as it came. */
 async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
   const { url, origin, signal, request } = read
   signal?.throwIfAborted()
   const held = heldFolders.answer(url, headers)
   if (held) return { response: held, watch: watchActivity(signal) }
-  const refused = policyRefusal(url)
-  if (refused) throw refusal(read, undefined, refused, true)
   const gate = link.ready(origin, signal)
   if (gate) await gate
   signal?.throwIfAborted()
-  const watch = watchActivity(signal)
+  const watch = watchActivity(signal),
+    seen = policySeen()
   try {
     const response = await fetch(url, { ...request, headers, signal: watch.signal })
     link.answered(origin, url)
@@ -126,7 +129,10 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   } catch (cause) {
     watch.end()
     signal?.throwIfAborted()
-    return { cause, network: !(cause instanceof DOMException && cause.name === 'TimeoutError') }
+    if (await metPolicy(seen)) throw refusal(read, undefined, POLICY, true)
+    const silence = cause instanceof DOMException && cause.name === 'TimeoutError'
+    if (!silence && !(cause instanceof TypeError)) throw refusal(read, undefined, cause)
+    return { cause, network: !silence }
   }
 }
 
@@ -161,7 +167,7 @@ async function confirmed(read: Read, cause: unknown) {
   const why = await blamed(read)
   read.suspect = undefined
   if (why)
-    throw refusal(read, undefined, `cannot read ${read.url}: ${why} (${String(cause)})`, true)
+    throw refusal(read, undefined, `cannot read ${read.named}: ${why} (${String(cause)})`, true)
 }
 
 /** The failure of `read` that may pass, counted and waited out (`quickWait`, above the server's
@@ -248,9 +254,9 @@ const resumerOf = (read: Read): Resumer => ({
  * the read waits at its gate, holding its place, as long as the network is down — but where its
  * origin answered meanwhile: its address alone is suspected, probed, and still failing by the
  * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
- * http address on an https page is refused at once (mixed content), as are an address the page's
- * Content-Security-Policy refused and the failure of one no network serves. A refusal another request
- * would meet again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError`
+ * http address on an https page is refused at once (mixed content), as are a failure that met the
+ * page's Content-Security-Policy, one no network error, and one of an address no network serves. A
+ * refusal another request would meet again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError`
  * naming the address; a caller that keeps a read alive longer — the page streamer
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
  * and asks nothing more; `request` goes with every request: its `headers` (a texture tile's
@@ -263,21 +269,16 @@ export async function checked(
   request: Pick<RequestInit, 'headers' | 'priority'> = {},
 ) {
   // Resolved once against the page: every request, probe and gate of the read names it so.
+  const named = url
   if (!heldFolders.holds(url)) url = resolved(url)
   const read: Read = {
-    url,
-    origin: originOf(url),
-    signal,
-    request,
-    failures: 0,
-    cuts: 0,
-    reachedAt: -1,
-    suspect: undefined,
+    ...{ url, named, origin: originOf(url), signal, request },
+    ...{ failures: 0, cuts: 0, reachedAt: -1, suspect: undefined },
   }
   const unsent = unsendable(url, signal, request)
   if (unsent) throw unsent
-  const mixed = 'blocked: an http address on an https page (mixed content)'
-  if (mixedContent(url)) throw refusal(read, undefined, mixed, true)
+  const mixed = mixedContent(url)
+  if (mixed) throw refusal(read, undefined, mixed, true)
   const { response, watch } = await answered(read)
   if (response.ok) return resumable(response, watch, resumerOf(read))
   letGo(response)
