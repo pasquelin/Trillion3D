@@ -86,6 +86,22 @@ function wantedOf(
   }
 }
 
+/** Adds the placement `index` lists at `listed`, of the root of its first rank, where it is measured. */
+function addListed(
+  table: ObjectTable,
+  index: PlacedIndex<MeshField, TrackedRoot>,
+  listed: number,
+  roots: readonly TrackedRoot[],
+  moving: (rank: number) => boolean,
+  maxRadius: number,
+) {
+  const rank = firstRank(index, listed)
+  const root = roots[rank]
+  const field = index.placed[listed]!
+  const box = measure(root, field, maxRadius)
+  if (box) addObject(table, rank, root, field, box, moving(rank))
+}
+
 /** Reads the roots again as a whole, `listRoot` listing in `index` the fields each is placed as:
  *  the placements gone removed, the new ones added. */
 function resync(
@@ -115,14 +131,8 @@ function resync(
         if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) removeObject(table, at)
       }
     }
-    for (let listed = 0; listed < index.count; listed++) {
-      if (index.claimed[listed]) continue
-      const rank = firstRank(index, listed)
-      const root = roots[rank]
-      const field = index.placed[listed]!
-      const box = measure(root, field, maxRadius)
-      if (box) addObject(table, rank, root, field, box, moving(rank))
-    }
+    for (let listed = 0; listed < index.count; listed++)
+      if (!index.claimed[listed]) addListed(table, index, listed, roots, moving, maxRadius)
   } finally {
     endRead(index)
   }
@@ -146,6 +156,37 @@ interface Awaited {
   readonly byTree: Map<RayTracingTree, AwaitedTree>
   whole: number
   read: boolean
+  /** Hears `root`, at `rank`, found awaiting `tree`'s field by the whole read going (`wantedOf`). */
+  readonly hear: (rank: number, root: TrackedRoot, tree: RayTracingTree) => void
+  /** Lets `tree` go, its roots with it, where the last whole read did not find it awaited. */
+  readonly stale: (held: AwaitedTree, tree: RayTracingTree) => void
+}
+
+/** No root awaited yet; its steps made once, with it. */
+function createAwaited() {
+  const awaited: Awaited = {
+    byTree: new Map(),
+    whole: 0,
+    read: false,
+    hear(rank, root, tree) {
+      let held = awaited.byTree.get(tree)
+      if (!held) {
+        held = { ranks: new Int32Array(4), roots: [], count: 0, whole: awaited.whole }
+        awaited.byTree.set(tree, held)
+      } else if (held.whole !== awaited.whole) {
+        held.whole = awaited.whole
+        held.roots.fill(undefined, 0, held.count)
+        held.count = 0
+      }
+      held.ranks = resized(held.ranks, held.count + 1)
+      held.ranks[held.count] = rank
+      held.roots[held.count++] = root
+    },
+    stale(held, tree) {
+      if (held.whole !== awaited.whole) awaited.byTree.delete(tree)
+    },
+  }
+  return awaited
 }
 
 /** The ranks of the roots `placeEnded` places, `endedCount` of them, ascending: grown, never made
@@ -203,13 +244,8 @@ function placeEnded(
       const rank = endedRanks[at]
       if (!roots[rank].retired) listRoot(roots[rank], rank)
     }
-    for (let listed = 0; listed < index.count; listed++) {
-      const rank = firstRank(index, listed)
-      const root = roots[rank]
-      const field = index.placed[listed]!
-      const box = measure(root, field, maxRadius)
-      if (box) addObject(table, rank, root, field, box, moving(rank))
-    }
+    for (let listed = 0; listed < index.count; listed++)
+      addListed(table, index, listed, roots, moving, maxRadius)
   } finally {
     endRead(index)
   }
@@ -265,6 +301,59 @@ function pollListed(
   return true
 }
 
+/** The roots a walk of them last read, their count, the scene's `epoch` and the layout's `ranks`
+ *  then: a walk at the same four reads nothing new. Written over, never made again. */
+interface RootsRead {
+  roots: readonly TrackedRoot[] | undefined
+  count: number
+  epoch: number
+  ranks: number
+}
+
+const unread = (): RootsRead => ({ roots: undefined, count: -1, epoch: NaN, ranks: NaN })
+
+/** Whether `roots` at `epoch` and `ranks` are other than `read` last held. */
+const otherThan = (read: RootsRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
+  roots !== read.roots ||
+  roots.length !== read.count ||
+  epoch !== read.epoch ||
+  ranks !== read.ranks
+
+/** `read` holds `roots` at `epoch` and `ranks`. */
+function hold(read: RootsRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) {
+  read.roots = roots
+  read.count = roots.length
+  read.epoch = epoch
+  read.ranks = ranks
+}
+
+/** Each placement of `objects` reads its root, a stand-in that of the world root it stands for
+ *  (`standsFor`): what `createWrittenItems` names their owners by, made once. */
+const ownersOf =
+  (objects: ObjectTable['objects']) => (visit: (item: number, owner: number) => void) => {
+    for (let at = 0; at < objects.length; at++)
+      visit(at, objects[at].root.standsFor ?? objects[at].rank)
+  }
+
+/** Whether the placements of `table` are level with `roots` by a poll since revision `from`: none
+ *  where `to` is the same, those `written` lists where it can, else them all. */
+function polledSince(
+  table: ObjectTable,
+  written: ReturnType<typeof createWrittenItems>,
+  owners: ReturnType<typeof ownersOf>,
+  from: number,
+  to: number,
+  writtenRank: ((write: number) => number) | undefined,
+  roots: readonly TrackedRoot[],
+  moving: (rank: number) => boolean,
+  maxRadius: number,
+) {
+  if (to === from) return true
+  return written.take(table.objects.length, owners, from, to, writtenRank)
+    ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
+    : poll(table, roots, moving, maxRadius)
+}
+
 /** How the tracker places the run-time fields that ended since a sync: `version` moves each time
  *  one ends, `place` places those since `since` (`placeEnded`), false where it cannot, and `read`
  *  lets go those up to a version a whole read placed (`EndedFields.readTo`). */
@@ -292,18 +381,11 @@ export function createSync(
   ended?: PlacesEnded,
 ) {
   const { objects } = table
-  let lastRoots: readonly TrackedRoot[] | undefined
-  let lastCount = -1
-  let lastEpoch = NaN
-  let lastRanks = NaN
+  const last = unread()
   let lastRevision = NaN
   let lastVersion = NaN
   const written = createWrittenItems()
-  // Each placement reads its root, a stand-in that of the world root it stands for (`standsFor`).
-  const owners = (visit: (item: number, owner: number) => void) => {
-    for (let at = 0; at < objects.length; at++)
-      visit(at, objects[at].root.standsFor ?? objects[at].rank)
-  }
+  const owners = ownersOf(objects)
   return (
     roots: readonly TrackedRoot[],
     moving: (rank: number) => boolean,
@@ -313,11 +395,7 @@ export function createSync(
     writtenRank?: (write: number) => number,
     ranks = 0,
   ) => {
-    const shaped =
-      roots !== lastRoots ||
-      roots.length !== lastCount ||
-      epoch !== lastEpoch ||
-      ranks !== lastRanks
+    const shaped = otherThan(last, roots, epoch, ranks)
     const version = ended ? ended.version() : NaN
     const landed = !!ended && version !== lastVersion
     if (!shaped && !landed && revision === lastRevision) return
@@ -326,10 +404,7 @@ export function createSync(
     lastRevision = NaN
     const polled =
       !shaped &&
-      (revision === from ||
-        (written.take(objects.length, owners, from, revision, writtenRank)
-          ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
-          : poll(table, roots, moving, maxRadius)))
+      polledSince(table, written, owners, from, revision, writtenRank, roots, moving, maxRadius)
     // The fields that ended placed where the rest is level; a sync that throws there reads the roots
     // as a whole next, the trees it was handed let go.
     const since = lastVersion
@@ -339,16 +414,52 @@ export function createSync(
     // Placements added: the chains of the written ranks no longer hold them.
     if (objects.length !== held) written.forget()
     if (!level) {
-      lastRoots = roots
-      lastCount = roots.length
-      lastEpoch = epoch
-      lastRanks = ranks
+      hold(last, roots, epoch, ranks)
       written.forget()
       readWhole(roots, moving, maxRadius)
       ended?.read(version)
     }
     lastVersion = version
     lastRevision = revision
+  }
+}
+
+/** The tracker's whole read of the roots (`resync`), `list` listing in `index` the fields each
+ *  root is placed as and `awaited` hearing those that await theirs, the trees no longer awaited let
+ *  go: made once. */
+function wholeReader(
+  table: ObjectTable,
+  index: PlacedIndex<MeshField, TrackedRoot>,
+  awaited: Awaited,
+  list: (root: TrackedRoot, rank: number) => void,
+) {
+  return (roots: readonly TrackedRoot[], moving: (rank: number) => boolean, maxRadius: number) => {
+    awaited.whole++
+    awaited.read = false
+    resync(table, index, list, roots, moving, maxRadius)
+    // `Map.clear` makes a table anew even for an empty map: an entry is written over, never made
+    // again, so a whole read of the roots as they stood makes nothing, whether roots await or not.
+    if (awaited.byTree.size) awaited.byTree.forEach(awaited.stale)
+    awaited.read = true
+  }
+}
+
+/** How the tracker places the run-time fields `ended` names (`PlacesEnded`), `listRoot` listing in
+ *  `index` the fields of the roots `awaited` heard: made once. */
+function placesEndedOf(
+  ended: EndedFields,
+  table: ObjectTable,
+  index: PlacedIndex<MeshField, TrackedRoot>,
+  awaited: Awaited,
+  listRoot: (root: TrackedRoot, rank: number) => void,
+): PlacesEnded {
+  return {
+    version: () => ended.version,
+    read: (version) => ended.readTo(version),
+    place(since, roots, moving, maxRadius) {
+      const trees = ended.endedSince(since)
+      return !!trees && placeEnded(table, index, awaited, trees, listRoot, roots, moving, maxRadius)
+    },
   }
 }
 
@@ -364,57 +475,18 @@ export function createObjectTracker(
   const table = createObjectTable(atlas)
   const { objects } = table
   // The roots `ask` last walked: walked again where `sync` would read them again as a whole.
-  let askedRoots: readonly TrackedRoot[] | undefined
-  let askedCount = -1
-  let askedEpoch = NaN
+  const asked = unread()
   // What a whole read lists, and the steps that list each root's fields, made once.
   const index = createPlacedIndex<MeshField, TrackedRoot>()
   const listed = (rank: number, field: MeshField) => listPlaced(index, rank, field)
   const listRoot = (root: TrackedRoot, rank: number) =>
     wantedOf(fields, runtime, root, rank, listed)
   // The roots a whole read finds awaiting their run-time field, placed as each lands.
-  const awaited: Awaited = { byTree: new Map(), whole: 0, read: false }
-  const awaiting = (rank: number, root: TrackedRoot, tree: RayTracingTree) => {
-    let held = awaited.byTree.get(tree)
-    if (!held) {
-      held = { ranks: new Int32Array(4), roots: [], count: 0, whole: awaited.whole }
-      awaited.byTree.set(tree, held)
-    } else if (held.whole !== awaited.whole) {
-      held.whole = awaited.whole
-      held.roots.fill(undefined, 0, held.count)
-      held.count = 0
-    }
-    held.ranks = resized(held.ranks, held.count + 1)
-    held.ranks[held.count] = rank
-    held.roots[held.count++] = root
-  }
-  // A tree the last whole read did not find awaited let go, its roots with it.
-  const stale = (held: AwaitedTree, tree: RayTracingTree) => {
-    if (held.whole !== awaited.whole) awaited.byTree.delete(tree)
-  }
+  const awaited = createAwaited()
   const listWhole = (root: TrackedRoot, rank: number) =>
-    wantedOf(fields, runtime, root, rank, listed, awaiting)
-  const readWhole = (
-    roots: readonly TrackedRoot[],
-    moving: (rank: number) => boolean,
-    maxRadius: number,
-  ) => {
-    awaited.whole++
-    awaited.read = false
-    resync(table, index, ended ? listWhole : listRoot, roots, moving, maxRadius)
-    // `Map.clear` makes a table anew even for an empty map: an entry is written over, never made
-    // again, so a whole read of the roots as they stood makes nothing, whether roots await or not.
-    if (awaited.byTree.size) awaited.byTree.forEach(stale)
-    awaited.read = true
-  }
-  const placesEnded: PlacesEnded | undefined = ended && {
-    version: () => ended.version,
-    read: (version) => ended.readTo(version),
-    place(since, roots, moving, maxRadius) {
-      const trees = ended.endedSince(since)
-      return !!trees && placeEnded(table, index, awaited, trees, listRoot, roots, moving, maxRadius)
-    },
-  }
+    wantedOf(fields, runtime, root, rank, listed, awaited.hear)
+  const readWhole = wholeReader(table, index, awaited, ended ? listWhole : listRoot)
+  const placesEnded = ended && placesEndedOf(ended, table, index, awaited, listRoot)
   return {
     objects,
     /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
@@ -433,11 +505,8 @@ export function createObjectTracker(
      *  compile, not from the image that can place it. A root a class move retired asks nothing, as
      *  `sync` reads none; the same roots at the same `epoch` are not walked again. */
     ask(roots: readonly TrackedRoot[], epoch: number) {
-      if (!runtime || (roots === askedRoots && roots.length === askedCount && epoch === askedEpoch))
-        return
-      askedRoots = roots
-      askedCount = roots.length
-      askedEpoch = epoch
+      if (!runtime || !otherThan(asked, roots, epoch, 0)) return
+      hold(asked, roots, epoch, 0)
       for (let rank = 0; rank < roots.length; rank++)
         if (!roots[rank].retired) wantedOf(fields, runtime, roots[rank], rank, NOWHERE)
     },

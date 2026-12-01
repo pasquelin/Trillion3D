@@ -1,0 +1,188 @@
+// What the tests of the run-time fields that land make the tracker of (`objectTrackerEnded.test.ts`,
+// `objectTrackerEndedWhole.test.ts`): generated worlds of several trees of many placements each, the
+// builds that end as the session tells them, and a tracker told them beside one that reads the roots
+// again as a whole at each landing, as the scene did.
+import assert from 'node:assert/strict'
+import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import type { AtlasState } from './atlasState.ts'
+import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
+import { field, IDENTITY, type Root } from './objectTracker.fixture.ts'
+import { readTo, type Fields } from './runtime/fieldLine.ts'
+
+const NONE: readonly never[] = []
+
+/** The builds followed, none ending (`EndedFields`): a whole read lets go of the trees ended up to
+ *  the version it read, through the fields' own step. What the allocation tests read the roots by. */
+export function noneEnding(): EndedFields {
+  const line = { closed: [], closedFrom: 0 } as unknown as Fields
+  return { version: 0, endedSince: () => NONE, readTo: (read) => readTo(line, read) }
+}
+
+/** Numbers from `seed`, the same each run. */
+function numbers(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+}
+
+/** An atlas that numbers each field the first time it is referenced, as the scene's does. */
+export function countingAtlas() {
+  const ids = new Map<MeshField, number>()
+  return {
+    reference: (placed: MeshField) => {
+      if (!ids.has(placed)) ids.set(placed, ids.size)
+      return ids.get(placed)!
+    },
+    release: () => undefined,
+  } as unknown as AtlasState
+}
+
+/** The builds of the run-time fields as the session's are told: a field built for a tree at a time,
+ *  the version moving, the trees ended since a version handed once to the one reader. */
+export function builds() {
+  const built = new Map<RayTracingTree, MeshField>()
+  const closed: RayTracingTree[] = []
+  let closedFrom = 0,
+    version = 0,
+    asked = 0
+  const ended: EndedFields = {
+    get version() {
+      return version
+    },
+    endedSince(since) {
+      if (!(since >= closedFrom && since <= version)) return undefined
+      const trees = closed.slice(since - closedFrom)
+      closed.length = 0
+      closedFrom = version
+      return trees
+    },
+    readTo(read) {
+      const gone = Math.min(read - closedFrom, closed.length)
+      if (!(gone > 0)) return
+      closed.splice(0, gone)
+      closedFrom += gone
+    },
+  }
+  return {
+    ended,
+    runtime: (root: TrackedRoot) => (asked++, root.rayTracing && built.get(root.rayTracing)),
+    land(tree: RayTracingTree, placed: MeshField | undefined) {
+      if (placed) built.set(tree, placed)
+      version++
+      closed.push(tree)
+    },
+    get asked() {
+      return asked
+    },
+    /** The trees ended the fields still hold for the reader. */
+    get held() {
+      return closed.length
+    },
+    /** The log let go, as past what the fields hold. */
+    lose() {
+      closed.length = 0
+      closedFrom = version + 1
+    },
+  }
+}
+
+type World = ReturnType<typeof world>
+
+/** A world of `trees` trees of `each` placements, interleaved, some at the same world as another of
+ *  their tree, some retired, some too large to keep, and compiled roots among them; one field a tree,
+ *  some failing. */
+export function world(seed: number, trees: number, each: number) {
+  const random = numbers(seed)
+  const kinds = Array.from({ length: trees }, (_, k) => ({ id: k }) as unknown as RayTracingTree)
+  const fields = kinds.map(
+    (_, k) => (k % 7 === 6 ? undefined : { ...field, mesh: -1 - k }) as MeshField | undefined,
+  )
+  const roots: Root[] = []
+  // Two roots placing a tree at one world are one placement: a poll moves it with the first, the
+  // second left unplaced till a whole read — a gap of the poll's own, said in #1606, which no move
+  // here opens.
+  const twins = new Set<Root>()
+  const at = (x: number, z: number, scale = 1) => {
+    const elements = new Float64Array(IDENTITY)
+    for (const k of [0, 5, 10]) elements[k] = scale
+    elements[12] = x
+    elements[14] = z
+    return { elements }
+  }
+  for (let k = 0; k < trees * each; k++) {
+    const tree = kinds[Math.floor(random() * trees)]
+    const x = Math.round(random() * 1000),
+      z = Math.round(random() * 1000)
+    const scale = random() < 0.03 ? 1e6 : 1
+    roots.push({ runtime: true, rayTracing: tree, world: at(x, z, scale), worldAt: 0 })
+    if (random() < 0.08) {
+      twins.add(roots[roots.length - 1])
+      roots.push({ runtime: true, rayTracing: tree, world: at(x, z, scale), worldAt: 0 })
+      twins.add(roots[roots.length - 1])
+    }
+    if (random() < 0.04)
+      roots.push({ runtime: true, rayTracing: tree, retired: true, world: at(x, z), worldAt: 0 })
+    if (random() < 0.1) roots.push({ mesh: 0, world: at(x + 0.5, z), worldAt: 0 })
+  }
+  return { random, kinds, fields, roots, twins }
+}
+
+/** What a placement is in a table: its root, by rank in `roots`, and every number its records take. */
+const tableOf = (tracker: ReturnType<typeof createObjectTracker>, roots: readonly TrackedRoot[]) =>
+  tracker.objects.map((entry) => ({
+    root: roots.indexOf(entry.root),
+    ...{ rank: entry.rank, instance: entry.instance, mesh: entry.field.mesh, asset: entry.asset },
+    ...{ version: entry.version, visible: entry.visible, parked: entry.parked },
+    ...{ moving: entry.moving, mark: entry.mark, drawDistance: entry.drawDistance },
+    box: Array.from(entry.box),
+    world: Array.from(entry.world),
+  }))
+
+/** Two trackers over `w`: `placed`, told the builds that end, and `whole`, which reads the roots
+ *  again as a whole at each one, as the scene did — its epoch the builds' version. */
+export function pair(w: World) {
+  const told = builds()
+  const fields = new Map([[0, [field]]])
+  const placed = createObjectTracker(fields, countingAtlas(), told.runtime, told.ended)
+  const whole = createObjectTracker(fields, countingAtlas(), told.runtime)
+  let revision = 0
+  const moving = (rank: number) => rank % 5 === 0
+  const sync = (moved: boolean) => {
+    if (moved) revision++
+    placed.sync(w.roots, moving, 0, 1e5, revision)
+    whole.sync(w.roots, moving, told.ended.version, 1e5, revision)
+  }
+  const same = (step: string) => {
+    assert.deepEqual(tableOf(placed, w.roots), tableOf(whole, w.roots), `${step}: the placements`)
+    assert.deepEqual(placed.takeModified(), whole.takeModified(), `${step}: the regions named`)
+    const written = new Set(whole.takeUpload())
+    for (const at of placed.takeUpload())
+      assert.ok(written.has(at), `${step}: record ${at} written where the whole read writes it`)
+  }
+  return { told, placed, whole, sync, same }
+}
+
+/** Moves, hides or parks a few roots, their worlds' numbers moved as the engine moves them. */
+export function stir(w: World) {
+  for (let k = 0; k < 6; k++) {
+    const root = w.roots[Math.floor(w.random() * w.roots.length)]
+    const pick = w.random()
+    if (pick < 0.6 && !w.twins.has(root)) {
+      ;(root.world.elements as Float64Array)[12] += 3
+      root.worldAt = (root.worldAt ?? 0) + 1
+    } else if (pick < 0.8) root.hidden = !root.hidden
+    else root.parked = !root.parked
+  }
+}
+
+/** The placements of a table, ordered by their roots and fields: what they are, wherever they lie. */
+export const placementsOf = (
+  tracker: ReturnType<typeof createObjectTracker>,
+  roots: readonly TrackedRoot[],
+) =>
+  tableOf(tracker, roots)
+    .map(({ asset: _asset, ...placement }) => placement)
+    .sort((a, b) => a.rank - b.rank || a.mesh - b.mesh)

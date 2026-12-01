@@ -7,23 +7,10 @@
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
-import { atlas, field, rootAt } from './objectTracker.fixture.ts'
+import { placingEveryKind } from './objectTracker.fixture.ts'
 
 test('a whole read of the roots as they stood allocates nothing, whatever they place', () => {
-  const tiles = [field, { ...field, tile: 1 }] as MeshField[]
-  const cell = { ...field, mesh: 9, hlodCell: true } as MeshField
-  const built = { ...field, mesh: -1 } as MeshField
-  const roots: TrackedRoot[] = Array.from({ length: 64 }, (_, k) => {
-    const root = rootAt(k * 10)
-    if (k % 4 === 1) return { ...root, runtime: true }
-    if (k % 4 === 2) return { ...root, field: cell, instance: k & 4, standsFor: 0 }
-    return root
-  })
-  const tracker = createObjectTracker(new Map([[0, tiles]]), atlas, () => built)
-  const moving = () => false
-  tracker.sync(roots, moving, 0, 1e9)
+  const { tracker, roots, moving } = placingEveryKind()
   const placed = tracker.objects.length
   let epoch = 0
   const bytes = grown(() => tracker.sync(roots, moving, ++epoch, 1e9), [tracker.sync])
