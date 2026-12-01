@@ -60,7 +60,11 @@ Declared exceptions, each held to bits the rule would change:
   `packages/sdk-core/src/world/animation/ik.ts`; `closes` of
   `packages/sdk-core/src/world/math/curves.ts` (gap under 1e-12, `shapeClose.test.ts`); `spriteRow`
   of `packages/sdk-browser/src/session/world/poses/poses.ts`; normals of
-  `scripts/dev/fixtures/garden-source.ts`.
+  `scripts/dev/fixtures/garden-source.ts`; `hypot2` and `hypot3` in the hard charts
+  (`bench/kit/charts/`: `dense-geometry.ts`, `denseGeometryShapes.ts`, `farDistrictShapes.ts`,
+  `manyLightsBays.ts`, `materialWallShapes.ts`, `reflectionHallCorner.ts`,
+  `reflectionHallMovers.ts`, `shadowYardKit.ts`), whose worlds were laid with `Math.hypot` and keep
+  its bits.
 - Plain root without the band, twin of the Rust vectors (`packages/math/rust/src/vector/vec2.rs`,
   `vec3.rs`): `plainLength3`, `plainLength2` (`vector/vector.ts`), the rule of every TypeScript twin
   of a Rust function; `clusterErrorAtDepth`, `clusterErrorPixels` of

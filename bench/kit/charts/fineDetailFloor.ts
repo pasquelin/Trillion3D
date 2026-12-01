@@ -2,7 +2,7 @@
  * The fine detail chart's floor (`fine-detail.ts`): the fine grid running from the wall to the far
  * end, the fan and the propeller turning, and the cloud of small leaves, still and swaying.
  */
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import {
   WALL_Z,
@@ -100,7 +100,7 @@ function blades(
       hub[2],
       0,
       0,
-      angle - Math.PI / 2,
+      angle - HALF_PI,
       ...blade,
     )
   }

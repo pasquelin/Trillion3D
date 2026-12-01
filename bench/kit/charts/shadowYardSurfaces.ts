@@ -16,7 +16,7 @@
  * - Curved on curved: a torus knot casting onto a sphere that sits on a raised grid of bars, the
  *   grid casting onto the ground: a shadow on a curve, from a curve, through thin bars.
  */
-import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+import { DEG2RAD, HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import { SUN_ELEVATION, type Placement, type YardKit } from './shadowYardKit.ts'
 
@@ -144,7 +144,7 @@ function curved(kit: YardKit, [x, , z]: Vec3) {
     geometry.torusKnot(0.45, 0.1, 256, 24),
     kit.paint('#c08a5a', 0.45),
     [x, 1.15, z],
-    [0, Math.PI / 2, 0],
+    [0, HALF_PI, 0],
   )
 }
 

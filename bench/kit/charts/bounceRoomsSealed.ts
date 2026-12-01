@@ -15,6 +15,7 @@ import {
   type BounceRoomsKit,
   type BounceRoomsVariant,
 } from './bounceRoomsShell.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** A sealed room's inner width, metres. */
 export const ROOM = 4
@@ -96,7 +97,7 @@ export function colouredBox(kit: BounceRoomsKit, x0: number, variant: BounceRoom
   )
   // A rectangle light looks down its own −z: turned to look down.
   panel.position.set(middle, HEIGHT - 0.03, -DEPTH / 2)
-  panel.rotation.x = -Math.PI / 2
+  panel.rotation.x = -HALF_PI
 }
 
 /** A SMALL BRIGHT SOURCE: a dark sealed room lit by one emissive bead of a few centimetres on a

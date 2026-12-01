@@ -18,10 +18,11 @@ import {
   type BounceRoomsVariant,
 } from './bounceRoomsShell.ts'
 import { ROOM } from './bounceRoomsSealed.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 
 /** The S corridor's cells, `CELL` wide along x and deep along z, by column and row, row 0 at the
  *  front: in at the first column's front, back, across, forward to a dead end. */
-export const CELL: readonly [number, number] = [1.2, 1.25]
+const CELL: readonly [number, number] = [1.2, 1.25]
 const S_CELLS: readonly (readonly [number, number])[] = [
   [0, 0],
   [0, 1],
@@ -114,7 +115,7 @@ export function movingSuite(kit: BounceRoomsKit, x0: number, variant: BounceRoom
   // Hinged on the doorway's left jamb, turning inward, −z, as `rotation.y` grows.
   const door = kit.hinged([x0 + 1.2, 0.01, WALL / 2], [1, 2.09, 0.04], '#6f5a44')
   /** The turn at `time` of a cycle of `period` seconds, shifted by the building's phase. */
-  const angle = (time: number, period: number) => (2 * Math.PI * (time + phase)) / period
+  const angle = (time: number, period: number) => (TAU * (time + phase)) / period
   const middle = x0 + SUITE / 2
   travellingLamp(
     kit,
@@ -124,7 +125,7 @@ export function movingSuite(kit: BounceRoomsKit, x0: number, variant: BounceRoom
   const slider = kit.box([-0.5, 0.6, -DEPTH], [0.5, 2, -DEPTH + 0.05], variant.panel)
   const rest = x0 + ROOM + WALL + ROOM / 2
   kit.movers.push((time) => {
-    door.rotation.y = (Math.PI / 2) * (0.5 - 0.5 * Math.cos(angle(time, DOOR_PERIOD)))
+    door.rotation.y = HALF_PI * (0.5 - 0.5 * Math.cos(angle(time, DOOR_PERIOD)))
     slider.position.x = rest + PANEL.reach * Math.sin(angle(time, PANEL.period))
   })
 }

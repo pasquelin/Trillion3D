@@ -8,6 +8,7 @@
 import { lerp } from '../../../packages/math/src/scalar/reals.ts'
 import type { ChartEngine, ChartWorld, Vec3 } from './chart.ts'
 import { shownNodes } from './room.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A number in [0, 1) of `k` and `salt`, the same at every call: the scatter of a chart that may
  *  use no random. */
@@ -66,7 +67,8 @@ export function fogShaftsLamps(
     const hue = Math.floor(fogShaftsHash(k, 23) * HUES)
     const node = object.mesh(bulb, paints[hue]!)
     const at = restOf(k)
-    sways.push(...at, 0.6 + 0.9 * fogShaftsHash(k, 24), 6.283 * fogShaftsHash(k, 25))
+    appendAll(sways, at)
+    sways.push(0.6 + 0.9 * fogShaftsHash(k, 24), 6.283 * fogShaftsHash(k, 25))
     node.position.set(...at)
     node.castShadow = false
     const color = fogShaftsHue(hue / HUES)

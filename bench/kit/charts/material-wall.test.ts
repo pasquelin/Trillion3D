@@ -14,7 +14,8 @@ import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { texture } from '../../../packages/sdk-browser/src/materials/live/index.ts'
 import type { ChartWorld } from './chart.ts'
 import { MATERIAL_WALL_STATIONS, materialWall, materialWallKeyAt } from './material-wall.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids, worldBox } from './tourSolids.fixture.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
+import { worldBox } from './tourSolids.fixture.ts'
 import { transmitsOf } from '../../../packages/sdk-core/src/scene/light/fields.ts'
 import { lampRecord } from '../../../packages/sdk-core/src/world/light/lightRecord.ts'
 import type { Light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -147,7 +148,13 @@ test('the tour cuts into the furnace and out of it, and nowhere else', async (t)
 
 // Mutant: the stations as they stood, gliding from shelf 10 through the furnace's box: red, named.
 test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
-  assert.deepEqual(await tourThroughSolids(t, materialWall, MATERIAL_WALL_STATIONS), [])
+  const { crossed, movers } = await tourThroughSolids(t, materialWall, MATERIAL_WALL_STATIONS)
+  assert.deepEqual(crossed, [])
+  // No shape of the studio moves: its key light alone travels, no shape the eye could enter.
+  assert.ok(
+    movers.every((count) => count === 0),
+    `the movers the sweep saw: ${movers}`,
+  )
 })
 
 // Mutant: the key light left `stationary`, red, named.
