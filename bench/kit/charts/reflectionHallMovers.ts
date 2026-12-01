@@ -2,7 +2,7 @@
  * The reflection hall's blocks and movers (`reflection-hall.ts`): the blocks hovering over the
  * mirror, whose underside only the mirror sees; the balls orbiting over it, the racers over the
  * rough strips, the lamp swinging before a white screen. What moves is a pure function of the
- * world's time.
+ * world's time; the lamp that swings is `movable`, as the engine is told of a light that moves.
  */
 import { TAU } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
@@ -111,6 +111,7 @@ export function reflectionHallMoving(kit: ReflectionHallKit) {
     outerConeAngle: 0.6,
     innerConeAngle: 0.3,
     castShadow: true,
+    mobility: 'movable',
     position: swingAt(0),
   })
   world.scene.add(lamp)

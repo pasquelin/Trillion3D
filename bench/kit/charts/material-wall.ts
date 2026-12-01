@@ -30,7 +30,9 @@
  * shelf 6, where the stripes bend; close on shelf 8, the glow; a cut into the furnace, the camera
  * inside its box, and a cut out; close on shelf 10, the relief seen near; along the wall at a
  * grazing angle, where the far sections repeat; far back, the wall small, where the bumps and
- * grooves fall many to a pixel.
+ * grooves fall many to a pixel. Between shelf 10 and the view along the wall the eye passes a point
+ * it does not stand at, out before the furnace's box, so that no glide carries it through it: a
+ * station of the list, stood at for no time.
  *
  * The load multiplies the density of every grid, from 3 by 3 to 9 by 9 cells a bay — as many
  * spheres as a shelf holds, each with its own material —, then the sections of the wall repeated
@@ -63,7 +65,7 @@ const before = (b: number, out: number, aside = 0, up = 0): Vec3 => {
 }
 const at = materialWallBayAt
 
-const STATIONS: readonly Station[] = [
+export const MATERIAL_WALL_STATIONS: readonly Station[] = [
   { eye: [0, 3.1, 15], target: MIDDLE, fov: 42 },
   { eye: before(0, 3.4, 0.6, 0.3), target: at(0) },
   { eye: before(5, 2.6, 1.1, 0.2), target: at(5), fov: 48 },
@@ -71,6 +73,8 @@ const STATIONS: readonly Station[] = [
   { eye: before(7, 4.2, 0, -0.2), target: at(7), glide: 0 },
   { eye: before(8, 1.55), target: at(8), fov: 80, stand: 6, glide: 0 },
   { eye: before(9, 1.6, 0, -0.1), target: at(9), fov: 50 },
+  // Out before the furnace's box, not through it, on the way along the wall.
+  { eye: [0.8, 3.4, 2.8], target: [10, 2.6, -0.2], fov: 47, stand: 0 },
   { eye: [-12.5, 1.5, 1.4], target: [10, 2.6, -0.2], fov: 45 },
   { eye: [0, 3.4, 65], target: [1.4, 3.6, 0], fov: 12 },
 ]
@@ -97,6 +101,7 @@ function lights(world: ChartWorld, { light }: ChartEngine) {
     color: '#ffffff',
     intensity: 3,
     castShadow: true,
+    mobility: 'movable',
     target: MIDDLE,
   })
   key.position.set(...materialWallKeyAt(0))
@@ -132,7 +137,7 @@ export const materialWall = hardChart({
     'A wall of twelve shelves, each a grid that varies two parameters of a surface, every sphere wearing its own material. A key light crosses it slowly, a panel shows its shape in each highlight, and a white furnace holds spheres from mirror to matte.',
   right:
     'Each grid changes evenly from corner to corner, highlights keep the panel’s shape, glows bloom without turning flat white, and far plates never sparkle. In the furnace every white sphere vanishes into its wall.',
-  stations: STATIONS,
+  stations: MATERIAL_WALL_STATIONS,
   load: [1, 12, 4],
   build(world, engine) {
     stage(world, engine.math, '#1d1f23')

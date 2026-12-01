@@ -2,7 +2,8 @@
 // that cast under the roof and the blocks of the ring —; what moves moves on the world's clock and
 // stands on a paused one; its world dressed with a page's five families alone, no vertex lists, no
 // pictures, no compiler; its motions pure functions of time; the chain-link's wires inside their
-// fence.
+// fence; the tour's cuts where its header puts them and its glides through air alone; every lamp
+// that moves `movable`; the bolts and pebbles out of every column's shadow.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
@@ -13,7 +14,21 @@ import { material } from '../../../packages/sdk-core/src/world/material/index.ts
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import type { ChartWorld } from './chart.ts'
 import { dressed, freshPanels, headlessWorld } from './charts.fixture.ts'
-import { shadowYard } from './shadow-yard.ts'
+import { SHADOW_YARD_STATIONS, shadowYard } from './shadow-yard.ts'
+import {
+  BASE_HEIGHT,
+  BASE_SIDE,
+  BOLTS_AT,
+  COLONNADE_COLUMNS,
+  COLONNADE_SPACING,
+  COLONNADE_X,
+  COLONNADE_Z,
+  COLUMN_HEIGHT,
+  COLUMN_RADIUS,
+  shadowYardSmallThings,
+} from './shadowYardFar.ts'
+import { SUN_AT } from './shadowYardKit.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
 import { LIGHTS_PER_LOAD, MOST_LIGHTS, lampAt, circles } from './shadowYardHall.ts'
 import { shadowYardDiamonds } from './shadowYardKit.ts'
 import { BLOCKS_PER_LOAD, ringPlace, fanTurn, gateSwing, bobHeight } from './shadowYardMoving.ts'
@@ -119,5 +134,58 @@ test('the chain-link’s wires stay inside their fence', () => {
     const half = length / 2 / Math.SQRT2
     assert.ok(u - half >= -1e-9 && u + half <= width + 1e-9, `across: ${u} ± ${half}`)
     assert.ok(v - half >= -1e-9 && v + half <= height + 1e-9, `up: ${v} ± ${half}`)
+  }
+})
+
+// Mutants: the cut set on the station a cut arrives at (`glide: 0` on the bolts' view, as it
+// stood), red: the yard glided down to the bolts and cut away from them; a passing point stood at.
+test('the tour cuts to the bolts and to the view straight down, and nowhere else', () => {
+  const stations = SHADOW_YARD_STATIONS
+  const bolts = stations.findIndex(
+    ({ target }) => target[0] === BOLTS_AT[0] && target[2] === BOLTS_AT[2],
+  )
+  const down = stations.findIndex(
+    ({ eye, target }) => Math.hypot(eye[0] - target[0], eye[2] - target[2]) < 0.1,
+  )
+  const before = (k: number) => (k + stations.length - 1) % stations.length
+  assert.deepEqual(
+    cutsOf(stations),
+    [before(bolts), before(down)].sort((a, b) => a - b),
+  )
+})
+
+// Mutant: the stations as they stood, gliding through the wire grid's post, the hall's west wall,
+// the wall between its bays and its roof: red on the first, named.
+test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+  assert.deepEqual(await tourThroughSolids(t, shadowYard, SHADOW_YARD_STATIONS), [])
+})
+
+// Mutant: a circling lamp left `stationary`, red, named.
+test('every lamp the yard moves is movable', async (t) => {
+  assert.deepEqual(await stillLampsThatMove(t, shadowYard), [])
+})
+
+// Mutant: the bolts' patch where it stood, 0.6 m south of the first column: a third of it in the
+// column's shadow, red.
+test('no bolt or pebble lies in the shadow of a column or its base', () => {
+  const run = [-SUN_AT[0], -SUN_AT[2]]
+  const across = Math.hypot(run[0]!, run[1]!)
+  const [along, side] = [run.map((v) => v / across), [-run[1]! / across, run[0]! / across]]
+  const rise = SUN_AT[1] / Math.hypot(SUN_AT[0], SUN_AT[2])
+  const casters = Array.from({ length: COLONNADE_COLUMNS }, (_, k) => [
+    { z: COLONNADE_Z - k * COLONNADE_SPACING, radius: COLUMN_RADIUS, height: COLUMN_HEIGHT },
+    // A base's half diagonal: the widest it is across the light.
+    { z: COLONNADE_Z - k * COLONNADE_SPACING, radius: BASE_SIDE / Math.SQRT2, height: BASE_HEIGHT },
+  ]).flat()
+  const { bolts, pebbles } = shadowYardSmallThings()
+  for (const { at, size = [1, 1, 1] } of [...bolts, ...pebbles]) {
+    const reach = Math.max(...size)
+    for (const { z, radius, height } of casters) {
+      const d = [at[0] - COLONNADE_X, at[2] - z]
+      const down = d[0]! * along[0]! + d[1]! * along[1]!
+      const off = Math.abs(d[0]! * side[0]! + d[1]! * side[1]!)
+      const shaded = down > -radius && down < height / rise + radius && off < radius + reach
+      assert.ok(!shaded, `the thing at ${at.map((v) => v.toFixed(2))} lies in the shadow of z ${z}`)
+    }
   }
 })

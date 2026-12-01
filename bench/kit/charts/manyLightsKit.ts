@@ -38,6 +38,8 @@ export interface ManyLightsKit {
     at: Vec3,
     parent?: { add(node: Placed): unknown },
   ): ChartNode
+  /** A box of `paint` from corner to corner — `[x0, x1, y0, y1, z0, z1]` —, in the scene. */
+  slab(corners: readonly number[], paint: ManyLightsPaint): ChartNode
   /** `lamp` added to the scene, among the casters where `casts`; handed back. */
   hang<L extends ManyLightsLamp>(lamp: L, casts: boolean): L
   /** A bead of `radius` glowing in `colour` round `lamp`, which it does not shadow. */
@@ -74,6 +76,13 @@ export function manyLightsKit(world: ChartWorld, engine: ChartEngine): ManyLight
       node.position.set(...at)
       parent.add(node)
       return node
+    },
+    slab([x0, x1, y0, y1, z0, z1], paint) {
+      return kit.put(geometry.box(x1! - x0!, y1! - y0!, z1! - z0!), paint, [
+        (x0! + x1!) / 2,
+        (y0! + y1!) / 2,
+        (z0! + z1!) / 2,
+      ])
     },
     hang(lamp, casts) {
       lamp.castShadow = false

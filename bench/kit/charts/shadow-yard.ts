@@ -31,7 +31,10 @@
  * its far end, the column shadows read a kilometre off; 4, low under the fences, the thin shadows
  * seen at a grazing angle; 5, the rectangle light's bay, its widening penumbras; 6, the roofed bay
  * of many lights; 7, a cut to a view straight down on the movers, where a trail or a stale page
- * would show on still ground.
+ * would show on still ground; from there the tour glides back up to the first. Between 3 and 4,
+ * 4 and 5, 5 and 6 the eye passes a point it does not stand at — south of the leaf cloud, round the
+ * hall's south-west corner, round the end of its middle wall —, so that no glide carries it through
+ * a solid: each is a station of the list, stood at for no time.
  *
  * The load, 1 to 12, opening at 3: four lights that cast under the roof and six blocks in the ring
  * each, so 4 to 48 lights and 6 to 72 blocks; everything else stands at every load. Nothing of the
@@ -52,14 +55,24 @@ const GROUND = { west: -90, east: 70, south: 40, north: -1030 } as const
 /** The sun's contact shadow, a share of the screen's height. */
 const CONTACT = 0.03
 
-const STATIONS: readonly Station[] = [
-  { eye: [40, 45, 75], target: [-8, 0, 2], fov: 50 },
-  { eye: [-44, 0.3, -7.6], target: [BOLTS_AT[0], 0.01, BOLTS_AT[2]], fov: 30, glide: 0 },
+export const SHADOW_YARD_STATIONS: readonly Station[] = [
+  { eye: [40, 45, 75], target: [-8, 0, 2], fov: 50, glide: 0 },
+  {
+    eye: [BOLTS_AT[0] + 1, 0.3, BOLTS_AT[2] + 1],
+    target: [BOLTS_AT[0], 0.01, BOLTS_AT[2]],
+    fov: 30,
+  },
   { eye: [COLONNADE_X + 5, 1.8, -2], target: [COLONNADE_X, 1.5, -1000], fov: 28 },
+  // Passing south of the leaf cloud: straight on, the eye would brush the wire grid's post.
+  { eye: [-33, 2, -2.5], target: [-31, 0.1, 8], fov: 36, stand: 0 },
   { eye: [-24, 0.35, 23], target: [-31, 0.1, 8], fov: 45 },
+  // Round the hall's south-west corner and in from its open east side, not through its west wall.
+  { eye: [50, 2.5, 22], target: [33, 0.4, 13.5], fov: 45, stand: 0 },
   { eye: [46.5, 2.2, 13.5], target: [33, 0.4, 13.5], fov: 45 },
-  { eye: [47, 3, -0.5], target: [34, 0.3, -1], fov: 55 },
-  { eye: [10, 38, 4.01], target: [10, 0, 4], fov: 45, glide: 0 },
+  // Round the east end of the wall between the two bays, not through it.
+  { eye: [49.5, 2.6, 7], target: [34, 0.3, -1], fov: 50, stand: 0 },
+  { eye: [47, 3, -0.5], target: [34, 0.3, -1], fov: 55, glide: 0 },
+  { eye: [10, 38, 4.01], target: [10, 0, 4], fov: 45 },
 ]
 
 /** The ground, the sky, and the low sun that casts with a contact shadow. */
@@ -96,7 +109,7 @@ export const shadowYard = hardChart({
     'A yard under a low sun holds what breaks shadows: wires and leaves, pebbles by a colonnade a kilometre long, grazing slopes, a thin shed, glass, and casters that move. Under a roof, an area light and many lamps cast on a cluttered floor.',
   right:
     'Every wire and leaf casts an unbroken shadow, the far columns cast theirs, no slope is striped and the shed stays dark inside. Shadows widen away from their caster under the area light, and nothing that moves leaves a shadow behind.',
-  stations: STATIONS,
+  stations: SHADOW_YARD_STATIONS,
   load: [1, 12, 3],
   build(world, engine) {
     const kit = shadowYardKit(world, engine)

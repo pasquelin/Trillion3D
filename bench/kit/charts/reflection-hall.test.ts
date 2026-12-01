@@ -1,11 +1,13 @@
 // The reflection hall's own facts (`reflection-hall.ts`): what each load lays, up then down, in a
 // headless world dressed without the pictures made by code or the compiler run in a page; what
-// moves moves on the world's clock and stands on a paused one.
+// moves moves on the world's clock and stands on a paused one; the tour gliding through air alone,
+// never cutting; every lamp that moves `movable`.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { dressed, freshPanels } from './charts.fixture.ts'
-import { reflectionHall } from './reflection-hall.ts'
+import { REFLECTION_HALL_STATIONS, reflectionHall } from './reflection-hall.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
 import { REFLECTION_HALL_LOAD, reflectionHallCounts } from './reflectionHallKit.ts'
 
 const [LEAST, MOST, START] = REFLECTION_HALL_LOAD
@@ -72,4 +74,20 @@ test('the orbiters, the racers and the swinging lamp move on the clock and stand
   const paused = places(children())
   for (let tick = 0; tick < 3; tick++) world.render()
   assert.deepEqual(places(children()), paused, 'a paused clock moves nothing')
+})
+
+// Mutant: a cut where the header calls none, red.
+test('the tour never cuts: its header calls no cut', () => {
+  assert.deepEqual(cutsOf(REFLECTION_HALL_STATIONS), [])
+})
+
+// Mutant: the stations as they stood, gliding past a strip's pole, through the bars' black wall,
+// the corridor's mirror and the wall mirror of the hidden block: red on the first, named.
+test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+  assert.deepEqual(await tourThroughSolids(t, reflectionHall, REFLECTION_HALL_STATIONS), [])
+})
+
+// Mutant: the swinging lamp left `stationary`, red, named.
+test('every lamp the hall moves is movable', async (t) => {
+  assert.deepEqual(await stillLampsThatMove(t, reflectionHall), [])
 })
