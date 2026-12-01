@@ -14,17 +14,20 @@ export const denseGeometryHash = (seed: number, k: number) =>
 /** The lattice's side: the noise repeats every `SIDE` units, past any content's reach. */
 const SIDE = 32
 const MASK = SIDE - 1
+/** The bits of a lattice index below its row: `SIDE` is two to this. */
+const SHIFT = Math.log2(SIDE)
 
 /** The hash of `seed`'s lattice point `k`, each hashed at its first read and kept, rounded to a
- *  float, in a map the noise alone holds: a small content reads a few hundred points of the 32³ and
- *  keeps those alone — no table of the whole lattice made and filled ahead —, a large one reads
- *  each of its points from the map; the map goes with the noise once the content is built. */
+ *  float, in typed rows of the lattice the noise alone holds, each row of `SIDE` points made at the
+ *  first read of one of them: a small content reads a few hundred points of the 32³ and makes their
+ *  rows alone, a large one reads every point by its index, as from one table of 128 KB; the rows go
+ *  with the noise once the content is built. */
 function latticeOf(seed: number) {
-  const kept = new Map<number, number>()
+  const rows: (Float32Array | undefined)[] = new Array(SIDE * SIDE)
   return (k: number) => {
-    let value = kept.get(k)
-    if (value === undefined) kept.set(k, (value = Math.fround(denseGeometryHash(seed, k))))
-    return value
+    const row = (rows[k >> SHIFT] ??= new Float32Array(SIDE).fill(NaN))
+    const kept = row[k & MASK]!
+    return kept === kept ? kept : (row[k & MASK] = Math.fround(denseGeometryHash(seed, k)))
   }
 }
 

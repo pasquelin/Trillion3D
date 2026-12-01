@@ -81,9 +81,10 @@ test('the tour never cuts: its header calls no cut', () => {
   assert.deepEqual(cutsOf(REFLECTION_HALL_STATIONS), [])
 })
 
-// Mutant: the stations as they stood, gliding past a strip's pole, through the bars' black wall,
-// the corridor's mirror and the wall mirror of the hidden block: red on the first, named.
-test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+// Mutants: the stations as they stood, gliding past a strip's pole, through the bars' black wall,
+// the corridor's mirror and the wall mirror of the hidden block: red on the first, named; the eye
+// leaving the strips low, through a racer's lane (no rise first), red from load 3 on.
+test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
   assert.deepEqual(await tourThroughSolids(t, reflectionHall, REFLECTION_HALL_STATIONS), [])
 })
 
