@@ -16,6 +16,7 @@ import {
   type MaterialWallKit,
 } from './materialWallLobes.ts'
 import { FURNACE_GROUPS, MATERIAL_WALL_MATTER } from './materialWallMatter.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** A node a section holds — a mesh, a lamp, a group —, and what holds it: the scene or a group. */
 type Group = ReturnType<ChartEngine['object']['group']>
@@ -83,7 +84,7 @@ export function materialWallKit(engine: ChartEngine): MaterialWallKit {
   const plates = (shape: ReturnType<typeof geometry.plane>) => shape.scale(0.9, 0.9, 0.9)
   const shapes = {
     sphere: geometry.sphere(CELL_RADIUS, 64, 32),
-    disc: geometry.cylinder(CELL_RADIUS, CELL_RADIUS, 0.04, 64).rotateX(Math.PI / 2),
+    disc: geometry.cylinder(CELL_RADIUS, CELL_RADIUS, 0.04, 64).rotateX(HALF_PI),
     strip: geometry.box(0.86, 0.2, 0.05),
     block: geometry.box(0.7, 0.7, 0.5),
     leaf: materialWallLeaf(geometry),
@@ -210,7 +211,7 @@ export function materialWallLaid(
     section.position.x = s * SECTION_STEP
     const bays = MATERIAL_WALL_BAYS.map((bay, b) => {
       const at = materialWallBayAt(b)
-      section.add(...backOf(kit, matter, bay, at, backlight))
+      for (const node of backOf(kit, matter, bay, at, backlight)) section.add(node)
       return bayCells(kit, matter.ledge, section, bay, at)
     })
     lays.push((side) => bays.forEach((lay) => lay(side)))

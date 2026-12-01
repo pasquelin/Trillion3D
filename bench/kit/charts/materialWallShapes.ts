@@ -4,8 +4,9 @@
 // colour, a map of roughness in bands, a map of bumps and a sheet's alpha of round holes. Each is
 // made once and shared by every node that wears it.
 import type { ChartEngine } from './chart.ts'
+import { hypot2 } from '../../../packages/math/src/float/hypot.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
-type Geometry = ReturnType<ChartEngine['geometry']['plane']>
 type Texture = ReturnType<NonNullable<ChartEngine['texture']>['data']>
 /** A list of vertices a page writes in place: a plane's positions. */
 type Written = { readonly array: Float32Array; needsUpdate: boolean }
@@ -85,9 +86,7 @@ function picture(
     for (let x = 0; x < SIDE; x++) {
       const values = texel(x / SIDE, y / SIDE)
       for (let c = 0; c < channels; c++)
-        bytes[(y * SIDE + x) * channels + c] = Math.round(
-          255 * Math.min(1, Math.max(0, values[c]!)),
-        )
+        bytes[(y * SIDE + x) * channels + c] = Math.round(255 * clamp(values[c]!, 0, 1))
     }
   return texture.data(bytes, SIDE, SIDE, format)
 }
@@ -95,7 +94,7 @@ function picture(
 /** Distance of `(x, y)`, in a picture's fraction, from the centre of the nearest of `cells` by
  *  `cells` tiles, in a tile's fraction: 0 at a centre, about 0.7 at a corner. */
 const fromTileCentre = (x: number, y: number, cells: number) =>
-  Math.hypot(((x * cells) % 1) - 0.5, ((y * cells) % 1) - 0.5)
+  hypot2(((x * cells) % 1) - 0.5, ((y * cells) % 1) - 0.5)
 
 /** The pictures the textured shelf and the cut-out sheet wear. */
 export interface MaterialWallMaps {
@@ -120,7 +119,7 @@ export function materialWallMaps(texture: ChartEngine['texture']): MaterialWallM
   const bumps = picture(texture, 'rgba', (x, y) => {
     const dx = ((x * 8) % 1) - 0.5,
       dy = ((y * 8) % 1) - 0.5
-    const inside = Math.hypot(dx, dy) < 0.4
+    const inside = hypot2(dx, dy) < 0.4
     const [nx, ny] = inside ? [dx * 1.6, dy * 1.6] : [0, 0]
     const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
     return [nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5, 1]

@@ -8,7 +8,7 @@
  * of the map is drawn long across the ground and its edge stairs or swims.
  */
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { Vec3 } from './chart.ts'
 import type { Placement, YardKit } from './shadowYardKit.ts'
 
@@ -82,7 +82,7 @@ export function shadowYardSmallThings() {
   // A bolt: a hexagonal shank of unit radius and length, laid along x and turned about y.
   const bolts = scatter(BOLTS, 7, (size, yaw) => ({
     at: [0, size * 0.25, 0],
-    turn: [0, yaw, Math.PI / 2],
+    turn: [0, yaw, HALF_PI],
     size: [size * 0.25, size, size * 0.25],
   }))
   // A pebble: a unit sphere squashed, a little sunk into the ground.

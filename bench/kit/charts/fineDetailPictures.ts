@@ -5,7 +5,7 @@
  * again, scrolling on its still plane — a motion that no geometry has, which the history must not
  * smear.
  */
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { ChartEngine } from './chart.ts'
 import {
   CARD_Z,
@@ -42,7 +42,7 @@ const zonePlate: Shade = (x, y) => {
 
 /** The bar targets: four rows, upright at the top, lying, slanted 30°, slanted 3°; six groups of
  *  bars a row, their pitch halving from 64 texels to 2. */
-const BAR_TURNS = [Math.PI / 2 - 0.0524, Math.PI / 3, Math.PI / 2, 0]
+const BAR_TURNS = [HALF_PI - 0.0524, TAU / 6, HALF_PI, 0]
 const bars: Shade = (x, y) => {
   const cell = TEXELS / 6,
     row = TEXELS / 4

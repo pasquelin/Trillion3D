@@ -56,6 +56,8 @@ import {
   YARD,
   type BayName,
 } from './bounceRoomsStreet.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The fewest buildings, the most, the count a page opens at. */
 const LOAD = [1, 12, 3] as const
@@ -68,7 +70,7 @@ const SUN_LUX = 6
 const inBay = (name: BayName, dx: number, y: number, z: number): Vec3 => [bayAt(name).x0 + dx, y, z]
 
 /** The tour (`Station`): a cut into each sealed room, the camera through no wall. */
-export const BOUNCE_ROOMS_STATIONS: readonly Station[] = [
+const BOUNCE_ROOMS_STATIONS: readonly Station[] = [
   { eye: [LENGTH / 2, 14, 34], target: [LENGTH / 2, 1.5, -2], fov: 55, glide: 0 },
   { eye: inBay('ajar', 3.4, 1.5, -4.6), target: inBay('ajar', 1, 1, -1.6), fov: 60, glide: 0 },
   { eye: inBay('colour', 2, 1.5, -0.3), target: inBay('colour', 2, 1.2, -5), fov: 65, glide: 0 },
@@ -95,7 +97,7 @@ export const bounceRooms = hardChart({
   build(world, engine) {
     const { geometry, light, material, object } = engine
     world.scene.sky = { atmosphere: true, sun: false, skyLight: true, clouds: false }
-    const reach = PITCH * Math.ceil((LOAD[1] - 1) / 2) + LENGTH
+    const reach = PITCH * ceilDiv(LOAD[1] - 1, 2) + LENGTH
     const ground = object.mesh(
       geometry.box(reach + 80, 0.1, YARD + 80),
       material.meshStandard({ color: GROUND, roughness: 0.95 }),
@@ -120,7 +122,7 @@ export const bounceRooms = hardChart({
       const { x, z, turn } = streetPlace(k)
       kit.group.position.set(x, 0, z)
       kit.group.rotation.y = turn
-      lights.push(...kit.lights)
+      appendAll(lights, kit.lights)
       repeats.push(kit)
       return kit.group as unknown as ChartNode
     })

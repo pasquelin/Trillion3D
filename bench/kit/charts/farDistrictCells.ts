@@ -29,6 +29,7 @@ import {
   type FarDistrictPaints,
   type FarDistrictShapes,
 } from './farDistrictShapes.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** The cells along the street, from the kerb to the lake's quay; the most rows on each side. */
 export const ALONG = 14
@@ -69,7 +70,7 @@ interface Cell {
 }
 
 /** Adds `node` to `parent` or takes it out, only where it is not so already. */
-export function farDistrictPut(parent: Object3D, node: Object3D, shown: boolean) {
+function farDistrictPut(parent: Object3D, node: Object3D, shown: boolean) {
   if (shown && node.parent !== parent) parent.add(node)
   if (!shown && node.parent === parent) parent.remove(node)
 }
@@ -101,7 +102,7 @@ export function farDistrictCells(
   ) => {
     const group = object.group()
     group.position.set(at[0], 0, at[1])
-    group.rotation.y = -Math.PI / 2
+    group.rotation.y = -HALF_PI
     cell.add(group)
     return wear(group, parts, colour)
   }

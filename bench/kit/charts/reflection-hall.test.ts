@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { controls, pressControl } from '../controls.ts'
 import { dressed, freshPanels } from './charts.fixture.ts'
 import { REFLECTION_HALL_STATIONS, reflectionHall } from './reflection-hall.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
 import { REFLECTION_HALL_LOAD, reflectionHallCounts } from './reflectionHallKit.ts'
 
 const [LEAST, MOST, START] = REFLECTION_HALL_LOAD
@@ -85,7 +85,13 @@ test('the tour never cuts: its header calls no cut', () => {
 // the corridor's mirror and the wall mirror of the hidden block: red on the first, named; the eye
 // leaving the strips low, through a racer's lane (no rise first), red from load 3 on.
 test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
-  assert.deepEqual(await tourThroughSolids(t, reflectionHall, REFLECTION_HALL_STATIONS), [])
+  const { crossed, movers } = await tourThroughSolids(t, reflectionHall, REFLECTION_HALL_STATIONS)
+  assert.deepEqual(crossed, [])
+  // The orbiters and the racers, more at each load, and the swinging lamp's bulb.
+  assert.ok(
+    movers.every((count, k) => count > 0 && (k === 0 || count > movers[k - 1]!)),
+    `the movers the sweep saw: ${movers}`,
+  )
 })
 
 // Mutant: the swinging lamp left `stationary`, red, named.

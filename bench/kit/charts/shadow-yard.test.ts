@@ -28,10 +28,11 @@ import {
   shadowYardSmallThings,
 } from './shadowYardFar.ts'
 import { SUN_AT } from './shadowYardKit.ts'
-import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
 import { LIGHTS_PER_LOAD, MOST_LIGHTS, lampAt, circles } from './shadowYardHall.ts'
 import { shadowYardDiamonds } from './shadowYardKit.ts'
 import { BLOCKS_PER_LOAD, ringPlace, fanTurn, gateSwing, bobHeight } from './shadowYardMoving.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The local lights standing in `world`'s scene, and every node at its top. */
 function counted(world: ChartWorld) {
@@ -157,7 +158,13 @@ test('the tour cuts to the bolts and to the view straight down, and nowhere else
 // Mutant: the stations as they stood, gliding through the wire grid's post, the hall's west wall,
 // the wall between its bays and its roof: red on the first, named.
 test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
-  assert.deepEqual(await tourThroughSolids(t, shadowYard, SHADOW_YARD_STATIONS), [])
+  const { crossed, movers } = await tourThroughSolids(t, shadowYard, SHADOW_YARD_STATIONS)
+  assert.deepEqual(crossed, [])
+  // The ring's blocks, more at each load, the fan, the gate and the bobbing block.
+  assert.ok(
+    movers.every((count, k) => count > 0 && (k === 0 || count > movers[k - 1]!)),
+    `the movers the sweep saw: ${movers}`,
+  )
 })
 
 // Mutant: a circling lamp left `stationary`, red, named.
@@ -179,7 +186,7 @@ test('no bolt or pebble lies in the shadow of a column or its base', () => {
   ]).flat()
   const { bolts, pebbles } = shadowYardSmallThings()
   for (const { at, size = [1, 1, 1] } of [...bolts, ...pebbles]) {
-    const reach = Math.max(...size)
+    const reach = maxOf(size)
     for (const { z, radius, height } of casters) {
       const d = [at[0] - COLONNADE_X, at[2] - z]
       const down = d[0]! * along[0]! + d[1]! * along[1]!

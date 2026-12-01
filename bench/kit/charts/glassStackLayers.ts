@@ -15,6 +15,7 @@ import {
   type GlassStackPart,
 } from './glassStackGallery.ts'
 import { shownNodes } from './room.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** The tints of the stack and of the crossing spheres: a clear pane, then the hues. */
 const TINTS = ['#ffffff', '#ff3b30', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2']
@@ -66,8 +67,8 @@ export function glassStackCrossing(kit: GlassStackKit, x: number): GlassStackPar
   const hues = ['#ff3b30', '#30d158', '#0a84ff']
   const turns = [
     [0, 0, 0],
-    [0, Math.PI / 2, 0],
-    [Math.PI / 2, 0, 0],
+    [0, HALF_PI, 0],
+    [HALF_PI, 0, 0],
   ] as const
   for (const [k, turn] of turns.entries())
     glassStackPut(
@@ -156,7 +157,7 @@ export function glassStackThick(kit: GlassStackKit, x: number): GlassStackPart {
     glassStackPlinth(kit, at, 0.3)
     glassStackPut(scene, object.mesh(shape, glass), [at, 0.8, 0.3])
   }
-  glassStackBoard(kit, [x, 0.95, -0.9], [1.1, 4.2], [0.08, 0.035], [0, 0, Math.PI / 2])
+  glassStackBoard(kit, [x, 0.95, -0.9], [1.1, 4.2], [0.08, 0.035], [0, 0, HALF_PI])
   const rail = geometry.box(4.2, 0.08, 0.02)
   for (const [y, color] of [
     [1.42, '#e8261e'],

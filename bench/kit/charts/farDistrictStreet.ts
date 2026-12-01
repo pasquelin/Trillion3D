@@ -10,6 +10,7 @@
  */
 import type { FarDistrictPart } from './farDistrictBuildings.ts'
 import { farDistrictUnit, type FarDistrictBox } from './farDistrictShapes.ts'
+import { TAU } from '../../../packages/math/src/constants.ts'
 
 /** A cell's side, metres. */
 export const CELL = 128
@@ -38,7 +39,7 @@ function leaves(): FarDistrictBox[] {
     Array.from({ length: LEAVES }, (_, k): FarDistrictBox => {
       const [u, v, w, turn] = [0, 1, 2, 3].map((axis) => farDistrictUnit(t, k, axis))
       const lean = Math.acos(2 * v! - 1),
-        round = 2 * Math.PI * u!,
+        round = TAU * u!,
         reach = 2.2 * Math.cbrt(w!)
       const c: [number, number, number] = [
         x + reach * Math.sin(lean) * Math.cos(round),

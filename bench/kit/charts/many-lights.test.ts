@@ -16,13 +16,9 @@ import {
   manyLightsCrowdPlace,
 } from './manyLightsCrowd.ts'
 import { MANY_LIGHTS_ROOM } from './manyLightsWest.ts'
-import {
-  cutsOf,
-  onScreen,
-  stillLampsThatMove,
-  tourThroughSolids,
-  worldBox,
-} from './tourSolids.fixture.ts'
+import { cutsOf, onScreen, stillLampsThatMove, tourThroughSolids } from './tourCheck.fixture.ts'
+import { worldBox } from './tourSolids.fixture.ts'
+import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The lights standing in `world`'s scene, and how many of them cast a shadow. */
 function lightsOf(world: ChartWorld) {
@@ -128,7 +124,13 @@ test('the tour cuts to the view straight down, and nowhere else', () => {
 // Mutant: the stations as they stood, gliding through the crowd's clutter, the four plates, the
 // glowing room's walls and its cracked wall: red on the first, named.
 test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
-  assert.deepEqual(await tourThroughSolids(t, manyLights, MANY_LIGHTS_STATIONS), [])
+  const { crossed, movers } = await tourThroughSolids(t, manyLights, MANY_LIGHTS_STATIONS)
+  assert.deepEqual(crossed, [])
+  // The orbiters', the runners' beads and the swinging lamp's rod and shade, at every load.
+  assert.ok(
+    movers.every((count) => count > 0),
+    `the movers the sweep saw: ${movers}`,
+  )
 })
 
 // Mutant: the view straight down at its old field, 90°, red: the crowd's ends out of the frame.
@@ -199,22 +201,26 @@ test('seen from above, each wall of the glowing room tops out in one surface the
       ({ box: [bx, by, bz] }) =>
         bx[0] < x && x < bx[1] && bz[0] < z && z < bz[1] && by[1] < high + 1,
     )
+    assert.ok(under.length > 0, `the wall's top at ${x}, ${z}: nothing stands there`)
     const top = under.reduce((a, b) => (b.box[1][1] > a.box[1][1] ? b : a))
     assert.ok(top.box[1][1] >= high, `the wall's top at ${x}, ${z}`)
     assert.ok(top.lit.lightGroups.channel0, `the top at ${x}, ${z} lit by no lamp`)
   }
 })
 
-// Mutant: the room's surfaces on the hall's channel, as they stood, red: the crowd's lamps and the
-// rail's, which cast no shadow, reach them through the walls.
-test('no lamp of the hall reaches a surface inside the glowing room, at the least load and the greatest', async (t) => {
+// Mutants: the room's surfaces on the hall's channel, as they stood, red: the crowd's lamps and the
+// rail's, which cast no shadow, reach them through the walls; the caps over both skins, as they
+// stood, red: the 2 cm of a cap's face over the inner skin, seen from the room, lit.
+test('no lamp of the hall reaches a surface seen from inside the glowing room, at the least load and the greatest', async (t) => {
   const world = await hall(t)
-  const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
-  // The room's inside, its floor's face and its west wall's face in it by a millimetre.
-  const room = [
-    [x0 - 0.001, x1],
-    [-0.001, high],
-    [z0, z1],
+  const { x0, x1, z0, z1, high, skin, cap } = MANY_LIGHTS_ROOM
+  // What the room's eye sees: inside its inner skins up to their top, each face on its bounds in
+  // it by a millimetre — the floor's, the west wall's, each skin's; then the band of the walls'
+  // caps over the inner skins, the hall's west wall over the room left out: the hall's own.
+  const across = [z0 + skin - 0.001, z1 - skin + 0.001]
+  const rooms = [
+    [[x0 - 0.001, x1 - skin + 0.001], [-0.001, high], across],
+    [[x0, x1 - skin + 0.001], [high - 0.001, high + cap], across],
   ]
   for (const load of [1, 10]) {
     pressControl('load', load)
@@ -228,16 +234,19 @@ test('no lamp of the hall reaches a surface inside the glowing room, at the leas
       else if (lit.material && lit.geometry) {
         const box = boxOf(lit)
         // Into it by more than a rounding of the boxes' corners: a face on its bounds stays out.
-        const into = ([lo, hi]: number[], i: number) =>
-          lo! < room[i]![1]! - 1e-4 && hi! > room[i]![0]! + 1e-4
-        if (box.every(into)) inside.push(lit)
+        const into =
+          (room: number[][]) =>
+          ([lo, hi]: number[], i: number) =>
+            lo! < room[i]![1]! - 1e-4 && hi! > room[i]![0]! + 1e-4
+        if (rooms.some((room) => box.every(into(room)))) inside.push(lit)
       }
     })
     assert.ok(inside.length >= 16, `the room's walls, floor and things: ${inside.length}`)
     const reaching = lamps.filter((lamp) => {
       const e = lamp.matrixWorld.elements
-      const gap = room.map(([lo, hi], i) => Math.max(lo! - e[12 + i]!, 0, e[12 + i]! - hi!))
-      return !(lamp.distance! > 0) || Math.hypot(...gap) < lamp.distance!
+      const gap = (room: number[][]) =>
+        Math.hypot(...room.map(([lo, hi], i) => Math.max(lo! - e[12 + i]!, 0, e[12 + i]! - hi!)))
+      return !(lamp.distance! > 0) || minOf(rooms.map(gap)) < lamp.distance!
     })
     assert.ok(reaching.length > 0, 'lamps whose reach enters the room')
     for (const lamp of reaching)

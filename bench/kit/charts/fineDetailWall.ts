@@ -4,7 +4,7 @@
  * wedges, the zone plate, the bar targets, the grid of wires, and the band of single wires below
  * them, still, drifting and fast.
  */
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import {
   CARD_Z,
   INK_Z,
@@ -17,6 +17,7 @@ import {
   type FineDetailKit,
   type FineDetailPose,
 } from './fineDetailPlace.ts'
+import { clamp } from '../../../packages/math/src/scalar/reals.ts'
 
 /** The height of the cards' centres, the side of the star's and the zone plate's boards, and the
  *  radius of their figures, metres. */
@@ -81,15 +82,15 @@ const PITCHES = [0.064, 0.032, 0.016, 0.008, 0.004, 0.002]
  *  slanted 30° from lying, and slanted 3° — the near-level edge whose steps crawl. */
 const ROWS: readonly (readonly [number, number])[] = [
   [0, 0.95],
-  [Math.PI / 2, 0.3],
-  [Math.PI / 3, -0.35],
-  [Math.PI / 2 - 0.0524, -0.95],
+  [HALF_PI, 0.3],
+  [TAU / 6, -0.35],
+  [HALF_PI - 0.0524, -0.95],
 ]
 const BARS = 5
 const GROUP_GAP = 0.09
 
 /** A bar's length: eight pitches, within 10 and 45 cm. */
-const barLength = (pitch: number) => Math.min(0.45, Math.max(0.1, 8 * pitch))
+const barLength = (pitch: number) => clamp(8 * pitch, 0.1, 0.45)
 
 /** Where each group of a row starts along it, from its left end. */
 const GROUP_AT = PITCHES.reduce<number[]>((at, pitch, k) => {
@@ -171,7 +172,7 @@ export function fineDetailWireGrid(kit: FineDetailKit, x: number): FineDetailBay
         z,
         0,
         0,
-        lying ? Math.PI / 2 : 0,
+        lying ? HALF_PI : 0,
         WIRE,
         GRID_SPAN,
         WIRE,
@@ -211,7 +212,7 @@ function driftingWireAt(k: number, time: number, pose: FineDetailPose) {
     BAND_Z - 0.05 * fineDetailHash(k, 6),
     0,
     0,
-    Math.PI / 2,
+    HALF_PI,
     diameter,
     BAND_LENGTH,
     diameter,
@@ -231,7 +232,7 @@ export function fineDetailWireBand(kit: FineDetailKit, mostLoad: number): FineDe
     (k, _time, pose) => {
       const diameter = STILL_WIRES[k]!
       const y = BAND_LOW + ((k + 0.5) * (BAND_HIGH - BAND_LOW)) / STILL_WIRES.length
-      fineDetailSet(pose, 0, y, BAND_Z, 0, 0, Math.PI / 2, diameter, BAND_LENGTH, diameter)
+      fineDetailSet(pose, 0, y, BAND_Z, 0, 0, HALF_PI, diameter, BAND_LENGTH, diameter)
     },
   )
   still.show(STILL_WIRES.length)

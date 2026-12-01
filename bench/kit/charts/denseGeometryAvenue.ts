@@ -26,7 +26,7 @@ const ROWS: readonly { kind: AvenueKind; x: number; y: number; colour: string }[
 ]
 /** The stops along the avenue: the first 2 m down it, each 1.3 times as far as the one before, the
  *  last past 5 km. */
-export const AVENUE_STOPS = 31
+const AVENUE_STOPS = 31
 export const avenueDepth = (stop: number) => -2 * 1.3 ** stop
 
 /** The boulders a load lays, the most load, the rocks a load lays. */

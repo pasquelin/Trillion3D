@@ -30,6 +30,7 @@ import {
   denseGeometryTwigs,
   denseGeometryWood,
 } from './denseGeometryThinShapes.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** Where the cracks' great sphere stands, and its wavy sheet; where the popping knot turns. */
 export const CRACK_SPHERE_AT: Vec3 = [-45, 6, -110]
@@ -135,7 +136,7 @@ function largeAndSmall(world: ChartWorld, kit: DenseKit) {
     denseGeometryLongWall(engine),
     paint('#a59a8a', 0.85),
     [150, 6, -510],
-    [0, -Math.PI / 2, 0],
+    [0, -HALF_PI, 0],
   )
   const groundAt: Vec3 = [115, 0, -30]
   const groundHeight = denseGeometryGroundHeight()
@@ -158,7 +159,7 @@ function largeAndSmall(world: ChartWorld, kit: DenseKit) {
     put(group, bolt, steel, onGround(608, k, 0.008), [
       0,
       6.283 * denseGeometryHash(609, k),
-      Math.PI / 2,
+      HALF_PI,
     ])
 }
 

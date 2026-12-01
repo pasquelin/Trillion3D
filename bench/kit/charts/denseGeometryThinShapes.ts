@@ -5,7 +5,7 @@
  * sheets 4 mm apart, shells nested 6 mm apart, a bolt of a centimetre. Each placed by a seeded
  * hash, a pure function of its indices; a size in metres, real.
  */
-import { TAU } from '../../../packages/math/src/constants.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 import type { ChartEngine } from './chart.ts'
 import { denseGeometryBuilt, denseGeometryMerge, type DensePart } from './denseGeometryMake.ts'
 import { denseGeometryHash } from './denseGeometryNoise.ts'
@@ -154,12 +154,11 @@ export function denseGeometryHollowBox(engine: ChartEngine) {
  *  inside out, the ring that joins them at the rim. */
 export function denseGeometryBowl(engine: ChartEngine) {
   const { geometry } = engine
-  const half = (radius: number) =>
-    geometry.sphere(radius, 128, 32, 0, TAU, Math.PI / 2, Math.PI / 2)
+  const half = (radius: number) => geometry.sphere(radius, 128, 32, 0, TAU, HALF_PI, HALF_PI)
   return denseGeometryMerge(engine, [
     { shape: half(0.5) },
     { shape: half(0.49), flip: true },
-    { shape: geometry.ring(0.49, 0.5, 128, 1).rotateX(-Math.PI / 2) },
+    { shape: geometry.ring(0.49, 0.5, 128, 1).rotateX(-HALF_PI) },
   ])
 }
 
@@ -170,7 +169,7 @@ export const denseGeometrySheets = (engine: ChartEngine) =>
     Array.from({ length: 100 }, (_, k) => ({
       shape: engine.geometry
         .plane(2, 2, 24, 24)
-        .rotateX(-Math.PI / 2)
+        .rotateX(-HALF_PI)
         .translate(0, 0.004 * k, 0),
     })),
   )

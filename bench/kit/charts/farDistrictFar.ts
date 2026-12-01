@@ -19,6 +19,7 @@ import {
   type FarDistrictPaints,
   type FarDistrictShapes,
 } from './farDistrictShapes.ts'
+import { HALF_PI } from '../../../packages/math/src/constants.ts'
 
 /** Where the quay stands, the lake's far shore, and the test card's face, z in metres. */
 export const QUAY = -CELL * ALONG
@@ -131,7 +132,7 @@ export function farDistrictCars(engine: ChartEngine, parent: Object3D) {
     const toLake = speed > 0
     const frame = engine.object.group()
     // Turned a quarter: the car's x runs toward the lake (−z) or away from it, its lane across.
-    frame.rotation.y = toLake ? Math.PI / 2 : -Math.PI / 2
+    frame.rotation.y = toLake ? HALF_PI : -HALF_PI
     frame.position.z = ROUTE_START
     const car = blockCar(engine, colour, toLake ? lane : -lane)
     frame.add(car.body)

@@ -6,6 +6,7 @@
  */
 import type { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import { madeOnce, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } from './chart.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** A shape the chart makes. */
 export type DenseShape = ReturnType<ChartEngine['geometry']['box']>
@@ -41,7 +42,7 @@ export function denseGeometryBuilt(
       })
     return geometry.createBuffer({ position, index: triangles }).computeVertexNormals()
   }
-  const spare = geometry.plane(1, 1, Math.ceil(positions.length / 18), 1).toNonIndexed()
+  const spare = geometry.plane(1, 1, ceilDiv(positions.length, 18), 1).toNonIndexed()
   spare.deleteAttribute('uv')
   const held = listOf(spare, 'position')
   held.set(positions)

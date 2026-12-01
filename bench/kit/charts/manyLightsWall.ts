@@ -15,6 +15,7 @@ import {
 import type { Vec3 } from './chart.ts'
 import type { ManyLightsKit } from './manyLightsKit.ts'
 import { MANY_LIGHTS_HALF } from './manyLightsCrowd.ts'
+import { HALF_PI, TAU } from '../../../packages/math/src/constants.ts'
 
 /** The wall's face, its depth. */
 const WALL_Z = -MANY_LIGHTS_HALF
@@ -25,7 +26,7 @@ const PROFILE_SIDE = 256
  *  past 70°; the share of the greatest candela, `vertical` and `horizontal` in degrees. */
 function batwing(vertical: number, horizontal: number) {
   if (vertical > 70) return 0
-  const lobes = 0.55 + 0.45 * Math.cos((4 * horizontal * Math.PI) / 180)
+  const lobes = 0.55 + 0.45 * Math.cos((4 * horizontal * TAU) / 360)
   return Math.exp(-(((vertical - 28) / 9) ** 2)) * lobes + 0.3 * Math.exp(-((vertical / 8) ** 2))
 }
 
@@ -98,7 +99,7 @@ export function manyLightsWall(kit: ManyLightsKit) {
   const profiled = spotAt(kit, [9.5, 3.6, -16.5], [9.5, 2.4, WALL_Z], '#ffffff', 200, 0.95)
   profiled.iesProfile = manyLightsProfile()
   for (const [k, colour] of ['#ff0000', '#00ff00', '#0000ff'].entries()) {
-    const turn = (k / 3) * 2 * Math.PI + Math.PI / 2
+    const turn = (k / 3) * TAU + HALF_PI
     const on: Vec3 = [15.5 + 0.55 * Math.cos(turn), 2.6 + 0.55 * Math.sin(turn), WALL_Z]
     spotAt(
       kit,
