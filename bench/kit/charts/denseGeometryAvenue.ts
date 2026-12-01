@@ -98,14 +98,9 @@ function rocks(world: ChartWorld, kit: DenseKit) {
   const look = kit.paint('#9a8f80', 0.8)
   const field = shownNodes(world, (k) => {
     const push = { seed: 1000 + k, radius: 0.15, amplitude: 0.25, frequency: 2.5 }
-    const shape = denseGeometrySphere(kit.engine, push, 18, 12)
-    const node = kit.put(world.scene, shape, look, [
-      62 + (k % 32) * 0.9,
-      0.1,
-      -30 - Math.floor(k / 32) * 0.9,
-    ])
-    // Out of the scene till shown.
-    world.scene.remove(node)
+    // Made out of the scene, which `field` enters it into once, when it shows it.
+    const node = kit.engine.object.mesh(denseGeometrySphere(kit.engine, push, 18, 12), look)
+    node.position.set(62 + (k % 32) * 0.9, 0.1, -30 - Math.floor(k / 32) * 0.9)
     node.name = 'rock'
     return node
   })
