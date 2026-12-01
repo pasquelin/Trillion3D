@@ -72,8 +72,7 @@ const collected = new FinalizationRegistry<object>((owner) => lingerPipelines(ow
  *  @internal */
 export const LINGERING = 256
 /** How long those are kept once none was let go: an edit after another, a world opened again or a
- *  setting switched back finds them; a page at rest holds none.
- *  @internal */
+ *  setting switched back finds them; a page at rest holds none. */
 export const LINGER_MS = 10_000
 /** Each device's pipelines no module holds any more, the one let go longest ago first: found made
  *  by the next ask of their texts, which holds them again, until `LINGERING` others were let go
