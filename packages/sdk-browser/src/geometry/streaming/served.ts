@@ -2,6 +2,7 @@ import { MAIN_THREAD_FRAME_MS } from '../../session/engine/common.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createFrameBudget } from '../integration/frameBudget.ts'
 import { createServedTurns } from './servedTurns.ts'
+import { heldFolders } from './heldFolders.ts'
 
 /** The scheme of an address served from memory: no network, no `Blob`, no `fetch` reads it. */
 const SCHEME = 'held:'
@@ -56,8 +57,9 @@ export const served = {
   releaseWith(owner: object, urls: readonly string[]) {
     if (urls.length) owned.register(owner, urls)
   },
-  /** Whether `url` is an address served from memory, released or not. */
-  holds: (url: string) => url.startsWith(SCHEME),
+  /** Whether `url` is an address `page` gave, released or not: a file of a folder held in memory
+   *  (`heldFolders.ts`), under the same scheme, is read as a file, by the loader. */
+  holds: (url: string) => url.startsWith(SCHEME) && !heldFolders.holds(url),
   /** Resolves once a slice of the main thread admits one more piece of work on bytes already in
    *  memory (`createServedTurns`, `MAIN_THREAD_FRAME_MS`): a read below, or a world's fresh read of
    *  a mesh's triangles (`../../session/world/cutContent.ts`), on the same clock. */

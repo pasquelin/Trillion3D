@@ -100,3 +100,13 @@ test('bytes served for an owner are let go once the owner is collected, never be
   assert.deepEqual([...(await served.read(kept[0]))], [1, 2, 3], 'held while its owner lives')
   assert.ok(owner.manifest)
 })
+
+// Mutant: every `held:` address taken for a page, red on a folder's: its page would be read as a
+// run-time page, its range lost, where the loader reads it from its folder.
+test('a page in a folder held in memory is no run-time page: it is read as a file, by its range', () => {
+  const urls: string[] = []
+  const { url } = served.page(new Uint8Array([1]), 'digest', urls)
+  assert.equal(served.holds(url), true)
+  assert.equal(served.holds('held://3/native/objects/a.bin'), false)
+  served.release(urls)
+})

@@ -1,12 +1,14 @@
 /**
  * The engine's one HTTP loader (`checked`) and its policy: one retry on what may pass, a capped
  * `Retry-After`, abort through the caller's signal, and one refusal code, `RESOURCE_HTTP_ERROR`,
- * naming the address. It imports nothing that touches the page, so a worker loads it alone.
+ * naming the address. A folder held in memory (`../streaming/heldFolders.ts`) is read through it,
+ * as a server's, with no request. It imports nothing that touches the page, so a worker loads it alone.
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { RETRY_AFTER_CAP_MS } from './retryCap.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { watchActivity } from './activityWatch.ts'
+import { heldFolders } from '../streaming/heldFolders.ts'
 /** Whether a failure of HTTP `status` a second request may not meet: the network (`null`), a
  *  timeout (408), a rate limit (429) or a server error (5xx). Any other 4xx would meet it again. */
 const retriable = (status: number | null) =>
@@ -69,7 +71,10 @@ export async function checked(
     signal?.throwIfAborted()
     watch = watchActivity(signal)
     try {
-      response = await fetch(url, { ...request, signal: watch.signal })
+      // A folder the page holds in memory answers as a server would, no request made.
+      response =
+        heldFolders.answer(url, request.headers) ??
+        (await fetch(url, { ...request, signal: watch.signal }))
     } catch (error) {
       watch.end()
       signal?.throwIfAborted()
