@@ -6,7 +6,13 @@ import {
   type FrameVerdict,
 } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
-import { LOADING_WORDS, stepOfNote, type NotedStep, type WorldLoadingStep } from './steps.ts'
+import {
+  LOADING_WORDS,
+  stepOfNote,
+  waitingFor,
+  type NotedStep,
+  type WorldLoadingStep,
+} from './steps.ts'
 import { link } from '../../../geometry/cluster/connectivity.ts'
 
 /** The run-time fields a session's first image has waited for, and those of them built
@@ -137,23 +143,20 @@ function readFields(fields: FieldsHeld, read: () => FirstImageFields, at: number
 /** Nothing waited for, the first image still to come: withheld by the page (`imageWithheld`). */
 const WITHHELD: WorldLoading = Object.freeze({ ...IDLE, opening: true })
 
-/** The step of a wait on the network: a read the world needs waits for the link (`link.waits`). */
+/** The step of a wait on the network: a read the world needs waits at a gate (`link.waits`). */
 const NETWORK: NotedStep = { step: 'network', completed: null, total: null }
 
 /** Where the world stands (`WorldLoading`), read off what it holds and whether it draws: while
- *  something is waited for and a read waits on the network, the network. */
+ *  something is waited for and a read waits on the network, the host it waits on. */
 function standing(held: Held, drawing: () => boolean): WorldLoading {
   if (held.closed) return IDLE
   if (held.fault) return { ...IDLE, fault: held.fault }
   const awaited = held.awaited && !imageWithheld(held, drawing)
   if (!awaited && !held.loads.size) return held.shown ? IDLE : WITHHELD
-  const { step, completed, total } = link.waits()
-    ? NETWORK
-    : awaited
-      ? openingStep(held)
-      : modelsStep(held)
-  const opening = !held.shown
-  return { step, words: LOADING_WORDS[step], completed, total, waiting: true, opening, fault: null }
+  const host = link.waits()
+  const { step, completed, total } = host ? NETWORK : awaited ? openingStep(held) : modelsStep(held)
+  const words = host ? waitingFor(host) : LOADING_WORDS[step]
+  return { step, words, completed, total, waiting: true, opening: !held.shown, fault: null }
 }
 
 const same = (a: WorldLoading, b: WorldLoading) =>

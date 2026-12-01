@@ -4,7 +4,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { drawing } from './state.fixture.ts'
-import { LOADING_WORDS } from './steps.ts'
+import { waitingFor } from './steps.ts'
 import { checked } from '../../../geometry/cluster/checked.ts'
 import { platform } from '../../../geometry/cluster/checked.fixture.ts'
 
@@ -39,8 +39,8 @@ test('a read waiting on the network is what the world waits for, till the link i
   await settle() // its request failed, offline: its gate closed, it waits
   assert.deepEqual(
     [loading.read().step, loading.read().words, loading.read().completed],
-    ['network', LOADING_WORDS.network, null],
-    'the network waited for',
+    ['network', waitingFor('state'), null],
+    'the host waited on',
   )
   back()
   await settle()
