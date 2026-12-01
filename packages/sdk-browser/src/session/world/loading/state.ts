@@ -254,8 +254,8 @@ export function createWorldLoading({
         ended() {
           if (!held.loads.delete(load)) return
           // Ended, its bytes are all done; the counts start again once none is in flight.
-          held.models.completed += load.total - load.completed
-          if (!held.loads.size) held.models = { completed: 0, total: 0 }
+          models.completed += load.total - load.completed
+          if (!held.loads.size) models.completed = models.total = 0
           changed()
         },
       }
