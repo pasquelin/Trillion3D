@@ -106,6 +106,13 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'heldOnAnswer',
   'targetsAwaited',
 ])
+/** The verdicts of a frame that put a new image on the canvas: drawn, and shown. A `withheld`
+ *  image is drawn and not shown; a held verdict drew none. */
+export const SHOWN_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
+  'drawn',
+  'swapped',
+  'noiseFinal',
+])
 /** The verdicts of a frame held empty: it drew nothing, held on an answer the device owes. */
 export const HELD_EMPTY_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'heldOnAnswer',

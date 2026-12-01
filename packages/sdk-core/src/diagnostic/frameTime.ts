@@ -132,8 +132,14 @@ export interface FrameWindow extends FrameExplained {
   /** The mean interval less the busier processor's mean, ms: the frame, the CPU and the GPU said
    *  by one statistic add up (`intervalMs.mean` = the larger of the two means + `waitMs`). */
   readonly waitMs: number | null
-  /** Images a second: 1000 over the mean interval, never over its median. */
+  /** Images drawn a second, shown or withheld: 1000 over the mean interval, never over its median.
+   *  What computing an image costs; the rate a person saw is `shownRate`. */
   readonly rate: number | null
+  /** The drawn images that went on the canvas (`SHOWN_FRAME_VERDICTS`): a `withheld` one did not. */
+  readonly shown: number
+  /** Images shown a second: `shown` over the drawn images' intervals summed, so a window of
+   *  shown images alone reads `rate`; `null` with none shown (all withheld, or none drawn). */
+  readonly shownRate: number | null
   /** The frame's main-thread time (`FrameMetrics.cpuFrameMs`). */
   readonly cpuMs: TimeStat | null
   /** Frames that drew no image (a held verdict), left out of the intervals. */

@@ -106,9 +106,16 @@ interface StatsSummaryDetails {
 
 /** The always-visible summary. */
 interface StatsSummary {
-  /** Images a second: 1000 over the mean interval. */
+  /** Images shown a second (`FrameWindow.shownRate`): the headline's rate; null with none shown. */
   readonly fps: number | null
-  /** The mean interval of the window, the rate's inverse; its median and 95th percentile beside. */
+  /** The time per image shown, `fps`'s inverse: the headline's ms; null with none shown. */
+  readonly shownMs: number | null
+  /** The window drew images and showed none: every one withheld (before the view has loaded, or a
+   *  load blocked on slow streaming); the headline says so, the screen line and a display bound
+   *  say nothing, as none reached it. */
+  readonly withheld: boolean
+  /** The mean interval of the drawn images, shown or withheld: what computing an image costs; its
+   *  median and 95th percentile beside. */
   readonly frameMs: number | null
   readonly frameP50Ms: number | null
   readonly frameP95Ms: number | null
@@ -554,9 +561,15 @@ function cadenceOf(time: TimeWindow | null): StatsSummary['cadence'] {
   return held.map((share, i) => ({ refreshes: i + 1, fps: 1000 / refreshMs / (i + 1), share }))
 }
 
-/** The figures the summary's hints read from the instrument's window (`StatsSummaryDetails`). */
-function detailsOf({ time, gpu }: StatsWindow): StatsSummaryDetails {
+/** Whether the window drew images and showed none (`StatsSummary.withheld`). */
+const withheldOf = (frame: TimeWindow['frame'] | undefined) =>
+  !!frame?.intervalMs && frame.shown === 0
+
+/** The figures the summary's hints read from the instrument's window (`StatsSummaryDetails`): the
+ *  display's pacing is no bound of images withheld, which never reached it. */
+function detailsOf({ time, gpu }: StatsWindow, withheld: boolean): StatsSummaryDetails {
   const frame = time?.frame
+  const bound = frame?.bound ?? null
   return {
     frame: frame?.intervalMs ?? null,
     cpu: frame?.cpuMs ?? null,
@@ -564,7 +577,7 @@ function detailsOf({ time, gpu }: StatsWindow): StatsSummaryDetails {
     idle: gpu?.idleAtMost ?? null,
     heldFrames: frame?.held ?? null,
     stutters: frame?.stutters ?? null,
-    bound: frame?.bound ?? null,
+    bound: withheld && bound === 'pacing' ? null : bound,
     quantumNs: time?.quantumNs ?? null,
     cpuClockMs: time?.cpuClockMs ?? null,
     sampledFrames: gpu?.sampledFrames ?? null,
@@ -572,14 +585,19 @@ function detailsOf({ time, gpu }: StatsWindow): StatsSummaryDetails {
   }
 }
 
-/** The summary's figures from the instrument's window: the rate and its mean interval, the
- *  median and 95th percentile said apart, the processors' means, and the interval explained. */
+/** The summary's figures from the instrument's window: the rate shown and its time, the drawn
+ *  images' mean interval with its median and 95th percentile said apart, the processors' means,
+ *  and the interval explained; the screen's figures none while every image was withheld. */
 function timeFigures(span: StatsWindow) {
   const { time, gpu } = span
   const frame = time?.frame
   const gpuMs = gpu?.frame?.mean ?? null
+  const shownRate = frame?.shownRate ?? null
+  const withheld = withheldOf(frame)
   return {
-    fps: frame?.rate ?? null,
+    fps: shownRate,
+    shownMs: shownRate && 1000 / shownRate,
+    withheld,
     frameMs: frame?.intervalMs?.mean ?? null,
     frameP50Ms: frame?.intervalMs?.p50 ?? null,
     frameP95Ms: frame?.intervalMs?.p95 ?? null,
@@ -588,13 +606,14 @@ function timeFigures(span: StatsWindow) {
     gpuNowMs: span.held || span.gpuLast ? null : gpuMs,
     cpuMs: frame?.cpuMs?.mean ?? null,
     waitMs: frame?.waitMs ?? null,
-    toNextRefreshMs: frame?.toNextRefreshMs ?? null,
-    rateAtNextRefresh: frame?.rateAtNextRefresh ?? null,
+    // A refresh sooner buys no rate shown while every image is withheld.
+    toNextRefreshMs: withheld ? null : (frame?.toNextRefreshMs ?? null),
+    rateAtNextRefresh: withheld ? null : (frame?.rateAtNextRefresh ?? null),
     refreshMs: time?.refreshMs ?? null,
     gpuIdleMs: gpu?.idleAtMost?.mean ?? null,
-    refreshesPerImage: frame?.refreshes ?? null,
-    cadence: cadenceOf(time),
-    details: detailsOf(span),
+    refreshesPerImage: withheld ? null : (frame?.refreshes ?? null),
+    cadence: withheld ? [] : cadenceOf(time),
+    details: detailsOf(span, withheld),
   }
 }
 
