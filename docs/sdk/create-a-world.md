@@ -63,7 +63,8 @@ Its address is the engine's own: `scene.load` refuses an address under `held://`
 serve its files and load it by their address to save it, and a glTF export writes its node with no
 address. `scene.load` also reads a `URL` as its string, and refuses anything that is neither an
 address nor `{ files, scope }` — a `Map`, `'full'` or `'slice'` — (`INVALID_OPTIONS`). A model the
-scene could not take once read (its `add` throwing) is destroyed: the caller never had it.
+scene could not take once read (its `add` or its position throwing) is destroyed: the caller never
+had it.
 
 **Several worlds, one device.** Every world draws on the engine's one WebGPU device: a page of
 several worlds (a viewport and its previews, each on its own canvas) asks for one device, not one a
