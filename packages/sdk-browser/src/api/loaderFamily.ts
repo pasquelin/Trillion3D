@@ -7,7 +7,7 @@ import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfil
 /** How a loader read goes: `signal` lets it go — a read the network fails waits for it —, its
  *  promise rejected with its reason. An options object, never a place: a loader handed to
  *  `Array.map` takes its index for nothing. */
-type LoaderReadOptions = { signal?: AbortSignal }
+export type LoaderReadOptions = { signal?: AbortSignal }
 
 /** The signal of `options`, none for what is no options object (an index `Array.map` hands). */
 const signalOf = (options?: LoaderReadOptions) =>

@@ -107,8 +107,8 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
 }
 
 /** One round's imports of `load`, `HTTP_ATTEMPTS` at most, each behind the gate of the chunks'
- *  origin, waited on, never probing (`link.ready`): the module once one lands, else the last
- *  failure. */
+ *  origin (`link.ready`) — waited on, the gate's own probe deciding: an import is never one —: the
+ *  module once one lands, else the last failure. */
 async function imported<M>(load: () => Promise<M>) {
   let cause: unknown
   for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
