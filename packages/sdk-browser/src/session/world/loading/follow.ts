@@ -17,15 +17,15 @@ import {
  * `world.loading`. Its code is a family of its own (`indicator.ts`), fetched the first time
  * something is to be shown — a world that turns it off downloads none of it —, beside the
  * world's own work, which it never delays. Where no document holds the canvas — a headless world,
- * a worker, a bench under Node that turns it off — nothing is made. `since`, ms, is when the
- * world began, which its seconds waited count from.
+ * a worker, a bench under Node that turns it off — nothing is made. Its seconds waited count
+ * from this call, when the world began.
  */
 export function followLoading(
   canvas: HTMLCanvasElement,
   loading: WorldLoadingState,
   option: LoadingIndicatorOptions | undefined,
-  since = performance.now(),
 ) {
+  const since = performance.now()
   if (option === false || !canvas.ownerDocument?.defaultView) return
   const words = typeof option === 'object' ? option.words : undefined
   let shown: LoadingIndicator | null = null,

@@ -248,8 +248,8 @@ function refused(state: CutsState, error: unknown) {
  *  (`noticeMissingVertices`). A fresh read runs at its turn of the main thread (`reads`). */
 async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   const { dynamic, readings, notices } = state
-  const reads = readingOf(mesh),
-    { key: way, options, blended } = reads
+  const asked = readingOf(mesh),
+    { key: way, options, blended } = asked
   if (dynamic.wants(mesh)) return dynamic.of(mesh, way, options, blended, made)
   const ways = readings.get(mesh.geometry) ?? new Map<string, Reading>()
   readings.set(mesh.geometry, ways)
@@ -265,7 +265,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
         if (state.disposed) return null
         if (notices) noticeMissingVertices(notices, mesh)
         const drawn = drawnTriangles(geometry, primitive, options)
-        return drawn && readContent(drawn, reads)
+        return drawn && readContent(drawn, asked)
       })
       .catch((error: unknown) => {
         if (ways.get(way)?.read === read) ways.delete(way)
