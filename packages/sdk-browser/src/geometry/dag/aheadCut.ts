@@ -28,12 +28,17 @@ export const keepAheadCut = (device: GPUDevice, cut: AheadCut) => void aheadCuts
  *  (`createCutOcclusion`): it binds the very layout the stages were built on. */
 export const aheadCutOcclusion = (device: GPUDevice) => aheadCuts.get(device)?.occlusion
 
-/** The cut asked ahead on `device`, taken once by the making of a cut of the same switch
- *  `clipPlane` over its `occlusion` layout, which makes none of its layouts, module nor stages
- *  again: a later cut makes its own. */
+/** `cut` no longer kept for `device`'s first cut, where it still is: its layouts or its module
+ *  refused (`dagStagesAhead`), the making asks its own. */
+export const dropAheadCut = (device: GPUDevice, cut: AheadCut) =>
+  void (aheadCuts.get(device) === cut && aheadCuts.delete(device))
+
+/** The cut asked ahead on `device`, let go by the making of its first cut, which takes it where
+ *  it was asked for the same switch `clipPlane` and its occlusion binds its `occlusion` layout —
+ *  making none of its layouts, module nor stages again —, else makes its own: a later cut makes
+ *  its own too. */
 export function takeAheadCut(device: GPUDevice, clipPlane: boolean, occlusion: GPUBindGroupLayout) {
   const cut = aheadCuts.get(device)
-  if (cut?.clipPlane !== clipPlane || cut.occlusion !== occlusion) return undefined
-  aheadCuts.delete(device)
-  return cut
+  if (cut) aheadCuts.delete(device)
+  return cut?.clipPlane === clipPlane && cut.occlusion === occlusion ? cut : undefined
 }
