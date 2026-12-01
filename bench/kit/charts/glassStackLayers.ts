@@ -87,19 +87,27 @@ export function glassStackCrossing(kit: GlassStackKit, x: number): GlassStackPar
     skin.twoSidedPasses = true
     return skin
   })
+  // Each sphere's swing, four numbers made with it: where it hangs (x, y), its pace and its phase.
+  const swings: number[] = []
   const spheres = shownNodes(kit.world, (k) => {
     const sphere = object.mesh(ball, skins[k % skins.length]!)
     sphere.name = 'glassStack.sphere'
+    swings.push(
+      x + 1.05 + (glassStackHash(k, 1) - 0.5) * 1.5,
+      0.55 + glassStackHash(k, 2) * 1.1,
+      0.4 + 0.5 * glassStackHash(k, 3),
+      6.28 * glassStackHash(k, 4),
+    )
     return sphere
   })
   return {
     lay: (load) => spheres.show(glassStackSpheres(load)),
     // Each sphere swings along z through the pane at its own pace: pure in the time.
     animate(time) {
-      for (const [k, sphere] of spheres.nodes.slice(0, spheres.count).entries()) {
-        const [a, b, c, d] = [1, 2, 3, 4].map((salt) => glassStackHash(k, salt))
-        const swing = 0.35 * Math.sin(time * (0.4 + 0.5 * c!) + 6.28 * d!)
-        sphere.position.set(x + 1.05 + (a! - 0.5) * 1.5, 0.55 + b! * 1.1, swing)
+      for (let k = 0; k < spheres.count; k++) {
+        const at = 4 * k
+        const swing = 0.35 * Math.sin(time * swings[at + 2]! + swings[at + 3]!)
+        spheres.nodes[k]!.position.set(swings[at]!, swings[at + 1]!, swing)
       }
     },
   }

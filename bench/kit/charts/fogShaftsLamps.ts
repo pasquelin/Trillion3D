@@ -60,10 +60,13 @@ export function fogShaftsLamps(
       emissiveIntensity: 8,
     }),
   )
+  // Each lamp's sway, five numbers made with it: its rest (x, y, z), its pace and its phase.
+  const sways: number[] = []
   const crowd = shownNodes(world, (k) => {
     const hue = Math.floor(fogShaftsHash(k, 23) * HUES)
     const node = object.mesh(bulb, paints[hue]!)
     const at = restOf(k)
+    sways.push(...at, 0.6 + 0.9 * fogShaftsHash(k, 24), 6.283 * fogShaftsHash(k, 25))
     node.position.set(...at)
     node.castShadow = false
     const color = fogShaftsHue(hue / HUES)
@@ -94,13 +97,13 @@ export function fogShaftsLamps(
     /** Sways lamp `k` of one in three about its rest, at its own pace, a pure function of `time`. */
     animate(time: number) {
       for (let k = 0; k < crowd.count; k += 3) {
-        const [x, y, z] = restOf(k)
-        const pace = 0.6 + 0.9 * fogShaftsHash(k, 24)
-        const phase = 6.283 * fogShaftsHash(k, 25)
+        const at = 5 * k
+        const pace = sways[at + 3]!,
+          phase = sways[at + 4]!
         crowd.nodes[k]!.position.set(
-          x + 0.5 * Math.sin(pace * time + phase),
-          y + 0.4 * Math.sin(1.7 * pace * time + phase),
-          z + 0.5 * Math.cos(pace * time + phase),
+          sways[at]! + 0.5 * Math.sin(pace * time + phase),
+          sways[at + 1]! + 0.4 * Math.sin(1.7 * pace * time + phase),
+          sways[at + 2]! + 0.5 * Math.cos(pace * time + phase),
         )
       }
     },

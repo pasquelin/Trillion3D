@@ -40,7 +40,7 @@ export const WALL_Z = -4
 export const CARD_Z = WALL_Z + 0.01
 export const INK_Z = CARD_Z + 0.002
 
-/** A whole number in [0, 1) for `k` and `salt`, the same at every call: the chart's scatter, never
+/** A fraction in [0, 1) for `k` and `salt`, the same at every call: the chart's scatter, never
  *  a clock nor a random draw. */
 export function fineDetailHash(k: number, salt: number) {
   let h = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 0x632be5ab, 0xc2b2ae35)
@@ -108,7 +108,8 @@ export function fineDetailPlacements(
 ) {
   const { math, object } = engine
   const mesh = object.instanced(shape, paint, capacity)
-  const matrices = new Float32Array(capacity * 16)
+  // The mesh's own matrices, written in place and their run told (`InstancedMesh`): one copy.
+  const { instanceMatrix } = mesh
   const matrix = math.matrix4(),
     turn = math.quaternion(),
     angles = math.euler(),
@@ -122,9 +123,11 @@ export function fineDetailPlacements(
       at.set(pose[0], pose[1], pose[2])
       turn.setFromEuler(angles.set(pose[3], pose[4], pose[5], 'XYZ', true), true)
       size.set(pose[6], pose[7], pose[8])
-      matrices.set(matrix.compose(at, turn, size).elements, k * 16)
+      instanceMatrix.array.set(matrix.compose(at, turn, size).elements, k * 16)
     }
-    if (to > from) mesh.setMatrices(matrices.subarray(from * 16, to * 16), from)
+    if (to <= from) return
+    instanceMatrix.addUpdateRange(from * 16, (to - from) * 16)
+    instanceMatrix.needsUpdate = true
   }
   mesh.count = 0
   world.scene.add(mesh)
