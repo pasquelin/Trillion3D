@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { FakeElement, findAll } from '../../../modules/stats/panel/kit.fixture.ts'
 import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
+import { LOADING_STYLE } from './indicatorStyle.ts'
 import { LOADING_WORDS } from './steps.ts'
 import { IDLE, followed, page, state, textOf, wordsOf } from './indicator.fixture.ts'
 
@@ -101,6 +102,24 @@ test('the count is hidden from a screen reader: it hears the steps, not each mes
   mountLoading(canvas, wordsOf()).show(state())
   const [count] = findAll(boxes()[0], (element) => element.className === 't3l-count')
   assert.equal(count.getAttribute('aria-hidden'), 'true')
+})
+
+test('every element of the indicator first drops what the page’s rules for its tag give it', (t) => {
+  // Mutants: the reset rule leaves one element's class out; an element made with no class; the
+  // box inheriting the page's text. A page
+  // whose `p { position: absolute; top: 0; color: … }` places its credit line otherwise pulls the
+  // step's words to the canvas' top edge, in the page's colour.
+  const { canvas, boxes } = page(t)
+  mountLoading(canvas, wordsOf()).show(state())
+  const [box] = boxes()
+  const made = findAll(box, (element) => element !== box && element.tagName !== 'style')
+  const [selectors, body] = LOADING_STYLE.trim().split(/[{}]/)
+  const reset = new Set(selectors.split(',').map((selector) => selector.trim()))
+  assert.match(body, /^all:unset;/)
+  for (const element of made) assert.ok(reset.has(`.${element.className}`), element.tagName)
+  assert.equal(made.length, 4)
+  // The box inherits nothing either: a page's `text-transform` or `letter-spacing` on its body.
+  assert.match(LOADING_STYLE, /^\.t3l\{all:initial;/m)
 })
 
 test('a step’s count is said in figures as soon as its total is known, a model’s bytes in megabytes', (t) => {

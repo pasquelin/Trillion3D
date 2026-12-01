@@ -26,7 +26,7 @@ function build(parent: HTMLElement) {
     words = make('p', 't3l-words'),
     count = make('p', 't3l-count'),
     bar = make('div', 't3l-bar'),
-    fillBar = make('i')
+    fillBar = make('i', 't3l-fill')
   style.textContent = LOADING_STYLE
   root.setAttribute('role', 'status')
   root.setAttribute('aria-live', 'polite')
