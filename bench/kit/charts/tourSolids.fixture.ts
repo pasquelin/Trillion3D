@@ -1,10 +1,12 @@
 // What the hard charts' tests share (`hard.ts`): the passages a tour cuts, the solids a glide
-// carries the eye into, and the lamps that move without being `movable`. A glide is a straight line from one
+// carries the eye into, and the lamps that move without being `movable`; a shape's box in the world
+// (`worldBox`) and a point on a station's screen (`onScreen`). A glide is a straight line from one
 // station's eye to the next one's (`tourAt`, the same easing on the three axes), so its whole line
 // is tested against every solid laid — each mesh, each copy of an instanced one, its triangles in
 // the world — and the eye is in one where it comes nearer to its surface than the camera's near
 // plane, which then cuts the surface open and shows its inside.
 import type { TestContext } from 'node:test'
+import assert from 'node:assert/strict'
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
@@ -46,26 +48,33 @@ export const cutsOf = (stations: readonly Station[]) =>
 const where = ({ elements: e }: Matrix) =>
   `(${[e[12]!, e[13]!, e[14]!].map((v) => v.toFixed(2)).join(', ')})`
 
+/** A least and a greatest coordinate along one axis, metres. */
+type Span = [least: number, greatest: number]
+
+/** The world's box of `shape` carried by `matrix`: its least and greatest x, y and z, in turn. */
+export function worldBox(shape: Pick<Shape, 'computeBoundingBox'>, matrix: Matrix) {
+  const { min, max } = shape.computeBoundingBox()
+  const [lo, hi] = [min.toArray(), max.toArray()]
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+    math
+      .vector3(c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2])
+      .applyMatrix4(matrix)
+      .toArray(),
+  )
+  return [0, 1, 2].map((i) => [
+    Math.min(...corners.map((p) => p[i]!)),
+    Math.max(...corners.map((p) => p[i]!)),
+  ]) as [x: Span, y: Span, z: Span]
+}
+
 /** Every solid standing in `world`'s scene: each mesh, each copy of an instanced one. */
 export function solidsOf(world: ChartWorld): Solid[] {
   world.scene.updateMatrixWorld(true)
   const solids: Solid[] = []
-  const copy = math.matrix4(),
-    corner = math.vector3()
+  const copy = math.matrix4()
   const add = (name: string, shape: Shape, matrix: Matrix) => {
-    const box = shape.computeBoundingBox()
-    const [lo, hi] = [box.min.toArray(), box.max.toArray()]
-    const min: Vec3 = [Infinity, Infinity, Infinity],
-      max: Vec3 = [-Infinity, -Infinity, -Infinity]
-    for (let c = 0; c < 8; c++) {
-      corner.set(c & 1 ? hi[0]! : lo[0]!, c & 2 ? hi[1]! : lo[1]!, c & 4 ? hi[2]! : lo[2]!)
-      const at = corner.applyMatrix4(matrix).toArray()
-      for (let i = 0; i < 3; i++) {
-        min[i] = Math.min(min[i]!, at[i]!)
-        max[i] = Math.max(max[i]!, at[i]!)
-      }
-    }
-    solids.push({ name, shape, matrix, min, max })
+    const [x, y, z] = worldBox(shape, matrix)
+    solids.push({ name, shape, matrix, min: [x[0], y[0], z[0]], max: [x[1], y[1], z[1]] })
   }
   world.scene.traverse((node: Node) => {
     const shaped = node as unknown as {
@@ -211,6 +220,36 @@ export function firstCrossing(stations: readonly Station[], solids: readonly Sol
       return `passage ${k}→${(k + 1) % stations.length} enters ${first.name} at ${first.at}`
   }
   return undefined
+}
+
+export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
+/** `a` made a metre long. */
+export const norm = (a: Vec3): Vec3 => {
+  const length = Math.hypot(...a)
+  return [a[0] / length, a[1] / length, a[2] / length]
+}
+
+/** The screen point of `point` seen from `station` through an image `aspect` wide for its height,
+ *  in the frame's units: −1 to 1 across and up, the world's up the camera's. */
+export function onScreen(
+  { eye, target, fov = 40 }: Station,
+  aspect: number,
+  point: Vec3,
+): [number, number] {
+  const forward = norm(sub(target, eye))
+  const right = norm(cross(forward, [0, 1, 0]))
+  const up = cross(right, forward)
+  const d = sub(point, eye)
+  const depth = dot(d, forward)
+  assert.ok(depth > 0, 'before the eye')
+  const slope = Math.tan((fov * Math.PI) / 360)
+  return [dot(d, right) / (depth * slope * aspect), dot(d, up) / (depth * slope)]
 }
 
 /** `chart` dressed in a headless world, its panel told, at its least load. */
