@@ -93,6 +93,7 @@ test('an ordinary answer opens no gate — a cache may have given it —: its pr
   assert.deepEqual([probes, read.value?.ok], [[375], true], 'opened by its probe')
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
   assert.equal(probe.arguments[0], `${origin}/x.bin`, 'the last address that answered: neutral')
+  assert.equal(probe.arguments[1]?.mode, 'cors', 'a CORS read reached it: a HEAD asks no preflight')
 })
 
 test('a gate’s closings are forgotten only once it stayed open 8 s', async (t) => {
@@ -182,4 +183,30 @@ test('the address an origin answered before any failure is its gate’s neutral 
   await run(400, () => read.done)
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
   assert.equal(probe.arguments[0], 'http://known/x.bin')
+})
+
+test('a page isolated cross-origin asks a failed no-cors probe again in cors', async (t) => {
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { protocol: 'https:', origin: 'https://page', href: 'https://page/' },
+  })
+  Object.defineProperty(globalThis, 'crossOriginIsolated', { configurable: true, value: true })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'location')
+    Reflect.deleteProperty(globalThis, 'crossOriginIsolated')
+  })
+  // COEP require-corp: a no-cors answer without Cross-Origin-Resource-Policy is a network error.
+  const answer = (_: string, init: RequestInit) => {
+    if (init.method === 'HEAD' && init.mode === 'no-cors')
+      throw new TypeError('blocked by response')
+    return new Response('ok')
+  }
+  const { run, fetched } = server(t, [answer], 0)
+  burst('https://cdn.isolated')
+  const read = outcome(checked('https://cdn.isolated/a.bin'))
+  await run(400, () => read.done)
+  const modes = fetched.mock.calls
+    .filter(({ arguments: [, init] }) => init?.method === 'HEAD')
+    .map(({ arguments: [, init] }) => init?.mode)
+  assert.deepEqual([modes, read.value?.ok], [['no-cors', 'cors'], true])
 })

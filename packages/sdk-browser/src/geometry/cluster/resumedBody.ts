@@ -14,20 +14,21 @@ type Answered = { response: Response; watch: Watch }
 
 /** What a body asks of its read to be taken up: what its requests carry, whether its server is the
  *  page's own (a cross-origin `If-Range` would ask a preflight), its cut counted and waited out
- *  (`cut`), a byte landed after it (`progressed`), a request with other headers answered
- *  (`again`), and its refusal (`refuse`). */
+ *  (`cut`), a byte landed after it (`progressed`), a request with other headers answered, let go
+ *  by `signal` too (`again`), and its refusal (`refuse`). */
 export type Resumer = {
   headers: HeadersInit | undefined
   sameOrigin: boolean
   cut(cause: unknown): Promise<void>
   progressed(): void
-  again(headers: HeadersInit | undefined): Promise<Answered>
+  again(headers: HeadersInit | undefined, signal: AbortSignal): Promise<Answered>
   refuse(response?: Response, cause?: string): EngineError
 }
 
 const CHANGED = 'the file changed while it was read'
 const NOT_RESUMED = 'the server does not resume a body'
 const UNEXPOSED = 'cannot resume: headers not exposed'
+const ENCODED = 'cannot resume an encoded body'
 
 /** Where `response` lies in its file (`Content-Range`): its first and last byte and the file's
  *  size; none for an answer that names no range. */
@@ -63,6 +64,8 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
     return { headers: resumer.headers, wrong }
   }
   if (!version || (first.status === 206 && !span)) throw resumer.refuse(undefined, UNEXPOSED)
+  // The bytes given are decoded ones: a Range counts the encoded.
+  if (first.headers.has('content-encoding')) throw resumer.refuse(undefined, ENCODED)
   const headers: Record<string, string> = {},
     from = (span?.from ?? 0) + given
   new Headers(resumer.headers).forEach((value, name) => (headers[name] = value))
@@ -82,24 +85,25 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
 }
 
 /** `first`'s read taken up once `given` of its bytes were given, `cause` having cut it: the reader
- *  of its rest, none once it is `cancelled` meanwhile; an answer that is no rest of it, refused. */
+ *  of its rest, none once `stop` aborts meanwhile — its body cancelled —, which lets its request
+ *  go too; an answer that is no rest of it, refused. */
 async function takenUp(
   first: Response,
   given: number,
   cause: unknown,
   resumer: Resumer,
-  cancelled: () => boolean,
+  stop: AbortSignal,
 ) {
   await resumer.cut(cause)
-  if (cancelled()) return undefined
+  if (stop.aborted) return undefined
   const rest = resumeOf(first, given, resumer)
-  const again = await resumer.again(rest.headers)
+  const again = await resumer.again(rest.headers, stop)
   const wrong = again.response.ok ? rest.wrong(again.response) : 'refused'
-  if (cancelled() || wrong) {
+  if (stop.aborted || wrong) {
     void again.response.body?.cancel().catch(() => {})
     again.watch.end()
   }
-  if (cancelled()) return undefined
+  if (stop.aborted) return undefined
   if (wrong) throw resumer.refuse(wrong === 'refused' ? again.response : undefined, wrong)
   return again.watch.body(again.response).body?.getReader()
 }
@@ -115,40 +119,42 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
     announced = status === 206 && span ? span.to - span.from + 1 : 0
   let reader = watch.body(first).body?.getReader()
   if (!reader) return first
+  const stop = new AbortController()
   let given = 0,
-    cancelled = false,
     // A body's first byte is progress too: what failed before its answer is over.
     resumed = true
   const resume = async (cause: unknown) => {
-    const rest = await takenUp(first, given, cause, resumer, () => cancelled)
+    const rest = await takenUp(first, given, cause, resumer, stop.signal).catch((error) => {
+      if (!stop.signal.aborted) throw error
+    })
     if (!rest) return
     reader = rest
     resumed = true
   }
   const next = async (): Promise<Uint8Array | undefined> => {
-    while (!cancelled)
+    while (!stop.signal.aborted)
       try {
         const { done, value } = await reader!.read()
-        if (cancelled || (done && given >= announced)) return undefined
+        if (stop.signal.aborted || (done && given >= announced)) return undefined
         if (done) throw new TypeError(`the body ended at byte ${given} of ${announced}`)
         given += value.byteLength
         if (resumed) resumer.progressed()
         resumed = false
         return value
       } catch (cause) {
-        if (!cancelled) await resume(cause)
+        if (!stop.signal.aborted) await resume(cause)
       }
     return undefined
   }
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const chunk = await next()
-      if (cancelled) return
+      if (stop.signal.aborted) return
       if (chunk) controller.enqueue(chunk)
       else controller.close()
     },
     cancel(reason) {
-      cancelled = true
+      stop.abort(reason)
       // A body already cut has nothing to let go: its failure is the read's no more.
       return reader?.cancel(reason).catch(() => {})
     },

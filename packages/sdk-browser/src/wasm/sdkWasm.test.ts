@@ -112,18 +112,19 @@ test('a read the network fails waits for it, no failure kept: the digest and the
   assert.equal(reads, QUICK_TRIES + 1, 'its tries, then its bytes once its gate opened: read once')
 })
 
-test('a body cut on its way time after time is waited out as the network is: the module arrives once one comes whole, never one cut', async (t) => {
+test('a body cut on its way before any byte every time is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
   let reads = 0
   const cut = () =>
     new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
   t.mock.method(Math, 'random', () => 0)
-  t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
-    if (init.method === 'HEAD') return new Response(null) // its gate's probe: the server answers
-    return new Response(++reads <= QUICK_TRIES + 1 ? cut() : MODULE)
-  })
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(++reads <= QUICK_TRIES ? cut() : MODULE),
+  )
   const { requireSdkWasm } = await fresh()
-  assert.ok(await requireSdkWasm(), 'the whole body instantiates')
-  assert.equal(reads, QUICK_TRIES + 2, 'its quick tries, its gate, one more cut, then whole')
+  await assert.rejects(requireSdkWasm(), /cut on its way/)
+  assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
 })
 
 test('a file the server refuses (a 4xx) stays refused: another request would meet it again', async (t) => {

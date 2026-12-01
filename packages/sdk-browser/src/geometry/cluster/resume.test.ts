@@ -5,7 +5,8 @@
 // refusal on the way keeps its status; a body cancelled while it waits asks nothing more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checked, refusedStatus } from './checked.ts'
+import { checked, refusedStatus, transientError } from './checked.ts'
+import { link } from './connectivity.ts'
 import { bytesOf, outcome, server, type Answer } from './checked.fixture.ts'
 
 const ETAG = '"v1"'
@@ -165,4 +166,40 @@ test('a size unknown (`*`) is no other size: the rest of such a range is taken u
   const { run } = server(t, [cut([1, 2], range, 206), part([3, 4], 2, 4)], 0)
   const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-3' } })
   assert.deepEqual((await settled(run, read)).value, [1, 2, 3, 4])
+})
+
+test('a body that fails before its first byte every time is refused by name, its origin left open', async (t) => {
+  const broken = () =>
+    new Response(
+      new ReadableStream({
+        pull: (body) => body.error(new TypeError('ERR_CONTENT_DECODING_FAILED')),
+      }),
+      { headers: { etag: ETAG } },
+    )
+  const { sent, probes, run } = server(t, [broken], 0)
+  const bytes = await settled(run, checked('http://zero/a.bin'))
+  assert.match(String(bytes.error), /ERR_CONTENT_DECODING_FAILED/)
+  assert.equal(transientError(bytes.error), true, 'a cause that may pass: its owner waits it out')
+  assert.deepEqual([sent.length, probes, link.ready('http://zero')], [6, [], undefined])
+})
+
+test('an encoded body cut on its way is not taken up by a Range: refused by name', async (t) => {
+  const { run } = server(t, [cut([1, 2], { etag: ETAG, 'content-encoding': 'gzip' }), 200], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.match(String(bytes.error), /cannot resume an encoded body/)
+})
+
+test('a body cancelled while its rest is asked lets that request go', async (t) => {
+  let restSignal: AbortSignal | undefined
+  const pending = (_: string, init: RequestInit) => {
+    restSignal = init.signal ?? undefined
+    return new Promise<never>(() => {}) as unknown as Response
+  }
+  const { run } = server(t, [cut([1, 2]), pending], 0)
+  const reader = (await checked('http://resume/a.bin')).body!.getReader()
+  await reader.read()
+  void reader.read().catch(() => {}) // the cut: its rest asked
+  await run(10, () => restSignal !== undefined)
+  await reader.cancel()
+  assert.equal(restSignal?.aborted, true)
 })
