@@ -28,17 +28,14 @@ test('a model compiled before the cook — a 404, or the 403 of a store that hid
   }
 })
 
-test('a tile a busy server refuses (503) is asked once per update: the next one brings it in', async (t) => {
+test('a tile a busy server refuses (503) is asked again by the read policy: it comes in, no failure', async (t) => {
+  t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
   const { tiles, bodies, asked, opened, heard, errors } = streaming(t, 't0.bin', [503, 200])
   await opened
-  const refused = heard()
-  tiles.update([0, 0, 0], 1000)
-  await refused
-  assert.deepEqual([asked.length, errors.length], [1, 1])
   const resident = heard()
   tiles.update([0, 0, 0], 1000)
   await resident
-  assert.deepEqual([asked.length, bodies.count.collisionBytes], [2, 2])
+  assert.deepEqual([asked.length, bodies.count.collisionBytes, errors], [2, 2, []])
 })
 
 test('a tile the server refuses (404) is asked once, never at the next updates', async (t) => {

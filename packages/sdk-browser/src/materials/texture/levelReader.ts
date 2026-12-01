@@ -5,7 +5,6 @@ import {
 import type { PageTaskBlocks } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { PREVIEW_HALF_FILE } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
-import { ONE_REQUEST } from '../../geometry/cluster/checked.ts'
 import { inflateRaw } from '../../geometry/cluster/inflateRaw.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
 import { decodeBlocksOffThread } from '../../geometry/work/host.ts'
@@ -130,7 +129,7 @@ export function createTextureLevelReader(
   retries?: () => number,
 ): TextureLevelReader | undefined {
   if (!textures) return undefined
-  const options = { attempts: ONE_REQUEST, signal }
+  const options = { signal }
   /** Each file's head, by address, the last read last: read once while kept (`HEADS_KEPT`). */
   const heads = new Map<string, Promise<Uint8Array>>()
   const headOf = (url: string, count: number) => {

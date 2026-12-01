@@ -12,7 +12,7 @@ export type ByteSource = BufferSource | (() => Promise<BufferSource>)
  *  written where the file lies, for the bundler to find it), at the fetch `priority` (`low` for a
  *  file no image waits for, which leaves the network to those that one does). */
 export async function shippedBytes(url: string, priority?: RequestPriority): Promise<BufferSource> {
-  const response = await checked(url, undefined, undefined, { priority })
+  const response = await checked(url, undefined, { priority })
   return await response.arrayBuffer()
 }
 

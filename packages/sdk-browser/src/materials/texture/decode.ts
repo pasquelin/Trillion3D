@@ -31,15 +31,14 @@ export async function decodeRaw(blob: Blob) {
   }
 }
 
-/** The image at `url`, fetched (`checked`, at most `attempts` requests), its body counted by
+/** The image at `url`, fetched (`checked`), its body counted by
  *  `meter` once accepted — a refused body is never read, so its length never joins the total —,
  *  and decoded raw. */
 export async function fetchDecoded(
   url: string,
   signal: AbortSignal | undefined,
   meter: ByteMeter = unmetered,
-  attempts?: number,
 ) {
-  const response = await checked(url, signal, attempts)
+  const response = await checked(url, signal)
   return decodeRaw(await meter.read(response, url).blob())
 }

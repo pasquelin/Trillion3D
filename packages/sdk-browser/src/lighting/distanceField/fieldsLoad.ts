@@ -6,7 +6,6 @@ import {
   type MeshField,
 } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
-import { ONE_REQUEST } from '../../geometry/cluster/checked.ts'
 import type { ReadRange } from '../../geometry/cluster/ranged.ts'
 import { fetchVerified } from '../../geometry/cluster/pages.ts'
 import { readBase, readSidecar, verifiedPart } from '../../geometry/cluster/sidecarFile.ts'
@@ -80,7 +79,7 @@ export async function readDistanceFields(
     const sha256 = mipSha256[rank]
     if (!sha256)
       throw new EngineError('INVALID_CACHE', 'distance fields: a mip with no digest', { url })
-    const buffer = await readRange(url, offset, length, { attempts: ONE_REQUEST, signal })
+    const buffer = await readRange(url, offset, length, { signal })
     await verify(buffer, length, sha256, 'a corrupt mip')
     return buffer
   }

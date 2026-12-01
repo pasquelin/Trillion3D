@@ -95,21 +95,19 @@ export class SharedShapes {
     if (shape.handle >= 0) this.list(shape)
     this.forget(shape)
   }
-  /** `shape`'s object, read once for every caller (`readShared`), in `tries` requests. */
-  read(shape: SharedShape, tries?: number) {
-    return shape.landed
-      ? Promise.resolve(shape.landed)
-      : readShared(shape, this.parts.failed, tries)
+  /** `shape`'s object, read once for every caller (`readShared`). */
+  read(shape: SharedShape) {
+    return shape.landed ? Promise.resolve(shape.landed) : readShared(shape, this.parts.failed)
   }
   /**
-   * Whether `shape` is restored, read first when it is not — in `tries` requests — and restored
+   * Whether `shape` is restored, read first when it is not, and restored
    * as its bytes land if it is still held, `wanted`, and fits the share: false when it is not —
    * past the share, it waits, no failure —, when its read failed, or its restore, reported once
    * here.
    */
-  async restored<S extends SharedShape>(shape: S, wanted?: (shape: S) => boolean, tries?: number) {
+  async restored<S extends SharedShape>(shape: S, wanted?: (shape: S) => boolean) {
     if (shape.handle >= 0) return true
-    const bytes = await this.read(shape, tries).catch(() => null)
+    const bytes = await this.read(shape).catch(() => null)
     const fits = this.parts.ledger.room('collisionBytes') >= shape.bytes
     if (!bytes || shape.handle >= 0 || !shape.holders || !fits || (wanted && !wanted(shape)))
       return shape.handle >= 0
