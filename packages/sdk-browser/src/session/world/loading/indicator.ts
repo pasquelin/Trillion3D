@@ -20,7 +20,8 @@ function modeOf(state: WorldLoading) {
 }
 
 /** The indicator's elements, in `parent`, the canvas' own: a box whose words a screen reader
- *  hears as they change, the step's words, its bar and the seconds waited. */
+ *  hears as they change, the step's words, its bar and the seconds waited — hidden from it, or it
+ *  would say each second over the steps. */
 function build(parent: HTMLElement) {
   const root = make('div', 't3l'),
     style = make('style'),
@@ -32,6 +33,7 @@ function build(parent: HTMLElement) {
   root.setAttribute('role', 'status')
   root.setAttribute('aria-live', 'polite')
   bar.setAttribute('aria-hidden', 'true')
+  time.setAttribute('aria-hidden', 'true')
   bar.append(fillBar)
   root.append(style, words, bar, time)
   parent.append(root)
@@ -67,11 +69,14 @@ function writeBar({ bar, fillBar }: Parts, { completed, total }: WorldLoading) {
  * loading says (`WorldLoading`) — the elements made when something is to be shown, written at
  * each change, and taken away with the one timer of the seconds waited (counted from `since`, ms)
  * once nothing is. Its words are the page's (`words`) by step id, English where it gives none.
- * It stands in the canvas' parent, laid over the canvas' box; a canvas in no parent shows nothing.
+ * It stands in the canvas' parent, laid over the canvas' box, which it follows as it is resized
+ * while it stands (a `ResizeObserver`, let go with its elements: no polling); a canvas in no parent
+ * shows nothing.
  */
 export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: number) {
   let parts: Parts | null = null,
-    timer: ReturnType<typeof setInterval> | undefined
+    timer: ReturnType<typeof setInterval> | undefined,
+    sized: ResizeObserver | undefined
   const count = ({ time }: Parts) => {
     const seconds = Math.floor((performance.now() - since) / 1000)
     put(time, fill(words?.seconds ?? ENGLISH.seconds, { seconds }))
@@ -91,11 +96,20 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: num
         parent = canvas.parentElement
       if (!mode || !parent) {
         stop()
+        sized?.disconnect()
+        sized = undefined
         parts?.root.remove()
         parts = null
         return
       }
-      parts ??= build(parent)
+      if (!parts) {
+        parts = build(parent)
+        const Observer = globalThis.ResizeObserver
+        if (Observer) {
+          sized = new Observer(() => parts && place(parts.root, canvas))
+          sized.observe(canvas)
+        }
+      }
       // The canvas' box read before this change's writes: one layout, never forced between them.
       place(parts.root, canvas)
       setAttr(parts.root, 'data-mode', mode)

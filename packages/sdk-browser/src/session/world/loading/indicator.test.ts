@@ -129,3 +129,59 @@ test('a canvas in no parent shows nothing', (t) => {
   mountLoading(canvas, undefined, performance.now()).show(state())
   assert.deepEqual([boxes().length, timers.size], [0, 0])
 })
+
+test('the seconds waited are hidden from a screen reader: it hears the steps, not each second', (t) => {
+  // Mutant: the seconds left in the `aria-live` box — "1 s, 2 s…" said over the steps.
+  const { canvas, boxes } = page(t)
+  mountLoading(canvas, undefined, performance.now()).show(state())
+  const [time] = findAll(boxes()[0], (element) => element.className === 't3l-time')
+  assert.equal(time.getAttribute('aria-hidden'), 'true')
+})
+
+test('it follows the canvas’ size while it stands, in every mode, and lets the observer go once nothing is shown', (t) => {
+  // Mutant: no `ResizeObserver` — a band or a fault left at the canvas' old size.
+  const { canvas, boxes } = page(t)
+  const observers: { seen: () => void; on: unknown[]; off: boolean }[] = []
+  class Observer {
+    entry: (typeof observers)[number]
+    constructor(seen: () => void) {
+      this.entry = { seen, on: [], off: false }
+      observers.push(this.entry)
+    }
+    observe(target: unknown) {
+      this.entry.on.push(target)
+    }
+    disconnect() {
+      this.entry.off = true
+    }
+  }
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver')
+  Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, value: Observer })
+  t.after(() =>
+    had
+      ? Object.defineProperty(globalThis, 'ResizeObserver', had)
+      : Reflect.deleteProperty(globalThis, 'ResizeObserver'),
+  )
+  const shown = mountLoading(canvas, undefined, performance.now())
+  shown.show(state({ step: 'models', words: LOADING_WORDS.models, opening: false }))
+  assert.equal(observers.length, 1)
+  assert.deepEqual(observers[0].on, [canvas])
+  Object.assign(canvas, { offsetWidth: 800, offsetHeight: 450 })
+  observers[0].seen()
+  assert.deepEqual([boxes()[0].style.width, boxes()[0].style.height], ['800px', '450px'])
+  shown.show({ ...IDLE, fault: { code: 'WEBGPU_LOST', message: 'The device was lost' } })
+  assert.equal(observers.length, 1, 'one observer while it stands')
+  shown.show(IDLE)
+  assert.equal(observers[0].off, true, 'let go with its elements')
+})
+
+test('a page in JavaScript that gives `null` for the indicator gets the default one', async (t) => {
+  // Mutant: `typeof null === 'object'` read as words — a TypeError out of `createWorld`.
+  const { canvas, boxes } = page(t)
+  t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
+  const loading = createWorldLoading({ draws: true, onFrame: () => () => {} })
+  followLoading(canvas, loading, null as never)
+  await new Promise((done) => setImmediate(done))
+  assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
+  loading.close()
+})
