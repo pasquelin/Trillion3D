@@ -48,15 +48,13 @@ export interface LineOrder {
 }
 
 /** A build asked: its tree, the placement that asked it first — where the line weighs it while the first image is not shown —, the
- *  material's two-sidedness, the key the page keeps its field under (`fieldKeyOf`, none where the tree has no digest), where its field
- *  goes — `ended` told there for the placements that read it (`RuntimeFields.awaits`) —, its clock, its triangles and its plan once
- *  asked, its field's number once an assembly is asked, what withdraws the workers' whole measure of it, whether it ended, and its end
- *  told. */
+ *  material's two-sidedness, where its field goes — `ended` told there for the placements that read it (`RuntimeFields.awaits`) —, its
+ *  clock, its triangles and its plan once asked, its field's number once an assembly is asked, what withdraws the workers' whole measure
+ *  of it, whether it ended, its end told, and where it builds for the page, what its field is told to (`FieldCache.building`). */
 export interface Build {
   readonly tree: RayTracingTree
   readonly root: TrackedRoot
   readonly doubleSided: boolean
-  readonly key?: string
   readonly into: { field?: MeshField; ended?: boolean }
   readonly clock: BuildClock
   positions?: Float32Array
@@ -65,6 +63,7 @@ export interface Build {
   withdraw?: AbortController
   closed?: boolean
   readonly end: () => void
+  lands?: (field?: MeshField) => void
 }
 
 /** What the builds of `createRuntimeFields` share. */
@@ -75,7 +74,7 @@ export interface Fields {
   readonly failed: (error: unknown) => void
   readonly built: () => void
   readonly timed?: (record: FieldBuildRecord) => void
-  /** The page's fields built at run time, read before a build and filled by each (`fieldCache.ts`). */
+  /** The page's fields built at run time, read as a build is asked and filled by its end (`keptFields.ts`). */
   readonly cache: FieldCache
   /** The line's order while the first image is not shown; none keeps the order asked. */
   readonly order?: LineOrder
@@ -163,17 +162,17 @@ export function readTo(fields: Fields, read: number) {
   fields.closedFrom += gone
 }
 
-/** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, a field it built kept for the page
- *  (`Fields.cache`), its record told. */
+/** `build` ended with `field`, or none — once: the workers' whole measure of it withdrawn, the page told its field where it builds for
+ *  it (`Build.lands`), none once the fields are let go, its record told. */
 export function close(fields: Fields, build: Build, field?: MeshField) {
   if (build.closed) return
   build.closed = true
   build.into.ended = true
   build.withdraw?.abort()
+  build.lands?.(fields.abort.signal.aborted ? undefined : field)
   try {
     if (fields.abort.signal.aborted) return
     build.into.field = field
-    if (field && build.key && !build.clock.record.cached) fields.cache.keep(build.key, field)
     fields.version++
     noteClosed(fields, build.tree)
     if (field) fields.built()
@@ -184,12 +183,4 @@ export function close(fields: Fields, build: Build, field?: MeshField) {
     fields.queued--
     build.end()
   }
-}
-
-/** `build`'s field, the one the page kept for its triangles (`kept`), numbered for these fields: the build ends with it a turn later,
- *  as a built one ends — told, its record saying nothing ran (`FieldBuildRecord.cached`). */
-export async function reuse(fields: Fields, build: Build, kept: MeshField) {
-  build.clock.record.cached = true
-  await undefined
-  close(fields, build, { ...kept, mesh: numberOf(fields, build) })
 }

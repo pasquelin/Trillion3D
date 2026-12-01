@@ -13,8 +13,9 @@ import type { TrackedRoot } from '../objectTable.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import { countedKernel, lap, newBuildClock, type FieldBuildRecord } from './buildClock.ts'
+import { keptOrInLine } from './keptFields.ts'
 import { cpuTakes, measureOnCpu } from './cpuMeasure.ts'
-import { fieldKeyOf, pageFieldCache, type FieldCache } from './fieldCache.ts'
+import { pageFieldCache, type FieldCache } from './fieldCache.ts'
 import {
   close,
   ENDED,
@@ -24,7 +25,6 @@ import {
   inWorkers,
   numberOf,
   ready,
-  reuse,
   type Build,
   type Fields,
   type LineOrder,
@@ -40,7 +40,7 @@ import type { KernelLine } from './voxelLine.ts'
  * does, or that has no tree, gets none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
  * measure) and last (the voxels in doubt measured again, the field assembled) run in the page's workers (`tasks`), the voxels between them on
  * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree, and once a page for the
- * same triangles: a tree gets the field the page kept for them (`fieldCache.ts`), ending as a build ends. The device sends one build
+ * same triangles: a tree gets the field the page kept for them, ending as a build ends (`keptFields.ts`). The device sends one build
  * at a time, in the order they were asked — the next one's chunks going once every voxel of the last one is sent, while its last chunks land
  * (`KernelLine`) —, and the workers' halves run beside it: the build behind plans while the one ahead measures — one plan ahead, so a world
  * of a thousand meshes holds two plans, not a thousand —, and a build is assembled while the one behind measures. Where each build waited
@@ -223,21 +223,15 @@ async function measureLine(fields: Fields) {
   fields.measuring = false
 }
 
-/** A build of `tree`, which `root` places, asked, its field going `into`: the page's field for its triangles where it kept one
- *  (`reuse`), else in line for the device, which goes through the line if it is not already. */
+/** A build of `tree`, which `root` places, asked, its field going `into`: the page's field for its triangles, or in line for the device
+ *  (`keptOrInLine`). */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
   fields.queued++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
   const doubleSided = !!root.doubleSided
-  const key = fieldKeyOf(tree, doubleSided)
-  const build: Build = { tree, root, doubleSided, key, into, clock: newBuildClock(), end }
-  const kept = key && fields.cache.take(key)
-  if (kept) return void reuse(fields, build, kept)
-  fields.line.push(build)
-  fields.wake?.()
-  fields.resume()
+  keptOrInLine(fields, { tree, root, doubleSided, into, clock: newBuildClock(), end })
 }
 
 /** Held once no half is in the workers of `fields` and the device waits for an image's turn (`waiting`), or every build ended. A half
