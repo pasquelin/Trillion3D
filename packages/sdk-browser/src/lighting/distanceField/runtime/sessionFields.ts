@@ -163,3 +163,20 @@ export function fieldsHoldFirstImage(
   }
   return false
 }
+
+/** What a load's indicator reads of the session's run-time fields: the builds asked, one a tree, those that ended with a field, and
+ *  the fields still under way that the first image waits for — distinct trees with a placement the view's traces reach
+ *  (`fieldsHoldFirstImage`), none once that image is shown. The last walks the roots: read at a person's pace, never each image. */
+export function runtimeFieldCounts(
+  rt: Pick<WebgpuPagesRuntime, 'runtimeFields' | 'layout' | 'distanceFields' | 'run'>,
+) {
+  const fields = rt.runtimeFields?.fields
+  const waited = new Set<RayTracingTree>()
+  if (fields?.building && rt.run.initialLoad)
+    for (const root of rt.layout.selectionRoots) {
+      const tree = root.rayTracing
+      if (root.runtime && tree && !waited.has(tree) && fields.awaits(root))
+        if (reachesField(rt, root, tree)) waited.add(tree)
+    }
+  return { asked: fields?.asked ?? 0, built: fields?.built ?? 0, firstImageWaits: waited.size }
+}
