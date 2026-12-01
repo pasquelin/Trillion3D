@@ -41,6 +41,8 @@ export interface FieldBuildRecord {
   finishTaskMs: number
   /** Whether the workers measured it whole, the device's program not ready (`runtimeFields.ts`, `measureOnCpu`). */
   cpu: boolean
+  /** Whether its field was the page's, built before for the same triangles (`fieldCache.ts`): no part of it ran. */
+  cached: boolean
   /** From its ask to its end. */
   totalMs: number
 }
@@ -60,7 +62,7 @@ export function newBuildClock(): BuildClock {
     ...{ planMs: NaN, planTaskMs: NaN },
     ...{ lineMs: NaN, programMs: NaN, firstChunkMs: NaN, chunksMs: NaN, chunks: 0 },
     ...{ smallest: NaN, largest: NaN, loadChunks: 0 },
-    ...{ finishMs: NaN, finishTaskMs: NaN, cpu: false, totalMs: NaN },
+    ...{ finishMs: NaN, finishTaskMs: NaN, cpu: false, cached: false, totalMs: NaN },
   }
   return { record, asked: now, mark: now }
 }

@@ -14,6 +14,7 @@ import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import { countedKernel, lap, newBuildClock, type FieldBuildRecord } from './buildClock.ts'
 import { cpuTakes, measureOnCpu } from './cpuMeasure.ts'
+import { fieldKeyOf, pageFieldCache, type FieldCache } from './fieldCache.ts'
 import {
   close,
   ENDED,
@@ -23,6 +24,7 @@ import {
   inWorkers,
   numberOf,
   ready,
+  reuse,
   type Build,
   type Fields,
   type LineOrder,
@@ -37,7 +39,8 @@ import type { KernelLine } from './voxelLine.ts'
  * (`Primitive.rayTracing`), which every placement of the primitive shares and which is made only for a mesh that does not deform: a mesh that
  * does, or that has no tree, gets none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
  * measure) and last (the voxels in doubt measured again, the field assembled) run in the page's workers (`tasks`), the voxels between them on
- * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree. The device sends one build
+ * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree, and once a page for the
+ * same triangles: a tree gets the field the page kept for them (`fieldCache.ts`), ending as a build ends. The device sends one build
  * at a time, in the order they were asked — the next one's chunks going once every voxel of the last one is sent, while its last chunks land
  * (`KernelLine`) —, and the workers' halves run beside it: the build behind plans while the one ahead measures — one plan ahead, so a world
  * of a thousand meshes holds two plans, not a thousand —, and a build is assembled while the one behind measures. Where each build waited
@@ -220,15 +223,19 @@ async function measureLine(fields: Fields) {
   fields.measuring = false
 }
 
-/** A build of `tree`, which `root` places, asked, its field going `into`: in line for the device, which goes through the line if it is
- *  not already. */
+/** A build of `tree`, which `root` places, asked, its field going `into`: the page's field for its triangles where it kept one
+ *  (`reuse`), else in line for the device, which goes through the line if it is not already. */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
   fields.queued++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
   const doubleSided = !!root.doubleSided
-  fields.line.push({ tree, root, doubleSided, into, clock: newBuildClock(), end })
+  const key = fieldKeyOf(tree, doubleSided)
+  const build: Build = { tree, root, doubleSided, key, into, clock: newBuildClock(), end }
+  const kept = key && fields.cache.take(key)
+  if (kept) return void reuse(fields, build, kept)
+  fields.line.push(build)
   fields.wake?.()
   fields.resume()
 }
@@ -246,7 +253,8 @@ async function settledOf(fields: Fields, waiting: () => Promise<void>) {
 
 /** The fields of the trees of the page, measured by the kernel `kernelOf` makes for the signal that stops it (`createVoxelKernel`); `failed`
  *  hears a build that did not end, `built` one that built a field: what the traces meet changed, a resource landed; `timed` each build's
- *  record once it ended; `order`, the line's order while the session's first image is not shown — none keeps the order asked. */
+ *  record once it ended; `order`, the line's order while the session's first image is not shown — none keeps the order asked; `cache`,
+ *  the fields built for the same triangles before, the page's (`fieldCache.ts`). */
 export function createRuntimeFields(
   kernelOf: (signal: AbortSignal) => VoxelKernel & Partial<KernelProgram & KernelLine>,
   tasks: RuntimeFieldTasks,
@@ -254,10 +262,12 @@ export function createRuntimeFields(
   built: () => void,
   timed?: (record: FieldBuildRecord) => void,
   order?: LineOrder,
+  cache: FieldCache = pageFieldCache,
 ): RuntimeFields {
   const abort = new AbortController()
   const fields: Fields = {
-    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, order, line: [] },
+    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, order, cache },
+    line: [],
     measuring: false,
     resume() {
       if (!fields.measuring) void measureLine(fields)
