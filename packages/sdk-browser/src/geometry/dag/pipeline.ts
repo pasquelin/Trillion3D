@@ -7,6 +7,7 @@ import type { CameraFrames, DagGroup } from './cameraFrames.ts'
 import { createDagStages } from './stages.ts'
 import { dagArmGroup, dagArmLayout } from './arm.ts'
 import { cutOcclusionLayout } from './occlusion.ts'
+import { keepAheadCut, takeAheadCut, type AheadCut } from './aheadCut.ts'
 
 /** What the cut's stages are made of on `device`: its layout, its arming kernel's and its module,
  *  of one text but for the project switch `clipPlane` and the copies' variant `copies` — the one
@@ -39,14 +40,22 @@ export function createDagPipeline(
   copies = false,
 ) {
   return validatedOrWhy(device, async () => {
-    // Everything the scope must judge is made before the first `await`.
-    const { layout, armLayout, module: made } = dagCutRecipe(device, clipPlane, copies)
+    // Everything the scope must judge is made before the first `await`; the opening cut takes
+    // what was made ahead of it (`dagStagesAhead`), made again by none.
+    const ahead = copies ? undefined : takeAheadCut(device, clipPlane, occlusion)
+    const {
+      layout,
+      armLayout,
+      module: made,
+    } = ahead?.recipe ?? dagCutRecipe(device, clipPlane, copies)
     const bindGroup = frames.bindGroup(layout, buffers)
     const armGroup = dagArmGroup(device, armLayout, arm.work, arm.args, arm.base)
     steps?.begin('shader module')
     const module = await checkShaderModule(made, 'camera cut selection')
     steps?.begin('pipelines')
-    const stages = await createDagStages(device, layout, occlusion, module, armLayout, steps)
+    const stages =
+      (await aheadStages(ahead, steps)) ??
+      (await createDagStages(device, layout, occlusion, module, armLayout, steps))
     return {
       /** Bind layout, returned with the stages: the dispatch bench mounts the previous cut on
        *  EXACTLY this one, instead of retyping a fourth copy. */
@@ -59,15 +68,30 @@ export function createDagPipeline(
   })
 }
 
+/** The stages of the cut asked `ahead`, the making `steps` told each pipeline handed back from
+ *  now; none where none was asked, or where the device refused them: the making asks its own. */
+function aheadStages(ahead: AheadCut | undefined, steps: CutSteps | undefined) {
+  if (!ahead) return undefined
+  ahead.steps = steps
+  return ahead.stages
+}
+
 /** The opening cut's stages asked of `device` ahead of its making, as a preparation starts: the
- *  text, the layouts and the stages `createDagPipeline` asks for the project switch `clipPlane` —
- *  never the copies' variant, asked once a session draws copies (`cutCopies.ts`) —, their compiles
- *  asked before any other program's, never queued behind the lighting's. The cut's making finds them
- *  compiled or compiling on the device (`../../gpu/core/pipelineCache.ts`): nothing awaits them, a
- *  refusal is the making's to say. */
+ *  recipe and the occlusion's layout `createDagPipeline` asks for the project switch `clipPlane` —
+ *  never the copies' variant, asked once a session draws copies (`cutCopies.ts`) —, and their
+ *  stages, compiled before any other program, never queued behind the lighting's. The cut's making
+ *  takes them all (`takeAheadCut`): no layout, module nor stage of it is made twice. Nothing awaits
+ *  them; a refusal is the making's to say, which asks its own stages then. */
 export function dagStagesAhead(device: GPUDevice, clipPlane: boolean) {
   validated(device, () => {
-    const { layout, armLayout, module } = dagCutRecipe(device, clipPlane, false)
-    return createDagStages(device, layout, cutOcclusionLayout(device), module, armLayout)
+    const recipe = dagCutRecipe(device, clipPlane, false)
+    const occlusion = cutOcclusionLayout(device)
+    const cut: AheadCut = { clipPlane, recipe, occlusion, stages: Promise.resolve(undefined) }
+    const told = { note: (note: string) => cut.steps?.note(note) }
+    const { layout, module, armLayout } = recipe
+    const stages = createDagStages(device, layout, occlusion, module, armLayout, told)
+    cut.stages = stages.catch(() => undefined)
+    keepAheadCut(device, cut)
+    return stages
   }).catch(() => undefined)
 }
