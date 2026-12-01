@@ -5,7 +5,8 @@
 // build, behind the frame's own work: some 23 fields a second on a chart of 512 rocks, its first image withheld 54 s (#1606).
 // Every voxel of generated builds is checked against what the fake device computes from its own scene and points (`fakeValue`).
 // Mutants (`voxelLine.ts`), each red: the arrival's wake dropped (`else arriving.tell()` removed from `measure`: 48 waits for 48 builds,
-// one in flight); `if (!pace.loading()) continue` dropped after the wake (once shown, a build arriving sends a chunk without an image); a
+// one in flight); `if (!pace.loading()) continue` dropped after the wait (once shown, a build arriving or a read-back coming — the
+// chunks all sent or not — sends a chunk without an image); a
 // chunk landing to the oldest job's `land` (the line never ends: the timeouts); a job's scene written only while no chunk flies (results
 // over the last one's scene).
 import test, { type TestContext } from 'node:test'
@@ -82,7 +83,7 @@ function lineOf(t: TestContext, loading = { loading: true }, signal?: AbortSigna
     await settle()
     return come.length > 0
   }
-  return { ask, round, lands, seen, pace, most: () => most }
+  return { ask, round, lands, seen, pace, kernel, most: () => most }
 }
 
 /** Every voxel of `jobs` landed in order — job after job, each in its order — to its own job, as `expected`; `upTo` jobs ended. */
@@ -206,6 +207,60 @@ test(
       'the first build’s chunk, the second none: no image submitted',
     )
     for (let more = 0; more < 8; more++) {
+      line.pace.submitted()
+      await line.round()
+    }
+    await asked
+    assertLanded(jobs, line.lands)
+  },
+)
+
+test(
+  'once the first image is shown while the line waits on a read-back, the read-back that comes sends nothing without an image',
+  { timeout: 20_000 },
+  async (t) => {
+    // Every voxel asked is sent: the line races the oldest's read-back with a job's arrival. The read-back wins, the first image
+    // shown meanwhile; the next build is asked as the last one lands, as the line of builds may.
+    const session = { loading: true }
+    const line = lineOf(t, session)
+    const jobs = [jobOf(0, WORKGROUP * 4, 16), jobOf(1, WORKGROUP * 4, 16)]
+    const values = (job: number) => (first: number, results: Uint32Array) =>
+      void line.lands.push({ job, first, values: results.slice() })
+    let second: Promise<void> | undefined
+    const first = line.kernel(jobs[0], (at, results) => {
+      second ??= line.kernel(jobs[1], values(1))
+      values(0)(at, results)
+    })
+    await settle()
+    assert.equal(line.seen.submits, 1, 'the first build’s chunk')
+    session.loading = false
+    await line.round()
+    assert.equal(line.seen.submits, 1, 'the second build’s chunk waits for an image')
+    for (let more = 0; more < 8; more++) {
+      line.pace.submitted()
+      await line.round()
+    }
+    await first
+    await second
+    assertLanded(jobs, line.lands)
+  },
+)
+
+test(
+  'once the first image is shown while the line waits on a read-back with chunks left to send, the read-back sends none without an image',
+  { timeout: 20_000 },
+  async (t) => {
+    // Four chunks fly and the build has more: the line waits on the oldest's read-back alone.
+    const session = { loading: true }
+    const line = lineOf(t, session)
+    const jobs = [jobOf(0, WORKGROUP * 64 * 12, 16)]
+    const asked = line.ask(jobs, () => 0)
+    await settle()
+    assert.equal(line.seen.submits, 4, 'four chunks in flight')
+    session.loading = false
+    await line.round()
+    assert.equal(line.seen.submits, 4, 'the next chunk waits for an image')
+    for (let more = 0; more < 64; more++) {
       line.pace.submitted()
       await line.round()
     }
