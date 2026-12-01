@@ -256,3 +256,26 @@ test('a world told not to draw waits on no image once its session is open, its m
   frame('drawn')
   assert.deepEqual([loading.read().waiting, loading.read().opening], [false, false])
 })
+
+test('a world drawn again after it stopped awaits its image afresh: the pages and fields its last frames counted are not said again', () => {
+  // Mutant: `drawingChanged` keeps what the frames before the pause counted — said, stale, until
+  // the next frame drawn.
+  let on = true
+  const fields = () => ({ built: 1, waited: 4 })
+  const { loading, frame } = drawing({ drawing: () => on, fields, now: () => 0 })
+  const pause = () => {
+    on = false
+    loading.drawingChanged()
+    assert.equal(loading.read().waiting, false, 'its image withheld')
+    on = true
+    loading.drawingChanged()
+    return [loading.read().step, loading.read().completed, loading.read().total]
+  }
+  loading.granted()
+  frame('withheld', 3)
+  assert.deepEqual([loading.read().step, loading.read().total], ['pages', 8])
+  assert.deepEqual(pause(), ['image', null, null], 'no pages of the frames before')
+  frame('withheld')
+  assert.deepEqual([loading.read().step, loading.read().total], ['fields', 4])
+  assert.deepEqual(pause(), ['image', null, null], 'no fields of the frames before')
+})
