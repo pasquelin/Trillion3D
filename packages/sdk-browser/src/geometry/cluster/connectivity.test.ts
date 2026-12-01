@@ -1,14 +1,14 @@
-// THE CONNECTIVITY GATES, one per origin: a burst of network failures, one while offline, or a read's
-// quick tries spent on the network close an origin's gate; its reads wait, never probing: the gate
-// sends its own probe, a HEAD past every cache, at the end of each wait — answered, it opens; failed,
-// it closes again, longer. Offline alone sends every request still (a local server answers); an
-// ordinary answer, maybe a cache's, opens no gate; closings are forgotten once a gate stayed open; a
-// read that fails once a probe reached its server is its origin cut off, refused at once by name; a
-// gate that opens wakes what waits on the network.
+// THE CONNECTIVITY GATES, one per origin, about the network alone: a burst of network failures, one
+// while offline, or a read's quick tries spent on the network close an origin's gate; its reads wait,
+// never probing: the gate sends its own probe, a HEAD past every cache, at the end of each wait —
+// answered, it opens; failed, it closes again, longer, unless the platform opened it meanwhile.
+// Offline alone sends every request still (a local server answers); an ordinary answer, maybe a
+// cache's, opens no gate; closings are forgotten once a gate stayed open; a closed gate nobody waits
+// on is let go.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
-import { link, onLinkBack } from './connectivity.ts'
+import { link } from './connectivity.ts'
 import { outcome, platform, server } from './checked.fixture.ts'
 
 test('offline, a server that answers is asked at once: a local server or a cache still serves', async (t) => {
@@ -27,11 +27,11 @@ test('offline, a network failure closes the gate at once: its probe every 8 s, a
   const read = outcome(checked('http://offline/a.bin'))
   await run(10_000)
   assert.deepEqual([sent, probes], [[0], [8_000]], 'its request, then the gate’s own probe')
-  assert.equal(link.waits(), true, 'the network waited for')
+  assert.equal(link.waits(), 'offline', 'its host waited on')
   answers[0] = 200
   back()
   await run(10, () => read.done)
-  assert.deepEqual([sent, read.value?.ok, link.waits()], [[0, 10_000], true, false])
+  assert.deepEqual([sent, read.value?.ok, link.waits()], [[0, 10_000], true, undefined])
 })
 
 test('a burst of network failures closes the gate: its probe alone at each wait’s end, then all', async (t) => {
@@ -74,7 +74,7 @@ test('an ordinary answer opens no gate — a cache may have given it —: its pr
   const origin = 'http://cached'
   ;[0, 1, 2].forEach(() => link.failed(origin, `${origin}/a.bin`)) // a burst
   link.answered(origin) // an answer from the HTTP cache, of a read sent before
-  assert.equal(link.waits(), true, 'still closed')
+  assert.equal(link.waits(), 'cached', 'still closed')
   const read = outcome(checked(`${origin}/a.bin`))
   await run(400, () => read.done)
   assert.deepEqual([probes, read.value?.ok], [[375], true], 'opened by its probe')
@@ -96,24 +96,35 @@ test('a gate’s closings are forgotten only once it stayed open 8 s', async (t)
   assert.equal(await burstAndWait(), 375, 'open 8 s: its closings forgotten')
 })
 
-test('a read that fails once a probe reached its server is its origin cut off, refused at once by name', async (t) => {
-  const { sent, run, reachable } = server(t, ['network'], 0)
-  reachable.now = true // the server answers a no-cors HEAD: CORS, or a refusal, fails the reads
-  const read = outcome(checked('http://cors/a.bin'))
-  await run(1_000, () => read.done)
-  assert.match(String(read.error), /cannot read http:\/\/cors: CORS or refused/)
-  const { details } = read.error as { details: { status: null; cutOff: boolean } }
-  assert.deepEqual([details.status, details.cutOff, sent.length], [null, true, 4], 'no wait more')
+test('a closed gate nobody waits on is let go: the world waits on no host', async (t) => {
+  server(t, [200], 0)
+  ;[0, 1, 2].forEach(() => link.failed('http://gone', 'http://gone/a.bin')) // a burst
+  const leave = new AbortController()
+  const read = outcome(checked('http://gone/a.bin', leave.signal))
+  await new Promise(setImmediate)
+  assert.equal(link.waits(), 'gone', 'waited on, by its host')
+  leave.abort()
+  await new Promise(setImmediate)
+  assert.deepEqual([read.done, link.waits()], [true, undefined])
 })
 
-test('a gate that opens wakes what waits on the network', async (t) => {
-  const { run } = server(t, [200], 0)
+test('a probe that fails once the platform opened its gate leaves it open', async (t) => {
+  const { back } = platform(t)
+  const { run, fetched } = server(t, ['network'], 0)
+  const read = outcome(checked('http://late/a.bin')) // a burst: its gate closes
+  await run(375) // its probe goes, and hangs
+  let failProbe = () => {}
+  fetched.mock.mockImplementation(async (_: string, init: RequestInit = {}) => {
+    if (init.method !== 'HEAD') return new Response('ok')
+    return new Promise((_, fail) => (failProbe = () => fail(new TypeError('Failed to fetch'))))
+  })
+  await run(750) // the next probe, pending
+  back() // the platform says the network is back: the gate opens, the read goes
+  await run(10, () => read.done)
   let told = 0
-  const stop = onLinkBack(() => told++)
-  t.after(stop)
-  ;[0, 1, 2].forEach(() => link.failed('http://wake', 'http://wake/a.bin'))
-  const read = outcome(checked('http://wake/a.bin'))
-  assert.equal(told, 0)
-  await run(400, () => read.done)
-  assert.equal(told, 1, 'told as its probe opened it')
+  t.after(link.listen(() => told++))
+  failProbe()
+  await run(10)
+  assert.deepEqual([read.value?.ok, link.waits()], [true, undefined], 'open, its probe too late')
+  assert.equal(told, 0, 'not closed again for a moment: no flicker of the network step')
 })
