@@ -15,7 +15,7 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { IMAGE_POINTS, SMOKE, servedVolumes, volumesSession } from './session.fixture.ts'
 
 /** The name the volumes' code is tracked under on the compile ledger (`run.ts`, `CODE_LABELS`). */

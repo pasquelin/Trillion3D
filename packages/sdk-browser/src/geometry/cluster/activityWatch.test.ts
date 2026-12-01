@@ -51,13 +51,17 @@ test('a server that answers nothing is given up after each wait, as the network 
   assert.equal(error.details.status, null, 'refused as the network: a cause that may pass')
 })
 
-test('a body that stops in the middle is asked again after a wait, the bytes given skipped; one that keeps coming is never cut', async (t) => {
+test('a body that stops in the middle is taken up after a wait from where it stopped; one that keeps coming is never cut', async (t) => {
   const time = activityWaits(t)
   t.mock.method(Math, 'random', () => 0)
   let body!: ReadableStreamDefaultController<Uint8Array>
-  const fetched = t.mock.method(globalThis, 'fetch', async () => {
+  const fetched = t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit = {}) => {
     const stream = new ReadableStream<Uint8Array>({ start: (control) => void (body = control) })
-    return new Response(stream, { status: 200 })
+    // Its rest asked from where it stopped, on its version: a 206 of that byte on.
+    const rest = new Headers(init.headers).get('range')
+    if (rest)
+      return new Response(stream, { status: 206, headers: { 'content-range': 'bytes 1-1/2' } })
+    return new Response(stream, { status: 200, headers: { etag: '"v1"' } })
   })
   const slow = await checked(URL_)
   const bytes = watched(slow.arrayBuffer())
@@ -79,7 +83,7 @@ test('a body that stops in the middle is asked again after a wait, the bytes giv
   await time.elapse()
   await settle()
   assert.deepEqual([rest.settled, fetched.mock.callCount()], [false, asked + 1], 'asked again')
-  body.enqueue(new Uint8Array([1, 2]))
+  body.enqueue(new Uint8Array([2]))
   body.close()
   await settle()
   assert.deepEqual([...new Uint8Array(rest.value!)], [1, 2], 'each byte given once')

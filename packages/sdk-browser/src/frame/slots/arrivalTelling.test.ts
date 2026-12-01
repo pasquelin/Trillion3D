@@ -6,7 +6,7 @@
 // refused; the pause's timer and the engine's clock are the test's to move.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { RETRY_AFTER_CAP_MS } from '../../geometry/cluster/retryCap.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'

@@ -1,0 +1,121 @@
+// A body cut on its way is taken up where it stopped, the same version of the file alone: its rest
+// by a Range from that byte and an If-Range on its version, each byte given once; a file that changed
+// meanwhile, or that no version shows the same, fails the read, named, rather than splice two files;
+// a refusal on the way keeps its status; a body cancelled while it waits asks nothing more.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { checked, refusedStatus } from './checked.ts'
+import { bytesOf, outcome, server, type Answer } from './checked.fixture.ts'
+
+const ETAG = '"v1"'
+
+/** An answer of `bytes` with `headers`, its body cut on its way once they are given. */
+const cut =
+  (bytes: number[], headers: Record<string, string> = { etag: ETAG }, status = 200): Answer =>
+  () => {
+    let given = false
+    const body = new ReadableStream({
+      pull(stream) {
+        if (given || !bytes.length) return stream.error(new TypeError('network error'))
+        given = true
+        stream.enqueue(new Uint8Array(bytes))
+      },
+    })
+    return new Response(body, { status, headers })
+  }
+
+/** A 206 of `bytes` from byte `from` of a file of `size`, with `headers`. */
+const part =
+  (bytes: number[], from: number, size: number, headers: Record<string, string> = { etag: ETAG }) =>
+  () =>
+    new Response(new Uint8Array(bytes), {
+      status: 206,
+      headers: { ...headers, 'content-range': `bytes ${from}-${from + bytes.length - 1}/${size}` },
+    })
+
+/** The read of `url` with `request`, its bytes or its failure, the clock run till it settles. */
+async function settled(
+  run: (ms: number, done: () => boolean) => Promise<void>,
+  read: Promise<Response>,
+) {
+  const bytes = outcome(bytesOf(read))
+  await run(100, () => bytes.done)
+  return bytes
+}
+
+test('a body cut on its way is taken up where it stopped: its rest alone, on the same version', async (t) => {
+  const { asked, run } = server(t, [cut([1, 2]), part([3, 4], 2, 4)], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.deepEqual(bytes.value, [1, 2, 3, 4], 'each byte given once')
+  const again = new Headers(asked[1].init.headers)
+  assert.deepEqual([again.get('range'), again.get('if-range')], ['bytes=2-', ETAG])
+})
+
+test('a range cut on its way is taken up within that range', async (t) => {
+  const range = { headers: { Range: 'bytes=10-13' } }
+  const first = () => cut([1], { etag: ETAG, 'content-range': 'bytes 10-13/20' }, 206)('', {})
+  const { asked, run } = server(t, [first, part([2, 3, 4], 11, 20)], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin', undefined, range))
+  assert.deepEqual(bytes.value, [1, 2, 3, 4])
+  assert.equal(new Headers(asked[1].init.headers).get('range'), 'bytes=11-13')
+})
+
+test('a range answered short of what it announced is taken up from where it stopped', async (t) => {
+  const short = part([1, 2], 0, 10)
+  const announced = () => {
+    const answer = short()
+    answer.headers.set('content-range', 'bytes 0-3/10')
+    return answer
+  }
+  const { run } = server(t, [announced, part([3, 4], 2, 10)], 0)
+  const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-3' } })
+  assert.deepEqual((await settled(run, read)).value, [1, 2, 3, 4])
+})
+
+test('a file that changed while it was read fails the read, named: never two files spliced', async (t) => {
+  const changed = () => new Response(new Uint8Array([9, 9, 9, 9]), { headers: { etag: '"v2"' } })
+  const { run } = server(t, [cut([1, 2]), changed], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.match(String(bytes.error), /the file changed while it was read/)
+  assert.equal(refusedStatus(bytes.error), null, 'a cause that may pass: read again whole, later')
+})
+
+test('a cut file that no version shows the same fails the read, named, rather than splice', async (t) => {
+  const { sent, run } = server(t, [cut([1, 2], {}), 200], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.match(String(bytes.error), /the file changed while it was read/)
+  assert.equal(sent.length, 1, 'nothing asked that could not be joined')
+})
+
+test('a refusal met taking a body up keeps its status', async (t) => {
+  const { run } = server(t, [cut([1, 2]), 404], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.equal(refusedStatus(bytes.error), 404)
+})
+
+test('a body cut before its first byte is read anew, whole', async (t) => {
+  const { asked, run } = server(t, [cut([]), 200], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.deepEqual(bytes.value, [1, 2, 3, 4])
+  assert.equal(new Headers(asked[1].init.headers).get('range'), null)
+})
+
+test('a body cancelled while its cut waits asks nothing more', async (t) => {
+  const { sent, run } = server(t, [cut([1, 2]), part([3, 4], 2, 4)])
+  const response = await checked('http://resume/a.bin')
+  const reader = response.body!.getReader()
+  assert.deepEqual([...(await reader.read()).value!], [1, 2])
+  const next = reader.read() // the cut: its wait runs
+  await run(1)
+  await reader.cancel()
+  await next
+  await run(1_000)
+  assert.equal(sent.length, 1, 'cancelled: its rest never asked')
+})
+
+test('a 206 that names no range is read as it comes: no cut seen where none is', async (t) => {
+  const unnamed = () => new Response(new Uint8Array([1, 2]), { status: 206 })
+  const { sent, run } = server(t, [unnamed], 0)
+  const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-1' } })
+  assert.deepEqual([(await settled(run, read)).value, sent.length], [[1, 2], 1])
+})
