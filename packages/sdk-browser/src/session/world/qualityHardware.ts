@@ -56,6 +56,83 @@ function hardwareView(
   }
 }
 
+/** What the world quality holds of the hardware benchmark (`qualityHardware`): the result it
+ *  knows, the first read of what is kept (`read`), whether an attempt is under way (`looking`), and
+ *  whether a run measured (`measured`); `levels` gives the known result's levels. */
+type HardwareHold = {
+  readonly benchmark: QualityBenchmark
+  /** Told each time the levels the hold gives change. */
+  readonly found: () => void
+  readonly levels: () => ReturnType<typeof resultLevels> | null
+  result: HardwareBenchmarkResult | null
+  read: Promise<void> | undefined
+  looking: boolean
+  measured: boolean
+}
+
+/** The run `'auto'` makes where nothing is kept, asked now so a refusal is known before the first
+ *  image, measuring once that image is shown (`worldBenchmark`): never on a hidden page, whose
+ *  throttled frames would skew what is kept for the adapter; one refused as it is asked (the module
+ *  off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its ask until a result is
+ *  known — a run stopped or failed leaves it —, the result's levels once it lands. Answers whether
+ *  a run measures. */
+async function measure(hold: HardwareHold) {
+  await pageShown()
+  if (hold.result) return false
+  const run = hold.benchmark.run(undefined, true)
+  hold.measured = true
+  hold.found()
+  void run
+    .then(
+      (kept) => {
+        hold.result = kept
+        hold.found()
+      },
+      () => {},
+    )
+    .finally(() => void (hold.looking = false))
+  return true
+}
+
+/** Reads the result kept for the world's adapter, else starts the run (`measure`). */
+async function lookOnce(hold: HardwareHold) {
+  let measuring = false
+  try {
+    const kept = await hold.benchmark.saved()
+    if (hold.result) return
+    if (kept) {
+      hold.result = kept
+      return hold.found()
+    }
+    measuring = await measure(hold)
+  } catch {
+    /* Nothing kept nor measured: the levels stand. */
+  } finally {
+    if (!measuring) hold.looking = false
+  }
+}
+
+/** The page's members of the hold: the result, and a run; `chosen` is told once a run's result is
+ *  known. */
+function hardwareAccessors(hold: HardwareHold, chosen: () => void) {
+  const view = () => hardwareView(hold.result, hold.levels)
+  return {
+    /** What the hardware benchmark found on this machine, kept from an earlier visit on this
+     *  adapter or found by the last run (`QualityHardware`); `null` before any. */
+    get hardware(): QualityHardware | null {
+      return view()
+    },
+    /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
+     *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
+     *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
+    async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
+      hold.result = await hold.benchmark.run(asked)
+      chosen()
+      return view()!
+    },
+  }
+}
+
 /**
  * The world quality's hold on the hardware benchmark `benchmark`: the result it knows, read from
  * what is kept once `auto` is asked (`look`) or found by a run the page asks, or by the one run
@@ -66,89 +143,41 @@ function hardwareView(
  * fills; its answer then drawn as any quality change is, the image never held for it.
  */
 export function qualityHardware(benchmark: QualityBenchmark, found: () => void) {
-  let result: HardwareBenchmarkResult | null = null,
-    read: Promise<void> | undefined,
-    looking = false,
-    measured = false
   const levelsOf = levelsOnce()
-  /** The levels the known result gives, `null` without one. */
-  const levels = () => (result ? levelsOf(result) : null)
-  /** What a reader is handed (`hardwareView`). */
-  const view = () => hardwareView(result, levels)
-  /** The run `'auto'` makes where nothing is kept, asked now so a refusal is known before the
-   *  first image, measuring once that image is shown (`worldBenchmark`): never on a hidden page,
-   *  whose throttled frames would skew what is kept for the adapter; one refused as it is asked
-   *  (the module off) leaves the levels as they stand. `MEASURING_LEVEL` is drawn from its ask until
-   *  a result is known — a run stopped or failed leaves it —, the result's levels once it lands.
-   *  Answers whether a run measures. */
-  const measure = async () => {
-    await pageShown()
-    if (result) return false
-    const run = benchmark.run(undefined, true)
-    measured = true
-    found()
-    void run
-      .then(
-        (kept) => {
-          result = kept
-          found()
-        },
-        () => {},
-      )
-      .finally(() => void (looking = false))
-    return true
-  }
-  /** Reads the result kept for the world's adapter, else starts the run (`measure`). */
-  const lookOnce = async () => {
-    let measuring = false
-    try {
-      const kept = await benchmark.saved()
-      if (result) return
-      if (kept) {
-        result = kept
-        return found()
-      }
-      measuring = await measure()
-    } catch {
-      /* Nothing kept nor measured: the levels stand. */
-    } finally {
-      if (!measuring) looking = false
-    }
+  const hold: HardwareHold = {
+    benchmark,
+    found,
+    levels: () => (hold.result ? levelsOf(hold.result) : null),
+    result: null,
+    read: undefined,
+    looking: false,
+    measured: false,
   }
   return {
     /** The level `group` is drawn at under `'auto'`: the known result's — `max` where it has no
      *  graphics index —; with none, `MEASURING_LEVEL` once a run measured, else `max`. */
     level: (group: QualityGroup): QualityLevel =>
-      result ? (levels()?.groups[group] ?? 'max') : measured ? MEASURING_LEVEL : 'max',
-    /** Reads the result kept for the world's adapter; where none is kept, starts the run beside
-     *  the frames, and keeps its answer for the adapter — or takes what the measure of the adapter
-     *  it waited for, another world's on another device, just found; a run the benchmark module
-     *  refuses, off, leaves no result known. One attempt at a time, none once a result is known. */
+      hold.result
+        ? (hold.levels()?.groups[group] ?? 'max')
+        : hold.measured
+          ? MEASURING_LEVEL
+          : 'max',
+    /** Reads the result kept for the world's adapter; where none is kept, starts the run — which
+     *  measures once the first image is shown —, and keeps its answer for the adapter — or takes
+     *  what the measure of the adapter it waited for, another world's on another device, just
+     *  found; a run the benchmark module refuses, off, leaves no result known. One attempt at a
+     *  time, none once a result is known. */
     look() {
-      if (result || looking) return
-      looking = true
-      const attempt = lookOnce()
-      read ??= attempt
+      if (hold.result || hold.looking) return
+      hold.looking = true
+      const attempt = lookOnce(hold)
+      hold.read ??= attempt
     },
     /** Settled once the levels of the first image are known: the kept result read, else the run
      *  started (or refused) and its level written — never waiting for its answer; at once where
      *  `look` was never asked. */
-    settled: () => read ?? Promise.resolve(),
-    /** The page's members: the result, and a run; `chosen` is told once a run's result is known. */
-    accessors: (chosen: () => void) => ({
-      /** What the hardware benchmark found on this machine, kept from an earlier visit on this
-       *  adapter or found by the last run (`QualityHardware`); `null` before any. */
-      get hardware(): QualityHardware | null {
-        return view()
-      },
-      /** Runs the hardware benchmark, keeps its result for this adapter and draws it: the preset
-       *  becomes `'auto'`. Answers what it found. Refused while the benchmark module is off, before
-       *  its code is fetched, and ended by its stop, nothing kept (`MODULE_OFF`). */
-      async benchmark(asked?: HardwareBenchmarkOptions): Promise<QualityHardware> {
-        result = await benchmark.run(asked)
-        chosen()
-        return view()!
-      },
-    }),
+    settled: () => hold.read ?? Promise.resolve(),
+    /** The page's members (`hardwareAccessors`). */
+    accessors: (chosen: () => void) => hardwareAccessors(hold, chosen),
   }
 }
