@@ -249,6 +249,48 @@ test('the compiled district is paired with the load its export read, written aga
   assert.deepEqual(shown(world, code, compiled), ['made by code'], 'load 2: made by code')
 })
 
+// Mutant: the compiled district hidden in place where it leaves, red: the engine hands over a
+// removal and an addition made in one frame, never a node hidden, so a hole or both would be drawn.
+test('every change of load is the engine’s hand-over: the leaving district taken out as the other joins', async (t) => {
+  const engine = await figureCompile(t, () => {})
+  const world = await district(t, engine)
+  const code = madeByCode(world)
+  const compiled = await compiledIn(world)
+  const inScene = () =>
+    [code, compiled]
+      .filter((each) => each.parent === world.scene)
+      .map((each) => (each === code ? 'made by code' : 'compiled'))
+  for (const [load, standing] of [
+    [3, 'made by code'],
+    [2, 'compiled'],
+    [3, 'made by code'],
+    [2, 'compiled'],
+  ] as const) {
+    pressControl('load', load)
+    assert.deepEqual(inScene(), [standing], `load ${load}`)
+    assert.equal(compiled.visible, true, 'never hidden in place')
+    world.render()
+  }
+})
+
+// Mutant: every lay counted, red: a lay of the same load while the district is written starts a
+// whole export again, as a bench sweeping its loads would.
+test('a lay of the same load while the district is written keeps what was written', async (t) => {
+  const written: Uint8Array[] = []
+  const engine = await figureCompile(t, () => {})
+  const world = await district(t, engine, (world) => {
+    const exportGlb = world.scene.exportGlb.bind(world.scene)
+    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
+      const out = await exportGlb(...args)
+      written.push(out.glb)
+      if (written.length === 1) pressControl('load', 2)
+      return out
+    })
+  })
+  assert.ok(await compiledIn(world), 'the compiled district loaded')
+  assert.equal(written.length, 1, 'written once')
+})
+
 // Mutant: the source kept beside the swap, red: tens of megabytes held for the page's life.
 test('nothing of the source is held once the compile settled', async (t) => {
   let source: WeakRef<Uint8Array> | undefined
