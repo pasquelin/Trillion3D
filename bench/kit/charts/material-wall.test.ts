@@ -146,7 +146,7 @@ test('the tour cuts into the furnace and out of it, and nowhere else', async (t)
 })
 
 // Mutant: the stations as they stood, gliding from shelf 10 through the furnace's box: red, named.
-test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
   assert.deepEqual(await tourThroughSolids(t, materialWall, MATERIAL_WALL_STATIONS), [])
 })
 

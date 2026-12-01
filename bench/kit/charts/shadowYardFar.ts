@@ -26,9 +26,10 @@ export const COLUMN_HEIGHT = 5,
 /** The bolts and the pebbles at the foot of the first column. */
 const BOLTS = 40
 const PEBBLES = 60
-/** Where the small things lie: the ground just east of the first column and south of the shadow
- *  it and its base cast, which runs east a little to the north: their own contact shadows, not a
- *  column's, are what the close view reads. */
+/** Where the small things lie: the ground just east of the first column and 1.3 m north of it
+ *  (−z), clear of the shadow it and its base cast, which runs east and a little north: the patch's
+ *  near edge stands a quarter of a metre north of that shadow's, its middle 1.2 m from the
+ *  shadow's line. Their own contact shadows, not a column's, are what the close view reads. */
 export const BOLTS_AT: Vec3 = [COLONNADE_X + 1, 0, COLONNADE_Z - 1.3]
 
 const STONE = '#d9d2c3',

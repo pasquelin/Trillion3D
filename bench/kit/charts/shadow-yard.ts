@@ -32,9 +32,9 @@
  * seen at a grazing angle; 5, the rectangle light's bay, its widening penumbras; 6, the roofed bay
  * of many lights; 7, a cut to a view straight down on the movers, where a trail or a stale page
  * would show on still ground; from there the tour glides back up to the first. Between 3 and 4,
- * 4 and 5, 5 and 6 the eye passes a point it does not stand at — south of the leaf cloud, round the
- * hall's south-west corner, round the end of its middle wall —, so that no glide carries it through
- * a solid: each is a station of the list, stood at for no time.
+ * 4 and 5, 5 and 6 the eye passes a point it does not stand at — north of the leaf cloud, along
+ * the hall's south side to its open east one, round the end of its middle wall —, so that no glide
+ * carries it through a solid: each is a station of the list, stood at for no time.
  *
  * The load, 1 to 12, opening at 3: four lights that cast under the roof and six blocks in the ring
  * each, so 4 to 48 lights and 6 to 72 blocks; everything else stands at every load. Nothing of the
@@ -63,10 +63,10 @@ export const SHADOW_YARD_STATIONS: readonly Station[] = [
     fov: 30,
   },
   { eye: [COLONNADE_X + 5, 1.8, -2], target: [COLONNADE_X, 1.5, -1000], fov: 28 },
-  // Passing south of the leaf cloud: straight on, the eye would brush the wire grid's post.
+  // Passing north of the leaf cloud (−z): straight on, the eye would brush the wire grid's post.
   { eye: [-33, 2, -2.5], target: [-31, 0.1, 8], fov: 36, stand: 0 },
   { eye: [-24, 0.35, 23], target: [-31, 0.1, 8], fov: 45 },
-  // Round the hall's south-west corner and in from its open east side, not through its west wall.
+  // Along the hall's south side and in from its open east one, not through its west wall.
   { eye: [50, 2.5, 22], target: [33, 0.4, 13.5], fov: 45, stand: 0 },
   { eye: [46.5, 2.2, 13.5], target: [33, 0.4, 13.5], fov: 45 },
   // Round the east end of the wall between the two bays, not through it.

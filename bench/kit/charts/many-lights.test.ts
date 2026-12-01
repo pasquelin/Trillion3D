@@ -127,7 +127,7 @@ test('the tour cuts to the view straight down, and nowhere else', () => {
 
 // Mutant: the stations as they stood, gliding through the crowd's clutter, the four plates, the
 // glowing room's walls and its cracked wall: red on the first, named.
-test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+test('no glide of the tour carries the eye into a solid or a mover, at any load and any instant', async (t) => {
   assert.deepEqual(await tourThroughSolids(t, manyLights, MANY_LIGHTS_STATIONS), [])
 })
 
@@ -155,6 +155,55 @@ type Lit = ChartWorld['scene']['children'][number] & {
 
 /** The world's box of `node`'s shape. */
 const boxOf = (node: Lit) => worldBox(node.geometry!, node.matrixWorld)
+
+/** The hall's shapes and their boxes, its first station's load laid. */
+async function shapesOf(t: Parameters<typeof dressed>[0]) {
+  const world = await hall(t)
+  world.render()
+  world.scene.updateMatrixWorld(true)
+  const shapes: { lit: Lit; box: ReturnType<typeof boxOf> }[] = []
+  world.scene.traverse((node) => {
+    const lit = node as Lit
+    if (lit.material && lit.geometry) shapes.push({ lit, box: boxOf(lit) })
+  })
+  return shapes
+}
+
+/** The shapes whose box holds the point `x`, `y`, `z`, by a millimetre at least. */
+const holding = (shapes: Awaited<ReturnType<typeof shapesOf>>, at: number[]) =>
+  shapes.filter(({ box }) => box.every(([lo, hi], i) => lo + 1e-3 < at[i]! && at[i]! < hi - 1e-3))
+
+// Mutant: the outer skins stopped at the room's corner line, as they stood, red: a notch 10 cm
+// square, 4 m high, at the north-east and south-east corners.
+test('the glowing room’s walls close at its outer corners', async (t) => {
+  const shapes = await shapesOf(t)
+  const { x1, z0, z1, high } = MANY_LIGHTS_ROOM
+  for (const z of [z1 + 0.05, z0 - 0.05])
+    for (const y of [0.5, high / 2, high - 0.05])
+      assert.ok(holding(shapes, [x1 + 0.05, y, z]).length > 0, `a gap at ${x1 + 0.05}, ${y}, ${z}`)
+})
+
+// Mutant: the inner skins' tops left bare, as they stood, red: half of each wall's top on the
+// room's channel, a dark band beside a lit one.
+test('seen from above, each wall of the glowing room tops out in one surface the lamps light', async (t) => {
+  const shapes = await shapesOf(t)
+  const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
+  // Points along each wall's line, on each of its two skins.
+  const points: number[][] = []
+  for (let x = x0 + 0.5; x < x1; x += 1)
+    for (const z of [z1 - 0.05, z1 + 0.05, z0 - 0.05, z0 + 0.05]) points.push([x, z])
+  for (let z = z0 + 0.5; z < z1; z += 1) for (const x of [x1 - 0.05, x1 + 0.05]) points.push([x, z])
+  for (const [x, z] of points) {
+    // What stands there up to a metre over the walls: the walls, not the hall's ceiling.
+    const under = shapes.filter(
+      ({ box: [bx, by, bz] }) =>
+        bx[0] < x! && x! < bx[1] && bz[0] < z! && z! < bz[1] && by[1] < high + 1,
+    )
+    const top = under.reduce((a, b) => (b.box[1][1] > a.box[1][1] ? b : a))
+    assert.ok(top.box[1][1] >= high, `the wall's top at ${x}, ${z}`)
+    assert.ok(top.lit.lightGroups.channel0, `the top at ${x}, ${z} lit by no lamp`)
+  }
+})
 
 // Mutant: the room's surfaces on the hall's channel, as they stood, red: the crowd's lamps and the
 // rail's, which cast no shadow, reach them through the walls.

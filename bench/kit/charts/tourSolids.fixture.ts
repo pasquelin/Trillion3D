@@ -11,7 +11,7 @@ import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
 import type { Chart, ChartWorld, Vec3 } from './chart.ts'
-import { dressed, freshPanels } from './charts.fixture.ts'
+import { dressed, freshPanels, STEP_MS } from './charts.fixture.ts'
 import type { Station } from './hard.ts'
 
 type Matrix = ReturnType<typeof math.matrix4>
@@ -252,7 +252,7 @@ export function onScreen(
   return [dot(d, right) / (depth * slope * aspect), dot(d, up) / (depth * slope)]
 }
 
-/** `chart` dressed in a headless world, its panel told, at its least load. */
+/** `chart` dressed in a headless world, its panel told, at the load a page opens at. */
 async function opened(t: TestContext, chart: Chart) {
   freshPanels(t)
   const { world, dressed: chartDressed } = await dressed(t, chart)
@@ -261,21 +261,161 @@ async function opened(t: TestContext, chart: Chart) {
   return { world, least: least!, most: most! }
 }
 
-/** The first solid the glides of the tour of `stations` carry the eye into in `chart`'s world
- *  (`firstCrossing`), at its least load and at its greatest, each in words: none when the tour
- *  glides through air at both. */
+/** A box in the world, from its least corner to its greatest. */
+interface Box {
+  readonly min: Vec3
+  readonly max: Vec3
+}
+
+/** A shape of the world over a sweep of its clock (`sweptBoxes`): its name and first place in
+ *  words, the box it fills over the whole sweep, whether it moved, and — while it moves — the box
+ *  it fills from each image to the next. */
+export interface Swept extends Box {
+  readonly name: string
+  moves: boolean
+  readonly steps: Box[]
+}
+
+/** The world's box of a local box `lo`..`hi` carried by the sixteen numbers `m`. */
+function carried(lo: readonly number[], hi: readonly number[], m: ArrayLike<number>): Box {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity],
+    max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
+  for (let c = 0; c < 8; c++) {
+    const x = c & 1 ? hi[0]! : lo[0]!,
+      y = c & 2 ? hi[1]! : lo[1]!,
+      z = c & 4 ? hi[2]! : lo[2]!
+    for (let a = 0; a < 3; a++) {
+      const v = m[a]! * x + m[4 + a]! * y + m[8 + a]! * z + m[12 + a]!
+      if (v < min[a]!) min[a] = v
+      if (v > max[a]!) max[a] = v
+    }
+  }
+  return { min, max }
+}
+
+/** Whether the sixteen numbers of `now` differ from `was`, which takes them. */
+function moved(was: Float64Array, now: ArrayLike<number>, at = 0) {
+  let differs = false
+  for (let i = 0; i < 16; i++)
+    if (was[i] !== now[at + i]) {
+      differs = true
+      was[i] = now[at + i]!
+    }
+  return differs
+}
+
+/**
+ * Every shape of `world` — each mesh, each copy of an instanced one — as its clock runs `seconds`
+ * on, image after image (`Swept`): a still one's box once, a moving one's whole sweep and each
+ * step of it. Read where a test must hold whatever instant meets it: the world's clock and a
+ * tour's are not coupled (a speed, a pause), so every phase of a motion meets every place of the
+ * eye. The sweep is longer than a motion takes to come round where it must hold all of it.
+ */
+export function sweptBoxes(world: ChartWorld, seconds: number): Swept[] {
+  const frames = Math.ceil((seconds * 1000) / STEP_MS)
+  const locals = new Map<Shape, [number[], number[]]>()
+  const local = (shape: Shape) => {
+    let box = locals.get(shape)
+    if (!box) {
+      const { min, max } = shape.computeBoundingBox()
+      locals.set(shape, (box = [min.toArray(), max.toArray()]))
+    }
+    return box
+  }
+  type Entry = { node: Node; copy: number; was: Float64Array; swept: Swept; last: Box }
+  const entries: Entry[] = []
+  const matrix = math.matrix4(),
+    copied = math.matrix4()
+  const pose = (node: Node, copy: number) => {
+    const shaped = node as unknown as {
+      matrixWorld: Matrix
+      getMatrixAt(k: number, target: Matrix): Matrix
+    }
+    if (copy < 0) return shaped.matrixWorld.elements
+    return matrix.copy(shaped.matrixWorld).multiply(shaped.getMatrixAt(copy, copied)).elements
+  }
+  for (let frame = 0; frame <= frames; frame++) {
+    world.render()
+    world.scene.updateMatrixWorld(true)
+    if (frame === 0)
+      world.scene.traverse((node: Node) => {
+        const shaped = node as unknown as {
+          geometry?: Shape
+          count?: number
+          getMatrixAt?: unknown
+          name?: string
+        }
+        if (!shaped.geometry?.computeBoundingBox) return
+        const copies = shaped.getMatrixAt ? (shaped.count ?? 0) : 0
+        for (let copy = shaped.getMatrixAt ? 0 : -1; copy < copies; copy++) {
+          const now = pose(node, copy)
+          const box = carried(...local(shaped.geometry), now)
+          const name = `${shaped.name || 'mesh'}${copy < 0 ? '' : `, copy ${copy}`} at (${[12, 13, 14].map((i) => now[i]!.toFixed(2)).join(', ')})`
+          const swept = { name, min: [...box.min], max: [...box.max], moves: false, steps: [] }
+          entries.push({
+            node,
+            copy,
+            was: Float64Array.from(now),
+            swept: swept as unknown as Swept,
+            last: box,
+          })
+        }
+      })
+    else
+      for (const entry of entries) {
+        const now = pose(entry.node, entry.copy)
+        if (!moved(entry.was, now)) continue
+        const { geometry } = entry.node as unknown as { geometry: Shape }
+        const box = carried(...local(geometry), now)
+        const { swept, last } = entry
+        swept.moves = true
+        const min = [0, 1, 2].map((a) => Math.min(last.min[a]!, box.min[a]!)) as unknown as Vec3
+        const max = [0, 1, 2].map((a) => Math.max(last.max[a]!, box.max[a]!)) as unknown as Vec3
+        swept.steps.push({ min, max })
+        for (let a = 0; a < 3; a++) {
+          ;(swept.min as number[])[a] = Math.min(swept.min[a]!, min[a]!)
+          ;(swept.max as number[])[a] = Math.max(swept.max[a]!, max[a]!)
+        }
+        entry.last = box
+      }
+  }
+  return entries.map(({ swept }) => swept)
+}
+
+/** The seconds a tour's check sweeps the world's clock over at each load: longer than every
+ *  motion of a hard chart takes to come round — the shadow yard's ring, 18 s, the slowest. */
+const TOUR_SWEEP_SECONDS = 20
+
+/** Every load of `chart` (`controls.load`), from the least to the greatest, each with the first
+ *  solid the glides of the tour of `stations` carry the eye into, in words: a still one by its
+ *  triangles (`firstCrossing`), a moving one by the box it fills from each image to the next as
+ *  the world's clock runs over `seconds` (`sweptBoxes`) — whatever instant of it meets the eye, for
+ *  the world's clock and the tour's are not coupled. None when the tour glides through air. */
 export async function tourThroughSolids(
   t: TestContext,
   chart: Chart,
   stations: readonly Station[],
+  seconds = TOUR_SWEEP_SECONDS,
 ) {
   const { world, least, most } = await opened(t, chart)
   const crossed: string[] = []
-  for (const load of [least, most]) {
+  for (let load = least; load <= most; load++) {
     pressControl('load', load)
-    world.render()
-    const first = firstCrossing(stations, solidsOf(world))
-    if (first) crossed.push(`load ${load}: ${first}`)
+    const movers = sweptBoxes(world, seconds).filter(({ moves }) => moves)
+    const still = firstCrossing(stations, solidsOf(world))
+    if (still) crossed.push(`load ${load}: ${still}`)
+    for (const [k, station] of stations.entries()) {
+      if (station.glide === 0) continue
+      const a = station.eye,
+        b = stations[(k + 1) % stations.length]!.eye
+      const met = movers.find(({ steps }) =>
+        steps.some(({ min, max }) => within(a, b, min, max, DEFAULT_NEAR)),
+      )
+      if (met)
+        crossed.push(
+          `load ${load}: passage ${k}→${(k + 1) % stations.length} meets ${met.name}, moving`,
+        )
+    }
   }
   return crossed
 }
