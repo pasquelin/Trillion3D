@@ -57,7 +57,7 @@ import {
   type BayName,
 } from './bounceRoomsStreet.ts'
 
-/** The most buildings, the fewest, the count a page opens at. */
+/** The fewest buildings, the most, the count a page opens at. */
 const LOAD = [1, 12, 3] as const
 /** Where the sun stands, its light falling toward the origin: high on the left, before the row;
  *  its strength in lux. */
