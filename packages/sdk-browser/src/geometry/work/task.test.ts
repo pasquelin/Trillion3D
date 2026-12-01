@@ -73,6 +73,30 @@ test('a cut with its levels carries the tree of its rays', async () => {
   assert.ok(transfer.includes(cut.rayTracing.nodes.buffer as ArrayBuffer))
 })
 
+// The key the page keeps a run-time field under (`fieldCache.ts`, #1605) is taken where the mesh is cut, off the page's thread: the
+// digest of what the field is built from, its tree's triangles. Mutants, each red: no digest taken (no field ever found again); the
+// digest of the packed source (the same triangles with other normals, another key); one taken for a transient cut.
+test("a cut's tree carries the digest of its triangles, the same for the same triangles; a transient cut's none", async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+  const treeOf = async (triangles: typeof drawn, transient?: boolean) => {
+    const { answer } = await runPageTask(
+      requete({ op: 'cut', source: packDrawn(triangles, false, false), transient }),
+    )
+    return answer.ok ? answer.cut?.rayTracing : undefined
+  }
+  const tree = await treeOf(drawn)
+  assert.equal(
+    tree?.digest,
+    await sha256Hex(tree!.triangles as Uint32Array<ArrayBuffer>),
+    'the digest of its triangles',
+  )
+  const turned = await treeOf({ ...drawn, normals: drawn.normals.map((n) => -n) })
+  assert.equal(turned?.digest, tree.digest, 'other normals, the same triangles')
+  const transient = await treeOf(drawn, true)
+  assert.ok(transient, 'a transient cut has its tree')
+  assert.equal(transient.digest, undefined, 'and no digest: it is not seen again')
+})
+
 test('a distance field is built in two worker tasks with the device between them, and is the field the one thread builds', async () => {
   const { prepareDistanceField, finishDistanceField } =
     await import('../../../../sdk-core/src/lighting/distanceFieldBuild.ts')
