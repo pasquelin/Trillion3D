@@ -43,20 +43,25 @@ export function thinWallRoom(kit: BounceRoomsKit, x0: number, variant: BounceRoo
   block(kit, x0, -DEPTH, [0.6, 1.2, 0.6])
 }
 
-/** THE DOOR AJAR: a dark room behind a partition, its door open `variant.ajar` — a few degrees —
- *  onto a corridor lit by two lamps and open to the yard. A slit of a few centimetres is all the
- *  room's light: the view probes must find it from the room's every pixel and light the room
- *  softly, with no blotch where a probe saw the slit and its neighbour did not. Hard because the
- *  slit is narrower than a probe's cell and a voxel of the fields. */
+/** THE DOOR AJAR: a dark room behind a partition, its door open `variant.ajar` — two to ten
+ *  degrees — onto a corridor lit by two lamps and open to the yard. The leaf, as wide as the
+ *  doorway, hangs on the partition's corridor face and swings into the corridor: its free edge
+ *  leaves the jamb a slit of its width times the angle, 3 to 16 cm, 6 cm in the first building,
+ *  and that slit is all the room's light: the view probes must find it from the room's every pixel
+ *  and light the room softly, with no blotch where a probe saw the slit and its neighbour did not.
+ *  Hard because the slit is narrower than a probe's cell and a voxel of the fields. */
 export function doorAjarRoom(kit: BounceRoomsKit, x0: number, variant: BounceRoomsVariant) {
   const { partition, from, width, height, leaf } = AJAR
   bounceRoomsShell(kit, { x0, width: ROOM, holes: { front: [[ROOM - 1.3, ROOM - 0.3, 0, 2.2]] } })
   bounceRoomsWallX(kit, x0, [partition, partition + WALL], [ROOM, HEIGHT], WHITE, [
     [from, from + width, 0, height],
   ])
-  // Opening toward the corridor, +z: the leaf's free edge leaves the jamb a slit.
-  kit.hinged([x0 + from, 0.01, partition + WALL / 2], [width, height, leaf], WHITE).rotation.y =
-    -variant.ajar
+  // Hung against the corridor face, opening toward the corridor, +z: the free edge leaves the jamb.
+  kit.hinged(
+    [x0 + from, 0.01, partition + WALL + leaf / 2],
+    [width, height, leaf],
+    WHITE,
+  ).rotation.y = -variant.ajar
   for (const x of [1, 3])
     kit.cast(
       kit.engine.light.point({

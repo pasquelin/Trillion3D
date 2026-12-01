@@ -15,6 +15,7 @@ import { controls, pressControl } from '../controls.ts'
 import type { ChartEngine } from './chart.ts'
 import { freshPanels, headlessWorld } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
+import { ALONG, colourOf, MOST_ROWS } from './farDistrictCells.ts'
 
 /** A headless world dressed by the far district with `engine`, its panel declared. */
 async function district(
@@ -136,4 +137,22 @@ test('a compile refused leaves the district made by code standing, told once wit
   assert.equal(warned.length, 1, 'told once')
   assert.match(warned[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
   assert.equal(meshesUnder(world.scene).length, standing, 'the district made by code stands whole')
+})
+
+// Mutant: the steps five and seven, which sum to twelve, red on the cells corner to corner.
+test('no two cells that touch, by a side or by a corner, wear the same colour', () => {
+  // The greatest load lays every row on each side, `-MOST_ROWS` to `MOST_ROWS - 1`, the street
+  // between `-1` and `0`.
+  for (let i = -MOST_ROWS; i < MOST_ROWS; i++)
+    for (let j = 0; j < ALONG; j++)
+      for (const [di, dj] of [
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [1, -1],
+      ] as const) {
+        const [ni, nj] = [i + di, j + dj]
+        if (ni >= MOST_ROWS || nj < 0 || nj >= ALONG) continue
+        assert.notEqual(colourOf(i, j), colourOf(ni, nj), `${i},${j} and ${ni},${nj}`)
+      }
 })
