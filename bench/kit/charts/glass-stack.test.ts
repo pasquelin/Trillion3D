@@ -13,7 +13,8 @@ import { glassStackBayX } from './glassStackGallery.ts'
 import { glassStackBottles } from './glassStackVessels.ts'
 import { glassStackPanes, glassStackSpheres } from './glassStackLayers.ts'
 import { GLASS_STACK_ROLL, GLASS_STACK_SLIDE } from './glassStackMotion.ts'
-import { tourAt, type Station } from './hard.ts'
+import { tourAt } from './hard.ts'
+import { norm, onScreen, sub, worldBox } from './tourSolids.fixture.ts'
 
 /** How many nodes named `name` stand in the scene under `root`. */
 function named(root: Object3D, name: string) {
@@ -90,33 +91,6 @@ test('the glass chart dresses without pictures made by code and sorts its layers
   assert.ok(lattice >= 14, `the cut-out stands as a lattice of bars, ${lattice} found`)
 })
 
-/** The screen point of `point` seen from `view` through an image `aspect` wide for its height, in
- *  the frame's units: −1 to 1 across and up, the world's up the camera's. */
-function onScreen(
-  { eye, target, fov = 40 }: Station,
-  aspect: number,
-  point: Vec3,
-): [number, number] {
-  const forward = norm(sub(target, eye))
-  const right = norm(cross(forward, [0, 1, 0]))
-  const up = cross(right, forward)
-  const d = sub(point, eye)
-  const depth = dot(d, forward)
-  assert.ok(depth > 0, 'before the eye')
-  const slope = Math.tan((fov * Math.PI) / 360)
-  return [dot(d, right) / (depth * slope * aspect), dot(d, up) / (depth * slope)]
-}
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-]
-const norm = (a: Vec3): Vec3 => {
-  const length = Math.hypot(...a)
-  return [a[0] / length, a[1] / length, a[2] / length]
-}
 /** The station of the tour whose aim is nearest `point`. */
 const stationAt = (point: Vec3) =>
   GLASS_STACK_STATIONS.reduce((best, station) =>
@@ -132,7 +106,11 @@ function halfOf(node: Object3D): Vec3 {
   const { min, max } = (node as unknown as Mesh).geometry.computeBoundingBox()
   return [(max.x - min.x) / 2, (max.y - min.y) / 2, (max.z - min.z) / 2]
 }
-type Mesh = { geometry: { computeBoundingBox(): Record<'min' | 'max', Record<Axis, number>> } }
+type Mesh = {
+  geometry: {
+    computeBoundingBox(): Record<'min' | 'max', Record<Axis, number> & { toArray(): number[] }>
+  }
+}
 type Axis = 'x' | 'y' | 'z'
 const at = (node: Object3D): Vec3 => [node.position.x, node.position.y, node.position.z]
 
@@ -307,22 +285,9 @@ async function sweptBoxes(
     world.scene.traverse((node) => {
       const shape = (node as unknown as Partial<Mesh>).geometry
       if (!shape?.computeBoundingBox) return
-      const { min, max } = shape.computeBoundingBox()
-      const e = node.matrixWorld.elements
-      const low: Vec3 = [Infinity, Infinity, Infinity],
-        high: Vec3 = [-Infinity, -Infinity, -Infinity]
-      for (let corner = 0; corner < 8; corner++) {
-        const p = [
-          corner & 1 ? max.x : min.x,
-          corner & 2 ? max.y : min.y,
-          corner & 4 ? max.z : min.z,
-        ]
-        for (let a = 0; a < 3; a++) {
-          const v = e[a]! * p[0]! + e[4 + a]! * p[1]! + e[8 + a]! * p[2]! + e[12 + a]!
-          low[a] = Math.min(low[a]!, v)
-          high[a] = Math.max(high[a]!, v)
-        }
-      }
+      const box = worldBox(shape, node.matrixWorld)
+      const low: Vec3 = [box[0][0], box[1][0], box[2][0]],
+        high: Vec3 = [box[0][1], box[1][1], box[2][1]]
       const was = boxes.get(node)
       if (!was) return void boxes.set(node, { min: low, max: high, moves: false, name: node.name })
       for (let a = 0; a < 3; a++) {
