@@ -4,8 +4,9 @@ import { texture } from '../materials/live/index.ts'
 import { families } from '../session/host/families.ts'
 import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfile.ts'
 
-/** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`). */
-const rawBitmap = (url: string) => fetchDecoded(url, undefined)
+/** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`), till
+ *  `signal` lets it go — a read the network fails waits for it. */
+const rawBitmap = (url: string, signal?: AbortSignal) => fetchDecoded(url, signal)
 
 /**
  * The `loader` family: files fetched and turned into what a scene uses. A file is read through
@@ -23,17 +24,22 @@ export const loader = {
   /**
    * Fetches a picture and makes a colour texture of it.
    * @param url - Where the picture is.
+   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
+   * reason.
    */
-  texture: async (url: string) => texture.image(await rawBitmap(url)),
+  texture: async (url: string, signal?: AbortSignal) => texture.image(await rawBitmap(url, signal)),
   /**
    * Fetches six pictures and makes a cube texture: faces `+x, -x, +y, -y, +z, -z`.
    * @param urls - Where the six pictures are.
+   * @param signal - Lets the reads go: it rejects with its reason.
    */
-  cubeTexture: async (urls: string[]) => texture.cube(await Promise.all(urls.map(rawBitmap))),
+  cubeTexture: async (urls: string[], signal?: AbortSignal) =>
+    texture.cube(await Promise.all(urls.map((url) => rawBitmap(url, signal)))),
   /**
    * Fetches a picture and decodes it into an `ImageBitmap`, by the engine's one decoder
    * (`materials/texture/decode.ts`): the pixels the file stores, neither colour-converted nor premultiplied.
    * @param url - Where the picture is.
+   * @param signal - Lets the read go: it rejects with its reason.
    */
   imageBitmap: rawBitmap,
   /**
@@ -92,9 +98,10 @@ export const loader = {
    * roughness or packed mask map keeps every number, its alpha too. Read turned as
    * `loader.texture` reads a picture (`flipY`): it lines up with the colour map beside it.
    * @param url - Where the picture is.
+   * @param signal - Lets the read go: it rejects with its reason.
    */
-  async data(url: string) {
-    const map = texture.image(await rawBitmap(url))
+  async data(url: string, signal?: AbortSignal) {
+    const map = texture.image(await rawBitmap(url, signal))
     map.colorSpace = 'linear'
     return map
   },

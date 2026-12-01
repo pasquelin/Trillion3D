@@ -33,3 +33,19 @@ test('a bitmap and a data picture are the decoder’s own, with no canvas betwee
   assert.equal(map.flipY, colour.flipY, 'read turned alike')
   assert.equal(map.flipY, true, 'a page geometry runs its coordinates up')
 })
+
+test('every loader read takes a signal: its caller gets out of a read that waits', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([0])))
+  const stop = new AbortController()
+  stop.abort(new Error('left'))
+  const reads = [
+    loader.texture('https://example.test/a.png', stop.signal),
+    loader.cubeTexture(['https://example.test/a.png'], stop.signal),
+    loader.imageBitmap('https://example.test/a.png', stop.signal),
+    loader.data('https://example.test/a.png', stop.signal),
+    loader.file('https://example.test/a.json', 'json', stop.signal),
+    loader.sound('https://example.test/a.ogg', stop.signal),
+    loader.lightProfile('https://example.test/a.ies', stop.signal),
+  ]
+  for (const read of reads) await assert.rejects(read, /left/)
+})
