@@ -4,6 +4,7 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { rootCoverage } from '../../geometry/selection/selection.ts'
 import {
   hasPage,
+  paddedPageBytes,
   pageAddress,
   rootSlotsOf,
   type PageSlotCensus,
@@ -29,16 +30,67 @@ export function rootBundles(pages: readonly PageRec[]) {
   return bundles
 }
 
+/** What a compiled mesh's ROOT PAGE holds at most — `ROOT_PAGE_BYTES` of pages resident and
+ *  `ROOT_PAGE_CLUSTERS` clusters (`compiler/pages/bundles.rs`) —, which it keeps whatever the view
+ *  by default (`alwaysResidentKib` 0: one root page): what a run-time cut keeps so too
+ *  (`runtimeRootPages`). */
+const ROOT_PAGE_BYTES = 32 * 1024,
+  ROOT_PAGE_CLUSTERS = 64
+
+/**
+ * The ROOT PAGES of `pages`, a primitive cut at run time (`../../geometry/runtime/runtimePrimitive.ts`),
+ * each cluster a page of its own in no bundle: as the cook fills a compiled mesh's root page — its
+ * roots, then whole groups, coarsest first, while they fit one root page (`ROOT_PAGE_BYTES`,
+ * `ROOT_PAGE_CLUSTERS`) —, so a mesh that fits is whole in the image of its join, as a compiled one
+ * that fits its root page is, and a larger one keeps its coarsest levels, the finer streamed under
+ * the budget. Its roots are held whatever they weigh. A group is the clusters it replaces
+ * (`PageRec.group`), at the level of the finest of them; the first group that does not fit ends the
+ * walk, so every group held refines clusters held — the coarser groups all came before it.
+ */
+export function runtimeRootPages(pages: readonly PageRec[]) {
+  const held: PageRec[] = []
+  const groups = new Map<number, { level: number; pages: PageRec[] }>()
+  for (const page of pages) {
+    if (!hasPage(page)) continue
+    if (page.parentError == null) {
+      held.push(page)
+      continue
+    }
+    if (page.group == null) continue
+    const group = groups.get(page.group) ?? { level: 0, pages: [] }
+    groups.set(page.group, group)
+    group.level = Math.max(group.level, page.level ?? 0)
+    group.pages.push(page)
+  }
+  let bytes = 0
+  for (const page of held) bytes += paddedPageBytes(page)
+  const coarsest = [...groups].sort(([a, g], [b, h]) => h.level - g.level || a - b)
+  for (const [, group] of coarsest) {
+    let more = 0
+    for (const page of group.pages) more += paddedPageBytes(page)
+    const clusters = held.length + group.pages.length
+    if (bytes + more > ROOT_PAGE_BYTES || clusters > ROOT_PAGE_CLUSTERS) break
+    bytes += more
+    for (const page of group.pages) held.push(page)
+  }
+  return held
+}
+
 /** The root cover grown to each ROOT PAGE: every page of a primitive's root pages
  *  (`PageRec.pinned`) and of any bundle holding a root — the roots, then the coarsest groups the
- *  cook assigned beside them (`compiler/pages/bundles.rs`) —, so the cut refines it with nothing to
- *  load. A root in no bundle stands alone. Placements sharing their records are walked once. */
+ *  cook assigned beside them (`compiler/pages/bundles.rs`) —, or a run-time cut's
+ *  (`runtimeRootPages`), so the cut refines it with nothing to load. A compiled root in no bundle
+ *  stands alone. Placements sharing their records are walked once. */
 function rootPages(roots: readonly ClusterRoot<PageRec>[]) {
   const cover = new Map(rootCoverage(roots, pageAddress).map((page) => [pageAddress(page), page]))
   const walked = new Set<readonly PageRec[]>()
-  for (const { pages } of roots) {
+  for (const { pages, runtime } of roots) {
     if (walked.has(pages)) continue
     walked.add(pages)
+    if (runtime) {
+      for (const page of runtimeRootPages(pages)) cover.set(pageAddress(page), page)
+      continue
+    }
     const bundles = rootBundles(pages)
     if (bundles.size)
       for (const page of pages)
