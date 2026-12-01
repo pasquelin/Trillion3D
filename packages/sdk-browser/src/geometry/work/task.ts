@@ -1,5 +1,9 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
-import { rayTracingTreeOf, soupIndices } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import {
+  rayTracingTreeOf,
+  soupIndices,
+  type RayTracingTree,
+} from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   PAGE_TASK_PROTOCOL,
@@ -78,8 +82,18 @@ async function runRayTracing(request: PageTaskRequest, started: number) {
   return done(request, started, { rayTracing: { file } }, transfer)
 }
 
-/** The drawn triangles `source` packs, cut, with the tree rays walk over them. */
-async function cutOf(source: ArrayBuffer) {
+/** `tree` with the digest of its triangles (`RayTracingTree.digest`), the key of its distance field
+ *  built at run time; `tree` itself where the thread takes no digest (no `crypto.subtle` off a
+ *  secure origin). */
+async function digested(tree: RayTracingTree): Promise<RayTracingTree> {
+  const { sha256Hex } = await import('../streaming/sha256Hex.ts')
+  const digest = await sha256Hex(tree.triangles as Uint32Array<ArrayBuffer>).catch(() => undefined)
+  return digest ? { ...tree, digest } : tree
+}
+
+/** The drawn triangles `source` packs, cut, with the tree rays walk over them — its triangles'
+ *  digest taken unless the cut is `transient`: geometry rewritten as it is drawn is not seen again. */
+async function cutOf(source: ArrayBuffer, transient?: boolean) {
   // Loaded on the first cut alone: a worker that only reads cells never loads the cutter.
   const cutting = import('../runtime/runtimeCut.ts')
   const { unpackDrawn } = await import('../runtime/runtimePack.ts')
@@ -90,7 +104,7 @@ async function cutOf(source: ArrayBuffer) {
   // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
   const tree =
     faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
-  if (tree) cut.rayTracing = tree
+  if (tree) cut.rayTracing = transient ? tree : await digested(tree)
   return cut
 }
 
@@ -118,12 +132,12 @@ function cutTransfer({ pages, roots, parents, rayTracing }: PageCutPayload) {
  *  the same source (`cutStore.ts`); a transient one asks no store. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
-  const make = request.op === 'cut' ? cutOf : assemblyOf
+  const { op, source, transient } = request
   const cut = await keptOrMade(
-    request.op,
-    request.source,
-    () => make(request.source),
-    request.transient ? null : cutStores.thread(),
+    op,
+    source,
+    () => (op === 'cut' ? cutOf(source, transient) : assemblyOf(source)),
+    transient ? null : cutStores.thread(),
   )
   return done(request, started, { cut }, cutTransfer(cut))
 }
