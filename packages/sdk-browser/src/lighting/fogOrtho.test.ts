@@ -96,7 +96,8 @@ test('the history of a cell is the cell itself where the view has not moved: its
 test('a surface reads the volume at its pixel and its depth along the view’s forward', () => {
   const taps: number[][] = []
   const fog = { baseDensity: 0.01, falloff: 0, volumetric: { reach: 20, startAt: 4 } }
-  const view = viewBlockOf(image(CAMERA, fog.volumetric))
+  // The trilinear read: its one tap is the point the read is made at.
+  const view = viewBlockOf(image(CAMERA, fog.volumetric, { volumetricFogReadFilter: 'trilinear' }))
   const resources = {
     block: fogBlockOf({ group: 0, volume: 1, sampler: 2 }),
     scope: {
