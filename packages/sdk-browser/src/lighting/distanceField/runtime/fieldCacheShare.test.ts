@@ -1,20 +1,20 @@
 // The page's run-time fields shared between sessions as their builds run (`fieldCache.ts`, `keptFields.ts`, #1605): the builds of the
 // same triangles in several sessions are one field — the first to end with one gives it to the others, which never wait for it alone:
-// it goes at its own session's pace, which a world no longer drawn holds —; a build another session runs goes last in its line, and
-// once it got its field takes no step more; a session on a world's clock takes none, so its fields land in the same frames run after run.
+// it goes at its own session's pace, which a world no longer drawn holds —; each session builds in its own order, a build that got its
+// field taking no step more, and a session let go held by none; a session on a world's clock takes none, so its fields land in the same
+// frames run after run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { createFieldCache } from './fieldCache.ts'
+import { createFieldCache, fieldKeyOf } from './fieldCache.ts'
 import { bytesOf, digested, heldKernel, measures, session } from './fieldCache.fixture.ts'
 import { root, settle } from './runtimeFields.fixture.ts'
 import { sessionFieldCache } from './sessionFields.ts'
 
-// Mutants, each red: the build another session runs not put last (`+ (build.builder?.racing() ? 1 : 0)` dropped from `upNext`: the
-// game plans it before the mesh behind); a build that got its field left in the line and planned all the same (`landKept` leaving the
-// line and `planOf` its `build.closed`: three plans); the field another session built not handed (`builder.landed?.then` dropped: the
-// game measures the triangles again).
-test('a build another session runs goes last, and once that one gives the field it takes no step: plans and measures once', async () => {
+// Mutants, each red: a build that got its field left in the line and planned all the same (`landKept` leaving the line and `planOf` its
+// `build.closed`: three plans); the field another session built not handed (`landed` not passed to `join` in `keptOrInLine`: the game
+// measures the triangles again).
+test('a build whose field another session gave takes no step more: the others plan and measure once', async () => {
   const cache = createFieldCache()
   const held = heldKernel()
   const editor = session(cache, held.kernel)
@@ -23,14 +23,10 @@ test('a build another session runs goes last, and once that one gives the field 
   const mine = root(await digested(1))
   editor.fields.fieldOf(mine)
   await settle()
-  const [ahead, theirs, behind] = await Promise.all([1.5, 1, 2].map(digested))
-  for (const tree of [ahead, theirs, behind]) play.fields.fieldOf(root(tree))
+  const [ahead, behind, theirs] = await Promise.all([1.5, 2, 1].map(digested))
+  for (const tree of [ahead, behind, theirs]) play.fields.fieldOf(root(tree))
   await settle()
-  assert.deepEqual(
-    play.planned,
-    [1.5, 2],
-    'the mesh behind planned before the one the editor builds',
-  )
+  assert.deepEqual(play.planned, [1.5, 2], 'the one ahead measures, the one behind planned')
   held.lands.shift()!()
   await settle()
   assert.ok(play.fields.fieldOf(root(theirs)), 'the editor’s field')
@@ -57,7 +53,24 @@ test('a build another session runs goes last, and once that one gives the field 
   for (const one of [editor, play]) one.fields.dispose()
 })
 
-// Mutants, each red: a field built by a session that joined second not kept (`builder?.offer(…)` dropped from `close`: the third session
+// Mutant, red: a builder's word of the field left with the way as it ends (`way.lands.delete(landed)` dropped from `offer`): a session
+// let go stays held by the page while another builds the same triangles.
+test('a session let go while another builds the same triangles is held by none', async () => {
+  const cache = createFieldCache()
+  const [one, two] = [heldKernel(), heldKernel()]
+  const [editor, play] = [session(cache, one.kernel), session(cache, two.kernel)]
+  const tree = await digested(0.875)
+  for (const each of [editor, play]) each.fields.fieldOf(root(await digested(0.875)))
+  await settle()
+  const key = fieldKeyOf(tree, false)!
+  assert.equal(cache.landing(key), 2, 'each build told of the field')
+  play.fields.dispose()
+  assert.equal(cache.landing(key), 1, 'the session let go no longer')
+  editor.fields.dispose()
+  assert.equal(cache.landing(key), 0)
+})
+
+// Mutants, each red: a field built by a session that joined second not kept (`build.offer?.(…)` dropped from `close`: the third session
 // builds again); a build left measuring on the device once it got its field (the `signal` dropped from `measureField` in
 // `measureOnDevice`: the editor's job never withdrawn).
 test('the second session’s field ends the first’s build, the first withdrawn from its device and let go, and the page keeps it', async () => {
@@ -120,7 +133,7 @@ test('a session let go leaves the others racing: the first field built is every 
 })
 
 // Mutants, each red: `sessionFieldCache` reading the page whatever the clock (`rt.context.worldImageClock === true ?` dropped, or its
-// builder's `landed` kept): a session on a world's clock takes the field another built, landing it in other frames than a run that
+// `landed` passed to `join`): a session on a world's clock takes the field another built, landing it in other frames than a run that
 // built it.
 test('a session on a world’s clock builds a field the page keeps, and keeps its own for the others', async () => {
   const clocked = { context: { worldImageClock: true } } as unknown as WebgpuPagesRuntime
