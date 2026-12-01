@@ -4,9 +4,18 @@ import { texture } from '../materials/live/index.ts'
 import { families } from '../session/host/families.ts'
 import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfile.ts'
 
+/** How a loader read goes: `signal` lets it go — a read the network fails waits for it —, its
+ *  promise rejected with its reason. An options object, never a place: a loader handed to
+ *  `Array.map` takes its index for nothing. */
+type LoaderReadOptions = { signal?: AbortSignal }
+
+/** The signal of `options`, none for what is no options object (an index `Array.map` hands). */
+const signalOf = (options?: LoaderReadOptions) =>
+  typeof options === 'object' && !Array.isArray(options) ? options?.signal : undefined
+
 /** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`), till
- *  `signal` lets it go — a read the network fails waits for it. */
-const rawBitmap = (url: string, signal?: AbortSignal) => fetchDecoded(url, signal)
+ *  the signal of `options` lets it go. */
+const rawBitmap = (url: string, options?: LoaderReadOptions) => fetchDecoded(url, signalOf(options))
 
 /**
  * The `loader` family: files fetched and turned into what a scene uses. A file is read through
@@ -24,33 +33,37 @@ export const loader = {
   /**
    * Fetches a picture and makes a colour texture of it.
    * @param url - Where the picture is.
-   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
-   * reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    */
-  texture: async (url: string, signal?: AbortSignal) => texture.image(await rawBitmap(url, signal)),
+  texture: async (url: string, options?: LoaderReadOptions) =>
+    texture.image(await rawBitmap(url, options)),
   /**
    * Fetches six pictures and makes a cube texture: faces `+x, -x, +y, -y, +z, -z`.
    * @param urls - Where the six pictures are.
-   * @param signal - Lets the reads go: it rejects with its reason.
+   * @param options - `signal` lets the reads go (`LoaderReadOptions`).
    */
-  cubeTexture: async (urls: string[], signal?: AbortSignal) =>
-    texture.cube(await Promise.all(urls.map((url) => rawBitmap(url, signal)))),
+  cubeTexture: async (urls: string[], options?: LoaderReadOptions) =>
+    texture.cube(await Promise.all(urls.map((url) => rawBitmap(url, options)))),
   /**
    * Fetches a picture and decodes it into an `ImageBitmap`, by the engine's one decoder
    * (`materials/texture/decode.ts`): the pixels the file stores, neither colour-converted nor premultiplied.
    * @param url - Where the picture is.
-   * @param signal - Lets the read go: it rejects with its reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    */
   imageBitmap: rawBitmap,
   /**
-   * Fetches a file as text, bytes or JSON. A read the network fails waits for it: `signal` gets
-   * its caller out.
+   * Fetches a file as text, bytes or JSON. A read the network fails waits for it: the signal of
+   * `options` gets its caller out.
    * @param url - Where the file is.
    * @param as - How to read it: text, bytes or JSON.
-   * @param signal - Lets the read go: it rejects with its reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    */
-  async file(url: string, as: 'text' | 'arraybuffer' | 'json' = 'text', signal?: AbortSignal) {
-    const response = await checked(url, signal)
+  async file(
+    url: string,
+    as: 'text' | 'arraybuffer' | 'json' = 'text',
+    options?: LoaderReadOptions,
+  ) {
+    const response = await checked(url, signalOf(options))
     return as === 'json'
       ? response.json()
       : as === 'arraybuffer'
@@ -63,12 +76,11 @@ export const loader = {
    * that is no module's) and the context are fetched and made by the first one, whatever the
    * worlds' audio module says.
    * @param url - Where the file is.
-   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
-   * reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    * @example const steps = await loader.sound('steps.ogg'); hero.add(object.sound(steps, { loop: true }));
    */
-  async sound(url: string, signal?: AbortSignal): Promise<AudioBuffer> {
-    const bytes = await (await checked(url, signal)).arrayBuffer()
+  async sound(url: string, options?: LoaderReadOptions): Promise<AudioBuffer> {
+    const bytes = await (await checked(url, signalOf(options))).arrayBuffer()
     return (await families.pageAudio.load()).decodeSound(bytes)
   },
   /**
@@ -76,17 +88,16 @@ export const loader = {
    * read by the rules the compiler reads a scene's profiles with, the reader fetched by the first file. A file the reader refuses is
    * refused by name (`INVALID_SCENE_LIGHT`).
    * @param source - Where the file is, or its bytes.
-   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
-   * reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    * @example spot.iesProfile = await loader.lightProfile('/lamps/downlight.ies');
    */
   async lightProfile(
     source: string | ArrayBuffer | ArrayBufferView,
-    signal?: AbortSignal,
+    options?: LoaderReadOptions,
   ): Promise<LightProfile> {
     // The file is asked for as its reader is fetched, not after it.
     const [file, reader] = await Promise.all([
-      typeof source === 'string' ? checked(source, signal) : source,
+      typeof source === 'string' ? checked(source, signalOf(options)) : source,
       families.lightProfile.load(),
     ])
     return reader.lightProfileOf(file)
@@ -98,10 +109,10 @@ export const loader = {
    * roughness or packed mask map keeps every number, its alpha too. Read turned as
    * `loader.texture` reads a picture (`flipY`): it lines up with the colour map beside it.
    * @param url - Where the picture is.
-   * @param signal - Lets the read go: it rejects with its reason.
+   * @param options - `signal` lets the read go (`LoaderReadOptions`).
    */
-  async data(url: string, signal?: AbortSignal) {
-    const map = texture.image(await rawBitmap(url, signal))
+  async data(url: string, options?: LoaderReadOptions) {
+    const map = texture.image(await rawBitmap(url, options))
     map.colorSpace = 'linear'
     return map
   },
