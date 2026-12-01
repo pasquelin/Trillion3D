@@ -159,3 +159,10 @@ test('a 206 that names no range is read as it comes: no cut seen where none is',
   const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-1' } })
   assert.deepEqual([(await settled(run, read)).value, sent.length], [[1, 2], 1])
 })
+
+test('a size unknown (`*`) is no other size: the rest of such a range is taken up', async (t) => {
+  const range = { etag: ETAG, 'content-range': 'bytes 0-3/*' }
+  const { run } = server(t, [cut([1, 2], range, 206), part([3, 4], 2, 4)], 0)
+  const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-3' } })
+  assert.deepEqual((await settled(run, read)).value, [1, 2, 3, 4])
+})
