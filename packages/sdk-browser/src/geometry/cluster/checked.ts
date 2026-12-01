@@ -214,7 +214,8 @@ const resumerOf = (read: Read): Resumer => ({
     link.failed(origin, url)
     if (++read.cuts < QUICK_TRIES) return pause(quickWait(read.cuts), signalWith(stop, signal))
     read.cuts = 0
-    if (!offline() && (await link.probe(origin, signal))) throw refusal(read, undefined, cause)
+    const judged = !offline() && (await link.probe(origin, signalWith(stop, signal)))
+    if (judged) throw refusal(read, undefined, cause)
     link.close(origin, url)
   },
   progressed() {

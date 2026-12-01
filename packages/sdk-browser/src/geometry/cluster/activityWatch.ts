@@ -6,7 +6,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
  * How long a request may bring nothing — no answer to it, then no byte of its body — before it is
  * given up. A slow read is never cut: a byte that lands in a wait gives the request another.
  */
-const HTTP_ACTIVITY_TIMEOUT_MS = 30_000
+export const HTTP_ACTIVITY_TIMEOUT_MS = 30_000
 
 /** What a request's watch follows: the answers and chunks landed, how its body fails once one is
  *  watched, its end; and its wait in the clock's queue — when it ends, the count it began at, and

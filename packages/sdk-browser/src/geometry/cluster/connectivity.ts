@@ -17,6 +17,7 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
+import { HTTP_ACTIVITY_TIMEOUT_MS } from './activityWatch.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -26,19 +27,30 @@ const GATE_BASE_MS = 500
 const GATE_CAP_MS = 8_000
 /** A gate's wait while the platform says it is offline, ms: its probe goes that often. */
 const OFFLINE_LOOK_MS = 8_000
-/** How long a probe may take before it counts as failed, ms. */
-const PROBE_TIMEOUT_MS = 10_000
 
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
 
-/** One request of `url` by `init`, past every cache, within `PROBE_TIMEOUT_MS`: whether it was
- *  answered, whatever its status, opaque as it may be — its body let go at once —; `caller`
- *  aborting rejects with its reason. */
+/** The probes sent so far: each probe's address is its own (`unique`). */
+let probes = 0
+
+/** `url` with a query of its own (`t3d-probe`): no cache keyed by address — a service worker's, a
+ *  proxy's — holds an answer for it, so only its server can answer. */
+function unique(url: string) {
+  if (!URL.canParse(url)) return url
+  const own = new URL(url)
+  own.searchParams.set('t3d-probe', String(++probes))
+  return own.href
+}
+
+/** One request of `url` by `init`, its address made its own (`unique`), past every cache, within
+ *  the activity watch's wait (`HTTP_ACTIVITY_TIMEOUT_MS`): whether it was answered, whatever its
+ *  status, opaque as it may be — its body let go at once —; `caller` aborting rejects with its
+ *  reason. */
 async function answers(url: string, init: RequestInit, caller: AbortSignal | undefined) {
-  const signal = signalWith(AbortSignal.timeout(PROBE_TIMEOUT_MS), caller)
+  const signal = signalWith(AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS), caller)
   try {
-    const answer = await fetch(url, { ...init, cache: 'no-store', signal })
+    const answer = await fetch(unique(url), { ...init, cache: 'no-store', signal })
     void answer.body?.cancel().catch(() => {})
     return true
   } catch {
@@ -77,6 +89,7 @@ type Gate = {
   openedAt: number
   closings: number
   probing: boolean
+  asking: Promise<boolean> | undefined
   waiting: number
   wake: ReturnType<typeof createDeferred<void>>
   armedAt: number
@@ -97,7 +110,8 @@ function gateOf(origin: string) {
       (gate = {
         ...{ origin, failedAt: new Map(), answered: undefined, failedUrl: undefined, reachedAt: 0 },
         ...{ closedUntil: 0, openedAt: -Infinity, closings: 0 },
-        ...{ probing: false, waiting: 0, wake: createDeferred<void>(), armedAt: Infinity },
+        ...{ probing: false, asking: undefined, waiting: 0, wake: createDeferred<void>() },
+        armedAt: Infinity,
       }),
     )
   return gate
@@ -187,16 +201,20 @@ const addressOf = (gate: Gate) => gate.answered ?? gate.failedUrl ?? `${gate.ori
 
 /** Whether `gate`'s origin answers: its address (`addressOf`), or — none of it answered yet, the
  *  first that failed silent, a blocked one maybe — its root. */
-const reachable = async (gate: Gate, signal?: AbortSignal) =>
-  (await probe(addressOf(gate), signal)) ||
-  (!gate.answered && gate.failedUrl !== undefined && probe(`${gate.origin}/`, signal))
+const reachable = async (gate: Gate) =>
+  (await probe(addressOf(gate))) ||
+  (!gate.answered && gate.failedUrl !== undefined && probe(`${gate.origin}/`))
+
+/** `gate`'s one probe of its origin in flight (`reachable`), shared by whoever asks meanwhile. */
+const asked = (gate: Gate) =>
+  (gate.asking ??= reachable(gate).finally(() => (gate.asking = undefined)))
 
 /** `gate`, its wait over, probes its origin (`reachable`): answered, it opens and its origin counts
  *  reached; failed, it closes again — unless the platform opened it meanwhile. */
 async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
-  const answered = await reachable(gate)
+  const answered = await asked(gate)
   gate.probing = false
   if (answered) {
     gate.reachedAt = ++reaches
@@ -253,7 +271,7 @@ export const link = {
   },
   /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
    *  network up there, whatever one address of it does. */
-  probe: (origin: string, signal?: AbortSignal) => reachable(gateOf(origin), signal),
+  probe: (origin: string, signal?: AbortSignal) => waited(asked(gateOf(origin)), signal),
   /** A read of `url` spent its quick tries on the network, its origin not reached meanwhile:
    *  `origin`'s gate closes, its probe to decide when it goes again. */
   close(origin: string, url: string) {
