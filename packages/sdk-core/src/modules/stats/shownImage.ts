@@ -21,7 +21,8 @@ export interface ShownInterval {
   ms: number | null
   /** The drawn images' intervals summed since the last image shown, ms; NaN once one was
    *  unmeasured. The first image filed counts its own interval alone: the images drawn before it
-   *  are not known (the panel's collector starts from the last frame the module filed before it). */
+   *  are not known. The panel's collector starts its `ms` at the interval of the last image shown
+   *  the module filed before it (`StatsFiled.lastShownMs`), its own alone likewise. */
   sinceMs: number
 }
 
