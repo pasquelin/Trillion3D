@@ -63,9 +63,9 @@ export function createFieldCache(bound = FIELD_CACHE_BYTES) {
     if (!field) return
     entries.set(key, field, bytesOf(field))
     entries.evict(() => entries.bytes > bound)
-    const lands = [...way.lands]
+    // One turn each: a session that throws stops none of the others.
+    for (const land of way.lands) queueMicrotask(() => land(field))
     way.lands.clear()
-    queueMicrotask(() => lands.forEach((land) => land(field)))
   }
   const cache: FieldCache = {
     take: (key) => entries.touch(key),
