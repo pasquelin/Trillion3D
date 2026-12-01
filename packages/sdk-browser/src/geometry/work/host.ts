@@ -133,11 +133,6 @@ export const fieldTasks = {
   },
 }
 
-/** How many long tasks — a mesh's coarser levels being cut (`../../session/world/cuts.ts`) — may
- *  hold the pool's workers at once: every worker but one, which stays free for the tasks a frame
- *  waits on, and one at least — a pool of one worker, or none, its tasks then on the main thread. */
-export const longTaskSlots = () => Math.max(1, (arrivedWork()?.poolWorkers() ?? 1) - 1)
-
 /** Pages checked, their cumulative digest time, and the pool's size (0 once it broke, `null`
  *  before it opened). `null` counts when nothing was checked: an unmeasured metric is not a zero. */
 export function pageWorkStats() {

@@ -21,6 +21,7 @@ import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
+import type { OpeningHeard } from '../openWatch.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -63,7 +64,7 @@ type RuntimeNeeds = {
   /** What its sessions read of its streaming sources (`world.partition()`). */
   partition: PartitionFeed
   /** Hears each step its sessions' openings note: its loading (`world.loading`). */
-  noted: NonNullable<MeasuredWorldOptions['onOpeningStep']>
+  noted: OpeningHeard
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:

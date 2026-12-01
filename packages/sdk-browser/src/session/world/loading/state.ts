@@ -1,6 +1,10 @@
 import { createListeners } from '../../../../../sdk-core/src/runtime/listeners.ts'
 import type { JobProgress } from '../../../../../sdk-core/src/runtime/jobs/jobs.ts'
-import type { FrameMetrics, FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import {
+  HELD_EMPTY_VERDICTS,
+  type FrameMetrics,
+  type FrameVerdict,
+} from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { LOADING_WORDS, stepOfNote, type NotedStep, type WorldLoadingStep } from './steps.ts'
 
@@ -35,18 +39,12 @@ export interface WorldLoading {
 
 /** The verdicts of a main image put on the canvas, or held there still. A frame with none is an
  *  engine's that does not hold its frames: every image it draws is shown. */
-const SHOWN: ReadonlySet<FrameVerdict | null | undefined> = new Set([
-  'drawn',
-  'swapped',
-  'noiseFinal',
-  'still',
-  null,
-  undefined,
-])
+const shown = (verdict: FrameVerdict | null | undefined) =>
+  !verdict || (verdict !== 'withheld' && !HELD_EMPTY_VERDICTS.has(verdict))
 
 /** How often at most, ms, the run-time fields the first image waits for are read
  *  (`LoadingInputs.fields`): a person's pace, never each frame — their read walks the world's roots. */
-export const FIELDS_READ_MS = 250
+const FIELDS_READ_MS = 250
 
 /** The run-time fields the first image waits for, as last read: those built since the first read
  *  and those in all, each forward only, whether a person is told them, and when they were read. */
@@ -62,7 +60,7 @@ type Held = {
   shown: boolean
   fault: WorldLoadingFault | null
   closed: boolean
-  loads: Map<object, { completed: number; total: number }>
+  loads: Set<{ completed: number; total: number }>
 }
 
 const IDLE: WorldLoading = Object.freeze({
@@ -79,7 +77,7 @@ const IDLE: WorldLoading = Object.freeze({
 function modelsStep(loads: Held['loads']): NotedStep {
   let completed = 0,
     total = 0
-  for (const load of loads.values()) ((completed += load.completed), (total += load.total))
+  for (const load of loads) ((completed += load.completed), (total += load.total))
   return total > 0
     ? { step: 'models', completed, total }
     : { step: 'models', completed: null, total: null }
@@ -125,7 +123,16 @@ function standing(held: Held): WorldLoading {
 }
 
 const same = (a: WorldLoading, b: WorldLoading) =>
-  (Object.keys(a) as (keyof WorldLoading)[]).every((key) => a[key] === b[key])
+  a.step === b.step &&
+  a.words === b.words &&
+  a.completed === b.completed &&
+  a.total === b.total &&
+  a.waiting === b.waiting &&
+  a.opening === b.opening &&
+  a.fault === b.fault
+
+const sayListenerThrew = (error: unknown) =>
+  console.error('[trillion3d] A loading listener threw', error)
 
 /** What a world's loading is made with: whether it draws — a headless world's first image never
  *  comes, and nothing of it is waited for —, its frames' hooks, heard until that image, the
@@ -155,7 +162,7 @@ export function createWorldLoading({
 }: LoadingInputs) {
   const held: Held = {
     ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws },
-    ...{ fault: null, closed: false, loads: new Map() },
+    ...{ fault: null, closed: false, loads: new Set() },
     fields: { completed: 0, total: 0, told: false, at: -Infinity },
   }
   const listeners = createListeners<[state: WorldLoading]>()
@@ -164,7 +171,7 @@ export function createWorldLoading({
     const next = standing(held)
     if (same(next, now)) return
     now = Object.freeze(next)
-    listeners.tell((error) => console.error('[trillion3d] A loading listener threw', error), now)
+    listeners.tell(sayListenerThrew, now)
   }
   let unhear = () => {}
   const framed = ({ metrics }: { metrics: FrameMetrics }) => {
@@ -175,7 +182,7 @@ export function createWorldLoading({
       flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
     // Read past the pages alone, which the image waits for first.
     if (fields && !held.pages) readFields(held.fields, fields, clock())
-    if (!held.loads.size && !held.pages && SHOWN.has(metrics.frameVerdict)) {
+    if (!held.loads.size && !held.pages && shown(metrics.frameVerdict)) {
       held.shown = true
       unhear()
     }
@@ -195,7 +202,7 @@ export function createWorldLoading({
     /** A model load begins: what hears its progress, and its end. */
     started() {
       const load = { completed: 0, total: 0 }
-      held.loads.set(load, load)
+      held.loads.add(load)
       changed()
       return {
         progress({ phase, completed, total }: JobProgress) {
