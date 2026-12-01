@@ -279,11 +279,12 @@ page may not read (« cannot resume: headers not exposed ») fail the read rathe
 files: a cache on another origin lets the page read `Content-Range`, the ETag, `Last-Modified` and
 `Content-Encoding`, the headers it names in
 `Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified, Content-Encoding`; an encoded
-body (a visible `Content-Encoding`) is not taken up (« cannot resume an encoded body »). A cut counts toward its gate's burst, as any failure by the network.
-Six cuts with no byte between are judged: the origin answering its probe, the body is at fault —
-one the browser cannot decode, a stream reset, a silence after its headers — and the read fails by
-a cause that may pass (a streamed page so failing is said `degraded` once and asked again every
-2 min at most); offline, or the origin silent, its gate closes and the read waits there. A slow
+body (a visible `Content-Encoding`) is not taken up (« cannot resume an encoded body »). A cut
+counts toward its gate's burst, as any failure by the network. Six cuts with no byte between are
+judged: the origin answering its probe, the body is at fault — one the browser cannot decode, a
+stream reset, a silence after its headers — and the read fails by a cause that may pass (a streamed
+page so failing is said `degraded` once and asked again every 2 min at most); offline, or the origin
+silent, its gate closes and the read waits there. A slow
 body that keeps coming is never cut. A refusal another request would meet again (another 4xx) is
 asked once.
 
@@ -297,12 +298,14 @@ the network is down, never failed for it — every `loader` read (`texture`, `cu
 its index for nothing; `LoaderReadOptions`), and a `signal` that is no `AbortSignal` of the page's
 own realm — not one made in another frame or worker — is refused (`INVALID_OPTIONS`). At the end of
 each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
-to the last address of its origin that answered, else the first that failed, else its root, past
-every cache: a `GET` of its first byte in `cors` (a single `Range` asks no preflight, and a CORS
-rule allowing `GET` alone accepts it), else a `HEAD` in `no-cors` for an address that sends no
-CORS. A page isolated cross-origin (COEP `require-corp`) cannot read a `no-cors` answer from
-another origin without `Cross-Origin-Resource-Policy`, but reads the first; serve such a page with
-COEP `credentialless`, or have the cache send `Cross-Origin-Resource-Policy: cross-origin`. Any
+to the last address of its origin that answered, else the first that failed, then its root; each
+request past every cache, its address made its own by a query (`t3d-probe=<n>`), so no cache keyed
+by address, a service worker's or a proxy's, can answer for its server: a `GET` of its first byte
+in `cors` (a single `Range` asks no preflight, and a CORS rule allowing `GET` alone accepts it),
+else a `HEAD` in `no-cors` for an address that sends no CORS. A probe gives up after 30 s. A
+page isolated cross-origin (COEP `require-corp`) cannot read a `no-cors` answer from another origin
+without `Cross-Origin-Resource-Policy`, but reads the first; serve such a page with COEP
+`credentialless`, or have the cache send `Cross-Origin-Resource-Policy: cross-origin`. Any
 answer, whatever its status, opens the gate; a failure closes it again. An ordinary answer,
 maybe the HTTP cache's or a service worker's, opens none; a gate forgets its closings once it
 stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
@@ -313,20 +316,24 @@ probe of its own — answered, CORS or a refusal —, and failing it its origin'
 — answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
 the read waits at its gate —; failing twice more by the network, a second apart, and judged so
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
-<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https page (mixed content), which the browser blocks,
-is refused at once, but on `localhost`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
-`details.status`, `null` for the network).
+<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
+page (mixed content), which the browser blocks, is refused at once, but on a local host
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
+`connect-src` leaves out the files' origin waits under « Waiting for <host> »: the browser refuses
+every read and every probe alike; list that origin in it. What still fails is
+`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
 server's refusal that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min,
 spread, and a `degraded` notice says it once. A page whose address is cut off is refused at once,
 its waiters — `world.awaitPages` among them — with `PAGE_STREAM_FAILED` in those words. A cause
-that would fail again (a 404, a 403,
-bytes not those announced) is asked again `streamingRetryCount` times (3 by default, negative:
-without end), at once, with no wait but the server's `Retry-After`; past its last try the page fails
-for good, its object invalid. Baked texture levels follow the same rule, asked again by each frame
-that wants them. `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
+that would fail again (a 404, a 403, bytes not those announced) is asked again `streamingRetryCount`
+times (3 by default, negative: without end), at once, with no wait but the server's `Retry-After`;
+past its last try the page fails for good, its object invalid. Baked texture levels follow the same
+rule, asked again by each frame that wants them. `lights.json` and `physics.json` are absent, not
+failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to
+their JavaScript twins. The blue noise
 (`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
 for it: until it lands the images read a white noise of the same size, and the light's histories
 (surface atlas, view probes, temporal antialiasing) begin once it is in. Unreadable, the white
