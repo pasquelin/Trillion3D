@@ -32,17 +32,22 @@ const PROBE_TIMEOUT_MS = 10_000
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
 
-/** Whether `url`'s server answers a `HEAD` past every cache, `no-cors`, its redirect not followed
- *  — an opaque answer is one —, within `PROBE_TIMEOUT_MS`, or till `caller` lets it go. */
+/**
+ * Whether `url`'s server answers a `HEAD` past every cache, `no-cors` — an opaque answer is one —,
+ * within `PROBE_TIMEOUT_MS`; `caller` aborting rejects with its reason. Its redirects are followed:
+ * the Fetch standard's main fetch answers a cross-origin `no-cors` request of another redirect
+ * mode with a network error, so `manual` would fail every probe of a CDN. A redirect whose target
+ * fails rejects the probe: an address that redirects to nowhere is no answer.
+ */
 export async function probe(url: string, caller?: AbortSignal) {
   const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS)
   const signal = caller ? AbortSignal.any([caller, timeout]) : timeout
   try {
-    const init = { method: 'HEAD', mode: 'no-cors', cache: 'no-store', redirect: 'manual' } as const
-    const answer = await fetch(url, { ...init, signal })
+    const answer = await fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal })
     void answer.body?.cancel().catch(() => {})
     return true
   } catch {
+    caller?.throwIfAborted()
     return false
   }
 }

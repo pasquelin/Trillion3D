@@ -116,7 +116,8 @@ export function resumable(first: Response, watch: Watch, resumer: Resumer) {
   if (!reader) return first
   let given = 0,
     cancelled = false,
-    resumed = false
+    // A body's first byte is progress too: what failed before its answer is over.
+    resumed = true
   const resume = async (cause: unknown) => {
     const rest = await takenUp(first, given, cause, resumer, () => cancelled)
     if (!rest) return
