@@ -97,8 +97,12 @@ function lineUp(
     Math.floor(device.limits.maxStorageBufferBindingSize / ITEM_BYTES),
   )
   const leave = () => job.signal?.removeEventListener('abort', withdraw)
-  // Once out of the line, by its end or a failure of the line, it hears no withdrawal.
-  const end = () => (jobs.splice(jobs.indexOf(asked), 1), leave(), done())
+  const end = () => {
+    const at = jobs.indexOf(asked)
+    if (at >= 0) jobs.splice(at, 1)
+    leave()
+    done()
+  }
   const withdraw = () => {
     asked.until = asked.sent
     if (voxels >= asked.until) end()
@@ -110,7 +114,6 @@ function lineUp(
     land(first, results) {
       land(first, results)
       voxels += results.length / 2
-      // Its last chunk: the line's oldest job, chunks landing in order.
       if (voxels >= asked.until) end()
     },
   }

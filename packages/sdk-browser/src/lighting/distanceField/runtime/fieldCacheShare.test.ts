@@ -98,7 +98,7 @@ test('the second session’s field ends the first’s build, the first withdrawn
 // Mutants, each red: the field handed only to the builds under way before one ended without (`ended` settling the way with none at the
 // first builder let go, `--way.live > 0` as `false`): the third session, left by the first, measures the triangles the second built; a
 // build whose plan ran said cached (`!!kept && !build.plan` as `!!kept`).
-test('a session let go leaves the others racing: the first field built is every one’s, however many joined', async () => {
+test('a session let go leaves the others building: the first field built is every one’s, however many joined', async () => {
   const cache = createFieldCache()
   const stalled = heldKernel()
   const editor = session(cache, stalled.kernel)
@@ -137,9 +137,9 @@ test('a session let go leaves the others racing: the first field built is every 
 // built it.
 test('a session on a world’s clock builds a field the page keeps, and keeps its own for the others', async () => {
   const clocked = { context: { worldImageClock: true } } as unknown as WebgpuPagesRuntime
-  const free = { context: {} } as unknown as WebgpuPagesRuntime
+  const wall = { context: {} } as unknown as WebgpuPagesRuntime
   const tree = await digested(0.375)
-  const first = session(sessionFieldCache(free))
+  const first = session(sessionFieldCache(wall))
   first.fields.fieldOf(root(tree))
   await settle()
   const clock = session(sessionFieldCache(clocked))
@@ -152,20 +152,20 @@ test('a session on a world’s clock builds a field the page keeps, and keeps it
     clock.records.map((record) => record.cached),
     [false],
   )
-  const after = session(sessionFieldCache(free))
+  const after = session(sessionFieldCache(wall))
   after.fields.fieldOf(root(await digested(0.375)))
   await settle()
   assert.deepEqual(after.asked, [], 'a session off the clock takes it')
   // Two at once: the one on the clock builds on its own, whatever the other gives.
   const stalled = heldKernel()
   const editing = session(sessionFieldCache(clocked), stalled.kernel)
-  const racing = session(sessionFieldCache(free))
+  const free = session(sessionFieldCache(wall))
   editing.fields.fieldOf(root(await digested(0.625)))
-  racing.fields.fieldOf(root(await digested(0.625)))
+  free.fields.fieldOf(root(await digested(0.625)))
   await settle()
   assert.equal(editing.fields.building, true, 'the session on the clock waits for its own')
   stalled.lands.shift()!()
   await settle()
   assert.equal(editing.records[0].cached, false)
-  for (const one of [first, clock, after, editing, racing]) one.fields.dispose()
+  for (const one of [first, clock, after, editing, free]) one.fields.dispose()
 })
