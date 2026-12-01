@@ -95,6 +95,48 @@ test('a body that stops in the middle is taken up after a wait from where it sto
   assert.deepEqual([...new Uint8Array(rest.value!)], [1, 2], 'each byte given once')
 })
 
+test('the watch’s silence is told by its signal, not by the error: an AbortError for it is asked again', async (t) => {
+  const time = activityWaits(t)
+  t.mock.method(Math, 'random', () => 0)
+  // An older Safari rejects a fetch its signal aborted with a generic AbortError, whatever reason.
+  let asked = 0
+  t.mock.method(globalThis, 'fetch', (_: string, init: RequestInit) =>
+    ++asked > 1
+      ? Promise.resolve(new Response('ok'))
+      : new Promise((_, fail) =>
+          init.signal!.addEventListener('abort', () => fail(new DOMException('', 'AbortError'))),
+        ),
+  )
+  const read = watched(checked('http://safari/pages/0003.bin'))
+  await time.elapse()
+  await settle()
+  assert.deepEqual([read.value?.ok, asked], [true, 2], 'its silence asked again, never refused')
+})
+
+test('a silence is never judged cut off, its origin reached meanwhile: it waits on', async (t) => {
+  const time = activityWaits(t)
+  t.mock.method(Math, 'random', () => 0)
+  const leave = new AbortController()
+  t.after(() => leave.abort())
+  // Its server answers its probes and another address, never the read.
+  t.mock.method(globalThis, 'fetch', (url: string, init: RequestInit) =>
+    init.cache === 'no-store' || !url.endsWith('silent.bin')
+      ? Promise.resolve(new Response(null))
+      : silentFetch(url, init),
+  )
+  const read = watched(checked('http://reached/silent.bin', leave.signal))
+  await time.elapse()
+  await settle()
+  await checked('http://reached/other.bin') // its origin reached since it began failing
+  for (let wait = 1; wait < QUICK_TRIES + 3; wait++) {
+    await time.elapse()
+    await settle()
+    // Past its tries, its address suspected: a network failure's confirming wait would end here.
+    if (wait >= QUICK_TRIES) await new Promise((wake) => setTimeout(wake, 1_100))
+  }
+  assert.deepEqual([read.settled, read.error], [false, undefined], 'no cut-off for a silence')
+})
+
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
   const time = activityWaits(t)
   t.mock.method(globalThis, 'fetch', silentFetch)

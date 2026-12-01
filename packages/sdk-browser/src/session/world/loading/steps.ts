@@ -34,8 +34,10 @@ export const LOADING_WORDS = {
   network: 'Waiting for the network',
 } as const
 
-/** The words of the step `network` once the host waited on is known. */
-export const waitingFor = (host: string) => `Waiting for ${host}`
+/** The words of the step `network` once the host waited on is known: the network down there, or
+ *  the page's own policy (`connect-src`) blocking it, which a request cannot tell apart. */
+export const waitingFor = (host: string) =>
+  `Waiting for ${host} (network, or blocked by the page's policy)`
 
 /** A step a person waits through (`LOADING_WORDS`). */
 export type WorldLoadingStep = keyof typeof LOADING_WORDS

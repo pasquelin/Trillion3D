@@ -46,7 +46,7 @@ type Gate = {
   openedAt: number
   closings: number
   probing: boolean
-  asking: Promise<boolean | undefined> | undefined
+  asking: Promise<boolean> | undefined
   waiting: number
   wake: ReturnType<typeof createDeferred<void>>
   armedAt: number
@@ -157,30 +157,26 @@ function letGo(gate: Gate) {
 const addressOf = (gate: Gate) => gate.answered ?? gate.failedUrl ?? `${gate.origin}/`
 
 /** Whether `gate`'s origin answers: its address (`addressOf`), or — none of it answered yet, the
- *  first that failed silent, a blocked one maybe — its root; none (`undefined`) where the page's
- *  policy met its probe (`probe`). */
-async function reachable(gate: Gate) {
-  const answered = await probe(addressOf(gate))
-  if (answered !== false || gate.answered || gate.failedUrl === undefined) return answered
-  return probe(`${gate.origin}/`)
-}
+ *  first that failed silent, a blocked one maybe — its root. */
+const reachable = async (gate: Gate) =>
+  (await probe(addressOf(gate))) ||
+  (!gate.answered && gate.failedUrl !== undefined && probe(`${gate.origin}/`))
 
 /** `gate`'s one probe of its origin in flight (`reachable`), shared by whoever asks meanwhile. */
 const asked = (gate: Gate) =>
   (gate.asking ??= reachable(gate).finally(() => (gate.asking = undefined)))
 
 /** `gate`, its wait over, probes its origin (`reachable`): answered, it opens and its origin counts
- *  reached; failed, it closes again — unless the platform opened it meanwhile; met by the page's
- *  policy, no verdict on the network, it opens, its origin not reached: its reads go, each to its
- *  own verdict. */
+ *  reached; failed, it closes again — unless the platform opened it meanwhile. */
 async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
   const answered = await asked(gate)
   gate.probing = false
-  if (answered) gate.reachedAt = ++reaches
-  if (answered !== false) open(gate)
-  else if (gate.closedUntil) close(gate, cpuNow())
+  if (answered) {
+    gate.reachedAt = ++reaches
+    open(gate)
+  } else if (gate.closedUntil) close(gate, cpuNow())
   letGo(gate)
 }
 
@@ -231,7 +227,7 @@ export const link = {
     if (failedAt.size >= BURST_FAILURES || offline()) close(gate, now)
   },
   /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
-   *  network up there, whatever one address of it does; none where the page's policy met it. */
+   *  network up there, whatever one address of it does. */
   probe: (origin: string, signal?: AbortSignal) => waited(asked(gateOf(origin)), signal),
   /** A read of `url` spent its quick tries on the network, its origin not reached meanwhile:
    *  `origin`'s gate closes, its probe to decide when it goes again. */

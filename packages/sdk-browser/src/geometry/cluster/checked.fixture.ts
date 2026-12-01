@@ -74,9 +74,7 @@ export const bytesOf = async (read: Promise<Response>) => [
 ]
 
 /** The platform as a page's: offline while `online` is false, its `online` event dispatched by
- *  `back`, a connection to `blockedURI` its Content-Security-Policy refused (`enforce`) or reported
- *  told by `violate`;
- *  restored as the test ends. */
+ *  `back`; restored as the test ends. */
 export function platform(t: TestContext) {
   const state = { online: true }
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => state.online })
@@ -94,15 +92,5 @@ export function platform(t: TestContext) {
     state.online = true
     target.dispatchEvent(new Event('online'))
   }
-  const violate = (
-    blockedURI: string,
-    disposition = 'enforce',
-    effectiveDirective = 'connect-src',
-  ) =>
-    target.dispatchEvent(
-      Object.assign(new Event('securitypolicyviolation'), {
-        ...{ blockedURI, disposition, effectiveDirective },
-      }),
-    )
-  return { state, back, violate }
+  return { state, back }
 }
