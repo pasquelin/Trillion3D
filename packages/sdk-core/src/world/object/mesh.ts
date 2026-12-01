@@ -110,11 +110,13 @@ export class Mesh<M extends object = Material> extends Object3D {
       dictionary[target.name || String(rank)] = rank
     })
   }
-  /** The mesh's shape; set another geometry to change it. */
+  /** The mesh's shape; set another geometry to change it. Setting the one it wears does nothing:
+   *  its changes in place reach the world through the geometry itself (`Geometry._changed`). */
   get geometry() {
     return this._geometry
   }
   set geometry(geometry: Geometry) {
+    if (geometry === this._geometry) return
     this.wear(() => (this._geometry = geometry))
   }
   /** The mesh's material, or one per group; set another to change it. */

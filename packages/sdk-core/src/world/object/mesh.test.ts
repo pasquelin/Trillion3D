@@ -123,6 +123,25 @@ test('morph names and zero weights follow the first morphed attribute only', () 
   assert.deepEqual(mesh.morphTargetInfluences, [0, 0])
 })
 
+// Mutant: the setter wearing whatever it is handed, red on the world told of the same shape.
+test('a mesh handed the geometry it wears tells the world nothing; its changes in place still do', () => {
+  const geometry = new Geometry()
+  const mesh = new Mesh(geometry, new Material('meshBasic'))
+  const scene = new Group(),
+    { link, heard } = countingLink()
+  scene._link = link
+  scene.add(mesh)
+  heard.length = 0
+  mesh.geometry = geometry
+  assert.deepEqual(heard, [], 'the same shape: nothing to read again')
+  assert.equal(geometry._listeners.size, 1, 'still heard, once')
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(3), 3))
+  mesh.geometry = geometry
+  assert.deepEqual(heard, [mesh], 'the change in place told once, by the geometry')
+  mesh.geometry = new Geometry()
+  assert.deepEqual(heard, [mesh, mesh], 'another shape told')
+})
+
 test('replacing grouped materials notifies the world and releases every old listener', () => {
   const first = new Material('meshBasic'),
     second = new Material('meshBasic')
