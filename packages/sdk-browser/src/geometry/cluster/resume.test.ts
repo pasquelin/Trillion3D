@@ -98,6 +98,13 @@ test('a rest of another version or another size is no rest of the file: the read
   }
 })
 
+test('a whole file’s rest of another size than its Content-Length said is no rest of it', async (t) => {
+  const first = cut([1, 2], { etag: ETAG, 'content-length': '4' })
+  const { run } = server(t, [first, part([3, 4], 2, 9)], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.match(String(bytes.error), /the file changed while it was read/)
+})
+
 test('a server that answers the rest whole, the same version, does not resume: the read fails, named', async (t) => {
   const whole = () => new Response(new Uint8Array([1, 2, 3, 4]), { headers: { etag: ETAG } })
   const { run } = server(t, [cut([1, 2]), whole], 0)

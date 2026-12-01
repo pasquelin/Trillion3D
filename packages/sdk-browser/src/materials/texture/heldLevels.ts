@@ -92,8 +92,8 @@ function createLaunches(flight: Flight, retries: TextureLevelReader['retries']) 
         counts.fetched++
       })
       .catch((error: unknown) => {
-        const { first, again, cutOff } = failures.record(id, error)
-        if (first || !again || cutOff) failed(address, error)
+        const { first, again } = failures.record(id, error)
+        if (first || !again) failed(address, error)
       })
       .finally(() => {
         flight.pending.delete(id)

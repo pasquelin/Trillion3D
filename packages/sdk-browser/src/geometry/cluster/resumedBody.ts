@@ -33,6 +33,12 @@ function spanOf(response: Response) {
   const range = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(response.headers.get('content-range') ?? '')
   return range ? { from: Number(range[1]), to: Number(range[2]), size: range[3] } : undefined
 }
+/** The size of the file a whole answer brings (`Content-Length`), where it says it: no encoding
+ *  between. */
+function sizeOf(response: Response) {
+  const length = response.headers.get('content-length')
+  return length !== null && !response.headers.has('content-encoding') ? length : undefined
+}
 /** What names `response`'s version of its file: a strong ETag, else its Last-Modified. */
 function versionOf(response: Response) {
   const tag = response.headers.get('etag')
@@ -43,7 +49,8 @@ function versionOf(response: Response) {
  * The request that takes `first` up once `given` of its bytes were given, and what is wrong with
  * `again`, its answer, if anything: nothing given, the read anew, the same answer; else its rest by
  * a `Range` — an `If-Range` on its version, its server the page's own —, a 206 from that byte of
- * the same version and size. Bytes given, no version or range the page may read: it cannot be.
+ * the same version and size — a whole first answer's `Content-Length` its size. Bytes given, no
+ * version or range the page may read: it cannot be.
  */
 function resumeOf(first: Response, given: number, resumer: Resumer) {
   const span = spanOf(first),
@@ -58,11 +65,13 @@ function resumeOf(first: Response, given: number, resumer: Resumer) {
     from = (span?.from ?? 0) + given
   headers.range = `bytes=${from}-${span?.to ?? ''}`
   if (resumer.sameOrigin) headers['if-range'] = version
+  const size = span?.size ?? sizeOf(first)
   const wrong = (again: Response) => {
     const rest = spanOf(again)
     if (versionOf(again) !== version) return CHANGED
     if (again.status !== 206) return NOT_RESUMED
-    return rest?.from === from && (!span || rest.size === span.size) ? undefined : CHANGED
+    if (!rest) return UNEXPOSED
+    return rest.from === from && (size === undefined || rest.size === size) ? undefined : CHANGED
   }
   return { headers, wrong }
 }

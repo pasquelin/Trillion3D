@@ -1,6 +1,6 @@
-// A read that failed by a cause that may pass (the network, a 5xx, a rate limit), `checked`'s quick
-// tries spent, is never given up: it waits 30 s, then 60 s, at most 2 min, spread, woken early once
-// the platform says the network is back, its askers waiting on. A read that failed by a cause that
+// A read that failed by a server's refusal that may pass (a 5xx, a rate limit), `checked`'s quick
+// tries spent, is never given up: it waits 30 s, then 60 s, at most 2 min, spread, its askers waiting
+// on (the network's failures wait at their gate, never here). A read that failed by a cause that
 // would fail again (a 404) is asked again at once, as many times as its owner's tries allow, then
 // given up; a wait its server asked (Retry-After) is the floor of every wait. No timer serves a wait
 // of 0; the waits are one heap and one timer; a failure is said once: when its key is given up, or,
@@ -28,29 +28,6 @@ test('a read that fails by a cause that may pass is never given up: it waits 30 
     [false, false, true],
   )
   assert.deepEqual(said, ['a.bin'], 'said at its first failure alone')
-})
-
-test('a read waiting on a cause that may pass is asked again at once when the platform says the network is back', async (t) => {
-  const platform = new EventTarget()
-  Object.assign(globalThis, {
-    addEventListener: platform.addEventListener.bind(platform),
-    removeEventListener: platform.removeEventListener.bind(platform),
-  })
-  t.after(() => {
-    delete (globalThis as { addEventListener?: unknown }).addEventListener
-    delete (globalThis as { removeEventListener?: unknown }).removeEventListener
-  })
-  const { streamer, sent, until, settle } = refusing(t, 503)
-  const bytes = new Uint8Array([7, 0, 0, 0])
-  const read = streamer.readBytes('a.bin', streamer.signal)
-  await settle()
-  await until(5_000)
-  t.mock.method(globalThis, 'fetch', async () => (sent.push(5_000), new Response(bytes)))
-  streamer.admit([{ url: 'a.bin', bytes: 4, sha256: await sha(bytes) }])
-  platform.dispatchEvent(new Event('online'))
-  await until(5_250)
-  assert.deepEqual([...(await read)], [7, 0, 0, 0])
-  assert.deepEqual(sent, [...round(0), 5_000], 'asked again at once, not at its wait’s end')
 })
 
 test('a read that failed lands once its source answers: its asker never told it failed', async (t) => {
