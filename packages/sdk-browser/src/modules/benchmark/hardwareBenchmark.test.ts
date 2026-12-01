@@ -125,6 +125,8 @@ test('a run keeps its result for its adapter; another adapter, a refused store o
     worldBenchmark(
       { pending: Promise.resolve(), gpuDevice: drawing as GPUDevice | undefined },
       RUNNING,
+      // Its first image shown: the run `'auto'` makes measures at once.
+      async () => {},
       () => into,
       load,
     )(signal)
@@ -180,6 +182,8 @@ test('two worlds of a page measure once: the result is kept in the process where
     worldBenchmark(
       { pending: Promise.resolve(), gpuDevice: { ...device, adapterInfo } as unknown as GPUDevice },
       RUNNING,
+      // Its first image shown: the run `'auto'` makes measures at once.
+      async () => {},
       pageStore,
       load,
     )(new AbortController().signal)
