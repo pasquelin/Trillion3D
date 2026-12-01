@@ -143,9 +143,11 @@ wait goes on with the reopened one. It answers while the world moves, as at rest
 images of the pose no frame steps nor draws the world — no clip, ragdoll or particle moves, the last
 image stays on screen —, and the world moves on right after; it
 waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them (a capture
-waits for that). A page it reads that cannot arrive rejects it with `PAGE_STREAM_FAILED` once the
-page's tries are through (see « Files over HTTP »): `details.key` the page, `details.attempts`,
-`details.model` the manifest of the model whose folder holds it, also at the head of the message.
+waits for that). A page it reads that cannot arrive for good — a 404, a 403, bytes not those
+announced, its tries through (see « Files over HTTP ») — rejects it with `PAGE_STREAM_FAILED`:
+`details.key` the page, `details.attempts`, `details.model` the manifest of the model whose folder
+holds it, also at the head of the message. A page that waits on the network, a timeout or a server
+error never rejects it: the wait goes on until the page lands.
 
 **Vertices.** `scene.load` reads no vertex buffer (`source.bin`); it is read once, on first need.
 Until `geometry.loadVertices()` resolves, `array`, `getX` and every synchronous vertex read of a
@@ -192,12 +194,16 @@ them:
 | `coverageBootstrap`     | Preparing the first cut                    |
 | `firstImagePrograms`    | Compiling the programs of the first image  |
 | `image`                 | Drawing the first image                    |
+| `network`               | Waiting for the network                    |
 
 A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
 the distance fields built of those the first image waits for. The models' count adds up every load
 in flight together, only moves forward, and starts again once the last one ends; the meshes' and
 the fields' counts only move forward too; the pages' total is those loaded and those still on
-their way. A step said never goes back to the meshes once a later one was said.
+their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
+while a read the engine needs waits for the network — the browser offline, or a burst of failed
+requests (« Files over HTTP ») — the step said is `network`, with no count, and the step under way
+comes back once the link answers.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
@@ -259,15 +265,25 @@ const stop = world.onLoading(({ waiting, words, completed, total, fault }) => {
 ## Files over HTTP
 
 Every model file read over HTTP (manifest, tables, binary, images, lights, pages, cooked physics,
-WebAssembly modules) goes through one loader. A failure that may pass (network, 408, 429, 5xx) is
-asked again once after its `Retry-After` wait (ten seconds at most), or by the reader's own retry
-(a physics tile's next update). The page streamer and HTTP page source ask a page again
-`streamingRetryCount` times (3 by default, negative: without end), at once, with no wait but the
-server's `Retry-After`; a page past its last try fails for good, its object invalid. Baked texture
-levels follow the same count, asked again by each frame that wants them. A request that brings
-nothing for 30 s — no answer, then no byte of its body — fails as the network does (`TimeoutError`); a slow body that keeps coming is
-never cut. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
-the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
+WebAssembly modules) goes through one loader and one policy. A failure that may pass — the network,
+a request that brings nothing for 30 s (no answer, then no byte of its body: `TimeoutError`), 408,
+425, 429, 5xx, a body cut on its way or short of its range — is asked again, the request with its
+body (bytes come whole or not at all), six requests in all, each after a random wait under a bound
+that doubles from 250 ms to 8 s, never sooner than the server's `Retry-After` (ten seconds at most);
+a slow body that keeps coming is never cut. A refusal another request would meet again (another
+4xx) is asked once. One connectivity gate holds every request while the browser says it is offline,
+or once three requests failed by the network within a second: one probe at a time then, in waits
+that grow to 8 s, all the reads going again once it is answered or the browser says `online`. What
+still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
+
+The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
+A cause that may pass never gives a page up: it waits 30 s, then 60 s, at most 2 min, spread, and
+at once when the browser says `online` or the page is shown again; meanwhile its part is drawn by
+what is resident and a `degraded` notice says it once. A cause that would fail again (a 404, a 403,
+bytes not those announced) is asked again `streamingRetryCount` times (3 by default, negative:
+without end), at once, with no wait but the server's `Retry-After`; past its last try the page fails
+for good, its object invalid. Baked texture levels follow the same rule, asked again by each frame
+that wants them. `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
 (`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
 for it: until it lands the images read a white noise of the same size, and the light's histories
 (surface atlas, view probes, temporal antialiasing) begin once it is in. Unreadable, the white
