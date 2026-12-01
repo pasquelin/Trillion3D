@@ -13,7 +13,8 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
 import { texture } from '../../../packages/sdk-browser/src/materials/live/index.ts'
 import type { ChartWorld } from './chart.ts'
-import { materialWall, materialWallKeyAt } from './material-wall.ts'
+import { MATERIAL_WALL_STATIONS, materialWall, materialWallKeyAt } from './material-wall.ts'
+import { cutsOf, stillLampsThatMove, tourThroughSolids } from './tourSolids.fixture.ts'
 import { MATERIAL_WALL_BAYS } from './materialWallLay.ts'
 
 /** The materials shared by every section and the studio: the board, the card and its stripes, the
@@ -111,4 +112,80 @@ test('the wall dresses without the pictures made by code and wears them where ha
   assert.equal(worn('normalMap'), 12)
   assert.equal(worn('roughnessMap'), 12)
   assert.equal(worn('alphaTest'), 18)
+})
+
+/** The world's box of `node`'s shape: its least and greatest x, y and z. */
+function boxOf(node: Node) {
+  const { geometry, matrixWorld } = node as unknown as {
+    geometry: {
+      computeBoundingBox(): { min: { toArray(): number[] }; max: { toArray(): number[] } }
+    }
+    matrixWorld: Parameters<ReturnType<typeof math.vector3>['applyMatrix4']>[0]
+  }
+  const { min, max } = geometry.computeBoundingBox()
+  const [lo, hi] = [min.toArray(), max.toArray()]
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
+    math
+      .vector3(c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2])
+      .applyMatrix4(matrixWorld)
+      .toArray(),
+  )
+  return [0, 1, 2].map((i) => [
+    Math.min(...corners.map((p) => p[i]!)),
+    Math.max(...corners.map((p) => p[i]!)),
+  ]) as [number, number][]
+}
+
+// Mutant: the cuts set as they stood but one, or a cut added on the way out, red.
+test('the tour cuts into the furnace and out of it, and nowhere else', async (t) => {
+  const world = await wall(t)
+  world.scene.updateMatrixWorld(true)
+  // The furnace's box: the one node of its channel that is not one of its spheres, the largest.
+  const [furnace] = meshes(world)
+    .filter(
+      (node) => !(node as unknown as { lightGroups: { channel0: boolean } }).lightGroups.channel0,
+    )
+    .map(boxOf)
+    .sort((a, b) => b[0][1] - b[0][0] - (a[0][1] - a[0][0]))
+  const stations = MATERIAL_WALL_STATIONS
+  const inside = stations.findIndex(({ eye }) =>
+    eye.every((v, i) => v > furnace![i]![0] && v < furnace![i]![1]),
+  )
+  assert.ok(inside > 0, 'a station inside the furnace')
+  assert.deepEqual(cutsOf(stations), [inside - 1, inside])
+})
+
+// Mutant: the stations as they stood, gliding from shelf 10 through the furnace's box: red, named.
+test('no glide of the tour carries the eye into a solid, at the least load and the greatest', async (t) => {
+  assert.deepEqual(await tourThroughSolids(t, materialWall, MATERIAL_WALL_STATIONS), [])
+})
+
+// Mutant: the key light left `stationary`, red, named.
+test('every lamp the studio moves is movable', async (t) => {
+  assert.deepEqual(await stillLampsThatMove(t, materialWall), [])
+})
+
+// Mutant: the board and the card where they stood, 32.5 cm and 32 cm behind the cells: the least
+// load's spheres, 33.6 cm round, through them, red.
+test('every cell stands clear of the board or card behind it, at every load', async (t) => {
+  const world = await wall(t)
+  for (let load = 1; load <= 12; load++) {
+    pressControl('load', load)
+    world.render()
+    world.scene.updateMatrixWorld(true)
+    const boxes = meshes(world).map(boxOf)
+    // What stands wholly behind the cells' plane, and what stands on it.
+    const behind = boxes.filter(([, , z]) => z[1] < 0)
+    const cells = boxes.filter(([, , z]) => z[0] < 0 && z[1] > 0)
+    let least = Infinity
+    for (const cell of cells)
+      for (const back of behind) {
+        const over = [0, 1].every((i) => cell[i]![0] < back[i]![1] && cell[i]![1] > back[i]![0])
+        if (over) least = Math.min(least, cell[2][0] - back[2][1])
+      }
+    assert.ok(
+      least > 0,
+      `load ${load}: a cell ${(-least * 100).toFixed(1)} cm into what is behind it`,
+    )
+  }
 })
