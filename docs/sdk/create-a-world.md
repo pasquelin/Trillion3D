@@ -287,7 +287,8 @@ not reached meanwhile close it: its reads wait instead of sending, holding their
 the network is down, never failed for it — every `loader` read (`texture`, `cubeTexture`,
 `imageBitmap`, `data`, `sound`, `lightProfile`; `file` after its `as`) takes an options object
 `{ signal }` to get out (`loader.texture(url, { signal })`; a loader handed to `Array.map` takes
-its index for nothing), and a `signal` that is no `AbortSignal` is refused (`INVALID_OPTIONS`). At the end of
+its index for nothing; `LoaderReadOptions`), and a `signal` that is no `AbortSignal` of the page's
+own realm — not one made in another frame or worker — is refused (`INVALID_OPTIONS`). At the end of
 each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
 a `HEAD`, `no-cors`, past every cache, to a neutral address — the last of its origin that
 answered, else its root. Any answer opens the gate; a failure closes it again. An ordinary answer,
@@ -298,8 +299,9 @@ still go: a local server or a service worker may answer. A read whose six tries 
 while its origin was reached meanwhile, the browser online, is judged alone: its address gets a
 probe of its own — answered, CORS or a refusal —, and failing it its origin's neutral address does
 — answered, a block (an ad blocker, a firewall on that path); failed too, the network is down and
-the read waits at its gate —; failing twice more by the network, a second apart, it is cut off: `cannot read <url>: CORS or refused`, or `blocked or refused`
-(`details.cutOff`). An http address on an https page (mixed content), which the browser blocks,
+the read waits at its gate —; failing twice more by the network, a second apart, and judged so
+again — the browser still online, its probes still saying so —, it is cut off: `cannot read
+<url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https page (mixed content), which the browser blocks,
 is refused at once, but on `localhost`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
 `details.status`, `null` for the network).
 
