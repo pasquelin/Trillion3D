@@ -1,7 +1,8 @@
 // A body cut on its way is taken up where it stopped, the same version of the file alone: its rest
 // by a Range from that byte and an If-Range on its version, each byte given once; a file that changed
-// meanwhile, or that no version shows the same, fails the read, named, rather than splice two files;
-// a refusal on the way keeps its status; a body cancelled while it waits asks nothing more.
+// meanwhile, a server that does not resume, a version or a range the page may not read, fail the
+// read, named, rather than splice two files; another origin's rest goes by its Range alone; a
+// refusal on the way keeps its status; a body cancelled while it waits asks nothing more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, refusedStatus } from './checked.ts'
@@ -80,11 +81,43 @@ test('a file that changed while it was read fails the read, named: never two fil
   assert.equal(refusedStatus(bytes.error), null, 'a cause that may pass: read again whole, later')
 })
 
-test('a cut file that no version shows the same fails the read, named, rather than splice', async (t) => {
+test('a cut file whose version the page cannot read fails the read, named, rather than splice', async (t) => {
   const { sent, run } = server(t, [cut([1, 2], {}), 200], 0)
   const bytes = await settled(run, checked('http://resume/a.bin'))
-  assert.match(String(bytes.error), /the file changed while it was read/)
+  assert.match(String(bytes.error), /cannot resume: headers not exposed/)
   assert.equal(sent.length, 1, 'nothing asked that could not be joined')
+})
+
+test('a rest of another version or another size is no rest of the file: the read fails, named', async (t) => {
+  const range = { etag: ETAG, 'content-range': 'bytes 0-3/4' }
+  for (const rest of [part([3, 4], 2, 4, { etag: '"v2"' }), part([3, 4], 2, 9)]) {
+    t.mock.restoreAll()
+    const { run } = server(t, [cut([1, 2], range, 206), rest], 0)
+    const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-3' } })
+    assert.match(String((await settled(run, read)).error), /the file changed while it was read/)
+  }
+})
+
+test('a server that answers the rest whole, the same version, does not resume: the read fails, named', async (t) => {
+  const whole = () => new Response(new Uint8Array([1, 2, 3, 4]), { headers: { etag: ETAG } })
+  const { run } = server(t, [cut([1, 2]), whole], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  assert.match(String(bytes.error), /the server does not resume a body/)
+})
+
+test('another origin’s body is taken up by its Range alone: an If-Range would ask a preflight', async (t) => {
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { origin: 'http://page', href: 'http://page/' },
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  const { asked, run } = server(t, [cut([1, 2]), part([3, 4], 2, 4)], 0)
+  const bytes = await settled(run, checked('http://resume/a.bin'))
+  const again = new Headers(asked[1].init.headers)
+  assert.deepEqual(
+    [bytes.value, again.get('range'), again.get('if-range')],
+    [[1, 2, 3, 4], 'bytes=2-', null],
+  )
 })
 
 test('a refusal met taking a body up keeps its status', async (t) => {

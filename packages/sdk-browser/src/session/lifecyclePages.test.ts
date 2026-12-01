@@ -181,6 +181,17 @@ test('awaitPages counts a held page once when a backend reads it again after the
   streamer.dispose()
 })
 
+test('awaitPages ends refused, the page named, when its server does not hold it (404)', async (t) => {
+  const { lifecycle, streamer } = await lackingPages(['b.bin'])
+  t.after(() => streamer.dispose())
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
+  const error = await lifecycle.awaitPages({ image: false }).catch((failed: unknown) => failed)
+  const { code, message, details } = error as EngineError
+  assert.equal(code, 'PAGE_STREAM_FAILED')
+  assert.deepEqual(details, { key: 'b.bin', attempts: 4 }, 'its first try and its three again')
+  assert.match(message, /b\.bin after 4 attempts: .*HTTP 404/)
+})
+
 // A page whose server answers nothing — a cache behind a server that keeps the request open — is a
 // cause that may pass: each request is given up after the loader's wait and asked again, its quick
 // tries spent the page waits and is asked again later, and the wait goes on: never refused for it.
@@ -201,17 +212,6 @@ test('awaitPages keeps waiting while its server never answers: the network never
     [error, streamer.failed('b.bin'), streamer.loading('b.bin')],
     [undefined, false, true],
   )
-})
-
-test('awaitPages ends refused, the page named, when its server does not hold it (404)', async (t) => {
-  const { lifecycle, streamer } = await lackingPages(['b.bin'])
-  t.after(() => streamer.dispose())
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const error = await lifecycle.awaitPages({ image: false }).catch((failed: unknown) => failed)
-  const { code, message, details } = error as EngineError
-  assert.equal(code, 'PAGE_STREAM_FAILED')
-  assert.deepEqual(details, { key: 'b.bin', attempts: 4 }, 'its first try and its three again')
-  assert.match(message, /b\.bin after 4 attempts: .*HTTP 404/)
 })
 
 test('a disposed session stops its page reads with a reason, never "aborted without reason"', () => {

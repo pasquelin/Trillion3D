@@ -137,13 +137,14 @@ test('a refused round’s pause ends on the engine’s clock: a timer that fires
   }
 })
 
-test('an import waits while the gate of its chunks’ origin is closed, then goes as its probe', async (t) => {
+test('an import waits while the gate of its chunks’ origin is closed, never its probe: the gate’s own opens it', async (t) => {
   const clock = { now: 0 }
   t.mock.method(performance, 'now', () => clock.now)
   t.mock.method(Math, 'random', () => 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
+  const probes = t.mock.method(globalThis, 'fetch', async () => new Response(null))
   const origin = new URL(import.meta.url).origin // the chunks lie beside the loader
-  ;[0, 1, 2].forEach(() => link.failed(origin, {})) // a burst: the gate closed for 375 ms
+  ;[0, 1, 2].forEach(() => link.failed(origin, `${origin}/chunk.js`)) // a burst: closed 375 ms
   let imports = 0
   const code = onDemand(
     'stats',
@@ -156,9 +157,7 @@ test('an import waits while the gate of its chunks’ origin is closed, then goe
   clock.now = 375
   t.mock.timers.tick(375)
   await code.settled()
-  assert.deepEqual(
-    [imports, code.arrived, link.waits()],
-    [1, true, false],
-    'it went, and opened it',
-  )
+  const [url, init] = probes.mock.calls[0].arguments as [string, RequestInit]
+  assert.deepEqual([url, init.method], [`${origin}/chunk.js`, 'HEAD'], 'the gate probed, a HEAD')
+  assert.deepEqual([imports, code.arrived, link.waits()], [1, true, false], 'then it went')
 })

@@ -107,23 +107,17 @@ function refusalsOf(family: string, refused: (error: EngineError) => void, ended
 }
 
 /** One round's imports of `load`, `HTTP_ATTEMPTS` at most, each behind the gate of the chunks'
- *  origin as `round` (`link.ready`): the module once one lands, else the last failure. */
-async function imported<M>(load: () => Promise<M>, round: object) {
+ *  origin, waited on, never probing (`link.ready`): the module once one lands, else the last
+ *  failure. */
+async function imported<M>(load: () => Promise<M>) {
   let cause: unknown
   for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
-    const gate = link.ready(ORIGIN, round)
-    if (gate && (await gate)) {
-      cause = `cannot reach ${ORIGIN}: network or CORS`
-      continue
-    }
+    const gate = link.ready(ORIGIN)
+    if (gate) await gate
     try {
-      const module = await load()
-      // Passed a gate that was closed, it shows the origin answers.
-      if (gate) link.answered(ORIGIN)
-      return { landed: true as const, module }
+      return { landed: true as const, module: await load() }
     } catch (error) {
       cause = error
-      link.dropped(ORIGIN, round) // its gate's probe, it may have been: another goes
     }
   }
   return { landed: false as const, cause }
@@ -132,10 +126,10 @@ async function imported<M>(load: () => Promise<M>, round: object) {
 /**
  * The engine's one on-demand loader: a module imported on its first use, which the
  * CDN bundle makes a chunk of its own (`scripts/build/bundle-fold.ts`) that a page without that family
- * never downloads. An import that fails is tried again at once, `HTTP_ATTEMPTS` in all — a failed
- * import carries no status: the network's, worth a second try —, each behind the connectivity
- * gate of the chunks' origin (`link.ready`): no import is sent while the reads of that origin wait
- * on the network, and one whose origin alone is cut off is a failed try. What still fails is a
+ * never downloads. An import that fails is tried again at once, `HTTP_ATTEMPTS` in all
+ * — a failed import carries no status: the network's, worth a second try —, each behind the
+ * connectivity gate of the chunks' origin (`link.ready`): no import is sent while the reads of that
+ * origin wait on the network, and an import never probes it. What still fails is a
  * `FAMILY_LOAD_FAILED` naming the family, told to `refused` once per round.
  * A refusal is not kept for the session: the next ask starts a new round, once the longest wait
  * of the HTTP loader (`RETRY_AFTER_CAP_MS`) has passed since it on the engine's one CPU clock
@@ -164,7 +158,7 @@ export function onDemand<M>(
     waiters.prune()
     const wait = refusals.pauseLeft()
     if (wait > 0) await pause(wait)
-    const tried = await imported(load, round)
+    const tried = await imported(load)
     if (tried.landed) {
       module = tried.module
       demand.arrived = true
