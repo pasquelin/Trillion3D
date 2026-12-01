@@ -26,13 +26,6 @@ export const ALLOWED: readonly Allowed[] = [
   // and the editor.
   { file: 'scripts/rename/own-names-map.json' },
   { file: 'scripts/rename/public-delta.md' },
-  // The pass census records each part as a hash of base64 letters, which may happen to hold two
-  // capitals the gate reads as a product's initials: a recorded value, no word; it names no term,
-  // whatever name a hash happens to spell.
-  {
-    file: 'packages/sdk-browser/src/frame/slots/census.golden.json',
-    line: /^\s*"\w+": "[\w-]{12} \d+",?$/,
-  },
   // The delta's writer, whose lists of the names only written and of the SDK exports spell the old
   // names it writes beside the new.
   { file: 'scripts/rename/rename-delta-names.ts' },
