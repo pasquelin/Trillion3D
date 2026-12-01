@@ -46,10 +46,11 @@ export function pageShown(until?: AbortSignal): Promise<void> {
 /**
  * Watches the page of `world`: hidden `HIDDEN_RELEASE_MS` in a row, the world gives its session
  * back (`release`), to open it again once the page is shown — unless a person waits on it then
- * (`world.loading.waiting`: its first image still to come, a session opening again, a model
- * loading). That wait is the work a person who looks at another tab comes back for: thrown away,
- * each return would start the opening anew — its programs compiled again, its fields built from
- * naught — and its image would never come. Read as the delay ends, not as the page hides: once
+ * (`world.loading.waiting`: its first image still to come — unless its page told it not to draw
+ * (`world.drawing`) once its session is open —, a session opening again, a model loading). That
+ * wait is the work a person who looks at another tab comes back for: thrown away, each return would
+ * start the opening anew — its programs compiled again, its fields built from naught — and its
+ * image would never come. Read as the delay ends, not as the page hides: once
  * nobody waits, its changes heard meanwhile, the delay starts again, so a world whose opening ends
  * while hidden gives its GPU back `HIDDEN_RELEASE_MS` later. Unloaded — left, reloaded, its frame
  * removed from its parent — it is disposed, so its device's memory comes back now, not once the
