@@ -153,27 +153,58 @@ const x = geometry.attributes.position.getX(0)
 ## What a person waits for
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its
-creation to its first image shown, a veil over the canvas' box says the step under way in plain
-words — the graphics device, the models loading, the meshes made by code read and cut, the cache,
-the scene, each step of the GPU preparation by name (the textures, the visibility, lighting and
-shadow programs, the cut, the programs of the first image…), the first view's pages, the distance
-fields of the meshes made by code that the first image's light reaches, the first image —, a bar
-where the step counts its work (a model's bytes, the meshes, the pages, the fields built of those
-waited for), sliding where it counts none, and the seconds waited. Each count only moves forward.
-It goes once nothing is waited for: no model loading, the first view's pages there, an image shown
-since. A load begun after (`scene.load`) is a line on the canvas' lower edge, the image left
-visible, gone when the model is in the scene. A fault that stops the opening is said there by its
-words and its code, left standing, instead of a blank canvas. It stands in the canvas' parent,
-laid over the canvas' box out of the page's flow, so the page's layout never moves; it takes no
-pointer, a screen reader hears it (`role="status"`, `aria-live="polite"`), and it does not move
-under `prefers-reduced-motion`. Its code is fetched the first time something is to be shown; it
-writes its elements at each change of step, the seconds by one timer a second while the veil
-stands, and nothing once nothing is waited for. Where no document holds the canvas — a headless
-world, a worker — nothing is made; a capture reads the canvas, never the page's elements.
+creation to its first image presented, a veil over the canvas' box says the step under way in
+plain words, a bar where the step counts its work, sliding where it counts none, and the seconds
+waited. The steps, by id and in English words (`LOADING_WORDS`); the GPU preparation's are said in
+the order its session takes them:
+
+| Id                      | Words                                      |
+| ----------------------- | ------------------------------------------ |
+| `device`                | Asking for the graphics device             |
+| `models`                | Loading the models                         |
+| `meshes`                | Preparing the meshes                       |
+| `opening`               | Opening the view                           |
+| `cache`                 | Reading the cache                          |
+| `scene`                 | Reading the scene                          |
+| `pages`                 | Loading the pages of the view              |
+| `fields`                | Building the distance fields of the meshes |
+| `textures`              | Preparing the textures                     |
+| `blendResources`        | Preparing the see-through surfaces         |
+| `visibilityPrograms`    | Compiling the visibility programs          |
+| `transparentCompaction` | Preparing the see-through layers           |
+| `lightingPrograms`      | Compiling the lighting programs            |
+| `directLights`          | Preparing the lights                       |
+| `shadowPipelines`       | Compiling the shadow programs              |
+| `globalPasses`          | Compiling the light passes                 |
+| `gpuCut`                | Cutting the geometry for the view          |
+| `coverageBootstrap`     | Preparing the first cut                    |
+| `firstImagePrograms`    | Compiling the programs of the first image  |
+| `image`                 | Drawing the first image                    |
+
+A step counts the models' bytes, the meshes made by code read and cut, the first view's pages, or
+the distance fields built of those the first image waits for. The models' count adds up every load
+in flight together, only moves forward, and starts again once the last one ends; the meshes' and
+the fields' counts only move forward too; the pages' total is those loaded and those still on
+their way. A step said never goes back to the meshes once a later one was said.
+
+The veil goes at the world's first image presented, whatever still streams. A load begun after
+that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
+the load ends. A session that opens again after the first image — a device lost and granted again,
+an option that reopens it — is told the same way, as a line with its steps, the last image left in
+view, until its own image is drawn. A fault is said there by its words and its code, instead of a
+blank canvas, and goes once a session opens again or an image is drawn; a graphics device refused
+stays said. The indicator stands in the canvas' parent, laid over the canvas' box out of the
+page's flow, so the page's layout never moves, and follows the canvas' size while it stands; it
+takes no pointer, a screen reader hears its words (`role="status"`, `aria-live="polite"`) but not
+the seconds, and it does not move under `prefers-reduced-motion`. Its code is fetched the first
+time something is to be shown; it writes its elements at each change of step, the seconds by one
+timer a second while the veil stands, and nothing once nothing is waited for: once the image is
+shown, a frame costs it nothing. Where no document holds the canvas — a headless world, a worker —
+nothing is made; a capture reads the canvas, never the page's elements.
 
 `loadingIndicator: false` turns it off, for a page that draws its own screen; `{ words }` gives
-its words in the page's language, by step id (`LOADING_WORDS`), `seconds` and `fault` too,
-English for a word left out:
+its words in the page's language, by step id, `seconds` and `fault` too, English for a word left
+out; `true`, or `null` or nothing, is the engine's indicator in English:
 
 ```js
 const world = createWorld('viewer', {
@@ -184,9 +215,9 @@ const world = createWorld('viewer', {
 `world.loading` is what the indicator reads, a frozen snapshot a change replaces:
 `{ step, words, completed, total, waiting, opening, fault }` — the step's stable id (`null` when
 nothing is waited for) and its English words, its count where it has one, whether a person waits
-(the opening, or a load begun after it), whether the first image is still to come, and the fault
-(`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook` with it at each change and
-returns its remover. A game draws its own screen from it:
+(the opening, a load begun after it, or a session opening again), whether the first image is still
+to come, and the fault (`{ code, message }`, `null` none). `world.onLoading(hook)` runs `hook`
+with it at each change and returns its remover. A game draws its own screen from it:
 
 ```js
 const world = createWorld('viewer', { loadingIndicator: false })
