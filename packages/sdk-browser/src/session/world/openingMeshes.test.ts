@@ -19,7 +19,7 @@ test('a resolve counts the meshes it reads as each lands, forward only over the 
   const scene = object.group()
   const paint = material.meshStandard()
   const meshes = [1, 2, 2].map((size) => object.mesh(geometry.box(size, 1, 1), paint))
-  scene.add(...meshes)
+  for (const mesh of meshes) scene.add(mesh)
   const contents = createWorldContents(scene, createWorldNotices())
   contents.changed(scene)
   const told: [number, number][] = []

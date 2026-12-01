@@ -8,22 +8,13 @@ import {
 import type { ViewOptions, ViewRect } from './views.ts'
 import type { WorldParts } from './worldParts.ts'
 import type { WorldLoading } from './loading/state.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
-/** What a world shows of its view: its canvas, device, scene, controls, camera, curve, exposure,
- *  sharpening. */
+/** What a world shows of its view: its loading, canvas, device, scene, controls, camera, and its
+ *  display (`worldDisplay`). */
 export function worldView(parts: WorldParts) {
-  const { canvas, device, scene, controls, state, adopt, invalidate, runtime, loading } = parts
-  return {
-    /** What a person in front of the world waits for now (`WorldLoading`), a snapshot a change
-     *  replaces: the step under way — its id, its English words, its count —, whether a person
-     *  waits, whether the first image is still to come, the fault that stopped the opening. What
-     *  the engine's indicator shows, and what a page that draws its own reads. */
-    get loading() {
-      return loading.read()
-    },
-    /** Runs `hook` with `world.loading` at each change of it; returns its remover.
-     *  @example world.onLoading(({ words, fault }) => (screen.textContent = fault?.message ?? words)) */
-    onLoading: (hook: (state: WorldLoading) => void) => loading.listen(hook),
+  const { canvas, device, scene, controls, state, adopt, invalidate } = parts
+  return joined(worldLoadingView(parts), worldDisplay(parts), {
     /** The canvas the world draws into. */ canvas,
     /** A promise that settles once the world holds its WebGPU device. */ ready: device.ready,
     /** The scene: everything added to it is drawn. */ scene,
@@ -36,6 +27,27 @@ export function worldView(parts: WorldParts) {
       controls.follow()
       invalidate()
     },
+  })
+}
+
+/** What a person in front of the world waits for (`world.loading`, `world.onLoading`). */
+const worldLoadingView = ({ loading }: Pick<WorldParts, 'loading'>) => ({
+  /** What a person in front of the world waits for now (`WorldLoading`), a snapshot a change
+   *  replaces: the step under way — its id, its English words, its count —, whether a person
+   *  waits, whether the first image is still to come, the fault that stopped the opening. What
+   *  the engine's indicator shows, and what a page that draws its own reads. */
+  get loading() {
+    return loading.read()
+  },
+  /** Runs `hook` with `world.loading` at each change of it; returns its remover.
+   *  @example world.onLoading(({ words, fault }) => (screen.textContent = fault?.message ?? words)) */
+  onLoading: (hook: (state: WorldLoading) => void) => loading.listen(hook),
+})
+
+/** How a world's image is brought to the display: its curve, exposure, sharpening and vignette,
+ *  each change told to its runtime. */
+function worldDisplay({ state, runtime }: Pick<WorldParts, 'state' | 'runtime'>) {
+  return {
     /** The curve that brings scene radiance into the display range; the film curve by default. */
     get toneMapping() {
       return state.toneMapping

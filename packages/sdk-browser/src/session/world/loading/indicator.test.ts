@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 import { FakeElement, findAll, installDocument } from '../../../modules/stats/panel/kit.fixture.ts'
 import { families } from '../../host/families.ts'
 import { mountLoading } from './indicator.ts'
-import { followLoading } from './follow.ts'
-import { createWorldLoading, type WorldLoading } from './state.ts'
+import { worldLoadingOf } from './follow.ts'
+import type { LoadingIndicatorOptions, WorldLoading } from './state.ts'
 import { LOADING_WORDS } from './steps.ts'
 
 /** The page: its body, a canvas in it laid out at 10, 20, 640 × 360, and the timers running. */
@@ -46,6 +46,14 @@ const state = (over: Partial<WorldLoading> = {}): WorldLoading => ({
   ...{ waiting: true, opening: true, fault: null, ...over },
 })
 const IDLE = state({ step: null, words: '', waiting: false, opening: false })
+/** A world's loading on `canvas`, as its world makes it (`worldLoadingOf`), the indicator `option`
+ *  asked: no frame drawn, its device asked and never granted. */
+const followed = (canvas: HTMLCanvasElement, option?: LoadingIndicatorOptions) =>
+  worldLoadingOf(
+    { canvas, frames: { add: () => () => {} }, device: { ready: new Promise(() => {}) } },
+    { loadingIndicator: option },
+    undefined,
+  )
 const textOf = (box: FakeElement, className: string) =>
   findAll(box, (element) => element.className === className)[0]?.textContent
 
@@ -89,11 +97,11 @@ test('a later load is a line on the canvas’ lower edge, no veil and no timer; 
 test('the page’s words stand for the steps, the seconds and the fault it names, English for the rest', (t) => {
   // Mutant: `show` reads the state's English words alone.
   const { canvas, boxes } = page(t)
-  const words = { shadowPipelines: 'Compilation des ombres', seconds: '{seconds} s écoulées' }
+  const words = { shadowPipelines: 'Page words: shadows', seconds: 'Page words: {seconds}' }
   const shown = mountLoading(canvas, words, performance.now())
   shown.show(state())
-  assert.equal(textOf(boxes()[0], 't3l-words'), 'Compilation des ombres')
-  assert.equal(textOf(boxes()[0], 't3l-time'), '0 s écoulées')
+  assert.equal(textOf(boxes()[0], 't3l-words'), 'Page words: shadows')
+  assert.equal(textOf(boxes()[0], 't3l-time'), 'Page words: 0')
   shown.show(state({ step: 'textures', words: LOADING_WORDS.textures }))
   assert.equal(textOf(boxes()[0], 't3l-words'), 'Preparing the textures')
 })
@@ -102,8 +110,7 @@ test('the world’s indicator is fetched and shown while it waits, and leaves no
   // Mutant: `followLoading` hears no change after its first — the closed world's veil stays.
   const { canvas, timers, boxes } = page(t)
   t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  const loading = createWorldLoading({ draws: true, onFrame: () => () => {} })
-  followLoading(canvas, loading, undefined)
+  const loading = followed(canvas)
   await new Promise((done) => setImmediate(done))
   assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
   loading.granted()
@@ -116,9 +123,9 @@ test('off by its option, or on a canvas no document holds, nothing is fetched no
   // Mutant: `followLoading` reads neither the option nor the canvas' document.
   const { canvas, boxes } = page(t)
   const load = t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  followLoading(canvas, createWorldLoading({ draws: true }), false)
+  followed(canvas, false)
   const away = Object.assign(new FakeElement('canvas'), { ownerDocument: undefined })
-  followLoading(away as unknown as HTMLCanvasElement, createWorldLoading({ draws: true }), {})
+  followed(away as unknown as HTMLCanvasElement, {})
   assert.deepEqual([load.mock.callCount(), boxes().length], [0, 0])
 })
 
@@ -179,8 +186,7 @@ test('a page in JavaScript that gives `null` for the indicator gets the default 
   // Mutant: `typeof null === 'object'` read as words — a TypeError out of `createWorld`.
   const { canvas, boxes } = page(t)
   t.mock.method(families.loadingIndicator, 'load', async () => ({ mountLoading }))
-  const loading = createWorldLoading({ draws: true, onFrame: () => () => {} })
-  followLoading(canvas, loading, null as never)
+  const loading = followed(canvas, null as never)
   await new Promise((done) => setImmediate(done))
   assert.equal(textOf(boxes()[0], 't3l-words'), LOADING_WORDS.device)
   loading.close()
