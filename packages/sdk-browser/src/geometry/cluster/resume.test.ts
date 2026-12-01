@@ -54,7 +54,7 @@ test('a body cut on its way is taken up where it stopped: its rest alone, on the
 
 test('a range cut on its way is taken up within that range', async (t) => {
   const range = { headers: { Range: 'bytes=10-13' } }
-  const first = () => cut([1], { etag: ETAG, 'content-range': 'bytes 10-13/20' }, 206)('', {})
+  const first = cut([1], { etag: ETAG, 'content-range': 'bytes 10-13/20' }, 206)
   const { asked, run } = server(t, [first, part([2, 3, 4], 11, 20)], 0)
   const bytes = await settled(run, checked('http://resume/a.bin', undefined, range))
   assert.deepEqual(bytes.value, [1, 2, 3, 4])
