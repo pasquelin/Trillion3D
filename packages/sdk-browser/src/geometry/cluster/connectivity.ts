@@ -9,7 +9,7 @@
  * sends its own probe, never a read: a `HEAD` past every cache, `no-cors` (`probe`), to a neutral
  * address — the last of its origin that answered, else its root. Answered, opaque as it may be, the
  * gate opens; failed, it closes again. Its closings in a row are forgotten once it stayed open
- * `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew with it. The platform saying
+ * `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew kept. The platform saying
  * the network may be back (`online`, the page shown again) opens every gate.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
@@ -29,15 +29,17 @@ const OFFLINE_LOOK_MS = 8_000
 /** How long a probe may take before it counts as failed, ms. */
 const PROBE_TIMEOUT_MS = 10_000
 
-const offline = () => globalThis.navigator?.onLine === false
+/** Whether the platform says it is offline. */
+export const offline = () => globalThis.navigator?.onLine === false
 
-/** Whether `url`'s server answers a `HEAD` past every cache, `no-cors` — an opaque answer is one
- *  —, within `PROBE_TIMEOUT_MS`, or till `caller` lets it go. */
+/** Whether `url`'s server answers a `HEAD` past every cache, `no-cors`, its redirect not followed
+ *  — an opaque answer is one —, within `PROBE_TIMEOUT_MS`, or till `caller` lets it go. */
 export async function probe(url: string, caller?: AbortSignal) {
   const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS)
   const signal = caller ? AbortSignal.any([caller, timeout]) : timeout
   try {
-    const answer = await fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal })
+    const init = { method: 'HEAD', mode: 'no-cors', cache: 'no-store', redirect: 'manual' } as const
+    const answer = await fetch(url, { ...init, signal })
     void answer.body?.cancel().catch(() => {})
     return true
   } catch {
@@ -155,11 +157,11 @@ function close(gate: Gate, now: number) {
   wakeBy(gate, gate.closedUntil)
 }
 
-/** `gate`, closed and nobody waiting on it, its probe back, is let go, what it knew with it. */
+/** `gate`, closed and nobody waiting on it, its probe back, is let go: open again, the platform
+ *  heard no more for it, what it knew of its origin kept — when it was reached, its neutral address:
+ *  one small record per origin that ever failed. */
 function letGo(gate: Gate) {
-  if (!gate.closedUntil || gate.waiting || gate.probing || gates.get(gate.origin) !== gate) return
-  gates.delete(gate.origin)
-  unclose(gate)
+  if (gate.closedUntil && !gate.waiting && !gate.probing) unclose(gate)
 }
 
 /** `gate`, its wait over, probes its neutral address: answered, it opens and its origin counts
@@ -202,8 +204,7 @@ export const link = {
   /** A request to `url` of `origin` was answered: its origin reached, `url` the address its gate's
    *  probe asks from now on, its network failures over. */
   answered(origin: string, url: string) {
-    const gate = gates.get(origin)
-    if (!gate) return
+    const gate = gateOf(origin)
     gate.reachedAt = ++reaches
     gate.url = url
     gate.failedAt.clear()
@@ -222,6 +223,9 @@ export const link = {
     for (const [address, at] of failedAt) if (now - at > BURST_WINDOW_MS) failedAt.delete(address)
     if (failedAt.size >= BURST_FAILURES || offline()) close(gate, now)
   },
+  /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
+   *  network up there, whatever one address of it does. */
+  probe: (origin: string, signal?: AbortSignal) => probe(gateOf(origin).url, signal),
   /** A read spent its quick tries on the network, its origin not reached meanwhile: `origin`'s gate
    *  closes, its probe to decide when it goes again. */
   close(origin: string) {
