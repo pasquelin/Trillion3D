@@ -37,12 +37,14 @@ export const loader = {
    */
   imageBitmap: rawBitmap,
   /**
-   * Fetches a file as text, bytes or JSON.
+   * Fetches a file as text, bytes or JSON. A read the network fails waits for it: `signal` gets
+   * its caller out.
    * @param url - Where the file is.
    * @param as - How to read it: text, bytes or JSON.
+   * @param signal - Lets the read go: it rejects with its reason.
    */
-  async file(url: string, as: 'text' | 'arraybuffer' | 'json' = 'text') {
-    const response = await checked(url)
+  async file(url: string, as: 'text' | 'arraybuffer' | 'json' = 'text', signal?: AbortSignal) {
+    const response = await checked(url, signal)
     return as === 'json'
       ? response.json()
       : as === 'arraybuffer'
@@ -55,10 +57,12 @@ export const loader = {
    * that is no module's) and the context are fetched and made by the first one, whatever the
    * worlds' audio module says.
    * @param url - Where the file is.
+   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
+   * reason.
    * @example const steps = await loader.sound('steps.ogg'); hero.add(object.sound(steps, { loop: true }));
    */
-  async sound(url: string): Promise<AudioBuffer> {
-    const bytes = await (await checked(url)).arrayBuffer()
+  async sound(url: string, signal?: AbortSignal): Promise<AudioBuffer> {
+    const bytes = await (await checked(url, signal)).arrayBuffer()
     return (await families.pageAudio.load()).decodeSound(bytes)
   },
   /**
@@ -66,12 +70,17 @@ export const loader = {
    * read by the rules the compiler reads a scene's profiles with, the reader fetched by the first file. A file the reader refuses is
    * refused by name (`INVALID_SCENE_LIGHT`).
    * @param source - Where the file is, or its bytes.
+   * @param signal - Lets the read go — one the network fails waits for it —: it rejects with its
+   * reason.
    * @example spot.iesProfile = await loader.lightProfile('/lamps/downlight.ies');
    */
-  async lightProfile(source: string | ArrayBuffer | ArrayBufferView): Promise<LightProfile> {
+  async lightProfile(
+    source: string | ArrayBuffer | ArrayBufferView,
+    signal?: AbortSignal,
+  ): Promise<LightProfile> {
     // The file is asked for as its reader is fetched, not after it.
     const [file, reader] = await Promise.all([
-      typeof source === 'string' ? checked(source) : source,
+      typeof source === 'string' ? checked(source, signal) : source,
       families.lightProfile.load(),
     ])
     return reader.lightProfileOf(file)
