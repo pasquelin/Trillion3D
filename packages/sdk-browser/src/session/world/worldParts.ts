@@ -486,7 +486,9 @@ function builtParts(
   const state = startingState()
   const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, lateModules)
   taken.push(device)
-  const loading = worldLoadingOf({ canvas, frames, device }, options, headless)
+  // The fields its first image waits for, read through the session open when its frames are heard.
+  const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? 0
+  const loading = worldLoadingOf({ canvas, frames, device, fields }, options, headless)
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides

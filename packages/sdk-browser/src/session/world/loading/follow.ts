@@ -49,7 +49,8 @@ export function followLoading(
 }
 
 /** A world's loading (`state.ts`), on what draws it: its `device` granted heard — a grant
- *  refused said as a failed opening —, its `frames` until its first image, and the engine's
+ *  refused said as a failed opening —, its `frames` until its first image, the run-time `fields`
+ *  that image waits for as its engine reads them (`Engine.firstImageFields`), and the engine's
  *  indicator over its `canvas`, unless the page said no (`WorldOptions.loadingIndicator`). A
  *  headless world draws nothing, and waits for nothing but its loads. */
 export function worldLoadingOf(
@@ -57,15 +58,17 @@ export function worldLoadingOf(
     canvas,
     frames,
     device,
+    fields,
   }: {
     canvas: HTMLCanvasElement
     frames: { add(hook: (frame: { metrics: FrameMetrics }) => void): () => void }
     device: Pick<WorldDevice, 'ready'>
+    fields?: () => number
   },
   options: Pick<WorldOptions, 'loadingIndicator'>,
   headless: unknown,
 ) {
-  const loading = createWorldLoading({ draws: !headless, onFrame: frames.add })
+  const loading = createWorldLoading({ draws: !headless, onFrame: frames.add, fields })
   if (headless) return loading
   device.ready.then(
     () => loading.granted(),
