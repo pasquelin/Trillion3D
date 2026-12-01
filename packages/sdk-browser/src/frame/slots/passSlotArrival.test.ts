@@ -11,7 +11,7 @@ import { cameraAt } from '../backend/twoPlaces.fixture.ts'
 import { draw, litSession, servedOcclusion, turn } from './passSlot.fixture.ts'
 import { loadOcclusionCode } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { stillClock } from './censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 
 /** The commands of the occlusion's passes `session` recorded. */
 const occlusionPasses = (session: ReturnType<typeof litSession>) =>

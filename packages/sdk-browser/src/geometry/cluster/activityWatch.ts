@@ -71,10 +71,10 @@ function wait(watch: Watch) {
  * body, once watched, fails with it, whatever the fetch under it does with its signal. Its waits
  * are the clock's (`waiting`), begun again as a wait ends with a byte come in it, and its end
  * takes it out: nothing holds the watch, its body and its request once it is over; a byte costs
- * one count. A request given up fails as the network does, so the caller's retries and the
- * streamer's failure policy (`../streaming/failures.ts`) take it from there: a page that cannot
- * arrive is refused by name, never waited for without end, a server that answers nothing and one
- * that stops in the middle of a body alike.
+ * one count. A request given up fails as the network does, a cause that may pass, a server that
+ * answers nothing and one that stops in the middle of a body alike: `checked` asks it again, its
+ * body taken up where it stopped, and the streamer's failure policy (`../streaming/failures.ts`)
+ * waits it out and asks again past that — never refused for it, never waited on without end.
  */
 export function watchActivity(caller: AbortSignal | undefined) {
   const stop = new AbortController()

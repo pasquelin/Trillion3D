@@ -5,7 +5,7 @@
 // told once for its round; a view that never wants it never loads it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { servedFamily, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'

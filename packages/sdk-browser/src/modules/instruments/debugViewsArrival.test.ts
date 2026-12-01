@@ -20,7 +20,7 @@ import {
   servedFamily,
 } from '../../frame/slots/passSlot.fixture.ts'
 import { stillClock } from '../../frame/slots/censusHold.fixture.ts'
-import { HTTP_ATTEMPTS } from '../../geometry/cluster/checked.ts'
+import { HTTP_ATTEMPTS } from '../../session/host/onDemand.ts'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { settingsWritten } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { destroyAllRetired, destroyRetired, openEncoder } from '../../gpu/core/frameRetire.ts'
