@@ -22,6 +22,7 @@ import {
   type PlacedIndex,
 } from './placedIndex.ts'
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
 
@@ -124,16 +125,36 @@ function resync(
   }
 }
 
-/** The roots a whole read found awaiting their run-time field, by tree: their ranks, and each root
- *  as it was read, which the rank must still hold for the field to be placed without a whole read.
- *  `read` is false while the last whole read did not end: what it holds is not all. */
+/** The roots of one tree a whole read found awaiting its field: `count` of them, their ranks and each
+ *  root as it was read, which the rank must still hold for the field to be placed without a whole
+ *  read; `whole`, the whole read that found them. Written over by the next read that finds the tree
+ *  awaited, never made again: its arrays only grow. */
+interface AwaitedTree {
+  ranks: Int32Array
+  readonly roots: (TrackedRoot | undefined)[]
+  count: number
+  whole: number
+}
+
+/** The roots whole reads found awaiting their run-time field, by tree, those of the last read
+ *  (`whole`) alone standing; `read` false while that read did not end: what it holds is not all.
+ *  A tree no read finds awaited any more is let go at the next whole read. */
 interface Awaited {
-  readonly byTree: Map<RayTracingTree, { ranks: number[]; roots: TrackedRoot[] }>
+  readonly byTree: Map<RayTracingTree, AwaitedTree>
+  whole: number
   read: boolean
 }
 
-/** The ranks of the roots placed by `placeEnded`, ascending: made once. */
-const endedRanks: number[] = []
+/** The ranks of the roots `placeEnded` places, `endedCount` of them, ascending: grown, never made
+ *  again for each landing. */
+let endedRanks = new Int32Array(64)
+let endedCount = 0
+
+/** `tree`'s roots awaiting its field at the last whole read of `awaited`, none where it found none. */
+function awaitedOf(awaited: Awaited, tree: RayTracingTree) {
+  const held = awaited.byTree.get(tree)
+  return held && held.whole === awaited.whole && held.count ? held : undefined
+}
 
 /**
  * Places the fields of the trees `ended` names, whose builds ended since the last sync: the roots
@@ -155,25 +176,30 @@ function placeEnded(
   maxRadius: number,
 ) {
   if (!awaited.read) return false
-  const { byTree } = awaited
-  for (const tree of ended) {
-    const held = byTree.get(tree)
+  for (let at = 0; at < ended.length; at++) {
+    const held = awaitedOf(awaited, ended[at])
     if (held)
-      for (let k = 0; k < held.ranks.length; k++)
-        if (roots[held.ranks[k]] !== held.roots[k]) return false
+      for (let k = 0; k < held.count; k++) if (roots[held.ranks[k]] !== held.roots[k]) return false
   }
-  endedRanks.length = 0
-  for (const tree of ended) {
-    const held = byTree.get(tree)
+  endedCount = 0
+  for (let at = 0; at < ended.length; at++) {
+    const held = awaitedOf(awaited, ended[at])
     if (!held) continue
-    byTree.delete(tree)
-    for (const rank of held.ranks) endedRanks.push(rank)
+    endedRanks = resized(endedRanks, endedCount + held.count)
+    endedRanks.set(held.ranks.subarray(0, held.count), endedCount)
+    endedCount += held.count
+    // Placed: the tree awaits no more; its roots let go.
+    held.roots.fill(undefined, 0, held.count)
+    held.count = 0
   }
-  if (!endedRanks.length) return true
-  if (ended.length > 1) endedRanks.sort((a, b) => a - b)
+  if (!endedCount) return true
+  if (ended.length > 1) endedRanks.subarray(0, endedCount).sort()
   beginRead(index, roots)
   try {
-    for (const rank of endedRanks) if (!roots[rank].retired) listRoot(roots[rank], rank)
+    for (let at = 0; at < endedCount; at++) {
+      const rank = endedRanks[at]
+      if (!roots[rank].retired) listRoot(roots[rank], rank)
+    }
     for (let listed = 0; listed < index.count; listed++) {
       const rank = firstRank(index, listed)
       const root = roots[rank]
@@ -334,14 +360,24 @@ export function createObjectTracker(
   const listRoot = (root: TrackedRoot, rank: number) =>
     wantedOf(fields, runtime, root, rank, listed)
   // The roots a whole read finds awaiting their run-time field, placed as each lands.
-  const awaited: Awaited = { byTree: new Map(), read: false }
+  const awaited: Awaited = { byTree: new Map(), whole: 0, read: false }
   const awaiting = (rank: number, root: TrackedRoot, tree: RayTracingTree) => {
-    const held = awaited.byTree.get(tree)
-    if (!held) awaited.byTree.set(tree, { ranks: [rank], roots: [root] })
-    else {
-      held.ranks.push(rank)
-      held.roots.push(root)
+    let held = awaited.byTree.get(tree)
+    if (!held) {
+      held = { ranks: new Int32Array(4), roots: [], count: 0, whole: awaited.whole }
+      awaited.byTree.set(tree, held)
+    } else if (held.whole !== awaited.whole) {
+      held.whole = awaited.whole
+      held.roots.fill(undefined, 0, held.count)
+      held.count = 0
     }
+    held.ranks = resized(held.ranks, held.count + 1)
+    held.ranks[held.count] = rank
+    held.roots[held.count++] = root
+  }
+  // A tree the last whole read did not find awaited let go, its roots with it.
+  const stale = (held: AwaitedTree, tree: RayTracingTree) => {
+    if (held.whole !== awaited.whole) awaited.byTree.delete(tree)
   }
   const listWhole = (root: TrackedRoot, rank: number) =>
     wantedOf(fields, runtime, root, rank, listed, awaiting)
@@ -350,9 +386,12 @@ export function createObjectTracker(
     moving: (rank: number) => boolean,
     maxRadius: number,
   ) => {
-    awaited.byTree.clear()
+    awaited.whole++
     awaited.read = false
     resync(table, index, ended ? listWhole : listRoot, roots, moving, maxRadius)
+    // `Map.clear` makes a table anew even for an empty map: an entry is written over, never made
+    // again, so a whole read of the roots as they stood makes nothing, whether roots await or not.
+    if (awaited.byTree.size) awaited.byTree.forEach(stale)
     awaited.read = !!ended
   }
   const placesEnded: PlacesEnded | undefined = ended && {
