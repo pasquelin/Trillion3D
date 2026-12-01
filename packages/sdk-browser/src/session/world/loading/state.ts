@@ -380,6 +380,20 @@ export function createWorldLoading(inputs: LoadingInputs) {
 /** A world's loading (`createWorldLoading`). */
 export type WorldLoadingState = ReturnType<typeof createWorldLoading>
 
+/** Settles once the world's first image is shown (`WorldLoading.opening` over, no fault standing):
+ *  at once where it was; never for a world closed before it. */
+export function whenFirstImageShown(loading: WorldLoadingState): Promise<void> {
+  const shown = ({ opening, fault }: WorldLoading) => !opening && !fault && !loading.closed
+  if (shown(loading.read())) return Promise.resolve()
+  return new Promise((resolve) => {
+    const unhear = loading.listen((state) => {
+      if (!shown(state)) return
+      unhear()
+      resolve()
+    })
+  })
+}
+
 /** The words of the engine's loading indicator in a page's language: by step id
  *  (`LOADING_WORDS`), and `fault` (`{message} ({code})`); English for a word left out. */
 export type LoadingWords = Partial<Record<WorldLoadingStep | 'fault', string>>
