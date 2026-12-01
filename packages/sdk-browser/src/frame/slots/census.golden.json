@@ -170,11 +170,11 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "BbgvwuhM4h54 44",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "a9UXHMPmEhyb 372",
+      "live": "b_DJGof-cXYR 372",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "XqELYhTZ2_0W 99",
+      "metrics": "sPXovwQOfF5d 99",
       "pipelineLayouts": "_oaDajmYS75R 180",
-      "pipelines": "z01IJAgN1xhk 254"
+      "pipelines": "KMFWqiaSAVUw 254"
     },
     "S2 the lit view with the bounce, the engine's default": {
       "bindGroupLayouts": "ia1FAqjeE6gB 260",
@@ -215,11 +215,11 @@
       "frames[4].unsettled": "Q8PO8zCdwa0D 3",
       "frames[4].writes": "9JNPewCNuaWY 45",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "rh4K4eUETukZ 440",
+      "live": "oPhMbXSb4Q6P 440",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "1m3i4q6WXC-q 99",
+      "metrics": "4UeurmfC4h1b 99",
       "pipelineLayouts": "AsNtC-eIQ-eT 235",
-      "pipelines": "SxXbxAhn4-fb 316"
+      "pipelines": "yEbj_-HO4_lk 316"
     },
     "S3 the lit view, the ambient occlusion off": {
       "bindGroupLayouts": "1V9DuxWAfzS5 222",
@@ -260,11 +260,11 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "QQS77eJ3NHWY 41",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "tdKdz419sdzF 366",
+      "live": "oMc3rtq3_-IU 366",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "0IKuEFceWpV_ 99",
+      "metrics": "sehQBZOSDbV0 99",
       "pipelineLayouts": "NU_zG5_LHXJX 179",
-      "pipelines": "f64hplOT2v1n 251"
+      "pipelines": "9r1jFC7S_if- 251"
     },
     "S4 a raw diagnostic view": {
       "bindGroupLayouts": "F_AU1Y54_Yx1 223",
@@ -305,11 +305,11 @@
       "frames[4].unsettled": "T1PNoYwrqgwD 0",
       "frames[4].writes": "KXorhLNKA9QO 36",
       "frames[4]": "TMchn4IV0nwA 4",
-      "live": "bopkLv_ERC8n 308",
+      "live": "bLk_5WAF2aQ4 308",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "D5Uqpn3a64wt 99",
+      "metrics": "ZT7MQNKXWhcd 99",
       "pipelineLayouts": "35J9HXSI3OXq 180",
-      "pipelines": "6r4d7hAO5wNY 254"
+      "pipelines": "IhBbxzJqeOr_ 254"
     },
     "S5 the lit view with a view beside the main one": {
       "bindGroupLayouts": "6wYZ9kiTTbLf 235",
@@ -350,11 +350,11 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "4qe4Gw1svXLn 62",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "7l3aCT4sKZfw 494",
+      "live": "sw7wkgyG1PSi 494",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "OmMDdC5uk5rH 99",
+      "metrics": "acJjLTOIgQXc 99",
       "pipelineLayouts": "Q9sEl1JZCYqK 195",
-      "pipelines": "ztrJGigEMbSr 254"
+      "pipelines": "-jCyfpnaV9Kb 254"
     },
     "S6 the lit view with the sampled lighting": {
       "bindGroupLayouts": "026yyulOdeby 263",
@@ -395,11 +395,11 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "a90pod-p7NdD 48",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "BaJRpPnxTaN0 423",
+      "live": "mO40QAHM6rcj 423",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "25rtzSaHhQET 99",
+      "metrics": "WCGY1i-B0mWZ 99",
       "pipelineLayouts": "w6r1mlVuRke5 243",
-      "pipelines": "JBCFn2IlJeh7 305"
+      "pipelines": "dk_XY_yaDuhI 305"
     },
     "S7 the lit view under a sky word with its sky light and clouds": {
       "bindGroupLayouts": "m1aRUFitvsNA 248",
@@ -440,11 +440,11 @@
       "frames[4].unsettled": "L3Olyy4BpKWc 1",
       "frames[4].writes": "4xKIOmp4qg3K 57",
       "frames[4]": "FBrmdfgQVTBM 4",
-      "live": "BkxsD-nFVYWm 417",
+      "live": "-HwK3tWOz1Ji 417",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "Rl5_WNSBozHU 99",
+      "metrics": "24FNz8fPULiL 99",
       "pipelineLayouts": "ZHIJhcXKHEr9 199",
-      "pipelines": "gUpv6zqafpQN 275"
+      "pipelines": "WgCR44YIK7ML 275"
     },
     "S8 a debug view of the lit image": {
       "bindGroupLayouts": "2-iVj8BmFAys 227",
@@ -485,11 +485,11 @@
       "frames[4].unsettled": "VtvJ54y_1vSN 2",
       "frames[4].writes": "WrlJfMapkD92 50",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "XhgFZyO_KNl8 387",
+      "live": "zS4SjWwBaqy- 387",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "sjwlD8-U5QRU 99",
+      "metrics": "vNqn7SGjcHpo 99",
       "pipelineLayouts": "sKXJB-by9WA_ 181",
-      "pipelines": "Zfh9gEEUlTTr 258"
+      "pipelines": "XadpBgCmMd0x 258"
     },
     "S9 the bounce with the ambient occlusion over the view probes' light": {
       "bindGroupLayouts": "B3Z0WOcurWll 261",
@@ -530,11 +530,11 @@
       "frames[4].unsettled": "Q8PO8zCdwa0D 3",
       "frames[4].writes": "53sG6u4RNLyn 48",
       "frames[4]": "TRB9Q2cvLW7s 4",
-      "live": "f80OOIIIIHOO 446",
+      "live": "JK8n1DhpwqBS 446",
       "liveAfterRelease": "T1PNoYwrqgwD 0",
-      "metrics": "hPI74UgNgV9U 99",
+      "metrics": "1EC4BQwaqVo3 99",
       "pipelineLayouts": "HZ4oWAL6LAGw 236",
-      "pipelines": "h_Dxx4qJlKcZ 319"
+      "pipelines": "97dmpot1zpZI 319"
     }
   }
 }
