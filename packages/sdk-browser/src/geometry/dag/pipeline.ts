@@ -1,13 +1,13 @@
 import { dagSelectionShader } from './shader/shader.ts'
 import type { CutSteps } from './cut/cutSteps.ts'
 import { dagBindEntries } from './shader/bindings.ts'
-import { validated, validatedOrWhy } from '../../gpu/core/errorScope.ts'
+import { validatedOrWhy, validationScope } from '../../gpu/core/errorScope.ts'
 import { checkShaderModule } from '../../gpu/core/shaderModule.ts'
 import type { CameraFrames, DagGroup } from './cameraFrames.ts'
 import { createDagStages } from './stages.ts'
 import { dagArmGroup, dagArmLayout } from './arm.ts'
 import { cutOcclusionLayout } from './occlusion.ts'
-import { keepAheadCut, takeAheadCut, type AheadCut } from './aheadCut.ts'
+import { dropAheadCut, keepAheadCut, takeAheadCut, type AheadCut } from './aheadCut.ts'
 
 /** What the cut's stages are made of on `device`: its layout, its arming kernel's and its module,
  *  of one text but for the project switch `clipPlane` and the copies' variant `copies` — the one
@@ -80,18 +80,23 @@ function aheadStages(ahead: AheadCut | undefined, steps: CutSteps | undefined) {
  *  recipe and the occlusion's layout `createDagPipeline` asks for the project switch `clipPlane` —
  *  never the copies' variant, asked once a session draws copies (`cutCopies.ts`) —, and their
  *  stages, compiled before any other program, never queued behind the lighting's. The cut's making
- *  takes them all (`takeAheadCut`): no layout, module nor stage of it is made twice. Nothing awaits
- *  them; a refusal is the making's to say, which asks its own stages then. */
+ *  takes them all (`takeAheadCut`): no layout, module nor stage of it is made twice. Its layouts
+ *  and module are judged by a scope of their own, popped at once: refused, they are kept for none,
+ *  and the making makes its own anew. Nothing awaits the stages; a refusal of theirs is the
+ *  making's to say, which asks its own then. */
 export function dagStagesAhead(device: GPUDevice, clipPlane: boolean) {
-  validated(device, () => {
+  let cut: AheadCut | undefined
+  const drop = () => cut && dropAheadCut(device, cut)
+  // Nothing returned: the scope is judged as soon as it is popped, never after the compiles.
+  void validationScope(device, () => {
     const recipe = dagCutRecipe(device, clipPlane, false)
     const occlusion = cutOcclusionLayout(device)
-    const cut: AheadCut = { clipPlane, recipe, occlusion, stages: Promise.resolve(undefined) }
-    const told = { note: (note: string) => cut.steps?.note(note) }
+    const made: AheadCut = { clipPlane, recipe, occlusion, stages: Promise.resolve(undefined) }
+    const told = { note: (note: string) => made.steps?.note(note) }
     const { layout, module, armLayout } = recipe
-    const stages = createDagStages(device, layout, occlusion, module, armLayout, told)
-    cut.stages = stages.catch(() => undefined)
-    keepAheadCut(device, cut)
-    return stages
-  }).catch(() => undefined)
+    made.stages = createDagStages(device, layout, occlusion, module, armLayout, told).catch(
+      () => undefined,
+    )
+    keepAheadCut(device, (cut = made))
+  }).then(({ error }) => error && drop(), drop)
 }
