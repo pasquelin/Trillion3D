@@ -60,13 +60,14 @@ export function prepareDistanceField(
 }
 
 /** The voxels `prepared` names measured by `kernel` — the compiler's program on a device —: its results, copied as they come, read by
- *  `finishDistanceField`. A `VoxelKernelRefused` when the kernel cannot walk the mesh, whatever the kernel rejects with otherwise: the
- *  field is not built another way. */
+ *  `finishDistanceField`; withdrawn once `signal` aborts, those landed alone (`VoxelJob.signal`). A `VoxelKernelRefused` when the kernel
+ *  cannot walk the mesh, whatever the kernel rejects with otherwise: the field is not built another way. */
 export async function measureField(
   kernel: VoxelKernel,
   prepared: PreparedField,
+  signal?: AbortSignal,
 ): Promise<Measured> {
-  const job = voxelJobOf(prepared)
+  const job = signal ? { ...voxelJobOf(prepared), signal } : voxelJobOf(prepared)
   const results = new Uint32Array(2 * job.count)
   if (job.count) await kernel(job, (first, run) => results.set(run, 2 * first))
   return { results }
