@@ -91,7 +91,7 @@ export const families = {
    *  without it, so a refusal is a notice. */
   loadingIndicator: family(
     'loading indicator',
-    () => import('../world/loading/indicator.ts'),
+    () => import('../../session/world/loading/indicator.ts'),
     true,
   ),
   /** The prepared scene's load (`../../scene/drive/scene.ts`): its tables, build, partition cells
