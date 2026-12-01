@@ -536,14 +536,20 @@ export function rayTracingTreeOf(
 export const soupIndices = (positions: ArrayLike<number>) =>
   Uint32Array.from({ length: positions.length / 3 }, (_, k) => k)
 
+/** The words a triangle of a tree takes (`RayTracingTree.triangles`). */
+const TRIANGLE_WORDS = RAY_TRACING_TRIANGLE_BYTES / 4
+
+/** How many triangles `tree` holds. */
+export const treeTriangles = ({ triangles }: RayTracingTree) => triangles.length / TRIANGLE_WORDS
+
 /** The triangles of `tree` as a soup, in the order its leaves hold them: nine floats a triangle (metres), their bits copied as the
  *  words hold them — a run-time field's build reads them on the page's thread (`runtimeFields.ts`), nothing made a triangle. */
-export function treePositions({ triangles }: RayTracingTree) {
-  const words = RAY_TRACING_TRIANGLE_BYTES / 4
-  const count = triangles.length / words
+export function treePositions(tree: RayTracingTree) {
+  const { triangles } = tree
+  const count = treeTriangles(tree)
   const positions = new Float32Array(count * 9)
   const bits = new Uint32Array(positions.buffer)
   for (let t = 0; t < count; t++)
-    for (let k = 0; k < 9; k++) bits[9 * t + k] = triangles[words * t + k]
+    for (let k = 0; k < 9; k++) bits[9 * t + k] = triangles[TRIANGLE_WORDS * t + k]
   return positions
 }

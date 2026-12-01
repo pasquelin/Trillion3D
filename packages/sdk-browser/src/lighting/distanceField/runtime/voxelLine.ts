@@ -66,18 +66,59 @@ export function sharedWait() {
   }
 }
 
-/** A job in the line: its voxels, where they land, the most a chunk of it holds, its voxels sent, whether its scene was written, and how
- *  its measure fails. */
+/** A job in the line: its voxels, where they land, the most a chunk of it holds, its voxels sent and those it sends — all, or those sent
+ *  once it is withdrawn (`VoxelJob.signal`) —, whether its scene was written, and how its measure fails. */
 interface Asked {
   readonly job: VoxelJob
   readonly land: Parameters<VoxelKernel>[1]
   readonly most: number
   sent: number
+  until: number
   started: boolean
   readonly fail: (error: unknown) => void
 }
 
-const unsent = (asked: Asked) => asked.sent < asked.job.count
+const unsent = (asked: Asked) => asked.sent < asked.until
+
+/** `job` put in `line`, its voxels landing in `land`, held (`done`) once those it sends landed: all, or once it is withdrawn
+ *  (`VoxelJob.signal`), those sent then — at once where none flies —, out of the line. */
+function lineUp(
+  line: Line,
+  job: VoxelJob,
+  land: Asked['land'],
+  done: () => void,
+  fail: Asked['fail'],
+) {
+  const { jobs, device } = line
+  let voxels = 0
+  const most = Math.min(
+    job.count,
+    DISTANCE_FIELD_KERNEL_BATCH,
+    Math.floor(device.limits.maxStorageBufferBindingSize / ITEM_BYTES),
+  )
+  const end = () => {
+    // Out of the line, unless a failure of the line took it out already.
+    if (jobs.includes(asked)) jobs.splice(jobs.indexOf(asked), 1)
+    job.signal?.removeEventListener('abort', withdraw)
+    done()
+  }
+  const withdraw = () => {
+    asked.until = asked.sent
+    if (voxels >= asked.until) end()
+    if (!jobs.some(unsent)) line.sending.tell()
+  }
+  const asked: Asked = {
+    ...{ job, most, sent: 0, until: job.count, started: false, fail },
+    land(first, results) {
+      land(first, results)
+      voxels += results.length / 2
+      // Its last chunk: the line's oldest job, chunks landing in order.
+      if (voxels >= asked.until) end()
+    },
+  }
+  jobs.push(asked)
+  job.signal?.addEventListener('abort', withdraw, { once: true })
+}
 
 /** Held once the results of `sent` came, rejected with `signal`'s reason once that aborts: what the line waits for at the load's pace
  *  when no chunk may go. */
@@ -218,7 +259,7 @@ async function runLine(line: Line) {
  * load's (`VoxelPace.loading`), a chunk sent at once where one may go, else once the oldest's results came, each landed as it comes —;
  * `sizing` reads what each chunk took, from one job to the next. A job's resources are the last one's where they hold it, else made anew
  * once none of the last one's chunks flies, and freed once the line is empty. A session on the world's clock flies one chunk at a time,
- * landed in its image.
+ * landed in its image. A job withdrawn (`VoxelJob.signal`) sends no chunk more, held once those sent landed.
  * A `VoxelKernelRefused` for a scene past one binding of the device; every job in line rejects when the device fails, or with the reason
  * of `signal` once it is aborted: what the line made is freed, its mappings in flight let go.
  */
@@ -249,23 +290,8 @@ export function createVoxelLine(
         throw new VoxelKernelRefused(
           `a mesh's distance-field tree takes ${sceneBytes >> 20} MB, past one binding, ${limit >> 20} MB`,
         )
-      if (!job.count) return done()
-      let voxels = 0
-      jobs.push({
-        job,
-        most: Math.min(job.count, DISTANCE_FIELD_KERNEL_BATCH, Math.floor(limit / ITEM_BYTES)),
-        sent: 0,
-        started: false,
-        fail,
-        land(first, results) {
-          land(first, results)
-          voxels += results.length / 2
-          if (voxels < job.count) return
-          // Its last chunk: the line's oldest job, chunks landing in order.
-          jobs.shift()
-          done()
-        },
-      })
+      if (!job.count || job.signal?.aborted) return done()
+      lineUp(line, job, land, done, fail)
       if (!line.running) void runLine(line)
       else line.arriving.tell()
     })

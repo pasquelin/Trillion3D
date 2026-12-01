@@ -54,6 +54,9 @@ export interface VoxelJob {
   readonly count: number
   /** Their points, four floats each: the position about the scene's origin, then the mip. */
   readonly points: Float32Array<ArrayBuffer>
+  /** Withdraws the job once it aborts: no voxel of it sent after, the kernel holding once those sent landed — their results alone
+   *  told. */
+  readonly signal?: AbortSignal
 }
 
 /** What the kernel's results are read by (`landVoxels`): the doubt in the scene's units, the mips the voxels lie in, the mip of voxel
