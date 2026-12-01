@@ -8,6 +8,10 @@ import {
 import type { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { LOADING_WORDS, stepOfNote, type NotedStep, type WorldLoadingStep } from './steps.ts'
 
+/** The run-time fields a session's first image has waited for, and those of them built
+ *  (`Engine.firstImageFields`). */
+export type FirstImageFields = { readonly built: number; readonly waited: number }
+
 /** A fault that stopped the world's opening: its code and its words. */
 export interface WorldLoadingFault {
   readonly code: string
@@ -107,19 +111,19 @@ function openingStep(held: Held): NotedStep {
 }
 
 /**
- * The run-time fields the first image waits for read (`waits`, those under way), once a
- * `FIELDS_READ_MS` at most: a field that ends counts one built, one asked meanwhile one more in
- * all, so both only move forward, and the built reach the total once none is waited for — told
- * once so, then no more.
+ * The run-time fields the session's first image has waited for, and those of them built, read
+ * (`read`, `Engine.firstImageFields`) once a `FIELDS_READ_MS` at most: the session counts them, each
+ * forward only — a field that leaves the traces' reach never counts built till it is —, and a
+ * session that opens anew counts from naught (`noteStep`). Told while some is waited for, and once
+ * more as the last is built, then no more.
  */
-function readFields(fields: FieldsHeld, waits: () => number, at: number) {
+function readFields(fields: FieldsHeld, read: () => FirstImageFields, at: number) {
   if (at - fields.at < FIELDS_READ_MS) return
   fields.at = at
-  const waiting = waits()
-  const completed = Math.max(fields.completed, fields.total - waiting)
-  fields.told = waiting > 0 || completed > fields.completed
-  fields.completed = completed
-  fields.total = Math.max(fields.total, completed + waiting)
+  const { built, waited } = read()
+  fields.told = waited > built || built > fields.completed
+  fields.completed = built
+  fields.total = waited
 }
 
 /** Where the world stands (`WorldLoading`), read off what it holds. */
@@ -146,12 +150,12 @@ const sayListenerThrew = (error: unknown) =>
 
 /** What a world's loading is made with: whether it draws — a headless world's first image never
  *  comes, and nothing of it is waited for —, its frames' hooks, heard until that image, the
- *  run-time fields under way that image waits for (`Engine.firstImageFields`), read from those
+ *  run-time fields that image waited for and those built (`Engine.firstImageFields`), read from those
  *  frames at a person's pace, and the clock that paces them, ms. */
 type LoadingInputs = {
   draws: boolean
   onFrame?: (hook: (frame: { metrics: FrameMetrics }) => void) => () => void
-  fields?: () => number
+  fields?: () => FirstImageFields
   now?: () => number
 }
 
@@ -160,7 +164,7 @@ type LoadingInputs = {
  *  and stops hearing them. */
 type Life = {
   held: Held
-  fields?: () => number
+  fields?: () => FirstImageFields
   clock: () => number
   changed(): void
   hear(): void
@@ -231,7 +235,6 @@ function reopen(life: Life) {
   held.awaited = true
   held.framed = false
   held.pages = null
-  held.fields = fieldsUnread()
   life.hear()
 }
 
@@ -246,9 +249,11 @@ function noteStep(life: Life, phase: string, message: string, context?: Record<s
   const step = stepOfNote(phase, message, context)
   if (!step || held.closed) return
   if (step.step === 'opening') {
+    // A session opens: what it waits for is its own — before the world's image as after it.
     if (!held.awaited) reopen(life)
     held.framed = false
     held.pages = null
+    held.fields = fieldsUnread()
   } else if (!held.awaited) return
   if (step.step === 'meshes' && held.noted && held.noted.step !== 'meshes') return
   held.noted = step

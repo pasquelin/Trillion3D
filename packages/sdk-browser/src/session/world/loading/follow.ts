@@ -6,6 +6,7 @@ import type { WorldDevice } from '../sharedDevice.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import {
   createWorldLoading,
+  type FirstImageFields,
   type LoadingIndicatorOptions,
   type WorldLoading,
   type WorldLoadingState,
@@ -62,7 +63,7 @@ export function worldLoadingOf(
     canvas: HTMLCanvasElement
     frames: { add(hook: (frame: { metrics: FrameMetrics }) => void): () => void }
     device: Pick<WorldDevice, 'ready'>
-    fields?: () => number
+    fields?: () => FirstImageFields
   },
   options: Pick<WorldOptions, 'loadingIndicator'>,
   headless: unknown,

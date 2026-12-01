@@ -12,7 +12,11 @@ test('the run-time fields the engine says the first image waits for reach the wo
   const frames = { add: (heard: typeof hook) => ((hook = heard), () => {}) }
   const canvas = {} as HTMLCanvasElement // no document holds it: no indicator is made
   const device = { ready: Promise.resolve() }
-  const loading = worldLoadingOf({ canvas, frames, device, fields: () => 2 }, {}, undefined)
+  const loading = worldLoadingOf(
+    { canvas, frames, device, fields: () => ({ built: 0, waited: 2 }) },
+    {},
+    undefined,
+  )
   await device.ready
   hook({ metrics: { frameVerdict: 'withheld', pagesLoading: 0, pageLoads: 0 } as FrameMetrics })
   assert.deepEqual(
