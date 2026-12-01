@@ -12,6 +12,7 @@ import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
 import { link, offline, probe } from './connectivity.ts'
+import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
 
@@ -71,9 +72,9 @@ type Read = {
   reachedAt: number
   suspect: { left: number; why: string } | undefined
 }
-/** The tries that confirm an address cut off — it is refused for the session —, and their wait. */
-const CONFIRMS = 2
-const CONFIRM_WAIT_MS = 1_000
+/** The tries that confirm an address cut off — refused for the session —, and their wait, ms. */
+const CONFIRMS = 2,
+  CONFIRM_WAIT_MS = 1_000
 /** Hosts an https page may still read over http. */
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
 type Watch = ReturnType<typeof watchActivity>
@@ -83,13 +84,8 @@ type Asked =
   { response: Response; watch: Watch } | { response?: undefined; cause: unknown; network: boolean }
 
 /** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */
-function originOf(url: string) {
-  try {
-    return new URL(url, globalThis.location?.href).origin
-  } catch {
-    return ''
-  }
-}
+const originOf = (url: string) =>
+  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).origin : ''
 
 /** `read`'s refusal: the answer it got, or the cause it failed by, with no status — `cutOff` when
  *  its address is cut off. */
@@ -211,23 +207,33 @@ function mixedContent(url: string) {
   return protocol === 'http:' && !LOCAL.has(hostname)
 }
 
-/** What a body of `read` asks to be taken up where it was cut (`resumable`): a cut is the
- *  network's, its answer came — no CORS, no refusal —; a byte landed after it is progress, the
- *  read's failures in a row over. */
+/** What a body of `read` asks to be taken up where it was cut (`resumable`): a cut comes after its
+ *  server answered — no network down, no CORS —, told to the gate's burst alone; `QUICK_TRIES` of
+ *  them, no byte between, refuse the read by a cause that may pass (an undecodable body, a reset,
+ *  a silence); a byte landed is progress; the request the body's cancel lets go too (`again`). */
 const resumerOf = (read: Read): Resumer => ({
   headers: read.request.headers,
   sameOrigin: !globalThis.location || read.origin === globalThis.location.origin,
-  async cut() {
+  async cut(cause) {
     read.signal?.throwIfAborted()
     link.failed(read.origin, read.url)
-    await failedOnce(read)
+    if (++read.failures >= QUICK_TRIES) throw refusal(read, undefined, cause)
+    await pause(quickWait(read.failures), read.signal)
   },
   progressed() {
     read.failures = 0
     read.suspect = undefined
     read.reachedAt = -1
   },
-  again: (headers) => answered(read, headers),
+  async again(headers, stop) {
+    const outer = read.signal
+    read.signal = signalWith(stop, outer)
+    try {
+      return await answered(read, headers)
+    } finally {
+      read.signal = outer
+    }
+  },
   refuse: (response, cause) => refusal(read, response, cause),
 })
 

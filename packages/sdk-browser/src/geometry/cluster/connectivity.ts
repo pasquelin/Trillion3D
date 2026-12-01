@@ -17,6 +17,7 @@ import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
+import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -32,18 +33,12 @@ const PROBE_TIMEOUT_MS = 10_000
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
 
-/**
- * Whether `url`'s server answers a `HEAD` past every cache, `no-cors` — an opaque answer is one —,
- * within `PROBE_TIMEOUT_MS`; `caller` aborting rejects with its reason. Its redirects are followed:
- * the Fetch standard's main fetch answers a cross-origin `no-cors` request of another redirect
- * mode with a network error, so `manual` would fail every probe of a CDN. A redirect whose target
- * fails rejects the probe: an address that redirects to nowhere is no answer.
- */
-export async function probe(url: string, caller?: AbortSignal) {
-  const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS)
-  const signal = caller ? AbortSignal.any([caller, timeout]) : timeout
+/** One `HEAD` of `url` past every cache in `mode`, within `PROBE_TIMEOUT_MS`: whether it was
+ *  answered, opaque as it may be; `caller` aborting rejects with its reason. */
+async function asked(url: string, mode: RequestMode, caller: AbortSignal | undefined) {
+  const signal = signalWith(AbortSignal.timeout(PROBE_TIMEOUT_MS), caller)
   try {
-    const answer = await fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal })
+    const answer = await fetch(url, { method: 'HEAD', mode, cache: 'no-store', signal })
     void answer.body?.cancel().catch(() => {})
     return true
   } catch {
@@ -52,14 +47,37 @@ export async function probe(url: string, caller?: AbortSignal) {
   }
 }
 
+/** Whether `url` lies on another origin than the page's. */
+const foreign = (url: string) =>
+  !!globalThis.location &&
+  URL.canParse(url, location.href) &&
+  new URL(url, location.href).origin !== location.origin
+
+/**
+ * Whether `url`'s server answers a `HEAD` past every cache — an opaque answer is one —; `caller`
+ * aborting rejects with its reason. `cors` for an address a CORS read already reached (a `HEAD`
+ * asks no preflight); `no-cors` else, which a page isolated cross-origin (COEP `require-corp`)
+ * cannot read from another origin sending no `Cross-Origin-Resource-Policy`: there, failed, it is
+ * asked again in `cors`. Its redirects are followed: the Fetch standard's main fetch answers a
+ * cross-origin `no-cors` request of another redirect mode with a network error, so `manual` would
+ * fail every probe of a CDN; a redirect whose target fails rejects the probe.
+ */
+export async function probe(url: string, caller?: AbortSignal, cors = false) {
+  if (await asked(url, cors ? 'cors' : 'no-cors', caller)) return true
+  const isolated = globalThis.crossOriginIsolated === true
+  return !cors && isolated && foreign(url) && asked(url, 'cors', caller)
+}
+
 /** One origin's gate: its origin, when each address of it last failed by the network, the address
- *  its probe asks, when its origin was last reached (`reachedAt`, of `reaches`); when its wait ends
+ *  its probe asks and whether a CORS read reached it (`answeredUrl`), when its origin was last
+ *  reached (`reachedAt`, of `reaches`); when its wait ends
  *  (0: open), when it last opened, its closings in a row, whether its probe is out; its reads
  *  waiting and what wakes them. */
 type Gate = {
   origin: string
   failedAt: Map<string, number>
   url: string
+  answeredUrl: boolean
   reachedAt: number
   closedUntil: number
   openedAt: number
@@ -83,7 +101,7 @@ function gateOf(origin: string) {
     gates.set(
       origin,
       (gate = {
-        ...{ origin, failedAt: new Map(), url: `${origin}/`, reachedAt: 0 },
+        ...{ origin, failedAt: new Map(), url: `${origin}/`, answeredUrl: false, reachedAt: 0 },
         ...{ closedUntil: 0, openedAt: -Infinity, closings: 0 },
         ...{ probing: false, waiting: 0, wake: createDeferred<void>(), armedAt: Infinity },
       }),
@@ -174,7 +192,7 @@ function letGo(gate: Gate) {
 async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
-  const answered = await probe(gate.url)
+  const answered = await probe(gate.url, undefined, gate.answeredUrl)
   gate.probing = false
   if (answered) {
     gate.reachedAt = ++reaches
@@ -212,6 +230,7 @@ export const link = {
     const gate = gateOf(origin)
     gate.reachedAt = ++reaches
     gate.url = url
+    gate.answeredUrl = true
     gate.failedAt.clear()
   },
   /** When `origin` was last reached, of all origins' reaches: a read that saw it move while it
@@ -230,7 +249,10 @@ export const link = {
   },
   /** Whether `origin`'s neutral address answers its probe (`probe`), till `signal` lets it go: the
    *  network up there, whatever one address of it does. */
-  probe: (origin: string, signal?: AbortSignal) => probe(gateOf(origin).url, signal),
+  probe(origin: string, signal?: AbortSignal) {
+    const gate = gateOf(origin)
+    return probe(gate.url, signal, gate.answeredUrl)
+  },
   /** A read spent its quick tries on the network, its origin not reached meanwhile: `origin`'s gate
    *  closes, its probe to decide when it goes again. */
   close(origin: string) {
