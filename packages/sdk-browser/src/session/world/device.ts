@@ -158,9 +158,10 @@ export function holdWorldDevice(
       h.tenure?.()
       h.tenure = undefined
     },
-    /** A world draws on the device again: it holds a tenure anew. */
+    /** A world draws on the device again: it holds a tenure anew, its losses counted afresh. */
     resume() {
       h.resting = undefined
+      h.losses = 0
       if (h.gpuDevice) h.tenure ??= holdDeviceTenure(h.gpuDevice)
     },
     /** Gives the device back and stops a wait for the next; a grant pending, once it arrives. */
