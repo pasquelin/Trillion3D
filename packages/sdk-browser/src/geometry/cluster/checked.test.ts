@@ -73,8 +73,18 @@ test('an address no request can be made of, or a bad option, is refused at once:
 
 test('an address no network serves is refused at its first failure: it would fail again', async (t) => {
   const { sent, run } = server(t, ['network'], 0)
-  const read = outcome(checked('file:///nowhere/kernels.wasm'))
-  await run(10, () => read.done)
-  assert.match(String(read.error), /no network serves this address/)
-  assert.deepEqual([sent.length, refusedStatus(read.error)], [1, null])
+  const unserved = ['file:///a.wasm', 'data:,a', 'blob:http://page/1', 'chrome-extension://x/a.bin']
+  for (const url of unserved) {
+    const read = outcome(checked(url))
+    await run(10, () => read.done)
+    assert.match(String(read.error), /no network serves this address/, url)
+    assert.equal(refusedStatus(read.error), null)
+  }
+  assert.equal(sent.length, unserved.length, 'one request each')
+  const stop = new AbortController()
+  t.after(() => stop.abort())
+  // An app's own scheme may be served by its shell's network: its failure goes by the policy.
+  const app = outcome(checked('app://bundle/a.bin', stop.signal))
+  await run(30_000)
+  assert.deepEqual([app.done, app.error], [false, undefined])
 })
