@@ -110,10 +110,10 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * `world.awaitPages`: resolves once the world has drawn what it will draw. The world's readiness
  * first (`readiness.ts`, `drawableOf`): its session opened on what its scene holds — one asked if
  * none is open nor on its way, an empty scene's included —, every change and model load asked so
- * far in it, the coarser levels of the meshes it held as it began cut and joined — built side by
- * side on the page workers —, the change list applied. Then the
+ * far in it, each mesh's one cut — with its levels where it has some (`cuts.ts`) — landed and
+ * joined, the change list applied. Then the
  * pages the current view reads, resident; then again while a mesh waits on its hand-over to the row
- * it moved to — its coarser levels, another geometry or material (`handingOf`) —, which each pass
+ * it moved to — another geometry or material (`handingOf`) —, which each pass
  * steps, so the wait ends with every such mesh drawn from its new row. It takes no
  * picture (`image: false`): a world whose loop redraws every frame — a large world streaming, an
  * animated scene — never holds an image still long enough to read one back, and a wait that asked
