@@ -3,6 +3,7 @@ import { standInTexture } from '../../gpu/core/standIns.ts'
 import { arrayView } from '../../gpu/core/textureViews.ts'
 import { HIZ_FORMAT, HIZ_LEVELS } from '../../visibility/hiz/gpu/pyramidTexture.ts'
 import { OCCLUSION_BINDING } from './shader/occlusionWgsl.ts'
+import { aheadCutOcclusion } from './aheadCut.ts'
 
 /** The pyramid a cut tests against: the view of its texture and its levels uniform. */
 export type CutPyramid = { readonly view: GPUTextureView; readonly levels: GPUBuffer }
@@ -26,7 +27,8 @@ export const cutOcclusionLayout = (device: GPUDevice) =>
  * only when the view it binds with it changes: the two passes of an image alternate none.
  */
 export function createCutOcclusion(device: GPUDevice) {
-  const layout = cutOcclusionLayout(device)
+  // The layout of the opening cut's stages asked ahead, where they were (`dagStagesAhead`).
+  const layout = aheadCutOcclusion(device) ?? cutOcclusionLayout(device)
   const none = standInTexture(device, 'Trillion3D cut occlusion, no pyramid', HIZ_FORMAT, {
     layers: 3,
   })
