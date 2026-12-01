@@ -6,7 +6,8 @@ import { FAMILY_LOAD_FAILED_ID } from './familyLoadFailedId.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { later } from '../../frame/scheduling.ts'
 
-/** The imports of a family's round. */
+/** The imports of a family's round.
+ *  @internal */
 export const HTTP_ATTEMPTS = 2
 /** The origin the family chunks are served from, beside this module: the gate their imports pass. */
 const ORIGIN = new URL(import.meta.url).origin
