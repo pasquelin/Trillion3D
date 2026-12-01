@@ -19,7 +19,7 @@ export const quickWait = (failures: number, floor = 0) =>
   floor + Math.random() * Math.min(QUICK_CAP_MS, QUICK_BASE_MS * 2 ** (failures - 1))
 
 /** `ms` spread over ±25 %: waits begun together end apart. */
-export const spread = (ms: number) => ms * (0.75 + Math.random() / 2)
+const spread = (ms: number) => ms * (0.75 + Math.random() / 2)
 
 /** The `run`-th wait of a ladder from `base` ms doubling to `cap`, spread (`spread`), at most `cap`. */
 export const ladder = (base: number, cap: number, run: number) =>

@@ -42,7 +42,8 @@ import {
  */
 
 /** The page's fields as the session of `rt` reads them (`fieldCache.ts`): on a world's clock it takes none, kept or built by another
- *  session — it builds every field, which lands in the same frames run after run —, its own given to the others all the same. */
+ *  session — it builds every field, which lands in the same frames run after run —, its own given to the others all the same.
+ *  @internal */
 export function sessionFieldCache(rt: Pick<WebgpuPagesRuntime, 'context'>): FieldCache {
   const clock = () => rt.context.worldImageClock === true
   return {
