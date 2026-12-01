@@ -43,13 +43,13 @@ temporal antialiasing rebuilds the image.
 `world.quality.resolution` (also `createWorld({ quality: { resolution } })`) asks the same scale
 by name, and reads back what it wrote:
 
-| Resolution                                                                | Render scale                     | Drawn at                                                                 |
-| ------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, lowered under it only to hold 30 images a second   |
-| `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`)   | `'auto'`                         | the controller's floor to the default fraction                           |
-| `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo`                   | 1, 1/1.5, 1/1.7, 1/2, 1/3        | the mode's own share, fixed                                              |
-| `{ mode, dynamic: true }`                                                 | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1             |
-| `{ mode, scale }`, `{ mode, scale, dynamic: true }`                       | `scale` in place of the share    | alike                                                                    |
+| Resolution                                                                | Render scale                     | Drawn at                                                               |
+| ------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `{ mode: 'native', standard: true }` (`STANDARD_RESOLUTION`, the default) | absent                           | the default fraction, lowered under it only to hold 30 images a second |
+| `{ mode: 'native', standard: true, dynamic: true }` (`AUTO_RESOLUTION`)   | `'auto'`                         | the controller's floor to the default fraction                         |
+| `{ mode }`: `native`, `sharp`, `mixed`, `fast`, `turbo`                   | 1, 1/1.5, 1/1.7, 1/2, 1/3        | the mode's own share, fixed                                            |
+| `{ mode, dynamic: true }`                                                 | `{ min: share / 2, max: share }` | half the share (1/3 at least) to the share; native: 0.5 to 1           |
+| `{ mode, scale }`, `{ mode, scale, dynamic: true }`                       | `scale` in place of the share    | alike                                                                  |
 
 `world.quality.levels().resolution` gives each mode's share, the one it is drawn at; its `families`
 name the family each setting a group writes belongs to (`antialiasing` the temporal pass's). `standard`
@@ -143,8 +143,10 @@ its clock runs; its physics, clips, controls and `beforeFrame` hooks step; its m
 the pages and cells around the camera stream; the programs its next image binds compile. Only the
 images stop, and with them the `onFrame` hooks, which follow a drawn frame: the first one after is
 handed the seconds lived since the last. The session stays open, its memory held; a page left
-hidden still gives its GPU memory back after ten seconds, as ever, and the session opened again once
-it is shown does not draw either. An image the page asks itself — `awaitPages()`, a capture — is
+hidden still gives its GPU memory back after ten seconds, as ever — counted once nobody waits on
+the world (`world.loading.waiting`): an opening, a session opening again or a model loading is kept
+through a glance at another tab, not thrown away —, and the session opened again once it is shown
+does not draw either. An image the page asks itself — `awaitPages()`, a capture — is
 still drawn. `true` draws again from the next frame; the view has settled at the first main image
 `world.diagnostic.why` records `still` after it.
 
