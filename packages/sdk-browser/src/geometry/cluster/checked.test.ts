@@ -70,3 +70,11 @@ test('an address no request can be made of, or a bad option, is refused at once:
   await assert.rejects(checked('http://cache/a.bin', undefined, bad), { code: 'INVALID_OPTIONS' })
   assert.equal(sent.length, 0)
 })
+
+test('an address no network serves is refused at its first failure: it would fail again', async (t) => {
+  const { sent, run } = server(t, ['network'], 0)
+  const read = outcome(checked('file:///nowhere/kernels.wasm'))
+  await run(10, () => read.done)
+  assert.match(String(read.error), /no network serves this address/)
+  assert.deepEqual([sent.length, refusedStatus(read.error)], [1, null])
+})

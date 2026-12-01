@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
 import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
+import { shippedBytes } from '../geometry/cluster/shippedBytes.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 /** A request the network fails. */
@@ -103,12 +104,14 @@ test('a read the network fails waits for it, no failure kept: the digest and the
     return down ? network() : new Response(MODULE)
   })
   const { requireSdkWasm, sdkWasmIdentity } = await fresh()
+  // Beside a page's module, over http: a file address no network serves is refused at once.
+  const module = requireSdkWasm(() => shippedBytes('http://cdn/kernels.wasm'))
   assert.equal(
     await sdkWasmIdentity(),
     await sha256Hex(MODULE),
     'the digest, once the link is back',
   )
-  assert.ok(await requireSdkWasm(), "the cut's module, of those bytes")
+  assert.ok(await module, "the cut's module, of those bytes")
   assert.equal(reads, QUICK_TRIES + 1, 'its tries, then its bytes once its gate opened: read once')
 })
 

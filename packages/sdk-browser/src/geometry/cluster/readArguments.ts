@@ -1,14 +1,15 @@
 /**
- * WHAT REFUSES A READ BEFORE ANY REQUEST (`checked`): what no network would ever answer, refused
- * at once by name rather than waited on as a network down.
+ * WHAT REFUSES A READ BEFORE ANY REQUEST, OR AT ITS FIRST FAILURE (`checked`): what no network
+ * would ever answer, refused at once by name rather than waited on as a network down.
  */
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { policyRefuses } from './pagePolicy.ts'
 
 /** Whether an https page may still read `hostname` over http: a local host. */
 const local = (hostname: string) =>
   hostname === 'localhost' ||
   hostname.endsWith('.localhost') ||
-  /^127\./.test(hostname) ||
+  /^127(?:\.\d{1,3}){3}$/.test(hostname) ||
   hostname === '[::1]'
 
 /** The refusal of a read of `url` that no request can be made of — a `signal` that is no
@@ -37,3 +38,18 @@ export function mixedContent(url: string) {
   const { protocol, hostname } = new URL(url, location.href)
   return protocol === 'http:' && !local(hostname)
 }
+
+/** `url` resolved against the page, once: what every request, probe and gate of its read names —
+ *  as it is where it does not parse. */
+export const resolved = (url: string) =>
+  URL.canParse(url, globalThis.location?.href) ? new URL(url, globalThis.location?.href).href : url
+
+/** Why a request of `url`, of `origin`, failed with no answer would fail again: an address no
+ *  network serves (`file:`, `data:`), or one the page's Content-Security-Policy refuses to connect
+ *  to; none for one the network may answer yet. */
+export const failsAgain = (url: string, origin: string) =>
+  !/^https?:/i.test(url)
+    ? 'no network serves this address'
+    : policyRefuses(origin)
+      ? "blocked by the page's Content-Security-Policy (connect-src)"
+      : undefined

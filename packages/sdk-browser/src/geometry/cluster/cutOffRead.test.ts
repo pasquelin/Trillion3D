@@ -49,6 +49,9 @@ test('an http address on an https page is refused at once, by name: the browser 
     await run(10, () => local.done)
     assert.equal(local.value?.ok, true, `${host}: a local server is read`)
   }
+  const named = outcome(checked('http://127.example/a.bin'))
+  await run(10, () => named.done)
+  assert.match(String(named.error), /mixed content/, 'a name that begins 127 is no local host')
 })
 
 test('a suspected read is judged again before it is cut off: offline, or both probes failing, it waits', async (t) => {
