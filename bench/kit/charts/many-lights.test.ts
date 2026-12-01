@@ -189,7 +189,7 @@ test('seen from above, each wall of the glowing room tops out in one surface the
   const shapes = await shapesOf(t)
   const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
   // Points along each wall's line, on each of its two skins.
-  const points: number[][] = []
+  const points: [x: number, z: number][] = []
   for (let x = x0 + 0.5; x < x1; x += 1)
     for (const z of [z1 - 0.05, z1 + 0.05, z0 - 0.05, z0 + 0.05]) points.push([x, z])
   for (let z = z0 + 0.5; z < z1; z += 1) for (const x of [x1 - 0.05, x1 + 0.05]) points.push([x, z])
@@ -197,7 +197,7 @@ test('seen from above, each wall of the glowing room tops out in one surface the
     // What stands there up to a metre over the walls: the walls, not the hall's ceiling.
     const under = shapes.filter(
       ({ box: [bx, by, bz] }) =>
-        bx[0] < x! && x! < bx[1] && bz[0] < z! && z! < bz[1] && by[1] < high + 1,
+        bx[0] < x && x < bx[1] && bz[0] < z && z < bz[1] && by[1] < high + 1,
     )
     const top = under.reduce((a, b) => (b.box[1][1] > a.box[1][1] ? b : a))
     assert.ok(top.box[1][1] >= high, `the wall's top at ${x}, ${z}`)
