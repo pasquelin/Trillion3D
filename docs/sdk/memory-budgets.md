@@ -10,7 +10,6 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.texturePool`  | 512 MiB                  | virtual-texture tiles, tails resident; clamped to `texturePoolCeiling`                        |
 | `world.budget.canvas`       | 3840 × 2160              | largest drawing buffer `{ width, height }`, effect targets reserved at it                     |
 | `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
-| run-time field cache        | 64 MiB                   | page-wide, CPU, least recently used first: the fields built at run time, for every world      |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
   texture pools up to their ceilings. Root coverage and texture tails are mandatory. The geometry
@@ -20,6 +19,9 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
   allocation ceiling (`GPU_BUDGET_EXCEEDED`).
 - **CPU split.** The page cache takes the CPU total (`split.pageCache`) minus manifest tables,
   transfer queue and cut tables. A change applies at once; entries leave by last use.
+- **Run-time fields.** Beside every world's CPU total, fixed and not settable: the page keeps the
+  distance fields built at run time, for every world on it, within 64 MiB of CPU memory, least
+  recently used first ([run-time fields](canvas-camera-and-teardown/world-field-settings.md)).
 - **Live textures.** A video or per-frame canvas takes `textureLiveBytes` from the texture pool.
 - **Canvas.** Declared larger, it grows the default total, or takes pool room under a page-set
   total. A canvas drawn past it is not shrunk; diagnostic `effect targets over budget` with the bytes past.
