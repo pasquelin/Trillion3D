@@ -5,11 +5,11 @@
  * (`transientError`) — is never given up: its key waits (`waiting`) a long spread wait, 30 s, then
  * 60 s, at most 2 min (`ladder`), never under the wait its server asked (`Retry-After`,
  * `retryAfterOf`), woken early once the network may be back (`failureWaits.ts`); its askers wait
- * on, the part drawn meanwhile by what is resident. One that failed so `CUT_OFF_FAILURES` times in
- * a row while the network was up as its origin saw it (`linkUp`: other reads answered) cannot reach
- * that origin — a dead server, CORS —: it is said so, in words, its askers refused with it, and
- * it waits and is asked again all the same. A read whose cause would fail again — a missing file (a 404), a refusal (a 403),
- * bytes that are not those announced — is asked again at once, by the next turn of the loop, as
+ * on, the part drawn meanwhile by what is resident. One whose origin is cut off — a probe reached
+ * its server, its reads still fail: CORS, a refusal (`cutOff`) — `CUT_OFF_FAILURES` times in a row
+ * or more is said so, in words, its askers refused with it at each failure from then; it waits and
+ * is asked again all the same. A read whose cause would fail again — a missing file (a 404), a
+ * refusal (a 403), bytes that are not those announced — is asked again at once, by the next turn of the loop, as
  * many times as its owner's `retries` allow (`streamingRetryCount`: a negative count tries without
  * end; none given, `DEFAULT_STREAMING_RETRY_COUNT`), a wait only where its server asked one; past
  * them it is given up: its key is refused at once, no request ever sent for it, and the object it
@@ -23,8 +23,9 @@
  * (`streamFailed`).
  *
  * A wait of 0 needs no timer: the key stands `over` at once, its read asked again by its owner;
- * the waits are one heap and one timer (`createWaits`). A failure stays, its tries counting on while its key is asked again, till the key passes
- * (`passed`), its owner lets it go (`leaves`) or the registry is cleared.
+ * the waits are one heap and one timer (`createWaits`). A failure stays, its tries counting on
+ * while its key is asked again, till the key passes (`passed`), its owner lets it go (`leaves`) or
+ * the registry is cleared.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
@@ -36,8 +37,7 @@ import { DEFAULT_STREAMING_RETRY_COUNT } from '../../../../sdk-core/src/contract
 /** The waits of a key whose cause may pass, ms: 30 s, doubling at each failure in a row, 2 min at most. */
 const PASSING_BASE_MS = 30_000,
   PASSING_CAP_MS = 120_000
-/** The failures in a row by a cause that may pass, the network up as their origin saw it, that say
- *  a key cannot reach its origin. */
+/** The failures in a row of a key whose origin is cut off from which its askers are refused. */
 const CUT_OFF_FAILURES = 3
 
 /** Where a key's failures in a row stand: a wait runs, no request sent for it (`waiting`); no wait
@@ -46,7 +46,8 @@ const CUT_OFF_FAILURES = 3
 type FailureState = 'waiting' | 'over' | 'refused'
 
 /** A key's failures in a row: the last one's error, how many — in all, by a cause that would fail
- *  again (`refusals`), by one that may pass (`passing`), of those the network up (`lonely`) —,
+ *  again (`refusals`), by one that may pass (`passing`), its origin cut off (`lonely`, the network
+ *  found down that many times, `downs`) —,
  *  where they stand, whether they were said,
  *  when its wait ends and the wait its server asked (`floor`), and its place in the waits' heap, −1
  *  out of it. */
@@ -57,6 +58,7 @@ type ReadFailure = {
   refusals: number
   passing: number
   lonely: number
+  downs: unknown
   state: FailureState
   said: boolean
   due: number
@@ -81,15 +83,11 @@ type FailurePolicy = {
   onStalled?: (failure: { key: string; cause: unknown; givenUp: boolean }) => void
 }
 
-/** The error a read of `key` fails with, its `tries`-th failure in a row by `cause` — one that
- *  cannot reach its origin said so (`cutOff`): the key and the attempts in its details, for a wait
- *  that names whose page it is (`world.awaitPages`). */
-function failedRead(key: string, tries: number, cause: unknown, cutOff = false) {
+/** The error a read of `key` fails with, its `tries`-th failure in a row by `cause`: the key and
+ *  the attempts in its details, for a wait that names whose page it is (`world.awaitPages`). */
+function failedRead(key: string, tries: number, cause: unknown) {
   const times = tries === 1 ? 'one attempt' : `${tries} attempts`
-  const url = cause instanceof EngineError ? String(cause.details.url) : key
-  const origin = URL.canParse(url) ? new URL(url).origin : url
-  const why = cutOff ? `cannot reach ${origin}: network or CORS (${String(cause)})` : String(cause)
-  const message = `PAGE_STREAM_FAILED: ${key} after ${times}: ${why}`
+  const message = `PAGE_STREAM_FAILED: ${key} after ${times}: ${String(cause)}`
   return Object.assign(new EngineError('PAGE_STREAM_FAILED', message, { key, attempts: tries }), {
     cause,
   })
@@ -97,7 +95,7 @@ function failedRead(key: string, tries: number, cause: unknown, cutOff = false) 
 
 /** A key's first failure in a row, before it is recorded. */
 const fresh = (key: string): ReadFailure => ({
-  ...{ key, error: new Error(), tries: 0, refusals: 0, passing: 0, lonely: 0 },
+  ...{ key, error: new Error(), tries: 0, refusals: 0, passing: 0, lonely: 0, downs: 0 },
   ...{ state: 'over', said: false, due: 0, floor: 0, slot: -1 },
 })
 
@@ -105,14 +103,19 @@ const fresh = (key: string): ReadFailure => ({
  *  (`transientError`) is always tried again, after its long wait (`ladder`); one that would fail
  *  again is while its tries are within what the policy allows — or without end —, after the wait
  *  its server asked, 0 else, none ever when it is not tried again. `floor`, the wait its server
- *  asked; `endless`, whether the key is tried again whatever comes; `cutOff`, whether it is found
- *  unable to reach its origin now (`CUT_OFF_FAILURES`). */
+ *  asked; `endless`, whether the key is tried again whatever comes; `cutOff`, whether its origin is
+ *  found cut off (`CUT_OFF_FAILURES`). */
 function nextWait(policy: FailurePolicy, cause: unknown, failure: ReadFailure) {
   const floor = retryAfterOf(cause)
   if (transientError(cause)) {
     const wait = Math.max(floor, ladder(PASSING_BASE_MS, PASSING_CAP_MS, ++failure.passing))
-    const up = (cause as EngineError).details.linkUp === true
-    const cutOff = up && ++failure.lonely === CUT_OFF_FAILURES
+    // Its origin cut off a few times in a row, its askers are refused at each failure from then;
+    // a failure of another cause, or the network found down since, starts the count again.
+    const { cutOff: cut, downs } = (cause as EngineError).details
+    if (cut !== true || downs !== failure.downs) failure.lonely = 0
+    if (cut === true) failure.lonely++
+    failure.downs = downs
+    const cutOff = failure.lonely >= CUT_OFF_FAILURES
     return { again: true, endless: true, wait, floor, cutOff }
   }
   const allowed = policy.retries?.() ?? DEFAULT_STREAMING_RETRY_COUNT,
@@ -175,7 +178,7 @@ type FailureBook = {
 /** `key`'s read failed by `cause`, recorded in `book`: the error its read fails with, whether it is
  *  asked again rather than given up (`again`), whether a wait holds it back first (`waits`; none —
  *  asked again at once — else), whether it is its first failure in a row (`first`) and whether it
- *  is found unable to reach its origin — its askers refused, said again (`cutOff`). */
+ *  is found cut off from its origin — its askers refused, said once more (`cutOff`). */
 function recordFailure(
   { policy, failures, objects, counts, waits }: FailureBook,
   key: string,
@@ -189,7 +192,7 @@ function recordFailure(
   const tries = ++failure.tries,
     { again, endless, wait, floor, cutOff } = nextWait(policy, cause, failure),
     asks = again && wait > 0
-  failure.error = failedRead(key, tries, cause, cutOff)
+  failure.error = failedRead(key, tries, cause)
   failure.due = cpuNow() + wait
   failure.floor = cpuNow() + floor
   counts.move(failure, asks ? 'waiting' : again ? 'over' : 'refused')
@@ -197,10 +200,11 @@ function recordFailure(
   else waits.leave(failure)
   if (!again) objects.giveUp(key, failure.error)
   // Said once a failure: when given up, or, waiting or tried without end, at its first; and
-  // when it cannot reach its origin.
-  if (!again || cutOff || (endless && !failure.said)) {
+  // once its origin is found cut off.
+  const cutOffNow = cutOff && failure.lonely === CUT_OFF_FAILURES
+  if (!again || cutOffNow || (endless && !failure.said)) {
     failure.said = true
-    policy.onStalled?.({ key, cause: cutOff ? failure.error : cause, givenUp: !again })
+    policy.onStalled?.({ key, cause, givenUp: !again })
   }
   return { error: failure.error, again, waits: asks, first: tries === 1, cutOff }
 }
