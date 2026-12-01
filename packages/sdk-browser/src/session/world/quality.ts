@@ -54,10 +54,10 @@ export interface WorldQualityOptions {
   /** Every group at the level of this name, or `'auto'`: each group at the level the hardware
    *  benchmark kept for this machine's adapter gives it; the resolution stays the page's, or the
    *  display's default. Where none is kept for the adapter, `'auto'` opens the world at once with
-   *  every group at `balanced`, runs the benchmark beside the frames — 3 s at most — and keeps it,
-   *  its levels then drawn as any quality change is, the image never held for it — unless the
-   *  benchmark module is off (`world.modules.set('benchmark', false)`): it then runs none, and
-   *  every group stays at `max`; a run the page asks is `world.quality.benchmark()`.
+   *  every group at `balanced`, runs the benchmark once its first image is shown — 3 s at most —
+   *  and keeps it, its levels then drawn as any quality change is, the image never held for it —
+   *  unless the benchmark module is off (`world.modules.set('benchmark', false)`): it then runs
+   *  none, and every group stays at `max`; a run the page asks is `world.quality.benchmark()`.
    *  @defaultValue "auto" */
   preset?: QualityPreset | 'auto'
   /** Groups the page sets over the preset: each to a level of its own, which no preset changes, or
@@ -393,7 +393,7 @@ function groupAccessors(state: QualityState, writer: QualityWriter, groups: Grou
  * scale the page asks, and gives the last frame's metrics, which hold the size it was drawn at.
  * Under `'auto'` the groups take the levels of the hardware benchmark's result
  * (`qualityHardware.ts`); the resolution stays the page's or the display's default; with none
- * kept, one run is made beside the frames, the groups at a safe level until it lands.
+ * kept, one run is made once the first image is shown, the groups at a safe level until it lands.
  */
 export function createWorldQuality(
   settings: WorldSettings,
@@ -434,8 +434,8 @@ export function createWorldQuality(
   for (const [group, level] of Object.entries(options.groups ?? {}))
     quality.set(group as QualityGroup, level)
   /** `decided` is settled once the levels of the first image are written: under `'auto'`, the kept
-   *  benchmark result read, else the run started beside the frames and the safe level written —
-   *  never its answer, which is drawn once it lands; at once under a named preset. The world
-   *  opens its first session after it. */
+   *  benchmark result read, else the run asked — measuring once the first image is shown — and
+   *  the safe level written —, never its answer, which is drawn once it lands; at once under a
+   *  named preset. The world opens its first session after it. */
   return { quality, decided: hardware.settled }
 }
