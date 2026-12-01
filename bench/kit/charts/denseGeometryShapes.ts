@@ -160,19 +160,22 @@ export function denseGeometryLongWall(engine: ChartEngine) {
   return denseGeometryMerge(engine, [{ shape: face }, { shape: back }])
 }
 
-const groundRidges = denseGeometryRidges(71, 4)
-const groundRoll = denseGeometryFbm(72, 3)
-
 /** The fine ground's height at its own `x` and `z`, metres: ridges of 6 cm over a roll of 3 cm,
- *  which a pebble or a bolt is set down on. */
-export const denseGeometryGroundAt = (x: number, z: number) =>
-  0.06 * groundRidges(x * 0.6 + 3, -z * 0.6 + 3, 0) + 0.03 * groundRoll(x * 0.2, -z * 0.2, 2) + 0.03
+ *  which a pebble or a bolt is set down on. Its noises are made here, when the ground is: a page
+ *  that never lays it never holds them. */
+export function denseGeometryGroundHeight() {
+  const ridges = denseGeometryRidges(71, 4)
+  const roll = denseGeometryFbm(72, 3)
+  return (x: number, z: number) =>
+    0.06 * ridges(x * 0.6 + 3, -z * 0.6 + 3, 0) + 0.03 * roll(x * 0.2, -z * 0.2, 2) + 0.03
+}
 
 /** The ground of fine relief: 40 m square, 320 by 320 cuts — about 205 000 triangles —, laid
- *  down: its height at each place `denseGeometryGroundAt`. */
-export function denseGeometryGround(engine: ChartEngine): DenseShape {
-  const ground = denseGeometryRelief(engine, [40, 40], [320, 320], (x, y) =>
-    denseGeometryGroundAt(x, -y),
-  )
+ *  down: its height at each place `height` (`denseGeometryGroundHeight`). */
+export function denseGeometryGround(
+  engine: ChartEngine,
+  height: (x: number, z: number) => number,
+): DenseShape {
+  const ground = denseGeometryRelief(engine, [40, 40], [320, 320], (x, y) => height(x, -y))
   return ground.rotateX(-Math.PI / 2)
 }
