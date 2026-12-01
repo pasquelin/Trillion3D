@@ -283,11 +283,11 @@ function sayFault(life: Life, error: Pick<EngineError, 'code' | 'message'>) {
   life.changed()
 }
 
-/** The life of a world's loading over what it holds (`held`, `Life`), and where it stands as last
- *  told (`read`): a change told to its `listeners` only when where it stands changed — whether the
- *  world draws read at each (`imageWithheld`) —, its frames heard only where it draws. */
+/** The life of a world's loading (`Life`) over what it holds (`held`, `heldAtStart`), where it
+ *  stands as last told (`read`), and what hears its `drawing` written (`drawingChanged`): a change
+ *  told to its `listeners` only when where it stands changed — whether the world draws read at each
+ *  (`imageWithheld`) —, its frames heard from now on where it draws. */
 function livedLoading(
-  held: Held,
   listeners: Listeners<[state: WorldLoading]>,
   {
     draws,
@@ -297,6 +297,7 @@ function livedLoading(
     now: clock = () => performance.now(),
   }: LoadingInputs,
 ) {
+  const held = heldAtStart(draws)
   let now = Object.freeze(standing(held, drawing)),
     unhear: (() => void) | null = null
   const framed = ({ metrics }: { metrics: FrameMetrics }) => seeFrame(life, metrics)
@@ -316,7 +317,16 @@ function livedLoading(
       unhear = null
     },
   }
-  return { life, read: () => now }
+  if (draws) life.hear()
+  /** Drawn again, its image is awaited afresh: what its frames before counted is not said again. */
+  const drawingChanged = () => {
+    if (drawing()) {
+      held.pages = null
+      held.fields = fieldsUnread()
+    }
+    life.changed()
+  }
+  return { held, life, read: () => now, drawingChanged }
 }
 
 /**
@@ -331,10 +341,8 @@ function livedLoading(
  * Closed with its world, it tells it stands idle and holds nothing more.
  */
 export function createWorldLoading(inputs: LoadingInputs) {
-  const held = heldAtStart(inputs.draws)
   const listeners = createListeners<[state: WorldLoading]>()
-  const { life, read } = livedLoading(held, listeners, inputs)
-  if (inputs.draws) life.hear()
+  const { held, life, read, drawingChanged } = livedLoading(listeners, inputs)
   return {
     /** Where the world stands now (`WorldLoading`). */
     read,
@@ -350,9 +358,9 @@ export function createWorldLoading(inputs: LoadingInputs) {
     /** A step the world's or its session's opening notes (`noteStep`). */
     noted: (phase: string, message: string, context?: Record<string, unknown>) =>
       noteStep(life, phase, message, context),
-    /** The world's `drawing` was written: the image it awaits is under way again, or withheld
-     *  (`imageWithheld`). */
-    drawingChanged: () => life.changed(),
+    /** The world's `drawing` was written: the image it awaits is under way again, its frames'
+     *  counts from naught, or withheld (`imageWithheld`). */
+    drawingChanged,
     /** The world's opening failed (`handles.ts`, `failed`; `sayFault`). */
     failed: (error: Pick<EngineError, 'code' | 'message'>) => sayFault(life, error),
     /** The world is disposed: its listeners told it stands idle, then let go, its frames unheard. */
