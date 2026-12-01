@@ -392,7 +392,7 @@ export function createObjectTracker(
     // `Map.clear` makes a table anew even for an empty map: an entry is written over, never made
     // again, so a whole read of the roots as they stood makes nothing, whether roots await or not.
     if (awaited.byTree.size) awaited.byTree.forEach(stale)
-    awaited.read = !!ended
+    awaited.read = true
   }
   const placesEnded: PlacesEnded | undefined = ended && {
     version: () => ended.version,

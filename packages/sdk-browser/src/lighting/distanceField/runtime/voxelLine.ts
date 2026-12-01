@@ -154,9 +154,12 @@ export function createVoxelLine(
         else if (started && flight.length < depth && pace.shareMs() !== undefined)
           signal?.throwIfAborted()
         else if (head) await cameOf(flight[0], signal)
-        else if (await Promise.race([cameOf(flight[0], signal), arriving.wait().then(arrived)]))
-          // A job asked once the first image is shown waits for an image's turn, as every chunk then does.
-          if (!pace.loading()) continue
+        // A job asked once the first image is shown waits for an image's turn, as every chunk then does.
+        else if (
+          (await Promise.race([cameOf(flight[0], signal), arriving.wait().then(arrived)])) &&
+          !pace.loading()
+        )
+          continue
         if (flight[0]?.came) landOldest(flight, sizing, signal)
         const share = pace.shareMs()
         const asked = jobs.find(unsent)
