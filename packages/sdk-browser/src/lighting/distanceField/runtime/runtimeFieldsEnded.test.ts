@@ -1,9 +1,8 @@
 // The trees whose builds ended are handed to the scene's one reader from the version it last read (`endedSince`, #1606): in the
 // order they ended, each once, a failed build's too; none where the reader asks a version the fields no longer hold, past
-// `CLOSED_HELD` or ahead of them, which reads the roots again as a whole. The builds asked and built are counted for a load's
-// indicator.
+// `CLOSED_HELD` or ahead of them, which reads the roots again as a whole.
 // Mutants, each red: in `fieldLine.ts`, `s/closed.length = 0/void 0/` (handed twice); `s/fields.closedFrom += gone/void 0/` (a
-// version lost read as held); in `runtimeFields.ts`, `s/  fields.asked++\n//` (the count asked).
+// version lost read as held).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
@@ -13,22 +12,17 @@ import { close, CLOSED_HELD, endedSince, type Build, type Fields } from './field
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, root, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 
-test('the trees ended are handed once, in the order they ended, and the builds asked and built are counted', async () => {
+test('the trees ended are handed once, in the order they ended', async () => {
   const fields = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, nothing)
   const trees = [treeOf(1), treeOf(2)]
   fields.fieldOf(root(trees[0]))
-  assert.equal(fields.asked, 1)
-  assert.equal(fields.built, 0)
   await settle()
-  assert.equal(fields.built, 1)
   assert.deepEqual(fields.endedSince(0), [trees[0]])
   assert.deepEqual(fields.endedSince(1), [], 'handed once')
   fields.fieldOf(root(trees[1]))
   fields.fieldOf(root(trees[1]))
-  assert.equal(fields.asked, 2, 'one build a tree')
   await settle()
-  assert.equal(fields.version, 2)
-  assert.equal(fields.built, 2)
+  assert.equal(fields.version, 2, 'one build a tree')
   assert.equal(fields.endedSince(0), undefined, 'a version let go')
   assert.deepEqual(fields.endedSince(1), [trees[1]])
   assert.equal(fields.endedSince(3), undefined, 'a version ahead of the fields')
@@ -38,7 +32,7 @@ test('the trees ended are handed once, in the order they ended, and the builds a
 function line(): Fields {
   return {
     ...{ abort: new AbortController(), version: 0, closed: [], closedFrom: 0 },
-    ...{ queued: 0, asked: 0, built: 0, builtField: nothing },
+    ...{ queued: 0, built: nothing },
   } as unknown as Fields
 }
 const buildOf = (tree: RayTracingTree) =>

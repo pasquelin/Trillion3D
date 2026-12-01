@@ -26,7 +26,7 @@ import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { PAGE_INFO_STRIDE } from '../../../visibility/types.ts'
 import { pagedShadowCandidateBytes } from '../pagedShadow/bytes/renderBytes.ts'
-import { workBytes } from './rowBuffers.ts'
+import { casterFeedBytes, workBytes } from './rowBuffers.ts'
 
 /** The bytes of each buffer the room sizes, at `room` casters: the raster's candidates, the casters'
  *  list, their decoded clusters (a page-table row each) and the decode's work. Each is affine in the room. */
@@ -80,12 +80,15 @@ export function noteCastersFound(peak: PagedShadowCasterPeak, found: number) {
   return found <= peak.limit
 }
 
-/** Bytes the lists the room sizes take at `room` casters. */
-const roomBytes = (room: number) => {
-  let bytes = 0
-  for (let k = 0; k < SIZED_BY_ROOM.length; k++) bytes += SIZED_BY_ROOM[k]!(room)
-  return bytes
-}
+/** Bytes the buffers the room sizes take at `room` casters: the raster's candidates and the casters'
+ *  feed, as it is made (`casterFeedBytes`). */
+const roomBytes = (room: number) => pagedShadowCandidateBytes(room) + casterFeedBytes(room)
+
+/** The room a frame whose casters may grow to `limit` asks of `peak`: a quarter past its mark, a
+ *  power of two, the first room at least (`visibleCapFor`), never under the room drawn before; none
+ *  where nothing casts. */
+const askedRoom = ({ found, room }: PagedShadowCasterPeak, limit: number) =>
+  limit <= 0 ? 0 : Math.max(room, visibleCapFor(found, limit))
 
 /**
  * The room of a frame whose casters may grow to `limit` (`pagedShadowCasterLimit`), on a ledger
@@ -98,7 +101,7 @@ const roomBytes = (room: number) => {
  */
 export function followCasterRoom(peak: PagedShadowCasterPeak, limit: number, admits: number) {
   const before = peak.room
-  let room = limit <= 0 ? 0 : Math.max(before, visibleCapFor(peak.found, limit))
+  let room = askedRoom(peak, limit)
   if (before > 0 && room > before && roomBytes(room) - roomBytes(before) > admits) {
     room = before
     limit = before
@@ -134,7 +137,5 @@ export function pagedShadowCasterRoom(
   device: Pick<GPUDevice, 'limits'>,
 ) {
   const limit = pagedShadowCasterLimitOf(rt, device)
-  if (limit <= 0) return 0
-  const { found, room } = rt.lights.casterPeak
-  return Math.min(limit, Math.max(room, visibleCapFor(found, limit)))
+  return limit <= 0 ? 0 : Math.min(limit, askedRoom(rt.lights.casterPeak, limit))
 }

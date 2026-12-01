@@ -60,9 +60,6 @@ export interface RuntimeFields {
    *  fields no longer hold that far back (`CLOSED_HELD`). One reader, which asks from the version it last read: what it is handed is let
    *  go. The scene places the fields of those trees alone, never reading every root again (`../objectTracker.ts`). */
   endedSince(since: number): readonly RayTracingTree[] | undefined
-  /** How many builds were asked, one a tree, and how many ended with a field: what a load waits on, for its indicator to read. */
-  readonly asked: number
-  readonly built: number
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
@@ -224,7 +221,6 @@ async function measureLine(fields: Fields) {
  *  not already. */
 function ask(fields: Fields, tree: RayTracingTree, root: TrackedRoot, into: Build['into']) {
   fields.queued++
-  fields.asked++
   let end!: () => void
   const over = new Promise<void>((done) => (end = done))
   fields.ended = fields.ended.then(() => over)
@@ -258,14 +254,13 @@ export function createRuntimeFields(
 ): RuntimeFields {
   const abort = new AbortController()
   const fields: Fields = {
-    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, timed, order, line: [] },
-    builtField: built,
+    ...{ abort, kernel: kernelOf(abort.signal), tasks, failed, built, timed, order, line: [] },
     measuring: false,
     resume() {
       if (!fields.measuring) void measureLine(fields)
     },
     ...{ cpu: new Map(), raced: [], ended: Promise.resolve(), working: new Set() },
-    ...{ version: 0, closed: [], closedFrom: 0, queued: 0, asked: 0, built: 0, mesh: -1 },
+    ...{ version: 0, closed: [], closedFrom: 0, queued: 0, mesh: -1 },
   }
   const held = new WeakMap<RayTracingTree, Build['into']>()
   return {
@@ -287,12 +282,6 @@ export function createRuntimeFields(
       return fields.version
     },
     endedSince: (since) => endedSince(fields, since),
-    get asked() {
-      return fields.asked
-    },
-    get built() {
-      return fields.built
-    },
     get building() {
       return fields.queued > 0
     },
