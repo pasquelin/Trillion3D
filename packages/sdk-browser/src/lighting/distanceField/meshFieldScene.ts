@@ -8,6 +8,7 @@ import { createHlodObjects, type HlodDraws } from './hlodObjects.ts'
 import { createObjectBuffers } from './objectBuffers.ts'
 import {
   createObjectTracker,
+  type EndedFields,
   type ModifiedBoxes,
   type RuntimeField,
   type TrackedRoot,
@@ -140,12 +141,13 @@ function updateScene(
   }
 }
 
-/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, read by passes laid out by `sceneLayout`. */
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
 export function createMeshFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
   sceneLayout: GPUBindGroupLayout,
   runtime?: RuntimeField,
+  ended?: EndedFields,
 ) {
   const atlas = createAtlasState()
   // A mesh's tiles, in the file's order: a root places each of them.
@@ -155,7 +157,7 @@ export function createMeshFieldScene(
   const objects = createObjectBuffers(device)
   const scene: SceneParts = {
     atlas,
-    tracker: createObjectTracker(meshes, atlas, runtime),
+    tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
     objects,
     streaming: createStreaming(device, sceneLayout),

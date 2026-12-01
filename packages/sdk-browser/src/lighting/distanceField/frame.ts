@@ -21,6 +21,7 @@ import {
 } from './scene.ts'
 import { asksRuntimeFields, buildsRuntimeFields, runtimeFieldsOf } from './runtime/sessionFields.ts'
 import { startVoxelKernel } from './runtime/voxelKernel.ts'
+import type { EndedFields } from './objectTracker.ts'
 import { globalPipelinesOf } from './globalPipelines.ts'
 import { streamingStagesOf } from './streaming.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
@@ -96,14 +97,32 @@ export function startDistanceFieldPrograms(
   if (runtime) startVoxelKernel(device)
 }
 
+/** The builds of the session's run-time fields as its scene follows them (`EndedFields`): none ended while none was asked. A
+ *  field that lands places the placements of its tree alone (`../objectTracker.ts` `placeEnded`), where it read every root and
+ *  placement again — on a world of some thousand trees and thousands of placements, one such read an image a field landed (#1606). */
+function endedFieldsOf(rt: Pick<WebgpuPagesRuntime, 'runtimeFields'>): EndedFields {
+  return {
+    get version() {
+      return rt.runtimeFields?.fields.version ?? 0
+    },
+    endedSince: (since) =>
+      rt.runtimeFields ? rt.runtimeFields.fields.endedSince(since) : since === 0 ? [] : undefined,
+  }
+}
+
 /** The state of `rt`, made at the first image of a session whose cache has distance fields, or that holds a mesh cut at run time that asks for one. */
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.distanceFields) return rt.distanceFields
   if (!hasDistanceFields(rt)) return undefined
   const fields = rt.context.distanceFields
   const state: DistanceFieldFrameState = {
-    scene: createDistanceFieldScene(device, fields ?? [], rt.run.gate, (root) =>
-      state.buildsRuntime ? runtimeFieldsOf(rt, device).fields.fieldOf(root) : undefined,
+    scene: createDistanceFieldScene(
+      device,
+      fields ?? [],
+      rt.run.gate,
+      (root) =>
+        state.buildsRuntime ? runtimeFieldsOf(rt, device).fields.fieldOf(root) : undefined,
+      endedFieldsOf(rt),
     ),
     settings: {} as WorldFieldSettings,
     buildsRuntime: false,
@@ -159,8 +178,9 @@ export function encodeDistanceFields(
       ranksEpoch: rt.layout.ranksEpoch,
       world: rt.run.gpuSelection?.world,
       moving: state.moving,
-      // A placement cut at run time is read again when a field was built for one, or the setting changed.
-      epoch: (rt.runtimeFields?.fields.version ?? 0) * 2 + Number(state.buildsRuntime),
+      // The roots are read again as a whole when the setting changed; a field built places its own tree's
+      // placements alone (`endedFieldsOf`).
+      epoch: Number(state.buildsRuntime),
       revision: rootsRevision(),
       writtenRank,
       origin,
