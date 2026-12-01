@@ -1,71 +1,95 @@
 // A request that brings nothing is given up as the network fails, never waited for without end: a
 // server that answers nothing, a body that stops in the middle (a file cut short behind a length
-// that promised more). A slow body is never cut, and the caller's own abort keeps its reason.
+// that promised more). Either is a failure that may pass, asked again by the read policy
+// (`checked`). A slow body is never cut, and the caller's own abort keeps its reason.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checked } from './checked.ts'
 import { watchActivity } from './activityWatch.ts'
+import { QUICK_TRIES } from './readBackoff.ts'
 import { activityWaits, silentFetch } from './activityWatch.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 const URL_ = 'http://cache/pages/0003.bin'
 const turn = () => new Promise((wake) => setImmediate(wake))
+/** The reads settle: a quick wait of 0 (`Math.random` at 0) ran out, and the turns after it. */
+const settle = async () => {
+  await new Promise((wake) => setTimeout(wake, 5))
+  for (let i = 0; i < 8; i++) await turn()
+}
 
 /** Whether `promise` has settled yet, and how. */
 function watched<T>(promise: Promise<T>) {
-  const state = { settled: false, error: undefined as unknown }
+  const state = { settled: false, error: undefined as unknown, value: undefined as T | undefined }
   promise.then(
-    () => (state.settled = true),
+    (value) => ((state.settled = true), (state.value = value)),
     (error) => ((state.settled = true), (state.error = error)),
   )
   return state
 }
 
-test('a server that answers nothing is given up after the wait, as the network fails', async (t) => {
+test('a server that answers nothing is given up after each wait, as the network fails, and asked again till its tries are spent', async (t) => {
   const time = activityWaits(t)
-  t.mock.method(globalThis, 'fetch', silentFetch)
-  const read = watched(checked(URL_, undefined, 1))
+  t.mock.method(Math, 'random', () => 0) // no quick wait between the tries
+  const fetched = t.mock.method(globalThis, 'fetch', silentFetch)
+  const read = watched(checked(URL_))
   await turn()
   assert.equal(read.settled, false, 'waited for while the wait runs')
+  for (let wait = 1; wait < QUICK_TRIES; wait++) {
+    await time.elapse()
+    await settle()
+    assert.deepEqual([read.settled, fetched.mock.callCount()], [false, wait + 1], 'asked again')
+  }
   await time.elapse()
+  await settle()
   const error = read.error as { code: string; message: string; details: { status: null } }
   assert.equal(error.code, 'RESOURCE_HTTP_ERROR')
-  assert.match(error.message, /pages\/0003\.bin: TimeoutError: No byte came for 30 s/)
-  assert.equal(error.details.status, null, 'refused as the network: asked again by its owner')
+  assert.match(
+    error.message,
+    /pages\/0003\.bin: TimeoutError: No byte came for 30 s \(6 requests\)/,
+  )
+  assert.equal(error.details.status, null, 'refused as the network: a cause that may pass')
 })
 
-test('a body that stops in the middle fails after a wait; one that keeps coming is never cut', async (t) => {
+test('a body that stops in the middle is asked again after a wait, the bytes given skipped; one that keeps coming is never cut', async (t) => {
   const time = activityWaits(t)
+  t.mock.method(Math, 'random', () => 0)
   let body!: ReadableStreamDefaultController<Uint8Array>
-  t.mock.method(globalThis, 'fetch', async () => {
+  const fetched = t.mock.method(globalThis, 'fetch', async () => {
     const stream = new ReadableStream<Uint8Array>({ start: (control) => void (body = control) })
     return new Response(stream, { status: 200 })
   })
-  const slow = await checked(URL_, undefined, 1)
+  const slow = await checked(URL_)
   const bytes = watched(slow.arrayBuffer())
   for (let chunk = 0; chunk < 3; chunk++) {
     body.enqueue(new Uint8Array([chunk]))
-    await turn()
+    await settle()
     await time.elapse()
   }
   body.close()
-  await turn()
+  await settle()
   assert.deepEqual([bytes.settled, bytes.error], [true, undefined], 'a slow body is read whole')
-  const cut = await checked(URL_, undefined, 1)
+  const cut = await checked(URL_)
   const rest = watched(cut.arrayBuffer())
   body.enqueue(new Uint8Array([1]))
-  await turn()
+  await settle()
   await time.elapse()
   assert.equal(rest.settled, false, 'a byte came in that wait: another one')
+  const asked = fetched.mock.callCount()
   await time.elapse()
-  assert.equal((rest.error as DOMException | undefined)?.name, 'TimeoutError')
+  await settle()
+  assert.deepEqual([rest.settled, fetched.mock.callCount()], [false, asked + 1], 'asked again')
+  body.enqueue(new Uint8Array([1, 2]))
+  body.close()
+  await settle()
+  assert.deepEqual([...new Uint8Array(rest.value!)], [1, 2], 'each byte given once')
 })
 
 test("the caller's abort keeps its own reason, and nothing waits after it", async (t) => {
   const time = activityWaits(t)
   t.mock.method(globalThis, 'fetch', silentFetch)
   const caller = new AbortController()
-  const read = checked(URL_, caller.signal, 1)
+  const read = checked(URL_, caller.signal)
   caller.abort(new Error('the view moved on'))
   await assert.rejects(read, /the view moved on/)
   await time.elapse()

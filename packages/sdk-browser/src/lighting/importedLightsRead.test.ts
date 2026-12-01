@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadImportedLights } from './importedLights.ts'
 import { answering, refusedWith } from '../geometry/cluster/answers.fixture.ts'
+import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 
 const BASE = 'https://cache.test/model/'
 
@@ -26,12 +27,13 @@ test('a lights read aborted while its body arrives rejects, never answering no l
   await assert.rejects(loadImportedLights(BASE, abort.signal), /closed/)
 })
 
-test('a lights file the server refuses otherwise (a 503 twice, a 401) fails the read by its address', async (t) => {
+test('a lights file the server refuses otherwise (a 503 at every quick try, a 401) fails the read by its address', async (t) => {
   for (const status of [503, 401]) {
     t.mock.restoreAll()
+    t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
     const asked = answering(t, 'lights.json', [status])
     await assert.rejects(loadImportedLights(BASE), refusedWith(status, 'lights.json'))
-    assert.equal(asked.length, status === 503 ? 2 : 1)
+    assert.equal(asked.length, status === 503 ? QUICK_TRIES : 1)
   }
 })
 

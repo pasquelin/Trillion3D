@@ -44,14 +44,14 @@ test('a range of a held file answers that range alone, as the page cache reads p
   noFetch(t)
   const file = Uint8Array.from({ length: 64 }, (_, k) => k)
   const url = `${held(t, [['pages.bin', file]])}pages.bin`
-  const answer = await checked(url, undefined, 1, { headers: { Range: 'bytes=10-13' } })
+  const answer = await checked(url, undefined, { headers: { Range: 'bytes=10-13' } })
   assert.equal(answer.status, 206)
   assert.equal(answer.headers.get('content-range'), 'bytes 10-13/64')
   assert.deepEqual(new Uint8Array(await answer.arrayBuffer()), bytes(10, 11, 12, 13))
   const cache = createPageCache()
   const read = await cache.readRange(url, 40, 5)
   assert.deepEqual(new Uint8Array(read), bytes(40, 41, 42, 43, 44))
-  await assert.rejects(checked(url, undefined, 1, { headers: { Range: 'bytes=64-70' } }), (error) =>
+  await assert.rejects(checked(url, undefined, { headers: { Range: 'bytes=64-70' } }), (error) =>
     refused(error, 416),
   )
 })
@@ -100,11 +100,11 @@ test('a file is found by its name as the address writes it, else decoded; one th
     ['a c.bin', bytes(7)],
   ])
   const read = async (path: string) =>
-    new Uint8Array(await (await checked(new URL(path, base).href, undefined, 1)).arrayBuffer())
+    new Uint8Array(await (await checked(new URL(path, base).href)).arrayBuffer())
   assert.deepEqual(await read('50%.png'), bytes(5), 'a literal %')
   assert.deepEqual(await read('a%20b.bin'), bytes(6), 'a name that holds %20')
   assert.deepEqual(await read('a c.bin'), bytes(7), 'a space the address escaped')
-  await assert.rejects(checked(`${base}100%`, undefined, 1), (error) => refused(error, 404))
+  await assert.rejects(checked(`${base}100%`), (error) => refused(error, 404))
 })
 
 // A held folder answers every range by its bytes alone: the page cache never keeps a whole file

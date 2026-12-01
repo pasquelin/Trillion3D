@@ -12,7 +12,6 @@ import {
   type BakedLightVolumeData,
 } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type { ByteMeter } from '../../geometry/cluster/byteMeter.ts'
-import { ONE_REQUEST } from '../../geometry/cluster/checked.ts'
 import type { ReadRange } from '../../geometry/cluster/ranged.ts'
 import {
   forgettingRead,
@@ -81,10 +80,7 @@ async function readBakedLightVolume(
   const data = parseBakedLightVolume(new Uint8Array(buffer))
   const sky = !!data.skyOpenDirection
   const readCell = async (cell: BakedLightVolumeCell, own?: AbortSignal) => {
-    const bytes = await readRange(url, cell.offset, cell.bytes, {
-      attempts: ONE_REQUEST,
-      signal: own ?? signal,
-    })
+    const bytes = await readRange(url, cell.offset, cell.bytes, { signal: own ?? signal })
     return parseBakedLightVolumeCell(
       await verify(bytes, cell.bytes, cell.sha256, 'a corrupt cell'),
       cell,
