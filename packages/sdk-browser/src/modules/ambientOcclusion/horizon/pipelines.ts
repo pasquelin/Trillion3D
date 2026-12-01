@@ -6,6 +6,7 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../../gpu/core/deviceTenure.ts'
 import { preparedPipelines } from '../../../gpu/core/preparedPipelines.ts'
 import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
@@ -50,11 +51,20 @@ function spatialLayoutEntries(): GPUBindGroupLayoutEntry[] {
 /** The label of a horizon program. */
 const labelOf = (name: string) => `${AMBIENT_OCCLUSION_PASS} horizon ${name}`
 
+/** The stand-ins a horizon pass that reads no history or no vectors is bound to: a white texel — the history of an image with none: the
+ *  occlusion of nothing —, and a texel of zero vectors. Made once in the device's tenure (`deviceTenure.ts`): no pass writes them. */
+const horizonStandIns = oncePerSharedDevice((device: GPUDevice) => ({
+  noHistory: standInTexture(device, labelOf('no history'), HORIZON_FORMAT, {
+    fill: 255,
+  }).createView(),
+  noVectors: standInTexture(device, labelOf('no vectors'), VECTOR_FORMAT).createView(),
+}))
+
 /**
  * THE HORIZON SEARCH'S PROGRAMS, once a device: one search for each shape an image asks (`HorizonShape`), the spatial filter (a
  * compute stage, on a layout of its own) and the temporal filter and the upsample, each prepared off the thread, the frame held until they landed
  * (`PreparedPipeline.ask`); the layout of their one group, and the stand-ins a pass that reads no history or no vectors is
- * bound to: a white texel — the history of an image with none: the occlusion of nothing —, and a texel of zero vectors.
+ * bound to (`horizonStandIns`, the device's tenure's).
  */
 export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
   const layout = device.createBindGroupLayout({
@@ -89,8 +99,6 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     undefined,
     labelOf('spatial'),
   )
-  const white = standInTexture(device, labelOf('no history'), HORIZON_FORMAT, { fill: 255 })
-  const noVectors = standInTexture(device, labelOf('no vectors'), VECTOR_FORMAT)
   return {
     device,
     layout,
@@ -99,7 +107,6 @@ export const horizonPrograms = oncePerDevice((device: GPUDevice) => {
     spatial,
     temporal: make(HORIZON_TEMPORAL_WGSL, 'hzTemporalMain', labelOf('temporal')),
     upsample: make(HORIZON_UPSAMPLE_WGSL, 'hzUpsampleMain', labelOf('upsample')),
-    noHistory: white.createView(),
-    noVectors: noVectors.createView(),
+    ...horizonStandIns(device),
   }
 })
