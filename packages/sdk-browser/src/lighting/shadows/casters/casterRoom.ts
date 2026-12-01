@@ -12,8 +12,10 @@
  * the room sizes — the raster's candidates, 256 bytes each, the casters' list, their decoded clusters,
  * the decode's work, each a storage buffer bound whole (`storageBufferCap`, as `limitedCaps` holds the
  * cut's) —, and the room grows only where the device's ledger admits its growth: it asks no buffer the
- * device refuses nor bytes the memory plan did not grant, and the plan funds the room the frame asks
- * (`pagedShadowRenderFloorBytes`, `shadowRowBytes`). A frame found past the room it was drawn with
+ * device refuses nor bytes the memory plan did not grant. The plan funds the room the frame holds —
+ * never shrunk: a limit fallen under it keeps it — and ahead of it the room the frames' mark aims at
+ * within the limit, which the ledger may have refused (`pagedShadowCasterRoom`,
+ * `pagedShadowRenderFloorBytes`, `shadowRowBytes`). A frame found past the room it was drawn with
  * dropped casters from the pages it drew: they are drawn again once the room holds them
  * (`followCasterRoom`). Past the limit the overflow is said (`landPoolFeedback`); a room that grows
  * to what was found is no overflow.
@@ -130,12 +132,15 @@ export const followPagedShadowCasterRoom = (
 ) =>
   followCasterRoom(rt.lights.casterPeak, pagedShadowCasterLimitOf(rt, device), ledgerRoom(device))
 
-/** The casters' room the memory plan funds beside a shadow set: the room the frames ask, the first
- *  room before any (`visibleCapFor`), within the limit. */
+/** The casters' room the memory plan funds beside a shadow set: never under the room the last frame
+ *  was drawn with — its buffers, which never shrink, hold that much, whatever the limit fell to since
+ *  —, and ahead of it the room the frames' mark aims at within the limit, the first room before any
+ *  (`visibleCapFor`): reserved where the ledger refused that growth, so the next frame may take it. */
 export function pagedShadowCasterRoom(
   rt: Pick<WebgpuPagesRuntime, 'layout' | 'context' | 'lights'>,
   device: Pick<GPUDevice, 'limits'>,
 ) {
+  const peak = rt.lights.casterPeak
   const limit = pagedShadowCasterLimitOf(rt, device)
-  return limit <= 0 ? 0 : Math.min(limit, askedRoom(rt.lights.casterPeak, limit))
+  return Math.max(peak.room, limit <= 0 ? 0 : Math.min(limit, askedRoom(peak, limit)))
 }

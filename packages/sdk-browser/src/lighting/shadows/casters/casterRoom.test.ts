@@ -153,3 +153,43 @@ test("the casters' overflow is said only past the room's limit", () => {
   landPoolFeedback(readback(2 << 20), 0, cache, past, settles, '', peak)
   assert.equal(past.recent(0), PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES, 'past the limit: said')
 })
+
+test('the plan funds never less than the casters the frames hold, the limit rising, falling, the ledger refusing', () => {
+  // The casters' buffers never shrink (`ensureCasterFeed`): the plan, read before each frame and
+  // after it, funds at least the room they hold, whatever the limit and the ledger did since.
+  for (let seed = 1; seed <= 40; seed++) {
+    let state = seed
+    const random = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      return state % n
+    }
+    const { device } = fakeDevice()
+    const rt = session(1 << 20)
+    const layout = (rt as unknown as { layout: { clusters: { casterCount: number } } }).layout
+    const peak = rt.lights.casterPeak
+    const feeds = { lights: {} } as unknown as WebgpuPagesRuntime
+    let held = 0
+    for (let frame = 0; frame < 60; frame++) {
+      // Streaming brings clusters in or evicts them: the clusters that may cast rise or fall.
+      const pick = random(4)
+      if (pick === 0) layout.clusters.casterCount = random(4) ? 1 + random(1 << 21) : 0
+      else if (pick === 1)
+        layout.clusters.casterCount = Math.max(1, layout.clusters.casterCount >> 3)
+      const planned = pagedShadowCasterRoom(rt, DEVICE)
+      assert.ok(
+        planned >= held,
+        `seed ${seed}, frame ${frame}: ${planned} planned before, ${held} held`,
+      )
+      // A frame with no cluster that may cast draws its pages empty, the room as it was
+      // (`pagedShadowProject.ts`).
+      if (layout.clusters.casterCount > 0) {
+        noteCastersFound(peak, random(1 << 21))
+        const admits = random(3) ? Infinity : random(1 << 22)
+        followCasterRoom(peak, pagedShadowCasterLimitOf(rt, DEVICE), admits)
+        held = ensureCasterFeed(feeds, device, peak.room, peak.room).cap
+      }
+      const after = pagedShadowCasterRoom(rt, DEVICE)
+      assert.ok(after >= held, `seed ${seed}, frame ${frame}: ${after} planned after, ${held} held`)
+    }
+  }
+})
