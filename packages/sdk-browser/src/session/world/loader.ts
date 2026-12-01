@@ -1,5 +1,5 @@
-import type { LoadOptions } from './scene.ts'
-import { placeModel, type LoadedModel } from './models/loadedModel.ts'
+import type { CompiledInPage, LoadOptions } from './scene.ts'
+import { placeModel, watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import type { ModelReading } from './models/modelLoad.ts'
 import { families } from '../host/families.ts'
 import { answerModelInstances } from './models/modelInstances.ts'
@@ -8,6 +8,7 @@ import type { PageCache } from '../../geometry/streaming/pageCache.ts'
 import { createDeferred, settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
+import { heldFolders } from '../../geometry/streaming/heldFolders.ts'
 
 /** Who hears the models a world reads. */
 type Hears = {
@@ -122,7 +123,17 @@ export function worldModelLoader(
     flights.fly(loading, waits, heard?.ended)
     return loading
   }
+  const inPage = heldModels(load, (base) => {
+    // The models read from it are forgotten: a load of it again reads its bytes again.
+    for (const key of read.keys())
+      if (key.slice(key.indexOf(' ') + 1).startsWith(base)) read.delete(key)
+  })
   return Object.assign(load, {
+    /** The model compiled in the page `compiled` loaded, its folder held while a model of it
+     *  stands (`heldModels`). */
+    compiled: inPage.load,
+    /** Every folder of a model compiled in the page let go: the world is disposed. */
+    dispose: inPage.dispose,
     /** The loads a session about to open waits for; none when there are none. */
     loading: flights.waited,
     /** Every load in flight, until its model is in the scene or its load failed; none when there
@@ -135,4 +146,55 @@ export function worldModelLoader(
       flights.added(model)
     },
   })
+}
+
+/** A folder held for the models of one compilation: its address, the models of it standing and
+ *  its loads under way. */
+type HeldFolder = { base: string; models: number; loads: number }
+
+/**
+ * The models compiled in the page a world loads (`scene.load(compiled)`): each compilation's folder
+ * held in memory (`heldFolders`) at an address of its own, its pointer loaded from there by `load`
+ * as any manifest — a second load of the same compilation another placement of the model read
+ * first —, and let go once no model of it stands and no load of it is under way: its last model
+ * destroyed (a model removed may be added back, its bytes kept), its load failed, or the world
+ * disposed (`dispose`). `forget` is told each folder let go, so the world forgets the models it
+ * read from it.
+ */
+function heldModels(
+  load: (url: string, options: LoadOptions) => Promise<LoadedModel>,
+  forget: (base: string) => void,
+) {
+  const folders = new Map<ReadonlyMap<string, Uint8Array>, HeldFolder>()
+  let disposed = false
+  const letGo = (files: ReadonlyMap<string, Uint8Array>, folder: HeldFolder) => {
+    if (folders.get(files) !== folder) return
+    folders.delete(files)
+    heldFolders.release(folder.base)
+    forget(folder.base)
+  }
+  const settle = (files: ReadonlyMap<string, Uint8Array>, folder: HeldFolder) => {
+    if (disposed || (!folder.models && !folder.loads)) letGo(files, folder)
+  }
+  return {
+    async load({ files, scope }: CompiledInPage, options: LoadOptions) {
+      const folder = folders.get(files) ?? { base: heldFolders.hold(files), models: 0, loads: 0 }
+      folders.set(files, folder)
+      folder.loads++
+      try {
+        const model = await load(`${folder.base}native/${scope}/manifest.json`, options)
+        folder.models++
+        // Destroyed, it stands no more; told whatever the worlds owe it, it owes nothing itself.
+        watchPlacement(model, () => (folder.models--, settle(files, folder), false))
+        return model
+      } finally {
+        folder.loads--
+        settle(files, folder)
+      }
+    },
+    dispose() {
+      disposed = true
+      for (const [files, folder] of folders) letGo(files, folder)
+    },
+  }
 }

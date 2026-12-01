@@ -526,7 +526,7 @@ function builtParts(
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
-    ...{ partition, particles, listener, loading },
+    ...{ partition, particles, listener, loading, loader },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -557,6 +557,9 @@ export interface WorldParts {
   particles: ReturnType<typeof createParticleSet>
   /** Its ears (`world.listener`), whose life the audio module starts and stops. */
   listener: WorldListener
+  /** What reads the models its scene loads (`worldModelLoader`): the folders of the models
+   *  compiled in the page it holds are let go with the world. */
+  loader: ReturnType<typeof worldLoaderOf>
   /** What a person in front of it waits for (`world.loading`, `loading/state.ts`). */
   loading: WorldLoadingState
 }

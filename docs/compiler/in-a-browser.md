@@ -27,6 +27,7 @@ const compiled = await prepareInBrowser(
   },
 )
 // compiled.files: Map<'native/full/<key>/clusters.json' | …, Uint8Array>, the cache folder
+const model = await world.scene.load(compiled) // read from those bytes: no server, no request
 ```
 
 | Option                 | Meaning                                                                                                                                          | Default                      |
