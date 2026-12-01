@@ -34,18 +34,35 @@ test('a bitmap and a data picture are the decoder’s own, with no canvas betwee
   assert.equal(map.flipY, true, 'a page geometry runs its coordinates up')
 })
 
-test('every loader read takes a signal: its caller gets out of a read that waits', async (t) => {
+test('every loader read takes an options object with a signal: its caller gets out of a read that waits', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(new Uint8Array([0])))
   const stop = new AbortController()
   stop.abort(new Error('left'))
+  const options = { signal: stop.signal }
   const reads = [
-    loader.texture('https://example.test/a.png', stop.signal),
-    loader.cubeTexture(['https://example.test/a.png'], stop.signal),
-    loader.imageBitmap('https://example.test/a.png', stop.signal),
-    loader.data('https://example.test/a.png', stop.signal),
-    loader.file('https://example.test/a.json', 'json', stop.signal),
-    loader.sound('https://example.test/a.ogg', stop.signal),
-    loader.lightProfile('https://example.test/a.ies', stop.signal),
+    loader.texture('https://example.test/a.png', options),
+    loader.cubeTexture(['https://example.test/a.png'], options),
+    loader.imageBitmap('https://example.test/a.png', options),
+    loader.data('https://example.test/a.png', options),
+    loader.file('https://example.test/a.json', 'json', options),
+    loader.sound('https://example.test/a.ogg', options),
+    loader.lightProfile('https://example.test/a.ies', options),
   ]
   for (const read of reads) await assert.rejects(read, /left/)
+})
+
+test('a loader handed to Array.map takes its index for nothing', async (t) => {
+  const decode = async () => ({ width: 1, height: 1 })
+  const scope = globalThis as Record<string, unknown>
+  const kept = {
+    createImageBitmap: scope.createImageBitmap,
+    OffscreenCanvas: scope.OffscreenCanvas,
+  }
+  Object.assign(scope, { createImageBitmap: decode, OffscreenCanvas: undefined })
+  t.after(() => Object.assign(scope, kept))
+  t.mock.method(globalThis, 'fetch', async () => new Response('text'))
+  const urls = ['https://example.test/a.png', 'https://example.test/b.png']
+  assert.equal((await Promise.all(urls.map(loader.texture))).length, 2)
+  assert.equal((await Promise.all(urls.map(loader.imageBitmap))).length, 2)
+  assert.deepEqual(await Promise.all(urls.map(loader.file)), ['text', 'text'])
 })
