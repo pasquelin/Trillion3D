@@ -52,6 +52,14 @@ export const materialWallBayAt = (b: number): Vec3 => [
 const materialWallSide = (load: number) => Math.min(2 + Math.round(load), 9)
 const materialWallSectionCount = (load: number) => Math.max(1, Math.round(load) - 6)
 
+/** The radius of a cell's sphere and disc before the cell's scale, metres. */
+const CELL_RADIUS = 0.42
+/** The front of the board behind a grid, z: clear by 3 cm of the deepest cell, a sphere of the
+ *  least load's grid, the largest; the board's depth; the card's stripes 5 mm before its face. */
+const BOARD_FRONT = -((CELL_RADIUS * GRID) / materialWallSide(1) + 0.03)
+const BOARD_DEPTH = 0.05
+const STRIPES_Z = BOARD_FRONT + 0.005
+
 /** The nodes `make` makes, the first `count` of which stand in `parent`: each made the first time a
  *  count asks for it, taken out when a lower count leaves it — `shownNodes` of `room.ts` for any
  *  parent, a group's too. */
@@ -74,8 +82,8 @@ export function materialWallKit(engine: ChartEngine): MaterialWallKit {
   const { geometry } = engine
   const plates = (shape: ReturnType<typeof geometry.plane>) => shape.scale(0.9, 0.9, 0.9)
   const shapes = {
-    sphere: geometry.sphere(0.42, 64, 32),
-    disc: geometry.cylinder(0.42, 0.42, 0.04, 64).rotateX(Math.PI / 2),
+    sphere: geometry.sphere(CELL_RADIUS, 64, 32),
+    disc: geometry.cylinder(CELL_RADIUS, CELL_RADIUS, 0.04, 64).rotateX(Math.PI / 2),
     strip: geometry.box(0.86, 0.2, 0.05),
     block: geometry.box(0.7, 0.7, 0.5),
     leaf: materialWallLeaf(geometry),
@@ -128,8 +136,8 @@ function panel(
   return node
 }
 
-/** What stands behind bay `bay`, whose grid's middle is `at`: a board; a white card and its
- *  stripes; the furnace's box, closed round the grid;
+/** What stands behind bay `bay`, whose grid's middle is `at`: a board, or a white card and its
+ *  stripes, clear of every cell before it (`BOARD_FRONT`); the furnace's box, closed round the grid;
  *  or, open, a lamp behind it (`backlight`). */
 function backOf(
   kit: MaterialWallKit,
@@ -138,11 +146,15 @@ function backOf(
   [x, y]: Vec3,
   backlight: () => MaterialWallObject,
 ): MaterialWallObject[] {
-  const board = (paint: Matter) => panel(kit, paint, [GRID + 0.2, GRID + 0.2, 0.05], [x, y, -0.35])
+  const board = (paint: Matter) =>
+    panel(kit, paint, [GRID + 0.2, GRID + 0.2, BOARD_DEPTH], [x, y, BOARD_FRONT - BOARD_DEPTH / 2])
   if (bay.back === 'board') return [board(matter.board)]
   if (bay.back === 'card') {
     const { stripes } = kit.shapes
-    return [board(matter.card), panel(kit, matter.stripes, [GRID, GRID, 1], [x, y, -0.32], stripes)]
+    return [
+      board(matter.card),
+      panel(kit, matter.stripes, [GRID, GRID, 1], [x, y, STRIPES_Z], stripes),
+    ]
   }
   if (bay.back === 'furnace') {
     const box = panel(kit, matter.furnace, [GRID + 0.4, GRID + 0.4, 3], [x, y, 0.2])

@@ -23,11 +23,15 @@
  *   through a window blind, a spot wearing a batwing profile, a red, a green and a blue spot
  *   overlapping, white where all three meet.
  *
- * The stations: the whole hall from its front corner, high; among the crowd's lamps at floor level,
+ * The stations: the whole hall from its front corner, high; at the crowd's front at floor level,
  * the near beads leaving the screen; the four plates from where they mirror the balls; the
  * rectangles along their ramp at a grazing angle; inside the glowing room; the back wall of shaped
  * and mixing lights; the ranges and the tiny bulbs before the huge panel; and a cut to straight down
- * from the ceiling on the crowd, every lamp at once.
+ * from the ceiling on the crowd, every lamp at once, its field as wide as the highest lamp nearest
+ * the eye asks (`MANY_LIGHTS_DOWN_FOV`); from there the tour glides back to the first. The eye
+ * passes four points it does not stand at, so that no glide carries it through a solid — along
+ * the crowd's front, round the plates' east end, over the glowing room's wall going in and coming
+ * out —: each is a station of the list, stood at for no time.
  *
  * The load multiplies the crowd: eight lamps at 1, doubled at each step, 4096 at 10; the page opens
  * at 5, 128 lamps. The share that casts a shadow grows with it, from a thirty-second at 1 to a
@@ -38,20 +42,32 @@
 import { hardChart, type Station } from './hard.ts'
 import { stage } from './room.ts'
 import { manyLightsBays, MANY_LIGHTS_PLATES_EYE } from './manyLightsBays.ts'
-import { manyLightsCrowd, manyLightsHall } from './manyLightsCrowd.ts'
+import {
+  MANY_LIGHTS_DOWN_EYE,
+  MANY_LIGHTS_DOWN_FOV,
+  manyLightsCrowd,
+  manyLightsHall,
+} from './manyLightsCrowd.ts'
 import { manyLightsKit, manyLightsShadowSwitch } from './manyLightsKit.ts'
 import { manyLightsWall } from './manyLightsWall.ts'
 import { manyLightsGlowRoom, manyLightsMotion } from './manyLightsWest.ts'
 
-const STATIONS: readonly Station[] = [
+export const MANY_LIGHTS_STATIONS: readonly Station[] = [
   { eye: [18, 7.4, 18.5], target: [-4, 0.5, -6], fov: 75 },
-  { eye: [-18.5, 0.45, 18.5], target: [-6, 1.6, 6], fov: 65 },
+  { eye: [-18.5, 0.45, 19.5], target: [-6, 1.6, 6], fov: 65 },
+  // Along the crowd's front, between its lamps and the wall, not through its clutter.
+  { eye: [0, 1.2, 19.5], target: [10, 1.4, 2], fov: 55, stand: 0 },
   { eye: MANY_LIGHTS_PLATES_EYE, target: [10, 1.4, 2], fov: 50 },
+  // Round the plates' east end, not through them and the rectangles' widest panel.
+  { eye: [18.5, 2, 9], target: [2, 0.5, -6.5], fov: 52, stand: 0 },
   { eye: [19, 1, -4], target: [2, 0.5, -6.5], fov: 55 },
+  // Over the glowing room's wall, which stands 4 m high under the hall's 8, and back over it.
+  { eye: [1, 5, -1.5], target: [-6, 0.6, -7], fov: 62, stand: 0 },
   { eye: [-17.5, 2.6, -1.5], target: [-6, 0.6, -7], fov: 70 },
+  { eye: [1, 5, -1.5], target: [10, 2.2, -20], fov: 72, stand: 0 },
   { eye: [10, 2.2, -10.5], target: [10, 2.2, -20], fov: 75 },
-  { eye: [3, 3.2, 19.5], target: [12, 0.6, 13], fov: 70 },
-  { eye: [-10, 7.8, 9.75], target: [-10, 0, 9.74], fov: 90, glide: 0 },
+  { eye: [3, 3.2, 19.5], target: [12, 0.6, 13], fov: 70, glide: 0 },
+  { eye: MANY_LIGHTS_DOWN_EYE, target: [-10, 0, 9.74], fov: MANY_LIGHTS_DOWN_FOV },
 ]
 
 export const manyLights = hardChart({
@@ -61,7 +77,7 @@ export const manyLights = hardChart({
     'A dark hall lit by a crowd of lamps over a cluttered floor, with tiny and huge sources, tilted plates, panels, glowing matter, shaped and coloured spots, and lamps that move. The load doubles the crowd at each step.',
   right:
     'Each lamp lights its pool and no part of the screen drops one. Each highlight keeps its source’s shape without sparkle, the glowing room is lit with no lamp in it, and the three colours meet in white.',
-  stations: STATIONS,
+  stations: MANY_LIGHTS_STATIONS,
   load: [1, 10, 5],
   build(world, engine) {
     const kit = manyLightsKit(world, engine)

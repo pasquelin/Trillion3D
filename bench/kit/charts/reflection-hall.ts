@@ -41,7 +41,11 @@
  * so that what it reflects is past the frame's top; the same eye panned aside, what stood at the
  * left gone by the side; behind the pillar, the hidden block in the wall mirror, the glide off it
  * sliding the pillar across; low along the strips at a grazing angle; between the facing mirrors;
- * close on the curved reflectors; the far end, its towers in the floor and the pool.
+ * close on the curved reflectors; the far end, its towers in the floor and the pool. The eye
+ * passes three points it does not stand at, so that no glide carries it through a solid — round
+ * the end of the bars' black wall into the corridor of facing mirrors, out of it over the hovering
+ * blocks, over the wall mirror on the way back —: each is a station of the list, stood at for no
+ * time.
  *
  * The load multiplies the reflectors and what they reflect — chrome spheres, hovering blocks,
  * beads, orbiting balls and racers (`reflectionHallCounts`) —, never the bays. The chart sets no
@@ -72,15 +76,21 @@ import {
 import { reflectionHallHovering, reflectionHallMoving } from './reflectionHallMovers.ts'
 
 /** The tour, in the order the header names. */
-const STATIONS: readonly Station[] = [
+export const REFLECTION_HALL_STATIONS: readonly Station[] = [
   { eye: [6, 5, 13], target: [-2, 1, -8], fov: 55 },
   { eye: [-2.5, 2.4, 10.5], target: [-2.5, 0, 6.5], fov: 45 },
   { eye: [-2.5, 2.4, 10.5], target: [2.5, 0, 7.5], fov: 45 },
   { eye: [2, 1.6, 10], target: [2, 0.9, 1.5], fov: 50, glide: 5 },
   { eye: [-9, 0.45, 12.8], target: [-9, 0.9, -2.5] },
+  // Round the east end of the bars' black wall and into the corridor by its open end.
+  { eye: [-5.4, 1.5, -3.6], target: [-11.6, 1.4, -10.5], fov: 45, stand: 0 },
   { eye: [-7.6, 1.7, -4.8], target: [-11.6, 1.4, -10.5], fov: 50 },
+  // Out of the corridor by its open end and over the hovering blocks.
+  { eye: [-5.4, 3.2, -3.6], target: [9.5, 0.7, -12.5], fov: 48, stand: 0 },
   { eye: [7, 1.7, -6.5], target: [9.5, 0.7, -12.5], fov: 45 },
   { eye: [3, 1.5, -1], target: [3, 1.5, -15], fov: 45 },
+  // Over the hidden block's wall mirror on the way back.
+  { eye: [3.5, 4.2, 2], target: [-2, 1, -8], fov: 50, stand: 0 },
 ]
 
 export const reflectionHall = hardChart({
@@ -90,7 +100,7 @@ export const reflectionHall = hardChart({
     'A closed hall of mirrors, metals from mirror to rough, curved chrome, glass and water, with glowing and moving things. Its camera tilts and pans until what the floor reflects leaves the frame, or hides it behind a pillar.',
   right:
     'Every reflection stays whole and steady when what it shows leaves the frame or is hidden, and the floor shows the green undersides. Strips blur evenly as they grow rough, facing mirrors repeat and dim, and nothing that moves leaves a trail.',
-  stations: STATIONS,
+  stations: REFLECTION_HALL_STATIONS,
   load: REFLECTION_HALL_LOAD,
   build(world, engine) {
     const kit = reflectionHallKit(world, engine)

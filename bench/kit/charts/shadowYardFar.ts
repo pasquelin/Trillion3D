@@ -14,18 +14,22 @@ import type { Placement, YardKit } from './shadowYardKit.ts'
 
 /** The colonnade's line, x, and where its first column stands, z; its columns' spacing, metres. */
 export const COLONNADE_X = -46
-const COLONNADE_Z = -8
-const SPACING = 6
+export const COLONNADE_Z = -8
+export const COLONNADE_SPACING = 6
 /** The colonnade's columns: a kilometre of them. */
-const COLUMNS = 167
-/** The column's height and radius, metres. */
-const HEIGHT = 5,
-  RADIUS = 0.3
+export const COLONNADE_COLUMNS = 167
+/** The column's height and radius, metres; its base's side and height. */
+export const COLUMN_HEIGHT = 5,
+  COLUMN_RADIUS = 0.3,
+  BASE_SIDE = 0.8,
+  BASE_HEIGHT = 0.2
 /** The bolts and the pebbles at the foot of the first column. */
 const BOLTS = 40
 const PEBBLES = 60
-/** Where the small things lie: the ground just east of the first column. */
-export const BOLTS_AT: Vec3 = [COLONNADE_X + 1, 0, COLONNADE_Z - 0.6]
+/** Where the small things lie: the ground just east of the first column and south of the shadow
+ *  it and its base cast, which runs east a little to the north: their own contact shadows, not a
+ *  column's, are what the close view reads. */
+export const BOLTS_AT: Vec3 = [COLONNADE_X + 1, 0, COLONNADE_Z - 1.3]
 
 const STONE = '#d9d2c3',
   IRON = '#5b5f63',
@@ -37,19 +41,25 @@ function colonnade(kit: YardKit) {
   const columns: Placement[] = [],
     bases: Placement[] = [],
     lintel: Placement[] = []
-  for (let k = 0; k < COLUMNS; k++) {
-    const z = COLONNADE_Z - k * SPACING
-    columns.push({ at: [COLONNADE_X, HEIGHT / 2, z] })
-    bases.push({ at: [COLONNADE_X, 0.1, z], size: [0.8, 0.2, 0.8] })
+  for (let k = 0; k < COLONNADE_COLUMNS; k++) {
+    const z = COLONNADE_Z - k * COLONNADE_SPACING
+    columns.push({ at: [COLONNADE_X, COLUMN_HEIGHT / 2, z] })
+    bases.push({
+      at: [COLONNADE_X, BASE_HEIGHT / 2, z],
+      size: [BASE_SIDE, BASE_HEIGHT, BASE_SIDE],
+    })
     if (k > 0)
-      lintel.push({ at: [COLONNADE_X, HEIGHT + 0.2, z + SPACING / 2], size: [0.7, 0.4, SPACING] })
+      lintel.push({
+        at: [COLONNADE_X, COLUMN_HEIGHT + 0.2, z + COLONNADE_SPACING / 2],
+        size: [0.7, 0.4, COLONNADE_SPACING],
+      })
   }
   const stone = kit.paint(STONE, 0.7)
-  kit.crowd(geometry.cylinder(RADIUS, RADIUS, HEIGHT, 16), stone, columns)
+  kit.crowd(geometry.cylinder(COLUMN_RADIUS, COLUMN_RADIUS, COLUMN_HEIGHT, 16), stone, columns)
   kit.crowd(kit.unit, stone, [...bases, ...lintel])
 }
 
-/** `count` copies of a small thing scattered over a metre east of the first column, `pose` giving
+/** `count` copies of a small thing scattered over a square of 1.2 m round `BOLTS_AT`, `pose` giving
  *  each its size from `size`, a draw in [0, 1), and a yaw. */
 function scatter(count: number, seed: number, pose: (size: number, yaw: number) => Placement) {
   const draw = mulberry32(seed)
@@ -66,9 +76,8 @@ function scatter(count: number, seed: number, pose: (size: number, yaw: number) 
   return placed
 }
 
-/** Hexagonal bolts lying on their side and flattened pebbles, one to three centimetres. */
-function smallThings(kit: YardKit) {
-  const { geometry } = kit.engine
+/** Where the bolts and the pebbles lie, each a copy of its crowd. */
+export function shadowYardSmallThings() {
   // A bolt: a hexagonal shank of unit radius and length, laid along x and turned about y.
   const bolts = scatter(BOLTS, 7, (size, yaw) => ({
     at: [0, size * 0.25, 0],
@@ -81,6 +90,13 @@ function smallThings(kit: YardKit) {
     turn: [0, yaw, 0],
     size: [size / 2, size * 0.3, size * 0.4],
   }))
+  return { bolts, pebbles }
+}
+
+/** Hexagonal bolts lying on their side and flattened pebbles, one to three centimetres. */
+function smallThings(kit: YardKit) {
+  const { geometry } = kit.engine
+  const { bolts, pebbles } = shadowYardSmallThings()
   kit.crowd(geometry.cylinder(1, 1, 1, 6), kit.paint(IRON, 0.35), bolts)
   kit.crowd(geometry.sphere(1, 8, 6), kit.paint(PEBBLE, 0.9), pebbles)
 }

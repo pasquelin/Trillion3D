@@ -2,53 +2,80 @@
  * The west bays behind the crowd (`many-lights.ts`). MATTER THAT GIVES LIGHT: a room walled off to
  * 4 m, lit by no light object at all — emissive strips on its floor, an emissive screen at its
  * back, a thin emissive crack in a wall —, so whatever light its white things, its floor and its
- * walls take comes through the indirect light alone: a dark room there is a defect. WHAT MOVES:
+ * walls take comes through the indirect light alone: a dark room there is a defect. What faces
+ * into it is on a channel of the light groups no lamp is in (`MANY_LIGHTS_ROOM_GROUPS`). WHAT MOVES:
  * three coloured lamps orbiting a pillar, its three shadows turning; a lamp swinging over boxes on
  * its rod, its pool and its shadows swinging; six lamps running along a rail, the first casting.
- * Every place is a pure function of the world's time.
+ * Every place is a pure function of the world's time, and every lamp that moves is `movable`, as
+ * the engine is told of a light that moves: its shadow then takes the coarser resolution of a light
+ * in motion, not a still one's.
  */
 import { TAU } from '../../../packages/math/src/constants.ts'
-import type { Vec3 } from './chart.ts'
+import type { ChartNode, Vec3 } from './chart.ts'
 import type { ManyLightsKit, ManyLightsLamp } from './manyLightsKit.ts'
 
-/** The glowing room's walls: the north one before the crowd, the east one, the south one before
- *  the moving bay; each 4 m high. */
-const ROOM = { x0: -20, x1: -0.6, z0: -10.6, z1: -0.6, high: 4 }
+/** The glowing room: its west side the hall's west wall, its other walls its own — the north one
+ *  before the crowd, the east one, the south one before the moving bay —, each 4 m high under the
+ *  hall's 8, open above. */
+export const MANY_LIGHTS_ROOM = { x0: -20, x1: -0.6, z0: -10.6, z1: -0.6, high: 4 } as const
+/** The room's channel of the light groups, which no lamp of the hall is in: whatever lights what
+ *  faces into the room comes through the indirect light alone. The lamps that cast no shadow — the
+ *  crowd's beside its north wall, the rail's over its south one — would light it through its walls
+ *  else, and a dark room would no longer be a defect a person could see. */
+export const MANY_LIGHTS_ROOM_GROUPS = { channel0: false, channel1: true, channel2: false }
 
-/** The glowing room, its glowing matter and the white things it must light. */
+/** The glowing room, its glowing matter and the white things it must light. Each wall is two
+ *  skins of 10 cm: the one facing into the room on the room's channel, the other lit as the hall's
+ *  walls are; the room's share of the floor and of the hall's west wall are its own too. */
 export function manyLightsGlowRoom(kit: ManyLightsKit) {
   const { geometry } = kit.engine
-  const { x0, x1, z0, z1, high } = ROOM
+  const { x0, x1, z0, z1, high } = MANY_LIGHTS_ROOM
   const white = kit.paint('#e4e2dc', 0.85)
-  const along = x1 - x0
-  for (const z of [z0, z1])
-    kit.put(geometry.box(along, high, 0.2), white, [(x0 + x1) / 2, high / 2, z])
-  kit.put(geometry.box(0.2, high, z1 - z0), white, [x1, high / 2, (z0 + z1) / 2])
+  const inside = (node: ChartNode) => {
+    node.lightGroups = MANY_LIGHTS_ROOM_GROUPS
+    return node
+  }
+  // The walls, the skin facing into the room first: the north, the south, then the east one.
+  const span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const
+  for (const [z, into] of [
+    [z1, -0.1],
+    [z0, 0.1],
+  ] as const) {
+    inside(kit.slab([x0, x1, 0, high, ...span(z, z + into)], white))
+    kit.slab([x0, x1, 0, high, ...span(z, z - into)], white)
+  }
+  inside(kit.slab([x1 - 0.1, x1, 0, high, z0, z1], white))
+  kit.slab([x1, x1 + 0.1, 0, high, z0, z1], white)
+  // Its floor, and its share of the hall's west wall.
+  inside(kit.slab([x0, x1, -0.2, 0, z0, z1], kit.paint('#6e6e6e', 0.7)))
+  inside(kit.slab([x0 - 0.2, x0, 0, high, z0, z1], kit.paint('#7c7c7c', 0.85)))
   // Strips along the floor, a cold and a warm one, and a pink one across.
-  kit.put(geometry.box(6, 0.03, 0.1), kit.glow('#7fd8ff', 14), [-12, 0.015, -3])
-  kit.put(geometry.box(6, 0.03, 0.1), kit.glow('#ffb060', 14), [-6, 0.015, -8])
-  kit.put(geometry.box(0.1, 0.03, 4), kit.glow('#ff6ad0', 14), [-16, 0.015, -6])
+  inside(kit.put(geometry.box(6, 0.03, 0.1), kit.glow('#7fd8ff', 14), [-12, 0.015, -3]))
+  inside(kit.put(geometry.box(6, 0.03, 0.1), kit.glow('#ffb060', 14), [-6, 0.015, -8]))
+  inside(kit.put(geometry.box(0.1, 0.03, 4), kit.glow('#ff6ad0', 14), [-16, 0.015, -6]))
   // The screen at the back, facing the room.
-  kit.put(geometry.box(3.2, 1.8, 0.05), kit.glow('#9db8ff', 3), [-9, 1.6, z0 + 0.15])
+  inside(kit.put(geometry.box(3.2, 1.8, 0.05), kit.glow('#9db8ff', 3), [-9, 1.6, z0 + 0.15]))
   // The cracked wall: two slabs 2 cm apart, the crack glowing between them.
   const slab = geometry.box(0.2, 3, 2)
-  kit.put(slab, white, [-4, 1.5, -6.01])
-  kit.put(slab, white, [-4, 1.5, -3.99])
-  kit.put(geometry.box(0.1, 2.8, 0.02), kit.glow('#fff0c0', 40), [-4.05, 1.5, -5])
+  inside(kit.put(slab, white, [-4, 1.5, -6.01]))
+  inside(kit.put(slab, white, [-4, 1.5, -3.99]))
+  inside(kit.put(geometry.box(0.1, 2.8, 0.02), kit.glow('#fff0c0', 40), [-4.05, 1.5, -5]))
   const things = [
     geometry.sphere(0.5, 32, 16),
     geometry.box(0.8, 0.8, 0.8),
     geometry.cylinder(0.3, 0.3, 1.6, 24),
   ]
   for (let k = 0; k < 6; k++)
-    kit.put(things[k % 3]!, kit.paint(k % 2 ? '#e8e8e8' : '#c9c4ba', k === 3 ? 0.15 : 0.8), [
-      -15 + 2 * k,
-      [0.5, 0.4, 0.8][k % 3]!,
-      -5 - (k % 2) * 2,
-    ])
+    inside(
+      kit.put(things[k % 3]!, kit.paint(k % 2 ? '#e8e8e8' : '#c9c4ba', k === 3 ? 0.15 : 0.8), [
+        -15 + 2 * k,
+        [0.5, 0.4, 0.8][k % 3]!,
+        -5 - (k % 2) * 2,
+      ]),
+    )
 }
 
-/** A point lamp of `colour` in a bead, hung; `casts` among the casters. */
+/** A point lamp of `colour` in a bead, hung, `movable`: it moves; `casts` among the casters. */
 function beadLamp(
   kit: ManyLightsKit,
   colour: string,
@@ -63,6 +90,7 @@ function beadLamp(
       intensityUnits: 'candelas',
       distance: reach,
       radius: 0.05,
+      mobility: 'movable',
     }),
     casts,
   )
@@ -106,6 +134,7 @@ function swinging(kit: ManyLightsKit) {
       radius: 0.04,
       outerConeAngle: 0.7,
       innerConeAngle: 0.45,
+      mobility: 'movable',
     }),
     true,
   )
