@@ -1,7 +1,7 @@
 // What the tests of the tracker make it of: one field, an atlas that holds nothing, a root.
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
-import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
+import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
 
 export const field = {
   mesh: 0,
@@ -31,4 +31,23 @@ export function tracked(mark?: number) {
   const roots = [root]
   tracker.sync(roots, () => false, 0, 1e9)
   return { tracker, root, roots, flags: () => tracker.sourceOf(0).flags }
+}
+
+/** A tracker over 64 roots, read once, that place every kind of field: a mesh's two tiles, a field
+ *  built at run time, an HLOD cell's stand-in; `ended`, where given, the builds it follows. What the
+ *  allocation tests read again as a whole. */
+export function placingEveryKind(ended?: EndedFields) {
+  const tiles = [field, { ...field, tile: 1 }] as MeshField[]
+  const cell = { ...field, mesh: 9, hlodCell: true } as MeshField
+  const built = { ...field, mesh: -1 } as MeshField
+  const roots: TrackedRoot[] = Array.from({ length: 64 }, (_, k) => {
+    const root = rootAt(k * 10)
+    if (k % 4 === 1) return { ...root, runtime: true }
+    if (k % 4 === 2) return { ...root, field: cell, instance: k & 4, standsFor: 0 }
+    return root
+  })
+  const tracker = createObjectTracker(new Map([[0, tiles]]), atlas, () => built, ended)
+  const moving = () => false
+  tracker.sync(roots, moving, 0, 1e9)
+  return { tracker, roots, moving }
 }

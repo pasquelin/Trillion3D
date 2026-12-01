@@ -94,6 +94,123 @@ function cameOf({ mapped }: Sent, signal?: AbortSignal) {
   })
 }
 
+/** A line of jobs, made once by `createVoxelLine`: what it was handed, its jobs in order, the waits of those it tells, and whether a run
+ *  of it goes. */
+interface Line {
+  readonly device: GPUDevice
+  readonly programOf: (device: GPUDevice) => Promise<GPUComputePipeline>
+  readonly pace: VoxelPace
+  readonly sizing: Sizing
+  readonly signal: AbortSignal | undefined
+  readonly jobs: Asked[]
+  readonly sending: ReturnType<typeof sharedWait>
+  readonly arriving: ReturnType<typeof sharedWait>
+  running: boolean
+}
+
+/** One run of a line, made once each time it starts: its pipeline, the chunks it has in flight at most, those in flight and the
+ *  resources they are sent from. */
+interface Run {
+  readonly program: GPUComputePipeline
+  readonly depth: number
+  readonly flight: Sent[]
+  chunks: Chunks | undefined
+}
+
+/** `asked`'s resources, its scene written: every voxel of the jobs before it is sent, so the queue runs theirs first. None where they
+ *  must be made anew while a chunk of the last one's flies. */
+function startJob(device: GPUDevice, run: Run, asked: Asked) {
+  if (asked.started) return run.chunks
+  const { chunks } = run
+  const sceneBytes = asked.job.words.byteLength
+  if (!chunks || chunks.sceneBytes < sceneBytes || chunks.most < asked.most) {
+    if (run.flight.length) return undefined
+    const [bytes, most] = [
+      Math.max(chunks?.sceneBytes ?? 0, sceneBytes),
+      Math.max(chunks?.most ?? 0, asked.most),
+    ]
+    chunks?.free()
+    run.chunks = chunkResources(device, run.program, bytes, most)
+  }
+  device.queue.writeBuffer(run.chunks!.scene, 0, asked.job.words)
+  asked.started = true
+  return run.chunks
+}
+
+/**
+ * What a pass of the line waits for, `null` where it goes at once. The load's pace (`loading`) waits for no image: on at once where a
+ * chunk may fly — its resources held (`started`), room in flight, a share known —, else once the oldest's results came, or, every voxel
+ * asked being sent (no `head`), once a job is asked (`arriving`): the line of builds asks the next one as the last one is sent, and it
+ * goes while chunks fly, where it waited for the oldest's round trip. Either way the oldest lands after it if its results came, one a
+ * pass, the passes waiting for nothing while results are there.
+ */
+function waitOf(line: Line, run: Run, loading: boolean, head: Asked | undefined, started: unknown) {
+  const { pace, signal } = line
+  if (!loading) return pace.turn(signal)
+  if (started && run.flight.length < run.depth && pace.shareMs() !== undefined) {
+    signal?.throwIfAborted()
+    return null
+  }
+  return head
+    ? cameOf(run.flight[0], signal)
+    : Promise.race([cameOf(run.flight[0], signal), line.arriving.wait()])
+}
+
+/** Sends `asked`'s next chunk, of a size `sizing` reads from `share`; false where its resources cannot be held yet. */
+function sendNext(line: Line, run: Run, asked: Asked, share: number) {
+  const held = startJob(line.device, run, asked)
+  if (!held) return false
+  const size =
+    asked.sent || line.sizing.largest ? nextChunk(line.sizing, share, asked.most) : WORKGROUP * 64
+  const count = Math.min(size, asked.job.count - asked.sent)
+  run.flight.push(sendChunk(held, asked.job, asked.sent, count, asked.land))
+  asked.sent += count
+  return true
+}
+
+/** Runs `line` while it holds jobs (`createVoxelLine`); every job in line rejects where it fails, what it made freed. */
+async function runLine(line: Line) {
+  const { device, pace, sizing, signal, jobs } = line
+  line.running = true
+  let run: Run | undefined
+  try {
+    const program = await line.programOf(device)
+    run = {
+      program,
+      depth: pace.shareMs() === Infinity ? 1 : FLIGHT,
+      flight: [],
+      chunks: undefined,
+    }
+    const { flight, depth } = run
+    while (jobs.length) {
+      const head = jobs.find(unsent)
+      const started = head && startJob(device, run, head)
+      const loading = pace.loading()
+      const wait = waitOf(line, run, loading, head, started)
+      if (wait !== null) {
+        await wait
+        // The first image shown during the wait, whatever ended it: every chunk now waits for an image's turn.
+        if (loading && !pace.loading()) continue
+      }
+      if (flight[0]?.came) landOldest(flight, sizing, signal)
+      const share = pace.shareMs()
+      const asked = jobs.find(unsent)
+      if (!asked || flight.length === depth || share === undefined) continue
+      if (!sendNext(line, run, asked, share)) continue
+      if (!jobs.some(unsent)) line.sending.tell()
+      if (depth > 1) continue
+      await flight[0].mapped
+      landOldest(flight, sizing, signal)
+    }
+  } catch (error) {
+    for (const asked of jobs.splice(0)) asked.fail(error)
+  } finally {
+    run?.chunks?.free()
+    line.running = false
+    line.sending.tell()
+  }
+}
+
 /**
  * The line of `device`'s kernel, its pipeline `programOf` gives: `measure` puts a job in line, held once its voxels landed, in order, as
  * `pace` lets them — a chunk sent each image the page submits while voxels remain, fewer than `FLIGHT` fly and the image's share is known,
@@ -112,75 +229,18 @@ export function createVoxelLine(
   sizing: Sizing,
   signal?: AbortSignal,
 ) {
-  const jobs: Asked[] = []
-  const sending = sharedWait()
-  const arriving = sharedWait()
-  let running = false
-  const run = async () => {
-    running = true
-    const flight: Sent[] = []
-    let chunks: Chunks | undefined
-    try {
-      const program = await programOf(device)
-      const depth = pace.shareMs() === Infinity ? 1 : FLIGHT
-      // `asked`'s resources, its scene written: every voxel of the jobs before it is sent, so the queue runs theirs first.
-      const start = (asked: Asked) => {
-        if (asked.started) return chunks
-        const sceneBytes = asked.job.words.byteLength
-        if (!chunks || chunks.sceneBytes < sceneBytes || chunks.most < asked.most) {
-          if (flight.length) return undefined
-          const [bytes, most] = [
-            Math.max(chunks?.sceneBytes ?? 0, sceneBytes),
-            Math.max(chunks?.most ?? 0, asked.most),
-          ]
-          chunks?.free()
-          chunks = chunkResources(device, program, bytes, most)
-        }
-        device.queue.writeBuffer(chunks.scene, 0, asked.job.words)
-        asked.started = true
-        return chunks
-      }
-      while (jobs.length) {
-        const head = jobs.find(unsent)
-        const started = head && start(head)
-        // The load's pace waits for no image: on at once where a chunk may fly — its resources held, room in flight, a share known —,
-        // else once the oldest's results came, or, every voxel asked being sent, once a job is asked (`arriving`): the line of builds
-        // asks the next one as the last one is sent, and it goes while chunks fly, where it waited for the oldest's round trip. Either
-        // way the oldest lands here if its results came, one a pass, the passes waiting for nothing while results are there.
-        if (!pace.loading()) await pace.turn(signal)
-        else if (started && flight.length < depth && pace.shareMs() !== undefined)
-          signal?.throwIfAborted()
-        else {
-          await (head
-            ? cameOf(flight[0], signal)
-            : Promise.race([cameOf(flight[0], signal), arriving.wait()]))
-          // The first image shown during the wait, whatever ended it: every chunk now waits for an image's turn.
-          if (!pace.loading()) continue
-        }
-        if (flight[0]?.came) landOldest(flight, sizing, signal)
-        const share = pace.shareMs()
-        const asked = jobs.find(unsent)
-        if (!asked || flight.length === depth || share === undefined) continue
-        const held = start(asked)
-        if (!held) continue
-        const size =
-          asked.sent || sizing.largest ? nextChunk(sizing, share, asked.most) : WORKGROUP * 64
-        const count = Math.min(size, asked.job.count - asked.sent)
-        flight.push(sendChunk(held, asked.job, asked.sent, count, asked.land))
-        asked.sent += count
-        if (!jobs.some(unsent)) sending.tell()
-        if (depth > 1) continue
-        await flight[0].mapped
-        landOldest(flight, sizing, signal)
-      }
-    } catch (error) {
-      for (const asked of jobs.splice(0)) asked.fail(error)
-    } finally {
-      chunks?.free()
-      running = false
-      sending.tell()
-    }
+  const line: Line = {
+    device,
+    programOf,
+    pace,
+    sizing,
+    signal,
+    jobs: [],
+    sending: sharedWait(),
+    arriving: sharedWait(),
+    running: false,
   }
+  const { jobs } = line
   const measure: VoxelKernel = (job, land) =>
     new Promise<void>((done, fail) => {
       const limit = device.limits.maxStorageBufferBindingSize
@@ -206,8 +266,8 @@ export function createVoxelLine(
           done()
         },
       })
-      if (!running) void run()
-      else arriving.tell()
+      if (!line.running) void runLine(line)
+      else line.arriving.tell()
     })
-  return { measure, sent: () => (jobs.some(unsent) ? sending.wait() : AT_ONCE) }
+  return { measure, sent: () => (jobs.some(unsent) ? line.sending.wait() : AT_ONCE) }
 }

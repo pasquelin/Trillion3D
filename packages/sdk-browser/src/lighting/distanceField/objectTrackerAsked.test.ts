@@ -3,7 +3,7 @@
 // an HLOD stand-in ask none, as a sync reads them; the same roots at the same epoch are not walked again. Once the field can place
 // them, a sync places what was built meanwhile (#1599).
 // Mutants, each red: in `objectTracker.ts`, `s/if \(!roots\[rank\]\.retired\) wantedOf/wantedOf/`;
-// `s/if \(!runtime \|\| \(roots === askedRoots/if (!runtime || (false \&\& roots === askedRoots/`.
+// `s/if \(!runtime \|\| !otherThan(asked, roots, epoch, 0)\) return/if (!runtime) return/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'

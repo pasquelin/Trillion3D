@@ -143,21 +143,21 @@ function updateScene(
   }
 }
 
-/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
-export function createMeshFieldScene(
+/** The parts of the scene `createMeshFieldScene` makes, none of them read yet. */
+function createSceneParts(
   device: GPUDevice,
   fields: readonly MeshField[],
   sceneLayout: GPUBindGroupLayout,
-  runtime?: RuntimeField,
-  ended?: EndedFields,
-) {
+  runtime: RuntimeField | undefined,
+  ended: EndedFields | undefined,
+): SceneParts {
   const atlas = createAtlasState()
   // A mesh's tiles, in the file's order: a root places each of them.
   const meshes = new Map<number, MeshField[]>()
   for (const field of fields)
     if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
   const objects = createObjectBuffers(device)
-  const scene: SceneParts = {
+  return {
     atlas,
     tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
@@ -168,7 +168,18 @@ export function createMeshFieldScene(
     revision: 0,
     placed: 0,
   }
-  const { tracker, streaming } = scene
+}
+
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
+export function createMeshFieldScene(
+  device: GPUDevice,
+  fields: readonly MeshField[],
+  sceneLayout: GPUBindGroupLayout,
+  runtime?: RuntimeField,
+  ended?: EndedFields,
+) {
+  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended)
+  const { atlas, objects, tracker, streaming } = scene
   return {
     atlas,
     streaming,

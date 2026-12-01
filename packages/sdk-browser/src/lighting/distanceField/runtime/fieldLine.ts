@@ -122,7 +122,8 @@ export function finished(build: Build, began: number, run: FieldTaskRun, cpu: bo
 }
 
 /** The trees whose builds ended a reader may fall behind by at most: past them the oldest go, and a reader that missed them reads the
- *  roots again as a whole (`RuntimeFields.endedSince`). One reader, the scene's tracker, takes them each image it updates. */
+ *  roots again as a whole (`RuntimeFields.endedSince`). One reader, the scene's tracker, takes them each image it updates.
+ *  @internal Read by runtimeFieldsEnded.test.ts. */
 export const CLOSED_HELD = 256
 
 /** `tree`'s build ended: noted for the reader, the oldest half let go past `CLOSED_HELD`. */
