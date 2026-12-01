@@ -23,7 +23,7 @@ export async function createDagStages(
   occlusion: GPUBindGroupLayout,
   module: GPUShaderModule,
   armLayout: GPUBindGroupLayout,
-  steps?: CutSteps,
+  steps?: Pick<CutSteps, 'note'>,
 ) {
   const constants = groupWidthConstants(groupWidth(device.limits))
   const total = SIGHTED.length + PLAIN.length
