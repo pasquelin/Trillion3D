@@ -41,12 +41,19 @@ import {
  * for the same triangles a turn after it asks, its first image waiting for no build of them, where it built every one again (#1605).
  */
 
-/** The page's fields as the session of `rt` reads them (`fieldCache.ts`): on a world's clock it takes none, kept or under way — it
- *  builds every field, which lands in the same frames run after run —, its own builds kept for the others all the same. */
-export const sessionFieldCache = (rt: Pick<WebgpuPagesRuntime, 'context'>): FieldCache => ({
-  take: (key) => (rt.context.worldImageClock === true ? undefined : pageFieldCache.take(key)),
-  building: pageFieldCache.building,
-})
+/** The page's fields as the session of `rt` reads them (`fieldCache.ts`): on a world's clock it takes none, kept or built by another
+ *  session, nor orders its line by theirs — it builds every field, which lands in the same frames run after run —, its own given to the
+ *  others all the same. */
+export function sessionFieldCache(rt: Pick<WebgpuPagesRuntime, 'context'>): FieldCache {
+  const clock = () => rt.context.worldImageClock === true
+  return {
+    take: (key) => (clock() ? undefined : pageFieldCache.take(key)),
+    join(key, signal) {
+      const builder = pageFieldCache.join(key, signal)
+      return clock() ? { racing: () => false, offer: builder.offer } : builder
+    },
+  }
+}
 
 /** A session's run-time fields and the pace of their builds, made the first time one is asked (`runtimeFieldsOf`). */
 export interface RuntimeFieldsFrame {
