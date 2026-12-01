@@ -1,11 +1,12 @@
 import { dagSelectionShader } from './shader/shader.ts'
 import type { CutSteps } from './cut/cutSteps.ts'
 import { dagBindEntries } from './shader/bindings.ts'
-import { validatedOrWhy } from '../../gpu/core/errorScope.ts'
+import { validated, validatedOrWhy } from '../../gpu/core/errorScope.ts'
 import { checkShaderModule } from '../../gpu/core/shaderModule.ts'
 import type { CameraFrames, DagGroup } from './cameraFrames.ts'
 import { createDagStages } from './stages.ts'
 import { dagArmGroup, dagArmLayout } from './arm.ts'
+import { cutOcclusionLayout } from './occlusion.ts'
 
 /** The selection stages and the arming kernel, the cut's bind group over `frames` and the arming
  *  group over `arm.work` from its first frame counter, word `arm.base` (`dagWorkLayout`), and
@@ -48,4 +49,22 @@ export function createDagPipeline(
       armGroup,
     }
   })
+}
+
+/** The opening cut's stages asked of `device` ahead of its making, as a preparation starts: the
+ *  text, the layouts and the stages `createDagPipeline` asks for the project switch `clipPlane` —
+ *  never the copies' variant, asked once a session draws copies (`cutCopies.ts`) —, their compiles
+ *  asked before any other program's, never queued behind the lighting's. The cut's making finds them
+ *  compiled or compiling on the device (`../../gpu/core/pipelineCache.ts`): nothing awaits them, a
+ *  refusal is the making's to say. */
+export function dagStagesAhead(device: GPUDevice, clipPlane: boolean) {
+  validated(device, () =>
+    createDagStages(
+      device,
+      device.createBindGroupLayout({ entries: dagBindEntries(false) }),
+      cutOcclusionLayout(device),
+      device.createShaderModule({ code: dagSelectionShader(clipPlane, false) }),
+      dagArmLayout(device),
+    ),
+  ).catch(() => undefined)
 }

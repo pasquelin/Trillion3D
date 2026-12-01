@@ -34,6 +34,7 @@ import { askFramePipelines } from '../loop/framePipelines.ts'
 import { bounceAsked } from '../backend/state/bounce.ts'
 import { sceneGraphs } from '../../materials/graph/sceneGraphs.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
+import { dagStagesAhead } from '../../geometry/dag/pipeline.ts'
 
 /** Builds every GPU resource an image needs, once; `gpuDevice` is then kept as `gpu.device`. A
  *  backend closed or a device lost starts no further step; the teardown releases what steps built. */
@@ -43,6 +44,8 @@ export async function prepareWebgpuPages(rt: WebgpuPagesRuntime, gpuDevice: GPUD
     rt.context.preparationStep?.(name)
     return work()
   }
+  // The GPU cut's stages first: made late (`prepareGpuCut`), it finds them past the lighting's queue.
+  dagStagesAhead(gpuDevice, !!rt.setup.clipping)
   // The modules' codes below are fetched first, so their downloads run beside the material graph's
   // compiler's, which they do not wait for: each only asks its family.
   // The traced reflections' code fetched from now on, while their module runs: the step that makes
