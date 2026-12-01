@@ -138,6 +138,7 @@ test('a cell that did not read is read again by the next copies', async (t) => {
     pageCache: createPageCache(),
   })
   const disk = globalThis.fetch
+  t.mock.method(Math, 'random', () => 0) // the loader's quick tries and its gate, no longer than they must
   let down = true
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
     if (down && /scene-page-/.test(String(input))) throw new TypeError('Failed to fetch')
