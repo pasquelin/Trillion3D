@@ -15,6 +15,7 @@ import { refuseGltfExportOff } from '../../modules/gltfExport/world/engine.ts'
 import { loadModuleFamily } from './liveModuleState.ts'
 import { checkSkyOption } from '../../../../sdk-core/src/modules/sky/engine.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import type { AssetScope } from '../../../../sdk-core/src/contracts/base.ts'
 
 /** What `scene.load` may be told about the model it loads; every field is optional. */
 export interface LoadOptions {
@@ -38,9 +39,20 @@ export interface LoadOptions {
   onProgress?: (event: JobProgress) => void
 }
 
-/** What reads the models `Scene.load` adds; `added` hears each once the scene holds it. */
+/** A model compiled in the page, as `prepareInBrowser` answers it: its compiled folder, file by
+ *  file by its path from the folder's root, and the scope it was compiled at. */
+export interface CompiledInPage {
+  /** The compiled folder, file by file, by its path from its root. */
+  files: ReadonlyMap<string, Uint8Array>
+  /** The scope it was compiled at: its pointer is `native/<scope>/manifest.json`. */
+  scope: AssetScope
+}
+
+/** What reads the models `Scene.load` adds; `added` hears each once the scene holds it, `compiled`
+ *  reads a model compiled in the page — a loader without it loads none. */
 export type SceneLoader = ((url: string, options: LoadOptions) => Promise<LoadedModel>) & {
   added?: (model: LoadedModel) => void
+  compiled?: (compiled: CompiledInPage, options: LoadOptions) => Promise<LoadedModel>
 }
 
 /** What a world hears from its scene: a node's changes, its background and its sky module word. */
@@ -123,31 +135,38 @@ export class Scene extends Object3D {
     this._sky = word
     ;(this._link as Partial<WorldSceneLink> | null)?.sky?.(word)
   }
-  /** Loads a compiled model — its manifest URL — and adds it to this scene. A manifest this world
-   *  loaded already is not read again: the model returned is another placement of it, its own
-   *  position, rotation and visibility over the same pages, images and buffers, each placement
-   *  drawn at the detail its own distance asks. */
-  async load(manifestUrl: string, options: LoadOptions = {}) {
-    if (!this.loader)
+  /** Loads a compiled model — its manifest URL, or a model compiled in the page as
+   *  `prepareInBrowser` answers it — and adds it to this scene. A manifest this world loaded
+   *  already is not read again: the model returned is another placement of it, its own position,
+   *  rotation and visibility over the same pages, images and buffers, each placement drawn at the
+   *  detail its own distance asks. A model compiled in the page is read from its files, which the
+   *  world holds — no server, no request —, a second load of the same answer another placement of
+   *  it; the world lets them go once the last model of it is destroyed (removed, a model may be
+   *  added back: they stay), its load failed, or the world is disposed. */
+  async load(model: string | CompiledInPage, options: LoadOptions = {}) {
+    const loader = this.loader
+    if (!loader || (typeof model !== 'string' && !loader.compiled))
       throw new EngineError(
         'UNSUPPORTED_SCENE_UPDATE',
         'This scene loads no model: it has no world',
       )
-    const model = await this.loader(manifestUrl, options)
+    const loaded = await (typeof model === 'string'
+      ? loader(model, options)
+      : loader.compiled!(model, options))
     try {
       const at = options.position
       if (at) {
-        if (Array.isArray(at)) model.position.set(at[0], at[1], at[2])
-        else model.position.copy(at as { x: number; y: number; z: number })
+        if (Array.isArray(at)) loaded.position.set(at[0], at[1], at[2])
+        else loaded.position.copy(at as { x: number; y: number; z: number })
       }
       // Before it joins the scene: the physics never opens its cook.
-      if (options.collision === false) model.collision = false
-      this.add(model)
+      if (options.collision === false) loaded.collision = false
+      this.add(loaded)
     } finally {
       // Held by the scene, or not at all: the loader stops waiting for it (`loader.ts`).
-      this.loader.added?.(model)
+      loader.added?.(loaded)
     }
-    return model
+    return loaded
   }
   /** The scene as plain JSON, versioned: its objects, shapes by the call that built them,
    *  materials, lights, each mesh's body as declared and loaded models by address; `camera`'s

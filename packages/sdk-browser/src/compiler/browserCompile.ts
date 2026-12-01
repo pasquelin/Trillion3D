@@ -3,9 +3,9 @@
  * WebAssembly, run in workers (`compilerHostWorker.ts`), with the very options, events and answer
  * of `prepare` — its command line, its streams, its outcome and its result made by the same code
  * as the Node adapter's (`compilerRun.ts`) —, its HLOD baked on the page's GPU. It reads the
- * sources it is handed and returns the cache folder it wrote, file by file, which a page serves as
- * any compiled model's (`world.scene.load`) and may hand back to the next compilation of the same
- * model, which then keeps what did not change. Its run is a family (`pageCompile.ts`), fetched by
+ * sources it is handed and returns the cache folder it wrote, file by file, which
+ * `world.scene.load(compiled)` reads from memory, no server asked, and which a page may hand back
+ * to the next compilation of the same model, which then keeps what did not change. Its run is a family (`pageCompile.ts`), fetched by
  * the first compilation: a page that compiles nothing downloads none of it.
  */
 import type { AssetScope } from '../../../sdk-core/src/contracts/base.ts'
