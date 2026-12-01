@@ -57,6 +57,9 @@ import {
 } from '../../modules/vehicleSounds/world/engine.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
+/** No run-time field waited for: no session open to read them of. */
+const NO_FIELDS = Object.freeze({ built: 0, waited: 0 })
+
 const startingState = (): WorldState => ({
   camera: new Camera('perspective'),
   toneMapping: DEFAULT_TONE_MAPPING,
@@ -497,7 +500,7 @@ function builtParts(
   const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, () => modules)
   taken.push(device)
   // The fields its first image waits for, read through the session open when its frames are heard.
-  const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? 0
+  const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? NO_FIELDS
   const loading = worldLoadingOf({ canvas, frames, device, fields }, options, headless)
   taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
