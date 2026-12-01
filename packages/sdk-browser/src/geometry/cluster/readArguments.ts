@@ -31,12 +31,13 @@ export function unsendable(url: string, signal: unknown, request: RequestInit) {
   }
 }
 
-/** Whether the page, read over https, may not read `url`, an http address but for a local one:
- *  the browser blocks it (mixed content), and would block its probes alike. */
+/** Why the page, read over https, may not read `url`, an http address but for a local one: the
+ *  browser blocks it (mixed content), and would block its probes alike; none else. */
 export function mixedContent(url: string) {
-  if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return false
+  if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return
   const { protocol, hostname } = new URL(url, location.href)
-  return protocol === 'http:' && !local(hostname)
+  if (protocol === 'http:' && !local(hostname))
+    return 'blocked: an http address on an https page (mixed content)'
 }
 
 /** The origin of `url`, its connectivity gate's (`link`); none for an address with none. */

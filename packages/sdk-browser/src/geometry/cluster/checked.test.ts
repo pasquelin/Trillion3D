@@ -4,7 +4,7 @@
 // (`connectivity.test.ts`) have tests of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checked, refusedStatus } from './checked.ts'
+import { checked, refusedStatus, retriableError } from './checked.ts'
 import { QUICK_TRIES } from './readBackoff.ts'
 import { outcome, server } from './checked.fixture.ts'
 
@@ -87,4 +87,28 @@ test('an address no network serves is refused at its first failure: it would fai
   const app = outcome(checked('app://bundle/a.bin', stop.signal))
   await run(30_000)
   assert.deepEqual([app.done, app.error], [false, undefined])
+})
+
+test('a failure of the fetch that is no network error is refused as it came: no gate waits for it', async (t) => {
+  const { sent } = server(t, [200], 0)
+  t.mock.method(globalThis, 'fetch', async () => {
+    sent.push(0)
+    throw new Error('a stand-in refused it')
+  })
+  const error = await checked('http://foreign/a.bin').catch((error: unknown) => error)
+  assert.match(String(error), /http:\/\/foreign\/a\.bin: Error: a stand-in refused it/)
+  assert.deepEqual([sent.length, retriableError(error)], [1, true], 'asked again by its caller')
+})
+
+test('a refusal names the address as its caller wrote it: resolved for its requests alone', async (t) => {
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { protocol: 'http:', origin: 'http://page', href: 'http://page/app/' },
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  const { asked } = server(t, [404], 0)
+  const error = await checked('x.bin').catch((error: unknown) => error)
+  assert.match(String(error), /^EngineError: x\.bin: HTTP 404/)
+  assert.equal((error as { details: { url: string } }).details.url, 'x.bin')
+  assert.equal(asked[0]?.url, 'http://page/app/x.bin', 'asked at its resolved address')
 })

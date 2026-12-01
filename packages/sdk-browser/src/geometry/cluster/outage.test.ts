@@ -171,32 +171,52 @@ test('a relative address is resolved once: its probes carry their own query, the
   assert.deepEqual([read.done, read.error], [false, undefined], 'never cut off')
 })
 
-test('the address the page’s Content-Security-Policy refused is refused by name, no other of its origin', async (t) => {
+/** A server whose every request, its probes too, meets the page's policy as `violation` says —
+ *  the browser reporting it (`violate`) as the request fails —, or the network's failure alone. */
+function policed(t: Parameters<typeof server>[0], violation?: (url: string) => void) {
+  const answer: Answer = (url) => {
+    violation?.(url)
+    throw new TypeError('Failed to fetch')
+  }
+  return server(t, [answer], 0)
+}
+const POLICY = /blocked by the page's Content-Security-Policy \(connect-src\)/
+
+test('a policy blocking a whole origin refuses a read started after its gate closed: its probe is no verdict', async (t) => {
   const { violate } = platform(t)
-  const { run } = server(t, ['network'], 0)
-  const refused = outcome(checked('https://cdn.x/other/a'))
-  const other = outcome(checked('https://cdn.x/assets/b'))
-  await run(1) // their first requests fail; the browser reports the one its policy refused
-  violate('https://cdn.x/other/a#its-fragment')
-  await run(30_000)
-  assert.match(
-    String(refused.error),
-    /blocked by the page's Content-Security-Policy \(connect-src\)/,
-  )
-  assert.equal((refused.error as { details: { cutOff?: boolean } }).details.cutOff, true)
-  assert.deepEqual(
-    [other.done, other.error],
-    [false, undefined],
-    'the path the policy allows waits',
-  )
+  const { run, probes } = policed(t, (url) => violate(url))
+  link.close('https://whole.x', 'https://whole.x/a.bin') // an outage before, by the network
+  const read = outcome(checked('https://whole.x/b.bin'))
+  await run(10_000, () => read.done)
+  assert.match(String(read.error), POLICY)
+  assert.equal((read.error as { details: { cutOff?: boolean } }).details.cutOff, true)
+  assert.ok(probes.length > 0, 'its gate’s probe met the policy: open, the read went to its own')
+  assert.equal(link.reached('https://whole.x'), 0, 'nor its origin reached by it')
 })
 
-test('a report-only Content-Security-Policy refuses nothing: the read waits out its outage', async (t) => {
+test('a read redirected to an address the policy blocks is refused: the report names the target', async (t) => {
   const { violate } = platform(t)
-  const { run } = server(t, ['network'], 0)
+  const { run } = policed(t, () => violate('https://elsewhere.y'))
+  const read = outcome(checked('https://redirected.x/a.bin'))
+  await run(10, () => read.done)
+  assert.match(String(read.error), POLICY)
+})
+
+test('a report-only Content-Security-Policy changes nothing: the read waits out its outage', async (t) => {
+  const { violate } = platform(t)
+  const { run } = policed(t, (url) => violate(url, 'report'))
   const read = outcome(checked('https://report.x/a.bin'))
-  await run(1)
-  violate('https://report.x/a.bin', 'report')
   await run(30_000)
   assert.deepEqual([read.done, read.error], [false, undefined])
+})
+
+test('a violation outside a request’s failure blames no network failure: the read waits', async (t) => {
+  const { violate } = platform(t)
+  const { run, sent } = policed(t)
+  const read = outcome(checked('https://network.x/a.bin'))
+  await run(1) // its first request failed, the page heard
+  violate('https://unrelated.y/z') // between its requests: none of them met it
+  await run(30_000)
+  assert.deepEqual([read.done, read.error], [false, undefined])
+  assert.ok(sent.length >= 6, 'its tries went by the network’s policy')
 })
