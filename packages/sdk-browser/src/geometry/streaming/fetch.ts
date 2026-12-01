@@ -4,10 +4,11 @@
  * through (`PageCache.readRange`: a server that ignores the Range answers the whole file, kept as
  * one entry of the cache among the pages, evicted as they are). Each page is checked against what
  * it announced (`fetchAttempt.ts`), counted, and kept in the cache unless its askers keep it
- * (`StreamPage.kept`). Read by the engine's one read policy (`checked`, its quick tries): what
- * still fails is the failure policy's (`failures.ts`), which waits out a cause that may pass and
- * asks again, and gives up only on one that would fail again. A page made at run time is
- * no file: it is read where it is held (`served.ts`), with no request at all.
+ * (`StreamPage.kept`). Read by the engine's one read policy (`checked`): a read the network fails
+ * waits at its origin's gate, holding its transfer's place; what an answer still refuses is the
+ * failure policy's (`failures.ts`), which waits out a server's refusal that may pass and gives up
+ * only on one that would fail again, or an address cut off. A page made at run time is no file: it
+ * is read where it is held (`served.ts`), with no request at all.
  */
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'

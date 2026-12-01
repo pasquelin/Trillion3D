@@ -13,8 +13,8 @@ type Transfers = {
 /** `job` landed as `landed`: read, it is done; failed, it is asked again (`failures.ts`) while
  *  someone waits on it — after its long wait for a cause that may pass, whatever its tries; at once,
  *  queued behind the transfer that just ended, or after the wait its server asked, while its tries
- *  last for one that would fail again —, else it fails; one found unable to reach its origin fails
- *  its askers, its key asked again by the next. A streamer closed meanwhile records nothing. */
+ *  last for one that would fail again —, else it fails. A streamer closed meanwhile records
+ *  nothing. */
 function settle(context: StreamContext, job: Job, landed: Landed, own: Transfers) {
   const { failures, abort, emit, queue } = context,
     { url } = job
@@ -26,7 +26,7 @@ function settle(context: StreamContext, job: Job, landed: Landed, own: Transfers
   const recorded = abort.signal.aborted ? undefined : failures.record(url, landed.cause),
     error = String(landed.cause)
   // A page forgotten while it transferred is wanted no more: it ends, never waits.
-  if (recorded?.again && !recorded.cutOff && job.askers > 0 && !own.forgotten(url)) {
+  if (recorded?.again && job.askers > 0 && !own.forgotten(url)) {
     if (!recorded.waits) {
       job.state = 'queued'
       return queue.push(job)
