@@ -201,8 +201,9 @@ them (at rest), lights, background, the sky module's word (`sky`), camera pose. 
 materials written once, loaded models by manifest address, `helper` marks omitted. A terrain is its
 own kind (`terrain`):
 its options and what was written into it — heights, offsets, holes, absent components, weights,
-physical materials —, never the meshes, keepers and collision it makes for itself. Textures, picture environments, shader materials and numbers
-JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
+physical materials —, never the meshes, keepers and collision it makes for itself. Textures, picture environments, shader materials, models compiled in
+the page (their address dies with the page) and numbers JSON cannot hold are refused
+(`SCENE_NOT_SAVABLE`).
 
 `await scene.fromJSON(json, camera)` replaces content (`helper` marks kept), reloads models and
 makes each terrain again in the scene's world (a scene of no world holding one is refused,
@@ -254,7 +255,8 @@ instanced mesh's placements (`EXT_mesh_gpu_instancing`); materials as metal-roug
 iridescence, anisotropy, unlit) and their pictures as PNG with their samplers and
 `KHR_texture_transform`; point, spot and directional lights (`KHR_lights_punctual`, in candelas and
 lux); cameras, and `camera` as a node of its own. `helper` marks are left out. A loaded model has
-no vertices on the CPU: its node is written empty with its address (`extras.manifestUrl`) and listed
+no vertices on the CPU: its node is written empty with its address (`extras.manifestUrl`, none for a
+model compiled in the page) and listed
 in `skipped` (`'loaded-model'`), what the page placed under it written like any child. Nothing is
 refused: each reason (`GltfSkipReason`) and the full mapping are in
 [glTF export](../../engine/gltf-export.md).
