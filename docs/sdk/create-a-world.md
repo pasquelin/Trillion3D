@@ -280,20 +280,25 @@ files: a cache on another origin lets the page read `Content-Range`, `ETag` and 
 (`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified`). A slow body that keeps
 coming is never cut. A refusal another request would meet again (another 4xx) is asked once.
 
-Each origin has a connectivity gate, about the network alone. Three requests to it failed by the
-network within a second, one while the browser says it is offline, or a read's six tries spent on
-the network close it: its reads wait instead of sending, holding their place, as long as the
-network is down, never failed for it — `loader.file`, `loader.sound` and `loader.lightProfile`
-take a `signal` to get out. At the end of each wait, one that grows to 8 s (8 s while offline),
-the gate sends its own probe, never a read: a `HEAD` to the address that failed, `no-cors`, past
-every cache. Any answer opens the gate; a failure closes it again. An ordinary answer, maybe the
-HTTP cache's or a service worker's, opens none; a gate forgets its closings once it stayed open
-8 s, and one nobody waits on is let go. `online` or the page shown again opens every gate.
-Offline, requests still go: a local server or a service worker may answer. A read whose six tries
-the network failed while its origin answered meanwhile is judged alone: its address gets a probe
-of its own, and answering it is asked once more; failing still by the network, it meets CORS or a
-refusal: `cannot read <url>: CORS or refused` (`details.cutOff`). What still fails is
-`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
+Each origin has a connectivity gate, about the network alone. Three different addresses of it
+failed by the network within a second — one blocked address is no network down —, one failure
+while the browser says it is offline, or a read's six tries spent on the network with its origin
+not reached meanwhile close it: its reads wait instead of sending, holding their place, as long as
+the network is down, never failed for it — every `loader` read (`texture`, `cubeTexture`,
+`imageBitmap`, `data`, `file`, `sound`, `lightProfile`) takes a `signal` to get out. At the end of
+each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
+a `HEAD`, `no-cors`, past every cache, to a neutral address — the last of its origin that
+answered, else its root. Any answer opens the gate; a failure closes it again. An ordinary answer,
+maybe the HTTP cache's or a service worker's, opens none; a gate forgets its closings once it
+stayed open 8 s, and a closed one nobody waits on is let go, once its wait ends too. `online` or
+the page shown again opens every gate. Offline, requests still go: a local server or a service
+worker may answer. A read whose six tries the network failed while its origin was reached
+meanwhile is judged alone: its address gets a probe of its own — answered, CORS or a refusal;
+failed, a block (an ad blocker, a firewall on that path) — and failing twice more by the network,
+a second apart, it is cut off: `cannot read <url>: CORS or refused`, or `blocked or refused`
+(`details.cutOff`). An http address on an https page (mixed content), which the browser blocks,
+is refused at once, but on `localhost`. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`,
+`details.status`, `null` for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A

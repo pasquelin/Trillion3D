@@ -155,9 +155,9 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   network fails never reaches the failure policy: it waits at its gate, holding its place, its
   part drawn by what is resident, till the gate's own `HEAD` probe opens it. What fails by a
   server's refusal that may pass (408, 425, 429, 5xx) is never given up: it waits 30 s, 60 s, at
-  most 2 min, spread. An address cut off (its server answers a probe, its read still fails by the
-  network: CORS, a refusal) is refused at once, `cannot read <url>: CORS or refused`, its object
-  invalid. A cause that would fail again (404, 403, bytes not those announced) is
+  most 2 min, spread. An address cut off (its origin reached, its read still fails by the network,
+  twice confirmed: CORS, a block, a refusal) is refused at once, `cannot read <url>: CORS or
+refused` or `blocked or refused`, its object invalid. A cause that would fail again (404, 403, bytes not those announced) is
   requeued at once, up to `streamingRetryCount` times (3 default; negative = endless). First
   failure (warning) and give-up (the failure) are said once; after give-up the page's object is
   invalid and none of its pages are read. A server's `Retry-After` (10 s at most) is the floor of
