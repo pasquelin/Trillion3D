@@ -55,3 +55,10 @@ test('a read whose quick tries are spent is refused with its last status', async
   assert.equal(sent.length, QUICK_TRIES)
   assert.equal(refusedStatus(read.error), 503)
 })
+
+test('a signal that is no AbortSignal is refused by name, before any request', async (t) => {
+  const { sent } = server(t, [200], 0)
+  const read = checked('http://cache/a.bin', 1 as unknown as AbortSignal)
+  await assert.rejects(read, { code: 'INVALID_OPTIONS', message: /signal is no AbortSignal/ })
+  assert.equal(sent.length, 0)
+})
