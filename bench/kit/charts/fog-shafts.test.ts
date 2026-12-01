@@ -102,3 +102,30 @@ test('the scatter is the same at every call, and every hue an sRGB colour', () =
   assert.equal(fogShaftsHue(0, 1), '#ff0000')
   assert.equal(fogShaftsHue(1 / 3, 1), '#00ff00')
 })
+
+// Mutant: the lamp hung 60 cm off the wall, red on the distance to the wall's face.
+test('the bright room’s lamp hangs a hand’s breadth from the thin wall', async (t) => {
+  const world = await hall(t)
+  let lamp: { x: number; y: number; z: number } | undefined
+  world.scene.traverse((node) => {
+    const light = node as { kind?: string; shadowsFog?: boolean }
+    if (light.kind === 'point' && light.shadowsFog) lamp = node.position
+  })
+  assert.ok(lamp, 'the bright room’s lamp, whose shadow cuts the fog')
+  // The walls three centimetres thin standing across z at the lamp's height and place, the
+  // nearest face toward it.
+  let nearest = Infinity
+  world.scene.traverse((node) => {
+    const shape = (node as { geometry?: { computeBoundingBox?(): Bounds } }).geometry
+    if (!shape?.computeBoundingBox) return
+    const { min, max } = shape.computeBoundingBox()
+    const { x, y, z } = node.position
+    const thick = max.z - min.z
+    if (thick > 0.05 || x + min.x > lamp!.x || x + max.x < lamp!.x) return
+    if (y + min.y > lamp!.y || y + max.y < lamp!.y) return
+    nearest = Math.min(nearest, Math.abs(z + min.z - lamp!.z), Math.abs(z + max.z - lamp!.z))
+  })
+  assert.ok(Math.abs(nearest - 0.1) < 0.01, `10 cm from the wall, ${nearest.toFixed(3)} m`)
+})
+/** A shape's bounds in its own frame. */
+type Bounds = Record<'min' | 'max', Record<'x' | 'y' | 'z', number>>
