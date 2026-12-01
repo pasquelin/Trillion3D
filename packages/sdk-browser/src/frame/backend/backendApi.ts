@@ -69,7 +69,7 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
 import { standReference } from '../reference/referenceStand.ts'
 import { ABANDONED } from '../../../../sdk-core/src/runtime/abandoned.ts'
-import { runtimeFieldCounts } from '../../lighting/distanceField/runtime/sessionFields.ts'
+import { firstImageFieldWaits } from '../../lighting/distanceField/runtime/sessionFields.ts'
 
 const views = () => families.diagnostics.load()
 
@@ -257,7 +257,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     skipsFrame: () => skipsWebgpuFrame(rt),
     drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
-    firstImageFields: () => runtimeFieldCounts(rt).firstImageWaits,
+    firstImageFields: () => firstImageFieldWaits(rt),
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),
     captureSurfaceView(camera, options) {

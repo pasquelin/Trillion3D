@@ -70,7 +70,7 @@ export interface Fields {
   readonly kernel: VoxelKernel & Partial<KernelProgram & KernelLine>
   readonly tasks: RuntimeFieldTasks
   readonly failed: (error: unknown) => void
-  readonly builtField: () => void
+  readonly built: () => void
   readonly timed?: (record: FieldBuildRecord) => void
   /** The line's order while the first image is not shown; none keeps the order asked. */
   readonly order?: LineOrder
@@ -92,10 +92,8 @@ export interface Fields {
    *  fields places of them since a version it read (`RuntimeFields.endedSince`). */
   readonly closed: RayTracingTree[]
   closedFrom: number
-  /** The builds asked and not ended (`building`); asked, and ended with a field. */
+  /** The builds asked and not ended (`building`). */
   queued: number
-  asked: number
-  built: number
   /** The next field's number: below every compiled mesh's, which start at 0. */
   mesh: number
 }
@@ -159,10 +157,7 @@ export function close(fields: Fields, build: Build, field?: MeshField) {
     build.into.field = field
     fields.version++
     noteClosed(fields, build.tree)
-    if (field) {
-      fields.built++
-      fields.builtField()
-    }
+    if (field) fields.built()
     build.clock.record.mesh = field?.mesh ?? NaN
     build.clock.record.totalMs = performance.now() - build.clock.asked
     fields.timed?.(build.clock.record)
