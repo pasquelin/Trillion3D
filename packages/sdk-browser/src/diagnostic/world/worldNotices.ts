@@ -86,11 +86,15 @@ export function noticeFolds(
  * A mesh whose geometry's index names a vertex it does not hold (`missingVertices`), said by name on
  * `geometry-missing-vertices` with `leftOut`, how many corners of the whole index name none,
  * whatever the mesh's primitive and draw range: the points, segments or triangles holding one are
- * left out. Said once per world and spell of the index naming one (the verdict object).
+ * left out. Said once per world and spell of the index naming one (the verdict object). `geometry`,
+ * the one read — the mesh's own where none is said.
  */
-export function noticeMissingVertices(notices: Pick<WorldNotices, 'onceOf' | 'say'>, mesh: Mesh) {
-  const { geometry } = mesh,
-    verdict = missingVertices(geometry)
+export function noticeMissingVertices(
+  notices: Pick<WorldNotices, 'onceOf' | 'say'>,
+  mesh: Mesh,
+  geometry = mesh.geometry,
+) {
+  const verdict = missingVertices(geometry)
   if (!verdict || !notices.onceOf(verdict)) return
   const name = noticeName(mesh),
     leftOut = verdict.missing,

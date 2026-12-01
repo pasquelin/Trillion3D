@@ -114,3 +114,15 @@ test('an index naming missing vertices outside the draw range is told, with how 
   const ledge = named('ledge', pastTheLast().setIndex([0, 1, 2, 2, 4, 5]).setDrawRange(0, 3))
   assert.deepEqual(await told((cuts) => cuts.of(ledge)), [notice('ledge', 2)])
 })
+
+// Mutant: the notice reads the mesh's geometry as it stands at the read's turn, not the geometry read
+// — one given the mesh meanwhile, whole, hides what the read left out.
+test('the notice is of the geometry read, the one the mesh wore as it asked, whatever it wears at the turn', async () => {
+  const floor = named('floor', pastTheLast())
+  const heard = await told(async (cuts) => {
+    const read = cuts.of(floor)
+    floor.geometry = geometry.box(1, 1, 1) // given another before the read's turn
+    await read
+  })
+  assert.deepEqual(heard, [notice('floor')])
+})
