@@ -1,7 +1,13 @@
 export { createWorld } from './world.ts'
 export type { World } from './world.ts'
 export type { WorldOptions } from './options.ts'
-export type { LoadingIndicatorOptions, WorldLoading, WorldLoadingFault } from './loading/state.ts'
+export type {
+  LoadingIndicatorOptions,
+  LoadingWords,
+  WorldLoading,
+  WorldLoadingFault,
+} from './loading/state.ts'
+export { setLoadingWords } from './loading/pageWords.ts'
 export { LOADING_WORDS, type WorldLoadingStep } from './loading/steps.ts'
 export type { FrameInfo, BeforeFrameInfo } from './frames/frames.ts'
 export type { WorldClock } from './frames/worldClock.ts'

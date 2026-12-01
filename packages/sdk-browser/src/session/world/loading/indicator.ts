@@ -1,9 +1,10 @@
 import { fill, make, put, setAttr } from '../../../modules/stats/panel/engine.ts'
 import { LOADING_STYLE } from './indicatorStyle.ts'
-import type { LoadingIndicatorOptions, WorldLoading } from './state.ts'
+import type { LoadingWords, WorldLoading } from './state.ts'
 
-/** The words a page gives the indicator, by step id, and `fault`. */
-type Words = Exclude<LoadingIndicatorOptions, boolean>['words']
+/** The indicator's word of a key, by step id or `fault`, in the page's language where it gives
+ *  one, read as the indicator writes (`follow.ts`, `loadingWord`); none, English. */
+type Words = (key: keyof LoadingWords) => string | undefined
 
 /** The indicator's own English words beside the steps': a fault. */
 const ENGLISH = { fault: '{message} ({code})' } as const
@@ -77,8 +78,8 @@ function countOf({ step, completed, total }: WorldLoading) {
  * The engine's loading indicator over `canvas` (`follow.ts`): `show` writes what a world's
  * loading says (`WorldLoading`) — the elements made when something is to be shown, written at
  * each change — the step's words and its count in figures (`countOf`) —, and taken away once
- * nothing is. It counts no time of its own and holds no timer. Its words are the page's (`words`)
- * by step id, English where it gives none. It stands in the canvas' parent, laid over the canvas'
+ * nothing is. It counts no time of its own and holds no timer. Its words are the page's (`words`,
+ * read at each write) by step id, English where it gives none. It stands in the canvas' parent, laid over the canvas'
  * box, which it follows as it is resized while it stands (a `ResizeObserver`, let go with its
  * elements: no polling); a canvas in no parent shows nothing.
  */
@@ -109,8 +110,8 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words) {
       setAttr(parts.root, 'data-mode', mode)
       const { fault, step } = state
       const said = fault
-        ? fill(words?.fault ?? ENGLISH.fault, { code: fault.code, message: fault.message })
-        : (step && words?.[step]) || state.words
+        ? fill(words('fault') ?? ENGLISH.fault, { code: fault.code, message: fault.message })
+        : (step && words(step)) || state.words
       put(parts.words, said)
       put(parts.count, fault ? '' : countOf(state))
       writeBar(parts, state)
