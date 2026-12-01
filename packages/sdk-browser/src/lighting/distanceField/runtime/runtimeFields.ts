@@ -18,6 +18,7 @@ import {
   close,
   ENDED,
   endedSince,
+  readTo,
   finished,
   inWorkers,
   numberOf,
@@ -60,6 +61,8 @@ export interface RuntimeFields {
    *  fields no longer hold that far back (`CLOSED_HELD`). One reader, which asks from the version it last read: what it is handed is let
    *  go. The scene places the fields of those trees alone, never reading every root again (`../objectTracker.ts`). */
   endedSince(since: number): readonly RayTracingTree[] | undefined
+  /** The reader read every root at `version`, placing each field built by then: the trees ended up to it are let go (`readTo`). */
+  readTo(version: number): void
   /** Whether a build is queued or under way: a view is drawn till none is (`fieldsBuilding`, `../../../frame/loop/unsettled.ts`). */
   readonly building: boolean
   /** Held once no half of a build is in a worker and the build the device measures waits for an image's turn — `waiting`, held at once
@@ -282,6 +285,7 @@ export function createRuntimeFields(
       return fields.version
     },
     endedSince: (since) => endedSince(fields, since),
+    readTo: (read) => readTo(fields, read),
     get building() {
       return fields.queued > 0
     },

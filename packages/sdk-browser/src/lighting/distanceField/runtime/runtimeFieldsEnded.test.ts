@@ -2,13 +2,13 @@
 // order they ended, each once, a failed build's too; none where the reader asks a version the fields no longer hold, past
 // `CLOSED_HELD` or ahead of them, which reads the roots again as a whole.
 // Mutants, each red: in `fieldLine.ts`, `s/closed.length = 0/void 0/` (handed twice); `s/fields.closedFrom += gone/void 0/` (a
-// version lost read as held).
+// version lost read as held); `s/fields.closedFrom += gone\n}/}/` in `readTo` (the reader's next version read as lost).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nothing } from '../../../../../sdk-core/src/runtime/nothing.ts'
 import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { newBuildClock } from './buildClock.ts'
-import { close, CLOSED_HELD, endedSince, type Build, type Fields } from './fieldLine.ts'
+import { close, CLOSED_HELD, endedSince, readTo, type Build, type Fields } from './fieldLine.ts'
 import { createRuntimeFields } from './runtimeFields.ts'
 import { dropping, root, settle, tasksIn, treeOf } from './runtimeFields.fixture.ts'
 
@@ -49,4 +49,23 @@ test('a build that ends with no field is handed too; a reader past what the fiel
   close(fields, buildOf(trees[0]))
   assert.deepEqual(endedSince(fields, CLOSED_HELD + 1), [trees[0]])
   assert.ok(fields.closed.length === 0, 'nothing held once read')
+})
+
+test('a whole read lets go of the trees ended up to the version it read, and the reader reads on from it', () => {
+  const fields = line()
+  const trees = Array.from({ length: 5 }, () => ({}) as RayTracingTree)
+  for (const tree of trees.slice(0, 3)) close(fields, buildOf(tree))
+  readTo(fields, 2)
+  assert.deepEqual(fields.closed, [trees[2]], 'those up to the version read let go, the later held')
+  close(fields, buildOf(trees[3]))
+  readTo(fields, 1)
+  assert.deepEqual(fields.closed, [trees[2], trees[3]], 'a version already let go lets nothing go')
+  readTo(fields, fields.version)
+  assert.equal(fields.closed.length, 0, 'every tree read let go')
+  close(fields, buildOf(trees[4]))
+  assert.deepEqual(
+    endedSince(fields, 4),
+    [trees[4]],
+    'read on from the version the whole read held',
+  )
 })
