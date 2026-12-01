@@ -88,18 +88,21 @@ test('a module whose file the server failed is read again at the next call', asy
   assert.equal(asked, QUICK_TRIES + 1)
 })
 
-test('a read the network failed is kept by no holder: the digest, then the cut, read it again', async (t) => {
+test('a read the network fails waits for it, no failure kept: the digest and the cut read its bytes once it is back', async (t) => {
   let asked = 0
-  t.mock.method(Math, 'random', () => 0)
+  t.mock.method(Math, 'random', () => 0) // the connectivity gate's shortest waits
   t.mock.method(globalThis, 'fetch', async () => {
     if (++asked <= QUICK_TRIES) throw new TypeError('network down')
     return new Response(MODULE)
   })
   const { requireSdkWasm, sdkWasmIdentity } = await fresh()
-  await assert.rejects(sdkWasmIdentity(), { code: 'RESOURCE_HTTP_ERROR' })
-  assert.ok(await requireSdkWasm(), "the cut's module, its bytes read again")
-  assert.equal(await sdkWasmIdentity(), await sha256Hex(MODULE), 'the digest, of those bytes')
-  assert.equal(asked, QUICK_TRIES + 1)
+  assert.equal(
+    await sdkWasmIdentity(),
+    await sha256Hex(MODULE),
+    'the digest, once the link is back',
+  )
+  assert.ok(await requireSdkWasm(), "the cut's module, of those bytes")
+  assert.equal(asked, QUICK_TRIES + 1, 'its probes, then its bytes: read once')
 })
 
 test('a body cut on its way at every quick try is a read that failed, read again at the next call: no module that cannot run here', async (t) => {

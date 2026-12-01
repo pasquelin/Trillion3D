@@ -138,10 +138,11 @@ test('a cell that did not read is read again by the next copies', async (t) => {
     pageCache: createPageCache(),
   })
   const disk = globalThis.fetch
-  t.mock.method(Math, 'random', () => 0) // the loader's quick tries and its gate, no longer than they must
+  t.mock.method(Math, 'random', () => 0) // no wait between the loader's quick tries
   let down = true
+  // A server error at every quick try: the network down would be waited for, never a failure.
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
-    if (down && /scene-page-/.test(String(input))) throw new TypeError('Failed to fetch')
+    if (down && /scene-page-/.test(String(input))) return new Response('', { status: 503 })
     return disk(input)
   })
   object.instances(terrain, { capacity: 2 })

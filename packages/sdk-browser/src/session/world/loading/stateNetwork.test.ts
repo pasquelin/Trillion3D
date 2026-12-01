@@ -1,47 +1,49 @@
-// While a read the engine needs waits on the network (the connectivity gate), what a person waits
-// for is the network, whatever the step; the step under way comes back once the link answers. A
-// world closed hears the gate no more.
+// While a read the engine needs waits on the network (a connectivity gate closed), what a person
+// waits for is the network, whatever the step; the step under way comes back once the link answers.
+// A world closed hears the gates no more.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { drawing } from './state.fixture.ts'
 import { LOADING_WORDS } from './steps.ts'
 import { checked } from '../../../geometry/cluster/checked.ts'
+import { platform } from '../../../geometry/cluster/checked.fixture.ts'
 
-/** The platform offline till `back` says `online`, every request answered at once. */
+/** The platform offline, the network failing every request, till `back` says `online` and they are
+ *  answered; the timers and `Math.random` in the test's hands, `settle` running out the waits of 0. */
 function offline(t: TestContext) {
-  let online = false
-  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online })
-  const platform = new EventTarget()
-  Object.assign(globalThis, {
-    addEventListener: platform.addEventListener.bind(platform),
-    removeEventListener: platform.removeEventListener.bind(platform),
-  })
-  t.after(() => {
-    delete (navigator as { onLine?: boolean }).onLine
-    delete (globalThis as { addEventListener?: unknown }).addEventListener
-    delete (globalThis as { removeEventListener?: unknown }).removeEventListener
-  })
+  const { state, back } = platform(t)
+  state.online = false
+  t.mock.method(Math, 'random', () => 0)
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  t.mock.method(globalThis, 'fetch', async () => new Response('{}'))
-  return () => {
-    online = true
-    platform.dispatchEvent(new Event('online'))
+  let down = true
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (down) throw new TypeError('Failed to fetch')
+    return new Response('{}')
+  })
+  const settle = async () => {
+    for (let turn = 0; turn < 8; turn++) {
+      t.mock.timers.tick(0)
+      await new Promise(setImmediate)
+    }
   }
+  return { back: () => ((down = false), back()), settle }
 }
 
 test('a read waiting on the network is what the world waits for, till the link is back', async (t) => {
-  const back = offline(t)
+  const { back, settle } = offline(t)
   const { loading, told } = drawing()
   loading.granted()
   loading.noted('opening', 'The view opens')
   assert.equal(loading.read().step, 'opening')
-  const read = checked('http://cache/manifest.json')
+  const read = checked('http://state/manifest.json')
+  await settle() // its request failed, offline: its gate closed, it waits
   assert.deepEqual(
     [loading.read().step, loading.read().words, loading.read().completed],
     ['network', LOADING_WORDS.network, null],
     'the network waited for',
   )
   back()
+  await settle()
   assert.ok((await read).ok)
   assert.equal(loading.read().step, 'opening', 'the step under way again')
   assert.deepEqual(
@@ -52,13 +54,15 @@ test('a read waiting on the network is what the world waits for, till the link i
 })
 
 test('a world closed hears the gate no more', async (t) => {
-  const back = offline(t)
+  const { back, settle } = offline(t)
   const { loading, told } = drawing()
   loading.granted()
   loading.close()
   const before = told.length
-  const read = checked('http://cache/a.bin')
+  const read = checked('http://closed/a.bin')
+  await settle()
   back()
+  await settle()
   await read
   assert.equal(told.length, before, 'nothing told once closed')
 })
