@@ -155,6 +155,116 @@ type LoadingInputs = {
   now?: () => number
 }
 
+/** A world's loading as its steps share it, made once with it (`createWorldLoading`): what it
+ *  holds, the fields and the clock its frames read, and how it tells a change, hears its frames
+ *  and stops hearing them. */
+type Life = {
+  held: Held
+  fields?: () => number
+  clock: () => number
+  changed(): void
+  hear(): void
+  deaf(): void
+}
+
+/** What a world's loading holds as it is made: a world that draws awaits its device and its image. */
+const heldAtStart = (draws: boolean): Held => ({
+  ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws, awaited: draws },
+  ...{ fault: null, closed: false, loads: new Set(), models: { completed: 0, total: 0 } },
+  fields: fieldsUnread(),
+})
+
+/** A frame drawn: its session opened, so no fault stands; the image awaited shown at the engine's
+ *  own first image, whatever still streams — its frames unheard from then. */
+function seeFrame(life: Life, metrics: FrameMetrics) {
+  const { held } = life
+  held.fault = null
+  if (held.awaited) {
+    held.framed = true
+    const verdict = metrics.frameVerdict
+    if (shown(verdict)) {
+      held.shown = true
+      held.awaited = false
+      held.pages = null
+    } else {
+      const flying = verdict === 'withheld' ? (metrics.pagesLoading ?? 0) : 0
+      held.pages =
+        flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
+      // Read past the pages alone, which the image waits for first.
+      if (life.fields && !held.pages) readFields(held.fields, life.fields, life.clock())
+    }
+  }
+  if (!held.awaited) life.deaf()
+  life.changed()
+}
+
+/** A model load begins: what hears its progress, and its end. */
+function startLoad({ held, changed }: Life) {
+  const load = { completed: 0, total: 0 },
+    { models } = held
+  held.loads.add(load)
+  changed()
+  return {
+    progress({ phase, completed, total }: JobProgress) {
+      if (phase !== 'bytes' || completed === undefined || total === undefined) return
+      if (!held.loads.has(load)) return
+      const done = Math.max(load.completed, completed),
+        all = Math.max(load.total, total, done)
+      models.completed += done - load.completed
+      models.total += all - load.total
+      ;[load.completed, load.total] = [done, all]
+      changed()
+    },
+    ended() {
+      if (!held.loads.delete(load)) return
+      // Ended, its bytes are all done; the counts start again once none is in flight.
+      models.completed += load.total - load.completed
+      if (!held.loads.size) models.completed = models.total = 0
+      changed()
+    },
+  }
+}
+
+/** A session opens again after the world's image: its image awaited, its frames heard till then. */
+function reopen(life: Life) {
+  const { held } = life
+  held.awaited = true
+  held.framed = false
+  held.pages = null
+  held.fields = fieldsUnread()
+  life.hear()
+}
+
+/**
+ * A step the world's or its session's opening notes (`openWatch.ts`): a step said never goes back
+ * to the meshes once a later one was; a new opening takes the fault away, but for one of the
+ * device, which only its grant ends. After the image, a session opening again (`opening`) is a wait
+ * of its own, its steps said till its image is shown; any other note is past.
+ */
+function noteStep(life: Life, phase: string, message: string, context?: Record<string, unknown>) {
+  const { held } = life
+  const step = stepOfNote(phase, message, context)
+  if (!step || held.closed) return
+  if (step.step === 'opening') {
+    if (!held.awaited) reopen(life)
+    held.framed = false
+    held.pages = null
+  } else if (!held.awaited) return
+  if (step.step === 'meshes' && held.noted && held.noted.step !== 'meshes') return
+  held.noted = step
+  if (held.device) held.fault = null
+  life.changed()
+}
+
+/** The world's opening failed: said by its code and words, till a new opening or a frame drawn
+ *  takes it away — its frames heard meanwhile. */
+function sayFault(life: Life, error: Pick<EngineError, 'code' | 'message'>) {
+  if (life.held.closed) return
+  life.held.fault = Object.freeze({ code: String(error.code), message: error.message })
+  life.hear()
+  life.changed()
+}
+
 /**
  * A world's loading: one truth of what a person waits for, kept from what the engine already
  * knows — its device granted, each model load and its progress (`loader.ts`), each step its
@@ -172,58 +282,28 @@ export function createWorldLoading({
   fields,
   now: clock = () => performance.now(),
 }: LoadingInputs) {
-  const held: Held = {
-    ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws, awaited: draws },
-    ...{ fault: null, closed: false, loads: new Set(), models: { completed: 0, total: 0 } },
-    fields: fieldsUnread(),
-  }
+  const held = heldAtStart(draws)
   const listeners = createListeners<[state: WorldLoading]>()
-  let now = Object.freeze(standing(held))
-  const changed = () => {
-    const next = standing(held)
-    if (same(next, now)) return
-    now = Object.freeze(next)
-    listeners.tell(sayListenerThrew, now)
+  let now = Object.freeze(standing(held)),
+    unhear: (() => void) | null = null
+  const framed = ({ metrics }: { metrics: FrameMetrics }) => seeFrame(life, metrics)
+  const life: Life = {
+    ...{ held, fields, clock },
+    changed() {
+      const next = standing(held)
+      if (same(next, now)) return
+      now = Object.freeze(next)
+      listeners.tell(sayListenerThrew, now)
+    },
+    hear() {
+      if (!unhear && draws && onFrame) unhear = onFrame(framed)
+    },
+    deaf() {
+      unhear?.()
+      unhear = null
+    },
   }
-  let unhear: (() => void) | null = null
-  const hear = () => {
-    if (!unhear && draws && onFrame) unhear = onFrame(framed)
-  }
-  const deaf = () => {
-    unhear?.()
-    unhear = null
-  }
-  // A frame drawn: its session opened, so no fault stands; the image awaited shown at the engine's
-  // own first image, whatever still streams.
-  const framed = ({ metrics }: { metrics: FrameMetrics }) => {
-    held.fault = null
-    if (held.awaited) {
-      held.framed = true
-      const verdict = metrics.frameVerdict
-      if (shown(verdict)) {
-        held.shown = true
-        held.awaited = false
-        held.pages = null
-      } else {
-        const flying = verdict === 'withheld' ? (metrics.pagesLoading ?? 0) : 0
-        held.pages =
-          flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
-        // Read past the pages alone, which the image waits for first.
-        if (fields && !held.pages) readFields(held.fields, fields, clock())
-      }
-    }
-    if (!held.awaited) deaf()
-    changed()
-  }
-  /** A session opens again after the world's image: its image awaited, its frames heard till then. */
-  const reopened = () => {
-    held.awaited = true
-    held.framed = false
-    held.pages = null
-    held.fields = fieldsUnread()
-    hear()
-  }
-  if (draws) hear()
+  if (draws) life.hear()
   return {
     /** Where the world stands now (`WorldLoading`). */
     read: () => now,
@@ -232,66 +312,20 @@ export function createWorldLoading({
     /** The world holds its device. */
     granted() {
       held.device = true
-      changed()
+      life.changed()
     },
-    /** A model load begins: what hears its progress, and its end. */
-    started() {
-      const load = { completed: 0, total: 0 },
-        { models } = held
-      held.loads.add(load)
-      changed()
-      return {
-        progress({ phase, completed, total }: JobProgress) {
-          if (phase !== 'bytes' || completed === undefined || total === undefined) return
-          if (!held.loads.has(load)) return
-          const done = Math.max(load.completed, completed),
-            all = Math.max(load.total, total, done)
-          models.completed += done - load.completed
-          models.total += all - load.total
-          ;[load.completed, load.total] = [done, all]
-          changed()
-        },
-        ended() {
-          if (!held.loads.delete(load)) return
-          // Ended, its bytes are all done; the counts start again once none is in flight.
-          models.completed += load.total - load.completed
-          if (!held.loads.size) models.completed = models.total = 0
-          changed()
-        },
-      }
-    },
-    /**
-     * A step the world's or its session's opening notes (`openWatch.ts`): a step said never goes
-     * back to the meshes once a later one was; a new opening takes the fault away, but for one of
-     * the device, which only its grant ends. After the image, a session opening again (`opening`)
-     * is a wait of its own, its steps said till its image is shown; any other note is past.
-     */
-    noted(phase: string, message: string, context?: Record<string, unknown>) {
-      const step = stepOfNote(phase, message, context)
-      if (!step || held.closed) return
-      if (step.step === 'opening') {
-        if (!held.awaited) reopened()
-        held.framed = false
-        held.pages = null
-      } else if (!held.awaited) return
-      if (step.step === 'meshes' && held.noted && held.noted.step !== 'meshes') return
-      held.noted = step
-      if (held.device) held.fault = null
-      changed()
-    },
-    /** The world's opening failed (`handles.ts`, `failed`): said by its code and words, till a new
-     *  opening or a frame drawn takes it away — its frames heard meanwhile. */
-    failed(error: Pick<EngineError, 'code' | 'message'>) {
-      if (held.closed) return
-      held.fault = Object.freeze({ code: String(error.code), message: error.message })
-      hear()
-      changed()
-    },
+    /** A model load begins: what hears its progress, and its end (`startLoad`). */
+    started: () => startLoad(life),
+    /** A step the world's or its session's opening notes (`noteStep`). */
+    noted: (phase: string, message: string, context?: Record<string, unknown>) =>
+      noteStep(life, phase, message, context),
+    /** The world's opening failed (`handles.ts`, `failed`; `sayFault`). */
+    failed: (error: Pick<EngineError, 'code' | 'message'>) => sayFault(life, error),
     /** The world is disposed: its listeners told it stands idle, then let go, its frames unheard. */
     close() {
       held.closed = true
-      deaf()
-      changed()
+      life.deaf()
+      life.changed()
       listeners.clear()
     },
     /** Whether its world is closed: a listener that came late adds nothing. */

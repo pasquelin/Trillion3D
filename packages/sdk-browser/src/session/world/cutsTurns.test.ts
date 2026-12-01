@@ -33,7 +33,10 @@ test('a burst of fresh contents is read a slice of the main thread at a time', a
   let reads = 0
   // A content's digest is of its packed buffer; a page's, of a view on its cut's (`runtimeCut.ts`).
   t.mock.method(crypto.subtle, 'digest', (algorithm: AlgorithmIdentifier, bytes: BufferSource) => {
-    if (!ArrayBuffer.isView(bytes)) (reads++, (now += READ_MS))
+    if (!ArrayBuffer.isView(bytes)) {
+      reads++
+      now += READ_MS
+    }
     return digest(algorithm, bytes)
   })
   // Inside a slice of the served clock opened on this clock, or one it has not spent yet: a slice's

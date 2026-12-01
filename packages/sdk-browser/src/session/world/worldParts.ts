@@ -461,11 +461,21 @@ export function worldParts(
   }
 }
 
-/** The path tracer's and the sampled lighting's settings, the page's words on their modules: each
- *  life asks the runtime an image. */
-function followModuleSettings({ switches, modules }: Pick<WorldParts, 'switches' | 'modules'>) {
+/** The world's settings followed: the path tracer's and the sampled lighting's, the page's words on
+ *  their modules — each life asks the runtime an image —, then its marks and its vehicles' sounds. */
+function followSettings({
+  switches,
+  modules,
+  scene,
+  frames,
+  vehicleSounds,
+}: Pick<WorldParts, 'switches' | 'modules' | 'scene' | 'frames'> & {
+  vehicleSounds: ReturnType<typeof modulesWithLives>['vehicleSounds']
+}) {
   followSettingWord(switches.settings, modules.page, 'pathTracing')
   followSettingWord(switches.settings, modules.page, 'sampledLights')
+  followWorldMarks(switches.held.marksGate, scene, switches.settings, frames.clock)
+  followWorldVehicleSounds(vehicleSounds, scene, switches.settings, frames.clock)
 }
 
 /** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
@@ -478,20 +488,18 @@ function builtParts(
   const invalidate = () => runtime.invalidate()
   // The runtime and the modules as they stand when read: what is made before them reads them late.
   const lateRuntime = () => runtime
-  const lateModules = () => modules
   const diagnostic = diagnosticOf(options, invalidate, lateRuntime, headless, () => loading)
   taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
   // Steps cause images (`world.diagnostic.why`); the world's time starts at its first step.
   const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, lateModules)
+  const { device, benchmark } = worldDrawing(options, headless, state, lateRuntime, () => modules)
   taken.push(device)
   // The fields its first image waits for, read through the session open when its frames are heard.
   const fields = () => lateRuntime().explorer?.engine.firstImageFields() ?? 0
   const loading = worldLoadingOf({ canvas, frames, device, fields }, options, headless)
-  // Its indicator, its frames' hook and its hearing of the device end with it.
-  taken.push({ dispose: () => loading.close() })
+  taken.push({ dispose: () => loading.close() }) // its indicator, frames' hook, device's hearing
   const loader = worldLoaderOf({ device, options, pools, loading }, lateRuntime, () => switches)
   const scene = new Scene(loader)
   const guides = () => switches.guides
@@ -514,9 +522,7 @@ function builtParts(
   })
   taken.push(runtime)
   const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
-  followModuleSettings({ switches, modules })
-  followWorldMarks(switches.held.marksGate, scene, switches.settings, frames.clock)
-  followWorldVehicleSounds(vehicleSounds, scene, switches.settings, frames.clock)
+  followSettings({ switches, modules, scene, frames, vehicleSounds })
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
