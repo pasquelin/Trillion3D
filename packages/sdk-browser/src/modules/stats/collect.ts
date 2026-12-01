@@ -1,5 +1,9 @@
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { TimeOptions, TimeWindow } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
+import {
+  finiteOrNull,
+  type TimeOptions,
+  type TimeWindow,
+} from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { StatsTab } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import {
   statsReport,
@@ -354,10 +358,11 @@ function cachedReports(c: Collected, parts: StatsParts) {
 /**
  * The last image shown's interval of the world `into` files, filed from each of its frames
  * (`StatsFiled.onFiled`) here, with the instruments, never in the core: O(1), nothing made a frame
- * (`fileShown`). It starts from the last frame the core filed before it (`StatsFiled.last`): a
- * world that holds its image sends no frame, and the image on screen as the panel arrives is that
- * frame's. The listener `listening` returns is called as each image is shown while that world is
- * the one `reading` returns: the module's own world keeps its interval while another is read.
+ * (`fileShown`). It starts from the last image shown the core filed before it
+ * (`StatsFiled.lastShownMs`): a world that holds its image sends no frame but the held one after
+ * it, and the image on screen as the panel arrives is that image. The listener `listening` returns
+ * is called as each image is shown while that world is the one `reading` returns: the module's own
+ * world keeps its interval while another is read.
  */
 function followShown(
   into: StatsFiled,
@@ -365,7 +370,7 @@ function followShown(
   listening: () => (() => void) | null,
 ) {
   const shown = shownInterval()
-  if (into.last) fileShown(shown, into.last)
+  shown.ms = finiteOrNull(into.lastShownMs)
   into.onFiled = (metrics) => {
     if (fileShown(shown, metrics) && reading() === into) listening()?.()
   }

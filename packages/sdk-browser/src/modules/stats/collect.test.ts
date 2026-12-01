@@ -200,3 +200,17 @@ test("a why window read across a session's opening is left out of the minute and
   )
   stop()
 })
+
+test("the header's rate of a world that stopped drawing is its last image shown's, filed before the panel: the held frame after it shows none", () => {
+  // Mutant: the collector replays the last frame filed — a settled world's is the held one after
+  // its image (`frameHeld`, `still`), which shows none, and the header reads a dash.
+  const { world, frame } = instrumentedWorld()
+  const parts = statsParts(undefined)
+  const filed = fileStats(world, parts)
+  frame(false, { frameVerdict: 'drawn', rafIntervalMs: 20 })
+  frame(true, { frameVerdict: 'still', rafIntervalMs: 20 })
+  const collector = collectStats(filed, parts)
+  assert.equal(collector.shownRate(), 50, 'one image shown 20 ms after the one before')
+  collector.stop()
+  filed.stop()
+})
