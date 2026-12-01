@@ -17,15 +17,13 @@ import {
  * `world.loading`. Its code is a family of its own (`indicator.ts`), fetched the first time
  * something is to be shown — a world that turns it off downloads none of it —, beside the
  * world's own work, which it never delays. Where no document holds the canvas — a headless world,
- * a worker, a bench under Node that turns it off — nothing is made. Its seconds waited count
- * from this call, when the world began.
+ * a worker, a bench under Node that turns it off — nothing is made.
  */
 function followLoading(
   canvas: HTMLCanvasElement,
   loading: WorldLoadingState,
   option: LoadingIndicatorOptions | undefined,
 ) {
-  const since = performance.now()
   if (option === false || !canvas.ownerDocument?.defaultView) return
   // `null`, from a page in JavaScript, reads as an option not given.
   const words = typeof option === 'object' && option !== null ? option.words : undefined
@@ -38,7 +36,7 @@ function followLoading(
     families.loadingIndicator.load().then(
       ({ mountLoading }) => {
         if (loading.closed) return
-        shown = mountLoading(canvas, words, since)
+        shown = mountLoading(canvas, words)
         shown.show(loading.read())
       },
       // Not come, said as a notice (`aside`): the next change asks it again.

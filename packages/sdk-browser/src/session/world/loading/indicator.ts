@@ -2,14 +2,11 @@ import { fill, make, put, setAttr } from '../../../modules/stats/panel/engine.ts
 import { LOADING_STYLE } from './indicatorStyle.ts'
 import type { LoadingIndicatorOptions, WorldLoading } from './state.ts'
 
-/** The words a page gives the indicator, by step id, `seconds` and `fault`. */
+/** The words a page gives the indicator, by step id, and `fault`. */
 type Words = Exclude<LoadingIndicatorOptions, boolean>['words']
 
-/** The indicator's own English words beside the steps': the seconds waited, a fault. */
-const ENGLISH = { seconds: '{seconds} s', fault: '{message} ({code})' } as const
-
-/** How often the seconds waited are written, ms: once a second, while the veil stands. */
-const TICK_MS = 1000
+/** The indicator's own English words beside the steps': a fault. */
+const ENGLISH = { fault: '{message} ({code})' } as const
 
 /** How the indicator shows `state`: a veil while the first image is to come, a line on the
  *  canvas' lower edge for a later load, the fault left standing; `null`, nothing. */
@@ -20,24 +17,24 @@ function modeOf(state: WorldLoading) {
 }
 
 /** The indicator's elements, in `parent`, the canvas' own: a box whose words a screen reader
- *  hears as they change, the step's words, its bar and the seconds waited — hidden from it, or it
- *  would say each second over the steps. */
+ *  hears as they change, the step's words, its count in figures — hidden from it, or it would
+ *  say each mesh over the steps — and its bar. */
 function build(parent: HTMLElement) {
   const root = make('div', 't3l'),
     style = make('style'),
     words = make('p', 't3l-words'),
+    count = make('p', 't3l-count'),
     bar = make('div', 't3l-bar'),
-    fillBar = make('i'),
-    time = make('p', 't3l-time')
+    fillBar = make('i')
   style.textContent = LOADING_STYLE
   root.setAttribute('role', 'status')
   root.setAttribute('aria-live', 'polite')
   bar.setAttribute('aria-hidden', 'true')
-  time.setAttribute('aria-hidden', 'true')
+  count.setAttribute('aria-hidden', 'true')
   bar.append(fillBar)
-  root.append(style, words, bar, time)
+  root.append(style, words, count, bar)
   parent.append(root)
-  return { root, words, bar, fillBar, time }
+  return { root, words, count, bar, fillBar }
 }
 type Parts = ReturnType<typeof build>
 
@@ -64,38 +61,35 @@ function writeBar({ bar, fillBar }: Parts, { completed, total }: WorldLoading) {
   if (fillBar.style.width !== width) fillBar.style.width = width
 }
 
+/** Bytes in megabytes, one decimal: a model's count. */
+const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1)
+
+/** A step's count in figures — `12 / 420`, a model's bytes in megabytes —; empty where the step
+ *  counts nothing. */
+function countOf({ step, completed, total }: WorldLoading) {
+  if (completed === null || total === null || total <= 0) return ''
+  return step === 'models'
+    ? `${megabytes(completed)} / ${megabytes(total)} MB`
+    : `${completed} / ${total}`
+}
+
 /**
  * The engine's loading indicator over `canvas` (`follow.ts`): `show` writes what a world's
  * loading says (`WorldLoading`) — the elements made when something is to be shown, written at
- * each change, and taken away with the one timer of the seconds waited (counted from `since`, ms)
- * once nothing is. Its words are the page's (`words`) by step id, English where it gives none.
- * It stands in the canvas' parent, laid over the canvas' box, which it follows as it is resized
- * while it stands (a `ResizeObserver`, let go with its elements: no polling); a canvas in no parent
- * shows nothing.
+ * each change — the step's words and its count in figures (`countOf`) —, and taken away once
+ * nothing is. It counts no time of its own and holds no timer. Its words are the page's (`words`)
+ * by step id, English where it gives none. It stands in the canvas' parent, laid over the canvas'
+ * box, which it follows as it is resized while it stands (a `ResizeObserver`, let go with its
+ * elements: no polling); a canvas in no parent shows nothing.
  */
-export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: number) {
+export function mountLoading(canvas: HTMLCanvasElement, words: Words) {
   let parts: Parts | null = null,
-    timer: ReturnType<typeof setInterval> | undefined,
     sized: ResizeObserver | undefined
-  const count = ({ time }: Parts) => {
-    const seconds = Math.floor((performance.now() - since) / 1000)
-    put(time, fill(words?.seconds ?? ENGLISH.seconds, { seconds }))
-  }
-  const tick = () => {
-    if (!parts) return
-    place(parts.root, canvas)
-    count(parts)
-  }
-  const stop = () => {
-    if (timer !== undefined) clearInterval(timer)
-    timer = undefined
-  }
   return {
     show(state: WorldLoading) {
       const mode = modeOf(state),
         parent = canvas.parentElement
       if (!mode || !parent) {
-        stop()
         sized?.disconnect()
         sized = undefined
         parts?.root.remove()
@@ -118,10 +112,8 @@ export function mountLoading(canvas: HTMLCanvasElement, words: Words, since: num
         ? fill(words?.fault ?? ENGLISH.fault, { code: fault.code, message: fault.message })
         : (step && words?.[step]) || state.words
       put(parts.words, said)
+      put(parts.count, fault ? '' : countOf(state))
       writeBar(parts, state)
-      if (mode !== 'veil') stop()
-      else timer ??= setInterval(tick, TICK_MS)
-      count(parts)
     },
   }
 }

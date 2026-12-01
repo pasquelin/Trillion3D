@@ -162,9 +162,11 @@ const x = geometry.attributes.position.getX(0)
 
 A world on a canvas of a page says what it waits for, with no line of the page's. From its
 creation to its first image presented, a veil over the canvas' box says the step under way in
-plain words, a bar where the step counts its work, sliding where it counts none, and the seconds
-waited. The steps, by id and in English words (`LOADING_WORDS`); the GPU preparation's are said in
-the order its session takes them:
+plain words; where the step counts its work, its count in figures (`12 / 420`, a model's bytes in
+megabytes) and a bar filled to it, sliding where it counts none. It counts no time waited: a
+person knows how long they have watched; what helps is how far the wait is. The steps, by id and
+in English words (`LOADING_WORDS`); the GPU preparation's are said in the order its session takes
+them:
 
 | Id                      | Words                                      |
 | ----------------------- | ------------------------------------------ |
@@ -203,20 +205,20 @@ view, until its own image is drawn. A fault is said there by its words and its c
 blank canvas, and goes once a session opens again or an image is drawn; a graphics device refused
 stays said. The indicator stands in the canvas' parent, laid over the canvas' box out of the
 page's flow, so the page's layout never moves, and follows the canvas' size while it stands; it
-takes no pointer, a screen reader hears its words (`role="status"`, `aria-live="polite"`) but not
-the seconds, and it does not move under `prefers-reduced-motion`. Its code is fetched the first
-time something is to be shown; it writes its elements at each change of step, the seconds by one
-timer a second while the veil stands, and nothing once nothing is waited for: once the image is
-shown, a frame costs it nothing. Where no document holds the canvas — a headless world, a worker —
+takes no pointer, a screen reader hears its step's words (`role="status"`, `aria-live="polite"`)
+but not its count, and it does not move under `prefers-reduced-motion`. Its code
+is fetched the first time something is to be shown; it writes its elements at each change, holds
+no timer, and writes nothing once nothing is waited for: once the image is shown, a frame costs it
+nothing. Where no document holds the canvas — a headless world, a worker —
 nothing is made; a capture reads the canvas, never the page's elements.
 
 `loadingIndicator: false` turns it off, for a page that draws its own screen; `{ words }` gives
-its words in the page's language, by step id, `seconds` and `fault` too, English for a word left
-out; `true`, or `null` or nothing, is the engine's indicator in English:
+its words in the page's language, by step id, and `fault` too, English for a word left out;
+`true`, or `null` or nothing, is the engine's indicator in English:
 
 ```js
 const world = createWorld('viewer', {
-  loadingIndicator: { words: { models: 'Chargement des modèles', seconds: '{seconds} s' } },
+  loadingIndicator: { words: { models: 'Chargement des modèles' } },
 })
 ```
 
