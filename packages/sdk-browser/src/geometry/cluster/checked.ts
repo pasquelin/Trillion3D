@@ -59,9 +59,9 @@ export const letGo = (response: Response) => void response.body?.cancel().catch(
 const ABSENT = new Set([403, 404])
 
 /** One read: its address and origin, its caller's signal, what goes with every request, its
- *  failures in a row — its requests and its body's cuts alike —, how many times its origin was
- *  reached when it first failed since its last answer (`link.reached`, −1 none), and whether its
- *  address is suspected cut off: its server answered a probe of it (`spent`). */
+ *  failures in a row — its requests and its body's cuts alike —, when its origin was last reached
+ *  as it first failed since its last answer (`link.reached`, −1 none), and its address suspected
+ *  cut off (`spent`): the tries left to confirm it, and why. */
 type Read = {
   url: string
   origin: string
@@ -69,8 +69,13 @@ type Read = {
   request: Pick<RequestInit, 'headers' | 'priority'>
   failures: number
   reachedAt: number
-  suspected: boolean
+  suspect: { left: number; why: string } | undefined
 }
+/** The tries that confirm an address cut off — it is refused for the session —, and their wait. */
+const CONFIRMS = 2
+const CONFIRM_WAIT_MS = 1_000
+/** Hosts an https page may still read over http. */
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
 type Watch = ReturnType<typeof watchActivity>
 /** One request of a read: its answer and the watch on it, or what it failed by and whether by the
  *  network — not the activity watch's silence. */
@@ -91,8 +96,8 @@ function originOf(url: string) {
 function refusal(read: Read, response?: Response, cause?: unknown, cutOff = false) {
   const { url, failures } = read
   if (!response) {
-    const tries = failures === 1 ? 'one request' : `${failures} requests`
-    return new EngineError('RESOURCE_HTTP_ERROR', `${url}: ${String(cause)} (${tries})`, {
+    const tries = !failures ? '' : failures === 1 ? ' (one request)' : ` (${failures} requests)`
+    return new EngineError('RESOURCE_HTTP_ERROR', `${url}: ${String(cause)}${tries}`, {
       ...{ url, status: null, contentType: null, ...(cutOff && { cutOff }) },
     })
   }
@@ -107,7 +112,7 @@ function refusal(read: Read, response?: Response, cause?: unknown, cutOff = fals
 }
 
 /** One request of `read`, with `headers`, behind its origin's gate but for a folder held in memory,
- *  its network failure told to the gate; an aborted signal rejects with its reason. */
+ *  its answer told to the gate; an aborted signal rejects with its reason. */
 async function requested(read: Read, headers = read.request.headers): Promise<Asked> {
   const { url, origin, signal, request } = read
   signal?.throwIfAborted()
@@ -119,26 +124,36 @@ async function requested(read: Read, headers = read.request.headers): Promise<As
   const watch = watchActivity(signal)
   try {
     const response = await fetch(url, { ...request, headers, signal: watch.signal })
-    link.answered(origin)
+    link.answered(origin, url)
     return { response, watch }
   } catch (cause) {
     watch.end()
     signal?.throwIfAborted()
-    link.failed(origin, url)
     return { cause, network: !(cause instanceof DOMException && cause.name === 'TimeoutError') }
   }
 }
 
 /**
  * The quick tries of `read` spent on the network. Its origin reached since it began failing — a
- * read answered, its gate's probe —, the network is up there: its address alone is suspected,
- * probed (`probe`), and answering it is asked once more, a failure by the network then its cut-off
- * (`answered`). Else its origin's gate closes and the read waits there, as long as it takes.
+ * read answered, its gate's probe —, the network is up there: its address alone is suspected, its
+ * own probe saying why — answered, CORS or a refusal; failed, a block —, and confirmed by
+ * `CONFIRMS` more tries (`confirmed`). Else its origin's gate closes and the read waits there, as
+ * long as it takes.
  */
 async function spent(read: Read) {
   read.failures = 0
-  if (link.reached(read.origin) !== read.reachedAt && (await probe(read.url))) read.suspected = true
-  else link.close(read.origin, read.url)
+  if (link.reached(read.origin) === read.reachedAt) return link.close(read.origin)
+  const why = (await probe(read.url, read.signal)) ? 'CORS or refused' : 'blocked or refused'
+  read.suspect = { left: CONFIRMS, why }
+}
+
+/** `read`, its address suspected, failed again by the network, `cause`: one try less to confirm
+ *  it, after a short wait; none left, it is cut off, refused by name. */
+async function confirmed(read: Read, cause: unknown) {
+  const suspect = read.suspect!
+  if (--suspect.left > 0) return pause(CONFIRM_WAIT_MS, read.signal)
+  const cut = `cannot read ${read.url}: ${suspect.why} (${String(cause)})`
+  throw refusal(read, undefined, cut, true)
 }
 
 /** The failure of `read` that may pass, counted and waited out (`quickWait`, above the server's
@@ -153,21 +168,21 @@ async function failedOnce(read: Read, response?: Response) {
 }
 
 /** `read`'s first answer another request would not change, asked with `headers`: asked again while
- *  it fails in a way that may pass (`transient`) — the network's as long as it is down —, refused
- *  once its quick tries are spent on a server's refusals, or once its address is cut off: a server
- *  that answered a probe of it, its next request failed still by the network — CORS, a refusal. */
+ *  it fails in a way that may pass (`transient`) — the network's as long as it is down, told to
+ *  its gate but the tries that confirm a suspect —, refused once its quick tries are spent on a
+ *  server's refusals, or once its address is cut off (`confirmed`). */
 async function answered(read: Read, headers?: HeadersInit) {
   for (;;) {
     const asked = await requested(read, headers)
     if (!asked.response) {
-      if (read.suspected && asked.network) {
-        const cut = `cannot read ${read.url}: CORS or refused (${String(asked.cause)})`
-        throw refusal(read, undefined, cut, true)
+      if (read.suspect && asked.network) await confirmed(read, asked.cause)
+      else {
+        link.failed(read.origin, read.url)
+        await failedOnce(read)
       }
-      await failedOnce(read)
       continue
     }
-    read.suspected = false
+    read.suspect = undefined
     read.reachedAt = -1
     const { response, watch } = asked
     if (!transient(response.status)) return asked
@@ -175,6 +190,14 @@ async function answered(read: Read, headers?: HeadersInit) {
     watch.end()
     await failedOnce(read, response)
   }
+}
+
+/** Whether the page, read over https, may not read `url`, an http address but for a local one:
+ *  the browser blocks it (mixed content), and would block its probes alike. */
+function mixedContent(url: string) {
+  if (globalThis.location?.protocol !== 'https:' || !URL.canParse(url, location.href)) return false
+  const { protocol, hostname } = new URL(url, location.href)
+  return protocol === 'http:' && !LOCAL.has(hostname)
 }
 
 /** What a body of `read` asks to be taken up where it was cut (`resumable`): a cut is the
@@ -199,14 +222,15 @@ const resumerOf = (read: Read): Resumer => ({
  * (capped, `RETRY_AFTER_CAP_MS`), `QUICK_TRIES` requests in all, every request behind its origin's
  * connectivity gate (`connectivity.ts`). The network's failure is never refused: its tries spent,
  * the read waits at its gate, holding its place, as long as the network is down — but where its
- * origin answered meanwhile: its address alone is probed and asked once more, and still failing
- * by the network it is cut off — CORS, a refusal —, refused by name (`answered`). A
- * refusal another request would meet again — a 404, a 403 — is not asked twice. What fails is
- * refused by an `EngineError` naming the address; a caller that keeps a read alive longer — the
- * page streamer (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects
- * with its reason and asks nothing more; `request` goes with every request: its `headers` (a
- * texture tile's `Range`), its `priority` (a file no image waits for, `low`). The SDK guide states
- * this policy (docs/sdk/create-a-world.md, « Files over HTTP »).
+ * origin answered meanwhile: its address alone is suspected, probed, and still failing by the
+ * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
+ * http address on an https page is refused at once (mixed content). A refusal another request
+ * would meet again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError`
+ * naming the address; a caller that keeps a read alive longer — the page streamer
+ * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
+ * and asks nothing more; `request` goes with every request: its `headers` (a texture tile's
+ * `Range`), its `priority` (a file no image waits for, `low`). The SDK guide states this policy
+ * (docs/sdk/create-a-world.md, « Files over HTTP »).
  */
 export async function checked(
   url: string,
@@ -220,8 +244,15 @@ export async function checked(
     request,
     failures: 0,
     reachedAt: -1,
-    suspected: false,
+    suspect: undefined,
   }
+  if (mixedContent(url))
+    throw refusal(
+      read,
+      undefined,
+      'blocked: an http address on an https page (mixed content)',
+      true,
+    )
   const { response, watch } = await answered(read)
   if (response.ok) return resumable(response, watch, resumerOf(read))
   letGo(response)

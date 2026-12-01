@@ -144,7 +144,8 @@ test('an import waits while the gate of its chunks’ origin is closed, never it
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const probes = t.mock.method(globalThis, 'fetch', async () => new Response(null))
   const origin = new URL(import.meta.url).origin // the chunks lie beside the loader
-  ;[0, 1, 2].forEach(() => link.failed(origin, `${origin}/chunk.js`)) // a burst: closed 375 ms
+  // Three addresses failed at once, a burst: closed 375 ms.
+  ;['a', 'b', 'c'].forEach((name) => link.failed(origin, `${origin}/${name}.js`))
   let imports = 0
   const code = onDemand(
     'stats',
@@ -158,6 +159,6 @@ test('an import waits while the gate of its chunks’ origin is closed, never it
   t.mock.timers.tick(375)
   await code.settled()
   const [url, init] = probes.mock.calls[0].arguments as [string, RequestInit]
-  assert.deepEqual([url, init.method], [`${origin}/chunk.js`, 'HEAD'], 'the gate probed, a HEAD')
+  assert.deepEqual([url, init.method], [`${origin}/`, 'HEAD'], 'the gate probed its root, a HEAD')
   assert.deepEqual([imports, code.arrived, link.waits()], [1, true, undefined], 'then it went')
 })
