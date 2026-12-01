@@ -42,6 +42,8 @@ const span = (): StatsWindow => ({
     frame: {
       intervalMs: time(16.7),
       rate: 60,
+      shown: 60,
+      shownRate: 60,
       cpuMs: time(2),
       held: 0,
       refreshes: 1,
@@ -149,4 +151,22 @@ test("a row's detail holds its precision alone: never a stage's passes nor a gro
     /"(?:passes|seen|only)"/,
     'the report saved holds none',
   )
+})
+
+test('a window of withheld images alone: no rate shown, the costs kept, nothing said of the screen', () => {
+  const window = span()
+  const frame = { ...window.time!.frame, shown: 0, shownRate: null }
+  const { summary } = statsReport(
+    { ...window, time: { ...window.time!, frame } },
+    statsParts(undefined),
+  )
+  assert.deepEqual([summary.fps, summary.shownMs, summary.withheld], [null, null, true])
+  assert.deepEqual([summary.frameMs, summary.cpuMs], [16.7, 2], 'what computing an image costs')
+  assert.deepEqual(
+    [summary.refreshesPerImage, summary.cadence, summary.details.bound],
+    [null, [], null],
+    'no image stayed on screen, the display bounded none',
+  )
+  const shown = statsReport(span(), statsParts(undefined)).summary
+  assert.deepEqual([shown.fps, shown.withheld, shown.details.bound], [60, false, 'pacing'])
 })

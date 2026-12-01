@@ -80,6 +80,8 @@ const timeWindow = (): TimeWindow => ({
   frame: {
     intervalMs: stat(16.7),
     rate: 60,
+    shown: 60,
+    shownRate: 60,
     cpuMs: stat(1.5, 0.01),
     held: 1,
     refreshes: 1,

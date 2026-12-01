@@ -1,4 +1,4 @@
-import { HELD_FRAME_VERDICTS } from '../contracts/metrics.ts'
+import { HELD_FRAME_VERDICTS, SHOWN_FRAME_VERDICTS } from '../contracts/metrics.ts'
 import { countBy } from '../../../math/src/sequence/counts.ts'
 import { rateOf, stuttersOf, summarize } from './frameStatistics.ts'
 import { explainFrame, type FrameWindow, type TimeImage, type TimeStat } from './frameTime.ts'
@@ -37,8 +37,25 @@ function refreshShares(images: readonly WindowImage[]) {
     .map(([refreshes, count]) => ({ refreshes, share: count / counted }))
 }
 
-/** An image of the window as `explainWindow` counts it: its verdict and its refreshes. */
-type WindowImage = Pick<TimeImage, 'verdict' | 'refreshes'>
+/** The window's images held (`FrameWindow.held`), shown (`FrameWindow.shown`), and the shown ones
+ *  with a measured interval, which the shown rate counts: one pass, on read. */
+function verdictCounts(images: readonly WindowImage[]) {
+  let held = 0,
+    shown = 0,
+    shownTimed = 0
+  for (const { verdict, intervalMs } of images) {
+    if (HELD_FRAME_VERDICTS.has(verdict)) held++
+    else if (SHOWN_FRAME_VERDICTS.has(verdict)) {
+      shown++
+      if (intervalMs !== null) shownTimed++
+    }
+  }
+  return { held, shown, shownTimed }
+}
+
+/** An image of the window as `explainWindow` counts it: its verdict, its interval and its
+ *  refreshes. */
+type WindowImage = Pick<TimeImage, 'verdict' | 'intervalMs' | 'refreshes'>
 
 /** What `explainWindow` reads: each image of the window, the drawn ones' intervals, and the CPU
  *  and GPU times the window measured. */
@@ -58,7 +75,8 @@ interface WindowTimes {
  * CPU and GPU times, so the three add up; the refreshes of the median interval (a count: the mean
  * of a mix of 2 and 3 is neither), and the bound and saving of `explainFrame` there; the shares
  * from each image's own refreshes. A mean of 45 i/s beside a 25 ms median is a mix of images at 2
- * and 3 refreshes (`shares`): neither number is the other's inverse.
+ * and 3 refreshes (`shares`): neither number is the other's inverse. The rate counts every image
+ * drawn, a withheld one too: what computing costs; `shownRate` counts those that went on the canvas.
  */
 export function explainWindow(times: WindowTimes): FrameWindow {
   const intervalMs = timeStat(times.intervals, times.intervalBoundMs)
@@ -72,6 +90,7 @@ export function explainWindow(times: WindowTimes): FrameWindow {
       held: false,
     })
   const { refreshes, bound, toNextRefreshMs } = drawnAt(intervalMs?.p50)
+  const { held, shown, shownTimed } = verdictCounts(times.images)
   return {
     refreshes,
     bound,
@@ -79,8 +98,13 @@ export function explainWindow(times: WindowTimes): FrameWindow {
     waitMs: drawnAt(intervalMs?.mean).waitMs,
     intervalMs,
     rate: intervalMs && rateOf(intervalMs.mean),
+    // The time the drawn images took, over the ones shown in it: a withheld image is time spent
+    // with nothing new on the canvas.
+    shown,
+    shownRate:
+      intervalMs && shownTimed ? rateOf((intervalMs.mean * intervalMs.n) / shownTimed) : null,
     cpuMs: times.cpuMs,
-    held: times.images.filter(({ verdict }) => HELD_FRAME_VERDICTS.has(verdict)).length,
+    held,
     rateAtNextRefresh:
       toNextRefreshMs === null ? null : rateOf((refreshes! - 1) * times.refreshMs!),
     shares: refreshShares(times.images),

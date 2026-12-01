@@ -18,6 +18,7 @@ export {
   FRAME_VERDICTS,
   HELD_EMPTY_VERDICTS,
   HELD_FRAME_VERDICTS,
+  SHOWN_FRAME_VERDICTS,
 } from '../../sdk-core/src/contracts/metrics.ts'
 export type {
   DeviceAnswer,

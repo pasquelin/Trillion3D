@@ -27,7 +27,8 @@ function askedTag(words: PanelWords, ask: StatsCollector['ask']) {
   return tags.join(' · ')
 }
 
-/** The header line: frames a second, the frame's time, the tags and the CPU and GPU times. */
+/** The header line: the images shown a second and their time — none while every image is withheld,
+ *  which its tag says —, the tags and the CPU and GPU times. */
 function renderHeader(
   parts: PanelParts,
   words: PanelWords,
@@ -36,12 +37,14 @@ function renderHeader(
   ask: StatsCollector['ask'],
 ) {
   const { labelOf } = words
-  const colour = tone(s.frameMs, budgetMs)
+  const colour = tone(s.shownMs, budgetMs)
   setClass(parts.dot, `t3s-dot ${colour}`)
   put(parts.fps, s.fps == null ? '—' : String(Math.round(s.fps)))
-  put(parts.frame, format(s.frameMs, 'ms'))
+  put(parts.frame, format(s.shownMs, 'ms'))
   setClass(parts.frame, colour)
-  put(parts.held, s.held ? labelOf('summary.held') : '')
+  // Images drawn and none shown: the tag says they are withheld, its hint why.
+  const withheld = s.withheld && !s.held
+  put(parts.held, s.held ? labelOf('summary.held') : withheld ? labelOf('verdict.withheld') : '')
   put(parts.last, s.gpuLast ? labelOf('summary.last') : '')
   put(parts.asked, askedTag(words, ask))
   // On a page of several worlds: the first made is the main view, the others are worlds.
@@ -54,7 +57,9 @@ function renderHeader(
   setTitle(
     parts.tags,
     [parts.held, parts.last, parts.asked, parts.worldTag]
-      .map((tag) => tag.textContent)
+      .map((tag) =>
+        withheld && tag === parts.held ? words.word('verdict.withheld', 'hint') : tag.textContent,
+      )
       .filter(Boolean)
       .join(' · '),
   )
