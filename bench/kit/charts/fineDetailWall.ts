@@ -37,11 +37,13 @@ export const fineDetailCard = (
 const WEDGES = 128
 
 /** The star of wedges, its centre at `x`: black sectors meeting at a point, of every orientation and
- *  finer toward the centre, each one triangle. Where the pitch passes what a pixel resolves, a
- *  right image is a grey disc: never a false pattern, never a crawl as the camera moves. */
+ *  finer toward the centre, each a fan of three thin triangles from the point — the fewest pieces
+ *  `geometry.circle` cuts an arc in —, its two straight edges the ones read. Where the pitch passes
+ *  what a pixel resolves, a right image is a grey disc: never a false pattern, never a crawl as the
+ *  camera moves. */
 export function fineDetailStar(kit: FineDetailKit, x: number): FineDetailBay {
   fineDetailCard(kit, x, [CARD_SIDE, CARD_SIDE])
-  const wedge = kit.engine.geometry.circle(FIGURE, 1, 0, Math.PI / WEDGES)
+  const wedge = kit.engine.geometry.circle(FIGURE, 3, 0, Math.PI / WEDGES)
   const wedges = fineDetailPlacements(kit, wedge, kit.black, WEDGES, (k, _time, pose) => {
     fineDetailSet(pose, x, CARD_Y, INK_Z, 0, 0, (k * TAU) / WEDGES, 1, 1, 1)
   })
