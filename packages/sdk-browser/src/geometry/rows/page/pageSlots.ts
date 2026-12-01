@@ -26,14 +26,15 @@ export const hasPage = (rec: Pick<PageRec, 'url' | 'geometryPage'>) => pageAddre
  *  offset there — what one pool slot holds and the residency streams whole
  *  (`../../residency/pageUnits.ts`) —, or for a record its cache gives no bundle, its own address
  *  at its start. The offset is the page's place in the slot, resident: a geometry page's
- *  `residentOffset`, else the offset of its index bytes in the bundle. The one rule of the pool's
- *  census (`describePageSlots`) and the residency's. */
+ *  `residentOffset`, else the offset of its index bytes in the bundle. A page of a run-time cut's
+ *  cover lies in the ROOT PAGE it is packed in (`PageRec.rootUnit`), at its offset there. The one
+ *  rule of the pool's census (`describePageSlots`) and the residency's. */
 export const pageUnit = (
-  rec: Pick<PageRec, 'url' | 'geometryPage' | 'streamUrl' | 'streamOffset'>,
+  rec: Pick<PageRec, 'url' | 'geometryPage' | 'streamUrl' | 'streamOffset' | 'rootUnit'>,
 ): PageUnit =>
   rec.streamUrl !== undefined && hasPage(rec)
     ? { unit: rec.streamUrl, offset: rec.geometryPage?.residentOffset ?? rec.streamOffset ?? 0 }
-    : { unit: pageAddress(rec), offset: 0 }
+    : (rec.rootUnit ?? { unit: pageAddress(rec), offset: 0 })
 
 /** The bytes a page takes in the pool, as it is stored there: its geometry page's resident bytes,
  *  else its index bytes. */
