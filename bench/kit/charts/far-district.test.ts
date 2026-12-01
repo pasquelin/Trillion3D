@@ -1,60 +1,19 @@
 // The far district's own facts (`far-district.ts`): what each load lays, up then down; the size a
 // page compiles; the cars moving on the world's clock and standing on a paused one; every part its
 // plain box where no vertex list can be written; the views and the view distance written as the
-// reader chooses them; and a failed compile leaving the district made by code standing, told once.
+// reader chooses them; and no two cells that touch wearing the same colour. The district compiled
+// in the page: `far-district-compiled.test.ts`.
 import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
-import test, { type TestContext } from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
-import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
-import { buffer } from '../../../packages/sdk-core/src/world/buffer/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
-import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
-import { controls, pressControl } from '../controls.ts'
-import type { ChartEngine } from './chart.ts'
-import { freshPanels, headlessWorld } from './charts.fixture.ts'
-import { farDistrict } from './far-district.ts'
+import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
+import { pressControl } from '../controls.ts'
 import { ALONG, colourOf, MOST_ROWS } from './farDistrictCells.ts'
-import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/browserCompile.ts'
-import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
-import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
-
-/** The families a page imports, vertex lists built by hand among them. */
-const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
-
-/** A headless world dressed by the far district with `engine`, its panel declared; `before` told
- *  the world first, before the chart dresses it. */
-async function district(
-  t: TestContext,
-  engine: ChartEngine = ENGINE,
-  before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
-) {
-  freshPanels(t)
-  const world = await headlessWorld(t)
-  before?.(world)
-  const chart = farDistrict.dress(world, engine)
-  controls(farDistrict.controls!, chart.onChange)
-  return world
-}
-
-/** Every mesh under `node`, itself included. */
-function meshesUnder(node: Object3D): Object3D[] {
-  const own = 'geometry' in node && node.geometry ? [node] : []
-  return [...own, ...node.children.flatMap((child) => meshesUnder(child as Object3D))]
-}
-
-/** The triangles of the meshes under `node`, each mesh counted where it stands. */
-const trianglesUnder = (node: Object3D) =>
-  meshesUnder(node).reduce((sum, mesh) => {
-    const shape = (mesh as unknown as { geometry: { getIndex(): { count: number } | null } })
-      .geometry
-    return sum + (shape.getIndex()?.count ?? 0) / 3
-  }, 0)
+import { district, meshesUnder, trianglesUnder } from './farDistrict.fixture.ts'
 
 /** The meshes a load lays: the ends' 28, the cars' 28, and per cell its ground's 6, its house's 3
  *  and its flats' tiers (3, 5, 7, 9 meshes), 6 more on each street cell, 9 in the special ones. */
@@ -131,177 +90,6 @@ test('the view and the view distance are written as the reader chooses them', as
   pressControl('viewDistance', 0.5)
   assert.equal(world.pixelError, 2, 'the cut coarser at half the distance')
   assert.equal(world.worldStreaming.worldStreamingRangeScale, 0.5, 'the grids’ ranges halved')
-})
-
-// Mutants: a refusal thrown out of the compile, red on the warning; the district made by code taken
-// out before the compiled world is drawn, red on the scene.
-test('a compile refused leaves the district made by code standing, told once with its code', async (t) => {
-  const warned: string[] = []
-  t.mock.method(console, 'warn', (line: string) => warned.push(line))
-  const refused = Object.assign(new Error('the memory is spent'), { code: 'COMPILER_MEMORY' })
-  const world = await district(t, {
-    ...ENGINE,
-    prepareInBrowser: async () => Promise.reject(refused),
-  })
-  const standing = meshesUnder(world.scene).length
-  for (let wait = 0; wait < 200 && !warned.length; wait++)
-    await new Promise((done) => setTimeout(done, 25))
-  assert.equal(warned.length, 1, 'told once')
-  assert.match(warned[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
-  assert.equal(meshesUnder(world.scene).length, standing, 'the district made by code stands whole')
-})
-
-/** A compile the page answers with the compiled folder of the repository's test scene
- *  `skinned-figure` (which the unit run compiles first, `scripts/native/scene-caches.ts`): a model
- *  the world loads from its files as it loads the district's, told the source it was handed. */
-async function figureCompile(t: TestContext, handed: (source: BrowserSource) => void) {
-  const root = fileURLToPath(
-    new URL('../../../tests/fixtures/scenes/skinned-figure/cache/', import.meta.url),
-  )
-  const files = new Map<string, Uint8Array>()
-  for (const entry of await readdir(root, { recursive: true, withFileTypes: true }))
-    if (entry.isFile()) {
-      const path = join(entry.parentPath, entry.name)
-      files.set(relative(root, path).split('\\').join('/'), new Uint8Array(await readFile(path)))
-    }
-  // The images decoded to stand-ins, and a page for the addresses read against it.
-  decodingImages(t)
-  Object.defineProperty(globalThis, 'location', {
-    value: new URL(import.meta.url),
-    configurable: true,
-  })
-  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
-  return {
-    ...ENGINE,
-    prepareInBrowser: (async (source: BrowserSource) => (
-      handed(source),
-      { files, scope: 'full' }
-    )) as unknown as ChartEngine['prepareInBrowser'],
-  }
-}
-
-type World = Awaited<ReturnType<typeof headlessWorld>>
-
-/** The district made by code: the scene's child holding the most meshes, read before the swap. */
-const madeByCode = (world: World) =>
-  world.scene.children.reduce((most, child) =>
-    meshesUnder(child as Object3D).length > meshesUnder(most as Object3D).length ? child : most,
-  ) as Object3D
-
-/** The compiled district once the scene holds it, waited for. */
-async function compiledIn(world: World) {
-  const loaded = () => world.scene.children.find((child) => child.type === 'LoadedModel')
-  for (let wait = 0; wait < 400 && !loaded(); wait++)
-    await new Promise((done) => setTimeout(done, 25))
-  // The chart's own turn after the load, before any frame.
-  await new Promise(setImmediate)
-  return loaded() as Object3D
-}
-
-/** The districts the scene shows: the one made by code where it stands, the compiled one where it
- *  stands visible. */
-const shown = (world: World, code: Object3D, compiled: Object3D) =>
-  [
-    code.parent === world.scene && 'made by code',
-    compiled.parent === world.scene && compiled.visible && 'compiled',
-  ].filter(Boolean)
-
-// Mutants: the swap waiting on the pages before the district made by code leaves, red on both shown
-// meanwhile; a change of load unheard till then, red on load 3.
-test('as the compiled district joins, one district stands in the scene, and a change of load is obeyed', async (t) => {
-  const engine = await figureCompile(t, () => {})
-  // A wait for the pages that never ends: a swap that waits on it shows both meanwhile.
-  const world = await district(t, engine, (world) =>
-    t.mock.method(world, 'awaitPages', () => new Promise(() => {})),
-  )
-  const code = madeByCode(world)
-  const compiled = await compiledIn(world)
-  assert.ok(compiled, 'the compiled district loaded')
-  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'handed over at once, alone')
-  pressControl('load', 3)
-  assert.deepEqual(shown(world, code, compiled), ['made by code'], 'another load: made by code')
-  pressControl('load', 2)
-  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'its load again: compiled')
-})
-
-// Mutant: the load read once the export settled, red: a load laid while the district was written
-// pairs the compiled world with a load its bytes are not of.
-test('the compiled district is paired with the load its export read, written again where one was laid meanwhile', async (t) => {
-  const handed: Uint8Array[] = [],
-    written: Uint8Array[] = []
-  const engine = await figureCompile(t, (source) => handed.push(source.files.get(source.main)!))
-  const world = await district(t, engine, (world) => {
-    const exportGlb = world.scene.exportGlb.bind(world.scene)
-    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
-      const out = await exportGlb(...args)
-      written.push(out.glb)
-      // A load laid as the first export settles: its bytes are of load 2, the scene of load 1.
-      if (written.length === 1) pressControl('load', 1)
-      return out
-    })
-  })
-  const code = madeByCode(world)
-  const compiled = await compiledIn(world)
-  assert.equal(written.length, 2, 'written again at the load laid meanwhile')
-  assert.equal(handed[0], written[1], 'the compile handed the bytes of load 1')
-  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'shown at load 1, the one read')
-  pressControl('load', 2)
-  assert.deepEqual(shown(world, code, compiled), ['made by code'], 'load 2: made by code')
-})
-
-// Mutant: the compiled district hidden in place where it leaves, red: the engine hands over a
-// removal and an addition made in one frame, never a node hidden, so a hole or both would be drawn.
-test('every change of load is the engine’s hand-over: the leaving district taken out as the other joins', async (t) => {
-  const engine = await figureCompile(t, () => {})
-  const world = await district(t, engine)
-  const code = madeByCode(world)
-  const compiled = await compiledIn(world)
-  const inScene = () =>
-    [code, compiled]
-      .filter((each) => each.parent === world.scene)
-      .map((each) => (each === code ? 'made by code' : 'compiled'))
-  for (const [load, standing] of [
-    [3, 'made by code'],
-    [2, 'compiled'],
-    [3, 'made by code'],
-    [2, 'compiled'],
-  ] as const) {
-    pressControl('load', load)
-    assert.deepEqual(inScene(), [standing], `load ${load}`)
-    assert.equal(compiled.visible, true, 'never hidden in place')
-    world.render()
-  }
-})
-
-// Mutant: every lay counted, red: a lay of the same load while the district is written starts a
-// whole export again, as a bench sweeping its loads would.
-test('a lay of the same load while the district is written keeps what was written', async (t) => {
-  const written: Uint8Array[] = []
-  const engine = await figureCompile(t, () => {})
-  const world = await district(t, engine, (world) => {
-    const exportGlb = world.scene.exportGlb.bind(world.scene)
-    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
-      const out = await exportGlb(...args)
-      written.push(out.glb)
-      if (written.length === 1) pressControl('load', 2)
-      return out
-    })
-  })
-  assert.ok(await compiledIn(world), 'the compiled district loaded')
-  assert.equal(written.length, 1, 'written once')
-})
-
-// Mutant: the source kept beside the swap, red: tens of megabytes held for the page's life.
-test('nothing of the source is held once the compile settled', async (t) => {
-  let source: WeakRef<Uint8Array> | undefined
-  const engine = await figureCompile(
-    t,
-    ({ files, main }) => (source = new WeakRef(files.get(main)!)),
-  )
-  const world = await district(t, engine)
-  assert.ok(await compiledIn(world), 'the compiled district loaded')
-  assert.ok(source, 'the compile was handed its source')
-  assert.ok(await collectUntil(() => source!.deref() === undefined, 30, 10), 'the source let go')
 })
 
 // Mutant: the steps five and seven, which sum to twelve, red on the cells corner to corner.
