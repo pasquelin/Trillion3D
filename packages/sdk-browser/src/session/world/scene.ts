@@ -168,15 +168,17 @@ export class Scene extends Object3D {
         'This scene loads no model: it has no world',
       )
     const address = model instanceof URL ? model.href : model
-    if (typeof address !== 'string') checkCompiledInPage(address)
-    if (typeof address !== 'string' && !loader.compiled)
-      throw new EngineError(
-        'UNSUPPORTED_SCENE_UPDATE',
-        'This scene loads no model compiled in the page: its loader reads models by address alone',
-      )
-    const loaded = await (typeof address === 'string'
-      ? loader(address, options)
-      : loader.compiled!(address, options))
+    let loaded: LoadedModel
+    if (typeof address === 'string') loaded = await loader(address, options)
+    else {
+      checkCompiledInPage(address)
+      if (!loader.compiled)
+        throw new EngineError(
+          'UNSUPPORTED_SCENE_UPDATE',
+          'This scene loads no model compiled in the page: its loader reads models by address alone',
+        )
+      loaded = await loader.compiled(address, options)
+    }
     try {
       const at = options.position
       if (at) {
