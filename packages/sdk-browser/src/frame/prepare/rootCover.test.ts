@@ -177,3 +177,22 @@ test('the root region holds each content made by code in the root pages its cove
     `${unitsOf(flat).size} root pages for its ${flat.length} pages`,
   )
 })
+
+// The streaming slots are as wide as the widest streaming page (`describePageSlots`, `pageBytes`,
+// `../../session/memory/pools.ts`): a root page of a run-time cut takes a root grain, never a slot,
+// so it widens them by its own page alone — what that page did as a root of its own. A world made by
+// code alone keeps slots of its widest page, and its budget as many of them; a compiled scene's are
+// read as they were, its root pages among them. Mutant: a packed root page widens the slots to its
+// whole width — some 23 times a page in a world made by code.
+test('a root page packed of a run-time cover widens no streaming slot past its own pages', async () => {
+  const { records } = await cutOnce(geometry.sphere(1, 192, 96))
+  const widest = Math.max(...records.map(paddedPageBytes))
+  assert.equal(describePageSlots(records).pageBytes, widest, 'slots of its widest page')
+  const compiled = compiledRootPages(2)
+  assert.equal(
+    describePageSlots([...compiled, ...records]).pageBytes,
+    describePageSlots(compiled).pageBytes,
+    "a compiled scene's slots as its own pages make them",
+  )
+  assert.equal(describePageSlots(compiled).pageBytes, ROOT_PAGE_BYTES, 'its root pages among them')
+})

@@ -140,7 +140,11 @@ export function describePageSlots(allPages: readonly PageRec[], held = pageSlotC
     }
     const end = placed.offset + padded
     if (end > (unitWidths.get(placed.unit) ?? 0)) unitWidths.set(placed.unit, end)
-    if (end > held.pageBytes) held.pageBytes = end
+    // A run-time cut's root page takes a root grain, never a streaming slot: it widens the
+    // streaming slots by its own page alone, as that page did as a root of its own
+    // (`PageRec.rootUnit`), so the budget holds as many streaming pages as before.
+    const slot = page.rootUnit ? padded : end
+    if (slot > held.pageBytes) held.pageBytes = slot
     const corners = pageCorners(page)
     if (corners > held.maxCorners) held.maxCorners = corners
   }
