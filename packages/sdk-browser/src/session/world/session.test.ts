@@ -31,7 +31,9 @@ test('world.awaitPages says the view opens, waits for it, then for pages alone, 
 
 // A mesh moving to a new row is handed over by a pass of the world's readiness once that row's
 // pages landed (`handingOf`): the wait passes again, its images landing them, until none waits —
-// the one wait it keeps across its passes.
+// one wait kept across its passes and its hand-overs, which holds the meshes it first saw waiting
+// and when (`ImageWait`). The readiness keeps nothing per wait: it is handed none (#1606).
+// Mutant: `awaitViewPages` makes a new wait at each pass — three waits, where one.
 test('world.awaitPages passes again while a mesh waits on its hand-over, then ends', async () => {
   const steps: unknown[] = []
   const session = {
@@ -40,14 +42,14 @@ test('world.awaitPages passes again while a mesh waits on its hand-over, then en
   const waits = new Set<ImageWait>()
   let handing = 2
   const runtime = {
-    drawable: async (wait: ImageWait) => void (waits.add(wait), steps.push('drawable')),
+    drawable: async () => void steps.push('drawable'),
     handing: (wait: ImageWait) => (waits.add(wait), handing-- > 0),
     untilEnded: (_: unknown, waited: Promise<unknown>) => waited.then(() => {}),
     models: [],
   }
   await awaitViewPages(runtime, () => session)
   assert.deepEqual(steps, ['drawable', 'pages', 'drawable', 'pages', 'drawable', 'pages'])
-  assert.equal(waits.size, 1, 'one wait across its passes, its readiness and its hand-overs')
+  assert.equal(waits.size, 1, 'one wait across its passes and its hand-overs')
 })
 
 // The measurement's pools ask their frames through the world's own `invalidate`, which notes

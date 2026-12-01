@@ -115,8 +115,8 @@ export async function drawableOf(
 
 /**
  * Whether `wait`, a wait for the world's image whose session has drawn the view's pages, still waits
- * on a hand-over: a mesh given another row — its coarser levels cut, another geometry, another
- * material — draws from the one it holds until the new one draws whole (`seats.ts`, `handOver`). The
+ * on a hand-over: a mesh given another row — another geometry, another material — draws from the
+ * one it holds until the new one draws whole (`seats.ts`, `handOver`). The
  * wait's own passes step it (`drawableOf`'s `apply`) and its images land the new row's pages, so no
  * frame needs drawing: a world its page leads, which draws none while its page awaits, ends its wait
  * too. Only the meshes waiting at its first look are waited for — a page that keeps giving meshes new
