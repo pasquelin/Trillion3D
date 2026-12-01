@@ -3,9 +3,9 @@
  * two kilometres away. A district modelled in code alone, on a grid of 128 m cells
  * (`farDistrictCells.ts`), stands in the world at once, drawn by the run-time cuts and the run-time
  * assemblies that merge its quiet cells: the chart in a headless world, and its fallback
- * everywhere. Where the page hands the model compiler and its answer to a folder held in memory,
- * the same district is compiled in the page with three HLOD levels and the cells' own grid, then
- * stands in its place once drawn (`farDistrictCompile.ts`): the real change from cells to proxies.
+ * everywhere. Where the page hands the model compiler, the same district is compiled in the page
+ * with three HLOD levels and the cells' own grid, loaded from the files it answers and handed over
+ * in its place (`farDistrictCompile.ts`): the real change from cells to proxies.
  *
  * The compile's size: at the load a page opens at, about 880 000 source triangles (the test holds
  * it), near the million a page may compile in its 3 GiB in a time a reader waits for — the long

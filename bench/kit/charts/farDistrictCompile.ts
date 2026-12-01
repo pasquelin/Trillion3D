@@ -1,11 +1,12 @@
 /**
- * THE FAR DISTRICT COMPILED IN THE PAGE (`far-district.ts`): where the page hands both the model
- * compiler (`prepareInBrowser`) and its answer to the reads of a folder held in memory
- * (`serveFiles`), the district made by code is written out as one binary glTF (`scene.exportGlb`),
- * compiled whole with its HLOD and a partition grid of the cells' own 128 m, loaded as any compiled
- * world by its address (`scene.load`), and, once drawn (`awaitPages`), stands in place of the
- * district made by code, which leaves the scene. The compiled world is the district at the load it
- * was written at: another load puts the district made by code back, and that load again the
+ * THE FAR DISTRICT COMPILED IN THE PAGE (`far-district.ts`): where the page hands the model
+ * compiler (`prepareInBrowser`), the district made by code is written out as one binary glTF
+ * (`scene.exportGlb`), compiled whole with its HLOD and a partition grid of the cells' own 128 m,
+ * and loaded from the compiled files as they came back (`scene.load(compiled)`, the world holding
+ * them: no server, no request), standing in place of the district made by code, which leaves the
+ * scene as the compiled one joins it — the engine keeps the leaving one drawn till the new one
+ * draws, never both (docs/sdk/create-a-world.md). The compiled world is the district at the load
+ * the export read: another load puts the district made by code back, and that load again the
  * compiled one. Anything refused on the way — the export's module off, the compile refused or out
  * of memory, a load that fails — leaves the district made by code standing, told once on the
  * console with its code: never a throw, never an empty world.
@@ -41,65 +42,68 @@ export const FAR_DISTRICT_HLOD: HlodExpert = {
 /** The main grid: the district's own cells, loaded within two of them. */
 export const FAR_DISTRICT_GRID: PartitionGridSettings = { cellSize: CELL, loadingRange: 2 * CELL }
 
-/** The source's name in the folder the compiler reads. */
+/** The source's name among the files the compiler reads. */
 const SOURCE = 'far-district.glb'
+/** The prefix the published scene writes before an image the source names by a relative path: the
+ *  compiler reads the source from its files alone, and a binary glTF's pictures lie in its buffer,
+ *  so no address is ever read under it. */
+const NO_IMAGE_FILES = './'
 
 /** The code an error carries (`EngineError.code`), else its name. */
 const codeOf = (error: unknown) =>
   (error as { code?: unknown })?.code ?? (error instanceof Error ? error.name : 'UNKNOWN')
 
-/** What the page hands the compile: the compiler, and its answer to a folder held in memory. */
-type Handed = Required<Pick<ChartEngine, 'prepareInBrowser' | 'serveFiles'>>
+/** The compiler the page hands. */
+type Compile = NonNullable<ChartEngine['prepareInBrowser']>
 
-/** The compiled world, once drawn, and the load it was written at. */
+/** The swap's state: the load laid now and how many were laid, the compiled world once loaded and
+ *  the load its export read. */
 interface Swap {
   load: number
+  lays: number
   compiledAt: number
   model: Object3D | null
 }
 
-/** Writes `root` out, compiles it with what the page hands, loads it and waits till it is drawn:
- *  the compiled world and the load the export read the district at. */
-async function compileInPage(
-  world: ChartWorld,
-  root: Object3D,
-  { prepareInBrowser: compile, serveFiles: serve }: Handed,
-  swap: Swap,
-  loading: (model: Object3D) => void,
-) {
-  const { glb } = await world.scene.exportGlb(root)
-  // The load the export read the district at: the one laid when it was written.
-  const at = swap.load
-  const files = new Map([[SOURCE, glb]])
+/** `root` written out at a load no lay changed while it was written — written again where one did,
+ *  the bytes of a district laid twice belonging to neither —, and that load. */
+async function exported(world: ChartWorld, root: Object3D, swap: Swap) {
+  for (;;) {
+    const { lays, load } = swap
+    const { glb } = await world.scene.exportGlb(root)
+    if (swap.lays === lays) return { glb, at: load }
+  }
+}
+
+/** `root` written out and compiled with `compile`: the compiled folder and the load the export
+ *  read. The source lives in this call alone: nothing of it is held once the compile settled. */
+async function compiledDistrict(world: ChartWorld, root: Object3D, compile: Compile, swap: Swap) {
+  const { glb, at } = await exported(world, root, swap)
   const compiled = await compile(
-    { files, main: SOURCE },
+    { files: new Map([[SOURCE, glb]]), main: SOURCE },
     {
       scope: 'full',
-      resourceBaseUrl: serve(files),
+      resourceBaseUrl: NO_IMAGE_FILES,
       hlod: FAR_DISTRICT_HLOD,
       partitionGrid: FAR_DISTRICT_GRID,
     },
   )
-  const base = serve(compiled.files)
-  const model = await world.scene.load(`${base}native/${compiled.scope}/${compiled.url}`)
-  loading(model)
-  await world.awaitPages()
-  return { model, at }
+  return { compiled, at }
 }
 
 /**
  * The swap of the district made by code, `root`, for the district compiled in the page: started at
- * the first load laid where `engine` hands both the compiler and the folder's answer, else never.
- * Told each load laid (`laid`), it shows the compiled world at the load it was written at, the
- * district made by code at any other. A failure leaves the district made by code standing, told
+ * the first load laid where `engine` hands the compiler, else never. Told each load laid (`laid`),
+ * it shows the compiled world at the load its export read, the district made by code at any other,
+ * one of them in the scene at any time. A failure leaves the district made by code standing, told
  * once on the console with its code.
  */
 export function farDistrictCompile(world: ChartWorld, engine: ChartEngine, root: Object3D) {
-  const { prepareInBrowser, serveFiles } = engine
-  const swap: Swap = { load: NaN, compiledAt: NaN, model: null }
+  const { prepareInBrowser } = engine
+  const swap: Swap = { load: NaN, lays: 0, compiledAt: NaN, model: null }
   let started = false
-  /** The compiled world where the load is the one it was written at, the district made by code
-   *  everywhere else. */
+  /** The compiled world where the load is the one its export read, the district made by code
+   *  everywhere else: the one leaving in the same frame as the other joins. */
   const show = () => {
     if (!swap.model) return
     const compiled = swap.load === swap.compiledAt
@@ -107,15 +111,14 @@ export function farDistrictCompile(world: ChartWorld, engine: ChartEngine, root:
     if (compiled && root.parent === world.scene) world.scene.remove(root)
     if (!compiled && root.parent !== world.scene) world.scene.add(root)
   }
-  const run = async (handed: Handed) => {
-    let loaded: Object3D | null = null
+  const run = async (compile: Compile) => {
     try {
-      const { model, at } = await compileInPage(world, root, handed, swap, (m) => (loaded = m))
-      Object.assign(swap, { model, compiledAt: at })
+      const { compiled, at } = await compiledDistrict(world, root, compile, swap)
+      // Shown at once, before the next frame: the engine hands the district over.
+      swap.model = await world.scene.load(compiled)
+      swap.compiledAt = at
       show()
     } catch (error) {
-      if (loaded) world.scene.remove(loaded)
-      if (root.parent !== world.scene) world.scene.add(root)
       const why = error instanceof Error ? error.message : String(error)
       console.warn(
         'far-district: the district compiled in the page is not drawn, the one made by code ' +
@@ -124,12 +127,13 @@ export function farDistrictCompile(world: ChartWorld, engine: ChartEngine, root:
     }
   }
   return {
-    /** The load laid now: the compile started at the first, where the page hands what it needs. */
+    /** The load laid now: the compile started at the first, where the page hands the compiler. */
     laid(load: number) {
       swap.load = load
-      if (!started && prepareInBrowser && serveFiles) {
+      swap.lays++
+      if (!started && prepareInBrowser) {
         started = true
-        void run({ prepareInBrowser, serveFiles })
+        void run(prepareInBrowser)
       }
       show()
     },

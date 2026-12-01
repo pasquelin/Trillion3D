@@ -2,6 +2,7 @@
 // page compiles; the cars moving on the world's clock and standing on a paused one; every part its
 // plain box where no vertex list can be written; the views and the view distance written as the
 // reader chooses them; and a failed compile leaving the district made by code standing, told once.
+import '../../../packages/sdk-browser/src/wasm/sdkWasm.fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../packages/sdk-browser/src/api/objectFamily.ts'
@@ -16,14 +17,26 @@ import type { ChartEngine } from './chart.ts'
 import { freshPanels, headlessWorld } from './charts.fixture.ts'
 import { farDistrict } from './far-district.ts'
 import { ALONG, colourOf, MOST_ROWS } from './farDistrictCells.ts'
+import { readdir, readFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { BrowserSource } from '../../../packages/sdk-browser/src/compiler/browserCompile.ts'
+import { decodingImages } from '../../../packages/sdk-browser/src/scene/host/prepared/decodedImages.fixture.ts'
+import { collectUntil } from '../../../packages/sdk-core/src/runtime/collect.fixture.ts'
 
-/** A headless world dressed by the far district with `engine`, its panel declared. */
+/** The families a page imports, vertex lists built by hand among them. */
+const ENGINE: ChartEngine = { geometry, light, material, math, object, buffer }
+
+/** A headless world dressed by the far district with `engine`, its panel declared; `before` told
+ *  the world first, before the chart dresses it. */
 async function district(
   t: TestContext,
-  engine: ChartEngine = { geometry, light, material, math, object, buffer },
+  engine: ChartEngine = ENGINE,
+  before?: (world: Awaited<ReturnType<typeof headlessWorld>>) => void,
 ) {
   freshPanels(t)
   const world = await headlessWorld(t)
+  before?.(world)
   const chart = farDistrict.dress(world, engine)
   controls(farDistrict.controls!, chart.onChange)
   return world
@@ -127,9 +140,8 @@ test('a compile refused leaves the district made by code standing, told once wit
   t.mock.method(console, 'warn', (line: string) => warned.push(line))
   const refused = Object.assign(new Error('the memory is spent'), { code: 'COMPILER_MEMORY' })
   const world = await district(t, {
-    ...{ geometry, light, material, math, object, buffer },
+    ...ENGINE,
     prepareInBrowser: async () => Promise.reject(refused),
-    serveFiles: () => 'http://localhost/served-in-memory/1/',
   })
   const standing = meshesUnder(world.scene).length
   for (let wait = 0; wait < 200 && !warned.length; wait++)
@@ -137,6 +149,117 @@ test('a compile refused leaves the district made by code standing, told once wit
   assert.equal(warned.length, 1, 'told once')
   assert.match(warned[0]!, /^far-district: .*\(COMPILER_MEMORY\): the memory is spent$/)
   assert.equal(meshesUnder(world.scene).length, standing, 'the district made by code stands whole')
+})
+
+/** A compile the page answers with the compiled folder of the repository's test scene
+ *  `skinned-figure` (which the unit run compiles first, `scripts/native/scene-caches.ts`): a model
+ *  the world loads from its files as it loads the district's, told the source it was handed. */
+async function figureCompile(t: TestContext, handed: (source: BrowserSource) => void) {
+  const root = fileURLToPath(
+    new URL('../../../tests/fixtures/scenes/skinned-figure/cache/', import.meta.url),
+  )
+  const files = new Map<string, Uint8Array>()
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true }))
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name)
+      files.set(relative(root, path).split('\\').join('/'), new Uint8Array(await readFile(path)))
+    }
+  // The images decoded to stand-ins, and a page for the addresses read against it.
+  decodingImages(t)
+  Object.defineProperty(globalThis, 'location', {
+    value: new URL(import.meta.url),
+    configurable: true,
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  return {
+    ...ENGINE,
+    prepareInBrowser: (async (source: BrowserSource) => (
+      handed(source),
+      { files, scope: 'full' }
+    )) as unknown as ChartEngine['prepareInBrowser'],
+  }
+}
+
+type World = Awaited<ReturnType<typeof headlessWorld>>
+
+/** The district made by code: the scene's child holding the most meshes, read before the swap. */
+const madeByCode = (world: World) =>
+  world.scene.children.reduce((most, child) =>
+    meshesUnder(child as Object3D).length > meshesUnder(most as Object3D).length ? child : most,
+  ) as Object3D
+
+/** The compiled district once the scene holds it, waited for. */
+async function compiledIn(world: World) {
+  const loaded = () => world.scene.children.find((child) => child.type === 'LoadedModel')
+  for (let wait = 0; wait < 400 && !loaded(); wait++)
+    await new Promise((done) => setTimeout(done, 25))
+  // The chart's own turn after the load, before any frame.
+  await new Promise(setImmediate)
+  return loaded() as Object3D
+}
+
+/** The districts the scene shows: the one made by code where it stands, the compiled one where it
+ *  stands visible. */
+const shown = (world: World, code: Object3D, compiled: Object3D) =>
+  [
+    code.parent === world.scene && 'made by code',
+    compiled.parent === world.scene && compiled.visible && 'compiled',
+  ].filter(Boolean)
+
+// Mutants: the swap waiting on the pages before the district made by code leaves, red on both shown
+// meanwhile; a change of load unheard till then, red on load 3.
+test('as the compiled district joins, one district stands in the scene, and a change of load is obeyed', async (t) => {
+  const engine = await figureCompile(t, () => {})
+  // A wait for the pages that never ends: a swap that waits on it shows both meanwhile.
+  const world = await district(t, engine, (world) =>
+    t.mock.method(world, 'awaitPages', () => new Promise(() => {})),
+  )
+  const code = madeByCode(world)
+  const compiled = await compiledIn(world)
+  assert.ok(compiled, 'the compiled district loaded')
+  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'handed over at once, alone')
+  pressControl('load', 3)
+  assert.deepEqual(shown(world, code, compiled), ['made by code'], 'another load: made by code')
+  pressControl('load', 2)
+  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'its load again: compiled')
+})
+
+// Mutant: the load read once the export settled, red: a load laid while the district was written
+// pairs the compiled world with a load its bytes are not of.
+test('the compiled district is paired with the load its export read, written again where one was laid meanwhile', async (t) => {
+  const handed: Uint8Array[] = [],
+    written: Uint8Array[] = []
+  const engine = await figureCompile(t, (source) => handed.push(source.files.get(source.main)!))
+  const world = await district(t, engine, (world) => {
+    const exportGlb = world.scene.exportGlb.bind(world.scene)
+    t.mock.method(world.scene, 'exportGlb', async (...args: Parameters<typeof exportGlb>) => {
+      const out = await exportGlb(...args)
+      written.push(out.glb)
+      // A load laid as the first export settles: its bytes are of load 2, the scene of load 1.
+      if (written.length === 1) pressControl('load', 1)
+      return out
+    })
+  })
+  const code = madeByCode(world)
+  const compiled = await compiledIn(world)
+  assert.equal(written.length, 2, 'written again at the load laid meanwhile')
+  assert.equal(handed[0], written[1], 'the compile handed the bytes of load 1')
+  assert.deepEqual(shown(world, code, compiled), ['compiled'], 'shown at load 1, the one read')
+  pressControl('load', 2)
+  assert.deepEqual(shown(world, code, compiled), ['made by code'], 'load 2: made by code')
+})
+
+// Mutant: the source kept beside the swap, red: tens of megabytes held for the page's life.
+test('nothing of the source is held once the compile settled', async (t) => {
+  let source: WeakRef<Uint8Array> | undefined
+  const engine = await figureCompile(
+    t,
+    ({ files, main }) => (source = new WeakRef(files.get(main)!)),
+  )
+  const world = await district(t, engine)
+  assert.ok(await compiledIn(world), 'the compiled district loaded')
+  assert.ok(source, 'the compile was handed its source')
+  assert.ok(await collectUntil(() => source!.deref() === undefined, 30, 10), 'the source let go')
 })
 
 // Mutant: the steps five and seven, which sum to twelve, red on the cells corner to corner.

@@ -17,7 +17,18 @@ test('a chart’s page dresses the chart of its id with the runtime’s engine a
   assert.match(html, /engine\.createWorld\('view'\);/)
   assert.match(
     html,
-    /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, \{ \.\.\.engine, serveFiles \}\)\.onChange\)/,
+    /controls\(chart\.controls \?\? \{\}, chart\.dress\(world, engine\)\.onChange\)/,
+  )
+})
+
+// Mutant: a name of this engine's index alone imported by the page, red: an engine measured beside
+// it (a before/after's reference) whose index lacks that name fails at link time and makes no world.
+test('a chart’s page imports from the charts’ index only what every engine’s index exports', () => {
+  const html = chartPageHtml('cadence')
+  const fromIndex = [...html.matchAll(/import \{([^}]*)\} from '\.\/charts\.js'/g)]
+  assert.deepEqual(
+    fromIndex.map(([, names]) => names!.trim()),
+    ['CHARTS'],
   )
 })
 
