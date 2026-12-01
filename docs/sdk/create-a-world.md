@@ -277,8 +277,12 @@ or not at all. A file that changed meanwhile (« the file changed while it was r
 that answers the rest whole (« the server does not resume a body »), or a version or range the
 page may not read (« cannot resume: headers not exposed ») fail the read rather than splice two
 files: a cache on another origin lets the page read `Content-Range`, `ETag` and `Last-Modified`
-(`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified`). A slow body that keeps
-coming is never cut. A refusal another request would meet again (another 4xx) is asked once.
+(`Access-Control-Expose-Headers: Content-Range, ETag, Last-Modified`); an encoded body (a visible
+`Content-Encoding`) is not taken up (« cannot resume an encoded body »). A body cut six times with
+no byte between — one the browser cannot decode, a stream reset, a silence after its headers —
+fails its read by a cause that may pass: its server answered, so no gate closes for it. A slow
+body that keeps coming is never cut. A refusal another request would meet again (another 4xx) is
+asked once.
 
 Each origin has a connectivity gate, about the network alone. Three different addresses of it
 failed by the network within a second — one blocked address is no network down —, one failure
@@ -290,8 +294,12 @@ the network is down, never failed for it — every `loader` read (`texture`, `cu
 its index for nothing; `LoaderReadOptions`), and a `signal` that is no `AbortSignal` of the page's
 own realm — not one made in another frame or worker — is refused (`INVALID_OPTIONS`). At the end of
 each wait, one that grows to 8 s (8 s while offline), the gate sends its own probe, never a read:
-a `HEAD`, `no-cors`, past every cache, to a neutral address — the last of its origin that
-answered, else its root. Any answer opens the gate; a failure closes it again. An ordinary answer,
+a `HEAD` past every cache to a neutral address — the last of its origin that answered, in `cors`
+(a `HEAD` asks no preflight), else its root, in `no-cors`. A page isolated cross-origin (COEP
+`require-corp`) cannot read a `no-cors` answer from another origin without
+`Cross-Origin-Resource-Policy`: such a probe that fails is asked again in `cors`; serve the page
+with COEP `credentialless`, or have the cache send `Cross-Origin-Resource-Policy: cross-origin`.
+Any answer opens the gate; a failure closes it again. An ordinary answer,
 maybe the HTTP cache's or a service worker's, opens none; a gate forgets its closings once it
 stayed open 8 s, and a closed one nobody waits on opens again, once its wait ends too, what it
 knew of its origin kept. `online` or the page shown again opens every gate. Offline, requests
