@@ -7,6 +7,16 @@ import { OCCLUSION_BINDING } from './shader/occlusionWgsl.ts'
 /** The pyramid a cut tests against: the view of its texture and its levels uniform. */
 export type CutPyramid = { readonly view: GPUTextureView; readonly levels: GPUBuffer }
 
+/** The group-1 layout of the cut's stages that read the pyramid (`../stages.ts`). */
+export const cutOcclusionLayout = (device: GPUDevice) =>
+  device.createBindGroupLayout({
+    label: 'Trillion3D cut occlusion',
+    entries: [
+      computeTextureEntry(OCCLUSION_BINDING.pyramid, 'uint', '2d-array'),
+      computeUniformEntry(OCCLUSION_BINDING.levels),
+    ],
+  })
+
 /**
  * THE PYRAMID THE CUT'S OCCLUSION READS, its group 1 (`shader/occlusionWgsl.ts`): the frame's Hi-Z —
  * its texture's view, which changes identity at every target resize, and a levels uniform: the one
@@ -16,13 +26,7 @@ export type CutPyramid = { readonly view: GPUTextureView; readonly levels: GPUBu
  * only when the view it binds with it changes: the two passes of an image alternate none.
  */
 export function createCutOcclusion(device: GPUDevice) {
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D cut occlusion',
-    entries: [
-      computeTextureEntry(OCCLUSION_BINDING.pyramid, 'uint', '2d-array'),
-      computeUniformEntry(OCCLUSION_BINDING.levels),
-    ],
-  })
+  const layout = cutOcclusionLayout(device)
   const none = standInTexture(device, 'Trillion3D cut occlusion, no pyramid', HIZ_FORMAT, {
     layers: 3,
   })
