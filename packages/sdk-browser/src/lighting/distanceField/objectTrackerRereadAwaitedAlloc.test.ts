@@ -2,23 +2,16 @@
 // end followed (`EndedFields`): each tree's record of the roots awaiting it (`AwaitedTree`) is written over, never made again, its
 // arrays only growing (#1606). Measured as the optimiser compiles it, escape analysis off, on a process of its own
 // (`heapGrowth.fixture.ts`, imported first).
-// Mutant, red: in `awaiting`, the record made anew at each whole read (`if (!held)` as `if (!held || held.whole !== awaited.whole)`).
+// Mutant, red: in `createAwaited`'s `hear`, the record made anew at each whole read (`if (!held)` as `if (!held || held.whole !== awaited.whole)`).
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
-import { createObjectTracker, type EndedFields, type TrackedRoot } from './objectTracker.ts'
+import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { atlas, field, rootAt } from './objectTracker.fixture.ts'
-import { readTo, type Fields } from './runtime/fieldLine.ts'
+import { noneEnding } from './objectTrackerEnded.fixture.ts'
 
-const NONE: readonly never[] = []
-// A whole read lets go of the trees ended up to the version it read, through the fields' own step.
-const line = { closed: [], closedFrom: 0 } as unknown as Fields
-const ended: EndedFields = {
-  version: 0,
-  endedSince: () => NONE,
-  readTo: (read) => readTo(line, read),
-}
+const ended = noneEnding()
 
 test('a whole read of the roots as they stood, roots of eight trees awaiting their fields, allocates nothing', () => {
   const trees = Array.from({ length: 8 }, () => ({}) as RayTracingTree)
