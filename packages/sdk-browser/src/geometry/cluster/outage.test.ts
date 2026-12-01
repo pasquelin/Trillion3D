@@ -150,3 +150,38 @@ test('a service worker answering one address it holds never turns an outage into
   await run(60_000)
   assert.deepEqual([read.done, read.error], [false, undefined], 'never cut off')
 })
+
+test('a relative address is resolved once: its probes carry their own query, the read waits', async (t) => {
+  Object.defineProperty(globalThis, 'location', {
+    configurable: true,
+    value: { protocol: 'http:', origin: 'http://relative', href: 'http://relative/app/' },
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  // The service worker sees every request absolute, and holds one address.
+  const answer: Answer = (url) => {
+    if (new URL(url, location.href).href === 'http://relative/app/kept.bin')
+      return new Response('kept')
+    throw new TypeError('Failed to fetch')
+  }
+  const { run } = server(t, [answer], 0)
+  const read = outcome(checked('a.bin'))
+  await run(1)
+  await checked('kept.bin')
+  await run(60_000)
+  assert.deepEqual([read.done, read.error], [false, undefined], 'never cut off')
+})
+
+test('an origin the page’s Content-Security-Policy refuses is refused by name, its waiting reads too', async (t) => {
+  const { violate } = platform(t)
+  const { run } = server(t, ['network'], 0)
+  const read = outcome(checked('http://csp/a.bin'))
+  await run(30_000)
+  assert.equal(read.done, false, 'waiting at its gate, the network down for all it knows')
+  violate('http://csp/a.bin')
+  await run(10, () => read.done)
+  assert.match(String(read.error), /blocked by the page's Content-Security-Policy \(connect-src\)/)
+  assert.equal((read.error as { details: { cutOff?: boolean } }).details.cutOff, true)
+  const next = outcome(checked('http://csp/b.bin'))
+  await run(10, () => next.done)
+  assert.match(String(next.error), /Content-Security-Policy/, 'the next read at its first failure')
+})

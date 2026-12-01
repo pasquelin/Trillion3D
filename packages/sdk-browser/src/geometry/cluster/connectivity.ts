@@ -7,17 +7,18 @@
  * request, each waits, holding its place, as long as it takes. At the end of each wait, a spread
  * one (`ladder`) growing while the link stays dead — `OFFLINE_LOOK_MS` while offline —, the gate
  * sends its own probe, never a read (`probe`), to the last address of its origin that answered,
- * else the first that failed and its root. Any answer opens the gate; a failure closes it again. Its closings in a row are forgotten once it stayed open
- * `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew kept. The platform saying
- * the network may be back (`online`, the page shown again) opens every gate.
+ * else the first that failed and its root. Any answer opens the gate; a failure closes it again.
+ * Its closings in a row are forgotten once it stayed open `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew kept. The platform saying
+ * the network may be back (`online`, the page shown again) opens every gate. An origin the page's
+ * Content-Security-Policy refuses (`pagePolicy.ts`) keeps no read waiting.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { ladder } from './readBackoff.ts'
-import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
-import { HTTP_ACTIVITY_TIMEOUT_MS } from './activityWatch.ts'
+import { probe } from './probe.ts'
+import { hearPolicy, policyRefuses } from './pagePolicy.ts'
 
 /** Network failures within `BURST_WINDOW_MS` that close a gate. */
 const BURST_FAILURES = 3
@@ -30,49 +31,6 @@ const OFFLINE_LOOK_MS = 8_000
 
 /** Whether the platform says it is offline. */
 export const offline = () => globalThis.navigator?.onLine === false
-
-/** The probes sent so far: each probe's address is its own (`unique`). */
-let probes = 0
-
-/** `url` with a query of its own (`t3d-probe`): no cache keyed by address — a service worker's, a
- *  proxy's — holds an answer for it, so only its server can answer. */
-function unique(url: string) {
-  if (!URL.canParse(url)) return url
-  const own = new URL(url)
-  own.searchParams.set('t3d-probe', String(++probes))
-  return own.href
-}
-
-/** One request of `url` by `init`, its address made its own (`unique`), past every cache, within
- *  the activity watch's wait (`HTTP_ACTIVITY_TIMEOUT_MS`): whether it was answered, whatever its
- *  status, opaque as it may be — its body let go at once —; `caller` aborting rejects with its
- *  reason. */
-async function answers(url: string, init: RequestInit, caller: AbortSignal | undefined) {
-  const signal = signalWith(AbortSignal.timeout(HTTP_ACTIVITY_TIMEOUT_MS), caller)
-  try {
-    const answer = await fetch(unique(url), { ...init, cache: 'no-store', signal })
-    void answer.body?.cancel().catch(() => {})
-    return true
-  } catch {
-    caller?.throwIfAborted()
-    return false
-  }
-}
-
-/**
- * Whether `url`'s server answers, by one of two requests past every cache; `caller` aborting
- * rejects with its reason. First a `GET` of its first byte in `cors`, as the reads go: a single
- * `Range` is safelisted, no preflight, and what a CORS rule allowing `GET` alone accepts; else a
- * `HEAD` in `no-cors` — an opaque answer is one —, for an address that sends no CORS. A page
- * isolated cross-origin (COEP `require-corp`) is answered by the first where the second fails.
- * Redirects are followed: the Fetch standard fails a cross-origin `no-cors` request of another
- * redirect mode.
- */
-export async function probe(url: string, caller?: AbortSignal) {
-  const first = { method: 'GET', headers: { Range: 'bytes=0-0' }, mode: 'cors' } as const
-  if (await answers(url, first, caller)) return true
-  return answers(url, { method: 'HEAD', mode: 'no-cors' }, caller)
-}
 
 /** One origin's gate: its origin, when each address of it last failed by the network, the last
  *  address of it answered and the first that failed — what its probe asks (`addressOf`) —, when
@@ -140,6 +98,12 @@ function wakeAll(gate: Gate) {
   const { wake } = gate
   gate.wake = createDeferred()
   wake.resolve()
+}
+
+/** The reads waiting on `origin`'s gate, if it has one, look again. */
+const wakeOrigin = (origin: string) => {
+  const gate = gates.get(origin)
+  if (gate) wakeAll(gate)
 }
 
 /** A timer wakes `gate`'s reads by `at`, unless one still to run wakes them sooner; one it
@@ -227,7 +191,7 @@ async function probed(gate: Gate) {
 async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
   if (!gate.waiting++) sayChange()
   try {
-    while (gate.closedUntil) {
+    while (gate.closedUntil && !policyRefuses(gate.origin)) {
       if (cpuNow() >= gate.closedUntil) void probed(gate)
       else wakeBy(gate, gate.closedUntil) // a timer that ran a little early: again at its end
       await waited(gate.wake.promise, signal)
@@ -264,6 +228,7 @@ export const link = {
       now = cpuNow(),
       { failedAt } = gate
     gate.failedUrl ??= url
+    hearPolicy(wakeOrigin)
     if (gate.closedUntil) return
     failedAt.set(url, now)
     for (const [address, at] of failedAt) if (now - at > BURST_WINDOW_MS) failedAt.delete(address)
@@ -290,3 +255,5 @@ export const link = {
    *  remover. */
   listen: (hook: () => void) => changes.subscribe(hook),
 }
+
+hearPolicy(wakeOrigin)

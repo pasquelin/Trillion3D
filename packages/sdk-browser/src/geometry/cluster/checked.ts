@@ -11,11 +11,12 @@ import { RETRY_AFTER_CAP_MS } from './retryCap.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
 import { watchActivity } from './activityWatch.ts'
 import { heldFolders } from '../streaming/heldFolders.ts'
-import { link, offline, probe } from './connectivity.ts'
+import { link, offline } from './connectivity.ts'
+import { probe } from './probe.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { QUICK_TRIES, quickWait } from './readBackoff.ts'
 import { resumable, type Resumer } from './resumedBody.ts'
-import { mixedContent, unsendable } from './readArguments.ts'
+import { failsAgain, mixedContent, resolved, unsendable } from './readArguments.ts'
 
 /** The statuses of a refusal that may pass, besides every 5xx: a timeout (408), too early (425),
  *  a rate limit (429). */
@@ -182,6 +183,8 @@ async function answered(read: Read, headers?: HeadersInit) {
   for (;;) {
     const asked = await requested(read, headers)
     if (!asked.response) {
+      const why = failsAgain(read.url, read.origin)
+      if (why) throw refusal(read, undefined, `${why} (${String(asked.cause)})`, true)
       if (read.suspect && asked.network) await confirmed(read, asked.cause)
       else {
         link.failed(read.origin, read.url)
@@ -245,7 +248,8 @@ const resumerOf = (read: Read): Resumer => ({
  * the read waits at its gate, holding its place, as long as the network is down — but where its
  * origin answered meanwhile: its address alone is suspected, probed, and still failing by the
  * network twice more it is cut off — CORS, a block, a refusal —, refused by name (`spent`). An
- * http address on an https page is refused at once (mixed content). A refusal another request
+ * http address on an https page is refused at once (mixed content), as is the failure of an address
+ * no network serves (`file:`) or one the page's Content-Security-Policy refuses. A refusal another request
  * would meet again — a 404, a 403 — is not asked twice. What fails is refused by an `EngineError`
  * naming the address; a caller that keeps a read alive longer — the page streamer
  * (`../streaming/failures.ts`) — takes it from there. An aborted `signal` rejects with its reason
@@ -258,6 +262,8 @@ export async function checked(
   signal?: AbortSignal,
   request: Pick<RequestInit, 'headers' | 'priority'> = {},
 ) {
+  // Resolved once against the page: every request, probe and gate of the read names it so.
+  if (!heldFolders.holds(url)) url = resolved(url)
   const read: Read = {
     url,
     origin: originOf(url),
