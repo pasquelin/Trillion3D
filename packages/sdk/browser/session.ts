@@ -33,6 +33,13 @@ export type {
   ModelRecord,
   ModelScene,
 } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
+export { LOADING_WORDS } from '../../sdk-browser/src/session/world/loading/steps.ts'
+export type { WorldLoadingStep } from '../../sdk-browser/src/session/world/loading/steps.ts'
+export type {
+  LoadingIndicatorOptions,
+  WorldLoading,
+  WorldLoadingFault,
+} from '../../sdk-browser/src/session/world/loading/state.ts'
 export { Scene } from '../../sdk-browser/src/session/world/scene.ts'
 export type { LoadOptions } from '../../sdk-browser/src/session/world/scene.ts'
 export type { MatrixElements } from '../../sdk-browser/src/session/host/matrixElements.ts'
