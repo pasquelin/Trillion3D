@@ -9,8 +9,7 @@ import type { Vec3 } from './chart.ts'
 import { shownNodes } from './room.ts'
 import { reflectionHallStripX } from './reflectionHallBays.ts'
 import {
-  REFLECTION_HALL_LOAD,
-  reflectionHallCounts,
+  REFLECTION_HALL_MOST,
   reflectionHallHash,
   type ReflectionHallKit,
   type ReflectionHallPaint,
@@ -30,7 +29,7 @@ const GOLDEN = TAU * (1 - 1 / ((1 + Math.sqrt(5)) / 2))
 /** The grid's cells nearest its centre first, so that a small load holds the middle: the place
  *  of each block over the mirror, its height seeded. */
 function blockPlaces(): Vec3[] {
-  const side = Math.ceil(Math.sqrt(reflectionHallCounts(REFLECTION_HALL_LOAD[1]).blocks))
+  const side = Math.ceil(Math.sqrt(REFLECTION_HALL_MOST.blocks))
   const offset = (i: number) => (i - (side - 1) / 2) * SPACING
   const cells: [number, number][] = []
   for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) cells.push([offset(i), offset(j)])

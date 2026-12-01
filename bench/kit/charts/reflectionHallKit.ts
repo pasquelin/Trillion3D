@@ -9,11 +9,11 @@ import { span, type ChartEngine, type ChartNode, type ChartWorld, type Vec3 } fr
 
 /** A paint, a shape of the hall. */
 export type ReflectionHallPaint = ReturnType<ChartEngine['material']['meshStandard']>
-export type ReflectionHallShape = ReturnType<ChartEngine['geometry']['box']>
+type ReflectionHallShape = ReturnType<ChartEngine['geometry']['box']>
 
 /** The hall's inner size, metres: x from −HALF_WIDTH to HALF_WIDTH, z from −HALF_DEPTH (the far
  *  end) to HALF_DEPTH, y from 0 to HEIGHT. */
-export const HALF_WIDTH = 12,
+const HALF_WIDTH = 12,
   HALF_DEPTH = 15,
   HEIGHT = 8
 /** The opening in the far wall, x from `OPENING[0]` to `OPENING[1]`, y from its sill to its lintel. */
@@ -33,6 +33,9 @@ export const reflectionHallCounts = (load: number) => ({
   beads: 50 * load,
   movers: load,
 })
+
+/** The most of what a load lays. */
+export const REFLECTION_HALL_MOST = reflectionHallCounts(REFLECTION_HALL_LOAD[1])
 
 /** A number in [0, 1) that `k` and `salt` alone decide: scatter without a random draw. */
 export function reflectionHallHash(k: number, salt = 0) {

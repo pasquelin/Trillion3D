@@ -67,9 +67,9 @@ function bytesOf(shade: Shade) {
   const bytes = new Uint8Array(TEXELS * TEXELS * 4)
   for (let y = 0; y < TEXELS; y++)
     for (let x = 0; x < TEXELS; x++) {
-      const grey = Math.round(255 * shade(x + 0.5, y + 0.5))
-      bytes.fill(grey, (y * TEXELS + x) * 4, (y * TEXELS + x) * 4 + 3)
-      bytes[(y * TEXELS + x) * 4 + 3] = 255
+      const at = (y * TEXELS + x) * 4
+      bytes.fill(Math.round(255 * shade(x + 0.5, y + 0.5)), at, at + 3)
+      bytes[at + 3] = 255
     }
   return bytes
 }
@@ -95,8 +95,7 @@ function hang(
 /** The pictures' row, the star's at `xs[0]`, then the zone plate's, the bars', the still text and
  *  the scrolling text; none where the page hands no pictures, a headless world's case. The scroll
  *  drifts its text sideways at 2.4 cm a second and rocks it 8 cm up and down, at up to 10 cm a
- *  second: a right
- *  image reads the letters as sharp moving as still. */
+ *  second: a right image reads the letters as sharp moving as still. */
 export function fineDetailPictures(kit: FineDetailKit, xs: readonly number[]): FineDetailBay {
   const pictures = kit.engine.texture
   if (!pictures) return {}

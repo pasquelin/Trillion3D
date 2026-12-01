@@ -14,16 +14,16 @@ import type { Placement, YardKit } from './shadowYardKit.ts'
 
 /** The colonnade's line, x, and where its first column stands, z; its columns' spacing, metres. */
 export const COLONNADE_X = -46
-export const COLONNADE_Z = -8
+const COLONNADE_Z = -8
 const SPACING = 6
 /** The colonnade's columns: a kilometre of them. */
-export const COLUMNS = 167
+const COLUMNS = 167
 /** The column's height and radius, metres. */
 const HEIGHT = 5,
   RADIUS = 0.3
 /** The bolts and the pebbles at the foot of the first column. */
-export const BOLTS = 40
-export const PEBBLES = 60
+const BOLTS = 40
+const PEBBLES = 60
 /** Where the small things lie: the ground just east of the first column. */
 export const BOLTS_AT: Vec3 = [COLONNADE_X + 1, 0, COLONNADE_Z - 0.6]
 

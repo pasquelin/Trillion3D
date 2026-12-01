@@ -12,7 +12,7 @@ import { manyLightsScatter, type ManyLightsKit, type ManyLightsPaint } from './m
 
 /** The hall's half width and depth, its height, metres. */
 export const MANY_LIGHTS_HALF = 20
-export const MANY_LIGHTS_HEIGHT = 8
+const MANY_LIGHTS_HEIGHT = 8
 /** The crowd's floor: from `x0` to `x1`, from `z0` to `z1`. */
 const CROWD = { x0: -19, x1: -1, z0: 0.5, z1: 19 }
 /** The lamps at the least load; each step doubles them. */

@@ -18,10 +18,10 @@ import {
 
 /** The lane the floor grid covers: its left and right edges, its near end at the wall's foot and
  *  its far end, metres; the grid's pitch, its lines' width, and their height over the lane. */
-export const LANE_LEFT = 5.5
+const LANE_LEFT = 5.5
 const LANE_RIGHT = 12.5
 const LANE_NEAR = WALL_Z + 0.4
-export const LANE_FAR = 36
+const LANE_FAR = 36
 const LANE_PITCH = 0.06
 const LINE_WIDTH = 0.006
 const LANE_TOP = 0.004
@@ -90,9 +90,9 @@ function blades(
   capacity: number,
 ) {
   let count = 1
+  const reach = root + blade[1] / 2
   const place = (k: number, time: number, pose: FineDetailPose) => {
     const angle = (k * TAU) / count + TAU * ((turns * time) % 1)
-    const reach = root + blade[1] / 2
     fineDetailSet(
       pose,
       hub[0] + reach * Math.cos(angle),

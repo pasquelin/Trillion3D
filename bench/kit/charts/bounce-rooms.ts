@@ -128,8 +128,8 @@ export const bounceRooms = hardChart({
       lights,
       lay: (load) => shown.show(load - 1),
       animate(time) {
-        for (const kit of [first, ...repeats.slice(0, shown.count)])
-          for (const move of kit.movers) move(time)
+        for (const move of first.movers) move(time)
+        for (let k = 0; k < shown.count; k++) for (const move of repeats[k]!.movers) move(time)
       },
     }
   },

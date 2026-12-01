@@ -28,14 +28,14 @@ const WIDTH = 46,
   DEPTH = 20,
   HEIGHT = 4.5
 /** A bay's width: ten bays side by side along x, the first on the left. */
-export const GLASS_STACK_BAY = 4.5
+const GLASS_STACK_BAY = 4.5
 
 /** The centre of bay `k` (0 to 9) along x. */
 export const glassStackBayX = (k: number) => (k - 4.5) * GLASS_STACK_BAY
 
 /** Where the sun stands, its light falling toward the origin: high on the left, before the wall,
  *  so a shadow falls back and to the right, onto the white floor of its own bay. */
-export const GLASS_STACK_SUN: Vec3 = [-8, 14, 12]
+const GLASS_STACK_SUN: Vec3 = [-8, 14, 12]
 
 const WHITE = '#f3f3f1',
   BLACK = '#101010'
