@@ -44,12 +44,21 @@ const SHOWN: ReadonlySet<FrameVerdict | null | undefined> = new Set([
   undefined,
 ])
 
+/** How often at most, ms, the run-time fields the first image waits for are read
+ *  (`LoadingInputs.fields`): a person's pace, never each frame — their read walks the world's roots. */
+export const FIELDS_READ_MS = 250
+
+/** The run-time fields the first image waits for, as last read: those built since the first read
+ *  and those in all, each forward only, whether a person is told them, and when they were read. */
+type FieldsHeld = { completed: number; total: number; told: boolean; at: number }
+
 /** What the world's loading holds to say where it stands. */
 type Held = {
   device: boolean
   noted: NotedStep | null
   framed: boolean
   pages: { completed: number; total: number } | null
+  fields: FieldsHeld
   shown: boolean
   fault: WorldLoadingFault | null
   closed: boolean
@@ -76,14 +85,33 @@ function modelsStep(loads: Held['loads']): NotedStep {
     : { step: 'models', completed: null, total: null }
 }
 
-/** The step the opening waits in, in the order it waits: the device, the models, the session's
- *  opening as it notes it, the first view's pages, the first image. */
+/** The step the opening waits in, in the order it waits: the device, the models, the world's and
+ *  its session's opening as they note it, the first view's pages, the run-time fields its first
+ *  image waits for, the first image. */
 function openingStep(held: Held): NotedStep {
   if (!held.device) return { step: 'device', completed: null, total: null }
   if (held.loads.size) return modelsStep(held.loads)
   if (!held.framed) return held.noted ?? { step: 'opening', completed: null, total: null }
   if (held.pages) return { step: 'pages', ...held.pages }
+  const { fields } = held
+  if (fields.told) return { step: 'fields', completed: fields.completed, total: fields.total }
   return { step: 'image', completed: null, total: null }
+}
+
+/**
+ * The run-time fields the first image waits for read (`waits`, those under way), once a
+ * `FIELDS_READ_MS` at most: a field that ends counts one built, one asked meanwhile one more in
+ * all, so both only move forward, and the built reach the total once none is waited for — told
+ * once so, then no more.
+ */
+function readFields(fields: FieldsHeld, waits: () => number, at: number) {
+  if (at - fields.at < FIELDS_READ_MS) return
+  fields.at = at
+  const waiting = waits()
+  const completed = Math.max(fields.completed, fields.total - waiting)
+  fields.told = waiting > 0 || completed > fields.completed
+  fields.completed = completed
+  fields.total = Math.max(fields.total, completed + waiting)
 }
 
 /** Where the world stands (`WorldLoading`), read off what it holds. */
@@ -100,24 +128,35 @@ const same = (a: WorldLoading, b: WorldLoading) =>
   (Object.keys(a) as (keyof WorldLoading)[]).every((key) => a[key] === b[key])
 
 /** What a world's loading is made with: whether it draws — a headless world's first image never
- *  comes, and nothing of it is waited for —, and its frames' hooks, heard until that image. */
+ *  comes, and nothing of it is waited for —, its frames' hooks, heard until that image, the
+ *  run-time fields under way that image waits for (`Engine.firstImageFields`), read from those
+ *  frames at a person's pace, and the clock that paces them, ms. */
 type LoadingInputs = {
   draws: boolean
   onFrame?: (hook: (frame: { metrics: FrameMetrics }) => void) => () => void
+  fields?: () => number
+  now?: () => number
 }
 
 /**
  * A world's loading: one truth of what a person waits for, kept from what the engine already
  * knows — its device granted, each model load and its progress (`loader.ts`), each step its
- * session's opening notes (`../../openWatch.ts`), each frame's verdict and pages in flight until
- * the first image shown, a failed opening (`handles.ts`) —, told to its listeners at each change
+ * world's and its session's opening notes (`../../openWatch.ts`), each frame's verdict and pages in
+ * flight until the first image shown, the run-time fields that image waits for, read from those
+ * frames at a person's pace (`readFields`), a failed opening (`handles.ts`) —, told to its listeners at each change
  * (`world.onLoading`). Its frames are heard only until the first image is shown; closed with its
  * world, it tells it stands idle and holds nothing more.
  */
-export function createWorldLoading({ draws, onFrame }: LoadingInputs) {
+export function createWorldLoading({
+  draws,
+  onFrame,
+  fields,
+  now: clock = () => performance.now(),
+}: LoadingInputs) {
   const held: Held = {
     ...{ device: !draws, noted: null, framed: false, pages: null, shown: !draws },
     ...{ fault: null, closed: false, loads: new Map() },
+    fields: { completed: 0, total: 0, told: false, at: -Infinity },
   }
   const listeners = createListeners<[state: WorldLoading]>()
   let now = standing(held)
@@ -134,6 +173,8 @@ export function createWorldLoading({ draws, onFrame }: LoadingInputs) {
     const flying = metrics.pagesLoading ?? 0
     held.pages =
       flying > 0 ? { completed: metrics.pageLoads, total: metrics.pageLoads + flying } : null
+    // Read past the pages alone, which the image waits for first.
+    if (fields && !held.pages) readFields(held.fields, fields, clock())
     if (!held.loads.size && !held.pages && SHOWN.has(metrics.frameVerdict)) {
       held.shown = true
       unhear()

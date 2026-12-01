@@ -5,16 +5,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { createWorldLoading, type WorldLoading } from './state.ts'
+import { LOADING_WORDS } from './steps.ts'
 import { watchOpening } from '../../openWatch.ts'
 
-/** A drawing world's loading, its frames' hook kept to be called, every state it told kept. */
-function drawing() {
+/** A drawing world's loading, its frames' hook kept to be called, every state it told kept; `inputs`,
+ *  the fields its first image waits for and its clock. */
+function drawing(inputs: { fields?: () => number; now?: () => number } = {}) {
   const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
   const onFrame = (hook: (frame: { metrics: FrameMetrics }) => void) => (
     hooks.add(hook),
     () => void hooks.delete(hook)
   )
-  const loading = createWorldLoading({ draws: true, onFrame })
+  const loading = createWorldLoading({ draws: true, onFrame, ...inputs })
   const told: WorldLoading[] = []
   loading.listen((state) => told.push(state))
   /** A frame drawn with `verdict`, `flying` pages in flight. */
@@ -121,4 +123,63 @@ test('closed with its world, it tells it stands idle, then holds no listener and
   assert.equal(hooks.size, 0)
   loading.granted()
   assert.equal(told.length, 1, 'nothing more is told')
+})
+
+test('the meshes a world prepares before its session opens are said with their count, then the opening', () => {
+  // Mutant: `stepOfNote` reads no `contents` note — the cut of the meshes made by code stays on
+  // "Opening the view", with no count.
+  const { loading } = drawing()
+  loading.granted()
+  loading.noted('contents', 'Preparing the meshes', { completed: 0, total: 300 })
+  assert.deepEqual(
+    [loading.read().step, loading.read().words, loading.read().completed, loading.read().total],
+    ['meshes', LOADING_WORDS.meshes, 0, 300],
+  )
+  loading.noted('contents', 'Preparing the meshes', { completed: 300, total: 300 })
+  assert.deepEqual([loading.read().completed, loading.read().total], [300, 300])
+  // The session about to open on them: its code fetched, nothing noted of it yet.
+  loading.noted('opening', 'Opening the view')
+  assert.deepEqual([loading.read().step, loading.read().total], ['opening', null])
+})
+
+test('the run-time fields the first image waits for are said built of waited for, read at a person’s pace, forward only, to their total', () => {
+  // Mutants: the fields read at each frame; the count read as the fields waited for now alone
+  // (`total - waits`), which steps back when a field is asked; no `fields` step.
+  let waits = 3,
+    reads = 0,
+    at = 0
+  const fields = () => (reads++, waits)
+  const { loading, frame, hooks } = drawing({ fields, now: () => at })
+  loading.granted()
+  const count = () => [loading.read().step, loading.read().completed, loading.read().total]
+  frame('withheld')
+  assert.deepEqual(count(), ['fields', 0, 3])
+  assert.equal(loading.read().words, LOADING_WORDS.fields)
+  at = 100
+  waits = 1
+  frame('withheld')
+  assert.deepEqual([reads, ...count()], [1, 'fields', 0, 3], 'not read again within its pace')
+  at = 300
+  frame('withheld')
+  assert.deepEqual(count(), ['fields', 2, 3])
+  at = 600
+  waits = 2 // a field asked meanwhile
+  frame('withheld')
+  assert.deepEqual(count(), ['fields', 2, 4], 'the count never steps back')
+  at = 900
+  frame('withheld', 3)
+  assert.deepEqual([reads, loading.read().step], [3, 'pages'], 'pages in flight: no field read')
+  at = 1200
+  waits = 0
+  frame('withheld')
+  assert.deepEqual(count(), ['fields', 4, 4], 'it ends at its total')
+  at = 1500
+  frame('withheld')
+  assert.deepEqual(count(), ['image', null, null], 'none waited for: the image')
+  at = 1800
+  frame('drawn')
+  assert.equal(hooks.size, 0)
+  at = 2100
+  frame('drawn')
+  assert.equal(reads, 6, 'nothing read once the first image is shown')
 })
