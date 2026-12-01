@@ -109,7 +109,7 @@ test('a read the network fails waits for it, no failure kept: the digest and the
     'the digest, once the link is back',
   )
   assert.ok(await requireSdkWasm(), "the cut's module, of those bytes")
-  assert.equal(reads, 4, 'its burst, then its bytes once the gate opened: read once')
+  assert.equal(reads, QUICK_TRIES + 1, 'its tries, then its bytes once its gate opened: read once')
 })
 
 test('a body cut on its way time after time is waited out as the network is: the module arrives once one comes whole, never one cut', async (t) => {

@@ -11,6 +11,10 @@ import { checked } from './checked.ts'
 import { link } from './connectivity.ts'
 import { outcome, platform, server } from './checked.fixture.ts'
 
+/** Three different addresses of `origin` failed by the network at once: a burst. */
+const burst = (origin: string) =>
+  ['a', 'b', 'c'].forEach((name) => link.failed(origin, `${origin}/${name}.bin`))
+
 test('offline, a server that answers is asked at once: a local server or a cache still serves', async (t) => {
   const { state } = platform(t)
   state.online = false
@@ -49,35 +53,43 @@ test('a burst of network failures closes the gate: its probe alone at each wait�
   assert.deepEqual(probe, undefined, 'a probe is no read: never among the asked reads')
 })
 
-test('a probe is a HEAD past every cache, no-cors, to the address that failed', async (t) => {
+test('a gate’s probe is a HEAD past every cache, no-cors, to its origin’s root while none answered', async (t) => {
   const { fetched, run } = server(t, ['network', 'network', 'network', 200], 0)
-  const read = outcome(checked('http://probe/a.bin')) // three failures: a burst
-  await run(400, () => read.done)
+  const reads = ['a', 'b', 'c'].map((name) => outcome(checked(`http://probe/${name}.bin`)))
+  await run(400, () => reads.every((read) => read.done))
   const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
   const [url, init] = probe.arguments
-  assert.deepEqual([url, init?.mode, init?.cache], ['http://probe/a.bin', 'no-cors', 'no-store'])
+  assert.deepEqual([url, init?.mode, init?.cache], ['http://probe/', 'no-cors', 'no-store'])
+})
+
+test('one address failing again and again is no burst: its origin’s gate stays open', async (t) => {
+  server(t, [200], 0)
+  ;[0, 1, 2, 3].forEach(() => link.failed('http://one', 'http://one/a.bin'))
+  assert.equal(link.waits(), undefined)
 })
 
 test('a read outlives a dead link: its tries spent on the network, it waits on its gate', async (t) => {
   const { sent, probes, run, answers } = server(t, ['network'], 0)
   const read = outcome(checked('http://dead/a.bin'))
   await run(60_000)
-  assert.deepEqual([read.done, sent.length], [false, 3], 'its burst, then none: it waits')
+  assert.deepEqual([read.done, sent.length], [false, 6], 'its tries, then none: it waits')
   assert.ok(probes.length > 5, `${probes.length} probes, no read`)
   answers[0] = 200
   await run(9_000, () => read.done)
   assert.equal(read.value?.ok, true)
 })
 
-test('an ordinary answer opens no gate — a cache may have given it —: its probe alone does', async (t) => {
-  const { run, probes } = server(t, [200], 0)
+test('an ordinary answer opens no gate — a cache may have given it —: its probe, to that address, does', async (t) => {
+  const { run, probes, fetched } = server(t, [200], 0)
   const origin = 'http://cached'
-  ;[0, 1, 2].forEach(() => link.failed(origin, `${origin}/a.bin`)) // a burst
-  link.answered(origin) // an answer from the HTTP cache, of a read sent before
+  burst(origin)
+  link.answered(origin, `${origin}/x.bin`) // an answer from the HTTP cache, of a read sent before
   assert.equal(link.waits(), 'cached', 'still closed')
   const read = outcome(checked(`${origin}/a.bin`))
   await run(400, () => read.done)
   assert.deepEqual([probes, read.value?.ok], [[375], true], 'opened by its probe')
+  const probe = fetched.mock.calls.find(({ arguments: [, init] }) => init?.method === 'HEAD')!
+  assert.equal(probe.arguments[0], `${origin}/x.bin`, 'the last address that answered: neutral')
 })
 
 test('a gate’s closings are forgotten only once it stayed open 8 s', async (t) => {
@@ -85,7 +97,7 @@ test('a gate’s closings are forgotten only once it stayed open 8 s', async (t)
   const origin = 'http://flap'
   const burstAndWait = async () => {
     const at = clock.now
-    ;[0, 1, 2].forEach(() => link.failed(origin, `${origin}/a.bin`))
+    burst(origin)
     const read = outcome(checked(`${origin}/a.bin`))
     await run(9_000, () => read.done)
     return clock.now - at
@@ -98,7 +110,7 @@ test('a gate’s closings are forgotten only once it stayed open 8 s', async (t)
 
 test('a closed gate nobody waits on is let go: the world waits on no host', async (t) => {
   server(t, [200], 0)
-  ;[0, 1, 2].forEach(() => link.failed('http://gone', 'http://gone/a.bin')) // a burst
+  burst('http://gone')
   const leave = new AbortController()
   const read = outcome(checked('http://gone/a.bin', leave.signal))
   await new Promise(setImmediate)
@@ -111,8 +123,9 @@ test('a closed gate nobody waits on is let go: the world waits on no host', asyn
 test('a probe that fails once the platform opened its gate leaves it open', async (t) => {
   const { back } = platform(t)
   const { run, fetched } = server(t, ['network'], 0)
-  const read = outcome(checked('http://late/a.bin')) // a burst: its gate closes
-  await run(375) // its probe goes, and hangs
+  burst('http://late')
+  const read = outcome(checked('http://late/a.bin'))
+  await run(375) // its probe goes, and fails
   let failProbe = () => {}
   fetched.mock.mockImplementation(async (_: string, init: RequestInit = {}) => {
     if (init.method !== 'HEAD') return new Response('ok')
@@ -127,4 +140,31 @@ test('a probe that fails once the platform opened its gate leaves it open', asyn
   await run(10)
   assert.deepEqual([read.value?.ok, link.waits()], [true, undefined], 'open, its probe too late')
   assert.equal(told, 0, 'not closed again for a moment: no flicker of the network step')
+})
+
+test('a gate closed by reads let go during their quick waits is let go once its wait ends', async (t) => {
+  const { run } = server(t, ['network'])
+  const leave = new AbortController()
+  ;['a', 'b', 'c'].forEach(
+    (name) => void checked(`http://stale/${name}.bin`, leave.signal).catch(() => {}),
+  )
+  await run(1) // a burst: closed; each read in its quick wait
+  leave.abort()
+  await run(2_000)
+  assert.equal(link.waits(), undefined, 'nobody waits: no host waited on')
+})
+
+test('one blocked address leaves its origin open: a good address goes on, the blocked one is cut off by name', async (t) => {
+  const answer = (url: string) => {
+    if (url.endsWith('banner.bin')) throw new TypeError('Failed to fetch') // GET and HEAD alike
+    return new Response('ok')
+  }
+  const { run } = server(t, [answer], 0)
+  const banner = outcome(checked('http://cdn/banner.bin'))
+  await run(10)
+  const good = outcome(checked('http://cdn/good.bin'))
+  await run(20_000, () => banner.done && good.done)
+  assert.equal(good.value?.ok, true, 'never stuck behind it')
+  assert.match(String(banner.error), /cannot read http:\/\/cdn\/banner\.bin: blocked or refused/)
+  assert.equal(link.waits(), undefined)
 })

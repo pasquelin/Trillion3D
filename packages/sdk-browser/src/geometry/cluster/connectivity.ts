@@ -1,13 +1,15 @@
 /**
  * THE ENGINE'S CONNECTIVITY GATES, one per origin, about the network alone: every request `checked`
- * sends passes its origin's. A gate closes once `BURST_FAILURES` requests to its origin failed by
- * the network within `BURST_WINDOW_MS` — at the first while the platform says it is offline —, or
- * once a read spent its quick tries on the network (`close`): then no read of that origin sends a
+ * sends passes its origin's. A gate closes once `BURST_FAILURES` different addresses of its origin
+ * failed by the network within `BURST_WINDOW_MS` — one blocked address is no network down —, at
+ * the first failure while the platform says it is offline, or once a read spent its quick tries on
+ * the network with its origin not reached meanwhile (`close`): then no read of that origin sends a
  * request, each waits, holding its place, as long as it takes. At the end of each wait, a spread
  * one (`ladder`) growing while the link stays dead — `OFFLINE_LOOK_MS` while offline —, the gate
- * sends its own probe, never a read: a `HEAD` past every cache, `no-cors` (`probe`). Answered,
- * opaque as it may be, the gate opens; failed, it closes again. Its closings in a row are forgotten
- * once it stayed open `GATE_CAP_MS`; a closed gate nobody waits on is let go. The platform saying
+ * sends its own probe, never a read: a `HEAD` past every cache, `no-cors` (`probe`), to a neutral
+ * address — the last of its origin that answered, else its root. Answered, opaque as it may be, the
+ * gate opens; failed, it closes again. Its closings in a row are forgotten once it stayed open
+ * `GATE_CAP_MS`; a closed gate nobody waits on is let go, what it knew with it. The platform saying
  * the network may be back (`online`, the page shown again) opens every gate.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
@@ -30,9 +32,10 @@ const PROBE_TIMEOUT_MS = 10_000
 const offline = () => globalThis.navigator?.onLine === false
 
 /** Whether `url`'s server answers a `HEAD` past every cache, `no-cors` — an opaque answer is one
- *  —, within `PROBE_TIMEOUT_MS`. */
-export async function probe(url: string) {
-  const signal = AbortSignal.timeout(PROBE_TIMEOUT_MS)
+ *  —, within `PROBE_TIMEOUT_MS`, or till `caller` lets it go. */
+export async function probe(url: string, caller?: AbortSignal) {
+  const timeout = AbortSignal.timeout(PROBE_TIMEOUT_MS)
+  const signal = caller ? AbortSignal.any([caller, timeout]) : timeout
   try {
     const answer = await fetch(url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal })
     void answer.body?.cancel().catch(() => {})
@@ -42,12 +45,15 @@ export async function probe(url: string) {
   }
 }
 
-/** One origin's gate: its last network failures and the last address that failed; when its wait
- *  ends (0: open), when it last opened, its closings in a row, whether its probe is out; its reads
+/** One origin's gate: its origin, when each address of it last failed by the network, the address
+ *  its probe asks, when its origin was last reached (`reachedAt`, of `reaches`); when its wait ends
+ *  (0: open), when it last opened, its closings in a row, whether its probe is out; its reads
  *  waiting and what wakes them. */
 type Gate = {
-  failedAt: number[]
+  origin: string
+  failedAt: Map<string, number>
   url: string
+  reachedAt: number
   closedUntil: number
   openedAt: number
   closings: number
@@ -57,8 +63,8 @@ type Gate = {
   armedAt: number
 }
 const gates = new Map<string, Gate>()
-/** How many times each origin was reached — a read answered, its gate's probe answered. */
-const reached = new Map<string, number>()
+/** The origins reached in all — a read answered, a gate's probe answered —: a gate's `reachedAt`. */
+let reaches = 0
 let closedGates = 0
 const changes = createListeners()
 const sayChange = () => changes.tell((error) => console.error('[trillion3d]', error))
@@ -70,7 +76,8 @@ function gateOf(origin: string) {
     gates.set(
       origin,
       (gate = {
-        ...{ failedAt: [], url: '', closedUntil: 0, openedAt: -Infinity, closings: 0 },
+        ...{ origin, failedAt: new Map(), url: `${origin}/`, reachedAt: 0 },
+        ...{ closedUntil: 0, openedAt: -Infinity, closings: 0 },
         ...{ probing: false, waiting: 0, wake: createDeferred<void>(), armedAt: Infinity },
       }),
     )
@@ -103,12 +110,16 @@ function wakeAll(gate: Gate) {
 }
 
 /** A timer wakes `gate`'s reads by `at`, unless one still to run wakes them sooner; one it
- *  supersedes is left to run: a read woken early only looks again. */
+ *  supersedes is left to run: a read woken early only looks again. Nobody waiting, it is let go. */
 function wakeBy(gate: Gate, at: number) {
   const now = cpuNow()
   if (gate.armedAt <= at && gate.armedAt > now) return
   gate.armedAt = at
-  const ring = () => (gate.armedAt === at && (gate.armedAt = Infinity), wakeAll(gate))
+  const ring = () => {
+    if (gate.armedAt === at) gate.armedAt = Infinity
+    wakeAll(gate)
+    letGo(gate)
+  }
   setTimeout(ring, Math.max(0, at - now))
 }
 
@@ -122,7 +133,7 @@ function unclose(gate: Gate) {
 
 /** `gate` opens, if it was closed: its reads go. */
 function open(gate: Gate) {
-  gate.failedAt.length = 0
+  gate.failedAt.clear()
   if (!gate.closedUntil) return
   gate.openedAt = cpuNow()
   unclose(gate)
@@ -140,44 +151,43 @@ function close(gate: Gate, now: number) {
   }
   const wait = offline() ? OFFLINE_LOOK_MS : ladder(GATE_BASE_MS, GATE_CAP_MS, ++gate.closings)
   gate.closedUntil = now + wait
-  gate.failedAt.length = 0
+  gate.failedAt.clear()
   wakeBy(gate, gate.closedUntil)
 }
 
-/** `origin`'s gate, closed and nobody waiting on it, its probe back, is let go. */
-function letGo(origin: string, gate: Gate) {
-  if (!gate.closedUntil || gate.waiting || gate.probing) return
-  gates.delete(origin)
+/** `gate`, closed and nobody waiting on it, its probe back, is let go, what it knew with it. */
+function letGo(gate: Gate) {
+  if (!gate.closedUntil || gate.waiting || gate.probing || gates.get(gate.origin) !== gate) return
+  gates.delete(gate.origin)
   unclose(gate)
 }
 
-/** `origin`'s gate, its wait over, probes the last address that failed: answered, it opens and its
- *  origin counts reached; failed, it closes again — unless the platform opened it meanwhile. */
-async function probed(origin: string, gate: Gate) {
+/** `gate`, its wait over, probes its neutral address: answered, it opens and its origin counts
+ *  reached; failed, it closes again — unless the platform opened it meanwhile. */
+async function probed(gate: Gate) {
   if (gate.probing) return
   gate.probing = true
   const answered = await probe(gate.url)
   gate.probing = false
   if (answered) {
-    reached.set(origin, (reached.get(origin) ?? 0) + 1)
+    gate.reachedAt = ++reaches
     open(gate)
   } else if (gate.closedUntil) close(gate, cpuNow())
-  letGo(origin, gate)
+  letGo(gate)
 }
 
-/** A read waits on `origin`'s gate till it opens, or `signal` lets it go; each wait over, its
- *  probe. */
-async function waitOpen(origin: string, gate: Gate, signal: AbortSignal | undefined) {
+/** A read waits on `gate` till it opens, or `signal` lets it go; each wait over, its probe. */
+async function waitOpen(gate: Gate, signal: AbortSignal | undefined) {
   if (!gate.waiting++) sayChange()
   try {
     while (gate.closedUntil) {
-      if (cpuNow() >= gate.closedUntil) void probed(origin, gate)
+      if (cpuNow() >= gate.closedUntil) void probed(gate)
       else wakeBy(gate, gate.closedUntil) // a timer that ran a little early: again at its end
       await waited(gate.wake.promise, signal)
     }
   } finally {
     if (!--gate.waiting) sayChange()
-    letGo(origin, gate)
+    letGo(gate)
   }
 }
 
@@ -187,38 +197,35 @@ export const link = {
    *  opens, or rejects with the reason of `signal` once it aborts. */
   ready(origin: string, signal?: AbortSignal) {
     const gate = gates.get(origin)
-    return gate?.closedUntil ? waitOpen(origin, gate, signal) : undefined
+    return gate?.closedUntil ? waitOpen(gate, signal) : undefined
   },
-  /** A request to `origin` was answered: its origin reached, its failures in a row over. A gate
-   *  open long enough to forget its closings is let go. */
-  answered(origin: string) {
-    reached.set(origin, (reached.get(origin) ?? 0) + 1)
+  /** A request to `url` of `origin` was answered: its origin reached, `url` the address its gate's
+   *  probe asks from now on, its network failures over. */
+  answered(origin: string, url: string) {
     const gate = gates.get(origin)
     if (!gate) return
-    gate.failedAt.length = 0
-    if (!gate.closedUntil && cpuNow() - gate.openedAt >= GATE_CAP_MS) gates.delete(origin)
+    gate.reachedAt = ++reaches
+    gate.url = url
+    gate.failedAt.clear()
   },
-  /** How many times `origin` was reached: a read that saw it move while it failed knows the
-   *  network up there. */
-  reached: (origin: string) => reached.get(origin) ?? 0,
-  /** A request to `url` of `origin` failed by the network: offline, or a burst of them, closes an
-   *  open gate. */
+  /** When `origin` was last reached, of all origins' reaches: a read that saw it move while it
+   *  failed knows the network up there. */
+  reached: (origin: string) => gates.get(origin)?.reachedAt ?? 0,
+  /** A request to `url` of `origin` failed by the network: offline, or `BURST_FAILURES` different
+   *  addresses within `BURST_WINDOW_MS`, close an open gate. */
   failed(origin: string, url: string) {
     const gate = gateOf(origin),
-      now = cpuNow()
-    gate.url = url
+      now = cpuNow(),
+      { failedAt } = gate
     if (gate.closedUntil) return
-    const { failedAt } = gate
-    failedAt.push(now)
-    if (failedAt.length > BURST_FAILURES) failedAt.shift()
-    const burst = failedAt.length === BURST_FAILURES && now - failedAt[0] <= BURST_WINDOW_MS
-    if (burst || offline()) close(gate, now)
+    failedAt.set(url, now)
+    for (const [address, at] of failedAt) if (now - at > BURST_WINDOW_MS) failedAt.delete(address)
+    if (failedAt.size >= BURST_FAILURES || offline()) close(gate, now)
   },
-  /** A read of `url` spent its quick tries on the network: `origin`'s gate closes, its probe to
-   *  decide when it goes again. */
-  close(origin: string, url: string) {
+  /** A read spent its quick tries on the network, its origin not reached meanwhile: `origin`'s gate
+   *  closes, its probe to decide when it goes again. */
+  close(origin: string) {
     const gate = gateOf(origin)
-    gate.url = url
     if (!gate.closedUntil) close(gate, cpuNow())
   },
   /** The host the world waits on now: a gate closed or waited on; none while the network is up. */
