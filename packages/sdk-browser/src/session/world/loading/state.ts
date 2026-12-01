@@ -7,6 +7,7 @@ import {
 } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { LOADING_WORDS, stepOfNote, type NotedStep, type WorldLoadingStep } from './steps.ts'
+import { link } from '../../../geometry/cluster/connectivity.ts'
 
 /** The run-time fields a session's first image has waited for, and those of them built
  *  (`Engine.firstImageFields`). */
@@ -136,13 +137,21 @@ function readFields(fields: FieldsHeld, read: () => FirstImageFields, at: number
 /** Nothing waited for, the first image still to come: withheld by the page (`imageWithheld`). */
 const WITHHELD: WorldLoading = Object.freeze({ ...IDLE, opening: true })
 
-/** Where the world stands (`WorldLoading`), read off what it holds and whether it draws. */
+/** The step of a wait on the network: a read the world needs waits for the link (`link.waits`). */
+const NETWORK: NotedStep = { step: 'network', completed: null, total: null }
+
+/** Where the world stands (`WorldLoading`), read off what it holds and whether it draws: while
+ *  something is waited for and a read waits on the network, the network. */
 function standing(held: Held, drawing: () => boolean): WorldLoading {
   if (held.closed) return IDLE
   if (held.fault) return { ...IDLE, fault: held.fault }
   const awaited = held.awaited && !imageWithheld(held, drawing)
   if (!awaited && !held.loads.size) return held.shown ? IDLE : WITHHELD
-  const { step, completed, total } = awaited ? openingStep(held) : modelsStep(held)
+  const { step, completed, total } = link.waits()
+    ? NETWORK
+    : awaited
+      ? openingStep(held)
+      : modelsStep(held)
   const opening = !held.shown
   return { step, words: LOADING_WORDS[step], completed, total, waiting: true, opening, fault: null }
 }
@@ -343,6 +352,8 @@ function livedLoading(
 export function createWorldLoading(inputs: LoadingInputs) {
   const listeners = createListeners<[state: WorldLoading]>()
   const { held, life, read, drawingChanged } = livedLoading(listeners, inputs)
+  // A read that starts or ends waiting on the network changes what is waited for.
+  const unlink = link.listen(() => life.changed())
   return {
     /** Where the world stands now (`WorldLoading`). */
     read,
@@ -366,6 +377,7 @@ export function createWorldLoading(inputs: LoadingInputs) {
     /** The world is disposed: its listeners told it stands idle, then let go, its frames unheard. */
     close() {
       held.closed = true
+      unlink()
       life.deaf()
       life.changed()
       listeners.clear()
