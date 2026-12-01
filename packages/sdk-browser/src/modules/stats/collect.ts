@@ -11,6 +11,7 @@ import {
 import type { WhyViewRole, WhyWindow } from '../../diagnostic/why/types.ts'
 import { READER_EVERY } from '../../diagnostic/time/gpu/cadence.ts'
 import { rateOf } from '../../../../sdk-core/src/diagnostic/frameStatistics.ts'
+import { fileShown, shownInterval } from '../../../../sdk-core/src/modules/stats/shownImage.ts'
 import { lazyReader, type ReaderState } from './lazyReader.ts'
 import { timeReader, type TimedWorld } from './timeReader.ts'
 import { keepLast, whyReader, type WhyWorld } from './whyReader.ts'
@@ -127,11 +128,11 @@ export interface StatsCollector {
   /** What the viewer asked (`StatsAsk`), which the panel's controls write. */
   readonly ask: StatsAsk
   /** The rate of the last image shown of the world read: 1000 over its interval from the image
-   *  shown before it (`StatsFiled.shown`), never a mean; `null` unmeasured. While the display is
-   *  paused, the one it froze on. */
+   *  shown before it (`fileShown`), never a mean; `null` unmeasured. While the display is paused,
+   *  the one it froze on. */
   shownRate(): number | null
-  /** `listener` called as each image of the world read is shown (`StatsFiled.onShown`), whichever
-   *  world the viewer chooses; `null` takes it off. */
+  /** `listener` called as each image of the world read is shown, once its interval is filed
+   *  (`fileShown`), whichever world the viewer chooses; `null` takes it off. */
   onShown(listener: (() => void) | null): void
   /** Builds the next report anew, after the viewer changed what is asked; the time reader is
    *  opened again at it only when the options it reads with changed (`timeOptions`), its last
@@ -351,6 +352,24 @@ function cachedReports(c: Collected, parts: StatsParts) {
 }
 
 /**
+ * The last image shown's interval of the world `into` files, filed from each of its frames
+ * (`StatsFiled.onFiled`) here, with the instruments, never in the core: O(1), nothing made a frame
+ * (`fileShown`). The listener `listening` returns is called as each image is shown while that world
+ * is the one `reading` returns: the module's own world keeps its interval while another is read.
+ */
+function followShown(
+  into: StatsFiled,
+  reading: () => StatsFiled,
+  listening: () => (() => void) | null,
+) {
+  const shown = shownInterval()
+  into.onFiled = (metrics) => {
+    if (fileShown(shown, metrics) && reading() === into) listening()?.()
+  }
+  return shown
+}
+
+/**
  * Collects what the report is made of, loaded with the panel (`./panel/panel.ts`). Its times are
  * the engine's own instrument's (`world.diagnostic.time`, `timeReader`), read once a second: the
  * rate, the intervals, the CPU's and the GPU's times, the stages and the passes, one window and one
@@ -377,10 +396,13 @@ export function collectStats(
   let reports = cachedReports(c, parts)
   let shownListener: (() => void) | null = null,
     rate: number | null = null
+  const reading = () => c.filed,
+    listening = () => shownListener
+  const ownShown = followShown(filed, reading, listening)
+  let shown = ownShown
   const pageWorlds = () => worlds?.() ?? [filed.world]
   // The readers closed, and the frames of a world chosen let go: the module's own are its owner's.
   const letGo = () => {
-    c.filed.onShown = null
     c.cpu.stop()
     c.time.stop()
     c.why.stop()
@@ -389,7 +411,7 @@ export function collectStats(
   const watch = (world: StatsSource) => {
     letGo()
     c = collected(world === filed.world ? filed : fileStats(world, parts), parts, worlds, ask)
-    c.filed.onShown = shownListener
+    shown = c.filed === filed ? ownShown : followShown(c.filed, reading, listening)
     reports = cachedReports(c, parts)
   }
   return {
@@ -402,11 +424,11 @@ export function collectStats(
     shownRate() {
       // Paused, the rate stays the one the display froze on.
       if (ask.paused) return rate
-      const { ms } = c.filed.shown
+      const { ms } = shown
       return (rate = ms === null ? null : rateOf(ms))
     },
     onShown(listener) {
-      shownListener = c.filed.onShown = listener
+      shownListener = listener
     },
     refresh() {
       c.time.follow()
@@ -432,6 +454,9 @@ export function collectStats(
       const next = pageWorlds()[index]
       if (next && next !== c.filed.world) watch(next)
     },
-    stop: letGo,
+    stop() {
+      letGo()
+      filed.onFiled = null
+    },
   }
 }

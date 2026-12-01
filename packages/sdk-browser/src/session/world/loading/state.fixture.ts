@@ -1,11 +1,11 @@
 // A world's loading as its tests drive it (`state.ts`): a drawing world whose frames a test draws,
 // and numbers drawn the same for one seed.
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
-import { createWorldLoading, type WorldLoading } from './state.ts'
+import { createWorldLoading, type FirstImageFields, type WorldLoading } from './state.ts'
 
 /** A drawing world's loading, its frames' hook kept to be called, every state it told kept; `inputs`,
  *  the fields its first image waits for and its clock. */
-export function drawing(inputs: { fields?: () => number; now?: () => number } = {}) {
+export function drawing(inputs: { fields?: () => FirstImageFields; now?: () => number } = {}) {
   const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
   const onFrame = (hook: (frame: { metrics: FrameMetrics }) => void) => (
     hooks.add(hook),
