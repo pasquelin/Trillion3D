@@ -8,6 +8,7 @@
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_NEAR } from '../../../packages/math/src/projection/camera.ts'
+import { transformPointRow } from '../../../packages/math/src/vector/vector.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { controls, pressControl } from '../controls.ts'
 import type { Chart, ChartWorld, Vec3 } from './chart.ts'
@@ -44,8 +45,8 @@ const STEP = 0.01
 export const cutsOf = (stations: readonly Station[]) =>
   stations.flatMap(({ glide }, k) => (glide === 0 ? [k] : []))
 
-/** A matrix's translation, rounded to the centimetre. */
-const where = ({ elements: e }: Matrix) =>
+/** The translation of the sixteen numbers `e` of a matrix, rounded to the centimetre. */
+const where = (e: ArrayLike<number>) =>
   `(${[e[12]!, e[13]!, e[14]!].map((v) => v.toFixed(2)).join(', ')})`
 
 /** A least and a greatest coordinate along one axis, metres. */
@@ -54,17 +55,8 @@ type Span = [least: number, greatest: number]
 /** The world's box of `shape` carried by `matrix`: its least and greatest x, y and z, in turn. */
 export function worldBox(shape: Pick<Shape, 'computeBoundingBox'>, matrix: Matrix) {
   const { min, max } = shape.computeBoundingBox()
-  const [lo, hi] = [min.toArray(), max.toArray()]
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((c) =>
-    math
-      .vector3(c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2])
-      .applyMatrix4(matrix)
-      .toArray(),
-  )
-  return [0, 1, 2].map((i) => [
-    Math.min(...corners.map((p) => p[i]!)),
-    Math.max(...corners.map((p) => p[i]!)),
-  ]) as [x: Span, y: Span, z: Span]
+  const box = carried(min.toArray(), max.toArray(), matrix.elements)
+  return [0, 1, 2].map((i) => [box.min[i], box.max[i]]) as [x: Span, y: Span, z: Span]
 }
 
 /** Every solid standing in `world`'s scene: each mesh, each copy of an instanced one. */
@@ -89,10 +81,14 @@ export function solidsOf(world: ChartWorld): Solid[] {
     if (!shaped.material || !shape?.attributes?.position) return
     const name = shaped.name || 'mesh'
     if (!shaped.getMatrixAt)
-      return add(`${name} at ${where(shaped.matrixWorld)}`, shape, shaped.matrixWorld.clone())
+      return add(
+        `${name} at ${where(shaped.matrixWorld.elements)}`,
+        shape,
+        shaped.matrixWorld.clone(),
+      )
     for (let k = 0; k < (shaped.count ?? 0); k++) {
       const matrix = shaped.matrixWorld.clone().multiply(shaped.getMatrixAt(k, copy))
-      add(`${name}, copy ${k} at ${where(matrix)}`, shape, matrix)
+      add(`${name}, copy ${k} at ${where(matrix.elements)}`, shape, matrix)
     }
   })
   return solids
@@ -261,10 +257,13 @@ async function opened(t: TestContext, chart: Chart) {
   return { world, least: least!, most: most! }
 }
 
+/** Three coordinates, x, y and z, a box's corner kept and grown. */
+type Corner = [number, number, number]
+
 /** A box in the world, from its least corner to its greatest. */
 interface Box {
-  readonly min: Vec3
-  readonly max: Vec3
+  readonly min: Corner
+  readonly max: Corner
 }
 
 /** A shape of the world over a sweep of its clock (`sweptBoxes`): its name and first place in
@@ -276,16 +275,17 @@ export interface Swept extends Box {
   readonly steps: Box[]
 }
 
-/** The world's box of a local box `lo`..`hi` carried by the sixteen numbers `m`. */
+/** The world's box of a local box `lo`..`hi` carried by the sixteen numbers `m` of an affine
+ *  matrix, each corner summed as the engine carries a point (`transformPointRow`). */
 function carried(lo: readonly number[], hi: readonly number[], m: ArrayLike<number>): Box {
-  const min: [number, number, number] = [Infinity, Infinity, Infinity],
-    max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
+  const min: Corner = [Infinity, Infinity, Infinity],
+    max: Corner = [-Infinity, -Infinity, -Infinity]
   for (let c = 0; c < 8; c++) {
     const x = c & 1 ? hi[0]! : lo[0]!,
       y = c & 2 ? hi[1]! : lo[1]!,
       z = c & 4 ? hi[2]! : lo[2]!
     for (let a = 0; a < 3; a++) {
-      const v = m[a]! * x + m[4 + a]! * y + m[8 + a]! * z + m[12 + a]!
+      const v = transformPointRow(m, a, x, y, z)
       if (v < min[a]!) min[a] = v
       if (v > max[a]!) max[a] = v
     }
@@ -294,12 +294,12 @@ function carried(lo: readonly number[], hi: readonly number[], m: ArrayLike<numb
 }
 
 /** Whether the sixteen numbers of `now` differ from `was`, which takes them. */
-function moved(was: Float64Array, now: ArrayLike<number>, at = 0) {
+function moved(was: Float64Array, now: ArrayLike<number>) {
   let differs = false
   for (let i = 0; i < 16; i++)
-    if (was[i] !== now[at + i]) {
+    if (was[i] !== now[i]) {
       differs = true
-      was[i] = now[at + i]!
+      was[i] = now[i]!
     }
   return differs
 }
@@ -322,7 +322,14 @@ export function sweptBoxes(world: ChartWorld, seconds: number): Swept[] {
     }
     return box
   }
-  type Entry = { node: Node; copy: number; was: Float64Array; swept: Swept; last: Box }
+  type Entry = {
+    node: Node
+    copy: number
+    local: [number[], number[]]
+    was: Float64Array
+    swept: Swept
+    last: Box
+  }
   const entries: Entry[] = []
   const matrix = math.matrix4(),
     copied = math.matrix4()
@@ -334,50 +341,53 @@ export function sweptBoxes(world: ChartWorld, seconds: number): Swept[] {
     if (copy < 0) return shaped.matrixWorld.elements
     return matrix.copy(shaped.matrixWorld).multiply(shaped.getMatrixAt(copy, copied)).elements
   }
-  for (let frame = 0; frame <= frames; frame++) {
+  const frame = () => {
     world.render()
     world.scene.updateMatrixWorld(true)
-    if (frame === 0)
-      world.scene.traverse((node: Node) => {
-        const shaped = node as unknown as {
-          geometry?: Shape
-          count?: number
-          getMatrixAt?: unknown
-          name?: string
-        }
-        if (!shaped.geometry?.computeBoundingBox) return
-        const copies = shaped.getMatrixAt ? (shaped.count ?? 0) : 0
-        for (let copy = shaped.getMatrixAt ? 0 : -1; copy < copies; copy++) {
-          const now = pose(node, copy)
-          const box = carried(...local(shaped.geometry), now)
-          const name = `${shaped.name || 'mesh'}${copy < 0 ? '' : `, copy ${copy}`} at (${[12, 13, 14].map((i) => now[i]!.toFixed(2)).join(', ')})`
-          const swept = { name, min: [...box.min], max: [...box.max], moves: false, steps: [] }
-          entries.push({
-            node,
-            copy,
-            was: Float64Array.from(now),
-            swept: swept as unknown as Swept,
-            last: box,
-          })
-        }
+  }
+  frame()
+  world.scene.traverse((node: Node) => {
+    const shaped = node as unknown as {
+      geometry?: Shape
+      count?: number
+      getMatrixAt?: unknown
+      name?: string
+    }
+    if (!shaped.geometry?.computeBoundingBox) return
+    const copies = shaped.getMatrixAt ? (shaped.count ?? 0) : 0
+    for (let copy = shaped.getMatrixAt ? 0 : -1; copy < copies; copy++) {
+      const now = pose(node, copy)
+      const box = carried(...local(shaped.geometry), now)
+      const name = `${shaped.name || 'mesh'}${copy < 0 ? '' : `, copy ${copy}`} at ${where(now)}`
+      entries.push({
+        node,
+        copy,
+        local: local(shaped.geometry),
+        was: Float64Array.from(now),
+        swept: { name, min: [...box.min], max: [...box.max], moves: false, steps: [] },
+        last: box,
       })
-    else
-      for (const entry of entries) {
-        const now = pose(entry.node, entry.copy)
-        if (!moved(entry.was, now)) continue
-        const { geometry } = entry.node as unknown as { geometry: Shape }
-        const box = carried(...local(geometry), now)
-        const { swept, last } = entry
-        swept.moves = true
-        const min = [0, 1, 2].map((a) => Math.min(last.min[a]!, box.min[a]!)) as unknown as Vec3
-        const max = [0, 1, 2].map((a) => Math.max(last.max[a]!, box.max[a]!)) as unknown as Vec3
-        swept.steps.push({ min, max })
-        for (let a = 0; a < 3; a++) {
-          ;(swept.min as number[])[a] = Math.min(swept.min[a]!, min[a]!)
-          ;(swept.max as number[])[a] = Math.max(swept.max[a]!, max[a]!)
-        }
-        entry.last = box
+    }
+  })
+  for (let k = 1; k <= frames; k++) {
+    frame()
+    for (const entry of entries) {
+      const now = pose(entry.node, entry.copy)
+      if (!moved(entry.was, now)) continue
+      const box = carried(...entry.local, now)
+      const { swept, last } = entry
+      swept.moves = true
+      const min: Corner = [0, 0, 0],
+        max: Corner = [0, 0, 0]
+      for (let a = 0; a < 3; a++) {
+        min[a] = Math.min(last.min[a]!, box.min[a]!)
+        max[a] = Math.max(last.max[a]!, box.max[a]!)
+        swept.min[a] = Math.min(swept.min[a]!, min[a]!)
+        swept.max[a] = Math.max(swept.max[a]!, max[a]!)
       }
+      swept.steps.push({ min, max })
+      entry.last = box
+    }
   }
   return entries.map(({ swept }) => swept)
 }
@@ -408,8 +418,11 @@ export async function tourThroughSolids(
       if (station.glide === 0) continue
       const a = station.eye,
         b = stations[(k + 1) % stations.length]!.eye
-      const met = movers.find(({ steps }) =>
-        steps.some(({ min, max }) => within(a, b, min, max, DEFAULT_NEAR)),
+      // Each step's box lies in the sweep's: a mover whose sweep the passage misses, no step meets.
+      const met = movers.find(
+        (mover) =>
+          within(a, b, mover.min, mover.max, DEFAULT_NEAR) &&
+          mover.steps.some(({ min, max }) => within(a, b, min, max, DEFAULT_NEAR)),
       )
       if (met)
         crossed.push(
