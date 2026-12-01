@@ -164,19 +164,37 @@ export function fieldsHoldFirstImage(
   return false
 }
 
-/** What a load's indicator reads of the session's run-time fields: the fields still under way that the first image waits for —
- *  distinct trees with a placement the view's traces reach (`fieldsHoldFirstImage`), none once that image is shown. It walks the
- *  roots: read at a person's pace, never each image. */
+/** The run-time fields a session's first image has waited for (`firstImageFieldWaits`): each tree with the placement it was
+ *  first waited through, and those of them whose field was since built. Kept by the session's fields, so a session opened anew
+ *  starts with none. */
+type FirstImageWaited = { waited: Map<RayTracingTree, TrackedRoot>; built: Set<RayTracingTree> }
+const firstImageWaited = new WeakMap<RuntimeFields, FirstImageWaited>()
+
+/** The run-time fields of a session's first image as a load's indicator counts them: `waited`, the distinct trees with a
+ *  placement the view's traces reached (`fieldsHoldFirstImage`) while their field was under way, and `built`, those of them whose
+ *  field was since built. Both only move forward within the session: a tree that leaves the traces' reach — its camera moved, the
+ *  fields' settings resolved, the reach `Infinity` till then — or is hidden stays waited for, and counts built only once its
+ *  field is; a field asked again after its build stays counted built. Read nothing once that image is shown. It walks the roots:
+ *  read at a person's pace, never each image. */
 export function firstImageFieldWaits(
   rt: Pick<WebgpuPagesRuntime, 'runtimeFields' | 'layout' | 'distanceFields' | 'run'>,
-) {
+): { built: number; waited: number } {
   const fields = rt.runtimeFields?.fields
-  const waited = new Set<RayTracingTree>()
-  if (fields?.building && rt.run.initialLoad)
+  if (!fields) return { built: 0, waited: 0 }
+  if (!rt.run.initialLoad) {
+    // The image is shown: nothing is counted any more, and no root nor tree is kept for it.
+    firstImageWaited.delete(fields)
+    return { built: 0, waited: 0 }
+  }
+  let held = firstImageWaited.get(fields)
+  if (!held) firstImageWaited.set(fields, (held = { waited: new Map(), built: new Set() }))
+  const { waited, built } = held
+  if (fields.building)
     for (const root of rt.layout.selectionRoots) {
       const tree = root.rayTracing
       if (root.runtime && tree && !waited.has(tree) && fields.awaits(root))
-        if (reachesField(rt, root, tree)) waited.add(tree)
+        if (reachesField(rt, root, tree)) waited.set(tree, root)
     }
-  return waited.size
+  for (const [tree, root] of waited) if (!built.has(tree) && !fields.awaits(root)) built.add(tree)
+  return { built: built.size, waited: waited.size }
 }

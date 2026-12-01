@@ -112,13 +112,12 @@ test('the meshes a world prepares before its session opens are said with their c
   assert.deepEqual([loading.read().step, loading.read().total], ['opening', null])
 })
 
-test('the run-time fields the first image waits for are said built of waited for, read at a person’s pace, forward only, to their total', () => {
-  // Mutants: the fields read at each frame; the count read as the fields waited for now alone
-  // (`total - waits`), which steps back when a field is asked; no `fields` step.
-  let waits = 3,
+test('the run-time fields the first image waits for are said built of waited for, read at a person’s pace, to their total', () => {
+  // Mutants: the fields read at each frame; no `fields` step.
+  let counts = { built: 0, waited: 3 },
     reads = 0,
     at = 0
-  const fields = () => (reads++, waits)
+  const fields = () => (reads++, counts)
   const { loading, frame, hooks } = drawing({ fields, now: () => at })
   loading.granted()
   const count = () => [loading.read().step, loading.read().completed, loading.read().total]
@@ -126,21 +125,21 @@ test('the run-time fields the first image waits for are said built of waited for
   assert.deepEqual(count(), ['fields', 0, 3])
   assert.equal(loading.read().words, LOADING_WORDS.fields)
   at = 100
-  waits = 1
+  counts = { built: 2, waited: 3 }
   frame('withheld')
   assert.deepEqual([reads, ...count()], [1, 'fields', 0, 3], 'not read again within its pace')
   at = 300
   frame('withheld')
   assert.deepEqual(count(), ['fields', 2, 3])
   at = 600
-  waits = 2 // a field asked meanwhile
+  counts = { built: 2, waited: 4 } // a field asked meanwhile
   frame('withheld')
-  assert.deepEqual(count(), ['fields', 2, 4], 'the count never steps back')
+  assert.deepEqual(count(), ['fields', 2, 4])
   at = 900
   frame('withheld', 3)
   assert.deepEqual([reads, loading.read().step], [3, 'pages'], 'pages in flight: no field read')
   at = 1200
-  waits = 0
+  counts = { built: 4, waited: 4 }
   frame('withheld')
   assert.deepEqual(count(), ['fields', 4, 4], 'it ends at its total')
   at = 1500
@@ -203,4 +202,32 @@ test('a step said never goes back: the meshes landing while the session’s code
 test('the state read at once is frozen, as every one told', () => {
   // Mutant: the first state kept unfrozen — a page that writes it changes what `same` compares.
   assert.ok(Object.isFrozen(drawing().loading.read()))
+})
+
+test('a session opened again before the first image counts its own fields from naught: never more than it waits for', () => {
+  // The dense chart, its page hidden past `HIDDEN_RELEASE_MS`: `307 / 832` then `838 / 1667`, the
+  // first session's builds kept and the second's added on them. Mutant: the fields kept across an
+  // opening (`noteStep` resets nothing before the image) and counted on as one wait.
+  let counts = { built: 0, waited: 832 },
+    at = 0
+  const { loading, frame } = drawing({ fields: () => counts, now: () => at })
+  loading.granted()
+  const seen: number[] = []
+  const read = (next: typeof counts) => {
+    counts = next
+    at += 300
+    frame('withheld')
+    seen.push(loading.read().total ?? 0)
+    return [loading.read().completed, loading.read().total]
+  }
+  read({ built: 0, waited: 832 })
+  assert.deepEqual(read({ built: 307, waited: 832 }), [307, 832])
+  // The world's session released and opened anew: its fields asked again.
+  loading.noted('opening', 'Opening the view')
+  assert.deepEqual(read({ built: 0, waited: 832 }), [0, 832])
+  assert.deepEqual(read({ built: 3, waited: 832 }), [3, 832], 'what the second session built')
+  assert.ok(
+    seen.every((total) => total <= 832),
+    `never more than 832 in all: ${seen}`,
+  )
 })
