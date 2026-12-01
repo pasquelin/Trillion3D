@@ -85,17 +85,3 @@ export function worldLoadingOf(
   followLoading(canvas, loading, options.loadingIndicator)
   return loading
 }
-
-/** Settles once the world's first image is shown (`WorldLoading.opening` over, no fault standing):
- *  at once where it was; never for a world closed before it. */
-export function firstImageShown(loading: WorldLoadingState): Promise<void> {
-  const shown = ({ opening, fault }: WorldLoading) => !opening && !fault && !loading.closed
-  if (shown(loading.read())) return Promise.resolve()
-  return new Promise((resolve) => {
-    const unhear = loading.listen((state) => {
-      if (!shown(state)) return
-      unhear()
-      resolve()
-    })
-  })
-}
