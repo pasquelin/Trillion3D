@@ -30,6 +30,7 @@ import {
   runtimeRootPages,
 } from '../../geometry/runtime/runtimeCover.ts'
 import { rootRegionOf } from './rootCover.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 /** The records of the one cut of a mesh of `shape` worn with `paint`, as the session reads them —
@@ -135,7 +136,7 @@ function regionOf(pages: readonly PageRec[], cover: ReadonlySet<string>) {
 function coverBound(records: readonly PageRec[]) {
   const cover = records.filter((page) => page.rootUnit)
   const bytes = cover.reduce((sum, page) => sum + paddedPageBytes(page), 0),
-    widest = Math.max(...cover.map(paddedPageBytes))
+    widest = maxOf(cover.map(paddedPageBytes))
   return Math.floor(bytes / (ROOT_PAGE_BYTES - widest)) + 1
 }
 
@@ -186,7 +187,7 @@ test('the root region holds each content made by code in the root pages its cove
 // whole width — some 23 times a page in a world made by code.
 test('a root page packed of a run-time cover widens no streaming slot past its own pages', async () => {
   const { records } = await cutOnce(geometry.sphere(1, 192, 96))
-  const widest = Math.max(...records.map(paddedPageBytes))
+  const widest = maxOf(records.map(paddedPageBytes))
   assert.equal(describePageSlots(records).pageBytes, widest, 'slots of its widest page')
   const compiled = compiledRootPages(2)
   assert.equal(
