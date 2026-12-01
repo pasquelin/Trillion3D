@@ -203,8 +203,9 @@ the fields' counts only move forward too; the pages' total is those loaded and t
 their way. A step said never goes back to the meshes once a later one was said. Whatever the step,
 while a read the engine needs waits for the network — a connectivity gate closed by failed
 requests (« Files over HTTP ») — the step said is `network`, its words the host waited on
-(`Waiting for cdn.example.com`), with no count, and the step under way comes back once the link
-answers. An address cut off (CORS, a refusal) is no wait on the network: its read fails by name.
+(`Waiting for cdn.example.com (network, or blocked by the page's policy)`: a request cannot tell
+the two apart), with no count, and the step under way comes back once the link answers. An
+address cut off (CORS, a refusal) is no wait on the network: its read fails by name.
 
 The veil goes at the world's first image presented, whatever still streams. A load begun after
 that image (`scene.load`) is a line on the canvas' lower edge, the image left visible, gone when
@@ -321,17 +322,18 @@ the read waits at its gate —; failing twice more by the network, a second apar
 again — the browser still online, its probes still saying so —, it is cut off: `cannot read
 <url>: CORS or refused`, or `blocked or refused` (`details.cutOff`). An http address on an https
 page (mixed content), which the browser blocks, is refused at once, but on a local host
-(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A request whose failure met the page's
-Content-Security-Policy (`connect-src`, an enforced policy, not a report-only one) — the browser
-reporting a violation as it failed, whatever address it names: a redirect's target, or only its
-origin — is refused by name, cut off (« blocked by the page's Content-Security-Policy
-(connect-src) »): list the origin. A probe that meets the policy is no verdict on the network: its
-gate opens, its reads each meet their own. A fetch failing with no network error (no `TypeError`)
-is refused as it came. A failed read of an address no network serves (`file:`, `data:`, `blob:`,
-an extension's) is refused at once; an app's own scheme (`app:`, `capacitor:`) goes by the policy
-above. A relative address is resolved against the page once, for its requests, its probes and its
-gate; `details.url` and the messages give it as the caller wrote it. What still fails is
-`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network).
+(`localhost`, a `.localhost` name, `127.x.x.x`, `[::1]`). A page whose Content-Security-Policy
+`connect-src` leaves out the files' origin has its reads refused as the network would fail them:
+where other addresses of that origin answer, a blocked read ends « blocked or refused »; where the
+whole origin is blocked, the world waits under « Waiting for <host> (network, or blocked by the
+page's policy) ». List the files' origin in `connect-src`. A fetch failing with neither a network
+error (a `TypeError`) nor an abort is refused as it came; an abort that is neither the caller's
+nor the engine's (a page's `window.stop()`) is the network's. A failed read of an address no
+network serves (`file:`, `data:`, `blob:`, an extension's) is refused at once; an app's own scheme
+(`app:`, `capacitor:`) goes by the policy above. A relative address is resolved against the page
+once, for its requests, its probes and its gate; `details.url` and the messages give it as the
+caller wrote it. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null`
+for the network).
 
 The page streamer, the HTTP page source and the baked texture levels keep a page alive past that.
 A page the network fails waits at its gate, its part drawn meanwhile by what is resident. A
