@@ -1,11 +1,12 @@
-// The header's rate and time are the last image shown, never a mean: each image's own interval
-// from the image shown before it, written as it lands, not at the panel's tick; the summary's lines
-// say that same image, the GPU the timer's last sample, marked when it is an earlier image's. A
-// window of images drawn and all withheld (a world opening) shows no rate and says they are
-// withheld; the screen and a display bound say nothing, as no image reached the display.
+// The header's rate is the last image shown's, never a mean: 1000 over its real interval from the
+// image shown before it, written as it lands, not at the panel's tick. Everything else — the
+// header's ms, its CPU · GPU, every summary line — is the window's, written at the panel's tick: an
+// image shown between two window reads moves none of it. A window of images drawn and all
+// withheld (a world opening) shows no rate and says they are withheld.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import type { TimeWindow } from '../../../../../sdk-core/src/diagnostic/frameTime.ts'
 import { opening } from '../stats.fixture.ts'
 import { mounted, shownLines } from './mounted.fixture.ts'
 
@@ -17,21 +18,24 @@ const headOf = (panel: Panel) => {
   return [rate.textContent, ms.textContent, tags.children[0].textContent]
 }
 
-/** The header's tag of a GPU time an earlier image's. */
-const lastTag = (panel: Panel) => panel.byClass('t3s-head')[0].children[5].children[1].textContent
-
-/** The summary's lines shown, each its label and value. */
-const linesOf = (panel: Panel) => shownLines(panel.byClass('t3s-line', panel.byClass('t3s-sum')[0]))
+/** Everything the panel writes but the rate: the header's text past it, and every summary line. */
+const allButRate = (panel: Panel) => {
+  const [, , ...head] = panel.byClass('t3s-head')[0].children
+  const lines = shownLines(panel.byClass('t3s-line', panel.byClass('t3s-sum')[0]))
+  return [head.map((part) => part.textContent), lines]
+}
 
 /** The summary line whose label starts with `label`: its value. */
 const lineValue = (panel: Panel, label: string) =>
-  linesOf(panel).find(([name]) => name.startsWith(label))?.[1]
+  shownLines(panel.byClass('t3s-line', panel.byClass('t3s-sum')[0])).find(([name]) =>
+    name.startsWith(label),
+  )?.[1]
 
-/** A panel open, its first report drawn: what an image shown writes from then on. */
+/** A panel open, its first time window read and drawn: what an image shown writes from then on. */
 async function drawn(t: Parameters<typeof mounted>[0]) {
   const panel = mounted(t, false)
   await opening()
-  panel.tick()
+  panel.tick(1000)
   return panel
 }
 
@@ -39,84 +43,58 @@ async function drawn(t: Parameters<typeof mounted>[0]) {
 const shown = (panel: Panel, intervalMs: number, more: Partial<FrameMetrics> = {}) =>
   panel.frame(false, { frameVerdict: 'drawn', rafIntervalMs: intervalMs, ...more })
 
-test('the header is the last image shown, written as it lands: its own time, never a mean', async (t) => {
+test("the header's rate is the last image shown's, written as it lands: never a mean", async (t) => {
   const panel = await drawn(t)
-  for (const ms of [16, 16, 120, 16]) {
-    shown(panel, ms)
-    assert.deepEqual(
-      headOf(panel),
-      [String(Math.round(1000 / ms)), ms.toFixed(2), ''],
-      `the image of ${ms} ms, with no tick between`,
-    )
-  }
+  const rates = [16, 16, 120, 16].map((ms) => (shown(panel, ms), headOf(panel)[0]))
+  assert.deepEqual(rates, ['63', '63', '8', '63'], 'each image its own, with no tick between')
   panel.tick()
-  assert.deepEqual(headOf(panel), ['63', '16.00', ''], 'the tick writes the same image, no mean')
+  assert.equal(headOf(panel)[0], '63', 'the tick writes the same image, no mean')
   panel.stop()
 })
 
-test('an image shown after withheld ones: its time is from the image shown before, theirs summed in', async (t) => {
+test("an image shown moves nothing but the rate: the header's ms and every line stay the window's", async (t) => {
+  const panel = await drawn(t)
+  const before = allButRate(panel)
+  for (const ms of [16, 120, 40]) shown(panel, ms, { cpuFrameMs: 9, gpuFrameMs: 30 })
+  assert.deepEqual(allButRate(panel), before, 'between two window reads: as they were')
+  panel.tick()
+  assert.deepEqual(allButRate(panel), before, "the panel's tick: the same window, the same text")
+  assert.deepEqual(headOf(panel).slice(1), ['16.67', ''], "the window's time per image shown")
+  assert.equal(lineValue(panel, 'Frame'), '16.70 ms', "the window's mean interval")
+  panel.stop()
+})
+
+test('an image shown after withheld ones: its rate is over the time from the image shown before', async (t) => {
   const panel = await drawn(t)
   shown(panel, 16.7)
   for (let i = 0; i < 3; i++) panel.frame(false, { frameVerdict: 'withheld', rafIntervalMs: 16.7 })
-  assert.deepEqual(headOf(panel), ['60', '16.70', ''], 'a withheld image writes nothing')
+  assert.equal(headOf(panel)[0], '60', 'a withheld image writes nothing')
   shown(panel, 16.7)
-  assert.deepEqual(
-    headOf(panel),
-    ['15', '66.80', ''],
-    'four refreshes since the image shown before',
-  )
+  assert.equal(headOf(panel)[0], '15', 'four refreshes since the image shown before')
   panel.stop()
 })
 
-test('the lines say the image of the header; the GPU the last image timed, marked when earlier', async (t) => {
-  const panel = await drawn(t)
-  const gpuPassMs = { frame: 5, totalMs: 9.5, passes: [] }
-  shown(panel, 16.7, { frame: 5, gpuFrameMs: 9.5, gpuIdleMs: 0.4, gpuPassMs })
-  assert.deepEqual(
-    [lineValue(panel, 'GPU'), lineValue(panel, 'GPU idle')],
-    ['9.50 ms', '0.40 ms'],
-    'the image timed is the one shown',
-  )
-  assert.ok(
-    linesOf(panel).some(([label]) => label === 'GPU'),
-    'its own: no mark',
-  )
-  shown(panel, 120, { frame: 6, cpuFrameMs: 3 })
-  assert.deepEqual(headOf(panel), ['8', '120.00', ''])
-  assert.equal(lastTag(panel), 'last', "the header's GPU time an earlier image's")
-  assert.equal(lineValue(panel, 'Frame'), '120.00 ms', "the header's image")
-  assert.equal(lineValue(panel, 'CPU'), '3.00 ms')
-  assert.equal(lineValue(panel, 'Beyond'), '110.50 ms', 'its interval less the busier processor')
-  assert.equal(lineValue(panel, 'Screen'), '1 image / 7 refreshes')
-  assert.equal(lineValue(panel, 'Limited by'), 'display pacing')
-  assert.ok(
-    linesOf(panel).some(([label, value]) => label === 'GPU · last' && value === '9.50 ms'),
-    "the GPU line says it is the last image timed, the timer's own time",
-  )
-  shown(panel, 16.7, { frame: 7 })
-  assert.equal(lineValue(panel, 'Frame'), '16.70 ms', 'the next image, at once')
-  assert.equal(lineValue(panel, 'Screen'), '1 image / 1 refreshes')
-  panel.stop()
+/** The panel's window with its frame's `shown` images and their rate. */
+const shownWindow = (time: TimeWindow, shown: number, shownRate: number | null): TimeWindow => ({
+  ...time,
+  frame: { ...time.frame, held: 0, shown, shownRate },
 })
 
-test('images drawn and all withheld for a window show no rate and say they are withheld', async (t) => {
+test('a window of withheld images alone shows no rate and says they are withheld', async (t) => {
   const panel = await drawn(t)
-  for (let i = 0; i < 6; i++) {
+  panel.windows.time = shownWindow(panel.windows.time, 0, null)
+  for (let i = 0; i < 4; i++) {
+    panel.frame(false, { frameVerdict: 'withheld', rafIntervalMs: 16.7 })
     panel.tick()
-    panel.frame(false, { frameVerdict: 'withheld', rafIntervalMs: 16.7, cpuFrameMs: 2 })
   }
-  panel.tick()
   assert.deepEqual(headOf(panel), ['—', '—', 'withheld'], 'no rate, no ms: nothing was shown')
-  assert.equal(lineValue(panel, 'Frame'), '16.70 ms', 'what computing the last image cost stays')
-  assert.equal(lineValue(panel, 'CPU'), '2.00 ms')
+  assert.equal(lineValue(panel, 'Frame'), '16.70 ms', 'what computing an image costs stays')
   assert.equal(lineValue(panel, 'Screen'), '—', 'no image stayed on screen')
   assert.equal(lineValue(panel, 'Limited by'), '—', 'the display bounds no image withheld')
-  shown(panel, 16.7)
-  assert.deepEqual(headOf(panel), ['9', '116.90', ''], 'the first image shown, at once')
   panel.stop()
 })
 
-test('paused, an image shown writes nothing: the header stays on the image the display froze on', async (t) => {
+test('paused, an image shown writes nothing: the rate stays the one the display froze on', async (t) => {
   const panel = await drawn(t)
   shown(panel, 20)
   panel
@@ -125,7 +103,7 @@ test('paused, an image shown writes nothing: the header stays on the image the d
     .dispatch('click')
   shown(panel, 40)
   panel.tick()
-  assert.deepEqual(headOf(panel).slice(0, 2), ['50', '20.00'])
+  assert.equal(headOf(panel)[0], '50')
   panel.stop()
 })
 
@@ -135,6 +113,10 @@ test("each image's write is the panel's own time, counted with its ticks", async
   const before = panel.instruments!.report.asked.panel!.n
   for (let i = 0; i < 10; i++) shown(panel, 16.7)
   panel.tick()
-  assert.equal(panel.instruments!.report.asked.panel!.n, before + 11, 'ten images and a tick')
+  assert.equal(
+    panel.instruments!.report.asked.panel!.n,
+    before + 10,
+    'a second of ticks, as before, and ten images',
+  )
   panel.stop()
 })

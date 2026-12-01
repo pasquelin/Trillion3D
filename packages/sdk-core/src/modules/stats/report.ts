@@ -104,15 +104,15 @@ interface StatsSummaryDetails {
   readonly droppedSamples: number | null
 }
 
-/** The window's summary: its statistics, which the details window, the sparkline and the hints
- *  read. The panel's header and summary lines say the last image shown instead, never a mean
- *  (`ImageFigures`, `./shownImage.ts`). */
+/** The always-visible summary. */
 interface StatsSummary {
-  /** Images shown a second over the window (`FrameWindow.shownRate`); null with none shown. */
+  /** Images shown a second (`FrameWindow.shownRate`): the headline's rate; null with none shown. */
   readonly fps: number | null
+  /** The time per image shown, `fps`'s inverse: the headline's ms; null with none shown. */
+  readonly shownMs: number | null
   /** The window drew images and showed none: every one withheld (before the view has loaded, or a
-   *  load blocked on slow streaming); the screen's figures and a display bound say nothing, as
-   *  none reached it. */
+   *  load blocked on slow streaming); the headline says so, the screen line and a display bound
+   *  say nothing, as none reached it. */
   readonly withheld: boolean
   /** The mean interval of the drawn images, shown or withheld: what computing an image costs; its
    *  median and 95th percentile beside. */
@@ -585,7 +585,7 @@ function detailsOf({ time, gpu }: StatsWindow, withheld: boolean): StatsSummaryD
   }
 }
 
-/** The summary's figures from the instrument's window: the rate shown, the drawn
+/** The summary's figures from the instrument's window: the rate shown and its time, the drawn
  *  images' mean interval with its median and 95th percentile said apart, the processors' means,
  *  and the interval explained; the screen's figures none while every image was withheld. */
 function timeFigures(span: StatsWindow) {
@@ -596,6 +596,7 @@ function timeFigures(span: StatsWindow) {
   const withheld = withheldOf(frame)
   return {
     fps: shownRate,
+    shownMs: shownRate && 1000 / shownRate,
     withheld,
     frameMs: frame?.intervalMs?.mean ?? null,
     frameP50Ms: frame?.intervalMs?.p50 ?? null,

@@ -14,7 +14,7 @@ export interface ClockContext {
   /** The report as the panel shows it now (full unless folded with the details window closed). */
   read: () => StatsReport | null
   render: (report: StatsReport) => void
-  /** Writes the figures of the image just shown (`createRenderer`'s `image`). */
+  /** Writes the rate of the image just shown (`createRenderer`'s `image`). */
   image: () => void
   spark: ReturnType<typeof sparkline>
   /** The image strip, pushed with the sparkline: one slot a point. */
@@ -105,10 +105,10 @@ function faultKeeper(state: PanelState) {
  * The panel's timer: a tick reads the latest report, pushes one point of it to the sparkline and the
  * strip (one a tick, never one a report: a reread between two ticks takes no point) and draws it,
  * only while the panel is on a visible page; folded, a tick writes the header alone; paused, it
- * reads (its readers stay open) and draws nothing. Between ticks, `shown` writes each image shown
- * as it lands (`ClockContext.image`). The panel's own time is kept (`StatsAsk.panel`): each tick's,
- * and what the panel reads and draws between ticks — each image's write, and for its viewer —,
- * each such handler wrapped by `meter.timed`;
+ * reads (its readers stay open) and draws nothing. Between ticks, `shown` writes the header's rate
+ * as each image is shown (`ClockContext.image`). The panel's own time is kept (`StatsAsk.panel`):
+ * each tick's, and what the panel reads and draws between ticks — each image's rate, and for its
+ * viewer —, each such handler wrapped by `meter.timed`;
  * a fault of either is kept alike (`noteFault`, `guarded`), never thrown to the page. `sync` starts
  * or stops the timer by the page's visibility; `stop` clears it.
  */
@@ -161,9 +161,9 @@ export function startClock(context: ClockContext) {
   globalThis.document?.addEventListener('visibilitychange', sync)
   return {
     sync,
-    /** An image of the world read was shown: its figures written at once (`ClockContext.image`),
-     *  their time the panel's own, while the clock runs on a page that shows the panel, once it
-     *  drew a report, the display not paused; else nothing but these tests. */
+    /** An image of the world read was shown: its rate written at once (`ClockContext.image`), its
+     *  time the panel's own, while the clock runs on a page that shows the panel, once it drew a
+     *  report, the display not paused; else nothing but these tests. */
     shown() {
       if (timer === undefined || ask.paused || !state.latest || unseen()) return
       image()
