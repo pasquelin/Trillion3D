@@ -47,20 +47,7 @@ export function worldDiagnostic(
   if (debug) setDebugMode(true) // `WorldOptions.debug`
   const state = newDiagnosticState(explorer, invalidate, world)
   const notices = createWorldNotices()
-  // A family that could not load (`FAMILY_LOAD_FAILED`, `../host/families.ts`), named here.
-  const refused = (cause: EngineError) => {
-    state.error = cause
-    console.error('[trillion3d] An optional family did not load', cause)
-  }
-  familyRefusals.subscribe(refused)
-  // A family the image is right without that could not load (`aside`): a notice, not an error.
-  const noticed = (cause: EngineError) =>
-    notices.say('family-load-failed', cause.message, {
-      kind: 'warning',
-      code: cause.code,
-      family: cause.details.family,
-    })
-  familyNotices.subscribe(noticed)
+  const unhearFamilies = hearFamilies(state, notices)
   const unhearGraphs = sayGraphsOn(notices)
   return {
     /** What the page holds: the view mode and the HLOD cell shown, read and written; the sessions
@@ -75,8 +62,7 @@ export function worldDiagnostic(
     time: state.time,
     /** The world stopped: its notices close, and it hears no family nor graph refusal more. */
     close() {
-      familyRefusals.unsubscribe(refused)
-      familyNotices.unsubscribe(noticed)
+      unhearFamilies()
       unhearGraphs()
       notices.close()
       for (const answer of state.awaiting ?? []) answer(null)
@@ -88,15 +74,7 @@ export function worldDiagnostic(
      *  said on the console with the error thrown, stack included. An engine error is kept as it
      *  is, and a bare documented code — the `WEBGPU_LOST` of the engine — becomes that
      *  code; anything else is `SESSION_OPEN_FAILED`. */
-    failed(cause: unknown) {
-      state.error = engineErrorOf(
-        cause,
-        'SESSION_OPEN_FAILED',
-        "The world's session failed to open",
-      )
-      failedTo(state.error)
-      console.error('World session failed', cause)
-    },
+    failed: failedOf(state, failedTo),
     report: reportOf(state),
     /** A session is about to open, or none is tried: a failure that may no longer hold is no
      *  longer shown. */
@@ -105,6 +83,37 @@ export function worldDiagnostic(
     },
   }
 }
+
+/** The families that could not load, heard until the function it gives is called: one that
+ *  failed (`FAMILY_LOAD_FAILED`, `../host/families.ts`) named on the world's handle and said on the
+ *  console; one the image is right without (`aside`) a notice on `notices`, not an error. */
+function hearFamilies(state: DiagnosticState, notices: WorldNotices) {
+  const refused = (cause: EngineError) => {
+    state.error = cause
+    console.error('[trillion3d] An optional family did not load', cause)
+  }
+  const noticed = (cause: EngineError) =>
+    notices.say('family-load-failed', cause.message, {
+      kind: 'warning',
+      code: cause.code,
+      family: cause.details.family,
+    })
+  familyRefusals.subscribe(refused)
+  familyNotices.subscribe(noticed)
+  return () => {
+    familyRefusals.unsubscribe(refused)
+    familyNotices.unsubscribe(noticed)
+  }
+}
+
+/** A session that could not open, or a scene that could not resolve (`worldDiagnostic`, `failed`):
+ *  named on the handle, told to `failedTo`, and said on the console with the error thrown. */
+const failedOf =
+  (state: DiagnosticState, failedTo: (error: EngineError) => void) => (cause: unknown) => {
+    state.error = engineErrorOf(cause, 'SESSION_OPEN_FAILED', "The world's session failed to open")
+    failedTo(state.error)
+    console.error('World session failed', cause)
+  }
 
 /** `world.diagnostic.refused`: what the world could not take — a mesh whose cut failed, a model, a
  *  picture —, each `what` and `reason` as its notice said it on `content-refused`, in order, read

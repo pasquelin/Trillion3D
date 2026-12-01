@@ -20,7 +20,7 @@ import {
  * a worker, a bench under Node that turns it off — nothing is made. Its seconds waited count
  * from this call, when the world began.
  */
-export function followLoading(
+function followLoading(
   canvas: HTMLCanvasElement,
   loading: WorldLoadingState,
   option: LoadingIndicatorOptions | undefined,

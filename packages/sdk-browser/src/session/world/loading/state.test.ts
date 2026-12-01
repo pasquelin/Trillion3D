@@ -1,31 +1,12 @@
-// A world's loading (`state.ts`): each step as its session's opening notes it, the first image
-// awaited past its models and its pages, a later load, a fault, a headless world, and nothing kept
-// once closed. Each test names the mutant that turns it red.
+// A world's loading (`state.ts`): each step as its session's opening notes it, never going back,
+// the first image awaited past its models and its withheld images' pages, a later load, a headless
+// world, and nothing kept once closed. Each test names the mutant that turns it red.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
-import { createWorldLoading, type WorldLoading } from './state.ts'
+import { createWorldLoading } from './state.ts'
 import { LOADING_WORDS } from './steps.ts'
 import { watchOpening } from '../../openWatch.ts'
-
-/** A drawing world's loading, its frames' hook kept to be called, every state it told kept; `inputs`,
- *  the fields its first image waits for and its clock. */
-function drawing(inputs: { fields?: () => number; now?: () => number } = {}) {
-  const hooks = new Set<(frame: { metrics: FrameMetrics }) => void>()
-  const onFrame = (hook: (frame: { metrics: FrameMetrics }) => void) => (
-    hooks.add(hook),
-    () => void hooks.delete(hook)
-  )
-  const loading = createWorldLoading({ draws: true, onFrame, ...inputs })
-  const told: WorldLoading[] = []
-  loading.listen((state) => told.push(state))
-  /** A frame drawn with `verdict`, `flying` pages in flight. */
-  const frame = (verdict: string, flying = 0) => {
-    const metrics = { frameVerdict: verdict, pagesLoading: flying, pageLoads: 5 } as FrameMetrics
-    for (const hook of [...hooks]) hook({ metrics })
-  }
-  return { loading, told, frame, hooks }
-}
+import { drawing, seeded } from './state.fixture.ts'
 
 test('each step is the one the session notes: the device, the cache, each named GPU step, its cut', () => {
   // Mutant: `stepOfNote` names every note `opening` — the GPU steps read as one.
@@ -91,17 +72,6 @@ test('a load begun after the first image is waited for alone, the image left: no
   )
   load.ended()
   assert.equal(loading.read().waiting, false)
-})
-
-test('a fault that stops the opening is said by its code and words, and a new opening takes it away', () => {
-  // Mutant: `failed` keeps nothing — the fault never reaches `world.loading`.
-  const { loading } = drawing()
-  loading.granted()
-  loading.failed({ code: 'WEBGPU_LOST', message: 'The device was lost' })
-  assert.deepEqual(loading.read().fault, { code: 'WEBGPU_LOST', message: 'The device was lost' })
-  assert.equal(loading.read().waiting, false)
-  loading.noted('preparation', 'Reading the cache', { phase: 'manifest' })
-  assert.deepEqual([loading.read().fault, loading.read().step], [null, 'cache'])
 })
 
 test('a headless world waits for no image, its loads followed all the same, and hears no frame', () => {
@@ -184,46 +154,6 @@ test('the run-time fields the first image waits for are said built of waited for
   assert.equal(reads, 5, 'nothing read at the first image shown, nor after')
 })
 
-/** A generator of numbers in [0, 1), the same for one `seed`. */
-function seeded(seed: number) {
-  let at = seed >>> 0 || 1
-  return () => (at = (Math.imul(at, 1664525) + 1013904223) >>> 0) / 2 ** 32
-}
-
-test('a fault after the first image goes once a session opens again, its reopening a wait said with its steps; a frame drawn takes a later fault away; frames heard only meanwhile', () => {
-  // Mutants: `noted` past the first image returns early (the fault stays over a working image, the
-  // reopening silent); `failed` hears no frame (a fault while the session draws stays for good).
-  const { loading, frame, hooks } = drawing()
-  loading.granted()
-  frame('drawn')
-  assert.equal(hooks.size, 0)
-  // A device lost, its session's reopening failed.
-  loading.failed({ code: 'WEBGPU_LOST', message: 'The device was lost' })
-  assert.equal(loading.read().fault?.code, 'WEBGPU_LOST')
-  // The next reopening, in progress: a wait said with its step, the image left (no veil).
-  loading.noted('opening', 'Opening the view')
-  const reopening = loading.read()
-  assert.deepEqual(
-    [reopening.fault, reopening.step, reopening.waiting, reopening.opening],
-    [null, 'opening', true, false],
-  )
-  loading.noted('engine-preparation-step', 'shadow pipelines')
-  assert.equal(loading.read().step, 'shadowPipelines')
-  assert.equal(hooks.size, 1, 'its frames heard while its image is awaited')
-  frame('withheld', 2)
-  assert.deepEqual([loading.read().step, loading.read().waiting], ['pages', true])
-  frame('drawn')
-  assert.deepEqual([loading.read().waiting, loading.read().fault, hooks.size], [false, null, 0])
-  // A fault while a session draws (a resolution that threw): the next frame drawn takes it away.
-  loading.failed({ code: 'SESSION_OPEN_FAILED', message: 'World scene resolution failed' })
-  assert.equal(loading.read().fault?.code, 'SESSION_OPEN_FAILED')
-  frame('drawn')
-  assert.deepEqual([loading.read().fault, loading.read().waiting, hooks.size], [null, false, 0])
-  // Notes of no new opening after the image move nothing.
-  loading.noted('contents', 'Preparing the meshes', { completed: 1, total: 2 })
-  assert.equal(loading.read().waiting, false)
-})
-
 test('on any sequence of frames, the veil leaves at the first image presented whatever still streams, never before, its frame hook gone there; the pages said only while images are withheld', () => {
   // Mutant: the first image waits for no page in flight in the whole stream (`pagesLoading === 0`)
   // — the veil stays over images presented, the hook heard each frame.
@@ -258,54 +188,6 @@ test('on any sequence of frames, the veil leaves at the first image presented wh
       if (!shown) assert.equal(state.step === 'pages', verdict === 'withheld' && flying > 0, seen)
     }
   }
-})
-
-test('the models’ count only moves forward while any load is in flight, ends equal, and starts again after', () => {
-  // Mutant: the count sums the loads in flight alone — one that ends takes its bytes from both.
-  const random = seeded(4)
-  for (let run = 0; run < 200; run++) {
-    const { loading } = drawing()
-    loading.granted()
-    const count = 1 + Math.floor(random() * 4)
-    const loads = Array.from({ length: count }, () => ({
-      hears: loading.started(),
-      total: 10 + Math.floor(random() * 90),
-      done: 0,
-    }))
-    let last = { completed: 0, total: 0 }
-    while (loads.length) {
-      const at = Math.floor(random() * loads.length),
-        load = loads[at]
-      if (load.done < load.total && random() < 0.7) {
-        load.done = Math.min(load.total, load.done + 1 + Math.floor(random() * 30))
-        load.hears.progress({ phase: 'bytes', completed: load.done, total: load.total })
-      } else {
-        if (loads.length === 1) {
-          const { completed, total } = loading.read()
-          if (load.done === load.total) assert.equal(completed, total, `run ${run}: ends equal`)
-        }
-        load.hears.ended()
-        loads.splice(at, 1)
-      }
-      const { completed, total } = loading.read()
-      if (!loads.length) break
-      if (total === null) continue
-      assert.ok(completed! >= last.completed && total >= last.total, `run ${run}: never back`)
-      assert.ok(completed! <= total, `run ${run}: never past its total`)
-      last = { completed: completed!, total }
-    }
-    const after = loading.started()
-    after.progress({ phase: 'bytes', completed: 1, total: 4 })
-    assert.deepEqual([loading.read().completed, loading.read().total], [1, 4], 'a new count')
-  }
-})
-
-test('a device fault stands until the device is granted: a note of the meshes takes it not away', () => {
-  // Mutant: `noted` takes any fault away — "No graphics device was granted" goes back to asking.
-  const { loading } = drawing()
-  loading.failed({ code: 'SESSION_OPEN_FAILED', message: 'No graphics device was granted' })
-  loading.noted('contents', 'Preparing the meshes', { completed: 0, total: 3 })
-  assert.equal(loading.read().fault?.message, 'No graphics device was granted')
 })
 
 test('a step said never goes back: the meshes landing while the session’s code loads leave “Opening the view”', () => {
