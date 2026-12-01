@@ -8,7 +8,9 @@
 // the models it draws (`replaced.fixture.ts`): led faster than the copy joins and its pages arrive,
 // then once it is done (`runtime.settled`). The engine's own session over the mock device, on the
 // full compiles of the repository's test scenes, each a model whose meshes its record draws
-// (`models/compiledModel.fixture.ts`).
+// (`models/compiledModel.fixture.ts`). Mutant: the frame's prologue takes nothing the resolutions
+// left (`contents.ts`, `handOver`) — a removal landing while a resolution still reads waits for the
+// next one, and an image draws the model beside its copy.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate as task } from 'node:timers/promises'
@@ -121,11 +123,14 @@ const ORDERS: [string, Order][] = [
     'the removal read after frames ran',
     async (t, world, model, copy, sources) => {
       const slow = object.mesh(geometry.sphere(1, 16, 8), material.meshStandard()),
-        held = slowRead(t, world, slow, () => joinedIn(sources, copy))
+        read = slowRead(t, world, slow, () => joinedIn(sources, copy))
       world.scene.add(copy, object.mesh(geometry.box(1, 1, 1), material.meshStandard()), slow)
-      await task()
+      // The sphere's read runs at its turn of the main thread, a task or more after its resolution
+      // asked it (`createReadTurns`): the removal lands once it is held, the copy not joined yet.
+      assert.ok(await read.begun(), 'the sphere read slowly')
+      assert.ok(!joinedIn(sources, copy), 'the copy not joined yet')
       world.scene.remove(model)
-      assert.ok(held(), 'the sphere read slowly')
+      assert.ok(read.held(), 'the sphere read slowly')
     },
   ],
 ]
