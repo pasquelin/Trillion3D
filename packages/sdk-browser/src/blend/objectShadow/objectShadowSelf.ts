@@ -2,7 +2,7 @@ import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import {
   OBJECT_SHADOW_HEADER_ROWS,
@@ -66,9 +66,9 @@ const ROW_WORDS = WIDTH * PACKED_TEXEL_WORDS
 /** A record's key is its subject's rank times this plus its material's: past any count of materials (2^30), exact as a number. */
 const KEY_SUBJECT = 2 ** 30
 
-/** The stand-ins a device binds where no record is made — nothing in the table, an atlas of nothing —, made once a device: what a read
+/** The stand-ins a device binds where no record is made — nothing in the table, an atlas of nothing —, made once in the device's tenure (`deviceTenure.ts`), none written: what a read
  *  that samples the atlas binds, and what one that reads the table alone binds. */
-const standIns = oncePerDevice((device: GPUDevice) => {
+const standIns = oncePerSharedDevice((device: GPUDevice) => {
   const atlas = standInTexture(
     device,
     'Trillion3D translucent object shadow stand-in',
