@@ -131,7 +131,7 @@ export interface LightParameters
    *  point and not once at the ground; off by default. */
   transmittancePerPixel?: boolean
   /** Whether the light shines through the subsurface-profile surfaces it shadows; off by default,
-   *  and acting on a movable light that casts a shadow alone. */
+   *  and acting on a light that casts a shadow and is not `'static'` alone. */
   transmission?: boolean
   /** Whether the light draws a deep shadow of the hair strands it reaches; off by default. */
   castHairDeepShadow?: boolean

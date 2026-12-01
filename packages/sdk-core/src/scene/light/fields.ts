@@ -357,10 +357,11 @@ export const fogScatteringOf = (light: SceneLight) => light.fogScattering ?? 1
 export const shadowsFogOf = (light: SceneLight) => light.shadowsFog ?? light.kind === 'directional'
 
 /** Whether a light shines through the subsurface-profile surfaces it shadows: it asks for it
- *  (`transmission`), casts a shadow, and moves (`movable`): a light baked or held still has its
- *  shadow in the lightmaps, which carry no thickness. */
+ *  (`transmission`) and casts a dynamic shadow, the thickness it reads — a `stationary` light's
+ *  as a `movable` one's, both drawn in the same shadow maps. A `static` light is baked into the
+ *  lightmaps, which carry no thickness. */
 export const transmitsOf = (light: SceneLight) =>
-  light.transmission === true && light.castsShadow && mobilityOf(light) === 'movable'
+  light.transmission === true && light.castsShadow && mobilityOf(light) !== 'static'
 
 /** The mobility of a light: `stationary` when it names none (`DEFAULT_LIGHT_MOBILITY`). */
 export const mobilityOf = (light: SceneLight): LightMobility =>
