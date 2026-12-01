@@ -293,8 +293,7 @@ export function createPageStreamer(
     /** Whether the catalogue names `url`: a page `admit` took and `forget` has not let go. */
     catalogued: (url: string) => catalog.has(url),
     loading: (url: string) => context.jobs.has(url),
-    /** Whether a read of `url` is given up: it failed past its tries by a cause that would fail
-     *  again — never one that may pass. */
+    /** Whether a read of `url` is given up: it failed past its tries. */
     failed: (url: string) => context.failures.blocked(url)?.state === 'refused',
     read: (url: string, signal: AbortSignal) => readBytes(url, signal).then(asIndices),
     readBytes,
