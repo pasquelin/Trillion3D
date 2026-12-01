@@ -10,6 +10,7 @@ What a host sets and reads; pool mechanics: [RESIDENCY.md](../RESIDENCY.md).
 | `world.budget.texturePool`  | 512 MiB                  | virtual-texture tiles, tails resident; clamped to `texturePoolCeiling`                        |
 | `world.budget.canvas`       | 3840 × 2160              | largest drawing buffer `{ width, height }`, effect targets reserved at it                     |
 | `world.budget.physics`      | `DEFAULT_PHYSICS_BUDGET` | [PHYSICS.md](../PHYSICS.md#budgets)                                                           |
+| run-time field cache        | 64 MiB                   | page-wide, CPU, least recently used first: the fields built at run time, for every world      |
 
 - **GPU split.** Shadow pool, bounce probes, effect targets reserved first, then geometry and
   texture pools up to their ceilings. Root coverage and texture tails are mandatory. The geometry

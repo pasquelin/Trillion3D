@@ -108,12 +108,16 @@ centimetres.
     GPU's lands first. Both give the same field to the byte: the GPU keeps a voxel
     only where its single-precision steps are certain to give the CPU's byte, and the CPU measures
     every other voxel again in double precision. A session on the world's clock always measures on
-    the GPU, so its fields land in the same frames run after run.
+    the GPU and takes no field the page kept or another world is building, so its fields land in the
+    same frames run after run.
   - A field built stays the page's, kept by its mesh's triangles and its material's two-sidedness,
-    up to 256 MiB, the least recently used leaving first: a world opened after it on the same page —
-    a game started from its editor, a scene opened again, a session made again after its device was
-    lost — gets the field of the same triangles a moment after it asks, with no build, and its first
-    image waits for none of them. The fields kept are CPU data: no device holds them.
+    up to 64 MiB ([memory budgets](memory-budgets.md)), the least recently used leaving first: a
+    world opened after it on the same page — a game started from its editor, a scene opened again, a
+    session made again after its device was lost — gets the field of the same triangles a moment
+    after it asks, with no build, and its first image waits for none of them. A mesh asked while
+    another world builds the same triangles races that build: whichever ends first gives the field,
+    so neither waits for a world that is no longer drawn. The fields kept are CPU data: no device
+    holds them.
   - Each build tells where its time went, once it ends, as the engine diagnostic
     `runtime-distance-field-build`: when it was asked (page time), its triangles and voxels, the
     workers' queued tasks when its plan was asked, its plan's time and the worker's own share of
