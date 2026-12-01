@@ -132,6 +132,7 @@
   "packages/sdk-browser/src/session/host/debugMode.ts:releaseDebug": "The page's debug ask on the page's own cadence (`debugCadence`), let go when debug turns off.",
   "packages/sdk-browser/src/session/saved/physics.ts:unsetBodies": "One detached body per type, made from its type alone and never attached to a world: the defaults a save compares to.",
   "packages/sdk-browser/src/session/world/dynamic/dynamicRanges.ts:changed": "Its ranges are the module's own lists (`FIRST`), rewritten with numbers and names.",
+  "packages/sdk-browser/src/session/world/loading/pageWords.ts:page": "The words the page gave every world's loading indicator (`setLoadingWords`), a frozen copy of strings by step id: the page's own, for every world it makes before or after, naming no world nor session, so no session's close lets them go; replaced by the next call, taken back by one with nothing.",
   "packages/sdk-browser/src/session/world/models/copyFades.ts:byKey": "The engine's fade groups, each numbers and a key, at most `PLACEMENT_FADE_GROUPS`, let go by their last holder (`forgetCopies`).",
   "packages/sdk-browser/src/session/world/models/copyFades.ts:groups": "The engine's fade groups by index, each numbers and a key, at most `PLACEMENT_FADE_GROUPS`, let go by their last holder (`forgetCopies`).",
   "packages/sdk-browser/src/session/world/sharedDevice.ts:current": "The engine's one device while a world draws on it: each world takes itself out at its dispose, and the last one lets the device go.",
