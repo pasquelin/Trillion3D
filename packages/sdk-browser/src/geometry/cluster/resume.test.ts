@@ -222,3 +222,10 @@ test('a body reset past its last announced byte is whole: nothing more asked', a
   const read = checked('http://resume/a.bin', undefined, { headers: { Range: 'bytes=0-1' } })
   assert.deepEqual([(await settled(run, read)).value, sent.length], [[1, 2], 1])
 })
+
+test('an answer with no headers to read, a stand-in’s, is given as it is: never resumed, never thrown', async (t) => {
+  const torn = { ok: true, status: 200, arrayBuffer: () => Promise.reject(new Error('torn')) }
+  server(t, [() => torn as unknown as Response], 0)
+  const read = await checked('http://stand-in/a.bin')
+  assert.equal(read, torn)
+})
