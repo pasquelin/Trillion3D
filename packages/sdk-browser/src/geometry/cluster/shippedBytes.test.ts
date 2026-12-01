@@ -30,7 +30,7 @@ test('the blue noise is fetched beside its module at a low priority', async () =
 
 test("a request's headers go with it, and no priority is asked unless given", async () => {
   const asked = await requests(4, () =>
-    checked('https://cdn.example/a.bin', undefined, 1, { headers: { Range: 'bytes=0-3' } }),
+    checked('https://cdn.example/a.bin', undefined, { headers: { Range: 'bytes=0-3' } }),
   )
   assert.equal(new Headers(asked[0].init.headers).get('range'), 'bytes=0-3')
   assert.equal(asked[0].init.priority, undefined)

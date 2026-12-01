@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { sha256Hex } from '../geometry/streaming/sha256Hex.ts'
+import { QUICK_TRIES } from '../geometry/cluster/readBackoff.ts'
 import { ownMemoryPages, PAGE_BYTES } from './wasmMemory.ts'
 
 const MODULE = readFileSync(join(import.meta.dirname, 'kernels.wasm'))
@@ -74,8 +75,9 @@ test('a module the server refuses once is asked again, as every engine file is',
 
 test('a module whose file the server failed is read again at the next call', async (t) => {
   let asked = 0
+  t.mock.method(Math, 'random', () => 0) // no wait between the quick tries
   t.mock.method(globalThis, 'fetch', async () =>
-    ++asked <= 2 ? new Response(null, { status: 503 }) : new Response(MODULE),
+    ++asked <= QUICK_TRIES ? new Response(null, { status: 503 }) : new Response(MODULE),
   )
   const { requireSdkWasm } = await fresh()
   await assert.rejects(
@@ -83,26 +85,33 @@ test('a module whose file the server failed is read again at the next call', asy
     (error: EngineError) => error.code === 'RESOURCE_HTTP_ERROR' && error.details.status === 503,
   )
   assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')
-  assert.equal(asked, 3)
+  assert.equal(asked, QUICK_TRIES + 1)
 })
 
 test('a read the network failed is kept by no holder: the digest, then the cut, read it again', async (t) => {
   let asked = 0
+  t.mock.method(Math, 'random', () => 0)
   t.mock.method(globalThis, 'fetch', async () => {
-    if (++asked <= 2) throw new TypeError('network down')
+    if (++asked <= QUICK_TRIES) throw new TypeError('network down')
     return new Response(MODULE)
   })
   const { requireSdkWasm, sdkWasmIdentity } = await fresh()
   await assert.rejects(sdkWasmIdentity(), { code: 'RESOURCE_HTTP_ERROR' })
   assert.ok(await requireSdkWasm(), "the cut's module, its bytes read again")
   assert.equal(await sdkWasmIdentity(), await sha256Hex(MODULE), 'the digest, of those bytes')
-  assert.equal(asked, 3)
+  assert.equal(asked, QUICK_TRIES + 1)
 })
 
-test('a body cut on its way is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
+test('a body cut on its way at every quick try is a read that failed, read again at the next call: no module that cannot run here', async (t) => {
   let asked = 0
-  const cut = new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
-  t.mock.method(globalThis, 'fetch', async () => new Response(++asked === 1 ? cut : MODULE))
+  const cut = () =>
+    new ReadableStream({ start: (body) => body.error(new TypeError('cut on its way')) })
+  t.mock.method(Math, 'random', () => 0)
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response(++asked <= QUICK_TRIES ? cut() : MODULE),
+  )
   const { requireSdkWasm } = await fresh()
   await assert.rejects(requireSdkWasm(), /cut on its way/)
   assert.ok(await requireSdkWasm(), 'the next call reads it again, and instantiates')

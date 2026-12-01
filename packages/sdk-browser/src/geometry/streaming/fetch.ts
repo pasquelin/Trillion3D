@@ -4,13 +4,14 @@
  * through (`PageCache.readRange`: a server that ignores the Range answers the whole file, kept as
  * one entry of the cache among the pages, evicted as they are). Each page is checked against what
  * it announced (`fetchAttempt.ts`), counted, and kept in the cache unless its askers keep it
- * (`StreamPage.kept`). One request, never retried here: what fails is asked again by the failure
- * policy (`failures.ts`), at once or after the wait its server asked. A page made at run time is
+ * (`StreamPage.kept`). Read by the engine's one read policy (`checked`, its quick tries): what
+ * still fails is the failure policy's (`failures.ts`), which waits out a cause that may pass and
+ * asks again, and gives up only on one that would fail again. A page made at run time is
  * no file: it is read where it is held (`served.ts`), with no request at all.
  */
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { checked, ONE_REQUEST } from '../cluster/checked.ts'
+import { checked } from '../cluster/checked.ts'
 import { corruptObject } from '../cluster/verified.ts'
 import { inflateRaw } from '../cluster/inflateRaw.ts'
 import type { Job, StreamContext, StreamPage } from './types.ts'
@@ -30,12 +31,11 @@ async function request(
 ) {
   const [first] = pages,
     last = pages[pages.length - 1]
-  if (!first.range)
-    return (await checked(new URL(first.url, base).href, signal, ONE_REQUEST)).arrayBuffer()
+  if (!first.range) return (await checked(new URL(first.url, base).href, signal)).arrayBuffer()
   const { offset } = first.range,
     bytes = last.range!.offset + last.bytes - offset
   const file = new URL(first.range.file, base).href
-  return store.readRange(file, offset, bytes, { attempts: ONE_REQUEST, signal })
+  return store.readRange(file, offset, bytes, { signal })
 }
 
 /** `own`, the proven bytes of `page`: inflated when it is stored as raw DEFLATE, refused when
