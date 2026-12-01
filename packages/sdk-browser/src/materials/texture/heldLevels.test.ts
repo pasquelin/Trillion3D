@@ -13,6 +13,7 @@ import { heldLevelsOf } from './heldLevels.ts'
 import type { TextureLevelAddress, TextureLevelReader, TextureLevelRequest } from './levelReader.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import { tileRecord } from './tileRecords.ts'
+import { handClock } from '../../geometry/streaming/failures.fixture.ts'
 
 const level: TextureLevelAddress = { sha256: 'e'.repeat(64), atlas: 0, level: 0, format: 'bc7' }
 /** A server's refusal with HTTP `status`. */
@@ -34,10 +35,7 @@ function serving(
   retryAfter?: number,
   retries?: () => number,
 ) {
-  const clock = { now: 0 }
-  t.mock.method(performance, 'now', () => clock.now)
-  t.mock.method(Math, 'random', () => 0) // each long wait three quarters of its step
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const clock = handClock(t)
   const sent: number[] = [],
     failed: unknown[] = []
   const read = async (request: TextureLevelRequest) => {
