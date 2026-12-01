@@ -84,7 +84,8 @@ test('a gate’s probe is a GET of the first byte in cors, past every cache, to 
   const range = new Headers(init?.headers).get('range')
   const sent = [asked(url).address, init?.method, init?.mode, init?.cache, range, init?.redirect]
   assert.deepEqual(sent, ['http://probe/a.bin', 'GET', 'cors', 'no-store', 'bytes=0-0', undefined])
-  assert.match(asked(url).own ?? '', /^\d+$/, 'an address of its own: no cache holds it')
+  // Its load's own prefix, then its count: no address an earlier load's cache holds.
+  assert.match(asked(url).own ?? '', /^[\da-z-]+-\d+$/, 'an address of its own: no cache holds it')
 })
 
 test('one address failing again and again is no burst: its origin’s gate stays open', async (t) => {
@@ -258,4 +259,19 @@ test('reads that ask their origin’s probe at once share one', async (t) => {
   link.failed('http://shared', 'http://shared/a.bin')
   const answers = await Promise.all([link.probe('http://shared'), link.probe('http://shared')])
   assert.deepEqual([answers, probes.length], [[true, true], 1])
+})
+
+test('a signed address its probe’s own query breaks is asked once more as it is, in cors', async (t) => {
+  // The extra query breaks the signature: a 403 with no CORS fails the cors GET, and COEP
+  // require-corp the no-cors HEAD; the address as it is answers its 403 with CORS.
+  const signed = 'http://signed/a.bin?X-Amz-Signature=f00'
+  const reply = (url: string, init: RequestInit) => {
+    if (init.cache === 'no-store' && asked(url).own) throw new TypeError('Failed to fetch')
+    return new Response(null, { status: 403 })
+  }
+  const { fetched } = server(t, [reply], 0)
+  link.failed('http://signed', signed)
+  assert.equal(await link.probe('http://signed'), true)
+  const last = fetched.mock.calls.at(-1)!.arguments
+  assert.deepEqual([last[0], last[1]?.mode], [signed, 'cors'], 'the address as it is')
 })
